@@ -11,7 +11,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { agendarPush, notificarMensagem } from "@/lib/push/eventos";
-import { validarDataUrl } from "@/lib/anexos-server";
+import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
+import { CACHE_MINIATURA_SEGUNDOS, camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
@@ -41,7 +42,7 @@ export const SELECT_MENSAGEM = {
   // A foto: só a miniatura (a inteira, `conteudo`, só ao ampliar) e o equipamento dela
   foto: { select: { id: true, miniatura: true, equipamentoOrigem: true, noRelatorio: true, equipamento: { select: SELECT_NOME_EQUIP }, equipamentoSugerido: { select: SELECT_NOME_EQUIP } } },
   ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
-  respostaA: { select: { id: true, clientId: true, autorNome: true, texto: true, usuarioId: true, foto: { select: { miniatura: true } } } },
+  respostaA: { select: { id: true, clientId: true, autorNome: true, texto: true, usuarioId: true, foto: { select: { id: true, miniatura: true } } } },
 } as const;
 type Linha = {
   id: string; clientId: string | null; texto: string; autorNome: string; origem: string; criadoEm: Date; usuarioId: string;
@@ -49,15 +50,23 @@ type Linha = {
   foto?: { id: string; miniatura: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
   paraUsuarioId?: string | null;
   ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null } | null;
-  respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { miniatura: string } | null } | null;
+  respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura: string } | null } | null;
 };
 
+/**
+ * Como a miniatura sai: `embutida` (a data URL, para o app — ele guarda a conversa offline com ela) ou `endereco` (o
+ * escritório: /api/conversas/fotos/<id>/miniatura, com cache longo; a rota confere a permissão).
+ */
+export type ModoMiniatura = "embutida" | "endereco";
+export const enderecoMiniatura = (fotoId: string) => `/api/conversas/fotos/${encodeURIComponent(fotoId)}/miniatura`;
+const miniaturaDe = (f: { id?: string; miniatura: string }, modo: ModoMiniatura) => (modo === "endereco" && f.id ? enderecoMiniatura(f.id) : f.miniatura);
+
 /** Como a mensagem sai para a tela. `nomes` traduz quem leu e o destinatário (id → nome). */
-export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, string> = new Map()): ComentarioTela => ({
+export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, string> = new Map(), miniatura: ModoMiniatura = "embutida"): ComentarioTela => ({
   id: c.id, clientId: c.clientId, texto: c.texto, autor: c.autorNome, origem: c.origem as OrigemComentario, criadoEm: c.criadoEm.toISOString(), meu: c.usuarioId === usuarioId,
   atividade: c.atividade?.titulo ?? null,
   foto: c.foto ? {
-    id: c.foto.id, miniatura: c.foto.miniatura, equipamento: equipTela(c.foto.equipamento), origemEquipamento: (c.foto.equipamentoOrigem ?? null) as OrigemEquipamentoFoto | null,
+    id: c.foto.id, miniatura: miniaturaDe(c.foto, miniatura), equipamento: equipTela(c.foto.equipamento), origemEquipamento: (c.foto.equipamentoOrigem ?? null) as OrigemEquipamentoFoto | null,
     sugerido: equipTela(c.foto.equipamentoSugerido), noRelatorio: !!c.foto.noRelatorio,
   } : null,
   lida: c.lidaEm ? { por: (c.lidaPorId && nomes.get(c.lidaPorId)) || "Alguém", em: c.lidaEm.toISOString() } : null,
@@ -65,7 +74,7 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
   para: c.paraUsuarioId ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
   respostaA: c.respostaA ? {
     id: c.respostaA.id, clientId: c.respostaA.clientId, autor: c.respostaA.autorNome, meu: c.respostaA.usuarioId === usuarioId,
-    texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto?.miniatura ?? null,
+    texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto ? miniaturaDe(c.respostaA.foto, miniatura) : null,
   } : null,
 });
 
@@ -128,14 +137,15 @@ async function nomeDe(empresaId: string, usuarioId: string) {
 }
 
 /** A foto e a miniatura (já reduzidas no aparelho), conferidas pelo conteúdo como os anexos da OS. */
-function validarFoto(d: DadosComentario): { ok: true; foto: { tipo: string; tamanho: number; conteudo: string; miniatura: string } | null } | { ok: false; erro: string } {
+type FotoValidada = { tipo: string; tamanho: number; conteudo: string; miniatura: string; tipoMiniatura: string };
+function validarFoto(d: DadosComentario): { ok: true; foto: FotoValidada | null } | { ok: false; erro: string } {
   if (!d.foto || !d.miniatura) return { ok: true, foto: null };
   const opts = { tipos: TIPOS_IMAGEM, mensagemTipo: "Envie uma foto (JPG, PNG ou WEBP)." };
   const f = validarDataUrl(d.foto, "foto.jpg", { ...opts, tamanhoMax: FOTO_TAMANHO_MAX });
   if (!f.ok) return f;
   const m = validarDataUrl(d.miniatura, "miniatura.jpg", { ...opts, tamanhoMax: MINIATURA_TAMANHO_MAX });
   if (!m.ok) return m;
-  return { ok: true, foto: { tipo: f.arquivo.tipo, tamanho: f.arquivo.tamanho, conteudo: f.arquivo.conteudo, miniatura: m.arquivo.conteudo } };
+  return { ok: true, foto: { tipo: f.arquivo.tipo, tamanho: f.arquivo.tamanho, conteudo: f.arquivo.conteudo, miniatura: m.arquivo.conteudo, tipoMiniatura: m.arquivo.tipo } };
 }
 
 /** Os ids dos equipamentos DA OS: os das atividades dela e o principal (o mesmo critério da galeria da OS). */
@@ -178,6 +188,15 @@ async function vinculoNaGravacao(a: { empresaId: string; osId: string | null; or
   return vinculoDaFoto({ origem: a.origem, temOs: true, equipamentosDaOs: ids, emAndamento, qr, escolha: d.equipamentoId });
 }
 
+/** Envia e confere a foto inteira e a miniatura (cada uma pode cair no banco sozinha; nenhuma falha impede a gravação) */
+async function guardarFoto(empresaId: string, f: FotoValidada) {
+  const [fotoG, miniG] = await Promise.all([
+    guardar(empresaId, "chat", decodificarDataUrl(f.conteudo) ?? new Uint8Array(), f.tipo),
+    guardar(empresaId, "chat-miniatura", decodificarDataUrl(f.miniatura) ?? new Uint8Array(), f.tipoMiniatura, { cacheSegundos: CACHE_MINIATURA_SEGUNDOS }),
+  ]);
+  return { foto: fotoG, miniatura: miniG };
+}
+
 /**
  * Grava a mensagem (com a foto, se houver) — o mesmo caminho para o app e o escritório. A mesma gravação reenviada (o
  * clientId) devolve a primeira; o clientId usado em outra OS ou por outra pessoa é recusado.
@@ -212,18 +231,25 @@ async function gravar(a: {
     respostaAId = r.id;
   }
   const vinculo = foto.foto ? await vinculoNaGravacao(a) : SEM_VINCULO;
+  // ARQUIVOS FORA DO BANCO: só aqui (a mesma gravação reenviada já voltou acima, sem enviar de novo). A foto inteira vai
+  // ao armazenamento (sem ele ou com falha: no banco, marcada para migrar); a miniatura TAMBÉM fica no banco sempre — o
+  // app guarda a conversa offline com ela embutida —, e a cópia de fora dá ao escritório o endereço com cache longo.
+  const guardadas = foto.foto ? await guardarFoto(empresaId, foto.foto) : null;
   try {
+    const autorNome = await nomeDe(empresaId, usuarioId);
     // A hora é a do servidor: é ela que ordena a conversa entre o app e o escritório
-    const c = await prisma.osComentario.create({
+    const c = await criarComArquivo([guardadas?.foto.ok ? guardadas.foto : null, guardadas?.miniatura.ok ? guardadas.miniatura : null], () => prisma.osComentario.create({
       data: {
-        empresaId, ordemServicoId: osId, atividadeId: a.atividadeId, usuarioId, autorNome: await nomeDe(empresaId, usuarioId), origem: a.origem,
+        empresaId, ordemServicoId: osId, atividadeId: a.atividadeId, usuarioId, autorNome, origem: a.origem,
         texto: d.texto.trim(), clientId: d.clientId, paraUsuarioId, respostaAId,
-        ...(foto.foto && { foto: { create: {
-          empresaId, ...foto.foto, equipamentoId: vinculo.equipamentoId, equipamentoOrigem: vinculo.origem, equipamentoSugeridoId: vinculo.sugeridoId,
+        ...(foto.foto && guardadas && { foto: { create: {
+          empresaId, tipo: foto.foto.tipo, tamanho: foto.foto.tamanho, miniatura: foto.foto.miniatura,
+          ...camposDoArquivo(guardadas.foto, foto.foto.conteudo), chaveMiniatura: guardadas.miniatura.ok ? guardadas.miniatura.chave : null,
+          equipamentoId: vinculo.equipamentoId, equipamentoOrigem: vinculo.origem, equipamentoSugeridoId: vinculo.sugeridoId,
         } } }),
       },
       select: SELECT_MENSAGEM,
-    });
+    }));
     // Push: com OS e sem destinatário, os técnicos da OS e o escritório ligado a ela; para uma pessoa, só ela; do técnico
     // sem OS, o escritório que conversa com ele (menos o autor) — depois da resposta
     agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : "") }));
@@ -360,7 +386,7 @@ export const LIMITE_ATE_CITADA = 2_000;
  * vê não pode ver sai sem o conteúdo (`visivel`).
  */
 export async function mensagensDaConversa(empresaId: string, onde: Prisma.OsComentarioWhereInput, usuarioId: string,
-  op: { limite: number; ate?: string | null; visivel: Prisma.OsComentarioWhereInput }): Promise<ComentarioTela[]> {
+  op: { limite: number; ate?: string | null; visivel: Prisma.OsComentarioWhereInput; miniatura?: ModoMiniatura }): Promise<ComentarioTela[]> {
   const where: Prisma.OsComentarioWhereInput = { AND: [{ empresaId }, onde] };
   let take = op.limite;
   if (op.ate) {
@@ -371,16 +397,17 @@ export async function mensagensDaConversa(empresaId: string, onde: Prisma.OsCome
   const linhas = await prisma.osComentario.findMany({ where, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], take, select: SELECT_MENSAGEM });
   linhas.reverse();
   const nomes = await nomesDeQuemLeu(empresaId, linhas);
-  return protegerCitacoes(empresaId, linhas.map((c) => apresentar(c, usuarioId, nomes)), op.visivel);
+  return protegerCitacoes(empresaId, linhas.map((c) => apresentar(c, usuarioId, nomes, op.miniatura)), op.visivel);
 }
 
 /**
  * As mensagens da OS (o retrato do app, o card da OS e o chat), mais antiga primeiro. A citação aparece igual; a de
  * outra conversa só se quem vê pode vê-la (`visivel`; sem ele, só as da mesma OS).
  */
-export async function comentariosDaOs(empresaId: string, osId: string, usuarioId: string, op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput } = {}): Promise<ComentarioTela[]> {
+export async function comentariosDaOs(empresaId: string, osId: string, usuarioId: string,
+  op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput; miniatura?: ModoMiniatura } = {}): Promise<ComentarioTela[]> {
   return ordenarComentarios(await mensagensDaConversa(empresaId, { ordemServicoId: osId }, usuarioId,
-    { limite: LIMITE_MENSAGENS_OS, ate: op.ate, visivel: op.visivel ?? { ordemServicoId: osId } }));
+    { limite: LIMITE_MENSAGENS_OS, ate: op.ate, visivel: op.visivel ?? { ordemServicoId: osId }, miniatura: op.miniatura }));
 }
 
 /**
@@ -433,15 +460,30 @@ export async function comentariosParaEscritorio(empresaId: string, osId: string,
   const desde = leitura?.lidoEm?.toISOString() ?? null;
   await marcarRespondidas(empresaId, { ordemServicoId: osId });
   await marcarConversaLida(empresaId, osId, usuarioId, agora);
-  // TODAS as mensagens da OS, de todas as atividades (a do app vem com a atividade de onde foi escrita), já com o ✓✓
-  const todos = await comentariosDaOs(empresaId, osId, usuarioId, op);
+  // TODAS as mensagens da OS, de todas as atividades (a do app vem com a atividade de onde foi escrita), já com o ✓✓.
+  // A miniatura vai como endereço (cache longo): o escritório não guarda a conversa offline
+  const todos = await comentariosDaOs(empresaId, osId, usuarioId, { ...op, miniatura: "endereco" });
   return todos.map((c) => ({ ...c, novo: !c.meu && (!desde || c.criadoEm > desde) }));
 }
 
-/** A foto inteira de uma mensagem (para ampliar), só de OS da empresa. Quem pode ver a conversa é conferido na rota. */
-export async function fotoDaMensagem(empresaId: string, fotoId: string): Promise<{ comentarioId: string; conteudo: string } | null> {
-  const f = await prisma.osComentarioFoto.findFirst({ where: { id: fotoId, empresaId }, select: { conteudo: true, comentario: { select: { id: true } } } });
-  return f ? { comentarioId: f.comentario.id, conteudo: f.conteudo } : null;
+export type FotoDaMensagem = { comentarioId: string; conteudo: string; chaveArquivo: string | null; tipo: string; tamanho: number };
+
+/**
+ * A foto inteira de uma mensagem (para ampliar), só da empresa. Quem pode ver a conversa é conferido na rota.
+ * Com chave, a foto mora no armazenamento (`conteudo` vazio); sem chave, no banco, como sempre.
+ */
+export async function fotoDaMensagem(empresaId: string, fotoId: string): Promise<FotoDaMensagem | null> {
+  const f = await prisma.osComentarioFoto.findFirst({
+    where: { id: fotoId, empresaId },
+    select: { conteudo: true, chaveArquivo: true, tipo: true, tamanho: true, comentario: { select: { id: true } } },
+  });
+  return f ? { comentarioId: f.comentario.id, conteudo: f.conteudo, chaveArquivo: f.chaveArquivo, tipo: f.tipo, tamanho: f.tamanho } : null;
+}
+
+/** Só a miniatura da foto (a do banco e a chave da cópia de fora) — nunca lê a foto inteira. Permissão: na rota. */
+export async function miniaturaDaMensagem(empresaId: string, fotoId: string): Promise<{ comentarioId: string; miniatura: string; chaveMiniatura: string | null } | null> {
+  const f = await prisma.osComentarioFoto.findFirst({ where: { id: fotoId, empresaId }, select: { miniatura: true, chaveMiniatura: true, comentario: { select: { id: true } } } });
+  return f ? { comentarioId: f.comentario.id, miniatura: f.miniatura, chaveMiniatura: f.chaveMiniatura } : null;
 }
 
 /** Sino: OS com comentário do campo que esta pessoa ainda não leu (janela de DIAS_SINO_COMENTARIOS). */

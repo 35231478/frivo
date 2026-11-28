@@ -117,12 +117,17 @@ describe.skipIf(!URL_PG)("CHAT-1.1: a foto inteira só sai do banco ao ampliar (
     }
   });
 
-  it("a conversa com 30 fotos pesa o das miniaturas (≈ 20 KB cada), não o das fotos (≈ 400 KB cada)", async () => {
+  // ARQUIVOS FORA DO BANCO: o escritório passou a receber a miniatura como ENDEREÇO (cache longo) — a conversa dele não
+  // leva mais nem as miniaturas; o app continua com elas embutidas (a conversa offline fica no aparelho)
+  it("a conversa com 30 fotos: no app pesa o das miniaturas (≈ 20 KB cada), nunca o das fotos (≈ 400 KB cada); no escritório, só os endereços", async () => {
+    comoTecnico();
+    const app = (await chamar("tecnico/conversas")).corpo.length / 1024;
+    expect(app).toBeGreaterThan(N_FOTOS * 19); // as miniaturas estão lá
+    expect(app).toBeLessThan(N_FOTOS * 20 + 60); // e só elas: 30 fotos inteiras dariam ~12 MB
     comoAdmin();
     const r = await chamar("conversas/pessoas/[usuarioId]", { usuarioId: "uT" });
-    const kb = r.corpo.length / 1024;
-    expect(kb).toBeGreaterThan(N_FOTOS * 19); // as miniaturas estão lá
-    expect(kb).toBeLessThan(N_FOTOS * 20 + 60); // e só elas: 30 fotos inteiras dariam ~12 MB
+    expect(r.corpo.length / 1024).toBeLessThan(60); // nem as miniaturas: os endereços delas
+    expect(r.corpo).toContain("/miniatura");
   });
 
   it("ampliar: a rota da foto lê e devolve o conteúdo (o controle do teste) — uma foto por vez", async () => {
@@ -133,5 +138,15 @@ describe.skipIf(!URL_PG)("CHAT-1.1: a foto inteira só sai do banco ao ampliar (
       expect(r.status, rota).toBe(200);
       expect(consultas.filter((q) => LE_CONTEUDO.test(q)).length, rota).toBe(1);
     }
+  });
+
+  it("a miniatura do escritório (ARQUIVOS FORA DO BANCO) nunca lê a foto inteira", async () => {
+    comoAdmin();
+    consultas.length = 0;
+    const r = await chamar("conversas/fotos/[fotoId]/miniatura", { fotoId });
+    expect(r.status).toBe(200);
+    expect(consultas.length).toBeGreaterThan(0);
+    expect(consultas.filter((q) => LE_CONTEUDO.test(q))).toEqual([]);
+    expect(r.corpo.includes(MARCA)).toBe(false);
   });
 });

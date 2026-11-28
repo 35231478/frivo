@@ -44,7 +44,7 @@ export function mascararCnpj(v: string): string {
  * Em cada empresa: Editar (dados do cadastro, com o Histórico), Nova senha do 1º administrador
  * (mostrada uma vez) e Inativar/Reativar. A página e a API são só do SUPER_ADMIN.
  */
-export function EmpresasAdmin({ inicial, empresaDoDono }: { inicial: EmpresaDaLista[]; empresaDoDono?: string }) {
+export function EmpresasAdmin({ inicial, empresaDoDono, armazenamento }: { inicial: EmpresaDaLista[]; empresaDoDono?: string; armazenamento?: string | null }) {
   const [empresas, setEmpresas] = useState(inicial);
   const [mudando, setMudando] = useState<string | null>(null);
   const [aberto, setAberto] = useState(false);
@@ -132,6 +132,9 @@ export function EmpresasAdmin({ inicial, empresaDoDono }: { inicial: EmpresaDaLi
     <div className="max-w-5xl mx-auto" data-admin-empresas>
       <PageHeader title="Empresas" description="Área do administrador do Frivo: empresas cadastradas e criação de uma empresa nova" backHref="/dashboard"
         actions={<Button type="button" onClick={() => { setAberto(true); setErro(""); }} data-nova-empresa><Plus className="w-4 h-4" aria-hidden /> Nova empresa</Button>} />
+
+      {/* Diagnóstico do armazenamento de arquivos (sem token: só ligado/desligado e as contagens) */}
+      {armazenamento && <p className="mb-4 text-sm text-ink-muted" data-diagnostico-armazenamento>{armazenamento}</p>}
 
       {criada && (
         <div className="mb-4 rounded-card border border-ok/30 bg-ok-claro px-4 py-3 text-sm text-ok-texto flex gap-2" role="status" data-empresa-criada>

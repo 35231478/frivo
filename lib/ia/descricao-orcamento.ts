@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
+import { conteudoComoDataUrl } from "@/lib/arquivos/servidor";
 import { ErroIA, MODELO_IA, custoUsd, type ClienteIA, type RespostaIA, type Uso } from "@/lib/ia/assistente";
 
 /**
@@ -111,7 +112,7 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
   const [anexos, fotosExec] = await Promise.all([
     prisma.osAnexo.findMany({
       where: { ordemServicoId: osId, tipo: { startsWith: "image/" } },
-      select: { conteudo: true, nome: true, legenda: true, equipamentoId: true },
+      select: { conteudo: true, chaveArquivo: true, tipo: true, nome: true, legenda: true, equipamentoId: true },
       orderBy: { criadoEm: "desc" },
       take: MAX_FOTOS * 2,
     }),
@@ -125,7 +126,9 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
   const fotos: ContextoOs["fotos"] = [];
   for (const a of anexos) {
     if (fotos.length >= MAX_FOTOS) break;
-    const p = fotoDeDataUrl(a.conteudo);
+    // ARQUIVOS FORA DO BANCO (Fase 1): com chave, lê do armazenamento só as que vão entrar (indisponível: pula)
+    const conteudo = await conteudoComoDataUrl(a);
+    const p = conteudo ? fotoDeDataUrl(conteudo) : null;
     const onde = a.equipamentoId ? equipamentos.get(a.equipamentoId)?.rotulo ?? "equipamento" : "Geral da OS";
     if (p) fotos.push({ ...p, legenda: `${onde} — ${corta(a.legenda || a.nome, 120)}` });
   }
