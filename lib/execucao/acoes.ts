@@ -14,7 +14,8 @@ import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
-import { validarDataUrl } from "@/lib/anexos-server";
+import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
+import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { carregarExecucao } from "@/lib/execucao/dados";
 import { itemDoEquipamento, marcarAtendido, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
@@ -332,15 +333,18 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
   const v = validarDataUrl(d.dataUrl, nomeArquivoFoto(legenda, d.clientId ?? Date.now().toString(36)), { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
   if (!v.ok) return erro(400, v.erro);
   if ((await prisma.osAnexo.count({ where: { ordemServicoId: osId } })) >= MAX_ANEXOS_OS) return erro(400, `Limite de ${MAX_ANEXOS_OS} fotos e documentos por OS.`);
+  // ARQUIVOS FORA DO BANCO: envia e confere (só quando vai mesmo criar); sem armazenamento ou com falha, fica no
+  // banco, marcado para migrar. A fila do app não muda: a resposta é a mesma.
+  const g = await guardar(ctx.empresaId, "os-anexo", decodificarDataUrl(v.arquivo.conteudo) ?? new Uint8Array(), v.arquivo.tipo);
   try {
-    const foto = await prisma.osAnexo.create({
+    const foto = await criarComArquivo([g.ok ? g : null], () => prisma.osAnexo.create({
       data: {
         ordemServicoId: osId, atividadeId: ctx.atividade.id, equipamentoId: d.equipamentoId, legenda,
-        nome: v.arquivo.nome, tipo: v.arquivo.tipo, tamanho: v.arquivo.tamanho, conteudo: v.arquivo.conteudo,
+        nome: v.arquivo.nome, tipo: v.arquivo.tipo, tamanho: v.arquivo.tamanho, ...camposDoArquivo(g, v.arquivo.conteudo),
         criadoPorId: ctx.usuarioId, clientId: d.clientId ?? null,
       },
       select,
-    });
+    }));
     await prisma.osHistorico.create({
       data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda} — ${referencia} (app do técnico)` },
     });

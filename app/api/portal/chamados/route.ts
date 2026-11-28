@@ -9,6 +9,7 @@ import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/acesso/limite";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { ACAO_EMERGENCIA, MSG_GATE, gateDoChamado, rotuloDaOs } from "@/lib/os/aceite";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 
@@ -81,7 +82,9 @@ export async function POST(req: NextRequest) {
 
   // OS e chamado numerados pelo contador da empresa (sob trava, na mesma transação do INSERT):
   // nunca "total + 1", que repetia número depois de uma exclusão
-  const os = await prisma.$transaction(async (tx) => {
+  // As fotos vão ao armazenamento de arquivos (quando ligado) antes da OS; se a criação falhar, o que foi enviado é apagado
+  const anexos = await prepararAnexos(empresaId, fotos);
+  const os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
   const numero = await proximoNumeroOs(tx, empresaId);
   const chamadoNumero = await proximoNumero(tx, empresaId, "chamado");
   return tx.ordemServico.create({
@@ -101,10 +104,10 @@ export async function POST(req: NextRequest) {
       chamadoAbertoEm: new Date(),
       prioridade: MAP_URGENCIA[d.urgencia] ?? "NORMAL",
       descricao,
-      anexos: fotos.length > 0 ? { create: fotos } : undefined,
+      anexos: fotos.length > 0 ? { create: anexos.linhas } : undefined,
     },
   });
-  });
+  }));
 
   // O escritório recebe o push "Chamado novo do portal" (depois da resposta)
   agendarPush(() => notificarSolicitacaoPortal(empresaId, os.id));

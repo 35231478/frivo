@@ -2883,12 +2883,22 @@ model OsComentarioFoto {
   /// O escritório pôs esta foto no relatório da atividade (por referência: o arquivo não é copiado). O chat é interno:
   /// por padrão, fora
   noRelatorio           Boolean  @default(false) @map("no_relatorio")
+  /// ARQUIVOS FORA DO BANCO (Fase 1): a foto no armazenamento de arquivos (privado). Com chave, `conteudo` fica vazio;
+  /// sem chave, a foto continua em `conteudo` (como antes)
+  chaveArquivo          String?  @map("chave_arquivo")
+  /// A miniatura também no armazenamento (a do banco, `miniatura`, continua: o app offline a guarda no aparelho)
+  chaveMiniatura        String?  @map("chave_miniatura")
+  /// sha256 (hex) da foto gravada no armazenamento — conferido ao gravar
+  sha256                String?
+  /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois (Fase 2)
+  arquivoPendente       Boolean  @default(false) @map("arquivo_pendente")
 
   comentario          OsComentario @relation(fields: [comentarioId], references: [id], onDelete: Cascade)
   equipamento         Equipamento? @relation("FotoChatEquipamento", fields: [equipamentoId], references: [id], onDelete: SetNull)
   equipamentoSugerido Equipamento? @relation("FotoChatSugerido", fields: [equipamentoSugeridoId], references: [id], onDelete: SetNull)
 
   @@index([empresaId, equipamentoId])
+  @@index([chaveArquivo])
   @@map("os_comentarios_fotos")
 }
 
@@ -3121,6 +3131,14 @@ model OsAnexo {
   /// Id gerado no aparelho (app offline): reenviar a mesma foto não duplica
   clientId       String?  @unique @map("client_id")
   criadoEm       DateTime @default(now()) @map("criado_em")
+  /// ARQUIVOS FORA DO BANCO (Fase 1): o arquivo no armazenamento (privado). Com chave, `conteudo` fica vazio
+  chaveArquivo    String?  @map("chave_arquivo")
+  /// Reservada para a miniatura (ainda não gerada para os anexos)
+  chaveMiniatura  String?  @map("chave_miniatura")
+  /// sha256 (hex) do arquivo gravado no armazenamento — conferido ao gravar
+  sha256          String?
+  /// O armazenamento falhou (ou estava desligado) e o arquivo ficou no banco: migrar depois (Fase 2)
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   equipamento  Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
@@ -3130,6 +3148,7 @@ model OsAnexo {
   @@index([ordemServicoId])
   @@index([equipamentoId])
   @@index([atividadeId])
+  @@index([chaveArquivo])
   @@map("os_anexos")
 }
 

@@ -5,6 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { validarFoto } from "@/lib/anexos-server";
+import { conteudoComoDataUrl } from "@/lib/arquivos/servidor";
 import { ehImagem, legendaAdicional, legendaExecucao, limparLegenda } from "@/lib/os/galeria";
 
 export const MAX_ANEXOS_ORCAMENTO = 12;
@@ -68,9 +69,11 @@ export async function fotoDaOsParaCopiar(
   } else {
     const a = await prisma.osAnexo.findFirst({
       where: { id: fotoId, ordemServico: os },
-      select: { conteudo: true, tipo: true, legenda: true, ordemServico: { select: { numero: true } } },
+      select: { conteudo: true, chaveArquivo: true, tipo: true, legenda: true, ordemServico: { select: { numero: true } } },
     });
-    if (a && ehImagem(a.tipo)) bruto = { conteudo: a.conteudo, legenda: a.legenda ?? "Foto do serviço", numero: a.ordemServico.numero };
+    // ARQUIVOS FORA DO BANCO (Fase 1): com chave, a foto vem do armazenamento (a cópia da proposta segue no banco)
+    const conteudo = a && ehImagem(a.tipo) ? await conteudoComoDataUrl(a) : null;
+    if (a && conteudo) bruto = { conteudo, legenda: a.legenda ?? "Foto do serviço", numero: a.ordemServico.numero };
   }
   if (!bruto) return null;
   const v = validarFoto(bruto.conteudo);

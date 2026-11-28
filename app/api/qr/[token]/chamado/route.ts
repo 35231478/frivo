@@ -8,6 +8,7 @@ import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { TIPOS_IMAGEM, MAX_FOTOS_CHAMADO } from "@/lib/anexos";
 import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -109,7 +110,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   // OS e chamado numerados pelo contador da empresa (sob trava, na mesma transação do INSERT):
   // nunca "total + 1", que repetia número depois de uma exclusão
-  const os = await prisma.$transaction(async (tx) => {
+  // As fotos vão ao armazenamento de arquivos (quando ligado) antes da OS; se a criação falhar, o que foi enviado é apagado
+  const anexos = await prepararAnexos(empresaId, fotos);
+  const os = await criarComArquivo(anexos.guardados, () => prisma.$transaction(async (tx) => {
   const numero = await proximoNumeroOs(tx, empresaId);
   const chamadoNumero = await proximoNumero(tx, empresaId, "chamado");
   return tx.ordemServico.create({
@@ -129,10 +132,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       chamadoAbertoEm: d.tipo === "ORCAMENTO" ? null : new Date(),
       prioridade: "NORMAL",
       descricao,
-      anexos: fotos.length > 0 ? { create: fotos } : undefined,
+      anexos: fotos.length > 0 ? { create: anexos.linhas } : undefined,
     },
   });
-  });
+  }));
 
   await prisma.osHistorico.create({
     data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: d.tipo === "ORCAMENTO" ? "Orçamento solicitado via QR Code" : "Chamado aberto via QR Code", detalhes: `${os.chamadoNumero} — ${d.nome}` },

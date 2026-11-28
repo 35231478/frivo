@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { osDaEmpresa } from "@/lib/os-server";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { nomeEquipamento } from "@/lib/execucao/vinculos";
 import { ehImagem } from "@/lib/os/galeria";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -21,8 +21,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   const anexo = await prisma.osAnexo.findFirst({ where: { id: anexoId, ordemServicoId: id } });
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
 
-  // Data URL (base64); o tipo servido vem dos bytes, não do que foi gravado
-  return respostaAnexo(anexo, req.nextUrl.searchParams.get("inline") === "1");
+  // Do banco (data URL) ou do armazenamento (pela chave, só da empresa); o tipo servido vem dos bytes, não do gravado
+  return respostaDoArquivo(guard.session.user!.empresaId, anexo, req.nextUrl.searchParams.get("inline") === "1");
 }
 
 /** Exclui a foto/documento enviado à OS (exige editar a OS; registra no histórico quem excluiu). */
@@ -41,6 +41,8 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   });
   if (!anexo) return NextResponse.json({ erro: "Anexo não encontrado" }, { status: 404 });
 
+  // ARQUIVOS FORA DO BANCO (Fase 1): apaga a linha, NÃO o arquivo no armazenamento — o que já foi referenciado nunca se
+  // apaga nesta fase (dá para desfazer e conferir; a limpeza é decisão de uma fase futura)
   await prisma.osAnexo.delete({ where: { id: anexoId } });
   // Quem excluiu fica no histórico (o usuário da sessão), com o que era a foto/documento
   const foto = ehImagem(anexo.tipo);

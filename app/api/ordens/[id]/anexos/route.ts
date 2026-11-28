@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { osDaEmpresa } from "@/lib/os-server";
-import { validarArquivoUpload } from "@/lib/anexos-server";
+import { decodificarDataUrl, validarArquivoUpload } from "@/lib/anexos-server";
+import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { documentoDeAnexo, equipamentosDaOs, fotoDeAnexo, SELECT_ANEXO_GALERIA } from "@/lib/os/galeria-server";
 import { ehImagem, limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, MSG_REFERENCIA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
@@ -51,10 +52,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: MSG_LEGENDA }, { status: 400 });
   }
 
-  const anexo = await prisma.osAnexo.create({
-    data: { ordemServicoId: id, nome, tipo, tamanho, conteudo, equipamentoId, legenda, criadoPorId: session.user!.id },
+  // ARQUIVOS FORA DO BANCO: envia e confere; sem armazenamento (ou se falhar) fica no banco, marcado para migrar
+  const g = await guardar(empresaId, "os-anexo", decodificarDataUrl(conteudo) ?? new Uint8Array(), tipo);
+  const anexo = await criarComArquivo([g.ok ? g : null], () => prisma.osAnexo.create({
+    data: { ordemServicoId: id, nome, tipo, tamanho, equipamentoId, legenda, criadoPorId: session.user!.id, ...camposDoArquivo(g, conteudo) },
     select: SELECT_ANEXO_GALERIA,
-  });
+  }));
 
   await prisma.osHistorico.create({
     data: {

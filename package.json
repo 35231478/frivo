@@ -36,6 +36,7 @@
     "@radix-ui/react-toast": "^1.2.3",
     "@types/leaflet": "^1.9.21",
     "@types/web-push": "^3.6.4",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",

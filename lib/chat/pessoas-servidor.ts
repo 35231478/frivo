@@ -170,7 +170,8 @@ export async function conversaComPessoa(u: QuemEscritorio, usuarioIdTecnico: str
   const onde = citavelNaConversa(u, p);
   await lerConversa(u.empresaId, u.id, p.usuarioId, onde, agora);
   const [mensagens, osDoDia] = await Promise.all([
-    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u) }),
+    // A miniatura como endereço com cache longo: o escritório não guarda a conversa offline (o app guarda: embutida)
+    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u), miniatura: "endereco" }),
     osDoDiaDoTecnico(u.empresaId, p.tecnicoId, agora),
   ]);
   // O seletor mostra só as OS que esta pessoa do escritório pode ver ("Ver só os próprios")

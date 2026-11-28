@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fotoDaMensagem } from "@/lib/execucao/comentarios";
-import { respostaAnexo } from "@/lib/anexos-server";
+import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { MSG_SEM_CONVERSA } from "@/lib/chat/regras";
 import { guardaEscritorio } from "@/lib/chat/rotas-server";
 import { escritorioVeMensagem } from "@/lib/chat/pessoas-servidor";
@@ -14,5 +14,6 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { fotoId } = await params;
   const f = await fotoDaMensagem(g.quem.empresaId, fotoId);
   if (!f || !(await escritorioVeMensagem(g.quem, f.comentarioId))) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
-  return respostaAnexo({ nome: "foto.jpg", conteudo: f.conteudo }, true);
+  // Com chave, do armazenamento (a permissão já foi conferida acima); sem chave, do banco, como sempre
+  return respostaDoArquivo(g.quem.empresaId, { nome: "foto.jpg", conteudo: f.conteudo, chaveArquivo: f.chaveArquivo, tipo: f.tipo, tamanho: f.tamanho }, true);
 }
