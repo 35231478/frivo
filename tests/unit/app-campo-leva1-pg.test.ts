@@ -260,7 +260,8 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       expect(await linha("cap1")).toMatchObject({ descricao: "Capacitor 35 µF", unidade: "un", veiculoId: "vFiorino", equipamentoId: "eqA", criadoPorId: "uT", osMaterialId: null });
       const ret = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aA" })).json;
       expect(ret.execucao.materiais).toEqual([{ id: expect.any(String), clientId: "cap1", produtoId: "pCap", descricao: "Capacitor 35 µF", unidade: "un", quantidade: 2, equipamentoId: "eqA", meu: true, criadoPor: "João" }]);
-      expect(JSON.stringify(ret.execucao.materiais)).not.toMatch(/valor|custo|45/);
+      // Nem valor nem custo (45) no retrato; o id é aleatório e pode conter "45" por acaso, então fica de fora da busca
+      expect(JSON.stringify(ret.execucao.materiais.map(({ id: _id, ...m }: { id: string }) => m))).not.toMatch(/valor|custo|45/);
     });
     it("IDEMPOTENTE: reenviar a operação, ou a mesma linha (clientId) com outra operação igual, não duplica nem baixa de novo", async () => {
       comoTecnico();
