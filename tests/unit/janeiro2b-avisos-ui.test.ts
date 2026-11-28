@@ -162,7 +162,11 @@ describe("o motor conta a fila ao servidor (D11) e manda os ids de hoje (D9)", (
     const motor = new MotorSync(b, { fetch: fetchFalso as unknown as typeof fetch, online: () => online, agora: () => Date.now() });
     await motor.registrar([{ tipo: "iniciar", atividadeId: "a1" } as any, { tipo: "iniciar", atividadeId: "a2" } as any]);
     online = true;
-    await motor.baixarLista("meuDia", "/api/tecnico/meu-dia", { "x-frivo-antes": "a1,a2" });
+    // os ids de hoje calculados da lista que já está no aparelho (a mesma leitura do começo do baixarLista)
+    const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    await b.gravar("meuDia", { dados: { dia: hoje, atividades: [{ atividadeId: "a1", status: "AGENDADA" }, { atividadeId: "a2", status: "EM_ANDAMENTO" }, { atividadeId: "a3", status: "CONCLUIDA" }] }, baixadoEm: 1 });
+    const { idsParaConferir } = await import("@/lib/tecnico/saiu-do-dia");
+    await motor.baixarLista<any>("meuDia", "/api/tecnico/meu-dia", (g) => { const ids = idsParaConferir(g, hoje); return ids.length ? { "x-frivo-antes": ids.join(",") } : undefined; });
     await motor.sincronizar(true);
     await motor.baixarLista("meuDia", "/api/tecnico/meu-dia");
     await motor.baixarLista("agenda", "/api/tecnico/agenda?dias=14");

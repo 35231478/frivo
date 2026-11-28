@@ -334,9 +334,12 @@ export function MeuDia() {
     // Abrir o Meu dia é um dos momentos em que o app envia a localização (só com o rastreamento ligado)
     capturarPosicao("ABRIU_APP");
     setAtualizando(true);
-    // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê)
-    const antes = idsParaConferir((await motor.banco.ler<{ dados: RespostaMeuDia }>("meuDia").catch(() => null))?.dados, chaveDiaBR(new Date()));
-    const x = await motor.baixarLista<RespostaMeuDia>("meuDia", "/api/tecnico/meu-dia", antes.length ? { [CABECALHO_ANTES]: antes.join(",") } : undefined);
+    // D9: os ids que o aparelho tinha hoje vão junto (o servidor diz quais saíram do dia e por quê) — calculados da lista
+    // que o motor já lê do aparelho, sem esperar outra leitura antes de pedir
+    const x = await motor.baixarLista<RespostaMeuDia>("meuDia", "/api/tecnico/meu-dia", (guardada) => {
+      const antes = idsParaConferir(guardada, chaveDiaBR(new Date()));
+      return antes.length ? { [CABECALHO_ANTES]: antes.join(",") } : undefined;
+    });
     setR(x);
     setAtualizando(false);
     // Deixa cada OS do dia pronta para abrir sem sinal
