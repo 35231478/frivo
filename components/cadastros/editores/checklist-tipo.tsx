@@ -352,7 +352,7 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onS
   }
   async function alternarAtivo() {
     if (!modelo?.id) return;
-    if (modelo.ativo && !(await confirmar({ titulo: "Inativar modelo", mensagem: `"${modelo.nome}" deixa de valer para as próximas OS (elas voltam ao Geral). As OS que já começaram com ele seguem com ele.`, confirmarTexto: "Inativar", perigo: true }))) return;
+    if (modelo.ativo && !(await confirmar({ titulo: "Inativar modelo", mensagem: `"${modelo.nome}" sai das próximas OS (elas voltam ao Geral); as que já começaram seguem com ele.`, confirmarTexto: "Inativar", perigo: true }))) return;
     if (await enviar(`${base}/${modelo.id}`, "PATCH", { ativo: !modelo.ativo })) onSalvo(undefined, modelo.ativo ? "Modelo inativado." : "Modelo reativado.");
   }
 
