@@ -104,6 +104,8 @@ export interface MensagemPush {
   tag: string;
   /** Rótulo da ação (botão da notificação, onde o sistema mostra) */
   acao?: string;
+  /** CHAT-1.3: o ícone (caminho interno: a imagem da conversa com o escritório); ausente = o do Frivo */
+  icone?: string;
 }
 
 /**
@@ -192,12 +194,20 @@ export function msgAceite(a: AceiteResumo, url: string): MensagemPush {
  * conversa SUBSTITUI o aviso anterior (tag) e toca de novo (renotify, no service worker) — cinco mensagens seguidas do
  * mesmo técnico são um aviso só, atualizado, em vez de cinco empilhados.
  */
-export function msgComentario(a: { osNumero: string | null; cliente?: string | null; autor?: string | null; texto?: string | null }, url: string, conversa: string): MensagemPush {
+export function msgComentario(
+  a: { osNumero: string | null; cliente?: string | null; autor?: string | null; texto?: string | null }, url: string, conversa: string,
+  /** CHAT-1.3: a mensagem do ESCRITÓRIO para o técnico: o nome da conversa (se personalizado) no título e a imagem no ícone */
+  identidade?: { nome: string; personalizado: boolean; imagem: string | null } | null,
+): MensagemPush {
+  const rotulo = identidade?.personalizado ? identidade.nome : "Mensagem nova";
   const titulo = a.osNumero
-    ? ["Mensagem nova", a.osNumero, curto(a.cliente, CLIENTE_CURTO)].filter(Boolean).join(" · ")
-    : `Mensagem nova${a.autor ? ` · ${a.autor}` : ""}`;
+    ? [rotulo, a.osNumero, curto(a.cliente, CLIENTE_CURTO)].filter(Boolean).join(" · ")
+    : identidade?.personalizado ? identidade.nome : `Mensagem nova${a.autor ? ` · ${a.autor}` : ""}`;
   const texto = curto(a.texto, 110) || "Foto";
-  return { titulo, corpo: a.autor ? `${a.autor}: ${texto}` : texto, url, tag: `conversa-${conversa}`, acao: "Abrir conversa" };
+  return {
+    titulo, corpo: a.autor ? `${a.autor}: ${texto}` : texto, url, tag: `conversa-${conversa}`, acao: "Abrir conversa",
+    ...(identidade?.imagem && { icone: identidade.imagem }),
+  };
 }
 /** Quanto do nome do cliente cabe no título do aviso do chat */
 export const CLIENTE_CURTO = 24;

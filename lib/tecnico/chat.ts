@@ -15,9 +15,12 @@ import { refParaCitacao, type ComentarioTela } from "@/lib/tecnico/comentarios";
 import { acharCitada } from "@/lib/chat/regras";
 import type { EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { IdentidadeConversa } from "@/lib/chat/identidade";
 
 /** GET /api/tecnico/conversas */
 export interface RespostaConversa {
+  /** CHAT-1.3: o nome e a imagem da conversa (ausente na guardada de antes) */
+  conversa?: IdentidadeConversa;
   mensagens: ComentarioTela[]; osDoDia: OsDoDia[]; osPadrao: string | null;
   /** A atividade do técnico nas OS da conversa que não são do dia (responder herda a OS da citada) */
   atividadesDasOs?: OsDoDia[];
