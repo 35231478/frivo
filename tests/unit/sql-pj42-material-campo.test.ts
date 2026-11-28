@@ -60,7 +60,7 @@ const ANTES: Record<string, string> = {};
 
 describe.skipIf(!URL)("SQL de produção: material de campo nas OS de contrato (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     push(schemaDeAntes(), SCHEMA);
     expect(colunas(SCHEMA, "contratos")).not.toMatch(/materiais_campo/);
     expect(tipo(SCHEMA)).toBe("");
@@ -73,7 +73,7 @@ describe.skipIf(!URL)("SQL de produção: material de campo nas OS de contrato (
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     push("prisma/schema.prisma", PRISMA);
   }, 240_000);
-  afterAll(() => { if (!process.env.MANTER_SCHEMA) execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { if (!process.env.MANTER_SCHEMA) execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("o tipo e as duas tabelas ficam IDÊNTICOS aos do Prisma (colunas, tipos, padrões, índices e chaves)", () => {
     expect(tipo(SCHEMA)).toBe("JUNTO_FATURA,A_PARTE,INCLUSO");

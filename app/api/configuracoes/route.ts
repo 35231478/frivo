@@ -5,9 +5,11 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { linhasNaoIncluso, normasValidas } from "@/lib/orcamentos/proposta";
 import { COBRANCAS_MATERIAIS } from "@/lib/orcamentos/materiais";
 import { MSG_REGUA, lerRegua } from "@/lib/pedido-cliente/lembretes";
+import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
@@ -44,6 +46,10 @@ const configuracaoSchema = z.object({
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),
   appLancarDespesas: z.boolean().optional(),
+  // Notificações do colaborador definidas pela gestão: só os avisos do app e só os 3 estados (o resto é recusado)
+  // (nula = o padrão do código: a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
+  appPushRegras: z.record(z.enum(TIPOS_DO_APP), z.enum(["OBRIGATORIO", "OPCIONAL", "DESLIGADO"])).nullable().optional()
+    .transform((v) => (v === null ? Prisma.DbNull : v)),
   appRastrearLocalizacao: z.boolean().optional(),
   notifEmailAbrirOs: z.boolean().optional(),
   notifEmailConcluirOs: z.boolean().optional(),

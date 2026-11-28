@@ -76,6 +76,8 @@ describe("os avisos do número", () => {
       pedidosConferir: "pedidosConferir",
       // PJ4.2 (item 17): o material de campo a conferir entra no número
       materiaisConferir: "materiaisConferir",
+      // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
+      semNotificacoes: null,
     });
   });
 });

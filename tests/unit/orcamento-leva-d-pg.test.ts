@@ -118,7 +118,7 @@ describe.skipIf(!URL_PG)("Orçamento, leva D — impressão do orçamento (Postg
   }, 180_000);
   afterAll(async () => {
     await prisma?.$disconnect();
-    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${SQL_SCHEMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${SQL_SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("SQL pendente: aditivo e idempotente (3×), não mexe no que existe, e as colunas são as que o Prisma espera", () => {

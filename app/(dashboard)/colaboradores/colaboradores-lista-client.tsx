@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BellOff,
   CheckCircle2, ChevronRight, Crown, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
   SlidersHorizontal, UserX, Users, Wrench, X, Ban,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { AlternarVisao, CampoBusca, sugerirPorUrl, ChipResumo, MultiSelect, Paginacao, SelectFiltro, type Opcao } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
+import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
@@ -28,6 +30,8 @@ export type ColaboradorLinha = {
   telefone: string; email: string | null; ativo: boolean; status: string; especialidades: string[];
   foto: string | null; equipes: { id: string; nome: string; cor: string }[]; lider: boolean; semEquipe: boolean;
   atividades: number; documento: { nome: string; data: string; vencido: boolean } | null;
+  /** Aviso obrigatório pela empresa e o celular não recebe: há quantos dias (null = recebe, ou nada é obrigatório) */
+  semNotificacaoDias?: number | null;
 };
 
 interface Props {
@@ -35,7 +39,7 @@ interface Props {
   total: number;
   filtros: FiltrosColaboradores;
   opcoes: { funcoes: Opcao[]; cargos: Opcao[]; equipes: Opcao[] };
-  resumo: { ativos: number; inativos: number; tecnicos: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number };
+  resumo: { ativos: number; inativos: number; tecnicos: number; semEquipe: number; ausentes: number; docVencido: number; docVencendo: number; semNotificacoes?: number };
 }
 
 const STATUS: Record<string, { txt: string; cls: string; dot: string }> = {
@@ -122,6 +126,10 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           icone={FileX} cor="text-atrasado" rotulo="Documento vencido" valor={resumo.docVencido} />
         <ChipResumo id="doc_vencendo" ativo={f.aviso === "doc_vencendo"} onClick={() => alternarAviso("doc_vencendo")}
           icone={FileWarning} cor="text-atencao-texto" rotulo="Documento vencendo" valor={resumo.docVencendo} />
+        {(!!resumo.semNotificacoes || f.aviso === "sem_notificacoes") && (
+          <ChipResumo id="sem_notificacoes" ativo={f.aviso === "sem_notificacoes"} onClick={() => alternarAviso("sem_notificacoes")}
+            icone={BellOff} cor="text-atencao-texto" rotulo="Sem notificações no celular" valor={resumo.semNotificacoes ?? 0} />
+        )}
       </div>
 
       {/* ── Busca + filtros ── */}
@@ -224,6 +232,19 @@ function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
     </span>
   );
 }
+/** Aviso obrigatório pela empresa e o celular do colaborador não recebe (nunca ativou, negou, a inscrição caiu) */
+/** `compacto`: na coluna estreita da tabela (132 px), a forma curta e com quebra de linha — nunca invade o Status */
+function SemNotificacaoSelo({ c, compacto }: { c: ColaboradorLinha; compacto?: boolean }) {
+  if (c.semNotificacaoDias == null) return null;
+  const texto = textoSemNotificacoes(c.semNotificacaoDias);
+  return (
+    <span data-aviso="sem-notificacao" title={`${texto}: notificação exigida pela empresa e o celular não recebe`}
+      className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 text-atencao-texto bg-atencao-claro",
+        compacto ? "rounded-md max-w-full leading-tight" : "rounded-full whitespace-nowrap")}>
+      <BellOff className="w-3 h-3 shrink-0" aria-hidden /> {compacto ? texto.replace(" no celular", "") : texto}
+    </span>
+  );
+}
 function DocSelo({ c }: { c: ColaboradorLinha }) {
   if (!c.documento) return null;
   const v = c.documento.vencido;
@@ -281,7 +302,9 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar }: {
             equipe: <Equipes c={c} max={1} />,
             contato: <span className={PLANILHA.apagado}>{contato}</span>,
             atividades: <span className="tabular-nums">{c.atividades}</span>,
-            avisos: c.documento ? <DocSelo c={c} /> : <span className="text-xs text-ink-subtle">—</span>,
+            avisos: c.documento || c.semNotificacaoDias != null
+              ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
+              : <span className="text-xs text-ink-subtle">—</span>,
             status: <StatusColaboradorSelo status={c.status} />,
             acoes: (
               <span className="inline-flex items-center justify-end gap-0.5" data-acoes-colaborador={c.id}>
@@ -314,7 +337,7 @@ function LinhaMobile({ c, podeGerenciar }: { c: ColaboradorLinha; podeGerenciar:
         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
           {c.status !== "ATIVO" && <StatusColaboradorSelo status={c.status} />}
           <Equipes c={c} max={1} />
-          <DocSelo c={c} />
+          <DocSelo c={c} /><SemNotificacaoSelo c={c} />
         </div>
       </div>
     </Caixa>
@@ -347,7 +370,7 @@ function Cards({ massa, itens, podeGerenciar }: { massa: boolean; itens: Colabor
               {c.cargo && <p className="text-xs text-ink-subtle truncate">{c.funcaoLabel}</p>}
             </div>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap"><Equipes c={c} /><DocSelo c={c} /></div>
+          <div className="flex items-center gap-1.5 flex-wrap"><Equipes c={c} /><DocSelo c={c} /><SemNotificacaoSelo c={c} /></div>
           <p className="mt-auto text-xs text-ink-muted truncate flex items-center gap-1.5 pt-2 pr-8 border-t border-surface-border/70">
             <Phone className="w-3.5 h-3.5 shrink-0" /> {formatarTelefone(c.telefone)}
             <span className="ml-auto inline-flex items-center gap-1 text-ink-subtle"><Users className="w-3.5 h-3.5" />{c.atividades} ativ.</span>

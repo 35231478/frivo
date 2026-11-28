@@ -90,6 +90,8 @@ describe("catálogo do painel", () => {
       pedidosConferir: "pedidosCliente",
       // PJ4.2 (item 17): o material de campo a conferir tem o seu grupo
       materiaisConferir: "materiaisConferir",
+      // Notificações definidas pela gestão: colaborador sem notificações no celular (quem vê Equipes)
+      semNotificacoes: "semNotificacoes",
     });
   });
 });

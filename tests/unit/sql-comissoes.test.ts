@@ -64,7 +64,7 @@ function inserir(tabela: string, valores: Record<string, string | null>) {
 
 describe.skipIf(!URL)("SQL de produção: COM-1 — comissões do vendedor (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${ESPERADO} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${ESPERADO} CASCADE;`], { stdio: "pipe" });
     execFileSync(PRISMA_BIN, ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: urlDoSchema() }, stdio: "pipe" });
     sql(REBOBINAR);
     // Produção em uso: duas empresas, orçamentos com e sem autor, uma configuração gravada
@@ -78,7 +78,7 @@ describe.skipIf(!URL)("SQL de produção: COM-1 — comissões do vendedor (Post
   }, 180_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${ESPERADO} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ESPERADO} CASCADE;`], { stdio: "pipe" });
   });
 
   it("só acrescenta: nenhum DROP, nenhum DELETE, nenhum TRUNCATE; o único UPDATE é o backfill de vendedor_id", () => {
