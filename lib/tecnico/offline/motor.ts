@@ -14,6 +14,7 @@
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
+import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao";
@@ -133,7 +134,29 @@ export class MotorSync {
    * `fetch` com PRAZO: aborta a requisição e, mesmo que a rede não responda ao abort, desiste dela.
    * Sem isto, um envio pendurado deixava o app em "Sincronizando…" indefinidamente, sem tentar de novo.
    */
-  private async pedir(url: string, init: RequestInit, prazoMs: number): Promise<Response> {
+  /** D11 — o id deste aparelho (criado na 1ª vez, guardado no banco do aparelho) */
+  private idAparelho: Promise<string | null> | null = null;
+  private aparelho(): Promise<string | null> {
+    this.idAparelho ??= (async () => {
+      const ja = await this.banco.ler<string>("aparelhoId").catch(() => null);
+      if (ja) return ja;
+      const novo = novoId();
+      await this.banco.gravar("aparelhoId", novo).catch(() => {});
+      return novo;
+    })().catch(() => null);
+    return this.idAparelho;
+  }
+  /** D11 — no Meu dia e no envio, o aparelho conta ao servidor quantas gravações ainda tem na fila */
+  private async comNoticia(url: string, init: RequestInit): Promise<RequestInit> {
+    if (!url.startsWith("/api/tecnico/meu-dia") && url !== "/api/tecnico/sync") return init;
+    const id = await this.aparelho();
+    if (!id) return init;
+    const pendentes = (await this.banco.fila().catch(() => [])).filter((o) => o.estado !== "enviada").length;
+    return { ...init, headers: { ...(init.headers as Record<string, string> | undefined), [CABECALHO_APARELHO]: id, [CABECALHO_FILA]: String(pendentes) } };
+  }
+
+  private async pedir(url: string, init0: RequestInit, prazoMs: number): Promise<Response> {
+    const init = await this.comNoticia(url, init0);
     const controle = typeof AbortController !== "undefined" ? new AbortController() : null;
     let relogio: ReturnType<typeof setTimeout> | null = null;
     const prazo = new Promise<never>((_, falha) => { relogio = setTimeout(() => { controle?.abort(); falha(new PrazoEsgotado()); }, prazoMs); });
@@ -229,17 +252,26 @@ export class MotorSync {
   }
 
   /** Baixa uma lista (Meu dia / Agenda / Chat), guarda no aparelho e devolve; sem sinal, devolve a guardada. */
-  async baixarLista<T>(chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas", url: string): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
-    const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave);
+  /**
+   * `cabecalhos`: fixos, ou calculados a partir da lista que já está guardada (D9: os ids que o aparelho tinha hoje) —
+   * a mesma leitura do começo, sem uma ida a mais ao banco do aparelho antes de pedir.
+   */
+  async baixarLista<T>(
+    chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas", url: string,
+    cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
+  ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
+    // O banco do aparelho fechado (sessão encerrada, a tela saindo): sem a cópia guardada — nunca uma rejeição solta
+    const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
     if (!this.online()) this.publicar(); // o indicador já mostra "Offline"
     else {
       try {
-        const r = await this.pedir(url, { cache: "no-store" }, this.prazoLeituraMs);
+        const extra = typeof cabecalhos === "function" ? cabecalhos(guardada?.dados ?? null) : cabecalhos;
+        const r = await this.pedir(url, { cache: "no-store", ...(extra && { headers: extra }) }, this.prazoLeituraMs);
         if (sessaoAcabou(r)) { this.sessaoExpirada = true; this.publicar(); }
         else if (r.ok) {
           const dados: T = await r.json();
           const baixadoEm = this.agora();
-          await this.banco.gravar(chave, { dados, baixadoEm });
+          await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();
           return { dados, baixadoEm, doAparelho: false };
         }
@@ -334,7 +366,7 @@ export class MotorSync {
       if (atividadeId !== SEM_OS) { await this.baixarRetrato(atividadeId); continue; }
       const pedidoEm = this.agora();
       if (semOs.has("comentario")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "comentario");
-      if (!semOs.has("despesa")) continue;
+      if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
     }

@@ -40,10 +40,10 @@ async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string
   if (res.ok) await lerAoResponderTecnico(ator.empresaId, ator.usuarioId, ator.escopo.tecnicoId);
   return res;
 }
-import { despesaSchema, SEM_OS } from "@/lib/tecnico/despesas";
-import { editarLegendaFoto } from "@/lib/os/legenda-foto-server";
+import { despesaEdicaoSchema, despesaExclusaoSchema, despesaSchema, SEM_OS } from "@/lib/tecnico/despesas";
+import { restaurarLegendaFoto, editarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
-import { lancarDespesa } from "@/lib/execucao/despesas";
+import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
 
 export const MAX_OPERACOES = 100;
 /** Quanto tempo a marca de "já aplicada" fica guardada (reenvio depois disso é raríssimo) */
@@ -77,6 +77,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("fotoOsRemover"), dados: ref }).strict(),
   // Legenda de uma foto do serviço (só enquanto a OS não estiver encerrada: lib/os/galeria › motivoSemEditarLegenda)
   z.object({ ...base, tipo: z.literal("fotoOsLegenda"), dados: ref.extend({ legenda: z.string().max(LEGENDA_MAX) }).strict() }).strict(),
+  // D4: legenda OPCIONAL da foto antes/depois do equipamento (vazia = volta à do sistema); mesma regra das do serviço
+  z.object({ ...base, tipo: z.literal("fotoLegenda"), dados: ref.extend({ legenda: z.string().max(LEGENDA_MAX) }).strict() }).strict(),
   // Material usado em campo (catálogo, sem valores): `clientId` gerado no aparelho; a mesma gravação corrige a quantidade
   z.object({ ...base, tipo: z.literal("material"), dados: materialSchema }).strict(),
   z.object({ ...base, tipo: z.literal("materialRemover"), dados: materialRemoverSchema }).strict(),
@@ -88,6 +90,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
     .refine((d) => !!d.comentario.id !== !!d.comentario.clientId, { message: "Mensagem inválida." }) }).strict(),
   // Despesa de campo com a foto do cupom: numa atividade (vai para a OS dela) ou fora de OS (atividadeId = "sem-os")
   z.object({ ...base, tipo: z.literal("despesa"), dados: despesaSchema }).strict(),
+  // D7: corrigir ou excluir a despesa que o escritório ainda não decidiu (vai na mesma fila da despesa, atrás dela)
+  z.object({ ...base, tipo: z.literal("despesaEditar"), dados: despesaEdicaoSchema }).strict(),
+  z.object({ ...base, tipo: z.literal("despesaExcluir"), dados: despesaExclusaoSchema }).strict(),
   // D1: pausar (motivo da lista da empresa), retomar e encerrar a visita como "Não concluída — precisa voltar".
   // `clientId` da pausa gerado no aparelho: reenviar não cria outra pausa; retomar/encerrar apontam para ele
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
@@ -131,10 +136,13 @@ const MSG_ADIADA = "Aguardando a gravação anterior desta OS.";
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
   // Despesa fora de OS: não há atividade a conferir (o servidor só aceita a do próprio colaborador)
   if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null);
+  // D7: a despesa já existe (com ou sem OS): a regra é só "a sua, ainda não decidida" — não depende da atividade
+  if (op.tipo === "despesaEditar") return editarDespesa(ator, op.dados);
+  if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
   // CHAT-1: mensagem SEM OS ("chego em 10 minutos"): só na conversa do técnico com o escritório
   if (op.tipo === "comentario" && op.atividadeId === SEM_OS) return comentarELer(ator, comentarSemOsDoApp(ator, op.dados));
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
-  const ctx = await carregarContexto(ator, op.atividadeId, { equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" });
+  const ctx = await carregarContexto(ator, op.atividadeId, { equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda" });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
@@ -161,6 +169,13 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "fotoOsLegenda": return editarLegendaFoto({ ...ator, podeEditarOs: lote.podeEditarOs ?? true }, ctx.atividade.ordemServico.id, {
       origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id,
     });
+    case "fotoLegenda": {
+      const p = { origem: "EXECUCAO" as const, fotoId: op.dados.id, clientId: op.dados.clientId, atividadeId: ctx.atividade.id };
+      const ator2 = { ...ator, podeEditarOs: lote.podeEditarOs ?? true };
+      return op.dados.legenda.trim()
+        ? editarLegendaFoto(ator2, ctx.atividade.ordemServico.id, { ...p, legenda: op.dados.legenda })
+        : restaurarLegendaFoto(ator2, ctx.atividade.ordemServico.id, p);
+    }
     case "material": return gravarMaterial(ctx, op.dados);
     case "materialRemover": return removerMaterial(ctx, op.dados);
     case "comentario": return comentarELer(ctx, comentarDoApp(ctx, op.dados));
