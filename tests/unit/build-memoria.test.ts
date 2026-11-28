@@ -63,6 +63,8 @@ describe("next.config: tipos e lint no next build", () => {
     const ci = ler(".github/workflows/ci.yml");
     expect(ci).toMatch(/- run: npm run typecheck/);
     expect(ci).toMatch(/needs: \[typecheck, testes, build\]/);
-    expect(JSON.parse(ler("package.json")).scripts.typecheck).toBe("tsc --noEmit");
+    // o tsc de verdade (sem pular tipos), com 6 GB de heap: do zero ele pica ~5,3 GB e o teto padrão do Node (~4 GB)
+    // estourava no CI (medido no master e no PR B do janeiro 2); o mesmo teto do build (#291)
+    expect(JSON.parse(ler("package.json")).scripts.typecheck).toBe("node --max-old-space-size=6144 node_modules/typescript/bin/tsc --noEmit");
   });
 });
