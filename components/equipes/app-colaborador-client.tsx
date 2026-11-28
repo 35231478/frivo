@@ -8,16 +8,20 @@ import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
+import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
  * Por empresa (global). Salva na mesma Configuracao da empresa (/api/configuracoes).
  */
-export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
+export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: ConfigApp; conversaInicial?: ConversaConfig }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // CHAT-1.3: o nome e a imagem da conversa (salvos junto, pelo mesmo botão)
+  const [conversa, setConversa] = useState<ConversaConfig>(conversaInicial ?? { nome: "", imagem: null, padrao: null });
+  const [conversaSalva, setConversaSalva] = useState<ConversaConfig>(conversa);
 
   const set = (k: keyof ConfigApp) => (v: boolean) => setCfg((c) => ({ ...c, [k]: v }));
 
@@ -31,6 +35,16 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
+        const rc = await fetch("/api/configuracoes/conversa", {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          // A imagem só vai quando mudou (null = voltar ao padrão)
+          body: JSON.stringify({ nome: conversa.nome, ...(conversa.imagem !== conversaSalva.imagem && { imagem: conversa.imagem }) }),
+        });
+        const j = await rc.json().catch(() => ({}));
+        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa."); return; }
+        setConversa(j); setConversaSalva(j);
+      }
       toast("Preferências do app salvas.");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -175,6 +189,9 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
           {cfg.rastrearLocalizacao ? " Com isto ligado, o app mostra ao técnico que a localização está sendo compartilhada." : ""}
         </p>
       </section>
+
+      {/* ========== Conversas (CHAT-1.3) ========== */}
+      <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro} />
 
       {/* ========== Dispositivo ========== */}
       <section className="bg-white rounded-card border border-surface-border p-6">

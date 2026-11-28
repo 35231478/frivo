@@ -10,6 +10,11 @@ export interface NotificacaoParaMostrar {
 const ICONE = "/icons/icon-192.png";
 const PADRAO: NotificacaoParaMostrar = { titulo: "Frivo", opcoes: { body: "Há uma novidade no Frivo.", tag: "frivo", icon: ICONE, badge: ICONE, data: { url: "/" } } };
 
+/** CHAT-1.3: o ícone que o push pode trocar — só a imagem da conversa (caminho interno conhecido); o resto, o do Frivo */
+export function iconeSeguro(icone: unknown): string {
+  return typeof icone === "string" && /^\/api\/publico\/conversa-imagem\/[A-Za-z0-9_-]+\?v=\d+$/.test(icone) ? icone : ICONE;
+}
+
 /** Só caminho INTERNO ("/…", nunca "//host"): o toque nunca leva para fora do Frivo. */
 export function urlSegura(url: unknown): string {
   return typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !url.includes("\\") ? url : "/";
@@ -28,7 +33,7 @@ export function lerPush(texto: string | null | undefined): NotificacaoParaMostra
     opcoes: {
       body: typeof m.corpo === "string" ? m.corpo.slice(0, 300) : "",
       tag: typeof m.tag === "string" && m.tag ? m.tag.slice(0, 120) : "frivo",
-      icon: ICONE, badge: ICONE, data: { url }, renotify: true,
+      icon: iconeSeguro(m.icone), badge: ICONE, data: { url }, renotify: true,
       ...(acao ? { actions: [{ action: "abrir", title: acao }] } : {}),
     },
   };

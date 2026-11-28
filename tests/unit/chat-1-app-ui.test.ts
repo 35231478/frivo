@@ -36,6 +36,8 @@ const HOJE = "2026-11-12";
 
 /* ───────── servidor simulado ───────── */
 let online = true;
+// CHAT-1.3: o nome e a imagem da conversa que o servidor manda (null = resposta sem eles, como antes)
+let identidade: Record<string, unknown> | null = null;
 let recusar: string | null = null;
 let recusarStatus = 422;
 // A marca do tempo real: mensagens · 1ª leitura · a leitura do próprio técnico (não reinicia entre os testes: o laço
@@ -119,7 +121,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit): Promise<Respon
   if (u.pathname === "/api/tecnico/conversas") {
     // Ler marca como lidas: a leitura do técnico avança (muda a 3ª parte da marca) e o contador zera
     naoLidas = 0; leitura += 1; acordar();
-    return json({ mensagens: u.searchParams.get("ate") ? [...antigas, ...mensagens] : mensagens, osDoDia, osPadrao, atividadesDasOs, equipamentosDasOs });
+    return json({ mensagens: u.searchParams.get("ate") ? [...antigas, ...mensagens] : mensagens, osDoDia, osPadrao, atividadesDasOs, equipamentosDasOs, ...(identidade && { conversa: identidade }) });
   }
   if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "João Silva" }, dia: HOJE, atividades: [cartao("aA", OS_A), cartao("aB", OS_B)], anteriores: [] });
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato(decodeURIComponent(url.split("/").pop()!)));
@@ -151,7 +153,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(MEIO_DIA);
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; recusar = null; recusarStatus = 422; pedidos = []; enviadas = []; esperas = new Set(); fetchFalso.mockClear();
+  online = true; identidade = null; recusar = null; recusarStatus = 422; pedidos = []; enviadas = []; esperas = new Set(); fetchFalso.mockClear();
   cenario();
   marca += 1; // o laço da aba lembra a marca do teste anterior: a 1ª pergunta deste já traz o estado novo
   vi.stubGlobal("fetch", fetchFalso);
@@ -523,6 +525,42 @@ describe("a etiqueta e a execução da OS", () => {
     await clicar($("[data-abrir-chat]"));
     expect(window.location.search).toBe("?ver=chat");
     await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
+  });
+});
+
+describe("CHAT-1.3: o nome e a imagem da conversa", () => {
+  it("padrão (sem configurar): \"Escritório\", o prédio, \"Escreva para o escritório\" e \"· escritório\" no balão — como antes", async () => {
+    await abrirVistas("/tecnico?ver=chat");
+    expect(texto($("[data-chat-titulo]"))).toBe("Escritório");
+    expect($("[data-avatar-conversa]")!.getAttribute("data-avatar-conversa")).toBe("icone");
+    expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para o escritório");
+    expect(texto(balao("Bom dia, a peça atrasou"))).toContain("Ana Souza · escritório");
+  });
+
+  it("personalizado: o nome no cabeçalho, no campo e no balão (quem respondeu continua); a imagem guardada no aparelho aparece SEM SINAL", async () => {
+    const url = "/api/publico/conversa-imagem/e1?v=2";
+    identidade = { id: null, nome: "Central Clima Total", personalizado: true, imagem: url };
+    // A imagem já baixada (reduzida) fica no banco do aparelho: sem sinal, é ela que aparece
+    await banco.gravar("conversa-imagem", { url, imagem: "data:image/png;base64,QVZBVEFS" });
+    await abrirVistas("/tecnico?ver=chat");
+    expect(texto($("[data-chat-titulo]"))).toBe("Central Clima Total");
+    expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para Central Clima Total");
+    expect(texto(balao("Bom dia, a peça atrasou"))).toContain("Ana Souza · Central Clima Total");
+    await esperarAte(() => $("[data-avatar-conversa]")?.getAttribute("data-avatar-conversa") === "imagem", "a imagem guardada");
+    expect($("[data-avatar-conversa] img")!.getAttribute("src")).toBe("data:image/png;base64,QVZBVEFS");
+    // sem sinal: a conversa guardada traz o nome também
+    fechar(); online = false;
+    await abrirVistas("/tecnico?ver=chat");
+    expect(texto($("[data-chat-titulo]"))).toBe("Central Clima Total");
+    await esperarAte(() => $("[data-avatar-conversa]")?.getAttribute("data-avatar-conversa") === "imagem", "a imagem sem sinal");
+  });
+
+  it("versão nova da imagem e o download falha: fica a guardada (a imagem nunca some)", async () => {
+    await banco.gravar("conversa-imagem", { url: "/api/publico/conversa-imagem/e1?v=1", imagem: "data:image/png;base64,QU5USUdB" });
+    identidade = { id: null, nome: "Central Clima Total", personalizado: true, imagem: "/api/publico/conversa-imagem/e1?v=2" };
+    await abrirVistas("/tecnico?ver=chat");
+    await esperarAte(() => !!$("[data-avatar-conversa] img"), "a guardada");
+    expect($("[data-avatar-conversa] img")!.getAttribute("src")).toBe("data:image/png;base64,QU5USUdB"); // o download falhou (404 aqui)
   });
 });
 
