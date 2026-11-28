@@ -22,6 +22,7 @@ import {
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
+import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 
 /**
  * Roda o envio depois da resposta (Next `after`); fora de uma requisição (rotina, teste), roda já.
@@ -175,10 +176,12 @@ export async function notificarComentarioOS(osId: string, autorId: string, opts:
   const tecnicoAutor = !!opts.doTecnico;
   const base = { osNumero: os.numero, cliente: nomeCliente(os.cliente), autor: autor?.nome ?? null, texto: opts.texto };
   const chave = `comentario:${opts.comentarioId ?? `${os.id}:${autorId}:${Date.now()}`}`;
+  // CHAT-1.3: do escritório para o técnico, o nome e a imagem da conversa (de outro técnico, não)
+  const identidade = tecnicoAutor || !tecnicos.length ? null : await identidadeDaConversa(os.empresaId);
   await enviarPush({ empresaId: os.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: tecnicos, chave,
     // CHAT-1: o toque abre a conversa (no app, o Chat com o escritório; quem não está no modo técnico, a de Conversas)
     // A conversa: no app, a do técnico com o Escritório (uma só); fora do modo técnico, a da OS
-    mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(), "escritorio") : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
+    mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(), "escritorio", identidade) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
   // Hotfix: no escritório, QUEM ESTÁ LIGADO À OS (responsável, quem abriu, quem já conversou ou leu a conversa); se
   // nenhum deles tem aparelho, o escritório todo que vê OS (como antes), para o aviso não se perder
   const comAparelho = sem(await usuariosComAparelho(os.empresaId)).filter((u) => !tecnicos.includes(u));
@@ -205,8 +208,9 @@ export async function notificarMensagem(m: { empresaId: string; comentarioId: st
   const base = { osNumero: os?.numero ?? null, cliente: os ? nomeCliente(os.cliente) : null, autor: autor?.nome ?? null, texto: m.texto };
   const chave = `comentario:${m.comentarioId}`;
   if (m.origem === "ESCRITORIO" && m.paraUsuarioId && m.paraUsuarioId !== m.autorId) {
+    const identidade = await identidadeDaConversa(m.empresaId);
     return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [m.paraUsuarioId], chave,
-      mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(), "escritorio") : msgComentario(base, urlConversaPessoa(m.paraUsuarioId), m.paraUsuarioId!)) });
+      mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(), "escritorio", identidade) : msgComentario(base, urlConversaPessoa(m.paraUsuarioId), m.paraUsuarioId!)) });
   }
   if (m.origem !== "APP") return null;
   const comAparelho = (await usuariosComAparelho(m.empresaId)).filter((u) => u !== m.autorId);

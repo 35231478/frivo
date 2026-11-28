@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Building2, RefreshCw, WifiOff } from "lucide-react";
+import { RefreshCw, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
@@ -18,6 +18,8 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
+import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import {
   aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_CONVERSA, confirmadasForaDaConversa, conversaValida, dicaNaoLidas, mapaDeAtividades, mensagensDaFila,
   mensagensSumidas, MSG_CONVERSA_SEM_SINAL, opcoesDoSeletor, osDoSeletor, precisaRecarregar, rotuloNaoLidas, semCliente, urlConversaAte, urlFotoApp,
@@ -241,17 +243,17 @@ export function VistaChat() {
   // (no iPhone instalado o topo e a barra ganham a área do relógio e do gesto de início — a conta fixa deixava o campo de
   // escrever atrás da barra)
   const area = useAreaVisivel();
+  // CHAT-1.3: o nome e a imagem da conversa — os da conversa baixada (ou guardada); antes dela, os da página do app
+  const conversa = dados?.conversa ?? usuario.conversa ?? IDENTIDADE_PADRAO;
 
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}
       style={{ top: `calc(var(--tec-topo, 0px) + ${area.deslocamento}px)`, height: `calc(${area.altura}px - var(--tec-topo, 0px) - var(--tec-barra, 0px))` }}>
       <header className="flex items-center gap-2.5 border-b border-surface-border bg-white px-3 py-2">
-        <span className="shrink-0 w-10 h-10 rounded-full bg-primary-50 text-primary-700 inline-flex items-center justify-center" aria-hidden>
-          <Building2 className="w-5 h-5" />
-        </span>
+        <AvatarConversa url={conversa.imagem} />
         <h1 className="flex-1 min-w-0 text-lg font-bold text-ink inline-flex items-center gap-1.5" data-chat-titulo>
-          Escritório
-          <Dica rotulo="Escritório" texto="Conversa com o escritório: qualquer pessoa do escritório lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />
+          <span className="truncate">{conversa.nome}</span>
+          <Dica rotulo={conversa.nome} texto="Conversa com o escritório: qualquer pessoa do escritório lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />
         </h1>
         <button type="button" onClick={() => void carregar()} disabled={atualizando} aria-label="Atualizar a conversa" title="Atualizar" data-atualizar-chat
           className="shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt disabled:opacity-50 touch-target">
@@ -266,7 +268,7 @@ export function VistaChat() {
         </div>
       )}
       <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
-        onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder="Escreva para o escritório"
+        onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholderDaConversa(conversa)} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
         onCorrigirEquipamento={corrigirEquipamento}

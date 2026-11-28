@@ -34,7 +34,7 @@ function dicaEstado(m: ComentarioTela): string {
  * Responder (como no WhatsApp): no computador, o ícone ao passar o mouse e o menu do botão direito; no celular, arrastar
  * o balão para a direita ou o toque longo (o mesmo menu). A citação no topo do balão leva até a original.
  */
-export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa }: {
+export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio }: {
   m: ComentarioTela;
   /** O nome em cima (1ª de uma sequência do mesmo autor) */
   mostrarAutor: boolean;
@@ -52,6 +52,8 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
   onCorrigirEquipamento?: (m: ComentarioTela, equipamentoId: string | null) => Promise<string | null>;
   /** Escritório: pôr ou tirar a foto do relatório da atividade */
   onRelatorio?: (m: ComentarioTela, noRelatorio: boolean) => Promise<string | null>;
+  /** CHAT-1.3 (app): o nome da conversa no lugar de "escritório", depois do nome de quem respondeu */
+  rotuloEscritorio?: string;
   /** App: o que fazer com a mensagem recusada pela fila (reenviar noutra OS, sem OS, ou descartar a que nunca subiu) */
   recusa?: { opcoesOs: OsDoDia[]; reenviar: (m: ComentarioTela, osId: string | null) => void; descartar: (m: ComentarioTela) => void };
 }) {
@@ -137,7 +139,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
         {m.respostaA && <Citacao c={m.respostaA} onIr={onIrParaCitada ? () => onIrParaCitada(m) : undefined} />}
         {mostrarAutor && !m.meu && (
           <p className="text-xs font-semibold text-primary-700" data-autor>
-            {m.autor}<span className="font-normal text-ink-muted">{m.origem === "ESCRITORIO" ? " · escritório" : m.atividade ? ` · ${m.atividade}` : " · app"}</span>
+            {m.autor}<span className="font-normal text-ink-muted">{m.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio ?? "escritório"}` : m.atividade ? ` · ${m.atividade}` : " · app"}</span>
           </p>
         )}
         {m.foto && (

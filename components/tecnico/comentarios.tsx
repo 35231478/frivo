@@ -9,6 +9,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveVisto, novosComentarios, ordenarComentarios, TEXTO_MAX, type ComentarioTela } from "@/lib/tecnico/comentarios";
 import { preencherCitacoes } from "@/lib/chat/regras";
 import { Citacao } from "@/components/chat/citacao";
+import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 const VISIVEIS = 4;
@@ -18,7 +19,9 @@ const VISIVEIS = 4;
  * as respostas do escritório chegam no retrato. Abrir a OS marca como visto neste aparelho.
  */
 export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
-  const { motor } = useTecnico();
+  const { motor, usuario } = useTecnico();
+  // CHAT-1.3: o nome da conversa (Configurações); sem ele, "escritório" como sempre
+  const conversa = usuario.conversa ?? IDENTIDADE_PADRAO;
   const osId = x.os.id;
   const lista = useMemo(() => preencherCitacoes(ordenarComentarios(x.comentarios ?? [])), [x.comentarios]);
   const [vistoAntes, setVistoAntes] = useState<string | null | undefined>(undefined);
@@ -75,7 +78,7 @@ export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: 
             <li key={c.clientId ?? c.id} data-comentario={c.origem} data-pendente={c.pendente || undefined} data-novo={ehNovo(c) || undefined}
               className={cn("rounded-card border p-3 space-y-1", c.meu ? "bg-primary-50 border-primary-200 ml-6" : "bg-white border-surface-border mr-6", ehNovo(c) && "ring-2 ring-acento/40")}>
               <p className="text-xs text-ink-muted">
-                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.origem === "ESCRITORIO" ? " · escritório" : ""} · {c.pendente ? "no aparelho" : formatarDataHora(c.criadoEm)}
+                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio(conversa)}` : ""} · {c.pendente ? "no aparelho" : formatarDataHora(c.criadoEm)}
               </p>
               {/* CHAT-1: a resposta mostra a citação, igual à do Chat (responder é pelo Chat) */}
               {c.respostaA && <Citacao c={c.respostaA} />}
@@ -85,7 +88,7 @@ export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: 
         </ul>
       )}
       <div className="flex items-end gap-2">
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={2} placeholder="Escreva para o escritório" aria-label="Comentário para o escritório" data-novo-comentario
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={2} placeholder={placeholderDaConversa(conversa)} aria-label="Comentário para o escritório" data-novo-comentario
           className="flex-1 min-w-0 rounded-card border border-surface-border px-3 py-2.5 text-base resize-none" />
         <button type="button" onClick={enviar} disabled={!texto.trim() || enviando} aria-label="Enviar comentário" data-enviar-comentario
           className="shrink-0 rounded-card bg-primary-600 text-white w-14 h-14 inline-flex items-center justify-center disabled:opacity-40 touch-target">

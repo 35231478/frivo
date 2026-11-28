@@ -38,8 +38,10 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 export function ConversaChat({
   mensagens, carregando, erro, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
-  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa,
+  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio,
 }: {
+  /** CHAT-1.3 (app): o nome da conversa no lugar de "escritório" no balão */
+  rotuloEscritorio?: string;
   /** App: o que fazer com a mensagem que a fila recusou de vez (ver Balao) */
   recusa?: React.ComponentProps<typeof Balao>["recusa"];
   /** CHAT-1.1: quem escreve (o app usa a atividade em andamento e o QR; o escritório, só "um equipamento" e a escolha) */
@@ -239,7 +241,7 @@ export function ConversaChat({
                       <span className="h-px flex-1 bg-surface-border" aria-hidden />
                     </li>
                   )}
-                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onResponder={aoResponder} onIrParaCitada={irPara}
+                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
                     destacada={!!destaque && destaque === chave(m)}
                     equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
                     onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
@@ -298,7 +300,7 @@ export function ConversaChat({
                 if (e.key === "Escape" && citando) { e.preventDefault(); cancelarCitacao(); return; }
                 if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); void enviar(); }
               }}
-              className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
+              className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
             <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !foto) || enviando} aria-label="Enviar mensagem"
               className="shrink-0 rounded-full bg-primary-600 text-white w-11 h-11 inline-flex items-center justify-center disabled:opacity-40 touch-target" data-enviar-mensagem>
               {enviando ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
