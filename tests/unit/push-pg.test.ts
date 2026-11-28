@@ -177,12 +177,16 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
   it("preferências: cada um vê os tipos que pode receber; desligar um tipo corta o envio; tipo de fora é ignorado", async () => {
     como("uCarlos");
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["OS_NOVA", "OS_REAGENDADA", "OS_CANCELADA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA"]);
+    // Notificações definidas pela gestão: "Nova OS" nasce OBRIGATÓRIA (o técnico não desliga); a empresa a deixa opcional
+    // para este teste — a escolha do técnico volta a valer (a regra tem teste próprio: notificacoes-gestao-pg)
+    await prisma.configuracao.upsert({ where: { empresaId: "e1" }, create: { empresaId: "e1", appPushRegras: { OS_NOVA: "OPCIONAL" } }, update: { appPushRegras: { OS_NOVA: "OPCIONAL" } } });
     expect((await rota("api/push/preferencias", "PUT", { OS_NOVA: false, SOLICITACAO_PORTAL: false })).status).toBe(200);
     expect((await prisma.preferenciaUsuario.findFirst({ where: { usuarioId: "uCarlos", chave: "push:tipos" } })).valor).toEqual({ OS_NOVA: false });
     expect((await rota("api/push/preferencias", "GET")).json.find((t: any) => t.id === "OS_NOVA").ligado).toBe(false);
     await ev.notificarAtribuicao("at1", ["tCarlos"]);
     expect(recebidos()).toEqual([]);
     await rota("api/push/preferencias", "PUT", { OS_NOVA: true });
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
     expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "ESTOQUE_NEGATIVO"]);
   });

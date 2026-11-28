@@ -139,6 +139,11 @@ describe.skipIf(!URL_PG)("notificações do colaborador definidas pela gestão (
     expect((await rota("configuracoes", "PUT", { appPushRegras: { OS_NOVA: "DESLIGADO", DESPESA: "OBRIGATORIO" } })).status).toBe(200);
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).appPushRegras).toEqual({ OS_NOVA: "DESLIGADO", DESPESA: "OBRIGATORIO" });
     expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).appPushRegras).toBeNull();
+    // a tela geral de Configurações manda a configuração INTEIRA de volta (com a coluna ainda nula): continua salvando
+    como("uAna", "e2", "ADMIN");
+    expect((await rota("configuracoes", "PUT", { appPushRegras: null, osExigirFoto: true })).status).toBe(200);
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e2" } })).appPushRegras).toBeNull();
+    como("uAna", "e1", "ADMIN");
     const { carregarConfigApp } = await import("@/lib/tecnico/config-app-server");
     expect((await carregarConfigApp("e1")).pushRegras).toMatchObject({ OS_NOVA: "DESLIGADO", DESPESA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ACEITE: "OPCIONAL" });
     expect((await carregarConfigApp("e2")).pushRegras.OS_NOVA).toBe("OBRIGATORIO"); // nunca configurou: o padrão
