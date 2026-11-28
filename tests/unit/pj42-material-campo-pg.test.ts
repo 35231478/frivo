@@ -209,7 +209,7 @@ describe.skipIf(!URL_PG)("PJ4.2 — material de campo nas OS de contrato (Postgr
     expect(Number(m.valorTotal)).toBe(1120);
     const mat = m.itens.find((l: any) => l.osItemId);
     expect([mat.tipo, mat.produtoId, Number(mat.quantidade), Number(mat.valorUnitario), Number(mat.valorTotal), mat.osItemId, mat.ordemServicoId, mat.descricao])
-      .toEqual(["PRODUTO", "pCap", 2, 60, 120, it1.id, null, `OS ${os.numero} — Capacitor 35 µF`]);
+      .toEqual(["PRODUTO", "pCap", 2, 60, 120, it1.id, null, `${os.numero} — Capacitor 35 µF`]);
     expect((await mc.materiaisDaMedicao(m.id)).map((x) => [x.osNumero, x.valorTotal])).toEqual([[os.numero, 120]]);
     // o mês seguinte não repete o material
     const prox = await gerar(ct, M1);

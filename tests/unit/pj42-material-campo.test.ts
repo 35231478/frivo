@@ -62,8 +62,10 @@ describe("a regra da OS do contrato", () => {
 
 describe("a linha da fatura e a prévia", () => {
   it("produto, quantidade, valor unitário e total conferidos; a descrição leva a OS; a linha guarda o item", () => {
-    expect(linhaDoMaterial(m())).toEqual({ tipo: "PRODUTO", descricao: "OS OS-0001 — Capacitor 35 µF", produtoId: "p1", quantidade: 2, valorUnitario: 45, valorTotal: 90, osItemId: "i1" });
+    expect(linhaDoMaterial(m())).toEqual({ tipo: "PRODUTO", descricao: "OS-0001 — Capacitor 35 µF", produtoId: "p1", quantidade: 2, valorUnitario: 45, valorTotal: 90, osItemId: "i1" });
     expect(linhaDoMaterial(m({ descricao: "x".repeat(600) })).descricao).toHaveLength(500);
+    // número sem o "OS" na frente ganha o prefixo; com ele, não repete ("OS OS-0001")
+    expect(linhaDoMaterial(m({ osNumero: "1234" })).descricao).toBe("OS 1234 — Capacitor 35 µF");
   });
   it("a prévia agrupa por OS, na ordem, com o total de cada uma; o total geral soma tudo (centavos certos)", () => {
     const lista = [m(), m({ itemId: "i2", osId: "os2", osNumero: "OS-0002", valorTotal: 10.1 }), m({ itemId: "i3", valorTotal: 0.2 })];

@@ -246,7 +246,7 @@ describe("medição — MateriaisCampoMedicao", () => {
     await montarPrevia([mat("o1", "OS-0001", "i1", "Capacitor 35 µF", 2, 60), mat("o2", "OS-0002", "i2", "Gás R410A (kg)", 1.5, 100), mat("o1", "OS-0001", "i3", "Fita", 1, 10)]);
     const grupos = $$("[data-materiais-da-os]");
     expect(grupos.map((g) => g.getAttribute("data-materiais-da-os"))).toEqual(["OS-0001", "OS-0002"]);
-    expect(sp(grupos[0].querySelector("div")!.textContent)).toBe("OS OS-0001R$ 130,00");
+    expect(sp(grupos[0].querySelector("div")!.textContent)).toBe("OS-0001R$ 130,00");
     expect(grupos[0].querySelector("a")!.getAttribute("href")).toBe("/ordens/o1");
     expect(grupos[0].querySelectorAll("li").length).toBe(2);
     expect(sp(grupos[1].querySelector("li")!.textContent)).toBe("Gás R410A (kg)1,5 × R$ 100,00 = R$ 150,00");

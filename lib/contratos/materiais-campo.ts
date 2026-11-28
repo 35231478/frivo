@@ -11,6 +11,7 @@
  * sozinho. Contrato sem a opção (nulo) = o comportamento de antes: a regra da OS/empresa (os que já existiam).
  */
 import type { CobrancaMateriais } from "@/lib/orcamentos/materiais";
+import { rotuloDaOs } from "@/lib/os/aceite";
 
 export type ModoMateriaisCampo = "JUNTO_FATURA" | "A_PARTE" | "INCLUSO";
 export const MODOS_MATERIAIS_CAMPO: readonly ModoMateriaisCampo[] = ["JUNTO_FATURA", "A_PARTE", "INCLUSO"];
@@ -73,7 +74,7 @@ export interface MaterialConferido {
 /** A linha da fatura de um material de campo: produto, quantidade, valor unitário e total (o que foi conferido) */
 export function linhaDoMaterial(m: MaterialConferido) {
   return {
-    tipo: "PRODUTO" as const, descricao: `OS ${m.osNumero} — ${m.descricao}`.slice(0, 500), produtoId: m.produtoId,
+    tipo: "PRODUTO" as const, descricao: `${rotuloDaOs(m.osNumero)} — ${m.descricao}`.slice(0, 500), produtoId: m.produtoId,
     quantidade: m.quantidade, valorUnitario: m.valorUnitario, valorTotal: m.valorTotal, osItemId: m.itemId,
   };
 }

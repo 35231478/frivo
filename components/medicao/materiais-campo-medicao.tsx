@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Package } from "lucide-react";
 import { formatarMoeda } from "@/lib/utils";
+import { rotuloDaOs } from "@/lib/os/aceite";
 import { agruparPorOs, totalDosMateriais, type MaterialConferido } from "@/lib/contratos/materiais-campo";
 
 /**
@@ -26,7 +27,7 @@ export function MateriaisCampoMedicao({ materiais, aConferir = 0 }: { materiais:
       {grupos.map((g) => (
         <div key={g.osId} className="mb-3 last:mb-0" data-materiais-da-os={g.osNumero}>
           <div className="flex items-center justify-between gap-2 text-sm font-medium text-ink mb-1">
-            <Link href={`/ordens/${g.osId}`} className="hover:underline">OS {g.osNumero}</Link>
+            <Link href={`/ordens/${g.osId}`} className="hover:underline">{rotuloDaOs(g.osNumero)}</Link>
             <span className="tabular-nums">{formatarMoeda(g.total)}</span>
           </div>
           <ul className="divide-y divide-surface-linha text-sm">

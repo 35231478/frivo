@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { vencimentoAvulso } from "@/lib/faturamento/fatura";
 import { partesBR } from "@/lib/fuso";
+import { rotuloDaOs } from "@/lib/os/aceite";
 import { gerarContaReceberDaMedicao } from "@/lib/financeiro-server";
 import { travaFaturarOs } from "@/lib/pedido-cliente/server";
 import {
@@ -145,7 +146,7 @@ export async function faturarMateriaisDaOs(p: { empresaId: string; usuarioId: st
         // Sem `contratoId` (como o avulso do "Faturar" da OS): com o contrato + mês, a conta desta fatura ADOTARIA a
         // previsão da mensalidade (gerarContaReceberDaMedicao) e a medição do mês passaria a "já cobrado"
         empresaId: p.empresaId, clienteId: os.clienteId, numero, tipo: "ADICIONAL", avulsa: true,
-        mes: agora.mes + 1, ano: agora.ano, descricao: `OS ${os.numero} — Materiais de campo`.slice(0, 300),
+        mes: agora.mes + 1, ano: agora.ano, descricao: `${rotuloDaOs(os.numero)} — Materiais de campo`.slice(0, 300),
         status: "PC_RECEBIDO", dataAprovacao: new Date(), pcNumero: os.pedidoCliente?.numero ?? null, pcRecebidoEm: os.pedidoCliente?.numero ? new Date() : null,
         dataVencimento: vencimentoAvulso(os.cliente.diaFaturamento, { ano: agora.ano, mes0: agora.mes, dia: agora.dia }),
         valorTotal: total, valorLiquido: total, tokenPublico: crypto.randomUUID(),
