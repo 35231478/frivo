@@ -66,6 +66,25 @@ está feito. Sem aviso obrigatório, continua o cartão dos primeiros dias de an
 Meu perfil › Notificações fica como estava, com as preferências pessoais. A regra da empresa vale **só para o modo
 técnico** (o app do colaborador), tanto no envio quanto na tela.
 
+## Prints (dados fictícios, banco local)
+
+`docs/prints/notificacoes-gestao/antes/` (master) e `.../depois/`.
+
+| Tela | O que muda |
+|---|---|
+| `iphone-03` / `android-03-perfil-avisos` | Antes: 7 chaves, "Mensagem nova na conversa da OS". Depois: os obrigatórios ligados e travados (cadeado + "Definido pela empresa"), "Mensagem nova no chat"; só os opcionais com chave. |
+| `*-01-meu-dia` | Antes: "Instale o app e ative as notificações" (some com "Agora não"). Depois: "Ative as notificações: exigido pela empresa", fixo. |
+| `desktop-app-colaborador` / `celular360-app-colaborador` | A seção nova "Notificações no celular" (7 avisos × 3 estados; alvos de 44 px no celular). |
+| `desktop-pendencias` | "Colaboradores sem notificações no celular". |
+| `desktop-colaboradores` / `desktop-ficha` | O selo e o filtro; na ficha, o aviso no topo. |
+
+**Auditoria automática no celular (360 px e iPhone):**
+- **Rolagem lateral:** nenhuma.
+- **Alvos menores que 44 px no Perfil:** caíram de 7–8 para 2. Os 2 que sobram são as chaves dos dois avisos
+  opcionais, o mesmo componente de antes.
+- **Corrigido pelo print:** o selo da lista invadia a coluna Status. Na tabela, ele agora usa a forma curta
+  ("Sem notificações há N dias") e quebra a linha; há um teste de tela para isso.
+
 ## SQL (🔵, aditivo e idempotente)
 
 `prisma/sql/2027-02-23_app_push_regras.sql`: uma coluna nova `configuracoes.app_push_regras` (JSONB, nula, sem
