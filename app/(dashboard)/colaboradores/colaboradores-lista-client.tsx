@@ -233,12 +233,15 @@ function Equipes({ c, max = 2 }: { c: ColaboradorLinha; max?: number }) {
   );
 }
 /** Aviso obrigatório pela empresa e o celular do colaborador não recebe (nunca ativou, negou, a inscrição caiu) */
-function SemNotificacaoSelo({ c }: { c: ColaboradorLinha }) {
+/** `compacto`: na coluna estreita da tabela (132 px), a forma curta e com quebra de linha — nunca invade o Status */
+function SemNotificacaoSelo({ c, compacto }: { c: ColaboradorLinha; compacto?: boolean }) {
   if (c.semNotificacaoDias == null) return null;
+  const texto = textoSemNotificacoes(c.semNotificacaoDias);
   return (
-    <span data-aviso="sem-notificacao" title="Notificação exigida pela empresa e o celular não recebe"
-      className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap text-atencao-texto bg-atencao-claro">
-      <BellOff className="w-3 h-3" aria-hidden /> {textoSemNotificacoes(c.semNotificacaoDias)}
+    <span data-aviso="sem-notificacao" title={`${texto}: notificação exigida pela empresa e o celular não recebe`}
+      className={cn("inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 text-atencao-texto bg-atencao-claro",
+        compacto ? "rounded-md max-w-full leading-tight" : "rounded-full whitespace-nowrap")}>
+      <BellOff className="w-3 h-3 shrink-0" aria-hidden /> {compacto ? texto.replace(" no celular", "") : texto}
     </span>
   );
 }
@@ -300,7 +303,7 @@ function Tabela({ massa, itens, f, onOrdenar, podeGerenciar }: {
             contato: <span className={PLANILHA.apagado}>{contato}</span>,
             atividades: <span className="tabular-nums">{c.atividades}</span>,
             avisos: c.documento || c.semNotificacaoDias != null
-              ? <span className="inline-flex flex-wrap gap-1"><DocSelo c={c} /><SemNotificacaoSelo c={c} /></span>
+              ? <span className="inline-flex flex-wrap gap-1 max-w-full"><DocSelo c={c} /><SemNotificacaoSelo c={c} compacto /></span>
               : <span className="text-xs text-ink-subtle">—</span>,
             status: <StatusColaboradorSelo status={c.status} />,
             acoes: (
