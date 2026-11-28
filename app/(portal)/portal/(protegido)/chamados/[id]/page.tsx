@@ -4,6 +4,7 @@ import { nomeComEspecialidades } from "@/lib/atividade-equipe";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { comConteudo } from "@/lib/arquivos/servidor";
 import { requirePortalSession, podeVerChamados } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { cn, formatarDataHora, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
@@ -31,7 +32,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       },
       unidade: { select: { nome: true } },
       equipamento: { select: { marca: true, modelo: true } },
-      anexos: { select: { id: true, nome: true, tipo: true, conteudo: true, criadoEm: true }, orderBy: { criadoEm: "asc" } },
+      anexos: { select: { id: true, nome: true, tipo: true, conteudo: true, chaveArquivo: true, criadoEm: true }, orderBy: { criadoEm: "asc" } },
       aceite: { select: { token: true, situacao: true, nome: true, confirmadoEm: true, ressalva: true, avaliacao: true } },
     },
   });
@@ -44,12 +45,13 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS).
   // Anexos que a equipe sobe depois são material interno e não aparecem no portal.
   const janelaChamado = os.criadoEm.getTime() + 60_000;
-  const fotos = os.anexos.filter(
+  // ARQUIVOS FORA DO BANCO (Fase 1): a que mora no armazenamento volta como data URL (a <img> fica igual)
+  const fotos = await comConteudo(os.anexos.filter(
     (a) =>
       os.origem === "PORTAL_CLIENTE" &&
       a.criadoEm.getTime() <= janelaChamado &&
       (a.tipo.startsWith("image/") || /^data:image\//.test(a.conteudo)),
-  );
+  ));
 
   // Linha do tempo pública: só os marcos do atendimento, nunca o histórico interno da OS
   const marcos: { titulo: string; quando: Date | null }[] = [

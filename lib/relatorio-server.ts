@@ -5,7 +5,7 @@ const SELECT_EQUIP_RELATORIO = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, localizacao: true,
   setor: true, capacidade: true, patrimonio: true, nome: true, tipoEquipamento: { select: { nome: true } },
 } as const;
-import { adicionaisDe, blocosAtendidos, SELECT_ADICIONAIS, SELECT_CHECKLIST, SELECT_FOTOS, SELECT_FOTOS_CHAT, SELECT_FOTOS_SERVICO } from "@/lib/relatorio-os/dados";
+import { adicionaisDe, blocosAtendidos, resolverFotosServico, SELECT_ADICIONAIS, SELECT_CHECKLIST, SELECT_FOTOS, SELECT_FOTOS_CHAT, SELECT_FOTOS_SERVICO } from "@/lib/relatorio-os/dados";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -141,6 +141,7 @@ export async function carregarRelatorioPorToken(token: string) {
   });
 
   if (!relatorio) return null;
+  await resolverFotosServico(relatorio.ordemServico.atividades); // fotos que moram no armazenamento (Fase 1)
 
   // SÓ os equipamentos atendidos (na atividade do relatório, ou na OS toda), nunca todos os da unidade
   const os = relatorio.ordemServico;
@@ -180,6 +181,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
     },
   });
   if (!atividade || atividade.id !== atividadeId) return null;
+  await resolverFotosServico([atividade]); // fotos que moram no armazenamento (Fase 1)
 
   const os = atividade.ordemServico;
   // SÓ os equipamentos atendidos nesta atividade, cada um com o checklist, as fotos e a observação dele

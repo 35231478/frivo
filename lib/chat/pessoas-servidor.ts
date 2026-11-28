@@ -186,7 +186,8 @@ export async function conversaComPessoa(u: QuemEscritorio, usuarioIdTecnico: str
   const onde = citavelNaConversa(u, p);
   await lerConversa(u.empresaId, u.id, p.usuarioId, onde, agora);
   const [mensagens, osDoDia, [estado]] = await Promise.all([
-    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u) }),
+    // A miniatura como endereço com cache longo: o escritório não guarda a conversa offline (o app guarda: embutida)
+    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u), miniatura: "endereco" }),
     osDoDiaDoTecnico(u.empresaId, p.tecnicoId, agora),
     estadosDosTecnicos(u, [p], agora),
   ]);

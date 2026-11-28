@@ -18,6 +18,7 @@
  *    equipamento principal da OS conta como atendido (era assim que se registrava).
  */
 import { prisma } from "@/lib/prisma";
+import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
@@ -435,7 +436,8 @@ export const SELECT_ADICIONAIS = {
 export const SELECT_FOTOS_SERVICO = {
   where: { tipo: { startsWith: "image/" } },
   orderBy: { criadoEm: "asc" },
-  select: { conteudo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
+  // ARQUIVOS FORA DO BANCO: com chave, `conteudo` vem vazio — `resolverFotosServico` lê do armazenamento
+  select: { conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
 } as const;
 
 /**
@@ -446,8 +448,27 @@ export const SELECT_FOTOS_SERVICO = {
 export const SELECT_FOTOS_CHAT = {
   where: { foto: { is: { noRelatorio: true, tipo: { startsWith: "image/" } } } },
   orderBy: { criadoEm: "asc" },
-  select: { texto: true, foto: { select: { conteudo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
+  select: { texto: true, foto: { select: { conteudo: true, chaveArquivo: true, tipo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
 } as const;
+
+type ComFotosServico = { anexosOs?: LinhaArquivo[]; comentarios?: { foto: LinhaArquivo | null }[] };
+
+/**
+ * ARQUIVOS FORA DO BANCO (Fase 1): as "Fotos do serviço" e as fotos do chat que já moram no armazenamento chegam com
+ * `conteudo` vazio; aqui viram data URL de novo (o PDF/HTML do relatório usa a imagem embutida). Sem chave, nada muda
+ * (nenhuma leitura). Indisponível agora: a foto fica de fora desta vez (nunca quebra o relatório).
+ */
+export async function resolverFotosServico<T extends ComFotosServico>(atividades: T[]): Promise<T[]> {
+  await Promise.all(atividades.map(async (a) => {
+    if (a.anexosOs?.some((f) => f.chaveArquivo)) a.anexosOs = await comConteudo(a.anexosOs);
+    await Promise.all((a.comentarios ?? []).map(async (c) => {
+      if (!c.foto?.chaveArquivo) return;
+      const url = await conteudoComoDataUrl(c.foto);
+      c.foto = url ? { ...c.foto, conteudo: url } : null;
+    }));
+  }));
+  return atividades;
+}
 
 /** Marca as respostas que têm áudio (sem carregar o áudio: ele é servido à parte). */
 export async function marcarAudios<T extends { checklistRespostas?: { id?: string; audio?: boolean }[] }>(atividades: T[]): Promise<T[]> {
@@ -491,7 +512,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string): 
       },
     },
   });
-  if (os) await marcarAudios(os.atividades);
+  if (os) await Promise.all([marcarAudios(os.atividades), resolverFotosServico(os.atividades)]);
   return os as unknown as OsParaRelatorio | null;
 }
 

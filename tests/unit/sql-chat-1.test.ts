@@ -52,6 +52,8 @@ describe.skipIf(!URL)("SQL de produção: CHAT-1 (PostgreSQL real)", () => {
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     // A produção roda em seguida o da CHAT-1.1 (responder e a foto no equipamento), que o Prisma de hoje já espera
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-02-27_chat_1_1.sql")]);
+    // ...e o dos ARQUIVOS FORA DO BANCO (as colunas da chave do arquivo em os_comentarios_fotos), que o Prisma também já espera
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-01_arquivos_fora_do_banco.sql")]);
   }, 240_000);
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
