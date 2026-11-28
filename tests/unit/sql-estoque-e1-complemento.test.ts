@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL de produção: estoque E1 — complemento (PostgreSQL
     psql(SCHEMA, ["-f", ARQUIVO]);
     psql(SCHEMA, ["-f", ARQUIVO]);
   });
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${SEM_E1} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${SEM_E1} CASCADE;`]); });
 
   it("RESERVA entra no tipo (uma vez só) e o banco aceita o lançamento com ela; os outros valores ficam na ordem", () => {
     expect(enumTipo(SCHEMA)).toBe("ENTRADA,SAIDA,AJUSTE,DEVOLUCAO,RESERVA");

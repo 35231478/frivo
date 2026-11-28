@@ -65,7 +65,7 @@ describe.skipIf(!URL)("SQL de produção: avaliação do cliente no aceite (Post
   const outras = () => ["ordens_servico", "atividades_os", "usuarios", "contatos_cliente"].map((t) => `${t}=${nomes(t)}`).join(";");
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     for (const f of ANTERIORES) psql(["-f", f]);
     sql(JA_GRAVADOS);
@@ -74,7 +74,7 @@ describe.skipIf(!URL)("SQL de produção: avaliação do cliente no aceite (Post
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("cria DUAS colunas em os_aceites, UMA regra e UMA coluna em configuracoes — e mais nada: nenhuma tabela, índice ou chave nova", () => {

@@ -12,6 +12,7 @@
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
 import { ehNotaBaixa } from "@/lib/alertas/sino";
+import { ligadoComRegra, regraPara, type RegrasApp } from "@/lib/push/regras-app";
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
@@ -48,7 +49,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS em que você tem atividade foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
-  { id: "OS_COMENTARIO", rotulo: "Mensagem nova na conversa da OS", dica: "Alguém escreveu na conversa (chat) de uma OS sua (técnico) ou ligada a esta pessoa (escritório).", podeReceber: (q) => tecnico(q) || veOrdens(q) },
+  { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Alguém escreveu para você no chat (técnico) ou numa conversa ligada a esta pessoa (escritório).", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas. O técnico recebe só o da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
@@ -87,10 +88,16 @@ export function tipoLigado(pref: PreferenciaPush, tipo: TipoPush): boolean {
 }
 
 /** Recebe este tipo? A permissão/escopo E a preferência. */
-export function deveReceber(q: QuemRecebe, pref: PreferenciaPush, tipo: TipoPush): boolean {
+/**
+ * Recebe este aviso? A permissão (podeReceber) e, no app do técnico, a REGRA DA EMPRESA (lib/push/regras-app):
+ * obrigatório envia mesmo com uma preferência antiga desligada; desligado nunca envia; opcional, a preferência.
+ * Sem regras (escritório, ou quem chama sem elas): só a preferência, como sempre.
+ */
+export function deveReceber(q: QuemRecebe, pref: PreferenciaPush, tipo: TipoPush, regras?: RegrasApp | null): boolean {
   if (tipo === "TESTE") return true;
   const def = TIPOS_PUSH.find((t) => t.id === tipo);
-  return !!def && def.podeReceber(q) && tipoLigado(pref, tipo);
+  if (!def || !def.podeReceber(q)) return false;
+  return ligadoComRegra(regraPara(q.restrito, regras, tipo), tipoLigado(pref, tipo));
 }
 
 /* ───────── Os textos (curtos: título com o que é, corpo com o contexto) ───────── */

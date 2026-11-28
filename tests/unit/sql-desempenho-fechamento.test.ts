@@ -69,7 +69,7 @@ describe.skipIf(!URL)("SQL de produção: Desempenho PR 2 — fechamento e folha
   let antes = { tabelas: [] as string[], existentes: "" };
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     psql(["-f", ANTERIOR]);
     sql(EM_USO);
@@ -78,7 +78,7 @@ describe.skipIf(!URL)("SQL de produção: Desempenho PR 2 — fechamento e folha
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("cria DUAS tabelas — e mais nada: nenhuma tabela existente (nem as do PR 1) ganha, perde ou muda coluna, linha, índice ou chave", () => {

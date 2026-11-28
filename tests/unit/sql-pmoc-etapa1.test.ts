@@ -61,8 +61,9 @@ const inserirPmoc = (id: string, extra = "") => sql(`INSERT INTO "pmocs" ("id", 
 
 describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (PostgreSQL real)", () => {
   beforeAll(() => {
-    const novos = [SCHEMA, SO_PASSO2, JUNTO].map((s) => `DROP SCHEMA IF EXISTS ${s} CASCADE; CREATE SCHEMA ${s};`).join(" ");
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `${novos} DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    // um -c (uma transação) por esquema: apagar vários esquemas inteiros de uma vez estoura a tabela de locks do PostgreSQL
+    const novos = [SCHEMA, SO_PASSO2, JUNTO].flatMap((s) => ["-c", `DROP SCHEMA IF EXISTS ${s} CASCADE; CREATE SCHEMA ${s};`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", ...novos, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     for (const s of [SCHEMA, SO_PASSO2, JUNTO]) sql(BASE, s);
     psql(["-f", PASSO1]);
     psql(["-f", PASSO1]); // 2ª vez: idempotente, não pode falhar
@@ -73,7 +74,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", [SCHEMA, SO_PASSO2, JUNTO, PRISMA].map((s) => `DROP SCHEMA IF EXISTS ${s} CASCADE;`).join(" ")], { stdio: "pipe" }); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", ...[SCHEMA, SO_PASSO2, JUNTO, PRISMA].flatMap((s) => ["-c", `DROP SCHEMA IF EXISTS ${s} CASCADE;`])], { stdio: "pipe" }); });
 
   it("passo 1: o tipo do status tem só RASCUNHO e PUBLICADO (Vigente/Expirado são calculados pela data, não gravados)", () => {
     expect(valoresEnum(SCHEMA)).toBe("RASCUNHO,PUBLICADO");

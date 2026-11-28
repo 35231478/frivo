@@ -1,0 +1,125 @@
+[
+ {
+  "tela": "meu-dia",
+  "alvos": [],
+  "cortados": [
+   "OS-2598 · Padaria Pão Dourado (fictícia)"
+  ],
+  "lateral": 0,
+  "eventos": [
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   },
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   }
+  ]
+ },
+ {
+  "tela": "perfil-notificacoes",
+  "alvos": [
+   {
+    "alvo": "Entendi",
+    "w": 20,
+    "h": 20
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   }
+  ],
+  "cortados": [
+   "thiago@polarclima.exemplo · Polar Climatização"
+  ],
+  "lateral": 0,
+  "eventos": [
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   }
+  ]
+ },
+ {
+  "tela": "perfil-avisos",
+  "alvos": [
+   {
+    "alvo": "Entendi",
+    "w": 20,
+    "h": 20
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   },
+   {
+    "alvo": "BUTTON",
+    "w": 46,
+    "h": 26
+   }
+  ],
+  "cortados": [
+   "thiago@polarclima.exemplo · Polar Climatização"
+  ],
+  "lateral": 0,
+  "eventos": []
+ }
+]

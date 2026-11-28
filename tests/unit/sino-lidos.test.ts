@@ -74,6 +74,8 @@ describe("os avisos do número", () => {
       pedidosCliente: null,
       // PC-2: os pedidos do portal para conferir entram no número (o lido volta a contar quando chega outro)
       pedidosConferir: "pedidosConferir",
+      // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
+      semNotificacoes: null,
     });
   });
 });

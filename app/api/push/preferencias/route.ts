@@ -3,13 +3,20 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { CHAVE_PREFERENCIA_PUSH, ehPrevisto, lerPreferenciaPush, tipoLigado, tiposDoUsuario, type QuemRecebe } from "@/lib/push/tipos";
+import { ligadoComRegra, lerRegrasApp, regraPara, type RegrasApp } from "@/lib/push/regras-app";
 
 async function quem() {
   const session = await auth();
   if (!session) return null;
   const u = session.user!;
   const q: QuemRecebe = { permissoes: u.permissoes, role: u.role, restrito: escopoDaSessao(session).restrito, temTecnico: !!u.tecnicoId };
-  return { usuarioId: u.id, q };
+  return { usuarioId: u.id, empresaId: u.empresaId, q };
+}
+
+/** A regra da empresa (só pesa no modo técnico: o escritório segue com as preferências dele) */
+async function regrasDa(empresaId: string): Promise<RegrasApp> {
+  const c = await prisma.configuracao.findUnique({ where: { empresaId }, select: { appPushRegras: true } });
+  return lerRegrasApp(c?.appPushRegras);
 }
 
 async function lerPref(usuarioId: string) {
@@ -17,20 +24,30 @@ async function lerPref(usuarioId: string) {
   return lerPreferenciaPush(linha?.valor);
 }
 
-/** GET — os tipos que ESTA pessoa pode receber, cada um ligado ou não (sem preferência gravada: ligado). */
+/**
+ * GET — os tipos que ESTA pessoa pode receber, cada um ligado ou não (sem preferência gravada: ligado).
+ * No app do técnico vale a regra da empresa: o obrigatório vem ligado e travado ("Definido pela empresa"), o desligado
+ * nem aparece, o opcional é a escolha dele.
+ */
 export async function GET() {
   const s = await quem();
   if (!s) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  const pref = await lerPref(s.usuarioId);
-  return NextResponse.json(tiposDoUsuario(s.q).map((t) => ({ id: t.id, rotulo: t.rotulo, dica: t.dica, ligado: tipoLigado(pref, t.id), previsto: ehPrevisto(t.id) })));
+  const [pref, regras] = await Promise.all([lerPref(s.usuarioId), regrasDa(s.empresaId)]);
+  return NextResponse.json(tiposDoUsuario(s.q).flatMap((t) => {
+    const regra = regraPara(s.q.restrito, regras, t.id);
+    if (regra === "DESLIGADO") return [];
+    return [{ id: t.id, rotulo: t.rotulo, dica: t.dica, ligado: ligadoComRegra(regra, tipoLigado(pref, t.id)), previsto: ehPrevisto(t.id), travado: regra === "OBRIGATORIO" }];
+  }));
 }
 
-/** PUT { tipo: boolean, … } — liga/desliga; só tipos que a pessoa pode receber (o resto é ignorado). */
+/** PUT { tipo: boolean, … } — liga/desliga; só tipos que a pessoa pode receber e escolher (o resto é ignorado). */
 export async function PUT(req: NextRequest) {
   const s = await quem();
   if (!s) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const pedido = lerPreferenciaPush(await req.json().catch(() => null));
-  const permitidos = new Set(tiposDoUsuario(s.q).map((t) => t.id));
+  // No app do técnico, só o OPCIONAL é escolha dele (o obrigatório e o desligado são da empresa)
+  const regras = await regrasDa(s.empresaId);
+  const permitidos = new Set(tiposDoUsuario(s.q).filter((t) => { const r = regraPara(s.q.restrito, regras, t.id); return r === null || r === "OPCIONAL"; }).map((t) => t.id));
   const atual = await lerPref(s.usuarioId);
   for (const [tipo, ligado] of Object.entries(pedido)) if (permitidos.has(tipo as never)) atual[tipo as keyof typeof atual] = ligado;
   await prisma.preferenciaUsuario.upsert({

@@ -58,7 +58,7 @@ describe.skipIf(!URL)("SQL de produção: E2.1 — central de lançamento (Postg
     psql(SCHEMA, ["-f", ARQUIVO]);
     psql(SCHEMA, ["-f", ARQUIVO]);
   });
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", schemas.map((s) => `DROP SCHEMA IF EXISTS ${s} CASCADE;`).join(" ")]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", ...schemas.flatMap((s) => ["-c", `DROP SCHEMA IF EXISTS ${s} CASCADE;`])]); });
 
   const colunas = (tabela: string, nomes: string[], schema = SCHEMA) => psql(schema, ["-c",
     `SELECT string_agg(column_name || ':' || CASE WHEN data_type = 'USER-DEFINED' THEN udt_name ELSE data_type END || COALESCE('(' || numeric_precision || ',' || numeric_scale || ')', '') || ':' || is_nullable || ':' || COALESCE(column_default, '-'), ' ' ORDER BY column_name)

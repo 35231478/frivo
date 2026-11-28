@@ -34,7 +34,7 @@ const despesa = (id: string, clientId: string, extra = "") => `INSERT INTO "desp
 
 describe.skipIf(!URL)("SQL de produção: despesas de campo (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     sql(`CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL); CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY);
       CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY); CREATE TABLE "atividades_os" ("id" TEXT PRIMARY KEY); CREATE TABLE "contas_pagar" ("id" TEXT PRIMARY KEY);
       INSERT INTO "configuracoes" VALUES ('cfg1', 'e1'); INSERT INTO "tecnicos" VALUES ('t1'), ('t2'); INSERT INTO "ordens_servico" VALUES ('os1');
@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL de produção: despesas de campo (PostgreSQL real)", 
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as duas tabelas e as duas colunas são IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     for (const t of TABELAS) {

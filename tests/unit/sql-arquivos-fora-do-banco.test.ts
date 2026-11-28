@@ -47,7 +47,7 @@ const ANTES: Record<string, string> = {};
 
 describe.skipIf(!URL)("SQL de produção: arquivos fora do banco (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     push(schemaDeAntes(), SCHEMA);
     expect(colunas(SCHEMA, "os_anexos")).not.toMatch(/chave_arquivo/);
     // Linhas que já existem (como na produção): a foto e o anexo com o conteúdo no banco
@@ -59,7 +59,7 @@ describe.skipIf(!URL)("SQL de produção: arquivos fora do banco (PostgreSQL rea
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     push("prisma/schema.prisma", PRISMA);
   }, 240_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as duas tabelas ficam IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     for (const t of TABELAS) {

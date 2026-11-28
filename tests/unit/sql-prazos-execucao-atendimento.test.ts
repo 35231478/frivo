@@ -90,7 +90,7 @@ describe.skipIf(!URL)("SQL de produção: prazo de execução e prazo de atendim
   const osAntigas = () => sql(`SELECT string_agg(t::text, ';' ORDER BY t::text) FROM (SELECT ${ANTIGAS_DA_OS} FROM "${OS}") t`);
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE; DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`], { stdio: "pipe" });
     // A isca: os mesmos NOMES de constraint, em outro schema
     sql(`CREATE TABLE "contratos" ("id" TEXT PRIMARY KEY); CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY);
       CREATE TABLE "contrato_prazos_atendimento" ("id" TEXT PRIMARY KEY, "contrato_id" TEXT,
@@ -103,7 +103,7 @@ describe.skipIf(!URL)("SQL de produção: prazo de execução e prazo de atendim
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE; DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("cria UMA tabela e mais nada; as tabelas que o arquivo não cita ficam idênticas", () => {

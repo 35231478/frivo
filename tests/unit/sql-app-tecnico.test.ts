@@ -45,7 +45,7 @@ describe.skipIf(!URL)("SQL de produção: app do técnico — medição, áudio,
   let contagemPrimeira = "";
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${VAZIO} CASCADE; CREATE SCHEMA ${VAZIO};`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${VAZIO} CASCADE; CREATE SCHEMA ${VAZIO};`]);
     sql(BASE + `
       INSERT INTO "empresas" VALUES ('e1'), ('e2');
       -- e2: um tipo personalizado que usou "Usar checklist sugerido" (itens-base) e outro sem checklist
@@ -71,7 +71,7 @@ describe.skipIf(!URL)("SQL de produção: app do técnico — medição, áudio,
     contagemPrimeira = sql(`SELECT (SELECT count(*) FROM "checklist_tipo_itens") || '|' || (SELECT count(*) FROM "checklist_tipo_itens" WHERE "ativo")`);
     psql(["-f", ARQUIVO]); // 2ª vez: não pode falhar nem repetir nada
   });
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${VAZIO} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${VAZIO} CASCADE;`]); });
 
   it("sem o SQL da etapa 1, para com a mensagem e não cria nada", () => {
     psql(["-c", BASE], VAZIO);

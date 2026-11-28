@@ -212,3 +212,53 @@ describe("avisos por tipo e aparelhos", () => {
     expect($('[data-aparelho="s2"]')).toBeNull();
   });
 });
+
+/* ───────── Notificações do colaborador definidas pela gestão ───────── */
+describe("definidas pela gestão (app do técnico)", () => {
+  const ativo = () => {
+    nav.permissao = "granted";
+    nav.inscricao = { endpoint: "https://push.exemplo/este-aparelho-123456789", options: { applicationServerKey: Uint8Array.from(atob("BChaveFicticiaAB"), (c) => c.charCodeAt(0)).buffer }, toJSON: () => ({}), unsubscribe: async () => { nav.cancelar(); return true; } };
+  };
+  const COM_REGRA = [
+    { id: "OS_NOVA", rotulo: "Nova OS para você", dica: "…", ligado: true, previsto: false, travado: true },
+    { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "…", ligado: true, previsto: false, travado: true },
+    { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "…", ligado: false, previsto: false, travado: false },
+  ];
+
+  it("obrigatório: ligado com cadeado e 'Definido pela empresa' (sem chave); opcional com a chave; sem 'Desativar neste aparelho'", async () => {
+    ativo();
+    respostas["GET /api/push/preferencias"] = { status: 200, corpo: COM_REGRA };
+    await montar("app");
+    await clicar($("[data-ver-tipos]"));
+    const travados = $$("[data-tipo-push][data-travado]");
+    expect(travados.map((t) => t.getAttribute("data-tipo-push"))).toEqual(["OS_NOVA", "OS_COMENTARIO"]);
+    expect(txt(travados[0])).toContain("Definido pela empresa");
+    expect(travados[0].querySelector("[role=switch], input[type=checkbox], button")).toBeNull(); // nada para desligar
+    expect(travados.every((t) => t.className.includes("min-h-[44px]"))).toBe(true);
+    expect($("[data-tipo-push='ACEITE'] input, [data-tipo-push='ACEITE'] [role=switch], [data-tipo-push='ACEITE'] button")).not.toBeNull();
+    expect($("[data-desativar-push]")).toBeNull();
+    expect(txt($("[data-push-exigidas]"))).toBe("Notificações exigidas pela empresa");
+    expect($("[data-testar-push]")).not.toBeNull(); // o teste continua
+  });
+
+  it("nenhum obrigatório: 'Desativar neste aparelho' como sempre", async () => {
+    ativo();
+    respostas["GET /api/push/preferencias"] = { status: 200, corpo: COM_REGRA.map((t) => ({ ...t, travado: false })) };
+    await montar("app");
+    expect($("[data-desativar-push]")).not.toBeNull();
+    expect($("[data-push-exigidas]")).toBeNull();
+  });
+
+  it("no Meu perfil (escritório) nada muda, mesmo que viesse travado: fora desta leva", async () => {
+    ativo();
+    respostas["GET /api/push/preferencias"] = { status: 200, corpo: COM_REGRA };
+    await montar("escritorio");
+    expect($("[data-desativar-push]")).not.toBeNull();
+  });
+
+  it("obrigatório e ainda não ativou: o botão de ativar aparece (é o caminho para cumprir)", async () => {
+    respostas["GET /api/push/preferencias"] = { status: 200, corpo: COM_REGRA };
+    await montar("app");
+    expect($("[data-ativar-push]")).not.toBeNull();
+  });
+});

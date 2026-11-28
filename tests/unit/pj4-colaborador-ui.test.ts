@@ -201,3 +201,27 @@ describe("o link da admissão", () => {
     expect($("[data-pedir-codigo]"), "o botão do código à vista").toBeTruthy();
   });
 });
+
+describe("Notificações definidas pela gestão: o selo 'Sem notificações' na tabela não invade o Status", () => {
+  it("na coluna Avisos (132 px): forma curta, com quebra de linha; a frase inteira fica no title", async () => {
+    const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
+    const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
+    const FILTROS = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "sem_notificacoes", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
+    const linha = {
+      id: "c1", nome: "Técnico Fictício", funcao: "TECNICO_CAMPO", funcaoLabel: "Técnico de campo", cargo: null, telefone: "", email: null,
+      ativo: true, status: "ATIVO", especialidades: [], foto: null, equipes: [], lider: false, semEquipe: true, atividades: 3, documento: null,
+      semNotificacaoDias: 4,
+    };
+    await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: ["c1"], total: 1, children: createElement(ColaboradoresListaClient, {
+      itens: [linha], total: 1, filtros: FILTROS as any, opcoes: { funcoes: [], cargos: [], equipes: [] },
+      resumo: { ativos: 1, inativos: 0, tecnicos: 1, semEquipe: 1, ausentes: 0, docVencido: 0, docVencendo: 0, semNotificacoes: 1 },
+    }) }), montarPermissoes({ equipes: ["visualizar"] }));
+    const tabela = $("[data-tabela-colaboradores]");
+    expect(tabela, "a tabela").toBeTruthy();
+    const selo = $('[data-aviso="sem-notificacao"]', tabela!)!;
+    expect(txt(selo)).toBe("Sem notificações há 4 dias");
+    expect(selo.title).toBe("Sem notificações no celular há 4 dias: notificação exigida pela empresa e o celular não recebe");
+    expect(selo.className).not.toMatch(/whitespace-nowrap/);
+    expect(selo.className).toMatch(/max-w-full/);
+  });
+});

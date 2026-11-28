@@ -69,7 +69,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 3, documento, alertas e
   const OUTRAS = ["pmoc_equipamentos", "pmoc_cronogramas", "pmoc_execucoes", "empresas", "usuarios", "clientes", "ordens_servico"];
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     for (const arq of ANTERIORES) psql(["-f", arq]);
     sql(JA_GRAVADO);
@@ -80,7 +80,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 3, documento, alertas e
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
 
   it("acrescenta UMA coluna em 'pmocs' e TRÊS tabelas — nenhuma outra tabela muda", () => {
     expect(nomesDasColunas("pmocs").split(",").at(-1)).toBe("token_publico");
