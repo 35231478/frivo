@@ -11,6 +11,7 @@ import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/o
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
 import { toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
+import type { IdentidadeConversa } from "@/lib/chat/identidade";
 
 export interface UsuarioApp {
   id: string; nome: string; email: string; empresaNome: string; podeGravar: boolean;
@@ -20,6 +21,8 @@ export interface UsuarioApp {
   desempenho?: boolean;
   /** Módulo QR Codes da empresa (o "Ler QR do equipamento" do Meu dia). Ausente = ligado */
   qrcodes?: boolean;
+  /** CHAT-1.3: o nome e a imagem da conversa com o escritório (Configurações). Ausente = "Escritório" */
+  conversa?: IdentidadeConversa;
 }
 
 interface Contexto {

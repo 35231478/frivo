@@ -10,6 +10,7 @@ import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
+import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 
 export const metadata: Metadata = { title: "Meu dia" };
 
@@ -24,12 +25,13 @@ export default async function TecnicoPage() {
   if (!session) redirect("/sessao-encerrada");
   const u = session.user;
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
-  const [db, colaborador, configApp, tecnico] = await Promise.all([
+  const [db, colaborador, configApp, tecnico, conversa] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: u.id }, select: { avatar: true } }),
     // A foto do cadastro do colaborador (posta pelo escritório) vale quando ele ainda não escolheu a dele
     u.tecnicoId ? prisma.tecnico.findFirst({ where: { id: u.tecnicoId, empresaId: u.empresaId }, select: { avatar: true } }) : null,
     carregarConfigApp(u.empresaId),
     tecnicoDaSessao(session),
+    identidadeDaConversa(u.empresaId),
   ]);
   // "Desempenho" só aparece no app para quem participa (o colaborador ligado a este login está num perfil)
   // Checklist de veículo obrigatório (o "porteiro"): só para quem faz checklist de veículo; o app decide o dia
@@ -48,7 +50,7 @@ export default async function TecnicoPage() {
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
-            avatar, desempenho: noDesempenho, qrcodes,
+            avatar, desempenho: noDesempenho, qrcodes, conversa,
           }}
           perfilInicial={{
             nome: u.name ?? "", email: u.email ?? "", avatar: null /* vem do contexto do app (uma cópia só da foto na página) */, empresaNome: u.empresaNome ?? "",
