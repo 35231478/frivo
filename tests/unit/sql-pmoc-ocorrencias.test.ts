@@ -60,14 +60,14 @@ describe.skipIf(!URL)("SQL de produção: PMOC — ocorrências (PostgreSQL real
   const antes: Record<string, string> = {};
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     for (const t of ANTIGAS) antes[t] = `${estrutura(t)} / ${conteudo(t)}`;
     psql(["-f", ARQUIVO]);
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("cria UMA tabela e mais nada: o que já existia fica como estava, na estrutura e nos dados", () => {

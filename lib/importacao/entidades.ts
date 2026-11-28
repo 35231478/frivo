@@ -17,6 +17,8 @@ import { cpfValido } from "@/lib/documento";
 import { arred } from "@/lib/estoque/regras";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
+import { gravarFuncao, MSG_RT_SEM_CREA, type TipoEquipe } from "@/lib/colaborador/funcao";
+import { especialidadesSchema } from "@/lib/validations";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
@@ -303,7 +305,7 @@ const contatos: DefImportacao = {
     COLUNA_ID,
   ],
   chavesQueExistem: [chaveIdQueExiste("contato")],
-  conferirPlanilha: umPrincipalPorCliente("o contato"),
+  conferirPlanilha: juntarConferencias(umPrincipalPorCliente("o contato"), emailRepetidoNaPlanilha),
   exportar: (c) => ({
     cnpj_cpf: txt((c.cliente as { cpfCnpj?: string } | undefined)?.cpfCnpj), nome: txt(c.nome), cargo: txt(c.cargo),
     tipo: c.tipo ? LABELS_TIPO_CONTATO[c.tipo as string] ?? txt(c.tipo) : "", email: txt(c.email), telefone: txt(c.telefone),
@@ -700,8 +702,62 @@ const OPCOES_FUNCAO: OpcaoRef[] = Object.entries(LABELS_FUNCAO).map(([valor, rot
   valor, rotulo, aceitos: ({ TECNICO_CAMPO: ["tecnico", "técnico", "tecnico de refrigeracao", "campo"], RESPONSAVEL_TECNICO: ["rt", "responsavel"], ADMINISTRATIVO: ["adm", "escritorio"], MOTORISTA: [], OUTRO: [] } as Record<string, string[]>)[valor] ?? [],
 }));
 const OPCOES_TIPO_EQUIPE: OpcaoRef[] = [{ valor: "CAMPO", rotulo: "Campo", aceitos: ["externo"] }, { valor: "ADMINISTRATIVO", rotulo: "Administrativo", aceitos: ["interno", "escritorio", "adm"] }];
-/** Mesma regra da importação da folha: técnico de campo e motorista são equipe de campo; o resto, administrativa. */
-const equipeDaFuncao = (f: string) => (f === "TECNICO_CAMPO" || f === "MOTORISTA" ? "CAMPO" : "ADMINISTRATIVO");
+/**
+ * PJ4.2 (item 7) — função e equipe pela MESMA regra da ficha (lib/colaborador/funcao): Técnico de campo é da equipe
+ * Campo e Administrativo da Administrativa; responsável técnico, motorista e outro cabem em qualquer equipe. As duas
+ * colunas são lidas juntas (com o que a ficha já tem, ao atualizar) e gravadas sempre coerentes.
+ */
+export const MSG_FUNCAO_EQUIPE = "funcao e equipe não combinam: Técnico de campo é da equipe Campo e Administrativo é da Administrativo (responsável técnico, motorista e outro cabem em qualquer uma). Corrija uma das duas.";
+export function funcaoDaPlanilha(
+  p: { funcao?: string; equipe?: string },
+  atual?: { tipo?: string | null; tipoEquipe?: string | null },
+): { erro: string } | { tipo?: string; tipoEquipe?: string } {
+  const { funcao, equipe } = p;
+  if (funcao === "TECNICO_CAMPO" && equipe === "ADMINISTRATIVO") return { erro: MSG_FUNCAO_EQUIPE };
+  if (funcao === "ADMINISTRATIVO" && equipe === "CAMPO") return { erro: MSG_FUNCAO_EQUIPE };
+  // Atualizar sem nenhuma das duas: nada muda
+  if (atual && funcao === undefined && equipe === undefined) return {};
+  const tipoAtual = funcao ?? atual?.tipo ?? undefined;
+  // Sem a coluna equipe: Técnico de campo e Administrativo decidem; os outros ficam na equipe de hoje (ou Campo,
+  // ao cadastrar — como o cadastro rápido da tela)
+  const campo = equipe !== undefined ? equipe === "CAMPO"
+    : funcao === "TECNICO_CAMPO" ? true : funcao === "ADMINISTRATIVO" ? false
+    : (atual?.tipoEquipe ?? "CAMPO") === "CAMPO";
+  return gravarFuncao({ campo, rt: tipoAtual === "RESPONSAVEL_TECNICO" }, tipoAtual);
+}
+
+/** A coluna `especialidades` (separadas por ";"), pela regra da ficha. Vazia = undefined (não apaga a lista). */
+export function lerEspecialidades(v: Celula, erros: string[]): string[] | undefined {
+  const t = texto(v);
+  if (!t) return undefined;
+  const r = especialidadesSchema.safeParse(t.split(";"));
+  if (!r.success) { erros.push(`especialidades: ${r.error.issues[0]?.message ?? "inválidas"}.`); return undefined; }
+  return r.data.length ? r.data : undefined;
+}
+
+/**
+ * PJ4.2 (item 15) — o mesmo e-mail em duas linhas da planilha: a 2ª (e as seguintes) viram erro. O e-mail é login
+ * (colaborador com acesso ao app; contato com acesso ao portal), e o login procura um só.
+ */
+export function emailRepetidoNaPlanilha(linhas: LinhaAnalisada[]): Map<number, string> {
+  const vistos = new Map<string, number>();
+  const erros = new Map<number, string>();
+  for (const l of linhas) {
+    const e = typeof l.dados?.email === "string" ? l.dados.email.trim().toLowerCase() : "";
+    if (!e) continue;
+    if (vistos.has(e)) erros.set(l.linha, `email: o mesmo e-mail da linha ${vistos.get(e)}. O e-mail é login (app ou portal) e não pode repetir.`);
+    else vistos.set(e, l.linha);
+  }
+  return erros;
+}
+/** Várias conferências entre linhas numa só (o 1º erro de cada linha vale) */
+function juntarConferencias(...fs: ((l: LinhaAnalisada[]) => Map<number, string>)[]) {
+  return (linhas: LinhaAnalisada[]) => {
+    const erros = new Map<number, string>();
+    for (const f of fs) for (const [k, v] of f(linhas)) if (!erros.has(k)) erros.set(k, v);
+    return erros;
+  };
+}
 const formatarCpf = (d: string) => d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
 const minimoDigitos = (t: string, n: number) => t.replace(/\D/g, "").length >= n;
 
@@ -717,7 +773,8 @@ const colaboradores: DefImportacao = {
     { chave: "funcao", titulo: "funcao", ajuda: "Função no Frivo (vazio = Técnico de campo, ao cadastrar)", exemplo: "Técnico de campo", opcoes: Object.values(LABELS_FUNCAO), apelidos: ["tipo", "funcao_no_sistema"] },
     { chave: "equipe", titulo: "equipe", ajuda: "Campo ou Administrativo (vazio = pela função)", exemplo: "Campo", opcoes: OPCOES_TIPO_EQUIPE.map((o) => o.rotulo), apelidos: ["tipo_equipe", "lotacao"] },
     { chave: "cargo", titulo: "cargo", ajuda: "Cargo (Configurações › Cargos). Se não existir, é criado e aparece no resultado para revisar.", exemplo: "Técnico de refrigeração", apelidos: ["funcao_cargo", "cargo_funcao"] },
-    { chave: "crea", titulo: "crea", ajuda: "CREA/CFT (responsável técnico)", exemplo: "", apelidos: ["cft", "registro_profissional"] },
+    { chave: "crea", titulo: "crea", ajuda: "CREA/CFT (obrigatório para o responsável técnico)", exemplo: "", apelidos: ["cft", "registro_profissional"] },
+    { chave: "especialidades", titulo: "especialidades", ajuda: "Separadas por ponto e vírgula (até 20). Vazio = não muda.", exemplo: "VRF; Chiller", apelidos: ["especialidade", "competencias_tecnicas"] },
     { chave: "endereco", titulo: "endereco", ajuda: "Rua / avenida", exemplo: "", apelidos: ["logradouro", "rua"] },
     { chave: "numero", titulo: "numero", ajuda: "Número", exemplo: "" },
     { chave: "complemento", titulo: "complemento", ajuda: "Complemento", exemplo: "" },
@@ -729,9 +786,11 @@ const colaboradores: DefImportacao = {
     COLUNA_ID,
   ],
   chavesQueExistem: [chaveIdQueExiste("colaborador")],
+  conferirPlanilha: emailRepetidoNaPlanilha,
   exportar: (t, refs) => ({
     nome: txt(t.nome), cpf: txt(t.cpf), telefone: txt(t.telefone), email: txt(t.email), funcao: LABELS_FUNCAO[t.tipo as string] ?? txt(t.tipo),
     equipe: rotuloDe(OPCOES_TIPO_EQUIPE, t.tipoEquipe), cargo: t.cargoId ? rotuloDe(refs.cargo ?? [], t.cargoId) : "", crea: txt(t.crea),
+    especialidades: Array.isArray(t.especialidades) ? (t.especialidades as string[]).join("; ") : "",
     endereco: txt(t.endereco), numero: txt(t.numero), complemento: txt(t.complemento), bairro: txt(t.bairro), cidade: txt(t.cidade),
     estado: txt(t.estado), cep: txt(t.cep), observacoes: txt(t.observacoes), id_sistema: txt(t.id),
   }),
@@ -769,6 +828,17 @@ const colaboradores: DefImportacao = {
     if (funcao.erro) erros.push(funcao.erro);
     const equipe = opcao(v.equipe, OPCOES_TIPO_EQUIPE, "equipe");
     if (equipe.erro) erros.push(equipe.erro);
+    // Função e equipe juntas, pela regra da ficha (ao atualizar, com o que o cadastro já tem)
+    const idAtual = doId ?? doCpf;
+    const atual = idAtual ? { tipo: ctx.mapas?.tipoColaborador?.get(idAtual), tipoEquipe: ctx.mapas?.equipeColaborador?.get(idAtual) } : undefined;
+    const fn = funcao.erro || equipe.erro ? {} : funcaoDaPlanilha({ funcao: funcao.valor, equipe: equipe.valor }, atual);
+    if ("erro" in fn) erros.push(fn.erro);
+    const crea = livre(v.crea);
+    // Responsável técnico sem CREA: recusado (o CREA vai no PMOC, na ART e no orçamento), como na ficha
+    const tipoFinal = ("tipo" in fn && fn.tipo) || atual?.tipo;
+    if (tipoFinal === "RESPONSAVEL_TECNICO" && !crea && !(idAtual && ctx.mapas?.creaColaborador?.has(idAtual)))
+      erros.push(`crea: ${MSG_RT_SEM_CREA}`);
+    const especialidades = lerEspecialidades(v.especialidades, erros);
     // Cargo: um ativo da empresa; o que não existe é CRIADO na gravação (como na planilha da folha) e listado no
     // resultado para o gestor revisar; o inativo não é recriado nem reativado
     const nomeCargo = livre(v.cargo);
@@ -787,9 +857,8 @@ const colaboradores: DefImportacao = {
       ok: true, rotulo, chaves, avisos,
       dados: {
         nome: pNome(nome), cpf: formatarCpf(cpf!), telefone, email: email ? padronizarEmail(email) : undefined,
-        tipo: funcao.valor ?? (novo ? "TECNICO_CAMPO" : undefined),
-        tipoEquipe: equipe.valor ?? (novo ? equipeDaFuncao(funcao.valor ?? "TECNICO_CAMPO") : undefined),
-        cargoId: cargo.valor, cargoNovo, crea: livre(v.crea),
+        ...("tipo" in fn ? { tipo: fn.tipo, tipoEquipe: fn.tipoEquipe as TipoEquipe | undefined } : {}),
+        cargoId: cargo.valor, cargoNovo, crea, especialidades,
         endereco: pNome(texto(v.endereco)), numero: texto(v.numero), complemento: livre(v.complemento), bairro: pNome(texto(v.bairro)),
         cidade: pNome(texto(v.cidade)), estado: uf, cep: texto(v.cep), observacoes: pLivre(texto(v.observacoes)),
       },

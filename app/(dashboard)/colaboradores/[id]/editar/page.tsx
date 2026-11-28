@@ -4,6 +4,9 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
+import { textoSemNotificacoes } from "@/lib/push/regras-app";
+import { Dica } from "@/components/ui/dica";
 import { PageHeader } from "@/components/ui/page-header";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ColaboradorForm } from "@/components/forms/colaborador-form";
@@ -72,6 +75,9 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
       ])
     : [[], []];
 
+  // Aviso obrigatório (Equipes › App do colaborador) e o celular dele não recebe: a ficha avisa (a gestão conversa)
+  const semNotificacao = colaborador.ativo ? (await colaboradoresSemNotificacao(empresaId)).find((x) => x.tecnicoId === colaborador.id) ?? null : null;
+
   const contratoAssinado = contratoLinha?.contratoTexto && contratoLinha.assinaturaEm
     ? { texto: contratoLinha.contratoTexto, assinadoEm: contratoLinha.assinaturaEm.toISOString(), assinadoPor: contratoLinha.assinaturaNome }
     : null;
@@ -94,6 +100,12 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
       {!colaborador.ativo && (
         <div data-aviso-inativo className="mb-4 bg-surface-page border border-surface-border text-ink rounded-card px-4 py-3 text-sm">
           Este colaborador está <strong>inativo</strong>: não aparece nas listas nem nos seletores de técnico. Use “Reativar” para voltar a usá-lo.
+        </div>
+      )}
+      {semNotificacao && (
+        <div data-aviso-sem-notificacao role="status" className="mb-4 bg-atencao-claro border border-atencao/30 text-atencao-texto rounded-card px-4 py-3 text-sm">
+          <strong>{textoSemNotificacoes(semNotificacao.dias)}.</strong> A empresa exige e o celular dele não recebe.{" "}
+          <Dica rotulo="Sem notificações" texto="Nunca ativou, negou a permissão no celular ou a inscrição caiu. O app mostra a ele como ativar. A regra fica em Equipes › App do colaborador." />
         </div>
       )}
       <ProtegerSaida><ColaboradorForm

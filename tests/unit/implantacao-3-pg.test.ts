@@ -290,7 +290,7 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     expect(x.status).toBe(200);
     const linhas = lerXlsx(x.buf);
     expect(linhas[0]).not.toContain("salario");
-    expect(linhas[0].join(",")).toBe("nome,cpf,telefone,email,funcao,equipe,cargo,crea,endereco,numero,complemento,bairro,cidade,estado,cep,observacoes,id_sistema");
+    expect(linhas[0].join(",")).toBe("nome,cpf,telefone,email,funcao,equipe,cargo,crea,especialidades,endereco,numero,complemento,bairro,cidade,estado,cep,observacoes,id_sistema");
     const volta = await importar("colaboradores", devolta(linhas), "confirmar");
     // Os dois do CPF repetido casam pelo id_sistema (a planilha exportada resolve a ambiguidade)
     expect(volta.json).toMatchObject({ criados: 0, atualizados: 3, comErro: 0 });

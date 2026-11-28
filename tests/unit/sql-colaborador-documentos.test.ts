@@ -81,7 +81,7 @@ describe.skipIf(!URL)("SQL de produção: documentos do colaborador (PostgreSQL 
   let antes = { tabelas: [] as string[], outras: "", documentos: "" };
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE; DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE; CREATE SCHEMA ${ISCA};`], { stdio: "pipe" });
     // A isca: os mesmos NOMES de constraint, em outro schema. Um script que confere só o nome
     // (sem a tabela) acharia que as chaves já existem e as pularia caladas.
     sql(`CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY);
@@ -98,7 +98,7 @@ describe.skipIf(!URL)("SQL de produção: documentos do colaborador (PostgreSQL 
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE; DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${ISCA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("não cria tabela nenhuma e não toca em nenhuma outra tabela", () => {

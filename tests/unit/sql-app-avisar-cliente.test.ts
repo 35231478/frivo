@@ -31,7 +31,7 @@ const chaves = (schema: string) => sql(`SELECT conname || ' ' || replace(pg_get_
 
 describe.skipIf(!URL)("SQL de produção: avisar o cliente — a caminho / cheguei (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     sql(`
       CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL UNIQUE, "app_cadastrar_equipamento" BOOLEAN NOT NULL DEFAULT true);
       INSERT INTO "configuracoes" VALUES ('c1', 'e1', false);   -- empresa já cadastrada, com outra permissão já mexida
@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL de produção: avisar o cliente — a caminho / chegu
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("a permissão: boolean NOT NULL com DEFAULT true — empresa já cadastrada começa LIGADA e o que ela tinha não muda", () => {
     expect(sql(`SELECT data_type || ':' || is_nullable || ':' || column_default FROM information_schema.columns

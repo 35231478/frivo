@@ -30,7 +30,7 @@ const chaves = (schema: string, t: string) => sql(`SELECT conname || ' ' || repl
 
 describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     sql(`CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY); CREATE TABLE "atividades_os" ("id" TEXT PRIMARY KEY);
       INSERT INTO "ordens_servico" VALUES ('os1'), ('os2'); INSERT INTO "atividades_os" VALUES ('a1');`);
     psql(["-f", ARQUIVO]);
@@ -45,7 +45,7 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as duas tabelas são IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     for (const t of TABELAS) {

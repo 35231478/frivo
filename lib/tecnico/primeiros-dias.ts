@@ -1,6 +1,8 @@
 /**
  * D8 (App pronto pra janeiro 2) — o cartão ÚNICO do Meu dia nos primeiros dias: "Instale o app e ative as
- * notificações". Regra pura (o aparelho decide; nada vai ao servidor):
+ * notificações". Com aviso OBRIGATÓRIO pela empresa (notificações definidas pela gestão), o mesmo cartão fica FIXO:
+ * "Ative as notificações: exigido pela empresa" — até estar feito (não dá para dispensar; nunca trava o trabalho).
+ * Regra pura (o aparelho decide; nada vai ao servidor):
  *  - só nos primeiros DIAS_PRIMEIROS dias de uso NESTE aparelho (contados do primeiro Meu dia aberto nele);
  *  - some quando está feito (instalado na tela de início E com as notificações ativas) ou quando o técnico dispensa;
  *  - o servidor sem notificações configuradas: não há o que pedir (o cartão não aparece);
@@ -20,9 +22,13 @@ export type PassoPrimeirosDias = "instalar-iphone" | "instalar" | "ativar" | "bl
 export function passoPrimeirosDias(p: {
   guardado: GuardadoPrimeirosDias | null; agora: number; instalado: boolean; iphone: boolean;
   push: EstadoPush["situacao"];
+  /** A empresa exige algum aviso (lib/push/regras-app): o cartão fica fixo — não some com o tempo nem com "Agora não" */
+  exigido?: boolean;
 }): PassoPrimeirosDias | null {
-  if (!p.guardado || p.guardado.dispensado) return null;
-  if (p.agora - p.guardado.desde > DIAS_PRIMEIROS * 86_400_000) return null;
+  if (!p.exigido) {
+    if (!p.guardado || p.guardado.dispensado) return null;
+    if (p.agora - p.guardado.desde > DIAS_PRIMEIROS * 86_400_000) return null;
+  }
   if (p.push === "desligado") return null;
   if (!p.instalado) return p.iphone ? "instalar-iphone" : "instalar";
   if (p.push === "ativo" || p.push === "sem-suporte") return null;

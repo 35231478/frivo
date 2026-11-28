@@ -16,11 +16,12 @@ import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
+import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente";
+export type IconePendencia = "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -35,9 +36,15 @@ export interface DadosPendencias {
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
+  /** PJ4.2 (item 17): material de campo esperando a conferência do escritório (e a OS, se for uma só) */
+  materiaisConferir?: number; materialConferirOsId?: string | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
-  foraDoNumero?: { contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number };
+  foraDoNumero?: {
+    contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
+    /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
+    semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
+  };
 }
 
 export interface ItemPendencia {
@@ -103,6 +110,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Mensagens novas do campo", tom: "acento", icone: "comentario", escopo: "comentariosCampo",
     valor: (d) => d.comentariosCampo, href: (d) => urlConversaEscritorio(d.comentariosCampo === 1 ? d.comentarioCampoOsId : null),
   },
+  semNotificacoes: {
+    // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: a gestão conversa com o colaborador
+    area: "operacao", rotulo: "Colaboradores sem notificações no celular", tom: "atencao", icone: "semNotificacao", escopo: "semNotificacoes",
+    valor: (d) => d.foraDoNumero?.semNotificacoes ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.semNotificacoes ?? 0, d.foraDoNumero?.semNotificacaoTecnicoId ?? null, (id) => `/colaboradores/${id}/editar`, "/colaboradores?aviso=sem_notificacoes"),
+  },
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO",
@@ -126,6 +139,12 @@ export const PENDENCIAS = {
     href: (d) => (d.pedidoConferirOsId ? `/ordens/${d.pedidoConferirOsId}`
       : d.pedidoConferirOrcamentoId ? `/orcamentos/${d.pedidoConferirOrcamentoId}`
       : `/ordens?pedido=${FILTRO_CONFERIR_PEDIDO}&periodo=todos`),
+  },
+  materiaisConferir: {
+    // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
+    area: "financeiro", rotulo: "Material de campo a conferir", tom: "acento", icone: "estoque", escopo: "materiaisConferir",
+    valor: (d) => d.materiaisConferir ?? 0,
+    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=comercial`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
   },
   despesasCampo: {
     area: "financeiro", rotulo: "Despesas de campo a aprovar", tom: "atencao", icone: "despesa", escopo: "despesasCampo",

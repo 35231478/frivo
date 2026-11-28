@@ -171,6 +171,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
                     <section data-secao-itens>
                       <h3 className="section-title mb-3">Itens da OS</h3>
                       <OsOrcamento osId={os.id} itens={os.itensOrcamento} clienteId={os.cliente.id} verCusto={verCusto} regraMateriais={os.regraMateriais}
+                        modoMateriaisCampo={os.modoMateriaisCampo ?? null} podeFaturarMateriais={!!os.podeFaturarMateriais} materiaisAFaturar={os.materiaisAFaturar ?? 0}
                         situacao={situacaoDaOs({ aceite: os.aceite, faturada: !!os.fatura, notaEmitida: !!os.notaEmitida })} />
                     </section>
                   </div>

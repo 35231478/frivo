@@ -58,8 +58,12 @@ export interface EscopoDoSino {
   contasReceberHoje: boolean;
   /** OS esperando o pedido do cliente (lib/pedido-cliente): quem vê OS; o painel conta todas, o sino só as atrasadas */
   pedidosCliente: boolean;
+  /** PJ4.2 (item 17): material de campo esperando a conferência — quem confere (OS › Editar), nunca o técnico; entra no número */
+  materiaisConferir: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
   nfDosMeusPedidos: true;
+  /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
+  semNotificacoes: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -90,6 +94,8 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     contasPagarHoje: daEmpresa && p("financeiro", "visualizar"),
     contasReceberHoje: daEmpresa && p("financeiro", "contasReceber"),
     pedidosCliente: daEmpresa && verOrdens,
+    materiaisConferir: daEmpresa && p("ordens", "editar"),
     nfDosMeusPedidos: true,
+    semNotificacoes: daEmpresa && p("equipes", "visualizar"),
   };
 }

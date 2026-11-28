@@ -21,7 +21,7 @@ function psql(schema: string, args: string[]) {
 describe.skipIf(!URL)("SQL de produção: notificações push (PostgreSQL real)", () => {
   const sql = (q: string, schema = COM) => psql(schema, ["-c", q]);
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${COM} CASCADE; CREATE SCHEMA ${COM}; DROP SCHEMA IF EXISTS ${SEM} CASCADE; CREATE SCHEMA ${SEM};`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${COM} CASCADE; CREATE SCHEMA ${COM};`, "-c", `DROP SCHEMA IF EXISTS ${SEM} CASCADE; CREATE SCHEMA ${SEM};`]);
     for (const s of [COM, SEM]) sql(`CREATE TABLE "empresas" ("id" TEXT PRIMARY KEY); CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL);
       INSERT INTO "empresas" VALUES ('e1'), ('e2'); INSERT INTO "usuarios" VALUES ('u1', 'e1'), ('u2', 'e2');`, s);
     // como está hoje em produção: a tabela antiga, com uma inscrição
@@ -32,7 +32,7 @@ describe.skipIf(!URL)("SQL de produção: notificações push (PostgreSQL real)"
       INSERT INTO "push_subscriptions" ("id", "user_id", "endpoint", "p256dh", "auth") VALUES ('s-antiga', 'u1', 'https://push.exemplo/antiga', 'p', 'a');`);
     for (const s of [COM, COM, SEM, SEM]) psql(s, ["-f", ARQUIVO]);
   });
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${COM} CASCADE; DROP SCHEMA IF EXISTS ${SEM} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${COM} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${SEM} CASCADE;`]); });
 
   const colunas = (tabela: string, schema = COM) => sql(`SELECT string_agg(column_name || ':' || data_type || ':' || is_nullable || ':' || COALESCE(column_default, '-'), ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${tabela}'`, schema).split(",");
 

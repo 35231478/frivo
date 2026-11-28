@@ -70,14 +70,14 @@ describe.skipIf(!URL)("SQL de produção: horário comercial por empresa (Postgr
   let antes = { tabelas: [] as string[], tipos: "", intocadas: "", config: "", colunas: [] as string[], indices: "", chaves: "" };
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     antes = { tabelas: tabelas(), tipos: tipos(), intocadas: retrato(INTOCADAS), config: configAntiga(), colunas: colunas(SCHEMA, CONFIG).split("\n"), indices: indices(CONFIG), chaves: chaves(CONFIG) };
     psql(["-f", ARQUIVO]);
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("acrescenta UMA coluna opcional em \"configuracoes\" e mais nada: nenhuma tabela, índice, chave ou enum", () => {

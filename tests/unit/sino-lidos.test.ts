@@ -62,7 +62,7 @@ describe("os avisos do número", () => {
   it("só campos conhecidos; as contas do dia e a revisão chegando ficam fora", () => {
     expect(ehAvisoDoNumero("osSemTecnico")).toBe(true);
     for (const c of ["contasPagarHoje", "contasReceberHoje", "revisaoChegando", "total", "toString", "__proto__"]) expect(ehAvisoDoNumero(c)).toBe(false);
-    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(39); // PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas
+    expect(Object.keys(AVISOS_DO_NUMERO)).toHaveLength(40); // PC-2: pedidosConferir; D1: impedimentosAbertos e visitasNaoConcluidas; PJ4.2: materiaisConferir
   });
   it("cada item do painel que está no número tem o seu aviso (OS atrasadas = atendimentosAtraso); as contas do dia não", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
@@ -74,6 +74,10 @@ describe("os avisos do número", () => {
       pedidosCliente: null,
       // PC-2: os pedidos do portal para conferir entram no número (o lido volta a contar quando chega outro)
       pedidosConferir: "pedidosConferir",
+      // PJ4.2 (item 17): o material de campo a conferir entra no número
+      materiaisConferir: "materiaisConferir",
+      // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
+      semNotificacoes: null,
     });
   });
 });

@@ -33,6 +33,7 @@ export const AVISOS_DO_NUMERO = {
   impedimentosAbertos: "impedimentoOsId", visitasNaoConcluidas: "naoConcluidaOsId",
   comentariosCampo: "comentarioCampoOsId", despesasCampo: null, osSemTecnico: "osSemTecnicoId", orcamentosVencendo: "orcamentoVencendoId",
   pedidosAtrasados: "pedidoAtrasadoOsId", pedidosConferir: "pedidoConferirId",
+  materiaisConferir: "materialConferirOsId",
 } as const;
 
 export type AvisoDoNumero = keyof typeof AVISOS_DO_NUMERO;

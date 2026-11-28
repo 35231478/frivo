@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
+import { regraDoContrato } from "@/lib/contratos/materiais-campo";
+import { contratoDaOs, materiaisConferidosDaOs } from "@/lib/contratos/materiais-campo-server";
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -38,7 +40,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     include: {
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       unidade: { select: { id: true, nome: true, cidade: true, estado: true } },
-      contrato: { select: { id: true, numero: true } },
+      contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
       orcamentoOrigem: { select: { id: true, codigo: true } },
       responsavel: { select: { id: true, nome: true } },
@@ -142,10 +144,16 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
   const mesesFechadosDoAtraso = await mesesFechadosEntre(empresaId, competenciasDosAtrasos(os)).catch(() => [] as string[]);
 
+  // PJ4.2 (item 17): "Cobrança à parte" — quantos materiais conferidos ainda não foram faturados
+  const materiaisAFaturar = os.contrato?.materiaisCampo === "A_PARTE"
+    ? (await contratoDaOs(os.id).then((ct) => materiaisConferidosDaOs(prisma, os.id, ct?.desde ?? null))).length : 0;
+
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
   const verCusto = usuarioVeCustoDeCompra(u);
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   return <OsDetalhe verCusto={verCusto} os={{ ...os, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
-    regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? cfg?.orcamentoCobrancaMateriais) }} abaInicial={aba} />;
+    // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
+    regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
+    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role), materiaisAFaturar }} abaInicial={aba} />;
 }

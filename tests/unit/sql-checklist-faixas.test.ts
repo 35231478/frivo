@@ -33,7 +33,7 @@ const indice = (schema: string) => sql(`SELECT replace(indexdef, '${schema}.', '
 
 describe.skipIf(!URL)("SQL de produção: faixa esperada nas medições (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     // As duas tabelas como estão hoje em produção (só o que o SQL toca), com dados
     sql(`CREATE TABLE "checklist_tipo_itens" ("id" TEXT PRIMARY KEY, "texto" TEXT NOT NULL, "unidade" TEXT);
       CREATE TABLE "checklist_respostas" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "valor" DECIMAL(12,3), "respondido_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL de produção: faixa esperada nas medições (Postgre
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as seis colunas e o índice são IDÊNTICOS aos do Prisma (tipo, nulo, padrão, precisão)", () => {
     for (const [t, cols] of Object.entries(NOVAS)) {

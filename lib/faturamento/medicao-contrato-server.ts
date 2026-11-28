@@ -14,6 +14,8 @@ import { itensFaturaveisDaOs, orcamentoJaFaturado, osJaFaturada, travarParaFatur
 import { descricaoDaCobranca, descricaoItemContrato, passoCobranca, rotuloReferencia, valorMensalDe, vencimentoDaCompetencia } from "@/lib/financeiro/contrato-previsao";
 import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
+import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -51,6 +53,8 @@ const proximoNumeroMedicao = (tx: Prisma.TransactionClient, empresaId: string) =
 type Item = {
   tipo: "SERVICO" | "PRODUTO"; descricao: string; quantidade: number; valorUnitario: number; valorTotal: number;
   orcamentoId?: string; ordemServicoId?: string; servicoId?: string | null; ordem: number;
+  /** PJ4.2 (item 17): o material de campo (item da OS) que a linha cobra */
+  produtoId?: string | null; osItemId?: string;
 };
 
 export type ResultadoMedicaoContrato =
@@ -98,7 +102,7 @@ export async function gerarMedicaoDeContratos(o: {
     });
     for (const os of ossDoMes) {
       if (await osJaFaturada(os.id)) continue;
-      const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id);
+      const { itens: execucao, adicionais } = await itensFaturaveisDaOs(os.id, { semMaterialCampo: materialTemCaminhoProprio(ct.materiaisCampo) });
       for (const it of execucao) {
         itens.push({
           tipo: "SERVICO", descricao: `OS ${os.numero} — ${it.descricao}`, quantidade: Number(it.quantidade),
@@ -111,6 +115,14 @@ export async function gerarMedicaoDeContratos(o: {
           valorUnitario: Number(a.valor), valorTotal: Number(a.valor), ordemServicoId: os.id, ordem: ordem++,
         });
       }
+    }
+  }
+
+  // PJ4.2 (item 17): "Junto na fatura do mês" — o material de campo CONFERIDO das OS do contrato, ainda não cobrado,
+  // em linhas próprias (produto, quantidade, valor da tabela do cliente, total), somado à mensalidade
+  for (const ct of o.contratos) {
+    for (const m of await materiaisConferidosDoContrato(prisma, ct, fimMes)) {
+      itens.push({ ...linhaDoMaterial(m), ordem: ordem++ });
     }
   }
 
@@ -155,6 +167,8 @@ export async function gerarMedicaoDeContratos(o: {
     // enquanto a lista era montada, fica para a próxima rodada (nada sai em dobro)
     const travadas = await travarParaFaturar(tx, { osIds: itens.map((i) => i.ordemServicoId), orcamentoIds: itens.map((i) => i.orcamentoId) });
     if (travadas.os.length || travadas.orcamentos.length) return { status: "item-faturado" };
+    // O material de campo trancado e conferido de novo: o que outra fatura levou nesse meio-tempo não sai em dobro
+    if (await travarMateriais(tx, itens.flatMap((i) => (i.osItemId ? [i.osItemId] : [])))) return { status: "item-faturado" };
 
     const numero = await proximoNumeroMedicao(tx, empresaId);
     const medicao = await tx.medicao.create({
@@ -167,6 +181,7 @@ export async function gerarMedicaoDeContratos(o: {
           create: itens.map((it) => ({
             tipo: it.tipo, descricao: it.descricao, quantidade: it.quantidade, valorUnitario: it.valorUnitario, valorTotal: it.valorTotal,
             orcamentoId: it.orcamentoId ?? null, ordemServicoId: it.ordemServicoId ?? null, servicoId: it.servicoId ?? null, ordem: it.ordem,
+            produtoId: it.produtoId ?? null, osItemId: it.osItemId ?? null,
           })),
         },
       },

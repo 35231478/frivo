@@ -76,14 +76,14 @@ describe.skipIf(!URL)("SQL de produção: de quem foi a causa do atraso (Postgre
   let antes = { tabelas: [] as string[], tipos: "", intocadas: "", os: "", colunas: [] as string[], indices: "", chaves: "" };
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     antes = { tabelas: tabelas(), tipos: tipos(), intocadas: retrato(INTOCADAS), os: osAntiga(), colunas: colunas(SCHEMA, OS).split("\n"), indices: indices(OS), chaves: chaves(OS) };
     psql(["-f", ARQUIVO]);
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("acrescenta UMA coluna opcional em \"ordens_servico\" e mais nada: nenhuma tabela, índice, chave ou enum", () => {

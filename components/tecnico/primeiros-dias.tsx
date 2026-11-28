@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { appInstalado, ativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { CHAVE_PRIMEIROS_DIAS, passoPrimeirosDias, TEXTO_PASSO, type GuardadoPrimeirosDias, type PassoPrimeirosDias } from "@/lib/tecnico/primeiros-dias";
+import { temObrigatorio } from "@/lib/push/regras-app";
 
 interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> }
 
@@ -14,7 +15,8 @@ interface EventoInstalar extends Event { prompt: () => Promise<void>; userChoice
  * lib/tecnico/primeiros-dias). Um cartão só, com o passo que falta; some quando feito ou dispensado ("Agora não").
  */
 export function CartaoPrimeirosDias() {
-  const { motor } = useTecnico();
+  const { motor, config } = useTecnico();
+  const exigido = !!config?.pushRegras && temObrigatorio(config.pushRegras);
   const [guardado, setGuardado] = useState<GuardadoPrimeirosDias | null>(null);
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [instalado, setInstalado] = useState(false);
@@ -40,7 +42,7 @@ export function CartaoPrimeirosDias() {
   }, [motor]);
 
   const iphone = typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
-  const passo: PassoPrimeirosDias | null = push ? passoPrimeirosDias({ guardado, agora: Date.now(), instalado, iphone, push: push.situacao }) : null;
+  const passo: PassoPrimeirosDias | null = push ? passoPrimeirosDias({ guardado, agora: Date.now(), instalado, iphone, push: push.situacao, exigido }) : null;
   if (!passo) return null;
 
   async function dispensar() {
@@ -66,11 +68,12 @@ export function CartaoPrimeirosDias() {
   }
 
   return (
-    <section className="rounded-card bg-acento-claro border border-acento/20 p-4 space-y-3" aria-label="Primeiros passos no app" data-primeiros-dias={passo}>
+    <section className={exigido ? "rounded-card bg-atencao-claro border border-atencao/30 p-4 space-y-3" : "rounded-card bg-acento-claro border border-acento/20 p-4 space-y-3"}
+      aria-label={exigido ? "Notificações exigidas pela empresa" : "Primeiros passos no app"} data-primeiros-dias={passo} data-exigido={exigido || undefined}>
       <div className="flex items-start gap-3">
         <Smartphone className="w-6 h-6 text-acento shrink-0 mt-0.5" aria-hidden />
         <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="font-bold text-ink">Instale o app e ative as notificações</h2>
+          <h2 className="font-bold text-ink">{exigido ? "Ative as notificações: exigido pela empresa" : "Instale o app e ative as notificações"}</h2>
           <p className="text-sm text-ink" data-passo-primeiros-dias>{TEXTO_PASSO[passo]}</p>
         </div>
       </div>
@@ -83,8 +86,8 @@ export function CartaoPrimeirosDias() {
           <button type="button" onClick={ativar} disabled={ocupado} data-ativar-notificacoes
             className="min-h-[44px] rounded-card bg-acento text-white px-4 text-sm font-bold inline-flex items-center gap-2 disabled:opacity-60"><Bell className="w-4 h-4" aria-hidden /> Ativar notificações</button>
         )}
-        <button type="button" onClick={() => void dispensar()} data-dispensar-primeiros-dias
-          className="min-h-[44px] rounded-card border border-surface-border bg-white px-4 text-sm font-semibold text-ink-muted inline-flex items-center gap-1.5"><X className="w-4 h-4" aria-hidden /> Agora não</button>
+        {!exigido && <button type="button" onClick={() => void dispensar()} data-dispensar-primeiros-dias
+          className="min-h-[44px] rounded-card border border-surface-border bg-white px-4 text-sm font-semibold text-ink-muted inline-flex items-center gap-1.5"><X className="w-4 h-4" aria-hidden /> Agora não</button>}
       </div>
     </section>
   );
