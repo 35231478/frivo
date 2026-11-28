@@ -120,7 +120,7 @@ describe("colaboradores (motor)", () => {
       .toMatchObject({ ok: true, chaves: [`cpf:${CPF_A}`], dados: { nome: "Rafael Teixeira", cpf: `${CPF_A.slice(0, 3)}.${CPF_A.slice(3, 6)}.${CPF_A.slice(6, 9)}-${CPF_A.slice(9)}`, tipo: "TECNICO_CAMPO", tipoEquipe: "CAMPO", cargoId: "cg-tec", estado: "MG" } });
     expect(validar("colaboradores", { nome: "Ju", cpf: CPF_A, telefone: "31988880101", funcao: "adm" }, ctxColab())).toMatchObject({ dados: { tipo: "ADMINISTRATIVO", tipoEquipe: "ADMINISTRATIVO" } });
     expect(validar("colaboradores", { nome: "Mo", cpf: CPF_A, telefone: "31988880101", funcao: "Motorista" }, ctxColab())).toMatchObject({ dados: { tipo: "MOTORISTA", tipoEquipe: "CAMPO" } });
-    expect(validar("colaboradores", { nome: "Rt", cpf: CPF_A, telefone: "31988880101", funcao: "RT", equipe: "Campo" }, ctxColab())).toMatchObject({ dados: { tipo: "RESPONSAVEL_TECNICO", tipoEquipe: "CAMPO" } });
+    expect(validar("colaboradores", { nome: "Rt", cpf: CPF_A, telefone: "31988880101", funcao: "RT", equipe: "Campo", crea: "MG-123456/D" }, ctxColab())).toMatchObject({ dados: { tipo: "RESPONSAVEL_TECNICO", tipoEquipe: "CAMPO", crea: "MG-123456/D" } });
   });
 
   it("existente: casa pelos dígitos mesmo com CPF antigo inválido; sem telefone pode; função e equipe vazias não mudam", () => {
@@ -225,7 +225,7 @@ describe("permissões das planilhas novas", () => {
   });
   it("colaboradores nunca levam salário, acesso ou dados bancários (nem no modelo)", () => {
     const cols = IMPORTACOES.colaboradores.colunas.map((c) => c.chave);
-    expect(cols).toEqual(["nome", "cpf", "telefone", "email", "funcao", "equipe", "cargo", "crea", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "cep", "observacoes", "id_sistema"]);
+    expect(cols).toEqual(["nome", "cpf", "telefone", "email", "funcao", "equipe", "cargo", "crea", "especialidades", "endereco", "numero", "complemento", "bairro", "cidade", "estado", "cep", "observacoes", "id_sistema"]);
     for (const proibido of ["salario", "perfil", "senha", "banco", "agencia", "conta", "pix", "rg", "pis", "usuario"]) expect(cols).not.toContain(proibido);
   });
 });

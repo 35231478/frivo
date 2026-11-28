@@ -88,6 +88,8 @@ describe("catálogo do painel", () => {
       contasReceberHoje: "contasReceberHoje", estoqueNegativoCampo: "estoqueNegativoCampo", pedidosCliente: "pedidosCliente",
       // PC-2: os pedidos do portal para conferir (quem vê OS, como o pedido do cliente)
       pedidosConferir: "pedidosCliente",
+      // PJ4.2 (item 17): o material de campo a conferir tem o seu grupo
+      materiaisConferir: "materiaisConferir",
     });
   });
 });
