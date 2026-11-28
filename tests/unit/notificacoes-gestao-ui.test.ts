@@ -134,6 +134,8 @@ describe("as regras (puras)", () => {
     expect(deveReceber(tecnico, { OS_NOVA: false }, "OS_NOVA")).toBe(false); // sem regras: a preferência, como antes
     expect(deveReceber(tecnico, { DESPESA: true }, "DESPESA", { ...REGRAS_PADRAO, DESPESA: "DESLIGADO" })).toBe(false);
     expect(deveReceber(tecnico, {}, "TESTE", { ...REGRAS_PADRAO })).toBe(true);
+    // a regra nunca passa por cima da permissão: o aviso só do escritório não vai para o técnico
+    expect(deveReceber(tecnico, {}, "ESTOQUE_NEGATIVO", REGRAS_PADRAO)).toBe(false);
   });
   it("a inscrição que ainda recebe; os dias sem notificação; o texto", () => {
     expect(inscricaoValida({ ultimoStatus: null, falhas: 0 })).toBe(true);

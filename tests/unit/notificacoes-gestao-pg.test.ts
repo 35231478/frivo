@@ -145,8 +145,13 @@ describe.skipIf(!URL_PG)("notificações do colaborador definidas pela gestão (
   });
 
   it("DETECÇÃO: com aviso obrigatório, quem não tem inscrição que receba aparece, com os dias; sem obrigatório ou sem chaves, ninguém", async () => {
+    // a Ana (escritório) também tem cadastro de colaborador: não está no modo técnico, então não conta
+    await prisma.tecnico.create({ data: { id: "tAna", empresaId: "e1", nome: "Ana", cpf: "9", telefone: "9", email: "ana@x.com" } });
+    await prisma.pushSubscription.delete({ where: { id: "ana" } });
     const l = await colaboradoresSemNotificacao("e1");
     expect(l.map((x) => [x.tecnicoId, x.dias])).toEqual([["tMaria", 10], ["tPedro", 10]]); // João recebe; Ana é escritório
+    await prisma.tecnico.delete({ where: { id: "tAna" } });
+    await prisma.pushSubscription.create({ data: { id: "ana", userId: "uAna", empresaId: "e1", endpoint: "https://push.exemplo/ana", p256dh: "p", auth: "a" } });
     // a última notificação que chegou conta (Pedro recebeu há 3 dias e depois a inscrição caiu)
     await prisma.pushEnvio.create({ data: { empresaId: "e1", usuarioId: "uPedro", tipo: "OS_NOVA", chave: "x", titulo: "t", aparelhos: 1, criadoEm: new Date(Date.now() - 3 * 86_400_000) } });
     await prisma.pushEnvio.create({ data: { empresaId: "e1", usuarioId: "uMaria", tipo: "OS_NOVA", chave: "y", titulo: "t", aparelhos: 0 } }); // não chegou: não conta
