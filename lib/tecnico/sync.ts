@@ -135,7 +135,7 @@ const MSG_ADIADA = "Aguardando a gravação anterior desta OS.";
 
 async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<ResultadoAcao<unknown>> {
   // Despesa fora de OS: não há atividade a conferir (o servidor só aceita a do próprio colaborador)
-  if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null);
+  if (op.tipo === "despesa" && op.atividadeId === SEM_OS) return lancarDespesa(ator, op.dados, null, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
   // D7: a despesa já existe (com ou sem OS): a regra é só "a sua, ainda não decidida" — não depende da atividade
   if (op.tipo === "despesaEditar") return editarDespesa(ator, op.dados);
   if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
@@ -183,7 +183,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ref: op.dados.comentario, equipamentoId: op.dados.equipamentoId,
       podeVer: ondeTecnicoVe(ctx.usuarioId, ctx.escopo.tecnicoId), osId: ctx.atividade.ordemServico.id, doApp: true,
     });
-    case "despesa": return lancarDespesa(ator, op.dados, ctx);
+    case "despesa": return lancarDespesa(ator, op.dados, ctx, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "concluir": {
       // "Campo de conclusão obrigatório" (Configuracao.appConclusaoObrigatoria): sem resumo, não conclui.
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {

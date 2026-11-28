@@ -13,13 +13,16 @@ import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { validarDataUrl } from "@/lib/anexos-server";
-import { chaveHojeBR, diaCivilDeChave, chaveDiaCivil } from "@/lib/fuso";
-import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
+import { chaveHojeBR, diaCivilDeChave, chaveDiaCivil, periodoDiaCivil } from "@/lib/fuso";
+import { ligarAoReembolso, configDaEmpresa, type ReembolsoDaAprovacao } from "@/lib/reembolso/servidor";
+import { MSG_EXIGE_FOTO, MSG_EXIGE_OS, textoPrevisao, type QuandoTipo } from "@/lib/reembolso/config";
+import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
+import { contextoDasDespesas, type ContextoDespesa } from "@/lib/reembolso/contexto-server";
 import { tecnicoDoUsuario } from "@/lib/tecnico/escopo";
 import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORIO } from "@/lib/push/eventos";
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import {
-  categoriaFinanceiraDe, dataDespesaValida, descricaoReembolso, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
+  categoriaFinanceiraDe, dataDespesaValida, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
   MSG_DESPESAS_DESLIGADAS, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
   situacaoDespesa, type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type MapaCategorias, type Pagamento, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
@@ -39,7 +42,13 @@ async function colaboradorDoAtor(ator: Ator): Promise<string | null> {
 }
 
 /** O app lança a despesa (com ou sem OS). A mesma gravação reenviada não duplica. */
-export async function lancarDespesa(ator: Ator, d: DadosDespesa, ctx: ContextoExecucao | null, hoje: string = chaveHojeBR()): Promise<Resultado<{ id: string; repetida?: boolean }>> {
+/** REEMBOLSO: a posição do app vale para a despesa se foi lida até 30 min da hora do lançamento */
+export const POSICAO_JANELA_MS = 30 * 60_000;
+
+export async function lancarDespesa(
+  ator: Ator, d: DadosDespesa, ctx: ContextoExecucao | null, hoje: string = chaveHojeBR(),
+  relogio: { em?: string | null; agoraAparelho?: string | null } = {},
+): Promise<Resultado<{ id: string; repetida?: boolean }>> {
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId: ator.empresaId }, select: { appLancarDespesas: true } });
   if (cfg && !cfg.appLancarDespesas) return erro(403, MSG_DESPESAS_DESLIGADAS);
   const tecnicoId = await colaboradorDoAtor(ator);
@@ -51,16 +60,27 @@ export async function lancarDespesa(ator: Ator, d: DadosDespesa, ctx: ContextoEx
   if (excluida) return excluida.tecnicoId === tecnicoId ? { ok: true, status: 200, dados: { id: excluida.despesaId, repetida: true } } : erro(409, "Identificador de despesa já usado.");
   const invalida = dataDespesaValida(d.data, hoje);
   if (invalida) return erro(422, invalida);
-  const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
-  if (!v.ok) return erro(400, v.erro);
+  // REEMBOLSO: a política da empresa (exige OS / exige foto). O limite por categoria só avisa (no app e no escritório).
+  const politica = await configDaEmpresa(ator.empresaId);
+  if (politica.exigeOs && !ctx) return erro(422, MSG_EXIGE_OS);
+  if (politica.exigeFoto && !d.foto) return erro(422, MSG_EXIGE_FOTO);
+  if (d.foto) {
+    const v = validarDataUrl(d.foto, "cupom.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_CUPOM, mensagemTipo: "Envie a foto do cupom (JPG, PNG, WEBP ou HEIC)." });
+    if (!v.ok) return erro(400, v.erro);
+  }
+  // A hora do toque no aparelho (a fila pode chegar horas depois) e a posição do app nessa hora, só se a empresa já
+  // rastreia (nada novo é coletado: é a última leitura que o app mandou, se estiver perto da hora do lançamento)
+  const lancadaEm = horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm;
+  const pos = await prisma.tecnicoPosicao.findFirst({ where: { tecnicoId, empresaId: ator.empresaId }, select: { latitude: true, longitude: true, registradoEm: true } }).catch(() => null);
+  const posicao = pos && Math.abs(pos.registradoEm.getTime() - lancadaEm.getTime()) <= POSICAO_JANELA_MS ? { posicaoLat: pos.latitude, posicaoLng: pos.longitude, posicaoEm: pos.registradoEm } : {};
   try {
     const criada = await prisma.despesaCampo.create({
       data: {
         empresaId: ator.empresaId, tecnicoId, usuarioId: ator.usuarioId,
         ordemServicoId: ctx?.atividade.ordemServico.id ?? null, atividadeId: ctx?.atividade.id ?? null,
         categoria: d.categoria, valor: d.valor, data: diaCivilDeChave(d.data)!, pagamento: d.pagamento,
-        descricao: (d.descricao ?? "").trim() || null, clientId: d.clientId,
-        foto: { create: { conteudo: d.foto } },
+        descricao: (d.descricao ?? "").trim() || null, clientId: d.clientId, lancadaEm, ...posicao,
+        ...(d.foto && { foto: { create: { conteudo: d.foto } } }),
       },
       select: { id: true },
     });
@@ -149,21 +169,32 @@ export async function excluirDespesa(ator: Ator, clientId: string): Promise<Resu
 const SELECT_TELA = {
   id: true, clientId: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true,
   ordemServico: { select: { numero: true, chamadoNumero: true } }, contaPagar: { select: { status: true } },
+  reembolsoConta: { select: { status: true, reembolsoTipo: true, dataVencimento: true, dataPagamento: true } },
 } as const;
 type LinhaTela = Prisma.DespesaCampoGetPayload<{ select: typeof SELECT_TELA }>;
-const paraTela = (d: LinhaTela): DespesaTela => ({
-  id: d.id, clientId: d.clientId, categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
-  descricao: d.descricao, osNumero: d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null,
-  situacao: situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: d.contaPagar?.status === "PAGO_TOTAL" }), motivoRecusa: d.motivoRecusa,
-});
+const paraTela = (d: LinhaTela, quando: QuandoTipo): DespesaTela => {
+  const r = d.reembolsoConta;
+  const paga = d.contaPagar?.status === "PAGO_TOTAL" || r?.status === "PAGO_TOTAL";
+  return {
+    id: d.id, clientId: d.clientId, categoria: d.categoria as CategoriaDespesa, valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento,
+    descricao: d.descricao, osNumero: d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null,
+    situacao: situacaoDespesa({ status: d.status, pagamento: d.pagamento, contaPaga: paga }), motivoRecusa: d.motivoRecusa,
+    previsao: d.status === "APROVADA" && d.pagamento === "PROPRIO" && r && r.status !== "CANCELADO"
+      ? textoPrevisao({ dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, tipo: r.reembolsoTipo as "AGRUPADO" | "ANTECIPADO" | "AVULSO" | null, pagoEm: r.status === "PAGO_TOTAL" && r.dataPagamento ? chaveDiaCivil(r.dataPagamento) : null, quando })
+      : null,
+  };
+};
 
 /** "Minhas despesas" (últimos 90 dias): só as do colaborador da sessão. */
 export async function despesasDoColaborador(ator: Ator): Promise<DespesaTela[] | null> {
   const tecnicoId = await colaboradorDoAtor(ator);
   if (!tecnicoId) return null;
   const desde = new Date(Date.now() - 90 * 86_400_000);
-  const l = await prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 200, select: SELECT_TELA });
-  return l.map(paraTela);
+  const [l, cfg] = await Promise.all([
+    prisma.despesaCampo.findMany({ where: { empresaId: ator.empresaId, tecnicoId, data: { gte: desde } }, orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 200, select: SELECT_TELA }),
+    configDaEmpresa(ator.empresaId),
+  ]);
+  return l.map((d) => paraTela(d, cfg.quando));
 }
 
 /** A foto do cupom: o escritório (qualquer despesa da empresa) ou o próprio colaborador. */
@@ -187,17 +218,40 @@ export interface DespesaEscritorio {
   decididoPor: string | null; decididoEm: string | null; contaPagar: { id: string; numero: string; status: string } | null; criadoEm: string;
   /** D7 — o que o colaborador corrigiu pelo app antes da decisão (a mais recente primeiro) */
   correcoes: { em: string; detalhes: string }[];
+  /** REEMBOLSO — a conta do reembolso (do grupo, antecipada ou avulsa) e a antecipação */
+  reembolso: { id: string; numero: string; status: string; tipo: string | null; dia: string | null; dadosPendentes: boolean } | null;
+  antecipacao: { em: string; motivo: string | null } | null;
+  /** REEMBOLSO — o contexto para decidir sem abrir outras telas, com os sinais de atenção (só na lista do escritório) */
+  contexto?: ContextoDespesa;
 }
 /** D7 — a despesa que o colaborador excluiu pelo app antes da decisão (o que ela era) */
 export interface DespesaExcluida { id: string; colaborador: string; em: string; detalhes: string }
 
-export async function listarDespesas(empresaId: string, f: { status?: StatusDespesa | "TODAS"; osId?: string } = {}): Promise<DespesaEscritorio[]> {
+/** REEMBOLSO — os filtros da lista: colaborador, OS (número), período (dia da despesa), categoria e "com sinal" */
+export interface FiltrosDespesas {
+  status?: StatusDespesa | "TODAS"; osId?: string;
+  tecnicoId?: string; os?: string; de?: string; ate?: string; categoria?: CategoriaDespesa;
+  /** true = só com sinal de atenção; false = só sem; ausente = todas */
+  comSinal?: boolean;
+  /** Calcula o contexto e os sinais (a tela do escritório) */
+  contexto?: boolean;
+}
+
+export async function listarDespesas(empresaId: string, f: FiltrosDespesas = {}): Promise<DespesaEscritorio[]> {
+  const periodo = periodoDiaCivil(f.de, f.ate);
+  const osBusca = (f.os ?? "").trim();
   const l = await prisma.despesaCampo.findMany({
-    where: { empresaId, ...(f.status && f.status !== "TODAS" && { status: f.status }), ...(f.osId && { ordemServicoId: f.osId }) },
+    where: {
+      empresaId, ...(f.status && f.status !== "TODAS" && { status: f.status }), ...(f.osId && { ordemServicoId: f.osId }),
+      ...(f.tecnicoId && { tecnicoId: f.tecnicoId }), ...(f.categoria && { categoria: f.categoria }), ...(periodo && { data: periodo }),
+      ...(osBusca && { ordemServico: { OR: [{ numero: { contains: osBusca, mode: "insensitive" as const } }, { chamadoNumero: { contains: osBusca, mode: "insensitive" as const } }] } }),
+    },
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }], take: 500,
     select: {
       id: true, categoria: true, valor: true, data: true, pagamento: true, descricao: true, status: true, motivoRecusa: true, decididoPorId: true, decididoEm: true, criadoEm: true,
+      antecipadaEm: true, antecipacaoMotivo: true,
       tecnico: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true } }, contaPagar: { select: { id: true, numero: true, status: true } },
+      reembolsoConta: { select: { id: true, numero: true, status: true, reembolsoTipo: true, dataVencimento: true, dadosPagamentoPendentes: true } },
     },
   });
   const ids = [...new Set(l.map((d) => d.decididoPorId).filter((x): x is string => !!x))];
@@ -207,14 +261,23 @@ export async function listarDespesas(empresaId: string, f: { status?: StatusDesp
   ]);
   const correcoes = new Map<string, { em: string; detalhes: string }[]>();
   for (const t of trilha) (correcoes.get(t.despesaId) ?? correcoes.set(t.despesaId, []).get(t.despesaId)!).push({ em: t.criadoEm.toISOString(), detalhes: t.detalhes });
-  return l.map((d) => ({
-    id: d.id, colaborador: d.tecnico.nome, categoria: d.categoria as CategoriaDespesa, categoriaNome: NOME_CATEGORIA[d.categoria as CategoriaDespesa] ?? d.categoria,
-    valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento, descricao: d.descricao,
-    os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
-    status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
-    decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
-    correcoes: correcoes.get(d.id) ?? [],
-  }));
+  const contextos = f.contexto || f.comSinal !== undefined ? await contextoDasDespesas(empresaId, l.map((d) => d.id), await configDaEmpresa(empresaId)) : null;
+  const linhas: DespesaEscritorio[] = l.map((d) => {
+    const r = d.reembolsoConta;
+    return {
+      id: d.id, colaborador: d.tecnico.nome, categoria: d.categoria as CategoriaDespesa, categoriaNome: NOME_CATEGORIA[d.categoria as CategoriaDespesa] ?? d.categoria,
+      valor: Number(d.valor), data: chaveDiaCivil(d.data), pagamento: d.pagamento as Pagamento, descricao: d.descricao,
+      os: d.ordemServico ? { id: d.ordemServico.id, numero: d.ordemServico.chamadoNumero ?? d.ordemServico.numero } : null,
+      status: d.status as StatusDespesa, motivoRecusa: d.motivoRecusa, decididoPor: d.decididoPorId ? nomes.get(d.decididoPorId) ?? null : null,
+      decididoEm: d.decididoEm?.toISOString() ?? null, contaPagar: d.contaPagar, criadoEm: d.criadoEm.toISOString(),
+      correcoes: correcoes.get(d.id) ?? [],
+      reembolso: r ? { id: r.id, numero: r.numero, status: r.status, tipo: r.reembolsoTipo, dia: r.dataVencimento ? chaveDiaCivil(r.dataVencimento) : null, dadosPendentes: r.dadosPagamentoPendentes } : null,
+      antecipacao: d.antecipadaEm ? { em: d.antecipadaEm.toISOString(), motivo: d.antecipacaoMotivo } : null,
+      ...(contextos?.get(d.id) && { contexto: contextos.get(d.id) }),
+    };
+  });
+  if (f.comSinal === undefined) return linhas;
+  return linhas.filter((d) => (d.contexto?.sinais.length ?? 0) > 0 === f.comSinal);
 }
 
 /** D7 — as excluídas pelo colaborador nos últimos 90 dias (a trilha), da mais recente */
@@ -231,53 +294,44 @@ async function mapaDaEmpresa(empresaId: string, db: Prisma.TransactionClient | t
   return lerMapa(c?.despesasCampoCategorias);
 }
 
-/** Aprova. Do próprio bolso: cria a conta a pagar de reembolso ao colaborador (uma só, mesmo com dois cliques). */
-export async function aprovarDespesa(empresaId: string, id: string, usuarioId: string, op: { vencimento?: string; categoriaId?: string } = {}): Promise<Resultado<{ contaPagarId: string | null }>> {
+/**
+ * Aprova. Do próprio bolso: liga a despesa à conta a pagar do REEMBOLSO, pronta para pagar (lib/reembolso/servidor):
+ * a do grupo do colaborador no dia do reembolso (a regra da empresa), ou uma conta própria ("na aprovação" ou
+ * ANTECIPADA, com data e motivo — quem chama confere a permissão "Antecipar reembolso"). Dois cliques ou duas pessoas
+ * ao mesmo tempo: só a primeira aprovação passa. Pela empresa: só registra.
+ */
+export async function aprovarDespesa(
+  empresaId: string, id: string, usuarioId: string,
+  op: { categoriaId?: string; antecipar?: { dia: string; motivo: string } } = {}, hoje: string = chaveHojeBR(),
+): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null }>> {
   const d = await prisma.despesaCampo.findFirst({
     where: { id, empresaId },
-    select: { id: true, status: true, pagamento: true, categoria: true, valor: true, data: true, descricao: true, tecnicoId: true, usuarioId: true, tecnico: { select: { nome: true } }, ordemServico: { select: { numero: true, chamadoNumero: true } } },
+    select: { id: true, status: true, pagamento: true, categoria: true, valor: true, descricao: true, tecnicoId: true, usuarioId: true },
   });
   if (!d) return erro(404, "Despesa não encontrada.");
   if (d.status !== "PENDENTE") return erro(409, MSG_JA_DECIDIDA);
-  const doBolso = d.pagamento === "PROPRIO";
-  if (doBolso && !op.vencimento) return erro(400, "Informe o vencimento do reembolso.");
+  if (op.antecipar && op.antecipar.dia < hoje) return erro(400, "Para antecipar, escolha hoje ou uma data adiante.");
   // Push "Despesa aprovada" para quem lançou, depois da resposta (relê a situação: transação desfeita não avisa)
   agendarPush(() => notificarDespesa({
     empresaId, despesaId: id, situacao: "APROVADA", autorUsuarioId: d.usuarioId,
     descricao: d.descricao || NOME_CATEGORIA[d.categoria as CategoriaDespesa], valor: Number(d.valor), url: URL_DESPESAS_APP,
   }));
-  return prisma.$transaction(async (tx): Promise<Resultado<{ contaPagarId: string | null }>> => {
+  return prisma.$transaction(async (tx): Promise<Resultado<{ contaPagarId: string | null; reembolso: ReembolsoDaAprovacao | null }>> => {
     // Trava: só a primeira aprovação passa (dois cliques ou duas pessoas ao mesmo tempo não geram duas contas)
     const { count } = await tx.despesaCampo.updateMany({ where: { id, empresaId, status: "PENDENTE" }, data: { status: "APROVADA", decididoPorId: usuarioId, decididoEm: new Date() } });
     if (!count) return erro(409, MSG_JA_DECIDIDA);
-    // D7: o colaborador pode ter corrigido entre a tela e o clique — a conta usa o que está gravado AGORA (a linha já
-    // está travada pela aprovação: nenhuma correção entra depois daqui)
-    const agora = await tx.despesaCampo.findUniqueOrThrow({ where: { id }, select: { pagamento: true, categoria: true, valor: true, data: true, descricao: true } });
-    Object.assign(d, agora);
-    if (agora.pagamento === "PROPRIO" && !op.vencimento) throw new ErroCorrigidaNaHora();
-    if (agora.pagamento !== "PROPRIO") return { ok: true as const, status: 200, dados: { contaPagarId: null } };
-    const categoria = d.categoria as CategoriaDespesa;
-    const ativas = await tx.categoriaFinanceira.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true } });
-    let categoriaId = categoriaFinanceiraDe(categoria, { escolhida: op.categoriaId, mapa: await mapaDaEmpresa(empresaId, tx), ativas });
-    // Nenhuma ligada nem de mesmo nome: cria a de mesmo nome (o padrão que a empresa pode trocar depois)
-    if (!categoriaId) categoriaId = (await tx.categoriaFinanceira.create({ data: { empresaId, nome: NOME_CATEGORIA[categoria] }, select: { id: true } })).id;
-    const numero = await proximoNumeroContaPagar(empresaId, tx);
-    const conta = await tx.contaPagar.create({
-      data: {
-        empresaId, numero, fornecedor: d.tecnico.nome, tecnicoId: d.tecnicoId,
-        descricao: descricaoReembolso({ categoria, data: chaveDiaCivil(d.data), osNumero: d.ordemServico ? d.ordemServico.chamadoNumero ?? d.ordemServico.numero : null, descricao: d.descricao }),
-        valorTotal: d.valor, valorPago: 0, saldoRestante: d.valor, status: "PENDENTE", dataVencimento: diaCivilDeChave(op.vencimento!), categoriaId,
-      },
-      select: { id: true },
+    // D7: o colaborador pode ter corrigido entre a tela e o clique — vale o que está gravado AGORA (a linha já está
+    // travada pela aprovação: nenhuma correção entra depois daqui)
+    const agora = await tx.despesaCampo.findUniqueOrThrow({ where: { id }, select: { pagamento: true, categoria: true } });
+    if (agora.pagamento !== "PROPRIO") return { ok: true as const, status: 200, dados: { contaPagarId: null, reembolso: null } };
+    const reembolso = await ligarAoReembolso(tx, {
+      empresaId, despesaId: id, tecnicoId: d.tecnicoId, categoria: agora.categoria as CategoriaDespesa, categoriaEscolhida: op.categoriaId,
+      antecipar: op.antecipar ? { ...op.antecipar, usuarioId } : null, hoje,
     });
-    await tx.despesaCampo.update({ where: { id }, data: { contaPagarId: conta.id } });
-    return { ok: true as const, status: 200, dados: { contaPagarId: conta.id } };
-  }).catch((e) => { if (e instanceof ErroCorrigidaNaHora) return erro(409, MSG_CORRIGIDA_NA_HORA); throw e; });
+    return { ok: true as const, status: 200, dados: { contaPagarId: reembolso.contaPagarId, reembolso } };
+  });
 }
 
-/** D7 — a despesa virou "do bolso" por uma correção do colaborador entre a tela e o clique (a aprovação é desfeita) */
-class ErroCorrigidaNaHora extends Error {}
-export const MSG_CORRIGIDA_NA_HORA = "O colaborador acabou de corrigir esta despesa (agora é do bolso dele). Confira e aprove de novo, com o vencimento do reembolso.";
 
 export async function recusarDespesa(empresaId: string, id: string, usuarioId: string, motivo: string): Promise<Resultado<{ recusada: true }>> {
   const d = await prisma.despesaCampo.findFirst({ where: { id, empresaId }, select: { status: true, usuarioId: true, categoria: true, descricao: true, valor: true } });

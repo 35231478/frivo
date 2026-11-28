@@ -8,7 +8,7 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios";
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -45,6 +45,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   liberarSemPedido: "Liberar sem pedido do cliente",
   trocarVendedor: "Trocar vendedor",
   verSoProprios: "Ver só os próprios",
+  anteciparReembolso: "Antecipar reembolso",
 };
 
 /**
@@ -100,7 +101,8 @@ export const SECOES: SecaoDef[] = [
       // "folha" = Custo de pessoal (RH): salários, benefícios, encargos e importação de colaboradores
       // "fiscal" = dados fiscais da empresa como emitente de NFS-e (certificado, regime, PlugNotas)
       // "perdas" = marcar uma cobrança como perda (inadimplência) e reverter — gerente/administrador
-      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas"] },
+      // "anteciparReembolso" = tirar um reembolso de despesa de campo do grupo e pagar antes (motivo obrigatório)
+      { id: "financeiro", label: "Financeiro", icone: "Wallet", acoes: ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "folha", "fiscal", "perdas", "anteciparReembolso"] },
     ],
   },
   {
