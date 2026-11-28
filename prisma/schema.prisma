@@ -1661,6 +1661,12 @@ model Contrato {
 
   // D3: adicionais na fatura do contrato (CONSOLIDADO) ou em faturas separadas (SEPARADO, padrão)
   faturamentoAdicionais FaturamentoAdicionais @default(SEPARADO) @map("faturamento_adicionais")
+  /// PJ4.2 (item 17) — o material de campo das OS deste contrato: junto na fatura do mês, cobrança à parte ou
+  /// incluso. Nulo = o comportamento de antes (a regra da OS/empresa): os contratos que já existiam ficam assim.
+  materiaisCampo        MateriaisCampoContrato? @map("materiais_campo")
+  /// Quando o contrato passou a ter a opção: só o material conferido daí em diante segue a opção (o de antes fica
+  /// como sempre foi — nunca é cobrado duas vezes)
+  materiaisCampoDesde   DateTime?               @map("materiais_campo_desde")
 
   // Faturamento automático (rotina diária): cada etapa só anda com a sua chave ligada
   faturamentoAutomatico Boolean        @default(false) @map("faturamento_automatico")
@@ -3129,6 +3135,8 @@ model OsItemOrcamento {
   material         OsMaterial?        @relation("OsPecaDerivada", fields: [materialId], references: [id], onDelete: Cascade)
   materiais        OsMaterial[]       @relation("OsItemMateriais")
   materialCampo    AtividadeMaterial? @relation("OsItemMaterialCampo", fields: [materialCampoId], references: [id], onDelete: SetNull)
+  /// PJ4.2 (item 17) — as linhas de fatura que cobram este material de campo
+  faturadoEm       MedicaoItem[]      @relation("MedicaoItemMaterialCampo")
 
   @@index([ordemServicoId])
   @@index([orcamentoServicoId])
@@ -3663,8 +3671,11 @@ model MedicaoItem {
 
   observacao String?
   ordem      Int     @default(0)
+  /// PJ4.2 (item 17) — o material de campo (item da OS) que esta linha cobra: um material nunca sai em duas faturas vivas
+  osItemId   String? @map("os_item_id")
 
   medicao      Medicao       @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+  osItem       OsItemOrcamento? @relation("MedicaoItemMaterialCampo", fields: [osItemId], references: [id], onDelete: SetNull)
   servico      Servico?      @relation(fields: [servicoId], references: [id])
   produto      Produto?      @relation(fields: [produtoId], references: [id])
   ordemServico OrdemServico? @relation(fields: [ordemServicoId], references: [id])
@@ -3672,6 +3683,7 @@ model MedicaoItem {
 
   notasFiscaisItens NotaFiscalItem[]
 
+  @@index([osItemId])
   @@map("medicao_itens")
 }
 
@@ -3902,6 +3914,16 @@ enum UsoProduto {
 enum CobrancaMateriais {
   INCLUSO
   A_PARTE
+}
+
+/// PJ4.2 (item 17) — o material de campo das OS de um contrato
+enum MateriaisCampoContrato {
+  /// Entra na fatura (medição) do mês do contrato, em linhas próprias, depois de conferido
+  JUNTO_FATURA
+  /// Vira uma cobrança avulsa separada (fatura dos materiais da OS), depois de conferido
+  A_PARTE
+  /// Não se cobra (como a regra "Incluso")
+  INCLUSO
 }
 
 enum ComportamentoFaturamento {

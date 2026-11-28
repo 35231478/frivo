@@ -325,6 +325,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                     icone={FileSignature} cor="text-atencao" label={`Pedido do cliente há mais de ${alertas?.diasAlertaPedido ?? 7} dias`} valor={alertas?.pedidosAtrasados ?? 0} {...toque("pedidosAtrasados")} />}
                   {/* PC-2: o comprador anexou o pedido de compra no portal; o escritório confere (confirmar libera o faturamento) */}
                   {doPainel("pedidosConferir")}
+                  {doPainel("materiaisConferir")}
                   {doPainel("comentariosCampo")}
                   {doPainel("atividadesEsquecidas")}
                   {doPainel("impedimentosAbertos")}
