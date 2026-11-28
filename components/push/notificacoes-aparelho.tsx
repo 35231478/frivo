@@ -1,19 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BellOff, ChevronDown, Loader2, Smartphone, X } from "lucide-react";
+import { Bell, BellOff, ChevronDown, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { ativarNesteAparelho, desativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { formatarData } from "@/lib/utils";
+import { TEXTO_DEFINIDO, TEXTO_EXIGIDAS } from "@/lib/push/regras-app";
 
 /** A orientação do iPhone aparece UMA vez neste aparelho (depois, fica na ⓘ) */
 const CHAVE_ORIENTACAO_IPHONE = "frivo:push:orientacao-iphone";
 const ORIENTACAO_IPHONE = "No iPhone, as notificações só chegam com o Frivo na tela de início: no Safari, toque em Compartilhar › Adicionar à Tela de Início e abra o Frivo por lá.";
 
-interface TipoPreferencia { id: string; rotulo: string; dica: string; ligado: boolean; previsto: boolean }
+/** `travado`: obrigatório pela empresa (app do técnico) — ligado e sem chave */
+interface TipoPreferencia { id: string; rotulo: string; dica: string; ligado: boolean; previsto: boolean; travado?: boolean }
 interface Aparelho { id: string; aparelho: string; desde: string; ultimoEnvioEm: string | null; final: string }
 
 const lerLocal = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -88,6 +90,8 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
 
   const ativo = estado.situacao === "ativo";
   const app = modo === "app";
+  // A empresa exige algum aviso: não há "Desativar neste aparelho" (sem ele, o obrigatório não chega)
+  const exigidas = app && !!tipos?.some((t) => t.travado);
   return (
     <section data-notificacoes-aparelho={estado.situacao}
       className={cn("space-y-3", app && "bg-white border border-surface-border rounded-card p-4")}>
@@ -130,8 +134,10 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={testar} disabled={ocupado} data-testar-push
             className="inline-flex items-center gap-1.5 text-sm font-medium border border-surface-border rounded-lg px-3 py-2 hover:bg-surface-alt disabled:opacity-50">Enviar teste</button>
-          <button type="button" onClick={desativar} disabled={ocupado} data-desativar-push
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-atrasado border border-atrasado/20 rounded-lg px-3 py-2 hover:bg-atrasado-claro disabled:opacity-50">Desativar neste aparelho</button>
+          {exigidas
+            ? <span className="inline-flex items-center gap-1.5 text-sm text-ink-muted px-1 py-2" data-push-exigidas><Lock className="w-4 h-4" aria-hidden /> {TEXTO_EXIGIDAS}</span>
+            : <button type="button" onClick={desativar} disabled={ocupado} data-desativar-push
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-atrasado border border-atrasado/20 rounded-lg px-3 py-2 hover:bg-atrasado-claro disabled:opacity-50">Desativar neste aparelho</button>}
         </div>
       )}
       {erro && <p className="text-sm text-atrasado-texto" data-push-erro>{erro}</p>}
@@ -146,7 +152,17 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
           )}
           {verTipos && (
             <div className="divide-y divide-surface-border" data-tipos-push>
-              {tipos.map((t) => (
+              {tipos.map((t) => t.travado ? (
+                <div key={t.id} data-tipo-push={t.id} data-travado className="flex items-center justify-between gap-3 py-3 min-h-[44px]">
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-ink">{t.rotulo}</span>
+                    <span className="block text-xs text-ink-muted">{TEXTO_DEFINIDO}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 bg-ok-claro text-ok-texto shrink-0" aria-label={`${t.rotulo}: ligado, ${TEXTO_DEFINIDO.toLowerCase()}`}>
+                    <Lock className="w-3.5 h-3.5" aria-hidden /> Ligado
+                  </span>
+                </div>
+              ) : (
                 <div key={t.id} data-tipo-push={t.id}>
                   <ToggleSwitch checked={t.ligado} onChange={(v) => void trocarTipo(t.id, v)} label={t.rotulo} dica={t.previsto ? `${t.dica} Ainda chega pela próxima versão do app.` : t.dica} />
                 </div>

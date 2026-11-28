@@ -9,6 +9,8 @@
 
 import { ALERTA_HORAS_PADRAO, limiteHoras } from "@/lib/tecnico/andamento";
 
+import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
+
 export interface ConfigApp {
   /** Mostra nome/endereço/descrição do cliente no app */
   exibirDadosCliente: boolean;
@@ -47,6 +49,8 @@ export interface ConfigApp {
   alertaAndamentoHoras: number;
   /** O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Desligado: o botão some e o servidor recusa */
   lancarDespesas: boolean;
+  /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
+  pushRegras: RegrasApp;
 }
 
 export const CONFIG_APP_PADRAO: ConfigApp = {
@@ -67,6 +71,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   rastrearLocalizacao: false,
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
+  pushRegras: { ...REGRAS_PADRAO },
 };
 
 /** Os campos de Configuracao (snake→camel do Prisma) que alimentam o ConfigApp. */
@@ -88,6 +93,7 @@ export interface ConfiguracaoApp {
   appRastrearLocalizacao: boolean;
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
+  appPushRegras: unknown;
 }
 
 /** Os campos a selecionar de Configuracao (reuso no servidor). */
@@ -109,6 +115,7 @@ export const SELECT_CONFIG_APP = {
   appRastrearLocalizacao: true,
   appAlertaAndamentoHoras: true,
   appLancarDespesas: true,
+  appPushRegras: true,
 } as const;
 
 /** ConfigApp (chaves amigáveis) → payload de Configuracao (chaves app*) para o PUT /api/configuracoes. */
@@ -131,6 +138,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appRastrearLocalizacao: c.rastrearLocalizacao,
     appAlertaAndamentoHoras: limiteHoras(c.alertaAndamentoHoras),
     appLancarDespesas: c.lancarDespesas,
+    appPushRegras: lerRegrasApp(c.pushRegras),
   };
 }
 
@@ -139,7 +147,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO } };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -159,5 +167,6 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     rastrearLocalizacao: ou(row.appRastrearLocalizacao, CONFIG_APP_PADRAO.rastrearLocalizacao),
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
+    pushRegras: lerRegrasApp(row.appPushRegras),
   };
 }

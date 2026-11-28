@@ -722,6 +722,9 @@ model Configuracao {
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
   appLancarDespesas        Boolean @default(true) @map("app_lancar_despesas")
+  /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
+  /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
+  appPushRegras            Json?   @map("app_push_regras")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
 

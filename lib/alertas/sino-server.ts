@@ -12,6 +12,7 @@ import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/es
 import { DIAS_USO_CAMPO_SINO, type EscopoDoSino } from "@/lib/alertas/sino";
 import { totalDoSino } from "@/lib/alertas/lidos";
 import { contarAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
+import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 import { contarPausasDoSino, SEM_PAUSAS_NO_SINO } from "@/lib/pausas/servidor";
 import { contarComentariosNovos } from "@/lib/execucao/comentarios";
 import { contarDespesasPendentes } from "@/lib/execucao/despesas";
@@ -89,7 +90,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
 
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino] = await Promise.all([
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, semNotificacao] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos
@@ -156,6 +157,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     contarPedidos(),
     // D1: impedimentos em aberto (pausa por impedimento no app) e visitas não concluídas esperando nova data
     e.impedimentos ? contarPausasDoSino(empresaId) : Promise.resolve(SEM_PAUSAS_NO_SINO),
+    // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
+    e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
   ]);
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
@@ -217,7 +220,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   return {
     ...contagem, total: totalDoSino(contagem),
     // Só o painel: as contas do dia e as OS que esperam o pedido do cliente (todas, com o R$ parado)
-    foraDoNumero: { contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total },
+    foraDoNumero: {
+      contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
+      semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
+    },
   };
 }
 

@@ -8,6 +8,7 @@ import {
   montarOrderByColaboradores, montarWhereColaboradores, whereAvisoColaborador,
 } from "@/lib/colaborador-listagem";
 import { ColaboradoresListaClient, type ColaboradorLinha } from "./colaboradores-lista-client";
+import { colaboradoresSemNotificacao } from "@/lib/push/sem-notificacoes-server";
 
 export const metadata: Metadata = { title: "Colaboradores" };
 
@@ -24,7 +25,11 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   const f = lerFiltrosColaboradores(await searchParams);
-  const where = montarWhereColaboradores(empresaId, f);
+  // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: o selo na linha e o filtro
+  const semNotif = await colaboradoresSemNotificacao(empresaId);
+  const diasSemNotif = new Map(semNotif.map((x) => [x.tecnicoId, x.dias]));
+  const idsSemNotif = semNotif.map((x) => x.tecnicoId);
+  const where = montarWhereColaboradores(empresaId, f, {}, idsSemNotif);
   const { inicioHoje, limite } = datasAvisoColaborador();
 
   // ── Página atual (paginação no servidor; o avatar em base64 NÃO vem aqui) ──
@@ -56,7 +61,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
   const escopo = montarWhereColaboradores(empresaId, { ...f, q: "" }, { status: true, aviso: true });
   const ativosW = { AND: [escopo, { ativo: true }] };
   const contar = (extra: object | null) => prisma.tecnico.count({ where: { AND: [ativosW, extra ?? {}] } });
-  const [ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo] = await Promise.all([
+  const [ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes] = await Promise.all([
     prisma.tecnico.count({ where: ativosW }),
     prisma.tecnico.count({ where: { AND: [escopo, { ativo: false }] } }),
     contar({ tipo: { in: FUNCOES_TECNICAS as any } }),
@@ -64,6 +69,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
     contar(whereAvisoColaborador("ausente")),
     contar(whereAvisoColaborador("doc_vencido")),
     contar(whereAvisoColaborador("doc_vencendo")),
+    contar(whereAvisoColaborador("sem_notificacoes", new Date(), idsSemNotif)),
   ]);
 
   const itens: ColaboradorLinha[] = linhas.map((c) => {
@@ -87,6 +93,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
       semEquipe: c.ativo && c.equipesMembro.length === 0 && c.equipesLideradas.length === 0,
       atividades: c._count.atividadesOs,
       documento: doc ? { nome: doc.nome, data: doc.data.toISOString(), vencido: doc.data < inicioHoje } : null,
+      semNotificacaoDias: diasSemNotif.get(c.id) ?? null,
     };
   });
 
@@ -101,7 +108,7 @@ export default async function ColaboradoresPage({ searchParams }: { searchParams
         cargos: cargos.map((c) => ({ value: c.id, label: c.nome })),
         equipes: equipes.map((e) => ({ value: e.id, label: e.nome })),
       }}
-      resumo={{ ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo }}
+      resumo={{ ativos, inativos, tecnicos, semEquipe, ausentes, docVencido, docVencendo, semNotificacoes }}
     />
     <BarraAcoesMassa />
     </SelecaoMassaProvider>

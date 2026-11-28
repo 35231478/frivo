@@ -60,6 +60,8 @@ export interface EscopoDoSino {
   pedidosCliente: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
   nfDosMeusPedidos: true;
+  /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
+  semNotificacoes: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -91,5 +93,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     contasReceberHoje: daEmpresa && p("financeiro", "contasReceber"),
     pedidosCliente: daEmpresa && verOrdens,
     nfDosMeusPedidos: true,
+    semNotificacoes: daEmpresa && p("equipes", "visualizar"),
   };
 }

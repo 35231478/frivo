@@ -19,6 +19,7 @@ import { emModoTecnico } from "@/lib/tecnico/modo";
 import { chavesVapid } from "@/lib/push/config";
 import { apagarInscricao, motivoDaResposta, servicoDoEndpoint, situacaoDaResposta, trechoDoCorpo, type ResultadoAparelho } from "@/lib/push/diagnostico";
 import { CHAVE_PREFERENCIA_PUSH, deveReceber, lerPreferenciaPush, type MensagemPush, type QuemRecebe, type TipoPush } from "@/lib/push/tipos";
+import { lerRegrasApp } from "@/lib/push/regras-app";
 
 /** "pessoal": é destas pessoas (os técnicos da atividade, quem enviou a despesa); "escritorio": da empresa (sem o modo técnico) */
 export type AlcancePush = "pessoal" | "escritorio";
@@ -138,14 +139,17 @@ export async function enviarPush(pedido: PedidoPush): Promise<ResultadoPush> {
     if (!configurar()) return { ...VAZIO, desligado: true };
     const quem = await quemSao(pedido.empresaId, pedido.usuarios);
     if (!quem.size) return VAZIO;
-    const prefs = await prisma.preferenciaUsuario.findMany({
-      where: { usuarioId: { in: [...quem.keys()] }, chave: CHAVE_PREFERENCIA_PUSH }, select: { usuarioId: true, valor: true },
-    });
+    const [prefs, cfg] = await Promise.all([
+      prisma.preferenciaUsuario.findMany({ where: { usuarioId: { in: [...quem.keys()] }, chave: CHAVE_PREFERENCIA_PUSH }, select: { usuarioId: true, valor: true } }),
+      // A regra da empresa para os avisos do app (obrigatório envia mesmo com preferência antiga desligada; desligado nunca)
+      prisma.configuracao.findUnique({ where: { empresaId: pedido.empresaId }, select: { appPushRegras: true } }),
+    ]);
+    const regras = lerRegrasApp(cfg?.appPushRegras);
     const prefDe = new Map(prefs.map((p) => [p.usuarioId, lerPreferenciaPush(p.valor)]));
     const r: ResultadoPush = { enviados: [], pulados: 0 };
     for (const [usuarioId, q] of quem) {
       if (pedido.alcance === "escritorio" && q.restrito) { r.pulados++; continue; }
-      if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo)) { r.pulados++; continue; }
+      if (!deveReceber(q, prefDe.get(usuarioId) ?? {}, pedido.tipo, regras)) { r.pulados++; continue; }
       const msg = typeof pedido.mensagem === "function" ? pedido.mensagem(q) : pedido.mensagem;
       // Registra antes de mandar: a chave única barra a repetição (P2002 = já foi)
       let envioId: string;

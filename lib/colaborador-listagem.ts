@@ -26,8 +26,8 @@ export const FUNCOES_TECNICAS = ["TECNICO_CAMPO", "RESPONSAVEL_TECNICO"];
 
 export type OrdemColaboradores = "nome" | "cargo" | "admissao";
 const ORDENS: OrdemColaboradores[] = ["nome", "cargo", "admissao"];
-export type AvisoColaborador = "" | "sem_equipe" | "ausente" | "doc_vencido" | "doc_vencendo" | "tecnicos";
-const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc_vencendo", "tecnicos"];
+export type AvisoColaborador = "" | "sem_equipe" | "ausente" | "doc_vencido" | "doc_vencendo" | "tecnicos" | "sem_notificacoes";
+const AVISOS: AvisoColaborador[] = ["sem_equipe", "ausente", "doc_vencido", "doc_vencendo", "tecnicos", "sem_notificacoes"];
 
 export interface FiltrosColaboradores {
   q: string;
@@ -73,9 +73,14 @@ export const WHERE_SEM_EQUIPE: Prisma.TecnicoWhereInput = {
   equipesLideradas: { none: { status: "ATIVA" } },
 };
 
-export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date()): Prisma.TecnicoWhereInput | null {
+/**
+ * `semNotificacao`: os colaboradores com aviso obrigatório e sem notificações no celular (lib/push/sem-notificacoes-
+ * server) — calculado fora (não é uma coluna); sem a lista, o aviso não acha ninguém.
+ */
+export function whereAvisoColaborador(aviso: AvisoColaborador, agora = new Date(), semNotificacao: readonly string[] = []): Prisma.TecnicoWhereInput | null {
   const { inicioHoje, limite } = datasAvisoColaborador(agora);
   switch (aviso) {
+    case "sem_notificacoes": return { id: { in: [...semNotificacao] } };
     case "sem_equipe": return WHERE_SEM_EQUIPE;
     case "ausente": return { statusColaborador: { in: ["FERIAS", "AFASTADO"] } };
     case "tecnicos": return { tipo: { in: FUNCOES_TECNICAS as any } };
@@ -101,14 +106,14 @@ function whereBusca(q: string): Prisma.TecnicoWhereInput | null {
 }
 
 export function montarWhereColaboradores(
-  empresaId: string, f: FiltrosColaboradores, ignorar: Partial<Record<"status" | "aviso", boolean>> = {},
+  empresaId: string, f: FiltrosColaboradores, ignorar: Partial<Record<"status" | "aviso", boolean>> = {}, semNotificacao: readonly string[] = [],
 ): Prisma.TecnicoWhereInput {
   const and: Prisma.TecnicoWhereInput[] = [{ empresaId }];
   if (!ignorar.status && f.status !== "todos") and.push({ ativo: f.status === "ativo" });
   if (f.funcoes.length) and.push({ tipo: { in: f.funcoes as any } });
   if (f.cargo) and.push({ cargoId: f.cargo });
   if (f.equipe) and.push({ OR: [{ equipesMembro: { some: { id: f.equipe } } }, { equipesLideradas: { some: { id: f.equipe } } }] });
-  const av = ignorar.aviso ? null : whereAvisoColaborador(f.aviso);
+  const av = ignorar.aviso ? null : whereAvisoColaborador(f.aviso, new Date(), semNotificacao);
   if (av) and.push(av);
   const b = whereBusca(f.q);
   if (b) and.push(b);

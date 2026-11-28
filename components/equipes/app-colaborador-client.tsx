@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer } from "lucide-react";
+import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
+import { cn } from "@/lib/utils";
+import { REGRAS, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
+import { TIPOS_PUSH } from "@/lib/push/tipos";
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
@@ -20,6 +23,7 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
   const [erro, setErro] = useState("");
 
   const set = (k: keyof ConfigApp) => (v: boolean) => setCfg((c) => ({ ...c, [k]: v }));
+  const setRegra = (t: TipoApp, r: RegraAviso) => setCfg((c) => ({ ...c, pushRegras: { ...c.pushRegras, [t]: r } }));
 
   async function salvar() {
     setErro(""); setSalvando(true);
@@ -174,6 +178,34 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
           Localização é dado pessoal (LGPD). Ligue só depois de informar os colaboradores e ter o consentimento deles.
           {cfg.rastrearLocalizacao ? " Com isto ligado, o app mostra ao técnico que a localização está sendo compartilhada." : ""}
         </p>
+      </section>
+
+      {/* ========== Notificações no celular (definidas pela gestão) ========== */}
+      <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-notificacoes>
+        <div className="flex items-center gap-2 mb-1">
+          <BellRing className="w-5 h-5 text-frivo-600" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">Notificações no celular
+            <Dica rotulo="Notificações no celular" texto="Obrigatório: o colaborador vê ligado e travado (“Definido pela empresa”). Opcional: ele escolhe. Desligado: o aviso não existe para ninguém. Quem não recebe um obrigatório (nunca ativou, negou a permissão) aparece em Pendências e na ficha; o app mostra como ativar. Nada trava o trabalho." />
+          </h2>
+        </div>
+        <p className="text-sm text-ink-muted mb-3">Quem define os avisos do app é a empresa.</p>
+        <ul className="divide-y divide-surface-border">
+          {TIPOS_DO_APP.map((t) => (
+            <li key={t} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" data-regra-aviso={t}>
+              <span className="text-sm font-medium text-ink">{TIPOS_PUSH.find((x) => x.id === t)?.rotulo ?? t}</span>
+              <span className="grid grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1 sm:w-[21rem] shrink-0" role="radiogroup" aria-label={TIPOS_PUSH.find((x) => x.id === t)?.rotulo ?? t}>
+                {REGRAS.map((r) => (
+                  <button key={r} type="button" role="radio" aria-checked={cfg.pushRegras[t] === r} data-regra={r}
+                    onClick={() => setRegra(t, r)}
+                    className={cn("min-h-[44px] rounded-md px-2 text-sm font-semibold transition-colors",
+                      cfg.pushRegras[t] === r ? (r === "DESLIGADO" ? "bg-white text-ink-muted shadow-sm" : "bg-white text-ink shadow-sm") : "text-ink-muted hover:text-ink")}>
+                    {ROTULO_REGRA[r]}
+                  </button>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {/* ========== Dispositivo ========== */}
