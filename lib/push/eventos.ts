@@ -23,6 +23,8 @@ import {
 } from "@/lib/push/tipos";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
+import { encarregadosDoTecnico, tecnicoDoLogin } from "@/lib/chat/encarregado-servidor";
+import { NOME_ENCARREGADO } from "@/lib/chat/canais";
 
 /**
  * Roda o envio depois da resposta (Next `after`); fora de uma requisição (rotina, teste), roda já.
@@ -193,13 +195,38 @@ export async function notificarComentarioOS(osId: string, autorId: string, opts:
 }
 
 /**
+ * CHAT-2 — a mensagem da conversa do encarregado (o técnico dono e os líderes atuais dele):
+ *  - o técnico escreveu: os líderes dele (no app), e o toque abre a conversa daquele membro;
+ *  - um líder escreveu (para o técnico): só o técnico, e o toque abre "Meu encarregado".
+ */
+async function notificarEncarregado(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; texto?: string | null }) {
+  const dono = m.paraUsuarioId ?? m.autorId;
+  const [autor, os] = await Promise.all([
+    prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),
+    m.osId ? prisma.ordemServico.findFirst({ where: { id: m.osId, empresaId: m.empresaId }, select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : null,
+  ]);
+  const base = { osNumero: os?.numero ?? null, cliente: os ? nomeCliente(os.cliente) : null, autor: autor?.nome ?? null, texto: m.texto };
+  const chave = `comentario:${m.comentarioId}`;
+  if (dono === m.autorId) {
+    const lideres = (await encarregadosDoTecnico(m.empresaId, await tecnicoDoLogin(m.empresaId, dono))).map((l) => l.usuarioId).filter((u) => u !== m.autorId);
+    if (!lideres.length) return null;
+    return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: lideres, chave,
+      mensagem: msgComentario(base, urlConversaApp(null, `equipe:${dono}`), `encarregado-${dono}`) });
+  }
+  return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [dono], chave,
+    mensagem: msgComentario(base, urlConversaApp(null, "encarregado"), "encarregado", { nome: NOME_ENCARREGADO, personalizado: true, imagem: null }) });
+}
+
+/**
  * CHAT-1 — o aviso de uma mensagem do chat, pelo tipo dela:
  *  - com OS e sem destinatário (a do técnico, ou a do escritório para todos da OS): `notificarComentarioOS`;
  *  - do escritório para UMA pessoa (com ou sem OS): só ela, no app (o Chat com o escritório);
  *  - do técnico SEM OS: o escritório que conversa com ele (quem escreveu para ele ou leu a conversa dele); sem ninguém
  *    com aparelho, o escritório que vê OS. O toque abre a conversa com ele.
  */
-export async function notificarMensagem(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; origem: string; texto?: string | null }) {
+export async function notificarMensagem(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; origem: string; texto?: string | null; canal?: string }) {
+  // CHAT-2: a conversa do encarregado avisa só o líder (ou só o técnico) — nunca o escritório nem os outros da OS
+  if (m.canal === "ENCARREGADO") return notificarEncarregado(m);
   if (m.osId && !m.paraUsuarioId) return notificarComentarioOS(m.osId, m.autorId, { comentarioId: m.comentarioId, texto: m.texto, doTecnico: m.origem === "APP" });
   const [autor, os] = await Promise.all([
     prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),

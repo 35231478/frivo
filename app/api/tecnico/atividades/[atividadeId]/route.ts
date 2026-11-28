@@ -18,6 +18,8 @@ import { aceiteParaRetrato } from "@/lib/os/aceite-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
+import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
+import { visivelNaOs } from "@/lib/chat/canais";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -80,7 +82,13 @@ export async function GET(_: NextRequest, { params }: Params) {
     materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), whatsappDoCliente(empresaId, config, cartao.osId),
     // Comentários da OS (conversa interna com o escritório; o cliente nunca vê)
     // (a citação de outra conversa só aparece se o técnico pode ver a original)
-    comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, { visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId) }),
+    // CHAT-2: na OS, a mensagem do encarregado só para o técnico dono, os líderes dele e o admin
+    (async () => {
+      const { donos } = await donosVisiveis(empresaId, guard.session.user.id, escopo.tecnicoId);
+      return comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, {
+        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos), canais: visivelNaOs(guard.session.user, donos),
+      });
+    })(),
     separadoDaOsParaUso(empresaId, cartao.osId),
   ]);
   return NextResponse.json({

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, WifiOff } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crown, RefreshCw, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
@@ -20,9 +20,11 @@ import { comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
+import { membroDaChave, NOME_ENCARREGADO, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 import {
-  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_CONVERSA, confirmadasForaDaConversa, conversaValida, dicaNaoLidas, mapaDeAtividades, mensagensDaFila,
-  mensagensSumidas, MSG_CONVERSA_SEM_SINAL, opcoesDoSeletor, osDoSeletor, precisaRecarregar, rotuloNaoLidas, semCliente, urlConversaAte, urlFotoApp,
+  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
+  filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
+  precisaRecarregar, rotuloNaoLidas, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
   type OsEtiqueta, type RespostaConversa,
 } from "@/lib/tecnico/chat";
 
@@ -60,13 +62,113 @@ function AvisoGuardado({ texto }: { texto: string }) {
   );
 }
 
+// Abriu a conversa pela lista: o "voltar" do topo volta no histórico (o do celular faz o mesmo)
+let veioDaLista = false;
+function voltarParaLista() {
+  if (veioDaLista) { veioDaLista = false; window.history.back(); return; }
+  irPara({ ver: "chat" }, true);
+}
+
+/** A lista guardada no aparelho (sem ela, null) */
+async function listaGuardada(motor: NonNullable<ReturnType<typeof useTecnico>["motor"]>): Promise<ConversaDoApp[] | null> {
+  const g = await motor.banco.ler<{ dados: unknown }>(CHAVE_LISTA_CONVERSAS).catch(() => null);
+  return g && listaValida(g.dados) ? g.dados.conversas : null;
+}
+
 /**
- * CHAT-1: a tela Chat do app — UMA conversa, com o "Escritório" (o técnico não escolhe pessoa; quem responde aparece
- * no balão). Cada mensagem leva a OS dela: a etiqueta discreta mostra a OS quando muda (e abre a execução); o seletor
- * de 1 toque acima do campo escolhe a OS da próxima (começa na OS padrão do servidor). Escrever é pela fila do aparelho
- * (com ou sem sinal); sem sinal, a conversa guardada no aparelho.
+ * A tela Chat do app. CHAT-1: a conversa com o "Escritório" (o técnico não escolhe pessoa; quem responde aparece no
+ * balão). CHAT-2: com encarregado (ou, para o líder, com equipe), a tela abre na lista curta das conversas; sem eles, a
+ * tela de sempre — direto na conversa com o escritório.
  */
-export function VistaChat() {
+export function VistaChat({ c }: { c?: ChaveConversa }) {
+  const { motor } = useTecnico();
+  // undefined = ainda lendo; null = sem lista (só a principal)
+  const [lista, setLista] = useState<ConversaDoApp[] | null | undefined>(undefined);
+  const carregarLista = useCallback(async () => {
+    if (!motor) return;
+    const x = await motor.baixarLista<unknown>(CHAVE_LISTA_CONVERSAS, URL_LISTA_CONVERSAS).catch(() => null);
+    setLista(x && listaValida(x.dados) ? x.dados.conversas : null);
+  }, [motor]);
+  useEffect(() => {
+    if (!motor || c) return;
+    let vivo = true;
+    // A guardada decide a tela (abre sem esperar a rede); com lista, a baixada atualiza as não lidas. Sem guardada, ou
+    // só com a principal: a tela de sempre, sem pedido a mais — a conversa traz a lista junto, guarda e, se houver
+    // outras conversas, mostra o "voltar" para elas
+    void listaGuardada(motor).then((g) => { if (!vivo) return; setLista(g); if (temLista(g)) void carregarLista(); });
+    return () => { vivo = false; };
+  }, [motor, c, carregarLista]);
+  const marca = useRef<string | null>(null);
+  useNovidades(URL_NOVIDADES_APP, (r) => {
+    const antes = marca.current;
+    marca.current = r.marca;
+    if (precisaRecarregar(antes, r.marca)) void carregarLista();
+  }, !!motor && !c && temLista(lista));
+
+  if (c) return <ConversaAberta chave={c} comVoltar />;
+  if (lista === undefined) return <div className="fixed inset-x-0 mx-auto max-w-2xl" data-vista="chat" data-chat-carregando aria-busy />;
+  // Sem lista guardada: a de sempre; se a conversa trouxer outras, o "voltar" mostra a lista (já baixada com ela)
+  if (!temLista(lista)) return <ConversaAberta chave="principal" aoVoltar={setLista} />;
+  return <ListaConversas conversas={lista!} />;
+}
+
+/** O avatar de uma conversa da lista: a imagem da empresa (a principal), a coroa do líder ou a foto / iniciais do membro */
+function AvatarDaConversa({ c, className }: { c: Pick<ConversaDoApp, "chave" | "nome" | "imagem">; className?: string }) {
+  if (c.chave === "principal") return <AvatarConversa url={c.imagem} className={className} />;
+  const base = cn("shrink-0 w-10 h-10 rounded-full overflow-hidden bg-primary-50 text-primary-700 inline-flex items-center justify-center", className);
+  if (c.chave === "encarregado") return <span className={base} aria-hidden data-avatar-conversa="encarregado"><Crown className="w-5 h-5" /></span>;
+  return (
+    <span className={base} aria-hidden data-avatar-conversa={c.imagem ? "imagem" : "iniciais"}>
+      {c.imagem
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={c.imagem} alt="" className="w-full h-full object-cover" />
+        : <span className="text-sm font-bold">{iniciais(c.nome)}</span>}
+    </span>
+  );
+}
+
+/** CHAT-2: a lista curta — a principal, "Meu encarregado" e (o líder) as conversas da equipe, com as não lidas */
+function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
+  return (
+    <div className="space-y-3" data-vista="chat" data-chat-lista>
+      <h1 className="text-lg font-bold text-ink inline-flex items-center gap-1.5">
+        Conversas
+        <Dica rotulo="Conversas" texto="A conversa com o escritório e a conversa com o encarregado (o líder da equipe). Na do encarregado, só o técnico, o líder e o administrador leem. O líder vê aqui também a conversa de cada pessoa da equipe." />
+      </h1>
+      <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden">
+        {conversas.map((c) => (
+          <li key={c.chave}>
+            <button type="button" data-conversa={c.chave} onClick={() => { veioDaLista = true; irPara({ ver: "chat", c: c.chave }); }}
+              className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-surface-alt touch-target">
+              <AvatarDaConversa c={c} />
+              <span className="flex-1 min-w-0">
+                <span className={cn("block truncate text-base text-ink", c.naoLidas > 0 ? "font-bold" : "font-semibold")} data-conversa-nome>{c.nome}</span>
+                {c.detalhe && <span className="block truncate text-sm text-ink-muted" data-conversa-detalhe>{c.detalhe}</span>}
+              </span>
+              <SeloNaoLidas n={c.naoLidas} />
+              <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** O "porquê" de cada conversa (o ⓘ do título) */
+function DicaDaConversa({ chave, rotulo }: { chave: ChaveConversa; rotulo: string }) {
+  if (chave === "principal") return <Dica rotulo={rotulo} texto="Conversa com o escritório: qualquer pessoa do escritório com acesso lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
+  if (chave === "encarregado") return <Dica rotulo={rotulo} texto="Conversa com o encarregado (o líder da equipe): só o técnico, o líder e o administrador leem; o escritório não. Se o líder mudar, o novo passa a ler a conversa toda. Cada mensagem pode levar uma OS. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
+  return <Dica rotulo={rotulo} texto="Conversa desta pessoa da equipe com o encarregado: só ela, os líderes dela e o administrador leem. O balão mostra quem escreveu. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
+}
+
+/**
+ * Uma conversa aberta. CHAT-1: cada mensagem leva a OS dela — a etiqueta discreta mostra a OS quando muda (e abre a
+ * execução); o seletor de 1 toque acima do campo escolhe a OS da próxima (começa na OS padrão do servidor). Escrever é
+ * pela fila do aparelho (com ou sem sinal); sem sinal, a conversa guardada no aparelho. CHAT-2: a mesma tela serve a
+ * conversa do encarregado (a fila separa as mensagens de cada conversa; nenhuma aparece na outra).
+ */
+function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveConversa; comVoltar?: boolean; aoVoltar?: (lista: ConversaDoApp[]) => void }) {
   const { motor, estado, usuario, config } = useTecnico();
   const [carga, setCarga] = useState<Carga | null>(null);
   const [atualizando, setAtualizando] = useState(false);
@@ -91,13 +193,15 @@ export function VistaChat() {
     const n = ++pedido.current;
     setAtualizando(true);
     let x: Carga;
-    try { x = await motor.baixarLista<RespostaConversa>(CHAVE_CONVERSA, urlConversaAte(ate.current)); } catch { x = { dados: null, baixadoEm: null, doAparelho: true }; }
+    try { x = await motor.baixarLista<RespostaConversa>(chaveNoAparelho(chave), urlDaConversa(chave, ate.current)); } catch { x = { dados: null, baixadoEm: null, doAparelho: true }; }
     if (n !== pedido.current) return; // outro pedido saiu depois (ou a tela fechou): vale o mais novo
     setAtualizando(false);
     const ok = conversaValida(x.dados);
     setCarga({ ...x, dados: ok ? x.dados : null });
     if (ok && !x.doAparelho) setSumidas((s) => s.filter((m) => m.pedido > n));
-  }, [motor]);
+    // CHAT-2: a lista curta vem junto — fica guardada (abrir o Chat sem sinal já sabe se há lista)
+    if (ok && !x.doAparelho && x.dados!.conversas) void motor.banco.gravar(CHAVE_LISTA_CONVERSAS, { dados: { conversas: x.dados!.conversas }, baixadoEm: x.baixadoEm }).catch(() => {});
+  }, [motor, chave]);
   useEffect(() => { void carregar(); return () => { pedido.current += 1; }; }, [carregar]);
   // O sinal voltou: a conversa se atualiza sozinha
   useEffect(() => {
@@ -117,14 +221,14 @@ export function VistaChat() {
   useEffect(() => {
     if (!motor) return;
     let vivo = true;
-    motor.banco.fila().then((f) => { if (vivo) setFila(f); }, () => { /* banco fechado: fica a última lida */ });
+    motor.banco.fila().then((f) => { if (vivo) setFila(filaDaConversa(f, chave)); }, () => { /* banco fechado: fica a última lida */ });
     motor.banco.retratos().then((rs) => {
       if (!vivo) return;
       setGuardadas(rs.map(({ retrato: { cartao: c } }) => ({ atividadeId: c.atividadeId, osId: c.osId, osNumero: c.osNumero, cliente: c.cliente })));
       setQrsGuardados(rs.flatMap(({ retrato: r }) => r.equipamentosUnidade.filter((e) => e.qr).map((e) => ({ equipamentoId: e.id, valor: (lido: string) => equipamentoDoQr(r, lido)?.id === e.id }))));
     }, () => { /* idem */ });
     return () => { vivo = false; };
-  }, [motor, estado.versao]);
+  }, [motor, estado.versao, chave]);
 
   const dados = useMemo(() => (carga?.dados ? semCliente(carga.dados, config.exibirDadosCliente) : null), [carga, config.exibirDadosCliente]);
   const osDoDia = useMemo(() => dados?.osDoDia ?? [], [dados]);
@@ -175,7 +279,7 @@ export function VistaChat() {
   async function enviar(d: EnvioMensagem): Promise<string | null> {
     if (!motor) return MSG_SEM_ESPACO;
     const v = comentarioSchema.safeParse({
-      clientId: novoClientId(), texto: d.texto, ...(d.foto && d.miniatura && { foto: d.foto, miniatura: d.miniatura }), ...(d.respostaA && { respostaA: d.respostaA }),
+      clientId: novoClientId(), texto: d.texto, ...destinoDoEnvio(chave), ...(d.foto && d.miniatura && { foto: d.foto, miniatura: d.miniatura }), ...(d.respostaA && { respostaA: d.respostaA }),
       ...(d.foto && d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId }), ...(d.foto && d.qr && { qr: d.qr }),
     });
     if (!v.success) return v.error.issues[0]?.message ?? MSG_SEM_ESPACO;
@@ -186,7 +290,7 @@ export function VistaChat() {
     }
     antesDaCitacao.current = null;
     setEscolha(osEscolhida); // a próxima vai na mesma OS (ou sem OS)
-    setFila(await motor.banco.fila());
+    setFila(filaDaConversa(await motor.banco.fila(), chave));
     return null;
   }
 
@@ -208,7 +312,7 @@ export function VistaChat() {
     } catch {
       return MSG_SEM_ESPACO;
     }
-    setFila(await motor.banco.fila());
+    setFila(filaDaConversa(await motor.banco.fila(), chave));
     return null;
   }
 
@@ -224,14 +328,14 @@ export function VistaChat() {
       await motor.registrar([{ tipo: "comentario", atividadeId: atividadeDoEnvio(osId, osDoDia), dados: op.dados, osNumero: numeroDaOs(osId, osDoDia) }]);
       await motor.descartar(op.seq!);
     } finally {
-      setFila(await motor.banco.fila());
+      setFila(filaDaConversa(await motor.banco.fila(), chave));
     }
   }
   async function descartar(m: ComentarioTela) {
     const op = recusaDaFila(m);
     if (!motor || !op) return;
     await motor.descartar(op.seq!);
-    setFila(await motor.banco.fila());
+    setFila(filaDaConversa(await motor.banco.fila(), chave));
   }
 
   // A etiqueta abre a execução da OS quando há uma atividade dele nela (a do dia; senão a guardada no aparelho)
@@ -244,16 +348,27 @@ export function VistaChat() {
   // escrever atrás da barra)
   const area = useAreaVisivel();
   // CHAT-1.3: o nome e a imagem da conversa — os da conversa baixada (ou guardada); antes dela, os da página do app
-  const conversa = dados?.conversa ?? usuario.conversa ?? IDENTIDADE_PADRAO;
+  const principal = chave === "principal";
+  const membro = membroDaChave(chave);
+  // CHAT-2: a do encarregado: o nome vem da conversa baixada; antes dela, da lista guardada (o membro) ou "Meu encarregado"
+  const conversa = dados?.conversa ?? (principal ? usuario.conversa ?? IDENTIDADE_PADRAO : { id: chave, nome: membro ? "" : NOME_ENCARREGADO, personalizado: true, imagem: null });
+  const placeholder = principal ? placeholderDaConversa(conversa) : placeholderEncarregado(chave, conversa.nome);
+  const voltar = comVoltar || temLista(dados?.conversas);
 
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}
       style={{ top: `calc(var(--tec-topo, 0px) + ${area.deslocamento}px)`, height: `calc(${area.altura}px - var(--tec-topo, 0px) - var(--tec-barra, 0px))` }}>
-      <header className="flex items-center gap-2.5 border-b border-surface-border bg-white px-3 py-2">
-        <AvatarConversa url={conversa.imagem} />
+      <header className={cn("flex items-center gap-2.5 border-b border-surface-border bg-white py-2 pr-3", voltar ? "pl-1" : "pl-3")}>
+        {voltar && (
+          <button type="button" onClick={() => (aoVoltar && dados?.conversas ? aoVoltar(dados.conversas) : voltarParaLista())} aria-label="Voltar para as conversas" title="Conversas" data-voltar-conversas
+            className="shrink-0 rounded-full w-11 h-11 -mr-1.5 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt touch-target">
+            <ChevronLeft className="w-5 h-5" aria-hidden />
+          </button>
+        )}
+        {principal ? <AvatarConversa url={conversa.imagem} /> : <AvatarDaConversa c={{ chave, nome: conversa.nome, imagem: membro ? dados?.conversas?.find((x) => x.chave === chave)?.imagem ?? null : null }} />}
         <h1 className="flex-1 min-w-0 text-lg font-bold text-ink inline-flex items-center gap-1.5" data-chat-titulo>
           <span className="truncate">{conversa.nome}</span>
-          <Dica rotulo={conversa.nome} texto="Conversa com o escritório: qualquer pessoa do escritório lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />
+          <DicaDaConversa chave={chave} rotulo={conversa.nome || NOME_ENCARREGADO} />
         </h1>
         <button type="button" onClick={() => void carregar()} disabled={atualizando} aria-label="Atualizar a conversa" title="Atualizar" data-atualizar-chat
           className="shrink-0 rounded-full w-11 h-11 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt disabled:opacity-50 touch-target">
@@ -268,7 +383,7 @@ export function VistaChat() {
         </div>
       )}
       <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
-        onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholderDaConversa(conversa)} rotuloEscritorio={rotuloEscritorio(conversa)}
+        onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
         onCorrigirEquipamento={corrigirEquipamento}

@@ -40,6 +40,8 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
     // CHAT-1.1 liga a foto do chat ao equipamento (a tabela existe na produção; este banco de teste só tem os comentários)
     sql(`CREATE TABLE IF NOT EXISTS "equipamentos" ("id" TEXT PRIMARY KEY)`);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-02-27_chat_1_1.sql")]);
+    // CHAT-2A: o canal da mensagem (e o setor, para o PR B) e o índice por canal
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-04_chat_2a_encarregado.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
@@ -51,7 +53,7 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "os_comentarios").split("\n")).toHaveLength(14);
+    expect(colunas(SCHEMA, "os_comentarios").split("\n")).toHaveLength(16); // CHAT-2A: + canal e setor_id
   });
 
   it("a chave única (empresa, client_id) impede o comentário reenviado de duplicar; os do escritório (sem client_id) não colidem", () => {

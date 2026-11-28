@@ -6,7 +6,7 @@ import { cn, formatarDataHora } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { chaveVisto, novosComentarios, ordenarComentarios, TEXTO_MAX, type ComentarioTela } from "@/lib/tecnico/comentarios";
+import { chaveVisto, novosComentarios, ordenarComentarios, ROTULO_PAPEL, TEXTO_MAX, type ComentarioTela } from "@/lib/tecnico/comentarios";
 import { preencherCitacoes } from "@/lib/chat/regras";
 import { Citacao } from "@/components/chat/citacao";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
@@ -78,7 +78,7 @@ export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: 
             <li key={c.clientId ?? c.id} data-comentario={c.origem} data-pendente={c.pendente || undefined} data-novo={ehNovo(c) || undefined}
               className={cn("rounded-card border p-3 space-y-1", c.meu ? "bg-primary-50 border-primary-200 ml-6" : "bg-white border-surface-border mr-6", ehNovo(c) && "ring-2 ring-acento/40")}>
               <p className="text-xs text-ink-muted">
-                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio(conversa)}` : ""} · {c.pendente ? "no aparelho" : formatarDataHora(c.criadoEm)}
+                <span className="font-semibold text-ink">{c.meu ? "Minha mensagem" : c.autor}</span>{c.papel ? ROTULO_PAPEL[c.papel] : c.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio(conversa)}` : ""} · {c.pendente ? "no aparelho" : formatarDataHora(c.criadoEm)}
               </p>
               {/* CHAT-1: a resposta mostra a citação, igual à do Chat (responder é pelo Chat) */}
               {c.respostaA && <Citacao c={c.respostaA} />}

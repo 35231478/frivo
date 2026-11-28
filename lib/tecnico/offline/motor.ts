@@ -257,7 +257,7 @@ export class MotorSync {
    * a mesma leitura do começo, sem uma ida a mais ao banco do aparelho antes de pedir.
    */
   async baixarLista<T>(
-    chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas", url: string,
+    chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas" | `conversas:${string}`, url: string,
     cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
   ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
     // O banco do aparelho fechado (sessão encerrada, a tela saindo): sem a cópia guardada — nunca uma rejeição solta

@@ -3,18 +3,41 @@ import { conversaDoTecnicoComEscritorio } from "@/lib/chat/pessoas-servidor";
 import { guardaTecnico, lerAte, SEM_CACHE } from "@/lib/chat/rotas-server";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
+import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
+import { conversaEncarregado, conversasDoApp } from "@/lib/chat/encarregado-conversa";
+import { lerChaveConversa, membroDaChave, NOME_ENCARREGADO } from "@/lib/chat/canais";
 
 /**
- * GET /api/tecnico/conversas — CHAT-1: a conversa do técnico com o ESCRITÓRIO (uma só; o técnico não escolhe pessoa):
- * as mensagens (com a etiqueta da OS de cada uma, ou sem OS), as OS dele no dia (o seletor de 1 toque) e a OS padrão.
- * Ler marca como lidas. Escrever é pela fila do app (com OS: a atividade dele; sem OS: "sem-os").
+ * GET /api/tecnico/conversas[?c=encarregado|equipe:<usuário>] — a conversa aberta no app:
+ *  - sem `c` (CHAT-1): a do técnico com o ESCRITÓRIO — as mensagens (com a etiqueta da OS de cada uma, ou sem OS), as
+ *    OS dele no dia (o seletor de 1 toque) e a OS padrão;
+ *  - CHAT-2: "encarregado" (a dele com o líder da equipe) ou "equipe:<usuário>" (o líder, a de um membro).
+ * `?lista=1`: só a lista (abrir a tela Chat não marca nada como lido).
+ * Sempre junto: a lista curta das conversas dele (`conversas`, com as não lidas). Sem encarregado nem equipe, a lista
+ * tem só a principal e o app mostra a tela de sempre. Ler marca como lidas. Escrever é pela fila do app.
  */
 export async function GET(req: Request) {
   const g = await guardaTecnico();
   if (g.resposta) return g.resposta;
-  const [r, config, conversa] = await Promise.all([
-    conversaDoTecnicoComEscritorio(g.empresaId, g.usuarioId, g.tecnicoId, new Date(), { ate: lerAte(req.url) }), carregarConfigApp(g.empresaId), identidadeDaConversa(g.empresaId),
-  ]);
+  const chave = lerChaveConversa(new URL(req.url).searchParams.get("c"));
+  const agora = new Date();
+  const [config, principal, canais] = await Promise.all([carregarConfigApp(g.empresaId), identidadeDaConversa(g.empresaId), donosVisiveis(g.empresaId, g.usuarioId, g.tecnicoId)]);
+  if (new URL(req.url).searchParams.get("lista") === "1") {
+    return NextResponse.json({ conversas: await conversasDoApp(g.empresaId, g.usuarioId, g.tecnicoId, principal, canais) }, { headers: SEM_CACHE });
+  }
+  let r;
+  let conversa = principal;
+  if (chave === "principal") {
+    r = await conversaDoTecnicoComEscritorio(g.empresaId, g.usuarioId, g.tecnicoId, agora, { ate: lerAte(req.url) });
+  } else {
+    const e = await conversaEncarregado(g.empresaId, g.usuarioId, g.tecnicoId, chave, canais, agora, { ate: lerAte(req.url) });
+    if (!e.ok) return NextResponse.json({ erro: e.erro }, { status: e.status, headers: SEM_CACHE });
+    r = { ...e.dados, atividadesDasOs: [] as typeof e.dados.osDoDia, equipamentosDasOs: {} };
+    const membro = membroDaChave(chave);
+    conversa = { ...principal, id: chave, nome: membro ? canais.equipe.find((m) => m.usuarioId === membro)?.nome ?? NOME_ENCARREGADO : NOME_ENCARREGADO, personalizado: true, imagem: null };
+  }
+  // A lista curta (depois de ler: a conversa aberta já sai sem não lidas)
+  const conversas = await conversasDoApp(g.empresaId, g.usuarioId, g.tecnicoId, principal, canais);
   // "Exibir dados do cliente" desligado (Equipes › App do colaborador): o nome do cliente nem sai do servidor
   if (!config.exibirDadosCliente) {
     r.mensagens = r.mensagens.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "" } } : m));
@@ -22,5 +45,5 @@ export async function GET(req: Request) {
     r.atividadesDasOs = r.atividadesDasOs.map((o) => ({ ...o, cliente: "" }));
   }
   // CHAT-1.3: o nome e a imagem da conversa (o app guarda junto com a conversa: valem sem sinal)
-  return NextResponse.json({ ...r, conversa }, { headers: SEM_CACHE });
+  return NextResponse.json({ ...r, conversa, conversas }, { headers: SEM_CACHE });
 }

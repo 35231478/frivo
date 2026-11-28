@@ -2839,6 +2839,12 @@ model OsComentario {
   paraUsuarioId  String?   @map("para_usuario_id")
   /// CHAT-1.1: a mensagem que esta RESPONDE (a citação no topo do balão). Só da mesma conversa/OS, conferido na gravação
   respostaAId    String?   @map("resposta_a_id")
+  /// CHAT-2: a conversa da mensagem — PRINCIPAL (a do técnico com o escritório, como sempre), ENCARREGADO (técnico ×
+  /// o líder da equipe dele) ou SETOR (CHAT-2 PR B). As linhas de antes ficam PRINCIPAL pelo padrão. A regra de quem vê
+  /// cada canal mora em lib/chat/canais.ts.
+  canal          String    @default("PRINCIPAL")
+  /// CHAT-2 (PR B): o setor da mensagem (só no canal SETOR)
+  setorId        String?   @map("setor_id")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
@@ -2853,6 +2859,7 @@ model OsComentario {
   @@index([empresaId, lidaEm])
   @@index([empresaId, paraUsuarioId, criadoEm])
   @@index([empresaId, usuarioId, criadoEm])
+  @@index([empresaId, canal, setorId, criadoEm])
   @@map("os_comentarios")
 }
 
@@ -2866,6 +2873,21 @@ model ConversaLeitura {
   @@id([usuarioId, conversaUsuarioId])
   @@index([conversaUsuarioId])
   @@map("conversas_leituras")
+}
+
+/// CHAT-2: até quando cada pessoa leu uma conversa de canal (o "Meu encarregado"; no PR B, a de cada setor). A conversa
+/// é a do técnico (conversa_usuario_id) naquele canal; `setor_id` vazio fora do canal SETOR. A principal continua em
+/// conversas_leituras.
+model ConversaLeituraCanal {
+  usuarioId         String   @map("usuario_id")
+  conversaUsuarioId String   @map("conversa_usuario_id")
+  canal             String
+  setorId           String   @default("") @map("setor_id")
+  lidoEm            DateTime @map("lido_em")
+
+  @@id([usuarioId, conversaUsuarioId, canal, setorId])
+  @@index([conversaUsuarioId, canal])
+  @@map("conversa_leituras_canal")
 }
 
 /// CHAT-1: a foto de uma mensagem da conversa da OS. Guardada como os anexos da OS (data URL no banco, mesma validação),
