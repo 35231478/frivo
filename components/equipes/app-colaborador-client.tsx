@@ -9,18 +9,21 @@ import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
 import { cn } from "@/lib/utils";
-import { REGRAS, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
-import { TIPOS_PUSH } from "@/lib/push/tipos";
+import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
+import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
  * Por empresa (global). Salva na mesma Configuracao da empresa (/api/configuracoes).
  */
-export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
+export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: ConfigApp; conversaInicial?: ConversaConfig }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
+  // CHAT-1.3: o nome e a imagem da conversa (salvos junto, pelo mesmo botão)
+  const [conversa, setConversa] = useState<ConversaConfig>(conversaInicial ?? { nome: "", imagem: null, padrao: null });
+  const [conversaSalva, setConversaSalva] = useState<ConversaConfig>(conversa);
 
   const set = (k: keyof ConfigApp) => (v: boolean) => setCfg((c) => ({ ...c, [k]: v }));
   const setRegra = (t: TipoApp, r: RegraAviso) => setCfg((c) => ({ ...c, pushRegras: { ...c.pushRegras, [t]: r } }));
@@ -35,6 +38,16 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
+        const rc = await fetch("/api/configuracoes/conversa", {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          // A imagem só vai quando mudou (null = voltar ao padrão)
+          body: JSON.stringify({ nome: conversa.nome, ...(conversa.imagem !== conversaSalva.imagem && { imagem: conversa.imagem }) }),
+        });
+        const j = await rc.json().catch(() => ({}));
+        if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa."); return; }
+        setConversa(j); setConversaSalva(j);
+      }
       toast("Preferências do app salvas.");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -192,8 +205,8 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
         <ul className="divide-y divide-surface-border">
           {TIPOS_DO_APP.map((t) => (
             <li key={t} className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2" data-regra-aviso={t}>
-              <span className="text-sm font-medium text-ink">{TIPOS_PUSH.find((x) => x.id === t)?.rotulo ?? t}</span>
-              <span className="grid grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1 sm:w-[21rem] shrink-0" role="radiogroup" aria-label={TIPOS_PUSH.find((x) => x.id === t)?.rotulo ?? t}>
+              <span className="text-sm font-medium text-ink">{ROTULO_NA_GESTAO[t]}</span>
+              <span className="grid grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1 sm:w-[21rem] shrink-0" role="radiogroup" aria-label={ROTULO_NA_GESTAO[t]}>
                 {REGRAS.map((r) => (
                   <button key={r} type="button" role="radio" aria-checked={cfg.pushRegras[t] === r} data-regra={r}
                     onClick={() => setRegra(t, r)}
@@ -207,6 +220,9 @@ export function AppColaboradorClient({ inicial }: { inicial: ConfigApp }) {
           ))}
         </ul>
       </section>
+
+      {/* ========== Conversas (CHAT-1.3) ========== */}
+      <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro} />
 
       {/* ========== Dispositivo ========== */}
       <section className="bg-white rounded-card border border-surface-border p-6">

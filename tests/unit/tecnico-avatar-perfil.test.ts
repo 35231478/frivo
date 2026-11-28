@@ -200,6 +200,8 @@ describe("de onde vem a foto (página do app)", () => {
       usuario: { findUnique: async () => banco.usuario },
       tecnico: { findFirst: async (q: any) => { banco.consultasTecnico.push(q); return banco.tecnico; } },
       configuracao: { findUnique: async () => null },
+      // CHAT-1.3: o nome e a imagem da conversa (sem linha: o padrão "Escritório")
+      $queryRaw: async () => [],
       // A página também pergunta se o colaborador deste login participa do Desempenho (aba do app)
       desempenhoParticipante: { count: async (q: any) => { banco.consultasParticipa.push(q); return banco.participa; } },
     },

@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 // tecnico.findFirst: a página também pergunta quem é o colaborador deste login (para mostrar "Desempenho" a quem participa)
 vi.mock("@/lib/prisma", () => ({
-  prisma: { usuario: { findUnique: async () => ({ avatar: null }) }, tecnico: { findFirst: async () => null }, configuracao: { findUnique: async () => null } },
+  prisma: { usuario: { findUnique: async () => ({ avatar: null }) }, tecnico: { findFirst: async () => null }, configuracao: { findUnique: async () => null }, $queryRaw: async () => [] },
 }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect ${u}`); } }));
 

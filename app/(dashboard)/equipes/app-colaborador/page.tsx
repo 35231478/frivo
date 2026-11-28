@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { AppColaboradorClient } from "@/components/equipes/app-colaborador-client";
+import { configuracaoDaConversa } from "@/lib/chat/identidade-servidor";
 
 export const metadata: Metadata = { title: "App do colaborador" };
 
@@ -16,6 +17,6 @@ export default async function AppColaboradorPage() {
   const session = await auth();
   const u = session!.user!;
   if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role)) redirect("/sem-permissao");
-  const config = await carregarConfigApp(u.empresaId);
-  return <AppColaboradorClient inicial={config} />;
+  const [config, conversa] = await Promise.all([carregarConfigApp(u.empresaId), configuracaoDaConversa(u.empresaId)]);
+  return <AppColaboradorClient inicial={config} conversaInicial={conversa} />;
 }

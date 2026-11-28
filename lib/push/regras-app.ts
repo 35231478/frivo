@@ -30,6 +30,13 @@ export const REGRAS_PADRAO: RegrasApp = {
   OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL",
 };
 
+/** O nome de cada aviso na tela da GESTÃO (a do app fala com o técnico: "Nova OS para você") */
+export const ROTULO_NA_GESTAO: Record<TipoApp, string> = {
+  OS_NOVA: "Nova OS atribuída ao técnico", OS_REAGENDADA: "OS reagendada", OS_CANCELADA: "OS cancelada",
+  ATIVIDADE_ESQUECIDA: "Atividade esquecida em andamento", OS_COMENTARIO: "Mensagem nova no chat",
+  ACEITE: "Ressalva, comentário ou nota baixa no aceite", DESPESA: "Despesas de campo (aprovada ou recusada)",
+};
+
 export const TEXTO_DEFINIDO = "Definido pela empresa";
 export const TEXTO_EXIGIDAS = "Notificações exigidas pela empresa";
 

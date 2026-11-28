@@ -252,17 +252,26 @@ export class MotorSync {
   }
 
   /** Baixa uma lista (Meu dia / Agenda / Chat), guarda no aparelho e devolve; sem sinal, devolve a guardada. */
-  async baixarLista<T>(chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas", url: string, cabecalhos?: Record<string, string>): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
-    const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave);
+  /**
+   * `cabecalhos`: fixos, ou calculados a partir da lista que já está guardada (D9: os ids que o aparelho tinha hoje) —
+   * a mesma leitura do começo, sem uma ida a mais ao banco do aparelho antes de pedir.
+   */
+  async baixarLista<T>(
+    chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas", url: string,
+    cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
+  ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
+    // O banco do aparelho fechado (sessão encerrada, a tela saindo): sem a cópia guardada — nunca uma rejeição solta
+    const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
     if (!this.online()) this.publicar(); // o indicador já mostra "Offline"
     else {
       try {
-        const r = await this.pedir(url, { cache: "no-store", ...(cabecalhos && { headers: cabecalhos }) }, this.prazoLeituraMs);
+        const extra = typeof cabecalhos === "function" ? cabecalhos(guardada?.dados ?? null) : cabecalhos;
+        const r = await this.pedir(url, { cache: "no-store", ...(extra && { headers: extra }) }, this.prazoLeituraMs);
         if (sessaoAcabou(r)) { this.sessaoExpirada = true; this.publicar(); }
         else if (r.ok) {
           const dados: T = await r.json();
           const baixadoEm = this.agora();
-          await this.banco.gravar(chave, { dados, baixadoEm });
+          await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();
           return { dados, baixadoEm, doAparelho: false };
         }

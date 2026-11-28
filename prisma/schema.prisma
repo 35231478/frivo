@@ -462,6 +462,10 @@ model Empresa {
   celular              String?
   site                 String?
   logo                 String?
+  // CHAT-1.3: a conversa do técnico com o escritório (a principal). Sem nome = "Escritório"; sem imagem = a logo
+  // (sem logo, o ícone de sempre). A imagem é pequena (recortada e reduzida no navegador: <= 256 px, poucos KB).
+  chatNome             String? @map("chat_nome")
+  chatImagem           String? @map("chat_imagem") @db.Text
   endereco             String?
   numero               String?
   complemento          String?
