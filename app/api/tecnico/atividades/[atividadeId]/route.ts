@@ -1,3 +1,4 @@
+import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -61,8 +62,12 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];
+  // D10: de cada tipo, o modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou) —
+  // o mesmo que a execução e o escritório usam
+  const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
+  const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   const itens = tipoIds.length ? await prisma.checklistTipoItem.findMany({
-    where: { tipoEquipamentoId: { in: tipoIds }, empresaId, ativo: true },
+    where: filtroItensDosModelos(empresaId, modelos),
     orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
     select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
   }) : [];

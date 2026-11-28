@@ -188,6 +188,38 @@ describe.skipIf(!URL_PG)("D10 — checklist por tipo de OS (PostgreSQL real)", (
     expect(await itensNoEscritorio("osC2", "aC2")).toEqual(CURTO);
   });
 
+  it("'Não concluída — precisa voltar' (volta a agendada): segue com o modelo congelado das respostas que já tem", async () => {
+    comoEscritorio();
+    expect((await editarModelo(corretiva, { nome: "Corretiva (curto)", tiposOsIds: ["toInst"] })).status).toBe(200);
+    await prisma.atividadeOs.update({ where: { id: "aC" }, data: { status: "AGENDADA", iniciadaEm: null } });
+    expect(await itensNoEscritorio("osC", "aC")).toEqual(CURTO);
+    expect((await editarModelo(corretiva, { nome: "Corretiva (curto)", tiposOsIds: ["toCorr"] })).status).toBe(200);
+  });
+
+  it("item tirado do modelo some da execução; 'Começar com os itens do Geral' copia o geral para o modelo novo", async () => {
+    comoEscritorio();
+    const atuais = (await checklistTipo("GET", undefined, corretiva)).json.itens;
+    const so1 = atuais.filter((i: any) => i.texto === CURTO[0]).map(({ id, texto, tipoResposta, pedirFoto, pedirObservacao }: any) => ({ id, texto, tipoResposta, pedirFoto, pedirObservacao }));
+    expect((await checklistTipo("PUT", { itens: so1 }, corretiva)).status).toBe(200);
+    expect(await itensNoEscritorio("osC2", "aC2")).toEqual([CURTO[0]]);
+    expect((await checklistTipo("PUT", { itens: [...so1, { texto: CURTO[1], tipoResposta: "OK_ATENCAO_NA", pedirFoto: false, pedirObservacao: false }] }, corretiva)).status).toBe(200);
+    const copia = await criarModelo({ nome: "Instalação (cópia)", tiposOsIds: ["toInst"], copiarDoGeral: true });
+    expect(copia.status).toBe(201);
+    const itens = await prisma.checklistTipoItem.findMany({ where: { modeloId: copia.json.id, ativo: true }, orderBy: { ordem: "asc" }, select: { texto: true } });
+    expect(itens.map((i: any) => i.texto)).toEqual(GERAL);
+    expect((await checklistTipo("GET")).json.itens.map((i: any) => i.texto)).toEqual(GERAL); // o geral fica como estava
+    expect((await editarModelo(copia.json.id, { ativo: false })).status).toBe(200);
+  });
+
+  it("quem só VISUALIZA Configurações lê os modelos mas não cria nem edita", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({ configuracoes: ["visualizar"] }), tecnicoId: null } };
+    expect((await checklistTipo("GET", undefined, corretiva)).status).toBe(200);
+    expect((await criarModelo({ nome: "Corretiva B2", tiposOsIds: ["toPrev"] })).status).toBe(403);
+    expect((await editarModelo(corretiva, { ativo: false })).status).toBe(403);
+    expect((await checklistTipo("PUT", { itens: [] }, corretiva)).status).toBe(403);
+  });
+
   it("atividade que começou ANTES do modelo existir fica no geral (e congela assim)", async () => {
     expect(await itensNoEscritorio("osOld", "aOld")).toEqual(GERAL);
     expect(await prisma.atividadeChecklistModelo.findMany({ where: { atividadeId: "aOld" }, select: { modeloId: true } })).toEqual([{ modeloId: null }]);
@@ -205,6 +237,25 @@ describe.skipIf(!URL_PG)("D10 — checklist por tipo de OS (PostgreSQL real)", (
     expect(eq.itens.find((i) => i.id === "g1")).toMatchObject({ texto: "Limpeza dos filtros", ativo: false });
     expect(eq.respostas.g1?.status).toBe("OK");
     expect(eq.completo).toBe(true);
+  });
+
+  it("ΔT calculado: só nas medições do modelo da atividade (nunca grava no item do outro modelo)", async () => {
+    const med = (id: string, texto: string, grandeza: string, modeloId: string | null) =>
+      ({ id, empresaId: "e1", tipoEquipamentoId: "teHW", modeloId, texto, tipoResposta: "MEDICAO", unidade: "°C", grandeza, ordem: 50 });
+    await prisma.checklistTipoItem.createMany({ data: [
+      med("mIns", "Temperatura de insuflamento", "INSUFLAMENTO", corretiva), med("mRet", "Temperatura de retorno", "RETORNO", corretiva),
+      med("mDt", "ΔT (corretiva)", "DELTA_T", corretiva), med("gDt", "ΔT (geral)", "DELTA_T", null),
+    ] });
+    const { recalcularCalculadas } = await import("@/lib/execucao/faixas-server");
+    await prisma.checklistResposta.createMany({ data: [
+      { empresaId: "e1", atividadeId: "aD", equipamentoId: "eq1", itemId: "mIns", textoItem: "Ins", valor: 12, unidade: "°C" },
+      { empresaId: "e1", atividadeId: "aD", equipamentoId: "eq1", itemId: "mRet", textoItem: "Ret", valor: 24, unidade: "°C" },
+    ] });
+    await recalcularCalculadas({ empresaId: "e1", atividadeId: "aD", equipamentoId: "eq1", tipoEquipamentoId: "teHW", usuarioId: "uT" });
+    const dts = await prisma.checklistResposta.findMany({ where: { atividadeId: "aD", itemId: { in: ["mDt", "gDt"] } }, select: { itemId: true } });
+    expect(dts.map((r: any) => r.itemId)).toEqual(["mDt"]);
+    await prisma.checklistResposta.deleteMany({ where: { itemId: { in: ["mIns", "mRet", "mDt", "gDt"] } } });
+    await prisma.checklistTipoItem.deleteMany({ where: { id: { in: ["mIns", "mRet", "mDt", "gDt"] } } });
   });
 
   it("desempenho: o atendimento está completo pelo modelo da atividade (não cobra o checklist do outro modelo)", async () => {

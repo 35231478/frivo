@@ -87,3 +87,15 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-02-24_checklist_por_t
 | `d10-checklist-offline` (fila do aparelho, sem rede) | O equipamento vinculado sem sinal entra com o checklist curto; o "Tudo OK" sem sinal marca só ele; a preventiva usa o Geral. |
 | `d10-checklist-modelos` (regras puras) | Qual modelo vale; inativo nunca; o limite do início; um tipo de OS em um modelo só; as mensagens. |
 | `sql-checklist-por-tipo-os` | O SQL: idêntico ao Prisma, 3×, só aditivo, os itens existentes no Geral, a chave única do congelado. |
+
+**Mutação:** 35 mutantes; 33 mortos.
+- **Viraram prova (6):**
+  - o OS que volta a agendada segue no modelo congelado;
+  - o item tirado do modelo some da execução;
+  - o ΔT nunca cai no outro modelo;
+  - o PMOC lista o Geral;
+  - a cópia do Geral;
+  - quem só visualiza não cria.
+- **Equivalentes (2):**
+  - o filtro do tipo de OS na consulta (a regra pura filtra de novo);
+  - o filtro do modelo ao ler os itens atuais no salvar (a inativação já filtra pelo modelo: o Geral nunca é tocado).

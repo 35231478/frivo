@@ -4,6 +4,7 @@
  * apaga o que já subiu e, repetida, dá o mesmo resultado (fotos/serviços com o id gerado no aparelho
  * — `clientId` — não duplicam). O técnico só CAPTURA: medição é número + unidade, sem avaliar.
  */
+import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -168,8 +169,11 @@ export async function tudoOk(ctx: ContextoExecucao) {
   if (!tipoId) return erro(400, "Este equipamento não tem tipo: não há checklist para marcar.");
   const atividadeId = ctx.atividade.id;
   const equipamentoId = vinculo.equipamento.id;
+  // D10: só os itens do modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou)
+  const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ctx.empresaId }, select: SELECT_ATIVIDADE_MODELO });
+  const modelos = atividade ? await modelosDaAtividade(atividade, [tipoId]) : new Map([[tipoId, null]]);
   const [itens, respostas] = await Promise.all([
-    prisma.checklistTipoItem.findMany({ where: { tipoEquipamentoId: tipoId, empresaId: ctx.empresaId, ativo: true, tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true } }),
+    prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true } }),
     prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true } }),
   ]);
   const comStatus = new Set(respostas.filter((r) => r.status).map((r) => r.itemId));
@@ -598,6 +602,8 @@ export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: st
     await marcarComparecimento(prisma, ctx.atividade.ordemServico.id, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
   }
   ctx.atividade.status = "EM_ANDAMENTO";
+  // D10: congela o modelo de checklist de cada tipo de equipamento desta atividade (a OS não troca de checklist no meio)
+  if (count) await congelarModelosAoIniciar(ctx.empresaId, ctx.atividade.id);
   if (count) await sincronizarStatusOs(ctx.atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
   return ok({ status: "EM_ANDAMENTO" });
 }
