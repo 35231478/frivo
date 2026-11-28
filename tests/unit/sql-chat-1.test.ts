@@ -36,7 +36,7 @@ const push = (schema: string) => execFileSync(path.join(RAIZ, "node_modules/.bin
 
 describe.skipIf(!URL)("SQL de produção: CHAT-1 (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     push(PRISMA);
     // O banco de hoje: o Prisma sem o que este SQL cria, com linhas dentro
     push(SCHEMA);
@@ -53,7 +53,7 @@ describe.skipIf(!URL)("SQL de produção: CHAT-1 (PostgreSQL real)", () => {
     // A produção roda em seguida o da CHAT-1.1 (responder e a foto no equipamento), que o Prisma de hoje já espera
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-02-27_chat_1_1.sql")]);
   }, 240_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as tabelas ficam IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     for (const t of TABELAS) {

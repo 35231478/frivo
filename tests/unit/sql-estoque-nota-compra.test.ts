@@ -50,7 +50,7 @@ describe.skipIf(!URL)("SQL de produção: nota de compra (PostgreSQL real)", () 
     psql(SCHEMA, ["-f", ARQUIVO]);
     psql(SCHEMA, ["-f", ARQUIVO]);
   });
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${SEM_E1} CASCADE; DROP SCHEMA IF EXISTS ${V1} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${SEM_E1} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${V1} CASCADE;`]); });
 
   const colunas = (schema: string, tabela: string, nomes: string[]) => psql(schema, ["-c",
     `SELECT string_agg(column_name || ':' || data_type || COALESCE('(' || numeric_precision || ',' || numeric_scale || ')', '') || ':' || is_nullable || ':' || COALESCE(column_default, '-'), ' ' ORDER BY column_name)

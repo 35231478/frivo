@@ -32,7 +32,7 @@ const retrato = () => sql(`SELECT (SELECT string_agg(table_name, ',' ORDER BY ta
 describe.skipIf(!URL)("SQL de produção: opção 'O que levar' do app do técnico (PostgreSQL real)", () => {
   let antes = "";
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     sql(`
       CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL UNIQUE, "app_avisar_cliente" BOOLEAN NOT NULL DEFAULT true, "app_esconder_valores" BOOLEAN NOT NULL DEFAULT true);
       INSERT INTO "configuracoes" VALUES ('c1', 'e1', false, true), ('c2', 'e2', true, false);   -- duas empresas já cadastradas, cada uma com as suas opções
@@ -45,7 +45,7 @@ describe.skipIf(!URL)("SQL de produção: opção 'O que levar' do app do técni
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("a opção: boolean NOT NULL com DEFAULT true — toda empresa já cadastrada começa LIGADA", () => {
     expect(coluna(SCHEMA)).toBe("boolean:NO:true");

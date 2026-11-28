@@ -32,7 +32,7 @@ const tipo = (schema: string) => sql(`SELECT string_agg(e.enumlabel, ',' ORDER B
 
 describe.skipIf(!URL)("SQL de produção: pausar / impedimento (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     // o que já existe em produção (só o que as chaves estrangeiras precisam), com dados
     sql(`
       CREATE TABLE "empresas" ("id" TEXT PRIMARY KEY);
@@ -47,7 +47,7 @@ describe.skipIf(!URL)("SQL de produção: pausar / impedimento (PostgreSQL real)
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as duas tabelas e o tipo são IDÊNTICOS aos do Prisma (colunas, índices, chaves estrangeiras)", () => {
     expect(colunas(SCHEMA)).toBe(colunas(PRISMA));

@@ -78,14 +78,14 @@ describe.skipIf(!URL)("SQL de produção: Desempenho PR 1 (PostgreSQL real)", ()
   let antes = { tabelas: [] as string[], existentes: "", atividades: "" };
 
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
     sql(BASE);
     antes = { tabelas: tabelas(), existentes: retrato(EXISTENTES.filter((t) => t !== "atividades_os")), atividades: linhas("atividades_os") };
     psql(["-f", ARQUIVO]);
   }, 120_000);
 
   afterAll(() => {
-    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
+    if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
   it("cria as SETE tabelas do Desempenho e UMA coluna em atividades_os — e mais nada", () => {

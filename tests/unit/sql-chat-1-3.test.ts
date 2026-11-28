@@ -35,7 +35,7 @@ const push = (schema: string) => execFileSync(path.join(RAIZ, "node_modules/.bin
 
 describe.skipIf(!URL)("SQL de produção: CHAT-1.3 nome e imagem da conversa (PostgreSQL real)", () => {
   beforeAll(() => {
-    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
     push(PRISMA);
     // O banco de hoje: o Prisma sem as colunas novas, com uma empresa (com logo) dentro
     push(SCHEMA);
@@ -44,7 +44,7 @@ describe.skipIf(!URL)("SQL de produção: CHAT-1.3 nome e imagem da conversa (Po
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
   }, 240_000);
-  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("a tabela fica IDÊNTICA à do Prisma: colunas, tipos, padrões, índices e chaves", () => {
     expect(colunas(SCHEMA, "empresas")).toBe(colunas(PRISMA, "empresas"));
