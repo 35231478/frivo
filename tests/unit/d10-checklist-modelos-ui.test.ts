@@ -159,6 +159,17 @@ describe("D10 — os modelos na aba Checklist do tipo de equipamento", () => {
     expect(texto($("[data-modelo-inativo]"))).toBe("Modelo inativo: não vale para as próximas OS. As OS que já começaram com ele seguem com ele.");
   });
 
+  it("no 'Novo modelo', o tipo de OS que já está em outro modelo ativo vem travado, dizendo qual (um tipo de OS, um modelo)", async () => {
+    modelos = [GERAL_LINHA, CORR_LINHA, { id: "mVelho", nome: "Antigo inativo", tiposOsIds: ["toPrev"], ativo: false, itens: 1 }];
+    await montar();
+    await clicar($("[data-novo-modelo]"));
+    const corr = $('[data-tipo-os-opcao="toCorr"]')!;
+    expect((corr.querySelector("input") as HTMLInputElement).disabled).toBe(true);
+    expect(texto(corr.querySelector("[data-em-outro-modelo]"))).toBe("já no modelo Corretiva (curto)");
+    // o inativo não trava; ao EDITAR o próprio modelo, os tipos dele ficam livres
+    expect(($('[data-tipo-os-opcao="toPrev"] input') as HTMLInputElement).disabled).toBe(false);
+  });
+
   it("sem permissão de gerenciar: escolhe e lê, sem 'Novo modelo' nem 'Editar modelo'", async () => {
     modelos = [GERAL_LINHA, CORR_LINHA];
     await montar(false);

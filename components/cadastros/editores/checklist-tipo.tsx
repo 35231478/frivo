@@ -136,7 +136,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       onEscolher={escolherModelo} onNovo={() => setEditandoModelo("novo")} onEditar={(m) => setEditandoModelo(m)} />
   );
   const modal = editandoModelo && (
-    <ModalModelo tipoId={tipoId} tiposOs={tiposOs} modelo={editandoModelo === "novo" ? null : editandoModelo} temGeral={(modelos[0]?.itens ?? 0) > 0}
+    <ModalModelo tipoId={tipoId} tiposOs={tiposOs} modelo={editandoModelo === "novo" ? null : editandoModelo} temGeral={(modelos[0]?.itens ?? 0) > 0} modelos={modelos}
       onFechar={() => setEditandoModelo(null)}
       onSalvo={(id, texto) => { setEditandoModelo(null); setMsg({ tipo: "ok", texto }); if (id !== undefined && id !== modeloId) setModeloId(id); else setRecarga((n) => n + 1); }} />
   );
@@ -317,8 +317,8 @@ function BarraModelos({ modelos, tiposOs, modeloId, podeEditar, onEscolher, onNo
 }
 
 /** Criar ou editar um modelo: nome, "Vale para os tipos de OS…" e (ao criar) começar com a cópia do geral; inativar/reativar */
-function ModalModelo({ tipoId, tiposOs, modelo, temGeral, onFechar, onSalvo }: {
-  tipoId: string; tiposOs: TipoOsOpcao[]; modelo: ModeloTela | null; temGeral: boolean;
+function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onSalvo }: {
+  tipoId: string; tiposOs: TipoOsOpcao[]; modelo: ModeloTela | null; temGeral: boolean; modelos: ModeloTela[];
   onFechar: () => void; onSalvo: (id: string | null | undefined, texto: string) => void;
 }) {
   const [nome, setNome] = useState(modelo?.nome ?? "");
@@ -328,6 +328,8 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, onFechar, onSalvo }: {
   const [salvando, setSalvando] = useState(false);
   const base = `/api/tipos-equipamento/${tipoId}/checklist/modelos`;
   const visiveis = tiposOs.filter((t) => t.ativo || tipos.includes(t.id));
+  // Um tipo de OS vale em um modelo só: o que já está em OUTRO modelo ativo aparece travado, dizendo qual
+  const emOutro = new Map(modelos.filter((m) => m.id && m.ativo && m.id !== modelo?.id).flatMap((m) => m.tiposOsIds.map((t) => [t, m.nome] as const)));
 
   async function enviar(url: string, metodo: "POST" | "PATCH", corpo: unknown) {
     setSalvando(true); setErro(null);
@@ -366,10 +368,13 @@ function ModalModelo({ tipoId, tiposOs, modelo, temGeral, onFechar, onSalvo }: {
           {visiveis.length === 0 && <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
             {visiveis.map((t) => (
-              <label key={t.id} className="flex items-center gap-2 min-h-[44px] rounded-lg px-2 hover:bg-surface-linha cursor-pointer" data-tipo-os-opcao={t.id}>
-                <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={tipos.includes(t.id)}
+              <label key={t.id} className={cn("flex items-center gap-2 min-h-[44px] rounded-lg px-2", emOutro.has(t.id) ? "opacity-60 cursor-not-allowed" : "hover:bg-surface-linha cursor-pointer")} data-tipo-os-opcao={t.id}>
+                <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={tipos.includes(t.id)} disabled={emOutro.has(t.id) && !tipos.includes(t.id)}
                   onChange={(e) => setTipos((l) => (e.target.checked ? [...l, t.id] : l.filter((x) => x !== t.id)))} />
-                <span className="text-sm text-ink">{t.nome}{!t.ativo && <span className="text-ink-subtle"> (inativo)</span>}</span>
+                <span className="text-sm text-ink">
+                  {t.nome}{!t.ativo && <span className="text-ink-subtle"> (inativo)</span>}
+                  {emOutro.has(t.id) && <span className="block text-xs text-ink-muted" data-em-outro-modelo>já no modelo {emOutro.get(t.id)}</span>}
+                </span>
               </label>
             ))}
           </div>
