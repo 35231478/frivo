@@ -18,10 +18,14 @@ export const metadata: Metadata = { title: "Novo contrato" };
 export default async function NovoContratoPage() {
   const session = await auth();
   if (!pode(session!.user!.permissoes, "contratos", "criar", session!.user!.role)) redirect("/sem-permissao");
-  const horarioComercial = rotuloDaJornada(await jornadaDaEmpresa(prisma, session!.user!.empresaId));
+  const empresaId = session!.user!.empresaId;
+  const [horarioComercial, cfg] = await Promise.all([
+    jornadaDaEmpresa(prisma, empresaId).then(rotuloDaJornada),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } }),
+  ]);
   return (
     <Suspense>
-      <ProtegerSaida><ContratoForm horarioComercial={horarioComercial} /></ProtegerSaida>
+      <ProtegerSaida><ContratoForm horarioComercial={horarioComercial} regraMateriaisEmpresa={cfg?.orcamentoCobrancaMateriais ?? "INCLUSO"} /></ProtegerSaida>
     </Suspense>
   );
 }

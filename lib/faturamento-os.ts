@@ -79,10 +79,12 @@ export async function travarParaFaturar(tx: Prisma.TransactionClient, o: {
  * O que a OS tem PARA faturar (itens executados + adicionais marcados "Cobrar" com preço).
  * A mensalidade do contrato NUNCA entra aqui: ela é cobrada pelo faturamento mensal do contrato.
  */
-export async function itensFaturaveisDaOs(osId: string) {
+export async function itensFaturaveisDaOs(osId: string, op: { semMaterialCampo?: boolean } = {}) {
   const [itens, adicionais] = await Promise.all([
     prisma.osItemOrcamento.findMany({
-      where: { ordemServicoId: osId, executado: true }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
+      // PJ4.2 (item 17): o material de campo do contrato que escolheu como cobrá-lo tem caminho próprio (fatura do mês
+      // ou fatura dos materiais): a consolidação dos serviços da OS não o leva
+      where: { ordemServicoId: osId, executado: true, ...(op.semMaterialCampo ? { materialCampoId: null } : {}) }, orderBy: [{ ordem: "asc" }, { id: "asc" }],
       // O serviço do orçamento de origem (copiado pelo "Gerar OS") leva os dados fiscais até a nota
       include: { orcamentoServico: { select: { servicoId: true } } },
     }),

@@ -1,3 +1,5 @@
+import { MateriaisCampoMedicao } from "@/components/medicao/materiais-campo-medicao";
+import { aConferirDoContrato, materiaisDaMedicao } from "@/lib/contratos/materiais-campo-server";
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
@@ -38,7 +40,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       where: { id, empresaId },
       include: {
         cliente: true,
-        contrato: { select: { id: true, numero: true } },
+        contrato: { select: { id: true, numero: true, materiaisCampo: true } },
         itens: { orderBy: { ordem: "asc" }, include: { servico: { select: SELECT_RETENCOES_SERVICO } } },
         contasReceber: { where: { excluidaEm: null }, orderBy: { criadoEm: "asc" } },
       },
@@ -72,6 +74,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const faturasDaVenda = faturamento && faturamento.faturas.length > 1
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
+
+  // PJ4.2 (item 17): a prévia dos materiais de campo (por OS) e o que do contrato ainda espera a conferência
+  const materiaisCampo = await materiaisDaMedicao(medicao.id);
+  const aConferirCampo = medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && medicao.mes && medicao.ano && medicao.status === "RASCUNHO"
+    ? await aConferirDoContrato(prisma, medicao.contrato.id, new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999)) : 0;
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -109,6 +116,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           avulsa={medicao.avulsa}
         />
       </div>
+
+      <MateriaisCampoMedicao materiais={materiaisCampo} aConferir={aConferirCampo} />
 
       {/* NFS-e: emitida pelo PlugNotas a partir desta medição (uma nota por código de serviço) */}
       <div className="card-padded" id="nfse">

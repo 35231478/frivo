@@ -17,6 +17,7 @@ import { proximoCodigoProduto } from "@/lib/cadastros/codigos-server";
 import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { arred } from "@/lib/estoque/regras";
+import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 
 export { PERMISSOES_IMPORTACAO };
 export { PERMISSOES_EXPORTACAO } from "@/lib/importacao/entidades";
@@ -154,12 +155,16 @@ export async function carregarContexto(
     }
     case "colaboradores": {
       const [ts, cargos] = await Promise.all([
-        prisma.tecnico.findMany({ where: { empresaId }, select: { id: true, cpf: true } }),
+        prisma.tecnico.findMany({ where: { empresaId }, select: { id: true, cpf: true, tipo: true, tipoEquipe: true, crea: true } }),
         prisma.cargo.findMany({ where: { empresaId }, select: { id: true, nome: true, ativo: true }, orderBy: { nome: "asc" } }),
       ]);
       porId(ts);
       // O cadastro guarda o CPF como foi digitado: compara só os dígitos
       unicas(ts.map((t) => [`cpf:${t.cpf.replace(/\D/g, "")}`, t.id]));
+      // Função, equipe e CREA de hoje: a planilha que muda só uma das colunas fica coerente com o resto (PJ4.2)
+      mapas.tipoColaborador = new Map(ts.map((t) => [t.id, t.tipo]));
+      mapas.equipeColaborador = new Map(ts.map((t) => [t.id, t.tipoEquipe]));
+      mapas.creaColaborador = new Map(ts.filter((t) => t.crea?.trim()).map((t) => [t.id, "1"]));
       refs.cargo = cargos.filter((c) => c.ativo).map((c) => ({ valor: c.id, rotulo: c.nome }));
       // Inativo não é recriado: o nome do inativo (sem um ativo igual) vira erro na linha
       const ativos = new Set(refs.cargo.map((c) => chaveNome(c.rotulo)));
@@ -283,6 +288,62 @@ const MODELO: Record<EntidadeImportacao, string> = {
 const tabela = (e: EntidadeImportacao) => (prisma as unknown as Record<string, Delegate>)[MODELO[e]];
 const semIndefinidos = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
+/* ───────── PJ4.2 (item 15): e-mail único, como na ficha ───────── */
+
+/** O e-mail mudou (sem diferença de maiúsculas e espaços)? Vazio na planilha não muda nada (não apaga). */
+export const emailMudou = (atual: string | null | undefined, novo: unknown) => {
+  const n = normalizarEmailLogin(typeof novo === "string" ? novo : null);
+  return !!n && n !== normalizarEmailLogin(atual);
+};
+
+/** O login (usuário da empresa) ligado ao colaborador pelo e-mail de hoje — o mesmo vínculo da ficha */
+async function loginDoEmail(db: Pick<typeof prisma, "usuario">, empresaId: string, email: string | null | undefined) {
+  const e = normalizarEmailLogin(email);
+  if (!e) return null;
+  return db.usuario.findFirst({ where: { empresaId, email: { equals: e, mode: "insensitive" } }, select: { id: true } });
+}
+
+/** Por que o e-mail desta linha não pode ser gravado (null = pode). Lê o cadastro de hoje. */
+async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string): Promise<string | null> {
+  const novo = l.dados?.email;
+  if (l.status !== "atualizar" || !l.existenteId || typeof novo !== "string") return null;
+  if (entidade === "colaboradores") {
+    const t = await prisma.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
+    if (!t || !emailMudou(t.email, novo)) return null;
+    const login = await loginDoEmail(prisma, empresaId, t.email);
+    return login && (await emailDeLoginEmUso(novo, login.id)) ? `email: ${MSG_EMAIL_LOGIN_EM_USO}` : null;
+  }
+  if (entidade === "contatos") {
+    const c = await prisma.contatoCliente.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true, senha: true } });
+    if (!c?.senha || !emailMudou(c.email, novo)) return null;
+    return (await emailDePortalEmUso(novo, l.existenteId)) ? `email: ${MSG_EMAIL_PORTAL_EM_USO}` : null;
+  }
+  return null;
+}
+
+/**
+ * A mesma checagem da ficha, na PRÉVIA (e de novo no confirmar, que reanalisa o arquivo): trocar o e-mail de um
+ * colaborador que tem login exige que o novo não seja login de outro usuário do Frivo (a gravação troca o login
+ * junto); trocar o de um contato com acesso ao portal exige que não seja acesso de outro contato. Linhas novas não
+ * têm login nem portal (a planilha não cria acesso). A linha que não passa vira erro, e o resumo é refeito.
+ */
+export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
+  if (entidade !== "colaboradores" && entidade !== "contatos") return analise;
+  const candidatas = analise.linhas.filter((l) => l.status === "atualizar" && typeof l.dados?.email === "string");
+  if (!candidatas.length) return analise;
+  const erros = await Promise.all(candidatas.map((l) => erroDeEmailUnico(entidade, l, empresaId)));
+  candidatas.forEach((l, i) => {
+    const e = erros[i];
+    if (e) Object.assign(l, { status: "erro" as const, erros: [e], dados: undefined, existenteId: undefined, chave: undefined, avisos: undefined });
+  });
+  const ls = analise.linhas;
+  analise.resumo = {
+    total: ls.length, criar: ls.filter((l) => l.status === "criar").length, atualizar: ls.filter((l) => l.status === "atualizar").length,
+    erros: ls.filter((l) => l.status === "erro").length, avisos: ls.filter((l) => l.status !== "erro" && l.avisos?.length).length,
+  };
+  return analise;
+}
+
 /**
  * Atualiza a linha casada. Sem nada a mudar (ex.: casou pelo nome e só o nome veio), só confere que o
  * registro continua na empresa — um update vazio contaria 0 e viraria um erro falso.
@@ -371,6 +432,12 @@ async function gravarDoCliente(entidade: "unidades" | "contatos", l: LinhaAnalis
       const novo = await t.create({ data: { ...dados, principal: dados.principal === true, empresaId, clienteId } }) as { id: string };
       return { r: "criado", id: novo.id } as Feito;
     }
+    // Contato com acesso ao portal: o e-mail é o login dele — o novo não pode ser acesso de outro contato do Frivo
+    if (entidade === "contatos" && typeof dados.email === "string") {
+      const c = await tx.contatoCliente.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true, senha: true } });
+      if (c?.senha && emailMudou(c.email, dados.email) && (await emailDePortalEmUso(dados.email, l.existenteId)))
+        throw new ErroLinha(`email: ${MSG_EMAIL_PORTAL_EM_USO}`);
+    }
     if (l.chave?.includes("|") && !l.chave.startsWith("ctmail:")) delete dados.nome; // casou pelo nome: não renomeia
     await atualizar(t, { id: l.existenteId, empresaId, clienteId }, dados);
     return { r: "atualizado", id: l.existenteId } as Feito;
@@ -455,8 +522,16 @@ async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknow
     return { r: "criado", id: novo.id };
   }
   const { cpf: _cpf, ...resto } = dados;
-  await atualizar(prisma.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
-  return { r: "atualizado", id: l.existenteId };
+  // O login do app acompanha o e-mail (o vínculo é por e-mail), como na ficha: muda junto, na mesma transação, e o
+  // novo não pode ser login de outro usuário do Frivo (a prévia já conferiu; aqui confere de novo, perto de gravar)
+  return prisma.$transaction(async (tx) => {
+    const atual = await tx.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
+    const login = atual && emailMudou(atual.email, resto.email) ? await loginDoEmail(tx, empresaId, atual.email) : null;
+    if (login && (await emailDeLoginEmUso(String(resto.email), login.id))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
+    await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
+    if (login) await tx.usuario.update({ where: { id: login.id }, data: { email: String(resto.email).trim() } });
+    return { r: "atualizado", id: l.existenteId } as Feito;
+  });
 }
 
 /** Veículo: cria com a placa normalizada ou atualiza só o que veio — nunca a placa. Responsável conferido na empresa. */

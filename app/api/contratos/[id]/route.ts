@@ -6,6 +6,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
+import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
 import { gerarOsRecorrentesContrato, gerarOsRecorrentesLocais } from "@/lib/recorrencia-server";
 
@@ -93,6 +94,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
         tipoOsRecorrenciaId: tipoOsRecorrenciaId || null,
         tecnicoRecorrenciaId: tecnicoRecorrenciaId || null,
         artVencimento: artVencimento ? new Date(artVencimento) : null,
+        // PJ4.2 (item 17): ao escolher a opção do material de campo, ela vale a partir de agora (o material de antes
+        // fica como sempre foi); voltar a "como antes" limpa a data
+        ...materiaisCampoDesde(resto.materiaisCampo, existente),
         unidades: {
           create: unidadeIds.map((unidadeId) => ({ unidadeId })),
         },
