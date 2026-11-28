@@ -127,6 +127,10 @@ describe.skipIf(!URL_PG)("CHAT-1.3: nome e imagem da conversa (PostgreSQL real)"
     // voltar ao padrão: nome vazio e imagem null → "Escritório" e a logo
     comoAdmin();
     expect((await chamar("configuracoes/conversa", "PUT", {}, { nome: "", imagem: null })).json).toMatchObject({ nome: "", imagem: null });
+    // o padrão fica NULO no banco (empresa como hoje), também quando alguém digita "Escritório"
+    expect((await prisma.empresa.findUnique({ where: { id: "e1" } })).chatNome).toBeNull();
+    await chamar("configuracoes/conversa", "PUT", {}, { nome: " Escritório " });
+    expect((await prisma.empresa.findUnique({ where: { id: "e1" } })).chatNome).toBeNull();
     expect((await chamar("publico/conversa-imagem/[empresaId]", "GET", { empresaId: "e1" })).tipo).toBe("image/jpeg");
     // só o nome (a imagem ausente não mexe)
     await chamar("configuracoes/conversa", "PUT", {}, { nome: "Central", imagem: IMAGEM });
