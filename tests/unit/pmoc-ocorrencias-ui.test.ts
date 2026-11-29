@@ -668,6 +668,11 @@ describe("item 3: gerar o orçamento e a OS corretiva; o selo Checklist", () => 
     expect(linha("gerados")!.querySelector("[data-acoes-gerar]")).toBeNull();
     expect(linha("semNada")!.querySelector("[data-gerar-orcamento]")).toBeTruthy();
     expect(linha("semNada")!.querySelector("[data-gerar-os]")).toBeTruthy();
+    // Já tem o orçamento, falta a OS: só o botão da OS
+    const soOrc = oc("soOrc", { orcamento: { id: "orc2", codigo: "ORC-2027-0010", status: "RASCUNHO" } });
+    await abrirCom({ orcamento: true, os: true }, [soOrc]);
+    expect(linha("soOrc")!.querySelector("[data-gerar-orcamento]")).toBeNull();
+    expect(linha("soOrc")!.querySelector("[data-gerar-os]")).toBeTruthy();
   });
 
   it("sem a permissão de criar (o servidor diz), sem o botão; só visualizar, nenhum", async () => {

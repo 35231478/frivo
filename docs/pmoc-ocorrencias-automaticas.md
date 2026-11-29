@@ -110,6 +110,50 @@ A automação não é retroativa. No plano, o botão **"Trazer do período"** (P
 
 **Trazer de novo** não duplica nada.
 
+## O selo do checklist: App ou Checklist
+
+A Atenção que vem do **app do técnico** (a fila de sincronização) ganha o selo **App**. A que o **escritório** marcou preenchendo o checklist da OS (as rotas de execução da OS) ganha o selo **Checklist** (origem `CHECKLIST`). As duas seguem as mesmas regras: a observação e a foto acompanham, e corrigir para conforme desfaz a que ninguém viu.
+
+No **"Trazer do período"** a resposta antiga não guarda de onde veio. Por isso:
+- respondida por um **técnico**: App;
+- respondida por outro perfil: Checklist.
+
+## Gerar o orçamento e a OS corretiva a partir da ocorrência (item 3)
+
+Na linha da ocorrência, enquanto ela não tem o que gerar, aparecem os botões **"Gerar orçamento"** e **"Gerar OS corretiva"**.
+
+| Botão | Permissão | O que faz |
+|---|---|---|
+| Gerar orçamento | PMOC › Editar **e** Orçamentos › Criar | Cria o orçamento em **rascunho** com o cliente e o local do plano (o local do equipamento, quando é do cliente), o nome "Correção — equipamento" e a descrição. Leva ao orçamento para completar os itens. |
+| Gerar OS corretiva | PMOC › Editar **e** OS › Criar | Pede **quem executa** e a data (opcional), como toda OS nova. Cria a OS com o cliente, o local, o **equipamento** (na OS e na atividade) e a descrição. A **prioridade vem da gravidade**: Baixa → Baixa, Média → Normal, Alta → Alta, Crítica → Crítico. Leva à OS. |
+
+**A descrição** do orçamento e da OS é a da ocorrência, com o equipamento e o nome do plano.
+
+**O vínculo:**
+- fica gravado na ocorrência (`orcamento_id`, `os_corretiva_id`);
+- a linha mostra **"Orçamento ORC-… · situação"** e **"OS corretiva OS-… · situação"**, com o link. A situação é a de agora, a da tabela deles.
+
+**Uma ocorrência gera no máximo um orçamento e uma OS corretiva:**
+- gerar de novo responde 409 com o que já existe;
+- dois cliques ao mesmo tempo não geram dois, porque a ocorrência fica travada durante a geração.
+
+**Gerar é mexer na ocorrência:** ela deixa de ser "nova" e sai do sino. O histórico do plano registra "Orçamento gerado da ocorrência" e "OS corretiva gerada da ocorrência".
+
+**Não duplica:** a OS gerada da ocorrência, e a OS que nascer do orçamento gerado dela, **não viram outra ocorrência automática**, porque o problema já está registrado nesta.
+
+**Desempenho do técnico:** a OS gerada de uma ocorrência é serviço previsto, não **retorno**. É a regra que já existia para a `os_corretiva_id`, que agora passa a ser preenchida.
+
+**Isolamento:**
+- plano ou ocorrência de outra empresa: 404;
+- ocorrência excluída ou plano inativo: 409;
+- sem a permissão: 403, e o botão não aparece. A lista diz o que quem vê pode gerar.
+
+**Rotas:**
+- `POST /api/pmocs/[id]/ocorrencias/[ocorrenciaId]/orcamento`;
+- `POST /api/pmocs/[id]/ocorrencias/[ocorrenciaId]/os`, com `{ execucao }`.
+
+Servidor: `lib/pmoc-ocorrencias-gerar-server.ts`. Sem SQL novo: as colunas já existiam.
+
 ## Desempenho do técnico
 
 A regra "quem registrou o problema no serviço anterior não é penalizado pelo retorno" usa as ocorrências.
@@ -146,12 +190,19 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-03-13_pmoc_ocorrencia
   - a resposta antes da vigência;
   - o ΔT calculado.
 
+**Mutação do item 3 e do selo:** 25 mutantes, 25 mortos. Os dois que sobreviveram na 1ª rodada ganharam casos no teste:
+- o orçamento sem "Orçamentos › Criar", com a OS liberada;
+- a ocorrência que já tem o orçamento mostra só o botão da OS.
+
 ## Prints
 
 Em `docs/prints/pmoc-ocorrencias-auto/`, com dados fictícios, em 390 px e 1366 px:
 - 01: a aba Ocorrências com os selos (OS e App), a "Nova" e uma manual;
 - 02: o "Trazer do período" com a prévia;
 - 03: as Pendências com "Ocorrência nova Alta ou Crítica no PMOC".
+- 04: o orçamento e a OS corretiva gerados, com a situação deles; o selo Checklist; os botões "Gerar orçamento" e "Gerar OS corretiva";
+- 05: o diálogo "Gerar OS corretiva" (quem executa e a data);
+- 06: o diálogo "Gerar orçamento".
 
 ## Onde está no código
 
