@@ -17,6 +17,7 @@ import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { AtrasoJustificado } from "@/components/os/central/atraso-justificado";
 import { PrazoDeAtendimento } from "@/components/os/central/prazo-atendimento";
+import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
 
 function Cartao({ titulo, icone, children, dado, className }: {
   titulo: string; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; dado?: string; className?: string;
@@ -84,6 +85,8 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
                     : <span data-pmoc-da-os>{os.pmoc.nome}</span>}
                 </Info>
               )}
+              {/* Projetos (O-1, PR B): a OS de uma obra mostra a obra e a etapa (com o link) e a quantidade executada */}
+              {os.obra && <Info rotulo="Obra"><ObraDaOsInfo osId={os.id} obra={os.obra} fechada={os.status === "CANCELADA"} /></Info>}
               <Info rotulo="Responsável">{os.responsavel?.nome ?? "—"}</Info>
               {os.criadoPor && <Info rotulo="Aberta por">{os.criadoPor.nome}</Info>}
             </dl>

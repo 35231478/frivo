@@ -18,6 +18,7 @@ import { pausasAbertas } from "@/lib/pausas/servidor";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import type { QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 import { periodoOrdens } from "@/lib/listas/filtros";
@@ -121,6 +122,9 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     if (m && i.ordemServicoId) medicoesDa.set(i.ordemServicoId, [...(medicoesDa.get(i.ordemServicoId) ?? []), { status: m.status }]);
   }
 
+  // Projetos (O-1, PR B): a obra de cada OS da página (o selo "OBR-N" ao lado do número)
+  const obras = ids.length ? await prisma.projetoOs.findMany({ where: { ordemServicoId: { in: ids } }, select: { ordemServicoId: true, projeto: { select: { id: true, numero: true, titulo: true } } } }) : [];
+  const obraDa = new Map(obras.map((x) => [x.ordemServicoId!, x.projeto]));
   const linhas = ordens.map((o) => {
     const ats = atividadesDa.get(o.id) ?? [];
     // Técnicos das atividades (responsáveis + membros das equipes), deduplicados por id e ordenados por nome (pt-BR)
@@ -156,6 +160,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       // A etiqueta do pedido do cliente (null = o cliente não exige)
       pedidoCliente: pedidos.get(o.id) ?? null,
       pausa: pausaDa.get(o.id) ?? null,
+      obra: obraDa.get(o.id) ?? null,
     };
   });
 
@@ -170,6 +175,10 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),
       tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
       contratos: contratos.map((c) => ({ value: c.id, label: c.numero })),
+      // Projetos (O-1, PR B): o filtro "Obra" (só as obras ativas; vazio com o módulo desligado)
+      projetos: (await temModulo(empresaId, "projetos"))
+        ? (await prisma.projeto.findMany({ where: { empresaId, ativo: true }, select: { id: true, numero: true, titulo: true }, orderBy: { criadoEm: "desc" } })).map((p) => ({ value: p.id, label: `${p.numero} ${p.titulo}` }))
+        : [],
     },
   };
 }

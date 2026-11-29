@@ -191,6 +191,8 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
               </span>
             )}
             {c.visita && <span className="text-xs font-medium rounded-full px-2 py-0.5 bg-acento-claro text-acento" data-visita={c.visita.numero}>Visita {c.visita.numero} de {c.visita.total}</span>}
+            {/* Projetos (O-1, PR B): a OS de obra mostra a obra e a etapa */}
+            {c.obra && <span className="text-xs font-medium rounded-full px-2 py-0.5 bg-surface-linha text-ink max-w-full truncate" title={`${c.obra.numero} ${c.obra.titulo}`} data-obra-cartao={c.obra.numero}>{c.obra.numero}{c.obra.etapa ? ` · ${c.obra.etapa}` : ""}</span>}
             <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
             {!encerrada && <MarcaDeMateriais c={c} />}
             {PRIORIDADE[c.prioridade] && <span className="text-xs font-semibold rounded-full px-2 py-0.5 bg-atrasado-claro text-atrasado-texto" data-prioridade={c.prioridade}>{PRIORIDADE[c.prioridade]}</span>}

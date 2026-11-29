@@ -33,6 +33,7 @@ import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
+import { contarObrasAtrasadas } from "@/lib/projetos/os-server";
 import { whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { diasOrcamentoVencendo } from "@/lib/orcamentos/ciclo-server";
@@ -234,6 +235,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
   const pmocAtrasadas = painel && e.pmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
+  // Projetos (O-1, PR B): as obras atrasadas — só no painel, fora do número do sino, e só com o módulo ligado
+  const obrasAtrasadas = painel && e.projetos && empresaTemModulo(desligados, "projetos") ? await contarObrasAtrasadas(empresaId, agora) : { obras: 0, obraId: null };
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
@@ -243,6 +246,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
       pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
+      obrasAtrasadas: obrasAtrasadas.obras, obraAtrasadaId: obrasAtrasadas.obraId,
       ...semLaudo,
     },
   };

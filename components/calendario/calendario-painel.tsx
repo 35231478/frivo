@@ -15,7 +15,7 @@ import { SlidersHorizontal, Filter, X, ChevronDown, Check } from "lucide-react";
 interface TecnicoOpc extends OpcaoBusca { avatar?: string | null }
 /** A unidade sabe de que cliente é: o seletor só oferece as do cliente escolhido. */
 interface UnidadeOpc extends OpcaoBusca { clienteId: string }
-interface Opcoes { clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[]; unidades: UnidadeOpc[] }
+interface Opcoes { clientes: OpcaoBusca[]; tiposOs: OpcaoBusca[]; tecnicos: TecnicoOpc[]; unidades: UnidadeOpc[]; projetos?: OpcaoBusca[] }
 
 const selectCls = "w-full bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 transition-all";
 
@@ -27,7 +27,7 @@ export function CalendarioPainel({
   const sp = useSearchParams();
 
   const [filtros, setFiltros] = useState<FiltrosCalendario>(() => lerFiltrosDaUrl(sp, opcoes.unidades));
-  const [mostrarMais, setMostrarMais] = useState(filtros.status.length > 0 || filtros.prioridade.length > 0);
+  const [mostrarMais, setMostrarMais] = useState(filtros.status.length > 0 || filtros.prioridade.length > 0 || !!filtros.projetoId);
   // No celular os filtros ficam recolhidos para a grade subir (no computador a faixa está sempre à vista).
   // Quem chega com filtro na URL já vê os campos abertos.
   const [aberto, setAberto] = useState(() => [...CHAVES_FILTRO, "unidade"].some((k) => (sp.get(k) ?? "") !== ""));
@@ -162,6 +162,10 @@ export function CalendarioPainel({
           <div className={cn("grid-cols-1 sm:grid-cols-2 gap-2 mt-2 anim-data md:grid md:max-w-xl", aberto ? "grid" : "hidden")} data-filtros-extras>
             <MultiSelect rotulo="Status" options={statusOpts} selected={filtros.status} onChange={(v) => set("status", v)} placeholder="Status" />
             <MultiSelect rotulo="Prioridade" options={prioridadeOpts} selected={filtros.prioridade} onChange={(v) => set("prioridade", v)} placeholder="Prioridade" />
+            {/* Projetos (O-1, PR B): as OS de uma obra (só aparece quando há OS de obra no período) */}
+            {(opcoes.projetos?.length ?? 0) > 0 && (
+              <BuscaSelect rotulo="Obra" value={filtros.projetoId} onChange={(v) => set("projetoId", v)} options={opcoes.projetos!} placeholder="Obra" />
+            )}
           </div>
         )}
       </div>

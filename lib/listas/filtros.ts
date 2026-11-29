@@ -67,6 +67,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.clienteId) where.clienteId = sp.clienteId;
   if (sp.responsavelId) where.responsavelId = sp.responsavelId;
   if (sp.contratoId) where.contratoId = sp.contratoId;
+  // Projetos (O-1, PR B): as OS de uma obra (geradas pelas etapas e ligadas à mão)
+  if (sp.projetoId) where.projetoVinculo = { projetoId: sp.projetoId };
   if (sp.tipoOsId) where.atividades = { some: { tipoOsId: sp.tipoOsId } };
   if (sp.numero) where.numero = { contains: sp.numero, mode: "insensitive" };
   const e: any[] = [];

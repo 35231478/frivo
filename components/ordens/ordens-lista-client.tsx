@@ -47,8 +47,15 @@ interface OrdemView {
   prazo: string | null; prazoProprio: boolean; prazoSituacao: string; prazoTexto: string; atrasoJustificado: string | null;
   /** O pedido do cliente (etiqueta "Aguardando pedido" / "Pedido nº X"); null = o cliente não exige */
   pedidoCliente?: PedidoDaLinha | null;
+  /** Projetos (O-1, PR B): a obra da OS (o selo ao lado do número) */
+  obra?: { id: string; numero: string; titulo: string } | null;
 }
-interface Opcoes { clientes: OpcaoBusca[]; usuarios: OpcaoBusca[]; tiposOs: OpcaoBusca[]; contratos: OpcaoBusca[] }
+interface Opcoes { clientes: OpcaoBusca[]; usuarios: OpcaoBusca[]; tiposOs: OpcaoBusca[]; contratos: OpcaoBusca[]; projetos?: OpcaoBusca[] }
+
+/** O selo da obra ao lado do número da OS (o título no ⓘ do navegador) */
+const SeloObra = ({ obra }: { obra: { numero: string; titulo: string } }) => (
+  <span className="ml-2 inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted whitespace-nowrap" title={`${obra.numero} ${obra.titulo}`} data-selo-obra={obra.numero}>{obra.numero}</span>
+);
 
 const CLASSE_PRIORIDADE: Record<string, string> = {
   BAIXA: "badge-prioridade-baixa", NORMAL: "badge-prioridade-normal", ALTA: "badge-prioridade-alta",
@@ -56,7 +63,7 @@ const CLASSE_PRIORIDADE: Record<string, string> = {
 };
 
 /** Os filtros do painel "Mais filtros" (o período e a busca ficam fora) */
-const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero"];
+const PARAMS_FILTROS_OS = ["status", "prioridade", "prazo", "atendimento", "origem", "clienteId", "responsavelId", "tecnico", "tipoOsId", "contratoId", "numero", "projetoId"];
 
 /** Princípio 7: o que a lista mostra fica no ⓘ do título, não num parágrafo acima da tabela. */
 const AJUDA = "Todas as OS do período escolhido: o período olha a data agendada ou de execução das atividades e a data prevista (não a abertura). OS sem data nenhuma ficam em Sem agendamento. A coluna Status mostra o estágio da OS (o mesmo da barra de andamento) e avisa quando ela vence hoje ou atrasou. Prevista é o dia marcado para o serviço; o prazo de conclusão (coluna escondida por padrão, em Colunas) é um compromisso à parte e, quando a OS não tem um próprio, vale a data prevista. A linha inteira abre a OS. OS canceladas ficam fora até o filtro de status pedir.";
@@ -282,6 +289,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
             </select>
           ) },
           { id: "contratoId", label: "Contrato", params: ["contratoId"], render: () => <BuscaSelect value={get("contratoId")} onChange={(v) => setParams({ contratoId: v || null })} options={opcoes.contratos} placeholder="Todos" /> },
+          // Projetos (O-1, PR B): as OS de uma obra
+          ...(opcoes.projetos?.length ? [{ id: "projetoId", label: "Obra", params: ["projetoId"], render: () => <BuscaSelect value={get("projetoId")} onChange={(v) => setParams({ projetoId: v || null })} options={opcoes.projetos!} placeholder="Todas" rotulo="Obra" /> }] : []),
         ]}
       />
 
@@ -308,6 +317,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display font-semibold tabular-nums text-acento">{os.chamadoNumero ?? os.numero}</span>
                   {os.origem === "PORTAL_CLIENTE" && <span className="pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
+                  {os.obra && <SeloObra obra={os.obra} />}
                 </div>
                 <div className="flex items-center gap-2 mt-1">
                   <AvatarCliente nome={os.cliente} logoUrl={os.clienteLogo} size={28} />
@@ -359,6 +369,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <span className="whitespace-nowrap">
                     <Link href={`/ordens/${os.id}`} prefetch={false} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{os.chamadoNumero ?? os.numero}</Link>
                     {os.origem === "PORTAL_CLIENTE" && <span className="ml-2 pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
+                    {os.obra && <SeloObra obra={os.obra} />}
                   </span>
                 ),
                 cliente: (
