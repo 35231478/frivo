@@ -206,6 +206,10 @@ describe.skipIf(!URL_PG)("CHAT-2B: setores e transferência (PostgreSQL real)", 
     comoFin();
     await chamar("conversas/pessoas/[usuarioId]", "POST", { usuarioId: "uDiego" }, { texto: "Confirme a conta bancária.", setorId: S.Financeiro });
     comoFin2();
+    // a mensagem de outro atendente não conta como "por ler" para quem atende (só o que o técnico escreveu)
+    const lista2 = (await chamar("conversas/pessoas", "GET", {}, undefined, `?setor=${S.Financeiro}`)).json;
+    expect(lista2.pessoas.find((p: any) => p.usuarioId === "uDiego").naoLidas).toBe(0);
+    expect(lista2.setores.find((s: any) => s.id === S.Financeiro).naoLidas).toBe(0);
     await pessoaSetor("uDiego", S.Financeiro);
     expect(await prisma.osComentario.findFirst({ where: { texto: "Confirme a conta bancária." }, select: { lidaEm: true } })).toEqual({ lidaEm: null });
   });
