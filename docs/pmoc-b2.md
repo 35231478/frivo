@@ -54,7 +54,8 @@ Planejamento das atividades e Ocorrências passam a ser as seções 5 e 6.
 - **Lista de PMOC**:
   - duas colunas novas, **Cumprido** e **OS atrasadas**, com o número de atrasadas em vermelho;
   - no celular, o cartão ganha a linha "Cumprido 58% · 2 OS atrasadas";
-  - um filtro novo, **Só com OS atrasadas**.
+  - um filtro novo, **Só com OS atrasadas**;
+  - para tudo caber em 1366 px sem rolar de lado, a coluna "Local" passa a vir escondida (volta em "Colunas") e "Equipamentos" vira "Equip.". O cartão do celular continua mostrando o local.
   - A conta é feita com uma leitura só para a página inteira, não uma por plano.
 - **Painel de Pendências**: a linha **OS do PMOC atrasadas**, na área Operação.
   - Aparece só para quem vê PMOC e só quando há alguma.
@@ -78,6 +79,7 @@ Planejamento das atividades e Ocorrências passam a ser as seções 5 e 6.
   - O Painel só conta quando é pedido e respeita a agenda adiantada ou empurrada à mão.
   - Inativo e rascunho não cobram; outra empresa não vê nada.
   - Plano em dia dá 100%; plano sem OS fica sem percentual.
+- **Mutação:** 39 mutantes, 38 mortos. Os 2 que sobraram na primeira rodada viraram prova: o equipamento retirado vai para o fim da tabela, e o filtro liga só com "1". O vivo é equivalente: o filtro "OS aberta" da consulta do Painel só poupa leitura, e a regra pura decide o mesmo sem ele.
 - **Testes antigos ajustados:**
   - a numeração das seções do documento (`pmoc-documento`, `pmoc-ocorrencias`, `pmoc-ocorrencias-pg`);
   - o campo novo do Painel (`pendencias-regras`, `pendencias-pg`, `sino-lidos`).

@@ -149,11 +149,11 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
           colunas={[
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 160, classe: "truncate" },
-            { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate" },
-            { id: "equipamentos", titulo: "Equipamentos", largura: 124, alinhar: "centro", ordenar: "equipamentos" },
+            { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate", oculta: true }, // B-2: dá lugar ao Cumprido e às OS atrasadas (volta em "Colunas")
+            { id: "equipamentos", titulo: "Equip.", largura: 84, alinhar: "centro", ordenar: "equipamentos" }, // B-2: título curto para caberem o Cumprido e as OS atrasadas em 1366 px
             { id: "status", titulo: "Status", largura: 150 },
-            { id: "cumprido", titulo: "Cumprido", largura: 104, alinhar: "centro" },
-            { id: "atrasadas", titulo: "OS atrasadas", largura: 120, alinhar: "centro" },
+            { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
+            { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
             { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
           ]}
