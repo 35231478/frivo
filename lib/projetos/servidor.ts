@@ -9,10 +9,10 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import {
-  avancoEtapa, avancoObra, dataISO, diferencasDaEtapa, diferencasDoProjeto, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
+  avancoEtapa, avancoObra, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
   hojeISO, labelSituacao, labelTipoDocumento, LABEL_FREQUENCIA, MODELO_PADRAO, MSG_MODELO_EXISTE, MSG_SEM_ETAPAS, MSG_TECNICO_E_EQUIPE,
   MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, podeIrPara, SEM_EXECUCAO, textoPercentual,
-  type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type Situacao, type TipoDocumento,
+  type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type RecebimentoInput, type Situacao, type TipoDocumento,
 } from "@/lib/projetos/regras";
 
 type Tx = Prisma.TransactionClient;
@@ -80,8 +80,7 @@ async function projetoDaEmpresa(db: Db, empresaId: string, id: string, exigirAti
 
 const dadosDoProjeto = (d: ProjetoInput) => ({
   titulo: d.titulo, descricao: d.descricao, clienteId: d.clienteId, unidadeId: d.unidadeId, responsavelId: d.responsavelId,
-  dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim), valorFechado: d.valorFechado, formaRecebimento: d.formaRecebimento,
-  recebimentoObs: d.recebimentoObs, incluiSabado: d.incluiSabado, incluiDomingo: d.incluiDomingo,
+  dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim), valorFechado: d.valorFechado,
 });
 
 export async function criarProjeto(empresaId: string, d: ProjetoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
@@ -103,7 +102,7 @@ async function projetoComoInput(empresaId: string, id: string) {
     where: { id, empresaId },
     select: {
       ativo: true, titulo: true, descricao: true, clienteId: true, unidadeId: true, responsavelId: true, dataInicio: true, dataFim: true,
-      valorFechado: true, formaRecebimento: true, recebimentoObs: true, incluiSabado: true, incluiDomingo: true,
+      valorFechado: true,
       cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } },
     },
   });
@@ -113,8 +112,6 @@ async function projetoComoInput(empresaId: string, id: string) {
     input: {
       titulo: p.titulo, descricao: p.descricao, clienteId: p.clienteId, unidadeId: p.unidadeId, responsavelId: p.responsavelId,
       dataInicio: dataISO(p.dataInicio), dataFim: dataISO(p.dataFim), valorFechado: num(p.valorFechado),
-      formaRecebimento: p.formaRecebimento as ProjetoInput["formaRecebimento"], recebimentoObs: p.recebimentoObs,
-      incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo,
       clienteNome: p.cliente.nomeFantasia || p.cliente.nome, unidadeNome: p.unidade?.nome ?? null, responsavelNome: p.responsavel?.nome ?? null,
     },
   };
@@ -132,6 +129,20 @@ export async function editarProjeto(empresaId: string, id: string, d: ProjetoInp
     await registrar(tx, empresaId, id, quem, "EDITOU", detalhes.join("; "));
   });
   return { mudou: true, detalhes };
+}
+
+/** A aba Financeiro: a forma de recebimento e a observação, com a trilha do que mudou */
+export async function definirRecebimento(empresaId: string, id: string, d: RecebimentoInput, quem: QuemFez): Promise<{ mudou: boolean }> {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, formaRecebimento: true, recebimentoObs: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  const detalhes = diferencasDoRecebimento({ formaRecebimento: p.formaRecebimento as RecebimentoInput["formaRecebimento"], recebimentoObs: p.recebimentoObs }, d);
+  if (!detalhes.length) return { mudou: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({ where: { id }, data: { formaRecebimento: d.formaRecebimento, recebimentoObs: d.recebimentoObs } });
+    await registrar(tx, empresaId, id, quem, "RECEBIMENTO", detalhes.join("; "));
+  });
+  return { mudou: true };
 }
 
 export async function mudarSituacao(empresaId: string, id: string, para: Situacao, motivo: string | null, quem: QuemFez, agora = new Date()) {

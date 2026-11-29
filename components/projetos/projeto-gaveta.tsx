@@ -14,23 +14,23 @@ import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
-import { FORMAS_RECEBIMENTO, LABEL_FORMA_RECEBIMENTO, MSG_CLIENTE, MSG_FIM_ANTES, MSG_TITULO, MSG_VALOR } from "@/lib/projetos/regras";
+import { MSG_CLIENTE, MSG_FIM_ANTES, MSG_TITULO, MSG_VALOR } from "@/lib/projetos/regras";
 
 export interface ProjetoFormDados {
   id?: string;
   titulo: string; descricao: string | null; clienteId: string; clienteNome?: string | null; unidadeId: string | null; responsavelId: string | null;
-  dataInicio: string | null; dataFim: string | null; valorFechado: number | null; formaRecebimento: string | null; recebimentoObs: string | null;
-  incluiSabado: boolean; incluiDomingo: boolean;
+  dataInicio: string | null; dataFim: string | null; valorFechado: number | null;
 }
 const VAZIO: ProjetoFormDados = {
   titulo: "", descricao: null, clienteId: "", unidadeId: null, responsavelId: null, dataInicio: null, dataFim: null,
-  valorFechado: null, formaRecebimento: null, recebimentoObs: null, incluiSabado: false, incluiDomingo: false,
+  valorFechado: null,
 };
 const valorParaTexto = (v: number | null) => (v === null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /**
  * A gaveta do cadastro do projeto — a mesma para criar (botão "Novo projeto" da lista) e editar (cabeçalho da obra).
- * Valor fechado e forma de recebimento só ficam guardados na O-1 (a planilha de custos e o recebimento vêm depois).
+ * Obra mínima em dois minutos: título, cliente, local, responsável, período e valor fechado (a descrição só ao editar).
+ * A forma de recebimento fica na aba Financeiro; sábado e domingo, ao programar as OS.
  */
 export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
   aberto: boolean; onFechar: () => void; inicial?: ProjetoFormDados | null; usuarios: { id: string; nome: string }[];
@@ -67,7 +67,10 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
     if (!erros.validar(faltando)) return;
     setSalvando(true);
     try {
-      const corpo = { ...f, valorFechado: valor, descricao: f.descricao || null, recebimentoObs: f.recebimentoObs || null, formaRecebimento: f.formaRecebimento || null };
+      const corpo = {
+        titulo: f.titulo, descricao: f.descricao || null, clienteId: f.clienteId, unidadeId: f.unidadeId, responsavelId: f.responsavelId,
+        dataInicio: f.dataInicio, dataFim: f.dataFim, valorFechado: valor,
+      };
       const res = await fetch(editando ? `/api/projetos/${inicial!.id}` : "/api/projetos", {
         method: editando ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
@@ -119,34 +122,14 @@ export function ProjetoGaveta({ aberto, onFechar, inicial, usuarios }: {
               <InputData value={f.dataFim ?? ""} onChange={(v) => mudar("dataFim", v || null)} aria-label="Fim previsto" />
             </FormField>
           </div>
-          <fieldset className="space-y-2" data-campo-fim-de-semana>
-            <legend className="text-sm font-medium text-ink">OS da obra</legend>
-            <label className="flex items-center gap-2 text-sm text-ink min-h-[44px] sm:min-h-0">
-              <input type="checkbox" checked={f.incluiSabado} onChange={(e) => mudar("incluiSabado", e.target.checked)} className="w-4 h-4 rounded border-surface-border" data-inclui-sabado />
-              Incluir sábado
-            </label>
-            <label className="flex items-center gap-2 text-sm text-ink min-h-[44px] sm:min-h-0">
-              <input type="checkbox" checked={f.incluiDomingo} onChange={(e) => mudar("incluiDomingo", e.target.checked)} className="w-4 h-4 rounded border-surface-border" data-inclui-domingo />
-              Incluir domingo
-            </label>
-          </fieldset>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="Valor fechado (R$)" name="valorFechado" formato="valor">
-              <Input inputMode="decimal" value={valorTexto} onChange={(e) => { setValorTexto(e.target.value.replace(/[^\d.,]/g, "")); setAlterado(true); }} placeholder="0,00" data-campo-valor />
-            </FormField>
-            <FormField label="Forma de recebimento" name="formaRecebimento">
-              <Select value={f.formaRecebimento ?? ""} onChange={(e) => mudar("formaRecebimento", e.target.value || null)} aria-label="Forma de recebimento" data-campo-recebimento>
-                <option value="">Não definida</option>
-                {FORMAS_RECEBIMENTO.map((x) => <option key={x} value={x}>{LABEL_FORMA_RECEBIMENTO[x]}</option>)}
-              </Select>
-            </FormField>
-          </div>
-          <FormField label="Observação do recebimento" name="recebimentoObs">
-            <Textarea value={f.recebimentoObs ?? ""} onChange={(e) => mudar("recebimentoObs", e.target.value)} rows={2} maxLength={1000} placeholder="Ex.: 10% de entrada e o saldo por medição mensal" />
+          <FormField label="Valor fechado (R$)" name="valorFechado" formato="valor">
+            <Input inputMode="decimal" value={valorTexto} onChange={(e) => { setValorTexto(e.target.value.replace(/[^\d.,]/g, "")); setAlterado(true); }} placeholder="0,00" className="sm:max-w-[220px]" data-campo-valor />
           </FormField>
-          <FormField label="Descrição" name="descricao">
-            <Textarea value={f.descricao ?? ""} onChange={(e) => mudar("descricao", e.target.value)} rows={3} maxLength={4000} placeholder="Escopo da obra" />
-          </FormField>
+          {editando && (
+            <FormField label="Descrição" name="descricao">
+              <Textarea value={f.descricao ?? ""} onChange={(e) => mudar("descricao", e.target.value)} rows={3} maxLength={4000} placeholder="Escopo da obra" />
+            </FormField>
+          )}
         </form>
       </Drawer>
     </ErrosDoFormulario>

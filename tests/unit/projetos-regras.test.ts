@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  avancoEtapa, avancoManualSchema, avancoObra, diferencasDaEtapa, diferencasDoProjeto, efeitosDaSituacao, etapaSchema, etapasDoModelo, etapasParaModelo,
+  avancoEtapa, avancoManualSchema, avancoObra, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, recebimentoSchema, efeitosDaSituacao, etapaSchema, etapasDoModelo, etapasParaModelo,
   lerFiltrosProjetos, MODELO_PADRAO, mensagemListaVazia, obraAtrasada, podeIrPara, prazoDaObra, projetoSchema, rotuloTransicao, situacaoSchema, SITUACOES,
   somaDosPesos, textoPrazo, TRANSICOES, whereProjetos, type EtapaInput, type ProjetoInput,
 } from "@/lib/projetos/regras";
@@ -17,7 +17,7 @@ import { chaveDaEmpresa, novaChave } from "@/lib/arquivos/chave";
 
 const projeto = (extra: Partial<ProjetoInput> = {}): ProjetoInput => ({
   titulo: "Climatização da sede (fictícia)", descricao: null, clienteId: "c1", unidadeId: "u1", responsavelId: null, dataInicio: "2026-12-01", dataFim: "2027-03-30",
-  valorFechado: 480000, formaRecebimento: "MEDICAO", recebimentoObs: null, incluiSabado: false, incluiDomingo: false, ...extra,
+  valorFechado: 480000, ...extra,
 });
 const etapa = (extra: Partial<EtapaInput> = {}): EtapaInput => ({
   nome: "Instalação dos aparelhos", descricao: null, peso: 25, dataInicio: "2027-01-15", dataFim: "2027-03-05", tecnicoId: null, equipeId: null, tipoOsId: null,
@@ -86,9 +86,12 @@ describe("cadastro e etapa: validação no campo", () => {
     expect(!r.success && r.error.issues.map((i) => i.path[0])).toEqual(["titulo", "clienteId"]);
     const fim = projetoSchema.safeParse({ ...projeto(), dataFim: "2026-11-30" });
     expect(!fim.success && fim.error.issues[0].path).toEqual(["dataFim"]);
-    const ok = projetoSchema.parse({ ...projeto(), valorFechado: "", formaRecebimento: "" });
+    const ok = projetoSchema.parse({ ...projeto(), valorFechado: "" });
     expect(ok.valorFechado).toBeNull();
-    expect(ok.formaRecebimento).toBeNull();
+    // O cadastro é o mínimo: recebimento e dias de trabalho não entram por ele (Financeiro e Gerar OS)
+    expect(Object.keys(projetoSchema.parse({ ...projeto(), formaRecebimento: "MEDICAO", incluiSabado: true }))).not.toContain("formaRecebimento");
+    expect(recebimentoSchema.parse({ formaRecebimento: "", recebimentoObs: " " })).toEqual({ formaRecebimento: null, recebimentoObs: null });
+    expect(recebimentoSchema.safeParse({ formaRecebimento: "BOLETO" }).success).toBe(false);
     expect(projetoSchema.safeParse({ ...projeto(), valorFechado: -1 }).success).toBe(false);
     expect(projetoSchema.safeParse({ ...projeto(), dataInicio: "2026-02-30" }).success).toBe(false);
   });
@@ -171,12 +174,17 @@ describe("a lista", () => {
 
 describe("a trilha", () => {
   it("o projeto: cada campo que mudou, com os nomes", () => {
-    const d = diferencasDoProjeto({ ...projeto(), responsavelNome: null }, { ...projeto({ titulo: "Sede nova", responsavelId: "u2", dataFim: "2027-04-10", valorFechado: 500000, incluiSabado: true }), responsavelNome: "Rita (fictícia)" });
+    const d = diferencasDoProjeto({ ...projeto(), responsavelNome: null }, { ...projeto({ titulo: "Sede nova", responsavelId: "u2", dataFim: "2027-04-10", valorFechado: 500000 }), responsavelNome: "Rita (fictícia)" });
     expect(d.map((x) => x.replace(/\u00a0/g, " "))).toEqual([
       "Título: Climatização da sede (fictícia) → Sede nova", "Responsável: — → Rita (fictícia)", "Fim previsto: 30/03/2027 → 10/04/2027",
-      "Valor fechado: R$ 480.000,00 → R$ 500.000,00", "OS no sábado: Não → Sim",
+      "Valor fechado: R$ 480.000,00 → R$ 500.000,00",
     ]);
     expect(diferencasDoProjeto(projeto(), projeto())).toEqual([]);
+  });
+  it("o recebimento (aba Financeiro)", () => {
+    expect(diferencasDoRecebimento({ formaRecebimento: null, recebimentoObs: null }, { formaRecebimento: "MEDICAO", recebimentoObs: "Saldo por medição" }))
+      .toEqual(["Forma de recebimento: — → Por medição", "Observação do recebimento alterada"]);
+    expect(diferencasDoRecebimento({ formaRecebimento: "A_VISTA", recebimentoObs: null }, { formaRecebimento: "A_VISTA", recebimentoObs: null })).toEqual([]);
   });
   it("a etapa: o ajuste manual leva o motivo", () => {
     const d = diferencasDaEtapa(etapa(), etapa({ peso: 30, avancoManual: 40, avancoManualMotivo: "Conferido em campo" }));

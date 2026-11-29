@@ -79,7 +79,7 @@ const ETAPA = (extra: Partial<Projeto["etapas"][number]> = {}): Projeto["etapas"
 const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   id: "p1", numero: "OBR-7", titulo: "Climatização do edifício-sede (fictício)", descricao: null, clienteId: "c1", unidadeId: "u1", responsavelId: "uA",
   clienteNome: "Condomínio Aurora (fictício)", unidadeNome: "Torre A", unidadeEndereco: "Rua Exemplo, 100 — Centro — Goiânia/GO", responsavelNome: "Gabriela (fictícia)",
-  dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: null, valorFechado: 480000, formaRecebimento: "MEDICAO", recebimentoObs: null,
+  dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: null, valorFechado: 480000, formaRecebimento: "MEDICAO", recebimentoObs: "Saldo por medição mensal",
   situacao: "EM_EXECUCAO", situacaoMotivo: null, situacaoEm: null, incluiSabado: true, incluiDomingo: false, avancoManual: null, avancoManualMotivo: null,
   avanco: 14.4, avancoEhManual: false, avancoCalculado: 14.4, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z",
   etapas: [ETAPA({ id: "et0", ordem: 1, nome: "Infraestrutura", peso: 40, quantidadePrevista: null, unidadeQuantidade: null, avanco: 0, origemAvanco: "SEM_DADOS", execucao: { osTotal: 0, osConcluidas: 0, quantidadeExecutada: 0 } }), ETAPA({ ordem: 2 })],
@@ -144,8 +144,9 @@ describe("o Resumo", () => {
     expect(texto($("[data-dias]"))).toBe("30 de 120 dias decorridos");
     expect(texto($("[data-sem-pendencias]"))).toBe("Nenhuma");
     expect(texto($("[data-dado='valor'] dd"))).toContain("480.000,00");
-    expect(texto($("[data-dado='recebimento'] dd"))).toBe("Por medição");
-    expect(texto($("[data-dado='fim-de-semana'] dd"))).toBe("Sábado");
+    // O recebimento mora na aba Financeiro; sábado e domingo, na programação das OS
+    expect($("[data-dado='recebimento']")).toBeNull();
+    expect($("[data-dado='fim-de-semana']")).toBeNull();
   });
   it("as pendências dizem o que falta: pesos, período, quem executa, responsável", async () => {
     await abrir(PROJETO({ responsavelId: null, responsavelNome: null, etapas: [ETAPA({ peso: 60, dataFim: null, equipeId: null, equipeNome: null })] }));
@@ -220,7 +221,15 @@ describe("a gaveta do projeto", () => {
     expect(texto($("[data-gaveta-projeto]"))).toContain("Escolha o cliente.");
     expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
   });
-  it("editar manda o que está na tela (o valor em número, sábado ligado) por PUT", async () => {
+  it("o Novo projeto é o mínimo: título, cliente, local, responsável, período e valor (sem recebimento, sábado, domingo nem descrição)", async () => {
+    const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
+    await montar(createElement(ProjetoGaveta, { aberto: true, onFechar: () => {}, usuarios: OPCOES.usuarios }));
+    const rotulos = $$("[data-gaveta-projeto] label").map(texto).filter(Boolean);
+    expect(rotulos).toEqual(["Título*", "Cliente*", "Local", "Responsável", "Início previsto", "Fim previsto", "Valor fechado (R$)"]);
+    expect($("[data-inclui-sabado]")).toBeNull();
+    expect($("[data-campo-recebimento]")).toBeNull();
+  });
+  it("editar manda o que está na tela (o valor em número) por PUT, sem recebimento nem dias de trabalho", async () => {
     const { ProjetoGaveta } = await import("@/components/projetos/projeto-gaveta");
     const p = PROJETO();
     respostas["PUT /api/projetos/p1"] = { status: 200, corpo: { mudou: true, detalhes: [] } };
@@ -228,7 +237,24 @@ describe("a gaveta do projeto", () => {
     expect(($("[data-campo-valor]") as HTMLInputElement).value).toBe("480.000,00");
     await digitar($("[data-campo-valor]"), "500.000,50");
     await clicar($("[data-salvar-projeto]"));
-    expect(pedidos.find((x) => x.metodo === "PUT")).toMatchObject({ url: "/api/projetos/p1", corpo: { titulo: p.titulo, clienteId: "c1", valorFechado: 500000.5, incluiSabado: true, formaRecebimento: "MEDICAO" } });
+    const put = pedidos.find((x) => x.metodo === "PUT")!;
+    expect(put).toMatchObject({ url: "/api/projetos/p1", corpo: { titulo: p.titulo, clienteId: "c1", valorFechado: 500000.5 } });
+    expect(Object.keys(put.corpo)).not.toContain("formaRecebimento");
+    expect(Object.keys(put.corpo)).not.toContain("incluiSabado");
+  });
+});
+
+describe("a aba Financeiro", () => {
+  it("o valor fechado e o recebimento; salvar só com mudança; quem só visualiza lê", async () => {
+    await abrir(PROJETO(), permissoesTotais(), "financeiro");
+    expect(texto($("[data-valor-fechado]"))).toContain("480.000,00");
+    expect(($("[data-salvar-recebimento]") as HTMLButtonElement).disabled).toBe(true);
+    await escolher($("[data-campo-recebimento]"), "PARCELAS");
+    await clicar($("[data-salvar-recebimento]"));
+    expect(pedidos.at(-1)).toEqual({ url: "/api/projetos/p1/recebimento", metodo: "PUT", corpo: { formaRecebimento: "PARCELAS", recebimentoObs: "Saldo por medição mensal" } });
+    await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar"] }), "financeiro");
+    expect($("[data-salvar-recebimento]")).toBeNull();
+    expect(texto($("[data-bloco-recebimento]"))).toContain("Por medição");
   });
 });
 

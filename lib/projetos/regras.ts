@@ -193,14 +193,22 @@ export const projetoSchema = z.object({
   dataFim: diaOpcional,
   valorFechado: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: MSG_VALOR }).min(0, MSG_VALOR).max(999_999_999_999, MSG_VALOR)])
     .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
-  formaRecebimento: z.union([z.literal(""), z.null(), z.undefined(), z.enum(FORMAS_RECEBIMENTO)]).transform((v) => v || null),
-  recebimentoObs: textoOpcional(1000),
-  incluiSabado: z.boolean().default(false),
-  incluiDomingo: z.boolean().default(false),
 }).superRefine((d, ctx) => {
   if (d.dataInicio && d.dataFim && d.dataFim < d.dataInicio) ctx.addIssue({ code: "custom", path: ["dataFim"], message: MSG_FIM_ANTES });
 });
+/**
+ * O cadastro da obra é o MÍNIMO (obra criada em dois minutos): título, cliente, local, responsável, período e valor
+ * fechado (a descrição só ao editar). A forma de recebimento fica na aba Financeiro, depois de criada; os dias de
+ * trabalho (sábado, domingo) são escolhidos ao programar as OS e ficam lembrados na obra.
+ */
 export type ProjetoInput = z.infer<typeof projetoSchema>;
+
+/** A aba Financeiro: como a obra é recebida (a O-1 só guarda; a O-4 usa) */
+export const recebimentoSchema = z.object({
+  formaRecebimento: z.union([z.literal(""), z.null(), z.undefined(), z.enum(FORMAS_RECEBIMENTO)]).transform((v) => v || null),
+  recebimentoObs: textoOpcional(1000),
+});
+export type RecebimentoInput = z.infer<typeof recebimentoSchema>;
 
 export const avancoManualSchema = z.object({
   avancoManual: percentualOpcional(MSG_AVANCO),
@@ -362,7 +370,7 @@ export function mensagemListaVazia(f: FiltrosProjetos, podeCriar: boolean): stri
 
 export const ACOES_HISTORICO = {
   CRIOU: "Criou o projeto", EDITOU: "Editou o projeto", SITUACAO: "Mudou a situação", INATIVOU: "Inativou", REATIVOU: "Reativou",
-  AVANCO: "Ajustou o avanço", ETAPA_CRIADA: "Criou etapa", ETAPA_EDITADA: "Editou etapa", ETAPA_EXCLUIDA: "Excluiu etapa",
+  AVANCO: "Ajustou o avanço", RECEBIMENTO: "Alterou o recebimento", ETAPA_CRIADA: "Criou etapa", ETAPA_EDITADA: "Editou etapa", ETAPA_EXCLUIDA: "Excluiu etapa",
   ETAPAS_REORDENADAS: "Reordenou as etapas", MODELO_APLICADO: "Aplicou modelo", MODELO_SALVO: "Salvou como modelo",
   DOCUMENTO_ENVIADO: "Enviou documento", DOCUMENTO_SUBSTITUIDO: "Substituiu documento", DOCUMENTO_EXCLUIDO: "Excluiu documento",
 } as const;
@@ -370,7 +378,6 @@ export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);
 
 const reais = (v: number | null) => (v === null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
-const simNao = (v: boolean) => (v ? "Sim" : "Não");
 /** O texto de cada mudança ("Título: A → B"); os nomes de cliente, local e responsável vêm resolvidos de quem chama */
 export function diferencasDoProjeto(
   antes: ProjetoInput & { clienteNome?: string; unidadeNome?: string | null; responsavelNome?: string | null },
@@ -386,10 +393,14 @@ export function diferencasDoProjeto(
   campo("Início previsto", dataBR(antes.dataInicio), dataBR(depois.dataInicio));
   campo("Fim previsto", dataBR(antes.dataFim), dataBR(depois.dataFim));
   campo("Valor fechado", reais(antes.valorFechado), reais(depois.valorFechado));
-  campo("Forma de recebimento", labelFormaRecebimento(antes.formaRecebimento), labelFormaRecebimento(depois.formaRecebimento));
+  return d;
+}
+
+/** O que mudou no recebimento (aba Financeiro), para a trilha */
+export function diferencasDoRecebimento(antes: RecebimentoInput, depois: RecebimentoInput): string[] {
+  const d: string[] = [];
+  if (antes.formaRecebimento !== depois.formaRecebimento) d.push(`Forma de recebimento: ${labelFormaRecebimento(antes.formaRecebimento)} → ${labelFormaRecebimento(depois.formaRecebimento)}`);
   if ((antes.recebimentoObs ?? "") !== (depois.recebimentoObs ?? "")) d.push("Observação do recebimento alterada");
-  campo("OS no sábado", simNao(antes.incluiSabado), simNao(depois.incluiSabado));
-  campo("OS no domingo", simNao(antes.incluiDomingo), simNao(depois.incluiDomingo));
   return d;
 }
 

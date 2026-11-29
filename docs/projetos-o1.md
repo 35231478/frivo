@@ -33,11 +33,34 @@ Documentos e Histórico.
 **Espaço para as fases seguintes, sem criar nada agora:**
 - **PR B:** `projeto_os`, que liga a OS à obra e à etapa. A chave de geração única deixa gerar de novo sem duplicar. Guarda
   também a quantidade executada.
-- **O-2:** os capítulos e os itens de custo (`projeto_custos_*`). O lucro sai de `projetos.valor_fechado`.
-- **O-3:** os materiais da obra. O custo real reusa os materiais das OS.
-- **O-4:** `medicoes.projeto_id` e o plano de recebimento, a partir de `projetos.forma_recebimento`.
+- **O-2 — duas planilhas por obra** (decisão do dono, b): `projeto_planilhas` (tipo `CONTRATO` ou `CUSTO`) e
+  `projeto_planilha_itens` (capítulo, item do catálogo ou livre, unidade, quantidade, preço unitário; ligação opcional à
+  etapa).
+  - **A planilha do contrato** é o que foi vendido. Na obra pública, é a do edital, importada do Excel e seguida à risca.
+  - **Na obra privada simples,** a planilha do contrato pode ser só as etapas com valor: o item aponta para a etapa.
+  - **A planilha de custo** é interna. O lucro sai de `projetos.valor_fechado` menos o custo previsto.
+- **O-2 — mão de obra** (decisão a):
+  - **Previsto:** dias × função, com o custo por dia da função calculado sozinho. É a média do custo real dos colaboradores
+    daquela função (salário, encargos e benefícios que já estão em `colaborador_folha` e no modelo de encargos).
+  - **Realizado:** o custo real de quem trabalhou nas atividades das OS da obra (`atividades_os` + técnicos).
+  - Tudo só para quem tem **Financeiro › Custo de pessoal**. A tela nunca expõe salário individual a quem não tem: a média
+    é calculada no servidor.
+- **O-3:** os materiais da obra. O custo real reusa os materiais das OS (`projeto_os` leva à OS).
+- **O-4 — medições** (decisões c e d):
+  - `medicoes.projeto_id` e os itens medidos contra a **planilha do contrato**: quantidade ou % executado × preço do
+    contrato.
+  - O boletim próprio leva anexo o diário ou o relatório do período, com os links das OS da obra.
+  - Aprovação por link com assinatura, opcional; o documento do cliente pode ir anexo como comprovante.
+  - A medição aprovada gera a conta a receber.
+  - **Retenção ou caução** por obra, desligada por padrão e com percentual livre. Serão colunas novas em `projetos`,
+    aditivas.
+  - O plano de recebimento parte de `projetos.forma_recebimento`.
 - **O-5:** o diário e o termo de entrega (`TERMO_ENTREGA` em `projeto_documentos.tipo`).
-- **O-6:** aditivos e pendências.
+- **O-6 — aditivos** (decisão b):
+  - material ou serviço fora da planilha do contrato entra como aditivo: itens novos, valor e prazo, com trilha;
+  - o aditivo soma à planilha do contrato e pode estender `projetos.data_fim`;
+  - o documento do aditivo já existe (`ADITIVO` em `projeto_documentos.tipo`).
+- **O-6:** pendências de obra e o painel.
 
 ## Acesso
 
@@ -67,7 +90,11 @@ Quem cria ou edita obra lê a lista básica de clientes e locais (`/api/clientes
 - Colunas:
   - visíveis: Número, Título, Cliente, Situação, Avanço (barra) e Prazo;
   - em "Colunas": Responsável e Período.
-- **Novo projeto** abre a gaveta e, ao salvar, leva à obra.
+- **Novo projeto** abre a gaveta e, ao salvar, leva à obra. É a **obra mínima em dois minutos**: Título, Cliente, Local,
+  Responsável, Início e Fim previstos e Valor fechado. A descrição aparece só ao editar.
+  - A forma de recebimento fica na aba **Financeiro**, depois de criada a obra.
+  - Os dias de trabalho (sábado e domingo) são escolhidos ao programar as OS (PR B). A última escolha fica lembrada na
+    obra, nas colunas `inclui_sabado` e `inclui_domingo`.
 - No celular, um cartão por obra.
 
 **A obra** (`/projetos/[id]`) fica numa tela só.
@@ -85,6 +112,10 @@ Quem cria ou edita obra lê a lista básica de clientes e locais (`/api/clientes
   - ajuste manual do avanço com motivo;
   - **Modelos › Aplicar modelo** (escolher e excluir modelos) e **Salvar como modelo**.
 - **Documentos:** enviar (tipo, descrição e arquivo), baixar, substituir, versões anteriores e excluir.
+- **Financeiro:**
+  - o valor fechado, editado no cadastro;
+  - a forma de recebimento com a observação, que a O-1 só guarda, com trilha;
+  - o plano de recebimento e o orçado × realizado × faturado × recebido entram nesta aba nas fases seguintes.
 - **Histórico:** a trilha.
 
 | Ação principal | Situação |

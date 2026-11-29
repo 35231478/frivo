@@ -34,7 +34,7 @@ const so = (m: Record<string, Acao[]>) => como(montarPermissoes(m));
 
 const ROTAS = {
   projetos: "projetos", projeto: "projetos/[id]", impacto: "projetos/[id]/impacto", situacao: "projetos/[id]/situacao", avanco: "projetos/[id]/avanco",
-  etapas: "projetos/[id]/etapas", etapa: "projetos/[id]/etapas/[etapaId]", modelo: "projetos/[id]/modelo", modelos: "projetos/modelos",
+  etapas: "projetos/[id]/etapas", etapa: "projetos/[id]/etapas/[etapaId]", recebimento: "projetos/[id]/recebimento", modelo: "projetos/[id]/modelo", modelos: "projetos/modelos",
   modeloId: "projetos/modelos/[modeloId]", documentos: "projetos/[id]/documentos", documento: "projetos/[id]/documentos/[documentoId]",
 } as const;
 type Op = { id?: string; etapaId?: string; modeloId?: string; documentoId?: string; corpo?: unknown; form?: FormData; query?: string };
@@ -51,7 +51,7 @@ async function chamar(rota: keyof typeof ROTAS, metodo: string, op: Op = {}) {
 
 const corpo = (extra: Record<string, unknown> = {}) => ({
   titulo: "Climatização do edifício-sede (fictício)", clienteId: "c1", unidadeId: "u1", responsavelId: "uA", dataInicio: "2026-12-01", dataFim: "2027-03-30",
-  valorFechado: 480000, formaRecebimento: "MEDICAO", recebimentoObs: "10% de entrada e o saldo por medição", incluiSabado: true, incluiDomingo: false, ...extra,
+  valorFechado: 480000, ...extra,
 });
 const etapa = (extra: Record<string, unknown> = {}) => ({
   nome: "Instalação dos aparelhos", peso: 50, dataInicio: "2027-01-15", dataFim: "2027-03-05", tecnicoId: null, equipeId: "eqNorte", tipoOsId: "toInst",
@@ -61,7 +61,7 @@ const PDF = () => new Uint8Array(Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalo
 const form = (campos: Record<string, string>, arquivo?: { nome: string; bytes: Uint8Array; tipo?: string }) => {
   const f = new FormData();
   for (const [k, v] of Object.entries(campos)) f.append(k, v);
-  if (arquivo) f.append("arquivo", new File([arquivo.bytes], arquivo.nome, { type: arquivo.tipo ?? "application/pdf" }));
+  if (arquivo) f.append("arquivo", new File([arquivo.bytes as unknown as BlobPart], arquivo.nome, { type: arquivo.tipo ?? "application/pdf" }));
   return f;
 };
 
@@ -138,7 +138,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
       expect(a.numero).toBe("OBR-1");
       expect(b.numero).toBe("OBR-2");
       const p = await prisma.projeto.findUnique({ where: { id: a.id } });
-      expect(p).toMatchObject({ situacao: "EM_ORCAMENTO", empresaId: "e1", formaRecebimento: "MEDICAO", incluiSabado: true, incluiDomingo: false, criadoPorId: "uA" });
+      expect(p).toMatchObject({ situacao: "EM_ORCAMENTO", empresaId: "e1", formaRecebimento: null, incluiSabado: false, incluiDomingo: false, criadoPorId: "uA" });
       expect(Number(p.valorFechado)).toBe(480000);
       expect(p.dataFim.toISOString().slice(0, 10)).toBe("2027-03-30");
       expect(await trilha(a.id)).toEqual([{ acao: "CRIOU", detalhes: "OBR-1 — Climatização do edifício-sede (fictício)", usuarioNome: "Gabriela (fictícia)" }]);
@@ -180,6 +180,18 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR A (PostgreSQL real)", () => {
   });
 
   describe("situação, avanço e inativação", () => {
+    it("a aba Financeiro: a forma de recebimento com a trilha; nada mudou não grava; editar o cadastro não a apaga", async () => {
+      const { id } = await criar();
+      expect((await chamar("recebimento", "PUT", { id, corpo: { formaRecebimento: "BOLETO" } })).status).toBe(400);
+      expect((await chamar("recebimento", "PUT", { id, corpo: { formaRecebimento: "MEDICAO", recebimentoObs: "10% de entrada e o saldo por medição" } })).json).toEqual({ mudou: true });
+      expect((await chamar("recebimento", "PUT", { id, corpo: { formaRecebimento: "MEDICAO", recebimentoObs: "10% de entrada e o saldo por medição" } })).json).toEqual({ mudou: false });
+      await chamar("projeto", "PUT", { id, corpo: corpo({ titulo: "Outro título" }) });
+      const p = (await chamar("projeto", "GET", { id })).json;
+      expect([p.formaRecebimento, p.recebimentoObs]).toEqual(["MEDICAO", "10% de entrada e o saldo por medição"]);
+      expect((await trilha(id)).find((t: any) => t.acao === "RECEBIMENTO")?.detalhes).toBe("Forma de recebimento: — → Por medição; Observação do recebimento alterada");
+      so({ projetos: ["visualizar"] });
+      expect((await chamar("recebimento", "PUT", { id, corpo: { formaRecebimento: "A_VISTA" } })).status).toBe(403);
+    });
     it("o caminho da obra: aprovar, iniciar (início real), pausar com motivo, retomar, entregar (entrega), encerrar; inválida recusa", async () => {
       const { id } = await criar();
       const ir = (situacao: string, motivo?: string) => chamar("situacao", "POST", { id, corpo: { situacao, motivo } });

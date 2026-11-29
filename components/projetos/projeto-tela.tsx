@@ -19,7 +19,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { formatarMoeda } from "@/lib/utils";
 import {
-  dataBR, hojeISO, labelAcao, LABEL_SITUACAO, labelFormaRecebimento, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
+  dataBR, hojeISO, labelAcao, LABEL_SITUACAO, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
   SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
 } from "@/lib/projetos/regras";
 import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
@@ -27,8 +27,9 @@ import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
+import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "documentos", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "documentos", "financeiro", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -105,6 +106,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
           { id: "resumo", label: "Resumo" },
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
+          { id: "financeiro", label: "Financeiro" },
           { id: "historico", label: "Histórico" },
         ]}
       >
@@ -113,6 +115,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
             {ativa === "resumo" && <Resumo projeto={projeto} irPara={setAba} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "historico" && <Historico projeto={projeto} />}
           </div>
         )}
@@ -208,8 +211,6 @@ function Resumo({ projeto, irPara }: { projeto: Projeto; irPara: (aba: string) =
           <Dado rotulo="Início real" atributo="inicio-real">{dataBR(projeto.dataInicioReal)}</Dado>
           <Dado rotulo="Entrega" atributo="entrega">{dataBR(projeto.dataEntrega)}</Dado>
           <Dado rotulo="Valor fechado" atributo="valor">{projeto.valorFechado === null ? "—" : formatarMoeda(projeto.valorFechado)}</Dado>
-          <Dado rotulo="Recebimento" atributo="recebimento">{labelFormaRecebimento(projeto.formaRecebimento)}{projeto.recebimentoObs && <span className="block text-xs text-ink-muted">{projeto.recebimentoObs}</span>}</Dado>
-          <Dado rotulo="OS no fim de semana" atributo="fim-de-semana">{[projeto.incluiSabado && "Sábado", projeto.incluiDomingo && "Domingo"].filter(Boolean).join(" e ") || "Não"}</Dado>
         </dl>
         {projeto.descricao && <p className="mt-4 text-sm text-ink whitespace-pre-line break-words" data-descricao>{projeto.descricao}</p>}
       </section>
