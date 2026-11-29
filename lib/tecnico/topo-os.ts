@@ -27,6 +27,9 @@ export const PRIORIDADE_DESTAQUE = new Set(["ALTA", "URGENTE", "CRITICO"]);
 export function detalhesDaOs(c: CartaoTela, op: { titulo?: string | null; verDados: boolean }): { rotulo: string; valor: string }[] {
   const itens: [string, string | null | undefined][] = [
     ["Atividade", op.titulo],
+    // Projetos (O-1, PR B): a obra e a etapa da OS
+    ["Obra", c.obra ? `${c.obra.numero} ${c.obra.titulo}` : null],
+    ["Etapa", c.obra?.etapa ?? null],
     ["Horário", c.hora ? `${c.hora}${c.duracaoMin ? ` · ${c.duracaoMin} min` : ""}` : null],
     ["Unidade", op.verDados ? c.unidade : null],
     ["Prioridade", LABELS_PRIORIDADE[c.prioridade] ?? c.prioridade],

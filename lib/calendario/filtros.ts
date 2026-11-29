@@ -17,7 +17,8 @@
  *   • número     — trecho do número da OS (ou do número do chamado, quando é do portal);
  *   • unidade    — a unidade/local da OS, por id do cadastro (não mais por texto digitado);
  *   • técnico    — o responsável pela atividade OU qualquer membro da equipe dela;
- *   • status e prioridade — os da OS; vazio quer dizer "todos".
+ *   • status e prioridade — os da OS; vazio quer dizer "todos";
+ *   • obra       — a obra (Projetos O-1) da OS: as geradas pelas etapas e as ligadas à mão.
  *
  * Vários filtros juntos são E (todos têm de casar); vários valores do mesmo filtro são OU.
  */
@@ -31,14 +32,16 @@ export interface FiltrosCalendario {
   tecnicoId: string;
   status: string[];
   prioridade: string[];
+  /** Projetos (O-1, PR B): a obra da OS */
+  projetoId: string;
 }
 
 export const FILTROS_VAZIOS: FiltrosCalendario = {
-  clienteId: "", tipos: [], numero: "", unidadeId: "", tecnicoId: "", status: [], prioridade: [],
+  clienteId: "", tipos: [], numero: "", unidadeId: "", tecnicoId: "", status: [], prioridade: [], projetoId: "",
 };
 
 /** As chaves na URL, na ordem em que aparecem na faixa. */
-export const CHAVES_FILTRO = ["clienteId", "tipos", "numero", "unidadeId", "tecnicoId", "status", "prioridade"] as const;
+export const CHAVES_FILTRO = ["clienteId", "tipos", "numero", "unidadeId", "tecnicoId", "status", "prioridade", "projetoId"] as const;
 
 /** O mínimo de um cartão para ser filtrado (o cartão inteiro vive em calendario-grid.tsx). */
 export interface CardFiltravel {
@@ -50,6 +53,8 @@ export interface CardFiltravel {
   tecnicoIds?: string[];
   status: string;
   prioridade: string;
+  /** Projetos (O-1, PR B): a obra da OS (null = OS fora de obra) */
+  projetoId?: string | null;
 }
 
 const texto = (v: string) => v.trim().toLowerCase();
@@ -66,13 +71,14 @@ export function cardCasa(c: CardFiltravel, f: FiltrosCalendario): boolean {
   if (f.tecnicoId && c.tecnicoId !== f.tecnicoId && !(c.tecnicoIds ?? []).includes(f.tecnicoId)) return false;
   if (f.status.length && !f.status.includes(c.status)) return false;
   if (f.prioridade.length && !f.prioridade.includes(c.prioridade)) return false;
+  if (f.projetoId && c.projetoId !== f.projetoId) return false;
   return true;
 }
 
 /** Quantos filtros estão em uso (é o número da pílula "N filtros ativos"). */
 export function contarAtivos(f: FiltrosCalendario): number {
   return (f.clienteId ? 1 : 0) + (f.tipos.length ? 1 : 0) + (texto(f.numero) ? 1 : 0) +
-    (f.unidadeId ? 1 : 0) + (f.tecnicoId ? 1 : 0) + (f.status.length ? 1 : 0) + (f.prioridade.length ? 1 : 0);
+    (f.unidadeId ? 1 : 0) + (f.tecnicoId ? 1 : 0) + (f.status.length ? 1 : 0) + (f.prioridade.length ? 1 : 0) + (f.projetoId ? 1 : 0);
 }
 
 export const temFiltro = (f: FiltrosCalendario): boolean => contarAtivos(f) > 0;
@@ -96,6 +102,7 @@ export function lerFiltrosDaUrl(
     tecnicoId: sp.get("tecnicoId") ?? "",
     status: lista("status"),
     prioridade: lista("prioridade"),
+    projetoId: sp.get("projetoId") ?? "",
   };
 }
 
@@ -109,6 +116,7 @@ export function gravarFiltrosNaUrl(p: URLSearchParams, f: FiltrosCalendario): UR
   aplica("tecnicoId", f.tecnicoId);
   aplica("status", f.status.join(","));
   aplica("prioridade", f.prioridade.join(","));
+  aplica("projetoId", f.projetoId);
   p.delete("unidade"); // o parâmetro antigo sai da URL assim que é traduzido
   return p;
 }

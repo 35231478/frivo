@@ -373,6 +373,9 @@ export const ACOES_HISTORICO = {
   AVANCO: "Ajustou o avanço", RECEBIMENTO: "Alterou o recebimento", ETAPA_CRIADA: "Criou etapa", ETAPA_EDITADA: "Editou etapa", ETAPA_EXCLUIDA: "Excluiu etapa",
   ETAPAS_REORDENADAS: "Reordenou as etapas", MODELO_APLICADO: "Aplicou modelo", MODELO_SALVO: "Salvou como modelo",
   DOCUMENTO_ENVIADO: "Enviou documento", DOCUMENTO_SUBSTITUIDO: "Substituiu documento", DOCUMENTO_EXCLUIDO: "Excluiu documento",
+  // PR B: as OS da obra
+  OS_GERADAS: "Gerou OS", OS_REAGENDADAS: "Reagendou OS", OS_CANCELADAS: "Cancelou OS futuras", OS_VINCULADA: "Ligou OS",
+  OS_DESVINCULADA: "Desligou OS", QUANTIDADE: "Informou quantidade executada",
 } as const;
 export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);

@@ -43,6 +43,8 @@ export interface CartaoTela {
   /** Dado de escritório (vai para "Detalhes"): quem abriu a OS e como ela chegou. Ausentes em listas antigas */
   criadoPor?: string | null;
   origem?: string;
+  /** Projetos (O-1, PR B): a obra e a etapa desta OS. Ausente em listas antigas; null = OS fora de obra */
+  obra?: { numero: string; titulo: string; etapa: string | null } | null;
 }
 
 /** Atividade esquecida em andamento: o limite da empresa e a jornada (para o "fim do expediente"), no aparelho */

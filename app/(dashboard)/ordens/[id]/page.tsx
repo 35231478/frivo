@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { regraDeCobranca } from "@/lib/orcamentos/materiais";
 import { regraDoContrato } from "@/lib/contratos/materiais-campo";
@@ -139,6 +140,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
   // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
   const pmoc = await prisma.pmocExecucao.findFirst({ where: { ordemServicoId: os.id }, select: { pmoc: { select: { id: true, nome: true } } } }).then((x) => x?.pmoc ?? null).catch(() => null);
+  // Projetos (O-1, PR B): a OS é de uma obra? (a obra, a etapa e a quantidade executada; tolerante, como o PMOC)
+  const obra = await obraDaOs(empresaId, os.id);
 
   // Atraso justificado × desempenho: mês fechado não muda. Quem justifica é avisado quando o atraso
   // é de um mês que já fechou (tolerante: sem o Desempenho no banco, só não há aviso).
@@ -151,7 +154,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   // Custo na OS: sem permissão de ver custo (lib/estoque/custo-acesso), o custo dos materiais NÃO vai ao navegador
   const verCusto = usuarioVeCustoDeCompra(u);
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
-  return <OsDetalhe verCusto={verCusto} os={{ ...os, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false,
+  return <OsDetalhe verCusto={verCusto} os={{ ...os, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),

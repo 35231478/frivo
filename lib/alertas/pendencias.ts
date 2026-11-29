@@ -21,7 +21,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao";
+export type IconePendencia = "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -53,6 +53,8 @@ export interface DadosPendencias {
     pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
     /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
     locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
+    /** Projetos (O-1, PR B): obras atrasadas (uma só: ela) */
+    obrasAtrasadas?: number; obraAtrasadaId?: string | null;
   };
 }
 
@@ -146,6 +148,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Ocorrência nova Alta ou Crítica no PMOC", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.ocorrenciasNovas ?? 0,
     href: (d) => (d.ocorrenciaNovaPmocId ? `/pmoc/${d.ocorrenciaNovaPmocId}?aba=ocorrencias` : "/pmoc"),
+  },
+  obrasAtrasadas: {
+    // Projetos (O-1, PR B): a obra andando com o fim previsto antes de hoje — a regra do filtro "Só atrasadas" da lista
+    area: "operacao", rotulo: "Obras atrasadas", tom: "atrasado", icone: "obra", escopo: "projetos",
+    valor: (d) => d.foraDoNumero?.obrasAtrasadas ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.obrasAtrasadas ?? 0, d.foraDoNumero?.obraAtrasadaId ?? null, (id) => `/projetos/${id}`, "/projetos?atrasadas=1"),
   },
   laudosVencidos: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",

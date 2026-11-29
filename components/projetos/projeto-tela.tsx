@@ -23,13 +23,15 @@ import {
   SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
 } from "@/lib/projetos/regras";
 import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
+import type { OsDaObraTela } from "@/lib/projetos/os-server";
 import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
 import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
+import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "documentos", "financeiro", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "os", "documentos", "financeiro", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -37,7 +39,7 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string }) {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[] }) {
   const { pode } = usePermissoes();
   const podeEditar = pode("projetos", "editar") && projeto.ativo;
   const [aba, setAba] = useState<string>((ABAS_PROJETO as readonly string[]).includes(abaInicial ?? "") ? abaInicial! : "resumo");
@@ -45,6 +47,8 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
   const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
   const [ajustando, setAjustando] = useState(false);
   const [inativando, setInativando] = useState(false);
+  const [cancelarFuturas, setCancelarFuturas] = useState<string | null>(null);
+  const futuras = os.filter((o) => o.futura && (o.status === "ABERTA" || o.status === "AGENDADA")).length;
 
   const transicoes = TRANSICOES[projeto.situacao] ?? [];
   const principal = PRINCIPAL[projeto.situacao];
@@ -105,6 +109,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
         tabs={[
           { id: "resumo", label: "Resumo" },
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
+          { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
           { id: "historico", label: "Histórico" },
@@ -112,7 +117,8 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
       >
         {(ativa) => (
           <div className="pt-4">
-            {ativa === "resumo" && <Resumo projeto={projeto} irPara={setAba} />}
+            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} />}
+            {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
@@ -125,7 +131,12 @@ export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto;
         <ProjetoGaveta aberto={editando} onFechar={() => setEditando(false)} usuarios={opcoes.usuarios}
           inicial={{ ...projeto, clienteNome: projeto.clienteNome }} />
       )}
-      {mudarPara && <MudarSituacao projeto={projeto} para={mudarPara} onFechar={() => setMudarPara(null)} />}
+      {mudarPara && <MudarSituacao projeto={projeto} para={mudarPara} onFechar={() => setMudarPara(null)}
+        aoMudar={(para, motivo) => {
+          // Pausar ou cancelar a obra: as OS futuras que ainda não começaram podem sair da agenda (o impacto antes)
+          if ((para === "PAUSADO" || para === "CANCELADO") && futuras > 0 && pode("ordens", "excluir")) setCancelarFuturas(`Obra ${projeto.numero} ${para === "PAUSADO" ? "pausada" : "cancelada"}: ${motivo}`);
+        }} />}
+      {cancelarFuturas !== null && <CancelarFuturas projeto={projeto} motivoSugerido={cancelarFuturas} onFechar={() => setCancelarFuturas(null)} />}
       {ajustando && <AjustarAvanco projeto={projeto} onFechar={() => setAjustando(false)} />}
       {inativando && (
         <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto"
@@ -163,7 +174,9 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, irPara }: { projeto: Projeto; irPara: (aba: string) => void }) {
+function Resumo({ projeto, os, irPara }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void }) {
+  const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
+  const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
   const pz = prazoDaObra(projeto, hoje);
   const pend = pendenciasDaObra(projeto);
@@ -196,6 +209,30 @@ function Resumo({ projeto, irPara }: { projeto: Projeto; irPara: (aba: string) =
             ))}
           </ul>
         ) : <p className="text-sm text-ink-muted" data-sem-pendencias>Nenhuma</p>}
+      </section>
+      <section className="card p-4 lg:col-span-2 space-y-2" data-bloco-proximas>
+        <h2 className="text-sm font-semibold text-ink">Próximas OS</h2>
+        {proximas.length ? (
+          <ul className="divide-y divide-surface-border">
+            {proximas.map((o) => (
+              <li key={o.vinculoId} className="py-1.5 flex items-center gap-2 text-sm min-w-0">
+                <Link href={`/ordens/${o.osId}`} className="font-semibold text-acento hover:underline tabular-nums shrink-0">{o.numero}</Link>
+                <span className="text-ink-muted tabular-nums shrink-0">{dataBR(o.dia)}</span>
+                <span className="text-ink truncate">{o.etapa ?? "Sem etapa"}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-ink-muted" data-sem-proximas>Nenhuma OS agendada</p>}
+      </section>
+      <section className="card p-4 space-y-2" data-bloco-atrasadas>
+        <h2 className="text-sm font-semibold text-ink">OS atrasadas</h2>
+        {atrasadas.length ? (
+          <>
+            <p className="text-lg font-semibold text-atrasado-texto" data-os-atrasadas>{atrasadas.length}</p>
+            <ul className="text-sm space-y-0.5">{atrasadas.slice(0, 5).map((o) => <li key={o.vinculoId}><Link href={`/ordens/${o.osId}`} className="text-acento hover:underline tabular-nums">{o.numero}</Link> <span className="text-ink-muted">{dataBR(o.dia)}</span></li>)}</ul>
+            {atrasadas.length > 5 && <button type="button" className="text-xs text-acento hover:underline" onClick={() => irPara("os")}>Ver todas</button>}
+          </>
+        ) : <p className="text-sm text-ink-muted" data-sem-atrasadas>Nenhuma</p>}
       </section>
       <section className="card p-4 lg:col-span-3">
         {motivoVisivel && (
@@ -237,7 +274,7 @@ function Historico({ projeto }: { projeto: Projeto }) {
 
 /* ───────── situação e avanço ───────── */
 
-function MudarSituacao({ projeto, para, onFechar }: { projeto: Projeto; para: Situacao; onFechar: () => void }) {
+function MudarSituacao({ projeto, para, onFechar, aoMudar }: { projeto: Projeto; para: Situacao; onFechar: () => void; aoMudar?: (para: Situacao, motivo: string) => void }) {
   const router = useRouter();
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -254,6 +291,7 @@ function MudarSituacao({ projeto, para, onFechar }: { projeto: Projeto; para: Si
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
       toast(`Projeto ${LABEL_SITUACAO[para].toLowerCase()}.`);
       onFechar(); router.refresh();
+      aoMudar?.(para, motivo.trim());
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
 

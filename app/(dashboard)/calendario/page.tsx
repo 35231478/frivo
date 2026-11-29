@@ -81,6 +81,8 @@ export default async function CalendarioPage({
         id: true, numero: true, status: true, prioridade: true, origem: true, previsaoConclusao: true, prazoExecucao: true,
         cliente: { select: { id: true, nome: true, nomeFantasia: true } },
         unidade: { select: { id: true, nome: true } },
+        // Projetos (O-1, PR B): a obra da OS (o selo no cartão e o filtro "Obra")
+        projetoVinculo: { select: { projeto: { select: { id: true, numero: true, titulo: true } }, etapa: { select: { nome: true } } } },
         atividades: {
           where: { dataAgendada: periodo },
           select: {
@@ -169,6 +171,8 @@ export default async function CalendarioPage({
         visita: ativ && visitas.get(ativ.id) ? `Visita ${visitas.get(ativ.id)!.numero} de ${visitas.get(ativ.id)!.total}` : null,
         status: os.status,
         prioridade: os.prioridade,
+        projetoId: os.projetoVinculo?.projeto.id ?? null,
+        obra: os.projetoVinculo ? `${os.projetoVinculo.projeto.numero} ${os.projetoVinculo.projeto.titulo}${os.projetoVinculo.etapa ? ` · ${os.projetoVinculo.etapa.nome}` : ""}` : null,
         atrasada,
         deslocamento: diasEmDeslocamento.has(k),
       };
@@ -251,6 +255,8 @@ export default async function CalendarioPage({
             tiposOs: tiposOs.map((t) => ({ value: t.id, label: t.nome })),
             tecnicos: tecnicos.map((t) => ({ value: t.id, label: t.nome, avatar: t.avatar })),
             unidades: unidades.map((u) => ({ value: u.id, label: u.nome, clienteId: u.clienteId })),
+            // Projetos (O-1, PR B): o filtro "Obra" (as obras que têm OS neste período)
+            projetos: [...new Map(ordens.filter((o) => o.projetoVinculo).map((o) => [o.projetoVinculo!.projeto.id, { value: o.projetoVinculo!.projeto.id, label: `${o.projetoVinculo!.projeto.numero} ${o.projetoVinculo!.projeto.titulo}` }])).values()],
           }}
         />
 

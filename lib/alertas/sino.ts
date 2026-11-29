@@ -64,6 +64,8 @@ export interface EscopoDoSino {
   nfDosMeusPedidos: true;
   /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
   semNotificacoes: boolean;
+  /** Projetos (O-1, PR B): obras atrasadas (andando com o fim previsto antes de hoje): quem vê Projetos; só no painel */
+  projetos: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -97,5 +99,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     materiaisConferir: daEmpresa && p("ordens", "editar"),
     nfDosMeusPedidos: true,
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),
+    projetos: daEmpresa && p("projetos", "visualizar"),
   };
 }

@@ -19,7 +19,7 @@ import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { type OpcaoBusca } from "@/components/ui/busca-select";
-import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, X, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks } from "lucide-react";
+import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, X, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
 import { deLocalBR } from "@/lib/fuso";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -57,6 +57,9 @@ export interface CardOs {
   visita?: string | null;
   status: string;
   prioridade: string;
+  /** Projetos (O-1, PR B): a obra da OS (o selo no cartão e o filtro "Obra") */
+  projetoId?: string | null;
+  obra?: string | null;
   atrasada: boolean;
   /** Alguma atividade da OS NESTE dia está "Em deslocamento" (técnico a caminho, ainda sem "Cheguei") */
   deslocamento?: boolean;
@@ -550,6 +553,8 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
       <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-1">
         <span className={cn("text-[11px] font-semibold tabular-nums shrink-0", estilo(card).hora)} data-hora-card>{card.hora ?? "--:--"}</span>
         <span className="text-[11px] text-ink truncate flex-1 min-w-0" data-cliente-card>{card.clienteCurto}</span>
+        {/* Projetos (O-1, PR B): a OS de obra ganha o selo com o número da obra */}
+        {card.obra && <span className="text-[10px] font-semibold px-1 rounded bg-surface-alt text-ink-muted shrink-0" title={card.obra} data-selo-obra-cal>{card.obra.split(" ")[0]}</span>}
         <AlertaPrioridade card={card} />
         {card.origem === "RECORRENTE" && <Repeat className="w-3 h-3 shrink-0 text-ink-muted" aria-label="OS recorrente" />}
         <SiglaTecnico card={card} />
@@ -643,6 +648,9 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
           {card.visita && (
             <div className="flex items-center gap-1.5" data-visita><ListChecks className="w-3.5 h-3.5 shrink-0 text-ink-subtle" /><span>{card.visita}</span></div>
           )}
+          {card.obra && (
+            <div className="flex items-start gap-1.5" data-obra-tooltip><Building2 className="w-3.5 h-3.5 mt-px shrink-0 text-ink-subtle" /><span>{card.obra}</span></div>
+          )}
         </div>
         <EquipeCard card={card} />
         {card.veiculo && (
@@ -701,6 +709,7 @@ function ModalDia({
                   <span className="block text-[11px] text-ink-muted truncate">
                     <span className="font-mono">{card.numero}</span>
                     {card.unidade ? ` · ${card.unidade}` : ""}
+                    {card.obra ? ` · ${card.obra}` : ""}
                     {card.atrasada ? " · Atrasada" : ""}
                     {card.equipeNome ? ` · Equipe ${card.equipeNome}` : ""}
                   </span>
