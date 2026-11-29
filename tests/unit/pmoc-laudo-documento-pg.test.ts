@@ -78,6 +78,15 @@ describe.skipIf(!URL_PG)("PMOC: o laudo da qualidade do ar no documento (Postgre
     for (const t of ["Lab Antigo", "Excluído", "Do galpão", "Galpão (fora do plano)"]) expect(texto, t).not.toContain(t);
   });
 
+  it("o local do plano entra mesmo sem equipamento coberto nele (e vem primeiro)", async () => {
+    await prisma.pmoc.create({ data: {
+      id: "p2", empresaId: "e1", clienteId: "c1", unidadeId: "u2", nome: "PMOC Anexo", status: "PUBLICADO",
+      dataInicio: new Date("2026-11-12T00:00:00Z"), dataExpiracao: new Date("2027-11-11T00:00:00Z"), equipamentos: { create: [{ equipamentoId: "q1" }] },
+    } });
+    const c = (await documento.carregarDocumento({ id: "p2", empresaId: "e1" }, AGORA))!;
+    expect(c.dados.laudos!.map((l) => [l.local, l.laudo?.validade ?? null])).toEqual([["Anexo Norte", null], ["Sede Centro", "2027-03-25"]]);
+  });
+
   it("sem a configuração da empresa, a antecedência padrão (30 dias)", async () => {
     await prisma.pmocConfiguracao.deleteMany({});
     const c = (await documento.carregarDocumento({ id: "p1", empresaId: "e1" }, AGORA))!;

@@ -44,8 +44,14 @@ A seção entra no fim, depois das Ocorrências e antes das assinaturas, então 
   - a antecedência da empresa e a padrão;
   - a seção 7 depois das Ocorrências;
   - sem a lista de locais, sem a seção.
-- `tests/unit/pmoc-laudo-documento-pg.test.ts` (2 testes, PostgreSQL real):
+- `tests/unit/pmoc-laudo-documento-pg.test.ts` (3 testes, PostgreSQL real):
   - o local do plano e o do equipamento coberto;
   - o laudo atual escolhido entre o antigo e o excluído;
   - o local de um equipamento inativo fica fora;
+  - o local do plano entra mesmo sem equipamento coberto nele, e vem primeiro;
   - a antecedência da empresa e, sem configuração, a padrão.
+- **Mutação:** 10 mutantes, 10 mortos. O que sobrou na primeira rodada virou prova: o local do plano sem equipamento.
+
+## Prints
+
+A página do documento antes e depois, com dados fictícios do banco local, está em `docs/prints/pmoc-laudo-documento/`. O laudo atual da Sede Centro é não conforme e está vencendo. O laudo anterior não aparece.
