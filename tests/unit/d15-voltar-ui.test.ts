@@ -241,6 +241,38 @@ describe("D15 — o voltar fecha só a camada de cima", () => {
     expect(h.i).toBe(1);
   });
 
+  it("o voltar que é da camada (e o do X, ignorado) não chega na vista nem no roteador", async () => {
+    await montar(createElement(Tela));
+    const vista = vi.fn();
+    window.addEventListener("popstate", vista);
+    await clicar($("[data-abrir-modal]"));
+    await voltar(); // fecha o modal
+    await clicar($("[data-abrir-modal]"));
+    await clicar($('[data-modal] button[aria-label="Fechar"]')); // o voltar do X
+    window.removeEventListener("popstate", vista);
+    expect(vista).not.toHaveBeenCalled();
+  });
+
+  it("trocar de vista com o voltar do X ainda a caminho: espera ele chegar (a navegação não é desfeita)", async () => {
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    act(() => { ($('[data-modal] button[aria-label="Fechar"]') as HTMLElement).click(); }); // o voltar do X saiu, ainda não chegou
+    irPara({ ver: "perfil" });
+    await esperar(10);
+    expect(h.entradas.map((e) => e.url)).toEqual(["/tecnico", "/tecnico?ver=perfil"]);
+    expect(h.url).toBe("/tecnico?ver=perfil");
+  });
+
+  it("digitar FORA da camada não conta como alteração dela (o voltar fecha sem perguntar)", async () => {
+    await montar(createElement("div", null, createElement("input", { "data-fora": "" }), createElement(Tela)));
+    await clicar($("[data-abrir-modal]"));
+    await digitar($<HTMLInputElement>("[data-fora]"), "x");
+    await voltar();
+    expect($("[data-confirmacao]")).toBeNull();
+    expect($("[data-modal]")).toBeNull();
+  });
+
   it("no ESCRITÓRIO (fora do app do técnico) o modal não mexe no histórico", async () => {
     camadas.ligarVoltar(false);
     await montar(createElement(Tela));
