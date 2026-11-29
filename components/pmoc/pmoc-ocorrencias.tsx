@@ -2,7 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertOctagon, CheckCircle2, FileText, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { AlertOctagon, CheckCircle2, ClipboardPlus, FilePlus2, FileText, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { InputDataHora, MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
+import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
+import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
+import { LABELS_STATUS_ORCAMENTO, LABELS_STATUS_OS } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -46,6 +51,9 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
 }) {
   const [lista, setLista] = useState<OcorrenciaPmoc[] | null>(null);
   const [ordens, setOrdens] = useState<OrdemDaOcorrencia[]>([]);
+  /** Item 3: o que quem vê pode gerar a partir da ocorrência (o servidor confere de novo) */
+  const [gerar, setGerar] = useState<{ orcamento: boolean; os: boolean }>({ orcamento: false, os: false });
+  const [gerando, setGerando] = useState<{ tipo: "orcamento" | "os"; ocorrencia: OcorrenciaPmoc } | null>(null);
   const [erro, setErro] = useState("");
   const [filtro, setFiltro] = useState<FiltroOcorrencias>(FILTRO_VAZIO);
   const [formulario, setFormulario] = useState<OcorrenciaPmoc | "nova" | null>(null);
@@ -66,6 +74,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       if (!r.ok) { setErro(d.erro ?? "Não foi possível carregar as ocorrências."); return; }
       const ocorrencias: OcorrenciaPmoc[] = Array.isArray(d.ocorrencias) ? d.ocorrencias : [];
       setLista(ocorrencias); setOrdens(Array.isArray(d.ordens) ? d.ordens : []);
+      setGerar({ orcamento: !!d.gerar?.orcamento, os: !!d.gerar?.os });
       avisar.current?.(contarOcorrencias(ocorrencias).pendentes);
     }).catch(() => { if (vivo) setErro("Erro de conexão."); });
     return () => { vivo = false; };
@@ -149,6 +158,35 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
                   <p className="text-sm font-semibold text-ink break-words" data-equipamento-ocorrencia>{o.equipamento?.rotulo ?? ROTULO_GERAL}</p>
                   <p className="text-sm text-ink whitespace-pre-line break-words" data-descricao-ocorrencia>{o.descricao}</p>
                   {o.situacao === "RESOLVIDA" && o.resolucao && <p className="text-sm text-ink-muted whitespace-pre-line break-words" data-resolucao-ocorrencia>Resolução: {o.resolucao}</p>}
+                  {/* Item 3: o orçamento e a OS corretiva gerados dela, com a situação deles */}
+                  {(o.orcamento || o.osCorretiva) && (
+                    <p className="text-xs flex items-center gap-x-4 gap-y-1 flex-wrap" data-gerados>
+                      {o.orcamento && (
+                        <Link href={`/orcamentos/${o.orcamento.id}`} className="text-primary-600 hover:underline" data-orcamento-gerado={o.orcamento.id}>
+                          Orçamento {o.orcamento.codigo} · {LABELS_STATUS_ORCAMENTO[o.orcamento.status] ?? o.orcamento.status}
+                        </Link>
+                      )}
+                      {o.osCorretiva && (
+                        <Link href={`/ordens/${o.osCorretiva.id}`} className="text-primary-600 hover:underline" data-os-gerada={o.osCorretiva.id}>
+                          OS corretiva {o.osCorretiva.numero} · {LABELS_STATUS_OS[o.osCorretiva.status] ?? o.osCorretiva.status}
+                        </Link>
+                      )}
+                    </p>
+                  )}
+                  {!somenteLeitura && o.ativo && ((gerar.orcamento && !o.orcamento) || (gerar.os && !o.osCorretiva)) && (
+                    <div className="flex items-center gap-2 flex-wrap pt-1" data-acoes-gerar>
+                      {gerar.orcamento && !o.orcamento && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setGerando({ tipo: "orcamento", ocorrencia: o })} data-gerar-orcamento>
+                          <FilePlus2 className="w-3.5 h-3.5" /> Gerar orçamento
+                        </Button>
+                      )}
+                      {gerar.os && !o.osCorretiva && (
+                        <Button type="button" variant="outline" size="sm" onClick={() => setGerando({ tipo: "os", ocorrencia: o })} data-gerar-os>
+                          <ClipboardPlus className="w-3.5 h-3.5" /> Gerar OS corretiva
+                        </Button>
+                      )}
+                    </div>
+                  )}
                   {(o.ordemServico || o.anexo) && (
                     <p className="text-xs flex items-center gap-x-4 gap-y-1 flex-wrap">
                       {o.ordemServico && o.origem !== "OS" && <Link href={`/ordens/${o.ordemServico.id}`} className="text-primary-600 hover:underline" data-os-ocorrencia>Detectada na {o.ordemServico.numero}</Link>}
@@ -163,6 +201,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
                 <div className="flex items-center gap-1.5 flex-wrap md:w-44 md:justify-end shrink-0">
                   {/* De onde veio (automática): o app do técnico ou a OS, com o link */}
                   {o.origem === "APP" && <StatusPill tom="previsto" tamanho="sm" data-origem="APP">App</StatusPill>}
+                  {o.origem === "CHECKLIST" && <StatusPill tom="previsto" tamanho="sm" data-origem="CHECKLIST">Checklist</StatusPill>}
                   {o.origem === "OS" && o.ordemServico && (
                     <Link href={`/ordens/${o.ordemServico.id}`} className="inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700 hover:underline" data-origem="OS">
                       {o.ordemServico.numero}
@@ -202,8 +241,104 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       )}
       {resolvendo && <ResolverOcorrencia key={resolvendo.id} pmocId={pmocId} ocorrencia={resolvendo} aoFechar={() => setResolvendo(null)} aoSalvar={(o) => { guardar(o); setResolvendo(null); }} />}
       {excluindo && <ExcluirOcorrencia key={excluindo.id} pmocId={pmocId} ocorrencia={excluindo} aoFechar={() => setExcluindo(null)} aoSalvar={(o) => { guardar(o); setExcluindo(null); }} />}
+      {gerando?.tipo === "orcamento" && <GerarOrcamento pmocId={pmocId} ocorrencia={gerando.ocorrencia} aoFechar={() => setGerando(null)} />}
+      {gerando?.tipo === "os" && <GerarOsCorretiva pmocId={pmocId} ocorrencia={gerando.ocorrencia} aoFechar={() => setGerando(null)} />}
       {trazendo && <TrazerDoPeriodo pmocId={pmocId} aoFechar={() => setTrazendo(false)} aoTrazer={() => { setTrazendo(false); setVersao((v) => v + 1); }} />}
     </div>
+  );
+}
+
+/** Item 3: o resumo da ocorrência nos diálogos de gerar */
+const ResumoOcorrencia = ({ o }: { o: OcorrenciaPmoc }) => (
+  <p className="text-sm text-ink break-words" data-resumo-gerar>
+    <strong>{o.equipamento?.rotulo ?? ROTULO_GERAL}</strong> · {dataBR(o.data)} · {o.descricao}
+  </p>
+);
+
+/**
+ * Item 3: gera o orçamento em RASCUNHO com o cliente e o local do plano e a descrição da ocorrência, e leva a ele
+ * para completar os itens. A ocorrência fica ligada ao orçamento (e mostra a situação dele).
+ */
+function GerarOrcamento({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocorrencia: OcorrenciaPmoc; aoFechar: () => void }) {
+  const router = useRouter();
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function gerar() {
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/orcamento`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar o orçamento."); return; }
+      router.push(`/orcamentos/${d.id}`);
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar orçamento" tamanho="sm">
+      <div className="space-y-4" data-modal-gerar-orcamento>
+        <ResumoOcorrencia o={ocorrencia} />
+        <p className="text-sm text-ink-muted flex items-center gap-1">
+          Um orçamento em rascunho, para completar os itens.
+          <Dica texto="Já vai com o cliente e o local do plano e a descrição da ocorrência. A ocorrência fica ligada a ele e mostra a situação dele." />
+        </p>
+        <Erro texto={erro} />
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={gerar} data-confirmar-gerar-orcamento><FilePlus2 className="w-4 h-4" /> Gerar orçamento</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Item 3: gera a OS corretiva com o cliente, o local, o equipamento e a descrição da ocorrência; pede quem executa
+ * (como toda OS nova) e a data, opcional. A prioridade vem da gravidade. Leva à OS criada.
+ */
+function GerarOsCorretiva({ pmocId, ocorrencia, aoFechar }: { pmocId: string; ocorrencia: OcorrenciaPmoc; aoFechar: () => void }) {
+  const router = useRouter();
+  const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
+  const [agendarPara, setAgendarPara] = useState("");
+  const [horaRuim, setHoraRuim] = useState<string | null>(null);
+  const [faltaExecutor, setFaltaExecutor] = useState(false);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const opcoes = useOpcoesExecucao(true);
+  async function gerar() {
+    if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
+    if (horaRuim) { setErro(horaRuim); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/${ocorrencia.id}/os`, {
+        method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.id) { setErro(d.erro ?? "Não foi possível gerar a OS."); if (d.campos?.execucao) setFaltaExecutor(true); return; }
+      router.push(`/ordens/${d.id}`);
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto onFechar={() => { if (!salvando) aoFechar(); }} titulo="Gerar OS corretiva">
+      <div className="space-y-4" data-modal-gerar-os>
+        <ResumoOcorrencia o={ocorrencia} />
+        <p className="text-sm text-ink-muted flex items-center gap-1">
+          A OS já vai com o cliente, o local, o equipamento e a descrição.
+          <Dica texto="A prioridade vem da gravidade da ocorrência. A ocorrência fica ligada à OS e mostra a situação dela; a OS não vira outra ocorrência." />
+        </p>
+        <FormField label="Quem executa" required>
+          <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
+            onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
+        </FormField>
+        <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade.">
+          <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+            onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
+        </FormField>
+        <Erro texto={erro} />
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={gerar} data-confirmar-gerar-os><ClipboardPlus className="w-4 h-4" /> Gerar OS</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

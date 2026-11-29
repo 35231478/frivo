@@ -133,7 +133,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   // PMOC: a "Atenção" (ou a medição fora da faixa) em equipamento coberto por plano vigente vira ocorrência; a
   // resposta corrigida desfaz a que o escritório ainda não viu (o mesmo para o ΔT que se refez)
   for (const id of [itemId, ...calculadas.map((c) => c.itemId)])
-    await semDerrubar("resposta", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: id, usuarioId: ctx.usuarioId }));
+    await semDerrubar("resposta", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: id, usuarioId: ctx.usuarioId, canal: ctx.canal }));
   return ok({ ...r, valor: r.valor === null ? null : r.valor.toNumber(), feito: vinculo.feito, ...(calculadas.length && { calculadas }) });
 }
 
@@ -290,7 +290,7 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     });
     await marcarAtendido(vinculo);
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
-    if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId }));
+    if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId, canal: ctx.canal }));
     return ok({ ...foto, feito: true }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return adicionarFoto(ctx, d); // enviada em paralelo: devolve a que ficou
@@ -306,7 +306,7 @@ export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string;
   const { count } = await prisma.fotoAtendimento.deleteMany({ where: onde });
   // PMOC: a ocorrência automática do item acompanha (a foto que sobrou, ou nenhuma)
   for (const f of deItem)
-    await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId }));
+    await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId, canal: ctx.canal }));
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
   return ok({ removidas: count });

@@ -649,3 +649,61 @@ describe("ocorrências automáticas: de onde veio, a nova e o Trazer do período
     expect($("[data-trazer-periodo]")).toBeNull();
   });
 });
+
+describe("item 3: gerar o orçamento e a OS corretiva; o selo Checklist", () => {
+  const COM_GERADOS = oc("gerados", { origem: "CHECKLIST", orcamento: { id: "orc1", codigo: "ORC-2027-0007", status: "ENVIADO" }, osCorretiva: { id: "osc1", numero: "OS-2027-0042", status: "EM_ANDAMENTO" } });
+  const SEM_NADA = oc("semNada", { descricao: "Bandeja com lodo" });
+  async function abrirCom(gerar: { orcamento: boolean; os: boolean }, lista: OcorrenciaPmoc[] = [COM_GERADOS, SEM_NADA]) {
+    respostas[`GET ${URL_L}`] = { status: 200, corpo: { ocorrencias: lista, ordens: ORDENS, gerar } };
+    await abrir(lista);
+  }
+
+  it("o selo Checklist; o orçamento e a OS gerados com o link e a situação deles; os botões só para o que falta gerar", async () => {
+    await abrirCom({ orcamento: true, os: true });
+    expect(texto(linha("gerados")!.querySelector("[data-origem='CHECKLIST']"))).toBe("Checklist");
+    const orc = linha("gerados")!.querySelector("[data-orcamento-gerado]")!;
+    expect([texto(orc), orc.getAttribute("href")]).toEqual(["Orçamento ORC-2027-0007 · Enviado", "/orcamentos/orc1"]);
+    const os = linha("gerados")!.querySelector("[data-os-gerada]")!;
+    expect([texto(os), os.getAttribute("href")]).toEqual(["OS corretiva OS-2027-0042 · Em Andamento", "/ordens/osc1"]);
+    expect(linha("gerados")!.querySelector("[data-acoes-gerar]")).toBeNull();
+    expect(linha("semNada")!.querySelector("[data-gerar-orcamento]")).toBeTruthy();
+    expect(linha("semNada")!.querySelector("[data-gerar-os]")).toBeTruthy();
+    // Já tem o orçamento, falta a OS: só o botão da OS
+    const soOrc = oc("soOrc", { orcamento: { id: "orc2", codigo: "ORC-2027-0010", status: "RASCUNHO" } });
+    await abrirCom({ orcamento: true, os: true }, [soOrc]);
+    expect(linha("soOrc")!.querySelector("[data-gerar-orcamento]")).toBeNull();
+    expect(linha("soOrc")!.querySelector("[data-gerar-os]")).toBeTruthy();
+  });
+
+  it("sem a permissão de criar (o servidor diz), sem o botão; só visualizar, nenhum", async () => {
+    await abrirCom({ orcamento: false, os: true });
+    expect(linha("semNada")!.querySelector("[data-gerar-orcamento]")).toBeNull();
+    expect(linha("semNada")!.querySelector("[data-gerar-os]")).toBeTruthy();
+    respostas[`GET ${URL_L}`] = { status: 200, corpo: { ocorrencias: [SEM_NADA], ordens: [], gerar: { orcamento: true, os: true } } };
+    await abrir([SEM_NADA], { somenteLeitura: true });
+    expect($("[data-acoes-gerar]")).toBeNull();
+  });
+
+  it("gerar o orçamento: confirma, chama a rota da ocorrência e leva ao orçamento; o erro do servidor aparece", async () => {
+    await abrirCom({ orcamento: true, os: true });
+    respostas["POST /api/pmocs/p1/ocorrencias/semNada/orcamento"] = { status: 409, corpo: { erro: "Esta ocorrência já gerou o orçamento ORC-2027-0008." } };
+    await clicar(linha("semNada")!.querySelector("[data-gerar-orcamento]"));
+    expect(texto($("[data-resumo-gerar]"))).toContain("Bandeja com lodo");
+    expect(escritas()).toEqual([]);
+    await clicar($("[data-confirmar-gerar-orcamento]"));
+    expect(texto($("[data-modal-gerar-orcamento]"))).toContain("Esta ocorrência já gerou o orçamento ORC-2027-0008.");
+    respostas["POST /api/pmocs/p1/ocorrencias/semNada/orcamento"] = { status: 201, corpo: { id: "orc9", codigo: "ORC-2027-0009" } };
+    await clicar($("[data-confirmar-gerar-orcamento]"));
+    expect(navegacao.push).toHaveBeenCalledWith("/orcamentos/orc9");
+  });
+
+  it("gerar a OS corretiva: sem quem executa, avisa e não envia", async () => {
+    await abrirCom({ orcamento: true, os: true });
+    await clicar(linha("semNada")!.querySelector("[data-gerar-os]"));
+    expect($("[data-modal-gerar-os]")).toBeTruthy();
+    await clicar($("[data-confirmar-gerar-os]"));
+    expect(escritas()).toEqual([]);
+    expect(texto($("[data-modal-gerar-os]")).length).toBeGreaterThan(0);
+    expect($("[data-modal-gerar-os] [data-erro-ocorrencia]")).toBeTruthy();
+  });
+});

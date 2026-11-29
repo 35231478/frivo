@@ -19,7 +19,7 @@ import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
 import { rotuloDoEquipamento, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA } from "@/lib/pmoc-ocorrencias";
 import {
   ACAO_AUTO_APP, ACAO_AUTO_DESFEITA, ACAO_AUTO_FORA_DA_OS, ACAO_AUTO_OS, ACAO_AUTO_RETIRADA, ACAO_AUTO_SITUACAO, ACAO_AUTO_VOLTOU, ACAO_TRAZIDAS,
-  GRAVIDADE_PADRAO_APP, GRAVIDADES_DO_SINO, ORIGEM_APP, ORIGEM_OS, ORIGENS_AUTOMATICAS,
+  GRAVIDADE_PADRAO_APP, GRAVIDADES_DO_SINO, ORIGEM_APP, ORIGEM_CHECKLIST, ORIGEM_OS, ORIGENS_AUTOMATICAS, ORIGENS_DO_CHECKLIST, origemDoCanal, type CanalDoChecklist,
   descricaoDaOs, descricaoDaResposta, gravidadeDaPrioridade, osGeraOcorrencia, resolucaoDaOs, respostaPedeOcorrencia, situacaoDaOs,
 } from "@/lib/pmoc-ocorrencias-auto";
 
@@ -68,6 +68,7 @@ function anexoDaFoto(url: string | null | undefined, item: string) {
 const SELECT_RESPOSTA = {
   id: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true, faixaMin: true, faixaMax: true, foraDaFaixa: true, respondidoEm: true,
   atividade: { select: { ordemServicoId: true } },
+  respondidoPor: { select: { role: true } },
 } satisfies Prisma.ChecklistRespostaSelect;
 type Resposta = Prisma.ChecklistRespostaGetPayload<{ select: typeof SELECT_RESPOSTA }>;
 const paraRegra = (r: Resposta) => ({
@@ -76,13 +77,13 @@ const paraRegra = (r: Resposta) => ({
 });
 
 /** Cria a ocorrência da resposta no plano (usada pelo gancho e pelo "Trazer do período") */
-async function criarDaResposta(tx: Db, a: { empresaId: string; pmocId: string; resposta: Resposta; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null; vista: Date | null; historico: boolean }) {
+async function criarDaResposta(tx: Db, a: { empresaId: string; pmocId: string; resposta: Resposta; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null; vista: Date | null; historico: boolean; origem: string }) {
   const foto = await tx.fotoAtendimento.findFirst({ where: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId }, orderBy: { criadoEm: "desc" }, select: { url: true } });
   const descricao = descricaoDaResposta(paraRegra(a.resposta));
   const o = await tx.pmocOcorrencia.create({
     data: {
       empresaId: a.empresaId, pmocId: a.pmocId, equipamentoId: a.equipamentoId, data: dia(hojeISO(a.resposta.respondidoEm ?? new Date())), descricao,
-      gravidade: GRAVIDADE_PADRAO_APP, situacao: "ABERTA", origem: ORIGEM_APP, ordemServicoId: a.resposta.atividade.ordemServicoId, atividadeId: a.atividadeId,
+      gravidade: GRAVIDADE_PADRAO_APP, situacao: "ABERTA", origem: a.origem, ordemServicoId: a.resposta.atividade.ordemServicoId, atividadeId: a.atividadeId,
       checklistRespostaId: a.resposta.id, criadoPorId: a.usuarioId, vistaEm: a.vista, ...anexoDaFoto(foto?.url, a.resposta.textoItem),
     },
     select: { id: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } } },
@@ -95,7 +96,7 @@ async function criarDaResposta(tx: Db, a: { empresaId: string; pmocId: string; r
  * Depois de gravar a resposta (ou a foto) de UM item de UM equipamento numa atividade. Idempotente: chamar de novo
  * (reenvio do app offline) não duplica — a ocorrência é única pela resposta.
  */
-export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null }): Promise<void> {
+export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null; canal?: CanalDoChecklist }): Promise<void> {
   const r = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId } }, select: SELECT_RESPOSTA,
   });
@@ -107,7 +108,7 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
 
   // Voltou a conforme (ou não pede mais): desfaz a automática que o escritório ainda não viu
   if (!r || !respostaPedeOcorrencia(r)) {
-    if (!atual || atual.origem !== ORIGEM_APP || atual.vistaEm) return;
+    if (!atual || !(ORIGENS_DO_CHECKLIST as readonly string[]).includes(atual.origem) || atual.vistaEm) return;
     await prisma.$transaction(async (tx) => {
       const { count } = await tx.pmocOcorrencia.deleteMany({ where: { id: atual.id, vistaEm: null } });
       if (count) await registrarHistorico(tx, { pmocId: atual.pmocId, usuarioId: a.usuarioId, acao: ACAO_AUTO_DESFEITA, detalhes: atual.descricao.slice(0, 400) });
@@ -117,7 +118,7 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
 
   // Já existe: enquanto ninguém do escritório mexeu, o texto e a foto acompanham o que o técnico completa
   if (atual) {
-    if (atual.vistaEm || !atual.ativo || atual.origem !== ORIGEM_APP) return;
+    if (atual.vistaEm || !atual.ativo || !(ORIGENS_DO_CHECKLIST as readonly string[]).includes(atual.origem)) return;
     const foto = await prisma.fotoAtendimento.findFirst({ where: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId }, orderBy: { criadoEm: "desc" }, select: { url: true } });
     const anexo = anexoDaFoto(foto?.url, r.textoItem);
     const descricao = descricaoDaResposta(paraRegra(r));
@@ -129,7 +130,7 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
   const plano = await planoVigenteDoEquipamento(prisma, a.empresaId, a.equipamentoId, hojeISO(r.respondidoEm ?? new Date()));
   if (!plano) return;
   try {
-    await prisma.$transaction((tx) => criarDaResposta(tx, { ...a, pmocId: plano.id, resposta: r, vista: null, historico: true }));
+    await prisma.$transaction((tx) => criarDaResposta(tx, { ...a, pmocId: plano.id, resposta: r, vista: null, historico: true, origem: origemDoCanal(a.canal) }));
   } catch (e) {
     if (!ehDuplicado(e)) throw e; // o mesmo envio chegou duas vezes ao mesmo tempo: a outra já criou
   }
@@ -139,7 +140,7 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
 
 const SELECT_OS = {
   id: true, numero: true, status: true, origem: true, periodoRecorrencia: true, descricao: true, prioridade: true, criadoEm: true, chamadoAbertoEm: true,
-  dataConclusao: true, clienteId: true, equipamentoId: true,
+  dataConclusao: true, clienteId: true, equipamentoId: true, orcamentoOrigemId: true,
   atividades: { select: { id: true, status: true, resumo: true, equipamentos: { select: { equipamentoId: true, observacao: true } } } },
   _count: { select: { pmocExecucoes: true } },
 } satisfies Prisma.OrdemServicoSelect;
@@ -154,6 +155,11 @@ const fimDaOs = (os: Os, equipamentoId: string) => {
   return { situacao, resolvidaEm: dia(hojeISO(os.dataConclusao ?? new Date())), resolucao };
 };
 const geraOcorrencia = (os: Os) => osGeraOcorrencia({ origem: os.origem, periodoRecorrencia: os.periodoRecorrencia, temExecucaoPmoc: os._count.pmocExecucoes > 0 });
+
+/** A OS nasceu de uma ocorrência: é a corretiva gerada dela, ou veio do orçamento gerado dela */
+async function osDeOcorrencia(os: { id: string; orcamentoOrigemId: string | null }): Promise<boolean> {
+  return (await prisma.pmocOcorrencia.count({ where: { OR: [{ osCorretivaId: os.id }, ...(os.orcamentoOrigemId ? [{ orcamentoId: os.orcamentoOrigemId }] : [])] } })) > 0;
+}
 
 /** Cria a ocorrência da OS para UM equipamento no plano (usada pelo gancho e pelo "Trazer do período") */
 async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os; equipamentoId: string; usuarioId: string | null; vista: Date | null; historico: boolean }) {
@@ -178,6 +184,8 @@ async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os;
 export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string, usuarioId: string | null = null): Promise<void> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: SELECT_OS });
   if (!os || !geraOcorrencia(os)) return;
+  // A OS gerada de uma ocorrência (ou do orçamento gerado de uma) não vira outra: o problema já está registrado nela
+  if (await osDeOcorrencia(os)) return;
   const equips = equipamentosDaOs(os);
   // Atalho: OS sem equipamento e sem ocorrência automática — nada a fazer (o caso comum fora do PMOC)
   if (!equips.length && !(await prisma.pmocOcorrencia.count({ where: { ordemServicoId: os.id, origem: ORIGEM_OS } }))) return;
@@ -241,10 +249,14 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
 
 /* ───────── 3. trazer do período (o retroativo, com confirmação) ───────── */
 
+/** A resposta antiga não guarda o canal: respondida por um técnico, veio do app; senão, do escritório (Checklist) */
+const origemDaRespostaAntiga = (r: { respondidoPor: { role: string } | null }) =>
+  (!r.respondidoPor || r.respondidoPor.role === "TECNICO" ? ORIGEM_APP : ORIGEM_CHECKLIST) as typeof ORIGEM_APP | typeof ORIGEM_CHECKLIST;
+
 export interface ItemDoPeriodo {
   /** "R:<resposta>" ou "O:<os>:<equipamento>" */
   chave: string;
-  origem: typeof ORIGEM_APP | typeof ORIGEM_OS;
+  origem: typeof ORIGEM_APP | typeof ORIGEM_CHECKLIST | typeof ORIGEM_OS;
   data: string;
   equipamento: string;
   descricao: string;
@@ -304,7 +316,7 @@ export async function previaDoPeriodo(pmocId: string, empresaId: string, agora =
   const c = await candidatosDoPeriodo(pmocId, empresaId, agora);
   if (!c) return null;
   const itens: ItemDoPeriodo[] = [
-    ...c.respostas.map((r) => ({ chave: `R:${r.id}`, origem: ORIGEM_APP as typeof ORIGEM_APP, data: hojeISO(r.respondidoEm ?? new Date()), equipamento: r.equipamento, descricao: descricaoDaResposta(paraRegra(r)), os: null })),
+    ...c.respostas.map((r) => ({ chave: `R:${r.id}`, origem: origemDaRespostaAntiga(r), data: hojeISO(r.respondidoEm ?? new Date()), equipamento: r.equipamento, descricao: descricaoDaResposta(paraRegra(r)), os: null })),
     ...c.ordens.map((o) => ({ chave: `O:${o.os.id}:${o.equipamentoId}`, origem: ORIGEM_OS as typeof ORIGEM_OS, data: diaDaAbertura(o.os), equipamento: o.equipamento, descricao: descricaoDaOs(o.os.descricao), os: { id: o.os.id, numero: o.os.numero } })),
   ].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
   return { de: c.janela.de, ate: c.janela.ate, itens };
@@ -324,7 +336,7 @@ export async function trazerDoPeriodo(pmocId: string, empresaId: string, usuario
     if (!c) return null;
     let app = 0, os = 0;
     for (const r of c.respostas) {
-      await criarDaResposta(tx, { empresaId, pmocId, resposta: r, atividadeId: r.atividadeId, equipamentoId: r.equipamentoId, itemId: r.itemId, usuarioId, vista: agora, historico: false });
+      await criarDaResposta(tx, { empresaId, pmocId, resposta: r, atividadeId: r.atividadeId, equipamentoId: r.equipamentoId, itemId: r.itemId, usuarioId, vista: agora, historico: false, origem: origemDaRespostaAntiga(r) });
       app++;
     }
     for (const o of c.ordens) {

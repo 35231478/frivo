@@ -37,6 +37,9 @@ const SELECT_OCORRENCIA = {
   anexoNome: true, anexoTipo: true, anexoTamanho: true, equipamentoId: true, ordemServicoId: true,
   equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
   ordemServico: { select: { id: true, numero: true } },
+  // Item 3: o orçamento e a OS corretiva gerados a partir dela, com a situação deles
+  orcamento: { select: { id: true, codigo: true, status: true } },
+  osCorretiva: { select: { id: true, numero: true, status: true } },
 } satisfies Prisma.PmocOcorrenciaSelect;
 type Linha = Prisma.PmocOcorrenciaGetPayload<{ select: typeof SELECT_OCORRENCIA }>;
 
@@ -50,6 +53,8 @@ export function serializarOcorrencia(o: Linha): OcorrenciaPmoc {
     origem: o.origem, ativo: o.ativo, criadoEm: o.criadoEm.toISOString(),
     // Automática que o escritório ainda não mexeu: o selo "Nova" (e a Alta/Crítica vai ao sino)
     nova: ehAutomatica(o.origem) && !o.vistaEm,
+    orcamento: o.orcamento ? { id: o.orcamento.id, codigo: o.orcamento.codigo, status: o.orcamento.status } : null,
+    osCorretiva: o.osCorretiva ? { id: o.osCorretiva.id, numero: o.osCorretiva.numero, status: o.osCorretiva.status } : null,
   };
 }
 
