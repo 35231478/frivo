@@ -19,6 +19,7 @@ const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ETAPA_2 = path.join(RAIZ, "prisma/sql/2026-12-10_pmoc_etapa2_cronograma.sql");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2026-12-12_pmoc_cronograma_fim_semana.sql");
+const B1 = path.join(RAIZ, "prisma/sql/2027-03-07_pmoc_b1_executor_contrato.sql"); // PMOC B-1, por cima (ordem de produção)
 const SCHEMA = `teste_pmoc21_sql_${process.pid}`;
 const PRISMA = `teste_pmoc21_sql_prisma_${process.pid}`;
 
@@ -38,6 +39,8 @@ const BASE = `
   CREATE TABLE "tipos_equipamento_custom" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "equipamentos" ("id" TEXT PRIMARY KEY, "nome" TEXT);
   CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'AGENDADA');
+  CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   INSERT INTO "contratos" VALUES ('ct1', 'POSTERGAR');
   INSERT INTO "pmocs" VALUES ('p1', 'PMOC 2026');
   INSERT INTO "tipos_os" VALUES ('to1', 'PMOC mensal');
@@ -90,6 +93,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 2.1, fim de semana no c
   });
 
   it("a tabela fica IDÊNTICA à que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
+    psql(["-f", B1]); // o executor do item (B-1), por cima
     for (const t of ["pmoc_cronogramas", "pmoc_execucoes"]) {
       expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
@@ -111,7 +115,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 2.1, fim de semana no c
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]);
     expect(fins()).toBe("i1:POSTERGAR,i2:ADIANTAR,i3:MANTER");
-    expect(nomesDasColunas("pmoc_cronogramas").split(",")).toHaveLength(12);
+    expect(nomesDasColunas("pmoc_cronogramas").split(",")).toHaveLength(14); // 12 + técnico e equipe do item (B-1, aplicado na comparação com o Prisma)
   });
 
   it("não cria nem altera enum: o tipo dos contratos continua com os mesmos três valores, e os contratos não são tocados", () => {

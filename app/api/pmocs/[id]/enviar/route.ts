@@ -3,7 +3,7 @@ import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { dataBR } from "@/lib/pmoc";
-import { ACAO_ENVIO, bloqueioEnvio, caminhoPublicoDocumento, envioSchema, mensagemEnvio } from "@/lib/pmoc-avisos";
+import { ACAO_ENVIO, bloqueioEnvio, caminhoPublicoDocumento, envioSchema, mensagemEnvio, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
 import { destinoDoCliente, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { whatsappLink } from "@/lib/utils";
@@ -42,14 +42,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const destino = await destinoDoCliente(p.clienteId, empresaId);
   const telefone = destino.whatsapp ?? "", email = destino.email ?? "";
   const empresaNome = await nomeDaEmpresa(empresaId);
-  const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`;
+  // PMOC B-1: o plano expirado ainda vai, mas com "Vigência encerrada" na mensagem, no e-mail e no histórico
+  const encerradaEm = vigenciaEncerradaEm(p);
+  const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}${encerradaEm ? " — VIGÊNCIA ENCERRADA" : ""}`;
 
   const publicUrl = `${new URL(req.url).origin}${caminhoPublicoDocumento(await tokenDoPlano(id))}`;
-  const mensagem = mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia });
+  const mensagem = mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm });
   const whatsappUrl = telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
   const assunto = `${/pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`} — ${empresaNome}`;
   const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
-  const historico = (detalhes: string | null) => registrarHistorico(prisma, { pmocId: id, usuarioId: session.user!.id, acao: ACAO_ENVIO[canal], detalhes });
+  const historico = (detalhes: string | null) => registrarHistorico(prisma, {
+    pmocId: id, usuarioId: session.user!.id, acao: ACAO_ENVIO[canal],
+    detalhes: [detalhes, encerradaEm ? `Vigência encerrada em ${encerradaEm}.` : null].filter(Boolean).join(" ") || null,
+  });
 
   let emailEnviado = false, erroEmail: string | null = null;
   if (canal === "WHATSAPP") {

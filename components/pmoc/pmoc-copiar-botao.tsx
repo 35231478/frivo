@@ -6,6 +6,16 @@ import { Copy, Loader2 } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { toast } from "@/components/ui/avisos";
 
+/** Cria a cópia e abre no editor (também pelo menu "Mais" do cabeçalho do plano) */
+export async function copiarPmoc(id: string, ir: (url: string) => void): Promise<void> {
+  try {
+    const res = await fetch(`/api/pmocs/${id}/copia`, { method: "POST" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(d.erro ?? "Não foi possível copiar o PMOC.", "erro"); return; }
+    ir(`/pmoc/${d.id}?copia=1`);
+  } catch { toast("Erro de conexão.", "erro"); }
+}
+
 /** "Criar cópia": duplica como Rascunho (sem a ART) e abre a cópia no editor. Exige pmoc.criar. */
 export function PmocCopiarBotao({ id, variante = "icone" }: { id: string; variante?: "icone" | "botao" }) {
   const router = useRouter();
@@ -15,12 +25,7 @@ export function PmocCopiarBotao({ id, variante = "icone" }: { id: string; varian
 
   async function copiar() {
     setCarregando(true);
-    try {
-      const res = await fetch(`/api/pmocs/${id}/copia`, { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { toast(d.erro ?? "Não foi possível copiar o PMOC.", "erro"); return; }
-      router.push(`/pmoc/${d.id}?copia=1`);
-    } catch { toast("Erro de conexão.", "erro"); } finally { setCarregando(false); }
+    try { await copiarPmoc(id, router.push); } finally { setCarregando(false); }
   }
 
   const Icone = carregando ? Loader2 : Copy;

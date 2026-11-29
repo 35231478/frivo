@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { pmocSchema } from "@/lib/pmoc";
-import { ErroPmoc, dadosArt, mudancaDaArt, paraData, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { ErroPmoc, dadosArt, mudancaDaArt, paraData, dadosB1, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 
@@ -19,13 +20,14 @@ export async function POST(req: NextRequest) {
   const d = parsed.data;
   try {
     await validarVinculos(empresaId, d);
+    await validarExecutorDoPlano(empresaId, null, d);
     const pmoc = await prisma.pmoc.create({
       data: {
         empresaId, criadoPorId: session.user!.id, status: "RASCUNHO",
         nome: d.nome, descricao: d.descricao || null, clienteId: d.clienteId, unidadeId: d.unidadeId,
         dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao),
         responsavelTecnicoId: d.responsavelTecnicoId, rtNome: d.rtNome, rtCrea: d.rtCrea, artNumero: d.artNumero,
-        ...dadosArt(d),
+        ...dadosArt(d), ...dadosB1(d),
       },
       select: { id: true },
     });

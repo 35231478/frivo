@@ -85,43 +85,57 @@ async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Perm
   const [{ PmocEditor }, { PermissoesProvider }] = await Promise.all([import("@/components/pmoc/pmoc-editor"), import("@/components/providers/permissoes-provider")]);
   await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(Avisos), createElement(PmocEditor, { inicial: plano(), ...props })) }));
 }
+/** PMOC B-1: o cabeçalho tem UMA ação principal e o resto no menu "Mais" (que abre em portal, no <body>) */
+async function abrirMais() { await clicar($("[data-menu-mais]")); }
+const itensMais = () => [...document.querySelectorAll("[data-item]")].map((e) => e.getAttribute("data-item"));
+async function renovar() {
+  if ($("[data-renovar]")) { await clicar($("[data-renovar]")); return; }
+  await abrirMais();
+  await clicar(document.querySelector("[data-item='renovar']"));
+}
 async function abrirDialogo(previa: PreviaRenovacao | null = PREVIA, permissoes?: Permissoes) {
   if (previa) respostas[`GET ${URL_R}`] = { status: 200, corpo: previa };
   await abrirEditor({}, permissoes);
-  await clicar($("[data-renovar]"));
+  await renovar();
 }
 const INICIO = "input[aria-label='Data de início da nova vigência']", EXPIRA = "input[aria-label='Data de expiração da nova vigência']", NOME = "input[aria-label='Nome do novo plano']";
 const valor = (s: string) => ($(s) as HTMLInputElement).value;
 const renovacoes = () => pedidos.filter((p) => p.url === URL_R && p.metodo === "POST");
 
 describe("PMOC › Renovar: o botão", () => {
-  it("fica no cabeçalho do plano, ao lado de 'Criar cópia', e só carrega a prévia quando é clicado", async () => {
+  it("fica no menu 'Mais' do cabeçalho, ao lado de 'Criar cópia', e só carrega a prévia quando é clicado", async () => {
     await abrirEditor();
-    const botoes = $$("button, a").map((b) => texto(b));
-    expect(botoes.indexOf("Renovar")).toBeGreaterThan(-1);
-    expect(botoes.indexOf("Criar cópia")).toBe(botoes.indexOf("Renovar") + 1);
+    expect($("[data-renovar]")).toBeNull(); // plano vigente: a ação principal é "Enviar ao cliente"
+    await abrirMais();
+    const itens = itensMais();
+    expect(itens.indexOf("renovar")).toBeGreaterThan(-1);
+    expect(itens.indexOf("copiar")).toBe(itens.indexOf("renovar") + 1);
     expect(pedidos.some((p) => p.url === URL_R)).toBe(false);
-    expect($("[data-modal-renovar]")).toBeNull();
+    expect(document.querySelector("[data-modal-renovar]")).toBeNull();
   });
 
   // Mudou de propósito (leva 3 do go-live): renovar CRIA um plano — a permissão é "PMOC › Criar", a mesma da cópia.
   it("exige PMOC › Criar: quem só visualiza (ou visualiza e edita) não vê o botão; plano novo ainda não tem o que renovar", async () => {
-    await abrirEditor({}, montarPermissoes({ pmoc: ["visualizar"] }));
-    expect($("[data-renovar]")).toBeNull();
-    await abrirEditor({}, montarPermissoes({ pmoc: ["visualizar", "editar"] }));
-    expect($("[data-renovar]")).toBeNull();
-    await abrirEditor({}, montarPermissoes({ pmoc: ["visualizar", "criar"] }));
-    expect($("[data-renovar]")).toBeTruthy();
-    expect($$("button").some((b) => texto(b) === "Criar cópia")).toBe(true); // a mesma permissão da cópia
+    const noMenu = async (permissoes: Permissoes) => {
+      await abrirEditor({}, permissoes); await abrirMais();
+      return { renovar: itensMais().includes("renovar"), copiar: itensMais().includes("copiar") };
+    };
+    expect(await noMenu(montarPermissoes({ pmoc: ["visualizar"] }))).toEqual({ renovar: false, copiar: false });
+    expect(await noMenu(montarPermissoes({ pmoc: ["visualizar", "editar"] }))).toEqual({ renovar: false, copiar: false });
+    expect(await noMenu(montarPermissoes({ pmoc: ["visualizar", "criar"] }))).toEqual({ renovar: true, copiar: true }); // a mesma permissão da cópia
     await abrirEditor({ inicial: undefined });
     expect($("[data-renovar]")).toBeNull();
+    expect($("[data-menu-mais]")).toBeNull();
   });
 
   it("aparece também no plano expirado e no plano inativo (renovar não mexe no plano de origem)", async () => {
+    // Expirado: "Renovar" é a ação principal do cabeçalho
     await abrirEditor({ inicial: plano({ dataInicio: "2025-01-01", dataExpiracao: "2025-12-31" }) });
     expect($("[data-renovar]")).toBeTruthy();
+    // Inativo: a principal é "Reativar"; "Renovar" fica no menu "Mais"
     await abrirEditor({ inicial: plano({ ativo: false }) });
-    expect($("[data-renovar]")).toBeTruthy();
+    await abrirMais();
+    expect(itensMais()).toContain("renovar");
   });
 });
 
@@ -253,7 +267,7 @@ describe("PMOC › Renovar: confirmar", () => {
     await clicar($$("[data-modal-renovar] button").find((b) => texto(b) === "Cancelar"));
     expect($("[data-modal-renovar]")).toBeNull();
     expect(renovacoes()).toEqual([]);
-    await clicar($("[data-renovar]"));
+    await renovar(); // de novo, pelo menu "Mais"
     expect(valor(NOME)).toBe("PMOC 2028 — Hospital");
   });
 });

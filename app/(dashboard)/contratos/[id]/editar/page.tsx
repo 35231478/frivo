@@ -8,6 +8,8 @@ import { ContratoForm } from "@/components/forms/contrato-form";
 import { rotuloDaJornada } from "@/lib/atendimento/prazo";
 import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
+import { PlanosDoContrato } from "@/components/pmoc/pmoc-do-contrato";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Editar contrato" };
 
@@ -47,5 +49,13 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
     <VendedorTravado url={`/api/contratos/${contrato.id}/vendedor`} vendedor={vendedor} podeTrocar={podeTrocarVendedor} opcoes={pessoas} dica="Fica no histórico do contrato." />
   ) : null;
 
-  return <ProtegerSaida><ContratoForm initialData={dados} somenteLeitura={!podeEditar} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} /></ProtegerSaida>;
+  // PMOC B-1: o(s) plano(s) PMOC ligado(s) a este contrato, para quem vê PMOC (com o módulo ligado)
+  const vePmoc = pode(session!.user!.permissoes, "pmoc", "visualizar", session!.user!.role) && (await temModulo(empresaId, "pmoc"));
+  const planos = vePmoc ? await prisma.pmoc.findMany({
+    where: { empresaId, contratoId: contrato.id, ativo: true }, orderBy: { dataInicio: "desc" },
+    select: { id: true, nome: true, dataInicio: true, dataExpiracao: true },
+  }) : [];
+  const cabecalho = (vendedorNoCabecalho || planos.length) ? <>{vendedorNoCabecalho}<PlanosDoContrato planos={planos} /></> : null;
+
+  return <ProtegerSaida><ContratoForm initialData={dados} somenteLeitura={!podeEditar} horarioComercial={horarioComercial} vendedor={cabecalho} /></ProtegerSaida>;
 }

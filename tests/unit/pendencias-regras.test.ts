@@ -99,12 +99,18 @@ describe("catálogo do painel", () => {
 describe("as regras novas como where", () => {
   it("OS sem técnico: em aberto, com atividade em aberto sem técnico ou sem atividade (a cancelada não conta)", () => {
     expect(ATIVIDADE_EM_ABERTO).toEqual(["AGENDADA", "EM_ANDAMENTO"]);
-    expect(whereOsSemTecnico()).toEqual({
+    // 20/11/2026, 12:00 em Brasília: o mês corrente vai até 01/12/2026 00:00 de Brasília (03:00 UTC)
+    expect(whereOsSemTecnico(new Date("2026-11-20T15:00:00.000Z"))).toEqual({
       status: { notIn: ["CONCLUIDA", "CANCELADA"] },
       OR: [
         { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, tecnicoId: null } } },
         { atividades: { none: { status: { not: "CANCELADA" } } } },
       ],
+      // PMOC B-1: a OS do cronograma do PMOC só conta do mês corrente para trás (a do mês e as atrasadas)
+      AND: [{ OR: [
+        { pmocExecucoes: { none: {} } },
+        { atividades: { some: { status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { lt: new Date("2026-12-01T03:00:00.000Z") } } } },
+      ] }],
     });
   });
 

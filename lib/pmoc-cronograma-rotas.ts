@@ -9,6 +9,8 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { dataISO } from "@/lib/pmoc";
 import { FIM_SEMANA_PADRAO, type FimSemana, type ItemCronogramaInput } from "@/lib/pmoc-cronograma";
 import { executarCronograma, type AtorCronograma, type ResultadoCronograma } from "@/lib/pmoc-cronograma-server";
+import { validarExecutor } from "@/lib/pmoc-executor-server";
+import { ErroPmoc, respostaErroPmoc } from "@/lib/pmoc-server";
 
 export const atorDoCronograma = (session: Session): AtorCronograma => ({
   empresaId: session.user!.empresaId, usuarioId: session.user!.id,
@@ -46,7 +48,20 @@ export const dadosDoItem = (d: ItemCronogramaInput, atual?: FimSemana) => ({
   tipoEquipamentoId: d.tipoEquipamentoId, equipamentoId: d.equipamentoId, tipoOsId: d.tipoOsId,
   dataInicio: new Date(`${d.dataInicio}T00:00:00Z`), intervaloMeses: d.intervaloMeses, diaExecucao: d.diaExecucao,
   fimSemana: d.fimSemana ?? atual ?? FIM_SEMANA_PADRAO,
+  // PMOC B-1: ausente = fica o que estava (edição); os dois vêm juntos da tela
+  ...(d.tecnicoId !== undefined || d.equipeId !== undefined ? { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null } : {}),
 });
+
+/** PMOC B-1: o técnico ou a equipe do item (com o tipo de OS dele); o erro cai no campo da tela */
+export async function validarExecutorDoItem(empresaId: string, d: ItemCronogramaInput): Promise<NextResponse | null> {
+  try {
+    await validarExecutor(empresaId, { tecnicoId: d.tecnicoId ?? null, equipeId: d.equipeId ?? null }, d.tipoOsId, { tecnico: "executor", equipe: "executor" });
+    return null;
+  } catch (e) {
+    if (e instanceof ErroPmoc) return respostaErroPmoc(e);
+    throw e;
+  }
+}
 
 /**
  * A geração automática: depois de salvar o cronograma (e de publicar o plano), cria as OS que

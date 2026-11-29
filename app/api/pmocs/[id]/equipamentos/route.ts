@@ -3,11 +3,13 @@ import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { SELECT_PMOC } from "@/lib/pmoc-server";
+import { conflitosVigentes, mensagemConflito } from "@/lib/pmoc-vigente-server";
+import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 
 type Params = { params: Promise<{ id: string }> };
 
 async function pmocEditavel(id: string, empresaId: string) {
-  const p = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, dataInicio: true, dataExpiracao: true } });
   if (!p) return { erro: NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 }) };
   if (!p.ativo) return { erro: NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 }) };
   return { p };
@@ -31,8 +33,15 @@ export async function POST(req: NextRequest, { params }: Params) {
   });
   if (validos.length !== ids.length)
     return NextResponse.json({ erro: "Há equipamento(s) inativos ou de outro cliente na seleção." }, { status: 400 });
+  // PMOC B-1 (B3): no plano publicado, o equipamento não pode estar em outro plano vigente no mesmo período
+  if (p!.status === "PUBLICADO") {
+    const conflitos = await conflitosVigentes(empresaId, id, ids, p!);
+    if (conflitos.length) return NextResponse.json({ erro: mensagemConflito(conflitos) }, { status: 409 });
+  }
   await prisma.pmocEquipamento.createMany({ data: ids.map((equipamentoId) => ({ pmocId: id, equipamentoId })), skipDuplicates: true });
-  return NextResponse.json(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC }));
+  // Plano publicado: as OS do equipamento novo já são geradas (antes, só no próximo salvar ou "Reagendar")
+  const gerado = p!.status === "PUBLICADO" ? await gerarAoSalvar(id, atorDoCronograma(guard.session)) : null;
+  return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0 });
 }
 
 /** Remove um equipamento do PMOC (?equipamentoId=). Não mexe no cadastro do equipamento. */

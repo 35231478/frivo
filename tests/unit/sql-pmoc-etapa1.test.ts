@@ -19,6 +19,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const PASSO1 = path.join(RAIZ, "prisma/sql/2026-10-06_pmoc_etapa1_1_enum.sql");
 const PASSO2 = path.join(RAIZ, "prisma/sql/2026-10-06_pmoc_etapa1_2.sql");
 const ETAPA_3 = path.join(RAIZ, "prisma/sql/2026-12-15_pmoc_etapa3_documento_alertas_envio.sql");
+const B1 = path.join(RAIZ, "prisma/sql/2027-03-07_pmoc_b1_executor_contrato.sql"); // PMOC B-1, por cima (ordem de produção)
 const SCHEMA = `teste_pmoc_sql_${process.pid}`;
 const SO_PASSO2 = `teste_pmoc_sql_p2_${process.pid}`;
 const JUNTO = `teste_pmoc_sql_junto_${process.pid}`;
@@ -40,6 +41,9 @@ const BASE = `
   CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "equipamentos" ("id" TEXT PRIMARY KEY, "nome" TEXT);
+  CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "contratos" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL);
+  CREATE TABLE "pmoc_cronogramas" ("id" TEXT PRIMARY KEY);
   INSERT INTO "empresas" VALUES ('e1', 'Clima Total');
   INSERT INTO "clientes" VALUES ('c1', 'Hospital');
   INSERT INTO "unidades" VALUES ('u1', 'Matriz');
@@ -82,15 +86,16 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
   });
 
   it("passo 2: as duas tabelas são IDÊNTICAS às que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
+    psql(["-f", B1]); // as colunas do B-1 (executor e contrato), na ordem em que vão para produção
     for (const t of TABELAS) {
       expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "pmocs").split("\n")).toHaveLength(22); // 21 da Etapa 1 + "token_publico" (Etapa 3)
+    expect(colunas(SCHEMA, "pmocs").split("\n")).toHaveLength(25); // 21 da Etapa 1 + "token_publico" (Etapa 3) + 3 do B-1
     expect(colunas(SCHEMA, "pmoc_equipamentos").split("\n")).toHaveLength(4);
-    // 5 chaves estrangeiras + a primária no plano; 2 + a primária nos equipamentos cobertos
-    expect(chaves(SCHEMA, "pmocs").split("\n")).toHaveLength(6);
+    // 5 chaves estrangeiras + a primária no plano (+ 3 do B-1: técnico, equipe e contrato); 2 + a primária nos equipamentos cobertos
+    expect(chaves(SCHEMA, "pmocs").split("\n")).toHaveLength(9);
     expect(chaves(SCHEMA, "pmoc_equipamentos").split("\n")).toHaveLength(3);
   });
 
@@ -132,12 +137,13 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
 
   it("rodar só o passo 2 (sem o 1) falha com erro claro e não deixa nada pela metade", () => {
     expect(() => psql(["-f", PASSO2], SO_PASSO2)).toThrow(/StatusPmoc/);
-    expect(tabelasDo(SO_PASSO2)).toBe("clientes,empresas,equipamentos,tecnicos,unidades,usuarios");
+    expect(tabelasDo(SO_PASSO2)).toBe("clientes,contratos,empresas,equipamentos,equipes,pmoc_cronogramas,tecnicos,unidades,usuarios");
   });
 
   it("os dois passos numa transação só também funcionam (o tipo é NOVO: não é o caso de valor novo em enum existente)", () => {
     psql(["-1", "-f", PASSO1, "-f", PASSO2], JUNTO);
     psql(["-f", ETAPA_3], JUNTO);
+    psql(["-f", B1], JUNTO);
     expect(valoresEnum(JUNTO)).toBe("RASCUNHO,PUBLICADO");
     for (const t of TABELAS) expect(colunas(JUNTO, t), t).toBe(colunas(PRISMA, t));
   });
@@ -167,6 +173,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
     expect(schema).toMatch(/model PmocEquipamento \{[\s\S]*?@@unique\(\[pmocId, equipamentoId\]\)[\s\S]*?@@map\("pmoc_equipamentos"\)/);
     // Do lado das tabelas existentes só há a relação inversa (lista), que não vira coluna
     const inversas = [...schema.matchAll(/^\s+(pmocs\w*)\s+(Pmoc(?:Equipamento)?)\[\](?:\s+@relation\("\w+"\))?$/gm)].map((m) => m[1]);
-    expect(inversas.sort()).toEqual(["pmocs", "pmocs", "pmocs", "pmocs", "pmocsCriados", "pmocsResponsavel"]);
+    // + B-1: o contrato ("pmocs"), o técnico padrão e a equipe padrão (as colunas ficam em "pmocs")
+    expect(inversas.sort()).toEqual(["pmocs", "pmocs", "pmocs", "pmocs", "pmocs", "pmocsCriados", "pmocsPadrao", "pmocsResponsavel", "pmocsTecnicoPadrao"]);
   });
 });

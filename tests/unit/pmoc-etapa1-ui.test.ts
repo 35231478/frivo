@@ -76,7 +76,7 @@ describe("PMOC: status exibido (calculado pela data)", () => {
   });
 
   it("para publicar: nome do RT, CREA, nº da ART e ao menos 1 equipamento — só espaços não vale", () => {
-    expect(pendenciasPublicacao({}, 0)).toEqual(["nome do Responsável Técnico", "registro CREA do Responsável Técnico", "número da ART", "pelo menos 1 equipamento coberto"]);
+    expect(pendenciasPublicacao({}, 0)).toEqual(["nome do Responsável Técnico", "registro (CREA/CFT/CRT) do Responsável Técnico", "número da ART", "pelo menos 1 equipamento coberto"]);
     expect(pendenciasPublicacao({ rtNome: " ", rtCrea: "SP-1", artNumero: "123" }, 1)).toEqual(["nome do Responsável Técnico"]);
     expect(pendenciasPublicacao({ rtNome: "Eng. Paula", rtCrea: "SP-1", artNumero: "123" }, 1)).toEqual([]);
   });
@@ -211,13 +211,14 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect(botao("Publicar")).toBeUndefined(); // só existe depois de salvo
   });
 
-  it("escopo: Planejamento, Recomendações e Anexos aparecem como 'em breve', DESABILITADAS (o Cronograma chegou na Etapa 2; as Ocorrências, depois)", async () => {
+  // Mudou de propósito (PMOC B-1, decisão do Zé): as abas das próximas etapas ficam ESCONDIDAS até existirem
+  it("escopo: só as abas que existem (Identificação, Equipamentos, Cronograma, Ocorrências, Histórico); nada de 'em breve'", async () => {
     await abrirEditor({ inicial: plano() });
-    const futuras = $$("[data-aba-futura]");
-    expect(futuras.map((b) => texto(b))).toEqual(["Planejamento em breve", "Recomendações em breve", "Anexos em breve"]);
-    for (const b of futuras) expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect($$("[data-aba-futura]")).toEqual([]);
+    expect($$("[role=tablist] > button").map((b) => b.getAttribute("data-aba"))).toEqual(["identificacao", "equipamentos", "cronograma", "ocorrencias", "historico"]);
+    expect(texto($("[role=tablist]"))).not.toMatch(/em breve/i);
     // Etapa 3: documento em PDF, aviso de vencimento, envio ao cliente e histórico entraram — cada um na sua rota
-    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "historico", "impacto", "ocorrencias", "renovacao", "route.ts"]);
+    expect(fs.readdirSync(path.join(RAIZ, "app/api/pmocs/[id]")).sort()).toEqual(["art", "aviso", "copia", "cronograma", "documento", "enviar", "equipamentos", "futuras", "historico", "impacto", "ocorrencias", "renovacao", "route.ts"]);
     // O cronograma (regras e geração de OS) continua sem saber de envio nem de PDF
     const fonte = ["components/pmoc/pmoc-cronograma.tsx", "lib/pmoc-cronograma.ts", "lib/pmoc-cronograma-server.ts", "lib/pmoc-cronograma-rotas.ts"]
       .map((f) => fs.readFileSync(path.join(RAIZ, f), "utf8")).join("\n");
@@ -336,7 +337,11 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect($("[data-status-pmoc]")!.getAttribute("data-status-pmoc")).toBe("VIGENTE");
     expect(texto($("[data-toast='sucesso']"))).toBe("PMOC publicado.");
     expect(botao("Publicar")).toBeUndefined();
-    expect(botao("Voltar para rascunho")).toBeTruthy();
+    // Publicado: a ação principal vira "Enviar ao cliente"; "Voltar para rascunho" fica no menu "Mais"
+    expect($("[data-acao-principal]")).toBeNull();
+    expect($("[data-enviar-cliente]")).toBeTruthy();
+    await clicar($("[data-menu-mais]"));
+    expect(document.querySelector("[data-item='rascunho']")?.textContent).toBe("Voltar para rascunho");
   });
 
   it("equipamentos cobertos: TAG, equipamento, tipo, capacidade e ambiente, do cadastro real; sugere os da unidade", async () => {
@@ -384,10 +389,14 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
   });
 
   it("cada permissão libera o seu botão: criar → Criar cópia; editar → Salvar e Publicar; excluir → Inativar", async () => {
+    // PMOC B-1: "Salvar" e "Publicar" (a ação principal do rascunho) são botões; "Criar cópia" e "Inativar", itens do menu "Mais"
     const ver = async (...acoes: ("criar" | "editar" | "excluir")[]) => {
       if (root) { act(() => root.unmount()); caixa.remove(); }
+      document.querySelectorAll("[data-item]").forEach((e) => e.closest("[role=menu]")?.remove());
       await abrirEditor({ inicial: plano() }, montarPermissoes({ pmoc: ["visualizar", ...acoes] }));
-      return ["Salvar", "Publicar", "Criar cópia", "Inativar"].filter((r) => botao(r));
+      await clicar($("[data-menu-mais]"));
+      const noMenu = (id: string) => !!document.querySelector(`[data-item='${id}']`);
+      return [...["Salvar", "Publicar"].filter((r) => botao(r)), ...(noMenu("copiar") ? ["Criar cópia"] : []), ...(noMenu("inativar") ? ["Inativar"] : [])];
     };
     expect(await ver("criar")).toEqual(["Criar cópia"]);
     expect(await ver("editar")).toEqual(["Salvar", "Publicar"]);
