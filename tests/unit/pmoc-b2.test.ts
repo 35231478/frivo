@@ -170,6 +170,9 @@ describe("o documento: planejado × executado", () => {
     const c = montarCumprimento(dados(duas), (id) => (id === "iOutro" ? "Limpeza química" : "Manutenção Preventiva"))!;
     expect(c.linhas.map((l) => [l.descricao, l.celulas[0]?.sigla, l.percentual])).toEqual([["Split q1", "ATR", "50%"], ["Equipamento retirado do plano", "OK", "100%"]]);
     expect(c.pendencias.map((p) => [p.servico, p.os])).toEqual([["Limpeza química", "OS-9"]]);
+    // o retirado vai para o FIM mesmo quando viria primeiro (id "a0" ordena antes de q1 e q2)
+    const ordem = montarCumprimento(dados([ex("a0", "2027-01", os("9", { status: "CONCLUIDA", equipamentoIds: ["a0"] })), ex("q2", "2027-01", os("2", { status: "CONCLUIDA" })), ex("q1", "2027-01", os("1", { status: "CONCLUIDA" }))]), () => "x")!;
+    expect(ordem.linhas.map((l) => l.tag)).toEqual(["AC-001", "AC-002", "—"]);
   });
 
   it("sem OS geradas (rascunho): a seção diz que o acompanhamento começa ao publicar; no 1º mês, ainda nada venceu", () => {
@@ -225,6 +228,7 @@ describe("B5: o Painel de Pendências e a lista", () => {
   it("o filtro da lista 'Só com OS atrasadas' e a lista vazia dele", () => {
     expect(lerFiltrosPmoc({ atrasadas: "1" }).atrasadas).toBe(true);
     expect(lerFiltrosPmoc({}).atrasadas).toBe(false);
+    expect(lerFiltrosPmoc({ atrasadas: "0" }).atrasadas).toBe(false); // só "1" liga
     expect(mensagemListaVazia({ busca: "", status: "", atrasadas: true }, true)).toBe("Nenhum plano com OS atrasada.");
     expect(mensagemListaVazia({ busca: "x", status: "", atrasadas: true }, true)).toBe("Nada combina com “x”.");
   });

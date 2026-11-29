@@ -224,8 +224,9 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
 
   const ids = [...new Set(c.execucoes.filter((x) => meses.includes(x.periodo)).map((x) => x.equipamentoId))];
-  const ordem = (id: string) => { const e = equipamento.get(id); return e ? `${txt(e.unidadeNome)}|${txt(e.patrimonio) || "~"}|${descricaoEquipamento(e)}` : "~"; };
-  ids.sort((a, b) => ordenar(ordem(a), ordem(b)));
+  // Como na lista de equipamentos: unidade, TAG, descrição; o que saiu do plano vai para o fim
+  const ordem = (id: string) => { const e = equipamento.get(id); return e ? `${txt(e.unidadeNome)}|${txt(e.patrimonio) || "~"}|${descricaoEquipamento(e)}` : null; };
+  ids.sort((a, b) => { const oa = ordem(a), ob = ordem(b); return oa === null ? (ob === null ? 0 : 1) : ob === null ? -1 : ordenar(oa, ob); });
   const linhas: LinhaCumprimentoDoc[] = ids.map((id) => {
     const e = equipamento.get(id);
     return {
