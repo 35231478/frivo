@@ -1,0 +1,321 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Ban, CalendarClock, ChevronDown, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Tabs } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
+import { StatusPill } from "@/components/ui/status-pill";
+import { MenuAcoes, ItemMenu, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { InativarRegistro } from "@/components/ui/inativar-registro";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { toast } from "@/components/ui/avisos";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
+import { formatarMoeda } from "@/lib/utils";
+import {
+  dataBR, hojeISO, labelAcao, LABEL_SITUACAO, labelFormaRecebimento, MSG_AVANCO, MSG_MOTIVO_AVANCO, MSG_MOTIVO_OBRIGATORIO, prazoDaObra, rotuloTransicao,
+  SITUACOES_COM_MOTIVO, somaDosPesos, textoPercentual, textoPrazo, TOM_SITUACAO, TRANSICOES, type Situacao,
+} from "@/lib/projetos/regras";
+import type { OpcoesProjeto, ProjetoTela as Projeto } from "@/lib/projetos/servidor";
+import { ProjetoGaveta } from "@/components/projetos/projeto-gaveta";
+import { BarraAvanco } from "@/components/projetos/barra-avanco";
+import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
+import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
+
+export const ABAS_PROJETO = ["resumo", "etapas", "documentos", "historico"] as const;
+
+/** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
+const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
+  EM_ORCAMENTO: "APROVADO", APROVADO: "EM_EXECUCAO", EM_EXECUCAO: "ENTREGUE", PAUSADO: "EM_EXECUCAO", ENTREGUE: "ENCERRADO",
+};
+
+/** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
+export function ProjetoTela({ projeto, opcoes, abaInicial }: { projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string }) {
+  const { pode } = usePermissoes();
+  const podeEditar = pode("projetos", "editar") && projeto.ativo;
+  const [aba, setAba] = useState<string>((ABAS_PROJETO as readonly string[]).includes(abaInicial ?? "") ? abaInicial! : "resumo");
+  const [editando, setEditando] = useState(false);
+  const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
+  const [ajustando, setAjustando] = useState(false);
+  const [inativando, setInativando] = useState(false);
+
+  const transicoes = TRANSICOES[projeto.situacao] ?? [];
+  const principal = PRINCIPAL[projeto.situacao];
+  const outras = transicoes.filter((t) => t !== principal);
+
+  return (
+    <div className="space-y-5" data-projeto={projeto.id}>
+      <div className="space-y-3">
+        <Link href="/projetos" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Projetos</Link>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0 space-y-1">
+            <h1 className="page-title break-words" data-titulo-projeto>
+              <span className="text-ink-muted font-semibold tabular-nums">{projeto.numero}</span> {projeto.titulo}
+            </h1>
+            <div className="flex items-center gap-2 flex-wrap text-sm text-ink-muted">
+              <StatusPill tom={TOM_SITUACAO[projeto.situacao]} data-situacao={projeto.situacao}>{LABEL_SITUACAO[projeto.situacao]}</StatusPill>
+              {!projeto.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full">Inativo</span>}
+              <span>{projeto.clienteNome}</span>
+              {projeto.unidadeNome && <span className="inline-flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden /> {projeto.unidadeNome}</span>}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {podeEditar && principal && (
+              <Button onClick={() => setMudarPara(principal)} className="flex-1 sm:flex-none" data-acao-principal={principal}>{rotuloTransicao(projeto.situacao, principal)}</Button>
+            )}
+            {!projeto.ativo && pode("projetos", "editar") && (
+              <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto" variante="botao" />
+            )}
+            {(podeEditar || (projeto.ativo && pode("projetos", "excluir"))) && (
+              <MenuAcoes rotulo="Mais ações do projeto" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+                classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
+                gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
+                {(fechar) => (
+                  <>
+                    {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setEditando(true); }}>Editar projeto</ItemMenu>}
+                    {podeEditar && <ItemMenu id="avanco" icone={Gauge} onClick={() => { fechar(); setAjustando(true); }}>Ajustar avanço</ItemMenu>}
+                    {podeEditar && outras.map((t) => (
+                      <ItemMenu key={t} id={`situacao-${t}`} icone={t === "CANCELADO" ? Ban : t === "EM_ORCAMENTO" ? RotateCcw : CalendarClock} perigo={t === "CANCELADO"} onClick={() => { fechar(); setMudarPara(t); }}>
+                        {rotuloTransicao(projeto.situacao, t)}
+                      </ItemMenu>
+                    ))}
+                    {projeto.ativo && pode("projetos", "excluir") && (
+                      <>
+                        <SeparadorMenu />
+                        <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setInativando(true); }}>Inativar projeto</ItemMenu>
+                      </>
+                    )}
+                  </>
+                )}
+              </MenuAcoes>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <Tabs
+        active={aba} onChange={setAba}
+        tabs={[
+          { id: "resumo", label: "Resumo" },
+          { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
+          { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
+          { id: "historico", label: "Histórico" },
+        ]}
+      >
+        {(ativa) => (
+          <div className="pt-4">
+            {ativa === "resumo" && <Resumo projeto={projeto} irPara={setAba} />}
+            {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
+            {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "historico" && <Historico projeto={projeto} />}
+          </div>
+        )}
+      </Tabs>
+
+      {podeEditar && (
+        <ProjetoGaveta aberto={editando} onFechar={() => setEditando(false)} usuarios={opcoes.usuarios}
+          inicial={{ ...projeto, clienteNome: projeto.clienteNome }} />
+      )}
+      {mudarPara && <MudarSituacao projeto={projeto} para={mudarPara} onFechar={() => setMudarPara(null)} />}
+      {ajustando && <AjustarAvanco projeto={projeto} onFechar={() => setAjustando(false)} />}
+      {inativando && (
+        <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto"
+          variante="oculto" abrirAoMontar onFechar={() => setInativando(false)} />
+      )}
+    </div>
+  );
+}
+
+/* ───────── Resumo ───────── */
+
+function Dado({ rotulo, children, atributo }: { rotulo: string; children: React.ReactNode; atributo?: string }) {
+  return (
+    <div className="min-w-0" data-dado={atributo}>
+      <dt className="text-xs text-ink-muted">{rotulo}</dt>
+      <dd className="text-sm text-ink break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** O que falta acertar na obra (só o que se resolve nesta tela) */
+export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "dataInicio" | "dataFim" | "situacao">): string[] {
+  const l: string[] = [];
+  if (!p.dataInicio || !p.dataFim) l.push("Período previsto incompleto");
+  if (!p.responsavelId) l.push("Sem responsável");
+  if (!p.etapas.length) l.push("Sem etapas");
+  else {
+    const soma = somaDosPesos(p.etapas);
+    if (soma !== 100) l.push(`Soma dos pesos das etapas: ${textoPercentual(soma)}`);
+    const semData = p.etapas.filter((e) => !e.dataInicio || !e.dataFim).length;
+    if (semData) l.push(`${semData} ${semData === 1 ? "etapa sem período" : "etapas sem período"}`);
+    const semQuem = p.etapas.filter((e) => !e.tecnicoId && !e.equipeId).length;
+    if (semQuem) l.push(`${semQuem} ${semQuem === 1 ? "etapa sem técnico ou equipe" : "etapas sem técnico ou equipe"}`);
+  }
+  return l;
+}
+
+function Resumo({ projeto, irPara }: { projeto: Projeto; irPara: (aba: string) => void }) {
+  const hoje = hojeISO();
+  const pz = prazoDaObra(projeto, hoje);
+  const pend = pendenciasDaObra(projeto);
+  const motivoVisivel = (projeto.situacao === "PAUSADO" || projeto.situacao === "CANCELADO") && projeto.situacaoMotivo;
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
+      <section className="card p-4 space-y-3" data-bloco-avanco>
+        <h2 className="text-sm font-semibold text-ink">Avanço físico</h2>
+        <BarraAvanco percentual={projeto.avanco} esperado={SITUACOES_COM_ANDAMENTO.includes(projeto.situacao) ? pz.avancoEsperado : null} />
+        <p className="text-xs text-ink-muted" data-origem-avanco>
+          {projeto.avancoEhManual ? `Ajustado à mão${projeto.avancoManualMotivo ? `: ${projeto.avancoManualMotivo}` : ""}` : "Calculado pelas etapas"}
+          {pz.avancoEsperado !== null && SITUACOES_COM_ANDAMENTO.includes(projeto.situacao) && ` · esperado hoje ${textoPercentual(pz.avancoEsperado)}`}
+        </p>
+      </section>
+      <section className="card p-4 space-y-2" data-bloco-prazo>
+        <h2 className="text-sm font-semibold text-ink">Prazo</h2>
+        <p className={pz.estado === "ATRASADA" ? "text-lg font-semibold text-atrasado-texto" : "text-lg font-semibold text-ink"} data-prazo={pz.estado}>{textoPrazo(pz, projeto.dataFim)}</p>
+        {pz.diasPrevistos !== null && (
+          <p className="text-xs text-ink-muted" data-dias>{pz.diasDecorridos} de {pz.diasPrevistos} dias decorridos</p>
+        )}
+      </section>
+      <section className="card p-4 space-y-2" data-bloco-pendencias>
+        <h2 className="text-sm font-semibold text-ink">Pendências</h2>
+        {pend.length ? (
+          <ul className="space-y-1">
+            {pend.map((t) => (
+              <li key={t} className="text-sm text-atencao-texto">
+                {t.includes("etapa") || t.includes("pesos") ? <button type="button" className="text-left hover:underline" onClick={() => irPara("etapas")}>{t}</button> : t}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-ink-muted" data-sem-pendencias>Nenhuma</p>}
+      </section>
+      <section className="card p-4 lg:col-span-3">
+        {motivoVisivel && (
+          <p className="mb-3 text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2" data-motivo-situacao>
+            {LABEL_SITUACAO[projeto.situacao]}{projeto.situacaoEm ? ` em ${dataBR(projeto.situacaoEm)}` : ""}: {projeto.situacaoMotivo}
+          </p>
+        )}
+        <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Dado rotulo="Cliente" atributo="cliente">{projeto.clienteNome}</Dado>
+          <Dado rotulo="Local" atributo="local">{projeto.unidadeNome ? <>{projeto.unidadeNome}{projeto.unidadeEndereco && <span className="block text-xs text-ink-muted">{projeto.unidadeEndereco}</span>}</> : "—"}</Dado>
+          <Dado rotulo="Responsável" atributo="responsavel">{projeto.responsavelNome ?? "—"}</Dado>
+          <Dado rotulo="Período previsto" atributo="periodo">{projeto.dataInicio || projeto.dataFim ? `${dataBR(projeto.dataInicio)} a ${dataBR(projeto.dataFim)}` : "—"}</Dado>
+          <Dado rotulo="Início real" atributo="inicio-real">{dataBR(projeto.dataInicioReal)}</Dado>
+          <Dado rotulo="Entrega" atributo="entrega">{dataBR(projeto.dataEntrega)}</Dado>
+          <Dado rotulo="Valor fechado" atributo="valor">{projeto.valorFechado === null ? "—" : formatarMoeda(projeto.valorFechado)}</Dado>
+          <Dado rotulo="Recebimento" atributo="recebimento">{labelFormaRecebimento(projeto.formaRecebimento)}{projeto.recebimentoObs && <span className="block text-xs text-ink-muted">{projeto.recebimentoObs}</span>}</Dado>
+          <Dado rotulo="OS no fim de semana" atributo="fim-de-semana">{[projeto.incluiSabado && "Sábado", projeto.incluiDomingo && "Domingo"].filter(Boolean).join(" e ") || "Não"}</Dado>
+        </dl>
+        {projeto.descricao && <p className="mt-4 text-sm text-ink whitespace-pre-line break-words" data-descricao>{projeto.descricao}</p>}
+      </section>
+    </div>
+  );
+}
+const SITUACOES_COM_ANDAMENTO: readonly Situacao[] = ["APROVADO", "EM_EXECUCAO", "PAUSADO"];
+
+/* ───────── Histórico ───────── */
+
+function Historico({ projeto }: { projeto: Projeto }) {
+  if (!projeto.historico.length) return <p className="text-sm text-ink-muted py-8 text-center" data-historico-vazio>Nenhum registro.</p>;
+  return (
+    <ol className="card divide-y divide-surface-border" data-historico>
+      {projeto.historico.map((h) => (
+        <li key={h.id} className="p-3 sm:p-4 space-y-0.5" data-historico-acao={h.acao}>
+          <p className="text-sm text-ink"><span className="font-semibold">{labelAcao(h.acao)}</span>{h.detalhes && <span className="text-ink-muted"> — {h.detalhes}</span>}</p>
+          <p className="text-xs text-ink-muted">{h.usuarioNome} · {new Date(h.criadoEm).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" })}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ───────── situação e avanço ───────── */
+
+function MudarSituacao({ projeto, para, onFechar }: { projeto: Projeto; para: Situacao; onFechar: () => void }) {
+  const router = useRouter();
+  const [motivo, setMotivo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const erros = useErrosDoFormulario();
+  const pedeMotivo = SITUACOES_COM_MOTIVO.includes(para);
+  const titulo = `${rotuloTransicao(projeto.situacao, para)}?`;
+
+  async function confirmar() {
+    if (pedeMotivo && !erros.validar(motivo.trim() ? {} : { motivo: MSG_MOTIVO_OBRIGATORIO })) return;
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/projetos/${projeto.id}/situacao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ situacao: para, motivo: motivo.trim() || null }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível mudar a situação."); return; }
+      toast(`Projeto ${LABEL_SITUACAO[para].toLowerCase()}.`);
+      onFechar(); router.refresh();
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo={titulo} tamanho="sm">
+      <ErrosDoFormulario valor={erros}>
+        <div ref={erros.ref} className="space-y-4" data-mudar-situacao={para}>
+          {erros.temErros && <ResumoDeErros />}
+          <p className="text-sm text-ink">{LABEL_SITUACAO[projeto.situacao]} → <strong>{LABEL_SITUACAO[para]}</strong></p>
+          <FormField label="Motivo" required={pedeMotivo} name="motivo">
+            <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={1000} placeholder={pedeMotivo ? "" : "Opcional"} data-motivo-situacao-campo />
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onFechar}>Voltar</Button>
+            <Button variant={para === "CANCELADO" ? "danger" : "primary"} onClick={confirmar} loading={salvando} data-confirmar-situacao>{rotuloTransicao(projeto.situacao, para)}</Button>
+          </div>
+        </div>
+      </ErrosDoFormulario>
+    </Modal>
+  );
+}
+
+function AjustarAvanco({ projeto, onFechar }: { projeto: Projeto; onFechar: () => void }) {
+  const router = useRouter();
+  const [valor, setValor] = useState(projeto.avancoManual === null ? "" : String(projeto.avancoManual).replace(".", ","));
+  const [motivo, setMotivo] = useState(projeto.avancoManualMotivo ?? "");
+  const [salvando, setSalvando] = useState(false);
+  const erros = useErrosDoFormulario();
+
+  async function salvar(voltarAoCalculado = false) {
+    const n = voltarAoCalculado || !valor.trim() ? null : numeroDigitado(valor);
+    const faltando: ErrosDeCampo = {};
+    if (!voltarAoCalculado && valor.trim() && (n === null || n < 0 || n > 100)) faltando.avancoManual = MSG_AVANCO;
+    if (n !== null && !motivo.trim()) faltando.motivo = MSG_MOTIVO_AVANCO;
+    if (!erros.validar(faltando)) return;
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/projetos/${projeto.id}/avanco`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avancoManual: n, motivo: motivo.trim() || null }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível ajustar o avanço."); return; }
+      toast(n === null ? "Avanço calculado pelas etapas." : "Avanço ajustado.");
+      onFechar(); router.refresh();
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Ajustar avanço da obra" tamanho="sm">
+      <ErrosDoFormulario valor={erros}>
+        <div ref={erros.ref} className="space-y-4" data-ajustar-avanco>
+          {erros.temErros && <ResumoDeErros />}
+          <FormField label="Avanço (%)" name="avancoManual" hint={`Calculado pelas etapas: ${textoPercentual(projeto.avancoCalculado)}. Vazio volta ao calculado.`}>
+            <Input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0 a 100" className="max-w-[140px]" data-campo-avanco />
+          </FormField>
+          <FormField label="Motivo" required={!!valor.trim()} name="motivo">
+            <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} data-campo-motivo-avanco />
+          </FormField>
+          <div className="flex flex-wrap justify-end gap-2">
+            {projeto.avancoManual !== null && <Button variant="ghost" onClick={() => salvar(true)} disabled={salvando} data-voltar-calculado>Voltar ao calculado</Button>}
+            <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+            <Button onClick={() => salvar()} loading={salvando} data-salvar-avanco>Salvar</Button>
+          </div>
+        </div>
+      </ErrosDoFormulario>
+    </Modal>
+  );
+}

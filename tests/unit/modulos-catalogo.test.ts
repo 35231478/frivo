@@ -110,7 +110,7 @@ describe("Dependência: Compras não vive sem Estoque", () => {
 
 describe("A migração é módulo a módulo", () => {
   it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
-    expect([...MODULOS_COM_GATE].sort()).toEqual(["compras", "equipamentos", "estoque", "qrcodes", "veiculos"]);
+    expect([...MODULOS_COM_GATE].sort()).toEqual(["compras", "equipamentos", "estoque", "projetos", "qrcodes", "veiculos"]);
   });
 
   it("Estoque entrou com a dependência já fechada: Compras cai junto e não liga sem ele", () => {

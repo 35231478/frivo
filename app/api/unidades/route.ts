@@ -6,7 +6,7 @@ import { unidadeSchema } from "@/lib/validations";
 
 export async function GET(req: NextRequest) {
   // PMOC: o editor do plano escolhe a unidade do cliente (quem cria ou edita PMOC precisa dela)
-  const guard = await exigirAlgumaPermissao([["clientes", "visualizar"], ["ordens", "visualizar"], ["equipamentos", "visualizar"], ["contratos", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"]]);
+  const guard = await exigirAlgumaPermissao([["clientes", "visualizar"], ["ordens", "visualizar"], ["equipamentos", "visualizar"], ["contratos", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"]]);
   if (guard.erro) return guard.resposta;
   const { session } = guard;
 

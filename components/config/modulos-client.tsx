@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Power, PowerOff, ShoppingCart, Truck, Package } from "lucide-react";
+import { Power, PowerOff, ShoppingCart, Truck, Package, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { cn, formatarData } from "@/lib/utils";
@@ -18,7 +18,7 @@ export interface ModuloLinha {
   alteradoPor: string | null;
 }
 
-const ICONES: Record<string, typeof Truck> = { Truck, ShoppingCart, Package };
+const ICONES: Record<string, typeof Truck> = { Truck, ShoppingCart, Package, Building2 };
 
 /**
  * Os módulos que a empresa liga e desliga. Esta é a versão MÍNIMA do piloto: mostra só os

@@ -9,9 +9,9 @@ import {
 } from "@/lib/numeracao";
 
 describe("tipos e formato", () => {
-  it("os 10 documentos que geram número, cada um com prefixo e tabela/coluna de onde ler o maior usado (NFS-e fora)", () => {
-    expect(TIPOS_NUMERACAO).toEqual(["orcamento", "os", "chamado", "contrato", "medicao", "pedido_compra", "conta_receber", "conta_pagar", "relatorio_os", "qrcode"]);
-    expect(Object.values(NUMERACOES).map((d) => d.prefixo)).toEqual(["ORC", "OS", "CHM", "CT", "MED", "PCI", "CR", "CP", "REL", "QR"]);
+  it("os 11 documentos que geram número (Projetos O-1: a obra, OBR), cada um com prefixo e tabela/coluna de onde ler o maior usado (NFS-e fora)", () => {
+    expect(TIPOS_NUMERACAO).toEqual(["orcamento", "os", "chamado", "contrato", "medicao", "pedido_compra", "conta_receber", "conta_pagar", "relatorio_os", "qrcode", "projeto"]);
+    expect(Object.values(NUMERACOES).map((d) => d.prefixo)).toEqual(["ORC", "OS", "CHM", "CT", "MED", "PCI", "CR", "CP", "REL", "QR", "OBR"]);
     expect(NUMERACOES.chamado).toMatchObject({ tabela: "ordens_servico", coluna: "chamado_numero" });
     expect(NUMERACOES.orcamento).toMatchObject({ tabela: "orcamentos", coluna: "codigo" });
     expect(Object.keys(NUMERACOES).some((t) => /nfs|nota/.test(t))).toBe(false);

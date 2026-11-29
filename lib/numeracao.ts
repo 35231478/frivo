@@ -11,7 +11,7 @@ import { z } from "zod";
  * serviço (lib/cadastros/codigos), que não são documentos.
  */
 export const TIPOS_NUMERACAO = [
-  "orcamento", "os", "chamado", "contrato", "medicao", "pedido_compra", "conta_receber", "conta_pagar", "relatorio_os", "qrcode",
+  "orcamento", "os", "chamado", "contrato", "medicao", "pedido_compra", "conta_receber", "conta_pagar", "relatorio_os", "qrcode", "projeto",
 ] as const;
 export type TipoNumeracao = (typeof TIPOS_NUMERACAO)[number];
 
@@ -35,6 +35,7 @@ export const NUMERACOES: Record<TipoNumeracao, DefNumeracao> = {
   conta_pagar: { rotulo: "Conta a pagar", prefixo: "CP", tabela: "contas_pagar", coluna: "numero", dica: "Contas manuais e as lançadas a partir de NF de compra." },
   relatorio_os: { rotulo: "Relatório da OS", prefixo: "REL", tabela: "relatorios_os", coluna: "numero", dica: "Relatórios de atividade da OS." },
   qrcode: { rotulo: "QR Code", prefixo: "QR", tabela: "qrcodes", coluna: "codigo", dica: "Etiquetas QR dos equipamentos (avulsas e em lote)." },
+  projeto: { rotulo: "Projeto / obra", prefixo: "OBR", tabela: "projetos", coluna: "numero", dica: "Projetos e obras (OBR-NÚMERO)." },
 };
 
 /** Maior sequencial aceito (cabe num INTEGER com folga) */

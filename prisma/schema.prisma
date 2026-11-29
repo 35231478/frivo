@@ -576,6 +576,9 @@ model Empresa {
 
   pmocs            Pmoc[]
   pmocConfiguracao PmocConfiguracao?
+  /// Projetos / obras (O-1)
+  projetos         Projeto[]
+  projetoModelos   ProjetoModelo[]
 
   desempenhoConfig           DesempenhoConfig?
   desempenhoTiposRetorno     DesempenhoTipoRetorno[]
@@ -1023,6 +1026,8 @@ model Usuario {
   pmocsCriados         Pmoc[]                @relation("PmocCriador")
   pmocHistorico        PmocHistorico[]       @relation("PmocHistoricoUsuario")
   pmocAvisosVistos     PmocAviso[]           @relation("PmocAvisoVistoPor")
+  projetosResponsavel  Projeto[]             @relation("ProjetoResponsavel")
+  projetosCriados      Projeto[]             @relation("ProjetoCriador")
   aceitesColhidos      OsAceite[]            @relation("OsAceiteColhidoPor")
   checklistsEditados   ChecklistPreenchido[] @relation("ChecklistEditadoPor")
   checklistsInativados ChecklistPreenchido[] @relation("ChecklistInativadoPor")
@@ -1238,6 +1243,7 @@ model Tecnico {
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
   pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
   pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
+  projetoEtapas     ProjetoEtapa[]          @relation("ProjetoEtapaTecnico")
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
 
@@ -1352,6 +1358,7 @@ model Cliente {
   pedidosCliente PedidoCliente[]
 
   pmocs Pmoc[]
+  projetos Projeto[]
 
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
@@ -1485,6 +1492,7 @@ model Unidade {
   orcamentos    Orcamento[]
 
   pmocs Pmoc[]
+  projetos Projeto[]
   /// PMOC PR C (C3): os laudos da qualidade do ar deste local
   laudosQualidadeAr LaudoQualidadeAr[]
 
@@ -2090,6 +2098,8 @@ model TipoOs {
   colaboradoresCompetentes Tecnico[]            @relation("ColaboradorCompetencias")
 
   pmocCronogramas PmocCronograma[]
+  projetoEtapas       ProjetoEtapa[]       @relation("ProjetoEtapaTipoOs")
+  projetoModeloEtapas ProjetoModeloEtapa[] @relation("ProjetoModeloEtapaTipoOs")
 
   desempenhoRetorno DesempenhoTipoRetorno[]
 
@@ -3539,6 +3549,8 @@ model Orcamento {
   pedidoCliente      PedidoCliente?        @relation(fields: [pedidoClienteId], references: [id], onDelete: SetNull)
   /// Ocorrências do PMOC que deram origem a este orçamento (ligação futura)
   pmocOcorrencias    PmocOcorrencia[]
+  /// A obra que nasceu deste orçamento (espaço para a fase de custos)
+  projetos           Projeto[]
 
   @@unique([codigo, empresaId])
   @@index([empresaId, status])
@@ -4842,6 +4854,7 @@ model Equipe {
   atividadesOs AtividadeOs[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
+  projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")
 
   @@map("equipes")
 }
@@ -6967,4 +6980,203 @@ model AtividadePausa {
   @@index([atividadeId, inicio])
   @@index([empresaId, fim])
   @@map("atividade_pausas")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// PROJETOS / OBRAS (O-1): a obra é um guarda-chuva que REUSA o que existe (OS, calendário, app, arquivos).
+// Situação, forma de recebimento, tipo de documento e frequência são TEXTO (sem enum): a validação mora em
+// lib/projetos/regras.ts. As fases seguintes (planilha de custos, materiais, medições, recebimento, diário,
+// aditivos) penduram tabelas novas em `projetos.id`; nenhuma coluna destas muda de sentido.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/// O projeto (a obra): cliente + local + título + responsável + período + valor fechado + situação.
+model Projeto {
+  id                 String    @id @default(cuid())
+  empresaId          String    @map("empresa_id")
+  /// OBR-N, pela numeração de documentos da empresa (lib/numeracao)
+  numero             String
+  titulo             String
+  descricao          String?   @db.Text
+  clienteId          String    @map("cliente_id")
+  /// O local da obra (unidade do cliente). Vazio = ainda não definido
+  unidadeId          String?   @map("unidade_id")
+  /// Quem responde pela obra (usuário do escritório)
+  responsavelId      String?   @map("responsavel_id")
+  /// Período previsto (dias civis)
+  dataInicio         DateTime? @map("data_inicio") @db.Date
+  dataFim            DateTime? @map("data_fim") @db.Date
+  /// Quando de fato começou e quando foi entregue (dias civis)
+  dataInicioReal     DateTime? @map("data_inicio_real") @db.Date
+  dataEntrega        DateTime? @map("data_entrega") @db.Date
+  /// Valor fechado com o cliente. O-1 só guarda; o lucro e a margem (O-2) saem da planilha de custos
+  valorFechado       Decimal?  @map("valor_fechado") @db.Decimal(14, 2)
+  /// Como a obra é recebida: "MEDICAO" | "PARCELAS" | "ENTRADA_ENTREGA" | "A_VISTA" | "OUTRA". O-1 só guarda (O-4 usa)
+  formaRecebimento   String?   @map("forma_recebimento")
+  recebimentoObs     String?   @map("recebimento_obs") @db.Text
+  /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
+  situacao           String    @default("EM_ORCAMENTO")
+  /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
+  situacaoMotivo     String?   @map("situacao_motivo") @db.Text
+  situacaoEm         DateTime? @map("situacao_em")
+  /// As OS geradas pelas etapas podem cair no sábado / no domingo (por obra)
+  incluiSabado       Boolean   @default(false) @map("inclui_sabado")
+  incluiDomingo      Boolean   @default(false) @map("inclui_domingo")
+  /// Ajuste manual do avanço físico da obra (0 a 100). Vazio = o calculado pelas etapas
+  avancoManual       Decimal?  @map("avanco_manual") @db.Decimal(5, 2)
+  avancoManualMotivo String?   @map("avanco_manual_motivo") @db.Text
+  /// O orçamento aprovado que originou a obra (espaço para a fase de custos; vazio na O-1)
+  orcamentoId        String?   @map("orcamento_id")
+  ativo              Boolean   @default(true)
+  criadoPorId        String?   @map("criado_por_id")
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  cliente     Cliente            @relation(fields: [clienteId], references: [id])
+  unidade     Unidade?           @relation(fields: [unidadeId], references: [id], onDelete: SetNull)
+  responsavel Usuario?           @relation("ProjetoResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+  criadoPor   Usuario?           @relation("ProjetoCriador", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  orcamento   Orcamento?         @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+  etapas      ProjetoEtapa[]
+  documentos  ProjetoDocumento[]
+  historico   ProjetoHistorico[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, ativo, situacao])
+  @@index([empresaId, dataFim])
+  @@index([clienteId])
+  @@index([unidadeId])
+  @@index([responsavelId])
+  @@index([orcamentoId])
+  @@map("projetos")
+}
+
+/// Uma etapa da obra: peso no avanço, datas previstas, quem executa (técnico OU equipe), tipo de OS e,
+/// quando faz sentido, a quantidade prevista ("50 aparelhos"). A frequência diz como as OS da etapa são geradas.
+model ProjetoEtapa {
+  id                 String    @id @default(cuid())
+  empresaId          String    @map("empresa_id")
+  projetoId          String    @map("projeto_id")
+  /// Posição na obra (1, 2, 3…)
+  ordem              Int
+  nome               String
+  descricao          String?   @db.Text
+  /// Peso no avanço da obra (%). A soma não precisa dar 100: o avanço é a média ponderada
+  peso               Decimal   @default(0) @db.Decimal(5, 2)
+  dataInicio         DateTime? @map("data_inicio") @db.Date
+  dataFim            DateTime? @map("data_fim") @db.Date
+  tecnicoId          String?   @map("tecnico_id")
+  equipeId           String?   @map("equipe_id")
+  tipoOsId           String?   @map("tipo_os_id")
+  quantidadePrevista Decimal?  @map("quantidade_prevista") @db.Decimal(12, 2)
+  /// A unidade da quantidade ("aparelhos", "m", "pontos")
+  unidadeQuantidade  String?   @map("unidade_quantidade")
+  /// Como as OS da etapa nascem: "DIARIA" | "SEMANAL" | "UNICA"
+  frequenciaOs       String    @default("UNICA") @map("frequencia_os")
+  /// Ajuste manual do avanço da etapa (0 a 100). Vazio = o calculado (OS concluídas e quantidade executada)
+  avancoManual       Decimal?  @map("avanco_manual") @db.Decimal(5, 2)
+  avancoManualMotivo String?   @map("avanco_manual_motivo") @db.Text
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  projeto Projeto  @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  tecnico Tecnico? @relation("ProjetoEtapaTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
+  equipe  Equipe?  @relation("ProjetoEtapaEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
+  tipoOs  TipoOs?  @relation("ProjetoEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
+
+  @@index([projetoId, ordem])
+  @@index([tecnicoId])
+  @@index([equipeId])
+  @@index([tipoOsId])
+  @@map("projeto_etapas")
+}
+
+/// Documento da obra (contrato, projeto, ART, aditivo, outro): o arquivo fora do banco (lib/arquivos).
+/// Substituir cria um documento novo e o anterior sai da lista (`ativo` false, `substituidoPorId`), com a trilha.
+model ProjetoDocumento {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  projetoId        String   @map("projeto_id")
+  /// "CONTRATO" | "PROJETO" | "ART" | "ADITIVO" | "OUTRO" (O-5 acrescenta "TERMO_ENTREGA")
+  tipo             String
+  descricao        String?
+  arquivoNome      String   @map("arquivo_nome")
+  arquivoTipo      String   @map("arquivo_tipo")
+  arquivoTamanho   Int      @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo         String   @default("") @db.Text
+  chaveArquivo     String?  @map("chave_arquivo")
+  sha256           String?
+  arquivoPendente  Boolean  @default(false) @map("arquivo_pendente")
+  enviadoPorId     String?  @map("enviado_por_id")
+  /// O nome de quem enviou fica gravado (apagar o usuário não apaga quem enviou)
+  enviadoPorNome   String   @map("enviado_por_nome")
+  /// O documento que tomou o lugar deste (substituição); vazio = é o atual
+  substituidoPorId String?  @map("substituido_por_id")
+  ativo            Boolean  @default(true)
+  criadoEm         DateTime @default(now()) @map("criado_em")
+  atualizadoEm     DateTime @updatedAt @map("atualizado_em")
+
+  projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+
+  @@index([projetoId, ativo])
+  @@index([empresaId])
+  @@map("projeto_documentos")
+}
+
+/// A trilha da obra: quem fez o quê e quando. O nome de quem fez fica gravado.
+model ProjetoHistorico {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  projetoId   String   @map("projeto_id")
+  usuarioId   String?  @map("usuario_id")
+  usuarioNome String   @map("usuario_nome")
+  acao        String
+  detalhes    String?  @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+
+  @@index([projetoId, criadoEm])
+  @@map("projeto_historico")
+}
+
+/// Modelo de etapas da empresa: aplicado a uma obra, cria as etapas com as datas a partir do início dela.
+model ProjetoModelo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  descricao    String?  @db.Text
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  etapas  ProjetoModeloEtapa[]
+
+  @@unique([empresaId, nome])
+  @@map("projeto_modelos")
+}
+
+model ProjetoModeloEtapa {
+  id                 String   @id @default(cuid())
+  modeloId           String   @map("modelo_id")
+  ordem              Int
+  nome               String
+  descricao          String?  @db.Text
+  peso               Decimal  @default(0) @db.Decimal(5, 2)
+  /// Começa N dias depois do início da obra (0 = no primeiro dia). Vazio = sem data
+  inicioDia          Int?     @map("inicio_dia")
+  /// Dura N dias (corridos). Vazio = sem data de fim
+  duracaoDias        Int?     @map("duracao_dias")
+  tipoOsId           String?  @map("tipo_os_id")
+  quantidadePrevista Decimal? @map("quantidade_prevista") @db.Decimal(12, 2)
+  unidadeQuantidade  String?  @map("unidade_quantidade")
+  frequenciaOs       String   @default("UNICA") @map("frequencia_os")
+
+  modelo ProjetoModelo @relation(fields: [modeloId], references: [id], onDelete: Cascade)
+  tipoOs TipoOs?       @relation("ProjetoModeloEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
+
+  @@index([modeloId, ordem])
+  @@index([tipoOsId])
+  @@map("projeto_modelo_etapas")
 }

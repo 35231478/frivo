@@ -41,3 +41,15 @@ export const ORDEM_PMOC: MapaOrdem = {
 };
 /** Inativados no fim; depois o que vence primeiro. */
 export const ORDEM_PADRAO_PMOC = [{ ativo: "desc" }, { dataExpiracao: "asc" }];
+
+/** Projetos / obras (O-1) */
+export const ORDEM_PROJETOS: MapaOrdem = {
+  numero: (d) => ({ criadoEm: d }),
+  titulo: (d) => ({ titulo: d }),
+  cliente: (d) => ({ cliente: { nome: d } }),
+  responsavel: (d) => ({ responsavel: { nome: d } }),
+  situacao: (d) => ({ situacao: d }),
+  prazo: (d) => ({ dataFim: { sort: d, nulls: "last" } }),
+};
+/** Inativados no fim; depois o que termina primeiro; sem prazo por último */
+export const ORDEM_PADRAO_PROJETOS = [{ ativo: "desc" }, { dataFim: { sort: "asc", nulls: "last" } }, { criadoEm: "desc" }];

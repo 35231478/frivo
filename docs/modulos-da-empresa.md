@@ -41,7 +41,8 @@ continua sendo letra morta e não foi tocada.
 - `gateAtivo` → **a migração é módulo a módulo**. Só o módulo marcado assim tem o gate valendo nas
   três camadas. Os outros 24 estão catalogados e seguem exatamente como sempre foram.
 
-Hoje `gateAtivo` existe em **Frota**, **Compras**, **Estoque**, **Equipamentos** e **QR Codes**.
+Hoje `gateAtivo` existe em **Frota**, **Compras**, **Estoque**, **Equipamentos**, **QR Codes** e **Projetos / obras**
+(este nasce já com o gate: `docs/projetos-o1.md`).
 
 ## Como o gate age, camada por camada
 

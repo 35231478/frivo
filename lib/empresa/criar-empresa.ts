@@ -1,7 +1,7 @@
 /**
  * "Nova empresa" (área do super admin): cria, numa transação só, tudo o que uma empresa precisa
  * para começar — a empresa, a configuração padrão, os 5 perfis de acesso, os 6 tipos de OS de
- * climatização e o PRIMEIRO ADMINISTRADOR (senha inicial definida pelo super admin, marcada para
+ * climatização, o modelo de etapas de obra de exemplo e o PRIMEIRO ADMINISTRADOR (senha inicial definida pelo super admin, marcada para
  * troca: no 1º login o sistema só abre a tela de troca). Ou tudo, ou nada.
  *
  * Também serve para COMPLETAR o que falta numa empresa (`completarPadroesDaEmpresa`): perfis e tipos
@@ -18,6 +18,7 @@ import { perfisPadrao, TIPOS_OS_PADRAO, faltando } from "@/lib/empresa/padroes";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { criarModeloPadrao } from "@/lib/projetos/servidor";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -92,6 +93,9 @@ export async function criarEmpresa(d: NovaEmpresa): Promise<ResultadoNovaEmpresa
       });
       await tx.configuracao.create({ data: { empresaId: empresa.id } });
       const { perfis, tiposOs } = await completarPadroesDaEmpresa(tx, empresa.id);
+      // Projetos (O-1): o modelo de etapas de exemplo (fornecer e instalar climatização). Só na empresa NOVA: as que já
+      // existem não ganham nada, e "completar padrões" não o cria.
+      await criarModeloPadrao(tx, empresa.id);
       const perfilAdmin = await tx.perfilAcesso.findFirst({ where: { empresaId: empresa.id, tipo: "ADMINISTRADOR" }, select: { id: true } });
       await tx.usuario.create({
         // trocarSenha: a senha inicial é do super admin; no 1º login o sistema só abre a tela de troca
