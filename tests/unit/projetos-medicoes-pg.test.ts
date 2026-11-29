@@ -31,13 +31,30 @@ const sp = (s: string) => s.replace(/ /g, " ");
 const ROTAS = {
   projetos: "projetos", plano: "projetos/[id]/plano-recebimento", medicoes: "projetos/[id]/medicoes", medicao: "projetos/[id]/medicoes/[medicaoId]",
   cancelar: "projetos/[id]/medicoes/[medicaoId]/cancelar", proposta: "projetos/[id]/medicoes/[medicaoId]/proposta", config: "projetos/[id]/medicoes/config",
+  enviar: "projetos/[id]/medicoes/[medicaoId]/enviar", aprovar: "projetos/[id]/medicoes/[medicaoId]/aprovar", recusar: "projetos/[id]/medicoes/[medicaoId]/recusar",
+  boletim: "projetos/[id]/medicoes/[medicaoId]/boletim",
+  linkAprovar: "publico/obras/medicoes/[token]/aprovar", linkRecusar: "publico/obras/medicoes/[token]/recusar",
 } as const;
-async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; medicaoId?: string; corpo?: unknown } = {}) {
+type Op = { id?: string; medicaoId?: string; token?: string; corpo?: unknown; form?: FormData; headers?: Record<string, string> };
+async function chamar(rota: keyof typeof ROTAS, metodo: string, op: Op = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
-  const req = new NextRequest("http://localhost/api/x", { method: metodo, headers: { "Content-Type": "application/json" }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) });
-  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", medicaoId: op.medicaoId ?? "" }) });
-  return { status: res.status, json: await res.json().catch(() => null) };
+  return responder(mod[metodo], metodo, op);
 }
+async function responder(fn: (req: NextRequest, ctx: unknown) => Promise<Response>, metodo: string, op: Op) {
+  const init: RequestInit = op.form
+    ? { method: metodo, body: op.form, headers: op.headers }
+    : { method: metodo, headers: { "Content-Type": "application/json", ...op.headers }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) };
+  const res: Response = await fn(new NextRequest("http://localhost/api/x", init as never), { params: Promise.resolve({ id: op.id ?? "", medicaoId: op.medicaoId ?? "", token: op.token ?? "" }) });
+  const tipo = res.headers.get("content-type") ?? "";
+  return { status: res.status, json: tipo.includes("json") ? await res.json().catch(() => null) : null, res };
+}
+const PDF = () => new Uint8Array(Buffer.from("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n"));
+const formAprovacao = (campos: Record<string, string>, comArquivo = true) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(campos)) f.append(k, v);
+  if (comArquivo) f.append("arquivo", new File([PDF() as unknown as BlobPart], "aprovacao-cliente.pdf", { type: "application/pdf" }));
+  return f;
+};
 
 describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreSQL real)", () => {
   let prisma: any;
@@ -60,13 +77,16 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
   const os = async (numero: string, etapaId: string, concluida: string | null, qtd: number | null) => {
     const o = await prisma.ordemServico.create({ data: { empresaId: "e1", numero, clienteId: "c1", criadoPorId: "uA", descricao: `OS ${numero} (fictícia)`, status: concluida ? "CONCLUIDA" : "AGENDADA", dataConclusao: concluida ? new Date(`${concluida}T15:00:00Z`) : null } });
     await prisma.projetoOs.create({ data: { empresaId: "e1", projetoId: obra, etapaId, ordemServicoId: o.id, origem: "MANUAL", quantidadeExecutada: qtd } });
+    return o.id as string;
   };
+  let os1: string;
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
     process.env.DATABASE_URL = url;
     process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    delete process.env.BLOB_READ_WRITE_TOKEN; // sem armazenamento: o arquivo fica no banco (o caminho do CI)
     (globalThis as any).prisma = undefined;
     ({ prisma } = await import("@/lib/prisma"));
     await Promise.all(Object.values(ROTAS).map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
@@ -97,7 +117,7 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     A = (await item(cap1.id, 1, "Duto galvanizado", "m", 120, 250, E1)).id;
     B = (await item(cap1.id, 2, "Grelha de insuflamento", "un", 3, 33.3333, null)).id;
     C = (await item(cap2.id, 1, "Split 36.000 BTU/h", "un", 10, 6990, E2)).id;
-    await os("OS-1", E1, "2027-01-20", 48);
+    os1 = await os("OS-1", E1, "2027-01-20", 48);
     await os("OS-2", E1, "2027-02-10", 72);
     await os("OS-3", E2, "2027-01-25", null);
     await os("OS-4", E2, null, null);
@@ -242,5 +262,157 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     expect((await chamar("plano", "PUT", { id: obra, corpo: { plano: "MEDICAO", faturamento: "SERVICO", linhas: [] } })).status).toBe(200);
     await prisma.projetoItem.deleteMany({ where: { projetoId: obra } });
     expect((await chamar("medicoes", "GET", { id: obra })).json.bloqueioNova).toBe("Cadastre a planilha do contrato ou o valor das etapas para medir.");
+  });
+  /* ───────── envio, aprovação, recusa e boletim ───────── */
+
+  const token = async (id: string) => (await prisma.projetoMedicao.findUnique({ where: { id }, select: { tokenPublico: true } })).tokenPublico as string;
+  const acoes = async (id: string) => (await prisma.projetoMedicaoEvento.findMany({ where: { medicaoId: id }, orderBy: { criadoEm: "asc" }, select: { acao: true, usuarioNome: true, detalhes: true } }));
+  const ASSINATURA = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+
+  it("enviar: o rascunho vira Enviada ao cliente; WhatsApp, e-mail e link, cada um na trilha; nada medido não vai", async () => {
+    await prisma.cliente.update({ where: { id: "c1" }, data: { celular: "11987654321", email: "obras@aurora.exemplo" } });
+    const id = await nova("2027-01-01", "2027-01-31");
+    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "FAX" } })).json.erro).toBe("Canal de envio inválido.");
+    const r = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } });
+    expect(r.status).toBe(200);
+    expect(r.json.publicUrl).toBe(`http://localhost/obra/medicao/${await token(id)}`);
+    let m = await ler(id);
+    expect(m).toMatchObject({ situacao: "ENVIADA", podeEditar: false, podeExcluir: false, podeCancelar: true });
+    expect(m.enviadaEm).not.toBeNull();
+    // o reenvio por WhatsApp: a mensagem com o link e o valor a faturar (R$ 31.221,75)
+    const w = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "WHATSAPP" } });
+    expect(w.json.para).toBe("11987654321");
+    expect(w.json.whatsappUrl.startsWith("https://wa.me/5511987654321?text=")).toBe(true);
+    const texto = sp(decodeURIComponent(new URL(w.json.whatsappUrl).searchParams.get("text")!));
+    expect(texto).toContain("medição 1 da obra");
+    expect(texto).toContain("(período 01/01/2027 a 31/01/2027), no valor de R$ 31.221,75");
+    expect(texto).toContain(r.json.publicUrl);
+    // sem e-mail da empresa configurado: abre o programa de e-mail de quem envia
+    const e = await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "EMAIL" } });
+    expect(e.json).toMatchObject({ emailEnviado: false, erroEmail: null });
+    expect(e.json.mailtoUrl.startsWith("mailto:obras%40aurora.exemplo?subject=")).toBe(true);
+    expect((await acoes(id)).map((x: any) => x.acao)).toEqual(["Criou", "Copiou o link", "Enviou por WhatsApp", "Enviou por e-mail"]);
+    m = await ler(id);
+    expect(m.situacao).toBe("ENVIADA");
+    expect(sp((await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "MEDICAO" }, orderBy: { criadoEm: "desc" } })).detalhes)).toBe("Medição 1 enviada ao cliente: R$ 31.221,75.");
+    // Projetos › Visualizar não envia
+    so({ projetos: ["visualizar"] });
+    expect((await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } })).status).toBe(403);
+    como();
+    // nada medido não vai ao cliente
+    await chamar("cancelar", "POST", { id: obra, medicaoId: id, corpo: { motivo: "Refazer" } });
+    const zero = await nova("2027-01-01", "2027-01-31");
+    expect((await salvar(zero, await ler(zero), { "Duto galvanizado": 0, "Split 36.000 BTU/h": 0 })).status).toBe(200);
+    expect((await chamar("enviar", "POST", { id: obra, medicaoId: zero, corpo: { canal: "LINK" } })).json.erro).toBe("A medição não tem nada medido.");
+    expect((await ler(zero)).situacao).toBe("RASCUNHO");
+  });
+
+  it("o cliente aprova pelo link (a assinatura quando a obra pede; dois cliques aprovam uma vez) ou recusa: volta a rascunho com o motivo", async () => {
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    const t1 = await token(m1);
+    // ainda em rascunho: o link não aprova
+    expect((await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)" } })).status).toBe(409);
+    await chamar("enviar", "POST", { id: obra, medicaoId: m1, corpo: { canal: "LINK" } });
+    expect((await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Ma" } })).json.campos).toEqual({ nome: "Informe o nome de quem aprova." });
+    // a obra pede assinatura
+    await prisma.projeto.update({ where: { id: obra }, data: { medicaoAssinatura: true } });
+    const sem = await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)" } });
+    expect(sem.json).toMatchObject({ erro: "Assine no quadro.", campos: { assinaturaUrl: "Assine no quadro." } });
+    const ok = await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)", documento: "Síndica", assinaturaUrl: ASSINATURA }, headers: { "x-forwarded-for": "203.0.113.9" } });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    const salvo = await prisma.projetoMedicao.findUnique({ where: { id: m1 } });
+    expect(salvo).toMatchObject({ situacao: "APROVADA", aprovacaoOrigem: "LINK", aprovadoPorNome: "Marta Lins (fictícia)", aprovadoPorDocumento: "Síndica", assinaturaUrl: ASSINATURA, aprovacaoDocumentoId: null });
+    expect((await acoes(m1)).at(-1)).toEqual({ acao: "Aprovou pelo link", usuarioNome: "Marta Lins (fictícia)", detalhes: "Documento Síndica. Com assinatura. IP 203.0.113.9." });
+    expect((await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)", assinaturaUrl: ASSINATURA } })).json.erro).toBe("Esta medição não está disponível para aprovação.");
+    await prisma.projeto.update({ where: { id: obra }, data: { medicaoAssinatura: false } });
+
+    // Medição 2: o cliente recusa pelo link
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    const t2 = await token(m2);
+    await chamar("enviar", "POST", { id: obra, medicaoId: m2, corpo: { canal: "LINK" } });
+    expect((await chamar("linkRecusar", "POST", { token: t2, corpo: { motivo: "" } })).json.campos).toEqual({ motivo: "Informe o motivo da recusa." });
+    expect((await chamar("linkRecusar", "POST", { token: t2, corpo: { nome: "Marta Lins (fictícia)", motivo: "O duto do 3º andar não foi concluído" } })).status).toBe(200);
+    const m = await ler(m2);
+    expect(m).toMatchObject({ situacao: "RASCUNHO", podeEditar: true, recusaMotivo: "O duto do 3º andar não foi concluído" });
+    expect(m.recusadaEm).not.toBeNull();
+    expect(m.eventos[0]).toMatchObject({ acao: "Recusou pelo link", usuarioNome: "Marta Lins (fictícia)" });
+    expect(sp((await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "MEDICAO" }, orderBy: { criadoEm: "desc" } })).detalhes)).toBe("Medição 2 recusada pelo cliente no link: volta a rascunho. Motivo: O duto do 3º andar não foi concluído");
+    // recusada já não responde; reenviada, dois cliques ao mesmo tempo aprovam uma vez só
+    expect((await chamar("linkRecusar", "POST", { token: t2, corpo: { motivo: "De novo" } })).status).toBe(409);
+    await chamar("enviar", "POST", { id: obra, medicaoId: m2, corpo: { canal: "LINK" } });
+    const dois = await Promise.all([1, 2].map(() => chamar("linkAprovar", "POST", { token: t2, corpo: { nome: "Marta Lins (fictícia)" } })));
+    expect(dois.map((x) => x.status).sort()).toEqual([200, 409]);
+    expect((await acoes(m2)).filter((x: any) => x.acao === "Aprovou pelo link")).toHaveLength(1);
+    // token que não existe ou malformado
+    expect((await chamar("linkAprovar", "POST", { token: "x".repeat(32), corpo: { nome: "Marta Lins (fictícia)" } })).status).toBe(404);
+    expect((await chamar("linkAprovar", "POST", { token: "../a", corpo: { nome: "Marta Lins (fictícia)" } })).status).toBe(404);
+  });
+
+  it("o escritório marca como aprovada com o documento do cliente (vira documento da obra) ou registra a recusa", async () => {
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    const sem = await chamar("aprovar", "POST", { id: obra, medicaoId: m1, form: formAprovacao({ nome: "" }, false) });
+    expect(sem.json.campos).toEqual({ nome: "Informe o nome de quem aprova.", arquivo: expect.any(String) });
+    // aprovada direto do rascunho (o cliente aprovou por fora): o PDF dele vira documento da obra
+    const ok = await chamar("aprovar", "POST", { id: obra, medicaoId: m1, form: formAprovacao({ nome: "Marta Lins (fictícia)" }) });
+    expect(ok.status, JSON.stringify(ok.json)).toBe(200);
+    const doc = await prisma.projetoDocumento.findUnique({ where: { id: ok.json.documentoId } });
+    expect(doc).toMatchObject({ projetoId: obra, tipo: "OUTRO", descricao: "Aprovação da medição 1", arquivoNome: "aprovacao-cliente.pdf", ativo: true });
+    expect(await prisma.projetoMedicao.findUnique({ where: { id: m1 } })).toMatchObject({ situacao: "APROVADA", aprovacaoOrigem: "ESCRITORIO", aprovadoPorNome: "Marta Lins (fictícia)", aprovacaoDocumentoId: doc.id });
+    expect((await acoes(m1)).at(-1)).toMatchObject({ acao: "Marcou como aprovada", usuarioNome: "Gabriela (fictícia)", detalhes: "Aprovada por Marta Lins (fictícia), com o documento aprovacao-cliente.pdf." });
+    expect((await chamar("aprovar", "POST", { id: obra, medicaoId: m1, form: formAprovacao({ nome: "Marta Lins (fictícia)" }) })).json.erro).toBe("Esta medição não pode ser aprovada.");
+    expect((await chamar("recusar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Teste" } })).json.erro).toBe("Só a medição enviada ao cliente pode ser recusada.");
+    // a recusa que o cliente mandou por fora
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    await chamar("enviar", "POST", { id: obra, medicaoId: m2, corpo: { canal: "LINK" } });
+    expect((await chamar("recusar", "POST", { id: obra, medicaoId: m2, corpo: { motivo: "" } })).json.campos).toEqual({ motivo: "Informe o motivo da recusa." });
+    expect((await chamar("recusar", "POST", { id: obra, medicaoId: m2, corpo: { motivo: "Cliente pediu o período até dia 25" } })).status).toBe(200);
+    expect(await ler(m2)).toMatchObject({ situacao: "RASCUNHO", recusaMotivo: "Cliente pediu o período até dia 25", podeEditar: true });
+    expect((await acoes(m2)).at(-1)).toMatchObject({ acao: "Registrou a recusa do cliente", detalhes: "Motivo: Cliente pediu o período até dia 25" });
+    // Projetos › Visualizar não aprova; outra empresa não acha
+    so({ projetos: ["visualizar", "editar"] });
+    expect((await chamar("aprovar", "POST", { id: obra, medicaoId: m2, form: formAprovacao({ nome: "Marta Lins (fictícia)" }) })).status).toBe(403);
+    como(permissoesTotais(), "e2");
+    expect((await chamar("recusar", "POST", { id: obra, medicaoId: m2, corpo: { motivo: "Outra empresa" } })).status).toBe(404);
+    como();
+    // a aprovada pode ser cancelada (com motivo)
+    expect((await chamar("cancelar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Aprovação errada" } })).status).toBe(200);
+  });
+
+  it("o boletim: a medição por capítulo, o total, os valores, as OS do período com o relatório de cada uma, o avanço; PDF interno e pelo link", async () => {
+    await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: os1, numero: "REL-1", escopo: "GERAL", mesReferencia: 1, anoReferencia: 2027, tokenPublico: "relatorio-os1-ficticio" } });
+    const id = await nova("2027-01-01", "2027-01-31");
+    const { carregarBoletim } = await import("@/lib/projetos/medicao-aprovacao-server");
+    const b = (await carregarBoletim({ empresaId: "e1", projetoId: obra, medicaoId: id }, "https://app.exemplo"))!;
+    expect(b.capitulos.map((c) => [c.nome, c.total])).toEqual([
+      // Dutos: contratado 30.000 + 100 = 30.100; período 12.000 (48 m); saldo 18.100
+      ["1 Dutos", { contratado: 30100, anterior: 0, periodo: 12000, acumulado: 12000, saldo: 18100 }],
+      ["2 Equipamentos", { contratado: 69900, anterior: 0, periodo: 34950, acumulado: 34950, saldo: 34950 }],
+    ]);
+    expect(b.total).toEqual({ contratado: 100000, anterior: 0, periodo: 46950, acumulado: 46950, saldo: 53050 });
+    expect(b.capitulos[0].linhas[0]).toMatchObject({ descricao: "Duto galvanizado", unidade: "m", quantidadePeriodo: 48, quantidadeAcumulada: 48, saldoQuantidade: 72, percentualAcumulado: 40 });
+    expect(b.valores).toEqual({ valorBruto: 46950, descontoEntrada: 14085, retencaoPercentual: 5, retencaoValor: 1643.25, valorLiquido: 31221.75 });
+    // OS-1 tem relatório (abre a versão do cliente); OS-3 concluída sem relatório sai sem link; OS-2 (fevereiro) e OS-4 (aberta) não entram
+    expect(b.os).toEqual([
+      { numero: "OS-1", data: "2027-01-20", etapa: "Dutos", quantidade: 48, href: "https://app.exemplo/relatorio/os/relatorio-os1-ficticio" },
+      { numero: "OS-3", data: "2027-01-25", etapa: "Equipamentos", quantidade: null, href: null },
+    ]);
+    expect(b.etapas).toEqual([{ nome: "Dutos", avanco: 40 }, { nome: "Equipamentos", avanco: 50 }]);
+    expect(b).toMatchObject({ situacao: "RASCUNHO", medicao: { titulo: "Medição 1", periodo: "01/01/2027 a 31/01/2027" }, obra: { cliente: "Condomínio Aurora (fictício)" }, nomeArquivo: expect.stringMatching(/ - Medição 1\.pdf$/) });
+    // nunca custos
+    expect(JSON.stringify(b).toLowerCase()).not.toMatch(/custo|margem/);
+    // o PDF: interno (Projetos › Visualizar) e pelo link público
+    so({ projetos: ["visualizar"] });
+    const pdf = await chamar("boletim", "GET", { id: obra, medicaoId: id });
+    expect(pdf.status).toBe(200);
+    expect(pdf.res.headers.get("content-type")).toBe("application/pdf");
+    expect(Buffer.from(await pdf.res.arrayBuffer()).toString("latin1").startsWith("%PDF")).toBe(true);
+    como(permissoesTotais(), "e2");
+    expect((await chamar("boletim", "GET", { id: obra, medicaoId: id })).status).toBe(404);
+    const publico = await import("@/app/(publico)/obra/medicao/[token]/pdf/route");
+    const p = await responder(publico.GET as never, "GET", { token: await token(id) });
+    expect(p.status).toBe(200);
+    expect(p.res.headers.get("content-disposition")).toContain("inline;");
+    expect((await responder(publico.GET as never, "GET", { token: "y".repeat(32) })).status).toBe(404);
+    como();
   });
 });
