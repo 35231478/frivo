@@ -90,4 +90,4 @@ Os prints usam dados fictícios do banco local: o mesmo plano recuado do B-2, co
 - **O que mostram:**
   - o "Enviar ao cliente" em 1366, 390 e 360 px;
   - o "O que enviar" com um mês escolhido;
-  - as páginas do relatório de setembro (tudo feito, com observação) e de novembro (atrasadas, com ocorrência e pendências de antes).
+  - as páginas do relatório de setembro (um equipamento atendido, com quem, quando e a observação; o outro atrasado) e de novembro (os dois atrasados, a observação do técnico, a ocorrência do mês e as pendências de setembro e outubro).
