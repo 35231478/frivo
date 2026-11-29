@@ -171,7 +171,7 @@ export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new D
 export const nomeAscii = (nome: string) => nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2012-\u2015]/g, "-").replace(/[^\x20-\x7e]|["\\]/g, "_");
 
 /** Resposta HTTP com o PDF (inline = abre no navegador; senão, baixa) */
-export function respostaPdf(pdf: DocumentoPdf, inline: boolean): Response {
+export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo">, inline: boolean): Response {
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       "Content-Type": "application/pdf",

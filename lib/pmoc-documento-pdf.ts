@@ -47,7 +47,7 @@ const TONS: { fundo: RGB; letra: RGB }[] = [
 
 
 /** A logo da empresa, se for PNG ou JPG e pequena; qualquer outra coisa fica de fora (sem erro) */
-async function embutirLogo(doc: PDFDocument, logo: string | null): Promise<PDFImage | null> {
+export async function embutirLogo(doc: PDFDocument, logo: string | null): Promise<PDFImage | null> {
   const m = logo ? /^data:[^;,]*(?:;[^;,]*)*;base64,([\s\S]+)$/.exec(logo) : null;
   if (!m) return null;
   try {
