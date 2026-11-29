@@ -1,0 +1,20 @@
+import { NextRequest } from "next/server";
+import { respostaPdf } from "@/lib/pmoc-documento-server";
+import { gerarRelatorioMensal } from "@/lib/pmoc-relatorio-mensal-server";
+
+const indisponivel = () => new Response("Relatório indisponível. Peça um novo link a quem enviou.", {
+  status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
+});
+
+/**
+ * PMOC C4 — link público do relatório mensal (o que vai ao cliente, ao lado do link do documento). Mesmas regras do
+ * documento: token longo e aleatório, e só abre com o plano publicado e ativo. O mês tem de ser da vigência e já ter
+ * começado; o relatório é gerado na hora, com o que está registrado quando o cliente abre.
+ */
+export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string; mes: string }> }) {
+  const { token, mes } = await params;
+  if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
+  const r = await gerarRelatorioMensal({ tokenPublico: token }, mes);
+  if (!r.ok || !r.carregado.ativo || r.carregado.status !== "PUBLICADO") return indisponivel();
+  return respostaPdf(r.pdf, true);
+}

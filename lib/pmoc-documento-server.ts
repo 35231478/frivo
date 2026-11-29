@@ -133,7 +133,10 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     // O livro de ocorrências: só as que estão valendo (a excluída não entra no documento)
     prisma.pmocOcorrencia.findMany({
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
-      select: { data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } } },
+      select: {
+        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } },
+        ordemServico: { select: { numero: true } }, osCorretiva: { select: { numero: true } },
+      },
     }),
   ]);
   const atividades: AtividadesDoTipo[] = tipos.map((t) => ({
@@ -154,7 +157,9 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
       })),
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
-      ocorrencias: ocorrencias.map((o) => ({ ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm) })),
+      ocorrencias: ocorrencias.map(({ ordemServico, osCorretiva, ...o }) => ({
+        ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null,
+      })),
     },
     art: bytesArt?.length ? { nome: p.artArquivoNome, bytes: bytesArt } : null,
   };
@@ -171,7 +176,7 @@ export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new D
 export const nomeAscii = (nome: string) => nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2012-\u2015]/g, "-").replace(/[^\x20-\x7e]|["\\]/g, "_");
 
 /** Resposta HTTP com o PDF (inline = abre no navegador; senão, baixa) */
-export function respostaPdf(pdf: DocumentoPdf, inline: boolean): Response {
+export function respostaPdf(pdf: Pick<DocumentoPdf, "bytes" | "nomeArquivo">, inline: boolean): Response {
   return new Response(Buffer.from(pdf.bytes), {
     headers: {
       "Content-Type": "application/pdf",

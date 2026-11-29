@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { DIAS_AVISO_VENCIMENTO, dataBR, situacaoPmoc } from "@/lib/pmoc";
+import { rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 
 export type TipoAviso = "VENCENDO" | "EXPIRADO";
 export const TIPOS_AVISO: readonly TipoAviso[] = ["VENCENDO", "EXPIRADO"];
@@ -65,7 +66,11 @@ export const CONFIG_PMOC_PADRAO: ConfigPmoc = { diasAviso: DIAS_AVISO_VENCIMENTO
 
 export const CANAIS_ENVIO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalEnvio = (typeof CANAIS_ENVIO)[number];
-export const envioSchema = z.object({ canal: z.enum(CANAIS_ENVIO, { errorMap: () => ({ message: "Canal de envio inválido." }) }) });
+export const envioSchema = z.object({
+  canal: z.enum(CANAIS_ENVIO, { errorMap: () => ({ message: "Canal de envio inválido." }) }),
+  /** PMOC C4: com o mês ("AAAA-MM"), vai o RELATÓRIO MENSAL; sem, o documento do plano */
+  mes: z.string().nullish(),
+});
 
 /** Por que o documento não pode ir ao cliente agora (null = pode) */
 export function bloqueioEnvio(p: { status: string; ativo: boolean }): string | null {
@@ -76,6 +81,8 @@ export function bloqueioEnvio(p: { status: string; ativo: boolean }): string | n
 
 /** Caminho público do documento (o prefixo /relatorio/ já é público no sistema) */
 export const caminhoPublicoDocumento = (token: string) => `/relatorio/pmoc/${token}`;
+/** PMOC C4: caminho público do relatório mensal ("AAAA-MM"), ao lado do documento */
+export const caminhoPublicoRelatorio = (token: string, mes: string) => `/relatorio/pmoc/${token}/${mes}`;
 
 /** Texto da mensagem do WhatsApp (e do e-mail pelo programa do usuário) */
 export function mensagemEnvio(d: { contato?: string | null; nomePmoc: string; empresa: string; url: string; vigencia: string; encerradaEm?: string | null }): string {
@@ -83,6 +90,21 @@ export function mensagemEnvio(d: { contato?: string | null; nomePmoc: string; em
   // PMOC B-1: o plano expirado segue podendo ir ao cliente, mas a mensagem diz, sem rodeio, que a vigência acabou
   const encerrada = d.encerradaEm ? `\n\nVIGÊNCIA ENCERRADA em ${d.encerradaEm}: este plano não está mais em vigor.` : "";
   return `${saudacao}\n\nSegue o documento do ${/pmoc/i.test(d.nomePmoc) ? d.nomePmoc : `PMOC ${d.nomePmoc}`} (vigência: ${d.vigencia}):\n${d.url}${encerrada}\n\nAtenciosamente,\n${d.empresa}`;
+}
+
+/** PMOC C4: a mensagem do relatório mensal ("o relatório de novembro de 2026 do PMOC X") */
+export function mensagemRelatorioMensal(d: { contato?: string | null; nomePmoc: string; empresa: string; url: string; mes: string; encerradaEm?: string | null }): string {
+  const saudacao = d.contato?.trim() ? `Prezado(a) ${d.contato.trim().split(/\s+/)[0]},` : "Prezados,";
+  const encerrada = d.encerradaEm ? `\n\nVIGÊNCIA ENCERRADA em ${d.encerradaEm}: este plano não está mais em vigor.` : "";
+  const plano = /pmoc/i.test(d.nomePmoc) ? d.nomePmoc : `PMOC ${d.nomePmoc}`;
+  return `${saudacao}\n\nSegue o relatório de ${rotuloCompetencia(d.mes)} do ${plano}: as manutenções do mês, as ocorrências e as pendências.\n${d.url}${encerrada}\n\nAtenciosamente,\n${d.empresa}`;
+}
+
+/** O que vai para o histórico do plano a cada envio (o documento ou o relatório do mês) */
+export function acaoEnvio(canal: CanalEnvio, mes?: string | null): string {
+  if (!mes) return ACAO_ENVIO[canal];
+  const r = `Relatório de ${rotuloCompetencia(mes)}`;
+  return canal === "LINK" ? `Link do relatório de ${rotuloCompetencia(mes)} copiado` : `${r} enviado por ${canal === "WHATSAPP" ? "WhatsApp" : "e-mail"}`;
 }
 
 /** PMOC B-1: a data em que a vigência acabou, quando o plano publicado já expirou (null = ainda vale) */

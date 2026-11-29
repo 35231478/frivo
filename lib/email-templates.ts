@@ -46,6 +46,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PMOC_DOCUMENTO", nome: "Documento do PMOC", assunto: "PMOC {{pmoc_nome}} — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o documento do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong>, com vigência de <strong>{{vigencia}}</strong>.</p><p>O documento traz os equipamentos cobertos, o cronograma de manutenção e o responsável técnico.</p>",
     botaoLabel: "Abrir o documento", botaoVar: "link_documento" },
+  // PMOC C4: o relatório mensal do plano (gerado na hora quando o cliente abre o link)
+  { tipo: "PMOC_RELATORIO_MENSAL", nome: "Relatório mensal do PMOC", assunto: "Relatório de {{mes_referencia}} — PMOC {{pmoc_nome}}",
+    corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o relatório de <strong>{{mes_referencia}}</strong> do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong> (vigência de {{vigencia}}).</p><p>O relatório traz as manutenções do mês, equipamento por equipamento, as ocorrências e as pendências.</p>",
+    botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Documentação da equipe (ASO, NRs, ficha de EPI…): o e-mail leva o LINK, nunca os anexos — a
   // documentação pesa, e o link tem prazo, pode ser revogado e registra quem abriu.
   { tipo: "DOCUMENTACAO_EQUIPE", nome: "Documentação da equipe", assunto: "Documentação da equipe — {{empresa_nome}}",
