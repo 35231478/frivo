@@ -82,8 +82,11 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           <FiltroSelectUrl param="situacao" vazio="Todas as situações" rotulo="Filtrar por situação"
             opcoes={[{ value: "ANDAMENTO", label: "Em andamento" }, ...SITUACOES.map((s) => ({ value: s, label: LABEL_SITUACAO[s] }))]} />
           <FiltroSelectUrl param="responsavel" vazio="Todos os responsáveis" rotulo="Filtrar por responsável" opcoes={usuarios.map((u) => ({ value: u.id, label: u.nome }))} />
-          <FiltroDataUrl param="de" titulo="Período: de" />
-          <FiltroDataUrl param="ate" titulo="Período: até" />
+          <div className="flex items-center gap-1.5" data-filtro-periodo>
+            <FiltroDataUrl param="de" titulo="Período: de" />
+            <span className="text-xs text-ink-muted">a</span>
+            <FiltroDataUrl param="ate" titulo="Período: até" />
+          </div>
           <FiltroCheckUrl param="atrasadas" rotulo="Só atrasadas" />
           <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>

@@ -16,6 +16,10 @@ diário, portal, aditivos e painel.
 - **Nenhum perfil alterado.** Nenhum `UPDATE` e nenhuma linha muda.
 - **Conferido:** aplicado duas vezes, o resultado é exatamente o schema do Prisma (`sql-projetos-o1.test.ts`).
 
+Prints com dados fictícios (a empresa de demonstração "Polar") em `docs/prints/projetos-o1/`, no celular (390 px) e no
+desktop (1366 px): lista, lista vazia, novo projeto, Resumo, Etapas, erro no campo da etapa, pausar com motivo,
+Documentos e Histórico.
+
 ## Banco
 
 | Tabela | O que guarda |

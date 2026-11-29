@@ -60,7 +60,7 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
     } catch { toast("Sem conexão. Tente de novo.", "erro"); }
   }
 
-  const quem = (e: EtapaTela) => e.tecnicoNome ?? (e.equipeNome ? `Equipe ${e.equipeNome}` : "—");
+  const quem = (e: EtapaTela) => e.tecnicoNome ?? (e.equipeNome ? `Equipe ${e.equipeNome}` : "Sem técnico ou equipe");
   const qtd = (e: EtapaTela) => (e.quantidadePrevista === null ? null : `${numTexto(e.quantidadePrevista)}${e.unidadeQuantidade ? ` ${e.unidadeQuantidade}` : ""}`);
 
   return (
