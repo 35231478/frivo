@@ -7,6 +7,7 @@ import { AlertTriangle, ListPlus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
@@ -171,7 +172,7 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
                                   </select>
                                 ) : <span className="text-ink">{LABEL_TIPO_LINHA[l.tipo]}</span>}
                               </td>
-                              <td className="py-1 pr-2"><input type="date" value={l.vencimento} onChange={(e) => setLinha(k, { vencimento: e.target.value })} disabled={so} aria-label={`Vencimento, linha ${k + 1}`} aria-invalid={!!erro("vencimento") || undefined} title={erro("vencimento")} className={cls("vencimento")} data-campo-linha="vencimento" /></td>
+                              <td className="py-1 pr-2" data-campo-linha-vencimento={k} aria-invalid={!!erro("vencimento") || undefined}><InputData value={l.vencimento} onChange={(v) => setLinha(k, { vencimento: v })} disabled={so} aria-label={`Vencimento, linha ${k + 1}`} title={erro("vencimento")} className={cn("w-full", erro("vencimento") && "ring-1 ring-atrasado rounded")} /></td>
                               <td className="py-1 pr-2"><input value={l.valor} onChange={(e) => setLinha(k, { valor: e.target.value })} disabled={so} inputMode="decimal" aria-label={`Valor, linha ${k + 1}`} aria-invalid={!!erro("valor") || undefined} title={erro("valor")} className={cn(cls("valor"), "text-right tabular-nums")} data-campo-linha="valor" /></td>
                               <td className="py-1 pr-2">{contas(l)}</td>
                               {podeEditar && (
@@ -282,9 +283,9 @@ function GerarParcelas({ total, inicio, onFechar, onGerar }: { total: number | n
               </Select>
             </FormField>
             {entradaTipo && <FormField label={entradaTipo === "PERCENTUAL" ? "Entrada (%)" : "Entrada (R$)"} required name="entrada"><Input value={entrada} onChange={(e) => setEntrada(e.target.value)} inputMode="decimal" data-gerar-entrada /></FormField>}
-            <FormField label="Vencimento da entrada" required name="dataEntrada"><Input type="date" value={dataEntrada} onChange={(e) => setDataEntrada(e.target.value)} data-gerar-data-entrada /></FormField>
+            <FormField label="Vencimento da entrada" required name="dataEntrada"><InputData value={dataEntrada} onChange={setDataEntrada} aria-label="Vencimento da entrada" /></FormField>
             <FormField label="Parcelas mensais" required name="parcelas"><Input value={parcelas} onChange={(e) => setParcelas(e.target.value)} inputMode="numeric" data-gerar-parcelas-n /></FormField>
-            <FormField label="Primeira parcela" required name="primeiroVencimento"><Input type="date" value={primeiro} onChange={(e) => setPrimeiro(e.target.value)} data-gerar-primeira /></FormField>
+            <FormField label="Primeira parcela" required name="primeiroVencimento"><InputData value={primeiro} onChange={setPrimeiro} aria-label="Primeira parcela" /></FormField>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={onFechar}>Cancelar</Button>

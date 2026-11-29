@@ -60,7 +60,8 @@ const escolher = async (el: Element | null, valor: string) => {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, valor); el!.dispatchEvent(new Event("change", { bubbles: true })); });
   await esperar();
 };
-const campo = <T extends Element = HTMLInputElement>(k: number, c: string) => $<T>(`[data-linha="${k}"] [data-campo-linha="${c}"]`);
+const campo = <T extends Element = HTMLInputElement>(k: number, c: string) => (c === "vencimento"
+  ? $<T>(`[data-campo-linha-vencimento="${k}"] [data-input-data]`) : $<T>(`[data-linha="${k}"] [data-campo-linha="${c}"]`));
 
 async function montar(permissoes: Permissoes = permissoesTotais(), projeto: Record<string, unknown> = {}) {
   const { ProjetoFinanceiro } = await import("@/components/projetos/projeto-financeiro");
@@ -77,7 +78,7 @@ describe("o plano de recebimento", () => {
     await montar();
     expect(($("[data-salvar-plano]") as HTMLButtonElement).disabled).toBe(true);
     await escolher($("[data-campo-plano]"), "ENTREGA");
-    expect([campo(0, "vencimento")!.value, campo(0, "valor")!.value]).toEqual(["2027-03-30", "486.500,00"]);
+    expect([campo(0, "vencimento")!.value, campo(0, "valor")!.value]).toEqual(["30/03/2027", "486.500,00"]);
     expect($("[data-nova-linha]")).toBeNull();
     expect($("[data-aviso-plano]")).toBeNull();
     await escolher($("[data-campo-plano]"), "MEDICAO");
@@ -92,12 +93,12 @@ describe("o plano de recebimento", () => {
     await clicar($("[data-gerar-parcelas]"));
     await digitar($("[data-gerar-total]"), "100.000,00");
     await digitar($("[data-gerar-entrada]"), "30");
-    await digitar($("[data-gerar-data-entrada]"), "2026-12-05");
+    await digitar($('[data-gerar-dialogo] [aria-label="Vencimento da entrada"]'), "05/12/2026");
     await digitar($("[data-gerar-parcelas-n]"), "3");
-    await digitar($("[data-gerar-primeira]"), "2027-01-31");
+    await digitar($('[data-gerar-dialogo] [aria-label="Primeira parcela"]'), "31/01/2027");
     await clicar($("[data-confirmar-gerar-parcelas]"));
     expect($$("[data-linha]").map((_, k) => [campo<HTMLSelectElement>(k, "tipo")!.value, campo(k, "vencimento")!.value, campo(k, "valor")!.value])).toEqual([
-      ["ENTRADA", "2026-12-05", "30.000,00"], ["PARCELA", "2027-01-31", "23.333,33"], ["PARCELA", "2027-02-28", "23.333,33"], ["PARCELA", "2027-03-31", "23.333,34"],
+      ["ENTRADA", "05/12/2026", "30.000,00"], ["PARCELA", "31/01/2027", "23.333,33"], ["PARCELA", "28/02/2027", "23.333,33"], ["PARCELA", "31/03/2027", "23.333,34"],
     ]);
     expect(texto($("[data-total-plano]"))).toBe("R$ 100.000,00");
     expect(texto($("[data-aviso-plano]"))).toBe("O plano soma R$ 100.000,00: R$ 386.500,00 abaixo do valor fechado.");
@@ -131,7 +132,7 @@ describe("o plano de recebimento", () => {
     respostas[`PUT ${BASE}`] = { status: 409, corpo: { erro: "Esta linha não pode mudar.", campos: { "linhas.1.vencimento": "Esta linha não pode mudar." } } };
     await digitar(campo(1, "valor"), "340.550,00");
     await clicar($("[data-salvar-plano]"));
-    expect(campo(1, "vencimento")!.getAttribute("aria-invalid")).toBe("true");
+    expect($('[data-campo-linha-vencimento="1"]')!.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("faturamento separado: a divisão em % ou valor, a prévia na obra e o erro no campo; as contas da linha por documento", async () => {

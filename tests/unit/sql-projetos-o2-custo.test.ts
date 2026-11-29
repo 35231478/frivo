@@ -39,6 +39,7 @@ const BASE = `
   INSERT INTO "clientes" VALUES ('c1', 'Condomínio Aurora (fictício)');
   CREATE TABLE "produtos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "cargos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "contas_receber" ("id" TEXT PRIMARY KEY);
   INSERT INTO "produtos" VALUES ('pr1', 'Split 12.000 BTU/h (fictício)');
   INSERT INTO "cargos" VALUES ('cg1', 'Instalador');
   CREATE TABLE "perfis_acesso" ("id" TEXT PRIMARY KEY, "permissoes" JSONB NOT NULL);
@@ -60,6 +61,8 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-2, PR B — modelos de comp
     for (const f of ANTES) psql(["-f", f]);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
+    // O SQL seguinte, na ordem de produção (a O-4 pôs colunas em projetos): o Prisma de hoje é o de depois dele
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-16_projetos_o4_recebimento.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
