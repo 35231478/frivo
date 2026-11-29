@@ -17,6 +17,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
+import { LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, situacaoLaudo, textoSituacaoLaudo, type ResultadoLaudo } from "@/lib/pmoc-laudos";
 import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 
@@ -51,6 +52,11 @@ export interface OcorrenciaDoDocumento {
   equipamento: Pick<EquipamentoDoDocumento, "patrimonio" | "nome" | "marca" | "modelo"> | null;
   descricao: string; gravidade: string; situacao: string; resolvidaEm: string | null; resolucao: string | null;
 }
+/** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
+export interface LaudoDoDocumento {
+  local: string;
+  laudo: { dataColeta: string; laboratorio: string; validade: string; resultado: string; observacao: string | null } | null;
+}
 export interface DadosDocumento {
   empresa: EmpresaDoDocumento;
   pmoc: {
@@ -66,6 +72,10 @@ export interface DadosDocumento {
   atividades: AtividadesDoTipo[];
   /** O livro de ocorrências do plano (ausente = nenhuma) */
   ocorrencias?: OcorrenciaDoDocumento[];
+  /** O último laudo da qualidade do ar de cada local do plano (o do plano primeiro; ausente = a seção não sai) */
+  laudos?: LaudoDoDocumento[];
+  /** Antecedência do aviso do laudo (Configurações do PMOC) */
+  diasAvisoLaudo?: number;
   /** Texto técnico padrão da EMPRESA (usado quando o plano não tem o seu) */
   textoPadrao?: string | null;
   geradoEm: Date;
@@ -97,6 +107,7 @@ export interface CumprimentoDoc {
   totalMes: string[];
   pendencias: PendenciaDoc[];
 }
+export interface LinhaLaudoDoc { local: string; coleta: string; laboratorio: string; validade: string; resultado: string; situacao: string; observacao: string }
 export interface PlanejamentoDoc { tipo: string; equipamentos: number; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
 
 export interface ModeloDocumento {
@@ -122,6 +133,8 @@ export interface ModeloDocumento {
   /** O livro de ocorrências, da mais antiga para a mais nova, e a frase que resume a situação delas */
   ocorrencias: LinhaOcorrenciaDoc[];
   resumoOcorrencias: string;
+  /** O último laudo da qualidade do ar de cada local (vazio = sem a seção) */
+  laudos: LinhaLaudoDoc[];
   /** B4: planejado × executado (null = o plano ainda não gerou nenhuma OS) */
   cumprimento: CumprimentoDoc | null;
   geradoEm: string;
@@ -251,6 +264,21 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
   };
 }
 
+/* ───────── o laudo da qualidade do ar ───────── */
+
+/** A situação na data de emissão: "Vigente — vence em 40 dias", "Vencido — venceu há 3 dias"; sem laudo, diz isso */
+export function linhasDosLaudos(d: Pick<DadosDocumento, "laudos" | "diasAvisoLaudo" | "geradoEm">): LinhaLaudoDoc[] {
+  return (d.laudos ?? []).map(({ local, laudo }) => {
+    if (!laudo) return { local, coleta: "—", laboratorio: "—", validade: "—", resultado: "—", situacao: "Nenhum laudo registrado", observacao: "" };
+    const s = situacaoLaudo(laudo.validade, d.geradoEm, d.diasAvisoLaudo);
+    return {
+      local, coleta: dataBR(laudo.dataColeta), laboratorio: txt(laudo.laboratorio) || "—", validade: dataBR(laudo.validade),
+      resultado: LABEL_RESULTADO[laudo.resultado as ResultadoLaudo] ?? laudo.resultado,
+      situacao: `${LABEL_SITUACAO_LAUDO[s.situacao]} — ${textoSituacaoLaudo(s).replace(/^V/, "v")}`, observacao: txt(laudo.observacao),
+    };
+  });
+}
+
 /* ───────── o documento ───────── */
 
 export function montarDocumento(d: DadosDocumento): ModeloDocumento {
@@ -373,6 +401,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
     cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
+    laudos: linhasDosLaudos(d),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),
     nomeArquivo: nomeArquivoDocumento(d.pmoc.nome),
   };

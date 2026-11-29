@@ -13,6 +13,8 @@ import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmo
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
 import { decodificarDataUrl } from "@/lib/anexos-server";
+import { laudoAtual } from "@/lib/pmoc-laudos";
+import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -85,7 +87,7 @@ export async function destinoDoCliente(clienteId: string, empresaId: string): Pr
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
 const SELECT_DOCUMENTO = {
-  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true,
+  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true,
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -123,7 +125,9 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   });
   const servicos = [...new Set(cron.estado.itens.filter((i) => i.ativo).map((i) => i.tipoOsId))];
   const idsTipos = tipos.map((t) => t.id);
-  const [checklist, formularios, config, ocorrencias] = await Promise.all([
+  // O laudo da qualidade do ar: o local do plano e os locais dos equipamentos cobertos (o do plano primeiro)
+  const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
+  const [checklist, formularios, config, ocorrencias, laudos, diasLaudo] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
     prisma.formTypeMapping.findMany({
       where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
@@ -135,6 +139,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
       select: { data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } } },
     }),
+    prisma.laudoQualidadeAr.findMany({
+      where: { empresaId: p.empresaId, unidadeId: { in: locais.map(([id]) => id) }, ativo: true },
+      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true },
+    }),
+    diasAvisoLaudo(p.empresaId),
   ]);
   const atividades: AtividadesDoTipo[] = tipos.map((t) => ({
     tipoEquipamentoId: t.id, nome: t.nome, chaveEnum: t.chaveEnum,
@@ -154,6 +163,11 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
       })),
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
+      laudos: locais.map(([unidadeId, local]) => {
+        const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
+        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
+      }),
+      diasAvisoLaudo: diasLaudo,
       ocorrencias: ocorrencias.map((o) => ({ ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm) })),
     },
     art: bytesArt?.length ? { nome: p.artArquivoNome, bytes: bytesArt } : null,

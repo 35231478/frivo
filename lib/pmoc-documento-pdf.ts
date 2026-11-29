@@ -312,6 +312,19 @@ function ocorrencias(d: Desenho, m: ModeloDocumento, numero: number) {
   );
 }
 
+/** O último laudo da qualidade do ar de cada local do plano (RE 09/2003 da Anvisa) */
+function laudos(d: Desenho, m: ModeloDocumento, numero: number) {
+  if (!m.laudos.length) return;
+  d.y += 14;
+  d.secao(numero, "Qualidade do ar interior");
+  d.paragrafo("Último laudo da análise da qualidade do ar interior de cada local do plano (Resolução RE nº 09/2003 da Anvisa), com a situação na data de emissão deste documento.", { tamanho: 9, cor: C.apoio, depois: 6 });
+  d.tabela(
+    [{ titulo: "Local", largura: 104, negrito: true }, { titulo: "Coleta", largura: 58 }, { titulo: "Laboratório", largura: d.util - 396 }, { titulo: "Validade", largura: 58 },
+      { titulo: "Resultado", largura: 68 }, { titulo: "Situação", largura: 108 }],
+    m.laudos.map((l) => [l.local, l.coleta, l.observacao ? `${l.laboratorio}\n${l.observacao}` : l.laboratorio, l.validade, l.resultado, l.situacao]),
+  );
+}
+
 /** As linhas da assinatura do RT no documento do PMOC (pura, testável) */
 export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): string[] {
   const registro = registroRt(m.rt.crea);
@@ -387,6 +400,7 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   cumprimento(d, m, 4);
   planejamento(d, m, 5);
   ocorrencias(d, m, 6);
+  laudos(d, m, 7);
   assinaturas(d, m);
 
   // ART: a imagem vira uma página do documento; o PDF entra depois, com as páginas como são
