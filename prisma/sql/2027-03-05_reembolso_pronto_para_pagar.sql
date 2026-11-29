@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS "colaborador_pagamento_eventos" (
   "criado_em"   TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "colaborador_pagamento_eventos_pkey" PRIMARY KEY ("id")
 );
-CREATE INDEX IF NOT EXISTS "colaborador_pagamento_eventos_empresa_id_tecnico_id_criado_em_idx"
+-- O nome é o que o Prisma gera (truncado por ele em 63 caracteres; o PostgreSQL truncaria diferente)
+CREATE INDEX IF NOT EXISTS "colaborador_pagamento_eventos_empresa_id_tecnico_id_criado__idx"
   ON "colaborador_pagamento_eventos"("empresa_id", "tecnico_id", "criado_em");
 DO $$ BEGIN
   ALTER TABLE "colaborador_pagamento_eventos" ADD CONSTRAINT "colaborador_pagamento_eventos_tecnico_id_fkey"

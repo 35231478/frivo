@@ -60,7 +60,8 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
       ["Comercial", ["Orçamentos e propostas", "Comissões"]], // COM-1: o card das regras de comissão
       ["Catálogo", ["Tipos de equipamento", "Serviços", "Produtos", "Categorias de produto", "Kits de material", "Tabelas de preços"]],
     ]);
-    expect(sub("financeiras")).toEqual([["Classificação", ["Categorias financeiras", "Centros de custo"]], ["Integrações", ["Banco Inter"]], ["Fiscal", ["Dados fiscais (NFS-e)"]]]);
+    // REEMBOLSO: o subgrupo "Despesas de campo" (política e "Quando reembolsar") entra entre Classificação e Integrações
+    expect(sub("financeiras")).toEqual([["Classificação", ["Categorias financeiras", "Centros de custo"]], ["Despesas de campo", ["Despesas de campo e reembolso"]], ["Integrações", ["Banco Inter"]], ["Fiscal", ["Dados fiscais (NFS-e)"]]]);
     expect(sub("conta")).toEqual([
       // "Módulos" entrou na Loja de Módulos (fase 1): é o que a EMPRESA usa do Frivo — decisão da
       // empresa, não permissão de usuário —, atrás de "Configurações › Gerenciar"

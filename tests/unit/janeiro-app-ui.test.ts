@@ -159,7 +159,8 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     expect(a).toContain('void motor.baixarLista("meuDia", "/api/tecnico/meu-dia")');
   });
   it("despesa: o que falta aparece embaixo do 'Lançar'; card de comissões abre a seção", () => {
-    expect(ler("components/tecnico/despesas.tsx")).toContain("{!pronta && <p className=\"text-sm text-ink-muted text-center\" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}");
+    // REEMBOLSO: com a foto opcional pela política, "não pronta" pode não ter falta a listar (sem parágrafo vazio)
+    expect(ler("components/tecnico/despesas.tsx")).toContain("{!pronta && falta.length > 0 && <p className=\"text-sm text-ink-muted text-center\" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}");
     expect(ler("components/tecnico/comissoes-do-dia.tsx")).toContain('irPara({ ver: "perfil", sec: "comissoes" })');
     expect(ler("components/tecnico/perfil.tsx")).toContain("useState(abrirComissoes)");
   });

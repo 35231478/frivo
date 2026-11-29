@@ -4,7 +4,7 @@ Pedido do Zé: aprovar a despesa de campo **com contexto**, sem abrir outras tel
 
 ## 1. Quando reembolsar (regra da empresa)
 
-**Configurações › Financeiras › Despesas de campo e reembolso.** Quem vê: Financeiro › Visualizar. Quem muda: Financeiro › Fluxo de caixa.
+**Configurações › Financeiras › Despesas de campo e reembolso.** Quem vê e muda: Financeiro › Fluxo de caixa, a mesma permissão de aprovar as despesas. Quem só tem Financeiro › Visualizar não vê Configurações, como nas outras telas de lá.
 
 | Opção | O que acontece |
 |---|---|

@@ -99,7 +99,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "Despesas de campo",
         itens: [
-          { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado" },
+          { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", acao: "fluxoCaixa", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado" },
         ],
       },
       {
