@@ -6,6 +6,7 @@ import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoEscritorio, comentariosParaEscritorio } from "@/lib/execucao/comentarios";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { visivelNaOs } from "@/lib/chat/canais";
+import { setoresQueAtende } from "@/lib/chat/setores-servidor";
 
 type Params = { params: Promise<{ id: string }> };
 const MSG_APP = "O técnico comenta pelo app.";
@@ -22,7 +23,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;
   // CHAT-2: o admin vê também as do encarregado com esta OS; o resto do escritório, só a principal
-  const lista = await comentariosParaEscritorio(guard.session.user.empresaId, id, guard.session.user.id, new Date(), { canais: visivelNaOs(guard.session.user, []) });
+  const lista = await comentariosParaEscritorio(guard.session.user.empresaId, id, guard.session.user.id, new Date(), { canais: visivelNaOs(guard.session.user, [], { atende: await setoresQueAtende(guard.session.user) }) });
   if (!lista) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
   return NextResponse.json({ comentarios: lista }, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -86,7 +86,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     (async () => {
       const { donos } = await donosVisiveis(empresaId, guard.session.user.id, escopo.tecnicoId);
       return comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, {
-        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos), canais: visivelNaOs(guard.session.user, donos),
+        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos), canais: visivelNaOs(guard.session.user, donos, { dono: guard.session.user.id }),
       });
     })(),
     separadoDaOsParaUso(empresaId, cartao.osId),

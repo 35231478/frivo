@@ -10,9 +10,9 @@ export interface NotificacaoParaMostrar {
 const ICONE = "/icons/icon-192.png";
 const PADRAO: NotificacaoParaMostrar = { titulo: "Frivo", opcoes: { body: "Há uma novidade no Frivo.", tag: "frivo", icon: ICONE, badge: ICONE, data: { url: "/" } } };
 
-/** CHAT-1.3: o ícone que o push pode trocar — só a imagem da conversa (caminho interno conhecido); o resto, o do Frivo */
+/** CHAT-1.3: o ícone que o push pode trocar — só a imagem da conversa ou de um setor (CHAT-2; caminho interno conhecido); o resto, o do Frivo */
 export function iconeSeguro(icone: unknown): string {
-  return typeof icone === "string" && /^\/api\/publico\/conversa-imagem\/[A-Za-z0-9_-]+\?v=\d+$/.test(icone) ? icone : ICONE;
+  return typeof icone === "string" && /^\/api\/publico\/(conversa|setor)-imagem\/[A-Za-z0-9_-]+\?v=\d+$/.test(icone) ? icone : ICONE;
 }
 
 /** Só caminho INTERNO ("/…", nunca "//host"): o toque nunca leva para fora do Frivo. */
