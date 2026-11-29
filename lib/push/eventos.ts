@@ -16,7 +16,8 @@ import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { whereAtividadesEsquecidas } from "@/lib/execucao/andamento-server";
-import { enviarPush, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
+import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@/lib/push/servidor";
+import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
   msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgSolicitacaoPortal, urlAppAtividade, urlOs,
@@ -165,6 +166,30 @@ export async function notificarAceite(empresaId: string, osId: string) {
 }
 
 /**
+ * Decisão D1 (varredura do chat) — o push do chat segue o critério da TELA: no escritório, só quem vê a mensagem.
+ *  - Com OS: OS › Visualizar e o "Ver só os próprios" (o chat da OS continua de quem vê a OS, mesmo sem Conversas).
+ *  - Sem OS: a permissão Conversas.
+ *  - De setor: Conversas e o setor que a pessoa atende (mesmo sem OS › Visualizar).
+ * Sem mensagem (o aviso de transferência), basta Conversas. Quem está no modo técnico não abre a tela do escritório.
+ */
+export async function soQuemVeNoEscritorio(empresaId: string, usuarios: string[], comentarioId: string | null): Promise<string[]> {
+  if (!usuarios.length) return [];
+  // import tardio: pessoas-servidor → comentarios → este arquivo
+  const { escritorioVeMensagem, podeConversas } = await import("@/lib/chat/pessoas-servidor");
+  const quem = await quemSao(empresaId, usuarios);
+  const ve = await Promise.all(usuarios.map(async (id) => {
+    const q = quem.get(id);
+    if (!q || q.restrito) return false;
+    const u = { id, empresaId, permissoes: q.permissoes ?? null, role: q.role ?? null };
+    return comentarioId ? escritorioVeMensagem(u, comentarioId) : podeConversas(u, "visualizar");
+  }));
+  return usuarios.filter((_, i) => ve[i]);
+}
+
+/** Abre a conversa da pessoa só quem tem Conversas; sem ela, a da OS (D1 e D2: o chat da OS é de quem vê a OS) */
+const veConversas = (q: QuemRecebe) => pode(q.permissoes ?? null, "conversas", "visualizar", q.role ?? undefined);
+
+/**
  * Comentário novo na OS (lib/execucao/comentarios: do app e do escritório). Recebem os técnicos da OS e, no escritório,
  * quem está ligado à OS (sem ninguém ligado com aparelho, o escritório todo que vê OS), menos o autor; o mesmo
  * comentário não repete (chave pelo id).
@@ -187,12 +212,13 @@ export async function notificarComentarioOS(osId: string, autorId: string, opts:
     mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
   // Hotfix: no escritório, QUEM ESTÁ LIGADO À OS (responsável, quem abriu, quem já conversou ou leu a conversa); se
   // nenhum deles tem aparelho, o escritório todo que vê OS (como antes), para o aviso não se perder
-  const comAparelho = sem(await usuariosComAparelho(os.empresaId)).filter((u) => !tecnicos.includes(u));
+  // D1: só quem vê a mensagem na tela (a permissão e o "Ver só os próprios")
+  const comAparelho = await soQuemVeNoEscritorio(os.empresaId, sem(await usuariosComAparelho(os.empresaId)).filter((u) => !tecnicos.includes(u)), opts.comentarioId ?? null);
   const ligados = new Set(await usuariosLigadosAOs(os.empresaId, os.id));
   const alvo = comAparelho.filter((u) => ligados.has(u));
   return enviarPush({ empresaId: os.empresaId, tipo: "OS_COMENTARIO", alcance: "escritorio", usuarios: alvo.length ? alvo : comAparelho, chave,
     // CHAT-1: a do técnico abre a conversa COM ELE (a lista é por pessoa); a de outra pessoa do escritório, a da OS
-    mensagem: tecnicoAutor ? msgComentario(base, urlConversaPessoa(autorId), autorId) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`) });
+    mensagem: (q) => (tecnicoAutor && veConversas(q) ? msgComentario(base, urlConversaPessoa(autorId), autorId) : msgComentario(base, urlConversaEscritorio(os.id), `os-${os.id}`)) });
 }
 
 /**
@@ -234,7 +260,8 @@ async function notificarSetor(m: { empresaId: string; comentarioId: string; osId
   const base = { osNumero: os?.numero ?? null, cliente: os ? nomeCliente(os.cliente) : null, autor: autor?.nome ?? null, texto: m.texto };
   const chave = `comentario:${m.comentarioId}`;
   if (dono === m.autorId) {
-    const alvo = (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId);
+    // D1: quem atende o setor e vê a mensagem na tela (Conversas; não precisa de OS › Visualizar)
+    const alvo = await soQuemVeNoEscritorio(m.empresaId, (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId), m.comentarioId);
     if (!alvo.length) return null;
     return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: alvo, chave,
       mensagem: msgComentario(base, urlConversaSetor(dono, m.setorId), `setor-${m.setorId}-${dono}`, identidadeDoSetor(setor)) });
@@ -251,7 +278,7 @@ export async function notificarTransferencia(m: { empresaId: string; autorId: st
   const [setor, autor] = await Promise.all([
     setorDaEmpresa(m.empresaId, m.setorId), prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),
   ]);
-  const alvo = (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId);
+  const alvo = await soQuemVeNoEscritorio(m.empresaId, (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId), null);
   if (!setor || !alvo.length) return null;
   return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: alvo, chave: `transferencia:${m.dono}:${m.setorId}:${Date.now()}`,
     mensagem: msgComentario({ osNumero: null, autor: autor?.nome ?? null, texto: `Conversa de ${m.tecnico} passada para ${setor.nome}.` },
@@ -283,7 +310,7 @@ export async function notificarMensagem(m: { empresaId: string; comentarioId: st
       mensagem: (q) => (q.restrito ? msgComentario(base, urlConversaApp(null, "principal"), "escritorio", identidade) : msgComentario(base, urlConversaPessoa(m.paraUsuarioId), m.paraUsuarioId!)) });
   }
   if (m.origem !== "APP") return null;
-  const comAparelho = (await usuariosComAparelho(m.empresaId)).filter((u) => u !== m.autorId);
+  const comAparelho = await soQuemVeNoEscritorio(m.empresaId, (await usuariosComAparelho(m.empresaId)).filter((u) => u !== m.autorId), m.comentarioId);
   const ligados = new Set(await usuariosLigadosAPessoa(m.empresaId, m.autorId));
   const alvo = comAparelho.filter((u) => ligados.has(u));
   return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "escritorio", usuarios: alvo.length ? alvo : comAparelho, chave, mensagem: msgComentario(base, urlConversaPessoa(m.autorId), m.autorId) });

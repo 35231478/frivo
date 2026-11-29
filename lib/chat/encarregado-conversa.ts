@@ -43,14 +43,18 @@ export async function naoLidasEncarregado(empresaId: string, quemLe: string, don
   return conta;
 }
 
-/** O contador da barra do app: a principal mais todas as conversas de canal que ele vê (encarregado e setores) */
+/**
+ * O contador da barra do app: QUANTAS CONVERSAS têm mensagem por ler — a principal, a do encarregado (ou cada membro da
+ * equipe, para o líder) e cada setor. D5 (varredura do chat): um critério só, o mesmo do escritório (antes, somava as
+ * mensagens). O número de mensagens fica no selo de cada conversa da lista.
+ */
 export async function naoLidasTotais(empresaId: string, usuarioId: string, tecnicoId: string, donos: readonly string[]): Promise<number> {
   const setores = (await setoresDaEmpresa(empresaId)).map((s) => s.id);
   const [principal, enc, set] = await Promise.all([
     naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, donos), naoLidasDoTecnicoNosSetores(empresaId, usuarioId, setores),
   ]);
-  const soma = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
-  return principal + soma(enc) + soma(set);
+  const conversas = (m: Map<string, number>) => [...m.values()].filter((n) => n > 0).length;
+  return (principal > 0 ? 1 : 0) + conversas(enc) + conversas(set);
 }
 
 /** O maior avatar que vai na lista (o data URL já reduzido a ~256 px cabe); maior que isso, as iniciais */

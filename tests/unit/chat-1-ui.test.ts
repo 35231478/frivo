@@ -120,6 +120,27 @@ describe("a conversa (o mesmo componente no escritório e no app)", () => {
     expect(tentar).toHaveBeenCalledWith(expect.objectContaining({ clientId: "x" }));
   });
 
+  it("D7: computador com tela de toque (teclado físico): Enter envia; celular (sem ponteiro fino): Enter quebra a linha e o botão envia", async () => {
+    const enter = async () => { await act(async () => { $("[data-texto-mensagem]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }); await esperar(); };
+    const media = (fino: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((q: string) => ({ matches: q === "(any-pointer: fine)" && fino, media: q } as MediaQueryList));
+    (window as any).ontouchstart = null; // a tela de toque do notebook
+    try {
+      media(true);
+      let onEnviar = await conversa();
+      await digitar($("[data-texto-mensagem]"), "Do notebook");
+      await enter();
+      expect(onEnviar).toHaveBeenCalledWith({ texto: "Do notebook" }, undefined);
+      act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
+      media(false);
+      onEnviar = await conversa();
+      await digitar($("[data-texto-mensagem]"), "Do celular");
+      await enter();
+      expect(onEnviar).not.toHaveBeenCalled();
+      await clicar($("[data-enviar-mensagem]"));
+      expect(onEnviar).toHaveBeenCalledWith({ texto: "Do celular" }, undefined);
+    } finally { delete (window as any).ontouchstart; vi.restoreAllMocks(); }
+  });
+
   it("escrever: vazio não envia; Enter envia (Shift+Enter não); a foto escolhida aparece antes de enviar e vai junto", async () => {
     const onEnviar = await conversa();
     expect(($("[data-enviar-mensagem]") as HTMLButtonElement).disabled).toBe(true);

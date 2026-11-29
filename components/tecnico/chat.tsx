@@ -14,7 +14,7 @@ import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
 import { juntarComFila, osDaResposta, refDaCitada } from "@/lib/chat/regras";
 import { lerQrDaFoto } from "@/lib/qr/leitor";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, urlDaVista, useTecnico } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -68,6 +68,16 @@ let veioDaLista = false;
 function voltarParaLista() {
   if (veioDaLista) { veioDaLista = false; window.history.back(); return; }
   irPara({ ver: "chat" }, true);
+}
+
+/**
+ * Decisão D8 (varredura do chat): o "voltar" do celular, dentro de uma conversa, vai para a LISTA — nunca para outra
+ * conversa nem para fora do Chat. Aberta sem passar pela lista (o push, um link), a lista entra no histórico atrás dela.
+ */
+function colocarListaAtras(chave: ChaveConversa) {
+  window.history.replaceState(null, "", urlDaVista({ ver: "chat" }));
+  window.history.pushState(null, "", urlDaVista({ ver: "chat", c: chave }));
+  veioDaLista = true;
 }
 
 /** A lista guardada no aparelho (sem ela, null) */
@@ -132,6 +142,8 @@ function AvatarDaConversa({ c, className }: { c: Pick<ConversaDoApp, "chave" | "
 
 /** CHAT-2: a lista curta — a principal, "Meu encarregado" e (o líder) as conversas da equipe, com as não lidas */
 function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
+  // D8: na lista, a próxima conversa aberta de outro jeito (push, link) põe a lista atrás de novo
+  useEffect(() => { veioDaLista = false; }, []);
   return (
     <div className="space-y-3" data-vista="chat" data-chat-lista>
       <h1 className="text-lg font-bold text-ink inline-flex items-center gap-1.5">
@@ -367,9 +379,13 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
   const avisos = (dados?.avisos ?? []).map((a) => {
     const t = textoDoAviso(a, chave, false);
     const destino = t.abrir && dados?.conversas?.some((x) => x.chave === t.abrir) ? t.abrir as ChaveConversa : null;
-    return { id: a.id, criadoEm: a.criadoEm, texto: t.texto, ...(destino && { rotuloAbrir: "Abrir", onAbrir: () => irPara({ ver: "chat", c: destino }) }) };
+    // D8: de uma conversa para outra, a nova toma o lugar (o voltar continua indo para a lista)
+    return { id: a.id, criadoEm: a.criadoEm, texto: t.texto, ...(destino && { rotuloAbrir: "Abrir", onAbrir: () => irPara({ ver: "chat", c: destino }, true) }) };
   });
   const voltar = comVoltar || temLista(dados?.conversas);
+  // D8: aberta pelo push ou por um link (sem a lista atrás): quando a conversa mostra que há lista, ela entra atrás
+  const temListaAtras = temLista(dados?.conversas);
+  useEffect(() => { if (comVoltar && !veioDaLista && temListaAtras) colocarListaAtras(chave); }, [comVoltar, temListaAtras, chave]);
 
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}

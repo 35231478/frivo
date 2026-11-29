@@ -29,6 +29,14 @@ export async function setoresQueAtende(u: { id: string; empresaId: string; role?
   return (await prisma.conversaSetorAtendente.findMany({ where: { usuarioId: u.id, setor: { empresaId: u.empresaId } }, select: { setorId: true } })).map((a) => a.setorId);
 }
 
+/**
+ * Decisão D5 (varredura do chat) — os setores que a pessoa atende DE FATO (está na lista de quem atende). O admin vê
+ * todos os setores, mas os contadores contam só estes: antes, o selo do admin somava as conversas de todos os setores.
+ */
+export async function setoresQueAtendeDeFato(u: { id: string; empresaId: string }): Promise<string[]> {
+  return (await prisma.conversaSetorAtendente.findMany({ where: { usuarioId: u.id, setor: { empresaId: u.empresaId } }, select: { setorId: true } })).map((a) => a.setorId);
+}
+
 /** Quem atende o setor (os usuários ativos) — o push vai só para eles */
 export async function atendentesDoSetor(empresaId: string, setorId: string): Promise<string[]> {
   return (await prisma.conversaSetorAtendente.findMany({ where: { setorId, setor: { empresaId }, usuario: { ativo: true } }, select: { usuarioId: true } })).map((a) => a.usuarioId);

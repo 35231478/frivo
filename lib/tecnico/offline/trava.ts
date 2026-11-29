@@ -13,3 +13,11 @@
  */
 export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesaEditar", "despesaExcluir"]);
+
+/**
+ * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
+ * antes) e o chat (a mensagem e o equipamento da foto do chat). Avisar "chego às 14h" não é começar o serviço: antes, o
+ * horário de início ficava errado.
+ */
+export const NAO_INICIAM: ReadonlySet<string> = new Set(["avisoCliente", "comentario", "fotoChatEquipamento"]);
+export const iniciaAtividade = (ops: readonly { tipo: string }[]) => ops.some((o) => !NAO_INICIAM.has(o.tipo));

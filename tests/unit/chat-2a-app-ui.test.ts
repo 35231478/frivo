@@ -161,6 +161,17 @@ describe("Meu encarregado no app", () => {
     expect(texto(document.body)).not.toContain("Amanhã começamos");
   });
 
+  it("D8: aberta pelo push (sem passar pela lista), o voltar do celular vai para a LISTA, não para fora do Chat", async () => {
+    conversas = [PRINCIPAL, ENCARREGADO];
+    window.history.replaceState(null, "", "/tecnico?ver=dia");
+    await abrir("/tecnico?ver=chat&c=encarregado");
+    await esperarAte(() => texto($("[data-chat-titulo]")) === "Meu encarregado", "conversa");
+    // o voltar do celular
+    await act(async () => { window.history.back(); });
+    await esperarAte(() => !!$("[data-chat-lista]"), "a lista");
+    expect(window.location.search).toBe("?ver=chat");
+  });
+
   it("o líder: a conversa de cada membro (o balão diz 'para o encarregado'); escrever leva o destinatário", async () => {
     conversas = [PRINCIPAL, { chave: "equipe:uDiego", nome: "Diego Membro", detalhe: "Equipe", imagem: null, naoLidas: 1 }];
     await abrir("/tecnico?ver=chat&c=principal");

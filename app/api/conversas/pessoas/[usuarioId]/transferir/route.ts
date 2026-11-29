@@ -36,7 +36,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     de: { setorId: d.data.deSetorId }, para: { setorId: d.data.paraSetorId }, motivo: d.data.motivo,
   });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-  if (d.data.paraSetorId) {
+  // D6: a transferência repetida (clique duplo) devolve a mesma, sem outro aviso no celular
+  if (d.data.paraSetorId && r.status === 201) {
     const setorId = d.data.paraSetorId;
     agendarPush(() => notificarTransferencia({ empresaId: g.quem.empresaId, autorId: g.quem.id, dono: usuarioId, tecnico: pessoa.nome, setorId }));
   }

@@ -11,7 +11,7 @@ import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/l
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
   acharCitada, citacaoDe, DESTAQUE_MS, intercalarAvisos, type AvisoNaConversa, mostraAutor, mostraEtiquetaOs, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada, rotuloDoDia, ROTULO_SEM_OS,
-  TEXTO_MAX,
+  enterEnvia, temTecladoFisico, TEXTO_MAX,
 } from "@/lib/chat/regras";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
 import type { ComentarioTela, RefCitacao } from "@/lib/tecnico/comentarios";
@@ -32,8 +32,8 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 
 /**
  * A CONVERSA de uma OS — a mesma no escritório (tela Conversas e dentro da OS) e no app do técnico: os balões com o
- * separador de dia, a foto que amplia e a caixa de escrever (texto, foto da câmera ou da galeria, Enter envia no
- * computador). Quem envia de fato é a tela (`onEnviar`): o escritório pela rota; o app pela fila do aparelho.
+ * separador de dia, a foto que amplia e a caixa de escrever (texto, foto da câmera ou da galeria, Enter envia com
+ * teclado físico e Shift+Enter quebra a linha). Quem envia de fato é a tela (`onEnviar`): o escritório pela rota; o app pela fila do aparelho.
  */
 export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
@@ -315,7 +315,8 @@ export function ConversaChat({
             <textarea ref={campo} value={texto} onFocus={() => { noFim.current = true; setTimeout(irProFim, 350); }} onChange={(e) => setTexto(e.target.value)} maxLength={TEXTO_MAX} rows={1} placeholder={placeholder} aria-label="Mensagem"
               onKeyDown={(e) => {
                 if (e.key === "Escape" && citando) { e.preventDefault(); cancelarCitacao(); return; }
-                if (e.key === "Enter" && !e.shiftKey && !("ontouchstart" in window)) { e.preventDefault(); void enviar(); }
+                // D7: com teclado físico (o computador, mesmo com tela de toque), Enter envia; Shift+Enter quebra a linha
+                if (enterEnvia({ key: e.key, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, temTecladoFisico(window.matchMedia?.bind(window)))) { e.preventDefault(); void enviar(); }
               }}
               className="flex-1 min-w-0 max-h-32 rounded-2xl border border-surface-border px-3.5 py-2.5 text-[15px] resize-none placeholder:truncate focus:outline-none focus:ring-2 focus:ring-primary-500/40" data-texto-mensagem />
             <button type="button" onClick={() => void enviar()} disabled={(!texto.trim() && !foto) || enviando} aria-label="Enviar mensagem"

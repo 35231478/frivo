@@ -144,13 +144,13 @@ describe.skipIf(!URL_PG)("HOTFIX 2: o seletor de OS e a gravação na mesma font
     push.envios = [];
     await sync([op("a42", "Opa")]);
     await esperarPush();
-    const doEscritorio = push.envios.filter((e) => e.alcance === "escritorio").map((e) => (typeof e.mensagem === "function" ? e.mensagem({ restrito: false }) : e.mensagem));
+    const doEscritorio = push.envios.filter((e) => e.alcance === "escritorio").map((e) => (typeof e.mensagem === "function" ? e.mensagem({ restrito: false, role: "ADMIN" }) : e.mensagem));
     expect(doEscritorio.at(-1)).toMatchObject({ titulo: "Mensagem nova · OS-4442 · Mercado Exemplo", corpo: "João Silva: Opa", tag: "conversa-uT" });
     push.envios = [];
     await sync([op("a41", "Outra OS, mesma conversa")]);
     await sync([{ ...op("sem-os", "Sem OS"), atividadeId: "sem-os" }]);
     await esperarPush();
-    const tags = push.envios.filter((e) => e.alcance === "escritorio").map((e) => (typeof e.mensagem === "function" ? e.mensagem({ restrito: false }) : e.mensagem));
+    const tags = push.envios.filter((e) => e.alcance === "escritorio").map((e) => (typeof e.mensagem === "function" ? e.mensagem({ restrito: false, role: "ADMIN" }) : e.mensagem));
     expect(tags.map((m) => m.tag)).toEqual(["conversa-uT", "conversa-uT"]); // o mesmo técnico: o mesmo aviso, atualizado
     expect(tags[1]).toMatchObject({ titulo: "Mensagem nova · João Silva", corpo: "João Silva: Sem OS" });
   });

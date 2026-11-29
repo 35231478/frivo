@@ -83,7 +83,9 @@ describe.skipIf(!URL_PG)("CHAT-2B: setores e transferência (PostgreSQL real)", 
       { id: "e1", nome: "Empresa Exemplo", cnpj: "12.345.678/0001-90", email: "contato@exemplo.test" },
       { id: "e2", nome: "Outra Empresa", cnpj: "98.765.432/0001-10", email: "outra@exemplo.test" },
     ] });
-    const usuario = (id: string, role = "OPERADOR", empresaId = "e1") => ({ id, empresaId, nome: id, email: `${id.toLowerCase()}@exemplo.test`, senha: "x", role });
+    const usuario = (id: string, role = "OPERADOR", empresaId = "e1") => ({ id, empresaId, nome: id, email: `${id.toLowerCase()}@exemplo.test`, senha: "x", role, ...(role === "OPERADOR" ? { perfilAcessoId: "pTotal" } : {}) });
+    // D1 (decisões da varredura): o push confere a permissão gravada no perfil — o do escritório, completo (como a sessão)
+    await prisma.perfilAcesso.createMany({ data: [{ id: "pTotal", empresaId: "e1", nome: "Escritório", permissoes: TOTAIS }] });
     await prisma.usuario.createMany({ data: [usuario("uA", "ADMIN"), usuario("uFin"), usuario("uFin2"), usuario("uRH"), usuario("uOp"),
       usuario("uDiego", "TECNICO"), usuario("uEduardo", "TECNICO"), usuario("uBruna", "TECNICO"), usuario("uX", "ADMIN", "e2"), usuario("uXavier", "TECNICO", "e2")] });
     const tecnico = (id: string, u: string, nome: string, empresaId = "e1") => ({ id, empresaId, nome, cpf: id, telefone: "1", email: `${u.toLowerCase()}@exemplo.test` });

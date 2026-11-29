@@ -226,6 +226,8 @@ describe.skipIf(!URL_PG)("hotfix push + comentários — web-push de verdade, Po
     await inscrever("resp-pc", "uResp");
     const pc = async () => { await depoisDaResposta(); return servico.pedidos.map((p) => [p.caminho.replace("/push/", ""), decifrar(p).titulo]).sort(); };
     // o responsável da OS (uResp) e o admin que abriu a OS (criadoPor) estão ligados; o uOutro, não
+    // D1 (decisões da varredura do chat): o push confere quem VÊ a mensagem — ela existe
+    await prisma.osComentario.createMany({ data: ["cm-1", "cm-2"].map((id) => ({ id, empresaId: "e1", ordemServicoId: "os1", atividadeId: "at1", usuarioId: "uCarlos", autorNome: "Carlos", origem: "APP", texto: "Falta a peça" })) });
     await ev.notificarComentarioOS("os1", "uCarlos", { comentarioId: "cm-1", texto: "Falta a peça" });
     expect(await pc()).toEqual([["adm-cel", "Mensagem nova · OS-4442 · Mercado Fictício"], ["resp-pc", "Mensagem nova · OS-4442 · Mercado Fictício"]]);
     // sem ninguém ligado com aparelho: o escritório todo que vê OS (o aviso não se perde)
@@ -233,6 +235,7 @@ describe.skipIf(!URL_PG)("hotfix push + comentários — web-push de verdade, Po
     await prisma.pushSubscription.deleteMany({ where: { id: { in: ["resp-pc", "adm-cel"] } } });
     await ev.notificarComentarioOS("os1", "uCarlos", { comentarioId: "cm-2", texto: "Outra" });
     expect((await pc()).map((x) => x[0])).toEqual(["outro-pc"]);
+    await prisma.osComentario.deleteMany({ where: { id: { in: ["cm-1", "cm-2"] } } });
   });
 
   it("o escritório lê TODOS os comentários da OS (inclusive os do app, ligados à atividade), com a marca da atividade e o 'novo'", async () => {
