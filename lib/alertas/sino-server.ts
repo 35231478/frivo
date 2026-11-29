@@ -26,6 +26,7 @@ import { contarReajustesPendentes } from "@/lib/contratos/reajuste-server";
 import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
+import { contarAvisosLaudo, SEM_LAUDOS } from "@/lib/pmoc-laudos-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
@@ -91,7 +92,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
 
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao] = await Promise.all([
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos
@@ -162,6 +163,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.materiaisConferir ? contarMateriaisAConferir(empresaId) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
+    // PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido (o atual de cada local com plano em vigor)
+    e.pmoc ? contarAvisosLaudo(empresaId, agora) : Promise.resolve(SEM_LAUDOS),
   ]);
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
@@ -197,6 +200,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     separacoesPendentes,
     devolucoesPendentes,
     ...pmoc,
+    ...laudos,
     ...aceites,
     ...admissoes,
     estoqueNegativoCampo,

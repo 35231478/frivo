@@ -4,6 +4,8 @@ import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
 import { FileText, ScrollText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
+import { planosDoPortal } from "@/lib/pmoc-portal-server";
+import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 
 export const metadata: Metadata = { title: "Portal — Documentos" };
 export const dynamic = "force-dynamic";
@@ -15,7 +17,7 @@ export default async function PortalDocumentos() {
   const agora = new Date();
   const em30 = new Date(agora.getTime() + 30 * 864e5);
 
-  const [relatorios, contratos] = await Promise.all([
+  const [relatorios, contratos, planos] = await Promise.all([
     prisma.relatorioOs.findMany({
       where: { empresaId: user.empresaId, ordemServico: { clienteId: user.clienteId }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
       select: { id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true },
@@ -26,6 +28,8 @@ export default async function PortalDocumentos() {
       select: { id: true, numero: true, tipo: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true } } },
       orderBy: { criadoEm: "desc" },
     }),
+    // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
+    planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS") }, agora),
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
@@ -39,6 +43,8 @@ export default async function PortalDocumentos() {
         const dias = Math.ceil(((c.dataFim as Date).getTime() - agora.getTime()) / 864e5);
         return <div key={c.id} className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Contrato {c.numero} vence em {dias} dia(s).</div>;
       })}
+
+      <PmocDoPortal planos={planos} />
 
       <Secao titulo="PMOC e Relatórios" icone={FileText}>
         {relatorios.length === 0 ? <Vazio /> : relatorios.map((r) => (

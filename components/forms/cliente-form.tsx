@@ -38,6 +38,7 @@ import { ComunicacaoPreferencias } from "@/components/forms/comunicacao-preferen
 import { PortalContatos } from "@/components/forms/portal-contatos";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { cn } from "@/lib/utils";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
@@ -80,6 +81,8 @@ interface ClienteFormProps {
   consulta?: boolean;
   /** Aba aberta ao chegar (?aba=), para "Editar" manter a aba em que a pessoa estava */
   abaInicial?: string;
+  /** PMOC PR C (C3): o local cujos laudos da qualidade do ar abrem já ao entrar (?laudos=, o toque no aviso do sino) */
+  laudosIniciais?: string | null;
   /** A satisfação de verdade: a média das notas do aceite das OS do cliente (lib/clientes/satisfacao) */
   satisfacaoAceite?: ResumoSatisfacao | null;
 }
@@ -112,7 +115,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
   return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
 }
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais }: ClienteFormProps) {
   const router = useRouter();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
@@ -120,6 +123,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const fichaHref = isEditing ? `/clientes/${initialData!.id}` : "/clientes";
   // RBAC (o servidor também valida): sem permissão de salvar, a ficha abre somente leitura.
   const { pode } = usePermissoes();
+  const { tem: temModulo } = useModulos();
   const podeSalvar = pode("clientes", isEditing ? "editar" : "criar");
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [unidadesNovas, setUnidadesNovas] = useState<UnidadeLocal[]>([]);
@@ -675,6 +679,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}
+              laudos={temModulo("pmoc") && pode("pmoc", "visualizar") ? { podeRegistrar: pode("pmoc", "criar"), podeExcluir: pode("pmoc", "excluir"), abrir: laudosIniciais } : null}
               enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
               onLocais={setEnderecosLocais}
               onEnderecoClienteAtualizado={(e) => {

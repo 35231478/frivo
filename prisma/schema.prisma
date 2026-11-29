@@ -1483,6 +1483,8 @@ model Unidade {
   orcamentos    Orcamento[]
 
   pmocs Pmoc[]
+  /// PMOC PR C (C3): os laudos da qualidade do ar deste local
+  laudosQualidadeAr LaudoQualidadeAr[]
 
   @@index([clienteId])
   @@index([empresaId])
@@ -5672,12 +5674,46 @@ model PmocAviso {
   @@map("pmoc_avisos")
 }
 
+/// PMOC PR C (C3) — o laudo da análise da qualidade do ar de um LOCAL do cliente (RE ANVISA 09/2003): a coleta, o
+/// laboratório, a validade, o resultado e o arquivo do laudo (fora do banco, por lib/arquivos). Excluir só desativa.
+model LaudoQualidadeAr {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  unidadeId       String   @map("unidade_id")
+  dataColeta      DateTime @map("data_coleta") @db.Date
+  laboratorio     String
+  validade        DateTime @db.Date
+  /// "CONFORME" | "NAO_CONFORME" (texto, sem enum)
+  resultado       String
+  observacao      String?  @db.Text
+  arquivoNome     String   @map("arquivo_nome")
+  arquivoTipo     String   @map("arquivo_tipo")
+  arquivoTamanho  Int      @map("arquivo_tamanho")
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  ativo           Boolean  @default(true)
+  criadoPorId     String?  @map("criado_por_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  unidade Unidade @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, ativo])
+  @@index([unidadeId, dataColeta])
+  @@map("laudos_qualidade_ar")
+}
+
 model PmocConfiguracao {
   empresaId    String   @id @map("empresa_id")
   /// Quantos dias antes da expiração o plano entra no aviso "vencendo"
   diasAviso    Int      @default(30) @map("dias_aviso")
   /// Texto técnico/legal dos planos novos desta empresa (vazio = o texto padrão do sistema)
   textoPadrao  String?  @map("texto_padrao") @db.Text
+  /// PMOC PR C (C3): quantos dias antes da validade o laudo da qualidade do ar entra no aviso "vencendo"
+  diasAvisoLaudo Int    @default(30) @map("dias_aviso_laudo")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)

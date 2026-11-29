@@ -365,7 +365,7 @@ describe("PMOC › Configurações (na lista)", () => {
     await digitar("input[aria-label='Dias de antecedência do aviso']", "45");
     await digitar("textarea[aria-label='Texto técnico padrão']", "Novo texto.");
     await clicar($("[data-salvar-config]"));
-    expect(pedidos.filter((p) => p.metodo === "PUT").at(-1)).toEqual({ url: "/api/pmocs/configuracao", metodo: "PUT", corpo: { diasAviso: 45, textoPadrao: "Novo texto." } });
+    expect(pedidos.filter((p) => p.metodo === "PUT").at(-1)).toEqual({ url: "/api/pmocs/configuracao", metodo: "PUT", corpo: { diasAviso: 45, diasAvisoLaudo: 30, textoPadrao: "Novo texto." } }); // PMOC PR C: a antecedência do laudo vai junto
     expect(toast).toHaveBeenCalledWith("Configurações do PMOC salvas.");
     expect(navegacao.refresh).toHaveBeenCalled();
     expect($("[data-form-config-pmoc]")).toBeNull();

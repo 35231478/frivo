@@ -99,8 +99,11 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 3, documento, alertas e
   });
 
   it("as quatro tabelas ficam IDÊNTICAS às que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
+    // As colunas que arquivos POSTERIORES acrescentaram (não são deste): PMOC PR C — a antecedência do laudo
+    const DEPOIS: Record<string, string[]> = { pmoc_configuracoes: ["dias_aviso_laudo"] };
+    const semDepois = (t: string, texto: string) => texto.split("\n").filter((l) => !(DEPOIS[t] ?? []).some((c) => l.startsWith(`${c} `))).join("\n");
     for (const t of ["pmocs", ...NOVAS]) {
-      expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
+      expect(colunas(SCHEMA, t), t).toBe(semDepois(t, colunas(PRISMA, t)));
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }

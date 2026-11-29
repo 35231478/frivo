@@ -53,6 +53,8 @@ export function QrConfigClient({ inicial }: { inicial: QrConfig }) {
         <ToggleSwitch label="Mostrar próxima manutenção agendada" checked={cfg.mostrarProximaManutencao} onChange={() => toggle("mostrarProximaManutencao")} />
         <ToggleSwitch label="Mostrar dados do equipamento" dica="Modelo, marca e número de série." checked={cfg.mostrarDadosEquipamento} onChange={() => toggle("mostrarDadosEquipamento")} />
         <ToggleSwitch label="Mostrar localização do equipamento" checked={cfg.mostrarLocalizacao} onChange={() => toggle("mostrarLocalizacao")} />
+        <ToggleSwitch label="Mostrar a situação do PMOC" dica="Coberto pelo plano até quando, o responsável técnico e o registro, a última e a próxima manutenção do plano para o equipamento. Sem valores e sem o nome do plano. Sem plano em vigor, não aparece."
+          checked={cfg.mostrarPmoc} onChange={() => toggle("mostrarPmoc")} />
       </ToggleGroup>
 
       <ToggleGroup title="Botões de contato" dica="Ações disponíveis para quem acessa o QR Code.">

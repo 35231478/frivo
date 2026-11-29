@@ -33,6 +33,9 @@ export interface DadosPendencias {
   visitasNaoConcluidas?: number; naoConcluidaOsId?: string | null;
   comentariosCampo: number; comentarioCampoOsId: string | null;
   pmocsVencendo: number;
+  /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
+  laudosVencendo?: number; laudosVencidos?: number;
+  laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
@@ -46,6 +49,12 @@ export interface DadosPendencias {
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
   };
 }
+
+/** O laudo mais urgente (o mesmo de lib/pmoc-laudos-server › AvisoLaudo, sem depender do servidor) */
+export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; dias: number }
+/** O toque leva à ficha do cliente, aba Endereços, com os laudos daquele local abertos */
+export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a ? `/clientes/${a.clienteId}?aba=enderecos&laudos=${encodeURIComponent(a.unidadeId)}` : "/pmoc");
+const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1 && a ? `${a.clienteNome} · ${a.unidadeNome}` : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -119,6 +128,14 @@ export const PENDENCIAS = {
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO",
+  },
+  laudosVencidos: {
+    area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.laudosVencidos ?? 0, href: (d) => hrefDoLaudo(d.laudoVencido), detalhe: (d) => localDoLaudo(d.laudosVencidos ?? 0, d.laudoVencido),
+  },
+  laudosVencendo: {
+    area: "operacao", rotulo: "Laudo da qualidade do ar vencendo", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.laudosVencendo ?? 0, href: (d) => hrefDoLaudo(d.laudoVencendo), detalhe: (d) => localDoLaudo(d.laudosVencendo ?? 0, d.laudoVencendo),
   },
   orcamentosVencendo: {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",

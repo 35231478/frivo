@@ -1,0 +1,230 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileText, Loader2, Plus, Trash2, Wind } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
+import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
+import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { Textarea } from "@/components/ui/textarea";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { dataBR } from "@/lib/pmoc";
+import {
+  errosDoLaudo, LABEL_RESULTADO, LABEL_SITUACAO_LAUDO, laudoSchema, LABORATORIO_MAX, MSG_ARQUIVO_OBRIGATORIO, OBSERVACAO_MAX, RESULTADOS_LAUDO,
+  TAMANHO_MAX_ARQUIVO_LAUDO, textoSituacaoLaudo, validadeSugerida, type ResultadoLaudo, type SituacaoLaudo,
+} from "@/lib/pmoc-laudos";
+
+/** O laudo como a rota devolve (lib/pmoc-laudos-server › LaudoTela) */
+export interface LaudoDaLista {
+  id: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
+  arquivoNome: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
+}
+
+export const TOM_RESULTADO: Record<ResultadoLaudo, TomStatus> = { CONFORME: "ok", NAO_CONFORME: "atrasado" };
+export const TOM_SITUACAO_LAUDO: Record<SituacaoLaudo, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDO: "atrasado" };
+
+
+/** Uma linha da lista (a mesma no escritório e no portal: `urlArquivo` diz de onde baixar) */
+export function LinhaLaudo({ l, urlArquivo, acoes }: { l: LaudoDaLista; urlArquivo: string; acoes?: React.ReactNode }) {
+  return (
+    <li className="py-3 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4" data-laudo={l.id}>
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-ink">Coleta em {dataBR(l.dataColeta)}</span>
+          <StatusPill tom={TOM_RESULTADO[l.resultado]} tamanho="sm" data-resultado-laudo={l.resultado}>{LABEL_RESULTADO[l.resultado]}</StatusPill>
+          {l.atual && (
+            <StatusPill tom={TOM_SITUACAO_LAUDO[l.situacao]} tamanho="sm" data-situacao-laudo={l.situacao}>
+              {LABEL_SITUACAO_LAUDO[l.situacao]}
+            </StatusPill>
+          )}
+        </div>
+        <p className="text-sm text-ink-muted break-words">
+          {l.laboratorio} · válido até {dataBR(l.validade)}
+          {l.atual && <> · <span data-texto-situacao>{textoSituacaoLaudo(l)}</span></>}
+          {!l.atual && " · substituído por um laudo mais recente"}
+        </p>
+        {l.observacao && <p className="text-sm text-ink whitespace-pre-line break-words" data-observacao-laudo>{l.observacao}</p>}
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <a href={urlArquivo} target="_blank" rel="noopener noreferrer" data-abrir-laudo
+          className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-2 text-sm font-medium text-primary-700 hover:bg-surface-alt touch-target">
+          <FileText className="w-4 h-4" aria-hidden /> Abrir laudo
+        </a>
+        {acoes}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * PMOC PR C (C3) — os laudos da qualidade do ar de um LOCAL do cliente: a lista (o atual com a situação), registrar
+ * (PMOC › Criar) e excluir (PMOC › Excluir). Fica na ficha do cliente (Endereços › o local) e no plano do local.
+ */
+export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeExcluir, abrirRegistro = false }: {
+  unidadeId: string; unidadeNome?: string; podeRegistrar: boolean; podeExcluir: boolean;
+  /** Abre já com o formulário de registro (o toque no aviso do sino) */
+  abrirRegistro?: boolean;
+}) {
+  const [laudos, setLaudos] = useState<LaudoDaLista[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [registrando, setRegistrando] = useState(abrirRegistro && podeRegistrar);
+  const [excluir, setExcluir] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+
+  const carregar = useCallback(async () => {
+    setErro(null);
+    try {
+      const r = await fetch(`/api/pmocs/laudos?unidade=${encodeURIComponent(unidadeId)}`, { cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível carregar os laudos."); return; }
+      setLaudos(j.laudos);
+    } catch { setErro("Sem conexão: os laudos não foram carregados. Tente de novo."); }
+  }, [unidadeId]);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  async function confirmarExclusao(id: string) {
+    setExcluindo(true);
+    try {
+      const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível excluir o laudo."); return; }
+      setExcluir(null);
+      await carregar();
+    } catch { setErro("Sem conexão: o laudo não foi excluído."); } finally { setExcluindo(false); }
+  }
+
+  return (
+    <section className="space-y-2" data-laudos-local={unidadeId}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-ink inline-flex items-center gap-1.5">
+          <Wind className="w-4 h-4 text-primary-600" aria-hidden /> Laudos da qualidade do ar
+          {unidadeNome && <span className="font-normal text-ink-muted">· {unidadeNome}</span>}
+          <Dica rotulo="Sobre o laudo da qualidade do ar" texto="A análise da qualidade do ar do ambiente climatizado (RE ANVISA 09/2003), feita por laboratório. O laudo é do local: vale para todos os planos dele. O atual é o da coleta mais recente; ele aparece no plano, no portal do cliente e, perto da validade, no sino e nas Pendências (a antecedência fica em PMOC › Configurações)." />
+        </h3>
+        {podeRegistrar && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => setRegistrando(true)} data-registrar-laudo>
+            <Plus className="w-4 h-4" aria-hidden /> Registrar laudo
+          </Button>
+        )}
+      </div>
+      {erro && (
+        <p className="text-sm text-atrasado-texto" role="alert" data-erro-laudos>
+          {erro} <button type="button" onClick={() => void carregar()} className="font-semibold underline">Tentar de novo</button>
+        </p>
+      )}
+      {!laudos && !erro && <p className="text-sm text-ink-muted inline-flex items-center gap-1.5"><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</p>}
+      {laudos && !laudos.length && <p className="text-sm text-ink-muted" data-sem-laudos>Nenhum laudo registrado para este local.</p>}
+      {laudos && laudos.length > 0 && (
+        <ul className="divide-y divide-surface-border">
+          {laudos.map((l) => (
+            <LinhaLaudo key={l.id} l={l} urlArquivo={`/api/pmocs/laudos/${encodeURIComponent(l.id)}/arquivo?inline=1`}
+              acoes={podeExcluir && (excluir === l.id ? (
+                <span className="inline-flex items-center gap-1.5" data-confirmar-exclusao>
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setExcluir(null)} disabled={excluindo}>Cancelar</Button>
+                  <Button type="button" variant="danger" size="sm" onClick={() => void confirmarExclusao(l.id)} disabled={excluindo} data-confirmar-excluir-laudo>Excluir</Button>
+                </span>
+              ) : (
+                <button type="button" onClick={() => setExcluir(l.id)} aria-label="Excluir o laudo" title="Excluir o laudo" data-excluir-laudo
+                  className="rounded-lg p-2 text-ink-muted hover:text-atrasado-texto hover:bg-surface-alt touch-target">
+                  <Trash2 className="w-4 h-4" aria-hidden />
+                </button>
+              ))} />
+          ))}
+        </ul>
+      )}
+      {podeRegistrar && <RegistrarLaudo aberto={registrando} unidadeId={unidadeId} onFechar={() => setRegistrando(false)} aoRegistrar={() => { setRegistrando(false); void carregar(); }} />}
+    </section>
+  );
+}
+
+function RegistrarLaudo({ aberto, unidadeId, onFechar, aoRegistrar }: { aberto: boolean; unidadeId: string; onFechar: () => void; aoRegistrar: () => void }) {
+  const f = useErrosDoFormulario();
+  const [dataColeta, setDataColeta] = useState("");
+  const [validade, setValidade] = useState("");
+  const validadeManual = useRef(false);
+  const [laboratorio, setLaboratorio] = useState("");
+  const [resultado, setResultado] = useState<ResultadoLaudo | "">("");
+  const [observacao, setObservacao] = useState("");
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (!aberto) return;
+    setDataColeta(""); setValidade(""); validadeManual.current = false; setLaboratorio(""); setResultado(""); setObservacao(""); setArquivo(null); f.limparTudo();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberto]);
+
+  function mudarColeta(iso: string) {
+    setDataColeta(iso);
+    // a validade sugerida (coleta + 6 meses) até a pessoa escolher outra
+    if (!validadeManual.current) setValidade(validadeSugerida(iso));
+  }
+
+  async function salvar() {
+    const dados = { dataColeta, laboratorio, validade, resultado: resultado || undefined, observacao };
+    const v = laudoSchema().safeParse(dados);
+    const campos = v.success ? {} : errosDoLaudo(v.error.issues).campos;
+    if (!arquivo) campos.arquivo = MSG_ARQUIVO_OBRIGATORIO;
+    else if (arquivo.size > TAMANHO_MAX_ARQUIVO_LAUDO) campos.arquivo = `O arquivo vai até ${Math.round(TAMANHO_MAX_ARQUIVO_LAUDO / 1024 / 1024)} MB.`;
+    if (!f.validar(campos)) return;
+    setEnviando(true);
+    try {
+      const form = new FormData();
+      form.set("unidadeId", unidadeId);
+      for (const [k, val] of Object.entries(dados)) if (val) form.set(k, String(val));
+      form.set("arquivo", arquivo!);
+      const r = await fetch("/api/pmocs/laudos", { method: "POST", body: form });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) { f.erroDaApi(j, "Não foi possível registrar o laudo."); f.focar(); return; }
+      aoRegistrar();
+    } catch {
+      f.definirGeral("Sem conexão: o laudo não foi registrado. Tente de novo.");
+    } finally { setEnviando(false); }
+  }
+
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Registrar laudo da qualidade do ar" tamanho="md">
+      <ErrosDoFormulario valor={f}>
+        {/* Não é um <form>: o modal fica dentro da ficha do cliente, que já é um <form> (form dentro de form o navegador
+            envia sozinho). Enter num campo salva este e não chega ao de fora. */}
+        <div ref={f.ref} role="form" aria-label="Registrar laudo da qualidade do ar" className="space-y-4" data-form-laudo
+          onKeyDown={(e) => { if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); e.stopPropagation(); void salvar(); } }}>
+          <ResumoDeErros />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField name="dataColeta" label="Data da coleta" required>
+              <InputData value={dataColeta} onChange={mudarColeta} aria-label="Data da coleta" />
+            </FormField>
+            <FormField name="validade" label="Validade" required hint="Sugerida: a coleta + 6 meses" dica="A data até a qual o laudo vale, como o laboratório informou.">
+              <InputData value={validade} onChange={(iso) => { validadeManual.current = true; setValidade(iso); }} aria-label="Validade" />
+            </FormField>
+          </div>
+          <FormField name="laboratorio" label="Laboratório" required>
+            <Input value={laboratorio} onChange={(e) => setLaboratorio(e.target.value)} maxLength={LABORATORIO_MAX} aria-label="Laboratório" />
+          </FormField>
+          <FormField name="resultado" label="Resultado" required>
+            <Select value={resultado} onChange={(e) => setResultado(e.target.value as ResultadoLaudo | "")} aria-label="Resultado">
+              <option value="">Escolha…</option>
+              {RESULTADOS_LAUDO.map((r) => <option key={r} value={r}>{LABEL_RESULTADO[r]}</option>)}
+            </Select>
+          </FormField>
+          <FormField name="observacao" label="Observação" hint={`Opcional, até ${OBSERVACAO_MAX} caracteres.`}>
+            <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={OBSERVACAO_MAX} rows={3} aria-label="Observação" />
+          </FormField>
+          <FormField name="arquivo" label="Arquivo do laudo" required hint="PDF, JPG ou PNG, até 4 MB.">
+            <Input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" aria-label="Arquivo do laudo"
+              onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); f.limpar("arquivo"); }} data-arquivo-laudo />
+          </FormField>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button type="button" variant="secondary" onClick={onFechar} disabled={enviando}>Cancelar</Button>
+            <Button type="button" onClick={() => void salvar()} disabled={enviando} data-salvar-laudo>{enviando ? "Registrando…" : "Registrar"}</Button>
+          </div>
+        </div>
+      </ErrosDoFormulario>
+    </Modal>
+  );
+}
+

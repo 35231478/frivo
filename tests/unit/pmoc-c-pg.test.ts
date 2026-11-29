@@ -1,0 +1,267 @@
+/**
+ * PMOC PR C — o cliente e a fiscalização enxergam o PMOC (PostgreSQL real, rotas reais, dados fictícios):
+ *  - C3: o laudo da qualidade do ar do local — registrar (arquivo no armazenamento), validar por campo, listar com a
+ *    situação, baixar, excluir; o aviso de vencimento (só o laudo ATUAL de local com plano em vigor; a antecedência da
+ *    empresa); multiempresa;
+ *  - C1: o portal — só os planos PUBLICADOS e ativos do cliente da sessão, com RT, ART, documento, OS feitas e próximas
+ *    (só com "Ver OS") e o laudo do local; documento, ART e laudo de outro cliente ou de rascunho dão 404;
+ *  - C2: o QR — coberto pelo plano em vigor até a data, o RT e o registro, a última e a próxima do plano para o
+ *    equipamento; nada sem plano em vigor, com o equipamento inativo ou de outro cliente.
+ */
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { permissoesTotais, montarPermissoes } from "@/lib/permissoes";
+import { definirArmazenamento } from "@/lib/arquivos/armazenamento";
+import { armazenamentoEmMemoria } from "@/lib/arquivos/memoria";
+import { PDF, PNG, HTML, dataUrl } from "./arquivos-exemplo";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_pmocc_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+vi.setConfig({ testTimeout: 60_000 });
+
+const sessao = vi.hoisted(() => ({ atual: null as any, portal: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => sessao.portal) }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+
+const TOTAIS = permissoesTotais();
+const comoAdmin = (empresaId = "e1") => { sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uX", name: "Ana", email: "a@x.test", empresaId, role: "ADMIN", permissoes: TOTAIS, tecnicoId: null } }; };
+const comoSoVer = () => { sessao.atual = { user: { id: "uV", name: "Vera", email: "v@x.test", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({ pmoc: ["visualizar"] }), tecnicoId: null } }; };
+const PERM_PORTAL = { verOS: true, verDocumentos: true };
+const comoContato = (clienteId = "c1", permissoes: Record<string, boolean> = PERM_PORTAL) => {
+  sessao.portal = { user: { id: `ct-${clienteId}`, name: "Contato", email: "c@x.test", clienteId, clienteNome: "Clínica", empresaId: "e1", permissoes } };
+};
+
+async function rota(caminho: string, metodo: string, params: Record<string, string> = {}, corpo?: FormData | object, qs = "") {
+  const mod = await import(/* @vite-ignore */ `@/app/api/${caminho}/route`);
+  const body = corpo instanceof FormData ? corpo : corpo === undefined ? undefined : JSON.stringify(corpo);
+  const headers = corpo instanceof FormData || corpo === undefined ? undefined : { "Content-Type": "application/json" };
+  const res: Response = await mod[metodo](new NextRequest(`http://localhost/api/x${qs}`, { method: metodo, body, headers }), { params: Promise.resolve(params) });
+  const tipo = res.headers.get("content-type") ?? "";
+  return { status: res.status, res, json: tipo.includes("json") ? await res.json() : null };
+}
+const laudo = (campos: Record<string, string>, arquivo: { bytes: Uint8Array; nome: string; tipo: string } | null = { bytes: PDF, nome: "laudo.pdf", tipo: "application/pdf" }) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(campos)) fd.append(k, v);
+  if (arquivo) fd.append("arquivo", new File([new Uint8Array(arquivo.bytes)], arquivo.nome, { type: arquivo.tipo }));
+  return rota("pmocs/laudos", "POST", {}, fd);
+};
+const VALIDO = { unidadeId: "u1", dataColeta: "2027-01-10", laboratorio: "Laboratório Ar Puro (fictício)", validade: "2027-07-10", resultado: "CONFORME" };
+const dia = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const AGORA = new Date("2027-03-10T15:00:00Z");
+
+describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
+  let prisma: any;
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Ventura Climatização (fictícia)", cnpj: "11.444.777/0001-61", email: "e1@x.test" },
+      { id: "e2", nome: "Outra Empresa (fictícia)", cnpj: "98.765.432/0001-10", email: "e2@x.test" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uA", empresaId: "e1", nome: "Ana", email: "a@x.test", senha: "x", role: "ADMIN" },
+      { id: "uX", empresaId: "e2", nome: "Xavier", email: "x@x.test", senha: "x", role: "ADMIN" },
+    ] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Clínica Boa Saúde (fictícia)", cpfCnpj: "1" },
+      { id: "c2", empresaId: "e1", nome: "Delta Comércio (fictício)", cpfCnpj: "2" },
+      { id: "c9", empresaId: "e2", nome: "Cliente da outra (fictício)", cpfCnpj: "9" },
+    ] });
+    await prisma.unidade.createMany({ data: [
+      { id: "u1", empresaId: "e1", clienteId: "c1", nome: "Sede" }, { id: "u2", empresaId: "e1", clienteId: "c1", nome: "Anexo" },
+      { id: "u3", empresaId: "e1", clienteId: "c2", nome: "Matriz Delta" }, { id: "u9", empresaId: "e2", clienteId: "c9", nome: "Outra" },
+    ] });
+    const eq = (id: string, unidadeId: string, ativo = true) => ({ id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: `Split ${id}`, ativo });
+    await prisma.equipamento.createMany({ data: [eq("q1", "u1"), eq("q2", "u1"), eq("qInativo", "u1", false), eq("qMudou", "u3"), eq("qAnexo", "u2")] });
+    await prisma.tipoOs.create({ data: { id: "to1", empresaId: "e1", nome: "Manutenção Preventiva" } });
+    const plano = (id: string, extra: Record<string, unknown>) => ({ id, empresaId: "e1", clienteId: "c1", unidadeId: "u1", nome: `PMOC ${id}`, dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO", ...extra });
+    await prisma.pmoc.createMany({ data: [
+      plano("p1", { rtNome: "Eng. Rita Campos (fictícia)", rtCrea: "CREA-GO 12345", artNumero: "ART-2027-001", artArquivo: dataUrl("application/pdf", PDF), artArquivoNome: "art.pdf", artArquivoTipo: "application/pdf", artArquivoTamanho: PDF.length }),
+      plano("pRascunho", { unidadeId: "u2", status: "RASCUNHO" }),
+      plano("pInativo", { unidadeId: "u2", ativo: false }),
+      plano("pDelta", { clienteId: "c2", unidadeId: "u3" }),
+      plano("pVencido", { unidadeId: "u2", dataInicio: dia("2026-01-01"), dataExpiracao: dia("2026-12-31") }),
+      // dado inconsistente: plano de OUTRO cliente apontando para um local deste — não aparece para nenhum dos dois
+      plano("pTroca", { clienteId: "c2", unidadeId: "u1" }),
+    ] });
+    await prisma.pmocEquipamento.createMany({ data: [
+      { pmocId: "p1", equipamentoId: "q1" }, { pmocId: "p1", equipamentoId: "qInativo" }, { pmocId: "p1", equipamentoId: "qMudou" }, { pmocId: "pVencido", equipamentoId: "qAnexo" },
+    ] });
+    await prisma.pmocCronograma.create({ data: { id: "cr1", pmocId: "p1", tipoOsId: "to1", dataInicio: dia("2027-01-10"), diaExecucao: 10 } });
+    const os = (id: string, numero: string, status: string, extra: Record<string, unknown> = {}) => ({ id, empresaId: "e1", numero, clienteId: "c1", criadoPorId: "uA", descricao: "Preventiva", status, ...extra });
+    await prisma.ordemServico.createMany({ data: [
+      os("osJan", "OS-101", "CONCLUIDA", { dataConclusao: new Date("2027-01-11T14:00:00Z") }), os("osFev", "OS-102", "CONCLUIDA", { dataConclusao: new Date("2027-02-12T14:00:00Z") }),
+      os("osMar", "OS-103", "CANCELADA"), os("osAbr", "OS-104", "AGENDADA"),
+    ] });
+    await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: "osFev", numero: "REL-1", tipo: "PMOC", mesReferencia: 2, anoReferencia: 2027, tokenPublico: "tok-relatorio-fev", escopo: "GERAL" } }).catch(() => null);
+    const ex = (periodo: string, data: string, ordemServicoId: string | null, equipamentoId = "q1") => ({ pmocId: "p1", cronogramaId: "cr1", equipamentoId, periodo, dataPrevista: dia(data), ordemServicoId });
+    await prisma.pmocExecucao.createMany({ data: [
+      ex("2027-01", "2027-01-10", "osJan"), ex("2027-02", "2027-02-10", "osFev"), ex("2027-03", "2027-03-10", "osMar"),
+      ex("2027-04", "2027-04-10", "osAbr"), ex("2027-05", "2027-05-10", null), ex("2027-06", "2027-06-10", null),
+    ] });
+  }, 180_000);
+
+  afterAll(async () => {
+    definirArmazenamento(undefined);
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+  // o relógio do cenário (10/03/2027): a coleta não pode ser no futuro, e as situações dependem do dia
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(AGORA); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  describe("C3 — o laudo da qualidade do ar", () => {
+    it("registra com o arquivo no armazenamento; o erro vem por campo; o tipo é decidido pelo conteúdo", async () => {
+      const mem = armazenamentoEmMemoria(); definirArmazenamento(mem);
+      comoAdmin();
+      const vazio = await laudo({ unidadeId: "u1" }, null);
+      expect(vazio.status).toBe(400);
+      expect(Object.keys(vazio.json.campos).sort()).toEqual(["arquivo", "dataColeta", "laboratorio", "resultado", "validade"]);
+      const invertida = await laudo({ ...VALIDO, validade: "2027-01-01" });
+      expect(invertida.json.campos).toEqual({ validade: "A validade deve ser depois da data da coleta." });
+      const html = await laudo(VALIDO, { bytes: HTML, nome: "laudo.pdf", tipo: "application/pdf" });
+      expect([html.status, html.json.campos.arquivo]).toEqual([400, "O laudo deve ser PDF, JPG ou PNG."]);
+      const ok = await laudo(VALIDO);
+      expect(ok.status).toBe(201);
+      const l = await prisma.laudoQualidadeAr.findUnique({ where: { id: ok.json.id } });
+      expect([l.conteudo, l.arquivoPendente, l.arquivoTipo, l.empresaId, !!l.chaveArquivo]).toEqual(["", false, "application/pdf", "e1", true]);
+      expect(l.chaveArquivo.startsWith("e1/pmoc-laudo/")).toBe(true);
+      // baixar devolve os mesmos bytes
+      const arq = await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: ok.json.id });
+      expect(arq.status).toBe(200);
+      expect(Buffer.from(await arq.res.arrayBuffer()).toString()).toBe(Buffer.from(PDF).toString());
+    });
+
+    it("sem armazenamento, o arquivo fica no banco (pendente) e continua baixando", async () => {
+      definirArmazenamento(null);
+      comoAdmin();
+      const ok = await laudo({ ...VALIDO, unidadeId: "u2", dataColeta: "2026-08-10", validade: "2027-02-10" }, { bytes: PNG, nome: "laudo.png", tipo: "image/png" });
+      expect(ok.status).toBe(201);
+      const l = await prisma.laudoQualidadeAr.findUnique({ where: { id: ok.json.id } });
+      expect([l.arquivoPendente, l.chaveArquivo, l.conteudo.startsWith("data:image/png;base64,")]).toEqual([true, null, true]);
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: ok.json.id })).status).toBe(200);
+    });
+
+    it("lista com a situação e o atual; outra empresa não vê nem baixa nem exclui (404); só ver não registra nem exclui (403)", async () => {
+      comoAdmin();
+      const r = await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1");
+      expect(r.json.laudos.map((l: any) => [l.dataColeta, l.situacao, l.atual])).toEqual([["2027-01-10", "VIGENTE", true]]);
+      const id = r.json.laudos[0].id;
+      comoAdmin("e2");
+      expect((await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).status).toBe(404);
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: id })).status).toBe(404);
+      expect((await rota("pmocs/laudos/[laudoId]", "DELETE", { laudoId: id })).status).toBe(404);
+      expect((await laudo({ ...VALIDO, unidadeId: "u1" })).status).toBe(404);
+      comoSoVer();
+      expect((await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).status).toBe(200);
+      expect((await laudo(VALIDO)).status).toBe(403);
+      expect((await rota("pmocs/laudos/[laudoId]", "DELETE", { laudoId: id })).status).toBe(403);
+    });
+
+    it("o aviso: só o laudo ATUAL de local com plano em vigor; a antecedência é a da empresa; laudo novo tira o aviso", async () => {
+      const { contarAvisosLaudo } = await import("@/lib/pmoc-laudos-server");
+      // u1 (plano p1 em vigor): o laudo vence em 2027-07-10 → em 10/03 faltam 122 dias: vigente com 30, vencendo com 150
+      expect(await contarAvisosLaudo("e1", AGORA)).toMatchObject({ laudosVencendo: 0, laudosVencidos: 0 });
+      comoAdmin();
+      const put = await rota("pmocs/configuracao", "PUT", {}, { diasAviso: 30, diasAvisoLaudo: 150, textoPadrao: null });
+      expect([put.status, put.json.diasAvisoLaudo]).toEqual([200, 150]);
+      expect((await rota("pmocs/configuracao", "GET")).json.diasAvisoLaudo).toBe(150);
+      const c = await contarAvisosLaudo("e1", AGORA);
+      expect(c).toMatchObject({ laudosVencendo: 1, laudosVencidos: 0, laudoVencendo: { clienteId: "c1", unidadeId: "u1", unidadeNome: "Sede", dias: 122 } });
+      // u2: o laudo VENCEU (2027-02-10), mas o local só tem plano em rascunho, inativo ou já expirado → não avisa
+      // a mesma regra conta o vencido quando o local tem plano em vigor: põe um plano em u2
+      await prisma.pmoc.create({ data: { id: "pAnexo", empresaId: "e1", clienteId: "c1", unidadeId: "u2", nome: "PMOC Anexo", dataInicio: dia("2027-01-01"), dataExpiracao: dia("2027-12-31"), status: "PUBLICADO" } });
+      expect(await contarAvisosLaudo("e1", AGORA)).toMatchObject({ laudosVencendo: 1, laudosVencidos: 1, laudoVencido: { unidadeId: "u2", dias: -28 } });
+      // um laudo novo do Anexo tira o aviso do antigo
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await laudo({ ...VALIDO, unidadeId: "u2", dataColeta: "2027-03-01", validade: "2027-09-01" })).status).toBe(201);
+      expect(await contarAvisosLaudo("e1", AGORA)).toMatchObject({ laudosVencidos: 0 });
+      // a outra empresa não conta nada daqui
+      expect(await contarAvisosLaudo("e2", AGORA)).toMatchObject({ laudosVencendo: 0, laudosVencidos: 0 });
+      await rota("pmocs/configuracao", "PUT", {}, { diasAviso: 30, diasAvisoLaudo: 30, textoPadrao: null });
+    });
+
+    it("excluir só desativa: some da lista e do aviso, e não baixa mais", async () => {
+      comoAdmin();
+      const id = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos[0].id;
+      expect((await rota("pmocs/laudos/[laudoId]", "DELETE", { laudoId: id })).status).toBe(200);
+      expect((await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos).toEqual([]);
+      expect((await prisma.laudoQualidadeAr.findUnique({ where: { id } })).ativo).toBe(false);
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: id })).status).toBe(404);
+      // de volta, para o portal
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await laudo(VALIDO)).status).toBe(201);
+    });
+  });
+
+  describe("C1 — o portal do cliente", () => {
+    it("só os planos PUBLICADOS e ativos do cliente (o vencido aparece encerrado); RT, ART, OS feitas e próximas e o laudo do local", async () => {
+      const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
+      const planos = await planosDoPortal("e1", "c1", { verOS: true }, AGORA);
+      expect(planos.map((p) => [p.id, p.situacao]).sort()).toEqual([["pAnexo", "VIGENTE"], ["p1", "VIGENTE"], ["pVencido", "ENCERRADO"]].sort());
+      const p1 = planos.find((p) => p.id === "p1")!;
+      expect([p1.rtNome, p1.rtCrea, p1.artNumero, p1.temArt, p1.unidadeNome]).toEqual(["Eng. Rita Campos (fictícia)", "CREA-GO 12345", "ART-2027-001", true, "Sede"]);
+      // feitas: as concluídas (a cancelada não); a mais recente primeiro, com o relatório quando existe
+      expect(p1.feitas!.map((o) => [o.numero, o.data])).toEqual([["OS-102", "2027-02-12"], ["OS-101", "2027-01-11"]]);
+      // próximas: de hoje em diante, sem a cancelada; a OS agendada com o número, o resto "a agendar"
+      expect(p1.proximas!.map((o) => [o.data, o.numero])).toEqual([["2027-04-10", "OS-104"], ["2027-05-10", null], ["2027-06-10", null]]);
+      expect(p1.laudos.map((l) => [l.dataColeta, l.atual])).toEqual([["2027-01-10", true]]);
+      // sem "Ver OS": as OS do plano não vêm
+      const semOs = await planosDoPortal("e1", "c1", { verOS: false }, AGORA);
+      expect(semOs.find((p) => p.id === "p1")).toMatchObject({ feitas: null, proximas: null });
+      // outro cliente vê só o dele; nada de valor em lugar nenhum
+      expect((await planosDoPortal("e1", "c2", { verOS: true }, AGORA)).map((p) => p.id)).toEqual(["pDelta"]);
+      expect(planos.map((p) => p.id)).not.toContain("pTroca");
+      expect(JSON.stringify(planos)).not.toMatch(/valor|preco|R\$/i);
+    });
+
+    it("documento, ART e laudo: o do cliente sim; o de outro cliente, rascunho ou inativo, 404; sem 'Ver documentos', 403", async () => {
+      comoContato("c1");
+      const doc = await rota("portal/pmocs/[id]/documento", "GET", { id: "p1" });
+      expect([doc.status, doc.res.headers.get("content-type")]).toEqual([200, "application/pdf"]);
+      expect(Buffer.from(await doc.res.arrayBuffer()).subarray(0, 5).toString()).toBe("%PDF-");
+      for (const id of ["pRascunho", "pInativo", "pDelta"]) expect((await rota("portal/pmocs/[id]/documento", "GET", { id })).status, id).toBe(404);
+      const art = await rota("portal/pmocs/[id]/art", "GET", { id: "p1" });
+      expect(art.status).toBe(200);
+      expect((await rota("portal/pmocs/[id]/art", "GET", { id: "pDelta" })).status).toBe(404);
+      const laudoC1 = (await prisma.laudoQualidadeAr.findFirst({ where: { unidadeId: "u1", ativo: true } })).id;
+      expect((await rota("portal/laudos/[id]/arquivo", "GET", { id: laudoC1 })).status).toBe(200);
+      comoContato("c2");
+      expect((await rota("portal/laudos/[id]/arquivo", "GET", { id: laudoC1 })).status).toBe(404);
+      expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "p1" })).status).toBe(404);
+      comoContato("c1", { verOS: true, verDocumentos: false });
+      expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "p1" })).status).toBe(403);
+      expect((await rota("portal/laudos/[id]/arquivo", "GET", { id: laudoC1 })).status).toBe(403);
+      sessao.portal = null;
+      expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "p1" })).status).toBe(401);
+    });
+  });
+
+  describe("C2 — o QR do equipamento", () => {
+    it("coberto pelo plano em vigor: até quando, o RT e o registro, a última e a próxima DO PLANO para o equipamento", async () => {
+      const { pmocDoEquipamento } = await import("@/lib/pmoc-qr-server");
+      const e = (id: string, ativo = true, clienteId = "c1") => ({ id, ativo, unidade: { clienteId } });
+      expect(await pmocDoEquipamento("e1", e("q1"), AGORA)).toEqual({
+        vigenteAte: "2027-12-31", rtNome: "Eng. Rita Campos (fictícia)", rtRegistro: "CREA-GO 12345", ultima: "2027-02-12", proxima: "2027-04-10",
+      });
+      // fora do plano, inativo, levado para outro cliente, só em plano expirado: nada
+      expect(await pmocDoEquipamento("e1", e("q2"), AGORA)).toBeNull();
+      expect(await pmocDoEquipamento("e1", e("qInativo", false), AGORA)).toBeNull();
+      expect(await pmocDoEquipamento("e1", e("qMudou", true, "c2"), AGORA)).toBeNull();
+      expect(await pmocDoEquipamento("e1", e("qAnexo"), AGORA)).toBeNull();
+      // antes de o plano começar, também nada; e a outra empresa nunca vê o plano daqui
+      expect(await pmocDoEquipamento("e1", e("q1"), new Date("2026-12-20T15:00:00Z"))).toBeNull();
+      expect(await pmocDoEquipamento("e2", e("q1"), AGORA)).toBeNull();
+    });
+  });
+});
