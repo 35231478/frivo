@@ -57,7 +57,8 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
   };
   const publicar = (id: string, extra: Record<string, unknown> = {}) => chamar("plano", "PUT", { id, corpo: corpo({ status: "PUBLICADO", ...extra }) });
   /** As atividades das OS do plano, em ordem de data: quem executa */
-  const executores = async (id: string) => (await prisma.atividadeOs.findMany({
+  type Exec = { dia: string; tecnicoId: string | null; equipeId: string | null; outros: string[]; status: string; osId: string };
+  const executores = async (id: string): Promise<Exec[]> => (await prisma.atividadeOs.findMany({
     where: { ordemServico: { pmocExecucoes: { some: { pmocId: id } } } }, orderBy: { dataAgendada: "asc" },
     select: { dataAgendada: true, tecnicoId: true, equipeId: true, status: true, ordemServicoId: true, tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { tecnicoId: "asc" } } },
   })).map((a: any) => ({ dia: a.dataAgendada.toISOString().slice(0, 10), tecnicoId: a.tecnicoId, equipeId: a.equipeId, outros: a.tecnicosEquipe.map((t: any) => t.tecnicoId), status: a.status, osId: a.ordemServicoId }));
@@ -259,7 +260,7 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     await novoItem(id, { intervaloMeses: 6 });
     expect((await publicar(id)).status).toBe(200);
     const aviso = await chamar("impactoEquipamento", "GET", { id: "q3" });
-    expect(aviso.json.avisos).toEqual(["Sai de 2 OS futura(s) do PMOC 2027 — Clínica que ainda não começaram (a OS que ficar sem equipamento é cancelada). As iniciadas e as concluídas ficam como estão."]);
+    expect(aviso.json.avisos).toEqual(["Sai de 2 OS futura(s) do PMOC 2027 — Clínica ainda não iniciadas; a que ficar sem equipamento é cancelada."]);
     const r = await chamar("equipamento", "DELETE", { id: "q3" });
     expect(r.json.pmoc).toBe("Saiu de 2 OS futura(s) do PMOC 2027 — Clínica (2 cancelada(s) por ficar sem equipamento).");
     // q3 era sozinho no Anexo: as 2 OS dele foram canceladas; as da Sede seguem com q1 e q2

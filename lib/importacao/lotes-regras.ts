@@ -81,6 +81,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   equipesMembro: "equipes", veiculosResponsavel: "veículos sob responsabilidade", checklistsPreenchidos: "checklists",
   equipamentosMarcados: "equipamentos atendidos", respostasEquipamento: "formulários respondidos", folha: "custo de pessoal",
   posicao: "localização no mapa", pmocsResponsavel: "PMOC", desempenhoParticipante: "desempenho",
+  // PMOC B-1: o técnico padrão de um plano e o técnico de um item do cronograma
+  pmocsTecnicoPadrao: "PMOC (técnico padrão)", pmocItensTecnico: "cronograma do PMOC (técnico do item)",
   desempenhoFechamentoLinhas: "fechamentos de desempenho", admissoes: "admissão digital", documentosEmitidos: "documentos emitidos",
   documentacaoItens: "envios de documentação", dependentes: "dependentes", formTypeMappings: "formulários do tipo",
   checklistItens: "itens de checklist do tipo", checklistModelos: "modelos de checklist do tipo", atividadesModelo: "checklists das OS que já começaram", materiaisCampo: "materiais usados em campo", despesasCampo: "despesas de campo",

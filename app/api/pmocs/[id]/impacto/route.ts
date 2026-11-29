@@ -22,6 +22,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   }
   if (p._count.equipamentos) avisos.push(`Os ${p._count.equipamentos} equipamento(s) vinculados continuam no cadastro e no PMOC (nada é apagado).`);
   const futuras = await osFuturasDoPlano(id, guard.session.user!.empresaId);
-  if (futuras) avisos.push(`${futuras} OS futura(s) geradas pelo cronograma continuam na agenda. Depois de inativar, o plano oferece cancelar de uma vez as que ainda não começaram.`);
+  if (futuras) avisos.push(`${futuras} OS futura(s) do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.`);
   return NextResponse.json({ bloqueio: null, avisos });
 }

@@ -14,6 +14,6 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   const empresaId = guard.session.user!.empresaId;
   if (!(await prisma.equipamento.findFirst({ where: { id, empresaId }, select: { id: true } }))) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   const avisos = (await futurasComEquipamento(id, empresaId)).map((p) =>
-    `Sai de ${p.n} OS futura(s) do ${p.nome} que ainda não começaram (a OS que ficar sem equipamento é cancelada). As iniciadas e as concluídas ficam como estão.`);
+    `Sai de ${p.n} OS futura(s) do ${p.nome} ainda não iniciadas; a que ficar sem equipamento é cancelada.`);
   return NextResponse.json({ bloqueio: null, avisos });
 }

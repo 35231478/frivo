@@ -306,7 +306,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErroGlobal(e.erro ?? "Erro ao salvar equipamento."); return; }
       // PMOC B-1: levado para a unidade de outro cliente, sai das OS futuras dos planos do cliente antigo (o aviso vem junto)
       const salvo = await res.json().catch(() => ({}));
-      toast((isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.") + (salvo?.pmoc ? ` ${salvo.pmoc}` : ""));
+      toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
+      if (salvo?.pmoc) toast(salvo.pmoc, "info");
       router.push("/equipamentos");
       router.refresh();
     } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
