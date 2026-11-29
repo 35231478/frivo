@@ -171,6 +171,30 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     expect(await daVenda("vene1", o.id)).toMatchObject({ liberada: 255, prevista: 255 });
   });
 
+  it("D1 — o dinheiro de dois meses num recálculo só: cada mês leva a sua parte sobre o total FATURADO (e1)", async () => {
+    // Venda R$ 10.000 + ISS 2% = 10.200 → comissão 510; a OS fatura R$ 10.000 (sem o ISS): a base é 10.000
+    const o = await novoOrcamento("e1", { vendedorId: "vene1", v: 10000, iss: 2 });
+    expect((await aprovar("e1", o.id)).status).toBe(200);
+    logar("adme1");
+    expect((await chamar("orcamentos/[id]/gerar-os", "POST", { id: o.id }, { execucao: { tecnicoId: "tE1" } })).status).toBeLessThan(300);
+    const os = await prisma.ordemServico.findFirst({ where: { orcamentoOrigemId: o.id } });
+    await prisma.osItemOrcamento.updateMany({ where: { ordemServicoId: os.id }, data: { executado: true } });
+    await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "CONCLUIDA", dataConclusao: agora } });
+    expect((await chamar("ordens/[id]/faturar", "POST", { id: os.id }, {})).status).toBe(201);
+    const m = await prisma.medicao.findFirst({ where: { itens: { some: { ordemServicoId: os.id } } } });
+    const conta = await contaDaFatura(m.id);
+    expect(r2(conta.valor)).toBe(10000);
+    // 5.000 no dia 20 do mês passado e 5.000 hoje, pegos num recálculo só: 510 × 5.000/10.000 = 255 em cada mês
+    // (com a base no total da venda seriam 250 + 260: o mês passado perderia 5 e o de agora levaria a diferença)
+    await prisma.contaReceberRecebimento.createMany({ data: [
+      { empresaId: "e1", contaReceberId: conta.id, valor: 5000, data: new Date(`${COMP(-1)}-20T00:00:00Z`) },
+      { empresaId: "e1", contaReceberId: conta.id, valor: 5000, data: new Date(`${hoje()}T00:00:00Z`) },
+    ] });
+    await srv.sincronizarComissoes("e1", { orcamentoIds: [o.id] });
+    const lanc = await prisma.comissaoLancamento.findMany({ where: { comissao: { orcamentoId: o.id } }, orderBy: { data: "asc" } });
+    expect(lanc.map((l: any) => [l.data.toISOString().slice(0, 7), r2(l.valor)])).toEqual([[COMP(-1), 255], [COMP(0), 255]]);
+  });
+
   /* ───────── Decisão 2 ───────── */
 
   it("D2 — cancelar, reativar e reaprovar com outro valor: a comissão antiga fica substituída; a nova sai com o valor do dia (e2)", async () => {
@@ -328,6 +352,32 @@ describe.skipIf(!URL_PG)("PJ4.2b — as 5 decisões das comissões (PostgreSQL r
     expect(await valores("osB")).toEqual([["q4", 100], ["q5", 100]]);
     expect(await daVenda("tecE4", "os:osB")).toMatchObject({ liberada: 200, prevista: 0 });
     expect(await prisma.comissaoLancamento.count({ where: { comissao: { ordemServicoId: "osB" }, tipo: "ESTORNO" } })).toBe(0);
+  });
+
+  it("D1 — técnico por recebimento: a fatura da OS sai menor que a OS (desconto) e receber tudo libera 100% (e4)", async () => {
+    await prisma.configuracao.update({ where: { empresaId: "e4" }, data: { comissaoExecutorQuando: "RECEBIMENTO" } });
+    // OS de R$ 3.000, 1 equipamento feito: 3.000 × 10% = 300 para o João
+    await prisma.equipamento.create({ data: { id: "q7", empresaId: "e4", unidadeId: "u4", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", nome: "Split 7", patrimonio: "PJ42B-7", tipoEquipamentoId: "te4" } });
+    await prisma.ordemServico.create({ data: {
+      id: "osC", empresaId: "e4", numero: "OS-osC", clienteId: "ce4", criadoPorId: "adme4", descricao: "Preventiva fictícia", status: "CONCLUIDA", dataConclusao: new Date(agora.getTime() - DIA),
+      itensOrcamento: { create: [{ descricao: "Limpeza de split", quantidade: 1, valorUnitario: 3000, valorTotal: 3000, tipo: "SERVICO" }] },
+    } });
+    await prisma.atividadeOs.create({ data: { id: "at-osC", empresaId: "e4", ordemServicoId: "osC", titulo: "Limpeza", tipoOsId: "to4", tecnicoId: "tJ4", status: "CONCLUIDA", concluidaEm: new Date(agora.getTime() - DIA) } });
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: "at-osC", equipamentoId: "q7", feito: true, feitoEm: new Date(agora.getTime() - 2 * DIA) } });
+    await prisma.checklistResposta.create({ data: { empresaId: "e4", atividadeId: "at-osC", equipamentoId: "q7", itemId: "i4", textoItem: "Filtro", status: "OK" } });
+    await exe.sincronizarExecutor("e4", { osIds: ["osC"] }, agora);
+    expect(await daVenda("tecE4", "os:osC")).toMatchObject({ prevista: 300, liberada: 0 });
+    // A fatura (cheia) da OS sai de R$ 2.700 (10% de desconto) e é recebida inteira: 2.700 ÷ 2.700 = 100% → 300
+    // (com a base no total da OS: 2.700 ÷ 3.000 = 90% → 270, e 30 previstos para sempre)
+    await prisma.medicao.create({ data: {
+      id: "med-osC", empresaId: "e4", clienteId: "ce4", numero: "FAT-osC", tokenPublico: "tokm-osC", status: "BOLETO_GERADO", valorLiquido: 2700,
+      itens: { create: [{ descricao: "Limpeza de split", valorUnitario: 2700, valorTotal: 2700, ordemServicoId: "osC" }] },
+    } });
+    const conta = await prisma.contaReceber.create({ data: { empresaId: "e4", clienteId: "ce4", numero: "CR-osC", descricao: "Fatura fictícia", valor: 2700, status: "A_RECEBER", medicaoId: "med-osC", dataVencimento: agora } });
+    await prisma.contaReceberRecebimento.create({ data: { empresaId: "e4", contaReceberId: conta.id, valor: 2700, data: new Date(`${hoje()}T00:00:00Z`) } });
+    await exe.sincronizarExecutor("e4", { osIds: ["osC"] }, agora);
+    expect(await daVenda("tecE4", "os:osC")).toMatchObject({ prevista: 0, liberada: 300 });
+    await prisma.configuracao.update({ where: { empresaId: "e4" }, data: { comissaoExecutorQuando: "CONCLUSAO_OS" } });
   });
 
   /* ───────── Decisão 5 ───────── */

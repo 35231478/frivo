@@ -89,6 +89,15 @@ describe("Decisão 2 — reativar o orçamento cancelado: o já liberado passa p
     expect(ja.get("x")).toBe(0);
   });
 
+  it("a comissão nova de OUTRA pessoa (mesmo vindo antes) não pega o já liberado da antiga", () => {
+    // A antiga é do u1 (200 liberados); a do u2 nasceu antes da nova do u1 e deve 500: o repasse vai só para a do u1
+    const ja = new Map([["a", 200], ["x", 0], ["n", 0]]);
+    const alvo = new Map([["x", 500], ["n", 100]]);
+    const r = repassarDaReativacao("e1", [ant("a"), nova("x", "u2"), nova("n")], ja, (c) => alvo.get(c.id) ?? 0, d("2026-11-10T15:00:00Z"));
+    expect(r.map((l) => [l.comissaoId, l.usuarioId, l.valor])).toEqual([["a", "u1", -100], ["n", "u1", 100]]);
+    expect([ja.get("a"), ja.get("x"), ja.get("n")]).toEqual([100, 0, 100]);
+  });
+
   it("nada liberado na antiga (o cancelamento já estornou a da aprovação): nenhum repasse", () => {
     expect(repassarDaReativacao("e1", [ant("a"), nova("n")], new Map([["a", 0], ["n", 0]]), () => 600, new Date())).toEqual([]);
   });
@@ -125,6 +134,14 @@ describe("Decisão 3 — o mês das comissões em Brasília (dia civil e instant
     // R$ 100 de comissão, venda de R$ 1.000: 500 entram em 31/10 (dia civil) e 500 em 01/11 (dia civil) → 50 + 50
     const r = liberacaoPorMes({ valorComissao: 100, totalVenda: 1000, jaLiberado: 0, valor: 100, entradas: [{ data: d("2026-10-31T00:00:00Z"), valor: 500 }, { data: d("2026-11-01T00:00:00Z"), valor: 500 }], reserva: new Date() });
     expect(r.map((x) => [competenciaDaData(x.data), x.valor])).toEqual([["2026-10", 50], ["2026-11", 50]]);
+  });
+
+  it("a liberação por mês agrupa pelo mês em Brasília também a entrada com hora (dado antigo: 31/10 23:30 em Brasília)", () => {
+    // 500 em 31/10 (dia civil) e 500 às 23:30 de 31/10 em Brasília (01/11 02:30 UTC): os dois são de outubro → 100 num lançamento só
+    // (em UTC, a 2ª iria para novembro e o mês de outubro ficaria só com 50)
+    const r = liberacaoPorMes({ valorComissao: 100, totalVenda: 1000, jaLiberado: 0, valor: 100, entradas: [{ data: d("2026-10-31T00:00:00Z"), valor: 500 }, { data: d("2026-11-01T02:30:00Z"), valor: 500 }], reserva: new Date() });
+    expect(r.map((x) => [x.data.toISOString(), x.valor])).toEqual([["2026-11-01T02:30:00.000Z", 100]]);
+    expect(competenciaDaData(r[0].data)).toBe("2026-10");
   });
 
   it("o relatório por recebimento e por emissão pelo dia em Brasília", () => {
