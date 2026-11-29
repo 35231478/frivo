@@ -139,7 +139,11 @@ describe.skipIf(!URL)("SQL de produção: PMOC — ocorrências (PostgreSQL real
   it("o resultado é EXATAMENTE o que o Prisma espera: colunas, índices e chaves da tabela nova", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
-    for (const f of [colunas, indices, chaves]) expect(f(SCHEMA)).toBe(f(PRISMA));
+    // As colunas que um arquivo POSTERIOR acrescentou (não são deste): as ocorrências automáticas (2027-03-13)
+    const depois = ["vista_em ", "situacao_manual "];
+    const semDepois = (t: string) => t.split("\n").filter((l) => !depois.some((c) => l.startsWith(c))).join("\n");
+    expect(colunas(SCHEMA)).toBe(semDepois(colunas(PRISMA)));
+    for (const f of [indices, chaves]) expect(f(SCHEMA)).toBe(f(PRISMA));
     expect(indices(SCHEMA).split("\n")).toHaveLength(6); // a chave primária e os 5 do arquivo
     expect(chaves(SCHEMA)).toContain("pmoc_ocorrencias_pmoc_id_fkey FOREIGN KEY (pmoc_id) REFERENCES pmocs(id) ON UPDATE CASCADE ON DELETE CASCADE");
     expect(chaves(SCHEMA)).toContain("pmoc_ocorrencias_ordem_servico_id_fkey FOREIGN KEY (ordem_servico_id) REFERENCES ordens_servico(id) ON UPDATE CASCADE ON DELETE SET NULL");

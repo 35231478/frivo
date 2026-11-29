@@ -15,6 +15,7 @@ import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
 import { garantirAceite } from "@/lib/os/aceite-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { agendarPush, notificarOsCancelada, notificarReagendamento } from "@/lib/push/eventos";
 import { estagioAutomatico, statusCorresponde } from "@/lib/os/status";
 import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
@@ -251,6 +252,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     atualizado = await prisma.ordemServico.findUniqueOrThrow({ where: { id } });
   }
 
+  // PMOC: a edição (status à mão, cancelamento, descrição, equipamento) chega à ocorrência automática da OS
+  await semDerrubar("OS editada", () => sincronizarOcorrenciasDaOs(id, empresaId, usuarioId));
   // Cancelada pela edição: os técnicos das atividades em aberto recebem o push (depois da resposta)
   if (status === "CANCELADA" && existente.status !== "CANCELADA") agendarPush(() => notificarOsCancelada(empresaId, id));
   if (status && status !== existente.status) {

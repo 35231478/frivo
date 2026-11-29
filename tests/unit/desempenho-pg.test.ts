@@ -696,6 +696,19 @@ describe.skipIf(!URL_PG)("Desempenho PR 1: medir e mostrar (PostgreSQL real)", (
     await prisma.pmocOcorrencia.deleteMany({}); await prisma.orcamento.deleteMany({});
   });
 
+  it("PMOC: a ocorrência AUTOMÁTICA da OS (origem OS: o problema que o cliente relatou) não conta como 'o técnico registrou'", async () => {
+    await zerarOperacao();
+    const s = await servico({ tecnicos: ["t3"], equipamento: "q3" });
+    // Registrada pelo técnico no app (origem APP) naquela visita: protege
+    await prisma.pmocOcorrencia.create({ data: { id: "oc4", empresaId: "e1", pmocId: "pm1", data: new Date("2026-11-05"), descricao: "Ar não gela (chamado)", gravidade: "MEDIA", origem: "APP", ordemServicoId: s.os, equipamentoId: "q3" } });
+    await corretiva("q3", br("2026-11-10", "09:00"));
+    expect(await itens()).toEqual([]);
+    // A mesma como a automática da OS (o problema relatado, não o registro do técnico): não protege
+    await prisma.pmocOcorrencia.update({ where: { id: "oc4" }, data: { origem: "OS" } });
+    expect(resumo(await itens())).toEqual(["Edu Prado:RETORNO:A_REVISAR"]);
+    await prisma.pmocOcorrencia.deleteMany({});
+  });
+
   it("reclamação registrada à mão: nasce 'a revisar' (registrar não é penalizar); editar volta para a revisão; excluir — só as manuais", async () => {
     await zerarOperacao();
     const s = await servico({ tecnicos: ["t1"] });

@@ -27,6 +27,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { marcarItensAoConcluirUltima } from "@/lib/execucao/itens-ao-concluir";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
+import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto } from "@/lib/os/galeria";
@@ -129,6 +130,10 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   const calculadas = alimentaCalculo(grandeza) && (valor !== undefined || status !== undefined || unidade !== undefined)
     ? await recalcularCalculadas({ empresaId: ctx.empresaId, atividadeId, equipamentoId, tipoEquipamentoId: vinculo.equipamento.tipoEquipamentoId, usuarioId: ctx.usuarioId })
     : [];
+  // PMOC: a "Atenção" (ou a medição fora da faixa) em equipamento coberto por plano vigente vira ocorrência; a
+  // resposta corrigida desfaz a que o escritório ainda não viu (o mesmo para o ΔT que se refez)
+  for (const id of [itemId, ...calculadas.map((c) => c.itemId)])
+    await semDerrubar("resposta", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId: id, usuarioId: ctx.usuarioId }));
   return ok({ ...r, valor: r.valor === null ? null : r.valor.toNumber(), feito: vinculo.feito, ...(calculadas.length && { calculadas }) });
 }
 
@@ -284,6 +289,8 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
       select,
     });
     await marcarAtendido(vinculo);
+    // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
+    if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId }));
     return ok({ ...foto, feito: true }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return adicionarFoto(ctx, d); // enviada em paralelo: devolve a que ficou
@@ -294,9 +301,12 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
 /** Tira UMA foto (por id ou pelo id do aparelho), com a atividade aberta. Nada mais é apagado. */
 export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string; clientId?: string }) {
   if (!ref.fotoId && !ref.clientId) return erro(400, "Diga qual foto.");
-  const { count } = await prisma.fotoAtendimento.deleteMany({
-    where: { atividadeId: ctx.atividade.id, empresaId: ctx.empresaId, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) },
-  });
+  const onde = { atividadeId: ctx.atividade.id, empresaId: ctx.empresaId, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
+  const deItem = await prisma.fotoAtendimento.findMany({ where: { ...onde, itemId: { not: null } }, select: { equipamentoId: true, itemId: true } });
+  const { count } = await prisma.fotoAtendimento.deleteMany({ where: onde });
+  // PMOC: a ocorrência automática do item acompanha (a foto que sobrou, ou nenhuma)
+  for (const f of deItem)
+    await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId: ctx.atividade.id, equipamentoId: f.equipamentoId, itemId: f.itemId!, usuarioId: ctx.usuarioId }));
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
   return ok({ removidas: count });

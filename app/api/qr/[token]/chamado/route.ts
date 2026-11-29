@@ -10,6 +10,7 @@ import { TIPOS_IMAGEM, MAX_FOTOS_CHAMADO } from "@/lib/anexos";
 import { z } from "zod";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
 type Params = { params: Promise<{ token: string }> };
 
@@ -142,5 +143,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     data: { ordemServicoId: os.id, usuarioId: gestor.id, acao: d.tipo === "ORCAMENTO" ? "Orçamento solicitado via QR Code" : "Chamado aberto via QR Code", detalhes: `${os.chamadoNumero} — ${d.nome}` },
   });
 
+  // PMOC: o chamado (não o pedido de orçamento) de equipamento coberto por plano vigente vira ocorrência do plano
+  if (d.tipo !== "ORCAMENTO") await semDerrubar("chamado do QR", () => sincronizarOcorrenciasDaOs(os.id, empresaId, gestor.id));
   return NextResponse.json({ chamadoNumero: os.chamadoNumero }, { status: 201 });
 }

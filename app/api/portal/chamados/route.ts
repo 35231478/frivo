@@ -13,6 +13,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { ACAO_EMERGENCIA, MSG_GATE, gateDoChamado, rotuloDaOs } from "@/lib/os/aceite";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
 const MAP_URGENCIA: Record<string, "NORMAL" | "ALTA" | "CRITICO"> = {
   NORMAL: "NORMAL", URGENTE: "ALTA", CRITICO: "CRITICO",
@@ -125,5 +126,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // PMOC: o chamado de equipamento coberto por plano vigente vira ocorrência do plano
+  await semDerrubar("chamado do portal", () => sincronizarOcorrenciasDaOs(os.id, empresaId, gestor.id));
   return NextResponse.json({ id: os.id, chamadoNumero: os.chamadoNumero }, { status: 201 });
 }

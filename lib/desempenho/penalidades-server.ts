@@ -145,7 +145,8 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
   const [atencoes, ocorrencias, adicionais] = await Promise.all([
     prisma.checklistResposta.findMany({ where: { atividadeId: { in: atividadeIds }, status: "ATENCAO" }, select: { atividadeId: true, equipamentoId: true } }),
     prisma.pmocOcorrencia.findMany({
-      where: { empresaId, ativo: true, OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] },
+      // A ocorrência automática da OS ("OS") é o problema RELATADO pelo cliente, não algo que o técnico registrou
+      where: { empresaId, ativo: true, origem: { not: "OS" }, OR: [{ atividadeId: { in: atividadeIds } }, { ordemServicoId: { in: osIds } }] },
       select: { atividadeId: true, ordemServicoId: true, equipamentoId: true },
     }),
     prisma.servicoAdicional.findMany({ where: { empresaId, atividadeId: { in: atividadeIds } }, select: { atividadeId: true, equipamentoId: true } }),
