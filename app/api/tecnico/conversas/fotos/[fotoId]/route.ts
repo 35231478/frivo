@@ -4,6 +4,7 @@ import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { MSG_SEM_CONVERSA } from "@/lib/chat/regras";
 import { tecnicoVeMensagem } from "@/lib/chat/pessoas-servidor";
 import { guardaTecnico } from "@/lib/chat/rotas-server";
+import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 
 type Params = { params: Promise<{ fotoId: string }> };
 
@@ -13,7 +14,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (g.resposta) return g.resposta;
   const { fotoId } = await params;
   const f = await fotoDaMensagem(g.empresaId, fotoId);
-  if (!f || !(await tecnicoVeMensagem(g.empresaId, g.usuarioId, g.tecnicoId, f.comentarioId))) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
+  if (!f || !(await tecnicoVeMensagem(g.empresaId, g.usuarioId, g.tecnicoId, f.comentarioId, (await donosVisiveis(g.empresaId, g.usuarioId, g.tecnicoId)).donos))) return NextResponse.json({ erro: MSG_SEM_CONVERSA }, { status: 404 });
   // Com chave, do armazenamento (a permissão já foi conferida acima); sem chave, do banco, como sempre
   return respostaDoArquivo(g.empresaId, { nome: "foto.jpg", conteudo: f.conteudo, chaveArquivo: f.chaveArquivo, tipo: f.tipo, tamanho: f.tamanho }, true);
 }

@@ -1,0 +1,119 @@
+/**
+ * CHAT-2 (PR A) — a conversa "Meu encarregado" no app: abrir (ler, ✓✓), a lista curta de conversas do técnico com as
+ * não lidas de cada uma, e escrever (pela fila do app). A regra de quem vê mora em lib/chat/canais.ts; quem é líder de
+ * quem, em lib/chat/encarregado-servidor.ts.
+ */
+import { prisma } from "@/lib/prisma";
+import { encarregadoDe, membroDaChave, MSG_FORA_DA_EQUIPE, MSG_SEM_ENCARREGADO, NOME_ENCARREGADO, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
+import { donosVisiveis, type PessoaDaEquipe } from "@/lib/chat/encarregado-servidor";
+import { LIMITE_MENSAGENS_PESSOA, naoLidasDoTecnico, osDoDiaDoTecnico } from "@/lib/chat/pessoas-servidor";
+import { osPadraoDaMensagem, type OsDoDia } from "@/lib/chat/regras";
+import { gravarNoEncarregado, marcarLeituraCanal, marcarRespondidas, mensagensDaConversa, ondeTecnicoVe } from "@/lib/execucao/comentarios";
+import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import type { ComentarioTela, DadosComentario } from "@/lib/tecnico/comentarios";
+import type { IdentidadeConversa } from "@/lib/chat/identidade";
+
+export type { ConversaDoApp } from "@/lib/chat/canais";
+
+/**
+ * Não lidas por conversa do encarregado (por dono), para quem lê: as mensagens dos OUTROS depois da leitura dela.
+ * Duas consultas para todas as conversas juntas (as leituras e as mensagens), sem uma por membro.
+ */
+export async function naoLidasEncarregado(empresaId: string, quemLe: string, donos: readonly string[]): Promise<Map<string, number>> {
+  const conta = new Map<string, number>(donos.map((d) => [d, 0]));
+  if (!donos.length) return conta;
+  const leituras = await prisma.conversaLeituraCanal.findMany({
+    where: { usuarioId: quemLe, conversaUsuarioId: { in: [...donos] }, canal: "ENCARREGADO", setorId: "" }, select: { conversaUsuarioId: true, lidoEm: true },
+  });
+  const lido = new Map(leituras.map((l) => [l.conversaUsuarioId, l.lidoEm]));
+  const desde = donos.every((d) => lido.has(d)) ? new Date(Math.min(...donos.map((d) => lido.get(d)!.getTime()))) : null;
+  const msgs = await prisma.osComentario.findMany({
+    where: { AND: [{ empresaId }, encarregadoDe(donos), { usuarioId: { not: quemLe } }, ...(desde ? [{ criadoEm: { gt: desde } }] : [])] },
+    select: { usuarioId: true, paraUsuarioId: true, criadoEm: true }, take: 5_000,
+  });
+  for (const m of msgs) {
+    const dono = m.paraUsuarioId ?? m.usuarioId;
+    const l = lido.get(dono);
+    if (conta.has(dono) && (!l || m.criadoEm > l)) conta.set(dono, conta.get(dono)! + 1);
+  }
+  return conta;
+}
+
+/** O contador da barra do app: a principal mais todas as conversas do encarregado que ele vê */
+export async function naoLidasTotais(empresaId: string, usuarioId: string, tecnicoId: string, donos: readonly string[]): Promise<number> {
+  const [principal, enc] = await Promise.all([naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, donos)]);
+  return principal + [...enc.values()].reduce((a, b) => a + b, 0);
+}
+
+/** O maior avatar que vai na lista (o data URL já reduzido a ~256 px cabe); maior que isso, as iniciais */
+export const AVATAR_MAX_LISTA = 60_000;
+
+/** As fotos dos membros (só a lista as leva — o tempo real não lê avatar): uma consulta para a equipe toda */
+async function avataresDaEquipe(empresaId: string, equipe: PessoaDaEquipe[]): Promise<Map<string, string>> {
+  if (!equipe.length) return new Map();
+  const us = await prisma.usuario.findMany({ where: { empresaId, id: { in: equipe.map((m) => m.usuarioId) }, avatar: { not: null } }, select: { id: true, avatar: true } });
+  return new Map(us.flatMap((u) => (u.avatar && u.avatar.length <= AVATAR_MAX_LISTA ? [[u.id, u.avatar] as const] : [])));
+}
+
+/** A lista curta: a principal, "Meu encarregado" (se tem) e, para o líder, os membros. Sem nada além da principal: só ela. */
+export async function conversasDoApp(empresaId: string, usuarioId: string, tecnicoId: string, principal: IdentidadeConversa,
+  c: { encarregados: PessoaDaEquipe[]; equipe: PessoaDaEquipe[]; donos: string[] }): Promise<ConversaDoApp[]> {
+  const [naoPrincipal, naoEnc, avatares] = await Promise.all([
+    naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, c.donos), avataresDaEquipe(empresaId, c.equipe),
+  ]);
+  return [
+    { chave: "principal", nome: principal.nome, detalhe: null, imagem: principal.imagem, naoLidas: naoPrincipal },
+    ...(c.encarregados.length ? [{ chave: "encarregado" as const, nome: NOME_ENCARREGADO, detalhe: c.encarregados.map((l) => l.nome).join(", "), imagem: null, naoLidas: naoEnc.get(usuarioId) ?? 0 }] : []),
+    ...c.equipe.map((m) => ({ chave: `equipe:${m.usuarioId}` as const, nome: m.nome, detalhe: "Equipe", imagem: avatares.get(m.usuarioId) ?? null, naoLidas: naoEnc.get(m.usuarioId) ?? 0 })),
+  ];
+}
+
+/** Ler a conversa do encarregado (dono): a leitura de quem lê, o ✓✓ do que os outros escreveram, responder é ler */
+async function lerConversaEncarregado(empresaId: string, quemLe: string, dono: string, agora: Date) {
+  const onde = encarregadoDe([dono]);
+  await marcarRespondidas(empresaId, onde);
+  await marcarLeituraCanal(quemLe, dono, "ENCARREGADO", "", agora);
+  const semLeitura = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, { usuarioId: { not: quemLe }, lidaEm: null, criadoEm: { lte: agora } }] }, select: { id: true } });
+  if (semLeitura.length) await prisma.osComentario.updateMany({ where: { id: { in: semLeitura.map((m) => m.id) } }, data: { lidaEm: agora, lidaPorId: quemLe } });
+}
+
+export type ResultadoConversa = { ok: true; dados: { mensagens: ComentarioTela[]; osDoDia: OsDoDia[]; osPadrao: string | null } } | { ok: false; status: number; erro: string };
+
+/**
+ * A conversa do encarregado que esta pessoa pediu: a dela ("encarregado") ou a de um membro ("equipe:<usuário>", só o
+ * líder dele). Ler marca como lida. O seletor de OS é o das OS do dia de quem escreve (a etiqueta da OS vale aqui também).
+ */
+export async function conversaEncarregado(empresaId: string, usuarioId: string, tecnicoId: string, chave: ChaveConversa,
+  c: { encarregados: PessoaDaEquipe[]; equipe: PessoaDaEquipe[]; donos: string[] }, agora: Date = new Date(), op: { ate?: string | null } = {}): Promise<ResultadoConversa> {
+  const membro = membroDaChave(chave);
+  const dono = membro ?? usuarioId;
+  if (membro ? !c.equipe.some((m) => m.usuarioId === membro) : !c.encarregados.length) {
+    return { ok: false, status: 403, erro: membro ? MSG_FORA_DA_EQUIPE : MSG_SEM_ENCARREGADO };
+  }
+  await lerConversaEncarregado(empresaId, usuarioId, dono, agora);
+  const [mensagens, osDoDia] = await Promise.all([
+    mensagensDaConversa(empresaId, encarregadoDe([dono]), usuarioId, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeTecnicoVe(usuarioId, tecnicoId, c.donos) }),
+    osDoDiaDoTecnico(empresaId, tecnicoId, agora),
+  ]);
+  return { ok: true, dados: { mensagens, osDoDia, osPadrao: osPadraoDaMensagem({ osDoDia, mensagens, agora }) } };
+}
+
+/**
+ * Escrever na conversa do encarregado (pela fila do app): o técnico na dele (só se tem encarregado) ou o líder na de um
+ * membro (`paraUsuarioId`, só se lidera esse membro). Com OS: pela atividade de quem escreve (como na principal).
+ */
+export async function escreverNoEncarregado(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, ctx: ContextoExecucao | null, d: DadosComentario):
+  Promise<{ ok: true; status: number; dados: { comentario: ComentarioTela } } | { ok: false; status: number; erro: string }> {
+  const c = await donosVisiveis(ator.empresaId, ator.usuarioId, ator.escopo.tecnicoId);
+  const para = d.paraUsuarioId ?? null;
+  if (para ? !c.equipe.some((m) => m.usuarioId === para) : !c.encarregados.length) {
+    return { ok: false, status: 403, erro: para ? MSG_FORA_DA_EQUIPE : MSG_SEM_ENCARREGADO };
+  }
+  const dono = para ?? ator.usuarioId;
+  const r = await gravarNoEncarregado({
+    empresaId: ator.empresaId, usuarioId: ator.usuarioId, paraUsuarioId: para, d, osId: ctx?.atividade.ordemServico.id ?? null, atividadeId: ctx?.atividade.id ?? null,
+    citavel: encarregadoDe([dono]),
+  });
+  if (r.ok) await lerConversaEncarregado(ator.empresaId, ator.usuarioId, dono, new Date());
+  return r;
+}

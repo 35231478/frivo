@@ -130,7 +130,7 @@ export async function carregarHistoricoEquipamento(empresaId: string, equipament
   // CHAT-1.1: as fotos do chat vinculadas a ESTE equipamento, por referência (a rota da foto confere quem vê). Vão para a
   // atividade de onde o técnico escreveu; a do escritório (sem atividade), para a 1ª atividade da mesma OS na linha do tempo
   const fotosChat = await prisma.osComentarioFoto.findMany({
-    where: { empresaId, equipamentoId, comentario: { ordemServicoId: { not: null }, ...(Object.keys(escopoOs).length ? { ordemServico: { is: escopoOs } } : {}) } },
+    where: { empresaId, equipamentoId, comentario: { ordemServicoId: { not: null }, canal: "PRINCIPAL", ...(Object.keys(escopoOs).length ? { ordemServico: { is: escopoOs } } : {}) } },
     orderBy: { criadoEm: "asc" },
     select: { id: true, comentario: { select: { atividadeId: true, ordemServicoId: true } } },
   });
