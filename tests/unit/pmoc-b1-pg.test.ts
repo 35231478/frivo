@@ -230,6 +230,21 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     expect((await chamar("futuras", "GET", { id })).json.ordens).toEqual([]);
   });
 
+  it("a OS futura que já está numa MEDIÇÃO não é cancelada no lote: fica, e o retorno diz qual e por quê (a trava de sempre)", async () => {
+    const id = await rascunho(["q1"]);
+    await novoItem(id, { intervaloMeses: 6 });
+    expect((await publicar(id)).status).toBe(200);
+    const [a1, a2] = await executores(id);
+    const med = await prisma.medicao.create({ data: { empresaId: "e1", clienteId: "c1", numero: "MED-1", tokenPublico: "tok-med-b1", status: "APROVADA" } });
+    await prisma.medicaoItem.create({ data: { medicaoId: med.id, ordemServicoId: a2.osId, descricao: "OS da medição", quantidade: 1, valorUnitario: 1, valorTotal: 1 } });
+    const r = await chamar("futuras", "POST", { id, corpo: { motivo: "Cliente encerrou o contrato" } });
+    expect(r.json.canceladas).toHaveLength(1);
+    expect(r.json.travadas).toEqual([{ numero: expect.any(String), motivo: expect.stringMatching(/medi/i) }]);
+    const status = async (osId: string) => (await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true } })).status;
+    expect([await status(a1.osId), await status(a2.osId)]).toEqual(["CANCELADA", "AGENDADA"]);
+    expect((await prisma.pmocHistorico.findFirst({ where: { pmocId: id, acao: "1 OS futura(s) cancelada(s)" } })).detalhes).toMatch(/Ficaram: OS-/);
+  });
+
   it("encurtar a vigência: o impacto e o cancelamento só pegam as OS depois do novo último dia", async () => {
     const id = await rascunho(["q1"]);
     await novoItem(id, { intervaloMeses: 3 });
@@ -290,6 +305,16 @@ describe.skipIf(!URL_PG)("PMOC B-1 (PostgreSQL real)", () => {
     await chamar("plano", "DELETE", { id: a });
     const c = await rascunho(["q1"]);
     expect((await publicar(c)).status).toBe(200);
+  });
+
+  it("o equipamento que MUDOU DE CLIENTE não prende o plano antigo: o plano do cliente novo publica com ele", async () => {
+    const a = await rascunho(["q1", "q2"]);
+    expect((await publicar(a)).status).toBe(200);
+    // q2 vai para a unidade do Escritório Delta (o plano da Clínica deixa de cobri-lo, mas o vínculo fica guardado)
+    await prisma.equipamento.update({ where: { id: "q2" }, data: { unidadeId: "u2" } });
+    const delta = await rascunho(["q2"], { clienteId: "c2", unidadeId: "u2", nome: "PMOC 2027 — Delta" });
+    const r = await publicar(delta, { clienteId: "c2", unidadeId: "u2", nome: "PMOC 2027 — Delta" });
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
   });
 
   it("dois planos vigentes no MESMO local: permitido, com o aviso na resposta e no histórico", async () => {
