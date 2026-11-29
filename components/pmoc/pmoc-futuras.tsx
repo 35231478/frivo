@@ -69,7 +69,7 @@ export function PmocCancelarFuturas({ pmocId, nomePlano, contexto, apos, onFecha
           <ul className="max-h-52 overflow-y-auto divide-y divide-surface-border border border-surface-border rounded-lg text-sm" data-lista-futuras>
             {dados.ordens.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="font-medium text-ink">{o.numero}</span>
+                <span className="font-medium text-ink shrink-0 whitespace-nowrap">{o.numero}</span>
                 <span className="text-ink-muted text-right">{dataBR(o.data)}{o.local ? ` · ${o.local}` : ""} · {o.equipamentos} equip.</span>
               </li>
             ))}
