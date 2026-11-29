@@ -78,7 +78,7 @@ describe.skipIf(!URL_PG)("PJ4.2 PR C (PostgreSQL real)", () => {
 
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { mostrarEspecialidadesTecnico: false } });
     const desligado = await carregarAtividade("atv1", atv.tokenRelatorio);
-    expect(desligado!.atividade.tecnico.especialidades).toEqual([]);
+    expect(desligado!.atividade.tecnico!.especialidades).toEqual([]);
     expect(textoTecnicosAtividade(desligado!.atividade, { especialidades: true })).toBe("Ana Lima (responsável), Caio Reis");
     const relDesligado = await carregarRelatorioPorToken("tok-relatorio-exemplo");
     expect(relDesligado!.os.atividades.flatMap((a: any) => [a.tecnico, ...a.tecnicosEquipe.map((t: any) => t.tecnico)]).flatMap((t: any) => t.especialidades)).toEqual([]);
@@ -181,6 +181,22 @@ describe.skipIf(!URL_PG)("PJ4.2 PR C (PostgreSQL real)", () => {
     expect(semOs.tela.filter((e) => e.id.startsWith("nota-"))).toHaveLength(20);
     como();
     expect((await chamar("api/clientes/[id]/historico", "GET", { params: { id: "cHist" }, query: "ate=ontem" })).status).toBe(400);
+
+    // 130 OS gravadas no MESMO instante (uma importação): a fonte vem cheia no corte — nada fica para trás
+    await prisma.cliente.create({ data: { id: "cImport", empresaId: "e1", nome: "Rede Exemplo", cpfCnpj: "22101333000516" } });
+    const mesmo = new Date(Date.UTC(2026, 8, 1, 12));
+    await prisma.ordemServico.createMany({ data: Array.from({ length: 130 }, (_, i) => ({ id: `imp-os-${i}`, numero: `IMP-${i}`, empresaId: "e1", clienteId: "cImport", criadoPorId: "uA", descricao: "Importada", criadoEm: mesmo })) });
+    await prisma.interacaoCliente.create({ data: { id: "imp-nota", empresaId: "e1", clienteId: "cImport", usuarioId: "uA", tipo: "LIGACAO", descricao: "Antes da importação", criadoEm: new Date(mesmo.getTime() - 86_400_000) } });
+    let tela: EventoCliente[] = [];
+    let ate: string | null = null;
+    for (let i = 0; i < 10; i++) {
+      const r = await chamar("api/clientes/[id]/historico", "GET", { params: { id: "cImport" }, query: ate ? `ate=${encodeURIComponent(ate)}` : "" });
+      tela = juntarPaginas(tela, r.json.eventos.map((e: any) => ({ ...e, quando: new Date(e.quando) }))).eventos;
+      if (!r.json.maisAntigos) break;
+      ate = r.json.proximo;
+    }
+    expect(tela.filter((e) => e.id.startsWith("os-criada-"))).toHaveLength(130);
+    expect(tela.map((e) => e.id)).toContain("nota-imp-nota");
   });
 
   /* ───────── 14 ───────── */

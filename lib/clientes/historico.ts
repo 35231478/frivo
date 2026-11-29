@@ -86,7 +86,8 @@ export const LIMITE_HISTORICO = 300;
  * N registros; a fonte que veio CHEIA pode ter mais antigos que não vieram (`cortes`: a data do mais antigo de cada
  * fonte cheia). A página só vai até o mais recente desses cortes — o que é mais antigo que ele fica para a próxima
  * página (senão, os registros da fonte cheia entre o corte dela e o fim da página nunca apareceriam). `maisAntigos`:
- * há o que carregar; `proximo`: a data de onde a próxima página continua (inclusive; quem junta tira os repetidos).
+ * há o que carregar; `proximo`: a próxima página traz o que é ANTES desta data. O instante da última linha vem inteiro
+ * (o limite não o parte; o grupo do corte é buscado inteiro): nada é pulado, e quem junta ainda tira os repetidos.
  */
 export function paginaDoHistorico<T extends EventoCliente>(eventos: readonly T[], cortes: readonly Date[], limite = LIMITE_HISTORICO):
   { eventos: T[]; maisAntigos: boolean; proximo: Date | null } {
@@ -94,12 +95,15 @@ export function paginaDoHistorico<T extends EventoCliente>(eventos: readonly T[]
   const validos = cortes.filter((d) => d instanceof Date && !Number.isNaN(d.getTime()));
   const limiar = validos.length ? Math.max(...validos.map((d) => d.getTime())) : null;
   const seguros = limiar === null ? ordenados : ordenados.filter((e) => e.quando.getTime() >= limiar);
-  const pagina = seguros.slice(0, limite);
+  // O limite não parte um instante ao meio (a próxima página começa ANTES do último instante desta)
+  let fim = Math.min(limite, seguros.length);
+  while (fim > 0 && fim < seguros.length && seguros[fim].quando.getTime() === seguros[fim - 1].quando.getTime()) fim++;
+  const pagina = seguros.slice(0, fim);
   const maisAntigos = validos.length > 0 || ordenados.length > pagina.length;
   return { eventos: pagina, maisAntigos, proximo: maisAntigos && pagina.length ? pagina[pagina.length - 1].quando : null };
 }
 
-/** Junta a página nova à que já está na tela: sem repetidos (a próxima começa na data da última, inclusive) e em ordem */
+/** Junta a página nova à que já está na tela: sem repetidos (por garantia: as páginas não se repetem) e em ordem */
 export function juntarPaginas<T extends EventoCliente>(atual: readonly T[], nova: readonly T[]): { eventos: T[]; novos: number } {
   const ids = new Set(atual.map((e) => e.id));
   const novos = nova.filter((e) => !ids.has(e.id));

@@ -231,3 +231,25 @@ A empresa demo está vazia de propósito (cliente novo). As correções de lógi
 **RBAC (só restringe, ninguém ganha acesso):**
 - trocar o vendedor de um contrato exige também "Contratos › Visualizar", além de "Orçamentos › Trocar vendedor";
 - o relatório interno da OS respeita "Ver só os próprios": a OS de outra pessoa não abre (a mesma resposta da OS).
+
+## PJ4.2 — PR C (os itens 6, 8 a 14, 16 e 18)
+
+Cada item segue a decisão já tomada na lista acima. Onde a passagem deixava dúvida, valeu o caminho que só restringe (registrado em cada item).
+
+6. **`{{jornada}}` vazio no contrato.** Na lista `/admissoes` ("Sem jornada") e no painel da ficha aparece um aviso quando o modelo usa `{{jornada}}` e a ficha está sem jornada (nem faixas, nem escala). O porquê fica na dica. O aviso não bloqueia o envio do link nem a assinatura e só aparece antes da assinatura: depois dela, o texto já está congelado.
+8. **Especialidades em todos os documentos do cliente.** O relatório da atividade, o relatório geral (o da medição) e a agenda do portal leem a mesma chave "Mostrar especialidades do técnico". O detalhe do chamado no portal passou a usar a mesma função. Com a chave desligada, as especialidades saem vazias já no carregamento, antes de chegar ao documento. A agenda do portal mostra quem executa as atividades e, sem atividade, o responsável da OS, como no detalhe do chamado. Nenhuma configuração nova.
+9. **Candidato sem e-mail.** O link ganhou a opção "Não tenho e-mail": o campo e o código somem e o e-mail não fica no rascunho. Para seguir ao contrato, o RH confirma no painel da admissão ("Confirmar sem e-mail"); quem confirmou e quando ficam gravados. O RH só confirma enquanto o candidato preenche. Desmarcar a opção apaga a confirmação e o código volta a ser exigido. Quem tem e-mail continua confirmando pelo código, e nenhum login é criado. *Ambiguidade:* "o RH confirma" virou uma trava na conclusão do preenchimento, no mesmo ponto em que o código é cobrado. A lista mostra "Sem e-mail: confirmar na ficha".
+10. **Turno noturno e escala.** Uma faixa com a saída antes da entrada termina no dia seguinte (22:00–06:00 = 8 h), e o intervalo pode cair depois da meia-noite. Saída igual à entrada continua recusada. As jornadas que já existem são calculadas como antes. "Escala" (texto livre, até 80 caracteres, ex.: "12x36, das 07:00 às 19:00") substitui as faixas e vai para o contrato como escrita. Ela nunca entra em conta de hora: sem faixas, a situação no chat e o reembolso não julgam o horário. No reembolso, a madrugada de uma faixa noturna conta como da faixa do dia anterior.
+11. **Aviso da CLT.** Acima de 44 h por semana ou de 10 h num dia (a faixa noturna conta as horas dela), aparece um aviso suave no contador da jornada. O porquê fica na dica, e o salvar não é bloqueado.
+12. **Endereço principal × local Principal.** Ao salvar o endereço principal, a pergunta "Atualizar também o local Principal?" só aparece se o local Principal tinha exatamente o endereço de antes. O caminho inverso também pergunta: salvar o local Principal pode atualizar o endereço principal. O servidor só aplica com o "sim" e confere de novo se os dois eram iguais. As OS já criadas não mudam. *Ambiguidade:* a pergunta vale nos dois sentidos.
+13. **Histórico do cliente.** Aparecem o aviso "Mostrando os mais recentes." e o botão "Carregar mais" (`?ate=`). A página só vai até o corte da fonte mais recente que veio cheia, então nada é pulado, e a junção não repete. O limite por página e o filtro por permissão de cada módulo continuam.
+14. **Selo ★ com "Ver só os próprios".** O selo conta só as OS da pessoa. Sem nenhuma avaliação dessas OS, o selo some. Para o administrador e para quem não tem a marca, nada muda (lista, ficha e edição).
+16. **Gavetas com rascunho.** Tabela de preço, produto e serviço perguntam "Sair sem salvar?" ao fechar com mudança não salva: Esc, clique fora, X, Cancelar e o voltar do aparelho, com uma pergunta só. Sem mudança, fecham direto, e as outras gavetas seguem como estavam. *Ambiguidade:* o "Cancelar" também pergunta.
+18. **Desfazer do reajuste.** Só o último lote pode ser desfeito; desfeito ele, o anterior não volta (409 com o motivo). O histórico dos lotes fica, e o preço editado à mão depois do lote também.
+
+**Testes que dependiam da hora.** `chat-1-ui` passou a rodar com o relógio fixo, e `hotfix-chat-2-pg` passou a usar o meio-dia do dia de Brasília, sem mudar o código do chat. A suíte inteira foi rodada com o relógio em 23:30 e 00:10 de Brasília: com o Node no relógio falso para todos os testes e, nos testes com banco, também com o PostgreSQL no mesmo relógio.
+
+🔵 **SQL (aditivo e idempotente):** `prisma/sql/2027-03-06_pj42c_escala_admissao_sem_email.sql`.
+- `tecnicos.jornada_escala`;
+- `admissoes.sem_email_confirmado_em` e `sem_email_confirmado_por_id`, com a chave para `usuarios` (`ON DELETE SET NULL`);
+- nada muda nas linhas que já existem, em perfis ou em configuração.

@@ -1,8 +1,9 @@
 /**
  * Leva H — busca o HISTÓRICO AUTOMÁTICO do cliente no banco (as regras de montar/filtrar/agrupar estão em
  * ./historico). Tudo filtrado pela empresa E pelo cliente. Cada fonte traz no máximo `porFonte` registros (os mais
- * recentes); a linha do tempo final é cortada em `limite`. PJ4.2 (decisão 13): em páginas — `ate` traz o que é até
- * aquela data (inclusive), e a resposta diz se há mais antigos (lib/clientes/historico: paginaDoHistorico).
+ * recentes); a linha do tempo final é cortada em `limite`. PJ4.2 (decisão 13): em páginas — `ate` traz o que é ANTES
+ * daquela data (a página anterior já trouxe o instante inteiro), e a resposta diz se há mais antigos
+ * (lib/clientes/historico: paginaDoHistorico).
  *
  * O financeiro (faturas, pagamentos, cobranças) só entra para quem vê o financeiro (`comFinanceiro`). OS (com os
  * aceites e os e-mails das OS), orçamentos, contratos e documentação da equipe só para quem vê cada módulo
@@ -19,7 +20,7 @@ import { LIMITE_HISTORICO, paginaDoHistorico, ROTULO_NOTA, type EventoCliente } 
 
 export interface OpcoesHistorico {
   comFinanceiro: boolean; porFonte?: number; limite?: number;
-  /** PJ4.2 (decisão 13): a página que continua desta data para trás (inclusive) */
+  /** PJ4.2 (decisão 13): a página que continua antes desta data (a anterior trouxe o instante inteiro) */
   ate?: Date | null;
   comOrdens?: boolean; comOrcamentos?: boolean; comContratos?: boolean; comDocumentacao?: boolean;
   /** "Ver só os próprios" (lib/escopo/proprios: filtroOrdens / filtroOrcamentos); vazio = sem limite */
@@ -39,9 +40,22 @@ export async function carregarHistoricoCliente(empresaId: string, clienteId: str
 
 export async function paginaHistoricoCliente(empresaId: string, clienteId: string, o: OpcoesHistorico): Promise<{ eventos: EventoCliente[]; maisAntigos: boolean; proximo: Date | null }> {
   const take = o.porFonte ?? 100;
-  // Até a data pedida (inclusive): cada fonte filtra pelo campo que a ordena
+  // Antes da data pedida (sem ela: a página anterior já trouxe o grupo inteiro daquele instante)
   const ate = o.ate ?? null;
-  const ateEm = (campo: string) => (ate ? { [campo]: { lte: ate } } : {});
+  const pagina = await buscarHistorico(empresaId, clienteId, o, ate ? { lt: ate } : null, take);
+  // A fonte cheia pode ter deixado de fora registros do MESMO instante do corte (importação grava vários juntos): o
+  // grupo daquele instante vem inteiro, de todas as fontes — senão a próxima página (antes do corte) os pularia
+  const limiar = pagina.cortes.length ? new Date(Math.max(...pagina.cortes.map((d) => d.getTime()))) : null;
+  const doCorte = limiar ? (await buscarHistorico(empresaId, clienteId, o, { equals: limiar }, EMPATE_MAX)).eventos : [];
+  return paginaDoHistorico([...pagina.eventos, ...doCorte], pagina.cortes, o.limite ?? LIMITE_HISTORICO);
+}
+
+/** Quantos registros do mesmo instante uma fonte traz no grupo do corte */
+const EMPATE_MAX = 1000;
+
+/** Busca as fontes do histórico no recorte de datas pedido (`faixa`, no campo que ordena cada fonte) */
+async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHistorico, faixa: Prisma.DateTimeFilter | null, take: number): Promise<{ eventos: EventoCliente[]; cortes: Date[] }> {
+  const ateEm = (campo: string) => (faixa ? { [campo]: faixa } : {});
   const doCliente = { empresaId, clienteId };
   const desc = { criadoEm: "desc" as const };
   const comOs = o.comOrdens !== false, comOrc = o.comOrcamentos !== false, comCt = o.comContratos !== false, comDoc = o.comDocumentacao !== false;
@@ -62,7 +76,7 @@ export async function paginaHistoricoCliente(empresaId: string, clienteId: strin
 
   const [oss, aceites, orcs, eventosOrc, pedidos, lembretes, contratos, statusContrato, envios, notas, medicoes, recebimentos, cobrancas] = await Promise.all([
     !comOs ? [] : prisma.ordemServico.findMany({ where: comEscopo<Prisma.OrdemServicoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eo), orderBy: desc, take, select: { id: true, numero: true, criadoEm: true, dataConclusao: true, origem: true, descricao: true, criadoPor: { select: { nome: true } } } }),
-    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...(ate && { lte: ate }) } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
+    !comOs ? [] : prisma.osAceite.findMany({ where: { empresaId, ordemServico: comEscopo<Prisma.OrdemServicoWhereInput>({ clienteId }, eo), confirmadoEm: { not: null, ...faixa } }, orderBy: { confirmadoEm: "desc" }, take, select: { id: true, confirmadoEm: true, avaliacao: true, ordemServico: { select: { id: true, numero: true } } } }),
     !comOrc ? [] : prisma.orcamento.findMany({ where: comEscopo<Prisma.OrcamentoWhereInput>({ ...doCliente, ...ateEm("criadoEm") }, eorc), orderBy: desc, take, select: { id: true, codigo: true, nome: true, criadoEm: true, criadoPor: { select: { nome: true } } } }),
     !comOrc ? [] : prisma.orcamentoEvento.findMany({
       where: { empresaId, ...ateEm("criadoEm"), orcamento: comEscopo<Prisma.OrcamentoWhereInput>({ clienteId }, eorc), tipo: { in: ["ENVIADO", "ENVIADO_EMAIL", "ENVIADO_WHATSAPP", "APROVADO", "RECUSADO", "VISUALIZADO"] } },
@@ -148,7 +162,7 @@ export async function paginaHistoricoCliente(empresaId: string, clienteId: strin
     cheia(notas, take, (x) => x.criadoEm), cheia(medicoes, take, (x) => x.criadoEm), cheia(recebimentos, take, (x) => x.data),
     cheia(cobrancas, take, (x) => x.criadoEm), cheia(emails, take, (x) => x.enviadoEm),
   ].filter((d): d is Date => !!d);
-  return paginaDoHistorico(ev, cortes, o.limite ?? LIMITE_HISTORICO);
+  return { eventos: ev, cortes };
 }
 
 /** A data do mais antigo de uma fonte que veio cheia (pode haver mais antigos); senão, nada */

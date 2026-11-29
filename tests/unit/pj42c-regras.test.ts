@@ -187,6 +187,9 @@ describe("PJ4.2 (decisão 8): as especialidades conforme a mesma configuração 
     expect(textoTecnicosDaOs([atividade, outra], false)).toBe("Ana Lima, Caio Reis, Davi Melo");
     expect(textoTecnicosDaOs([{ tecnico: { nome: "Caio Reis", especialidades: [] }, tecnicosEquipe: [] }], true)).toBe("Caio Reis");
     expect(textoTecnicosDaOs([], true)).toBeNull();
+    // a mesma pessoa em duas atividades aparece uma vez só
+    const deNovo = { tecnico: { nome: "Caio Reis", especialidades: [] }, tecnicosEquipe: [{ tecnico: { nome: "Ana Lima", especialidades: ["VRF"] } }] };
+    expect(textoTecnicosDaOs([atividade, deNovo], false)).toBe("Ana Lima, Caio Reis");
   });
   it("os três documentos que faltavam leem a MESMA chave (nenhuma configuração nova)", () => {
     const rel = ler("lib/relatorio-server.ts");
@@ -249,12 +252,24 @@ describe("PJ4.2 (decisão 13): o histórico em páginas, sem pular nada", () => 
     expect(p.maisAntigos).toBe(true);
     expect(p.proximo?.toISOString()).toBe("2026-11-10T12:00:00.000Z");
   });
-  it("o limite corta a página; a próxima continua da data da última (inclusive) e juntar não repete", () => {
+  it("o limite não parte um instante: os do mesmo instante vêm juntos (a próxima página começa antes dele)", () => {
+    const p = paginaDoHistorico([ev("a", 20), ev("b", 10), ev("c", 10), ev("d", 10), ev("e", 5)], [], 2);
+    expect(p.eventos.map((e) => e.id)).toEqual(["a", "b", "c", "d"]);
+    expect(p.maisAntigos).toBe(true);
+    expect(p.proximo?.toISOString()).toBe("2026-11-10T12:00:00.000Z");
+  });
+  it("a fonte cheia sem nada mais antigo na página: ainda há o que carregar (os que não vieram dela)", () => {
+    const p = paginaDoHistorico([ev("os20", 20), ev("os10", 10)], [new Date(Date.UTC(2026, 10, 10, 12))], 300);
+    expect(p.eventos.map((e) => e.id)).toEqual(["os20", "os10"]);
+    expect(p.maisAntigos).toBe(true);
+    expect(p.proximo?.toISOString()).toBe("2026-11-10T12:00:00.000Z");
+  });
+  it("o limite corta a página sem partir um instante; a próxima continua antes da data da última; juntar não repete", () => {
     const todos = Array.from({ length: 5 }, (_, i) => ev(`e${i}`, 20 - i));
     const p1 = paginaDoHistorico(todos, [], 3);
     expect(p1.eventos.map((e) => e.id)).toEqual(["e0", "e1", "e2"]);
     expect(p1.maisAntigos).toBe(true);
-    const p2 = paginaDoHistorico(todos.filter((e) => e.quando <= p1.proximo!), [], 3);
+    const p2 = paginaDoHistorico(todos.filter((e) => e.quando < p1.proximo!), [], 3);
     const j = juntarPaginas(p1.eventos, p2.eventos);
     expect(j.eventos.map((e) => e.id)).toEqual(["e0", "e1", "e2", "e3", "e4"]);
     expect(j.novos).toBe(2);
