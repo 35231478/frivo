@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Copy, Download, FileUp, Layers, ListPlus, MoreHorizontal, Package, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
@@ -14,54 +14,100 @@ import { useAvisoSairSemSalvar } from "@/components/ui/proteger-saida";
 import { marcarFormularioSalvo } from "@/lib/ui/sair-sem-salvar";
 import { cn } from "@/lib/utils";
 import {
-  COLUNAS_GRADE, COLUNAS_LIGAR, divergenciaContrato, LABEL_PLANILHA, lerColagem, lerNumero, MSG_DESCRICAO, MSG_NOME_CAPITULO, MSG_QUANTIDADE, MSG_VALOR,
-  reais, textoDivergencia, textoNumero, totalItem, type CapituloGrade, type ColunaGrade, type Planilha,
+  COLUNAS_GRADE, COLUNAS_LIGAR, divergenciaContrato, GRUPOS_CUSTO, LABEL_GRUPO, LABEL_PLANILHA, lerColagem, lerNumero, MSG_DESCRICAO, MSG_NOME_CAPITULO,
+  MSG_QUANTIDADE, MSG_VALOR, reais, textoDivergencia, textoNumero, totalItem, type CapituloGrade, type ColunaGrade, type Planilha,
 } from "@/lib/projetos/planilha";
+import { grupoDe, resultadoPrevisto, type OrigemReceita } from "@/lib/projetos/custo";
 import type { PlanilhaTela } from "@/lib/projetos/planilha-server";
+import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previsto";
+import {
+  AdicionarDoCatalogo, AplicarModelo, ModelosDeComposicao, SalvarCapituloComoModelo, useApoioCusto, type ApoioCusto,
+} from "@/components/projetos/planilha-custo";
 
 /* ───────── o estado da grade (texto do jeito que a pessoa digita) ───────── */
 
-interface ItemEd { chave: string; id: string | null; codigo: string; descricao: string; unidade: string; quantidade: string; valorUnitario: string; etapaId: string; origem: string }
+interface ItemEd {
+  chave: string; id: string | null; codigo: string; descricao: string; unidade: string; quantidade: string; valorUnitario: string; etapaId: string; origem: string;
+  /** Custo: o produto do catálogo; a mão de obra (função, pessoas, dias — vazio = o prazo da obra — e de onde veio o custo/dia) */
+  produtoId: string | null; cargoId: string; pessoas: string; dias: string; custoDiaOrigem: "MEDIA" | "DIGITADO" | null;
+}
 interface CapEd { chave: string; id: string | null; codigo: string; nome: string; grupo: string | null; itens: ItemEd[] }
 let seq = 0;
 const nova = () => `n${++seq}`;
-const itemVazio = (): ItemEd => ({ chave: nova(), id: null, codigo: "", descricao: "", unidade: "", quantidade: "", valorUnitario: "", etapaId: "", origem: "CONTRATO" });
+const itemVazio = (): ItemEd => ({
+  chave: nova(), id: null, codigo: "", descricao: "", unidade: "", quantidade: "", valorUnitario: "", etapaId: "", origem: "CONTRATO",
+  produtoId: null, cargoId: "", pessoas: "", dias: "", custoDiaOrigem: null,
+});
+/** O preço com 2 casas (até 4 quando tem): "185,50", "2.890,00", "0,1234" */
+const textoPreco = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const doServidor = (caps: (PlanilhaTela["capitulos"][number] | CapituloGrade)[]): CapEd[] => caps.map((c) => ({
   chave: nova(), id: c.id ?? null, codigo: c.codigo ?? "", nome: c.nome, grupo: c.grupo ?? null,
   itens: c.itens.map((i) => ({
     chave: nova(), id: i.id ?? null, codigo: i.codigo ?? "", descricao: i.descricao, unidade: i.unidade ?? "", quantidade: textoNumero(i.quantidade),
     valorUnitario: textoPreco(i.valorUnitario), etapaId: i.etapaId ?? "", origem: "origem" in i ? String(i.origem) : "CONTRATO",
+    produtoId: i.produtoId ?? null, cargoId: i.cargoId ?? "", pessoas: textoNumero(i.pessoas ?? null), dias: textoNumero(i.dias ?? null), custoDiaOrigem: i.custoDiaOrigem ?? null,
   })),
 }));
-/** O preço com 2 casas (até 4 quando tem): "185,50", "2.890,00", "0,1234" */
-const textoPreco = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-const vazioItem = (i: ItemEd) => !i.codigo.trim() && !i.descricao.trim() && !i.unidade.trim() && !i.quantidade.trim() && !i.valorUnitario.trim();
 const numDe = (t: string) => (t.trim() ? lerNumero(t) : 0);
+/** O capítulo de mão de obra (grupo do resultado): as linhas são função, pessoas, dias e custo por dia */
+const ehMaoDeObra = (c: CapEd, planilha: Planilha) => planilha === "CUSTO" && grupoDe(c.grupo) === "MAO_DE_OBRA";
+const vazioItem = (i: ItemEd) => !i.codigo.trim() && !i.descricao.trim() && !i.unidade.trim() && !i.quantidade.trim() && !i.valorUnitario.trim() && !i.cargoId && !i.pessoas.trim() && !i.dias.trim();
+/** A quantidade da linha: na mão de obra, pessoas × dias (sem dias, o prazo da obra) */
+function quantidadeDe(i: ItemEd, mo: boolean, diasPrazo: number | null): number {
+  if (!mo) return numDe(i.quantidade) ?? 0;
+  const p = numDe(i.pessoas) ?? 0, d = i.dias.trim() ? numDe(i.dias) ?? 0 : diasPrazo ?? 0;
+  return Math.round(p * d * 10000) / 10000;
+}
 
 type Erros = Record<string, string>;
 const chaveErro = (ci: number, ii: number | null, campo: string) => (ii === null ? `capitulos.${ci}.${campo}` : `capitulos.${ci}.itens.${ii}.${campo}`);
+const MSG_FUNCAO = "Escolha a função.";
+const MSG_PESSOAS = "Informe as pessoas.";
+const MSG_DIAS = "Informe os dias: a obra não tem início e fim previstos.";
 
 /** Confere a grade antes de mandar (as linhas totalmente vazias saem): o erro mora na célula (o índice é o da tela) */
-function validar(caps: CapEd[]): Erros {
+function validar(caps: CapEd[], planilha: Planilha, diasPrazo: number | null): Erros {
   const e: Erros = {};
   caps.forEach((c, ci) => {
     if (!c.nome.trim()) e[chaveErro(ci, null, "nome")] = MSG_NOME_CAPITULO;
+    const mo = ehMaoDeObra(c, planilha);
     c.itens.forEach((i, ii) => {
       if (vazioItem(i)) return;
-      if (!i.descricao.trim()) e[chaveErro(ci, ii, "descricao")] = MSG_DESCRICAO;
-      const q = numDe(i.quantidade), v = numDe(i.valorUnitario);
-      if (q === null || q < 0) e[chaveErro(ci, ii, "quantidade")] = MSG_QUANTIDADE;
+      const v = numDe(i.valorUnitario);
       if (v === null || v < 0) e[chaveErro(ci, ii, "valorUnitario")] = MSG_VALOR;
+      if (mo) {
+        if (!i.cargoId) e[chaveErro(ci, ii, "cargoId")] = MSG_FUNCAO;
+        const p = numDe(i.pessoas);
+        if (p === null || p <= 0) e[chaveErro(ci, ii, "pessoas")] = MSG_PESSOAS;
+        const d = i.dias.trim() ? numDe(i.dias) : null;
+        if (i.dias.trim() && (d === null || d <= 0)) e[chaveErro(ci, ii, "dias")] = MSG_QUANTIDADE;
+        else if (!i.dias.trim() && diasPrazo === null) e[chaveErro(ci, ii, "dias")] = MSG_DIAS;
+        return;
+      }
+      if (!i.descricao.trim()) e[chaveErro(ci, ii, "descricao")] = MSG_DESCRICAO;
+      const q = numDe(i.quantidade);
+      if (q === null || q < 0) e[chaveErro(ci, ii, "quantidade")] = MSG_QUANTIDADE;
     });
   });
   return e;
 }
-const paraEnviar = (caps: CapEd[]) => caps.map((c) => ({
-  id: c.id, codigo: c.codigo || null, nome: c.nome.trim(), grupo: c.grupo,
-  itens: c.itens.filter((i) => !vazioItem(i)).map((i) => ({
-    id: i.id, codigo: i.codigo || null, descricao: i.descricao.trim(), unidade: i.unidade || null, quantidade: i.quantidade, valorUnitario: i.valorUnitario, etapaId: i.etapaId || null,
-  })),
-}));
+function paraEnviar(caps: CapEd[], planilha: Planilha, funcoes: ApoioCusto["funcoes"]) {
+  return caps.map((c) => {
+    const mo = ehMaoDeObra(c, planilha);
+    return {
+      id: c.id, codigo: c.codigo || null, nome: c.nome.trim(), grupo: planilha === "CUSTO" ? grupoDe(c.grupo) : c.grupo,
+      itens: c.itens.filter((i) => !vazioItem(i)).map((i) => {
+        const base = { id: i.id, codigo: i.codigo || null, unidade: i.unidade || null, valorUnitario: i.valorUnitario };
+        if (planilha === "CONTRATO") return { ...base, descricao: i.descricao.trim(), quantidade: i.quantidade, etapaId: i.etapaId || null };
+        if (mo) {
+          const nome = funcoes.find((f) => f.cargoId === i.cargoId)?.nome ?? i.descricao.trim();
+          return { ...base, unidade: "dia", descricao: nome || "Mão de obra", quantidade: 0, cargoId: i.cargoId || null, pessoas: i.pessoas, dias: i.dias.trim() ? i.dias : null, custoDiaOrigem: i.custoDiaOrigem ?? "DIGITADO" };
+        }
+        return { ...base, descricao: i.descricao.trim(), quantidade: i.quantidade, produtoId: i.produtoId };
+      }),
+    };
+  });
+}
 
 /** O erro do servidor aponta o item na lista enviada (sem as linhas vazias): volta para a linha da tela */
 function errosNaTela(caps: CapEd[], campos: Erros): Erros {
@@ -74,26 +120,37 @@ function errosNaTela(caps: CapEd[], campos: Erros): Erros {
   return e;
 }
 
-const ROTULO_COL: Record<ColunaGrade | "etapaId", string> = { codigo: "Código", descricao: "Descrição", unidade: "Unidade", quantidade: "Quantidade", valorUnitario: "Valor unitário", etapaId: "Etapa" };
+const ROTULO_COL: Record<string, string> = {
+  codigo: "Código", descricao: "Descrição", unidade: "Unidade", quantidade: "Quantidade", valorUnitario: "Valor unitário", etapaId: "Etapa",
+  cargoId: "Função", pessoas: "Pessoas", dias: "Dias",
+};
 
 /**
- * A planilha da obra em grade rápida (a do contrato; a de custo usa a mesma grade no PR B). No computador: célula a
- * célula, Enter e setas para descer e subir, colar várias linhas de uma planilha, Alt+setas para mover a linha,
- * subtotal por capítulo, total e o aviso de divergência com o valor fechado. No celular: só leitura com os totais.
+ * A planilha da obra em grade rápida — a do contrato e a de custo. No computador: célula a célula, Enter e setas para
+ * descer e subir, colar várias linhas de uma planilha, Alt+setas para mover a linha, subtotal por capítulo e total. O
+ * contrato avisa a divergência com o valor fechado. O custo tem o grupo do resultado em cada capítulo, a mão de obra por
+ * função (pessoas × dias × custo por dia), os itens do catálogo, os modelos de composição e o resultado previsto ao vivo.
+ * No celular: só leitura com os totais.
  */
-export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFechado, totalEtapas }: {
+export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFechado, totalEtapas, receita = null }: {
   projetoId: string; planilha: Planilha; podeEditar: boolean; etapas: { id: string; nome: string }[]; valorFechado: number | null; totalEtapas: number | null;
+  /** Custo: a receita da obra (para o resultado previsto ao vivo) */
+  receita?: { receita: number | null; origem: OrigemReceita | null } | null;
 }) {
   const router = useRouter();
+  const custo = planilha === "CUSTO";
   const base = `/api/projetos/${projetoId}/planilhas/${planilha.toLowerCase()}`;
   const [caps, setCaps] = useState<CapEd[] | null>(null);
   const [versao, setVersao] = useState<string | null>(null);
+  const [diasPrazo, setDiasPrazo] = useState<number | null>(null);
   const [sujo, setSujo] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState("");
   const [mudouFora, setMudouFora] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [dialogo, setDialogo] = useState<null | "importar" | "copiar">(null);
+  const [dialogo, setDialogo] = useState<null | "importar" | "copiar" | "modelos">(null);
+  const [noCapitulo, setNoCapitulo] = useState<null | { ci: number; o: "catalogo" | "aplicar" | "salvarModelo" }>(null);
+  const apoio = useApoioCusto(custo ? base : null);
   const raiz = useRef<HTMLDivElement>(null);
   useAvisoSairSemSalvar(raiz);
 
@@ -101,15 +158,20 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha."); return; }
-    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
+    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   const mudar = (f: (c: CapEd[]) => CapEd[]) => { setCaps((c) => (c ? f(c) : c)); setSujo(true); };
-  const total = useMemo(() => (caps ?? []).reduce((s, c) => s + c.itens.reduce((t, i) => t + totalItem({ quantidade: numDe(i.quantidade) ?? 0, valorUnitario: numDe(i.valorUnitario) ?? 0 }), 0), 0), [caps]);
-  const subtotal = (c: CapEd) => c.itens.reduce((t, i) => t + totalItem({ quantidade: numDe(i.quantidade) ?? 0, valorUnitario: numDe(i.valorUnitario) ?? 0 }), 0);
+  const totalLinha = (i: ItemEd, c: CapEd) => totalItem({ quantidade: quantidadeDe(i, ehMaoDeObra(c, planilha), diasPrazo), valorUnitario: numDe(i.valorUnitario) ?? 0 });
+  const subtotal = (c: CapEd) => c.itens.reduce((t, i) => t + totalLinha(i, c), 0);
+  const total = useMemo(() => (caps ?? []).reduce((s, c) => s + subtotal(c), 0), [caps, diasPrazo]); // eslint-disable-line react-hooks/exhaustive-deps
   const temItens = !!caps?.some((c) => c.itens.some((i) => !vazioItem(i)));
   const div = planilha === "CONTRATO" && temItens ? textoDivergencia(divergenciaContrato(Math.round(total * 100) / 100, valorFechado)) : null;
+  const resultado = useMemo(() => (custo && receita && caps
+    ? resultadoPrevisto(receita, caps.map((c) => ({ grupo: c.grupo, itens: c.itens.filter((i) => !vazioItem(i)).map((i) => ({ quantidade: quantidadeDe(i, ehMaoDeObra(c, planilha), diasPrazo), valorUnitario: numDe(i.valorUnitario) ?? 0 })) })))
+    : null), [custo, receita, caps, diasPrazo, planilha]);
+  const funcoes = apoio.dados?.funcoes ?? [];
 
   /* ───────── navegação e colagem ───────── */
 
@@ -162,23 +224,33 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     if (c.itens.some((i) => !vazioItem(i)) && !(await confirmar({ titulo: `Excluir o capítulo ${c.nome || "sem nome"}?`, mensagem: `Os ${c.itens.length} itens dele saem da planilha ao salvar.`, confirmarTexto: "Excluir", perigo: true }))) return;
     mudar((x) => x.filter((_, k) => k !== ci));
   }
-  const setItem = (ci: number, ii: number, campo: keyof ItemEd, v: string) => {
-    mudar((c) => c.map((x, k) => (k === ci ? { ...x, itens: x.itens.map((i, j) => (j === ii ? { ...i, [campo]: v } : i)) } : x)));
-    setErros((e) => { const n = { ...e }; delete n[chaveErro(ci, ii, String(campo))]; return n; });
+  const limparErro = (k: string) => setErros((e) => { if (!e[k]) return e; const n = { ...e }; delete n[k]; return n; });
+  const setItem = (ci: number, ii: number, campos: Partial<ItemEd>) => {
+    mudar((c) => c.map((x, k) => (k === ci ? { ...x, itens: x.itens.map((i, j) => (j === ii ? { ...i, ...campos } : i)) } : x)));
+    for (const campo of Object.keys(campos)) limparErro(chaveErro(ci, ii, campo));
   };
-  const setCap = (ci: number, campo: "nome" | "codigo", v: string) => {
+  const setCap = (ci: number, campo: "nome" | "codigo" | "grupo", v: string) => {
     mudar((c) => c.map((x, k) => (k === ci ? { ...x, [campo]: v } : x)));
-    setErros((e) => { const n = { ...e }; delete n[chaveErro(ci, null, campo)]; return n; });
+    limparErro(chaveErro(ci, null, campo));
   };
+  /** A função escolhida: a média dela vira o custo por dia (congelado na obra); sem média, a pessoa digita */
+  function escolherFuncao(ci: number, ii: number, cargoId: string) {
+    const f = funcoes.find((x) => x.cargoId === cargoId);
+    setItem(ci, ii, { cargoId, descricao: f?.nome ?? "", ...(f?.custoDia != null ? { valorUnitario: textoPreco(f.custoDia), custoDiaOrigem: "MEDIA" as const } : { custoDiaOrigem: "DIGITADO" as const }) });
+  }
+  function inserirItens(ci: number, novos: CapituloGrade["itens"]) {
+    const eds = doServidor([{ id: null, codigo: null, nome: "", grupo: null, itens: novos }])[0].itens;
+    mudar((c) => c.map((x, k) => (k === ci ? { ...x, itens: [...x.itens.filter((i) => !vazioItem(i)), ...eds] } : x)));
+  }
 
   async function salvar() {
     if (!caps) return;
-    const e = validar(caps);
+    const e = validar(caps, planilha, diasPrazo);
     setErros(e); setErroGeral("");
     if (Object.keys(e).length) { focarErro(Object.keys(e)[0]); return; }
     setSalvando(true);
     try {
-      const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base: versao, capitulos: paraEnviar(caps) }) });
+      const res = await fetch(base, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ base: versao, capitulos: paraEnviar(caps, planilha, funcoes) }) });
       const d = await res.json().catch(() => null);
       if (res.status === 409 && !d?.campos) { setMudouFora(true); setErroGeral(d?.erro ?? "A planilha mudou."); return; }
       if (!res.ok) {
@@ -202,17 +274,32 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     const m = /^capitulos\.(\d+)(?:\.itens\.(\d+))?\.(\w+)$/.exec(k);
     if (!m || !caps) return k;
     const c = caps[Number(m[1])];
-    return m[2] === undefined ? `Capítulo ${Number(m[1]) + 1}` : `${c?.nome || `Capítulo ${Number(m[1]) + 1}`}, linha ${Number(m[2]) + 1} (${ROTULO_COL[m[3] as ColunaGrade] ?? m[3]})`;
+    return m[2] === undefined ? `Capítulo ${Number(m[1]) + 1}` : `${c?.nome || `Capítulo ${Number(m[1]) + 1}`}, linha ${Number(m[2]) + 1} (${ROTULO_COL[m[3]] ?? m[3]})`;
   };
+  function comecarComPadrao() {
+    const padrao = apoio.dados?.capitulosPadrao.capitulos ?? [];
+    mudar(() => padrao.map((p) => ({ chave: nova(), id: null, codigo: "", nome: p.nome, grupo: p.grupo, itens: [itemVazio()] })));
+  }
+  async function salvarComoPadrao() {
+    if (!caps?.length) return;
+    if (!(await confirmar({ titulo: "Salvar os capítulos como padrão da empresa?", mensagem: "As próximas planilhas de custo começam com estes capítulos e grupos. As obras que já começaram não mudam.", confirmarTexto: "Salvar" }))) return;
+    const res = await fetch("/api/projetos/capitulos-padrao", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ capitulos: caps.filter((c) => c.nome.trim()).map((c) => ({ nome: c.nome.trim(), grupo: grupoDe(c.grupo) })) }) }).catch(() => null);
+    if (!res?.ok) { toast("Não foi possível salvar os capítulos padrão.", "erro"); return; }
+    toast("Capítulos padrão da empresa salvos."); void apoio.recarregar();
+  }
 
   if (!caps) return <p className="text-sm text-ink-muted py-8 text-center" data-planilha-carregando>{erroGeral || "Carregando…"}</p>;
 
   const celula = "w-full bg-transparent px-2 py-1.5 text-sm text-ink outline-none focus:bg-white focus:ring-2 focus:ring-primary-500/40 rounded";
   const comErro = (k: string) => (erros[k] ? "ring-2 ring-atrasado/60 bg-atrasado-claro/40" : "");
   const editavel = podeEditar;
+  const colunas = editavel ? 8 : 7;
+  const invalido = (k: string) => ({ "aria-invalid": !!erros[k] || undefined, title: erros[k] });
+  const capituloAlvo = noCapitulo ? caps[noCapitulo.ci] : null;
 
   return (
     <div ref={raiz} className="space-y-3" data-planilha={planilha}>
+      {custo && resultado && <ResultadoPrevistoCartao resultado={resultado} />}
       {/* A barra: ações e totais */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="text-sm text-ink-muted" data-planilha-resumo>
@@ -220,13 +307,15 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
         </div>
         <div className="hidden md:flex items-center gap-2">
           {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
-          <MenuAcoes rotulo="Mais ações da planilha" largura="w-60" dadosGatilho={{ "data-menu-planilha": "" }}
+          <MenuAcoes rotulo="Mais ações da planilha" largura="w-72" dadosGatilho={{ "data-menu-planilha": "" }}
             classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
             gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
             {(fechar) => (
               <>
                 <ItemMenu id="exportar" icone={Download} href={`${base}/exportar`} novaAba>Exportar planilha</ItemMenu>
                 {editavel && <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); setDialogo("copiar"); }}>Copiar de outra obra</ItemMenu>}
+                {custo && <ItemMenu id="modelos" icone={Layers} onClick={() => { fechar(); setDialogo("modelos"); }}>Modelos de composição</ItemMenu>}
+                {custo && editavel && caps.length > 0 && <ItemMenu id="padrao" icone={Save} onClick={() => { fechar(); void salvarComoPadrao(); }}>Salvar capítulos como padrão</ItemMenu>}
               </>
             )}
           </MenuAcoes>
@@ -245,9 +334,14 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       )}
 
       {!caps.length && (
-        <div className="card py-10 text-center space-y-1" data-planilha-vazia>
+        <div className="card py-10 text-center space-y-2" data-planilha-vazia>
           <p className="text-sm font-medium text-ink">{planilha === "CONTRATO" ? "Sem planilha do contrato" : "Sem planilha de custo"}</p>
           {planilha === "CONTRATO" && totalEtapas !== null && <p className="text-xs text-ink-muted" data-total-etapas>A obra usa as etapas com valor: {reais(totalEtapas)}</p>}
+          {custo && editavel && apoio.dados && (
+            <Button variant="secondary" size="sm" onClick={comecarComPadrao} data-comecar-padrao>
+              <ListPlus className="w-4 h-4" aria-hidden /> Começar com os capítulos padrão{apoio.dados.capitulosPadrao.daEmpresa ? " da empresa" : ""}
+            </Button>
+          )}
         </div>
       )}
 
@@ -261,73 +355,140 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                 <th className="text-left px-2 py-2">Descrição</th>
                 <th className="text-left px-2 py-2 w-16">Unid.</th>
                 <th className="text-right px-2 py-2 w-24">Quantidade</th>
-                <th className="text-right px-2 py-2 w-28">{planilha === "CONTRATO" ? "Preço unit." : "Custo unit."}</th>
+                <th className="text-right px-2 py-2 w-28">{custo ? "Custo unit." : "Preço unit."}</th>
                 <th className="text-right px-2 py-2 w-32">Total</th>
-                {planilha === "CONTRATO" && <th className="text-left px-2 py-2 w-36">Etapa</th>}
+                <th className="text-left px-2 py-2 w-36">{custo ? "Grupo / origem" : "Etapa"}</th>
                 {editavel && <th className="w-[5.5rem]" aria-label="Ações" />}
               </tr>
             </thead>
-            {caps.map((c, ci) => (
-              <tbody key={c.chave} data-capitulo={ci}>
-                <tr className="bg-surface-alt/60 border-t border-surface-border">
-                  <td className="px-1 py-1"><input value={c.codigo} onChange={(e) => setCap(ci, "codigo", e.target.value)} readOnly={!editavel} aria-label={`Código do capítulo ${ci + 1}`} className={cn(celula, "font-semibold")} data-cap={`${ci}-codigo`} /></td>
-                  <td className="px-1 py-1" colSpan={4}>
-                    <input value={c.nome} onChange={(e) => setCap(ci, "nome", e.target.value)} readOnly={!editavel} placeholder="Nome do capítulo" aria-label={`Nome do capítulo ${ci + 1}`}
-                      aria-invalid={!!erros[chaveErro(ci, null, "nome")] || undefined} title={erros[chaveErro(ci, null, "nome")]} className={cn(celula, "font-semibold", comErro(chaveErro(ci, null, "nome")))} data-cap={`${ci}-nome`} />
-                  </td>
-                  <td className="px-2 py-1 text-right font-semibold tabular-nums" data-subtotal={ci}>{reais(subtotal(c))}</td>
-                  {planilha === "CONTRATO" && <td />}
-                  {editavel && (
-                    <td className="px-1 whitespace-nowrap text-right">
-                      <button type="button" onClick={() => moverCapitulo(ci, -1)} disabled={ci === 0} aria-label="Subir capítulo" className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowUp className="w-4 h-4" aria-hidden /></button>
-                      <button type="button" onClick={() => moverCapitulo(ci, 1)} disabled={ci === caps.length - 1} aria-label="Descer capítulo" className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowDown className="w-4 h-4" aria-hidden /></button>
-                      <button type="button" onClick={() => excluirCapitulo(ci)} aria-label="Excluir capítulo" className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-capitulo><Trash2 className="w-4 h-4" aria-hidden /></button>
+            {caps.map((c, ci) => {
+              const mo = ehMaoDeObra(c, planilha);
+              return (
+                <tbody key={c.chave} data-capitulo={ci} data-grupo-capitulo={custo ? grupoDe(c.grupo) : undefined}>
+                  <tr className="bg-surface-alt/60 border-t border-surface-border">
+                    <td className="px-1 py-1"><input value={c.codigo} onChange={(e) => setCap(ci, "codigo", e.target.value)} readOnly={!editavel} aria-label={`Código do capítulo ${ci + 1}`} className={cn(celula, "font-semibold")} data-cap={`${ci}-codigo`} /></td>
+                    <td className="px-1 py-1" colSpan={4}>
+                      <input value={c.nome} onChange={(e) => setCap(ci, "nome", e.target.value)} readOnly={!editavel} placeholder="Nome do capítulo" aria-label={`Nome do capítulo ${ci + 1}`}
+                        {...invalido(chaveErro(ci, null, "nome"))} className={cn(celula, "font-semibold", comErro(chaveErro(ci, null, "nome")))} data-cap={`${ci}-nome`} />
                     </td>
-                  )}
-                </tr>
-                {c.itens.map((i, ii) => (
-                  <tr key={i.chave} className="border-t border-surface-border/60 hover:bg-surface-alt/30" data-item={`${ci}-${ii}`}>
-                    {COLUNAS_GRADE.map((col) => {
-                      const k = chaveErro(ci, ii, col);
-                      const numerica = col === "quantidade" || col === "valorUnitario";
-                      return (
-                        <td key={col} className="px-1 py-0.5">
-                          <input value={i[col]} onChange={(e) => setItem(ci, ii, col, e.target.value)} readOnly={!editavel}
-                            onKeyDown={(e) => aoTeclar(e, ci, ii, col)} onPaste={(e) => editavel && aoColar(e, ci, ii, col)}
-                            inputMode={numerica ? "decimal" : undefined} aria-label={`${ROTULO_COL[col]}, linha ${ii + 1} de ${c.nome || `capítulo ${ci + 1}`}`}
-                            aria-invalid={!!erros[k] || undefined} title={erros[k]} className={cn(celula, numerica && "text-right tabular-nums", comErro(k))} data-cel={`${ci}-${ii}-${col}`} />
-                        </td>
-                      );
-                    })}
-                    <td className="px-2 text-right tabular-nums text-ink-muted" data-total-item>{reais(totalItem({ quantidade: numDe(i.quantidade) ?? 0, valorUnitario: numDe(i.valorUnitario) ?? 0 }))}</td>
-                    {planilha === "CONTRATO" && (
-                      <td className="px-1 py-0.5">
-                        <select value={i.etapaId} onChange={(e) => setItem(ci, ii, "etapaId", e.target.value)} disabled={!editavel} aria-label={`Etapa, linha ${ii + 1}`}
-                          onKeyDown={(e) => { if (e.key === "Enter") aoTeclar(e, ci, ii, "etapaId"); }} aria-invalid={!!erros[chaveErro(ci, ii, "etapaId")] || undefined}
-                          title={erros[chaveErro(ci, ii, "etapaId")]} className={cn(celula, "pr-6", comErro(chaveErro(ci, ii, "etapaId")))} data-cel={`${ci}-${ii}-etapaId`}>
-                          <option value="">—</option>
-                          {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
+                    <td className="px-2 py-1 text-right font-semibold tabular-nums" data-subtotal={ci}>{reais(subtotal(c))}</td>
+                    <td className="px-1 py-1">
+                      {custo && (
+                        <select value={grupoDe(c.grupo)} onChange={(e) => setCap(ci, "grupo", e.target.value)} disabled={!editavel} aria-label={`Grupo do capítulo ${ci + 1}`} className={cn(celula, "pr-6")} data-cap={`${ci}-grupo`}>
+                          {GRUPOS_CUSTO.map((g) => <option key={g} value={g}>{LABEL_GRUPO[g]}</option>)}
                         </select>
+                      )}
+                    </td>
+                    {editavel && (
+                      <td className="px-1 whitespace-nowrap text-right">
+                        {custo && !mo && (
+                          <MenuAcoes rotulo={`Mais ações do capítulo ${ci + 1}`} largura="w-64" dadosGatilho={{ "data-menu-capitulo": String(ci) }}
+                            classeGatilho="p-1 rounded text-ink-muted hover:bg-surface-alt" gatilho={<MoreHorizontal className="w-4 h-4" aria-hidden />}>
+                            {(fechar) => (
+                              <>
+                                <ItemMenu id="catalogo" icone={Package} onClick={() => { fechar(); setNoCapitulo({ ci, o: "catalogo" }); }}>Adicionar do catálogo</ItemMenu>
+                                <ItemMenu id="aplicar" icone={Layers} onClick={() => { fechar(); setNoCapitulo({ ci, o: "aplicar" }); }}>Aplicar modelo de composição</ItemMenu>
+                                <ItemMenu id="salvar-modelo" icone={Save} onClick={() => {
+                                  fechar();
+                                  if (!c.id || sujo) { toast("Salve a planilha antes de transformar o capítulo em modelo.", "info"); return; }
+                                  setNoCapitulo({ ci, o: "salvarModelo" });
+                                }}>Salvar capítulo como modelo</ItemMenu>
+                              </>
+                            )}
+                          </MenuAcoes>
+                        )}
+                        <button type="button" onClick={() => moverCapitulo(ci, -1)} disabled={ci === 0} aria-label="Subir capítulo" className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowUp className="w-4 h-4" aria-hidden /></button>
+                        <button type="button" onClick={() => moverCapitulo(ci, 1)} disabled={ci === caps.length - 1} aria-label="Descer capítulo" className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowDown className="w-4 h-4" aria-hidden /></button>
+                        <button type="button" onClick={() => excluirCapitulo(ci)} aria-label="Excluir capítulo" className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-capitulo><Trash2 className="w-4 h-4" aria-hidden /></button>
                       </td>
                     )}
-                    {editavel && (
+                  </tr>
+                  {mo && (
+                    <tr className="text-xs text-ink-muted" data-cabecalho-mao-de-obra>
+                      <td /><td className="px-2 py-1">Função</td><td className="px-2 py-1">Pessoas</td><td className="px-2 py-1 text-right">Dias</td>
+                      <td className="px-2 py-1 text-right">Custo / dia</td><td /><td className="px-2 py-1">Origem</td>{editavel && <td />}
+                    </tr>
+                  )}
+                  {c.itens.map((i, ii) => {
+                    const acoes = editavel && (
                       <td className="px-1 whitespace-nowrap text-right">
                         <button type="button" onClick={() => moverItem(ci, ii, -1)} disabled={ii === 0} aria-label="Subir item" tabIndex={-1} className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowUp className="w-4 h-4" aria-hidden /></button>
                         <button type="button" onClick={() => moverItem(ci, ii, 1)} disabled={ii === c.itens.length - 1} aria-label="Descer item" tabIndex={-1} className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowDown className="w-4 h-4" aria-hidden /></button>
                         <button type="button" onClick={() => mudar((x) => x.map((cc, k) => (k === ci ? { ...cc, itens: cc.itens.filter((_, j) => j !== ii) } : cc)))} aria-label="Excluir item" tabIndex={-1}
                           className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-item><Trash2 className="w-4 h-4" aria-hidden /></button>
                       </td>
-                    )}
-                  </tr>
-                ))}
-                {editavel && (
-                  <tr><td colSpan={planilha === "CONTRATO" ? 8 : 7} className="px-2 py-1">
-                    <button type="button" onClick={() => { mudar((x) => x.map((cc, k) => (k === ci ? { ...cc, itens: [...cc.itens, itemVazio()] } : cc))); focar(ci, c.itens.length, "codigo"); }}
-                      className="text-xs font-medium text-acento hover:underline" data-novo-item={ci}>Adicionar item</button>
-                  </td></tr>
-                )}
-              </tbody>
-            ))}
+                    );
+                    if (mo) {
+                      const f = funcoes.find((x) => x.cargoId === i.cargoId);
+                      const ok = (campo: string) => chaveErro(ci, ii, campo);
+                      const num = (campo: "pessoas" | "dias" | "valorUnitario", rotulo: string, extra: Partial<ItemEd> = {}, placeholder?: string, dica?: string) => (
+                        <input value={i[campo]} onChange={(e) => setItem(ci, ii, { [campo]: e.target.value, ...extra })} readOnly={!editavel} inputMode="decimal" placeholder={placeholder}
+                          onKeyDown={(e) => aoTeclar(e, ci, ii, campo)} aria-label={`${rotulo}, linha ${ii + 1} de ${c.nome || `capítulo ${ci + 1}`}`}
+                          {...invalido(ok(campo))} {...(!erros[ok(campo)] && dica && { title: dica })} className={cn(celula, campo !== "pessoas" && "text-right", "tabular-nums", comErro(ok(campo)))} data-cel={`${ci}-${ii}-${campo}`} />
+                      );
+                      return (
+                        <tr key={i.chave} className="border-t border-surface-border/60 hover:bg-surface-alt/30" data-item={`${ci}-${ii}`} data-mao-de-obra>
+                          <td className="px-1 py-0.5"><input value={i.codigo} onChange={(e) => setItem(ci, ii, { codigo: e.target.value })} readOnly={!editavel} onKeyDown={(e) => aoTeclar(e, ci, ii, "codigo")} aria-label={`Código, linha ${ii + 1}`} className={celula} data-cel={`${ci}-${ii}-codigo`} /></td>
+                          <td className="px-1 py-0.5">
+                            <select value={i.cargoId} onChange={(e) => escolherFuncao(ci, ii, e.target.value)} disabled={!editavel} aria-label={`Função, linha ${ii + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter") aoTeclar(e, ci, ii, "cargoId"); }} {...invalido(ok("cargoId"))} className={cn(celula, "pr-6", comErro(ok("cargoId")))} data-cel={`${ci}-${ii}-cargoId`}>
+                              <option value="">{i.cargoId ? i.descricao : "Escolha a função"}</option>
+                              {funcoes.map((x) => <option key={x.cargoId} value={x.cargoId}>{x.nome}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-1 py-0.5">{num("pessoas", "Pessoas")}</td>
+                          <td className="px-1 py-0.5">{num("dias", "Dias", {}, diasPrazo !== null ? String(diasPrazo) : undefined, diasPrazo !== null ? `Vazio: ${diasPrazo} dias, o prazo da obra` : undefined)}</td>
+                          <td className="px-1 py-0.5">{num("valorUnitario", "Custo por dia", { custoDiaOrigem: "DIGITADO" })}</td>
+                          <td className="px-2 text-right tabular-nums text-ink-muted" data-total-item>{reais(totalLinha(i, c))}</td>
+                          <td className="px-2 text-xs text-ink-muted" data-origem-custo-dia>
+                            {i.custoDiaOrigem === "MEDIA" ? "Média da função" : i.cargoId ? "Digitado" : ""}
+                            {apoio.dados?.podeVerOrigem && f && f.colaboradores > 0 && <span className="block" data-origem-detalhe>Hoje: {f.custoDia !== null ? reais(f.custoDia) : "—"} · {f.colaboradores} {f.colaboradores === 1 ? "pessoa" : "pessoas"}</span>}
+                            {editavel && i.custoDiaOrigem !== "MEDIA" && f?.custoDia != null && (
+                              <button type="button" className="block text-acento hover:underline" onClick={() => setItem(ci, ii, { valorUnitario: textoPreco(f.custoDia!), custoDiaOrigem: "MEDIA" })} data-usar-media>Usar a média</button>
+                            )}
+                          </td>
+                          {acoes}
+                        </tr>
+                      );
+                    }
+                    return (
+                      <tr key={i.chave} className="border-t border-surface-border/60 hover:bg-surface-alt/30" data-item={`${ci}-${ii}`}>
+                        {COLUNAS_GRADE.map((col) => {
+                          const k = chaveErro(ci, ii, col);
+                          const numerica = col === "quantidade" || col === "valorUnitario";
+                          return (
+                            <td key={col} className="px-1 py-0.5">
+                              <input value={i[col]} onChange={(e) => setItem(ci, ii, { [col]: e.target.value })} readOnly={!editavel}
+                                onKeyDown={(e) => aoTeclar(e, ci, ii, col)} onPaste={(e) => editavel && aoColar(e, ci, ii, col)}
+                                inputMode={numerica ? "decimal" : undefined} aria-label={`${ROTULO_COL[col]}, linha ${ii + 1} de ${c.nome || `capítulo ${ci + 1}`}`}
+                                {...invalido(k)} className={cn(celula, numerica && "text-right tabular-nums", comErro(k))} data-cel={`${ci}-${ii}-${col}`} />
+                            </td>
+                          );
+                        })}
+                        <td className="px-2 text-right tabular-nums text-ink-muted" data-total-item>{reais(totalLinha(i, c))}</td>
+                        <td className="px-1 py-0.5">
+                          {planilha === "CONTRATO" ? (
+                            <select value={i.etapaId} onChange={(e) => setItem(ci, ii, { etapaId: e.target.value })} disabled={!editavel} aria-label={`Etapa, linha ${ii + 1}`}
+                              onKeyDown={(e) => { if (e.key === "Enter") aoTeclar(e, ci, ii, "etapaId"); }} {...invalido(chaveErro(ci, ii, "etapaId"))}
+                              className={cn(celula, "pr-6", comErro(chaveErro(ci, ii, "etapaId")))} data-cel={`${ci}-${ii}-etapaId`}>
+                              <option value="">—</option>
+                              {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
+                            </select>
+                          ) : i.produtoId ? <span className="px-2 text-xs text-ink-muted" data-do-catalogo>Catálogo</span> : null}
+                        </td>
+                        {acoes}
+                      </tr>
+                    );
+                  })}
+                  {editavel && (
+                    <tr><td colSpan={colunas} className="px-2 py-1">
+                      <button type="button" onClick={() => { mudar((x) => x.map((cc, k) => (k === ci ? { ...cc, itens: [...cc.itens, itemVazio()] } : cc))); focar(ci, c.itens.length, mo ? "cargoId" : "codigo"); }}
+                        className="text-xs font-medium text-acento hover:underline" data-novo-item={ci}>{mo ? "Adicionar função" : "Adicionar item"}</button>
+                    </td></tr>
+                  )}
+                </tbody>
+              );
+            })}
           </table>
         </div>
       )}
@@ -335,29 +496,38 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       {/* Celular: só leitura, com os totais */}
       {caps.length > 0 && (
         <div className="md:hidden space-y-3" data-planilha-leitura>
-          {caps.map((c, ci) => (
-            <section key={c.chave} className="card p-3 space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-semibold text-ink break-words">{c.codigo ? `${c.codigo} ` : ""}{c.nome}</h3>
-                <span className="text-sm font-semibold tabular-nums shrink-0">{reais(subtotal(c))}</span>
-              </div>
-              <ul className="divide-y divide-surface-border">
-                {c.itens.filter((i) => !vazioItem(i)).map((i) => (
-                  <li key={i.chave} className="py-1.5 text-sm">
-                    <p className="text-ink break-words">{i.codigo ? <span className="text-ink-muted">{i.codigo} </span> : null}{i.descricao}</p>
-                    <p className="text-xs text-ink-muted tabular-nums">{i.quantidade || "0"} {i.unidade} × {reais(numDe(i.valorUnitario) ?? 0)} = <strong className="text-ink">{reais(totalItem({ quantidade: numDe(i.quantidade) ?? 0, valorUnitario: numDe(i.valorUnitario) ?? 0 }))}</strong></p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {caps.map((c) => {
+            const mo = ehMaoDeObra(c, planilha);
+            return (
+              <section key={c.chave} className="card p-3 space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink break-words">{c.codigo ? `${c.codigo} ` : ""}{c.nome}</h3>
+                  <span className="text-sm font-semibold tabular-nums shrink-0">{reais(subtotal(c))}</span>
+                </div>
+                {custo && <p className="text-xs text-ink-muted">{LABEL_GRUPO[grupoDe(c.grupo)]}</p>}
+                <ul className="divide-y divide-surface-border">
+                  {c.itens.filter((i) => !vazioItem(i)).map((i) => (
+                    <li key={i.chave} className="py-1.5 text-sm">
+                      <p className="text-ink break-words">{i.codigo ? <span className="text-ink-muted">{i.codigo} </span> : null}{mo ? (funcoes.find((f) => f.cargoId === i.cargoId)?.nome ?? i.descricao) : i.descricao}</p>
+                      <p className="text-xs text-ink-muted tabular-nums">
+                        {mo
+                          ? <>{i.pessoas || "0"} × {i.dias || `${diasPrazo ?? 0}`} dias × {reais(numDe(i.valorUnitario) ?? 0)}</>
+                          : <>{i.quantidade || "0"} {i.unidade} × {reais(numDe(i.valorUnitario) ?? 0)}</>}
+                        {" = "}<strong className="text-ink">{reais(totalLinha(i, c))}</strong>
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
           <p className="text-sm text-right">Total <strong className="tabular-nums">{reais(total)}</strong></p>
         </div>
       )}
 
       {editavel && (
         <div className="hidden md:flex items-center justify-between gap-2 sticky bottom-0 bg-surface-alt/90 backdrop-blur py-2" data-barra-salvar>
-          <Button variant="secondary" onClick={() => { mudar((c) => [...c, { chave: nova(), id: null, codigo: "", nome: "", grupo: null, itens: [itemVazio()] }]); setTimeout(() => raiz.current?.querySelector<HTMLElement>(`[data-cap="${caps.length}-nome"]`)?.focus(), 0); }} data-novo-capitulo>
+          <Button variant="secondary" onClick={() => { mudar((c) => [...c, { chave: nova(), id: null, codigo: "", nome: "", grupo: custo ? "MATERIAL" : null, itens: [itemVazio()] }]); setTimeout(() => raiz.current?.querySelector<HTMLElement>(`[data-cap="${caps.length}-nome"]`)?.focus(), 0); }} data-novo-capitulo>
             <Plus className="w-4 h-4" aria-hidden /> Novo capítulo
           </Button>
           <div className="flex items-center gap-2">
@@ -370,6 +540,19 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       {dialogo === "importar" && <ImportarPlanilhaObra base={base} temItens={temItens} onFechar={() => setDialogo(null)}
         onAplicar={(novos, substituir) => { mudar((c) => (substituir ? doServidor(novos) : [...c, ...doServidor(novos)])); setDialogo(null); toast("Itens na planilha. Confira e salve.", "info"); }} />}
       {dialogo === "copiar" && <CopiarPlanilha base={base} planilha={planilha} temItens={temItens} onFechar={() => setDialogo(null)} onCopiado={() => { setDialogo(null); void carregar(); router.refresh(); }} />}
+      {dialogo === "modelos" && <ModelosDeComposicao podeEditar={editavel} catalogo={apoio.dados?.catalogo ?? []} onFechar={() => { setDialogo(null); void apoio.recarregar(); }} />}
+      {noCapitulo?.o === "catalogo" && capituloAlvo && (
+        <AdicionarDoCatalogo base={base} catalogo={apoio.dados?.catalogo ?? []} capitulo={capituloAlvo.nome} onFechar={() => setNoCapitulo(null)}
+          onAdicionar={(itens) => { inserirItens(noCapitulo.ci, itens); setNoCapitulo(null); }} />
+      )}
+      {noCapitulo?.o === "aplicar" && capituloAlvo && (
+        <AplicarModelo composicoes={apoio.dados?.composicoes ?? []} capitulo={capituloAlvo.nome} onFechar={() => setNoCapitulo(null)}
+          onAplicar={(itens) => { inserirItens(noCapitulo.ci, itens); setNoCapitulo(null); toast("Itens do modelo na planilha. Confira e salve.", "info"); }} />
+      )}
+      {noCapitulo?.o === "salvarModelo" && capituloAlvo?.id && (
+        <SalvarCapituloComoModelo capituloId={capituloAlvo.id} nomeSugerido={capituloAlvo.nome} onFechar={() => setNoCapitulo(null)}
+          onSalvo={() => { setNoCapitulo(null); void apoio.recarregar(); }} />
+      )}
     </div>
   );
 }

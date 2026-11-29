@@ -245,8 +245,14 @@ export async function avancoDosProjetos(projetos: readonly { id: string; avancoM
 
 export const TRILHA_NA_TELA = 100;
 
-/** O projeto inteiro para a tela (as datas "AAAA-MM-DD", os números como número) */
-export async function carregarProjeto(empresaId: string, id: string) {
+/** A trilha de custo (O-2, PR B): só quem vê o custo da obra a recebe */
+export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO"] as const;
+
+/**
+ * O projeto inteiro para a tela (as datas "AAAA-MM-DD", os números como número). `verCusto` (Projetos › Ver custo e
+ * margem): sem ele, a trilha não traz as linhas da planilha de custo.
+ */
+export async function carregarProjeto(empresaId: string, id: string, opcoes: { verCusto?: boolean } = {}) {
   const p = await prisma.projeto.findFirst({
     where: { id, empresaId },
     select: {
@@ -269,7 +275,8 @@ export async function carregarProjeto(empresaId: string, id: string) {
         where: { ativo: true }, orderBy: { criadoEm: "desc" },
         select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, criadoEm: true },
       },
-      historico: { orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      historico: {
+        where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
     },
   });
   if (!p) return null;

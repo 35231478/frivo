@@ -73,7 +73,9 @@ export const SECOES: SecaoDef[] = [
       { id: "pmoc", label: "PMOC", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
       // PROJETOS / OBRAS (O-1): a obra, as etapas, as OS geradas e os documentos. Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
-      { id: "projetos", label: "Projetos / obras", icone: "Building2", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // verCusto (O-2, PR B): a planilha de custo, os modelos de composição, a mão de obra prevista e o resultado
+      // previsto (lucro e margem) da obra — na tela e no servidor. Nenhum perfil existente ganha: o dono liga.
+      { id: "projetos", label: "Projetos / obras", icone: "Building2", acoes: ["visualizar", "criar", "editar", "excluir", "verCusto"] },
       { id: "calendario", label: "Calendário", icone: "CalendarDays", acoes: ["visualizar"] },
       { id: "qrcodes", label: "QR Codes", icone: "QrCode", acoes: ["visualizar", "gerenciar"] },
       // Estoque: ver saldos/extrato; gerenciar = lançar entrada, ajuste e inventário

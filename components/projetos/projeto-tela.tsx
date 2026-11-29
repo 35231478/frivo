@@ -30,9 +30,11 @@ import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
 import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
 import { PlanilhaGrade } from "@/components/projetos/planilha-grade";
+import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previsto";
+import type { ResultadoPrevisto } from "@/lib/projetos/custo";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "os", "documentos", "financeiro", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "os", "documentos", "financeiro", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -40,10 +42,17 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[] }) {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null }: {
+  projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[];
+  /** O-2 (PR B): o resultado previsto — o servidor só manda para quem vê o custo da obra */
+  resultado?: ResultadoPrevisto | null;
+}) {
   const { pode } = usePermissoes();
   const podeEditar = pode("projetos", "editar") && projeto.ativo;
-  const [aba, setAba] = useState<string>((ABAS_PROJETO as readonly string[]).includes(abaInicial ?? "") ? abaInicial! : "resumo");
+  // A planilha de custo: Projetos › Ver custo e margem (o servidor confere de novo em cada rota)
+  const verCusto = pode("projetos", "verCusto") && resultado !== null;
+  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto);
+  const [aba, setAba] = useState<string>(abaValida(abaInicial ?? "") ? abaInicial! : "resumo");
   const [editando, setEditando] = useState(false);
   const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
   const [ajustando, setAjustando] = useState(false);
@@ -111,6 +120,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto:
           { id: "resumo", label: "Resumo" },
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
           { id: "contrato", label: "Planilha do contrato" },
+          ...(verCusto ? [{ id: "custo", label: "Planilha de custo" }] : []),
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
@@ -119,11 +129,15 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto:
       >
         {(ativa) => (
           <div className="pt-4">
-            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} />}
+            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} />}
             {ativa === "contrato" && (
               <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
                 totalEtapas={projeto.etapas.some((e) => e.valor !== null) ? Math.round(projeto.etapas.reduce((s, e) => s + (e.valor ?? 0), 0) * 100) / 100 : null} />
+            )}
+            {ativa === "custo" && verCusto && (
+              <PlanilhaGrade projetoId={projeto.id} planilha="CUSTO" podeEditar={podeEditar} valorFechado={projeto.valorFechado} etapas={[]} totalEtapas={null}
+                receita={{ receita: resultado!.receita, origem: resultado!.origemReceita }} />
             )}
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
@@ -181,7 +195,7 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, os, irPara }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void }) {
+function Resumo({ projeto, os, irPara, resultado }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null }) {
   const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
   const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
@@ -190,6 +204,7 @@ function Resumo({ projeto, os, irPara }: { projeto: Projeto; os: OsDaObraTela[];
   const motivoVisivel = (projeto.situacao === "PAUSADO" || projeto.situacao === "CANCELADO") && projeto.situacaoMotivo;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
+      {resultado && <ResultadoPrevistoCartao resultado={resultado} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />}
       <section className="card p-4 space-y-3" data-bloco-avanco>
         <h2 className="text-sm font-semibold text-ink">Avanço físico</h2>
         <BarraAvanco percentual={projeto.avanco} esperado={SITUACOES_COM_ANDAMENTO.includes(projeto.situacao) ? pz.avancoEsperado : null} />

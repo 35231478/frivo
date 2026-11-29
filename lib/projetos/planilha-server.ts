@@ -9,9 +9,10 @@ import { prisma } from "@/lib/prisma";
 import { gerarXlsx, lerPlanilha, type Tabela } from "@/lib/folha/planilha";
 import { protegerFormula } from "@/lib/exportacao/formula";
 import {
-  acharCabecalho, capitulosDaImportacao, diferencasDeValor, interpretarLinhas, ligacaoPorNomes, ligadasPorNome, LABEL_PLANILHA, MSG_PLANILHA_MUDOU,
-  normalizarItem, subtotalCapitulo, sugerirLigacao, totalItem, totalPlanilha, type CapituloGrade, type Ligacao, type Planilha, type PlanilhaGrade,
+  acharCabecalho, capitulosDaImportacao, diferencasDeValor, interpretarLinhas, LABEL_GRUPO, LABEL_PLANILHA, ligacaoPorNomes, ligadasPorNome, MSG_PLANILHA_MUDOU,
+  subtotalCapitulo, sugerirLigacao, totalItem, totalPlanilha, type CapituloGrade, type Ligacao, type Planilha, type PlanilhaGrade,
 } from "@/lib/projetos/planilha";
+import { diasDeTrabalho, grupoDe, quantidadeMaoDeObra } from "@/lib/projetos/custo";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 
 type Tx = Prisma.TransactionClient;
@@ -35,11 +36,22 @@ async function versao(db: Db, projetoId: string, planilha: Planilha): Promise<st
 }
 
 async function projetoDaEmpresa(db: Db, empresaId: string, id: string, exigirAtivo: boolean) {
-  const p = await db.projeto.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, valorFechado: true, numero: true, titulo: true } });
+  const p = await db.projeto.findFirst({
+    where: { id, empresaId },
+    select: { id: true, ativo: true, valorFechado: true, numero: true, titulo: true, dataInicio: true, dataFim: true, incluiSabado: true, incluiDomingo: true },
+  });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
   if (exigirAtivo && !p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
   return p;
 }
+
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+/** O prazo da obra em dias de trabalho (a mão de obra sem dias acompanha ele) */
+export const diasDoPrazo = (p: { dataInicio: Date | null; dataFim: Date | null; incluiSabado: boolean; incluiDomingo: boolean }) =>
+  diasDeTrabalho(dia(p.dataInicio), dia(p.dataFim), { incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo });
+/** Custo: a linha de mão de obra (com pessoas) tem a quantidade pessoas × dias (sem dias, o prazo da obra) */
+const comMaoDeObra = <I extends { quantidade: number; pessoas: number | null; dias: number | null }>(i: I, diasPrazo: number | null): I =>
+  (i.pessoas === null ? i : { ...i, quantidade: quantidadeMaoDeObra(i, diasPrazo) ?? i.quantidade });
 
 /** A planilha para a tela: capítulos em ordem com os itens, subtotais, total e a versão */
 export async function carregarPlanilha(empresaId: string, projetoId: string, planilha: Planilha) {
@@ -48,14 +60,15 @@ export async function carregarPlanilha(empresaId: string, projetoId: string, pla
     where: { projetoId, empresaId, planilha }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
     select: { id: true, ordem: true, codigo: true, nome: true, grupo: true, itens: { orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: SELECT_ITEM } },
   });
+  const diasPrazo = planilha === "CUSTO" ? diasDoPrazo(p) : null;
   const capitulos = caps.map((c) => {
-    const itens = c.itens.map((i) => ({
+    const itens = c.itens.map((i) => comMaoDeObra({
       id: i.id, codigo: i.codigo, descricao: i.descricao, unidade: i.unidade, quantidade: num(i.quantidade) ?? 0, valorUnitario: num(i.valorUnitario) ?? 0,
       etapaId: i.etapaId, origem: i.origem, produtoId: i.produtoId, cargoId: i.cargoId, pessoas: num(i.pessoas), dias: num(i.dias), custoDiaOrigem: i.custoDiaOrigem as "MEDIA" | "DIGITADO" | null,
-    }));
+    }, diasPrazo));
     return { id: c.id, codigo: c.codigo, nome: c.nome, grupo: c.grupo, itens, subtotal: subtotalCapitulo({ itens }) };
   });
-  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), versao: await versao(prisma, projetoId, planilha) };
+  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), diasPrazo, versao: await versao(prisma, projetoId, planilha) };
 }
 export type PlanilhaTela = Awaited<ReturnType<typeof carregarPlanilha>>;
 
@@ -70,9 +83,14 @@ export async function salvarPlanilha(
 ): Promise<{ versao: string; total: number; mudou: boolean }> {
   return prisma.$transaction(async (tx) => {
     await travar(tx, projetoId, planilha);
-    await projetoDaEmpresa(tx, empresaId, projetoId, true);
+    const obra = await projetoDaEmpresa(tx, empresaId, projetoId, true);
+    const diasPrazo = planilha === "CUSTO" ? diasDoPrazo(obra) : null;
     if (grade.base !== null && grade.base !== (await versao(tx, projetoId, planilha))) throw new ErroProjeto(null, MSG_PLANILHA_MUDOU, 409);
     const etapas = new Set((await tx.projetoEtapa.findMany({ where: { projetoId, empresaId }, select: { id: true } })).map((e) => e.id));
+    // Custo: o produto e a função precisam ser da empresa
+    const idsDe = (k: "produtoId" | "cargoId") => [...new Set(grade.capitulos.flatMap((c) => c.itens.map((i) => i[k]).filter((x): x is string => !!x)))];
+    const produtos = new Set(planilha === "CUSTO" && idsDe("produtoId").length ? (await tx.produto.findMany({ where: { empresaId, id: { in: idsDe("produtoId") } }, select: { id: true } })).map((x) => x.id) : []);
+    const cargos = new Map<string, string>(planilha === "CUSTO" && idsDe("cargoId").length ? (await tx.cargo.findMany({ where: { empresaId, id: { in: idsDe("cargoId") } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]) : []);
     const antes = await tx.projetoCapitulo.findMany({ where: { projetoId, empresaId, planilha }, select: { id: true, nome: true, codigo: true, grupo: true, itens: { select: SELECT_ITEM } } });
     const capsAntes = new Map(antes.map((c) => [c.id, c]));
     const itensAntes = new Map(antes.flatMap((c) => c.itens.map((i) => [i.id, { ...i, capituloId: c.id }] as const)));
@@ -80,7 +98,7 @@ export async function salvarPlanilha(
     const depoisTrilha: { id: string; descricao: string; quantidade: number; valorUnitario: number; novo?: boolean }[] = [];
     let mudouEstrutura = false;
     for (const [ci, c] of grade.capitulos.entries()) {
-      const dadosCap = { ordem: ci + 1, codigo: c.codigo, nome: c.nome, grupo: planilha === "CUSTO" ? c.grupo : null };
+      const dadosCap = { ordem: ci + 1, codigo: c.codigo, nome: c.nome, grupo: planilha === "CUSTO" ? grupoDe(c.grupo) : null };
       let capId: string;
       const capAntes = c.id ? capsAntes.get(c.id) : undefined;
       if (capAntes) {
@@ -94,8 +112,13 @@ export async function salvarPlanilha(
       ficamCaps.add(capId);
       for (const [ii, bruto] of c.itens.entries()) {
         // pessoas × dias é da mão de obra (planilha de custo); na do contrato vale a quantidade digitada
-        const i = planilha === "CUSTO" ? normalizarItem(bruto) : bruto;
-        if (i.etapaId && !etapas.has(i.etapaId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.etapaId`, "Etapa não encontrada.", 404);
+        const i0 = planilha === "CUSTO" ? comMaoDeObra(bruto, diasPrazo) : bruto;
+        // A linha de mão de obra leva o nome da função (o da tela não vale)
+        const i = planilha === "CUSTO" && i0.cargoId && cargos.has(i0.cargoId) ? { ...i0, descricao: cargos.get(i0.cargoId)!, ...(i0.pessoas !== null && { unidade: "dia" }) } : i0;
+        if (i.etapaId && planilha === "CONTRATO" && !etapas.has(i.etapaId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.etapaId`, "Etapa não encontrada.", 404);
+        if (planilha === "CUSTO" && i.produtoId && !produtos.has(i.produtoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.descricao`, "Produto não encontrado.", 404);
+        if (planilha === "CUSTO" && i.cargoId && !cargos.has(i.cargoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.cargoId`, "Função não encontrada.", 404);
+        if (planilha === "CUSTO" && i.pessoas !== null && i.dias === null && diasPrazo === null) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.dias`, "Informe os dias: a obra não tem início e fim previstos.", 400);
         const dados = {
           capituloId: capId, ordem: ii + 1, codigo: i.codigo, descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
           etapaId: planilha === "CONTRATO" ? i.etapaId : null,
@@ -123,7 +146,7 @@ export async function salvarPlanilha(
     if (opcoes.trilha) await registrar(tx, empresaId, projetoId, quem, acao, [opcoes.trilha, ...valores.filter((v) => v.startsWith("Total: "))].join("; "));
     else if (valores.length) await registrar(tx, empresaId, projetoId, quem, acao, valores.join("; "));
     else if (mudouEstrutura) await registrar(tx, empresaId, projetoId, quem, acao, "Organização alterada (capítulos, ordem, descrições ou etapas), sem mudança de valor");
-    const total = totalPlanilha(grade.capitulos.map((c) => ({ itens: planilha === "CUSTO" ? c.itens.map(normalizarItem) : c.itens })));
+    const total = totalPlanilha(grade.capitulos.map((c) => ({ itens: planilha === "CUSTO" ? c.itens.map((i) => comMaoDeObra(i, diasPrazo)) : c.itens })));
     return { versao: await versao(tx, projetoId, planilha), total, mudou: valores.length > 0 || mudouEstrutura };
   }, { timeout: 120_000, maxWait: 20_000 });
 }
@@ -158,14 +181,18 @@ export async function exportarPlanilha(empresaId: string, projetoId: string, pla
   const t = await carregarPlanilha(empresaId, projetoId, planilha);
   const n = (v: number) => String(Math.round(v * 10000) / 10000).replace(".", ",");
   const txt = (v: string | null) => String(protegerFormula(v ?? ""));
-  const linhas: string[][] = [["Capítulo", "Código", "Descrição", "Unidade", "Quantidade", planilha === "CONTRATO" ? "Preço unitário" : "Custo unitário", "Total"]];
+  const custo = planilha === "CUSTO";
+  // Custo: a coluna do grupo do resultado no fim (a importação de volta ignora o que não liga)
+  const g = (c: { grupo: string | null }) => (custo ? [LABEL_GRUPO[grupoDe(c.grupo)]] : []);
+  const vazio = custo ? [""] : [];
+  const linhas: string[][] = [["Capítulo", "Código", "Descrição", "Unidade", "Quantidade", custo ? "Custo unitário" : "Preço unitário", "Total", ...(custo ? ["Grupo"] : [])]];
   for (const c of t.capitulos) {
-    linhas.push([txt(c.nome), txt(c.codigo), txt(c.nome), "", "", "", ""]);
-    for (const i of c.itens) linhas.push([txt(c.nome), txt(i.codigo), txt(i.descricao), txt(i.unidade), n(i.quantidade), n(i.valorUnitario), n(totalItem(i))]);
-    linhas.push(["", "", `Subtotal ${txt(c.nome)}`, "", "", "", n(c.subtotal)]);
+    linhas.push([txt(c.nome), txt(c.codigo), txt(c.nome), "", "", "", "", ...g(c)]);
+    for (const i of c.itens) linhas.push([txt(c.nome), txt(i.codigo), txt(i.descricao), txt(i.unidade), n(i.quantidade), n(i.valorUnitario), n(totalItem(i)), ...g(c)]);
+    linhas.push(["", "", `Subtotal ${txt(c.nome)}`, "", "", "", n(c.subtotal), ...vazio]);
   }
-  linhas.push(["", "", "Total", "", "", "", n(t.total)]);
-  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16] }]);
+  linhas.push(["", "", "Total", "", "", "", n(t.total), ...vazio]);
+  const arquivo = gerarXlsx([{ nome: planilha === "CONTRATO" ? "Contrato" : "Custo", linhas, larguras: [24, 10, 60, 8, 12, 16, 16, ...(custo ? [18] : [])] }]);
   return { arquivo, nome: `${p.numero}-${planilha === "CONTRATO" ? "planilha-contrato" : "planilha-custo"}.xlsx` };
 }
 

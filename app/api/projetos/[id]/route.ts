@@ -5,6 +5,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { projetoSchema } from "@/lib/projetos/regras";
 import { carregarProjeto, definirAtivo, editarProjeto, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
 import { quemDa, SEM_CACHE, tratar } from "@/lib/projetos/rotas";
+import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("projetos", "visualizar");
   if (guard.erro) return guard.resposta;
-  const p = await carregarProjeto(guard.session.user!.empresaId, (await params).id);
+  const p = await carregarProjeto(guard.session.user!.empresaId, (await params).id, { verCusto: podeVerCustoDaObra(guard.session.user) });
   if (!p) return NextResponse.json({ erro: MSG_PROJETO_NAO_ENCONTRADO }, { status: 404 });
   return NextResponse.json(p, { headers: SEM_CACHE });
 }

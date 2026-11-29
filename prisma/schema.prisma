@@ -2020,6 +2020,8 @@ model Produto {
   @@map("produtos")
   /// O-2: os itens da planilha de custo das obras que puxaram este produto
   projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
+  /// O-2 (PR B): os itens dos modelos de composição das obras com este produto
+  projetoComposicaoItens ProjetoComposicaoItem[] @relation("ProjetoComposicaoItemProduto")
 }
 
 // ─────────────────────────────────────────────
@@ -7310,4 +7312,63 @@ model ProjetoItem {
   @@index([produtoId])
   @@index([cargoId])
   @@map("projeto_itens")
+}
+
+/// O-2 (PR B): os MODELOS DE COMPOSIÇÃO da empresa (ex.: "Ponto de split 12.000"): itens de custo por 1 unidade do
+/// modelo, aplicados na planilha de custo da obra com um multiplicador. Só quem vê custo da obra.
+model ProjetoComposicao {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  /// A unidade do modelo ("ponto", "m", "aparelho"): o multiplicador conta nela
+  unidade      String?
+  /// O grupo do resultado do capítulo que o modelo sugere ao virar capítulo
+  grupo        String?
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  itens ProjetoComposicaoItem[]
+
+  @@unique([empresaId, nome])
+  @@map("projeto_composicoes")
+}
+
+/// Um item do modelo de composição: quantidade por 1 unidade do modelo e o custo unitário. Com produto do catálogo, ao
+/// aplicar vale o custo atual do produto (sem custo de compra, o guardado aqui).
+model ProjetoComposicaoItem {
+  id            String   @id @default(cuid())
+  empresaId     String   @map("empresa_id")
+  composicaoId  String   @map("composicao_id")
+  ordem         Int
+  descricao     String
+  unidade       String?
+  quantidade    Decimal  @default(0) @db.Decimal(14, 4)
+  custoUnitario Decimal  @default(0) @map("custo_unitario") @db.Decimal(14, 4)
+  produtoId     String?  @map("produto_id")
+  criadoEm      DateTime @default(now()) @map("criado_em")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  composicao ProjetoComposicao @relation(fields: [composicaoId], references: [id], onDelete: Cascade)
+  produto    Produto?          @relation("ProjetoComposicaoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
+
+  @@index([composicaoId, ordem])
+  @@index([empresaId])
+  @@index([produtoId])
+  @@map("projeto_composicao_itens")
+}
+
+/// O-2 (PR B): os capítulos padrão da planilha de custo da empresa (nome e grupo do resultado, na ordem). A obra começa
+/// com eles e os muda à vontade; sem nenhum gravado, valem os do sistema.
+model ProjetoCapituloPadrao {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  ordem        Int
+  nome         String
+  grupo        String
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@index([empresaId, ordem])
+  @@map("projeto_capitulos_padrao")
 }

@@ -25,16 +25,16 @@ const etapa = (extra: Partial<EtapaInput> = {}): EtapaInput => ({
 });
 
 describe("acesso: módulo, permissão, rota e numeração", () => {
-  it("Projetos é um módulo com gate nas três camadas e permissões próprias (visualizar, criar, editar, excluir)", () => {
+  it("Projetos é um módulo com gate nas três camadas e permissões próprias (visualizar, criar, editar, excluir e, na O-2, ver custo e margem)", () => {
     expect(MODULOS_COM_GATE).toContain("projetos");
-    expect(MODULOS.find((m) => m.id === "projetos")?.acoes).toEqual(["visualizar", "criar", "editar", "excluir"]);
+    expect(MODULOS.find((m) => m.id === "projetos")?.acoes).toEqual(["visualizar", "criar", "editar", "excluir", "verCusto"]);
     expect(moduloDaPermissao("projetos", "editar")).toBe("projetos");
     expect(moduloDaRotaModular("/projetos/abc")).toBe("projetos");
     expect(moduloDaRotaModular("/api/projetos/abc/etapas")).toBe("projetos");
     expect(moduloDaRota("/projetos/abc")).toBe("projetos");
   });
   it("só o administrador nasce com Projetos: nenhum preset (Gestor, Financeiro, Técnico, Vendas) ganha a permissão", () => {
-    expect(permissoesTotais().projetos).toEqual({ visualizar: true, criar: true, editar: true, excluir: true });
+    expect(permissoesTotais().projetos).toEqual({ visualizar: true, criar: true, editar: true, excluir: true, verCusto: true });
     for (const tipo of ["SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR"]) expect(Object.values(PRESETS[tipo].projetos ?? {}).some(Boolean), tipo).toBe(false);
     for (const p of perfisPadrao().filter((x) => x.tipo !== "ADMINISTRADOR")) expect(Object.values(p.permissoes.projetos ?? {}).some(Boolean), p.nome).toBe(false);
   });

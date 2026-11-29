@@ -8,7 +8,7 @@
  *  - exportar para Excel (lido de volta), com fórmula neutralizada;
  *  - copiar de outra obra (substitui; etapa pelo nome; uma linha na trilha);
  *  - a etapa com valor (obra simples) e a etapa excluída que solta o item;
- *  - permissões, a planilha de custo ainda fechada, obra inativa e multiempresa.
+ *  - permissões (a planilha de custo pede Ver custo e margem), obra inativa e multiempresa.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/projetos-planilha-pg
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -175,7 +175,7 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
   });
 
   describe("permissões e a planilha de custo", () => {
-    it("visualizar lê e exporta; editar grava, importa e copia; a planilha de custo ainda não abre (PR B)", async () => {
+    it("visualizar lê e exporta; editar grava, importa e copia; a planilha de custo pede Ver custo e margem (PR B)", async () => {
       so({ projetos: ["visualizar"] });
       expect((await chamar("planilha", "GET", { id: obra })).status).toBe(200);
       expect((await chamar("exportar", "GET", { id: obra })).status).toBe(200);
@@ -184,11 +184,17 @@ describe.skipIf(!URL_PG)("Projetos O-2, PR A — a planilha do contrato (Postgre
       expect((await chamar("copiar", "POST", { id: obra, corpo: { origemId: obra } })).status).toBe(403);
       so({ ordens: ["visualizar"] });
       expect((await chamar("planilha", "GET", { id: obra })).status).toBe(403);
-      como();
-      for (const p of ["custo", "CUSTO", "qualquer"]) {
-        expect((await chamar("planilha", "GET", { id: obra, planilha: p })).status, p).toBe(404);
-        expect((await chamar("planilha", "PUT", { id: obra, planilha: p, corpo: { base: null, capitulos: [] } })).status, p).toBe(404);
+      // Sem Ver custo e margem, a planilha de custo não abre (nem com Editar); com ela, abre
+      so({ projetos: ["visualizar", "editar"] });
+      for (const p of ["custo", "CUSTO"]) {
+        expect((await chamar("planilha", "GET", { id: obra, planilha: p })).status, p).toBe(403);
+        expect((await chamar("planilha", "PUT", { id: obra, planilha: p, corpo: { base: null, capitulos: [] } })).status, p).toBe(403);
       }
+      so({ projetos: ["visualizar", "verCusto"] });
+      expect((await chamar("planilha", "GET", { id: obra, planilha: "custo" })).status).toBe(200);
+      como();
+      expect((await chamar("planilha", "GET", { id: obra, planilha: "qualquer" })).status).toBe(404);
+      expect((await chamar("planilha", "PUT", { id: obra, planilha: "qualquer", corpo: { base: null, capitulos: [] } })).status).toBe(404);
     });
   });
 
