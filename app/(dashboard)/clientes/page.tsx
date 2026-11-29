@@ -79,7 +79,8 @@ export default async function ClientesPage({
     statusFinanceiroMap = await calcularStatusFinanceiroEmLote(empresaId, clientes.map((c) => c.id));
   }
   // Satisfação = média das notas do aceite das OS de cada cliente (lib/clientes/satisfacao), só da página
-  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id));
+  // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, só as OS da pessoa
+  const satisfacao = await satisfacaoDosClientes(empresaId, clientes.map((c) => c.id), session!.user);
 
 
   return (

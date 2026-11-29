@@ -8,6 +8,8 @@ import { X } from "lucide-react";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
 import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
+import { confirmar } from "@/components/ui/avisos";
+import { TEXTO_SAIR_SEM_SALVAR } from "@/lib/ui/sair-sem-salvar";
 
 type Icone = React.ComponentType<{ className?: string }>;
 
@@ -40,6 +42,12 @@ interface DrawerProps {
   abas?: DrawerAba[];
   abaAtiva?: string;
   onAbaChange?: (id: string) => void;
+  /**
+   * PJ4.2 (decisão 16): a gaveta guarda RASCUNHO e diz se há mudança não salva. Com ela, o Esc, o clique fora, o X e o
+   * voltar do aparelho perguntam antes de fechar (uma pergunta só); sem mudança, fecham direto. Ausente = como sempre
+   * (o voltar pergunta pelo que foi digitado; o Esc e o clique fora fecham).
+   */
+  alteracoesNaoSalvas?: boolean;
 }
 
 /**
@@ -49,7 +57,7 @@ interface DrawerProps {
  * Acessível: foco vai para o painel ao abrir, fica preso nele (Tab) e volta para quem abriu;
  * com camadas uma dentro da outra, Esc fecha só a de cima.
  */
-export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, abas, abaAtiva, onAbaChange }: DrawerProps) {
+export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, abas, abaAtiva, onAbaChange, alteracoesNaoSalvas }: DrawerProps) {
   const [montado, setMontado] = useState(false);
   const [entrando, setEntrando] = useState(false);
   const idTitulo = useId();
@@ -59,6 +67,13 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
   const refPainel = useCallback((el: HTMLDivElement | null) => { painelRef.current = el; setPainel(el); }, []);
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
+  const alteracoesRef = useRef(alteracoesNaoSalvas);
+  alteracoesRef.current = alteracoesNaoSalvas;
+  // Esc, clique fora e X: com rascunho não salvo, pergunta antes (decisão 16)
+  const fecharPerguntando = useCallback(async () => {
+    if (alteracoesRef.current && !(await confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true }))) return;
+    fecharRef.current();
+  }, []);
 
   // Monta ao abrir; mantém montado durante a animação de saída.
   useEffect(() => {
@@ -79,11 +94,14 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
     if (!aberto) return;
     // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
     const vigia = vigiarAlteracoes(() => painelRef.current);
-    const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair: vigia.podeSair, cancelarPergunta: vigia.cancelarPergunta });
+    // Quem diz se há rascunho (decisão 16) decide também a pergunta do voltar — uma só, nunca duas
+    const podeSair = () => (alteracoesRef.current === undefined ? vigia.podeSair()
+      : !alteracoesRef.current || confirmar({ ...TEXTO_SAIR_SEM_SALVAR, perigo: true, semVoltar: true }));
+    const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair, cancelarPergunta: vigia.cancelarPergunta });
     const antes = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (!noTopo(camada)) return;
-      if (e.key === "Escape") { e.stopPropagation(); fecharRef.current(); return; }
+      if (e.key === "Escape") { e.stopPropagation(); void fecharPerguntando(); return; }
       prenderFoco(e, painelRef.current);
     };
     document.addEventListener("keydown", onKey);
@@ -93,7 +111,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
     };
-  }, [aberto]);
+  }, [aberto, fecharPerguntando]);
 
   // Ao abrir, o foco entra no painel (leitor de tela anuncia o título) — sem tirar de um campo
   // que já pegou o foco sozinho (autoFocus)
@@ -107,7 +125,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
   return createPortal(
     <div className={cn("fixed inset-0", CAMADA.gaveta)}>
       <div
-        onClick={onFechar}
+        onClick={() => void fecharPerguntando()}
         className={cn("absolute inset-0 bg-ink/40 transition-opacity duration-300", entrando ? "opacity-100" : "opacity-0")}
       />
       <div
@@ -127,7 +145,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
           <h3 id={idTitulo} className="font-display text-base font-semibold text-ink truncate">{titulo}</h3>
           <button
             type="button"
-            onClick={onFechar}
+            onClick={() => void fecharPerguntando()}
             title="Fechar"
             aria-label="Fechar"
             className="p-1.5 -mr-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-page transition-colors shrink-0"

@@ -152,6 +152,11 @@ export interface DefCadastro {
   ordem?: unknown;
   /** O formulário é um editor próprio (passado pela página ao CadastroPadrao), não os `campos` */
   editorProprio?: boolean;
+  /**
+   * PJ4.2 (decisão 16): a gaveta guarda RASCUNHO (muita coisa digitada): fechar com mudança não salva pergunta antes.
+   * Só tabela de preço, produto e serviço — as outras gavetas fecham como sempre.
+   */
+  perguntarAoFechar?: boolean;
   /** Entra nas ações em massa (lib/acoes-massa/acoes.ts) */
   massa?: boolean;
   /** Filtros da lista por vínculo (ex.: produtos por categoria), na URL e no "selecionar todos do filtro" */
@@ -339,7 +344,7 @@ const emailOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "strin
 /* ───────── Registro ───────── */
 export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   produtos: {
-    entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos",
+    entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos", perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
@@ -380,7 +385,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     }, { descricao: null, unidade: "un", valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null }),
   },
   servicos: {
-    entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços",
+    entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/servicos",
     busca: ["codigo", "nome", "descricao", "codigoLc116", "codigoMunicipal"], detalheSugestao: "codigo",
     campos: [
@@ -524,7 +529,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000) }, { descricao: null }),
   },
   "tabelas-preco": {
-    entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true,
+    entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", editorProprio: true,
     busca: ["nome", "descricao"],
     incluir: { _count: { select: { itens: true, clientes: true } } },

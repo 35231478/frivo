@@ -15,6 +15,7 @@ import type { Formato } from "@/lib/forms/erros";
 import { Dica } from "@/components/ui/dica";
 import { ComboboxCodigo } from "@/components/ui/combobox-codigo";
 import { Drawer } from "@/components/ui/drawer";
+import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -435,13 +436,16 @@ function FormularioCadastro({
   const { pode } = usePermissoes();
   const bloqueado = (c: CampoCadastro) => !!c.permissao && !pode(...c.permissao);
   const mudar = (key: string, v: string) => setForm((f) => ({ ...f, [key]: v }));
+  // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
+  const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(c)));
+  const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
   let grupoAnterior: string | undefined;
   return (
     <Drawer
-      aberto={!!editando} onFechar={onFechar}
+      aberto={!!editando} onFechar={onFechar} alteracoesNaoSalvas={def.perguntarAoFechar ? mudou : undefined}
       titulo={item ? `Editar ${item.nome}` : `Nov${def.feminino ? "a" : "o"} ${def.singular}`}
       rodape={<>
-        <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+        <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
         <Button type="button" loading={salvando} onClick={salvar}><Check className="w-4 h-4" /> Salvar</Button>
       </>}
     >

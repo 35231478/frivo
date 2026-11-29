@@ -76,3 +76,65 @@ export function locaisDoClienteNovo<T extends LocalInformado>(e: EnderecoPrincip
   }
   return { principal, locais: informados.map((l) => ({ ...l, principal: false })) };
 }
+
+// ── PJ4.2 (decisão 12): o endereço principal e o local "Principal" andam juntos só com o "sim" de quem edita ──
+
+/** Um local de atendimento (unidade), com os campos de endereço */
+export type EnderecoDoLocal = { logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+
+/** O endereço principal do cliente e o de um local são IGUAIS? (todos os campos, sem diferença de maiúsculas, acento nem pontuação) */
+export function enderecosIguais(local: EnderecoDoLocal, cliente: EnderecoPrincipal): boolean {
+  if (!temEndereco(cliente) && !temEndereco({ endereco: local.logradouro, cep: local.cep, cidade: local.cidade })) return false;
+  return chave(local.logradouro) === chave(cliente.endereco) && chave(local.numero) === chave(cliente.numero)
+    && chave(local.complemento) === chave(cliente.complemento) && chave(local.bairro) === chave(cliente.bairro)
+    && chave(local.cidade) === chave(cliente.cidade) && chave(local.estado) === chave(cliente.estado) && chave(local.cep) === chave(cliente.cep);
+}
+
+/** O endereço principal mudou? (o mesmo critério: só a grafia não conta) */
+export function enderecoPrincipalMudou(antes: EnderecoPrincipal, depois: EnderecoPrincipal): boolean {
+  return CAMPOS_ENDERECO.some((c) => chave(antes[c]) !== chave(depois[c]));
+}
+
+/** O local mudou de endereço? */
+export function enderecoDoLocalMudou(antes: EnderecoDoLocal, depois: EnderecoDoLocal): boolean {
+  return (["logradouro", "numero", "complemento", "bairro", "cidade", "estado", "cep"] as const).some((c) => chave(antes[c]) !== chave(depois[c]));
+}
+
+/** Os campos do local a partir do endereço principal (o mesmo endereço, nos nomes do local) */
+export const localDoEndereco = (e: EnderecoPrincipal): Required<EnderecoDoLocal> => ({
+  logradouro: limpo(e.endereco) || null, numero: limpo(e.numero) || null, complemento: limpo(e.complemento) || null, bairro: limpo(e.bairro) || null,
+  cidade: limpo(e.cidade) || null, estado: limpo(e.estado).toUpperCase().slice(0, 2) || null, cep: limpo(e.cep) || null,
+});
+
+/** Os campos do endereço principal a partir de um local */
+export const enderecoDoLocal = (l: EnderecoDoLocal): Required<EnderecoPrincipal> => ({
+  endereco: limpo(l.logradouro) || null, numero: limpo(l.numero) || null, complemento: limpo(l.complemento) || null, bairro: limpo(l.bairro) || null,
+  cidade: limpo(l.cidade) || null, estado: limpo(l.estado).toUpperCase().slice(0, 2) || null, cep: limpo(l.cep) || null,
+});
+
+/**
+ * Perguntar "Atualizar também o local Principal?" ao salvar o endereço principal: só quando o endereço mudou E o local
+ * Principal tinha EXATAMENTE o endereço de antes. Nunca sincroniza sozinho (a resposta decide); as OS já criadas não mudam.
+ */
+export function perguntarAtualizarLocal(antes: EnderecoPrincipal, depois: EnderecoPrincipal, localPrincipal: EnderecoDoLocal | null | undefined): boolean {
+  return !!localPrincipal && enderecoPrincipalMudou(antes, depois) && enderecosIguais(localPrincipal, antes);
+}
+
+/** E o contrário: ao salvar o local Principal que tinha o endereço principal do cliente, "Atualizar também o endereço principal?" */
+export function perguntarAtualizarEnderecoPrincipal(localAntes: EnderecoDoLocal & { principal?: boolean }, localDepois: EnderecoDoLocal, cliente: EnderecoPrincipal): boolean {
+  return !!localAntes.principal && enderecoDoLocalMudou(localAntes, localDepois) && enderecosIguais(localAntes, cliente);
+}
+
+export const PERGUNTA_LOCAL_PRINCIPAL = {
+  titulo: "Atualizar também o local Principal?",
+  mensagem: "O local Principal (para onde vão as OS) tinha o mesmo endereço de antes. As OS já criadas não mudam.",
+  confirmarTexto: "Atualizar o local também",
+  cancelarTexto: "Só o endereço principal",
+} as const;
+
+export const PERGUNTA_ENDERECO_PRINCIPAL = {
+  titulo: "Atualizar também o endereço principal?",
+  mensagem: "O endereço principal do cliente (o da nota fiscal) era igual ao deste local. As OS já criadas não mudam.",
+  confirmarTexto: "Atualizar o endereço principal também",
+  cancelarTexto: "Só este local",
+} as const;

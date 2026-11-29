@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enderecoPrincipalMudou, enderecosIguais, localDoEndereco } from "@/lib/clientes/endereco-principal";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -49,7 +50,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const existente = await getClienteTenant(id, empresaId);
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
-  const body = await req.json();
+  const bruto = await req.json();
+  // PJ4.2 (decisão 12): "Atualizar também o local Principal?" — só com o "sim" (a tela pergunta)
+  const { atualizarLocalPrincipal, ...body } = bruto && typeof bruto === "object" ? bruto : {} as Record<string, unknown>;
   const parsed = clienteSchema.safeParse(body);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
@@ -78,17 +81,26 @@ export async function PUT(req: NextRequest, { params }: Params) {
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 
-  const atualizado = await prisma.cliente.update({
-    where: { id },
-    data: {
-      ...resto,
-      responsavelTecnicoId: responsavelTecnicoId || null,
-      segmento: segmento || null,
-      origem: origem || null,
-      // O campo manual de satisfação saiu da tela (a satisfação é a média do aceite das OS): só grava se
-      // vier explícito — a edição do cadastro não apaga o que já estava no banco
-      ...(satisfacao !== undefined && { satisfacao }),
-    },
+  const atualizado = await prisma.$transaction(async (tx) => {
+    const c = await tx.cliente.update({
+      where: { id },
+      data: {
+        ...resto,
+        responsavelTecnicoId: responsavelTecnicoId || null,
+        segmento: segmento || null,
+        origem: origem || null,
+        // O campo manual de satisfação saiu da tela (a satisfação é a média do aceite das OS): só grava se
+        // vier explícito — a edição do cadastro não apaga o que já estava no banco
+        ...(satisfacao !== undefined && { satisfacao }),
+      },
+    });
+    // PJ4.2 (decisão 12): com o "sim", o local Principal acompanha — e só se ele tinha EXATAMENTE o endereço de
+    // antes (nunca sincroniza sozinho; as OS já criadas guardam o endereço delas e não mudam)
+    if (atualizarLocalPrincipal === true && enderecoPrincipalMudou(existente, c)) {
+      const principal = await tx.unidade.findFirst({ where: { clienteId: id, empresaId, principal: true, ativo: true } });
+      if (principal && enderecosIguais(principal, existente)) await tx.unidade.update({ where: { id: principal.id }, data: localDoEndereco(c) });
+    }
+    return c;
   });
   return NextResponse.json(atualizado);
 }

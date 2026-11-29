@@ -19,6 +19,8 @@ import { haversine, formatarDistancia } from "@/lib/geo";
 import type { Unidade } from "@prisma/client";
 import { Plus, Pencil, X, Check, Navigation, MapPin } from "lucide-react";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
+import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderecoPrincipal } from "@/lib/clientes/endereco-principal";
+import { confirmar } from "@/components/ui/avisos";
 import { MODOS_PEDIDO, ROTULO_HERDA, ROTULO_MODO_PEDIDO } from "@/lib/pedido-cliente/regra";
 import { cn, comparaNatural } from "@/lib/utils";
 
@@ -78,10 +80,15 @@ interface UnidadesManagerProps {
   enderecoCliente?: EnderecoCliente;
   /** Consulta de quem não pode editar o cliente: só a lista, sem ações */
   somenteLeitura?: boolean;
+  /** PJ4.2 (decisão 12): os locais mudaram (quem pergunta pelo endereço principal sabe qual é o Principal agora) */
+  onLocais?: (locais: Unidade[]) => void;
+  /** PJ4.2 (decisão 12): com o "sim", o endereço principal do cliente acompanhou o local Principal */
+  onEnderecoClienteAtualizado?: (e: Record<"endereco" | "numero" | "complemento" | "bairro" | "cidade" | "estado" | "cep", string | null>) => void;
 }
 
-export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false }: UnidadesManagerProps) {
+export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado }: UnidadesManagerProps) {
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
+  useEffect(() => { onLocais?.(unidades); }, [unidades, onLocais]);
   const [inativas, setInativas] = useState<Unidade[]>(inativosIniciais);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [form, setForm] = useState<UnidadeFormData>(emptyForm);
@@ -181,13 +188,18 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         const nova = await res.json();
         setUnidades((prev) => [...prev, nova]);
       } else {
+        // PJ4.2 (decisão 12): o local Principal mudou de endereço e o cliente tinha o de antes: pergunta (só com o "sim")
+        const antes = unidades.find((u) => u.id === editando);
+        const junto = !!antes && !!enderecoCliente && perguntarAtualizarEnderecoPrincipal(antes, form, enderecoCliente)
+          && await confirmar({ ...PERGUNTA_ENDERECO_PRINCIPAL });
         const res = await fetch(`/api/unidades/${editando}`, {
           method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
+          body: JSON.stringify({ ...payload, ...(junto && { atualizarEnderecoCliente: true }) }),
         });
         if (!res.ok) { const e = await res.json(); setErro(e.erro ?? "Erro ao atualizar."); return; }
         const atualizada = await res.json();
         setUnidades((prev) => prev.map((u) => (u.id === editando ? atualizada : u)));
+        if (junto) onEnderecoClienteAtualizado?.(enderecoDoLocal(atualizada));
       }
       setEditando(null);
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }

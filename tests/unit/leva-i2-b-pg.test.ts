@@ -7,7 +7,7 @@
  *  6. reajuste em massa (POST /api/cadastros/tabelas-preco/[id]/reajustes e .../desfazer): a prévia não grava; aplicar
  *     grava os preços e o lote (antes/depois); só os escolhidos; motivo obrigatório; quem não edita tabela = 403; tabela
  *     de outra empresa = 404; desfazer volta só os itens que estão como o lote deixou (o mudado depois fica, com
- *     aviso), mesmo depois de salvar a tabela no editor (linhas recriadas); desfazer de novo pega o lote anterior;
+ *     aviso), mesmo depois de salvar a tabela no editor (linhas recriadas); só o ÚLTIMO lote se desfaz (PJ4.2);
  *     sem lote = 409.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/leva-i2-b-pg
  */
@@ -223,26 +223,32 @@ describe.skipIf(!URL_PG)("Leva I.2 — grupo B (PostgreSQL real)", () => {
       expect((await precos()).Visita).toEqual(["VALOR_FIXO", 36.66, null, 36.66]);
     });
 
-    it("desfazer: o último lote; o item mudado depois fica (com aviso); desfazer de novo pega o lote anterior, pelo serviço", async () => {
+    // PJ4.2 (decisão 18): desfazer é SÓ o último lote — antes, desfazer de novo ia em cadeia até o lote anterior
+    it("desfazer: só o último lote; o item mudado à mão depois fica (com aviso); o lote anterior NÃO vira desfazível", async () => {
       logar("comPermissao");
-      // O lote 2 (só a Limpeza) é o último: desfazer volta a Limpeza para 165
+      // O lote 2 (só a Limpeza) é o último; alguém muda a Visita à mão (o lote 2 não mexeu nela: não importa aqui)
+      await prisma.tabelaPrecoItem.updateMany({ where: { tabelaId: "tReaj", servicoId: "sVisita" }, data: { valorFixo: 40, valorFinal: 40 } });
       const p1 = await chamar(D, "POST", { previa: true }, P);
+      expect(p1.json.lote.motivo).toBe("Ajuste só da limpeza");
       expect(p1.json.plano.voltam.map((v: any) => [v.descricao, v.atual, v.preco.valorFinal])).toEqual([["Limpeza", 160, 165]]);
       expect((await chamar(D, "POST", {}, P)).status).toBe(200);
-      expect((await precos()).Limpeza).toEqual(["VALOR_FIXO", 165, null, 165]);
-      // Alguém muda a Visita à mão depois do lote 1
-      await prisma.tabelaPrecoItem.updateMany({ where: { tabelaId: "tReaj", servicoId: "sVisita" }, data: { valorFixo: 40, valorFinal: 40 } });
-      const p2 = await chamar(D, "POST", { previa: true }, P);
-      expect(p2.json.lote.motivo).toBe("Reajuste anual do contrato");
-      expect(p2.json.plano.ignorados).toEqual([{ descricao: "Visita", motivo: "alterado" }]);
-      const d = await chamar(D, "POST", { previa: false }, P);
-      expect(d.status).toBe(200);
-      // Instalação volta ao desconto de 10% (valor final pelo padrão do catálogo); Limpeza a 150; Visita fica 40
-      expect(await precos()).toEqual({ "Instalação": ["DESCONTO_PERCENTUAL", null, 10, 900], Limpeza: ["VALOR_FIXO", 150, null, 150], Visita: ["VALOR_FIXO", 40, null, 40] });
-      const lotes = await prisma.tabelaPrecoReajuste.findMany({ where: { tabelaPrecoId: "tReaj" } });
-      expect(lotes.every((l: any) => l.desfeitoEm && l.desfeitoPorId === "uPerm")).toBe(true);
+      // Limpeza volta a 165 (o depois do lote 1); a Instalação segue como o lote 1 deixou; a Visita fica 40
+      expect(await precos()).toEqual({ "Instalação": ["VALOR_FIXO", 990, null, 990], Limpeza: ["VALOR_FIXO", 165, null, 165], Visita: ["VALOR_FIXO", 40, null, 40] });
+      // O lote 1 continua gravado e NÃO desfeito; o "último" some (o botão também) e desfazer de novo é recusado
+      const lotes = await prisma.tabelaPrecoReajuste.findMany({ where: { tabelaPrecoId: "tReaj" }, orderBy: { criadoEm: "asc" } });
+      expect(lotes.map((l: any) => [l.motivo, !!l.desfeitoEm])).toEqual([["Reajuste anual do contrato", false], ["Ajuste só da limpeza", true]]);
       expect((await chamar(R, "GET", undefined, P)).json.ultimo).toBeNull();
-      expect((await chamar(D, "POST", {}, P)).status).toBe(409);
+      const de2 = await chamar(D, "POST", {}, P);
+      expect(de2.status).toBe(409);
+      expect(de2.json.erro).toBe("Só o último reajuste pode ser desfeito, e não há um para desfazer nesta tabela.");
+      expect(await precos()).toEqual({ "Instalação": ["VALOR_FIXO", 990, null, 990], Limpeza: ["VALOR_FIXO", 165, null, 165], Visita: ["VALOR_FIXO", 40, null, 40] });
+      // Um reajuste novo volta a ser desfazível — e o item mudado à mão depois dele fica (com aviso)
+      expect((await chamar(R, "POST", { tipo: "PERCENTUAL", valor: 10, previa: false, motivo: "Reajuste de meio de ano" }, P)).status).toBe(201);
+      await prisma.tabelaPrecoItem.updateMany({ where: { tabelaId: "tReaj", servicoId: "sVisita" }, data: { valorFixo: 50, valorFinal: 50 } });
+      const p3 = await chamar(D, "POST", { previa: true }, P);
+      expect(p3.json.plano.ignorados).toEqual([{ descricao: "Visita", motivo: "alterado" }]);
+      expect((await chamar(D, "POST", {}, P)).status).toBe(200);
+      expect(await precos()).toEqual({ "Instalação": ["VALOR_FIXO", 990, null, 990], Limpeza: ["VALOR_FIXO", 165, null, 165], Visita: ["VALOR_FIXO", 50, null, 50] });
     });
   });
 });

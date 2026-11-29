@@ -75,7 +75,35 @@ export function agruparPorMes<T extends EventoCliente>(eventos: readonly T[]): {
 
 /** A linha do tempo pronta: sem repetidos, ordenada e cortada no limite (as mais recentes ficam). */
 export function montarHistorico<T extends EventoCliente>(eventos: readonly T[], limite = 300): T[] {
-  return ordenarEventos(semRepetidos(eventos)).slice(0, limite);
+  return paginaDoHistorico(eventos, [], limite).eventos;
+}
+
+/** Quantos eventos cada página do histórico traz */
+export const LIMITE_HISTORICO = 300;
+
+/**
+ * PJ4.2 (decisão 13) — uma PÁGINA do histórico, sem pular nada. Cada fonte (OS, orçamentos, faturas…) traz no máximo
+ * N registros; a fonte que veio CHEIA pode ter mais antigos que não vieram (`cortes`: a data do mais antigo de cada
+ * fonte cheia). A página só vai até o mais recente desses cortes — o que é mais antigo que ele fica para a próxima
+ * página (senão, os registros da fonte cheia entre o corte dela e o fim da página nunca apareceriam). `maisAntigos`:
+ * há o que carregar; `proximo`: a data de onde a próxima página continua (inclusive; quem junta tira os repetidos).
+ */
+export function paginaDoHistorico<T extends EventoCliente>(eventos: readonly T[], cortes: readonly Date[], limite = LIMITE_HISTORICO):
+  { eventos: T[]; maisAntigos: boolean; proximo: Date | null } {
+  const ordenados = ordenarEventos(semRepetidos(eventos));
+  const validos = cortes.filter((d) => d instanceof Date && !Number.isNaN(d.getTime()));
+  const limiar = validos.length ? Math.max(...validos.map((d) => d.getTime())) : null;
+  const seguros = limiar === null ? ordenados : ordenados.filter((e) => e.quando.getTime() >= limiar);
+  const pagina = seguros.slice(0, limite);
+  const maisAntigos = validos.length > 0 || ordenados.length > pagina.length;
+  return { eventos: pagina, maisAntigos, proximo: maisAntigos && pagina.length ? pagina[pagina.length - 1].quando : null };
+}
+
+/** Junta a página nova à que já está na tela: sem repetidos (a próxima começa na data da última, inclusive) e em ordem */
+export function juntarPaginas<T extends EventoCliente>(atual: readonly T[], nova: readonly T[]): { eventos: T[]; novos: number } {
+  const ids = new Set(atual.map((e) => e.id));
+  const novos = nova.filter((e) => !ids.has(e.id));
+  return { eventos: ordenarEventos([...atual, ...novos]), novos: novos.length };
 }
 
 /** Rótulos das notas antigas (InteracaoCliente.tipo) */
