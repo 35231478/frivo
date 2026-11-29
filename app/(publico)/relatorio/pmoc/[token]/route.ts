@@ -10,10 +10,10 @@ const indisponivel = () => new Response("Documento indisponível. Peça um novo 
  * abre o PDF, sem login — por isso o token é longo e aleatório, e só vale enquanto o plano está
  * publicado e ativo: voltou para rascunho ou foi inativado, o link para de abrir.
  */
-export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
-  const pdf = await gerarDocumento({ tokenPublico: token });
+  const pdf = await gerarDocumento({ tokenPublico: token }, new Date(), new URL(req.url).origin);
   if (!pdf || !pdf.carregado.ativo || pdf.carregado.status !== "PUBLICADO") return indisponivel();
   return respostaPdf(pdf, true);
 }

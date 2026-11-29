@@ -12,7 +12,7 @@
  * anexo fica em dezenas de KB.
  */
 
-import { rgb, type PDFDocument, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
+import { PDFString, rgb, type PDFDocument, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { acento, neutro, status } from "@/lib/ui/tokens";
 
 export const A4: [number, number] = [595.28, 841.89];
@@ -106,6 +106,19 @@ export class Desenho {
   reta(x1: number, y1: number, x2: number, y2: number, c: RGB = C.borda, espessura = 0.6) {
     this.pagina.drawLine({ start: { x: x1, y: this.altura - y1 }, end: { x: x2, y: this.altura - y2 }, thickness: espessura, color: c });
   }
+  /**
+   * Uma área clicável que abre `url` (endereço completo). O texto em si é desenhado à parte; isto só põe o link por
+   * cima (o leitor de PDF muda o cursor e abre o navegador). Endereço que não for http(s) não vira link.
+   */
+  link(x: number, yTopo: number, largura: number, altura: number, url: string) {
+    if (!/^https?:\/\//i.test(url)) return;
+    const ctx = this.doc.context;
+    const anotacao = ctx.register(ctx.obj({
+      Type: "Annot", Subtype: "Link", Rect: [x, this.altura - yTopo - altura, x + largura, this.altura - yTopo], Border: [0, 0, 0],
+      A: { Type: "Action", S: "URI", URI: PDFString.of(url) },
+    }));
+    this.pagina.node.addAnnot(anotacao);
+  }
   caixa(x: number, yTopo: number, largura: number, altura: number, fundo?: RGB, borda?: RGB) {
     this.pagina.drawRectangle({ x, y: this.altura - yTopo - altura, width: largura, height: altura, color: fundo, borderColor: borda, borderWidth: borda ? 0.6 : 0 });
   }
@@ -167,7 +180,11 @@ export class Desenho {
    * Tabela com cabeçalho que se repete a cada folha. `colunas`: largura e título; cada célula é
    * quebrada em linhas dentro da coluna, e a linha da tabela nunca é partida entre folhas.
    */
-  tabela(colunas: { titulo: string; largura: number; negrito?: boolean; direita?: boolean }[], linhas: string[][], op: { tamanho?: number } = {}) {
+  tabela(colunas: { titulo: string; largura: number; negrito?: boolean; direita?: boolean }[], linhas: string[][], op: {
+    tamanho?: number;
+    /** O link de cada célula (mesma forma de `linhas`; vazio = sem link): o texto sai na cor do acento e a célula abre o endereço */
+    links?: (string | null | undefined)[][];
+  } = {}) {
     const tamanho = op.tamanho ?? 8.5, recuo = 5, entrelinha = tamanho * 1.35;
     const x0 = MARGEM;
     const cabecalho = () => {
@@ -187,22 +204,28 @@ export class Desenho {
     cabecalho();
     const anterior = this.aoQuebrar;
     this.aoQuebrar = cabecalho;
-    for (const linha of linhas) {
+    linhas.forEach((linha, l) => {
       const celulas = linha.map((v, i) => this.linhas(v, colunas[i].largura - 2 * recuo, tamanho, colunas[i].negrito ? this.negrito : this.normal));
       const altura = Math.max(...celulas.map((c) => c.length)) * entrelinha + 7;
       this.garantir(altura);
       let x = x0;
       celulas.forEach((linhasDaCelula, i) => {
+        const url = op.links?.[l]?.[i];
+        const fonte = colunas[i].negrito ? this.negrito : this.normal;
+        let largo = 0;
         linhasDaCelula.forEach((t, n) => {
-          const fonte = colunas[i].negrito ? this.negrito : this.normal;
-          const dx = colunas[i].direita ? colunas[i].largura - recuo - fonte.widthOfTextAtSize(t, tamanho) : recuo;
-          this.escrever(t, x + dx, this.y + 4 + n * entrelinha, { tamanho, fonte });
+          const w = fonte.widthOfTextAtSize(t, tamanho);
+          largo = Math.max(largo, w);
+          const dx = colunas[i].direita ? colunas[i].largura - recuo - w : recuo;
+          this.escrever(t, x + dx, this.y + 4 + n * entrelinha, { tamanho, fonte, ...(url ? { cor: C.acento } : {}) });
+          if (url) this.reta(x + dx, this.y + 4 + n * entrelinha + tamanho + 0.5, x + dx + w, this.y + 4 + n * entrelinha + tamanho + 0.5, C.acento, 0.5);
         });
+        if (url && linhasDaCelula.length) this.link(x + recuo - 1, this.y + 2, Math.min(largo + 2, colunas[i].largura - recuo), linhasDaCelula.length * entrelinha + 2, url);
         x += colunas[i].largura;
       });
       this.y += altura;
       this.reta(x0, this.y, x0 + this.util, this.y, C.linha);
-    }
+    });
     this.aoQuebrar = anterior;
     this.y += 10;
   }

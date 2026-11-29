@@ -53,6 +53,8 @@ export interface OcorrenciaDoDocumento {
   descricao: string; gravidade: string; situacao: string; resolvidaEm: string | null; resolucao: string | null;
   /** PMOC C4: o número da OS de origem (onde foi encontrada; sem ela, a OS corretiva). Ausente = registrada à mão */
   os?: string | null;
+  /** O id dessa OS (para o link do relatório dela, em `linksOs`) */
+  osId?: string | null;
 }
 /** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
 export interface LaudoDoDocumento {
@@ -76,6 +78,11 @@ export interface DadosDocumento {
   ocorrencias?: OcorrenciaDoDocumento[];
   /** O último laudo da qualidade do ar de cada local do plano (o do plano primeiro; ausente = a seção não sai) */
   laudos?: LaudoDoDocumento[];
+  /**
+   * O link (endereço completo) da VERSÃO DO CLIENTE do relatório de cada OS (id → url): só a OS concluída que tem o
+   * relatório geral (lib/pmoc-documento › linkRelatorioCliente). Ausente = o documento sai sem links.
+   */
+  linksOs?: Record<string, string>;
   /** Antecedência do aviso do laudo (Configurações do PMOC) */
   diasAvisoLaudo?: number;
   /** Texto técnico padrão da EMPRESA (usado quando o plano não tem o seu) */
@@ -91,11 +98,19 @@ export interface LinhaServicoDoc { codigo: string; servico: string; aplicaSe: st
 export interface CelulaDoc { codigo: string; /** "dd/mm" */ data: string; /** "AAAA-MM-DD" */ iso: string }
 export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; celulas: (CelulaDoc | null)[] }
 export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string }
-export interface LinhaOcorrenciaDoc { data: string; equipamento: string; descricao: string; resolucao: string; gravidade: string; situacao: string }
+export interface LinhaOcorrenciaDoc {
+  data: string; equipamento: string; descricao: string; resolucao: string; gravidade: string; situacao: string;
+  /** A OS de origem e o link do relatório dela (concluída). Ausentes = registrada à mão (a linha fica como antes) */
+  os?: string; osHref?: string | null;
+}
 /** B4: a situação de um equipamento num mês (a pior, se houver mais de uma execução) */
-export interface CelulaCumprimentoDoc { situacao: SituacaoExecucao; /** "OK" | "ATR" | "NÃO" | "CANC" | "PREV" */ sigla: string; /** "dd/mm" */ data: string }
+export interface CelulaCumprimentoDoc {
+  situacao: SituacaoExecucao; /** "OK" | "ATR" | "NÃO" | "CANC" | "PREV" */ sigla: string; /** "dd/mm" */ data: string;
+  /** O relatório da OS daquela manutenção (só a concluída) */
+  href?: string | null;
+}
 export interface LinhaCumprimentoDoc { tag: string; descricao: string; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
-export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string }
+export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string; osHref: string | null }
 export interface CumprimentoDoc {
   /** "dd/mm/aaaa": até quando foi medido (a data de emissão) */
   ate: string;
@@ -250,7 +265,7 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
         const doMes = c.execucoes.filter((x) => x.equipamentoId === id && x.periodo === m);
         if (!doMes.length) return null;
         const pior = doMes.reduce((a, b) => (GRAVIDADE_SITUACAO[b.situacao] > GRAVIDADE_SITUACAO[a.situacao] ? b : a));
-        return { situacao: pior.situacao, sigla: SIGLA_SITUACAO[pior.situacao], data: `${pior.dia.slice(8, 10)}/${pior.dia.slice(5, 7)}` };
+        return { situacao: pior.situacao, sigla: SIGLA_SITUACAO[pior.situacao], data: `${pior.dia.slice(8, 10)}/${pior.dia.slice(5, 7)}`, href: hrefDaOs(d, pior.osId) };
       }),
       percentual: textoPercentual(c.porEquipamento.get(id)?.percentual ?? null),
     };
@@ -262,9 +277,25 @@ export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaI
     pendencias: c.pendencias.map((x) => ({
       data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: nomeDoServico(x.cronogramaId), os: x.osNumero ?? "—",
       situacao: x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
+      osHref: hrefDaOs(d, x.osId),
     })),
   };
 }
+
+/* ───────── o relatório de cada OS (versão do cliente) ───────── */
+
+const TOKEN_RELATORIO = /^[A-Za-z0-9_-]{8,128}$/;
+/**
+ * O link da VERSÃO DO CLIENTE do relatório da OS (/relatorio/os/<token>, a mesma do orçamento e do envio da OS: fotos,
+ * medições, checklist, o que foi feito e assinatura, sem valores): só a OS CONCLUÍDA que tem o relatório geral, e só com
+ * a origem do endereço (o PDF precisa do endereço completo). Fora disso, o número fica sem link.
+ */
+export function linkRelatorioCliente(os: { status: string; tokenGeral: string | null | undefined }, origem: string | null | undefined): string | null {
+  if (!origem || os.status !== "CONCLUIDA" || !os.tokenGeral || !TOKEN_RELATORIO.test(os.tokenGeral)) return null;
+  return `${origem.replace(/\/+$/, "")}/relatorio/os/${os.tokenGeral}`;
+}
+/** O link da OS no documento (null = sem OS, OS aberta ou sem relatório) */
+export const hrefDaOs = (d: Pick<DadosDocumento, "linksOs">, osId: string | null | undefined) => (osId && d.linksOs?.[osId]) || null;
 
 /* ───────── o laudo da qualidade do ar ───────── */
 
@@ -352,6 +383,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     equipamento: o.equipamento ? [txt(o.equipamento.patrimonio), descricaoEquipamento(o.equipamento)].filter(Boolean).join(" · ") : ROTULO_GERAL,
     descricao: txt(o.descricao), resolucao: o.situacao === "RESOLVIDA" ? txt(o.resolucao) : "",
     gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade, situacao: textoDaSituacao(o),
+    ...(txt(o.os) ? { os: txt(o.os), osHref: hrefDaOs(d, o.osId) } : {}),
   }));
 
   const observacoes: string[] = [];

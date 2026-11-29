@@ -10,7 +10,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const guard = await exigirPermissao("pmoc", "visualizar");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
-  const pdf = await gerarDocumento({ id, empresaId: guard.session.user!.empresaId });
+  const pdf = await gerarDocumento({ id, empresaId: guard.session.user!.empresaId }, new Date(), req.nextUrl.origin);
   if (!pdf) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   return respostaPdf(pdf, req.nextUrl.searchParams.get("inline") === "1");
 }

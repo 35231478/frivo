@@ -225,7 +225,9 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
           const x = MARGEM + colEquip + i * colMes, tom = TOM_SITUACAO[cel.situacao];
           d.caixa(x + 1.5, d.y + 2, colMes - 3, altura - 4, tom.fundo);
           d.escrever(cel.sigla, centro(cel.sigla, x, colMes, 7.5), d.y + 4, { tamanho: 7.5, fonte: d.negrito, cor: tom.letra });
-          d.escrever(cel.data, centro(cel.data, x, colMes, 6.5, d.normal), d.y + 12.5, { tamanho: 6.5, cor: C.texto });
+          d.escrever(cel.data, centro(cel.data, x, colMes, 6.5, d.normal), d.y + 12.5, { tamanho: 6.5, cor: cel.href ? C.acento : C.texto });
+          // A manutenção feita abre o relatório da OS dela (a versão do cliente)
+          if (cel.href) d.link(x + 1.5, d.y + 2, colMes - 3, altura - 4, cel.href);
         });
         d.escrever(linha.percentual, centro(linha.percentual, xPct, colPct, 8.5), d.y + 7, { tamanho: 8.5, fonte: d.negrito });
         d.y += altura;
@@ -253,6 +255,7 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
       x += w + d.normal.widthOfTextAtSize(rotulo, 8) + 22;
     }
     d.y += 24;
+    if (c.linhas.some((l) => l.celulas.some((x) => x?.href))) d.paragrafo("A manutenção realizada abre o relatório completo da OS dela (fotos de antes e depois, medições, checklist e assinatura).", { tamanho: 8, cor: C.apoio, depois: 4 });
   }
 
   d.garantir(40);
@@ -262,6 +265,7 @@ function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
   d.tabela(
     [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 490 }],
     c.pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+    { links: c.pendencias.map((p) => [null, null, null, p.osHref]) },
   );
 }
 
@@ -306,9 +310,19 @@ function ocorrencias(d: Desenho, m: ModeloDocumento, numero: number) {
     return;
   }
   d.paragrafo(`Não conformidades encontradas na manutenção dos equipamentos do plano. ${m.resumoOcorrencias}.`, { tamanho: 9, cor: C.apoio, depois: 6 });
+  const texto = (o: ModeloDocumento["ocorrencias"][number]) => (o.resolucao ? `${o.descricao}\nResolução: ${o.resolucao}` : o.descricao);
+  // A coluna "OS" só quando alguma ocorrência veio de uma OS (a registrada à mão não tem); o número abre o relatório dela
+  if (m.ocorrencias.some((o) => o.os)) {
+    d.tabela(
+      [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 112, negrito: true }, { titulo: "Descrição", largura: d.util - 362 }, { titulo: "OS", largura: 50 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
+      m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.os ?? "—", o.gravidade, o.situacao]),
+      { links: m.ocorrencias.map((o) => [null, null, null, o.osHref]) },
+    );
+    return;
+  }
   d.tabela(
     [{ titulo: "Data", largura: 58 }, { titulo: "Equipamento", largura: 118, negrito: true }, { titulo: "Descrição", largura: d.util - 318 }, { titulo: "Gravidade", largura: 58 }, { titulo: "Situação", largura: 84 }],
-    m.ocorrencias.map((o) => [o.data, o.equipamento, o.resolucao ? `${o.descricao}\nResolução: ${o.resolucao}` : o.descricao, o.gravidade, o.situacao]),
+    m.ocorrencias.map((o) => [o.data, o.equipamento, texto(o), o.gravidade, o.situacao]),
   );
 }
 

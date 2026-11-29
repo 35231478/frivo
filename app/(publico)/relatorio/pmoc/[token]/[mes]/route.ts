@@ -11,10 +11,10 @@ const indisponivel = () => new Response("Relatório indisponível. Peça um novo
  * documento: token longo e aleatório, e só abre com o plano publicado e ativo. O mês tem de ser da vigência e já ter
  * começado; o relatório é gerado na hora, com o que está registrado quando o cliente abre.
  */
-export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string; mes: string }> }) {
+export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string; mes: string }> }) {
   const { token, mes } = await params;
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) return indisponivel();
-  const r = await gerarRelatorioMensal({ tokenPublico: token }, mes);
+  const r = await gerarRelatorioMensal({ tokenPublico: token }, mes, new Date(), new URL(req.url).origin);
   if (!r.ok || !r.carregado.ativo || r.carregado.status !== "PUBLICADO") return indisponivel();
   return respostaPdf(r.pdf, true);
 }
