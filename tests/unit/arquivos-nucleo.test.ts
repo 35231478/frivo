@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // PMOC PR C: o arquivo do laudo da qualidade do ar também conta como referência
-vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) } } }));
+vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) } } }));
 
 import { chaveDaEmpresa, dataUrlDe, extensaoDoTipo, novaChave, sha256Hex } from "@/lib/arquivos/chave";
 import { armazenamento, armazenamentoLigado, definirArmazenamento } from "@/lib/arquivos/armazenamento";

@@ -5737,6 +5737,13 @@ model LaudoQualidadeArHistorico {
   /// O que mudou ("Validade: 10/12/2026 → 15/12/2026; Resultado: Não conforme → Conforme"; o arquivo antigo → o novo)
   detalhes    String?  @db.Text
   criadoEm    DateTime @default(now()) @map("criado_em")
+  /// Decisão A (depois do PR C): em "TROCOU_ARQUIVO", o arquivo ANTIGO (o que saiu), para abrir pela trilha. Nas outras
+  /// ações e nas trocas gravadas antes disto, vazio. `conteudo` só quando o antigo estava no banco (pendente).
+  arquivoNome    String?  @map("arquivo_nome")
+  arquivoTipo    String?  @map("arquivo_tipo")
+  arquivoTamanho Int?     @map("arquivo_tamanho")
+  conteudo       String?  @db.Text
+  chaveArquivo   String?  @map("chave_arquivo")
 
   laudo LaudoQualidadeAr @relation(fields: [laudoId], references: [id], onDelete: Cascade)
 
