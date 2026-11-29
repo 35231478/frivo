@@ -13,7 +13,7 @@ import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } 
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { valorDesconto } from "@/lib/orcamentos/calculo";
 import {
-  VENDA_VIVA, alvoLiberado, liberacaoPorMes, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda,
+  VENDA_VIVA, alvoLiberado, liberacaoPorMes, baseDaFracao, vendaTodaFaturada, ateOFimDaCompetencia, dentroDaCompetencia, inicioDaCompetenciaBR, fimDaCompetenciaBR, chaveDaRegra, dataDeEmissao, lerVencimento, faturaFoiCancelada, fracaoEmitidaNoPeriodo, ultimaEmissaoNoPeriodo, vendaComFaturaCancelada, type FaturaDaVenda, comissoesDaVenda, entradasDaFatura, fracaoRecebidaNoPeriodo, inicioDaCompetencia, vistaPadrao, comissoesPorPessoa, descricaoDaRegra, fimDaCompetencia, fracaoRecebida, itensDaVenda, noPeriodo,
   movimentoNecessario, round2, situacaoDaComissao, type QuandoExecutor, type EntradaDaVenda, type FaturaRecebida, type Quando, type Vista, type RegraComissao, type normalizarRegra,
 } from "./regras";
 
@@ -25,7 +25,18 @@ type Tx = Prisma.TransactionClient;
  * foi liberado e o estorno da troca), mas não vale mais nada (alvo 0), não conta como "já gerada" e sai do relatório.
  */
 export const PAPEL_SUBSTITUIDO = "VENDEDOR_ANTERIOR";
-const valendo = { papel: { not: PAPEL_SUBSTITUIDO } } as const;
+/**
+ * PJ4.2b (decisão 2) — a comissão de um orçamento CANCELADO e REATIVADO (voltou para rascunho): fica no histórico
+ * como "substituída". Não tem mais nada previsto, não conta como "já gerada" (a nova aprovação gera com o valor e as
+ * regras do dia) e não libera nem estorna nada sozinha. O que ela já tinha liberado (o dinheiro que entrou antes do
+ * cancelamento) PASSA para a comissão nova da mesma pessoa, conforme a nova vai sendo devida: nada já liberado ou pago
+ * é estornado da pessoa, e a mesma entrada de dinheiro não paga duas vezes.
+ */
+export const PAPEL_REATIVADA = "SUBSTITUIDA_REATIVACAO";
+/** Os papéis "substituída" (no histórico, fora dos totais e do relatório) */
+export const PAPEIS_SUBSTITUIDOS = [PAPEL_SUBSTITUIDO, PAPEL_REATIVADA] as const;
+export const ehSubstituida = (papel: string) => (PAPEIS_SUBSTITUIDOS as readonly string[]).includes(papel);
+const valendo = { papel: { notIn: [...PAPEIS_SUBSTITUIDOS] } };
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
 /** A empresa usa comissão? (alguma regra ativa ou alguma comissão já gerada) — sem isso, nada de comissão aparece. */
@@ -160,6 +171,9 @@ export async function gerarComissoesDoOrcamento(
 export interface RecebimentoDaVenda {
   faturas: FaturaRecebida[];
   ultimaData: Date | null;
+  /** PJ4.2b (decisão 1): a venda está toda faturada e o quanto as faturas vivas cobram desta venda (a base da fração) */
+  todaFaturada?: boolean;
+  faturado?: number;
   /** Cada entrada de dinheiro, em reais DESTA venda (o recebido × a parte dela na fatura), com a data: o relatório "por data de recebimento" */
   entradas: EntradaDaVenda[];
 }
@@ -174,7 +188,7 @@ export async function recebimentoDaVenda(db: Db, empresaId: string, orcamentoId:
  */
 export async function recebimentoDaOrigem(db: Db, empresaId: string, origem: { orcamentoId?: string | null; osId?: string | null }): Promise<RecebimentoDaVenda> {
   const meds = await medicoesDaOrigem(db, origem);
-  if (!meds.length) return { faturas: [], ultimaData: null, entradas: [] };
+  if (!meds.length) return { faturas: [], ultimaData: null, entradas: [], todaFaturada: false, faturado: 0 };
   const ids = meds.map((m) => m.id);
   const os = origem.osId
     ? await db.ordemServico.findFirst({ where: { id: origem.osId, empresaId }, select: { id: true, orcamentoOrigemId: true } })
@@ -196,8 +210,12 @@ export async function recebimentoDaOrigem(db: Db, empresaId: string, origem: { o
     entradas.push(...entradasDaFatura(f, brutas.get(m.id) ?? []));
     return f;
   });
-  return { faturas, ultimaData, entradas };
+  return { faturas, ultimaData, entradas, todaFaturada: vendaTodaFaturada(meds), faturado: round2(faturas.reduce((s, f) => s + f.daVenda, 0)) };
 }
+
+/** PJ4.2b (decisão 1): a base da fração recebida desta venda/OS (o total faturado, com a venda toda faturada) */
+export const baseRecebida = (totalVenda: number, rec: Pick<RecebimentoDaVenda, "todaFaturada" | "faturado">) =>
+  baseDaFracao(totalVenda, { todaFaturada: !!rec.todaFaturada, faturado: rec.faturado ?? 0 });
 
 /**
  * O que cada fatura (medição) cobra e o que já entrou dela: as contas a receber (e as parcelas), os recebimentos
@@ -336,6 +354,7 @@ async function sincronizarNaTransacao(tx: Tx, empresaId: string, filtro: { orcam
       // Só as do VENDEDOR (vêm de um orçamento); as do técnico (vêm da OS) têm a conta própria (lib/comissoes/executor-server)
       where: { empresaId, orcamentoId: filtro.orcamentoIds ? { in: filtro.orcamentoIds } : { not: null }, ...(filtro.usuarioId ? { usuarioId: filtro.usuarioId } : {}) },
       select: { id: true, orcamentoId: true, usuarioId: true, valor: true, quando: true, papel: true, criadoEm: true, lancamentos: { select: { valor: true } } },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
     });
     if (!comissoes.length) return 0;
     const orcIds = [...new Set(comissoes.map((c) => c.orcamentoId!))];
@@ -350,23 +369,30 @@ async function sincronizarNaTransacao(tx: Tx, empresaId: string, filtro: { orcam
       const rec = precisaRecebido ? await recebimentoDaVenda(tx, empresaId, o.id) : { faturas: [], ultimaData: null, entradas: [] };
       // COM-1.1: na aprovação e na conclusão, a fatura cancelada (sem outra viva) estorna
       const precisaFaturas = desta.some((c) => c.quando !== "RECEBIMENTO");
+      // PJ4.2b (decisão 1): com a venda toda faturada, a fração é sobre o total faturado (receber tudo libera 100%)
+      const base = baseRecebida(num(o.totalGeral), rec);
       const estado = {
         statusOrcamento: o.status,
         osConcluida: o.osGerada?.status === "CONCLUIDA",
-        fracao: fracaoRecebida(rec.faturas, num(o.totalGeral)),
+        fracao: fracaoRecebida(rec.faturas, base),
         faturaCancelada: precisaFaturas && vendaComFaturaCancelada(await faturasDaVenda(tx, empresaId, o.id)),
       };
+      // PJ4.2b (decisão 2): o já liberado nas comissões da venda reativada passa para as novas da mesma pessoa
+      const jaDe = new Map(desta.map((c) => [c.id, round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0))]));
+      novos.push(...repassarDaReativacao(empresaId, desta, jaDe, (c) => alvoLiberado({ valor: num(c.valor), quando: c.quando as Quando }, estado), agora));
       for (const c of desta) {
         const quando = c.quando as Quando;
+        // A da venda reativada não libera nem estorna mais nada sozinha (o que ela tinha passa às novas, acima)
+        if (c.papel === PAPEL_REATIVADA) continue;
         const substituida = c.papel === PAPEL_SUBSTITUIDO;
         const alvo = substituida ? 0 : alvoLiberado({ valor: num(c.valor), quando }, estado);
-        const ja = round2(c.lancamentos.reduce((s, l) => s + num(l.valor), 0));
+        const ja = jaDe.get(c.id)!;
         const mov = movimentoNecessario(alvo, ja);
         if (!mov) continue;
         const motivo = substituida ? MOTIVO_TROCA : mov.tipo === "ESTORNO" ? motivoDoEstorno(quando, o.status, estado.faturaCancelada) : MOTIVO[quando];
         // PJ4: a liberação por recebimento vai para o mês em que cada parte do dinheiro entrou
         if (mov.tipo === "LIBERACAO" && quando === "RECEBIMENTO") {
-          for (const p of liberacaoPorMes({ valorComissao: num(c.valor), totalVenda: num(o.totalGeral), jaLiberado: ja, valor: mov.valor, entradas: rec.entradas, reserva: rec.ultimaData ?? agora }))
+          for (const p of liberacaoPorMes({ valorComissao: num(c.valor), totalVenda: base, jaLiberado: ja, valor: mov.valor, entradas: rec.entradas, reserva: rec.ultimaData ?? agora }))
             novos.push({ empresaId, comissaoId: c.id, usuarioId: c.usuarioId, tipo: mov.tipo, valor: p.valor, data: p.data, motivo });
           continue;
         }
@@ -383,6 +409,52 @@ async function sincronizarNaTransacao(tx: Tx, empresaId: string, filtro: { orcam
 }
 
 const MOTIVO_TROCA = "Troca de vendedor";
+export const MOTIVO_REATIVADA_SAI = "Orçamento reativado: o já liberado passa para a nova aprovação";
+export const MOTIVO_REATIVADA_ENTRA = "Já liberado na aprovação anterior (orçamento reativado)";
+
+/**
+ * PJ4.2b (decisão 2) — o REPASSE do que as comissões substituídas na reativação já tinham liberado para as comissões
+ * novas da MESMA pessoa na mesma venda, até o quanto as novas já são devidas (o alvo de cada uma, na ordem em que
+ * nasceram). Grava o par: − na antiga e + na nova, no mesmo dia (no fechamento, um anula o outro: nada é estornado
+ * da pessoa). O que as novas ainda não devem fica na antiga (e passa depois, conforme o dinheiro entra). `jaDe` é
+ * atualizado com o repasse (o recálculo das novas parte dele).
+ */
+export function repassarDaReativacao<C extends { id: string; usuarioId: string | null; papel: string }>(
+  empresaId: string, comissoes: readonly C[], jaDe: Map<string, number>, alvoDe: (c: C) => number, agora: Date,
+): Prisma.ComissaoLancamentoCreateManyInput[] {
+  const r: Prisma.ComissaoLancamentoCreateManyInput[] = [];
+  for (const usuarioId of new Set(comissoes.filter((c) => c.papel === PAPEL_REATIVADA && c.usuarioId).map((c) => c.usuarioId!))) {
+    const antigas = comissoes.filter((c) => c.papel === PAPEL_REATIVADA && c.usuarioId === usuarioId && (jaDe.get(c.id) ?? 0) >= 0.01);
+    const novas = comissoes.filter((c) => !ehSubstituida(c.papel) && c.usuarioId === usuarioId);
+    for (const nova of novas) {
+      let falta = round2(Math.max(0, alvoDe(nova) - (jaDe.get(nova.id) ?? 0)));
+      for (const antiga of antigas) {
+        if (falta < 0.01) break;
+        const tem = jaDe.get(antiga.id) ?? 0;
+        const passa = round2(Math.min(falta, tem));
+        if (passa < 0.01) continue;
+        r.push({ empresaId, comissaoId: antiga.id, usuarioId, tipo: "ESTORNO", valor: -passa, data: agora, motivo: MOTIVO_REATIVADA_SAI });
+        r.push({ empresaId, comissaoId: nova.id, usuarioId, tipo: "LIBERACAO", valor: passa, data: agora, motivo: MOTIVO_REATIVADA_ENTRA });
+        jaDe.set(antiga.id, round2(tem - passa));
+        jaDe.set(nova.id, round2((jaDe.get(nova.id) ?? 0) + passa));
+        falta = round2(falta - passa);
+      }
+    }
+  }
+  return r;
+}
+
+/**
+ * PJ4.2b (decisão 2) — REATIVAR o orçamento cancelado (volta para rascunho): as comissões dele ficam "substituídas".
+ * Antes, o recálculo leva cada uma ao que o cancelamento já pedia (na aprovação e na conclusão, o estorno de sempre;
+ * no recebimento, o dinheiro que entrou continua contando) — nada além disso é estornado. A nova aprovação gera
+ * comissões novas, com o valor e as regras do dia. Na mesma transação da reativação.
+ */
+export async function substituirComissoesNaReativacao(tx: Tx, empresaId: string, orcamentoId: string, agora: Date = new Date()): Promise<number> {
+  if (!(await tx.comissao.count({ where: { empresaId, orcamentoId, ...valendo } }))) return 0;
+  await sincronizarNaTransacao(tx, empresaId, { orcamentoIds: [orcamentoId] }, agora);
+  return (await tx.comissao.updateMany({ where: { empresaId, orcamentoId, ...valendo }, data: { papel: PAPEL_REATIVADA } })).count;
+}
 
 export function motivoDoEstorno(quando: Quando, status: string, faturaCancelada = false): string {
   if (!(VENDA_VIVA as readonly string[]).includes(status)) return "Orçamento cancelado ou recusado depois da aprovação";
@@ -405,7 +477,8 @@ export interface MovimentoAberto {
  */
 export async function movimentosAbertos(empresaId: string, competencia: string, db: Db = prisma): Promise<MovimentoAberto[]> {
   const movs = await db.comissaoLancamento.findMany({
-    where: { empresaId, fechamentoId: null, data: { lt: fimDaCompetencia(competencia) } },
+    // PJ4.2b (decisão 3): o fim do mês em Brasília (o dia civil 1º seguinte fica para o mês seguinte)
+    where: { empresaId, fechamentoId: null, data: ateOFimDaCompetencia(competencia) },
     select: { id: true, usuarioId: true, valor: true, comissaoId: true, comissao: { select: { beneficiarioNome: true } } },
   });
   const pessoas = new Map<string, Awaited<ReturnType<typeof colaboradorDoUsuario>>>();
@@ -508,7 +581,7 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
   const vendas = new Map<string, VendaNoExtrato>();
   for (const c of cs) {
     // COM-1.1: a do vendedor substituído não tem nada a receber; fica só o que já foi pago (o estorno da troca zera o resto)
-    const substituida = c.papel === PAPEL_SUBSTITUIDO;
+    const substituida = ehSubstituida(c.papel);
     const s = situacaoNoExtrato(c);
     if (substituida && !s.prevista && !s.liberada && !s.paga) continue;
     // COM-2: a do vendedor agrupa pelo orçamento; a do técnico, pela OS; COM-1.2: a do contrato, pelo contrato
@@ -561,7 +634,7 @@ function situacaoNoExtrato(c: {
   const morta = (!!c.orcamento && !(VENDA_VIVA as readonly string[]).includes(c.orcamento.status))
     || (!c.orcamentoId && !!c.ordemServico && c.ordemServico.status === "CANCELADA")
     || (!!c.contrato && CONTRATO_ENCERRADO.includes(c.contrato.status));
-  const semPrevisto = c.papel === PAPEL_SUBSTITUIDO || morta;
+  const semPrevisto = ehSubstituida(c.papel) || morta;
   const movs = c.lancamentos.map((l) => ({ valor: num(l.valor), pago: l.fechamento?.situacao === "FECHADO" }));
   const s = situacaoDaComissao(num(c.valor), movs);
   return semPrevisto ? { ...s, prevista: 0 } : s;
@@ -599,7 +672,8 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
       ...(v === "EMISSAO" ? {
         OR: [
           { orcamento: { status: { in: [...VENDA_VIVA] } } },
-          { ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } }, criadoEm: { gte: ini, lt: fim } },
+          // PJ4.2b (decisão 3): o nascimento é um instante — o mês em Brasília
+          { ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } }, criadoEm: { gte: inicioDaCompetenciaBR(competencia), lt: fimDaCompetenciaBR(competencia) } },
         ],
       } : {}),
     },
@@ -633,9 +707,9 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
     let data = ven.data;
     if (v === "RECEBIMENTO") {
       const rec = await recebimentoDaOrigem(prisma, empresaId, ven.o.orcamentoId ? { orcamentoId: ven.o.orcamentoId } : { osId: ven.o.osId });
-      fator = fracaoRecebidaNoPeriodo(rec.entradas, ven.o.total, ini, fim);
+      fator = fracaoRecebidaNoPeriodo(rec.entradas, baseRecebida(ven.o.total, rec), ini, fim);
       if (fator <= 0) continue;
-      const noMes = rec.entradas.filter((e) => e.data >= ini && e.data < fim);
+      const noMes = rec.entradas.filter((e) => noPeriodo(e.data, ini, fim));
       data = noMes[noMes.length - 1]?.data ?? data;
     } else if (ven.o.orcamentoId) {
       // EMISSÃO do vendedor (COM-1.1): a parte coberta pelas faturas emitidas no mês
@@ -657,7 +731,7 @@ export async function relatorioDeComissoes(empresaId: string, competencia: strin
   // COM-1.2 — o CONTRATO nas duas vistas: o que foi liberado (menos o estornado) no mês, pelas mensalidades recebidas
   // (a comissão de contrato é sempre pelo recebimento; o par do teto não conta: é só o fechamento empurrando o excedente)
   const movsCt = await prisma.comissaoLancamento.findMany({
-    where: { empresaId, data: { gte: ini, lt: fim }, tetoCompetencia: null, comissao: { contratoId: { not: null } } },
+    where: { empresaId, OR: dentroDaCompetencia(competencia).map((data) => ({ data })), tetoCompetencia: null, comissao: { contratoId: { not: null } } },
     select: { valor: true, data: true, usuarioId: true, comissao: { select: { contratoId: true, beneficiarioNome: true, contrato: { select: { numero: true, cliente: { select: { nome: true } } } } } } },
     orderBy: { data: "asc" },
   });
@@ -804,7 +878,7 @@ export async function telaDeComissoes(empresaId: string) {
 /** Grava (cria ou edita) uma regra: as referências precisam ser da empresa e não pode haver outra ativa com a mesma chave. */
 export async function salvarRegra(empresaId: string, dados: ReturnType<typeof normalizarRegra>, o: { id?: string; criadoPorId?: string; manterAtivo?: boolean } = {}):
   Promise<{ ok: true; id: string } | { ok: false; status: number; erro: string }> {
-  const atual = o.id ? await prisma.comissaoRegra.findFirst({ where: { id: o.id, empresaId }, select: { id: true, ativo: true } }) : null;
+  const atual = o.id ? await prisma.comissaoRegra.findFirst({ where: { id: o.id, empresaId }, select: { id: true, ativo: true, base: true, meses: true } }) : null;
   if (o.id && !atual) return { ok: false, status: 404, erro: "Regra não encontrada" };
   // PJ4: editar uma regra desativada sem mandar "ativo" não a reativa sozinha
   if (atual && o.manterAtivo) dados = { ...dados, ativo: atual.ativo };
@@ -824,6 +898,12 @@ export async function salvarRegra(empresaId: string, dados: ReturnType<typeof no
   }
   const gravar = { ...dados, divisaoCargos: dados.divisaoCargos ?? Prisma.DbNull };
   if (o.id) {
+    // PJ4.2b (decisão 5): desativar a regra "enquanto ativo" do contrato — antes, as mensalidades que os contratos já
+    // cobram ganham a sua comissão (as já criadas seguem); dali em diante, as que o contrato passar a cobrar não geram
+    if (atual?.ativo && !dados.ativo && atual.base === "PERC_MENSALIDADE" && atual.meses === 0) {
+      const { sincronizarContratos } = await import("./contrato-server");
+      await sincronizarContratos(empresaId);
+    }
     await prisma.comissaoRegra.update({ where: { id: o.id }, data: gravar });
     return { ok: true, id: o.id };
   }

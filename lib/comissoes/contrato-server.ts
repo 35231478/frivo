@@ -208,9 +208,13 @@ export async function sincronizarContratosNaTransacao(tx: Tx, empresaId: string,
 
   // A janela "enquanto ativo" cresce com as mensalidades que o contrato passa a cobrar (só com o contrato ativo)
   const novas: Prisma.ComissaoCreateManyInput[] = [];
+  // PJ4.2b (decisão 5): a regra "enquanto ativo" DESATIVADA (ou apagada) não cria a comissão das mensalidades que o
+  // contrato passar a cobrar; as já criadas seguem como estão (previstas, liberadas ou pagas)
+  const regraIds = [...new Set(comissoes.filter((c) => c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.regraId).map((c) => c.regraId!))];
+  const regrasVivas = new Set(regraIds.length ? (await tx.comissaoRegra.findMany({ where: { empresaId, id: { in: regraIds }, ativo: true }, select: { id: true } })).map((r) => r.id) : []);
   for (const ct of contratos) {
     if (ct.status !== "ATIVO") continue;
-    const abertas = comissoes.filter((c) => c.contratoId === ct.id && c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.papel !== PAPEL_SUBSTITUIDO);
+    const abertas = comissoes.filter((c) => c.contratoId === ct.id && c.base === "PERC_MENSALIDADE" && c.meses === 0 && c.papel !== PAPEL_SUBSTITUIDO && !!c.regraId && regrasVivas.has(c.regraId));
     if (!abertas.length) continue;
     const cobradas = await competenciasCobradas(tx, empresaId, ct.id);
     const porCiclo = new Map<string, typeof abertas>();

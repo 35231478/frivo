@@ -64,14 +64,14 @@ Seis cenários e o fechamento passam pelas rotas que alimentam **Minhas comissõ
 | Divisão entre técnicos | A parte arredondada a 4 casas perdia ou criava centavos (3 técnicos: 2.999,70 em vez de 3.000; 6 técnicos: 3.000,60). | média | **Corrigido.** Divisão pelo maior resto. |
 | Configurações › Comissões | Editar uma regra **desativada a reativava** sozinha. | média | **Corrigido.** |
 | Configurações › Comissões | "Instalação" e "Instalacao" eram aceitas como duas regras diferentes. | baixa | **Corrigido.** Mesma regra (409). |
-| Comissão por recebimento | O denominador da fração difere da fatura: com ISS no orçamento e fatura pela OS sem ISS, ou com desconto, **nunca libera 100%**. | média | **Decisão 1.** |
-| Reaprovar venda cancelada e editada | Fica valendo a comissão antiga (congelada). | média | **Decisão 2.** A correção simples descongelaria comissões. |
-| Limite do mês | As comissões usam UTC; o Desempenho usa Brasília. A aprovação às 22h do dia 31 cai no mês seguinte. | média | **Decisão 3.** Não dá para só trocar o fuso: os recebimentos são gravados à meia-noite UTC do dia, e o recebimento do dia 1º iria para o mês anterior. |
-| OS com equipamento vinculado depois | As unidades antigas ficam com a conta antiga de equipamentos; a soma passa de 100% da linha. | média | **Decisão 4.** |
-| Contrato "enquanto ativo" | Desativar a regra não encerra as mensalidades futuras. | média | **Decisão 5.** |
+| Comissão por recebimento | O denominador da fração difere da fatura: com ISS no orçamento e fatura pela OS sem ISS, ou com desconto, **nunca libera 100%**. | média | **Corrigido (PJ4.2 B).** |
+| Reaprovar venda cancelada e editada | Fica valendo a comissão antiga (congelada). | média | **Corrigido (PJ4.2 B).** |
+| Limite do mês | As comissões usam UTC; o Desempenho usa Brasília. A aprovação às 22h do dia 31 cai no mês seguinte. | média | **Corrigido (PJ4.2 B).** |
+| OS com equipamento vinculado depois | As unidades antigas ficam com a conta antiga de equipamentos; a soma passa de 100% da linha. | média | **Corrigido (PJ4.2 B).** |
+| Contrato "enquanto ativo" | Desativar a regra não encerra as mensalidades futuras. | média | **Corrigido (PJ4.2 B).** |
 | Relatório "por emissão" | Comissão do técnico estornada (qualidade ou revisão) entra pelo valor cheio. | baixa | Para a próxima leva de comissões. |
 | Teto | O par −/+ do teto fica preso a uma comissão (a linha daquela venda mostra o ajuste). | baixa | Para a próxima leva (os totais estão certos). |
-| Trocar vendedor do contrato | A rota pede só "Trocar vendedor" de Orçamentos, sem nenhuma permissão de Contratos. | baixa | **Zona proibida (RBAC).** Recomendo exigir também "Contratos › Visualizar". |
+| Trocar vendedor do contrato | A rota pede só "Trocar vendedor" de Orçamentos, sem nenhuma permissão de Contratos. | baixa | **Corrigido (PJ4.2 B).** |
 
 ## Colaborador (#285)
 
@@ -92,7 +92,7 @@ Seis cenários e o fechamento passam pelas rotas que alimentam **Minhas comissõ
 | Código morto | `tecnico-form.tsx` (o formulário antigo) | baixa | **Removido.** |
 | Admissão | O contrato pode ser assinado com `{{jornada}}` vazio. | média | **Decisão 6.** |
 | Implantação (planilha) | Colunas `funcao` e `equipe` independentes podem gravar uma combinação incoerente; RT sem CREA; não há coluna de especialidades. | média | **Decisão 7.** Recomendo corrigir **antes da importação**. |
-| Relatório interno da OS | Ignora "Ver só os próprios". | média | **Zona proibida (RBAC).** Recomendo aplicar o mesmo escopo da OS. |
+| Relatório interno da OS | Ignora "Ver só os próprios". | média | **Corrigido (PJ4.2 B).** |
 | Documentos para o cliente | As especialidades só aparecem em 3 dos lugares (o relatório da atividade, a medição e a agenda do portal mostram só o nome). | baixa | **Decisão 8.** |
 | Sair sem salvar na ficha | Chips de dia, faixas e chaves não armam o aviso. | baixa | Para a próxima leva de acabamento. |
 | Admissão | E-mail obrigatório do candidato (ajudante sem e-mail). | média | **Decisão 9.** |
@@ -219,3 +219,15 @@ A empresa demo está vazia de propósito (cliente novo). As correções de lógi
 - **Mutação:** 30 mutantes nas correções de dinheiro, permissão e cadastro; todos mortos. Na 1ª rodada, dois mutantes da liberação por mês sobreviveram (o servidor não tinha teste com o dinheiro entrando em dois meses e uma conta só, nem o caso do liberado que passa de um mês inteiro). Os dois testes foram acrescentados e os mutantes morreram.
 - **Suíte inteira:** 674 arquivos, 9.562 testes; todos passaram (mais os 2 casos que a mutação pediu, rodados à parte: 17/17).
 - **Typecheck** limpo; **build** ok (só os avisos que já existiam).
+
+## PJ4.2 — PR B (comissões 1 a 5 e RBAC)
+
+1. **Comissão por recebimento.** Quando a venda está toda faturada, a conta do "quanto já entrou" usa o total da fatura, não o da venda. Receber a fatura inteira libera 100% da comissão, mesmo com ISS ou desconto fora da fatura. Se a fatura sair maior que a venda, vale a venda: ninguém perde o que já foi liberado.
+2. **Reativar uma venda cancelada.** As comissões antigas ficam no histórico como "substituídas" e saem dos totais. A nova aprovação gera com o valor e as regras do dia. O que a pessoa já tinha liberado passa para a comissão nova, sem estorno e sem pagar duas vezes.
+3. **Mês das comissões no horário de Brasília.** A aprovação às 23h do dia 31 fica no próprio mês. O recebimento do dia 1º fica no mês dele (não volta para o anterior). Vale para a folha, o fechamento, o relatório e os contratos.
+4. **Equipamento vinculado à OS depois.** As comissões que ainda estão só previstas são refeitas com a conta nova, pela mesma regra de quando nasceram. A soma não passa mais de 100% da linha. As já liberadas ou pagas ficam como estão.
+5. **Desativar a regra de contrato "enquanto ativo".** As mensalidades cobradas dali em diante não geram comissão. As que já existiam seguem normalmente (previstas, liberadas ou pagas).
+
+**RBAC (só restringe, ninguém ganha acesso):**
+- trocar o vendedor de um contrato exige também "Contratos › Visualizar", além de "Orçamentos › Trocar vendedor";
+- o relatório interno da OS respeita "Ver só os próprios": a OS de outra pessoa não abre (a mesma resposta da OS).

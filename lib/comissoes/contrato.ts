@@ -14,14 +14,18 @@
  *    mensalidade estornada/cancelada estorna a comissão dela; reajuste vale para as próximas (a base é a mensalidade).
  *  - Renovação (voltar a ATIVO de "Em renovação" ou "Vencido") abre um ciclo novo só com "Renovação também gera".
  */
-import { round2, type Beneficiario, type RegraComissao, type TipoContrato, pesoDaRegraDeContrato, MESES_PADRAO } from "./regras";
+import { round2, type Beneficiario, type RegraComissao, type TipoContrato, pesoDaRegraDeContrato, MESES_PADRAO, competenciaDaData } from "./regras";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
 /* ───────── competências ("AAAA-MM") ───────── */
 
 export const competencia = (ano: number, mes: number) => `${ano}-${String(mes).padStart(2, "0")}`;
-export const competenciaDe = (d: Date) => competencia(d.getUTCFullYear(), d.getUTCMonth() + 1);
+/**
+ * O mês de uma data ("AAAA-MM"), em Brasília (PJ4.2b, decisão 3): dia civil (início e fim do contrato) vale o dia
+ * gravado; instante (o fechamento agora, a saída de ATIVO) vale o dia em Brasília — às 22h do dia 31 ainda é o mês.
+ */
+export const competenciaDe = (d: Date) => competenciaDaData(d);
 export function lerCompetencia(c: string): { ano: number; mes: number } {
   const [a, m] = c.split("-").map(Number);
   return { ano: a, mes: m };

@@ -17,7 +17,7 @@ import {
   MOTIVO_EXECUTOR, alvoDoExecutor, chaveDoExecutor, comissoesDaUnidade, ehOrigemDoRetorno, motivoDoEstornoExecutor, piorRevisao, unidadesDaOs,
   type Atendido, type LinhaOs, type Participante,
 } from "./executor";
-import { recebimentoDaOrigem, regrasAtivas } from "./servidor";
+import { baseRecebida, recebimentoDaOrigem, regrasAtivas } from "./servidor";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -203,13 +203,24 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   /* 2. o que existe: cria o que falta, tira o que deixou de valer sem nada liberado */
   const existentes = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
-    select: { id: true, chave: true, usuarioId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, lancamentos: { select: { valor: true } }, revisoes: { select: { situacao: true } } },
+    select: {
+      id: true, chave: true, usuarioId: true, valor: true, quando: true, atividadeId: true, equipamentoId: true, regraId: true, base: true, taxa: true, baseValor: true, parte: true, divisao: true, quantidade: true,
+      lancamentos: { select: { valor: true } }, revisoes: { select: { situacao: true } },
+    },
   });
   const novas = [...desejadas.entries()].filter(([k]) => !existentes.some((e) => e.chave === k)).map(([, v]) => v);
   if (novas.length) r.criadas = (await tx.comissao.createMany({ data: novas, skipDuplicates: true })).count;
   const semValer = existentes.filter((e) => !e.chave || !desejadas.has(e.chave));
   const apagar = semValer.filter((e) => !e.lancamentos.length).map((e) => e.id);
   if (apagar.length) r.removidas = (await tx.comissao.deleteMany({ where: { id: { in: apagar } } })).count;
+  // PJ4.2b (decisão 4): a que ainda é só PREVISTA (nada liberado) é refeita com a conta de hoje da OS — o equipamento
+  // vinculado depois muda a parte de cada unidade, e a soma não pode passar de 100% da linha. A regra congelada
+  // (a mesma regra, base e taxa) continua; a já liberada ou paga fica como está.
+  for (const e of existentes) {
+    const d = e.chave && !e.lancamentos.length ? desejadas.get(e.chave) : undefined;
+    if (!d || !refazerPrevista(e, d)) continue;
+    await tx.comissao.update({ where: { id: e.id }, data: { valor: d.valor, baseValor: d.baseValor, parte: d.parte, divisao: d.divisao, quantidade: d.quantidade, descricao: d.descricao } });
+  }
 
   const vivas = await tx.comissao.findMany({
     where: { empresaId: c.empresaId, ordemServicoId: os.id },
@@ -224,7 +235,8 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
   /* 4. leva cada uma ao alvo do gatilho */
   const precisaRecebido = vivas.some((v) => v.quando === "RECEBIMENTO");
   const rec = precisaRecebido ? await recebimentoDaOrigem(tx, c.empresaId, { osId: os.id }) : { faturas: [], ultimaData: null, entradas: [] };
-  const totalOs = os.itensOrcamento.reduce((s, l) => s + num(l.valorTotal), 0);
+  // PJ4.2b (decisão 1): com a OS toda faturada, a fração é sobre o total faturado (receber tudo libera 100%)
+  const totalOs = baseRecebida(os.itensOrcamento.reduce((s, l) => s + num(l.valorTotal), 0), rec);
   const aceite = os.aceite?.situacao === "CONFIRMADO";
   const novos: Prisma.ComissaoLancamentoCreateManyInput[] = [];
   for (const v of vivas) {
@@ -319,6 +331,20 @@ async function abrirRevisoes(
   }
   if (!novas.length) return 0;
   return (await tx.comissaoRevisao.createMany({ data: novas, skipDuplicates: true })).count;
+}
+
+/**
+ * PJ4.2b (decisão 4) — a comissão PREVISTA (sem nenhum lançamento) existente deve ser refeita pela desejada de hoje?
+ * Só com a MESMA regra congelada (regra, base e taxa) e algum número diferente (valor, base em R$, parte, divisão,
+ * quantidade). Regra trocada ou desativada não mexe (a regra fica congelada na comissão).
+ */
+export function refazerPrevista(
+  e: { regraId: string | null; base: string; taxa: unknown; valor: unknown; baseValor: unknown; parte: unknown; divisao: string | null; quantidade: unknown },
+  d: { regraId?: string | null; base: string; taxa: unknown; valor: unknown; baseValor: unknown; parte?: unknown; divisao?: string | null; quantidade: unknown },
+): boolean {
+  if (!e.regraId || e.regraId !== d.regraId || e.base !== d.base || Math.abs(num(e.taxa) - num(d.taxa)) > 1e-9) return false;
+  const dif = (a: unknown, b: unknown, eps: number) => Math.abs(num(a) - num(b)) > eps;
+  return dif(e.valor, d.valor, 0.004) || dif(e.baseValor, d.baseValor, 0.004) || dif(e.parte, d.parte ?? 1, 0.00004) || (e.divisao ?? null) !== (d.divisao ?? null) || dif(e.quantidade, d.quantidade, 0.0004);
 }
 
 /* ───────── o teto (Configurações › Comissões) ───────── */

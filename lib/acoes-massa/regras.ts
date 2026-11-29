@@ -147,7 +147,13 @@ export async function reativarOrcamento(id: string, ctx: ContextoItem): Promise<
   const o = await prisma.orcamento.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { status: true } });
   if (!o) return NAO_ENCONTRADO;
   if (o.status !== "CANCELADO") return ok("Não estava cancelado", { status: o.status });
-  await prisma.orcamento.update({ where: { id }, data: { status: "RASCUNHO" } });
+  // PJ4.2b (decisão 2): as comissões da aprovação anterior ficam "substituídas" (histórico); a nova aprovação gera
+  // com o valor e as regras do dia. Na mesma transação: ou reativa e substitui, ou nada muda.
+  const { substituirComissoesNaReativacao } = await import("@/lib/comissoes/servidor");
+  await prisma.$transaction(async (tx) => {
+    await tx.orcamento.update({ where: { id }, data: { status: "RASCUNHO" } });
+    await substituirComissoesNaReativacao(tx, ctx.empresaId, id);
+  }, { timeout: 60_000 });
   return ok(undefined, { status: "RASCUNHO" });
 }
 
