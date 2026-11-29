@@ -67,12 +67,12 @@ export async function POST(req: NextRequest) {
   });
   if (existente) return erroNoCampo("cpf", "CPF já cadastrado", 409);
 
-  const { competenciaIds, dataNascimento, dataAdmissao, cargoId, perfilAcessoId, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
+  const { competenciaIds, dataNascimento, dataAdmissao, cargoId, perfilAcessoId, email, veiculoId, jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala, tipo: tipoCorpo, tipoEquipe: equipeCorpo, ...rest } = parsed.data;
   // tipo × tipoEquipe sempre coerentes no banco (sem equipe no corpo, ela sai do tipo); RT não fica sem CREA
   const funcao = funcaoDoCorpo(tipoCorpo, equipeCorpo);
   if (funcao.tipo === "RESPONSAVEL_TECNICO" && !rest.crea?.trim()) return erroNoCampo("crea", MSG_RT_SEM_CREA);
   // Leva J: a jornada em faixas (ou, de um cliente antigo, os campos antigos)
-  const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias });
+  const jornada = jornadaDoCorpo({ jornadaFaixas, jornadaEntrada, jornadaSaida, jornadaDias, jornadaEscala });
   // Veículo padrão (opcional) precisa ser da mesma empresa
   if (veiculoId && !(await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true } })))
     return erroNoCampo("veiculoId", "Veículo inválido.");

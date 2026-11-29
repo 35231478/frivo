@@ -1,7 +1,7 @@
 import { formatarData, nomeMes, TITULO_RELATORIO } from "@/lib/utils";
 import { CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
-import { nomesTecnicosAtividade } from "@/lib/atividade-equipe";
+import { nomesTecnicosAtividade, textoTecnicosDaOs } from "@/lib/atividade-equipe";
 
 export interface RelatorioGeralDocumentoProps {
   relatorio: { numero: string; tipo: string; mesReferencia: number; anoReferencia: number; observacao?: string | null; criadoEm: Date | string; assinadoPor?: string | null; assinaturaUrl?: string | null; assinadoEm?: Date | string | null };
@@ -17,6 +17,8 @@ function duracaoTotal(ativs: AtividadeSecao[]): number {
 export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }: RelatorioGeralDocumentoProps) {
   // Todos os técnicos das atividades (responsáveis e membros das equipes)
   const tecnicos = [...new Set(os.atividades.flatMap((a) => nomesTecnicosAtividade(a)))];
+  // PJ4.2 (decisão 8): com as especialidades, quando a empresa mostra (o carregador já as tirou se não mostra)
+  const textoTecnicos = textoTecnicosDaOs(os.atividades, true);
   const equipesUsadas = [...new Set(os.atividades.map((a) => a.equipe?.nome).filter(Boolean))] as string[];
   const datas = os.atividades.map((a) => new Date(a.criadoEm).getTime());
   const periodoIni = datas.length ? new Date(Math.min(...datas)) : null;
@@ -43,7 +45,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
           <p><span className="text-ink-muted">Período de execução:</span> {periodoIni ? `${formatarData(periodoIni)} → ${formatarData(periodoFim)}` : "—"}</p>
           {tecnicos.length > 0 && (
             <p data-equipe-relatorio>
-              <span className="text-ink-muted">Equipe:</span> {equipesUsadas.length ? `${equipesUsadas.join(", ")} — ` : ""}{tecnicos.join(", ")}
+              <span className="text-ink-muted">Equipe:</span> {equipesUsadas.length ? `${equipesUsadas.join(", ")} — ` : ""}<span data-tecnicos-medicao>{textoTecnicos}</span>
             </p>
           )}
           <p><span className="text-ink-muted">OS:</span> <span className="font-mono">{os.numero}</span></p>

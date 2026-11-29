@@ -14,6 +14,7 @@ import { SITUACOES, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissa
 import { admissoesDaEmpresa, configDaEmpresa, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
+import { AvisoJornadaContrato } from "@/components/admissao/aviso-jornada";
 
 export const metadata: Metadata = { title: "Admissões" };
 
@@ -28,7 +29,9 @@ function progressoCurto(a: AdmissaoDoRh): string {
   if (a.assinaturaEm) return "Assinado";
   const docs = a.documentosObrigatorios > 0 ? `${a.documentosEnviados}/${a.documentosObrigatorios} documentos` : "";
   if (!a.abertoEm) return ["Não abriu o link", docs].filter(Boolean).join(" · ");
-  return [a.etapa ? `Parou em ${a.etapa.toLowerCase()}` : "Preenchendo", docs].filter(Boolean).join(" · ");
+  // PJ4.2 (decisão 9): marcou "Não tenho e-mail" e espera o RH confirmar (no painel da ficha)
+  const semEmail = a.semEmail && !a.semEmailConfirmadoEm ? "Sem e-mail: confirmar na ficha" : "";
+  return [a.etapa ? `Parou em ${a.etapa.toLowerCase()}` : "Preenchendo", docs, semEmail].filter(Boolean).join(" · ");
 }
 
 /**
@@ -89,7 +92,12 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
       ),
       cargo: <span className="truncate">{a.colaborador.cargo ?? "—"}</span>,
       situacao: <SeloSituacao situacao={a.situacao} />,
-      progresso: <span className={PLANILHA.apagado} data-linha-progresso>{progressoCurto(a)}</span>,
+      progresso: (
+        <span className="inline-flex items-center gap-2 min-w-0">
+          <span className={cn(PLANILHA.apagado, "truncate")} data-linha-progresso>{progressoCurto(a)}</span>
+          {a.semJornadaNoContrato && <AvisoJornadaContrato curto />}
+        </span>
+      ),
       prazo: (
         <span className={cn(PLANILHA.data, a.expirado && !a.assinaturaEm ? "text-atrasado font-medium" : PLANILHA.apagado)} data-linha-prazo>
           {a.assinaturaEm ? "—" : formatarData(a.expiraEm)}
@@ -124,6 +132,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <SeloSituacao situacao={a.situacao} />
               <span className="text-xs text-ink-muted">{progressoCurto(a)}</span>
+              {a.semJornadaNoContrato && <AvisoJornadaContrato curto />}
             </div>
             {!a.assinaturaEm && (
               <p className={`text-xs flex items-center gap-1 ${a.expirado ? "text-atrasado" : "text-ink-muted"}`}>

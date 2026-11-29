@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle, Ban, Check, Copy, Eye, FileSignature, FileText, FolderDown, Link2Off, Mail, Pencil, Send, UserCheck,
+  AlertCircle, Ban, Check, Copy, Eye, FileSignature, FileText, FolderDown, Link2Off, Mail, Pencil, Send, UserCheck, MailX,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -15,7 +15,7 @@ import { toast, confirmar } from "@/components/ui/avisos";
 import { cn, formatarData } from "@/lib/utils";
 import {
   AJUDA_SITUACAO, MOTIVO_MIN, ROTULO_ETAPA, ROTULO_SITUACAO, caminhoPublicoAdmissao, motivoValido,
-  podeIr, podeReenviar, type Etapa, type SituacaoAdmissao,
+  podeIr, podeReenviar, type Etapa, podeConfirmarSemEmail, type SituacaoAdmissao,
 } from "@/lib/admissao/admissao";
 import type { AdmissaoDoRh, ProgressoAdmissao } from "@/lib/admissao/admissao-server";
 import { temEntrega } from "@/lib/admissao/admissao-entrega-regras";
@@ -117,6 +117,17 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
       toast("Admissão cancelada. O histórico fica.");
       setCancelando(false); setMotivo("");
     }
+  }
+
+  // PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail"; o RH confirma (faz o papel do código)
+  async function semEmail() {
+    const ok = await confirmar({
+      titulo: "Confirmar a admissão sem e-mail?",
+      mensagem: `${admissao.colaborador.nome} informou que não tem e-mail. Com a confirmação, segue para o contrato sem o código. Nenhum acesso ao sistema é criado.`,
+      confirmarTexto: "Confirmar sem e-mail",
+    });
+    if (!ok) return;
+    if (await chamar("semEmail", "/sem-email")) toast("Confirmado: admissão sem e-mail.");
   }
 
   async function contador() {
@@ -292,6 +303,11 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
         <Button type="button" variant="secondary" onClick={verProgresso} loading={ocupado === "progresso"} data-acao-progresso>
           <Eye className="w-4 h-4" /> Ver o progresso
         </Button>
+        {admissao.semEmail && !admissao.semEmailConfirmadoEm && podeConfirmarSemEmail(s) && (
+          <Button type="button" variant="secondary" onClick={semEmail} loading={ocupado === "semEmail"} data-acao-sem-email>
+            <MailX className="w-4 h-4" /> Confirmar sem e-mail
+          </Button>
+        )}
         {temEntregaAgora && (
           <>
             <a href={`${baseEntrega}/ficha`} className={BOTAO_LINK} data-acao-ficha>

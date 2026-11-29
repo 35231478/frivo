@@ -50,7 +50,7 @@ const ADMISSAO = (situacao: SituacaoAdmissao): AdmissaoDoRh => ({
   enviadoContadorEm: null, admitidoEm: null,
   criadoEm: "2026-11-10T12:00:00.000Z", criadoPor: "Ana Souza",
   colaborador: { id: "t1", nome: "Marina Alves Pereira", cpf: "52998224725", email: null, telefone: "11988887777", cargo: "Técnico" },
-  documentosEnviados: 4, documentosObrigatorios: 4,
+  documentosEnviados: 4, documentosObrigatorios: 4, semJornadaNoContrato: false, semEmail: false, semEmailConfirmadoEm: null, semEmailConfirmadoPor: null,
 });
 
 /** Abre o ⋮ (a variante de menu, que é a da lista /admissoes) */

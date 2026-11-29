@@ -9,6 +9,7 @@ import { AJUDA_SITUACAO, FLUXO, ROTULO_SITUACAO, passoDoFluxo, type SituacaoAdmi
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao, type OpcaoCargo } from "@/components/admissao/nova-admissao";
+import { AvisoJornadaContrato } from "@/components/admissao/aviso-jornada";
 
 /**
  * "Admissão digital" na ficha do colaborador: onde a admissão dele está, a prova da assinatura e as
@@ -75,7 +76,14 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
         {linha("Envios do link", admissao.envios === 0 ? "Ainda não enviado" : `${admissao.envios}× · ${admissao.enviadoPara ?? "—"}`)}
         {linha("Abriu o link", admissao.abertoEm ? formatarData(admissao.abertoEm, "dd/MM/yyyy HH:mm") : "Ainda não")}
         {linha("Documentos obrigatórios", `${admissao.documentosEnviados} de ${admissao.documentosObrigatorios}`)}
-        {linha("E-mail verificado", admissao.emailVerificado ?? "Não verificado")}
+        {admissao.semEmail
+          // PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail"; o RH confirma (quem e quando ficam)
+          ? linha("E-mail", <span data-painel-sem-email={admissao.semEmailConfirmadoEm ? "confirmado" : "aguardando"}>
+              {admissao.semEmailConfirmadoEm
+                ? <>Sem e-mail · confirmado{admissao.semEmailConfirmadoPor && ` por ${admissao.semEmailConfirmadoPor}`} em {formatarData(admissao.semEmailConfirmadoEm, "dd/MM/yyyy HH:mm")}</>
+                : <span className="text-atencao-texto">Sem e-mail · aguardando a confirmação do RH</span>}
+            </span>)
+          : linha("E-mail verificado", admissao.emailVerificado ?? "Não verificado")}
       </dl>
 
       {admissao.consentimentoEm && (
@@ -118,6 +126,8 @@ export function PainelAdmissao({ colaborador, admissao, cargos, validadePadrao }
           </p>
         </div>
       )}
+
+      {admissao.semJornadaNoContrato && <p><AvisoJornadaContrato /></p>}
 
       <AcoesAdmissao admissao={admissao} variante="botoes" />
 

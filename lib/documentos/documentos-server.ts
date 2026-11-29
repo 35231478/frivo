@@ -15,7 +15,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { faixasDoColaborador, textoDaJornada } from "@/lib/colaborador/jornada";
+import { textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { formatarDocumento } from "@/lib/documento";
 import { formatarPis } from "@/lib/admissao/admissao";
@@ -54,7 +54,7 @@ export interface Origem { ip?: string | null; userAgent?: string | null }
 const SELECT_COLABORADOR = {
   id: true, nome: true, cpf: true, rg: true, pis: true, email: true, telefone: true,
   ctpsNumero: true, ctpsSerie: true, ctpsUf: true, dataNascimento: true, dataAdmissao: true,
-  salario: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaFaixas: true,
+  salario: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaFaixas: true, jornadaEscala: true,
   endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
   cargo: { select: { nome: true, cbo: true } },
   empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, cidade: true, estado: true } },
@@ -105,7 +105,7 @@ export async function dadosAutomaticos(
     cargo: c.cargo?.nome ?? null,
     cbo: c.cargo?.cbo ?? null,
     salario: c.salario === null || c.salario === undefined ? null : formatarMoeda(Number(c.salario)),
-    jornada: textoDaJornada(faixasDoColaborador(c)) || null,
+    jornada: textoJornadaDoColaborador(c) || null,
     admissao: c.dataAdmissao ? formatarData(c.dataAdmissao) : null,
     contratoEm: contrato?.assinaturaEm ? formatarData(contrato.assinaturaEm) : null,
     empresa,

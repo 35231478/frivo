@@ -38,7 +38,8 @@ describe("jornada: as horas", () => {
     expect(minutosDaFaixa(SEX)).toBe(8 * 60);
     expect(minutosDaFaixa(F(["SAB"], "08:00", "12:00"))).toBe(240);
     expect(minutosDaFaixa(F(["SAB"], "08:00", "12:00", "", ""))).toBe(240);
-    expect(minutosDaFaixa(F(["SAB"], "12:00", "08:00"))).toBeNull();
+    // PJ4.2 (decisão 10): saída antes da entrada termina no dia seguinte (12:00–08:00 = 20h); igual, inválida
+    expect(minutosDaFaixa(F(["SAB"], "12:00", "08:00"))).toBe(20 * 60);
     expect(minutosDaFaixa(F(["SAB"], "08:00", "08:00"))).toBeNull();
     expect(minutosDaFaixa(F(["SAB"], "08:00", "12:00", "11:00", null))).toBeNull();
     expect(minutosDaFaixa(F(["SAB"], "08:00", "12:00", "11:00", "10:00"))).toBeNull();
@@ -51,7 +52,7 @@ describe("jornada: as horas", () => {
     const h = horasDaJornada([SEG_QUI, SEX]);
     expect(h.porDia).toEqual({ SEG: 540, TER: 540, QUA: 540, QUI: 540, SEX: 480 });
     expect(h.semana).toBe(44 * 60);
-    expect(horasDaJornada([SEG_QUI, F(["SAB"], "12:00", "08:00")]).semana).toBe(36 * 60);
+    expect(horasDaJornada([SEG_QUI, F(["SAB"], "08:00", "08:00")]).semana).toBe(36 * 60);
     // o dia repetido conta uma vez só (a primeira faixa)
     expect(horasDaJornada([SEG_QUI, F(["QUI", "SEX"], "08:00", "10:00")]).porDia).toMatchObject({ QUI: 540, SEX: 120 });
     expect(horasDaJornada([]).semana).toBe(0);
@@ -70,7 +71,7 @@ describe("jornada: o que está errado", () => {
     const p = problemasDaJornada([
       F([], "08:00", "17:00"),
       F(["SEG"], "", "17:00"),
-      F(["TER"], "17:00", "08:00"),
+      F(["TER"], "17:00", "17:00"),
       F(["QUA"], "08:00", "17:00", "12:00", null),
       F(["QUI"], "08:00", "17:00", "13:00", "12:00"),
       F(["SEX"], "08:00", "17:00", "07:00", "08:30"),
@@ -79,7 +80,7 @@ describe("jornada: o que está errado", () => {
     expect(p).toEqual([
       ["Escolha os dias desta faixa."],
       ["Informe a entrada e a saída (hh:mm)."],
-      ["A saída tem de ser depois da entrada."],
+      ["A saída não pode ser igual à entrada."],
       ["Informe o início e o fim do intervalo (ou deixe os dois em branco)."],
       ["O fim do intervalo tem de ser depois do início."],
       ["O intervalo tem de ficar dentro do horário."],
@@ -145,7 +146,7 @@ describe("jornada: compatível com o que está gravado", () => {
     expect(textoDaJornada([])).toBe("");
     // os documentos e o contrato usam este texto (não montam o seu)
     for (const f of ["lib/admissao/admissao-server.ts", "lib/admissao/admissao-entrega-server.ts", "lib/documentos/documentos-server.ts"])
-      expect(ler(f), f).toContain("textoDaJornada(faixasDoColaborador(");
+      expect(ler(f), f).toContain("textoJornadaDoColaborador(");
   });
   it("a faixa nova pega os dias úteis ainda livres, no horário comercial com almoço", () => {
     expect(faixaNova([SEG_QUI])).toEqual(F(["SEX"], "08:00", "17:00", "12:00", "13:00"));
@@ -235,7 +236,7 @@ describe("especialidades junto ao nome do técnico", () => {
     expect(dados.match(/montarRelatorioOs\(os, rel, \{ especialidades: await mostrarEspecialidades\(/g)).toHaveLength(2);
     // a OS desligada nem recebe as especialidades
     expect(ler("app/(dashboard)/ordens/[id]/page.tsx")).toMatch(/if \(!\(await mostrarEspecialidades\(empresaId\)\)\) \{[\s\S]{0,200}especialidades = \[\]/);
-    expect(ler("app/(portal)/portal/(protegido)/chamados/[id]/page.tsx")).toMatch(/nomeComEspecialidades\(t, comEspecialidades\)/);
+    expect(ler("app/(portal)/portal/(protegido)/chamados/[id]/page.tsx")).toMatch(/textoTecnicosDaOs\(os\.atividades, comEspecialidades\)/);
     expect(ler("prisma/schema.prisma")).toMatch(/mostrarEspecialidadesTecnico\s+Boolean\s+@default\(true\)\s+@map\("mostrar_especialidades_tecnico"\)/);
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DIAS_SEMANA, FAIXAS_MAX, problemasDaJornada } from "@/lib/colaborador/jornada";
+import { DIAS_SEMANA, ESCALA_MAX, FAIXAS_MAX, problemasDaJornada } from "@/lib/colaborador/jornada";
 import { MAX_FOTOS_CHAMADO } from "@/lib/anexos";
 import {
   TipoServico, Prioridade, StatusOS,
@@ -408,6 +408,8 @@ export const tecnicoSchema = z.object({
       const msg = [...p.geral, ...p.faixas.flatMap((x, i) => x.map((m) => `Faixa ${i + 1}: ${m}`))][0];
       if (msg) ctx.addIssue({ code: z.ZodIssueCode.custom, message: msg });
     }),
+  // PJ4.2 (decisão 10): a escala em texto livre (vazia = sem escala; com ela, as faixas saem)
+  jornadaEscala: z.string().max(ESCALA_MAX).nullish(),
   statusColaborador: z.nativeEnum(StatusColaborador).default(StatusColaborador.ATIVO),
   // Competências e especialidades
   competenciaIds: z.array(z.string()).default([]),

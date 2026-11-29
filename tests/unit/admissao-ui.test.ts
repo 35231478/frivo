@@ -78,7 +78,7 @@ const ADMISSAO = (situacao: SituacaoAdmissao, extra: Partial<AdmissaoDoRh> = {})
   assinaturaIp: null, emailVerificado: null, canceladaEm: null, cancelamentoMotivo: null, canceladaPor: null,
   enviadoContadorEm: null, admitidoEm: null, criadoEm: "2026-11-16T12:00:00.000Z", criadoPor: "Ana Souza",
   colaborador: { id: "t1", nome: "Marina Alves", cpf: "52998224725", email: "marina@exemplo.com", telefone: "11988887777", cargo: "Técnica" },
-  documentosEnviados: 0, documentosObrigatorios: 4,
+  documentosEnviados: 0, documentosObrigatorios: 4, semJornadaNoContrato: false, semEmail: false, semEmailConfirmadoEm: null, semEmailConfirmadoPor: null,
   ...extra,
 });
 
@@ -88,7 +88,7 @@ const PUBLICA = (extra: Partial<AdmissaoPublica> = {}): AdmissaoPublica => ({
   colaborador: { nome: "Marina Alves", cpfMascarado: "***.982.247-**", cargo: "Técnica" },
   consentidoEm: "2026-11-16T12:00:00.000Z",
   form: { ...formVazio(), nome: "Marina Alves" },
-  documentos: DOCUMENTOS_PADRAO, enviados: [], emailVerificado: null,
+  documentos: DOCUMENTOS_PADRAO, enviados: [], emailVerificado: null, semEmailConfirmado: false,
   faltando: [], etapaPendente: "DADOS", contrato: null, assinaturaEm: null, assinaturaNome: null,
   orientacoes: null,
   ...extra,
