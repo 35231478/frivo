@@ -106,7 +106,7 @@ async function linhasDaObra(db: Tx | typeof prisma, projetoId: string, base?: Ba
 }
 
 /** A fração executada de cada etapa ATÉ o fim do período (a regra do avanço, só com as OS concluídas até lá) */
-async function fracaoExecutadaAte(db: Tx | typeof prisma, projetoId: string, fim: string): Promise<Map<string, number>> {
+export async function fracaoExecutadaAte(db: Tx | typeof prisma, projetoId: string, fim: string): Promise<Map<string, number>> {
   const etapas = await db.projetoEtapa.findMany({ where: { projetoId }, select: { id: true, avancoManual: true, quantidadePrevista: true } });
   const ordens = await db.projetoOs.findMany({
     where: { projetoId, etapaId: { not: null }, ordemServico: { status: { not: "CANCELADA" } } },

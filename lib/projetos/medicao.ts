@@ -204,3 +204,36 @@ export function resumoValores(v: ValoresMedicao): string {
   partes.push(`líquido ${reais(v.valorLiquido)}`);
   return partes.join(" · ");
 }
+
+/* ───────── envio e aprovação ───────── */
+
+export const CANAIS_ENVIO_MEDICAO = ["WHATSAPP", "EMAIL", "LINK"] as const;
+export type CanalEnvioMedicao = (typeof CANAIS_ENVIO_MEDICAO)[number];
+export const enviarMedicaoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_MEDICAO, { errorMap: () => ({ message: "Canal de envio inválido." }) }) });
+/** Pode ir ao cliente: o rascunho (vira Enviada) e a enviada (reenvio) */
+export const podeEnviarMedicao = (s: string) => s === "RASCUNHO" || s === "ENVIADA";
+/** O escritório marca como aprovada: a enviada (ou o rascunho, quando o cliente aprovou por fora) */
+export const podeAprovarMedicao = (s: string) => s === "RASCUNHO" || s === "ENVIADA";
+/** Recusar (volta a rascunho): só a enviada */
+export const podeRecusarMedicao = (s: string) => s === "ENVIADA";
+export const caminhoPublicoMedicao = (token: string) => `/obra/medicao/${token}`;
+
+export const MSG_NOME_APROVACAO = "Informe o nome de quem aprova.";
+export const MSG_ASSINATURA = "Assine no quadro.";
+export const MSG_MOTIVO_RECUSA = "Informe o motivo da recusa.";
+/** A aprovação pelo link (o cliente): nome, documento opcional e a assinatura (obrigatória quando a obra pede) */
+export const aprovacaoLinkSchema = z.object({
+  nome: z.string({ required_error: MSG_NOME_APROVACAO }).trim().min(3, MSG_NOME_APROVACAO).max(120, "Até 120 caracteres."),
+  documento: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 30) || null),
+  assinaturaUrl: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v && v.startsWith("data:image/") && v.length > 20 ? v.slice(0, 400_000) : null)),
+});
+export const recusaSchema = z.object({
+  nome: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 120) || null),
+  motivo: z.string({ required_error: MSG_MOTIVO_RECUSA }).trim().min(3, MSG_MOTIVO_RECUSA).max(1000, "Até 1.000 caracteres."),
+});
+
+/** A mensagem do WhatsApp (e do e-mail pelo programa de quem envia) */
+export function mensagemMedicao(d: { obra: string; numero: number; periodo: string; valor: number; url: string; empresa: string }): string {
+  return `Prezados,\n\nSegue a ${tituloMedicao(d.numero).toLowerCase()} da obra ${d.obra} (período ${d.periodo}), no valor de ${reais(d.valor)}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+}
+export const textoPeriodo = (inicio: string, fim: string) => `${inicio.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}`;
