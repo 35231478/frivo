@@ -322,3 +322,13 @@ export function intercalarAvisos<M extends { criadoEm: string }>(mensagens: read
   while (k < fila.length) itens.push({ tipo: "aviso", a: fila[k++] });
   return itens;
 }
+
+/**
+ * Decisão D7 (varredura do chat) — há teclado físico? O computador (mesmo com tela de toque) tem mouse ou trackpad: um
+ * ponteiro fino. O celular e o tablet sem teclado, não. Antes, qualquer tela de toque quebrava a linha com Enter.
+ */
+export const temTecladoFisico = (media: ((consulta: string) => { matches: boolean }) | undefined) => !!media?.("(any-pointer: fine)").matches;
+
+/** D7: Enter envia quando há teclado físico; Shift+Enter quebra a linha; no celular, Enter quebra a linha e o botão envia */
+export const enterEnvia = (e: { key: string; shiftKey: boolean; isComposing?: boolean }, tecladoFisico: boolean) =>
+  e.key === "Enter" && !e.shiftKey && !e.isComposing && tecladoFisico;

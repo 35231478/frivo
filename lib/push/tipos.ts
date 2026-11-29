@@ -41,6 +41,8 @@ const p = (q: QuemRecebe, modulo: string, acao: Parameters<typeof pode>[2]) => p
 const tecnico = (q: QuemRecebe) => q.restrito || !!q.temTecnico;
 const escritorio = (q: QuemRecebe) => !q.restrito;
 const veOrdens = (q: QuemRecebe) => p(q, "ordens", "visualizar");
+/** D1 (varredura do chat): quem atende um setor recebe o push do setor com Conversas, mesmo sem OS › Visualizar */
+const veConversas = (q: QuemRecebe) => p(q, "conversas", "visualizar");
 
 /** A ordem é a da tela de preferências. `TESTE` não aparece (é o botão "Enviar teste"). */
 export const TIPOS_PUSH: DefTipo[] = [
@@ -49,7 +51,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_CANCELADA", rotulo: "OS cancelada", dica: "Uma OS em que você tem atividade foi cancelada.", podeReceber: tecnico },
   { id: "IMPEDIMENTO", rotulo: "Atividade pausada por impedimento", dica: "O técnico pausou a atividade por um impedimento (falta de peça, cliente ausente, acesso negado…). Pausa de almoço não avisa.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ATIVIDADE_ESQUECIDA", rotulo: "Atividade esquecida em andamento", dica: "Atividade em andamento além do limite da empresa ou desde outro dia. O técnico recebe a dele; o escritório, todas.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
-  { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
+  { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas. O técnico recebe só o da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },

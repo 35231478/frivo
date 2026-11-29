@@ -326,6 +326,7 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
 
   /* ───────── Prontos sem chamador ───────── */
   it("comentário na OS: os técnicos da OS (no app) e o escritório, menos o autor", async () => {
+    await prisma.osComentario.create({ data: { id: "cm1", empresaId: "e1", ordemServicoId: "os1", usuarioId: "uAdmin", autorNome: "uAdmin", origem: "ESCRITORIO", texto: "Levar escada" } });
     await ev.notificarComentarioOS("os1", "uAdmin", { comentarioId: "cm1", texto: "Levar escada" });
     const por = Object.fromEntries(h.enviados.map((e) => [e.endpoint.replace("https://push.exemplo/", ""), e.msg]));
     expect(Object.keys(por).sort()).toEqual(["carlos-cel", "carlos-tab", "fin", "rosa"]);

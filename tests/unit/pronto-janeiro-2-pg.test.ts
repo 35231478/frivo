@@ -111,8 +111,11 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       ]);
       expect(perfis.every((p: any) => p.padraoSistema && p.ativo)).toBe(true);
       const por = (n: string) => perfis.find((p: any) => p.nome === n);
-      // Gestor = preset Supervisor; Vendas = exatamente o combinado (sem financeiro, sem configurações)
-      expect(por("Gestor").permissoes).toEqual(JSON.parse(JSON.stringify(PRESETS.SUPERVISOR)));
+      // Gestor = preset Supervisor e Financeiro = preset Financeiro, os dois + Conversas (D4, varredura do chat);
+      // Vendas = exatamente o combinado (sem financeiro, sem configurações)
+      const conversas = { conversas: { visualizar: true, enviar: true } };
+      expect(por("Gestor").permissoes).toEqual(JSON.parse(JSON.stringify({ ...PRESETS.SUPERVISOR, ...conversas })));
+      expect(por("Financeiro").permissoes).toEqual(JSON.parse(JSON.stringify({ ...PRESETS.FINANCEIRO, ...conversas })));
       expect(por("Vendas").permissoes).toEqual(JSON.parse(JSON.stringify(montarPermissoes({
         // COM-1: nasce com "Ver só os próprios" em Orçamentos e OS (marca que LIMITA; empresas novas)
         // COM-1.1 (item 7, mudança intencional): OS com "Visualizar" + "Ver só os próprios"
@@ -171,6 +174,21 @@ describe.skipIf(!URL_PG)("Pronto pra janeiro 2 (PostgreSQL real)", () => {
       // O que já existia ficou como estava
       expect(await prisma.perfilAcesso.findFirst({ where: { empresaId: "eAntiga", nome: "administrador" } })).toMatchObject({ tipo: "PERSONALIZADO", permissoes: { dashboard: { visualizar: true } } });
       expect(await prisma.tipoOs.findFirst({ where: { empresaId: "eAntiga", nome: "manutencao preventiva" } })).toMatchObject({ exigeEquipamento: false });
+    });
+
+    it("D4 (varredura do chat): a empresa que já existe NÃO ganha Conversas no Gestor e no Financeiro dela (nada de UPDATE)", async () => {
+      const { completarPadroesDaEmpresa } = await import("@/lib/empresa/criar-empresa");
+      await prisma.empresa.create({ data: { id: "eD4", nome: "Empresa D4 Fictícia", cnpj: "11.444.777/0001-61", email: "d4@ficticio.test" } });
+      const antes = { gestor: JSON.parse(JSON.stringify(PRESETS.SUPERVISOR)), fin: JSON.parse(JSON.stringify(PRESETS.FINANCEIRO)) };
+      await prisma.perfilAcesso.createMany({ data: [
+        { empresaId: "eD4", nome: "Gestor", tipo: "SUPERVISOR", padraoSistema: true, permissoes: antes.gestor },
+        { empresaId: "eD4", nome: "Financeiro", tipo: "FINANCEIRO", padraoSistema: true, permissoes: antes.fin },
+      ] });
+      await completarPadroesDaEmpresa(prisma, "eD4");
+      const perfil = (nome: string) => prisma.perfilAcesso.findFirst({ where: { empresaId: "eD4", nome } });
+      expect((await perfil("Gestor")).permissoes).toEqual(antes.gestor);
+      expect((await perfil("Financeiro")).permissoes).toEqual(antes.fin);
+      expect((await perfil("Gestor")).permissoes.conversas?.visualizar ?? false).toBe(false);
     });
 
     it("Usar modelos sugeridos: GET conta o que falta, POST cria só isso; sem Configurações › Gerenciar, 403", async () => {

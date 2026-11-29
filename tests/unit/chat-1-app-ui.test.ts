@@ -87,17 +87,22 @@ const marcaAtual = () => `${marca}.0.${leitura}`;
 function acordar() { for (const f of [...esperas]) f(); }
 function mudarServidor() { marca += 1; acordar(); }
 
+/** D3 (decisões da varredura do chat): a situação da atividade aA (a agendada não começa com a mensagem) */
+let statusDaA = "EM_ANDAMENTO";
+const statusDe = (atividadeId: string) => (atividadeId === "aA" ? statusDaA : "EM_ANDAMENTO");
+/** A agendada com "Cheguei" de hoje: a OS abre, e o serviço ainda não começou */
+const avisosDe = (atividadeId: string) => (statusDe(atividadeId) === "AGENDADA" ? { CHEGOU: { em: new Date().toISOString(), status: null } } : {});
 const cartao = (atividadeId: string, os: typeof OS_A): CartaoTela => ({
-  atividadeId, osId: os.id, osNumero: os.numero, titulo: "Preventiva", tipoOs: null, status: "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
-  duracaoMin: 60, cliente: os.cliente, telefone: null, unidade: "Matriz", endereco: "Av. Paulista", rota: null, descricao: "Preventiva", equipamentos: 0, atendidos: 0, adicionais: 0, avisos: {},
+  atividadeId, osId: os.id, osNumero: os.numero, titulo: "Preventiva", tipoOs: null, status: statusDe(atividadeId), prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
+  duracaoMin: 60, cliente: os.cliente, telefone: null, unidade: "Matriz", endereco: "Av. Paulista", rota: null, descricao: "Preventiva", equipamentos: 0, atendidos: 0, adicionais: 0, avisos: avisosDe(atividadeId),
 } as CartaoTela);
 const retrato = (atividadeId: string): RetratoAtividade => {
   const os = atividadeId === "aB" ? OS_B : OS_A;
   return {
     cartao: cartao(atividadeId, os),
     execucao: {
-      atividade: { id: atividadeId, titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: os.id, numero: os.numero, status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
-      bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: mensagens.filter((m) => m.os?.id === os.id), equipamentos: [],
+      atividade: { id: atividadeId, titulo: "Preventiva", status: statusDe(atividadeId), tipoOs: null }, os: { id: os.id, numero: os.numero, status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+      bloqueada: false, adicionais: [], avisos: avisosDe(atividadeId), materiais: [], comentarios: mensagens.filter((m) => m.os?.id === os.id), equipamentos: [],
       conclusao: { ok: false, semEquipamento: false, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: null, dispensa: null },
     },
     equipamentosUnidade: [], checklistsPorTipo: {}, cadastro: null, avisoCliente: null, geradoEm: new Date().toISOString(),
@@ -153,7 +158,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(MEIO_DIA);
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; identidade = null; recusar = null; recusarStatus = 422; pedidos = []; enviadas = []; esperas = new Set(); fetchFalso.mockClear();
+  online = true; identidade = null; recusar = null; recusarStatus = 422; statusDaA = "EM_ANDAMENTO"; pedidos = []; enviadas = []; esperas = new Set(); fetchFalso.mockClear();
   cenario();
   marca += 1; // o laço da aba lembra a marca do teste anterior: a 1ª pergunta deste já traz o estado novo
   vi.stubGlobal("fetch", fetchFalso);
@@ -525,6 +530,17 @@ describe("a etiqueta e a execução da OS", () => {
     expect(window.location.search).toBe("?ver=chat");
     await clicar($("[data-etiqueta-os='osB'] button"));
     expect(window.location.search).toBe("?ver=os&a=aB");
+  });
+
+  it("D3: escrever na OS agendada (com o Cheguei) NÃO inicia a atividade: a mensagem não é serviço", async () => {
+    statusDaA = "AGENDADA";
+    await abrirVistas("/tecnico?ver=os&a=aA");
+    // agendada, com o "Cheguei" de hoje: a OS abre e o serviço não começou
+    await esperarAte(() => !!$("[data-novo-comentario]"), "campo");
+    await digitar($("[data-novo-comentario]") as HTMLTextAreaElement, "Chego às 14h.");
+    await clicar($("[data-enviar-comentario]"));
+    await esperarAte(() => enviadas.some((o) => o.tipo === "comentario"), "a mensagem subiu");
+    expect(enviadas.map((o) => o.tipo)).toEqual(["comentario"]);
   });
 
   it("dentro da OS: 'Abrir no Chat' leva à conversa Escritório", async () => {

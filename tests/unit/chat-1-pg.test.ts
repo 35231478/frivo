@@ -273,6 +273,7 @@ describe.skipIf(!URL_PG)("CHAT-1 (PostgreSQL real)", () => {
   it("push: o técnico recebe o endereço da conversa no app; o escritório ligado à OS, o da tela Conversas", async () => {
     const { notificarComentarioOS } = await import("@/lib/push/eventos");
     push.envios = []; push.comAparelho = ["uA", "uT", "uL"];
+    await prisma.osComentario.create({ data: { id: "x", empresaId: "e1", ordemServicoId: "os1", usuarioId: "uL", autorNome: "Leo Leitura", origem: "ESCRITORIO", texto: "Teste" } });
     await notificarComentarioOS("os1", "uL", { comentarioId: "x", texto: "Teste" });
     const [app, escritorio] = push.envios;
     expect(app.usuarios).toEqual(["uT"]);
@@ -280,7 +281,7 @@ describe.skipIf(!URL_PG)("CHAT-1 (PostgreSQL real)", () => {
     expect(app.mensagem({ restrito: false }).url).toBe("/conversas?os=os1");
     expect(app.mensagem({ restrito: true })).toMatchObject({ titulo: "Mensagem nova · OS-0001 · Hospital Fictício", acao: "Abrir conversa" });
     expect(escritorio.usuarios).toEqual(["uA"]); // ligado à OS (abriu e conversou); o autor (uL) não
-    expect(escritorio.mensagem.url).toBe("/conversas?os=os1");
+    expect(escritorio.mensagem({ restrito: false, role: "ADMIN" }).url).toBe("/conversas?os=os1");
   });
   /* ═════════════ a conversa POR PESSOA (o desenho aprovado) ═════════════ */
 
@@ -401,6 +402,7 @@ describe.skipIf(!URL_PG)("CHAT-1 (PostgreSQL real)", () => {
     expect(push.envios[0].usuarios).toEqual(["uT"]);
     expect(push.envios[0].mensagem({ restrito: true })).toMatchObject({ url: "/tecnico?ver=chat&c=principal", titulo: "Mensagem nova · Ana Escritório" });
     push.envios = [];
+    await prisma.osComentario.create({ data: { id: "x2", empresaId: "e1", usuarioId: "uT", autorNome: "João Técnico", origem: "APP", texto: "Chego em 10" } });
     await notificarMensagem({ empresaId: "e1", comentarioId: "x2", osId: null, autorId: "uT", paraUsuarioId: null, origem: "APP", texto: "Chego em 10" });
     // quem conversa com ele (escreveu para ele ou leu a conversa dele); nunca o próprio autor nem o outro técnico
     expect(push.envios[0].usuarios).toContain("uA");

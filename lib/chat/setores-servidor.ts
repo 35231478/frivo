@@ -138,6 +138,9 @@ export async function avisosDaConversa(empresaId: string, dono: string, setorId:
  * (a principal: "Conversas › Enviar"; um setor: atender ou ser admin — `podeOrigem` vem da rota). O destino é a
  * principal ou um setor ATIVO, diferente da origem. Registra e devolve o aviso.
  */
+/** D6: a mesma transferência repetida dentro deste tempo é a mesma (clique duplo, reenvio com a rede lenta) */
+export const JANELA_TRANSFERENCIA_REPETIDA_MS = 60_000;
+
 export async function transferirConversa(a: {
   empresaId: string; usuarioId: string; role?: string | null; dono: string; de: LadoTransferencia; para: LadoTransferencia; motivo?: string | null;
 }): Promise<Resultado<{ aviso: AvisoTransferencia }>> {
@@ -154,11 +157,20 @@ export async function transferirConversa(a: {
   }
   const motivo = (a.motivo ?? "").replace(/\s+/g, " ").trim().slice(0, MOTIVO_MAX) || null;
   const por = await prisma.usuario.findFirst({ where: { id: a.usuarioId, empresaId: a.empresaId }, select: { nome: true } });
-  const t = await prisma.conversaTransferencia.create({ data: {
-    empresaId: a.empresaId, conversaUsuarioId: a.dono, deCanal: a.de.setorId ? "SETOR" : "PRINCIPAL", deSetorId: a.de.setorId ?? null,
-    paraCanal: a.para.setorId ? "SETOR" : "PRINCIPAL", paraSetorId: a.para.setorId ?? null, porUsuarioId: a.usuarioId, porNome: por?.nome ?? "Escritório", motivo,
-  } });
-  return { ok: true, status: 201, dados: { aviso: {
+  const lados = { deCanal: a.de.setorId ? "SETOR" : "PRINCIPAL", deSetorId: a.de.setorId ?? null, paraCanal: a.para.setorId ? "SETOR" : "PRINCIPAL", paraSetorId: a.para.setorId ?? null };
+  // Decisão D6 (varredura do chat): idempotente — o clique duplo (ou o reenvio com a rede lenta) grava UMA transferência.
+  // A mesma transferência (mesmos lados, mesma pessoa) nos últimos segundos devolve a que já existe. A trava por
+  // conversa (o padrão da numeração) faz dois pedidos ao mesmo tempo esperarem um pelo outro.
+  const { t, nova } = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`transferencia:${a.empresaId}:${a.dono}`}))`;
+    const igual = await tx.conversaTransferencia.findFirst({
+      where: { empresaId: a.empresaId, conversaUsuarioId: a.dono, ...lados, porUsuarioId: a.usuarioId, criadoEm: { gte: new Date(Date.now() - JANELA_TRANSFERENCIA_REPETIDA_MS) } },
+      orderBy: { criadoEm: "desc" },
+    });
+    if (igual) return { t: igual, nova: false };
+    return { t: await tx.conversaTransferencia.create({ data: { empresaId: a.empresaId, conversaUsuarioId: a.dono, ...lados, porUsuarioId: a.usuarioId, porNome: por?.nome ?? "Escritório", motivo } }), nova: true };
+  });
+  return { ok: true, status: nova ? 201 : 200, dados: { aviso: {
     id: t.id, criadoEm: t.criadoEm.toISOString(), de: nomeDoLado(t.deSetorId, setores, "Escritório"), para: nomeDoLado(t.paraSetorId, setores, "Escritório"),
     por: t.porNome, motivo: t.motivo, destino: t.paraSetorId ? `setor:${t.paraSetorId}` : "principal",
   } } };

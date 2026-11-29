@@ -20,6 +20,7 @@ import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { ondeMeuDia } from "@/lib/tecnico/dia";
 import { setorDe, visivelNaOs, type AvisoTransferencia } from "@/lib/chat/canais";
 import { avisosDaConversa, lerConversaSetor, naoLidasCanal, setorDaEmpresa, setoresQueAtende } from "@/lib/chat/setores-servidor";
+import { setoresQueAtendeDeFato } from "@/lib/chat/setores-dados";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
@@ -247,9 +248,12 @@ export async function pessoasNaoLidas(u: QuemEscritorio): Promise<number> {
   return principal + [...(await naoLidasNosSetores(u)).values()].reduce((a, b) => a + b, 0);
 }
 
-/** Por setor que esta pessoa atende: quantas conversas de técnicos têm mensagem por ler (o selo de cada setor) */
+/**
+ * Por setor que esta pessoa atende: quantas conversas de técnicos têm mensagem por ler (o selo de cada setor e o ícone do
+ * topo). D5: só os setores que ela atende de fato — o admin vê os outros, mas eles não entram na conta.
+ */
 export async function naoLidasNosSetores(u: QuemEscritorio): Promise<Map<string, number>> {
-  const setores = await setoresQueAtende(u);
+  const setores = await setoresQueAtendeDeFato(u);
   if (!setores.length) return new Map();
   const pessoas = await pessoasDaEmpresa(u.empresaId);
   const m = await naoLidasCanal(u.empresaId, u.id, "SETOR", pessoas.flatMap((p) => setores.map((setorId) => ({ dono: p.usuarioId, setorId }))), "dono");

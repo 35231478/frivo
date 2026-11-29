@@ -5,8 +5,8 @@
  * Perfis (decisão de produto, leva "Pronto pra janeiro 2"): a partir dos presets do código
  * (lib/permissoes.ts › PRESETS), SEM mudar os presets:
  *  - Administrador = preset ADMINISTRADOR;
- *  - Gestor        = preset SUPERVISOR, só com outro nome;
- *  - Financeiro    = preset FINANCEIRO;
+ *  - Gestor        = preset SUPERVISOR, só com outro nome (D4, varredura do chat: mais Conversas);
+ *  - Financeiro    = preset FINANCEIRO (D4: mais Conversas);
  *  - Técnico       = preset TECNICO (o "Acesso ao app" do colaborador procura o perfil deste tipo);
  *  - Vendas        = perfil PERSONALIZADO com o preset abaixo (o enum não tem "Vendas" e não precisa).
  * O Auxiliar deixou de nascer com a empresa (continua existindo como tipo e preset).
@@ -42,11 +42,22 @@ export interface PerfilPadrao {
 
 const copia = (p: Permissoes): Permissoes => JSON.parse(JSON.stringify(p));
 
+/**
+ * Decisão D4 (varredura do chat): o Gestor e o Financeiro das empresas NOVAS nascem com Conversas (Visualizar e
+ * Enviar) — o atendimento do escritório e dos setores. Só no modelo de criação: os presets do código e os perfis das
+ * empresas que já existem não mudam.
+ */
+const comConversas = (p: Permissoes): Permissoes => {
+  const c = copia(p);
+  c.conversas = { ...c.conversas, visualizar: true, enviar: true };
+  return c;
+};
+
 export function perfisPadrao(): PerfilPadrao[] {
   return [
     { nome: "Administrador", tipo: "ADMINISTRADOR", descricao: "Acesso total ao sistema", cor: CORES_PERFIL.ADMINISTRADOR, permissoes: copia(PRESETS.ADMINISTRADOR) },
-    { nome: "Gestor", tipo: "SUPERVISOR", descricao: "OS, clientes, equipes, estoque e relatórios", cor: CORES_PERFIL.SUPERVISOR, permissoes: copia(PRESETS.SUPERVISOR) },
-    { nome: "Financeiro", tipo: "FINANCEIRO", descricao: "Financeiro, contratos, orçamentos e clientes", cor: CORES_PERFIL.FINANCEIRO, permissoes: copia(PRESETS.FINANCEIRO) },
+    { nome: "Gestor", tipo: "SUPERVISOR", descricao: "OS, clientes, equipes, estoque e relatórios", cor: CORES_PERFIL.SUPERVISOR, permissoes: comConversas(PRESETS.SUPERVISOR) },
+    { nome: "Financeiro", tipo: "FINANCEIRO", descricao: "Financeiro, contratos, orçamentos e clientes", cor: CORES_PERFIL.FINANCEIRO, permissoes: comConversas(PRESETS.FINANCEIRO) },
     { nome: "Técnico", tipo: "TECNICO", descricao: "OS, equipamentos, calendário e veículos (app do técnico)", cor: CORES_PERFIL.TECNICO, permissoes: copia(PRESETS.TECNICO) },
     { nome: "Vendas", tipo: "PERSONALIZADO", descricao: "Clientes, orçamentos e leads (sem aprovar e sem ver custo)", cor: CORES_PERFIL.PERSONALIZADO, permissoes: copia(PRESET_VENDAS) },
   ];

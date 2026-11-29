@@ -140,6 +140,38 @@ Gravidade: **Alta** é vazamento de privacidade, perda de mensagem ou serviço t
 | **D7** | **Enter no computador com tela de toque:** envia ou quebra linha? | Enviar quando houver teclado físico; quebrar linha só no celular. |
 | **D8** | **O "voltar" do aparelho, dentro de uma conversa, vai para a lista ou para a conversa anterior?** | Para a lista, como nos aplicativos de mensagem. |
 
+### O que o Zé decidiu e o que foi feito (PR das decisões)
+
+| # | Decisão | O que mudou |
+|---|---|---|
+| **D1** | Sim, nos dois casos. | **Escritório:** o push do chat vai só para quem vê a mensagem na tela.<br>• Com OS: OS › Visualizar e o "Ver só os próprios".<br>• Sem OS: Conversas.<br>• Setor: quem atende, com Conversas. Não precisa de OS › Visualizar.<br>• A transferência avisa quem atende o destino e tem Conversas.<br>• Quem está no modo técnico nunca recebe o aviso do escritório.<br>**Destino do toque:** sem Conversas, a mensagem do técnico com OS abre a conversa da OS, que é a que essa pessoa abre.<br>**Preferências:** em Perfil › Notificações, quem só tem Conversas passa a ver "Mensagem nova no chat". |
+| **D2** | Manter os dois como estão. | Nada. |
+| **D3** | Escrever numa OS agendada **não** inicia a atividade. | **Não iniciam a atividade:** a mensagem do chat e o equipamento da foto do chat, além do "A caminho"/"Cheguei", como antes. A regra fica num lugar só (`NAO_INICIAM`).<br>**Iniciam, como sempre:** o checklist, as fotos e o resto do serviço. |
+| **D4** | Aprovada depois. Os perfis Gestor e Financeiro das empresas NOVAS nascem com Conversas (Visualizar e Enviar). | **Empresas novas:** o modelo de criação (`lib/empresa/padroes.ts`) dá Conversas ao Gestor e ao Financeiro.<br>**Fica igual:**<br>• os presets do código;<br>• os perfis das empresas que já existem (nenhum UPDATE e nenhum SQL);<br>• "Completar padrões" numa empresa antiga cria só o perfil que falta e não mexe no Gestor e no Financeiro que ela já tem. |
+| **D5** | Contar conversas, com um critério só. No admin, só os setores que ele atende. | **Barra do Chat no app:** conta conversas por ler. Antes somava mensagens.<br>**Selo de cada conversa:** continua com o número de mensagens.<br>**Admin:** vê todos os setores, mas o selo de setor e o ícone do topo contam só os setores em que ele está na lista de atendentes. |
+| **D6** | Sim, transferência idempotente. | **Repetida em até 60 segundos** (mesma origem, mesmo destino, mesma pessoa): devolve a transferência que já existe (200), sem gravar outra e sem outro push. Uma trava por conversa faz dois pedidos simultâneos esperarem um pelo outro.<br>**Depois de 60 segundos:** é outra transferência. |
+| **D7** | Enter envia com teclado físico; Shift+Enter quebra a linha. | **Teclado físico** é o ponteiro fino (mouse ou trackpad): computador, inclusive com tela de toque. Lá, Enter envia e Shift+Enter quebra a linha.<br>**Sem teclado físico** (celular, tablet sem teclado): Enter quebra a linha e o botão envia.<br>**Composição de acentos (IME):** o Enter não envia no meio dela. |
+| **D8** | O voltar dentro da conversa vai para a lista. | **Aberta pela lista:** como antes.<br>**Aberta pelo push ou por um link:** a lista entra no histórico atrás da conversa quando a pessoa tem lista.<br>**"Abrir" do aviso de transferência:** a conversa de destino toma o lugar da atual.<br>**Resultado:** o voltar do celular, dentro de uma conversa, sempre leva à lista. Não leva a outra conversa nem para fora do Chat. |
+
+**Testes das decisões:**
+- `chat-decisoes-pg.test.ts` (PostgreSQL real): D1, D5 e D6.
+- `chat-decisoes.test.ts` (regras puras): D1, D3 e D7.
+- D4:
+  - `pronto-janeiro-2.test.ts` (regra pura) e `pronto-janeiro-2-pg.test.ts` (empresa nova criada pela rota) conferem que o Gestor e o Financeiro nascem com Conversas;
+  - `pronto-janeiro-2-pg.test.ts` também confere que a empresa antiga não muda.
+- Testes de tela:
+  - `chat-1-app-ui`: D3;
+  - `chat-1-ui`: D7, notebook com tela de toque e celular;
+  - `chat-2a-app-ui`: D8.
+
+**Mutação:** 26 mutantes, 26 mortos (24 de D1, D3 e D5 a D8; 2 de D4).
+- Um sobreviveu na primeira rodada: a regra "modo técnico não recebe o aviso do escritório".
+- Ganhou um caso: um técnico com perfil de atendimento, posto como quem atende o setor.
+
+**Testes de antes:**
+- Os de push (`chat-1-pg`, `chat-2b-pg`, `push-pg`, `hotfix-chat-2-pg`, `hotfix-push-e2e-pg`) passaram a criar a mensagem de verdade e a dar perfil às pessoas do escritório.
+- O push agora confere o que cada pessoa vê, e um usuário sem perfil não vê nada.
+
 ## Testes desta leva
 
 **Testes novos:**

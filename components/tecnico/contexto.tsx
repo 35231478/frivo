@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
+import { iniciaAtividade } from "@/lib/tecnico/offline/trava";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
@@ -229,9 +230,9 @@ export function useAtividade(atividadeId: string) {
   /** Grava (na fila do aparelho). A 1ª gravação numa atividade agendada também a marca como iniciada. */
   const registrar = useCallback(async (ops: NovaOperacao[]) => {
     if (!motor) return;
-    // "A caminho" / "Cheguei" não começam o atendimento: só as gravações da execução marcam o início
+    // "A caminho" / "Cheguei" e o chat não começam o atendimento: só as gravações da execução marcam o início (D3)
     const iniciar = tela?.atividade.status === "AGENDADA" && !fila.some((o) => o.tipo === "iniciar") && !ops.some((o) => o.tipo === "iniciar")
-      && ops.some((o) => o.tipo !== "avisoCliente") && !iniciou.current;
+      && iniciaAtividade(ops) && !iniciou.current;
     // Duas gravações seguidas, antes de a tela redesenhar, não marcam o início duas vezes
     if (iniciar) iniciou.current = true;
     const todas: NovaOperacao[] = iniciar ? [{ tipo: "iniciar", atividadeId }, ...ops] : ops;
