@@ -7045,6 +7045,12 @@ model Projeto {
   /// SEPARADO: a parte de materiais e equipamentos — "PERCENTUAL" (do valor) | "VALOR" (do valor fechado da obra)
   divisaoTipo        String?   @map("divisao_tipo")
   divisaoMateriais   Decimal?  @map("divisao_materiais") @db.Decimal(14, 2)
+  /// O-4 (PR B): as medições da obra — periodicidade ("MENSAL" | "QUINZENAL" | "ETAPA"; vazio = mensal), dias para o
+  /// vencimento depois da aprovação, retenção contratual em % (vazio = desligada) e se a aprovação pelo link pede assinatura
+  medicaoPeriodicidade  String?  @map("medicao_periodicidade")
+  medicaoDiasVencimento Int?     @map("medicao_dias_vencimento")
+  retencaoPercentual    Decimal? @map("retencao_percentual") @db.Decimal(5, 2)
+  medicaoAssinatura     Boolean  @default(false) @map("medicao_assinatura")
   /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
   situacao           String    @default("EM_ORCAMENTO")
   /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
@@ -7080,6 +7086,8 @@ model Projeto {
   /// O-4: o plano de recebimento (entrada, parcelas, entrega) e as contas a receber da obra
   parcelas      ProjetoParcela[]
   contasReceber ContaReceber[]
+  /// O-4 (PR B): as medições da obra
+  medicoes      ProjetoMedicao[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7128,6 +7136,8 @@ model ProjetoEtapa {
   ordens  ProjetoOs[]
   /// O-2: os itens da planilha do contrato ligados a esta etapa
   itens   ProjetoItem[]
+  /// O-4 (PR B): as linhas de medição desta etapa (obra medida por etapa)
+  medicaoItens ProjetoMedicaoItem[]
 
   @@index([projetoId, ordem])
   @@index([tecnicoId])
@@ -7163,6 +7173,8 @@ model ProjetoDocumento {
   atualizadoEm     DateTime @updatedAt @map("atualizado_em")
 
   projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  /// O-4 (PR B): as medições aprovadas com este documento do cliente
+  medicoesAprovadas ProjetoMedicao[]
 
   @@index([projetoId, ativo])
   @@index([empresaId])
@@ -7326,6 +7338,8 @@ model ProjetoItem {
   etapa    ProjetoEtapa?   @relation(fields: [etapaId], references: [id], onDelete: SetNull)
   produto  Produto?        @relation("ProjetoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
   cargo    Cargo?          @relation("ProjetoItemCargo", fields: [cargoId], references: [id], onDelete: SetNull)
+  /// O-4 (PR B): as linhas de medição deste item
+  medicoes ProjetoMedicaoItem[]
 
   @@index([projetoId, planilha])
   @@index([capituloId, ordem])
@@ -7355,6 +7369,99 @@ model ProjetoParcela {
   @@index([projetoId, ordem])
   @@index([empresaId])
   @@map("projeto_parcelas")
+}
+
+/// O-4 (PR B): a medição da obra (o boletim). As contas a receber dela são as do sistema (PR C); a medição de
+/// Serviços (`Medicao`) não muda.
+model ProjetoMedicao {
+  id                   String    @id @default(cuid())
+  empresaId            String    @map("empresa_id")
+  projetoId            String    @map("projeto_id")
+  /// 1, 2, 3… por obra
+  numero               Int
+  periodoInicio        DateTime  @map("periodo_inicio") @db.Date
+  periodoFim           DateTime  @map("periodo_fim") @db.Date
+  /// "RASCUNHO" | "ENVIADA" | "APROVADA" | "FATURADA" | "RECEBIDA" | "CANCELADA"
+  situacao             String    @default("RASCUNHO")
+  /// "PLANILHA" (itens da planilha do contrato) | "ETAPAS" (o valor de cada etapa)
+  base                 String
+  valorBruto           Decimal   @default(0) @map("valor_bruto") @db.Decimal(14, 2)
+  descontoEntrada      Decimal   @default(0) @map("desconto_entrada") @db.Decimal(14, 2)
+  retencaoPercentual   Decimal?  @map("retencao_percentual") @db.Decimal(5, 2)
+  retencaoValor        Decimal   @default(0) @map("retencao_valor") @db.Decimal(14, 2)
+  valorLiquido         Decimal   @default(0) @map("valor_liquido") @db.Decimal(14, 2)
+  observacao           String?   @db.Text
+  tokenPublico         String    @unique @map("token_publico")
+  enviadaEm            DateTime? @map("enviada_em")
+  aprovadaEm           DateTime? @map("aprovada_em")
+  /// "LINK" (o cliente, pelo link) | "ESCRITORIO" (com o documento do cliente)
+  aprovacaoOrigem      String?   @map("aprovacao_origem")
+  aprovadoPorNome      String?   @map("aprovado_por_nome")
+  aprovadoPorDocumento String?   @map("aprovado_por_documento")
+  assinaturaUrl        String?   @map("assinatura_url") @db.Text
+  aprovacaoDocumentoId String?   @map("aprovacao_documento_id")
+  recusadaEm           DateTime? @map("recusada_em")
+  recusaMotivo         String?   @map("recusa_motivo") @db.Text
+  canceladaEm          DateTime? @map("cancelada_em")
+  cancelamentoMotivo   String?   @map("cancelamento_motivo") @db.Text
+  criadoPorId          String?   @map("criado_por_id")
+  criadoEm             DateTime  @default(now()) @map("criado_em")
+  atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
+
+  projeto            Projeto                @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  aprovacaoDocumento ProjetoDocumento?      @relation(fields: [aprovacaoDocumentoId], references: [id], onDelete: SetNull)
+  itens              ProjetoMedicaoItem[]
+  eventos            ProjetoMedicaoEvento[]
+
+  @@unique([projetoId, numero])
+  @@index([empresaId, situacao])
+  @@index([aprovacaoDocumentoId])
+  @@map("projeto_medicoes")
+}
+
+/// O-4 (PR B): a linha da medição — a fotografia do item da planilha do contrato (ou da etapa) e a quantidade do período
+model ProjetoMedicaoItem {
+  id                   String  @id @default(cuid())
+  empresaId            String  @map("empresa_id")
+  medicaoId            String  @map("medicao_id")
+  ordem                Int
+  itemId               String? @map("item_id")
+  etapaId              String? @map("etapa_id")
+  capitulo             String?
+  codigo               String?
+  descricao            String
+  unidade              String?
+  quantidadeContratada Decimal @map("quantidade_contratada") @db.Decimal(14, 4)
+  valorUnitario        Decimal @map("valor_unitario") @db.Decimal(14, 4)
+  quantidadeAnterior   Decimal @default(0) @map("quantidade_anterior") @db.Decimal(14, 4)
+  quantidadePeriodo    Decimal @default(0) @map("quantidade_periodo") @db.Decimal(14, 4)
+  valorPeriodo         Decimal @default(0) @map("valor_periodo") @db.Decimal(14, 2)
+
+  medicao ProjetoMedicao @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+  item    ProjetoItem?   @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  etapa   ProjetoEtapa?  @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+
+  @@index([medicaoId, ordem])
+  @@index([itemId])
+  @@index([etapaId])
+  @@map("projeto_medicao_itens")
+}
+
+/// O-4 (PR B): a trilha da medição (criou, alterou, enviou, aprovou, recusou, cancelou…)
+model ProjetoMedicaoEvento {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  medicaoId   String   @map("medicao_id")
+  usuarioId   String?  @map("usuario_id")
+  usuarioNome String   @map("usuario_nome")
+  acao        String
+  detalhes    String?  @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  medicao ProjetoMedicao @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+
+  @@index([medicaoId, criadoEm])
+  @@map("projeto_medicao_eventos")
 }
 
 /// O-2 (PR B): os MODELOS DE COMPOSIÇÃO da empresa (ex.: "Ponto de split 12.000"): itens de custo por 1 unidade do
