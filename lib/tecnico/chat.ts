@@ -16,7 +16,7 @@ import { acharCitada } from "@/lib/chat/regras";
 import type { EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
-import { membroDaChave, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
+import { membroDaChave, setorDaChave, type AvisoTransferencia, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 
 /** GET /api/tecnico/conversas */
 export interface RespostaConversa {
@@ -29,6 +29,9 @@ export interface RespostaConversa {
   equipamentosDasOs?: EquipamentosDasOsTela;
   /** CHAT-2: a lista curta das conversas dele (com as não lidas) */
   conversas?: ConversaDoApp[];
+  /** CHAT-2 (PR B): os avisos de transferência desta conversa e o setor inativo (só leitura) */
+  avisos?: AvisoTransferencia[];
+  somenteLeitura?: boolean;
 }
 export type EquipamentosDasOsTela = Record<string, { equipamentos: EquipamentoFotoTela[]; emAndamento: string | null }>;
 /** A OS como a etiqueta mostra */
@@ -72,17 +75,21 @@ export function listaValida(x: unknown): x is { conversas: ConversaDoApp[] } {
  */
 export function filaDaConversa(fila: OperacaoFila[], chave: ChaveConversa): OperacaoFila[] {
   const membro = membroDaChave(chave);
+  const setor = setorDaChave(chave);
   return fila.filter((o) => {
     if (o.tipo !== "comentario") return true;
     const d = o.dados;
-    if (chave === "principal") return d.canal !== "ENCARREGADO";
+    if (chave === "principal") return !d.canal;
+    if (setor) return d.canal === "SETOR" && d.setorId === setor;
     return d.canal === "ENCARREGADO" && (d.paraUsuarioId ?? null) === membro;
   });
 }
 
 /** O que a mensagem leva a mais para a conversa certa (a principal: nada — exatamente como sempre) */
-export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO"; paraUsuarioId?: string } {
+export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO" | "SETOR"; paraUsuarioId?: string; setorId?: string } {
   if (chave === "principal") return {};
+  const setor = setorDaChave(chave);
+  if (setor) return { canal: "SETOR", setorId: setor };
   const membro = membroDaChave(chave);
   return { canal: "ENCARREGADO", ...(membro && { paraUsuarioId: membro }) };
 }

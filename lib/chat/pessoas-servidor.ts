@@ -18,7 +18,9 @@ import { pode } from "@/lib/permissoes";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { ondeMeuDia } from "@/lib/tecnico/dia";
-import { visivelNaOs } from "@/lib/chat/canais";
+import { setorDe, visivelNaOs, type AvisoTransferencia } from "@/lib/chat/canais";
+import { avisosDaConversa, lerConversaSetor, naoLidasCanal, setorDaEmpresa, setoresQueAtende } from "@/lib/chat/setores-servidor";
+import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
 import { marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
@@ -145,10 +147,13 @@ async function lerConversa(empresaId: string, quemLe: string, conversaUsuarioId:
  * hora e as não lidas (o que o técnico mandou depois da última leitura de quem vê). Não lidas primeiro; depois a mais
  * recente. Busca por nome, nº de OS e cliente (das mensagens da conversa).
  */
-export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: string | null; semEstados?: boolean } = {}, agora: Date = new Date()): Promise<PessoaResumo[]> {
+export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: string | null; semEstados?: boolean; setorId?: string | null } = {}, agora: Date = new Date()): Promise<PessoaResumo[]> {
   const pessoas = await pessoasDaEmpresa(u.empresaId);
   if (!pessoas.length) return [];
   const visivel = visivelAoEscritorio(u);
+  // CHAT-2 (PR B): a lista de um setor (quem atende): a conversa de cada técnico NAQUELE setor, as não lidas juntas
+  const setorId = op.setorId ?? null;
+  const naoSetor = setorId ? await naoLidasCanal(u.empresaId, u.id, "SETOR", pessoas.map((p) => ({ dono: p.usuarioId, setorId })), "dono") : null;
   const leituras = new Map((await prisma.conversaLeitura.findMany({ where: { usuarioId: u.id, conversaUsuarioId: { in: pessoas.map((p) => p.usuarioId) } }, select: { conversaUsuarioId: true, lidoEm: true } }))
     .map((l) => [l.conversaUsuarioId, l.lidoEm]));
   const q = (op.busca ?? "").trim();
@@ -156,7 +161,7 @@ export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: strin
   // CHAT-1.2: a situação e a presença de todos (uma consulta); a contagem do topo não precisa
   const estados = new Map(op.semEstados ? [] : (await estadosDosTecnicos(u, pessoas, agora)).map((e) => [e.usuarioId, e]));
   const lista = await Promise.all(pessoas.map(async (p): Promise<PessoaResumo | null> => {
-    const onde: Prisma.OsComentarioWhereInput = { AND: [{ empresaId: u.empresaId }, ondeConversaDoTecnico(p.usuarioId, p.tecnicoId), visivel] };
+    const onde: Prisma.OsComentarioWhereInput = { AND: [{ empresaId: u.empresaId }, setorId ? setorDe([setorId], [p.usuarioId]) : ondeConversaDoTecnico(p.usuarioId, p.tecnicoId), visivel] };
     if (q && !p.nome.toLowerCase().includes(q.toLowerCase())) {
       const achou = await prisma.osComentario.findFirst({
         where: { AND: [onde, { ordemServico: { OR: [{ numero: contem }, { cliente: { nome: contem } }, { cliente: { nomeFantasia: contem } }] } }] }, select: { id: true },
@@ -166,7 +171,7 @@ export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: strin
     const lido = leituras.get(p.usuarioId);
     const [ultima, naoLidas] = await Promise.all([
       prisma.osComentario.findFirst({ where: onde, orderBy: { criadoEm: "desc" }, select: { texto: true, autorNome: true, usuarioId: true, criadoEm: true, origem: true, lidaEm: true, foto: { select: { id: true } }, ordemServico: { select: { numero: true } } } }),
-      prisma.osComentario.count({ where: { AND: [onde, { usuarioId: p.usuarioId }, ...(lido ? [{ criadoEm: { gt: lido } }] : [])] } }),
+      naoSetor ? Promise.resolve(naoSetor.get(`${p.usuarioId}|${setorId}`) ?? 0) : prisma.osComentario.count({ where: { AND: [onde, { usuarioId: p.usuarioId }, ...(lido ? [{ criadoEm: { gt: lido } }] : [])] } }),
     ]);
     return {
       usuarioId: p.usuarioId, tecnicoId: p.tecnicoId, nome: p.nome, avatar: p.avatar, naoLidas, estado: estados.get(p.usuarioId) ?? null,
@@ -180,24 +185,36 @@ export async function pessoasDoEscritorio(u: QuemEscritorio, op: { busca?: strin
 }
 
 /** A conversa do escritório com um técnico: as mensagens (que esta pessoa pode ver), as OS dele no dia e a OS padrão. */
-export async function conversaComPessoa(u: QuemEscritorio, usuarioIdTecnico: string, agora: Date = new Date(), op: { ate?: string | null } = {}):
-  Promise<{ pessoa: { usuarioId: string; nome: string; avatar: string | null; estado: EstadoTecnico | null }; mensagens: ComentarioTela[]; osDoDia: OsDoDia[]; osPadrao: string | null; equipamentosDasOs: EquipamentosDasOs } | null> {
+export async function conversaComPessoa(u: QuemEscritorio, usuarioIdTecnico: string, agora: Date = new Date(), op: { ate?: string | null; setorId?: string | null } = {}):
+  Promise<{
+    pessoa: { usuarioId: string; nome: string; avatar: string | null; estado: EstadoTecnico | null }; mensagens: ComentarioTela[]; osDoDia: OsDoDia[]; osPadrao: string | null; equipamentosDasOs: EquipamentosDasOs;
+    avisos: AvisoTransferencia[]; somenteLeitura: boolean; setor: { id: string; nome: string; ativo: boolean } | null;
+  } | null> {
   const p = (await pessoasDaEmpresa(u.empresaId)).find((x) => x.usuarioId === usuarioIdTecnico);
   if (!p) return null;
-  const onde = citavelNaConversa(u, p);
-  await lerConversa(u.empresaId, u.id, p.usuarioId, onde, agora);
-  const [mensagens, osDoDia, [estado]] = await Promise.all([
+  // CHAT-2 (PR B): a conversa do técnico com um setor (quem atende; a rota confere) ou a principal
+  const setor = op.setorId ? await setorDaEmpresa(u.empresaId, op.setorId) : null;
+  if (op.setorId && !setor) return null;
+  const onde = setor ? { AND: [setorDe([setor.id], [p.usuarioId]), visivelAoEscritorio(u)] } : citavelNaConversa(u, p);
+  if (setor) await lerConversaSetor(u.empresaId, u.id, p.usuarioId, setor.id, agora);
+  else await lerConversa(u.empresaId, u.id, p.usuarioId, onde, agora);
+  const [mensagens, osDoDia, [estado], avisos] = await Promise.all([
     // A miniatura como endereço com cache longo: o escritório não guarda a conversa offline (o app guarda: embutida)
     mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u), miniatura: "endereco" }),
     osDoDiaDoTecnico(u.empresaId, p.tecnicoId, agora),
     estadosDosTecnicos(u, [p], agora),
+    identidadeDaConversa(u.empresaId).then((i) => avisosDaConversa(u.empresaId, p.usuarioId, setor?.id ?? null, i.nome, true)),
   ]);
   // O seletor mostra só as OS que esta pessoa do escritório pode ver ("Ver só os próprios")
   const veOs = pode(u.permissoes ?? null, "ordens", "visualizar", u.role ?? undefined);
   const visiveis = veOs && osDoDia.length ? new Set((await prisma.ordemServico.findMany({ where: { id: { in: osDoDia.map((o) => o.osId) }, empresaId: u.empresaId, ...filtroOrdens(u) }, select: { id: true } })).map((o) => o.id)) : new Set<string>();
   const doDia = osDoDia.filter((o) => visiveis.has(o.osId)).map(({ atividadeId: _a, ...o }) => o);
   const equipamentos = await equipamentosDasOsDaConversa(u.empresaId, [...mensagens.map((m) => m.os?.id), ...doDia.map((o) => o.osId)]);
-  return { pessoa: { usuarioId: p.usuarioId, nome: p.nome, avatar: p.avatar, estado: estado ?? null }, mensagens, osDoDia: doDia, osPadrao: osPadraoDaMensagem({ osDoDia: doDia, mensagens, agora }), equipamentosDasOs: equipamentos };
+  return {
+    pessoa: { usuarioId: p.usuarioId, nome: p.nome, avatar: p.avatar, estado: estado ?? null }, mensagens, osDoDia: doDia, osPadrao: osPadraoDaMensagem({ osDoDia: doDia, mensagens, agora }),
+    // A foto de setor nunca se vincula a equipamento (como a do encarregado)
+    equipamentosDasOs: setor ? {} : equipamentos, avisos, somenteLeitura: !!setor && !setor.ativo, setor: setor ? { id: setor.id, nome: setor.nome, ativo: setor.ativo } : null,
+  };
 }
 
 /** O tempo real relê a situação e a presença no máximo a cada este intervalo, por pessoa do escritório */
@@ -219,9 +236,24 @@ export async function estadosDoEscritorio(u: QuemEscritorio, agora: Date = new D
   return estados;
 }
 
-/** Quantas pessoas têm mensagem por ler para quem vê (o ícone do topo, na visão por pessoa). */
+/**
+ * Quantas conversas têm mensagem por ler para quem vê (o ícone do topo): a principal de cada pessoa e, CHAT-2 (PR B),
+ * a de cada pessoa em cada setor que ela atende.
+ */
 export async function pessoasNaoLidas(u: QuemEscritorio): Promise<number> {
-  return (await pessoasDoEscritorio(u, { semEstados: true })).filter((p) => p.naoLidas > 0).length;
+  const principal = (await pessoasDoEscritorio(u, { semEstados: true })).filter((p) => p.naoLidas > 0).length;
+  return principal + [...(await naoLidasNosSetores(u)).values()].reduce((a, b) => a + b, 0);
+}
+
+/** Por setor que esta pessoa atende: quantas conversas de técnicos têm mensagem por ler (o selo de cada setor) */
+export async function naoLidasNosSetores(u: QuemEscritorio): Promise<Map<string, number>> {
+  const setores = await setoresQueAtende(u);
+  if (!setores.length) return new Map();
+  const pessoas = await pessoasDaEmpresa(u.empresaId);
+  const m = await naoLidasCanal(u.empresaId, u.id, "SETOR", pessoas.flatMap((p) => setores.map((setorId) => ({ dono: p.usuarioId, setorId }))), "dono");
+  const porSetor = new Map(setores.map((s) => [s, 0]));
+  for (const [k, n] of m) if (n > 0) { const s = k.split("|")[1]; porSetor.set(s, (porSetor.get(s) ?? 0) + 1); }
+  return porSetor;
 }
 
 // ── Técnico (a conversa "Escritório") ───────────────────────────────────────────────────────
@@ -270,7 +302,7 @@ export async function naoLidasDoTecnico(empresaId: string, usuarioId: string, te
 
 /** O escritório vê esta mensagem? (sem OS: precisa de "Conversas"; com OS: permissão e escopo de OS) */
 export async function escritorioVeMensagem(u: QuemEscritorio, comentarioId: string): Promise<boolean> {
-  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), visivelNaOs(u, [])] }, select: { ordemServicoId: true } });
+  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), visivelNaOs(u, [], { atende: await setoresQueAtende(u) })] }, select: { ordemServicoId: true } });
   if (!m) return false;
   return m.ordemServicoId ? true : podeConversas(u, "visualizar");
 }

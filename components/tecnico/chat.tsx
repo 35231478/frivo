@@ -20,7 +20,7 @@ import { comentarioSchema, type ComentarioTela } from "@/lib/tecnico/comentarios
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
-import { membroDaChave, NOME_ENCARREGADO, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
+import { membroDaChave, MSG_SETOR_INATIVO, NOME_ENCARREGADO, setorDaChave, textoDoAviso, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 import {
   aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
   filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
@@ -115,6 +115,8 @@ export function VistaChat({ c }: { c?: ChaveConversa }) {
 /** O avatar de uma conversa da lista: a imagem da empresa (a principal), a coroa do líder ou a foto / iniciais do membro */
 function AvatarDaConversa({ c, className }: { c: Pick<ConversaDoApp, "chave" | "nome" | "imagem">; className?: string }) {
   if (c.chave === "principal") return <AvatarConversa url={c.imagem} className={className} />;
+  // CHAT-2 (PR B): o setor com a imagem dele (guardada à parte no aparelho); sem imagem, o ícone
+  if (setorDaChave(c.chave)) return <AvatarConversa url={c.imagem} className={className} chave={`conversa-imagem:${c.chave}`} />;
   const base = cn("shrink-0 w-10 h-10 rounded-full overflow-hidden bg-primary-50 text-primary-700 inline-flex items-center justify-center", className);
   if (c.chave === "encarregado") return <span className={base} aria-hidden data-avatar-conversa="encarregado"><Crown className="w-5 h-5" /></span>;
   return (
@@ -133,7 +135,7 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
     <div className="space-y-3" data-vista="chat" data-chat-lista>
       <h1 className="text-lg font-bold text-ink inline-flex items-center gap-1.5">
         Conversas
-        <Dica rotulo="Conversas" texto="A conversa com o escritório e a conversa com o encarregado (o líder da equipe). Na do encarregado, só o técnico, o líder e o administrador leem. O líder vê aqui também a conversa de cada pessoa da equipe." />
+        <Dica rotulo="Conversas" texto="A conversa com o escritório, com cada setor (Financeiro, RH…) e com o encarregado (o líder da equipe). Num setor, só quem atende o setor e o administrador leem; na do encarregado, só o líder e o administrador. O líder vê aqui também a conversa de cada pessoa da equipe." />
       </h1>
       <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden">
         {conversas.map((c) => (
@@ -158,6 +160,7 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
 /** O "porquê" de cada conversa (o ⓘ do título) */
 function DicaDaConversa({ chave, rotulo }: { chave: ChaveConversa; rotulo: string }) {
   if (chave === "principal") return <Dica rotulo={rotulo} texto="Conversa com o escritório: qualquer pessoa do escritório com acesso lê e responde, e o balão mostra quem respondeu. Cada mensagem leva a OS escolhida acima do campo de texto (ou Sem OS). A conversa é interna: o cliente não vê. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
+  if (setorDaChave(chave)) return <Dica rotulo={rotulo} texto="Conversa com um setor: só quem atende o setor e o administrador leem; o resto do escritório e o líder da equipe não. Cada mensagem pode levar uma OS. Setor inativo: a conversa fica só para leitura. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
   if (chave === "encarregado") return <Dica rotulo={rotulo} texto="Conversa com o encarregado (o líder da equipe): só o técnico, o líder e o administrador leem; o escritório não. Se o líder mudar, o novo passa a ler a conversa toda. Cada mensagem pode levar uma OS. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
   return <Dica rotulo={rotulo} texto="Conversa desta pessoa da equipe com o encarregado: só ela, os líderes dela e o administrador leem. O balão mostra quem escreveu. Sem sinal, a mensagem fica no aparelho e sobe sozinha quando o sinal voltar." />;
 }
@@ -350,9 +353,19 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
   // CHAT-1.3: o nome e a imagem da conversa — os da conversa baixada (ou guardada); antes dela, os da página do app
   const principal = chave === "principal";
   const membro = membroDaChave(chave);
+  const setor = setorDaChave(chave);
   // CHAT-2: a do encarregado: o nome vem da conversa baixada; antes dela, da lista guardada (o membro) ou "Meu encarregado"
-  const conversa = dados?.conversa ?? (principal ? usuario.conversa ?? IDENTIDADE_PADRAO : { id: chave, nome: membro ? "" : NOME_ENCARREGADO, personalizado: true, imagem: null });
-  const placeholder = principal ? placeholderDaConversa(conversa) : placeholderEncarregado(chave, conversa.nome);
+  const daLista = dados?.conversas?.find((x) => x.chave === chave);
+  const conversa = dados?.conversa ?? (principal ? usuario.conversa ?? IDENTIDADE_PADRAO
+    : { id: chave, nome: daLista?.nome ?? (membro || setor ? "" : NOME_ENCARREGADO), personalizado: true, imagem: daLista?.imagem ?? null });
+  // O setor fala com o nome dele ("Escreva para Financeiro"), como a principal personalizada
+  const placeholder = principal || setor ? placeholderDaConversa(conversa) : placeholderEncarregado(chave, conversa.nome);
+  // CHAT-2 (PR B): os avisos de transferência; o atalho abre a conversa de destino (se ela está na lista dele)
+  const avisos = (dados?.avisos ?? []).map((a) => {
+    const t = textoDoAviso(a, chave, false);
+    const destino = t.abrir && dados?.conversas?.some((x) => x.chave === t.abrir) ? t.abrir as ChaveConversa : null;
+    return { id: a.id, criadoEm: a.criadoEm, texto: t.texto, ...(destino && { rotuloAbrir: "Abrir", onAbrir: () => irPara({ ver: "chat", c: destino }) }) };
+  });
   const voltar = comVoltar || temLista(dados?.conversas);
 
   return (
@@ -365,7 +378,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
             <ChevronLeft className="w-5 h-5" aria-hidden />
           </button>
         )}
-        {principal ? <AvatarConversa url={conversa.imagem} /> : <AvatarDaConversa c={{ chave, nome: conversa.nome, imagem: membro ? dados?.conversas?.find((x) => x.chave === chave)?.imagem ?? null : null }} />}
+        {principal ? <AvatarConversa url={conversa.imagem} /> : <AvatarDaConversa c={{ chave, nome: conversa.nome, imagem: membro || setor ? daLista?.imagem ?? conversa.imagem ?? null : null }} />}
         <h1 className="flex-1 min-w-0 text-lg font-bold text-ink inline-flex items-center gap-1.5" data-chat-titulo>
           <span className="truncate">{conversa.nome}</span>
           <DicaDaConversa chave={chave} rotulo={conversa.nome || NOME_ENCARREGADO} />
@@ -383,6 +396,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
         </div>
       )}
       <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
+        avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}

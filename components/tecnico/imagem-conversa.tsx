@@ -27,14 +27,15 @@ async function reduzir(blob: Blob): Promise<string> {
   return c.toDataURL("image/png");
 }
 
-export function useImagemConversa(url: string | null | undefined): string | null {
+/** `chave`: onde fica guardada no aparelho (a da conversa principal; CHAT-2, uma por setor) */
+export function useImagemConversa(url: string | null | undefined, chave: string = CHAVE_IMAGEM_CONVERSA): string | null {
   const { motor } = useTecnico();
   const [imagem, setImagem] = useState<string | null>(null);
   useEffect(() => {
     let vivo = true;
     if (!url) { setImagem(null); return; }
     (async () => {
-      const guardada = motor ? await motor.banco.ler<Guardada>(CHAVE_IMAGEM_CONVERSA).catch(() => null) : null;
+      const guardada = motor ? await motor.banco.ler<Guardada>(chave).catch(() => null) : null;
       if (guardada?.url === url) { if (vivo) setImagem(guardada.imagem); return; }
       // Versão nova (ou nunca baixada): mostra a guardada enquanto baixa; sem sinal, fica com ela
       if (guardada && vivo) setImagem(guardada.imagem);
@@ -44,17 +45,17 @@ export function useImagemConversa(url: string | null | undefined): string | null
         const nova = await reduzir(await r.blob());
         if (!vivo) return;
         setImagem(nova);
-        await motor?.banco.gravar(CHAVE_IMAGEM_CONVERSA, { url, imagem: nova } satisfies Guardada).catch(() => {});
+        await motor?.banco.gravar(chave, { url, imagem: nova } satisfies Guardada).catch(() => {});
       } catch { /* sem sinal ou sem imagem: a guardada, ou o ícone */ }
     })();
     return () => { vivo = false; };
-  }, [url, motor]);
+  }, [url, motor, chave]);
   return imagem;
 }
 
 /** O avatar da conversa: a imagem (redonda) ou o prédio */
-export function AvatarConversa({ url, className }: { url: string | null | undefined; className?: string }) {
-  const imagem = useImagemConversa(url);
+export function AvatarConversa({ url, className, chave }: { url: string | null | undefined; className?: string; chave?: string }) {
+  const imagem = useImagemConversa(url, chave);
   return (
     <span className={cn("shrink-0 w-10 h-10 rounded-full overflow-hidden bg-primary-50 text-primary-700 inline-flex items-center justify-center", className)} aria-hidden data-avatar-conversa={imagem ? "imagem" : "icone"}>
       {imagem

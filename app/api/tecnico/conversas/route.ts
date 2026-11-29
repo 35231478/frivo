@@ -4,14 +4,16 @@ import { guardaTecnico, lerAte, SEM_CACHE } from "@/lib/chat/rotas-server";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
-import { conversaEncarregado, conversasDoApp } from "@/lib/chat/encarregado-conversa";
-import { lerChaveConversa, membroDaChave, NOME_ENCARREGADO } from "@/lib/chat/canais";
+import { conversaEncarregado, conversasDoApp, conversaSetorApp } from "@/lib/chat/encarregado-conversa";
+import { lerChaveConversa, membroDaChave, NOME_ENCARREGADO, setorDaChave, type AvisoTransferencia } from "@/lib/chat/canais";
+import { avisosDaConversa, identidadeDoSetor } from "@/lib/chat/setores-servidor";
 
 /**
  * GET /api/tecnico/conversas[?c=encarregado|equipe:<usuário>] — a conversa aberta no app:
  *  - sem `c` (CHAT-1): a do técnico com o ESCRITÓRIO — as mensagens (com a etiqueta da OS de cada uma, ou sem OS), as
  *    OS dele no dia (o seletor de 1 toque) e a OS padrão;
- *  - CHAT-2: "encarregado" (a dele com o líder da equipe) ou "equipe:<usuário>" (o líder, a de um membro).
+ *  - CHAT-2: "encarregado" (a dele com o líder da equipe) ou "equipe:<usuário>" (o líder, a de um membro);
+ *  - CHAT-2 (PR B): "setor:<id>" (a dele com um setor; inativo, só leitura). Junto, os avisos de transferência.
  * `?lista=1`: só a lista (abrir a tela Chat não marca nada como lido).
  * Sempre junto: a lista curta das conversas dele (`conversas`, com as não lidas). Sem encarregado nem equipe, a lista
  * tem só a principal e o app mostra a tela de sempre. Ler marca como lidas. Escrever é pela fila do app.
@@ -27,8 +29,21 @@ export async function GET(req: Request) {
   }
   let r;
   let conversa = principal;
+  let extra: { avisos: AvisoTransferencia[]; somenteLeitura?: boolean } = { avisos: [] };
+  const setorId = setorDaChave(chave);
   if (chave === "principal") {
-    r = await conversaDoTecnicoComEscritorio(g.empresaId, g.usuarioId, g.tecnicoId, agora, { ate: lerAte(req.url) });
+    [r, extra.avisos] = await Promise.all([
+      conversaDoTecnicoComEscritorio(g.empresaId, g.usuarioId, g.tecnicoId, agora, { ate: lerAte(req.url) }),
+      // CHAT-2 (PR B): os avisos de transferência desta conversa (sem o motivo, que é do escritório)
+      avisosDaConversa(g.empresaId, g.usuarioId, null, principal.nome, false),
+    ]);
+  } else if (setorId) {
+    const s = await conversaSetorApp(g.empresaId, g.usuarioId, g.tecnicoId, setorId, principal.nome, agora, { ate: lerAte(req.url), donos: canais.donos });
+    if (!s.ok) return NextResponse.json({ erro: s.erro }, { status: s.status, headers: SEM_CACHE });
+    const { avisos, somenteLeitura, ...dados } = s.dados;
+    r = { ...dados, atividadesDasOs: [] as typeof dados.osDoDia, equipamentosDasOs: {} };
+    extra = { avisos, somenteLeitura };
+    conversa = identidadeDoSetor(s.setor);
   } else {
     const e = await conversaEncarregado(g.empresaId, g.usuarioId, g.tecnicoId, chave, canais, agora, { ate: lerAte(req.url) });
     if (!e.ok) return NextResponse.json({ erro: e.erro }, { status: e.status, headers: SEM_CACHE });
@@ -45,5 +60,5 @@ export async function GET(req: Request) {
     r.atividadesDasOs = r.atividadesDasOs.map((o) => ({ ...o, cliente: "" }));
   }
   // CHAT-1.3: o nome e a imagem da conversa (o app guarda junto com a conversa: valem sem sinal)
-  return NextResponse.json({ ...r, conversa, conversas }, { headers: SEM_CACHE });
+  return NextResponse.json({ ...r, ...extra, conversa, conversas }, { headers: SEM_CACHE });
 }

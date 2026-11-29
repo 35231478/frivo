@@ -9,12 +9,16 @@ import { citacaoDe, MSG_OS_CANCELADA, osDaResposta, somenteLeitura, juntarComFil
 import { atualizarSino } from "@/lib/ui/sino";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
+import { MSG_SETOR_INATIVO, textoDoAviso, type AvisoTransferencia } from "@/lib/chat/canais";
 
 const novoClientId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^a-z0-9]/gi, "").slice(0, 32);
 export const urlFotoEscritorio = (id: string) => `/api/conversas/fotos/${encodeURIComponent(id)}`;
 
-/** A conversa que o escritório abre: a de uma OS (todos os envolvidos) ou a de uma PESSOA (com e sem OS). */
-export type AlvoConversa = { tipo: "os"; osId: string } | { tipo: "pessoa"; usuarioId: string };
+/**
+ * A conversa que o escritório abre: a de uma OS (todos os envolvidos) ou a de uma PESSOA (com e sem OS) — na conversa
+ * principal ou, CHAT-2 (PR B), na de um setor (`setorId`).
+ */
+export type AlvoConversa = { tipo: "os"; osId: string } | { tipo: "pessoa"; usuarioId: string; setorId?: string | null };
 
 /** O que a leitura devolve (para o cabeçalho e a lista) */
 export type ResumoConversa = { tipo: "os"; conversa: ConversaResumo } | { tipo: "pessoa"; pessoa: { usuarioId: string; nome: string; avatar: string | null; estado?: EstadoTecnico | null } };
@@ -36,7 +40,15 @@ async function buscarOs(q: string): Promise<OsDoDia[]> {
  * Na conversa da pessoa: a etiqueta da OS em cada grupo de mensagens e o seletor de OS (1 toque; "Sem OS"; "Outra OS").
  * Responder: a resposta herda a OS da citada (a pessoa ainda troca); cancelar a resposta volta à OS de antes.
  */
-export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false }: {
+/** O atalho do aviso de transferência: abre a conversa de destino (a tela decide como) */
+const comAbrir = (t: { texto: string; abrir: string | null }, abrir?: (chave: string) => void, pode?: (chave: string) => boolean) =>
+  ({ texto: t.texto, ...(t.abrir && abrir && (pode?.(t.abrir) ?? true) && { rotuloAbrir: "Abrir", onAbrir: () => abrir(t.abrir!) }) });
+
+export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false, abrirConversa, podeAbrirConversa }: {
+  /** Só oferece "Abrir" no aviso quando quem vê tem acesso à conversa de destino (o setor que atende, ou a principal) */
+  podeAbrirConversa?: (chave: string) => boolean;
+  /** CHAT-2 (PR B): abrir outra conversa da mesma pessoa ("principal" ou "setor:<id>") — o atalho do aviso de transferência */
+  abrirConversa?: (chave: string) => void;
   /** CHAT-1.1: corrigir o equipamento da foto e pô-la no relatório (quem edita a OS) */
   podeCorrigirFoto?: boolean;
   alvo: AlvoConversa;
@@ -48,8 +60,10 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   aoCarregar?: (r: ResumoConversa) => void;
   semPermissao?: string;
 }) {
-  const chave = alvo.tipo === "os" ? alvo.osId : alvo.usuarioId;
+  const setorId = alvo.tipo === "pessoa" ? alvo.setorId ?? null : null;
+  const chave = alvo.tipo === "os" ? alvo.osId : `${alvo.usuarioId}|${setorId ?? ""}`;
   const url = alvo.tipo === "os" ? `/api/conversas/${encodeURIComponent(alvo.osId)}` : `/api/conversas/pessoas/${encodeURIComponent(alvo.usuarioId)}`;
+  const comSetor = (u: string) => (setorId ? `${u}${u.includes("?") ? "&" : "?"}setor=${encodeURIComponent(setorId)}` : u);
   const [servidor, setServidor] = useState<ComentarioTela[]>([]);
   const [locais, setLocais] = useState<(ComentarioTela & { envio: EnvioMensagem & { osId?: string | null } })[]>([]);
   const [status, setStatus] = useState<string | null>(null);
@@ -59,6 +73,9 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   const [osEscolhida, setOsEscolhida] = useState<{ id: string | null; os: OsDoDia | null } | undefined>(undefined);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  // CHAT-2 (PR B): os avisos de transferência e o setor inativo (só leitura)
+  const [avisos, setAvisos] = useState<AvisoTransferencia[]>([]);
+  const [setorInativo, setSetorInativo] = useState(false);
   const aoCarregarRef = useRef(aoCarregar);
   aoCarregarRef.current = aoCarregar;
   // Foi até uma citada antiga: as próximas leituras (tempo real) continuam desde ela
@@ -68,7 +85,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
 
   const carregar = useCallback(async () => {
     try {
-      const r = await fetch(ate.current ? `${url}?ate=${encodeURIComponent(ate.current)}` : url, { cache: "no-store" });
+      const r = await fetch(comSetor(ate.current ? `${url}?ate=${encodeURIComponent(ate.current)}` : url), { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(j?.mensagens)) { setErro(j?.erro ?? "Não foi possível carregar a conversa."); return; }
       setErro(null);
@@ -77,6 +94,8 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       if (alvo.tipo === "os") { setStatus(j.conversa?.status ?? null); aoCarregarRef.current?.({ tipo: "os", conversa: j.conversa }); }
       else {
         setOsDoDia(j.osDoDia ?? []);
+        setAvisos(Array.isArray(j.avisos) ? j.avisos : []);
+        setSetorInativo(!!j.somenteLeitura);
         setOsEscolhida((atual) => atual ?? { id: j.osPadrao ?? null, os: (j.osDoDia ?? []).find((o: OsDoDia) => o.osId === j.osPadrao) ?? null });
         aoCarregarRef.current?.({ tipo: "pessoa", pessoa: j.pessoa });
       }
@@ -87,14 +106,14 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
     } catch {
       setErro((e) => e ?? null);
     } finally { setCarregando(false); }
-  }, [url, alvo.tipo]);
+  }, [url, alvo.tipo, setorId]);
 
   useEffect(() => { ate.current = null; antesDaCitacao.current = null; setCarregando(true); setServidor([]); setLocais([]); setOsEscolhida(undefined); void carregar(); }, [carregar, chave]);
   useNovidades(URL_NOVIDADES_ESCRITORIO, (r) => { if (r.mudou) void carregar(); });
 
   async function mandar(clientId: string, envio: EnvioMensagem & { osId?: string | null }): Promise<string | null> {
     try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, ...envio }) });
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId, ...envio, ...(setorId && { setorId }) }) });
       const j = await r.json().catch(() => null);
       if (!r.ok) return j?.erro ?? "Não foi possível enviar.";
       setServidor((s) => (s.some((m) => m.clientId === clientId) ? s : [...s, j.mensagem]));
@@ -167,7 +186,8 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   const opcoes = osEscolhida?.os && !osDoDia.some((o) => o.osId === osEscolhida.os!.osId) ? [...osDoDia, osEscolhida.os] : osDoDia;
   return (
     <ConversaChat className={className} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null}
-      somenteLeitura={!daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : null} podeEscrever={podeEscrever}
+      somenteLeitura={!daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
+      avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}
       onEnviar={enviar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio}
       mostrarOs={daPessoa} abrirOs={abrirOs} onCitar={aoCitar} carregarAte={carregarAte}
