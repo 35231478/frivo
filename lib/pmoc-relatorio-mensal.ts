@@ -54,7 +54,7 @@ export interface AtendimentoDoMes { osId: string; equipamentoId: string; feitoEm
 /* ───────── o que sai ───────── */
 
 export interface LinhaManutencaoMes { data: string; equipamento: string; servico: string; os: string; situacao: string; atendimento: string }
-export interface LinhaOcorrenciaMes { data: string; equipamento: string; descricao: string; gravidade: string; situacao: string }
+export interface LinhaOcorrenciaMes { data: string; equipamento: string; descricao: string; gravidade: string; situacao: string; /** A OS de origem ("—" = registrada à mão) */ os: string }
 export interface LinhaPendenciaAnterior { data: string; equipamento: string; servico: string; os: string; situacao: string }
 
 export interface RelatorioMensal {
@@ -137,7 +137,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     data: dataBR(o.data),
     equipamento: o.equipamento ? [txt(o.equipamento.patrimonio), descricaoEquipamento(o.equipamento)].filter(Boolean).join(" · ") : ROTULO_GERAL,
     descricao: o.situacao === "RESOLVIDA" && txt(o.resolucao) ? `${txt(o.descricao)}\nResolução: ${txt(o.resolucao)}` : txt(o.descricao),
-    gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade, situacao: textoDaSituacao(o),
+    gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade, situacao: textoDaSituacao(o), os: txt(o.os) || "—",
   });
   const ocorrencias = [...(d.ocorrencias ?? [])].sort((a, b) => a.data.localeCompare(b.data) || (a.criadoEm ?? "").localeCompare(b.criadoEm ?? ""));
   const inicioMes = `${mes}-01`;

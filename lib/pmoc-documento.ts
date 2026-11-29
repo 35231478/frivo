@@ -51,6 +51,8 @@ export interface OcorrenciaDoDocumento {
   /** null = geral da unidade */
   equipamento: Pick<EquipamentoDoDocumento, "patrimonio" | "nome" | "marca" | "modelo"> | null;
   descricao: string; gravidade: string; situacao: string; resolvidaEm: string | null; resolucao: string | null;
+  /** PMOC C4: o número da OS de origem (onde foi encontrada; sem ela, a OS corretiva). Ausente = registrada à mão */
+  os?: string | null;
 }
 /** O último laudo da qualidade do ar de um local do plano (null = nenhum registrado) */
 export interface LaudoDoDocumento {

@@ -76,7 +76,12 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     await prisma.ordemServico.update({ where: { id: os["2026-11"].id }, data: { status: "CONCLUIDA" } });
     // janeiro: cancelada
     await prisma.ordemServico.update({ where: { id: os["2027-01"].id }, data: { status: "CANCELADA" } });
-    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q2", data: new Date("2027-02-25T00:00:00Z"), descricao: "Bandeja com corrosão leve", gravidade: "BAIXA", situacao: "ABERTA" } });
+    // ocorrências: a da OS de fevereiro (a origem), uma só com a OS corretiva e uma registrada à mão
+    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q2", data: new Date("2027-02-25T00:00:00Z"), descricao: "Bandeja com corrosão leve", gravidade: "BAIXA", situacao: "ABERTA", ordemServicoId: os["2027-02"].id } });
+    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q1", data: new Date("2027-02-26T00:00:00Z"), descricao: "Compressor com ruído (corretiva aberta)", gravidade: "MEDIA", situacao: "EM_ANDAMENTO", osCorretivaId: os["2026-12"].id } });
+    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: null, data: new Date("2027-02-27T00:00:00Z"), descricao: "Porta da casa de máquinas sem tranca", gravidade: "BAIXA", situacao: "ABERTA" } });
+    // com as duas: vale a OS onde foi encontrada (a origem), não a corretiva
+    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q2", data: new Date("2027-02-28T00:00:00Z"), descricao: "Dreno entupido", gravidade: "MEDIA", situacao: "ABERTA", ordemServicoId: os["2027-02"].id, osCorretivaId: os["2026-12"].id } });
     return { id, os };
   }
 
@@ -128,7 +133,12 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
       os["2027-02"].numero, "Atendido em 25/02/2027 por Rita Campos (fictícia)", "Bandeja com corrosão leve.", "Bandeja com corrosão leve",
       "3. Pendências de meses anteriores", os["2027-01"].numero, "Não realizada: OS cancelada", os["2026-12"].numero, "Atrasada",
     ]) expect(texto, t).toContain(t);
-    expect(texto).not.toContain("27/02/2027");
+    // a OS de origem de cada ocorrência (a da corretiva quando não há outra; a registrada à mão fica sem)
+    const { pdf, modelo } = await (await import("@/lib/pmoc-relatorio-mensal-server")).gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any;
+    expect(pdf.bytes.length).toBeGreaterThan(0);
+    expect(modelo.ocorrencias.map((o: any) => [o.descricao, o.os])).toEqual([
+      ["Bandeja com corrosão leve", os["2027-02"].numero], ["Compressor com ruído (corretiva aberta)", os["2026-12"].numero], ["Porta da casa de máquinas sem tranca", "—"], ["Dreno entupido", os["2027-02"].numero],
+    ]);
     expect(texto).not.toContain("Não deveria aparecer");
     const nov = await textoDoPdf((await chamar("relatorio", "GET", { id, query: "mes=2026-11" })).bytes!);
     expect(nov).toContain("Atendido em 25/11/2026");

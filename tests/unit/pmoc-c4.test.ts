@@ -133,12 +133,12 @@ describe("o modelo do relatório", () => {
   it("as ocorrências do mês e as de antes que seguem abertas (a resolvida de antes não volta)", () => {
     const r = montarRelatorioMensal(dados(EXECUCOES, { ocorrencias: [
       oc("2027-01-10", "Ruído no compressor"), oc("2027-01-20", "Vazamento", { situacao: "RESOLVIDA", resolucao: "Conexão trocada", resolvidaEm: "2027-01-22" }),
-      oc("2027-02-28", "Bandeja corroída", { gravidade: "ALTA", situacao: "EM_ANDAMENTO", equipamento: null }), oc("2027-02-03", "Filtro danificado", { situacao: "RESOLVIDA", resolucao: "Filtro novo", resolvidaEm: "2027-02-04" }),
+      oc("2027-02-28", "Bandeja corroída", { gravidade: "ALTA", situacao: "EM_ANDAMENTO", equipamento: null, os: "OS-14" }), oc("2027-02-03", "Filtro danificado", { situacao: "RESOLVIDA", resolucao: "Filtro novo", resolvidaEm: "2027-02-04" }),
       oc("2027-03-01", "Depois do mês"),
     ] }), "2027-02");
-    expect(r.ocorrencias.map((o) => [o.data, o.equipamento, o.descricao, o.situacao])).toEqual([
-      ["03/02/2027", "AC-001 · Split q1", "Filtro danificado\nResolução: Filtro novo", "Resolvida em 04/02/2027"],
-      ["28/02/2027", "Geral da unidade", "Bandeja corroída", "Em andamento"],
+    expect(r.ocorrencias.map((o) => [o.data, o.equipamento, o.descricao, o.situacao, o.os])).toEqual([
+      ["03/02/2027", "AC-001 · Split q1", "Filtro danificado\nResolução: Filtro novo", "Resolvida em 04/02/2027", "—"], // registrada à mão: sem OS
+      ["28/02/2027", "Geral da unidade", "Bandeja corroída", "Em andamento", "OS-14"], // a OS de origem
     ]);
     expect(r.ocorrenciasAbertas.map((o) => o.descricao)).toEqual(["Ruído no compressor"]);
   });
@@ -156,14 +156,14 @@ describe("o modelo do relatório", () => {
 
 describe("o PDF do relatório", () => {
   it("o rosto com o mês e os números, as manutenções, as ocorrências e as pendências de antes", async () => {
-    const r = montarRelatorioMensal(dados(EXECUCOES, { ocorrencias: [oc("2027-02-10", "Ruído anormal no compressor")] }), "2027-02", ATENDIMENTOS);
+    const r = montarRelatorioMensal(dados(EXECUCOES, { ocorrencias: [oc("2027-02-10", "Ruído anormal no compressor", { os: "OS-77" })] }), "2027-02", ATENDIMENTOS);
     const pdf = await gerarPdfRelatorioMensal(r);
     const texto = await textoDoPdf(pdf.bytes);
     for (const t of [
       "Relatório mensal do PMOC", "Fevereiro de 2027", "Ventura Climatização (fictícia)", "CNPJ 04.252.011/0001-10", "O MÊS EM NÚMEROS", "PREVISTAS", "REALIZADAS", "ATRASADAS", "CUMPRIDO", "100%",
       "Em fevereiro de 2027, 2 manutenções no cronograma: 2 realizadas (100% das que já venceram).",
       "1. Manutenções de fevereiro de 2027", "ATENDIMENTO E OBSERVAÇÃO", "OS-14", "Atendido em 25/02/2027 por Rita Campos (fictícia).", "Filtro trocado; dreno desobstruído.",
-      "2. Ocorrências", "Ruído anormal no compressor", "3. Pendências de meses anteriores", "OS-12", "Não realizada: OS cancelada",
+      "2. Ocorrências", "Ruído anormal no compressor", "OS-77", "3. Pendências de meses anteriores", "OS-12", "Não realizada: OS cancelada",
       "Emitido em 15/03/2027", "Página 1 de",
     ]) expect(texto, t).toContain(t);
     expect(pdf.nomeArquivo).toBe("PMOC 2027 — Clínica (fictícia) - relatorio 2027-02.pdf");

@@ -137,7 +137,10 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     // O livro de ocorrências: só as que estão valendo (a excluída não entra no documento)
     prisma.pmocOcorrencia.findMany({
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
-      select: { data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } } },
+      select: {
+        data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } },
+        ordemServico: { select: { numero: true } }, osCorretiva: { select: { numero: true } },
+      },
     }),
     prisma.laudoQualidadeAr.findMany({
       where: { empresaId: p.empresaId, unidadeId: { in: locais.map(([id]) => id) }, ativo: true },
@@ -168,7 +171,9 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
       }),
       diasAvisoLaudo: diasLaudo,
-      ocorrencias: ocorrencias.map((o) => ({ ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm) })),
+      ocorrencias: ocorrencias.map(({ ordemServico, osCorretiva, ...o }) => ({
+        ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null,
+      })),
     },
     art: bytesArt?.length ? { nome: p.artArquivoNome, bytes: bytesArt } : null,
   };

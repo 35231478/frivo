@@ -77,18 +77,19 @@ function manutencoes(d: Desenho, r: RelatorioMensal) {
 function ocorrencias(d: Desenho, r: RelatorioMensal) {
   d.y += 14;
   d.secao(2, "Ocorrências");
-  const colunas = [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: 170, negrito: true }, { titulo: "Descrição", largura: d.util - 404 }, { titulo: "Gravidade", largura: 72 }, { titulo: "Situação", largura: 100 }];
+  const colunas = [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: 170, negrito: true }, { titulo: "Descrição", largura: d.util - 464 }, { titulo: "OS", largura: 60 }, { titulo: "Gravidade", largura: 72 }, { titulo: "Situação", largura: 100 }];
   if (!r.ocorrencias.length && !r.ocorrenciasAbertas.length) {
     d.paragrafo("Nenhuma ocorrência registrada no mês, e nenhuma de antes em aberto.", { cor: C.apoio });
     return;
   }
-  if (r.ocorrencias.length) d.tabela(colunas, r.ocorrencias.map((o) => [o.data, o.equipamento, o.descricao, o.gravidade, o.situacao]));
+  const linha = (o: RelatorioMensal["ocorrencias"][number]) => [o.data, o.equipamento, o.descricao, o.os, o.gravidade, o.situacao];
+  if (r.ocorrencias.length) d.tabela(colunas, r.ocorrencias.map(linha));
   else d.paragrafo("Nenhuma ocorrência registrada no mês.", { cor: C.apoio });
   if (r.ocorrenciasAbertas.length) {
     d.y += 8;
     d.garantir(60);
     d.paragrafo("Registradas antes e ainda não resolvidas", { tamanho: 10, fonte: d.negrito, depois: 4 });
-    d.tabela(colunas, r.ocorrenciasAbertas.map((o) => [o.data, o.equipamento, o.descricao, o.gravidade, o.situacao]));
+    d.tabela(colunas, r.ocorrenciasAbertas.map(linha));
   }
 }
 
