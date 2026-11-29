@@ -257,7 +257,7 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
     where: { id, empresaId },
     select: {
       id: true, numero: true, titulo: true, descricao: true, clienteId: true, unidadeId: true, responsavelId: true,
-      dataInicio: true, dataFim: true, dataInicioReal: true, dataEntrega: true, valorFechado: true, formaRecebimento: true, recebimentoObs: true,
+      dataInicio: true, dataFim: true, dataInicioReal: true, dataEntrega: true, valorFechado: true, formaRecebimento: true, recebimentoObs: true, planoRecebimento: true,
       situacao: true, situacaoMotivo: true, situacaoEm: true, incluiSabado: true, incluiDomingo: true, avancoManual: true, avancoManualMotivo: true,
       ativo: true, criadoEm: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
@@ -290,7 +290,7 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
     unidadeEndereco: p.unidade ? [[p.unidade.logradouro, p.unidade.numero].filter(Boolean).join(", "), p.unidade.bairro, [p.unidade.cidade, p.unidade.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ") : null,
     responsavelNome: p.responsavel?.nome ?? null,
     dataInicio: dataISO(p.dataInicio), dataFim: dataISO(p.dataFim), dataInicioReal: dataISO(p.dataInicioReal), dataEntrega: dataISO(p.dataEntrega),
-    valorFechado: num(p.valorFechado), formaRecebimento: p.formaRecebimento, recebimentoObs: p.recebimentoObs,
+    valorFechado: num(p.valorFechado), formaRecebimento: p.formaRecebimento, recebimentoObs: p.recebimentoObs, planoRecebimento: p.planoRecebimento,
     situacao: p.situacao as Situacao, situacaoMotivo: p.situacaoMotivo, situacaoEm: p.situacaoEm?.toISOString() ?? null,
     incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo,
     avancoManual: num(p.avancoManual), avancoManualMotivo: p.avancoManualMotivo, avanco: obra.percentual, avancoEhManual: obra.manual, avancoCalculado: calculado,

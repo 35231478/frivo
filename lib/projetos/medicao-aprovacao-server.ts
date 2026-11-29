@@ -138,7 +138,7 @@ async function medicaoDoLink(token: string) {
 }
 
 /** O cliente aprova pelo link: nome, documento opcional e a assinatura (quando a obra pede) */
-export async function aprovarPeloLink(token: string, d: { nome: string; documento: string | null; assinaturaUrl: string | null }, agora = new Date()) {
+export async function aprovarPeloLink(token: string, d: { nome: string; documento: string | null; assinaturaUrl: string | null; ip?: string | null }, agora = new Date()) {
   const m = await medicaoDoLink(token);
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
   if (m.situacao !== "ENVIADA") throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
@@ -150,21 +150,21 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
     });
     if (!n.count) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
     const quem = { usuarioId: null, usuarioNome: d.nome };
-    await evento(tx, m.empresaId, m.id, quem, "Aprovou pelo link", [d.documento ? `Documento ${d.documento}` : null, d.assinaturaUrl ? "Com assinatura" : "Sem assinatura"].filter(Boolean).join(". ") + ".");
+    await evento(tx, m.empresaId, m.id, quem, "Aprovou pelo link", [d.documento ? `Documento ${d.documento}` : null, d.assinaturaUrl ? "Com assinatura" : "Sem assinatura", d.ip ? `IP ${d.ip}` : null].filter(Boolean).join(". ") + ".");
     await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: null, usuarioNome: d.nome, acao: "MEDICAO", detalhes: `${tituloMedicao(m.numero)} aprovada pelo cliente no link (${d.nome}).` } });
     return { ok: true };
   });
 }
 
 /** O cliente recusa pelo link, com o motivo: volta a rascunho */
-export async function recusarPeloLink(token: string, d: { nome: string | null; motivo: string }, agora = new Date()) {
+export async function recusarPeloLink(token: string, d: { nome: string | null; motivo: string; ip?: string | null }, agora = new Date()) {
   const m = await medicaoDoLink(token);
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
   return prisma.$transaction(async (tx) => {
     const n = await tx.projetoMedicao.updateMany({ where: { id: m.id, situacao: "ENVIADA" }, data: { situacao: "RASCUNHO", recusadaEm: agora, recusaMotivo: d.motivo } });
     if (!n.count) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
     const quem = { usuarioId: null, usuarioNome: d.nome ?? "Cliente" };
-    await evento(tx, m.empresaId, m.id, quem, "Recusou pelo link", `Motivo: ${d.motivo}`);
+    await evento(tx, m.empresaId, m.id, quem, "Recusou pelo link", `Motivo: ${d.motivo}${d.ip ? ` IP ${d.ip}.` : ""}`);
     await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: null, usuarioNome: quem.usuarioNome, acao: "MEDICAO", detalhes: `${tituloMedicao(m.numero)} recusada pelo cliente no link: volta a rascunho. Motivo: ${d.motivo}` } });
     return { ok: true };
   });

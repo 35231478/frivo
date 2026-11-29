@@ -234,14 +234,17 @@ export async function carregarMedicao(empresaId: string, projetoId: string, medi
       valorPeriodo: Number(l.valorPeriodo),
     };
   });
-  const valores = rascunho ? await calcularValores(prisma, obra, m.numero, linhas.map((l) => valorPeriodoLinha(l))) : {
+  const ant = rascunho ? await valoresAnteriores(prisma, obra.id, m.numero) : null;
+  /** No rascunho, o que a tela precisa para refazer os valores enquanto a pessoa digita (o servidor confere ao salvar) */
+  const calculo = ant ? { plano: obra.planoRecebimento, entrada: obra.entrada, valorFechado: obra.valorFechado, ...ant, retencaoPercentual: obra.retencaoPercentual } : null;
+  const valores = calculo ? valoresDaMedicao({ brutoLinhas: linhas.map((l) => valorPeriodoLinha(l)), ...calculo }) : {
     valorBruto: Number(m.valorBruto), descontoEntrada: Number(m.descontoEntrada), retencaoPercentual: num(m.retencaoPercentual), retencaoValor: Number(m.retencaoValor), valorLiquido: Number(m.valorLiquido),
   };
   const forma = { faturamento: obra.faturamento as Faturamento, divisaoTipo: obra.divisaoTipo as Divisao | null, divisaoMateriais: obra.divisaoMateriais };
   return {
     id: m.id, numero: m.numero, titulo: tituloMedicao(m.numero), situacao: m.situacao as SituacaoMedicao, base: m.base as BaseMedicao,
     periodoInicio: dataISO(m.periodoInicio)!, periodoFim: dataISO(m.periodoFim)!, observacao: m.observacao,
-    linhas, valores,
+    linhas, valores, calculo,
     /** A prévia dos documentos (materiais e serviços) quando a obra fatura separado */
     documentos: forma.faturamento === "SEPARADO" ? documentosDaCobranca(valores.valorLiquido, forma, obra.valorFechado) : null,
     plano: obra.planoRecebimento,

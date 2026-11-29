@@ -29,12 +29,14 @@ import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
 import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
+import { ProjetoMedicoes } from "@/components/projetos/projeto-medicoes";
+import { planoMede } from "@/lib/projetos/recebimento";
 import { PlanilhaGrade } from "@/components/projetos/planilha-grade";
 import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previsto";
 import type { ResultadoPrevisto } from "@/lib/projetos/custo";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "os", "documentos", "financeiro", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "os", "documentos", "financeiro", "medicoes", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -51,7 +53,9 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const podeEditar = pode("projetos", "editar") && projeto.ativo;
   // A planilha de custo: Projetos › Ver custo e margem (o servidor confere de novo em cada rota)
   const verCusto = pode("projetos", "verCusto") && resultado !== null;
-  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto);
+  // As medições: só a obra cujo plano de recebimento mede (Por medição ou Misto)
+  const mede = planoMede(projeto.planoRecebimento);
+  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto) && (a !== "medicoes" || mede);
   const [aba, setAba] = useState<string>(abaValida(abaInicial ?? "") ? abaInicial! : "resumo");
   const [editando, setEditando] = useState(false);
   const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
@@ -124,6 +128,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
+          ...(mede ? [{ id: "medicoes", label: "Medições" }] : []),
           { id: "historico", label: "Histórico" },
         ]}
       >
@@ -143,6 +148,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} />}
             {ativa === "historico" && <Historico projeto={projeto} />}
           </div>
         )}

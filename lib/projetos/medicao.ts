@@ -227,6 +227,8 @@ export const aprovacaoLinkSchema = z.object({
   documento: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 30) || null),
   assinaturaUrl: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v && v.startsWith("data:image/") && v.length > 20 ? v.slice(0, 400_000) : null)),
 });
+/** O escritório marca como aprovada: o nome de quem aprovou do lado do cliente (o documento vem no arquivo) */
+export const aprovacaoEscritorioSchema = z.object({ nome: aprovacaoLinkSchema.shape.nome });
 export const recusaSchema = z.object({
   nome: z.union([z.string(), z.null(), z.undefined()]).transform((v) => (v ?? "").trim().slice(0, 120) || null),
   motivo: z.string({ required_error: MSG_MOTIVO_RECUSA }).trim().min(3, MSG_MOTIVO_RECUSA).max(1000, "Até 1.000 caracteres."),
