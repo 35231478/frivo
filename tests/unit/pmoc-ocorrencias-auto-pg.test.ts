@@ -405,12 +405,12 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
     it("permissões e isolamento: sem Orçamentos › Criar (ou OS › Criar), 403 e sem o botão; outra empresa, 404; excluída, 409", async () => {
       escritorio(montarPermissoes({ pmoc: ["visualizar", "editar"] }));
       expect((await gerar("os", EXEC)).status).toBe(403);
+      expect((await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json.gerar).toEqual({ orcamento: false, os: false });
       // Com a OS liberada mas sem Orçamentos › Criar: o orçamento continua 403
       escritorio(montarPermissoes({ pmoc: ["visualizar", "editar"], ordens: ["visualizar", "criar"] }));
       const outra = await chamar("pmocs/[id]/ocorrencias", "POST", { id: "p1" }, { data: HOJE, equipamentoId: "eqB", ordemServicoId: null, descricao: "Sem permissão de orçamento.", gravidade: "BAIXA", situacao: "ABERTA" });
       expect((await gerar("orcamento", undefined, outra.json.id)).status).toBe(403);
       expect((await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json.gerar).toEqual({ orcamento: false, os: true });
-      expect((await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json.gerar).toEqual({ orcamento: false, os: false });
       escritorio(montarPermissoes({ pmoc: ["visualizar"], orcamentos: ["criar"], ordens: ["criar"] }));
       expect((await gerar("orcamento")).status).toBe(403);
       escritorio(permissoesTotais(), "e2");
