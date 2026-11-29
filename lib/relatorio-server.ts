@@ -10,6 +10,7 @@ import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServ
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
+import { SELECT_PMOC_DA_OS, pmocDaOs, tipoRelatorioGeral } from "@/lib/pmoc-rt-relatorio";
 
 /** O que o relatório precisa para montar os blocos dos equipamentos ATENDIDOS (checklist, fotos, observação). */
 const INCLUDE_ATENDIMENTO = {
@@ -48,6 +49,8 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
         include: { respostas: { include: { campo: { select: { label: true } } } } },
       },
       relatorios: { select: { id: true, escopo: true, atividadeId: true } },
+      // A OS veio do cronograma de um PMOC? (só então o relatório geral se chama "PMOC")
+      pmocExecucoes: { take: 1, select: { id: true } },
     },
   });
   if (!os) return { criados: 0 };
@@ -93,7 +96,7 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
         ordemServicoId: os.id,
         contratoId: os.contratoId,
         numero,
-        tipo: "PMOC",
+        tipo: tipoRelatorioGeral(os.pmocExecucoes.length > 0),
         escopo: "GERAL",
         resumoAutomatico: resumoGeral,
         mesReferencia,
@@ -125,6 +128,7 @@ export async function carregarRelatorioPorToken(token: string) {
               responsavelTecnico: { select: { nome: true, crea: true } },
             },
           },
+          ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
           atividades: {
             orderBy: { criadoEm: "asc" },
             include: {
@@ -148,7 +152,7 @@ export async function carregarRelatorioPorToken(token: string) {
   relatorio.ordemServico.atividades = relatorio.ordemServico.atividades.map((a) => conformeEspecialidades(a, mostrar));
 
   // SÓ os equipamentos atendidos (na atividade do relatório, ou na OS toda), nunca todos os da unidade
-  const os = relatorio.ordemServico;
+  const os = { ...relatorio.ordemServico, pmoc: pmocDaOs(relatorio.ordemServico) };
   const daAtividade = relatorio.escopo === "ATIVIDADE" && !!relatorio.atividadeId;
   const ativs = daAtividade ? os.atividades.filter((a) => a.id === relatorio.atividadeId) : os.atividades;
   const { blocos, equipamentosAtendidos: equipamentos, fotosServico } = blocosAtendidos(ativs, os.unidade?.nome ?? null, daAtividade ? null : os.equipamento, os.status === "CONCLUIDA");
@@ -180,6 +184,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
           contrato: {
             select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } },
           },
+          ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
         },
       },
     },
@@ -189,7 +194,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
 
-  const os = atividade.ordemServico;
+  const os = { ...atividade.ordemServico, pmoc: pmocDaOs(atividade.ordemServico) };
   // SÓ os equipamentos atendidos nesta atividade, cada um com o checklist, as fotos e a observação dele
   const { blocos: equipamentos, fotosServico } = blocosAtendidos([atividade], os.unidade?.nome ?? null);
   const adicionais = adicionaisDe([atividade]);

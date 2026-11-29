@@ -17,6 +17,7 @@
  *    registrado nas atividades em que ele foi atendido. OS antiga concluída sem nenhum vínculo: o
  *    equipamento principal da OS conta como atendido (era assim que se registrava).
  */
+import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
 import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { notaDoAceite } from "@/lib/os/aceite";
@@ -84,6 +85,8 @@ export interface RelatorioOsDados {
   solicitacao: string;
   cliente: ClienteInfo;
   contrato: ContratoInfo | null;
+  /** O plano PMOC de que a OS veio (o nome; o RT e a ART dele vão em assinaturas.responsavel) */
+  pmoc: { nome: string } | null;
   local: { nome: string; endereco: string } | null;
   equipe: { atividade: string; tecnicos: string | null; veiculo: string | null }[];
   resultado: { texto: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
@@ -101,7 +104,8 @@ export interface RelatorioOsDados {
   /** D1: as pausas do técnico — SÓ a versão interna mostra (o cliente nunca vê almoço nem impedimento) */
   pausas: { atividade: string; motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   observacoes: string[];
-  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: { nome: string; crea: string | null } | null; clienteNome: string };
+  /** responsavel: o RT e a ART da regra única (lib/pmoc-rt-relatorio): do PMOC quando a OS veio de um plano; senão, do contrato */
+  assinaturas: { coletadas: AssinaturaColetada[]; responsavel: RtRelatorio | null; clienteNome: string };
   /** O aceite do cliente, quando ele já confirmou (null = sem aceite ou ainda pendente) */
   aceite: AceiteRelatorio | null;
   /** Para o botão "Enviar" do link público (e-mail/WhatsApp de faturamento do cliente) */
@@ -151,6 +155,8 @@ export interface OsParaRelatorio {
   cliente: ClienteInfo & { email?: string | null; emailsFaturamento?: string[] | null; celular?: string | null; whatsappFaturamento?: string | null };
   unidade: { nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null } | null;
   contrato: ContratoInfo | null;
+  /** O plano PMOC de que a OS veio (ausente em quem monta o relatório sem carregá-lo) */
+  pmoc?: PmocDaOs | null;
   equipamento: Equip | null;
   atividades: Atividade[];
   /** Aceite do cliente (ausente em quem monta o relatório sem carregá-lo) */
@@ -378,6 +384,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     solicitacao: os.descricao,
     cliente: os.cliente,
     contrato: os.contrato,
+    pmoc: os.pmoc ? { nome: os.pmoc.nome } : null,
     local: os.unidade ? {
       nome: os.unidade.nome,
       endereco: enderecoStr({ endereco: os.unidade.logradouro, numero: os.unidade.numero, bairro: os.unidade.bairro, cidade: os.unidade.cidade, estado: os.unidade.estado, cep: os.unidade.cep }),
@@ -403,7 +410,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     } : null,
     assinaturas: {
       coletadas,
-      responsavel: os.contrato?.responsavelTecnico ? { nome: os.contrato.responsavelTecnico.nome, crea: os.contrato.responsavelTecnico.crea ?? null } : null,
+      responsavel: rtDoRelatorio(os),
       clienteNome: os.cliente.nomeFantasia ?? os.cliente.nome,
     },
     envio: {
@@ -489,6 +496,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string): 
       cliente: true,
       unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
       contrato: { select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } } },
+      ...SELECT_PMOC_DA_OS, // o RT e a ART do plano, quando a OS veio de um PMOC
       equipamento: { select: SELECT_EQUIP },
       aceite: { select: { situacao: true, nome: true, confirmadoEm: true, metodo: true, ip: true, assinatura: true, ressalva: true, avaliacao: true, avaliacaoComentario: true, colhidoPor: { select: { nome: true } } } },
       atividades: {
@@ -514,7 +522,7 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string): 
     },
   });
   if (os) await Promise.all([marcarAudios(os.atividades), resolverFotosServico(os.atividades)]);
-  return os as unknown as OsParaRelatorio | null;
+  return (os ? { ...os, pmoc: pmocDaOs(os) } : null) as unknown as OsParaRelatorio | null;
 }
 
 /** Leva J: as especialidades do técnico junto ao nome (Configurações › Impressão da OS; sem a linha, o padrão: ligado) */

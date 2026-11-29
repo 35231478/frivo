@@ -12,7 +12,7 @@ import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 
 /**
  * Lista equipamentos ativos. Além de quem visualiza o módulo, libera a leitura para
- * quem usa os seletores de equipamento na OS (ordens) e no orçamento (orcamentos).
+ * quem usa os seletores de equipamento na OS (ordens), no orçamento (orcamentos) e no plano PMOC (pmoc).
  *
  * Equipamentos desligado: a LEITURA devolve lista vazia em vez de 403 — quem chama aqui também é
  * a OS e o orçamento, que são do núcleo e não podem quebrar por um módulo opcional. A tela de
@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const { permissoes, role } = session.user!;
-  if (!["equipamentos", "ordens", "orcamentos"].some((m) => pode(permissoes, m, "visualizar", role)))
+  if (!["equipamentos", "ordens", "orcamentos", "pmoc"].some((m) => pode(permissoes, m, "visualizar", role)))
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
 
   const empresaId = session.user!.empresaId;

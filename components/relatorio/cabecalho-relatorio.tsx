@@ -1,5 +1,6 @@
 import { formatarCpfCnpj, formatarTelefone , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
+import { rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 
 export interface EmpresaInfo {
   nome: string; nomeFantasia?: string | null; cnpj: string; email?: string | null; telefone?: string | null;
@@ -12,6 +13,35 @@ export interface ClienteInfo {
 }
 export interface ContratoInfo {
   numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null;
+}
+
+/**
+ * Contrato, plano PMOC, ART e RT no cabeçalho dos relatórios da OS. O RT e a ART vêm da regra única
+ * (lib/pmoc-rt-relatorio): do PMOC quando a OS veio de um plano; senão, do contrato.
+ */
+export function LinhasContratoRt({ contrato, pmoc }: { contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null }) {
+  const rt = rtDoRelatorio({ contrato, pmoc });
+  return (
+    <>
+      {contrato && <div className="flex justify-between gap-2"><span className="text-ink-muted">Contrato:</span><span className="font-medium">{contrato.numero}</span></div>}
+      {pmoc && <div className="flex justify-between gap-2" data-plano-pmoc><span className="text-ink-muted">PMOC:</span><span className="font-medium text-right">{pmoc.nome}</span></div>}
+      {rt?.art && <div className="flex justify-between gap-2" data-art><span className="text-ink-muted">ART:</span><span className="font-medium">{rt.art}</span></div>}
+      {rt?.nome && (
+        <div className="flex justify-between gap-2" data-rt><span className="text-ink-muted">Resp. técnico:</span><span className="font-medium text-right">{rt.nome}{rt.registro ? ` (${rt.registro})` : ""}</span></div>
+      )}
+    </>
+  );
+}
+
+/** A linha de assinatura do responsável técnico (sem RT: o rótulo de sempre) */
+export function AssinaturaRt({ rt, classeRegistro = "text-xs text-ink-muted" }: { rt: RtRelatorio | null; classeRegistro?: string }) {
+  return (
+    <>
+      <p className="text-ink-muted" data-assinatura-rt>{rt?.nome ?? "Responsável técnico"}</p>
+      {rt?.registro && <p className={classeRegistro}>{rt.registro}</p>}
+      {rt?.art && <p className={classeRegistro}>ART {rt.art}</p>}
+    </>
+  );
 }
 
 export function enderecoStr(e: { endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }): string {
@@ -55,7 +85,7 @@ export function CabecalhoEmpresa({ empresa, titulo, numero, subtitulo }: { empre
   );
 }
 
-export function DadosClienteContrato({ cliente, contrato }: { cliente: ClienteInfo; contrato?: ContratoInfo | null }) {
+export function DadosClienteContrato({ cliente, contrato, pmoc }: { cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null }) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4 border-y border-surface-border">
       <div className="md:col-span-2 flex items-start gap-3">
@@ -71,11 +101,7 @@ export function DadosClienteContrato({ cliente, contrato }: { cliente: ClienteIn
         </div>
       </div>
       <div className="text-sm space-y-1">
-        {contrato && <div className="flex justify-between gap-2"><span className="text-ink-muted">Contrato:</span><span className="font-medium">{contrato.numero}</span></div>}
-        {contrato?.artNumero && <div className="flex justify-between gap-2"><span className="text-ink-muted">ART:</span><span className="font-medium">{contrato.artNumero}</span></div>}
-        {contrato?.responsavelTecnico && (
-          <div className="flex justify-between gap-2"><span className="text-ink-muted">Resp. técnico:</span><span className="font-medium text-right">{contrato.responsavelTecnico.nome}{contrato.responsavelTecnico.crea ? ` (CREA ${contrato.responsavelTecnico.crea})` : ""}</span></div>
-        )}
+        <LinhasContratoRt contrato={contrato} pmoc={pmoc} />
       </div>
     </div>
   );

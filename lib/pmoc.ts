@@ -78,6 +78,16 @@ export function lerFiltrosPmoc(sp: Record<string, string | string[] | undefined>
 }
 
 /**
+ * A mensagem da lista vazia: com busca ou com filtro de situação, diz que NADA COMBINA (não manda criar o
+ * "primeiro" plano a quem já tem planos); sem filtro, o convite de sempre.
+ */
+export function mensagemListaVazia(f: { busca: string; status: string }, podeCriar: boolean): string {
+  if (f.busca) return `Nada combina com “${f.busca}”.`;
+  if (f.status) return "Nenhum plano nesta situação. Troque o filtro de status para ver os outros.";
+  return podeCriar ? "Crie o primeiro plano em “Novo PMOC”." : "Ainda não há planos cadastrados.";
+}
+
+/**
  * O `where` da lista de PMOC: empresa, situação (inclusive "vencendo em N dias") e a busca por
  * nome do plano, cliente ou local. Inativado (soft-delete) só entra com "Mostrar inativos".
  * Fora da página para a lista e o typeahead da busca filtrarem igual.
@@ -148,6 +158,23 @@ export const pmocSchema = z.object({
 
 export type PmocInput = z.infer<typeof pmocSchema>;
 
+/**
+ * O equipamento CONTA no plano? Ativo e numa unidade do MESMO cliente do plano. O vínculo com o plano fica
+ * (nada é apagado), mas o equipamento inativado, ou levado para a unidade de outro cliente depois de entrar,
+ * deixa de contar: não gera OS, não entra no documento nem na renovação/cópia, e não conta para publicar.
+ * A regra única (cronograma, documento, renovação, cópia, publicação, lista e editor).
+ */
+export type SituacaoNoPlano = "COBERTO" | "INATIVO" | "OUTRO_CLIENTE";
+export function situacaoNoPlano(e: { ativo: boolean; unidade: { clienteId?: string | null } | null }, clienteId: string): SituacaoNoPlano {
+  // Sem o cliente da unidade (dado que não veio), não acusa: só o que se sabe que é de outro cliente
+  if (e.unidade?.clienteId && e.unidade.clienteId !== clienteId) return "OUTRO_CLIENTE";
+  return e.ativo ? "COBERTO" : "INATIVO";
+}
+export const cobertoPeloPlano = (e: { ativo: boolean; unidade: { clienteId?: string | null } | null }, clienteId: string) =>
+  situacaoNoPlano(e, clienteId) === "COBERTO";
+export const contarCobertos = (lista: { ativo: boolean; unidade: { clienteId?: string | null } | null }[], clienteId: string) =>
+  lista.filter((e) => cobertoPeloPlano(e, clienteId)).length;
+
 /** O que falta para publicar (vazio = pode publicar). Usado na tela e no servidor. */
 export function pendenciasPublicacao(d: { rtNome?: string | null; rtCrea?: string | null; artNumero?: string | null }, totalEquipamentos: number): string[] {
   const p: string[] = [];
@@ -156,6 +183,20 @@ export function pendenciasPublicacao(d: { rtNome?: string | null; rtCrea?: strin
   if (!d.artNumero?.trim()) p.push("número da ART");
   if (totalEquipamentos < 1) p.push("pelo menos 1 equipamento coberto");
   return p;
+}
+
+/**
+ * O que falta para publicar, NO CAMPO (padrão de erro no campo): RT, CREA e ART marcam o próprio campo; a falta
+ * de equipamento não é campo da identificação e fica na faixa, dizendo onde resolver. `geral` também leva a frase
+ * inteira de sempre quando só falta o equipamento. Usado na tela e no servidor.
+ */
+export function errosPublicacao(d: { rtNome?: string | null; rtCrea?: string | null; artNumero?: string | null }, totalEquipamentos: number): { campos: Record<string, string>; geral: string | null } {
+  const campos: Record<string, string> = {};
+  if (!d.rtNome?.trim()) campos.rtNome = "Para publicar, informe o nome do Responsável Técnico.";
+  if (!d.rtCrea?.trim()) campos.rtCrea = "Para publicar, informe o registro CREA do Responsável Técnico.";
+  if (!d.artNumero?.trim()) campos.artNumero = "Para publicar, informe o número da ART.";
+  const geral = totalEquipamentos < 1 ? "Para publicar, inclua pelo menos 1 equipamento coberto (aba Equipamentos AVAC)." : null;
+  return { campos, geral };
 }
 
 /** Datas DATE vindas do banco/API → "YYYY-MM-DD" (formato do editor). Pode rodar no servidor e no cliente. */

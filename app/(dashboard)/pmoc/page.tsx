@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
-import { dataBR, lerFiltrosPmoc, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
+import { contarCobertos, dataBR, lerFiltrosPmoc, mensagemListaVazia, wherePmoc, LABELS_STATUS_PMOC } from "@/lib/pmoc";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { PmocCopiarBotao } from "@/components/pmoc/pmoc-copiar-botao";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -43,13 +43,15 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
   const pmocs = await prisma.pmoc.findMany({
     where,
     select: {
-      id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true,
+      id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true, ativo: true, clienteId: true,
       cliente: { select: { nome: true, nomeFantasia: true } },
       unidade: { select: { nome: true, cidade: true, estado: true } },
-      _count: { select: { equipamentos: true } },
+      equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } },
     },
     orderBy, skip, take,
   });
+  // A coluna conta só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
+  const cobertos = (p: (typeof pmocs)[number]) => contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId);
 
   const local = (u: { nome: string; cidade: string | null; estado: string | null }) => [u.nome, [u.cidade, u.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ");
   const acoes = (p: (typeof pmocs)[number]) => (
@@ -99,8 +101,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
         {pmocs.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
             <p className="text-sm font-medium text-ink">Nenhum PMOC encontrado</p>
-            {f.busca && <p className="text-xs text-ink-muted">Nada combina com “{f.busca}”.</p>}
-            {!f.busca && <p className="text-xs text-ink-muted">{podeCriar ? "Crie o primeiro plano em “Novo PMOC”." : "Ainda não há planos cadastrados."}</p>}
+            <p className="text-xs text-ink-muted">{mensagemListaVazia(f, podeCriar)}</p>
             <LimparBuscaUrl />
           </div>
         ) : (
@@ -110,14 +111,17 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
           {pmocs.map((p) => (
             <li key={p.id} data-pmoc-card={p.id} className={cn("p-4 space-y-1.5", !p.ativo && "opacity-60")}>
               <div className="flex items-start justify-between gap-2">
-                <Link href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <Link href={`/pmoc/${p.id}`} className="font-semibold text-ink">{p.nome}</Link>
+                  {!p.ativo && <span data-selo-inativo className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                </span>
                 <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />
               </div>
               <p className="text-sm text-ink-muted">{p.cliente.nomeFantasia ?? p.cliente.nome}</p>
               <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {local(p.unidade)}</p>
               <div className="flex items-center justify-between">
                 <span className="text-xs text-ink-subtle">
-                  Validade {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)} · {p._count.equipamentos} {p._count.equipamentos === 1 ? "equipamento" : "equipamentos"}
+                  Validade {dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)} · {cobertos(p)} {cobertos(p) === 1 ? "equipamento" : "equipamentos"}
                 </span>
                 {acoes(p)}
               </div>
@@ -148,7 +152,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
               ),
               cliente: <span className={PLANILHA.apagado}>{p.cliente.nomeFantasia ?? p.cliente.nome}</span>,
               local: <span className={PLANILHA.apagado}>{local(p.unidade)}</span>,
-              equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{p._count.equipamentos}</span>,
+              equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{cobertos(p)}</span>,
               status: <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />,
               validade: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}</span>,
               acoes: acoes(p),

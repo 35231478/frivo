@@ -3,7 +3,7 @@
  * novo. As regras (o que vai, o que fica, para onde vai cada data) são as de lib/pmoc-renovacao.
  */
 import { prisma } from "@/lib/prisma";
-import { dataBR, dataISO } from "@/lib/pmoc";
+import { cobertoPeloPlano, dataBR, dataISO } from "@/lib/pmoc";
 import { paraData } from "@/lib/pmoc-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import {
@@ -26,7 +26,7 @@ export interface PreviaRenovacao {
 const SELECT_ORIGEM = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true,
   responsavelTecnicoId: true, rtNome: true, rtCrea: true,
-  equipamentos: { select: { equipamento: { select: { id: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
+  equipamentos: { select: { equipamento: { select: { id: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } } } } },
   cronograma: {
     orderBy: { criadoEm: "asc" },
     select: {
@@ -51,7 +51,8 @@ async function carregarOrigem(pmocId: string, empresaId: string) {
     servico: i.tipoOs.nome,
     aplicaA: i.equipamento ? rotuloEquipamento(i.equipamento) : i.tipoEquipamento ? i.tipoEquipamento.nome : "Todos os equipamentos",
   }));
-  const equipamentos = p.equipamentos.map((v) => ({ id: v.equipamento.id, ativo: v.equipamento.ativo, rotulo: rotuloEquipamento(v.equipamento) }));
+  // O que mudou para outro cliente não passa para o plano novo, como o inativo (lib/pmoc › cobertoPeloPlano)
+  const equipamentos = p.equipamentos.map((v) => ({ id: v.equipamento.id, ativo: cobertoPeloPlano(v.equipamento, p.clienteId), rotulo: rotuloEquipamento(v.equipamento) }));
   const origem: OrigemRenovacao = { pmoc: vigencia, equipamentos, itens };
   return { p, vigencia, itens, equipamentos, origem };
 }

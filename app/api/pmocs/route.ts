@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { pmocSchema } from "@/lib/pmoc";
-import { ErroPmoc, dadosArt, mudancaDaArt, paraData, validarVinculos } from "@/lib/pmoc-server";
+import { ErroPmoc, dadosArt, mudancaDaArt, paraData, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 
 /** Cria um PMOC (sempre começa como Rascunho: publicar exige RT, ART e equipamentos). */
@@ -13,7 +14,8 @@ export async function POST(req: NextRequest) {
   const empresaId = session.user!.empresaId;
 
   const parsed = pmocSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  // Erro no campo: `campos` diz qual; o `erro` segue a 1ª mensagem de sempre
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const d = parsed.data;
   try {
     await validarVinculos(empresaId, d);
@@ -31,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (art) await registrarHistorico(prisma, { pmocId: pmoc.id, usuarioId: session.user!.id, ...art });
     return NextResponse.json(pmoc, { status: 201 });
   } catch (e) {
-    if (e instanceof ErroPmoc) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;
   }
 }

@@ -239,7 +239,8 @@ describe("montagem do relatório por equipamento", () => {
       { rotulo: "Assinatura do técnico", url: IMG("ASS"), nome: null, data: null },
       { rotulo: "Aprovação do cliente", url: IMG("CLI"), nome: "Dra. Carla", data: quando },
     ]);
-    expect(d.assinaturas.responsavel).toEqual({ nome: "Eng. Paulo Lima", crea: "SP-12345" });
+    // O RT e a ART do contrato (a regra única de lib/pmoc-rt-relatorio): a ART agora vai junto na assinatura
+    expect(d.assinaturas.responsavel).toEqual({ nome: "Eng. Paulo Lima", registro: "CREA SP-12345", art: "ART-9", origem: "CONTRATO" });
     expect(d.assinaturas.clienteNome).toBe("Hospital Santa Luzia");
   });
 

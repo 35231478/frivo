@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
+import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
+import { camposDoZod } from "@/lib/forms/erros";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
@@ -28,7 +30,7 @@ import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { PmocBaixarDocumento, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
-import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, hojeISO, pendenciasPublicacao, serializarPmoc } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 
@@ -38,7 +40,7 @@ const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 export interface EquipamentoPmoc {
   id: string; nome: string | null; marca: string; modelo: string; patrimonio: string | null; tipo: string;
   capacidade: string | null; setor: string | null; localizacao: string | null; ativo: boolean; unidadeId: string;
-  tipoEquipamento?: { nome: string } | null; unidade?: { nome: string } | null;
+  tipoEquipamento?: { nome: string } | null; unidade?: { nome: string; clienteId?: string } | null;
 }
 export interface PmocDados {
   id: string; nome: string; descricao: string | null; clienteId: string; unidadeId: string; dataInicio: string; dataExpiracao: string;
@@ -57,12 +59,30 @@ const ABAS = [
 // As abas que só existem com o plano salvo
 const SO_SALVO: Aba[] = ["equipamentos", "cronograma", "ocorrencias", "historico"];
 const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB.";
+/** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
+const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao"]);
 const RT_MANUAL = "Digitar manualmente";
 const ABAS_FUTURAS = [
   { rotulo: "Planejamento", icone: ListChecks },
   { rotulo: "Recomendações", icone: Lightbulb },
   { rotulo: "Anexos", icone: Paperclip },
 ];
+
+/**
+ * O equipamento que o plano deixou de cobrir (lib/pmoc › situacaoNoPlano): inativado, ou levado para a unidade
+ * de OUTRO cliente. Fica na lista (nada é apagado), com o porquê, e não gera OS nem entra no documento.
+ */
+function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteId: string; className?: string }) {
+  const s = situacaoNoPlano({ ativo: e.ativo, unidade: e.unidade ?? null }, clienteId);
+  if (s === "COBERTO") return null;
+  const outro = s === "OUTRO_CLIENTE";
+  return (
+    <span data-selo-no-plano={s} title={outro ? "Está numa unidade de outro cliente: não gera OS nem entra no documento deste plano. Exclua-o daqui." : "Inativo: não gera OS nem entra no documento."}
+      className={cn("text-[10px] px-1 rounded whitespace-nowrap", outro ? "bg-atencao-claro text-atencao-texto font-semibold" : "text-ink-muted bg-surface-linha", className)}>
+      {outro ? "outro cliente" : "inativo"}
+    </span>
+  );
+}
 
 const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.trim();
 // Tipo e capacidade no formato único do sistema (lib/equipamento-descricao): "48.000 BTU/h", "5 TR"
@@ -87,6 +107,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const router = useRouter();
   const { pode } = usePermissoes();
   const novo = !inicial;
+  const textoProprio = !!config?.textoPadrao?.trim();
   const textoPadrao = config?.textoPadrao || DESCRICAO_PADRAO_PMOC;
   const [pmoc, setPmoc] = useState<PmocDados | undefined>(inicial);
   const somenteLeitura = novo ? !pode("pmoc", "criar") : !pode("pmoc", "editar") || !pmoc!.ativo;
@@ -122,7 +143,13 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const [removerArt, setRemoverArt] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
   // Erro fica NA TELA (perto do formulário); o que deu certo vira toast, como no resto do painel
-  const [erro, setErro] = useState("");
+  // Erro no campo (docs/erro-no-campo.md): os campos da Identificação são marcados, a faixa do topo é o resumo e
+  // o foco vai ao primeiro (abrindo a aba Identificação, se a pessoa está em outra). O erro que não é de campo
+  // (ciência, equipamentos, conexão) fica só na faixa, que entra na tela.
+  const erros = useErrosDoFormulario({ abaDoCampo: (n) => (CAMPOS_IDENTIFICACAO.has(n) ? "identificacao" : null), abrirAba: (a) => setAba(a as Aba) });
+  const { definirGeral, focar, validar } = erros;
+  const setErro = (m: string) => { definirGeral(m || null); if (m) focar(); };
+  const erroArt = (m: string) => validar({ artArquivo: m });
   // Chegou de uma gravação da tela anterior (criar, copiar, renovar): o aviso é um toast
   useEffect(() => {
     const t = renovadoRecente ? "Renovação criada como Rascunho, com o cronograma. Anexe a nova ART, confira e publique."
@@ -170,18 +197,18 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (!(TIPOS_ART as readonly string[]).includes(f.type)) { setErro("A ART deve ser PDF, JPG ou PNG."); return; }
+    if (!(TIPOS_ART as readonly string[]).includes(f.type)) { erroArt("A ART deve ser PDF, JPG ou PNG."); return; }
     // Foto da ART (celular: 3 a 8 MB) é reduzida antes de enviar: continua legível e cabe no documento
     if (f.type !== "application/pdf") {
       try {
         const { imagem } = await reduzirImagem(f, 2200, 0.85);
-        if (imagem.bytes > TAMANHO_MAX_ART) { setErro(MSG_ART_GRANDE); return; }
-        setArtNova({ dataUrl: imagem.dataUrl, nome: f.name.replace(/\.[^.]+$/, "") + ".jpg" }); setRemoverArt(false); setErro("");
+        if (imagem.bytes > TAMANHO_MAX_ART) { erroArt(MSG_ART_GRANDE); return; }
+        setArtNova({ dataUrl: imagem.dataUrl, nome: f.name.replace(/\.[^.]+$/, "") + ".jpg" }); setRemoverArt(false); erros.limpar("artArquivo");
         return;
       } catch { /* não deu para reduzir: segue com o arquivo como veio */ }
     }
-    if (f.size > TAMANHO_MAX_ART) { setErro(MSG_ART_GRANDE); return; }
-    setArtNova({ dataUrl: await lerArquivo(f), nome: f.name }); setRemoverArt(false); setErro("");
+    if (f.size > TAMANHO_MAX_ART) { erroArt(MSG_ART_GRANDE); return; }
+    setArtNova({ dataUrl: await lerArquivo(f), nome: f.name }); setRemoverArt(false); erros.limpar("artArquivo");
   }
 
   // Aviso de vencimento: calculado pela data; some quando alguém dá ciência (até a próxima fase)
@@ -208,24 +235,31 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   }
 
   async function salvar(statusDesejado?: "RASCUNHO" | "PUBLICADO") {
-    setErro("");
+    erros.limparTudo();
     const status = statusDesejado ?? pmoc?.status ?? "RASCUNHO";
+    const body = {
+      ...form, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
+      ...(artNova ? { artArquivo: artNova.dataUrl, artArquivoNome: artNova.nome } : {}),
+      ...(removerArt ? { removerArt: true } : {}),
+    };
+    // A mesma regra do servidor (pmocSchema), antes de enviar: cada erro no seu campo
+    const v = pmocSchema.safeParse(body);
+    const campos = v.success ? {} : camposDoZod(v.error.issues);
+    let geral: string | null = null;
     if (status === "PUBLICADO") {
-      const faltam = pendenciasPublicacao(form, pmoc?.equipamentos.length ?? 0);
-      if (faltam.length) { setErro(`Para publicar, falta: ${faltam.join(", ")}.`); return; }
+      // Só conta o que o plano cobre: ativo e do mesmo cliente (a mesma conta do servidor)
+      const p = errosPublicacao(form, pmoc ? contarCobertos(pmoc.equipamentos.map((x) => ({ ativo: x.equipamento.ativo, unidade: x.equipamento.unidade ?? null })), pmoc.clienteId) : 0);
+      Object.assign(campos, { ...p.campos, ...campos });
+      geral = p.geral;
     }
+    if (!validar(campos, geral)) return;
     setSalvando(statusDesejado ?? "salvar");
     try {
-      const body = {
-        ...form, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
-        ...(artNova ? { artArquivo: artNova.dataUrl, artArquivoNome: artNova.nome } : {}),
-        ...(removerArt ? { removerArt: true } : {}),
-      };
       const res = await fetch(novo ? "/api/pmocs" : `/api/pmocs/${pmoc!.id}`, {
         method: novo ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
+      if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
       if (novo) { router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return; }
       setPmoc(serializar(d)); setArtNova(null); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
       const geradas = Number(d.osGeradas) || 0;
@@ -239,7 +273,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const temArt = !removerArt && (artNova || pmoc?.artArquivoNome);
 
   return (
-    <div className="space-y-5">
+    <ErrosDoFormulario valor={erros}>
+    <div className="space-y-5" ref={erros.ref}>
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="flex items-start gap-2 min-w-0">
@@ -296,11 +331,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           )}
         </div>
       )}
-      {erro && (
-        <div role="alert" data-erro-pmoc className="flex items-start gap-2 text-sm rounded-lg px-3 py-2 border text-atrasado-texto bg-atrasado-claro border-atrasado/20">
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> <span>{erro}</span>
-        </div>
-      )}
+      {/* A faixa do topo é o resumo (um erro: o texto dele; vários: "N campos para corrigir" com atalho para cada um) */}
+      <div data-erro-pmoc className="empty:hidden"><ResumoDeErros /></div>
 
       {/* Abas */}
       <div ref={abasRef} className="flex gap-1 overflow-x-auto border-b border-surface-border -mx-1 px-1" role="tablist">
@@ -328,11 +360,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       {aba === "identificacao" && (
         <fieldset disabled={somenteLeitura} className="bg-white border border-surface-border rounded-xl p-4 sm:p-6 space-y-6">
           <FormSection title="Dados gerais">
-            <FormField label="Nome do PMOC" required>
+            <FormField label="Nome do PMOC" required name="nome">
               <Input aria-label="Nome do PMOC" value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: PMOC 2026 — Hospital Santa Clara (Matriz)" />
             </FormField>
             <FormGrid>
-              <FormField label="Cliente" required>
+              <FormField label="Cliente" required name="clienteId" valor={form.clienteId}>
                 <SelectCadastroRapido
                   value={form.clienteId}
                   onChange={(v) => { if (v !== form.clienteId) setForm((f) => ({ ...f, clienteId: v, unidadeId: "" })); }}
@@ -343,7 +375,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                   edicao={CLIENTE.edicao()}
                 />
               </FormField>
-              <FormField label="Unidade / local" required>
+              <FormField label="Unidade / local" required name="unidadeId" valor={form.unidadeId}>
                 <SelectCadastroRapido
                   value={form.unidadeId} onChange={(v) => set("unidadeId", v)} opcoes={unidades.map(UNIDADE.opcao)} entidade={UNIDADE.entidade}
                   contexto="para este cliente" placeholder="Selecione o endereço" disabled={!form.clienteId || somenteLeitura}
@@ -356,10 +388,10 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               </FormField>
             </FormGrid>
             <FormGrid>
-              <FormField label="Data de início" required>
+              <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
                 <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />
               </FormField>
-              <FormField label="Data de expiração" required hint="Vigente até este dia; depois vira Expirado automaticamente">
+              <FormField label="Data de expiração" required name="dataExpiracao" valor={form.dataExpiracao} hint="Vigente até este dia; depois vira Expirado automaticamente">
                 <InputData aria-label="Data de expiração" value={form.dataExpiracao} onChange={(iso) => set("dataExpiracao", iso)} disabled={somenteLeitura} />
               </FormField>
             </FormGrid>
@@ -367,7 +399,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
           <FormSection title="Responsável técnico e ART">
             {!somenteLeitura && (
-              <FormField label="Responsável técnico cadastrado" hint="Opcional: copia nome e CREA do cadastro de colaboradores"
+              <FormField label="Responsável técnico cadastrado" name="responsavelTecnicoId" valor={form.responsavelTecnicoId} hint="Opcional: copia nome e CREA do cadastro de colaboradores"
                 dica="Escolher aqui preenche o nome e o CREA abaixo, que continuam editáveis só neste plano. Cadastrar ou editar o responsável mexe no cadastro do colaborador, valendo em todo o sistema.">
                 <SelectCadastroRapido
                   value={form.responsavelTecnicoId} placeholder={RT_MANUAL}
@@ -394,18 +426,18 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               </FormField>
             )}
             <FormGrid>
-              <FormField label="Nome do responsável técnico">
+              <FormField label="Nome do responsável técnico" name="rtNome">
                 <Input aria-label="Nome do responsável técnico" value={form.rtNome} onChange={(e) => set("rtNome", e.target.value)} placeholder="Engenheiro(a) responsável" />
               </FormField>
-              <FormField label="Registro CREA">
+              <FormField label="Registro CREA" name="rtCrea">
                 <Input aria-label="Registro CREA" value={form.rtCrea} onChange={(e) => set("rtCrea", e.target.value)} placeholder="Ex: SP-5061234567" />
               </FormField>
             </FormGrid>
             <FormGrid>
-              <FormField label="Número da ART">
+              <FormField label="Número da ART" name="artNumero">
                 <Input aria-label="Número da ART" value={form.artNumero} onChange={(e) => set("artNumero", e.target.value)} placeholder="Ex: 28027230241234567" />
               </FormField>
-              <FormField label="Arquivo da ART" hint="PDF, JPG ou PNG até 3 MB. Entra no fim do documento do plano.">
+              <FormField label="Arquivo da ART" name="artArquivo" hint="PDF, JPG ou PNG até 3 MB. Entra no fim do documento do plano.">
                 <input ref={inputArt} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={escolherArt} aria-label="Arquivo da ART" />
                 {temArt ? (
                   <div className="flex items-center gap-2 border border-surface-border rounded-lg px-3 py-2 text-sm" data-art-arquivo>
@@ -431,7 +463,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           </FormSection>
 
           <FormSection title="Descrição técnica / legal">
-            <FormField label="Texto do plano" hint="Texto padrão com a base legal; pode ser editado." dica="Cita a Lei 13.589/2018, a Portaria 3.523/GM/1998, a RE ANVISA 09/2003 e as normas NBR 13971 e NBR 16401.">
+            {/* A dica cita a base legal do texto do FRIVO; com o texto próprio da empresa (Configurações), não afirma o que ele diz */}
+            <FormField label="Texto do plano" name="descricao" hint={textoProprio ? "Texto padrão da empresa (Configurações do PMOC); pode ser editado." : "Texto padrão com a base legal; pode ser editado."}
+              dica={textoProprio ? undefined : "Cita a Lei 13.589/2018, a Portaria 3.523/GM/1998, a RE ANVISA 09/2003 e as normas NBR 13971 e NBR 16401."}>
               <Textarea aria-label="Descrição" value={form.descricao} onChange={(e) => set("descricao", e.target.value)} rows={12} className="text-[13px] leading-relaxed" />
             </FormField>
             {!somenteLeitura && form.descricao !== textoPadrao && (
@@ -469,6 +503,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       {/* ── Histórico (Etapa 3): relê depois de cada envio, ciência, salvamento ou ocorrência ── */}
       {aba === "historico" && pmoc && <PmocHistorico key={historicoVersao} pmocId={pmoc.id} />}
     </div>
+    </ErrosDoFormulario>
   );
 }
 
@@ -515,7 +550,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
     <>
       {prefixo}
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink truncate">{rotuloEquip(e)}{!e.ativo && <span className="ml-1 text-[10px] text-ink-muted bg-surface-linha px-1 rounded">inativo</span>}</p>
+        <p className="text-sm font-medium text-ink truncate">{rotuloEquip(e)}<SeloNoPlano e={e} clienteId={pmoc.clienteId} className="ml-1" /></p>
         <p className="text-xs text-ink-muted flex flex-wrap gap-x-3">
           <span>TAG: <strong className="text-ink">{e.patrimonio || "—"}</strong></span>
           <span>{tipoEquip(e)}</span>
@@ -555,7 +590,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
                 equipamento: (
                   <span className="flex items-center gap-1.5 min-w-0">
                     <Link href={`/equipamentos/${e.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{rotuloEquip(e)}</Link>
-                    {!e.ativo && <span className="text-[10px] text-ink-muted bg-surface-linha px-1 rounded whitespace-nowrap">inativo</span>}
+                    <SeloNoPlano e={e} clienteId={pmoc.clienteId} />
                   </span>
                 ),
                 tipo: <span className={PLANILHA.apagado}>{tipoEquip(e)}</span>,

@@ -82,7 +82,9 @@ export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: Rela
             {d.cliente.nomeFantasia && <p className="text-xs text-ink-muted">{d.cliente.nome}</p>}
             <p className="text-xs text-ink-muted">CPF/CNPJ {formatarCpfCnpj(d.cliente.cpfCnpj)}</p>
             {enderecoStr(d.cliente) && <p className="text-xs text-ink-muted">{enderecoStr(d.cliente)}</p>}
-            {d.contrato && <p className="text-xs text-ink-muted mt-1">Contrato {d.contrato.numero}{d.contrato.artNumero ? ` · ART ${d.contrato.artNumero}` : ""}</p>}
+            {d.contrato && <p className="text-xs text-ink-muted mt-1">Contrato {d.contrato.numero}</p>}
+            {d.pmoc && <p className="text-xs text-ink-muted mt-1" data-plano-pmoc>PMOC {d.pmoc.nome}</p>}
+            {d.assinaturas.responsavel?.art && <p className="text-xs text-ink-muted" data-art>ART {d.assinaturas.responsavel.art}</p>}
           </div>
           <div>
             <Titulo>Local atendido</Titulo>
@@ -244,8 +246,8 @@ export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: Rela
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 mt-10">
             <div className="border-t border-ink/40 pt-1 text-center text-xs">
-              <p className="text-ink">{d.assinaturas.responsavel?.nome ?? "Responsável técnico"}</p>
-              {d.assinaturas.responsavel?.crea && <p className="text-ink-subtle">CREA {d.assinaturas.responsavel.crea}</p>}
+              <p className="text-ink" data-assinatura-rt>{d.assinaturas.responsavel?.nome ?? "Responsável técnico"}</p>
+              {d.assinaturas.responsavel?.registro && <p className="text-ink-subtle">{d.assinaturas.responsavel.registro}</p>}
             </div>
             <div className="border-t border-ink/40 pt-1 text-center text-xs">
               <p className="text-ink">{d.assinaturas.clienteNome}</p>

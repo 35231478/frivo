@@ -1,12 +1,13 @@
 import { formatarData, nomeMes, TITULO_RELATORIO } from "@/lib/utils";
-import { CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
+import { AssinaturaRt, CabecalhoEmpresa, DadosClienteContrato, EquipamentosTabela, type EmpresaInfo, type ClienteInfo, type ContratoInfo, type EquipamentoInfo } from "./cabecalho-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { nomesTecnicosAtividade, textoTecnicosDaOs } from "@/lib/atividade-equipe";
+import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 
 export interface RelatorioGeralDocumentoProps {
   relatorio: { numero: string; tipo: string; mesReferencia: number; anoReferencia: number; observacao?: string | null; criadoEm: Date | string; assinadoPor?: string | null; assinaturaUrl?: string | null; assinadoEm?: Date | string | null };
   empresa: EmpresaInfo;
-  os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; observacoes?: string | null; cliente: ClienteInfo; contrato?: ContratoInfo | null; unidade?: { nome: string } | null; atividades: AtividadeSecao[] };
+  os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; observacoes?: string | null; cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null; unidade?: { nome: string } | null; atividades: AtividadeSecao[] };
   equipamentos: EquipamentoInfo[];
 }
 
@@ -31,7 +32,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
       {/* PÁGINA 1 — CAPA / RESUMO */}
       <CabecalhoEmpresa empresa={empresa} titulo={TITULO_RELATORIO[relatorio.tipo] ?? "RELATÓRIO DE MANUTENÇÃO"} numero={relatorio.numero} subtitulo={`Ref.: ${nomeMes(relatorio.mesReferencia)}/${relatorio.anoReferencia}`} />
 
-      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} />
+      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} />
 
       <div className="py-4 border-b border-surface-border">
         <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Resumo executivo</p>
@@ -76,8 +77,7 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
               </div>
             ) : (
               <div className="border-t border-ink/40 pt-1 text-sm text-center">
-                <p className="text-ink-muted">{os.contrato?.responsavelTecnico?.nome ?? "Responsável técnico"}</p>
-                {os.contrato?.responsavelTecnico?.crea && <p className="text-xs text-ink-subtle">CREA {os.contrato.responsavelTecnico.crea}</p>}
+                <AssinaturaRt rt={rtDoRelatorio(os)} classeRegistro="text-xs text-ink-subtle" />
               </div>
             )}
           </div>

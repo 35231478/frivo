@@ -3,7 +3,8 @@ import {
   nomeMes, TITULO_RELATORIO, LABELS_STATUS_RELATORIO, CLASSE_STATUS_RELATORIO,
   cn,
 } from "@/lib/utils";
-import { EquipamentosTabela, type EquipamentoInfo } from "@/components/relatorio/cabecalho-relatorio";
+import { AssinaturaRt, EquipamentosTabela, LinhasContratoRt, type EquipamentoInfo } from "@/components/relatorio/cabecalho-relatorio";
+import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "@/components/relatorio/relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-equipe";
@@ -34,6 +35,8 @@ export interface RelatorioDocumentoProps {
       endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
     };
     contrato?: { numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null } | null;
+    /** O plano PMOC de que a OS veio (o RT e a ART dele vão no relatório) */
+    pmoc?: PmocDaOs | null;
     unidade?: { nome: string } | null;
     atividades: Atividade[];
   };
@@ -109,11 +112,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
           </div>
         </div>
         <div className="text-sm space-y-1">
-          {os.contrato && <div className="flex justify-between gap-2"><span className="text-ink-muted">Contrato:</span><span className="font-medium">{os.contrato.numero}</span></div>}
-          {os.contrato?.artNumero && <div className="flex justify-between gap-2"><span className="text-ink-muted">ART:</span><span className="font-medium">{os.contrato.artNumero}</span></div>}
-          {os.contrato?.responsavelTecnico && (
-            <div className="flex justify-between gap-2"><span className="text-ink-muted">Resp. técnico:</span><span className="font-medium text-right">{os.contrato.responsavelTecnico.nome}{os.contrato.responsavelTecnico.crea ? ` (CREA ${os.contrato.responsavelTecnico.crea})` : ""}</span></div>
-          )}
+          <LinhasContratoRt contrato={os.contrato} pmoc={os.pmoc} />
         </div>
       </div>
 
@@ -207,8 +206,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
             </div>
           ) : (
             <div className="mt-10 border-t border-ink/40 pt-1 text-sm text-center">
-              <p className="text-ink-muted">{os.contrato?.responsavelTecnico?.nome ?? "Responsável técnico"}</p>
-              {os.contrato?.responsavelTecnico?.crea && <p className="text-xs text-ink-muted">CREA {os.contrato.responsavelTecnico.crea}</p>}
+              <AssinaturaRt rt={rtDoRelatorio(os)} />
             </div>
           )}
         </div>

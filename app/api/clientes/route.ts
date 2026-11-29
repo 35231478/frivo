@@ -3,7 +3,7 @@ import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { locaisDoClienteNovo } from "@/lib/clientes/endereco-principal";
 import { clienteComMesmoDocumento, erroDocumentoCliente } from "@/lib/clientes/documento-server";
 import { auth } from "@/lib/auth";
-import { pode } from "@/lib/permissoes";
+import { pode, type Acao } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
@@ -50,10 +50,14 @@ const clienteComUnidadesSchema = clienteSchema.extend({
   contatos: z.array(contatoInlineSchema).optional(),
 });
 
+/** Quem pode LER a lista básica de clientes: quem vê clientes e quem cria ou edita PMOC */
+const LEITURA_CLIENTES: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"]];
+
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
-  if (!pode(session.user!.permissoes, "clientes", "visualizar", session.user!.role))
+  // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
+  if (!LEITURA_CLIENTES.some(([m, a]) => pode(session.user!.permissoes, m, a, session.user!.role)))
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   const empresaId = session.user!.empresaId;

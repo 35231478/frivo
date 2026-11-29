@@ -1,9 +1,16 @@
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_ART, TAMANHO_MAX_ART, type PmocInput } from "@/lib/pmoc";
 import { validarDataUrl } from "@/lib/anexos-server";
 
+/** `campo`: o erro mora num campo do formulário (padrão de erro no campo: a rota responde `{ erro, campos }`) */
 export class ErroPmoc extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  constructor(message: string, public status = 400, public campo?: string) { super(message); }
+}
+
+/** A resposta da rota para um ErroPmoc: no campo, quando ele tem um */
+export function respostaErroPmoc(e: ErroPmoc) {
+  return NextResponse.json({ erro: e.message, ...(e.campo ? { campos: { [e.campo]: e.message } } : {}) }, { status: e.status });
 }
 
 /** Seleção usada no editor (nunca traz o arquivo da ART, só os metadados). */
@@ -22,7 +29,7 @@ export const SELECT_PMOC = {
           id: true, nome: true, marca: true, modelo: true, patrimonio: true, tipo: true, capacidade: true, setor: true,
           localizacao: true, ativo: true, unidadeId: true,
           tipoEquipamento: { select: { nome: true } },
-          unidade: { select: { nome: true } },
+          unidade: { select: { nome: true, clienteId: true } }, // clienteId: o equipamento mudou de cliente? (cobertoPeloPlano)
         },
       },
     },
@@ -32,10 +39,10 @@ export const SELECT_PMOC = {
 /** Unidade do cliente, cliente e RT da mesma empresa — nada de vínculo entre empresas. */
 export async function validarVinculos(empresaId: string, d: Pick<PmocInput, "clienteId" | "unidadeId" | "responsavelTecnicoId">) {
   const unidade = await prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId, clienteId: d.clienteId }, select: { id: true } });
-  if (!unidade) throw new ErroPmoc("A unidade/local não pertence a este cliente.");
+  if (!unidade) throw new ErroPmoc("A unidade/local não pertence a este cliente.", 400, "unidadeId");
   if (d.responsavelTecnicoId) {
     const rt = await prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true } });
-    if (!rt) throw new ErroPmoc("Responsável técnico inválido.");
+    if (!rt) throw new ErroPmoc("Responsável técnico inválido.", 400, "responsavelTecnicoId");
   }
 }
 

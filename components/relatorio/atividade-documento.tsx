@@ -3,6 +3,7 @@ import { formatarData } from "@/lib/utils";
 /** "2", "1,5", "0,25" */
 const quantidadeTexto = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 import { CabecalhoEmpresa, DadosClienteContrato, type EmpresaInfo, type ClienteInfo, type ContratoInfo } from "./cabecalho-relatorio";
+import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
@@ -12,7 +13,7 @@ export interface AceiteRelatorio { nome: string | null; assinatura: string | nul
 
 export interface AtividadeDocumentoProps {
   empresa: EmpresaInfo;
-  os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; cliente: ClienteInfo; contrato?: ContratoInfo | null; unidade?: { nome: string } | null };
+  os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null; unidade?: { nome: string } | null };
   atividade: AtividadeSecao;
   /** SÓ os equipamentos atendidos nesta atividade (cada um com checklist, fotos e observação dele) */
   equipamentos: BlocoEquipamento[];
@@ -32,7 +33,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
     <div className="bg-white text-ink">
       <CabecalhoEmpresa empresa={empresa} titulo="RELATÓRIO DE ATIVIDADE" numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
 
-      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} />
+      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} />
 
       <div className="py-4 border-b border-surface-border grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
         <div><span className="text-ink-muted block text-xs">OS</span><span className="font-mono font-semibold">{os.numero}</span></div>
