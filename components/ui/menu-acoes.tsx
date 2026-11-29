@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -50,6 +51,8 @@ export function MenuAcoes({ children, ocupado, largura = "w-60", rotulo = "Mais 
     return () => { window.removeEventListener("scroll", fechar, true); window.removeEventListener("resize", fechar); };
   }, [aberto]);
   const fechar = () => setAberto(false);
+  // D15: o voltar do aparelho fecha só o menu
+  useEffect(() => (aberto ? registrarVoltar({ fechar: () => setAberto(false) }) : undefined), [aberto]);
   return (
     <>
       <button ref={botao} type="button" onClick={() => setAberto((v) => !v)} aria-haspopup="menu" aria-expanded={aberto} aria-label={rotulo} title={rotulo}

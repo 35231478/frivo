@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -69,6 +70,9 @@ export function Dica({ texto, rotulo, className, lado = "centro" }: {
       ? { left, width: largura, bottom: window.innerHeight - r.top + 6 }
       : { left, width: largura, top: r.bottom + 6 });
   }, [aberta, lado]);
+
+  // D15: o voltar do aparelho fecha só o balão
+  useEffect(() => (aberta ? registrarVoltar({ fechar }) : undefined), [aberta]);
 
   useEffect(() => {
     if (!aberta) return;

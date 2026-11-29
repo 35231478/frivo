@@ -1,5 +1,6 @@
 "use client";
 
+import { entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -165,10 +166,14 @@ const EVENTO = "frivo:vista";
 /** Troca de vista sem recarregar (histórico do navegador funciona: o "voltar" do celular volta a vista). */
 export function irPara(v: Vista, substituir = false) {
   const url = urlDaVista(v);
-  if (substituir) window.history.replaceState(null, "", url);
-  else window.history.pushState(null, "", url);
-  window.dispatchEvent(new Event(EVENTO));
-  window.scrollTo({ top: 0 });
+  // D15: se uma camada acabou de fechar (o voltar dela ainda a caminho), troca de vista só depois dele
+  quandoHistoricoLivre(() => {
+    // A entrada do topo é de uma camada que está fechando no mesmo toque: a vista nova toma o lugar dela
+    if (substituir || entradaDeCamadaNoTopo()) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+    window.dispatchEvent(new Event(EVENTO));
+    window.scrollTo({ top: 0 });
+  });
 }
 
 export function useVista(): Vista | null {

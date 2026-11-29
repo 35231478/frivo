@@ -1,0 +1,287 @@
+// @vitest-environment happy-dom
+/**
+ * D15 — O VOLTAR DO ANDROID, camada por camada, num DOM de verdade com um histórico do navegador simulado (o voltar do
+ * aparelho = history.back(), que dispara o popstate como no celular):
+ *  - modal, gaveta, modal dentro da gaveta, confirmação, dica (ⓘ), menu de ações, foto ampliada, câmera em sequência,
+ *    câmera rápida e assinatura em tela cheia: o voltar fecha SÓ a camada de cima e o endereço/vista não mudam;
+ *  - com alteração não salva dentro da camada, pergunta ("Sair sem salvar?"); voltar de novo com a pergunta = continuar;
+ *  - fechar pelo X tira a entrada do histórico sem mexer na vista; trocar de vista logo depois não é desfeito;
+ *  - na raiz (Meu dia): o 1º voltar avisa "Toque em voltar de novo para sair do app"; o 2º, em até 2,5 s, sai; depois
+ *    de 2,5 s, avisa de novo; abrir o app direto numa OS: voltar cai no Meu dia, não fora do app;
+ *  - no escritório (sem o app do técnico), nada muda: o modal não mexe no histórico.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, useState, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/qr/leitor", () => ({ abrirCamera: vi.fn(async () => { throw new Error("sem câmera"); }), pararCamera: vi.fn(), causaSemCamera: () => "sem câmera", lerQrDaFoto: vi.fn(), lerQrDoCanvas: vi.fn() }));
+vi.mock("react-signature-canvas", async () => {
+  const { forwardRef, useImperativeHandle, createElement: el } = await import("react");
+  return { default: forwardRef((_p: unknown, ref) => {
+    useImperativeHandle(ref, () => ({ fromData: () => {}, toData: () => [], clear: () => {}, isEmpty: () => true, getCanvas: () => document.createElement("canvas"), toDataURL: () => "" }));
+    return el("canvas", { "data-quadro": "" });
+  }) };
+});
+vi.mock("@/components/tecnico/contexto", async (orig) => ({
+  ...(await orig<typeof import("@/components/tecnico/contexto")>()),
+  useTecnico: () => ({ config: { marcaDagua: {} }, motor: null, usuario: { id: "u1", nome: "João" } }),
+}));
+
+/** O histórico do navegador, de mentira: pushState/replaceState/back como no celular (o popstate chega depois) */
+class Historico {
+  entradas: { state: any; url: string }[] = [{ state: null, url: "/tecnico" }];
+  i = 0;
+  saiu = false;
+  get state() { return this.entradas[this.i].state; }
+  get length() { return this.entradas.length; }
+  pushState(state: any, _t: string, url?: string) { this.entradas = this.entradas.slice(0, this.i + 1); this.entradas.push({ state, url: url ?? this.url }); this.i++; }
+  replaceState(state: any, _t: string, url?: string) { this.entradas[this.i] = { state, url: url ?? this.url }; }
+  get url() { return this.entradas[this.i].url; }
+  back() {
+    setTimeout(() => {
+      if (this.i === 0) { this.saiu = true; return; }
+      this.i--;
+      window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }));
+    }, 0);
+  }
+}
+let h: Historico;
+let root: Root | null = null; let caixa: HTMLDivElement;
+let camadas: typeof import("@/components/ui/camadas");
+let Modal: any, Drawer: any, Dica: any, useVoltarDoApp: () => void;
+
+beforeAll(async () => {
+  await Promise.all([import("@/components/ui/modal"), import("@/components/ui/drawer"), import("@/components/ui/avisos"), import("@/components/ui/dica"),
+    import("@/components/ui/menu-acoes"), import("@/components/ui/lightbox"), import("@/components/tecnico/camera-sequencia"), import("@/components/tecnico/camera-rapida"),
+    import("@/components/os/assinatura-tela-cheia"), import("@/components/tecnico/voltar-raiz")]);
+  camadas = await import("@/components/ui/camadas");
+  ({ Modal } = await import("@/components/ui/modal"));
+  ({ Drawer } = await import("@/components/ui/drawer"));
+  ({ Dica } = await import("@/components/ui/dica"));
+  ({ useVoltarDoApp } = await import("@/components/tecnico/voltar-raiz"));
+}, 120_000);
+beforeEach(() => {
+  h = new Historico();
+  Object.defineProperty(window, "history", { configurable: true, value: h });
+  camadas._zerarVoltar();
+  camadas.ligarVoltar(true); // o app do técnico
+  Object.defineProperty(window, "location", { configurable: true, value: new URL("http://localhost/tecnico") });
+  try { sessionStorage.clear(); } catch { /* */ }
+});
+afterEach(() => { if (root) act(() => root!.unmount()); caixa?.remove(); document.body.innerHTML = ""; root = null; camadas._zerarVoltar(); vi.useRealTimers(); });
+
+const esperar = async (n = 6) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
+const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const voltar = async () => { await act(async () => { h.back(); }); await esperar(); };
+const digitar = async (el: HTMLInputElement | null, v: string) => {
+  expect(el).toBeTruthy();
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
+  await esperar();
+};
+async function montar(el: ReactElement) {
+  const { Avisos } = await import("@/components/ui/avisos");
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => { root!.render(createElement("div", null, createElement(Avisos), el)); });
+  await esperar();
+}
+
+/** Uma tela com um modal (e, dentro, um campo e uma dica) e uma gaveta, abertos por botões */
+function Tela() {
+  const [modal, setModal] = useState(false);
+  const [gaveta, setGaveta] = useState(false);
+  const [modalNaGaveta, setModalNaGaveta] = useState(false);
+  return createElement("div", null,
+    createElement("button", { "data-abrir-modal": "", onClick: () => setModal(true) }, "abrir modal"),
+    createElement("button", { "data-abrir-gaveta": "", onClick: () => setGaveta(true) }, "abrir gaveta"),
+    createElement(Modal, { aberto: modal, onFechar: () => setModal(false), titulo: "Material" },
+      createElement("input", { name: "qtd", "data-campo": "" }),
+      createElement(Dica, { rotulo: "Ajuda", texto: "Explicação" })),
+    gaveta && createElement("span", { "data-gaveta-aberta": "" }),
+    createElement(Drawer, { aberto: gaveta, onFechar: () => setGaveta(false), titulo: "Cadastro" },
+      createElement("button", { "data-abrir-modal-na-gaveta": "", onClick: () => setModalNaGaveta(true) }, "modal na gaveta"),
+      createElement(Modal, { aberto: modalNaGaveta, onFechar: () => setModalNaGaveta(false), titulo: "Dentro" }, createElement("p", null, "dentro"))),
+  );
+}
+
+describe("D15 — o voltar fecha só a camada de cima", () => {
+  it("MODAL: o voltar fecha o modal (e só ele); o endereço não muda; o histórico volta ao que era", async () => {
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    expect($("[data-modal]")).toBeTruthy();
+    expect(h.length).toBe(2);
+    await voltar();
+    expect($("[data-modal]")).toBeNull();
+    expect([h.i, h.url, h.saiu]).toEqual([0, "/tecnico", false]);
+  });
+
+  it("MODAL pelo X: tira a entrada do histórico (sem sair da tela); o próximo voltar não 'fecha' nada que não existe", async () => {
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    await clicar($('[data-modal] button[aria-label="Fechar"]'));
+    expect($("[data-modal]")).toBeNull();
+    expect(h.i).toBe(0);
+  });
+
+  it("ALTERAÇÃO NÃO SALVA: o voltar pergunta; voltar de novo = continuar; 'Sair sem salvar' fecha", async () => {
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    await digitar($<HTMLInputElement>("[data-campo]"), "3");
+    await voltar();
+    expect($("[data-modal]")).toBeTruthy();
+    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    expect(h.i).toBe(1); // a entrada do modal voltou: o próximo voltar ainda é dele
+    await voltar(); // com a pergunta na tela: continuar editando
+    expect($("[data-confirmacao]")).toBeNull();
+    expect($("[data-modal]")).toBeTruthy();
+    expect(($<HTMLInputElement>("[data-campo]"))!.value).toBe("3");
+    await voltar();
+    await clicar($("[data-confirmar-sim]"));
+    await esperar();
+    expect($("[data-modal]")).toBeNull();
+    expect([h.i, h.saiu]).toEqual([0, false]);
+  });
+
+  it("MODAL DENTRO DA GAVETA: o 1º voltar fecha o modal; o 2º, a gaveta", async () => {
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-gaveta]"));
+    await esperar();
+    await clicar($("[data-abrir-modal-na-gaveta]"));
+    expect(document.body.querySelectorAll("[data-modal]").length).toBe(1);
+    await voltar();
+    expect($("[data-modal]")).toBeNull();
+    expect($("[data-abrir-modal-na-gaveta]")).toBeTruthy();
+    expect($("[data-gaveta-aberta]")).toBeTruthy();
+    await voltar();
+    expect($("[data-gaveta-aberta]")).toBeNull();
+    expect([h.i, h.saiu]).toEqual([0, false]);
+  });
+
+  it("DICA (ⓘ) dentro do modal: o voltar fecha só o balão; o seguinte, o modal", async () => {
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    const dica = () => $('[data-modal] button[aria-label="Ajuda: Ajuda"]')!;
+    await clicar(dica());
+    expect(dica().getAttribute("aria-expanded")).toBe("true");
+    await voltar();
+    expect(dica().getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-modal]")).toBeTruthy();
+    await voltar();
+    expect($("[data-modal]")).toBeNull();
+  });
+
+  it("CONFIRMAÇÃO: o voltar é 'Cancelar' (a tela de trás fica)", async () => {
+    const { confirmar } = await import("@/components/ui/avisos");
+    await montar(createElement("p", null, "tela"));
+    let resposta: boolean | null = null;
+    await act(async () => { void confirmar({ titulo: "Excluir?", mensagem: "Tem certeza?" }).then((r) => { resposta = r; }); });
+    await esperar();
+    expect($("[data-confirmacao]")).toBeTruthy();
+    await voltar();
+    expect($("[data-confirmacao]")).toBeNull();
+    expect(resposta).toBe(false);
+    expect([h.i, h.saiu]).toEqual([0, false]);
+  });
+
+  it("MENU DE AÇÕES: o voltar fecha o menu", async () => {
+    const { MenuAcoes, ItemMenu } = await import("@/components/ui/menu-acoes");
+    const { Pencil } = await import("lucide-react");
+    await montar(createElement(MenuAcoes, { children: () => createElement(ItemMenu as any, { icone: Pencil, onClick: () => {} }, "Editar") }));
+    await clicar($('[data-acao="menu"]'));
+    await esperar();
+    expect($("[data-menu-acoes]")).toBeTruthy();
+    await voltar();
+    expect($("[data-menu-acoes]")).toBeNull();
+  });
+
+  it("FOTO AMPLIADA: o voltar fecha a foto", async () => {
+    const { Lightbox } = await import("@/components/ui/lightbox");
+    const fechou = vi.fn();
+    await montar(createElement(Lightbox, { itens: [{ src: "data:image/png;base64,AA==", legenda: "Antes" }], indice: 0, onIndice: () => {}, onFechar: fechou } as any));
+    await voltar();
+    expect(fechou).toHaveBeenCalledTimes(1);
+  });
+
+  it("CÂMERA EM SEQUÊNCIA: o voltar fecha a câmera (como o X: sem completar)", async () => {
+    const { CameraSequencia } = await import("@/components/tecnico/camera-sequencia");
+    const fechou = vi.fn();
+    await montar(createElement(CameraSequencia, { passos: [{ chave: "a", rotulo: "Antes", onFoto: () => {} }], titulo: "Fotos", onFechar: fechou }));
+    await voltar();
+    expect(fechou).toHaveBeenCalledWith(false);
+  });
+
+  it("CÂMERA RÁPIDA: o voltar sai como o 'Pronto' (depois da última foto guardada)", async () => {
+    const { CameraRapida } = await import("@/components/tecnico/camera-rapida");
+    const pronto = vi.fn();
+    await montar(createElement(CameraRapida, { atividadeId: "a1", resolverQr: () => null, nomeDoEquipamento: () => "Split", onPronto: pronto }));
+    await voltar();
+    await esperar(10);
+    expect(pronto).toHaveBeenCalledTimes(1);
+  });
+
+  it("ASSINATURA EM TELA CHEIA: o voltar volta ao quadro (o aceite continua aberto)", async () => {
+    const { AssinaturaTelaCheia } = await import("@/components/os/assinatura-tela-cheia");
+    const aoVoltar = vi.fn();
+    await montar(createElement(AssinaturaTelaCheia, { inicial: null, aoUsar: () => {}, aoVoltar } as any));
+    await voltar();
+    expect(aoVoltar).toHaveBeenCalledTimes(1);
+  });
+
+  it("trocar de vista logo depois de fechar pelo X não é desfeito pelo voltar atrasado", async () => {
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    await act(async () => { ($('[data-modal] button[aria-label="Fechar"]') as HTMLElement).click(); irPara({ ver: "agenda" }); });
+    await esperar(10);
+    // a vista nova tomou o lugar da entrada do modal: nada desfeito, nenhuma entrada "morta"
+    expect(h.entradas.map((e) => e.url)).toEqual(["/tecnico", "/tecnico?ver=agenda"]);
+    expect(h.i).toBe(1);
+  });
+
+  it("no ESCRITÓRIO (fora do app do técnico) o modal não mexe no histórico", async () => {
+    camadas.ligarVoltar(false);
+    await montar(createElement(Tela));
+    await clicar($("[data-abrir-modal]"));
+    expect(h.length).toBe(1);
+  });
+});
+
+describe("D15 — a raiz do app nunca sai sem querer", () => {
+  function App() { useVoltarDoApp(); return createElement("p", null, "app"); }
+
+  it("Meu dia: o 1º voltar avisa; o 2º em até 2,5 s sai do app", async () => {
+    await montar(createElement(App));
+    expect(h.entradas.map((e) => e.state && Object.keys(e.state).filter((k) => k.startsWith("frivo")))).toEqual([["frivoBase"], ["frivoRaiz"]]);
+    await voltar();
+    expect(texto($("[data-toasts]"))).toContain("Toque em voltar de novo para sair do app");
+    expect(h.saiu).toBe(false);
+    expect(h.state.frivoRaiz).toBe(true); // a raiz voltou: o app continua no Meu dia
+    await voltar();
+    await esperar();
+    expect(h.saiu).toBe(true);
+  });
+
+  it("depois de 2,5 s, o voltar só avisa de novo (não sai)", async () => {
+    const agora = vi.spyOn(Date, "now");
+    agora.mockReturnValue(1_000_000);
+    await montar(createElement(App));
+    await voltar();
+    agora.mockReturnValue(1_000_000 + 2600);
+    await voltar();
+    expect(h.saiu).toBe(false);
+    expect(h.state.frivoRaiz).toBe(true);
+    agora.mockRestore();
+  });
+
+  it("app aberto direto numa OS (atalho/notificação): voltar cai no Meu dia, não fora do app", async () => {
+    h.entradas = [{ state: null, url: "/tecnico?ver=os&a=a1" }];
+    Object.defineProperty(window, "location", { configurable: true, value: new URL("http://localhost/tecnico?ver=os&a=a1") });
+    await montar(createElement(App));
+    expect(h.entradas.map((e) => e.url)).toEqual(["/tecnico", "/tecnico", "/tecnico?ver=os&a=a1"]);
+    await voltar();
+    expect([h.url, h.saiu]).toEqual(["/tecnico", false]);
+  });
+});

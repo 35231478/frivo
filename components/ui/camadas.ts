@@ -2,18 +2,22 @@
  * Pilha das camadas abertas (gavetas e modais), para quando uma abre dentro da outra (ex.: o
  * modal de edição de um cadastro dentro da gaveta de Configurações):
  *  - Esc fecha SÓ a camada do topo;
- *  - o scroll da página fica travado enquanto houver qualquer camada aberta.
+ *  - o scroll da página fica travado enquanto houver qualquer camada aberta;
+ *  - D15: o VOLTAR do celular (e do navegador) também fecha SÓ a camada do topo — ver registrarVoltar.
  */
 const pilha: symbol[] = [];
 let overflowAntes = "";
+const soltarDe = new Map<symbol, () => void>();
 
-export function abrirCamada(): symbol {
+/** `voltar`: com `fechar`, o voltar do aparelho fecha esta camada (e só ela); `podeSair` pergunta antes (alteração não salva) */
+export function abrirCamada(voltar?: OpcoesVoltar): symbol {
   const id = Symbol("camada");
   if (pilha.length === 0 && typeof document !== "undefined") {
     overflowAntes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
   }
   pilha.push(id);
+  if (voltar) soltarDe.set(id, registrarVoltar(voltar));
   return id;
 }
 
@@ -21,6 +25,8 @@ export function fecharCamada(id: symbol) {
   const i = pilha.indexOf(id);
   if (i >= 0) pilha.splice(i, 1);
   if (pilha.length === 0 && typeof document !== "undefined") document.body.style.overflow = overflowAntes;
+  soltarDe.get(id)?.();
+  soltarDe.delete(id);
 }
 
 export const noTopo = (id: symbol) => pilha[pilha.length - 1] === id;
@@ -36,4 +42,130 @@ export function prenderFoco(e: KeyboardEvent, painel: HTMLElement | null) {
   const ativo = document.activeElement as HTMLElement | null;
   if (e.shiftKey && (ativo === primeiro || !painel.contains(ativo))) { e.preventDefault(); ultimo.focus(); }
   else if (!e.shiftKey && (ativo === ultimo || !painel.contains(ativo))) { e.preventDefault(); primeiro.focus(); }
+}
+
+/* ───────── D15: o VOLTAR do Android fecha só a camada de cima ───────── */
+
+export interface OpcoesVoltar {
+  /** Fecha a camada (o mesmo que o X) */
+  fechar: () => void;
+  /** Antes de fechar pelo voltar: false = fica (ex.: alteração não salva e a pessoa escolheu continuar) */
+  podeSair?: () => boolean | Promise<boolean>;
+  /** Cancela a pergunta em andamento (o voltar apertado DE NOVO enquanto ela está na tela = "continuar") */
+  cancelarPergunta?: () => void;
+}
+
+/**
+ * Cada camada aberta (modal, gaveta, tela cheia, câmera, seletor, dica, confirmação) põe UMA entrada no histórico, no
+ * MESMO endereço. O voltar do aparelho consome essa entrada: em vez de sair da vista, fecha só a camada do topo
+ * (perguntando antes, se ela pedir). Fechar pelo X/Esc/fundo tira a entrada dela (um history.back() que o ouvinte
+ * ignora) — e não mexe no histórico se, nesse meio-tempo, a vista já mudou (a entrada do topo não é mais a dela).
+ */
+interface Volta extends OpcoesVoltar { marca: number; perguntando?: boolean }
+const voltas: Volta[] = [];
+let proximaMarca = 1;
+let ignorar = 0;
+let relogioIgnorar: ReturnType<typeof setTimeout> | null = null;
+let ouvindo = false;
+const CHAVE = "frivoVoltar";
+/** Ligado só no app do técnico (o voltar do Android); no escritório (desktop) nada muda */
+let ligado = false;
+/** O que espera o history.back() de fechar uma camada terminar (ex.: trocar de vista logo depois de fechar) */
+const aposVoltar: (() => void)[] = [];
+
+export function ligarVoltar(v: boolean) { ligado = v; }
+const esvaziar = () => { for (const f of aposVoltar.splice(0)) f(); };
+
+/**
+ * Roda `fn` quando o histórico estiver livre: se uma camada acabou de fechar pelo X (um history.back() ainda a
+ * caminho), espera ele chegar — senão o voltar atrasado desfaria a navegação feita logo depois.
+ */
+export function quandoHistoricoLivre(fn: () => void) {
+  if (ignorar > 0) aposVoltar.push(fn); else fn();
+}
+
+const historico = () => (typeof window !== "undefined" ? window.history : null);
+const marcaAtual = () => {
+  const s = historico()?.state as Record<string, unknown> | null | undefined;
+  return typeof s?.[CHAVE] === "number" ? (s[CHAVE] as number) : null;
+};
+function empilharEntrada(marca: number) {
+  const h = historico();
+  if (!h) return;
+  // O estado do Next (e o de quem mais usa o histórico) vai junto: a entrada é a mesma tela
+  try { h.pushState({ ...((h.state as object | null) ?? {}), [CHAVE]: marca }, "", window.location.href); } catch { /* sem histórico */ }
+}
+function voltarIgnorando() {
+  const h = historico();
+  if (!h) return;
+  ignorar++;
+  // Se o navegador não disparar o popstate (ex.: não havia para onde voltar), não fica "devendo" um ignorar
+  if (relogioIgnorar) clearTimeout(relogioIgnorar);
+  relogioIgnorar = setTimeout(() => { ignorar = 0; relogioIgnorar = null; esvaziar(); }, 1500);
+  h.back();
+}
+
+function aoVoltar(ev: PopStateEvent) {
+  if (ignorar > 0) {
+    ignorar--;
+    ev.stopImmediatePropagation();
+    if (ignorar === 0) { if (relogioIgnorar) { clearTimeout(relogioIgnorar); relogioIgnorar = null; } esvaziar(); }
+    return;
+  }
+  const topo = voltas[voltas.length - 1];
+  if (!topo) return;
+  // O voltar foi para a camada: a vista (mesmo endereço) e o Next não reagem
+  ev.stopImmediatePropagation();
+  // Voltar de novo com a pergunta na tela: é "continuar" (a camada fica, com a entrada de volta)
+  if (topo.perguntando) { topo.cancelarPergunta?.(); empilharEntrada(topo.marca); return; }
+  const r = topo.podeSair ? topo.podeSair() : true;
+  if (r === true) { voltas.splice(voltas.indexOf(topo), 1); topo.fechar(); return; }
+  // Vai ficar (ou vai perguntar): a entrada volta JÁ — o histórico nunca fica no meio do caminho
+  empilharEntrada(topo.marca);
+  if (r === false) return;
+  topo.perguntando = true;
+  void r.then((ok) => {
+    topo.perguntando = false;
+    if (!ok || !voltas.includes(topo)) return;
+    voltas.splice(voltas.indexOf(topo), 1);
+    if (marcaAtual() === topo.marca) voltarIgnorando();
+    topo.fechar();
+  }, () => { topo.perguntando = false; });
+}
+
+/** Liga o voltar a uma camada. Devolve o "soltar" (chamar ao fechar por qualquer caminho). */
+export function registrarVoltar(opcoes: OpcoesVoltar): () => void {
+  if (typeof window === "undefined" || !ligado) return () => {};
+  if (!ouvindo) {
+    // Captura: roda antes do Next e da vista do app (que também ouvem o popstate)
+    window.addEventListener("popstate", aoVoltar, true);
+    ouvindo = true;
+  }
+  const volta: Volta = { ...opcoes, marca: proximaMarca++ };
+  voltas.push(volta);
+  empilharEntrada(volta.marca);
+  return () => {
+    const i = voltas.indexOf(volta);
+    if (i < 0) return; // já saiu pelo voltar (a entrada foi consumida)
+    voltas.splice(i, 1);
+    if (marcaAtual() === volta.marca) voltarIgnorando();
+  };
+}
+
+/**
+ * A entrada do topo do histórico é de uma camada (aberta ou fechando agora)? Trocar de vista nesse momento SUBSTITUI
+ * essa entrada (em vez de empilhar por cima dela): fechar pelo X e ir para outra vista no mesmo toque não deixa uma
+ * entrada "morta" no histórico (um voltar que não faria nada).
+ */
+export const entradaDeCamadaNoTopo = () => marcaAtual() !== null;
+
+/** Quantas camadas estão segurando o voltar agora (a raiz do app só trata o voltar quando não há nenhuma) */
+export const camadasNoVoltar = () => voltas.length;
+
+/** Só para os testes: zera o estado do módulo */
+export function _zerarVoltar() {
+  voltas.length = 0; ignorar = 0; proximaMarca = 1; aposVoltar.length = 0; ligado = false;
+  if (relogioIgnorar) { clearTimeout(relogioIgnorar); relogioIgnorar = null; }
+  if (ouvindo && typeof window !== "undefined") window.removeEventListener("popstate", aoVoltar, true);
+  ouvindo = false;
 }

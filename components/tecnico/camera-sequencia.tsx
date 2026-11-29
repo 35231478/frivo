@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, Images, Loader2, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,10 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
   const [i, setI] = useState(0);
   const [salvando, setSalvando] = useState(false);
   const passo = passos[Math.min(i, passos.length - 1)];
+  // D15: o voltar do aparelho fecha a câmera (o mesmo que o X: as fotos já tiradas ficam)
+  const fecharRef = useRef(onFechar);
+  fecharRef.current = onFechar;
+  useEffect(() => registrarVoltar({ fechar: () => fecharRef.current(false) }), []);
 
   useEffect(() => {
     let cancelado = false;
