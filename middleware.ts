@@ -131,7 +131,8 @@ export const config = {
     // Ignora assets estáticos e arquivos do PWA (service worker, workbox, manifest, ícones) e as
     // rotas do próprio Auth.js (/api/auth/*): lá o middleware não decide nada, e o cookie da sessão
     // que ele regrava (com o token que chegou) não pode competir com o que /api/auth/session grava
-    // com o acesso atualizado do cadastro (lib/acesso/acesso-atual).
-    "/((?!_next/static|_next/image|api/auth/|favicon.ico|sw.js|swe-worker-.*|worker-.*|workbox-.*|fallback-.*|manifest.json|icons/.*|.*\\.png$).*)",
+    // com o acesso atualizado do cadastro (lib/acesso/acesso-atual). "login/…" são as imagens do fundo do login
+    // (public/login/) — o "/login" em si (a página) continua passando aqui.
+    "/((?!_next/static|_next/image|api/auth/|favicon.ico|sw.js|swe-worker-.*|worker-.*|workbox-.*|fallback-.*|manifest.json|icons/.*|login/.*|.*\\.png$).*)",
   ],
 };
