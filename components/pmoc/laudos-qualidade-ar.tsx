@@ -22,9 +22,12 @@ import {
 export interface LaudoDaLista {
   id: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
   arquivoNome: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
-  /** Decisão 6: a trilha (só no escritório), a mais nova primeiro */
-  historico?: { acao: AcaoLaudo; usuarioNome: string; detalhes: string | null; criadoEm: string }[];
+  /** Decisão 6: a trilha (só no escritório), a mais nova primeiro — as 20 primeiras; decisão B: o total, para o "Carregar mais" */
+  historico?: ItemDaTrilha[];
+  historicoTotal?: number;
 }
+/** `temArquivo` (decisão A): a troca guardou o arquivo que saiu, e ele abre pela trilha */
+export interface ItemDaTrilha { id: string; acao: AcaoLaudo; usuarioNome: string; detalhes: string | null; criadoEm: string; temArquivo?: boolean }
 
 const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -52,18 +55,7 @@ export function LinhaLaudo({ l, urlArquivo, acoes }: { l: LaudoDaLista; urlArqui
           {!l.atual && " · substituído por um laudo mais recente"}
         </p>
         {l.observacao && <p className="text-sm text-ink whitespace-pre-line break-words" data-observacao-laudo>{l.observacao}</p>}
-        {!!l.historico?.length && (
-          <details className="text-xs text-ink-muted" data-trilha-laudo>
-            <summary className="cursor-pointer select-none font-medium text-primary-700 touch-target inline-flex items-center">Histórico ({l.historico.length})</summary>
-            <ul className="mt-1 space-y-0.5">
-              {l.historico.map((h, i) => (
-                <li key={i} className="break-words" data-trilha-item={h.acao}>
-                  {quando(h.criadoEm)} · {h.usuarioNome} · {LABEL_ACAO_LAUDO[h.acao] ?? h.acao}{h.detalhes && <>: {h.detalhes}</>}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {!!l.historico?.length && <TrilhaDoLaudo laudoId={l.id} inicial={l.historico} total={l.historicoTotal ?? l.historico.length} />}
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <a href={urlArquivo} target="_blank" rel="noopener noreferrer" data-abrir-laudo
@@ -73,6 +65,55 @@ export function LinhaLaudo({ l, urlArquivo, acoes }: { l: LaudoDaLista; urlArqui
         {acoes}
       </div>
     </li>
+  );
+}
+
+/**
+ * A trilha do laudo (só no escritório). Decisão A: a troca abre o arquivo que saiu ("Abrir o anterior"). Decisão B: as
+ * 20 mais recentes vêm com o laudo; "Carregar mais" traz as próximas 20, até acabar.
+ */
+function TrilhaDoLaudo({ laudoId, inicial, total }: { laudoId: string; inicial: ItemDaTrilha[]; total: number }) {
+  const [itens, setItens] = useState(inicial);
+  const [temMais, setTemMais] = useState(inicial.length < total);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => { setItens(inicial); setTemMais(inicial.length < total); setErro(null); }, [inicial, total]);
+
+  async function carregarMais() {
+    const ultimo = itens[itens.length - 1];
+    setCarregando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/pmocs/laudos/${encodeURIComponent(laudoId)}/historico?depois=${encodeURIComponent(ultimo.id)}`, { cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { setErro(j?.erro ?? "Não foi possível carregar o histórico. Tente de novo."); return; }
+      setItens((a) => [...a, ...(j.itens as ItemDaTrilha[])]);
+      setTemMais(!!j.temMais);
+    } catch {
+      setErro("Sem conexão: o histórico não foi carregado. Tente de novo.");
+    } finally { setCarregando(false); }
+  }
+
+  return (
+    <details className="text-xs text-ink-muted" data-trilha-laudo>
+      <summary className="cursor-pointer select-none font-medium text-primary-700 touch-target inline-flex items-center">Histórico ({total})</summary>
+      <ul className="mt-1 space-y-0.5">
+        {itens.map((h) => (
+          <li key={h.id} className="break-words" data-trilha-item={h.acao}>
+            {quando(h.criadoEm)} · {h.usuarioNome} · {LABEL_ACAO_LAUDO[h.acao] ?? h.acao}{h.detalhes && <>: {h.detalhes}</>}
+            {h.temArquivo && (
+              <> · <a href={`/api/pmocs/laudos/${encodeURIComponent(laudoId)}/historico/${encodeURIComponent(h.id)}/arquivo?inline=1`} target="_blank" rel="noopener noreferrer"
+                className="font-medium text-primary-700 hover:underline" data-abrir-anterior={h.id}>Abrir o anterior</a></>
+            )}
+          </li>
+        ))}
+      </ul>
+      {erro && <p className="mt-1 text-atrasado-texto" role="alert" data-erro-trilha>{erro}</p>}
+      {temMais && (
+        <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => void carregarMais()} disabled={carregando} data-carregar-trilha>
+          {carregando ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…</> : "Carregar mais"}
+        </Button>
+      )}
+    </details>
   );
 }
 

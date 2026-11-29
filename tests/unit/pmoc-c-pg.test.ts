@@ -362,4 +362,100 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect((await contarLocaisSemLaudo("e1", AGORA)).locaisSemLaudo).toBe(0);
     });
   });
+
+  describe("depois do PR C: A (abrir o arquivo antigo pela trilha) e B (trilha com Carregar mais)", () => {
+    const semPmoc = () => { sessao.atual = { user: { id: "uN", name: "Nilo", email: "n@x.test", empresaId: "e1", role: "OPERADOR", permissoes: montarPermissoes({}), tecnicoId: null } }; };
+    const fd = (bytes: Uint8Array, nome: string, tipo: string) => { const f = new FormData(); f.append("arquivo", new File([new Uint8Array(bytes)], nome, { type: tipo })); return f; };
+    const bytesDe = async (r: { res: Response }) => Buffer.from(await r.res.arrayBuffer());
+
+    it("A: a troca guarda o arquivo que SAIU e a trilha o abre (PMOC › Visualizar); o atual segue o novo; o antigo conta como referenciado", async () => {
+      comoAdmin();
+      const mem = armazenamentoEmMemoria(); definirArmazenamento(mem);
+      const id = (await laudo({ ...VALIDO, unidadeId: "u2", dataColeta: "2027-03-01", validade: "2027-09-01" }, { bytes: PDF, nome: "primeiro.pdf", tipo: "application/pdf" })).json.id;
+      const chaveAntiga = (await prisma.laudoQualidadeAr.findUnique({ where: { id } })).chaveArquivo;
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd(PNG, "segundo.png", "image/png"))).status).toBe(200);
+      const troca = await prisma.laudoQualidadeArHistorico.findFirst({ where: { laudoId: id, acao: "TROCOU_ARQUIVO" } });
+      expect([troca.arquivoNome, troca.arquivoTipo, troca.arquivoTamanho, troca.chaveArquivo, troca.conteudo]).toEqual(["primeiro.pdf", "application/pdf", PDF.length, chaveAntiga, null]);
+      // a tela: a troca tem arquivo; o registro não
+      const lista = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u2")).json.laudos.find((l: any) => l.id === id);
+      expect(lista.historico.map((h: any) => [h.acao, h.temArquivo])).toEqual([["TROCOU_ARQUIVO", true], ["REGISTROU", false]]);
+      expect(lista.historico[0].id).toBe(troca.id);
+      // abre o ANTIGO (o PDF) pela trilha; o laudo abre o NOVO (o PNG)
+      const antigo = await rota("pmocs/laudos/[laudoId]/historico/[itemId]/arquivo", "GET", { laudoId: id, itemId: troca.id });
+      expect(antigo.status).toBe(200);
+      expect((await bytesDe(antigo)).equals(Buffer.from(PDF))).toBe(true);
+      expect((await bytesDe(await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: id }))).equals(Buffer.from(PNG))).toBe(true);
+      // só ver o laudo basta
+      comoSoVer();
+      expect((await rota("pmocs/laudos/[laudoId]/historico/[itemId]/arquivo", "GET", { laudoId: id, itemId: troca.id })).status).toBe(200);
+      // o arquivo antigo é referenciado pela trilha: a limpeza de "nunca referenciado" não o apaga
+      const { apagarNuncaReferenciado } = await import("@/lib/arquivos/servidor");
+      expect(await apagarNuncaReferenciado(chaveAntiga)).toBe(false);
+    });
+
+    it("A: quem não vê o laudo não abre (403); outra empresa, a linha sem arquivo, outro laudo e o laudo excluído: 404; o antigo que estava no banco também abre", async () => {
+      comoAdmin();
+      const id = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u2")).json.laudos.find((l: any) => l.dataColeta === "2027-03-01").id;
+      const troca = await prisma.laudoQualidadeArHistorico.findFirst({ where: { laudoId: id, acao: "TROCOU_ARQUIVO" } });
+      const registro = await prisma.laudoQualidadeArHistorico.findFirst({ where: { laudoId: id, acao: "REGISTROU" } });
+      const abrir = (laudoId: string, itemId: string) => rota("pmocs/laudos/[laudoId]/historico/[itemId]/arquivo", "GET", { laudoId, itemId });
+      semPmoc();
+      expect((await abrir(id, troca.id)).status).toBe(403);
+      comoAdmin("e2");
+      expect((await abrir(id, troca.id)).status).toBe(404);
+      comoAdmin();
+      expect((await abrir(id, registro.id)).status).toBe(404);
+      const outro = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos[0].id;
+      expect((await abrir(outro, troca.id)).status).toBe(404);
+      // o arquivo que estava NO BANCO (armazenamento desligado ao registrar) também abre depois da troca
+      definirArmazenamento(null);
+      const pend = (await laudo({ ...VALIDO, unidadeId: "u2", dataColeta: "2027-02-01", validade: "2027-08-01" }, { bytes: PDF, nome: "no-banco.pdf", tipo: "application/pdf" })).json.id;
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: pend }, fd(PNG, "novo.png", "image/png"))).status).toBe(200);
+      const trocaPend = await prisma.laudoQualidadeArHistorico.findFirst({ where: { laudoId: pend, acao: "TROCOU_ARQUIVO" } });
+      expect([trocaPend.chaveArquivo, trocaPend.conteudo?.startsWith("data:application/pdf;base64,")]).toEqual([null, true]);
+      expect((await bytesDe(await abrir(pend, trocaPend.id))).equals(Buffer.from(PDF))).toBe(true);
+      // sem chave no armazenamento (estava no banco), só o filtro da empresa protege: outra empresa não abre
+      comoAdmin("e2");
+      expect((await abrir(pend, trocaPend.id)).status).toBe(404);
+      comoAdmin();
+      // excluído o laudo, a trilha não abre mais (a mesma regra de ver o laudo)
+      expect((await rota("pmocs/laudos/[laudoId]", "DELETE", { laudoId: id })).status).toBe(200);
+      expect((await abrir(id, troca.id)).status).toBe(404);
+    });
+
+    it("B: a tela recebe as 20 mais recentes e o total; 'Carregar mais' traz as próximas pelo cursor, sem repetir nem pular (mesmo com horários iguais)", async () => {
+      comoAdmin();
+      definirArmazenamento(armazenamentoEmMemoria());
+      const id = (await laudo({ ...VALIDO, unidadeId: "u4", dataColeta: "2027-03-05", validade: "2027-09-05" })).json.id;
+      // 24 linhas a mais (de dois em dois no mesmo instante), além do REGISTROU: 25 ao todo
+      const base = new Date("2027-03-06T12:00:00Z").getTime();
+      await prisma.laudoQualidadeArHistorico.createMany({ data: Array.from({ length: 24 }, (_, i) => ({
+        id: `h${String(i).padStart(2, "0")}`, empresaId: "e1", laudoId: id, usuarioNome: "Ana", acao: "EDITOU", detalhes: `mudança ${i}`, criadoEm: new Date(base + Math.floor(i / 2) * 60_000),
+      })) });
+      const todas = (await prisma.laudoQualidadeArHistorico.findMany({ where: { laudoId: id }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }], select: { id: true } })).map((h: any) => h.id);
+      expect(todas).toHaveLength(25);
+      const naTela = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u4")).json.laudos.find((l: any) => l.id === id);
+      expect([naTela.historico.length, naTela.historicoTotal]).toEqual([20, 25]);
+      expect(naTela.historico.map((h: any) => h.id)).toEqual(todas.slice(0, 20));
+      const pagina = (depois?: string) => rota("pmocs/laudos/[laudoId]/historico", "GET", { laudoId: id }, undefined, depois ? `?depois=${depois}` : "");
+      const p1 = (await pagina()).json;
+      expect([p1.itens.length, p1.temMais]).toEqual([20, true]);
+      const p2 = (await pagina(p1.itens[19].id)).json;
+      expect([p2.itens.length, p2.temMais]).toEqual([5, false]);
+      expect([...p1.itens, ...p2.itens].map((h: any) => h.id)).toEqual(todas);
+      // exatamente 20 restantes: vêm todas e não há mais
+      const exatas = (await pagina(todas[4])).json;
+      expect([exatas.itens.length, exatas.temMais, exatas.itens[0].id]).toEqual([20, false, todas[5]]);
+      // o cursor de outro laudo, outra empresa, sem PMOC
+      const deOutro = await prisma.laudoQualidadeArHistorico.findFirst({ where: { laudoId: { not: id } } });
+      expect((await pagina(deOutro.id)).status).toBe(404);
+      comoAdmin("e2");
+      expect((await pagina()).status).toBe(404);
+      semPmoc();
+      expect((await pagina()).status).toBe(403);
+      comoSoVer();
+      expect((await pagina(p1.itens[19].id)).json.itens).toHaveLength(5);
+    });
+  });
 });
