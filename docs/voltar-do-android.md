@@ -46,7 +46,7 @@ foram ligados um a um. Os campos de data e hora usam o seletor **nativo** do And
 
 | Situação | Antes | Depois |
 |---|---|---|
-| OS-2604 com o modal "material" aberto, voltar | O modal some **e o app sai da OS** (cai no Meu dia). | Fecha **só o modal**; continua na OS. |
+| Na OS, com o modal "material" aberto, voltar | O modal some **e o app sai da OS** (cai no Meu dia). | Fecha **só o modal**; continua na OS. |
 | App recém-aberto no Meu dia, voltar | **Sai do app** (`about:blank`). | "Toque em voltar de novo para sair do app"; continua no Meu dia. O 2º voltar, logo em seguida, sai. |
 
 ## Testes (`d15-voltar-ui`, DOM de verdade com o histórico do navegador simulado)
