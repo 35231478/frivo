@@ -258,18 +258,18 @@ describe("documento do PMOC: a seção de ocorrências", () => {
     }
   });
 
-  it("PDF: a seção '5. Ocorrências' vem depois do planejamento e antes das assinaturas, com a tabela e a resolução", async () => {
+  it("PDF: a seção '6. Ocorrências' vem depois do planejamento e antes das assinaturas, com a tabela e a resolução", async () => {
     const pdf = await gerarPdfDocumento(montarDocumento(dados(DO_LIVRO)));
     const texto = await textoDoPdf(pdf.bytes);
     for (const trecho of [
-      "5. Ocorrências", "Não conformidades encontradas na manutenção dos equipamentos do plano. 4 ocorrências: 1 aberta, 1 em andamento e 2",
+      "6. Ocorrências", "Não conformidades encontradas na manutenção dos equipamentos do plano. 4 ocorrências: 1 aberta, 1 em andamento e 2",
       "DATA", "EQUIPAMENTO", "DESCRIÇÃO", "GRAVIDADE", "SITUAÇÃO",
       "23/10/2026", "Carrier 30XA", "Corrosão na base", "Média", "Em andamento",
       "07/11/2026", "Geral da unidade", "Ruído anormal no compressor", "Resolução: Coxins do compressor trocados", "Crítica", "Resolvida em", "11/11/2026",
       "12/11/2026", "Vazamento de água na bandeja da", "Alta", "Aberta",
     ]) expect(texto, trecho).toContain(trecho);
     expect(texto).not.toContain("Texto que sobrou de antes"); // resolução de ocorrência que não está resolvida não sai
-    const ordem = ["4. Planejamento das atividades", "5. Ocorrências", "Corrosão na base", "Filtro danificado", "Ruído anormal no compressor", "Vazamento de água na bandeja da", "Responsável pelo estabelecimento"].map((t) => texto.indexOf(t));
+    const ordem = ["5. Planejamento das atividades", "6. Ocorrências", "Corrosão na base", "Filtro danificado", "Ruído anormal no compressor", "Vazamento de água na bandeja da", "Responsável pelo estabelecimento"].map((t) => texto.indexOf(t));
     expect(ordem.every((p) => p >= 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
   });
@@ -277,11 +277,11 @@ describe("documento do PMOC: a seção de ocorrências", () => {
   it("PDF sem ocorrência: a seção sai com a frase, e o documento não ganha página", async () => {
     const [sem, com] = await Promise.all([gerarPdfDocumento(montarDocumento(dados())), gerarPdfDocumento(montarDocumento(dados(DO_LIVRO)))]);
     const texto = await textoDoPdf(sem.bytes);
-    expect(texto).toContain("5. Ocorrências");
+    expect(texto).toContain("6. Ocorrências");
     expect(texto).toContain("Nenhuma ocorrência registrada neste plano até a emissão deste documento.");
     expect(texto).not.toContain("GRAVIDADE");
     expect(sem.paginas).toBe(com.paginas);
-    expect(texto.indexOf("5. Ocorrências")).toBeLessThan(texto.indexOf("Responsável pelo estabelecimento"));
+    expect(texto.indexOf("6. Ocorrências")).toBeLessThan(texto.indexOf("Responsável pelo estabelecimento"));
   });
 
   it("livro grande (120 ocorrências, textos longos): a tabela quebra de folha repetindo o cabeçalho e nada se perde", async () => {

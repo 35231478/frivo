@@ -26,6 +26,7 @@ import { contarReajustesPendentes } from "@/lib/contratos/reajuste-server";
 import { contarFilaSeparacao } from "@/lib/estoque/separacao-server";
 import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
+import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
@@ -47,6 +48,8 @@ export interface EntradaSino {
   /** COM-1: quem vê ("Ver só os próprios" em Orçamentos/OS): as contagens de orçamento e de OS ficam no escopo */
   quem?: QuemVe;
   agora?: Date;
+  /** Só o Painel de Pendências pede: as contagens que o sino não usa e custam mais (PMOC B-2: as OS do PMOC atrasadas) */
+  painel?: boolean;
 }
 
 /**
@@ -61,7 +64,7 @@ const SEM_VEICULOS = {
   documentosVencendo: 0, documentoVencendoVeiculoId: null, veiculosManutencao: 0, revisaoChegando: 0,
 } satisfies Awaited<ReturnType<typeof contarAlertasVeiculos>>;
 
-export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico, quem, agora = new Date() }: EntradaSino) {
+export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnico, quem, agora = new Date(), painel = false }: EntradaSino) {
   const eo = filtroOrdens(quem), ec = filtroOrcamentos(quem);
   // MÓDULOS DA EMPRESA (Loja de Módulos): o sino é tela do núcleo, mas conta coisa de módulo.
   // O que é de um módulo desligado não vira aviso — some do sino como sumiu do menu (degradação graciosa).
@@ -219,6 +222,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
     ...materiaisCampo,
   };
+  // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
+  const pmocAtrasadas = painel && e.pmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
@@ -227,6 +232,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     foraDoNumero: {
       contasPagarHoje, contasReceberHoje, pedidosAguardando: pedidosAguardando.quantidade, pedidosAguardandoTotal: pedidosAguardando.total,
       semNotificacoes: semNotificacao.length, semNotificacaoTecnicoId: semNotificacao.length === 1 ? semNotificacao[0].tecnicoId : null,
+      pmocOsAtrasadas: pmocAtrasadas.os, pmocAtrasadoId: pmocAtrasadas.planos.length === 1 ? pmocAtrasadas.planos[0] : null,
     },
   };
 }

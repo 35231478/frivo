@@ -44,6 +44,8 @@ export interface DadosPendencias {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
+    /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
+    pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
   };
 }
 
@@ -119,6 +121,12 @@ export const PENDENCIAS = {
   pmocsVencendo: {
     area: "operacao", rotulo: "PMOC perto de expirar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.pmocsVencendo, href: () => "/pmoc?status=VENCENDO",
+  },
+  pmocOsAtrasadas: {
+    // PMOC B-2 (B5): a mesma regra do documento e da lista; um plano: o cronograma dele; mais: a lista só com os atrasados
+    area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
+    href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
   },
   orcamentosVencendo: {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",

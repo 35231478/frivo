@@ -11,6 +11,7 @@ import { PDFDocument, StandardFonts, type PDFImage, type RGB } from "pdf-lib";
 import { acento, status } from "@/lib/ui/tokens";
 import { identificarTipo } from "@/lib/anexos";
 import { rotuloMes, type ModeloDocumento } from "@/lib/pmoc-documento";
+import type { SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 // A folha, o cabeçalho corrido, a seção, o parágrafo, a tabela e o rodapé moram em lib/pdf: esta
 // maquinaria nasceu aqui e saiu quando a Ficha de Admissão passou a precisar da mesma coisa.
@@ -175,6 +176,95 @@ function cronograma(d: Desenho, m: ModeloDocumento, numero: number) {
   for (const o of m.observacoes) d.paragrafo(o, { tamanho: 8, cor: C.apoio, entrelinha: 11, depois: 2 });
 }
 
+/** B4: fundo e letra da célula de cada situação no planejado × executado */
+const TOM_SITUACAO: Record<SituacaoExecucao, { fundo: RGB; letra: RGB }> = {
+  REALIZADA: { fundo: C.okClaro, letra: C.ok },
+  ATRASADA: { fundo: cor(status.atencao.claro), letra: cor(status.atencao.texto) },
+  NAO_REALIZADA: { fundo: C.atrasadoClaro, letra: C.atrasado },
+  CANCELADA: { fundo: C.fundo, letra: C.apoio },
+  PREVISTA: { fundo: C.previstoClaro, letra: C.previsto },
+};
+const LEGENDA_SITUACAO: [SituacaoExecucao, string, string][] = [
+  ["REALIZADA", "OK", "Realizada"], ["ATRASADA", "ATR", "Atrasada (OS aberta, data passou)"], ["NAO_REALIZADA", "NÃO", "Não realizada"],
+  ["PREVISTA", "PREV", "Prevista"], ["CANCELADA", "CANC", "Cancelada antes da data"],
+];
+
+/** B4: planejado × executado, por equipamento e por mês, com o percentual cumprido e as pendências */
+function cumprimento(d: Desenho, m: ModeloDocumento, numero: number) {
+  const c = m.cumprimento;
+  d.novaPagina(true);
+  d.secao(numero, "Planejado × executado");
+  if (!c) {
+    d.paragrafo("O plano ainda não gerou ordens de serviço: o acompanhamento começa quando ele for publicado.", { cor: C.apoio });
+    return;
+  }
+  d.paragrafo(`${c.resumo} Cumprido = manutenções realizadas ÷ manutenções que já venceram.`, { tamanho: 9, cor: C.apoio, depois: 6 });
+  if (c.meses.length) {
+    const colEquip = 186, colPct = 44, altura = 22;
+    for (let inicio = 0; inicio < c.meses.length; inicio += MESES_POR_TABELA) {
+      const meses = c.meses.slice(inicio, inicio + MESES_POR_TABELA);
+      const colMes = (d.util - colEquip - colPct) / MESES_POR_TABELA;
+      const xPct = MARGEM + d.util - colPct;
+      const centro = (t: string, x: number, w: number, tam: number, fonte = d.negrito) => x + (w - fonte.widthOfTextAtSize(t, tam)) / 2;
+      const cabecalho = () => {
+        d.caixa(MARGEM, d.y, d.util, 18, C.fundo, C.borda);
+        d.escrever("EQUIPAMENTO", MARGEM + 5, d.y + 5.5, { tamanho: 7, fonte: d.negrito, cor: C.apoio });
+        meses.forEach((mes, i) => { const t = rotuloMes(mes).toUpperCase(); d.escrever(t, centro(t, MARGEM + colEquip + i * colMes, colMes, 7), d.y + 5.5, { tamanho: 7, fonte: d.negrito, cor: C.apoio }); });
+        d.escrever("CUMPRIDO", centro("CUMPRIDO", xPct, colPct, 6.5), d.y + 6, { tamanho: 6.5, fonte: d.negrito, cor: C.apoio });
+        d.y += 18;
+      };
+      d.garantir(18 + altura * Math.min(3, c.linhas.length + 1) + 20);
+      if (c.meses.length > MESES_POR_TABELA) { d.escrever(`${rotuloMes(meses[0])} a ${rotuloMes(meses[meses.length - 1])}`, MARGEM, d.y, { tamanho: 9, fonte: d.negrito }); d.y += 15; }
+      cabecalho();
+      d.aoQuebrar = cabecalho;
+      for (const linha of c.linhas) {
+        d.garantir(altura);
+        d.escrever(d.caber(linha.tag === "—" ? linha.descricao : `${linha.tag} · ${linha.descricao}`, colEquip - 10, 8, d.negrito), MARGEM + 5, d.y + 7, { tamanho: 8, fonte: d.negrito });
+        linha.celulas.slice(inicio, inicio + MESES_POR_TABELA).forEach((cel, i) => {
+          if (!cel) return;
+          const x = MARGEM + colEquip + i * colMes, tom = TOM_SITUACAO[cel.situacao];
+          d.caixa(x + 1.5, d.y + 2, colMes - 3, altura - 4, tom.fundo);
+          d.escrever(cel.sigla, centro(cel.sigla, x, colMes, 7.5), d.y + 4, { tamanho: 7.5, fonte: d.negrito, cor: tom.letra });
+          d.escrever(cel.data, centro(cel.data, x, colMes, 6.5, d.normal), d.y + 12.5, { tamanho: 6.5, cor: C.texto });
+        });
+        d.escrever(linha.percentual, centro(linha.percentual, xPct, colPct, 8.5), d.y + 7, { tamanho: 8.5, fonte: d.negrito });
+        d.y += altura;
+        d.reta(MARGEM, d.y, MARGEM + d.util, d.y, C.linha);
+      }
+      // A linha do total: o cumprido de cada mês e o do plano
+      d.garantir(altura);
+      d.caixa(MARGEM, d.y, d.util, altura - 4, C.fundo);
+      d.escrever("Cumprido no mês", MARGEM + 5, d.y + 5, { tamanho: 8, fonte: d.negrito });
+      c.totalMes.slice(inicio, inicio + MESES_POR_TABELA).forEach((t, i) => d.escrever(t, centro(t, MARGEM + colEquip + i * colMes, colMes, 8), d.y + 5, { tamanho: 8, fonte: d.negrito }));
+      d.escrever(c.percentual, centro(c.percentual, xPct, colPct, 9), d.y + 4.5, { tamanho: 9, fonte: d.negrito });
+      d.y += altura;
+      d.aoQuebrar = null;
+      d.y += 10;
+    }
+    // Legenda
+    d.garantir(18);
+    let x = MARGEM;
+    for (const [s, sigla, rotulo] of LEGENDA_SITUACAO) {
+      const tom = TOM_SITUACAO[s], w = d.negrito.widthOfTextAtSize(sigla, 7.5) + 10;
+      if (x + w + d.normal.widthOfTextAtSize(rotulo, 8) + 22 > d.largura - MARGEM) { x = MARGEM; d.y += 16; d.garantir(16); }
+      d.caixa(x, d.y, w, 13, tom.fundo);
+      d.escrever(sigla, x + 5, d.y + 3, { tamanho: 7.5, fonte: d.negrito, cor: tom.letra });
+      d.escrever(rotulo, x + w + 5, d.y + 2.5, { tamanho: 8, cor: C.texto });
+      x += w + d.normal.widthOfTextAtSize(rotulo, 8) + 22;
+    }
+    d.y += 24;
+  }
+
+  d.garantir(40);
+  d.escrever("Pendências", MARGEM, d.y, { tamanho: 10, fonte: d.negrito });
+  d.y += 16;
+  if (!c.pendencias.length) { d.paragrafo("Nenhuma pendência: todas as manutenções que já venceram foram realizadas.", { cor: C.apoio }); return; }
+  d.tabela(
+    [{ titulo: "Data prevista", largura: 70 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 490 }],
+    c.pendencias.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+  );
+}
+
 function planejamento(d: Desenho, m: ModeloDocumento, numero: number) {
   d.novaPagina();
   d.secao(numero, "Planejamento das atividades");
@@ -294,8 +384,9 @@ async function desenhar(m: ModeloDocumento, art: ArquivoArt | null, semArt: "GRA
   if (m.inativos > 0) d.paragrafo(`${m.inativos === 1 ? "1 equipamento do plano está inativo" : `${m.inativos} equipamentos do plano estão inativos`} no cadastro e não entra${m.inativos === 1 ? "" : "m"} no cronograma.`, { tamanho: 8, cor: C.apoio });
 
   cronograma(d, m, 3);
-  planejamento(d, m, 4);
-  ocorrencias(d, m, 5);
+  cumprimento(d, m, 4);
+  planejamento(d, m, 5);
+  ocorrencias(d, m, 6);
   assinaturas(d, m);
 
   // ART: a imagem vira uma página do documento; o PDF entra depois, com as páginas como são

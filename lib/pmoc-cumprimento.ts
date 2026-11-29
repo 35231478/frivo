@@ -1,0 +1,132 @@
+/**
+ * PMOC B-2 (B4/B5) — PLANEJADO × EXECUTADO, por equipamento e por mês (regra pura: sem banco).
+ *
+ * Cada execução que o cronograma gerou (lib/pmoc-cronograma › ExecucaoExistente: item × equipamento × competência,
+ * com a OS) tem UMA situação:
+ *  - REALIZADA: o técnico marcou o equipamento como atendido na OS, ou a OS foi concluída com ele;
+ *  - ATRASADA: a OS segue aberta e a data (a da agenda; sem ela, a prevista) já passou;
+ *  - NAO_REALIZADA: a data passou e a OS foi cancelada, apagada ou concluída sem este equipamento;
+ *  - CANCELADA: OS cancelada (ou apagada) com data que ainda não chegou — não conta para nada;
+ *  - PREVISTA: ainda não chegou a data.
+ *
+ * O percentual cumprido é REALIZADAS ÷ DEVIDAS, e devida é a que já venceu (ou que já foi feita, mesmo adiantada).
+ * Pendências = atrasadas + não realizadas. O documento, a lista de PMOC e o Painel de Pendências usam esta regra.
+ */
+import { chaveDiaBR } from "@/lib/fuso";
+import type { ExecucaoExistente } from "@/lib/pmoc-cronograma";
+
+export type SituacaoExecucao = "REALIZADA" | "ATRASADA" | "NAO_REALIZADA" | "CANCELADA" | "PREVISTA";
+
+export const ROTULO_SITUACAO: Record<SituacaoExecucao, string> = {
+  REALIZADA: "Realizada", ATRASADA: "Atrasada", NAO_REALIZADA: "Não realizada", CANCELADA: "Cancelada", PREVISTA: "Prevista",
+};
+
+/** O dia da execução ("AAAA-MM-DD"): o da agenda da OS, quando há; senão o que o cronograma previu */
+export const diaDaExecucao = (x: Pick<ExecucaoExistente, "dataPrevista" | "os">) => chaveDiaBR(x.os?.dataAgendada ?? x.dataPrevista);
+
+/** O equipamento foi atendido nesta OS? Marcado como feito, ou a OS concluída com ele dentro */
+export function equipamentoAtendido(x: Pick<ExecucaoExistente, "equipamentoId" | "os">): boolean {
+  const os = x.os;
+  if (!os) return false;
+  return os.feitos.includes(x.equipamentoId) || (os.status === "CONCLUIDA" && os.equipamentoIds.includes(x.equipamentoId));
+}
+
+/** A situação de UMA execução em `hoje` ("AAAA-MM-DD", o dia no Brasil) */
+export function situacaoDaExecucao(x: Pick<ExecucaoExistente, "equipamentoId" | "dataPrevista" | "os">, hoje: string): SituacaoExecucao {
+  if (equipamentoAtendido(x)) return "REALIZADA";
+  const venceu = diaDaExecucao(x) < hoje;
+  const semOs = !x.os || x.os.status === "CANCELADA";
+  if (semOs) return venceu ? "NAO_REALIZADA" : "CANCELADA";
+  if (x.os!.status === "CONCLUIDA") return "NAO_REALIZADA"; // concluída sem este equipamento
+  return venceu ? "ATRASADA" : "PREVISTA";
+}
+
+export interface ContagemCumprimento {
+  /** As que já venceram (ou já foram feitas) */
+  devidas: number; realizadas: number; atrasadas: number; naoRealizadas: number;
+  /** As que ainda vêm (não entram no percentual) */
+  previstas: number;
+  /** REALIZADAS ÷ DEVIDAS, em % inteiro arredondado para baixo (99,5% não vira 100%); null = nada venceu ainda */
+  percentual: number | null;
+}
+
+export const contagemVazia = (): ContagemCumprimento => ({ devidas: 0, realizadas: 0, atrasadas: 0, naoRealizadas: 0, previstas: 0, percentual: null });
+
+function somar(c: ContagemCumprimento, s: SituacaoExecucao) {
+  if (s === "REALIZADA") { c.realizadas++; c.devidas++; }
+  else if (s === "ATRASADA") { c.atrasadas++; c.devidas++; }
+  else if (s === "NAO_REALIZADA") { c.naoRealizadas++; c.devidas++; }
+  else if (s === "PREVISTA") c.previstas++;
+  c.percentual = c.devidas ? Math.floor((c.realizadas * 100) / c.devidas) : null;
+}
+
+export interface ExecucaoClassificada {
+  execucaoId: string; cronogramaId: string; equipamentoId: string; periodo: string;
+  /** "AAAA-MM-DD" */
+  dia: string;
+  situacao: SituacaoExecucao;
+  osId: string | null; osNumero: string | null; osStatus: string | null;
+}
+
+export interface CumprimentoDoPlano {
+  execucoes: ExecucaoClassificada[];
+  total: ContagemCumprimento;
+  porMes: Map<string, ContagemCumprimento>;
+  porEquipamento: Map<string, ContagemCumprimento>;
+  /** As OS com alguma execução atrasada (uma OS com 3 equipamentos atrasados conta 1) */
+  osAtrasadas: string[];
+  /** Atrasadas e não realizadas, da mais antiga para a mais nova */
+  pendencias: ExecucaoClassificada[];
+}
+
+/**
+ * O cumprimento do plano em `hoje`. Só entram as execuções DENTRO da vigência (competência entre o mês de início e o de
+ * expiração): o que ficou de fora depois de encurtar a vigência não é deste plano.
+ */
+export function cumprimentoDoPlano(execucoes: ExecucaoExistente[], vigencia: { dataInicio: string; dataExpiracao: string }, hoje: string): CumprimentoDoPlano {
+  const de = vigencia.dataInicio.slice(0, 7), ate = vigencia.dataExpiracao.slice(0, 7);
+  const total = contagemVazia();
+  const porMes = new Map<string, ContagemCumprimento>();
+  const porEquipamento = new Map<string, ContagemCumprimento>();
+  const classificadas: ExecucaoClassificada[] = [];
+  const osAtrasadas = new Set<string>();
+  for (const x of execucoes) {
+    if (x.periodo < de || x.periodo > ate) continue;
+    const situacao = situacaoDaExecucao(x, hoje);
+    const c: ExecucaoClassificada = {
+      execucaoId: x.id, cronogramaId: x.cronogramaId, equipamentoId: x.equipamentoId, periodo: x.periodo,
+      dia: diaDaExecucao(x), situacao, osId: x.os?.id ?? null, osNumero: x.os?.numero ?? null, osStatus: x.os?.status ?? null,
+    };
+    classificadas.push(c);
+    somar(total, situacao);
+    if (!porMes.has(x.periodo)) porMes.set(x.periodo, contagemVazia());
+    somar(porMes.get(x.periodo)!, situacao);
+    if (!porEquipamento.has(x.equipamentoId)) porEquipamento.set(x.equipamentoId, contagemVazia());
+    somar(porEquipamento.get(x.equipamentoId)!, situacao);
+    if (situacao === "ATRASADA" && x.os) osAtrasadas.add(x.os.id);
+  }
+  classificadas.sort((a, b) => a.dia.localeCompare(b.dia) || a.equipamentoId.localeCompare(b.equipamentoId) || a.cronogramaId.localeCompare(b.cronogramaId));
+  return {
+    execucoes: classificadas, total, porMes, porEquipamento, osAtrasadas: [...osAtrasadas],
+    pendencias: classificadas.filter((c) => c.situacao === "ATRASADA" || c.situacao === "NAO_REALIZADA"),
+  };
+}
+
+/** Por que não foi realizada: "OS cancelada", "OS concluída sem este equipamento" ou "OS excluída" */
+export function motivoNaoRealizada(x: Pick<ExecucaoClassificada, "osId" | "osStatus">): string {
+  if (!x.osId) return "OS excluída";
+  return x.osStatus === "CONCLUIDA" ? "OS concluída sem este equipamento" : "OS cancelada";
+}
+
+/** "87%" | "—" (nada venceu ainda) */
+export const textoPercentual = (p: number | null) => (p === null ? "—" : `${p}%`);
+
+/** A frase do documento: "Até 15/03/2027: 14 de 16 manutenções devidas realizadas (87%); 1 atrasada e 1 não realizada." */
+export function resumoDoCumprimento(c: ContagemCumprimento, ateDataBR: string): string {
+  if (!c.devidas) return `Até ${ateDataBR}, nenhuma manutenção do plano venceu ainda.`;
+  const partes = [`Até ${ateDataBR}: ${c.realizadas} de ${c.devidas} ${c.devidas === 1 ? "manutenção devida realizada" : "manutenções devidas realizadas"} (${c.percentual}%)`];
+  const falta: string[] = [];
+  if (c.atrasadas) falta.push(c.atrasadas === 1 ? "1 atrasada" : `${c.atrasadas} atrasadas`);
+  if (c.naoRealizadas) falta.push(c.naoRealizadas === 1 ? "1 não realizada" : `${c.naoRealizadas} não realizadas`);
+  return `${partes[0]}${falta.length ? `; ${falta.join(" e ")}` : ""}.`;
+}
