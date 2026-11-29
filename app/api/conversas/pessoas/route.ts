@@ -24,5 +24,7 @@ export async function GET(req: NextRequest) {
   ]);
   // Os setores que esta pessoa atende (os chips da lista), com quantas conversas por ler em cada um
   const setores = todos.filter((s) => atende.includes(s.id)).map((s) => ({ ...s, naoLidas: naoSetores.get(s.id) ?? 0 }));
-  return NextResponse.json({ pessoas, naoLidas: pessoas.filter((p) => p.naoLidas > 0).length, setores }, { headers: SEM_CACHE });
+  // Para onde se pode transferir: os setores ativos (todos, não só os que atende)
+  const destinos = todos.filter((s) => s.ativo).map(({ id, nome }) => ({ id, nome }));
+  return NextResponse.json({ pessoas, naoLidas: pessoas.filter((p) => p.naoLidas > 0).length, setores, destinos }, { headers: SEM_CACHE });
 }

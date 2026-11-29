@@ -29,3 +29,18 @@ export type DadosSetores = z.infer<typeof setoresSchema>;
 
 /** Um setor como a tela de Configurações mostra */
 export interface SetorConfig { id: string; nome: string; ativo: boolean; imagem: string | null; atendentes: string[] }
+
+// ── A tela de Configurações: o que ela edita e o que manda salvar ──
+
+/** Um setor na tela: `imagem` o que se mostra (o endereço salvo ou a nova); `imagemNova` só quando mudou (null = tirar) */
+export interface SetorEdicao { chave: string; id?: string; nome: string; ativo: boolean; imagem: string | null; imagemNova?: string | null; atendentes: string[] }
+export interface SetoresConfig { setores: SetorEdicao[]; pessoas: { id: string; nome: string }[] }
+
+/** O que a tela recebe do servidor → o que ela edita */
+export const paraEdicao = (r: { setores: { id: string; nome: string; ativo: boolean; imagem: string | null; atendentes: string[] }[]; pessoas: { id: string; nome: string }[] }): SetoresConfig =>
+  ({ setores: r.setores.map((s) => ({ chave: s.id, id: s.id, nome: s.nome, ativo: s.ativo, imagem: s.imagem, atendentes: s.atendentes })), pessoas: r.pessoas });
+
+/** O que vai para o servidor (a imagem só quando mudou) */
+export const paraSalvar = (v: SetoresConfig) => ({
+  setores: v.setores.map((s) => ({ ...(s.id && { id: s.id }), nome: s.nome, ativo: s.ativo, atendentes: s.atendentes, ...(s.imagemNova !== undefined && { imagem: s.imagemNova }) })),
+});

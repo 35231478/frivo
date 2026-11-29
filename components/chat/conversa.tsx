@@ -10,7 +10,7 @@ import { EscolhaEquipamento } from "@/components/chat/escolha-equipamento";
 import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
-  acharCitada, citacaoDe, DESTAQUE_MS, mostraAutor, mostraEtiquetaOs, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada, rotuloDoDia, ROTULO_SEM_OS,
+  acharCitada, citacaoDe, DESTAQUE_MS, intercalarAvisos, type AvisoNaConversa, mostraAutor, mostraEtiquetaOs, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada, rotuloDoDia, ROTULO_SEM_OS,
   TEXTO_MAX,
 } from "@/lib/chat/regras";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
@@ -38,8 +38,10 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 export function ConversaChat({
   mensagens, carregando, erro, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
-  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio,
+  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos,
 }: {
+  /** CHAT-2 (PR B): os avisos de transferência, no lugar da hora deles ("Conversa passada para Financeiro") */
+  avisos?: AvisoNaConversa[];
   /** CHAT-1.3 (app): o nome da conversa no lugar de "escritório" no balão */
   rotuloEscritorio?: string;
   /** App: o que fazer com a mensagem que a fila recusou de vez (ver Balao) */
@@ -213,11 +215,23 @@ export function ConversaChat({
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
           <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
-        ) : !mensagens.length ? (
+        ) : !mensagens.length && !avisos?.length ? (
           <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
         ) : (
           <ul className="space-y-1.5">
-            {mensagens.map((m, i) => {
+            {intercalarAvisos(mensagens, avisos).map((item) => {
+              if (item.tipo === "aviso") {
+                const a = item.a;
+                return (
+                  <li key={`aviso-${a.id}`} className="flex justify-center py-1" data-aviso-transferencia={a.id}>
+                    <span className="max-w-[90%] text-center text-xs text-ink-muted bg-surface-alt border border-surface-border rounded-full px-3 py-1">
+                      {a.texto} · {horaBR(a.criadoEm)}
+                      {a.onAbrir && <> · <button type="button" onClick={a.onAbrir} className="font-semibold text-primary-700 hover:underline" data-abrir-destino>{a.rotuloAbrir ?? "Abrir"}</button></>}
+                    </span>
+                  </li>
+                );
+              }
+              const { m, i } = item;
               const ant = mensagens[i - 1];
               const dia = rotuloDoDia(m.criadoEm);
               const novoDia = !ant || rotuloDoDia(ant.criadoEm) !== dia;

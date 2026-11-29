@@ -303,3 +303,22 @@ export const urlConversaPessoa = (usuarioId?: string | null) => (usuarioId ? `/c
 export const urlConversaSetor = (usuarioId: string, setorId: string) => `${urlConversaPessoa(usuarioId)}&setor=${encodeURIComponent(setorId)}`;
 export const urlConversaApp = (osId?: string | null, conversa?: string | null) =>
   `/tecnico?ver=chat${osId ? `&os=${encodeURIComponent(osId)}` : ""}${conversa ? `&c=${encodeURIComponent(conversa)}` : ""}`;
+
+// ── CHAT-2 (PR B): os avisos de transferência na linha do tempo da conversa ───────────────────────────────────
+
+/** Um aviso na conversa (não é mensagem: não se cita, não conta como não lida, não leva ✓) */
+export interface AvisoNaConversa { id: string; criadoEm: string; texto: string; rotuloAbrir?: string; onAbrir?: () => void }
+export type ItemDaConversa<M> = { tipo: "mensagem"; m: M; i: number } | { tipo: "aviso"; a: AvisoNaConversa };
+
+/** As mensagens com os avisos no lugar da hora deles (o aviso vai antes da 1ª mensagem mais nova que ele) */
+export function intercalarAvisos<M extends { criadoEm: string }>(mensagens: readonly M[], avisos: readonly AvisoNaConversa[] = []): ItemDaConversa<M>[] {
+  const fila = [...avisos].sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+  const itens: ItemDaConversa<M>[] = [];
+  let k = 0;
+  mensagens.forEach((m, i) => {
+    while (k < fila.length && fila[k].criadoEm <= m.criadoEm) itens.push({ tipo: "aviso", a: fila[k++] });
+    itens.push({ tipo: "mensagem", m, i });
+  });
+  while (k < fila.length) itens.push({ tipo: "aviso", a: fila[k++] });
+  return itens;
+}
