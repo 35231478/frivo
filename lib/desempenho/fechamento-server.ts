@@ -27,6 +27,7 @@ import {
   type Folha, type LinhaFolha, type PainelCongelado, type PremioFechado, type fecharSchema,
 } from "./fechamento";
 import { fechamentoVigente } from "./fechamento-estado";
+import { reembolsosDaCompetencia } from "@/lib/reembolso/fechamento-server";
 import { ITENS_QUE_VALEM } from "./itens-validos";
 import { sincronizarPenalidades } from "./penalidades-server";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
@@ -110,6 +111,9 @@ export interface PreviaDoFechamento {
   comissoes: boolean;
   /** O programa de bônus (Desempenho) está ligado */
   bonus: boolean;
+  /** REEMBOLSO: os reembolsos aprovados de cada colaborador no mês (tecnicoId → valor), só para conferir: NÃO entram
+   *  no total nem na conta a pagar do fechamento (reembolso não é remuneração) */
+  reembolsos?: Record<string, number>;
 }
 
 const pendentesDoMes = (empresaId: string, competencia: string) =>
@@ -148,7 +152,7 @@ export async function previaDoFechamento(empresaId: string, competencia: string,
   const vigente = await fechamentoVigente(empresaId, competencia);
   if (vigente) {
     const gravado = await folhaDoFechamento(empresaId, vigente.id);
-    return { competencia, situacao: "FECHADO", bloqueio: MSG_JA_FECHADO, avisos: [], folha: gravado!.folha, premios: gravado!.premios, fechamento: gravado, comissoes, bonus: ativo };
+    return { competencia, situacao: "FECHADO", bloqueio: MSG_JA_FECHADO, avisos: [], folha: gravado!.folha, premios: gravado!.premios, fechamento: gravado, comissoes, bonus: ativo, reembolsos: await reembolsosDaCompetencia(empresaId, competencia) };
   }
   const atual = competenciaAtual(agora);
   if (competencia > atual) return { ...vazia, bloqueio: MSG_FUTURO };
@@ -156,6 +160,7 @@ export async function previaDoFechamento(empresaId: string, competencia: string,
   return {
     competencia, situacao: "ABERTO", bloqueio: folha.linhas.length ? null : ativo ? MSG_NADA_A_FECHAR : MSG_NADA_A_FECHAR_COMISSAO,
     avisos: avisosDoFechamento(competencia, atual, pendentes), folha, premios: premiosDoMes(painel), fechamento: null, comissoes, bonus: ativo,
+    reembolsos: await reembolsosDaCompetencia(empresaId, competencia),
   };
 }
 

@@ -11,6 +11,7 @@ import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { PreferenciaRota } from "@/components/tecnico/rota";
+import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { horaBR } from "@/lib/fuso";
@@ -157,6 +158,10 @@ export function PerfilTecnico({ perfilInicial, abrirComissoes = false }: {
           <Receipt className="w-5 h-5 text-ink-muted" /> Minhas despesas
         </button>
       )}
+
+      {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura; quem muda é o escritório). Fechado: o dado
+          sensível só vai à tela (e ao servidor) quando o colaborador abre */}
+      {config.lancarDespesas && <DadosPagamentoApp />}
 
       {usaComissao && (
         <section className="bg-white rounded-card border border-surface-border" data-comissoes-app>

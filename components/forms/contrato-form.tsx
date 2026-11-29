@@ -237,6 +237,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
           materiaisCampo: (initialData as any).materiaisCampo ?? null,
           faturamentoAutomatico: initialData.faturamentoAutomatico ?? false,
           aprovacaoAutomatica: initialData.aprovacaoAutomatica ?? false,
+          reembolsaDespesas: initialData.reembolsaDespesas ?? false,
           emitirNfseAuto: initialData.emitirNfseAuto ?? false,
           emitirBoletoAuto: initialData.emitirBoletoAuto ?? false,
           nfseReferencia: initialData.nfseReferencia ?? "CORRENTE",
@@ -280,6 +281,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
           materiaisCampo: modoPadraoDoContrato(regraMateriaisEmpresa, null),
           faturamentoAutomatico: false,
           aprovacaoAutomatica: false,
+          reembolsaDespesas: false,
           emitirNfseAuto: false,
           emitirBoletoAuto: false,
           nfseReferencia: "CORRENTE",
@@ -414,6 +416,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   const podeAutomatizar = podePerm("financeiro", "medicoes");
   const faturamentoAutomaticoVal = !!watch("faturamentoAutomatico");
   const aprovacaoAutomaticaVal = !!watch("aprovacaoAutomatica");
+  const reembolsaDespesasVal = !!watch("reembolsaDespesas");
   // PR3-B: NFS-e e boleto automáticos pedem também a permissão de emitir cada um à mão
   const podeNfseAuto = podeAutomatizar && podePerm("financeiro", "fiscal");
   const podeBoletoAuto = podeAutomatizar && podePerm("financeiro", "contasReceber");
@@ -829,6 +832,16 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
             {!podeAutomatizar && (
               <p className="py-2 text-xs text-ink-muted" data-automacao-sem-permissao>Só quem tem a permissão Financeiro › Medições liga o faturamento automático.</p>
             )}
+          </div>
+
+          {/* REEMBOLSO: só um aviso na aprovação da despesa de campo; nada é faturado sozinho */}
+          <div className="rounded-lg border border-surface-border px-3" data-reembolsa-despesas-contrato>
+            <ToggleSwitch
+              label="O cliente reembolsa as despesas de campo"
+              dica="Ligado: a despesa de campo (combustível, estacionamento…) lançada numa OS deste contrato chega à aprovação com o aviso “Cliente reembolsa despesas”, para repassar ao cliente. Nada é faturado sozinho."
+              checked={reembolsaDespesasVal}
+              onChange={(v) => setValue("reembolsaDespesas", v, { shouldDirty: true })}
+            />
           </div>
 
           <div className="space-y-2">

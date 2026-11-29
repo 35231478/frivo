@@ -47,10 +47,14 @@ describe.skipIf(!URL)("SQL de produção: despesas de campo (PostgreSQL real)", 
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("as duas tabelas e as duas colunas são IDÊNTICAS às do Prisma: colunas, tipos, padrões, índices e chaves", () => {
+    // O que um SQL POSTERIOR acrescenta a despesas_campo fica fora daqui (é testado no teste dele):
+    // REEMBOLSO (2027-03-05) — sql-reembolso.test.ts
+    const DEPOIS = /reembolso_conta_id|lancada_em|posicao_(lat|lng|em)|antecipada_em|antecipada_por_id|antecipacao_motivo/;
+    const semDepois = (x: string) => x.split("\n").filter((l) => !DEPOIS.test(l)).join("\n");
     for (const t of TABELAS) {
-      expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
-      expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
-      expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
+      expect(colunas(SCHEMA, t), t).toBe(semDepois(colunas(PRISMA, t)));
+      expect(indices(SCHEMA, t), t).toBe(semDepois(indices(PRISMA, t)));
+      expect(chaves(SCHEMA, t), t).toBe(semDepois(chaves(PRISMA, t)));
     }
     expect(colunas(SCHEMA, "configuracoes", COLUNAS_NOVAS)).toBe(colunas(PRISMA, "configuracoes", COLUNAS_NOVAS));
     expect(colunas(SCHEMA, "despesas_campo").split("\n")).toHaveLength(19);

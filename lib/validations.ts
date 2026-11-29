@@ -152,6 +152,8 @@ export const clienteSchema = z.object({
   // executar e faturar" (sem o primeiro, o segundo não vale). Contato de compras: quem emite o pedido.
   exigePcAntesNf: z.boolean().default(false),
   exigePedidoExecutar: z.boolean().default(false),
+  /** REEMBOLSO: o cliente reembolsa as despesas de campo (só o sinal na aprovação da despesa; nada é faturado) */
+  reembolsaDespesas: z.boolean().optional(),
   comprasNome: z.string().trim().max(120).nullish().transform((v) => v || null),
   comprasEmail: z.union([z.literal(""), z.string().trim().email("E-mail de compras inválido")]).nullish().transform((v) => v || null),
   comprasTelefone: z.string().trim().max(30).nullish().transform((v) => v || null),
@@ -304,6 +306,8 @@ export const contratoSchema = z.object({
   // PR3-A: faturamento automático (rotina diária) e referência do período na nota. Ausente = não mexe
   faturamentoAutomatico: z.boolean().optional(),
   aprovacaoAutomatica: z.boolean().optional(),
+  /** REEMBOLSO: o cliente deste contrato reembolsa as despesas de campo (só o sinal na aprovação; nada é faturado) */
+  reembolsaDespesas: z.boolean().optional(),
   emitirNfseAuto: z.boolean().optional(),
   emitirBoletoAuto: z.boolean().optional(),
   nfseReferencia: z.enum(["CORRENTE", "ANTERIOR"]).optional(),

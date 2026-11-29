@@ -89,6 +89,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer
   comissoes: "comissões",
+  // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
+  pagamentoEventos: "trilha dos dados de pagamento",
 };
 
 export const nomeVinculo = (campo: string) =>

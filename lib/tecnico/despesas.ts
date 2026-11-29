@@ -29,8 +29,6 @@ export const PAGAMENTOS = { PROPRIO: "Do meu bolso", EMPRESA: "Cartão ou dinhei
 export type Pagamento = keyof typeof PAGAMENTOS;
 /** O mesmo, como o escritório lê */
 export const PAGAMENTO_ESCRITORIO: Record<Pagamento, string> = { PROPRIO: "Do bolso do colaborador", EMPRESA: "Pago pela empresa" };
-/** Vencimento sugerido do reembolso: daqui a 7 dias */
-export const DIAS_VENCIMENTO_REEMBOLSO = 7;
 
 export type StatusDespesa = "PENDENTE" | "APROVADA" | "RECUSADA";
 /** O que o colaborador lê no app (aprovada do bolso e já paga = reembolsada) */
@@ -39,6 +37,7 @@ export const ROTULO_SITUACAO: Record<SituacaoDespesa, string> = {
   PENDENTE: "Aguardando aprovação", APROVADA: "Aprovada", RECUSADA: "Recusada", REEMBOLSADA: "Reembolsada",
 };
 export function situacaoDespesa(d: { status: string; pagamento: string; contaPaga?: boolean }): SituacaoDespesa {
+  // contaPaga: a conta do reembolso (a antiga, 1-1, ou a do grupo/antecipada) está PAGO_TOTAL
   if (d.status === "APROVADA" && d.pagamento === "PROPRIO" && d.contaPaga) return "REEMBOLSADA";
   return (["PENDENTE", "APROVADA", "RECUSADA"].includes(d.status) ? d.status : "PENDENTE") as StatusDespesa;
 }
@@ -63,10 +62,12 @@ const camposDespesa = {
   descricao: z.string().trim().max(DESCRICAO_MAX).optional(),
   foto: z.string().min(30, "Tire a foto do cupom.").startsWith("data:image/", "Tire a foto do cupom."),
 };
+/** REEMBOLSO: a foto é obrigatória por padrão; a empresa pode liberar (política "exige foto"). O servidor confere. */
+const fotoOpcional = camposDespesa.foto.optional();
 const outrosDescrita = (d: { categoria: CategoriaDespesa; descricao?: string }) => d.categoria !== "OUTROS" || (d.descricao ?? "").trim().length >= 3;
 const MSG_OUTROS = { message: "Em Outros, descreva a despesa.", path: ["descricao"] };
 /** O que a fila manda ao lançar. A foto vai junto (data URL já comprimida no aparelho). */
-export const despesaSchema = z.object(camposDespesa).strict().refine(outrosDescrita, MSG_OUTROS);
+export const despesaSchema = z.object({ ...camposDespesa, foto: fotoOpcional }).strict().refine(outrosDescrita, MSG_OUTROS);
 export type DadosDespesa = z.infer<typeof despesaSchema>;
 /**
  * D7 — CORRIGIR a despesa enquanto o escritório não decidiu: os mesmos campos (pelo clientId do aparelho), a foto só
@@ -123,11 +124,18 @@ export function lerValor(t: string): number {
 /* ───────── escritório ───────── */
 
 export const recusaSchema = z.object({ motivo: z.string().trim().min(3, "Diga o motivo da recusa.").max(300) }).strict();
+/**
+ * REEMBOLSO: o dia do reembolso vem da regra da empresa ("Quando reembolsar"); na aprovação, só a categoria (para a
+ * conta própria) e, com a permissão "Antecipar reembolso", ANTECIPAR (data + motivo obrigatório).
+ */
+export const antecipacaoSchema = z.object({
+  dia: z.string().regex(DIA, "Escolha a data do reembolso antecipado."),
+  motivo: z.string().trim().min(3, "Diga o motivo da antecipação.").max(300),
+}).strict();
 export const aprovacaoSchema = z.object({
-  /** Vencimento do reembolso (só "do próprio bolso"), "AAAA-MM-DD" */
-  vencimento: z.string().regex(DIA, "Informe o vencimento do reembolso.").optional(),
-  /** Troca a categoria financeira só nesta aprovação (sem mexer no padrão) */
+  /** Troca a categoria financeira só nesta aprovação (vale para a conta própria; o grupo usa a de todas) */
   categoriaId: z.string().min(1).max(64).optional(),
+  antecipar: antecipacaoSchema.optional(),
 }).strict();
 
 /** A categoria financeira ligada a cada categoria da despesa (o que a empresa configurou). */
@@ -177,6 +185,8 @@ export interface DespesaTela {
   corrigidaNoAparelho?: boolean;
   /** D7 — a correção ou exclusão que o servidor recusou (ex.: o escritório já tinha decidido) */
   erroCorrecao?: string | null;
+  /** REEMBOLSO — "Reembolso previsto para 05/04 (com o salário)" / "… antecipado para …" / "Reembolsado em …" */
+  previsao?: string | null;
 }
 
 /** Resumo do topo da tela do escritório: o que espera decisão e quanto disso é reembolso */
@@ -196,14 +206,14 @@ export const SEM_OS = "sem-os";
  * O que falta para lançar a despesa, na ordem da tela. Com o "Lançar" cinza, o técnico lê o que falta embaixo
  * (antes, o botão só ficava apagado, sem dizer por quê — ex.: faltava escolher a forma de pagamento).
  */
-export function faltaNaDespesa(d: { categoria: boolean; valorOk: boolean; dataOk: boolean; pagamento: boolean; descricaoOk: boolean; foto: boolean }): string[] {
+export function faltaNaDespesa(d: { categoria: boolean; valorOk: boolean; dataOk: boolean; pagamento: boolean; descricaoOk: boolean; foto: boolean; exigeFoto?: boolean }): string[] {
   const falta: string[] = [];
   if (!d.categoria) falta.push("o tipo");
   if (!d.valorOk) falta.push("o valor");
   if (!d.dataOk) falta.push("um dia válido");
   if (!d.pagamento) falta.push("quem pagou");
   if (!d.descricaoOk) falta.push("a descrição");
-  if (!d.foto) falta.push("a foto do cupom");
+  if (!d.foto && d.exigeFoto !== false) falta.push("a foto do cupom");
   return falta;
 }
 

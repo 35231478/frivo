@@ -10,6 +10,19 @@
 import { ALERTA_HORAS_PADRAO, limiteHoras } from "@/lib/tecnico/andamento";
 
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
+import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
+
+/**
+ * REEMBOLSO — a parte da política das despesas de campo que o app usa ao lançar: o limite por categoria (só avisa),
+ * "exige OS" e "exige foto" (o app bloqueia; o servidor confere de novo). Vem de `configuracoes.reembolso_config`;
+ * nula = o padrão (sem limites, sem exigir OS, foto obrigatória — como sempre foi). Não é editada pela tela do App do
+ * colaborador (vai por Financeiro › Despesas de campo).
+ */
+export type PoliticaDespesasApp = Pick<ReembolsoConfig, "limites" | "exigeOs" | "exigeFoto">;
+export function politicaDoApp(json: unknown): PoliticaDespesasApp {
+  const c = lerReembolsoConfig(json);
+  return { limites: c.limites, exigeOs: c.exigeOs, exigeFoto: c.exigeFoto };
+}
 
 export interface ConfigApp {
   /** Mostra nome/endereço/descrição do cliente no app */
@@ -51,6 +64,8 @@ export interface ConfigApp {
   lancarDespesas: boolean;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
   pushRegras: RegrasApp;
+  /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
+  politicaDespesas: PoliticaDespesasApp;
 }
 
 export const CONFIG_APP_PADRAO: ConfigApp = {
@@ -72,6 +87,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
   pushRegras: { ...REGRAS_PADRAO },
+  politicaDespesas: politicaDoApp(null),
 };
 
 /** Os campos de Configuracao (snake→camel do Prisma) que alimentam o ConfigApp. */
@@ -94,6 +110,8 @@ export interface ConfiguracaoApp {
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
   appPushRegras: unknown;
+  /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
+  reembolsoConfig?: unknown;
 }
 
 /** Os campos a selecionar de Configuracao (reuso no servidor). */
@@ -147,7 +165,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO } };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, politicaDespesas: politicaDoApp(null) };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -168,5 +186,6 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     pushRegras: lerRegrasApp(row.appPushRegras),
+    politicaDespesas: politicaDoApp(row.reembolsoConfig),
   };
 }

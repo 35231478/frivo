@@ -735,6 +735,9 @@ model Configuracao {
   appPushRegras            Json?   @map("app_push_regras")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
+  /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
+  /// limites, junto com o salário no 5º dia útil)
+  reembolsoConfig          Json?   @map("reembolso_config")
 
   // Notificações
   notifEmailAbrirOs       Boolean @default(false) @map("notif_email_abrir_os")
@@ -1175,6 +1178,11 @@ model Tecnico {
   /// CORRENTE | POUPANCA | SALARIO
   contaTipo     String? @map("conta_tipo")
   pixChave      String? @map("pix_chave")
+  /// REEMBOLSO — o tipo da chave PIX: CPF | CNPJ | EMAIL | TELEFONE | ALEATORIA (validação em lib/reembolso/pagamento.ts)
+  pixTipo           String? @map("pix_tipo")
+  /// REEMBOLSO — o titular da conta/chave (quando não é o próprio colaborador) e o CPF/CNPJ dele
+  titularNome       String? @map("titular_nome")
+  titularDocumento  String? @map("titular_documento")
 
   // Dados profissionais
   cargoId           String?           @map("cargo_id")
@@ -1236,6 +1244,7 @@ model Tecnico {
   documentacaoItens  DocumentacaoEnvioItem[]
   dependentes        ColaboradorDependente[]
   despesasCampo      DespesaCampo[]
+  pagamentoEventos   ColaboradorPagamentoEvento[]
 
   @@unique([cpf, empresaId])
   @@index([empresaId, ativo])
@@ -1249,6 +1258,8 @@ model Tecnico {
 
 model Cliente {
   id                         String           @id @default(cuid())
+  /// REEMBOLSO — o cliente reembolsa as despesas de campo (só o SINAL na aprovação: nada é faturado)
+  reembolsaDespesas          Boolean          @default(false) @map("reembolsa_despesas")
   empresaId                  String           @map("empresa_id")
   tipoPessoa                 TipoPessoa       @default(JURIDICA) @map("tipo_pessoa")
   nome                       String
@@ -1586,6 +1597,8 @@ model Qrcode {
 
 model Contrato {
   id                   String         @id @default(cuid())
+  /// REEMBOLSO — o cliente deste contrato reembolsa as despesas de campo (só o SINAL na aprovação: nada é faturado)
+  reembolsaDespesas    Boolean        @default(false) @map("reembolsa_despesas")
   empresaId            String         @map("empresa_id")
   clienteId            String         @map("cliente_id")
   numero               String
@@ -3098,6 +3111,19 @@ model DespesaCampo {
   decididoEm     DateTime? @map("decidido_em")
   /// A conta a pagar de reembolso (só PROPRIO aprovada)
   contaPagarId   String?   @unique @map("conta_pagar_id")
+  /// REEMBOLSO — a conta a pagar do reembolso desde esta leva: a do GRUPO (vários reembolsos do colaborador num
+  /// pagamento) ou a ANTECIPADA. A antiga `contaPagarId` (1-1) fica para as aprovadas antes.
+  reembolsoContaId String?  @map("reembolso_conta_id")
+  /// REEMBOLSO — a hora em que o colaborador lançou no aparelho (a fila manda; a mais antiga: `criadoEm`)
+  lancadaEm      DateTime? @map("lancada_em")
+  /// REEMBOLSO — a última posição do app (só quando a empresa já rastreia) se era de até 30 min da hora do lançamento
+  posicaoLat     Float?    @map("posicao_lat")
+  posicaoLng     Float?    @map("posicao_lng")
+  posicaoEm      DateTime? @map("posicao_em")
+  /// REEMBOLSO — antecipada (saiu do grupo para uma conta própria): quem, quando e por quê
+  antecipadaEm      DateTime? @map("antecipada_em")
+  antecipadaPorId   String?   @map("antecipada_por_id")
+  antecipacaoMotivo String?   @map("antecipacao_motivo")
   clientId       String    @map("client_id")
   criadoEm       DateTime  @default(now()) @map("criado_em")
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
@@ -3106,12 +3132,14 @@ model DespesaCampo {
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: SetNull)
   atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
   contaPagar   ContaPagar?       @relation(fields: [contaPagarId], references: [id], onDelete: SetNull)
+  reembolsoConta ContaPagar?     @relation("ReembolsoDespesas", fields: [reembolsoContaId], references: [id], onDelete: SetNull)
   foto         DespesaCampoFoto?
 
   @@unique([empresaId, clientId])
   @@index([empresaId, status, data])
   @@index([tecnicoId])
   @@index([ordemServicoId])
+  @@index([reembolsoContaId])
   @@map("despesas_campo")
 }
 
@@ -3135,6 +3163,25 @@ model DespesaCampoHistorico {
   @@index([empresaId, clientId])
   @@index([empresaId, acao, criadoEm])
   @@map("despesas_campo_historico")
+}
+
+/// REEMBOLSO — a TRILHA dos dados de pagamento do colaborador (PIX/conta): quem trocou, quando e o quê, com a chave
+/// MASCARADA (o valor inteiro nunca vai para a trilha). Trocar a chave PIX é vetor de fraude: o gestor é avisado.
+model ColaboradorPagamentoEvento {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  tecnicoId String   @map("tecnico_id")
+  usuarioId String?  @map("usuario_id")
+  /// "Chave PIX: ***.456.789-** → ***@frivo.test · Banco: (sem) → 341"
+  detalhes  String   @db.Text
+  /// A chave PIX mudou (o aviso ao gestor)
+  pixTrocado Boolean @default(false) @map("pix_trocado")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  tecnico Tecnico @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, tecnicoId, criadoEm])
+  @@map("colaborador_pagamento_eventos")
 }
 
 /// A FOTO DO CUPOM (1-1), em tabela separada de propósito: a lista lê só a despesa e nunca arrasta a imagem.
@@ -4174,6 +4221,16 @@ model ContaPagar {
   refMes             Int?             @map("ref_mes")
   /// Valor que ainda vai ser confirmado (energia, água, cartão): a conta nasce "a confirmar"
   valorEstimado      Boolean          @default(false) @map("valor_estimado")
+  /// REEMBOLSO — a conta de reembolso de despesas de campo: AGRUPADO (as do colaborador até o dia do reembolso) |
+  /// ANTECIPADO (uma despesa tirada do grupo) | AVULSO ("na aprovação": uma por despesa). Nula = não é reembolso novo.
+  reembolsoTipo           String?  @map("reembolso_tipo")
+  /// REEMBOLSO — para onde pagar (PIX ou conta), copiado do colaborador ao criar/atualizar a conta: tipo de chave, chave,
+  /// banco, agência, conta, titular e documento (lib/reembolso/pagamento.ts). Estruturado para o pagamento pelo banco.
+  pagamentoDestino        Json?    @map("pagamento_destino")
+  /// REEMBOLSO — o colaborador não tem dados de pagamento: a conta nasce INCOMPLETA (não bloqueia)
+  dadosPagamentoPendentes Boolean  @default(false) @map("dados_pagamento_pendentes")
+  /// FUTURO — o identificador do pagamento no banco parceiro (lib/financeiro/pagar.ts)
+  pagamentoExternoId      String?  @map("pagamento_externo_id")
   /// Favorecido colaborador (salário, pró-labore): o nome continua em `fornecedor`
   tecnicoId          String?          @map("tecnico_id")
   /// Boleto desta conta (E2.1, "DDA manual"): linha digitável (47 dígitos, boleto bancário; 48,
@@ -4195,6 +4252,8 @@ model ContaPagar {
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
+  /// REEMBOLSO — as despesas de campo que esta conta reembolsa (o grupo, ou a antecipada)
+  despesasReembolso   DespesaCampo[]              @relation("ReembolsoDespesas")
   /// COM-1 — a linha do fechamento do mês (bônus + comissão) que gerou esta conta
   fechamentoLinhas    DesempenhoFechamentoLinha[] @relation("FechamentoLinhaContaPagar")
 

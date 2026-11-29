@@ -33,6 +33,8 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
       // Notificações do colaborador definidas pela gestão: o chat, a OS nova/reagendada/cancelada e a esquecida obrigatórias
       pushRegras: { OS_NOVA: "OBRIGATORIO", OS_REAGENDADA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ATIVIDADE_ESQUECIDA: "OBRIGATORIO", OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL" },
+      // REEMBOLSO: a política das despesas no lançamento — o padrão é o de sempre (sem limites, foto obrigatória, sem exigir OS)
+      politicaDespesas: { limites: {}, exigeOs: false, exigeFoto: true },
     });
   });
 

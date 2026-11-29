@@ -116,7 +116,8 @@ describe("Perfil enxuto", () => {
     await abrirApp(usuario(), "?ver=perfil");
     expect($("[data-preferencia-rota]")).toBeNull();
     expect(texto()).not.toContain("App de rota");
-    expect(secoes()).toEqual(["cabeçalho", "Sincronização", "Minhas despesas", "Checklist do veículo", "Meus dados", "Sair"]);
+    // REEMBOLSO: "Dados de pagamento" (só leitura, recolhido) entra logo depois de "Minhas despesas"
+    expect(secoes()).toEqual(["cabeçalho", "Sincronização", "Minhas despesas", "Dados de pagamento", "Checklist do veículo", "Meus dados", "Sair"]);
     expect(texto()).not.toContain("Trocar senha"); // a troca de senha vive só em Meus dados › Segurança
   });
 
