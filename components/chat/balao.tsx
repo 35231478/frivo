@@ -81,7 +81,7 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
   const [escolhendo, setEscolhendo] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const fotoComOs = !!m.foto && !!m.os && !m.falhou && !!(m.id || m.clientId);
-  const corrigir = fotoComOs && onCorrigirEquipamento && !!equipamentos ? () => { setMenu(false); setAviso(null); setEscolhendo((v) => !v); } : undefined;
+  const corrigir = fotoComOs && onCorrigirEquipamento && !!equipamentos?.length ? () => { setMenu(false); setAviso(null); setEscolhendo((v) => !v); } : undefined;
   const relatorio = fotoComOs && onRelatorio && !!m.id ? async () => { setMenu(false); setAviso(await onRelatorio(m, !m.foto?.noRelatorio)); } : undefined;
   const temAcoes = !!(responder || corrigir || relatorio);
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { naoLidasNosSetores, pessoasDoEscritorio, podeConversas } from "@/lib/chat/pessoas-servidor";
 import { setoresDaEmpresa, setoresQueAtende } from "@/lib/chat/setores-servidor";
+import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { MSG_NAO_ATENDE } from "@/lib/chat/canais";
 import { MSG_SEM_PERMISSAO_CONVERSAS } from "@/lib/chat/regras";
 import { guardaEscritorio, SEM_CACHE } from "@/lib/chat/rotas-server";
@@ -26,5 +27,7 @@ export async function GET(req: NextRequest) {
   const setores = todos.filter((s) => atende.includes(s.id)).map((s) => ({ ...s, naoLidas: naoSetores.get(s.id) ?? 0 }));
   // Para onde se pode transferir: os setores ativos (todos, não só os que atende)
   const destinos = todos.filter((s) => s.ativo).map(({ id, nome }) => ({ id, nome }));
-  return NextResponse.json({ pessoas, naoLidas: pessoas.filter((p) => p.naoLidas > 0).length, setores, destinos }, { headers: SEM_CACHE });
+  // o nome da conversa principal que a empresa deu (o chip e o destino de transferir; varredura do chat)
+  const principal = (await identidadeDaConversa(g.quem.empresaId)).nome;
+  return NextResponse.json({ pessoas, naoLidas: pessoas.filter((p) => p.naoLidas > 0).length, setores, destinos, principal }, { headers: SEM_CACHE });
 }

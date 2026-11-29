@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Crown, RefreshCw, WifiOff } from "lucide-react";
+import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { Dica } from "@/components/ui/dica";
@@ -330,6 +331,8 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
     try {
       await motor.registrar([{ tipo: "comentario", atividadeId: atividadeDoEnvio(osId, osDoDia), dados: op.dados, osNumero: numeroDaOs(osId, osDoDia) }]);
       await motor.descartar(op.seq!);
+    } catch {
+      toast("Não foi possível guardar no aparelho. Libere espaço e tente de novo.", "erro");
     } finally {
       setFila(filaDaConversa(await motor.banco.fila(), chave));
     }
@@ -337,7 +340,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
   async function descartar(m: ComentarioTela) {
     const op = recusaDaFila(m);
     if (!motor || !op) return;
-    await motor.descartar(op.seq!);
+    try { await motor.descartar(op.seq!); } catch { toast("Não foi possível descartar. Tente de novo.", "erro"); }
     setFila(filaDaConversa(await motor.banco.fila(), chave));
   }
 
@@ -395,8 +398,10 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
             : semSinal ? MSG_CONVERSA_SEM_SINAL : "Não foi possível carregar a conversa. Toque em Atualizar para tentar de novo."} />
         </div>
       )}
-      <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
+      <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs
+        semTextoVazio={!!carga?.doAparelho && !carga.dados} abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
         avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
+        podeEscrever={usuario.podeGravar} semPermissao="Para escrever no chat é preciso a permissão OS › Editar."
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}

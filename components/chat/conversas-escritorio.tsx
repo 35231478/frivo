@@ -41,8 +41,10 @@ const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS; cada mensage
  * No celular, uma coisa de cada vez (a lista; tocar abre; voltar). A conversa aberta fica no endereço (?pessoa= ou ?os=),
  * para o push e o sino.
  */
-export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas, setorInicial = null }: {
+export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas, setorInicial = null, podeVerOs = true }: {
   pessoaInicial: string | null; osInicial: string | null; podeEscrever: boolean; podeConversas: boolean; podeEnviarConversas: boolean;
+  /** Varredura do chat: vê OS? (sem isso, a visão por OS não aparece — ela pede "OS › Visualizar") */
+  podeVerOs?: boolean;
   /** CHAT-2 (PR B): o setor aberto (o push de quem atende traz ?setor=) */
   setorInicial?: string | null;
 }) {
@@ -51,6 +53,8 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
   const [setor, setSetor] = useState<string | null>(podeConversas && !osInicial ? setorInicial : null);
   const [setores, setSetores] = useState<SetorDaLista[]>([]);
   const [destinos, setDestinos] = useState<Destino[]>([]);
+  // Varredura do chat: o nome da conversa principal que a empresa deu (o aviso de transferência já usava; o chip, não)
+  const [nomePrincipal, setNomePrincipal] = useState(NOME_PRINCIPAL);
   const [transferindo, setTransferindo] = useState(false);
   // Muda depois de transferir: a conversa aberta relê (o aviso aparece)
   const [versao, setVersao] = useState(0);
@@ -70,6 +74,21 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
   const abertaRef = useRef(aberta);
   abertaRef.current = aberta;
   const chaveAberta = (a: AlvoConversa | null) => (a ? (a.tipo === "os" ? `os:${a.osId}` : `p:${a.usuarioId}${a.setorId ? `:${a.setorId}` : ""}`) : "");
+  // Varredura do chat: com a tela aberta, o sino e o ícone do topo trocam só o endereço (?os=, ?pessoa=) — a tela segue
+  // o endereço novo (antes, ficava na conversa de antes)
+  const pedidoDaUrl = `${osInicial ?? ""}|${pessoaInicial ?? ""}|${setorInicial ?? ""}`;
+  const pedidoDaUrlRef = useRef(pedidoDaUrl);
+  useEffect(() => {
+    if (pedidoDaUrlRef.current === pedidoDaUrl) return;
+    pedidoDaUrlRef.current = pedidoDaUrl;
+    const alvo: AlvoConversa | null = osInicial ? { tipo: "os", osId: osInicial }
+      : pessoaInicial && podeConversas ? { tipo: "pessoa", usuarioId: pessoaInicial, setorId: setorInicial } : null;
+    // o próprio clique na tela já trocou o endereço para o que está aberto: nada a fazer
+    if (chaveAberta(alvo) === chaveAberta(abertaRef.current) && (alvo || !abertaRef.current)) return;
+    const v: Visao = osInicial || !podeConversas ? "os" : "pessoas";
+    const s = v === "pessoas" ? setorInicial : null;
+    setVisao(v); setSetor(s); setAberta(alvo); setResumo(null);
+  }, [pedidoDaUrl, osInicial, pessoaInicial, setorInicial, podeConversas]);
 
   const carregar = useCallback(async (v: Visao, q: string, s: string | null = null) => {
     const ps = new URLSearchParams();
@@ -85,6 +104,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
         setPessoas((j.pessoas as PessoaResumo[]).map((p) => (a?.tipo === "pessoa" && a.usuarioId === p.usuarioId && (a.setorId ?? null) === s ? { ...p, naoLidas: 0 } : p)));
         setSetores(Array.isArray(j.setores) ? j.setores : []);
         setDestinos(Array.isArray(j.destinos) ? j.destinos : []);
+        if (typeof j.principal === "string" && j.principal.trim()) setNomePrincipal(j.principal);
       } else {
         if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setConversas((c) => c ?? []); return; }
         setConversas((j.conversas as ConversaResumo[]).map((c) => (a?.tipo === "os" && a.osId === c.osId ? { ...c, naoLidas: 0 } : c)));
@@ -132,7 +152,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
   }
   // Para onde a conversa aberta pode ir: a principal (se está num setor) e os setores ativos, menos o de agora
   const opcoesTransferir: Destino[] = aberta?.tipo === "pessoa"
-    ? [...(aberta.setorId ? [{ id: "", nome: NOME_PRINCIPAL }] : []), ...destinos.filter((d) => d.id !== aberta.setorId)] : [];
+    ? [...(aberta.setorId ? [{ id: "", nome: nomePrincipal }] : []), ...destinos.filter((d) => d.id !== aberta.setorId)] : [];
 
   const aoCarregar = useCallback((r: ResumoConversa) => {
     setResumo(r);
@@ -165,7 +185,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
     <div className="space-y-3" data-conversas data-visao={visao}>
       <div className={cn("flex items-center justify-between gap-3 flex-wrap", aberta && "hidden lg:flex")}>
         <h1 className="page-title flex items-center gap-1.5">Conversas <Dica texto={AJUDA} rotulo="Conversas" lado="direita" /></h1>
-        {podeConversas && (
+        {podeConversas && podeVerOs && (
           <div className="inline-flex rounded-full border border-surface-border bg-white p-0.5" role="tablist" aria-label="Ver as conversas por">
             {([["pessoas", "Pessoas"], ["os", "OS"]] as const).map(([v, r]) => (
               <button key={v} type="button" role="tab" aria-selected={visao === v} onClick={() => trocarVisao(v)} data-visao-chave={v}
@@ -180,7 +200,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
           <div className="p-3 space-y-2 border-b border-surface-border">
             {visao === "pessoas" && setores.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" role="tablist" aria-label="Conversa" data-setores-lista>
-                {[{ id: null as string | null, nome: NOME_PRINCIPAL, ativo: true, naoLidas: 0 }, ...setores].map((s) => (
+                {[{ id: null as string | null, nome: nomePrincipal, ativo: true, naoLidas: 0 }, ...setores].map((s) => (
                   <button key={s.id ?? "principal"} type="button" role="tab" aria-selected={setor === s.id} onClick={() => trocarSetor(s.id)} data-setor-chip={s.id ?? "principal"}
                     className={cn("shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border",
                       setor === s.id ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink-muted border-surface-border")}>
@@ -210,8 +230,13 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
             </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
-            {erro && <p className="text-xs text-atrasado px-3 py-2" role="alert">{erro}</p>}
-            {lista === null ? <p className="text-sm text-ink-muted p-4">Carregando…</p>
+            {erro && (
+              <p className="text-xs text-atrasado px-3 py-2 flex items-center justify-between gap-2" role="alert" data-erro-lista>
+                <span>{erro}</span>
+                <button type="button" onClick={() => void carregar(visao, busca, setor)} className="shrink-0 font-semibold underline" data-tentar-lista>Tentar de novo</button>
+              </p>
+            )}
+            {lista === null ? (erro ? null : <p className="text-sm text-ink-muted p-4">Carregando…</p>)
               : visao === "pessoas" ? (
                 !pessoasVisiveis.length ? (
                   <p className="text-sm text-ink-muted p-4" data-sem-conversas>{soNaoLidas ? "Nenhuma conversa com mensagem por ler." : busca ? "Ninguém encontrado." : "Nenhum técnico com acesso ao app."}</p>
@@ -346,7 +371,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                   aoTransferir={() => { setTransferindo(false); setVersao((v) => v + 1); void carregar(visao, busca, setor); }} />
               )}
               <ConversaEscritorio key={`${chaveAberta(aberta)}:${versao}`} alvo={aberta} className="flex-1" aoCarregar={aoCarregar} abrirOs={(id) => router.push(`/ordens/${id}`)}
-                abrirConversa={abrirConversa} podeAbrirConversa={podeAbrirConversa}
+                abrirConversa={abrirConversa} podeAbrirConversa={podeAbrirConversa} podeVerOs={podeVerOs}
                 podeEscrever={aberta.tipo === "os" ? podeEscrever : podeEnviarConversas} podeCorrigirFoto={podeEscrever}
                 semPermissao={aberta.tipo === "os" ? undefined : "Para escrever é preciso a permissão Conversas › Enviar."} />
             </>
@@ -373,7 +398,11 @@ function TransferirConversa({ aberto, onFechar, usuarioId, deSetorId, opcoes, ao
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  useEffect(() => { if (aberto) { setDestino(opcoes[0]?.id ?? ""); setMotivo(""); setErro(null); } }, [aberto, opcoes]);
+  // Só ao ABRIR (varredura do chat: as opções são refeitas a cada atualização da tela — a cada 30 s ou menos — e isso
+  // voltava o destino para o 1º e apagava o motivo no meio da digitação)
+  const opcoesRef = useRef(opcoes);
+  opcoesRef.current = opcoes;
+  useEffect(() => { if (aberto) { setDestino(opcoesRef.current[0]?.id ?? ""); setMotivo(""); setErro(null); } }, [aberto]);
   async function transferir() {
     setEnviando(true); setErro(null);
     try {

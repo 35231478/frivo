@@ -523,7 +523,7 @@ describe("a etiqueta e a execução da OS", () => {
     expect(texto($("[data-abrir-chat]"))).toBe("Abrir no Chat");
     expect($("[data-abrir-chat]")!.className).toContain("touch-target");
     await clicar($("[data-abrir-chat]"));
-    expect(window.location.search).toBe("?ver=chat");
+    expect(window.location.search).toBe("?ver=chat&c=principal"); // varredura do chat: a conversa, mesmo com a lista
     await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
   });
 });

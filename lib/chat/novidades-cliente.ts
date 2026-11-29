@@ -107,7 +107,10 @@ export class LacoNovidades {
         const primeira = this.marca === null;
         this.marca = r.marca;
         this.falhas = 0;
-        if (r.mudou || primeira || r.naoLidas !== this.ultima?.naoLidas) {
+        // Varredura do chat: a presença e a situação dos técnicos vêm em toda resposta — mudou alguma, avisa também (antes,
+        // só com mensagem nova ou leitura: o "Em execução" e o ponto verde não atualizavam sozinhos)
+        const mudouTecnicos = r.tecnicos !== undefined && JSON.stringify(r.tecnicos) !== JSON.stringify(this.ultima?.tecnicos);
+        if (r.mudou || primeira || r.naoLidas !== this.ultima?.naoLidas || mudouTecnicos) {
           this.ultima = r;
           for (const o of [...this.ouvintes]) o(r);
         }

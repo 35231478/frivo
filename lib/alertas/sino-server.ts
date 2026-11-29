@@ -141,7 +141,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: atividade esquecida em andamento (passou do limite da empresa ou começou em outro dia)
     e.atividadesEsquecidas ? contarAtividadesEsquecidas(empresaId) : Promise.resolve({ atividadesEsquecidas: 0, atividadeEsquecidaOsId: null }),
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
-    e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
+    e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
     e.despesasCampo ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só

@@ -27,7 +27,8 @@ export type ResumoConversa = { tipo: "os"; conversa: ConversaResumo } | { tipo: 
 async function buscarOs(q: string): Promise<OsDoDia[]> {
   const r = await fetch(`/api/conversas?busca=${encodeURIComponent(q)}`, { cache: "no-store" });
   const j = await r.json().catch(() => null);
-  if (!r.ok) return [];
+  // varredura do chat: a recusa vira erro (a tela diz que não pesquisou), não "nenhuma OS"
+  if (!r.ok) throw new Error(j?.erro ?? "Não foi possível pesquisar.");
   const comConversa = (j?.conversas ?? []).map((c: ConversaResumo) => ({ osId: c.osId, numero: c.osNumero, cliente: c.cliente, emAndamento: false }));
   const sem = (j?.semConversa ?? []).map((c: { osId: string; osNumero: string; cliente: string }) => ({ osId: c.osId, numero: c.osNumero, cliente: c.cliente, emAndamento: false }));
   return [...comConversa, ...sem].slice(0, 8);
@@ -44,7 +45,9 @@ async function buscarOs(q: string): Promise<OsDoDia[]> {
 const comAbrir = (t: { texto: string; abrir: string | null }, abrir?: (chave: string) => void, pode?: (chave: string) => boolean) =>
   ({ texto: t.texto, ...(t.abrir && abrir && (pode?.(t.abrir) ?? true) && { rotuloAbrir: "Abrir", onAbrir: () => abrir(t.abrir!) }) });
 
-export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false, abrirConversa, podeAbrirConversa }: {
+export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, semPermissao, abrirOs, podeCorrigirFoto = false, abrirConversa, podeAbrirConversa, podeVerOs = true }: {
+  /** Varredura do chat: sem "OS › Visualizar", não há "Outra OS" (a pesquisa de OS pede essa permissão) */
+  podeVerOs?: boolean;
   /** Só oferece "Abrir" no aviso quando quem vê tem acesso à conversa de destino (o setor que atende, ou a principal) */
   podeAbrirConversa?: (chave: string) => boolean;
   /** CHAT-2 (PR B): abrir outra conversa da mesma pessoa ("principal" ou "setor:<id>") — o atalho do aviso de transferência */
@@ -83,12 +86,15 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   // A OS antes de responder (cancelar a resposta volta a ela, se a pessoa não trocou)
   const antesDaCitacao = useRef<{ herdada: string | null; antes: { id: string | null; os: OsDoDia | null } | undefined } | null>(null);
 
+  // A conversa já chegou alguma vez (depois disso, uma falha de rede não esconde o que está na tela)
+  const carregou = useRef(false);
   const carregar = useCallback(async () => {
     try {
       const r = await fetch(comSetor(ate.current ? `${url}?ate=${encodeURIComponent(ate.current)}` : url), { cache: "no-store" });
       const j = await r.json().catch(() => null);
       if (!r.ok || !Array.isArray(j?.mensagens)) { setErro(j?.erro ?? "Não foi possível carregar a conversa."); return; }
       setErro(null);
+      carregou.current = true;
       setServidor(j.mensagens);
       setEquipamentos(j.equipamentosDasOs ?? {});
       if (alvo.tipo === "os") { setStatus(j.conversa?.status ?? null); aoCarregarRef.current?.({ tipo: "os", conversa: j.conversa }); }
@@ -104,7 +110,9 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       setLocais((l) => l.filter((m) => !ja.has(m.clientId)));
       atualizarSino();
     } catch {
-      setErro((e) => e ?? null);
+      // Varredura do chat: sem conexão antes de a conversa chegar, o aviso (antes, a tela dizia "Nenhuma mensagem ainda");
+      // com a conversa já na tela, uma falha de atualização não a esconde
+      if (!carregou.current) setErro("Sem conexão: a conversa não foi carregada. Tente de novo em instantes.");
     } finally { setCarregando(false); }
   }, [url, alvo.tipo, setorId]);
 
@@ -195,7 +203,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       onCorrigirEquipamento={podeCorrigirFoto ? (m, equipamentoId) => mudarFoto(m, { equipamentoId }) : undefined}
       onRelatorio={podeCorrigirFoto ? (m, noRelatorio) => mudarFoto(m, { noRelatorio }) : undefined}
       acimaDoTexto={daPessoa && osEscolhida !== undefined
-        ? <SeletorOs opcoes={opcoes} valor={osEscolhida.id} onValor={(id, os) => setOsEscolhida({ id, os: os ?? null })} buscar={buscarOs} />
+        ? <SeletorOs opcoes={opcoes} valor={osEscolhida.id} onValor={(id, os) => setOsEscolhida({ id, os: os ?? null })} buscar={podeVerOs ? buscarOs : undefined} />
         : undefined} />
   );
 }

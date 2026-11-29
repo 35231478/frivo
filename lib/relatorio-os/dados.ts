@@ -446,7 +446,8 @@ export const SELECT_FOTOS_SERVICO = {
  * equipamento atendido; senão, gerais com o nome dele).
  */
 export const SELECT_FOTOS_CHAT = {
-  where: { foto: { is: { noRelatorio: true, tipo: { startsWith: "image/" } } } },
+  // só a conversa principal (varredura do chat: a foto do setor ou do encarregado nunca vai para o cliente)
+  where: { canal: "PRINCIPAL", foto: { is: { noRelatorio: true, tipo: { startsWith: "image/" } } } },
   orderBy: { criadoEm: "asc" },
   select: { texto: true, foto: { select: { conteudo: true, chaveArquivo: true, tipo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
 } as const;

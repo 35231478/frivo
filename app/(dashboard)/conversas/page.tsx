@@ -19,9 +19,10 @@ export default async function ConversasPage({ searchParams }: { searchParams: Pr
   if (escopoDaSessao(session!).restrito) redirect(urlConversaApp());
   const podeConversas = pode(u.permissoes, "conversas", "visualizar", u.role);
   // Quem vê OS usa a visão por OS; a por pessoa pede "Conversas" (o administrador sempre)
-  if (!pode(u.permissoes, "ordens", "visualizar", u.role) && !podeConversas) redirect("/sem-permissao");
+  const podeVerOs = pode(u.permissoes, "ordens", "visualizar", u.role);
+  if (!podeVerOs && !podeConversas) redirect("/sem-permissao");
   return (
-    <ConversasEscritorio osInicial={os ?? null} pessoaInicial={pessoa ?? null} setorInicial={setor ?? null} podeConversas={podeConversas}
+    <ConversasEscritorio osInicial={podeVerOs ? os ?? null : null} pessoaInicial={pessoa ?? null} setorInicial={setor ?? null} podeConversas={podeConversas} podeVerOs={podeVerOs}
       podeEscrever={pode(u.permissoes, "ordens", "editar", u.role)} podeEnviarConversas={pode(u.permissoes, "conversas", "enviar", u.role)} />
   );
 }

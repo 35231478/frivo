@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { corrigirEquipamentoDaFoto, fotoNoRelatorio } from "@/lib/execucao/comentarios";
-import { ondeEscritorioVe } from "@/lib/chat/pessoas-servidor";
+import { ondeEscritorioVeComCanais } from "@/lib/chat/pessoas-servidor";
 import { guardaEscritorio } from "@/lib/chat/rotas-server";
 
 type Params = { params: Promise<{ comentarioId: string }> };
@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const { comentarioId } = await params;
   const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
-  const podeVer = ondeEscritorioVe(g.quem);
+  const podeVer = await ondeEscritorioVeComCanais(g.quem);
   const r = parsed.data.noRelatorio !== undefined
     ? await fotoNoRelatorio({ empresaId: g.quem.empresaId, usuarioId: g.quem.id, comentarioId, noRelatorio: parsed.data.noRelatorio, podeVer })
     : await corrigirEquipamentoDaFoto({ empresaId: g.quem.empresaId, usuarioId: g.quem.id, ref: { id: comentarioId }, equipamentoId: parsed.data.equipamentoId ?? null, podeVer, doApp: false });
