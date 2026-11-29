@@ -169,8 +169,8 @@ describe("PMOC: o where da lista (o mesmo da busca)", () => {
   const AGORA = new Date("2026-11-15T15:00:00.000Z");
 
   it("os filtros vêm da URL; o resto é ignorado", () => {
-    expect(lerFiltrosPmoc({ busca: "  hospital ", status: "VIGENTE", inativos: "1", outro: "x" })).toEqual({ busca: "hospital", status: "VIGENTE", inativos: true });
-    expect(lerFiltrosPmoc({})).toEqual({ busca: "", status: "", inativos: false });
+    expect(lerFiltrosPmoc({ busca: "  hospital ", status: "VIGENTE", inativos: "1", outro: "x" })).toEqual({ busca: "hospital", status: "VIGENTE", inativos: true, atrasadas: false });
+    expect(lerFiltrosPmoc({})).toEqual({ busca: "", status: "", inativos: false, atrasadas: false });
     expect(lerFiltrosPmoc({ inativos: "0" }).inativos).toBe(false);
   });
 

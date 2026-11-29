@@ -11,6 +11,8 @@ import { PmocCopiarBotao } from "@/components/pmoc/pmoc-copiar-botao";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PmocConfigBotao } from "@/components/pmoc/pmoc-config-botao";
 import { configPmoc } from "@/lib/pmoc-documento-server";
+import { contarOsPmocAtrasadas, numerosDosPlanos } from "@/lib/pmoc-cumprimento-server";
+import { textoPercentual } from "@/lib/pmoc-cumprimento";
 import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida } from "@/lib/listagem";
 import { ORDEM_PMOC, ORDEM_PADRAO_PMOC } from "@/lib/listas/ordenacao";
 import {
@@ -34,6 +36,8 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
 
   const { diasAviso } = await configPmoc(empresaId);
   const where = wherePmoc(empresaId, f, diasAviso);
+  // B5: "Só com OS atrasadas" (o link da linha do Painel de Pendências) — os planos que a mesma regra aponta
+  if (f.atrasadas) where.id = { in: (await contarOsPmocAtrasadas(empresaId)).planos };
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PMOC), ORDEM_PMOC, ORDEM_PADRAO_PMOC) as never;
 
@@ -50,6 +54,10 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
     },
     orderBy, skip, take,
   });
+  // B5: planejado × executado de cada plano da página (a regra do documento: lib/pmoc-cumprimento)
+  const numeros = await numerosDosPlanos(pmocs);
+  const cumprido = (p: (typeof pmocs)[number]) => textoPercentual(numeros.get(p.id)?.percentual ?? null);
+  const atrasadas = (p: (typeof pmocs)[number]) => numeros.get(p.id)?.osAtrasadas ?? 0;
   // A coluna conta só o que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
   const cobertos = (p: (typeof pmocs)[number]) => contarCobertos(p.equipamentos.map((v) => v.equipamento), p.clienteId);
 
@@ -94,6 +102,7 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
               ...Object.entries(LABELS_STATUS_PMOC).map(([value, label]) => ({ value, label })),
               { value: "VENCENDO", label: `Vencendo em até ${diasAviso} dias` },
             ]} />
+          <FiltroCheckUrl param="atrasadas" rotulo="Só com OS atrasadas" />
           <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>
 
@@ -125,6 +134,12 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
                 </span>
                 {acoes(p)}
               </div>
+              {numeros.get(p.id)?.devidas ? (
+                <p className="text-xs text-ink-muted" data-cumprimento-card>
+                  Cumprido {cumprido(p)}
+                  {atrasadas(p) > 0 && <span className="text-atrasado-texto font-semibold"> · {atrasadas(p) === 1 ? "1 OS atrasada" : `${atrasadas(p)} OS atrasadas`}</span>}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -134,9 +149,11 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
           colunas={[
             { id: "nome", titulo: "Nome", ordenar: "nome", obrigatoria: true, minimo: 220 },
             { id: "cliente", titulo: "Cliente", ordenar: "cliente", minimo: 160, classe: "truncate" },
-            { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate" },
-            { id: "equipamentos", titulo: "Equipamentos", largura: 124, alinhar: "centro", ordenar: "equipamentos" },
+            { id: "local", titulo: "Local", ordenar: "local", minimo: 180, classe: "truncate", oculta: true }, // B-2: dá lugar ao Cumprido e às OS atrasadas (volta em "Colunas")
+            { id: "equipamentos", titulo: "Equip.", largura: 84, alinhar: "centro", ordenar: "equipamentos" }, // B-2: título curto para caberem o Cumprido e as OS atrasadas em 1366 px
             { id: "status", titulo: "Status", largura: 150 },
+            { id: "cumprido", titulo: "Cumprido", largura: 92, alinhar: "centro" },
+            { id: "atrasadas", titulo: "OS atrasadas", largura: 108, alinhar: "centro" },
             { id: "validade", titulo: "Validade", largura: 184, ordenar: "validade" },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 112, alinhar: "direita", classe: "py-0.5" },
           ]}
@@ -154,6 +171,10 @@ export default async function PmocListaPage({ searchParams }: { searchParams: Pr
               local: <span className={PLANILHA.apagado}>{local(p.unidade)}</span>,
               equipamentos: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{cobertos(p)}</span>,
               status: <PmocStatusSelo pmoc={p} diasAviso={diasAviso} />,
+              cumprido: <span className={cn(PLANILHA.apagado, "tabular-nums")} data-cumprido>{cumprido(p)}</span>,
+              atrasadas: atrasadas(p) > 0
+                ? <span className="tabular-nums font-semibold text-atrasado-texto" data-os-atrasadas>{atrasadas(p)}</span>
+                : <span className={cn(PLANILHA.apagado, "tabular-nums")} data-os-atrasadas>0</span>,
               validade: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{dataBR(p.dataInicio)} – {dataBR(p.dataExpiracao)}</span>,
               acoes: acoes(p),
             },

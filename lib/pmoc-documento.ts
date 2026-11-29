@@ -17,6 +17,7 @@ import {
 } from "@/lib/pmoc-cronograma";
 import { LABELS_GRAVIDADE, ROTULO_GERAL, contarOcorrencias, resumoDasOcorrencias, textoDaSituacao, type GravidadeOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { chaveDiaBR } from "@/lib/fuso";
+import { ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, textoPercentual, resumoDoCumprimento, type SituacaoExecucao } from "@/lib/pmoc-cumprimento";
 import { LABELS_TIPO_EQUIPAMENTO, LABELS_TRATAMENTO_FIM_SEMANA, formatarCpfCnpj } from "@/lib/utils";
 
 /* ───────── o que entra ───────── */
@@ -79,6 +80,23 @@ export interface CelulaDoc { codigo: string; /** "dd/mm" */ data: string; /** "A
 export interface LinhaCronogramaDoc { equipamentoId: string; tag: string; descricao: string; local: string; celulas: (CelulaDoc | null)[] }
 export interface LinhaEquipamentoDoc { tag: string; descricao: string; tipo: string; capacidade: string; local: string }
 export interface LinhaOcorrenciaDoc { data: string; equipamento: string; descricao: string; resolucao: string; gravidade: string; situacao: string }
+/** B4: a situação de um equipamento num mês (a pior, se houver mais de uma execução) */
+export interface CelulaCumprimentoDoc { situacao: SituacaoExecucao; /** "OK" | "ATR" | "NÃO" | "CANC" | "PREV" */ sigla: string; /** "dd/mm" */ data: string }
+export interface LinhaCumprimentoDoc { tag: string; descricao: string; celulas: (CelulaCumprimentoDoc | null)[]; /** "87%" | "—" */ percentual: string }
+export interface PendenciaDoc { data: string; equipamento: string; servico: string; os: string; situacao: string }
+export interface CumprimentoDoc {
+  /** "dd/mm/aaaa": até quando foi medido (a data de emissão) */
+  ate: string;
+  resumo: string;
+  /** "87%" | "—" */
+  percentual: string;
+  /** Competências medidas: do início do plano até o mês da emissão (só as que têm execução) */
+  meses: string[];
+  linhas: LinhaCumprimentoDoc[];
+  /** O cumprido de cada mês ("—" = nada venceu no mês) */
+  totalMes: string[];
+  pendencias: PendenciaDoc[];
+}
 export interface PlanejamentoDoc { tipo: string; equipamentos: number; atividades: string[]; formularios: { servico: string; nome: string; campos: string[] }[] }
 
 export interface ModeloDocumento {
@@ -104,6 +122,8 @@ export interface ModeloDocumento {
   /** O livro de ocorrências, da mais antiga para a mais nova, e a frase que resume a situação delas */
   ocorrencias: LinhaOcorrenciaDoc[];
   resumoOcorrencias: string;
+  /** B4: planejado × executado (null = o plano ainda não gerou nenhuma OS) */
+  cumprimento: CumprimentoDoc | null;
   geradoEm: string;
   nomeArquivo: string;
 }
@@ -185,6 +205,50 @@ const aplicaSe = (item: ItemCronograma, nomes: ItemDoDocumento | undefined) =>
 export function nomeArquivoDocumento(nome: string): string {
   const limpo = nome.replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
   return `${/^pmoc\b/i.test(limpo) ? limpo : `PMOC ${limpo || "plano"}`}.pdf`;
+}
+
+/* ───────── B4: planejado × executado ───────── */
+
+export const SIGLA_SITUACAO: Record<SituacaoExecucao, string> = { REALIZADA: "OK", ATRASADA: "ATR", NAO_REALIZADA: "NÃO", CANCELADA: "CANC", PREVISTA: "PREV" };
+/** Quando o mesmo equipamento tem mais de uma execução no mês, a célula mostra a pior */
+const GRAVIDADE_SITUACAO: Record<SituacaoExecucao, number> = { NAO_REALIZADA: 4, ATRASADA: 3, PREVISTA: 2, CANCELADA: 1, REALIZADA: 0 };
+
+export function montarCumprimento(d: DadosDocumento, nomeDoServico: (cronogramaId: string) => string): CumprimentoDoc | null {
+  if (!d.estado.execucoes.length) return null;
+  const hoje = chaveDiaBR(d.geradoEm);
+  const c = cumprimentoDoPlano(d.estado.execucoes, d.pmoc, hoje);
+  if (!c.execucoes.length) return null;
+  const mesAtual = hoje.slice(0, 7);
+  const meses = [...new Set(c.execucoes.map((x) => x.periodo))].filter((m) => m <= mesAtual).sort();
+  const equipamento = new Map(d.equipamentos.map((e) => [e.id, e]));
+  const rotulo = (id: string) => { const e = equipamento.get(id); return e ? [txt(e.patrimonio), descricaoEquipamento(e)].filter(Boolean).join(" · ") : "Equipamento retirado do plano"; };
+
+  const ids = [...new Set(c.execucoes.filter((x) => meses.includes(x.periodo)).map((x) => x.equipamentoId))];
+  // Como na lista de equipamentos: unidade, TAG, descrição; o que saiu do plano vai para o fim
+  const ordem = (id: string) => { const e = equipamento.get(id); return e ? `${txt(e.unidadeNome)}|${txt(e.patrimonio) || "~"}|${descricaoEquipamento(e)}` : null; };
+  ids.sort((a, b) => { const oa = ordem(a), ob = ordem(b); return oa === null ? (ob === null ? 0 : 1) : ob === null ? -1 : ordenar(oa, ob); });
+  const linhas: LinhaCumprimentoDoc[] = ids.map((id) => {
+    const e = equipamento.get(id);
+    return {
+      tag: e ? txt(e.patrimonio) || "—" : "—", descricao: e ? descricaoEquipamento(e) : "Equipamento retirado do plano",
+      celulas: meses.map((m) => {
+        const doMes = c.execucoes.filter((x) => x.equipamentoId === id && x.periodo === m);
+        if (!doMes.length) return null;
+        const pior = doMes.reduce((a, b) => (GRAVIDADE_SITUACAO[b.situacao] > GRAVIDADE_SITUACAO[a.situacao] ? b : a));
+        return { situacao: pior.situacao, sigla: SIGLA_SITUACAO[pior.situacao], data: `${pior.dia.slice(8, 10)}/${pior.dia.slice(5, 7)}` };
+      }),
+      percentual: textoPercentual(c.porEquipamento.get(id)?.percentual ?? null),
+    };
+  });
+  const ate = dataBR(hoje);
+  return {
+    ate, resumo: resumoDoCumprimento(c.total, ate), percentual: textoPercentual(c.total.percentual), meses, linhas,
+    totalMes: meses.map((m) => textoPercentual(c.porMes.get(m)?.percentual ?? null)),
+    pendencias: c.pendencias.map((x) => ({
+      data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: nomeDoServico(x.cronogramaId), os: x.osNumero ?? "—",
+      situacao: x.situacao === "NAO_REALIZADA" ? `${ROTULO_SITUACAO.NAO_REALIZADA}: ${motivoNaoRealizada(x)}` : ROTULO_SITUACAO[x.situacao],
+    })),
+  };
 }
 
 /* ───────── o documento ───────── */
@@ -308,6 +372,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),
+    cumprimento: montarCumprimento(d, (id) => nomesDoItem.get(id)?.tipoOsNome ?? "Serviço"),
     geradoEm: dataBR(chaveDiaBR(d.geradoEm)),
     nomeArquivo: nomeArquivoDocumento(d.pmoc.nome),
   };
