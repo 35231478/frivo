@@ -3,7 +3,8 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { itemCronogramaSchema } from "@/lib/pmoc-cronograma";
 import { lerCronograma } from "@/lib/pmoc-cronograma-server";
-import { atorDoCronograma, dadosDoItem, gerarAoSalvar, planoEditavel, validarItem } from "@/lib/pmoc-cronograma-rotas";
+import { atorDoCronograma, dadosDoItem, gerarAoSalvar, planoEditavel, validarExecutorDoItem, validarItem } from "@/lib/pmoc-cronograma-rotas";
+import { erroDeValidacao } from "@/lib/forms/erros-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -27,9 +28,11 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (erro) return erro;
 
   const parsed = itemCronogramaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const invalido = await validarItem(pmoc!, empresaId, parsed.data);
   if (invalido) return NextResponse.json({ erro: invalido }, { status: 400 });
+  const executorInvalido = await validarExecutorDoItem(empresaId, parsed.data);
+  if (executorInvalido) return executorInvalido;
 
   await prisma.pmocCronograma.create({ data: { pmocId: id, ...dadosDoItem(parsed.data) } });
   const gerado = await gerarAoSalvar(id, atorDoCronograma(guard.session));

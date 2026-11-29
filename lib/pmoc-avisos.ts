@@ -75,9 +75,16 @@ export function bloqueioEnvio(p: { status: string; ativo: boolean }): string | n
 export const caminhoPublicoDocumento = (token: string) => `/relatorio/pmoc/${token}`;
 
 /** Texto da mensagem do WhatsApp (e do e-mail pelo programa do usuário) */
-export function mensagemEnvio(d: { contato?: string | null; nomePmoc: string; empresa: string; url: string; vigencia: string }): string {
+export function mensagemEnvio(d: { contato?: string | null; nomePmoc: string; empresa: string; url: string; vigencia: string; encerradaEm?: string | null }): string {
   const saudacao = d.contato?.trim() ? `Prezado(a) ${d.contato.trim().split(/\s+/)[0]},` : "Prezados,";
-  return `${saudacao}\n\nSegue o documento do ${/pmoc/i.test(d.nomePmoc) ? d.nomePmoc : `PMOC ${d.nomePmoc}`} (vigência: ${d.vigencia}):\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
+  // PMOC B-1: o plano expirado segue podendo ir ao cliente, mas a mensagem diz, sem rodeio, que a vigência acabou
+  const encerrada = d.encerradaEm ? `\n\nVIGÊNCIA ENCERRADA em ${d.encerradaEm}: este plano não está mais em vigor.` : "";
+  return `${saudacao}\n\nSegue o documento do ${/pmoc/i.test(d.nomePmoc) ? d.nomePmoc : `PMOC ${d.nomePmoc}`} (vigência: ${d.vigencia}):\n${d.url}${encerrada}\n\nAtenciosamente,\n${d.empresa}`;
+}
+
+/** PMOC B-1: a data em que a vigência acabou, quando o plano publicado já expirou (null = ainda vale) */
+export function vigenciaEncerradaEm(p: { status: string; dataInicio: Date | string; dataExpiracao: Date | string }, agora: Date = new Date()): string | null {
+  return p.status === "PUBLICADO" && situacaoPmoc(p, agora).status === "EXPIRADO" ? dataBR(p.dataExpiracao) : null;
 }
 
 export const ACAO_ENVIO: Record<CanalEnvio, string> = { WHATSAPP: "Documento enviado por WhatsApp", EMAIL: "Documento enviado por e-mail", LINK: "Link do documento copiado" };

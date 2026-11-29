@@ -476,11 +476,14 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
 
   it("equipamento NOVO no plano: entra nas OS abertas do mesmo local; em outro local, ganha OS própria", async () => {
     const { id } = await publicado(["q1"], { intervaloMeses: 6 });
-    expect((await chamar("equipamentos", "POST", { id, corpo: { equipamentoIds: ["q2", "q3"] } })).status).toBe(200);
-    expect((await ler(id)).previa).toMatchObject({ incluir: 2, criar: 2 }); // a aba mostra a pendência
+    // PMOC B-1: no plano publicado, incluir o equipamento já põe ele nas OS abertas do local e cria as do outro local
+    // (antes ficava pendente até o próximo salvar ou "Reagendar")
+    const inc = await chamar("equipamentos", "POST", { id, corpo: { equipamentoIds: ["q2", "q3"] } });
+    expect(inc.status).toBe(200);
+    expect(inc.json.osGeradas).toBe(2);
+    expect((await ler(id)).previa).toMatchObject({ incluir: 0, criar: 0 }); // nada pendente
     const r = await reagendar(id);
-    expect(r.json.resultado).toMatchObject({ incluidos: 2 });
-    expect(r.json.resultado.criadas).toHaveLength(2);
+    expect(r.json.resultado).toMatchObject({ incluidos: 0, criadas: [] });
     expect((await ordens(id)).map((o: any) => [o.dia, o.unidadeId, o.equipamentos])).toEqual([
       ["2026-11-25", "u1", ["q1", "q2"]], ["2026-11-25", "u1b", ["q3"]],
       ["2027-05-25", "u1", ["q1", "q2"]], ["2027-05-25", "u1b", ["q3"]],
@@ -541,7 +544,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
 
   it("inativar o plano avisa quantas OS futuras do cronograma continuam na agenda", async () => {
     const { id } = await publicado(["q1"], { intervaloMeses: 6 });
-    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futura(s) geradas pelo cronograma continuam na agenda. Cancele pela OS as que não for atender.");
+    expect((await chamar("impacto", "GET", { id })).json.avisos).toContain("2 OS futura(s) do cronograma seguem na agenda; ao inativar, dá para cancelá-las de uma vez.");
   });
 
   /* ───────── permissões ───────── */
@@ -596,7 +599,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     .filter((l: any[]) => !so || l[0] === so);
   const itemDe = async (id: string, tipoOsId: string) => (await ler(id)).itens.find((i: any) => i.tipoOs.id === tipoOsId);
   const MESES = ["2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06", "2027-07", "2027-08", "2027-09", "2027-10"];
-  const ZERO = { motivo: null, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: 0, aCancelar: 0 };
+  const ZERO = { motivo: null, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: 0, aCancelar: 0, atribuidas: 0 };
 
   it("SUBSTITUIÇÃO mês a mês — mensal + química semestral: nos meses 1 a 5 só a leve; no 6º só a química; uma OS por mês", async () => {
     const id = await rascunho(["q1", "q2"]);
@@ -661,7 +664,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     await publicar(id);
     expect((await agenda(id, "2027-04")).sort()).toEqual([["2027-04", "Limpeza química", ["qChiller"], "AGENDADA"], ["2027-04", "PMOC mensal", ["q1"], "AGENDADA"]]);
 
-    // Só o chiller no plano: em abril não existe OS da leve (ficaria vazia)
+    // Só o chiller no plano: em abril não existe OS da leve (ficaria vazia). PMOC B-1: um equipamento só pode estar em
+    // UM plano vigente — o primeiro plano sai de cena antes de o segundo, com o mesmo chiller, ser publicado
+    await prisma.pmoc.update({ where: { id }, data: { ativo: false } });
     const so = await rascunho(["qChiller"]);
     await novoItem(so);
     await novoItem(so, { ...QUIMICA, tipoEquipamentoId: "teChiller" });
@@ -762,8 +767,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
   /* ───────── Etapa 2.1: fim de semana ───────── */
   // Dia 14: 14/11/2026 é sábado, 14/12 é segunda, 14/01/2027 é quinta, 14/02 e 14/03 são domingos
   const ATE_MARCO = { dataExpiracao: "2027-03-31" };
-  const planoDia14 = async (fimSemana?: string) => {
-    const id = await rascunho(["q1"], { dataExpiracao: new Date("2027-03-31T00:00:00Z") });
+  // PMOC B-1: planos que se cruzam no mesmo teste usam equipamentos diferentes (um equipamento, um plano vigente)
+  const planoDia14 = async (fimSemana?: string, equipamento = "q1") => {
+    const id = await rascunho([equipamento], { dataExpiracao: new Date("2027-03-31T00:00:00Z") });
     const corpo: Record<string, unknown> = { ...item({ diaExecucao: 14 }) };
     if (fimSemana) corpo.fimSemana = fimSemana; else delete corpo.fimSemana;
     const r = await chamar("cronograma", "POST", { id, corpo });
@@ -774,7 +780,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
   const datas = async (id: string) => (await ordens(id)).map((o: any) => o.dia);
 
   it("FIM DE SEMANA nas três opções: manter, adiantar para a sexta e postergar para a segunda — a competência não muda", async () => {
-    const manter = await planoDia14("MANTER"), adiantar = await planoDia14("ADIANTAR"), postergar = await planoDia14("POSTERGAR");
+    const manter = await planoDia14("MANTER", "q1"), adiantar = await planoDia14("ADIANTAR", "q2"), postergar = await planoDia14("POSTERGAR", "qAntigo");
     expect(await datas(manter.id)).toEqual(["2026-11-14", "2026-12-14", "2027-01-14", "2027-02-14", "2027-03-14"]);
     expect(await datas(adiantar.id)).toEqual(["2026-11-13", "2026-12-14", "2027-01-14", "2027-02-12", "2027-03-12"]);
     expect(await datas(postergar.id)).toEqual(["2026-11-16", "2026-12-14", "2027-01-14", "2027-02-15", "2027-03-15"]);
@@ -794,7 +800,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
     expect(await datas(novo.id)).toEqual(["2026-11-16", "2026-12-14", "2027-01-14", "2027-02-15", "2027-03-15"]);
 
     // Como os itens gravados antes da Etapa 2.1: a coluna nasce com o padrão do banco
-    const id = await rascunho(["q1"], { dataExpiracao: new Date("2027-03-31T00:00:00Z") });
+    const id = await rascunho(["q2"], { dataExpiracao: new Date("2027-03-31T00:00:00Z") });
     await prisma.pmocCronograma.create({ data: { pmocId: id, tipoOsId: "toMensal", dataInicio: new Date("2026-11-12T00:00:00Z"), intervaloMeses: 1, diaExecucao: 14 } });
     await publicar(id, ATE_MARCO);
     expect((await ler(id)).itens[0].fimSemana).toBe("MANTER");

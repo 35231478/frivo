@@ -4,9 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  FileBadge, ClipboardList, Thermometer, CalendarRange, ListChecks, AlertOctagon, Lightbulb, Paperclip,
+  FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
   ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, Upload, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX,
 } from "lucide-react";
+import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
+import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
+import { PmocCancelarFuturas, type ContextoFuturas } from "@/components/pmoc/pmoc-futuras";
 import { cn } from "@/lib/utils";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
@@ -14,6 +17,7 @@ import { formatarCapacidade, rotuloTipoEquipamento } from "@/lib/equipamento-des
 import { Input } from "@/components/ui/input";
 import { InputData } from "@/components/ui/input-data";
 import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { camposDoZod } from "@/lib/forms/erros";
@@ -23,15 +27,15 @@ import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
-import { PmocCopiarBotao } from "@/components/pmoc/pmoc-copiar-botao";
+import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
 import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
-import { PmocBaixarDocumento, PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
+import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
-import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano } from "@/lib/pmoc";
-import { avisoDoPlano, bloqueioEnvio, textoAviso, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
+import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
@@ -49,6 +53,10 @@ export interface PmocDados {
   cliente: { id: string; nome: string; nomeFantasia: string | null };
   unidade: { id: string; nome: string; cidade: string | null; estado: string | null };
   equipamentos: { id: string; equipamento: EquipamentoPmoc }[];
+  /** PMOC B-1: quem executa as OS do cronograma (técnico OU equipe) e o contrato ligado (todos opcionais) */
+  tecnicoPadraoId?: string | null; equipePadraoId?: string | null; contratoId?: string | null;
+  tecnicoPadrao?: { id: string; nome: string } | null; equipePadrao?: { id: string; nome: string } | null;
+  contrato?: { id: string; numero: string } | null;
 }
 
 type Aba = "identificacao" | "equipamentos" | "cronograma" | "ocorrencias" | "historico";
@@ -60,13 +68,8 @@ const ABAS = [
 const SO_SALVO: Aba[] = ["equipamentos", "cronograma", "ocorrencias", "historico"];
 const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB.";
 /** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
-const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao"]);
+const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao", "executorPadrao", "contratoId"]);
 const RT_MANUAL = "Digitar manualmente";
-const ABAS_FUTURAS = [
-  { rotulo: "Planejamento", icone: ListChecks },
-  { rotulo: "Recomendações", icone: Lightbulb },
-  { rotulo: "Anexos", icone: Paperclip },
-];
 
 /**
  * O equipamento que o plano deixou de cobrir (lib/pmoc › situacaoNoPlano): inativado, ou levado para a unidade
@@ -140,6 +143,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     rtNome: inicial?.rtNome ?? "",
     rtCrea: inicial?.rtCrea ?? "",
     artNumero: inicial?.artNumero ?? "",
+    // PMOC B-1: "t:<id>" / "e:<id>" / "" (ninguém: a OS nasce sem técnico, como antes)
+    executor: codificarExecutor({ tecnicoId: inicial?.tecnicoPadraoId, equipeId: inicial?.equipePadraoId }),
+    contratoId: inicial?.contratoId ?? "",
   }));
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   const [artNova, setArtNova] = useState<{ dataUrl: string; nome: string } | null>(null);
@@ -185,6 +191,22 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       setRts((antes) => [...ativos, ...antes.filter((a) => !ativos.some((t) => t.id === a.id)).map((a) => ({ ...a, ativo: false }))]);
     }).catch(() => {});
   }, []);
+  // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
+  const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[]>(inicial?.contrato ? [{ ...inicial.contrato, status: "" }] : []);
+  useEffect(() => {
+    if (!form.clienteId) { setContratos([]); return; }
+    fetch(`/api/contratos?clienteId=${form.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => {
+      if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
+    }).catch(() => {});
+  }, [form.clienteId]);
+  const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
+  const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
+    : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: `Equipe ${inicial.equipePadrao.nome}` } : null;
+  // B2: depois de inativar, voltar para rascunho ou encurtar, o impacto nas OS futuras (e o cancelamento em lote)
+  const [futuras, setFuturas] = useState<{ contexto: ContextoFuturas; apos?: string | null } | null>(null);
+  // O cabeçalho: a ação que está no menu "Mais" e abre o diálogo dela
+  const [acaoMenu, setAcaoMenu] = useState<"enviar" | "renovar" | "inativar" | null>(null);
+
   useEffect(() => {
     if (!form.clienteId) { setUnidades([]); return; }
     setCarregandoUnidades(true);
@@ -240,8 +262,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   async function salvar(statusDesejado?: "RASCUNHO" | "PUBLICADO") {
     erros.limparTudo();
     const status = statusDesejado ?? pmoc?.status ?? "RASCUNHO";
+    const { executor, ...resto } = form;
+    const ex = decodificarExecutor(executor);
     const body = {
-      ...form, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
+      ...resto, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
+      tecnicoPadraoId: ex.tecnicoId, equipePadraoId: ex.equipeId, contratoId: form.contratoId || null,
       ...(artNova ? { artArquivo: artNova.dataUrl, artArquivoNome: artNova.nome } : {}),
       ...(removerArt ? { removerArt: true } : {}),
     };
@@ -264,15 +289,29 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
       if (novo) { router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return; }
+      const antes = pmoc!;
       setPmoc(serializar(d)); setArtNova(null); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
-      const geradas = Number(d.osGeradas) || 0;
-      const sufixo = geradas ? ` ${geradas === 1 ? "1 OS gerada" : `${geradas} OS geradas`} pelo cronograma.` : "";
+      const geradas = Number(d.osGeradas) || 0, atribuidas = Number(d.osAtribuidas) || 0;
+      const sufixo = (geradas ? ` ${geradas === 1 ? "1 OS gerada" : `${geradas} OS geradas`} pelo cronograma.` : "")
+        + (atribuidas ? ` ${atribuidas === 1 ? "1 OS sem técnico recebeu" : `${atribuidas} OS sem técnico receberam`} o executor do plano.` : "");
       toast((statusDesejado === "PUBLICADO" ? "PMOC publicado." : statusDesejado === "RASCUNHO" ? "PMOC voltou para Rascunho." : "Alterações salvas.") + sufixo);
+      // B3: outro plano vigente no mesmo local é permitido, mas avisa
+      for (const a of (d.avisos ?? []) as string[]) toast(a, "info");
+      // B2: o que deixou OS futuras sobrando: voltou para rascunho, ou a vigência ficou mais curta
+      if (antes.status === "PUBLICADO" && status === "RASCUNHO") setFuturas({ contexto: "rascunho" });
+      else if (status === "PUBLICADO" && form.dataExpiracao < antes.dataExpiracao) setFuturas({ contexto: "encurtado", apos: form.dataExpiracao });
       router.refresh();
     } catch { setErro("Erro de conexão."); } finally { setSalvando(null); }
   }
 
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
+  // PMOC B-1: a ação principal do cabeçalho, pelo momento do plano; as outras vão para o menu "Mais"
+  const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
+  const principal: "publicar" | "enviar" | "renovar" | "reativar" | null = !pmoc ? null
+    : !pmoc.ativo ? (pode("pmoc", "editar") ? "reativar" : null)
+    : pmoc.status === "RASCUNHO" ? (somenteLeitura ? null : "publicar")
+    : situacaoPmoc(pmoc).status === "EXPIRADO" && pode("pmoc", "criar") ? "renovar"
+    : "enviar";
   const temArt = !removerArt && (artNova || pmoc?.artArquivoNome);
 
   return (
@@ -291,25 +330,59 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
           </div>
         </div>
         {pmoc && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <PmocBaixarDocumento pmocId={pmoc.id} />
-            <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />
-            {!somenteLeitura && pmoc.status === "RASCUNHO" && (
-              <button type="button" onClick={() => salvar("PUBLICADO")} disabled={!!salvando}
+          <div className="flex items-center gap-2 flex-wrap" data-acoes-plano>
+            {/* PMOC B-1: UMA ação principal (a do momento do plano) e o resto no menu "Mais" */}
+            {principal === "publicar" && (
+              <button type="button" onClick={() => salvar("PUBLICADO")} disabled={!!salvando} data-acao-principal="publicar"
                 className="inline-flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 bg-ok hover:bg-success-600 text-white font-semibold disabled:opacity-60">
                 {salvando === "PUBLICADO" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Publicar
               </button>
             )}
-            {!somenteLeitura && pmoc.status === "PUBLICADO" && (
-              <button type="button" onClick={() => salvar("RASCUNHO")} disabled={!!salvando}
-                className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt disabled:opacity-60">
-                <Undo2 className="w-4 h-4" /> Voltar para rascunho
-              </button>
+            {principal === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
+            {principal === "renovar" && <PmocRenovar pmocId={pmoc.id} principal />}
+            {principal === "reativar" && (
+              <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
+                aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
             )}
-            <PmocRenovar pmocId={pmoc.id} />
-            <PmocCopiarBotao id={pmoc.id} variante="botao" />
-            <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
-              aoConcluir={(ativo) => { setPmoc((p) => (p ? { ...p, ativo } : p)); router.refresh(); }} />
+            <MenuAcoes rotulo="Mais ações do plano" largura="w-64" dadosGatilho={{ "data-menu-mais": "" }}
+              classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
+              gatilho={<>Mais <ChevronDown className="w-4 h-4" /></>}>
+              {(fechar) => (
+                <>
+                  <ItemMenu id="baixar" icone={Download} href={`/api/pmocs/${pmoc.id}/documento`}>Baixar documento</ItemMenu>
+                  {principal !== "enviar" && <ItemMenu id="enviar" icone={Send} onClick={() => { fechar(); setAcaoMenu("enviar"); }}>Enviar ao cliente</ItemMenu>}
+                  {!somenteLeitura && pmoc.status === "PUBLICADO" && (
+                    <ItemMenu id="rascunho" icone={Undo2} onClick={() => { fechar(); salvar("RASCUNHO"); }}>Voltar para rascunho</ItemMenu>
+                  )}
+                  {pode("pmoc", "criar") && (
+                    <>
+                      <SeparadorMenu />
+                      {principal !== "renovar" && <ItemMenu id="renovar" icone={RefreshCw} onClick={() => { fechar(); setAcaoMenu("renovar"); }}>Renovar</ItemMenu>}
+                      <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); copiarPmoc(pmoc.id, router.push); }}>Criar cópia</ItemMenu>
+                    </>
+                  )}
+                  {pmoc.ativo && pode("pmoc", "excluir") && (
+                    <>
+                      <SeparadorMenu />
+                      <ItemMenu id="inativar" icone={Ban} perigo onClick={() => { fechar(); setAcaoMenu("inativar"); }}>Inativar</ItemMenu>
+                    </>
+                  )}
+                  {!pmoc.ativo && principal !== "reativar" && pode("pmoc", "editar") && (
+                    <ItemMenu id="reativar" icone={RotateCcw} onClick={() => { fechar(); setAcaoMenu("inativar"); }}>Reativar</ItemMenu>
+                  )}
+                </>
+              )}
+            </MenuAcoes>
+            {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "inativar" && (
+              <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
+                ativo={pmoc.ativo} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
+                aoConcluir={(ativo) => {
+                  setPmoc((p) => (p ? { ...p, ativo } : p)); setAcaoMenu(null); router.refresh();
+                  if (!ativo) setFuturas({ contexto: "inativado" }); // B2: as OS futuras que sobraram
+                }} />
+            )}
           </div>
         )}
       </div>
@@ -351,12 +424,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             )}
           </button>
         ))}
-        {ABAS_FUTURAS.map(({ rotulo, icone: Icone }) => (
-          <button key={rotulo} type="button" disabled data-aba-futura title="Próxima etapa do módulo PMOC"
-            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 border-transparent -mb-px text-ink-subtle cursor-not-allowed">
-            <Icone className="w-4 h-4" /> {rotulo} <span className="text-[9px] font-bold uppercase tracking-wide bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded">em breve</span>
-          </button>
-        ))}
+        {/* PMOC B-1: as abas das próximas etapas ("em breve") ficam escondidas até existirem */}
       </div>
 
       {/* ── Identificação ── */}
@@ -370,7 +438,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Cliente" required name="clienteId" valor={form.clienteId}>
                 <SelectCadastroRapido
                   value={form.clienteId}
-                  onChange={(v) => { if (v !== form.clienteId) setForm((f) => ({ ...f, clienteId: v, unidadeId: "" })); }}
+                  onChange={(v) => { if (v !== form.clienteId) setForm((f) => ({ ...f, clienteId: v, unidadeId: "", contratoId: "" })); }}
                   opcoes={clientes} entidade={CLIENTE.entidade} placeholder="Selecione o cliente" carregando={carregandoClientes}
                   campos={CLIENTE.campos} valoresIniciais={CLIENTE.valoresIniciais} campoBusca="nome" permissao={CLIENTE.permissao}
                   linkCadastroCompleto={CLIENTE.link} disabled={somenteLeitura}
@@ -432,8 +500,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               <FormField label="Nome do responsável técnico" name="rtNome">
                 <Input aria-label="Nome do responsável técnico" value={form.rtNome} onChange={(e) => set("rtNome", e.target.value)} placeholder="Engenheiro(a) responsável" />
               </FormField>
-              <FormField label="Registro CREA" name="rtCrea">
-                <Input aria-label="Registro CREA" value={form.rtCrea} onChange={(e) => set("rtCrea", e.target.value)} placeholder="Ex: SP-5061234567" />
+              <FormField label="Registro (CREA/CFT/CRT)" name="rtCrea">
+                <Input aria-label="Registro (CREA/CFT/CRT)" value={form.rtCrea} onChange={(e) => set("rtCrea", e.target.value)} placeholder="Ex: SP-5061234567" />
               </FormField>
             </FormGrid>
             <FormGrid>
@@ -461,6 +529,24 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                     <Upload className="w-4 h-4" /> Enviar ART
                   </button>
                 )}
+              </FormField>
+            </FormGrid>
+          </FormSection>
+
+          <FormSection title="Execução das OS e contrato">
+            <FormGrid>
+              <FormField label="Quem executa as OS do cronograma" name="executorPadrao" valor={form.executor}
+                hint="Opcional. Vazio: as OS nascem sem técnico, como antes. Cada item do cronograma pode trocar."
+                dica="As OS geradas pelo cronograma já nascem com este técnico ou com a equipe (os membros com competência no tipo de OS; o líder responde). As OS futuras que estão sem ninguém também recebem; quem já foi escolhido à mão na OS não muda.">
+                <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
+                  opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
+              </FormField>
+              <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
+                hint={form.clienteId ? "Opcional. A ficha do contrato mostra este plano." : "Selecione um cliente primeiro."}>
+                <Select aria-label="Contrato do cliente" value={form.contratoId} onChange={(e) => set("contratoId", e.target.value)} disabled={somenteLeitura || !form.clienteId}>
+                  <option value="">Sem contrato</option>
+                  {contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}{c.status && c.status !== "ATIVO" ? ` (${c.status.toLowerCase()})` : ""}</option>)}
+                </Select>
               </FormField>
             </FormGrid>
           </FormSection>
@@ -505,6 +591,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 
       {/* ── Histórico (Etapa 3): relê depois de cada envio, ciência, salvamento ou ocorrência ── */}
       {aba === "historico" && pmoc && <PmocHistorico key={historicoVersao} pmocId={pmoc.id} />}
+
+      {pmoc && futuras && (
+        <PmocCancelarFuturas pmocId={pmoc.id} nomePlano={pmoc.nome} contexto={futuras.contexto} apos={futuras.apos}
+          onFechar={(n) => { setFuturas(null); if (n) { setHistoricoVersao((v) => v + 1); router.refresh(); } }} />
+      )}
     </div>
     </ErrosDoFormulario>
   );

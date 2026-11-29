@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { contarCobertos, errosPublicacao, pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
+import { cobertoPeloPlano, contarCobertos, errosPublicacao, pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
+import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/pmoc-vigente-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
-import { ErroPmoc, SELECT_PMOC, dadosArt, mudancaDaArt, paraData, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { ErroPmoc, SELECT_PMOC, dadosArt, mudancaDaArt, paraData, dadosB1, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 
@@ -25,7 +27,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
+  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
   if (!existente) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
@@ -40,16 +42,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const cobertos = contarCobertos(existente.equipamentos.map((v) => v.equipamento), existente.clienteId);
     const faltam = pendenciasPublicacao(d, cobertos);
     if (faltam.length) return NextResponse.json({ erro: `Para publicar, falta: ${faltam.join(", ")}.`, campos: errosPublicacao(d, cobertos).campos }, { status: 422 });
+    // PMOC B-1 (B3): um equipamento só pode estar em UM plano vigente (a vigência dos dois cruza)
+    const ids = existente.equipamentos.filter((v) => cobertoPeloPlano(v.equipamento, existente.clienteId)).map((v) => v.equipamentoId);
+    const conflitos = await conflitosVigentes(empresaId, id, ids, { dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao) });
+    if (conflitos.length) return NextResponse.json({ erro: mensagemConflito(conflitos) }, { status: 409 });
   }
   try {
     await validarVinculos(empresaId, d);
+    await validarExecutorDoPlano(empresaId, id, d);
     await prisma.pmoc.update({
       where: { id },
       data: {
         nome: d.nome, descricao: d.descricao || null, clienteId: d.clienteId, unidadeId: d.unidadeId, status: d.status,
         dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao),
         responsavelTecnicoId: d.responsavelTecnicoId, rtNome: d.rtNome, rtCrea: d.rtCrea, artNumero: d.artNumero,
-        ...dadosArt(d),
+        ...dadosArt(d), ...dadosB1(d),
       },
     });
     // Etapa 3: o histórico do plano guarda a publicação e as mudanças no arquivo da ART
@@ -59,7 +66,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (art) await registrarHistorico(prisma, { pmocId: id, usuarioId, ...art });
     // Etapa 2: publicado, o cronograma gera as OS que faltam (só cria; mudar datas é "Reagendar atividades")
     const gerado = d.status === "PUBLICADO" ? await gerarAoSalvar(id, atorDoCronograma(guard.session)) : null;
-    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0 });
+    // PMOC B-1 (B3): outro plano vigente no mesmo local é permitido (um por sistema), mas a tela avisa
+    const avisos = d.status === "PUBLICADO" ? await outrosPlanosNoLocal(empresaId, id, d.unidadeId, { dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao) }) : [];
+    if (avisos.length && existente.status !== "PUBLICADO") await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: "Publicado com outro plano vigente no mesmo local", detalhes: avisos.join(" ") });
+    return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0, osAtribuidas: gerado?.atribuidas ?? 0, avisos });
   } catch (e) {
     if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;

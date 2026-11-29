@@ -108,12 +108,13 @@ describe("varredura: as ações usam o diálogo e o toast da casa", () => {
 
   it("cancelar no diálogo não grava nada", async () => {
     const chamadas: string[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (u: any) => { chamadas.push(String(u)); return new Response("{}", { status: 200 }); }));
+    vi.stubGlobal("fetch", vi.fn(async (u: any, init?: RequestInit) => { chamadas.push(`${init?.method ?? "GET"} ${u}`); return new Response("{}", { status: 200 }); }));
     const { EquipamentoAtivoBotao } = await import("@/components/equipamentos/equipamento-ativo-botao");
     await montar(createElement("div", null, createElement(Avisos), createElement(EquipamentoAtivoBotao, { id: "e1", nome: "Split", ativo: true, variante: "botao" })));
     await clicar($$("button").find((b) => b.textContent!.includes("Inativar")));
     await clicar($("[data-confirmar-nao]"));
-    expect(chamadas).toEqual([]);
+    // PMOC B-1: antes de confirmar, só LÊ o impacto (de quais OS do PMOC ele sai); gravação, nenhuma
+    expect(chamadas).toEqual(["GET /api/equipamentos/e1/impacto"]);
     expect($("[data-confirmacao]")).toBeNull();
   });
 });

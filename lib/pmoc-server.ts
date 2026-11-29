@@ -18,6 +18,10 @@ export const SELECT_PMOC = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true,
   responsavelTecnicoId: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, artArquivoTipo: true,
   artArquivoTamanho: true, ativo: true, criadoEm: true, atualizadoEm: true,
+  // PMOC B-1: quem executa as OS do cronograma e o contrato ligado
+  tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
+  contrato: { select: { id: true, numero: true } },
+  tecnicoPadrao: { select: { id: true, nome: true } }, equipePadrao: { select: { id: true, nome: true } },
   cliente: { select: { id: true, nome: true, nomeFantasia: true } },
   unidade: { select: { id: true, nome: true, cidade: true, estado: true } },
   equipamentos: {
@@ -37,13 +41,24 @@ export const SELECT_PMOC = {
 } as const;
 
 /** Unidade do cliente, cliente e RT da mesma empresa — nada de vínculo entre empresas. */
-export async function validarVinculos(empresaId: string, d: Pick<PmocInput, "clienteId" | "unidadeId" | "responsavelTecnicoId">) {
+export async function validarVinculos(empresaId: string, d: Pick<PmocInput, "clienteId" | "unidadeId" | "responsavelTecnicoId"> & Partial<Pick<PmocInput, "contratoId">>) {
   const unidade = await prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId, clienteId: d.clienteId }, select: { id: true } });
   if (!unidade) throw new ErroPmoc("A unidade/local não pertence a este cliente.", 400, "unidadeId");
+  // PMOC B-1: o contrato ligado é do mesmo cliente (e da empresa)
+  if (d.contratoId && !(await prisma.contrato.findFirst({ where: { id: d.contratoId, empresaId, clienteId: d.clienteId }, select: { id: true } })))
+    throw new ErroPmoc("O contrato não é deste cliente.", 400, "contratoId");
   if (d.responsavelTecnicoId) {
     const rt = await prisma.tecnico.findFirst({ where: { id: d.responsavelTecnicoId, empresaId }, select: { id: true } });
     if (!rt) throw new ErroPmoc("Responsável técnico inválido.", 400, "responsavelTecnicoId");
   }
+}
+
+/** PMOC B-1: o que grava do executor padrão e do contrato (ausente = fica o que estava) */
+export function dadosB1(d: Partial<Pick<PmocInput, "tecnicoPadraoId" | "equipePadraoId" | "contratoId">>) {
+  return {
+    ...(d.tecnicoPadraoId !== undefined || d.equipePadraoId !== undefined ? { tecnicoPadraoId: d.tecnicoPadraoId ?? null, equipePadraoId: d.equipePadraoId ?? null } : {}),
+    ...(d.contratoId !== undefined ? { contratoId: d.contratoId } : {}),
+  };
 }
 
 export const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB.";

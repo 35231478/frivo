@@ -30,14 +30,15 @@ const URL_CRON = "/api/pmocs/p1/cronograma";
 const itemTela = (id: string, extra: Partial<ItemCronogramaTela> = {}): ItemCronogramaTela => ({
   id, ativo: true, tipoEquipamentoId: "teSplit", equipamentoId: null, tipoOsId: "to1", dataInicio: "2026-11-12", intervaloMeses: 1, diaExecucao: 25,
   fimSemana: "MANTER", criadoEm: "2026-11-01T12:00:00.000Z", substituidas: 0,
-  tipoOs: { id: "to1", nome: "Manutenção preventiva", ativo: true }, tipoEquipamento: { id: "teSplit", nome: "Split" }, equipamento: null, equipamentos: 3, proxima: "2026-11-25", ...extra,
+  tipoOs: { id: "to1", nome: "Manutenção preventiva", ativo: true }, tipoEquipamento: { id: "teSplit", nome: "Split" }, equipamento: null, equipamentos: 3, proxima: "2026-11-25",
+  tecnicoId: null, equipeId: null, tecnico: null, equipe: null, ...extra,
 });
 const osTela = (id: string, dia: string, extra: Partial<OsDoCronograma> = {}): OsDoCronograma => ({
   id, numero: `OS-${id}`, status: "AGENDADA", data: `${dia}T15:00:00.000Z`, periodo: dia.slice(0, 7), itemId: "i1", tipoOs: "Manutenção preventiva", local: "Matriz", equipamentos: 2, pendente: true, ...extra,
 });
 const SEM_PREVIA = { criar: 0, incluir: 0, mover: 0, retirar: 0, cancelar: 0, mantidas: 0, substituidos: 0 };
 const tela = (extra: Partial<CronogramaTela> = {}): CronogramaTela => ({
-  itens: [itemTela("i1")], semCronograma: [], ordens: [osTela("101", "2026-11-25"), osTela("102", "2026-12-25")], totais: { futuras: 2, passadas: 0 }, motivo: null, previa: SEM_PREVIA,
+  itens: [itemTela("i1")], semCronograma: [], ordens: [osTela("101", "2026-11-25"), osTela("102", "2026-12-25")], totais: { futuras: 2, passadas: 0 }, motivo: null, previa: SEM_PREVIA, executorPlano: null,
   opcoes: {
     tiposOs: [{ id: "to1", nome: "Manutenção preventiva" }, { id: "to2", nome: "Higienização" }],
     tiposEquipamento: [{ id: "teChiller", nome: "Chiller", equipamentos: 1 }, { id: "teSplit", nome: "Split", equipamentos: 3 }],
@@ -162,6 +163,22 @@ describe("aba Cronograma: o que mostra", () => {
 });
 
 describe("aba Cronograma: o item", () => {
+  it("PMOC B-1 — 'Quem executa' no item: por padrão, o do plano (pelo nome); os técnicos vêm com competência no tipo de OS; a troca vai ao servidor", async () => {
+    respostas[`GET ${URL_CRON}`].corpo = tela({ executorPlano: "Rita Campos (fictícia)" });
+    respostas["GET /api/tecnicos?tipoOsId=to1"] = { status: 200, corpo: [{ id: "tLia", nome: "Lia Souza (fictícia)" }] };
+    respostas["GET /api/equipes?resumo=1"] = { status: 200, corpo: [{ id: "eqNorte", nome: "Norte" }] };
+    respostas[`PUT ${URL_CRON}/i1`] = { status: 200, corpo: { cronograma: tela(), gerado: null } };
+    await abrirAba();
+    await clicar($("[data-item-linha='i1'] button[title='Editar item'], [data-editar-item='i1'], button[aria-label='Editar item']"));
+    const campo = $("select[aria-label='Quem executa']") as HTMLSelectElement;
+    expect([...campo.querySelectorAll("option")].map((o) => [o.value, o.textContent])).toEqual([["", "O do plano (Rita Campos (fictícia))"], ["t:tLia", "Lia Souza (fictícia)"], ["e:eqNorte", "Equipe Norte"]]);
+    expect(pedidos.some((p) => p.url === "/api/tecnicos?tipoOsId=to1")).toBe(true); // só os com competência no tipo do item
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(campo, "e:eqNorte"); campo.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+    await clicar($("[data-salvar-item]"));
+    expect(pedidos.find((p) => p.metodo === "PUT")!.corpo).toMatchObject({ tecnicoId: null, equipeId: "eqNorte" });
+  });
+
   it("novo item por TIPO de equipamento: mostra as próximas datas e manda ao servidor o que foi escolhido", async () => {
     const depois = tela({ itens: [itemTela("i1"), itemTela("i9")] });
     respostas[`POST ${URL_CRON}`] = { status: 201, corpo: { cronograma: depois, gerado: { motivo: null, criadas: [{ id: "a", numero: "OS-1" }, { id: "b", numero: "OS-2" }], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: 0, aCancelar: 0 } } };
@@ -183,7 +200,7 @@ describe("aba Cronograma: o item", () => {
     expect(texto($("[data-proximas]"))).toBe("Próximas execuções: 10/12/2026, 10/03/2027, 10/06/2027, 10/09/2027. Vão até a expiração do plano (11/11/2027).");
 
     await clicar($("[data-salvar-item]"));
-    expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: URL_CRON, metodo: "POST", corpo: { tipoEquipamentoId: "teSplit", equipamentoId: null, tipoOsId: "to2", dataInicio: "2026-11-12", intervaloMeses: 3, diaExecucao: 10, fimSemana: "POSTERGAR" } });
+    expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: URL_CRON, metodo: "POST", corpo: { tipoEquipamentoId: "teSplit", equipamentoId: null, tipoOsId: "to2", dataInicio: "2026-11-12", intervaloMeses: 3, diaExecucao: 10, fimSemana: "POSTERGAR", tecnicoId: null, equipeId: null } }); // PMOC B-1: sem trocar, vale o executor do plano
     expect($("[data-form-item]")).toBeNull();
     expect($$("[data-item]")).toHaveLength(2);
     expect(toast).toHaveBeenCalledWith("Item criado. 2 OS criadas.");
@@ -473,13 +490,13 @@ describe("editor do PMOC e OS", () => {
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement("div", null, createElement(PmocEditor, props), createElement(Avisos)) }));
   }
 
-  it("'Cronograma' é uma aba de verdade (só com o plano salvo); Planejamento, Recomendações e Anexos seguem 'em breve'", async () => {
+  it("'Cronograma' é uma aba de verdade (só com o plano salvo); as abas 'em breve' ficam escondidas até existirem (PMOC B-1)", async () => {
     await abrirEditor({});
     const abas = () => $$("[role=tab]").map((b) => [texto(b).replace(/\s*\d+$/, ""), (b as HTMLButtonElement).disabled]);
     expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", true], ["Cronograma", true], ["Ocorrências", true], ["Histórico", true]]); // plano novo: salvar primeiro
     await abrirEditor({ inicial: plano() });
     expect(abas()).toEqual([["Identificação", false], ["Equipamentos AVAC", false], ["Cronograma", false], ["Ocorrências", false], ["Histórico", false]]); // "Histórico" chegou na Etapa 3; "Ocorrências", depois
-    expect($$("[data-aba-futura]").map((b) => texto(b))).toEqual(["Planejamento em breve", "Recomendações em breve", "Anexos em breve"]);
+    expect($$("[data-aba-futura]")).toEqual([]);
     await clicar($("[role=tab][data-aba='cronograma']"));
     expect($("[data-cronograma]")).toBeTruthy();
     expect(pedidos.some((p) => p.url === URL_CRON && p.metodo === "GET")).toBe(true);

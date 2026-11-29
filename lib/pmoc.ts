@@ -138,6 +138,9 @@ export const TIPOS_ART = ["application/pdf", "image/jpeg", "image/png"] as const
  */
 export const TAMANHO_MAX_ART = 3 * 1024 * 1024;
 
+/** Id opcional que, AUSENTE, mantém o valor salvo (undefined); vazio vira null */
+const idMantido = z.string().nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
+
 export const pmocSchema = z.object({
   nome: z.string().trim().min(3, "Informe o nome do PMOC (mín. 3 caracteres).").max(150),
   descricao: z.string().max(20_000).optional().nullable(),
@@ -154,7 +157,15 @@ export const pmocSchema = z.object({
   artArquivo: z.string().optional().nullable(),
   artArquivoNome: z.string().max(200).optional().nullable(),
   removerArt: z.boolean().optional(),
-}).refine((d) => d.dataExpiracao > d.dataInicio, { message: "A data de expiração deve ser depois da data de início.", path: ["dataExpiracao"] });
+  /**
+   * PMOC B-1: quem executa as OS do cronograma (técnico OU equipe, opcional) e o contrato ligado (opcional).
+   * Ausente = fica o que estava; vazio = sem.
+   */
+  tecnicoPadraoId: idMantido,
+  equipePadraoId: idMantido,
+  contratoId: idMantido,
+}).refine((d) => d.dataExpiracao > d.dataInicio, { message: "A data de expiração deve ser depois da data de início.", path: ["dataExpiracao"] })
+  .refine((d) => !(d.tecnicoPadraoId && d.equipePadraoId), { message: "Escolha um técnico OU uma equipe, não os dois.", path: ["executorPadrao"] });
 
 export type PmocInput = z.infer<typeof pmocSchema>;
 
@@ -179,7 +190,7 @@ export const contarCobertos = (lista: { ativo: boolean; unidade: { clienteId?: s
 export function pendenciasPublicacao(d: { rtNome?: string | null; rtCrea?: string | null; artNumero?: string | null }, totalEquipamentos: number): string[] {
   const p: string[] = [];
   if (!d.rtNome?.trim()) p.push("nome do Responsável Técnico");
-  if (!d.rtCrea?.trim()) p.push("registro CREA do Responsável Técnico");
+  if (!d.rtCrea?.trim()) p.push("registro (CREA/CFT/CRT) do Responsável Técnico");
   if (!d.artNumero?.trim()) p.push("número da ART");
   if (totalEquipamentos < 1) p.push("pelo menos 1 equipamento coberto");
   return p;
@@ -193,7 +204,7 @@ export function pendenciasPublicacao(d: { rtNome?: string | null; rtCrea?: strin
 export function errosPublicacao(d: { rtNome?: string | null; rtCrea?: string | null; artNumero?: string | null }, totalEquipamentos: number): { campos: Record<string, string>; geral: string | null } {
   const campos: Record<string, string> = {};
   if (!d.rtNome?.trim()) campos.rtNome = "Para publicar, informe o nome do Responsável Técnico.";
-  if (!d.rtCrea?.trim()) campos.rtCrea = "Para publicar, informe o registro CREA do Responsável Técnico.";
+  if (!d.rtCrea?.trim()) campos.rtCrea = "Para publicar, informe o registro (CREA/CFT/CRT) do Responsável Técnico.";
   if (!d.artNumero?.trim()) campos.artNumero = "Para publicar, informe o número da ART.";
   const geral = totalEquipamentos < 1 ? "Para publicar, inclua pelo menos 1 equipamento coberto (aba Equipamentos AVAC)." : null;
   return { campos, geral };

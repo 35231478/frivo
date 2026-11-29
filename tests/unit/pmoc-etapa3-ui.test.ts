@@ -84,19 +84,25 @@ async function abrirEditor(props: Record<string, unknown> = {}, permissoes: Perm
   await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement("div", null, createElement(PmocEditor, { inicial: plano(), destino: DESTINO, ...props }), createElement(Avisos)) }));
 }
 const SO_VER = montarPermissoes({ pmoc: ["visualizar"] });
+/** PMOC B-1: o menu "Mais" do cabeçalho (abre em portal, no <body>) e um item dele */
+async function itemDoMais(id: string) {
+  await clicar($("[data-menu-mais]"));
+  return document.querySelector(`[data-item='${id}']`) as HTMLElement | null;
+}
 const envios = () => pedidos.filter((p) => p.url === `${URL_P}/enviar`);
 
 describe("PMOC › cabeçalho do plano: baixar e enviar", () => {
   it("'Baixar documento' é um link para o PDF gerado no servidor — também para quem só visualiza; no plano novo não existe", async () => {
+    // PMOC B-1: "Baixar documento" fica no menu "Mais"; "Enviar ao cliente" é a ação principal do plano publicado
     await abrirEditor();
-    const link = $("a[data-baixar-documento]") as HTMLAnchorElement;
+    const link = (await itemDoMais("baixar")) as HTMLAnchorElement;
     expect([texto(link), link.getAttribute("href")]).toEqual(["Baixar documento", "/api/pmocs/p1/documento"]);
     await abrirEditor({}, SO_VER);
-    expect($("a[data-baixar-documento]")).toBeTruthy();
+    expect(await itemDoMais("baixar")).toBeTruthy();
     expect($("[data-enviar-cliente]")).toBeTruthy(); // enviar também respeita "visualizar"
     expect(botao("Salvar")).toBeUndefined();
     await abrirEditor({ inicial: undefined });
-    expect($("a[data-baixar-documento]")).toBeNull();
+    expect($("[data-menu-mais]")).toBeNull();
     expect($("[data-enviar-cliente]")).toBeNull();
   });
 
@@ -114,12 +120,14 @@ describe("PMOC › cabeçalho do plano: baixar e enviar", () => {
   });
 
   it("plano em rascunho ou inativo: o diálogo diz por que não dá para enviar e não oferece os botões", async () => {
+    // Rascunho: a ação principal é "Publicar"; "Enviar ao cliente" fica no menu "Mais"
     await abrirEditor({ inicial: plano({ status: "RASCUNHO" }) });
-    await clicar($("[data-enviar-cliente]"));
+    expect($("[data-enviar-cliente]")).toBeNull();
+    await clicar(await itemDoMais("enviar"));
     expect(texto($("[data-envio-bloqueado]"))).toBe("Publique o plano antes de enviar ao cliente.");
     expect($$("[data-canal]")).toEqual([]);
     await abrirEditor({ inicial: plano({ ativo: false }) });
-    await clicar($("[data-enviar-cliente]"));
+    await clicar(await itemDoMais("enviar"));
     expect(texto($("[data-envio-bloqueado]"))).toBe("PMOC inativo: reative antes de enviar ao cliente.");
     expect(envios()).toEqual([]);
   });

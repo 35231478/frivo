@@ -297,7 +297,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
       ] },
       { grupo: "Responsabilidade técnica", campos: [
         { rotulo: "Responsável Técnico", valor: txt(d.pmoc.rtNome) || "Não informado" },
-        { rotulo: "Registro CREA", valor: txt(d.pmoc.rtCrea) || "Não informado" },
+        { rotulo: "Registro (CREA/CFT/CRT)", valor: txt(d.pmoc.rtCrea) || "Não informado" },
         { rotulo: "ART nº", valor: txt(d.pmoc.artNumero) || "Não informada" },
       ] },
     ],

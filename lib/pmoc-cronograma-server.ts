@@ -13,7 +13,10 @@ import { prisma } from "@/lib/prisma";
 import { deslocarPrazo, prazoPadrao } from "@/lib/os/prazo-execucao";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
-import { chaveDiaBR } from "@/lib/fuso";
+import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
+import { STATUS_FINAIS_OS } from "@/lib/os/prazo-execucao";
+import { executorDoItem } from "@/lib/pmoc-executor";
+import { composicaoParaGerar, dadosDaComposicao } from "@/lib/pmoc-executor-server";
 import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
@@ -25,14 +28,17 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 export const SELECT_ITEM_CRONOGRAMA = {
   id: true, ativo: true, tipoEquipamentoId: true, equipamentoId: true, tipoOsId: true, dataInicio: true, intervaloMeses: true, diaExecucao: true,
-  fimSemana: true, criadoEm: true,
+  fimSemana: true, criadoEm: true, tecnicoId: true, equipeId: true,
   tipoOs: { select: { id: true, nome: true, ativo: true, prazoExecucaoDias: true } },
+  tecnico: { select: { id: true, nome: true } }, equipe: { select: { id: true, nome: true } },
   tipoEquipamento: { select: { id: true, nome: true } },
   equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, ativo: true } },
 } as const;
 
 interface PlanoCarregado {
   id: string; nome: string; empresaId: string; clienteId: string;
+  /** PMOC B-1: o técnico OU a equipe padrão do plano */
+  executorPlano: { tecnicoPadraoId: string | null; equipePadraoId: string | null };
   estado: EstadoCronograma;
   tipoOsNome: Map<string, string>;
   /** Prazo de execução padrão de cada tipo de OS, em dias a partir do dia agendado (null = sem padrão) */
@@ -48,6 +54,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
+      tecnicoPadraoId: true, equipePadraoId: true,
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -69,6 +76,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
   }));
   return {
     id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId,
+    executorPlano: { tecnicoPadraoId: pmoc.tecnicoPadraoId, equipePadraoId: pmoc.equipePadraoId },
     estado: {
       pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)! },
       // Só conta o equipamento ativo e do MESMO cliente (lib/pmoc › cobertoPeloPlano): o que mudou de cliente
@@ -127,6 +135,8 @@ export interface ResultadoCronograma {
   mantidas: number;
   /** OS que ficariam sem equipamento, mas quem pediu não pode cancelar OS (ou a OS já está no financeiro) */
   aCancelar: number;
+  /** PMOC B-1: OS futuras que estavam sem técnico e receberam o executor do plano (ou do item) */
+  atribuidas: number;
 }
 
 const brDe = (d: Date | string) => dataBR(chaveDiaBR(d));
@@ -144,15 +154,29 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
     if (!c) return null;
     const completo = planejarCronograma(c.estado, agora);
     const plano: PlanoCronograma = modo === "criar" ? soCriar(completo) : completo;
-    const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0 };
+    const r: ResultadoCronograma = { motivo: plano.motivo, criadas: [], incluidos: 0, movidas: 0, retirados: 0, canceladas: 0, mantidas: plano.mantidas.length, aCancelar: 0, atribuidas: 0 };
     const itemPorId = new Map(c.estado.itens.map((i) => [i.id, i]));
     const historico = (ordemServicoId: string, acao: string, detalhes: string) => tx.osHistorico.create({ data: { ordemServicoId, usuarioId: ator.usuarioId, acao, detalhes } });
+    // PMOC B-1: quem executa as OS de cada item (o do item; senão, o padrão do plano), resolvido uma vez por item
+    const linhaPorId = new Map(c.linhas.map((l) => [l.id, l]));
+    const composicoes = new Map<string, Awaited<ReturnType<typeof composicaoParaGerar>> | null>();
+    const composicaoDoItem = async (itemId: string) => {
+      if (!composicoes.has(itemId)) {
+        const linha = linhaPorId.get(itemId);
+        const ex = linha ? executorDoItem(linha, c.executorPlano) : null;
+        composicoes.set(itemId, ex && linha ? await composicaoParaGerar(tx, c.empresaId, ex, linha.tipoOsId) : null);
+      }
+      return composicoes.get(itemId)!;
+    };
 
     // 1. OS novas: uma por (item, competência, local), com todos os equipamentos na atividade
     const numeros = await reservarNumeros(tx, c.empresaId, "os", plano.criar.length);
     for (const [i, nova] of plano.criar.entries()) {
       const tipoOsId = itemPorId.get(nova.itemId)!.tipoOsId;
       const titulo = c.tipoOsNome.get(tipoOsId) ?? "Manutenção preventiva";
+      const comp = await composicaoDoItem(nova.itemId);
+      const executor = comp && "responsavel" in comp ? dadosDaComposicao(comp) : {};
+      const semExecutor = comp && "motivo" in comp ? ` Sem técnico: ${comp.motivo}.` : "";
       const os = await tx.ordemServico.create({
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
@@ -160,10 +184,10 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
           descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
           prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
-            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: nova.data,
+            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: nova.data, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
-          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${nova.equipamentoIds.length} equipamento(s).` } },
+          historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${nova.equipamentoIds.length} equipamento(s).${semExecutor}` } },
         },
         select: { id: true, numero: true },
       });
@@ -230,6 +254,26 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       if (cedidos.length) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${cedidos.length} equipamento(s) retirado(s) (nesta competência, atendido(s) por ${servicos(cedidos)}).`);
       if (fora) await historico(osId, "Equipamento retirado pelo cronograma do PMOC", `Plano ${c.nome}: ${fora} equipamento(s) retirado(s) (inativo ou fora do cronograma).`);
     }
+    // 6. PMOC B-1: OS futuras do plano, ainda não iniciadas e SEM ninguém (nem técnico nem equipe), recebem o executor
+    //    do item. Nunca troca quem alguém já escolheu à mão, nem mexe em OS iniciada, passada ou fechada.
+    const hoje = inicioHojeBR(agora);
+    const execPorAtividade = new Map<string, string>();
+    for (const x of c.estado.execucoes) if (x.os?.atividadeId) execPorAtividade.set(x.os.atividadeId, x.cronogramaId);
+    const semNinguem = execPorAtividade.size ? await tx.atividadeOs.findMany({
+      where: {
+        id: { in: [...execPorAtividade.keys()] }, status: "AGENDADA", tecnicoId: null, equipeId: null, dataAgendada: { gte: hoje },
+        ordemServico: { status: { notIn: [...STATUS_FINAIS_OS] } },
+      },
+      select: { id: true, ordemServicoId: true },
+    }) : [];
+    for (const a of semNinguem) {
+      const comp = await composicaoDoItem(execPorAtividade.get(a.id)!);
+      if (!comp || !("responsavel" in comp)) continue;
+      await tx.atividadeOs.update({ where: { id: a.id }, data: { tecnicoId: comp.responsavel, equipeId: comp.equipeId } });
+      if (comp.outros.length) await tx.atividadeTecnico.createMany({ data: comp.outros.map((tecnicoId) => ({ atividadeId: a.id, tecnicoId })), skipDuplicates: true });
+      await historico(a.ordemServicoId, "Executor atribuído pelo cronograma do PMOC", `Plano ${c.nome}: a OS estava sem técnico e recebeu o executor ${comp.equipeId ? "(equipe) " : ""}do plano.`);
+      r.atribuidas++;
+    }
     return r;
   }, { timeout: 120_000, maxWait: 20_000 });
 }
@@ -246,6 +290,9 @@ export interface ItemCronogramaTela extends ItemCronograma {
   proxima: string | null;
   /** Execuções futuras (equipamento × competência) que este item cede a um item de maior intervalo */
   substituidas: number;
+  /** PMOC B-1: o técnico OU a equipe próprios do item (vazios = vale o padrão do plano) */
+  tecnicoId: string | null; equipeId: string | null;
+  tecnico: { id: string; nome: string } | null; equipe: { id: string; nome: string } | null;
 }
 export interface OsDoCronograma {
   id: string; numero: string; status: string;
@@ -267,6 +314,8 @@ export interface CronogramaTela {
   previa: ResumoPlano;
   /** O que o formulário do item oferece (só o que é desta empresa e deste plano) */
   opcoes: OpcoesCronograma;
+  /** PMOC B-1: o executor padrão do plano ("Técnico Fulano" / "Equipe X"), para o item mostrar o que herda */
+  executorPlano: string | null;
 }
 export interface OpcoesCronograma {
   tiposOs: { id: string; nome: string }[];
@@ -295,6 +344,8 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     const item = c.estado.itens.find((i) => i.id === l.id)!;
     return {
       ...item, tipoOs: l.tipoOs, tipoEquipamento: l.tipoEquipamento, equipamento: l.equipamento,
+      // PMOC B-1: quem executa as OS deste item (o do item, quando troca o padrão do plano)
+      tecnicoId: l.tecnicoId, equipeId: l.equipeId, tecnico: l.tecnico, equipe: l.equipe,
       equipamentos: c.estado.equipamentos.filter((e) => e.ativo && equipamentoNoItem(item, e, c.estado.tipos)).length,
       proxima: proximaDoItem.get(item.id) ?? null, substituidas: cedidasDoItem.get(item.id) ?? 0,
     };
@@ -341,7 +392,18 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     opcoes, itens, semCronograma: equipamentosSemCronograma(c.estado.itens, c.estado.equipamentos, c.estado.tipos),
     ordens: [...futuras, ...passadas].slice(0, MAX_OS_NA_TELA), totais: { futuras: futuras.length, passadas: passadas.length },
     motivo: plano.motivo, previa: resumirPlano(plano),
+    executorPlano: await nomeDoExecutorPlano(c.executorPlano),
   };
+}
+
+/** "Rita Campos" / "Equipe Norte" / null: o padrão do plano, pelo nome */
+async function nomeDoExecutorPlano(e: { tecnicoPadraoId: string | null; equipePadraoId: string | null }): Promise<string | null> {
+  if (e.tecnicoPadraoId) return (await prisma.tecnico.findUnique({ where: { id: e.tecnicoPadraoId }, select: { nome: true } }))?.nome ?? null;
+  if (e.equipePadraoId) {
+    const eq = await prisma.equipe.findUnique({ where: { id: e.equipePadraoId }, select: { nome: true } });
+    return eq ? `Equipe ${eq.nome}` : null;
+  }
+  return null;
 }
 
 /** OS futuras, ainda não iniciadas, geradas pelo cronograma do plano (para o aviso de inativar o plano) */
