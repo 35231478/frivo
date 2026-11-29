@@ -119,6 +119,20 @@ describe.skipIf(!URL_PG)("PMOC pronto pra janeiro — PR A (PostgreSQL real)", (
     expect(await prisma.ordemServico.count({ where: { unidadeId: "u2" } })).toBe(0);
   });
 
+  it("mudou de cliente DEPOIS de gerar: 'Reagendar atividades' o tira das OS futuras (as do plano ficam só com os da Clínica)", async () => {
+    const id = await rascunho(["q1", "q3"]);
+    await comItem(id);
+    expect((await chamar("plano", "PUT", { id, corpo: corpoPlano({ status: "PUBLICADO" }) })).status).toBe(200);
+    const comQ3 = () => prisma.atividadeEquipamento.count({ where: { equipamentoId: "q3", atividade: { status: "AGENDADA", ordemServico: { pmocExecucoes: { some: { pmocId: id } } } } } });
+    expect(await comQ3()).toBeGreaterThan(0);
+    await mudarDeCliente("q3");
+    const mod = await import("@/app/api/pmocs/[id]/cronograma/reagendar/route");
+    const r: Response = await mod.POST(new NextRequest("http://localhost/api/x", { method: "POST" }), { params: Promise.resolve({ id }) });
+    expect(r.status).toBe(200);
+    expect(await comQ3()).toBe(0);
+    expect(await prisma.atividadeEquipamento.count({ where: { equipamentoId: "q1", atividade: { status: "AGENDADA" } } })).toBeGreaterThan(0);
+  });
+
   it("mudou de cliente: sai do documento do plano (como o inativo), e a contagem de equipamentos cobertos cai", async () => {
     const { carregarDocumento } = await import("@/lib/pmoc-documento-server");
     const { montarDocumento } = await import("@/lib/pmoc-documento");
