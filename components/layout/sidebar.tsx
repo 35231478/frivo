@@ -76,6 +76,8 @@ const OPERACIONAL: Secao[] = [
           // CHAT-1: o chat interno com o campo, uma conversa por OS (lib/chat)
           { href: "/conversas", icone: MessageCircle, label: "Conversas", qualquer: [["ordens", "visualizar"], ["conversas", "visualizar"]] },
           { href: "/calendario", icone: CalendarDays, label: "Calendário" },
+          // Projetos / obras (O-1): a obra com etapas e OS geradas; módulo desligável e permissão própria
+          { href: "/projetos", icone: Building2, label: "Projetos" },
           // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
           { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)

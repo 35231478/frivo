@@ -139,6 +139,11 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/estoque", "/api/estoque"], permissoes: [["estoque"]],
   },
   {
+    id: "projetos", nome: "Projetos / obras", icone: "Building2", categoria: "operacao", gateAtivo: true,
+    descricao: "A obra com etapas, OS geradas no calendário, avanço físico e documentos.",
+    rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
+  },
+  {
     id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial",
     descricao: "Proposta ao cliente, leads do site e a calculadora pública.",
     rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos"], permissoes: [["orcamentos"]],

@@ -389,7 +389,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       expect(antes.status).toBe(200);
       // a tela oferece os módulos COM GATE, na ordem do catálogo (a lista cresce a cada leva)
       expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(
-        [["veiculos", true], ["compras", true], ["equipamentos", true], ["qrcodes", true], ["estoque", true]]);
+        [["veiculos", true], ["compras", true], ["equipamentos", true], ["qrcodes", true], ["estoque", true], ["projetos", true]]); // Projetos O-1: o sexto
 
       const r = await definir("veiculos", false);
       expect(r.status).toBe(200);

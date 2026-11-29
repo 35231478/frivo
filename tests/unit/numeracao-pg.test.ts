@@ -141,7 +141,7 @@ describe.skipIf(!URL_PG)("Numeração de documentos (PostgreSQL real)", () => {
     // Contador do contrato está em 82, mas um contrato digitado à mão (090) passou dele: a tela mostra o que vai sair de verdade
     await prisma.contrato.create({ data: { id: "ct4", empresaId: "e1", clienteId: "c1", numero: "CT-2026-090", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-01"), valorMensal: 100 } });
     expect((await chamar("GET")).json.numeracoes.find((x: any) => x.tipo === "contrato")).toMatchObject({ maiorUsado: 90, proximo: 91, configurado: true });
-    expect(g.json.numeracoes.map((x: any) => x.tipo)).toHaveLength(10);
+    expect(g.json.numeracoes.map((x: any) => x.tipo)).toHaveLength(11); // Projetos O-1: + "projeto" (OBR)
 
     const p = await chamar("PUT", { tipo: "orcamento", proximo: 3358 });
     expect(p.status).toBe(200);

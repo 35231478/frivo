@@ -16,7 +16,7 @@ export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 export type IconeModulo =
   | "ClipboardList" | "Users" | "Thermometer" | "CalendarDays" | "QrCode" | "Package" | "ShoppingCart" | "Calculator"
   | "FileText" | "Wallet" | "UsersRound" | "Truck" | "Settings" | "BarChart3" | "LayoutDashboard" | "FileBadge" | "Trophy"
-  | "UserPlus" | "FileSignature" | "MessageCircle";
+  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2";
 export interface ModuloDef { id: string; label: string; icone: IconeModulo; acoes: Acao[] }
 export interface SecaoDef { id: string; label: string; modulos: ModuloDef[] }
 
@@ -71,6 +71,9 @@ export const SECOES: SecaoDef[] = [
       { id: "clientes", label: "Clientes", icone: "Users", acoes: ["visualizar", "criar", "editar", "excluir"] },
       { id: "equipamentos", label: "Equipamentos", icone: "Thermometer", acoes: ["visualizar", "criar", "editar", "excluir"] },
       { id: "pmoc", label: "PMOC", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // PROJETOS / OBRAS (O-1): a obra, as etapas, as OS geradas e os documentos. Perfil gravado antes não a tem (nenhum
+      // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
+      { id: "projetos", label: "Projetos / obras", icone: "Building2", acoes: ["visualizar", "criar", "editar", "excluir"] },
       { id: "calendario", label: "Calendário", icone: "CalendarDays", acoes: ["visualizar"] },
       { id: "qrcodes", label: "QR Codes", icone: "QrCode", acoes: ["visualizar", "gerenciar"] },
       // Estoque: ver saldos/extrato; gerenciar = lançar entrada, ajuste e inventário
@@ -256,6 +259,7 @@ const ROTA_MODULO: Record<string, string> = {
   clientes: "clientes",
   equipamentos: "equipamentos",
   pmoc: "pmoc",
+  projetos: "projetos",
   ordens: "ordens",
   prazos: "ordens",
   mapa: "equipes", // Operações › Mapa (posição dos técnicos): a página exige Equipes › Gerenciar

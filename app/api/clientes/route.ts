@@ -51,7 +51,8 @@ const clienteComUnidadesSchema = clienteSchema.extend({
 });
 
 /** Quem pode LER a lista básica de clientes: quem vê clientes e quem cria ou edita PMOC */
-const LEITURA_CLIENTES: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"]];
+// Projetos (O-1): a gaveta da obra escolhe o cliente e o local do mesmo jeito
+const LEITURA_CLIENTES: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"]];
 
 export async function GET(req: NextRequest) {
   const session = await auth();

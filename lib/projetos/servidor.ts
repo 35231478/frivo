@@ -1,0 +1,567 @@
+/**
+ * PROJETOS / OBRAS (O-1) — o banco: cadastro, situação, inativação, etapas, modelos, documentos e a trilha.
+ * Tudo filtrado pela empresa; todo vínculo (cliente, local, responsável, técnico, equipe, tipo de OS) é conferido
+ * antes de gravar. As regras puras estão em lib/projetos/regras.ts.
+ */
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { proximoNumero } from "@/lib/numeracao-server";
+import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
+import { decodificarDataUrl } from "@/lib/anexos-server";
+import {
+  avancoEtapa, avancoObra, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
+  hojeISO, labelSituacao, labelTipoDocumento, LABEL_FREQUENCIA, MODELO_PADRAO, MSG_MODELO_EXISTE, MSG_SEM_ETAPAS, MSG_TECNICO_E_EQUIPE,
+  MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, podeIrPara, SEM_EXECUCAO, textoPercentual,
+  type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type RecebimentoInput, type Situacao, type TipoDocumento,
+} from "@/lib/projetos/regras";
+
+type Tx = Prisma.TransactionClient;
+type Db = Tx | typeof prisma;
+
+/** Quem fez (a trilha grava o nome: apagar o usuário não apaga a trilha) */
+export interface QuemFez { usuarioId: string; usuarioNome: string }
+
+/** Recusa que pertence a um campo do formulário (a rota responde `{ erro, campos }`) */
+export class ErroProjeto extends Error {
+  constructor(public campo: string | null, mensagem: string, public status = 400) { super(mensagem); }
+}
+
+export const MSG_PROJETO_NAO_ENCONTRADO = "Projeto não encontrado.";
+export const MSG_ETAPA_NAO_ENCONTRADA = "Etapa não encontrada.";
+export const MSG_DOCUMENTO_NAO_ENCONTRADO = "Documento não encontrado.";
+export const MSG_MODELO_NAO_ENCONTRADO = "Modelo não encontrado.";
+export const MSG_PROJETO_INATIVO = "O projeto está inativo. Reative para alterar.";
+
+const num = (d: Prisma.Decimal | number | null | undefined): number | null => (d === null || d === undefined ? null : Number(d));
+
+export async function registrar(db: Db, empresaId: string, projetoId: string, quem: QuemFez, acao: string, detalhes?: string | null) {
+  await db.projetoHistorico.create({ data: { empresaId, projetoId, usuarioId: quem.usuarioId, usuarioNome: quem.usuarioNome, acao, detalhes: detalhes || null } });
+}
+
+/* ───────── vínculos ───────── */
+
+/** O cliente, o local e o responsável são desta empresa (o local, deste cliente). Devolve os nomes para a trilha. */
+export async function validarVinculosProjeto(empresaId: string, d: Pick<ProjetoInput, "clienteId" | "unidadeId" | "responsavelId">) {
+  const [cliente, unidade, responsavel] = await Promise.all([
+    prisma.cliente.findFirst({ where: { id: d.clienteId, empresaId }, select: { id: true, nome: true, nomeFantasia: true } }),
+    d.unidadeId ? prisma.unidade.findFirst({ where: { id: d.unidadeId, empresaId }, select: { id: true, nome: true, clienteId: true } }) : null,
+    d.responsavelId ? prisma.usuario.findFirst({ where: { id: d.responsavelId, empresaId }, select: { id: true, nome: true, ativo: true } }) : null,
+  ]);
+  if (!cliente) throw new ErroProjeto("clienteId", "Cliente não encontrado.", 404);
+  if (d.unidadeId && (!unidade || unidade.clienteId !== d.clienteId)) throw new ErroProjeto("unidadeId", "O local não é deste cliente.");
+  if (d.responsavelId && !responsavel) throw new ErroProjeto("responsavelId", "Responsável não encontrado.", 404);
+  if (responsavel && !responsavel.ativo) throw new ErroProjeto("responsavelId", "O responsável está inativo.");
+  return { clienteNome: cliente.nomeFantasia || cliente.nome, unidadeNome: unidade?.nome ?? null, responsavelNome: responsavel?.nome ?? null };
+}
+
+/** O técnico, a equipe e o tipo de OS da etapa são desta empresa (e o técnico está ativo) */
+export async function validarVinculosEtapa(empresaId: string, d: Pick<EtapaInput, "tecnicoId" | "equipeId" | "tipoOsId">) {
+  if (d.tecnicoId && d.equipeId) throw new ErroProjeto("equipeId", MSG_TECNICO_E_EQUIPE);
+  const [tecnico, equipe, tipoOs] = await Promise.all([
+    d.tecnicoId ? prisma.tecnico.findFirst({ where: { id: d.tecnicoId, empresaId }, select: { nome: true, ativo: true } }) : null,
+    d.equipeId ? prisma.equipe.findFirst({ where: { id: d.equipeId, empresaId }, select: { nome: true } }) : null,
+    d.tipoOsId ? prisma.tipoOs.findFirst({ where: { id: d.tipoOsId, empresaId }, select: { nome: true } }) : null,
+  ]);
+  if (d.tecnicoId && !tecnico) throw new ErroProjeto("tecnicoId", "Técnico não encontrado.", 404);
+  if (tecnico && !tecnico.ativo) throw new ErroProjeto("tecnicoId", "O técnico está inativo.");
+  if (d.equipeId && !equipe) throw new ErroProjeto("equipeId", "Equipe não encontrada.", 404);
+  if (d.tipoOsId && !tipoOs) throw new ErroProjeto("tipoOsId", "Tipo de OS não encontrado.", 404);
+}
+
+/** O projeto desta empresa (ativo, quando pedido). Sem ele: 404 */
+async function projetoDaEmpresa(db: Db, empresaId: string, id: string, exigirAtivo = true) {
+  const p = await db.projeto.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, situacao: true, dataInicio: true, numero: true, titulo: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (exigirAtivo && !p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  return p;
+}
+
+/* ───────── cadastro ───────── */
+
+const dadosDoProjeto = (d: ProjetoInput) => ({
+  titulo: d.titulo, descricao: d.descricao, clienteId: d.clienteId, unidadeId: d.unidadeId, responsavelId: d.responsavelId,
+  dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim), valorFechado: d.valorFechado,
+});
+
+export async function criarProjeto(empresaId: string, d: ProjetoInput, quem: QuemFez): Promise<{ id: string; numero: string }> {
+  await validarVinculosProjeto(empresaId, d);
+  return prisma.$transaction(async (tx) => {
+    const numero = await proximoNumero(tx, empresaId, "projeto");
+    const p = await tx.projeto.create({
+      data: { empresaId, numero, criadoPorId: quem.usuarioId, situacao: "EM_ORCAMENTO", situacaoEm: new Date(), ...dadosDoProjeto(d) },
+      select: { id: true, numero: true },
+    });
+    await registrar(tx, empresaId, p.id, quem, "CRIOU", `${numero} — ${d.titulo}`);
+    return p;
+  });
+}
+
+/** O projeto como o formulário o conhece (para a trilha do que mudou) */
+async function projetoComoInput(empresaId: string, id: string) {
+  const p = await prisma.projeto.findFirst({
+    where: { id, empresaId },
+    select: {
+      ativo: true, titulo: true, descricao: true, clienteId: true, unidadeId: true, responsavelId: true, dataInicio: true, dataFim: true,
+      valorFechado: true,
+      cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } },
+    },
+  });
+  if (!p) return null;
+  return {
+    ativo: p.ativo,
+    input: {
+      titulo: p.titulo, descricao: p.descricao, clienteId: p.clienteId, unidadeId: p.unidadeId, responsavelId: p.responsavelId,
+      dataInicio: dataISO(p.dataInicio), dataFim: dataISO(p.dataFim), valorFechado: num(p.valorFechado),
+      clienteNome: p.cliente.nomeFantasia || p.cliente.nome, unidadeNome: p.unidade?.nome ?? null, responsavelNome: p.responsavel?.nome ?? null,
+    },
+  };
+}
+
+export async function editarProjeto(empresaId: string, id: string, d: ProjetoInput, quem: QuemFez): Promise<{ mudou: boolean; detalhes: string[] }> {
+  const atual = await projetoComoInput(empresaId, id);
+  if (!atual) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!atual.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  const nomes = await validarVinculosProjeto(empresaId, d);
+  const detalhes = diferencasDoProjeto(atual.input, { ...d, ...nomes });
+  if (!detalhes.length) return { mudou: false, detalhes };
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({ where: { id }, data: dadosDoProjeto(d) });
+    await registrar(tx, empresaId, id, quem, "EDITOU", detalhes.join("; "));
+  });
+  return { mudou: true, detalhes };
+}
+
+/** A aba Financeiro: a forma de recebimento e a observação, com a trilha do que mudou */
+export async function definirRecebimento(empresaId: string, id: string, d: RecebimentoInput, quem: QuemFez): Promise<{ mudou: boolean }> {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, formaRecebimento: true, recebimentoObs: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  const detalhes = diferencasDoRecebimento({ formaRecebimento: p.formaRecebimento as RecebimentoInput["formaRecebimento"], recebimentoObs: p.recebimentoObs }, d);
+  if (!detalhes.length) return { mudou: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({ where: { id }, data: { formaRecebimento: d.formaRecebimento, recebimentoObs: d.recebimentoObs } });
+    await registrar(tx, empresaId, id, quem, "RECEBIMENTO", detalhes.join("; "));
+  });
+  return { mudou: true };
+}
+
+export async function mudarSituacao(empresaId: string, id: string, para: Situacao, motivo: string | null, quem: QuemFez, agora = new Date()) {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, situacao: true, dataInicioReal: true, dataEntrega: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  if (!podeIrPara(p.situacao, para)) throw new ErroProjeto("situacao", MSG_TRANSICAO_INVALIDA(p.situacao, para), 409);
+  const efeitos = efeitosDaSituacao(para, { dataInicioReal: dataISO(p.dataInicioReal), dataEntrega: dataISO(p.dataEntrega) }, hojeISO(agora), p.situacao as Situacao);
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({
+      where: { id },
+      data: {
+        situacao: para, situacaoMotivo: motivo || null, situacaoEm: agora,
+        ...(efeitos.dataInicioReal !== undefined && { dataInicioReal: paraData(efeitos.dataInicioReal) }),
+        ...(efeitos.dataEntrega !== undefined && { dataEntrega: paraData(efeitos.dataEntrega) }),
+      },
+    });
+    await registrar(tx, empresaId, id, quem, "SITUACAO", `${labelSituacao(p.situacao)} → ${labelSituacao(para)}${motivo ? ` — Motivo: ${motivo}` : ""}`);
+  });
+}
+
+export async function ajustarAvancoObra(empresaId: string, id: string, avanco: number | null, motivo: string | null, quem: QuemFez) {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, avancoManual: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  const antes = num(p.avancoManual);
+  if (antes === avanco) return { mudou: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({ where: { id }, data: { avancoManual: avanco, avancoManualMotivo: avanco === null ? null : motivo } });
+    const av = (v: number | null) => (v === null ? "Calculado pelas etapas" : textoPercentual(v));
+    await registrar(tx, empresaId, id, quem, "AVANCO", `Obra: ${av(antes)} → ${av(avanco)}${avanco !== null && motivo ? ` — Motivo: ${motivo}` : ""}`);
+  });
+  return { mudou: true };
+}
+
+/** O que acontece ao inativar: a obra sai da lista (fica guardada); o que ainda está andando é avisado */
+export async function impactoInativar(empresaId: string, id: string): Promise<{ bloqueio: string | null; avisos: string[] }> {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { situacao: true, _count: { select: { etapas: true, documentos: { where: { ativo: true } } } } } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  const avisos: string[] = ["O projeto sai da lista e do Painel de Pendências. Nada é apagado: reativando, tudo volta como estava."];
+  if (p.situacao === "EM_EXECUCAO" || p.situacao === "APROVADO" || p.situacao === "PAUSADO") avisos.push(`A obra ainda está em andamento (${labelSituacao(p.situacao)}). Para encerrar, prefira mudar a situação.`);
+  if (p._count.etapas) avisos.push(`${p._count.etapas} ${p._count.etapas === 1 ? "etapa fica guardada" : "etapas ficam guardadas"}.`);
+  if (p._count.documentos) avisos.push(`${p._count.documentos} ${p._count.documentos === 1 ? "documento fica guardado" : "documentos ficam guardados"}.`);
+  return { bloqueio: null, avisos };
+}
+
+export async function definirAtivo(empresaId: string, id: string, ativo: boolean, motivo: string | null, quem: QuemFez) {
+  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (p.ativo === ativo) return;
+  await prisma.$transaction(async (tx) => {
+    await tx.projeto.update({ where: { id }, data: { ativo } });
+    await registrar(tx, empresaId, id, quem, ativo ? "REATIVOU" : "INATIVOU", motivo ? `Motivo: ${motivo}` : null);
+  });
+}
+
+/* ───────── leitura ───────── */
+
+/**
+ * A execução das etapas (OS da etapa e quantidade executada) que alimenta o avanço. Na O-1 / PR A as etapas ainda
+ * não geram OS: devolve vazio e o avanço vem do ajuste manual. O PR B lê as OS ligadas (projeto_os).
+ */
+export async function execucaoDasEtapas(_etapaIds: readonly string[]): Promise<Map<string, ExecucaoEtapa>> {
+  return new Map();
+}
+
+type EtapaAvanco = { id: string; peso: Prisma.Decimal | number; avancoManual: Prisma.Decimal | number | null; quantidadePrevista: Prisma.Decimal | number | null };
+/** O avanço de cada etapa e o da obra */
+export function calcularAvanco(projeto: { avancoManual: Prisma.Decimal | number | null }, etapas: readonly EtapaAvanco[], execucao: Map<string, ExecucaoEtapa>) {
+  const porEtapa = new Map(etapas.map((e) => [e.id, avancoEtapa({ avancoManual: num(e.avancoManual), quantidadePrevista: num(e.quantidadePrevista) }, execucao.get(e.id) ?? SEM_EXECUCAO)]));
+  const obra = avancoObra({ avancoManual: num(projeto.avancoManual) }, etapas.map((e) => ({ peso: num(e.peso) ?? 0, percentual: porEtapa.get(e.id)!.percentual })));
+  return { porEtapa, obra };
+}
+
+/** O avanço de vários projetos de uma vez (a lista) */
+export async function avancoDosProjetos(projetos: readonly { id: string; avancoManual: Prisma.Decimal | number | null }[]): Promise<Map<string, number>> {
+  if (!projetos.length) return new Map();
+  const etapas = await prisma.projetoEtapa.findMany({
+    where: { projetoId: { in: projetos.map((p) => p.id) } },
+    select: { id: true, projetoId: true, peso: true, avancoManual: true, quantidadePrevista: true },
+  });
+  const execucao = await execucaoDasEtapas(etapas.map((e) => e.id));
+  const r = new Map<string, number>();
+  for (const p of projetos) r.set(p.id, calcularAvanco(p, etapas.filter((e) => e.projetoId === p.id), execucao).obra.percentual);
+  return r;
+}
+
+export const TRILHA_NA_TELA = 100;
+
+/** O projeto inteiro para a tela (as datas "AAAA-MM-DD", os números como número) */
+export async function carregarProjeto(empresaId: string, id: string) {
+  const p = await prisma.projeto.findFirst({
+    where: { id, empresaId },
+    select: {
+      id: true, numero: true, titulo: true, descricao: true, clienteId: true, unidadeId: true, responsavelId: true,
+      dataInicio: true, dataFim: true, dataInicioReal: true, dataEntrega: true, valorFechado: true, formaRecebimento: true, recebimentoObs: true,
+      situacao: true, situacaoMotivo: true, situacaoEm: true, incluiSabado: true, incluiDomingo: true, avancoManual: true, avancoManualMotivo: true,
+      ativo: true, criadoEm: true,
+      cliente: { select: { nome: true, nomeFantasia: true } },
+      unidade: { select: { nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true } },
+      responsavel: { select: { nome: true } },
+      etapas: {
+        orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
+        select: {
+          id: true, ordem: true, nome: true, descricao: true, peso: true, dataInicio: true, dataFim: true, tecnicoId: true, equipeId: true, tipoOsId: true,
+          quantidadePrevista: true, unidadeQuantidade: true, frequenciaOs: true, avancoManual: true, avancoManualMotivo: true,
+          tecnico: { select: { nome: true } }, equipe: { select: { nome: true } }, tipoOs: { select: { nome: true } },
+        },
+      },
+      documentos: {
+        where: { ativo: true }, orderBy: { criadoEm: "desc" },
+        select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, criadoEm: true },
+      },
+      historico: { orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+    },
+  });
+  if (!p) return null;
+  const execucao = await execucaoDasEtapas(p.etapas.map((e) => e.id));
+  const { porEtapa, obra } = calcularAvanco(p, p.etapas, execucao);
+  const calculado = calcularAvanco({ avancoManual: null }, p.etapas, execucao).obra.percentual;
+  return {
+    id: p.id, numero: p.numero, titulo: p.titulo, descricao: p.descricao, clienteId: p.clienteId, unidadeId: p.unidadeId, responsavelId: p.responsavelId,
+    clienteNome: p.cliente.nomeFantasia || p.cliente.nome,
+    unidadeNome: p.unidade?.nome ?? null,
+    unidadeEndereco: p.unidade ? [[p.unidade.logradouro, p.unidade.numero].filter(Boolean).join(", "), p.unidade.bairro, [p.unidade.cidade, p.unidade.estado].filter(Boolean).join("/")].filter(Boolean).join(" — ") : null,
+    responsavelNome: p.responsavel?.nome ?? null,
+    dataInicio: dataISO(p.dataInicio), dataFim: dataISO(p.dataFim), dataInicioReal: dataISO(p.dataInicioReal), dataEntrega: dataISO(p.dataEntrega),
+    valorFechado: num(p.valorFechado), formaRecebimento: p.formaRecebimento, recebimentoObs: p.recebimentoObs,
+    situacao: p.situacao as Situacao, situacaoMotivo: p.situacaoMotivo, situacaoEm: p.situacaoEm?.toISOString() ?? null,
+    incluiSabado: p.incluiSabado, incluiDomingo: p.incluiDomingo,
+    avancoManual: num(p.avancoManual), avancoManualMotivo: p.avancoManualMotivo, avanco: obra.percentual, avancoEhManual: obra.manual, avancoCalculado: calculado,
+    ativo: p.ativo, criadoEm: p.criadoEm.toISOString(),
+    etapas: p.etapas.map((e) => ({
+      id: e.id, ordem: e.ordem, nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim),
+      tecnicoId: e.tecnicoId, equipeId: e.equipeId, tipoOsId: e.tipoOsId, tecnicoNome: e.tecnico?.nome ?? null, equipeNome: e.equipe?.nome ?? null, tipoOsNome: e.tipoOs?.nome ?? null,
+      quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade, frequenciaOs: e.frequenciaOs as Frequencia,
+      avancoManual: num(e.avancoManual), avancoManualMotivo: e.avancoManualMotivo,
+      avanco: porEtapa.get(e.id)!.percentual, origemAvanco: porEtapa.get(e.id)!.origem,
+      execucao: execucao.get(e.id) ?? SEM_EXECUCAO,
+    })),
+    documentos: p.documentos.map((d) => ({ ...d, tipo: d.tipo as TipoDocumento, criadoEm: d.criadoEm.toISOString() })),
+    historico: p.historico.map((h) => ({ ...h, criadoEm: h.criadoEm.toISOString() })),
+  };
+}
+export type ProjetoTela = NonNullable<Awaited<ReturnType<typeof carregarProjeto>>>;
+export type EtapaTela = ProjetoTela["etapas"][number];
+export type DocumentoTela = ProjetoTela["documentos"][number];
+
+/** As listas dos seletores do formulário (só o básico, só o que está ativo, desta empresa) */
+export async function opcoesDoProjeto(empresaId: string) {
+  const [usuarios, tecnicos, equipes, tiposOs] = await Promise.all([
+    prisma.usuario.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.equipe.findMany({ where: { empresaId }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
+  ]);
+  return { usuarios, tecnicos, equipes, tiposOs };
+}
+export type OpcoesProjeto = Awaited<ReturnType<typeof opcoesDoProjeto>>;
+
+/* ───────── etapas ───────── */
+
+const dadosDaEtapa = (d: EtapaInput) => ({
+  nome: d.nome, descricao: d.descricao, peso: d.peso, dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim),
+  tecnicoId: d.tecnicoId, equipeId: d.equipeId, tipoOsId: d.tipoOsId, quantidadePrevista: d.quantidadePrevista,
+  unidadeQuantidade: d.quantidadePrevista === null ? null : d.unidadeQuantidade, frequenciaOs: d.frequenciaOs,
+  avancoManual: d.avancoManual, avancoManualMotivo: d.avancoManual === null ? null : d.avancoManualMotivo,
+});
+
+export async function criarEtapa(empresaId: string, projetoId: string, d: EtapaInput, quem: QuemFez): Promise<{ id: string }> {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  await validarVinculosEtapa(empresaId, d);
+  return prisma.$transaction(async (tx) => {
+    const ultima = await tx.projetoEtapa.aggregate({ where: { projetoId }, _max: { ordem: true } });
+    const e = await tx.projetoEtapa.create({ data: { empresaId, projetoId, ordem: (ultima._max.ordem ?? 0) + 1, ...dadosDaEtapa(d) }, select: { id: true } });
+    await registrar(tx, empresaId, projetoId, quem, "ETAPA_CRIADA", `${d.nome} (peso ${textoPercentual(d.peso)})`);
+    return e;
+  });
+}
+
+async function nomesParaTrilha(empresaId: string, ids: { tecnicos: (string | null)[]; equipes: (string | null)[]; tipos: (string | null)[] }) {
+  const so = (l: (string | null)[]) => [...new Set(l.filter(Boolean) as string[])];
+  const [t, e, o] = await Promise.all([
+    prisma.tecnico.findMany({ where: { empresaId, id: { in: so(ids.tecnicos) } }, select: { id: true, nome: true } }),
+    prisma.equipe.findMany({ where: { empresaId, id: { in: so(ids.equipes) } }, select: { id: true, nome: true } }),
+    prisma.tipoOs.findMany({ where: { empresaId, id: { in: so(ids.tipos) } }, select: { id: true, nome: true } }),
+  ]);
+  const f = (l: { id: string; nome: string }[]) => (id: string | null) => (id ? l.find((x) => x.id === id)?.nome ?? "—" : "—");
+  return { tecnico: f(t), equipe: f(e), tipoOs: f(o) };
+}
+
+export async function editarEtapa(empresaId: string, projetoId: string, etapaId: string, d: EtapaInput, quem: QuemFez) {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const e = await prisma.projetoEtapa.findFirst({ where: { id: etapaId, projetoId, empresaId } });
+  if (!e) throw new ErroProjeto(null, MSG_ETAPA_NAO_ENCONTRADA, 404);
+  await validarVinculosEtapa(empresaId, d);
+  const antes: EtapaInput = {
+    nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim),
+    tecnicoId: e.tecnicoId, equipeId: e.equipeId, tipoOsId: e.tipoOsId, quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade,
+    frequenciaOs: e.frequenciaOs as Frequencia, avancoManual: num(e.avancoManual), avancoManualMotivo: e.avancoManualMotivo,
+  };
+  const depois: EtapaInput = { ...d, unidadeQuantidade: d.quantidadePrevista === null ? null : d.unidadeQuantidade, avancoManualMotivo: d.avancoManual === null ? null : d.avancoManualMotivo };
+  const nomes = await nomesParaTrilha(empresaId, { tecnicos: [antes.tecnicoId, depois.tecnicoId], equipes: [antes.equipeId, depois.equipeId], tipos: [antes.tipoOsId, depois.tipoOsId] });
+  const detalhes = diferencasDaEtapa(antes, depois, nomes);
+  if (!detalhes.length) return { mudou: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.projetoEtapa.update({ where: { id: etapaId }, data: dadosDaEtapa(d) });
+    await registrar(tx, empresaId, projetoId, quem, "ETAPA_EDITADA", `${e.nome}: ${detalhes.join("; ")}`);
+  });
+  return { mudou: true };
+}
+
+/**
+ * A trava de excluir: a etapa que já tem OS não sai (a OS perderia a etapa). Na O-1 / PR A as etapas ainda não geram
+ * OS; o PR B conta as OS ligadas à etapa (projeto_os).
+ */
+export async function osDaEtapa(_etapaId: string): Promise<number> {
+  return 0;
+}
+export const MSG_ETAPA_COM_OS = (n: number) => `A etapa tem ${n} ${n === 1 ? "OS" : "OS"} e não pode ser excluída. Cancele ou desligue as OS antes.`;
+
+export async function excluirEtapa(empresaId: string, projetoId: string, etapaId: string, quem: QuemFez) {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const e = await prisma.projetoEtapa.findFirst({ where: { id: etapaId, projetoId, empresaId }, select: { nome: true } });
+  if (!e) throw new ErroProjeto(null, MSG_ETAPA_NAO_ENCONTRADA, 404);
+  const n = await osDaEtapa(etapaId);
+  if (n > 0) throw new ErroProjeto(null, MSG_ETAPA_COM_OS(n), 409);
+  await prisma.$transaction(async (tx) => {
+    await tx.projetoEtapa.delete({ where: { id: etapaId } });
+    // As que ficam são renumeradas (1, 2, 3…), na ordem em que estavam
+    const restantes = await tx.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true } });
+    for (const [i, r] of restantes.entries()) await tx.projetoEtapa.update({ where: { id: r.id }, data: { ordem: i + 1 } });
+    await registrar(tx, empresaId, projetoId, quem, "ETAPA_EXCLUIDA", e.nome);
+  });
+}
+
+export const MSG_ORDEM_INVALIDA = "A lista de etapas mudou. Recarregue a página.";
+/** A nova ordem: a lista precisa ter exatamente as etapas da obra (nem uma a mais, nem uma a menos) */
+export async function reordenarEtapas(empresaId: string, projetoId: string, ordem: string[], quem: QuemFez) {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId, empresaId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { id: true, nome: true } });
+  const ids = new Set(etapas.map((e) => e.id));
+  if (ordem.length !== etapas.length || new Set(ordem).size !== ordem.length || ordem.some((id) => !ids.has(id))) throw new ErroProjeto(null, MSG_ORDEM_INVALIDA, 409);
+  if (ordem.every((id, i) => etapas[i].id === id)) return { mudou: false };
+  await prisma.$transaction(async (tx) => {
+    for (const [i, id] of ordem.entries()) await tx.projetoEtapa.update({ where: { id }, data: { ordem: i + 1 } });
+    const nome = new Map(etapas.map((e) => [e.id, e.nome]));
+    await registrar(tx, empresaId, projetoId, quem, "ETAPAS_REORDENADAS", ordem.map((id, i) => `${i + 1}. ${nome.get(id)}`).join("; "));
+  });
+  return { mudou: true };
+}
+
+/* ───────── modelos de etapas ───────── */
+
+export async function listarModelos(empresaId: string) {
+  const ms = await prisma.projetoModelo.findMany({
+    where: { empresaId }, orderBy: { nome: "asc" },
+    select: { id: true, nome: true, descricao: true, etapas: { orderBy: { ordem: "asc" }, select: { nome: true, peso: true, duracaoDias: true, inicioDia: true } } },
+  });
+  return ms.map((m) => ({
+    id: m.id, nome: m.nome, descricao: m.descricao,
+    etapas: m.etapas.map((e) => ({ nome: e.nome, peso: num(e.peso) ?? 0 })),
+    duracaoDias: m.etapas.reduce((mx, e) => (e.inicioDia !== null && e.duracaoDias ? Math.max(mx, e.inicioDia + e.duracaoDias) : mx), 0) || null,
+  }));
+}
+export type ModeloTela = Awaited<ReturnType<typeof listarModelos>>[number];
+
+/** Aplica o modelo: as etapas dele entram DEPOIS das que a obra já tem, com as datas a partir do início da obra */
+export async function aplicarModelo(empresaId: string, projetoId: string, modeloId: string, quem: QuemFez): Promise<{ criadas: number }> {
+  const p = await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const m = await prisma.projetoModelo.findFirst({ where: { id: modeloId, empresaId }, select: { nome: true, etapas: true } });
+  if (!m) throw new ErroProjeto("modeloId", MSG_MODELO_NAO_ENCONTRADO, 404);
+  // O tipo de OS do modelo que foi apagado (ou é de outra empresa, por dado antigo) entra vazio
+  const tipos = new Set((await prisma.tipoOs.findMany({ where: { empresaId, id: { in: m.etapas.map((e) => e.tipoOsId).filter(Boolean) as string[] } }, select: { id: true } })).map((t) => t.id));
+  return prisma.$transaction(async (tx) => {
+    const ultima = await tx.projetoEtapa.aggregate({ where: { projetoId }, _max: { ordem: true } });
+    const novas = etapasDoModelo(dataISO(p.dataInicio), m.etapas.map((e) => ({
+      ordem: e.ordem, nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, inicioDia: e.inicioDia, duracaoDias: e.duracaoDias,
+      tipoOsId: e.tipoOsId && tipos.has(e.tipoOsId) ? e.tipoOsId : null, quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade,
+      frequenciaOs: e.frequenciaOs as Frequencia,
+    })), (ultima._max.ordem ?? 0) + 1);
+    for (const n of novas) {
+      await tx.projetoEtapa.create({ data: { empresaId, projetoId, ...n, dataInicio: paraData(n.dataInicio), dataFim: paraData(n.dataFim) } });
+    }
+    await registrar(tx, empresaId, projetoId, quem, "MODELO_APLICADO", `${m.nome} (${novas.length} ${novas.length === 1 ? "etapa" : "etapas"})`);
+    return { criadas: novas.length };
+  });
+}
+
+/** Salva as etapas da obra como modelo. Nome repetido: recusa (no campo), a menos que peça para substituir. */
+export async function salvarComoModelo(empresaId: string, projetoId: string, d: { nome: string; descricao: string | null; substituir?: boolean }, quem: QuemFez): Promise<{ id: string; substituiu: boolean }> {
+  const p = await projetoDaEmpresa(prisma, empresaId, projetoId, false);
+  const etapas = await prisma.projetoEtapa.findMany({ where: { projetoId }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }] });
+  if (!etapas.length) throw new ErroProjeto(null, MSG_SEM_ETAPAS, 409);
+  const existe = await prisma.projetoModelo.findFirst({ where: { empresaId, nome: { equals: d.nome, mode: "insensitive" } }, select: { id: true } });
+  if (existe && !d.substituir) throw new ErroProjeto("nome", MSG_MODELO_EXISTE, 409);
+  const linhas = etapasParaModelo(dataISO(p.dataInicio), etapas.map((e) => ({
+    nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim), tipoOsId: e.tipoOsId,
+    quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade, frequenciaOs: e.frequenciaOs,
+  })));
+  return prisma.$transaction(async (tx) => {
+    let id: string;
+    if (existe) {
+      await tx.projetoModeloEtapa.deleteMany({ where: { modeloId: existe.id } });
+      await tx.projetoModelo.update({ where: { id: existe.id }, data: { nome: d.nome, descricao: d.descricao } });
+      id = existe.id;
+    } else {
+      id = (await tx.projetoModelo.create({ data: { empresaId, nome: d.nome, descricao: d.descricao }, select: { id: true } })).id;
+    }
+    await tx.projetoModeloEtapa.createMany({ data: linhas.map((l) => ({ modeloId: id, ...l })) });
+    await registrar(tx, empresaId, projetoId, quem, "MODELO_SALVO", `${d.nome} (${linhas.length} ${linhas.length === 1 ? "etapa" : "etapas"})${existe ? " — substituiu o modelo de mesmo nome" : ""}`);
+    return { id, substituiu: !!existe };
+  });
+}
+
+export async function excluirModelo(empresaId: string, modeloId: string) {
+  const r = await prisma.projetoModelo.deleteMany({ where: { id: modeloId, empresaId } });
+  if (!r.count) throw new ErroProjeto(null, MSG_MODELO_NAO_ENCONTRADO, 404);
+}
+
+/**
+ * O modelo de exemplo da EMPRESA NOVA (chamado só por criarEmpresa, na mesma transação): os tipos de OS pelo nome
+ * dos tipos padrão que a empresa acabou de ganhar. Já tem um modelo com o nome? Não faz nada.
+ */
+export async function criarModeloPadrao(db: Db, empresaId: string): Promise<number> {
+  if (await db.projetoModelo.findFirst({ where: { empresaId, nome: NOME_MODELO_PADRAO }, select: { id: true } })) return 0;
+  const tipos = await db.tipoOs.findMany({ where: { empresaId }, select: { id: true, nome: true } });
+  const tipo = (nome: string | null) => (nome ? tipos.find((t) => t.nome === nome)?.id ?? null : null);
+  await db.projetoModelo.create({
+    data: {
+      empresaId, nome: NOME_MODELO_PADRAO,
+      etapas: { create: MODELO_PADRAO.map(({ tipoOs, ...e }) => ({ ...e, tipoOsId: tipo(tipoOs) })) },
+    },
+  });
+  return 1;
+}
+
+/* ───────── documentos ───────── */
+
+type Arquivo = { nome: string; tipo: string; tamanho: number; conteudo: string };
+
+export async function enviarDocumento(empresaId: string, projetoId: string, d: { tipo: TipoDocumento; descricao: string | null }, arquivo: Arquivo, quem: QuemFez): Promise<{ id: string }> {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const g = await guardar(empresaId, "projeto-doc", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
+  return criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
+    const doc = await tx.projetoDocumento.create({
+      data: {
+        empresaId, projetoId, tipo: d.tipo, descricao: d.descricao || null, arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho,
+        enviadoPorId: quem.usuarioId, enviadoPorNome: quem.usuarioNome, ...camposDoArquivo(g, arquivo.conteudo),
+      },
+      select: { id: true },
+    });
+    await registrar(tx, empresaId, projetoId, quem, "DOCUMENTO_ENVIADO", `${labelTipoDocumento(d.tipo)}: ${arquivo.nome}`);
+    return doc;
+  }));
+}
+
+/** Substitui o arquivo: nasce um documento novo (mesmo tipo e descrição) e o anterior sai da lista, guardado */
+export async function substituirDocumento(empresaId: string, projetoId: string, documentoId: string, arquivo: Arquivo, quem: QuemFez): Promise<{ id: string }> {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const atual = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { tipo: true, descricao: true, arquivoNome: true } });
+  if (!atual) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 404);
+  const g = await guardar(empresaId, "projeto-doc", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
+  return criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
+    const novo = await tx.projetoDocumento.create({
+      data: {
+        empresaId, projetoId, tipo: atual.tipo, descricao: atual.descricao, arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho,
+        enviadoPorId: quem.usuarioId, enviadoPorNome: quem.usuarioNome, ...camposDoArquivo(g, arquivo.conteudo),
+      },
+      select: { id: true },
+    });
+    const r = await tx.projetoDocumento.updateMany({ where: { id: documentoId, ativo: true }, data: { ativo: false, substituidoPorId: novo.id } });
+    if (!r.count) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 409);
+    await registrar(tx, empresaId, projetoId, quem, "DOCUMENTO_SUBSTITUIDO", `${labelTipoDocumento(atual.tipo)}: ${atual.arquivoNome} → ${arquivo.nome}`);
+    return novo;
+  }));
+}
+
+export async function excluirDocumento(empresaId: string, projetoId: string, documentoId: string, quem: QuemFez) {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const d = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { tipo: true, arquivoNome: true } });
+  if (!d) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 404);
+  await prisma.$transaction(async (tx) => {
+    await tx.projetoDocumento.update({ where: { id: documentoId }, data: { ativo: false } });
+    await registrar(tx, empresaId, projetoId, quem, "DOCUMENTO_EXCLUIDO", `${labelTipoDocumento(d.tipo)}: ${d.arquivoNome}`);
+  });
+}
+
+/** O arquivo do documento (para baixar). Também o substituído (a trilha leva a ele); o excluído não. */
+export async function arquivoDoDocumento(empresaId: string, projetoId: string, documentoId: string): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
+  const d = await prisma.projetoDocumento.findFirst({
+    where: { id: documentoId, projetoId, empresaId, OR: [{ ativo: true }, { substituidoPorId: { not: null } }] },
+    select: { conteudo: true, chaveArquivo: true, arquivoTipo: true, arquivoNome: true, arquivoTamanho: true },
+  });
+  return d ? { conteudo: d.conteudo, chaveArquivo: d.chaveArquivo, tipo: d.arquivoTipo, nome: d.arquivoNome, tamanho: d.arquivoTamanho } : null;
+}
+
+/** As versões anteriores de cada documento atual (o histórico de substituições), da mais nova para a mais antiga */
+export async function versoesAnteriores(empresaId: string, projetoId: string) {
+  const subs = await prisma.projetoDocumento.findMany({
+    where: { projetoId, empresaId, ativo: false, substituidoPorId: { not: null } },
+    select: { id: true, arquivoNome: true, enviadoPorNome: true, criadoEm: true, substituidoPorId: true },
+  });
+  // Cada versão aponta para a que a substituiu; sobe a corrente até o documento atual
+  const porId = new Map(subs.map((s) => [s.id, s]));
+  const atualDe = (id: string): string => { let cur = id; const vistos = new Set<string>(); while (porId.has(cur) && !vistos.has(cur)) { vistos.add(cur); cur = porId.get(cur)!.substituidoPorId!; } return cur; };
+  const r = new Map<string, { id: string; arquivoNome: string; enviadoPorNome: string; criadoEm: string }[]>();
+  for (const s of subs) {
+    const a = atualDe(s.id);
+    r.set(a, [...(r.get(a) ?? []), { id: s.id, arquivoNome: s.arquivoNome, enviadoPorNome: s.enviadoPorNome, criadoEm: s.criadoEm.toISOString() }]);
+  }
+  for (const l of r.values()) l.sort((x, y) => (x.criadoEm < y.criadoEm ? 1 : -1));
+  return Object.fromEntries(r);
+}
+
+/* ───────── resposta de erro ───────── */
+
+export function respostaErroProjeto(e: ErroProjeto) {
+  return Response.json(e.campo ? { erro: e.message, campos: { [e.campo]: e.message } } : { erro: e.message }, { status: e.status });
+}
+
+export const rotuloFrequencia = (f: string) => LABEL_FREQUENCIA[f as Frequencia] ?? f;
