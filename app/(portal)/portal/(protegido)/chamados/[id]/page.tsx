@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
-import { nomeComEspecialidades } from "@/lib/atividade-equipe";
+import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -38,8 +38,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   });
   if (!os) notFound();
   const comEspecialidades = await mostrarEspecialidades(user.empresaId);
-  const tecnicos = [...new Map(os.atividades.flatMap((a) => [a.tecnico, ...a.tecnicosEquipe.map((t) => t.tecnico)]).filter((t): t is NonNullable<typeof t> => !!t).map((t) => [t.nome, t])).values()];
-  const textoTecnicos = tecnicos.length ? tecnicos.map((t) => nomeComEspecialidades(t, comEspecialidades)).join("; ") : null;
+  const tecnicos = [...new Set(os.atividades.flatMap((a) => [a.tecnico?.nome, ...a.tecnicosEquipe.map((t) => t.tecnico.nome)]).filter(Boolean))];
+  const textoTecnicos = textoTecnicosDaOs(os.atividades, comEspecialidades);
   const aceite = estadoDoAceite(os.status, os.aceite);
 
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS).

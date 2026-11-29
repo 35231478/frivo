@@ -7,9 +7,12 @@ import {
 } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import {
-  agruparPorMes, contarPorTipo, filtrarEventos, ROTULO_TIPO_HISTORICO, TIPOS_HISTORICO,
+  agruparPorMes, contarPorTipo, filtrarEventos, juntarPaginas, ROTULO_TIPO_HISTORICO, TIPOS_HISTORICO,
   type EventoCliente, type TipoHistorico,
 } from "@/lib/clientes/historico";
+
+type Pagina = { eventos: (Omit<EventoCliente, "quando"> & { quando: string })[]; maisAntigos?: boolean; proximo?: string | null };
+const lerPagina = (d: Pagina) => ({ eventos: d.eventos.map((e) => ({ ...e, quando: new Date(e.quando) })), maisAntigos: !!d.maisAntigos, proximo: d.proximo ?? null });
 
 const ICONE: Record<TipoHistorico, React.ComponentType<{ className?: string }>> = {
   os: ClipboardList, orcamento: Calculator, financeiro: Wallet, pedido: ShoppingCart,
@@ -20,23 +23,47 @@ const ICONE: Record<TipoHistorico, React.ComponentType<{ className?: string }>> 
  * Leva H — o HISTÓRICO AUTOMÁTICO do cliente: a linha do tempo do que o sistema já registra (OS, orçamentos,
  * faturas e pagamentos, pedidos, ações do cliente pelo link/portal, e-mails e lembretes, contratos), com filtro
  * por tipo. As notas antigas ("interações") aparecem como "Notas". Carrega na primeira vez que a aba abre.
+ * PJ4.2 (decisão 13): vem em páginas dos mais recentes; havendo mais antigos, o aviso e "Carregar mais".
  */
 export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
   const [eventos, setEventos] = useState<EventoCliente[] | null>(null);
   const [erro, setErro] = useState(false);
   const [tipo, setTipo] = useState<TipoHistorico | "todos">("todos");
+  // De onde a próxima página continua (null = não há mais antigos)
+  const [proximo, setProximo] = useState<string | null>(null);
+  const [carregandoMais, setCarregandoMais] = useState(false);
+  const [erroMais, setErroMais] = useState(false);
 
   useEffect(() => {
     if (!ativo || eventos) return;
     let vivo = true;
     fetch(`/api/clientes/${clienteId}/historico`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: { eventos: (Omit<EventoCliente, "quando"> & { quando: string })[] }) => {
-        if (vivo) setEventos(d.eventos.map((e) => ({ ...e, quando: new Date(e.quando) })));
+      .then((d: Pagina) => {
+        if (!vivo) return;
+        const p = lerPagina(d);
+        setEventos(p.eventos);
+        setProximo(p.maisAntigos ? p.proximo : null);
       })
       .catch(() => vivo && setErro(true));
     return () => { vivo = false; };
   }, [ativo, clienteId, eventos]);
+
+  async function carregarMais() {
+    if (!proximo || !eventos) return;
+    setCarregandoMais(true); setErroMais(false);
+    try {
+      const r = await fetch(`/api/clientes/${clienteId}/historico?ate=${encodeURIComponent(proximo)}`);
+      if (!r.ok) throw new Error();
+      const p = lerPagina(await r.json());
+      const j = juntarPaginas(eventos, p.eventos);
+      setEventos(j.eventos);
+      // Nada novo (todos já estavam na tela): não há o que carregar
+      setProximo(p.maisAntigos && j.novos > 0 ? p.proximo : null);
+    } catch {
+      setErroMais(true);
+    } finally { setCarregandoMais(false); }
+  }
 
   const contagem = useMemo(() => contarPorTipo(eventos ?? []), [eventos]);
   const grupos = useMemo(() => agruparPorMes(filtrarEventos(eventos ?? [], tipo)), [eventos, tipo]);
@@ -92,6 +119,17 @@ export function HistoricoCliente({ clienteId, ativo }: { clienteId: string; ativ
           </ol>
         </section>
       ))}
+
+      {proximo && (
+        <div className="flex flex-col items-center gap-2 pt-2" data-historico-mais>
+          <p className="text-sm text-ink-muted" data-historico-aviso>Mostrando os mais recentes.</p>
+          {erroMais && <p className="text-sm text-atrasado-texto" role="alert">Não foi possível carregar. Tente de novo.</p>}
+          <button type="button" onClick={() => void carregarMais()} disabled={carregandoMais} data-carregar-mais
+            className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-full border border-surface-border bg-white text-sm font-semibold text-ink hover:bg-surface-alt disabled:opacity-60">
+            {carregandoMais && <Loader2 className="w-4 h-4 animate-spin" aria-hidden />} Carregar mais
+          </button>
+        </div>
+      )}
     </div>
   );
 }

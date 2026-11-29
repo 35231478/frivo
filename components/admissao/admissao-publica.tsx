@@ -11,7 +11,7 @@ import { CapturaFoto } from "@/components/ui/captura-foto";
 import { Stepper } from "@/components/ui/stepper";
 import { cn } from "@/lib/utils";
 import {
-  ETAPAS, MSG_EMAIL_NAO_VERIFICADO, ROTULO_ETAPA_CURTO, faltaNaEtapa, formVazio, obrigatoriosDa,
+  ETAPAS, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH, ROTULO_ETAPA_CURTO, faltaNaEtapa, formVazio, obrigatoriosDa,
   type Etapa, type FormAdmissao,
 } from "@/lib/admissao/admissao";
 import type { AdmissaoPublica } from "@/lib/admissao/admissao-server";
@@ -113,7 +113,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
     } catch (e) {
       setErro((e as Error).message);
       // O e-mail sem confirmar é cobrado só aqui, no fim: volta à etapa Dados, onde está o código
-      if ((e as Error).message === MSG_EMAIL_NAO_VERIFICADO) { setEtapa("DADOS"); subir(); }
+      if ((e as Error).message === MSG_EMAIL_NAO_VERIFICADO || (e as Error).message === MSG_SEM_EMAIL_AGUARDANDO_RH) { setEtapa("DADOS"); subir(); }
     } finally { setSalvando(false); }
   }
 
@@ -241,7 +241,7 @@ export function AdmissaoPublicaCliente({ token, inicial }: { token: string; inic
           <div className="space-y-4">
             <CamposDados form={form} set={set} />
             <VerificarEmail
-              form={form} set={set} token={token} verificado={dados.emailVerificado}
+              form={form} set={set} token={token} verificado={dados.emailVerificado} semEmailConfirmado={dados.semEmailConfirmado}
               onVerificado={(email) => { setForm((f) => ({ ...f, email })); setDados((d) => ({ ...d, emailVerificado: email })); }}
             />
           </div>

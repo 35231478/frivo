@@ -63,10 +63,12 @@ async function clicar(el: Element | null | undefined) { expect(el).toBeTruthy();
 async function montar(permissoes: Permissoes, role = "OPERADOR") {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { TelaServicos } = await import("@/components/config/telas/servicos");
+  // PJ4.2 (decisão 16): a gaveta do serviço guarda rascunho e pergunta antes de fechar (o aviso precisa estar na tela)
+  const { Avisos } = await import("@/components/ui/avisos");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(PermissoesProvider, { role, permissoes, children: createElement(TelaServicos) })); });
+  await act(async () => { root.render(createElement(PermissoesProvider, { role, permissoes, children: [createElement(Avisos, { key: "a" }), createElement(TelaServicos, { key: "t" })] })); });
   await esperar();
 }
 const abrirServico = (nome: string) => clicar(document.querySelector(`[aria-label="Editar ${nome}"]`));
@@ -331,6 +333,9 @@ describe("CNAE herdado da empresa", () => {
     await abrir(GESTOR_FISCAL, { nome: "Instalação" });
     await marcar(caixaCnae()); // passa a herdar, sem salvar
     await fechar();
+    // com mudança não salva, a gaveta pergunta (PJ4.2, decisão 16): sai sem salvar
+    expect(document.querySelector("[data-confirmacao]")).toBeTruthy();
+    await clicar(document.querySelector("[data-confirmar-sim]"));
     await abrirServico("Instalação");
     expect(caixaCnae().checked).toBe(false);
     expect(cnaeProprio()!.value).toBe("4321-5/00");

@@ -155,7 +155,7 @@ const PUBLICA = (extra: Partial<AdmissaoPublica> = {}): AdmissaoPublica => ({
   colaborador: { nome: "Marina Alves", cpfMascarado: "***.982.247-**", cargo: "Técnica" },
   consentidoEm: "2026-11-16T12:00:00.000Z",
   form: { ...formVazio(), nome: "Marina Alves" },
-  documentos: DOCUMENTOS_PADRAO, enviados: [], emailVerificado: null,
+  documentos: DOCUMENTOS_PADRAO, enviados: [], emailVerificado: null, semEmailConfirmado: false,
   faltando: [], etapaPendente: "DADOS", contrato: null, assinaturaEm: null, assinaturaNome: null,
   orientacoes: null,
   ...extra,

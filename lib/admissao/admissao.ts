@@ -12,7 +12,7 @@
  * lista de documentos, o texto das orientações e a validade do link são configuração da empresa.
  */
 import { cpfValido, digitos } from "@/lib/documento";
-import { camposDesconhecidosEm, preencherModelo } from "@/lib/texto/modelo";
+import { camposDesconhecidosEm, camposUsados, preencherModelo } from "@/lib/texto/modelo";
 
 /* ───────── situações ───────── */
 
@@ -141,6 +141,8 @@ export interface FormAdmissao {
   pis: string; ctpsNumero: string; ctpsSerie: string; ctpsUf: string;
   tituloEleitor: string; reservista: string;
   email: string; telefone: string;
+  /** PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail" (o RH confirma no painel antes do contrato) */
+  semEmail: boolean;
   // ENDERECO
   cep: string; endereco: string; numero: string; complemento: string; bairro: string; cidade: string; estado: string;
   // BANCO
@@ -155,7 +157,7 @@ export const formVazio = (): FormAdmissao => ({
   nacionalidade: "Brasileira", naturalidade: "", sexo: "",
   pis: "", ctpsNumero: "", ctpsSerie: "", ctpsUf: "",
   tituloEleitor: "", reservista: "",
-  email: "", telefone: "",
+  email: "", telefone: "", semEmail: false,
   cep: "", endereco: "", numero: "", complemento: "", bairro: "", cidade: "", estado: "",
   banco: "", agencia: "", conta: "", contaTipo: "CORRENTE", pixChave: "",
   dependentes: [],
@@ -242,7 +244,8 @@ export function faltaNaEtapa(etapa: Etapa, f: FormAdmissao, docs: { enviados: st
     if (vazio(f.rg)) falta.push("RG");
     if (f.pis.trim() && !pisValido(f.pis)) falta.push("PIS/NIS válido");
     if (!celularValido(f.telefone)) falta.push("Celular com DDD");
-    if (!emailValido(f.email)) falta.push("E-mail");
+    // PJ4.2 (decisão 9): sem e-mail, o campo não é cobrado — quem confirma é o RH (semEmailAguardandoRh)
+    if (!f.semEmail && !emailValido(f.email)) falta.push("E-mail");
   }
   if (etapa === "ENDERECO") {
     if (digitos(f.cep).length !== 8) falta.push("CEP");
@@ -342,6 +345,18 @@ export const CAMPOS_CONTRATO = [
 export const montarContrato = (modelo: string, dados: DadosContrato): string =>
   preencherModelo(modelo, dados as unknown as Record<string, unknown>);
 
+/**
+ * PJ4.2 (decisão 6): o modelo de contrato usa {{jornada}} e o colaborador está sem jornada (nem faixas, nem escala):
+ * o RH vê um AVISO na lista e no painel da admissão — enquanto ainda dá para corrigir a ficha (antes da assinatura).
+ * Só avisa: não bloqueia o envio do link nem a assinatura.
+ */
+const ANTES_DA_ASSINATURA: readonly SituacaoAdmissao[] = ["CONVIDADO", "PREENCHENDO", "AGUARDANDO_ASSINATURA", "EXPIRADA"];
+export function avisoJornadaVazia(modelo: string | null | undefined, situacao: string, temJornada: boolean): boolean {
+  return !temJornada && ANTES_DA_ASSINATURA.includes(situacao as SituacaoAdmissao) && camposUsados(modelo ?? "").includes("jornada");
+}
+export const AVISO_JORNADA_VAZIA = "Sem jornada na ficha: o contrato sai com a jornada em branco.";
+export const DICA_JORNADA_VAZIA = "O modelo de contrato usa o campo {{jornada}}, e a ficha do colaborador está sem jornada. Preencha a jornada na ficha (aba Profissionais) antes da assinatura. O aviso não impede o envio do link nem a assinatura.";
+
 /** Os campos que o modelo usa e o sistema não conhece — a tela de configuração avisa. */
 export const camposDesconhecidos = (modelo: string): string[] =>
   camposDesconhecidosEm(modelo, CAMPOS_CONTRATO);
@@ -379,6 +394,17 @@ export const MSG_CODIGO_ERRADO = "Código incorreto. Confira o e-mail e tente de
 export const MSG_CODIGO_VENCIDO = "O código venceu. Peça outro.";
 export const MSG_EMAIL_NAO_VERIFICADO = "Confirme o e-mail com o código antes de continuar.";
 
+/**
+ * PJ4.2 (decisão 9): quem marcou "Não tenho e-mail" só segue para o contrato depois que o RH confirma no painel da
+ * admissão (a confirmação faz o papel do código). Quem TEM e-mail continua confirmando pelo código, como sempre; e
+ * nenhum login é criado para o candidato sem e-mail.
+ */
+export const semEmailAguardandoRh = (f: Pick<FormAdmissao, "semEmail">, confirmadoEm: Date | string | null | undefined) => f.semEmail && !confirmadoEm;
+export const DICA_SEM_EMAIL = "O candidato marcou \u201cNão tenho e-mail\u201d. Para seguir ao contrato, o RH confirma na ficha do colaborador (aba Admissão). Nenhum acesso ao sistema é criado.";
+export const MSG_SEM_EMAIL_AGUARDANDO_RH = "Sem e-mail, o RH precisa confirmar antes do contrato. Avise o RH e volte por este mesmo link.";
+/** O RH só confirma enquanto o candidato ainda preenche (antes do contrato) */
+export const podeConfirmarSemEmail = (situacao: string) => situacao === "CONVIDADO" || situacao === "PREENCHENDO";
+
 /** O e-mail digitado é o mesmo que foi verificado? Trocar o e-mail derruba a verificação. */
 export const emailConfere = (digitado: string, verificado: string | null | undefined) =>
   !!verificado && digitado.trim().toLowerCase() === verificado.trim().toLowerCase();
@@ -414,9 +440,12 @@ export function normalizarForm(bruto: unknown): FormAdmissao {
   const base = formVazio();
   const f: FormAdmissao = { ...base };
   for (const k of Object.keys(base) as (keyof FormAdmissao)[]) {
-    if (k === "dependentes") continue;
+    if (k === "dependentes" || k === "semEmail") continue;
     (f[k] as string) = texto(o[k]);
   }
+  // PJ4.2 (decisão 9): "Não tenho e-mail" só com o sim explícito; com ele, nenhum e-mail fica no rascunho
+  f.semEmail = o.semEmail === true;
+  if (f.semEmail) f.email = "";
   const brutos = Array.isArray(o.dependentes) ? o.dependentes.slice(0, DEPENDENTES_MAX) : [];
   f.dependentes = brutos.map((d) => {
     const x = (d && typeof d === "object" ? d : {}) as Record<string, unknown>;

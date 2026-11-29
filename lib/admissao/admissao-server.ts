@@ -26,7 +26,7 @@
  * nada — nenhuma cláusula é inventada.
  */
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { faixasDoColaborador, textoDaJornada } from "@/lib/colaborador/jornada";
+import { temJornada, textoJornadaDoColaborador } from "@/lib/colaborador/jornada";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cpfValido, digitos, formatarDocumento } from "@/lib/documento";
@@ -36,10 +36,11 @@ import { validarDataUrl, validarFoto } from "@/lib/anexos-server";
 import { categoriaDoPedido } from "@/lib/colaborador/documentos";
 import {
   CODIGO_MAX_TENTATIVAS, CODIGO_TAMANHO, CODIGO_VALIDADE_MIN, DOCUMENTOS_PADRAO, MSG_CANCELADA,
-  MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO,
+  MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
+  podeConfirmarSemEmail, semEmailAguardandoRh,
   MSG_JA_ASSINADO, MSG_LINK_INVALIDO, MSG_MOTIVO, MSG_SEM_CONSENTIMENTO, MSG_VALIDADE,
   ROTULO_SITUACAO, VALIDADE_PADRAO, caminhoPublicoAdmissao, codigoValido, documentosDaEmpresa,
-  emailConfere, enderecoEmLinha, etapaPendente, expiraEm, faltaNaEtapa, linkValido, montarContrato,
+  avisoJornadaVazia, emailConfere, enderecoEmLinha, etapaPendente, expiraEm, faltaNaEtapa, linkValido, montarContrato,
   motivoValido, normalizarForm, obrigatoriosDa, podeIr, podeReenviar, validadeValida,
   type DadosContrato, type DocumentoPedido, type Etapa, type FormAdmissao, type SituacaoAdmissao,
 } from "@/lib/admissao/admissao";
@@ -140,9 +141,17 @@ const SELECT_RH = {
   concluidoEm: true, assinaturaEm: true, assinaturaNome: true, assinaturaIp: true,
   emailVerificado: true, canceladaEm: true, cancelamentoMotivo: true,
   enviadoContadorEm: true, admitidoEm: true, criadoEm: true,
+  // PJ4.2 (decisão 9): "Não tenho e-mail" (no rascunho) e a confirmação do RH
+  rascunho: true, semEmailConfirmadoEm: true, semEmailConfirmadoPor: { select: { nome: true } },
   criadoPor: { select: { nome: true } },
   canceladaPor: { select: { nome: true } },
-  colaborador: { select: { id: true, nome: true, cpf: true, email: true, telefone: true, cargo: { select: { nome: true } } } },
+  colaborador: {
+    select: {
+      id: true, nome: true, cpf: true, email: true, telefone: true, cargo: { select: { nome: true } },
+      // PJ4.2 (decisão 6): a jornada, para o aviso do {{jornada}} em branco
+      jornadaFaixas: true, jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaEscala: true,
+    },
+  },
 } satisfies Prisma.AdmissaoSelect;
 
 type LinhaRh = Prisma.AdmissaoGetPayload<{ select: typeof SELECT_RH }>;
@@ -167,11 +176,15 @@ export interface AdmissaoDoRh {
   colaborador: { id: string; nome: string; cpf: string; email: string | null; telefone: string; cargo: string | null };
   /** Quantos documentos obrigatórios a empresa pede e quantos já chegaram */
   documentosEnviados: number; documentosObrigatorios: number;
+  /** PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail"; e a confirmação do RH (quem e quando) */
+  semEmail: boolean; semEmailConfirmadoEm: string | null; semEmailConfirmadoPor: string | null;
+  /** PJ4.2 (decisão 6): o contrato usa {{jornada}} e a ficha está sem jornada (antes da assinatura) — só um aviso */
+  semJornadaNoContrato: boolean;
 }
 
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 
-function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number }, agora: Date): AdmissaoDoRh {
+function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number }, agora: Date, cfg: Pick<ConfigAdmissao, "contratoModelo">): AdmissaoDoRh {
   return {
     id: a.id, token: a.token, situacao: a.situacao as SituacaoAdmissao,
     situacaoRotulo: ROTULO_SITUACAO[a.situacao as SituacaoAdmissao] ?? a.situacao,
@@ -189,7 +202,16 @@ function serializarRh(a: LinhaRh, docs: { enviados: number; obrigatorios: number
       email: a.colaborador.email, telefone: a.colaborador.telefone, cargo: a.colaborador.cargo?.nome ?? null,
     },
     documentosEnviados: docs.enviados, documentosObrigatorios: docs.obrigatorios,
+    semEmail: normalizarForm(a.rascunho).semEmail,
+    semEmailConfirmadoEm: iso(a.semEmailConfirmadoEm), semEmailConfirmadoPor: a.semEmailConfirmadoPor?.nome ?? null,
+    semJornadaNoContrato: avisoJornadaVazia(cfg.contratoModelo, a.situacao, temJornada(a.colaborador)),
   };
+}
+
+/** A admissão para o RH, com a configuração da empresa lida uma vez (os documentos pedidos e o modelo do contrato) */
+async function serializarComConfig(a: LinhaRh, colaboradorId: string, empresaId: string, agora: Date): Promise<AdmissaoDoRh> {
+  const cfg = await configDaEmpresa(empresaId);
+  return serializarRh(a, await contagemDocs(colaboradorId, cfg), agora, cfg);
 }
 
 /** Os documentos que já chegaram desta admissão (tipo = id do documento pedido pela empresa). */
@@ -309,7 +331,7 @@ export async function criarAdmissao(
     },
     select: SELECT_RH,
   });
-  return serializarRh(criada, await contagemDocs(colaboradorId, cfg), agora);
+  return serializarRh(criada, await contagemDocs(colaboradorId, cfg), agora, cfg);
 }
 
 async function daEmpresa(empresaId: string, admissaoId: string) {
@@ -395,7 +417,7 @@ export async function reenviarConvite(
     select: SELECT_RH,
   });
   return {
-    admissao: serializarRh(atualizada, await contagemDocs(a.colaborador.id, cfg), agora),
+    admissao: serializarRh(atualizada, await contagemDocs(a.colaborador.id, cfg), agora, cfg),
     url, mensagem, whatsappUrl, emailEnviado, emailPara, erroEmail,
   };
 }
@@ -412,7 +434,30 @@ export async function invalidarConvite(
   const atualizada = await prisma.admissao.update({
     where: { id: a.id }, data: { situacao: "EXPIRADA", expiraEm: agora }, select: SELECT_RH,
   });
-  return serializarRh(atualizada, await contagemDocs(a.colaborador.id, await configDaEmpresa(ator.empresaId)), agora);
+  return serializarComConfig(atualizada, a.colaborador.id, ator.empresaId, agora);
+}
+
+/**
+ * PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail" e o RH confirma (quem e quando). É o que deixa o candidato
+ * seguir para o contrato sem o código. Só enquanto ele ainda preenche; nenhum login é criado.
+ */
+export async function confirmarSemEmail(
+  ator: { empresaId: string; usuarioId: string }, admissaoId: string, agora: Date = new Date(),
+): Promise<AdmissaoDoRh> {
+  const a = await prisma.admissao.findFirst({ where: { id: admissaoId, empresaId: ator.empresaId }, select: { id: true, situacao: true, rascunho: true, semEmailConfirmadoEm: true, colaboradorId: true } });
+  if (!a) throw new ErroAdmissao("Admissão não encontrada", 404);
+  if (!podeConfirmarSemEmail(a.situacao)) {
+    throw new ErroAdmissao(`Esta admissão está em "${ROTULO_SITUACAO[a.situacao as SituacaoAdmissao] ?? a.situacao}": não há o que confirmar.`, 409);
+  }
+  if (!normalizarForm(a.rascunho).semEmail) throw new ErroAdmissao("O candidato não marcou \u201cNão tenho e-mail\u201d.", 409);
+  // Atômico: a confirmação vale para o rascunho que o RH viu (sem e-mail) e não é regravada
+  const { count } = await prisma.admissao.updateMany({
+    where: { id: a.id, semEmailConfirmadoEm: null, situacao: { in: ["CONVIDADO", "PREENCHENDO"] } },
+    data: { semEmailConfirmadoEm: agora, semEmailConfirmadoPorId: ator.usuarioId },
+  });
+  if (count !== 1 && !a.semEmailConfirmadoEm) throw new ErroAdmissao("A admissão mudou. Atualize a tela.", 409);
+  const atualizada = await prisma.admissao.findUniqueOrThrow({ where: { id: a.id }, select: SELECT_RH });
+  return serializarComConfig(atualizada, a.colaboradorId, ator.empresaId, agora);
 }
 
 /** Cancelar NÃO apaga: muda a situação e guarda a razão, quem cancelou e quando. */
@@ -430,7 +475,7 @@ export async function cancelarAdmissao(
     data: { situacao: "CANCELADA", canceladaEm: agora, canceladaPorId: ator.usuarioId, cancelamentoMotivo: limpo(motivo).slice(0, 500) },
     select: SELECT_RH,
   });
-  return serializarRh(atualizada, await contagemDocs(a.colaborador.id, await configDaEmpresa(ator.empresaId)), agora);
+  return serializarComConfig(atualizada, a.colaborador.id, ator.empresaId, agora);
 }
 
 /** A ficha e os documentos foram baixados para o contador. */
@@ -447,7 +492,7 @@ export async function marcarEnviadoContador(
     data: { situacao: "ENVIADO_CONTADOR", enviadoContadorEm: agora, enviadoContadorPorId: ator.usuarioId },
     select: SELECT_RH,
   });
-  return serializarRh(atualizada, await contagemDocs(a.colaborador.id, await configDaEmpresa(ator.empresaId)), agora);
+  return serializarComConfig(atualizada, a.colaborador.id, ator.empresaId, agora);
 }
 
 /**
@@ -470,7 +515,7 @@ export async function marcarAdmitido(
     }),
     prisma.admissao.update({ where: { id: a.id }, data: { situacao: "ADMITIDO", admitidoEm: agora }, select: SELECT_RH }),
   ]);
-  return serializarRh(atualizada, await contagemDocs(a.colaborador.id, await configDaEmpresa(ator.empresaId)), agora);
+  return serializarComConfig(atualizada, a.colaborador.id, ator.empresaId, agora);
 }
 
 /* ───────────────────────── RH: listar e acompanhar ───────────────────────── */
@@ -503,7 +548,7 @@ export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes =
   });
   return linhas.map((l) => {
     const meus = new Set(docs.filter((d) => d.colaboradorId === l.colaborador.id).map((d) => d.tipo));
-    return serializarRh(l, { enviados: obrigatorios.filter((id) => meus.has(id)).length, obrigatorios: obrigatorios.length }, agora);
+    return serializarRh(l, { enviados: obrigatorios.filter((id) => meus.has(id)).length, obrigatorios: obrigatorios.length }, agora, cfg);
   });
 }
 
@@ -513,7 +558,7 @@ export async function admissaoDoColaborador(empresaId: string, colaboradorId: st
     where: { empresaId, colaboradorId }, orderBy: { criadoEm: "desc" }, select: SELECT_RH,
   });
   if (!a) return null;
-  return serializarRh(a, await contagemDocs(colaboradorId, await configDaEmpresa(empresaId)), agora);
+  return serializarComConfig(a, colaboradorId, empresaId, agora);
 }
 
 /** O que o RH vê do progresso: onde parou, o que falta e os documentos que chegaram. */
@@ -535,7 +580,7 @@ export async function progressoDaAdmissao(empresaId: string, admissaoId: string,
   const porId = new Map(cfg.documentos.map((d) => [d.id, d]));
   const pendente = etapaPendente(form, { enviados, obrigatorios: obrigatoriosDa(cfg.documentos) });
   return {
-    admissao: serializarRh(a, await contagemDocs(a.colaborador.id, cfg), agora),
+    admissao: serializarRh(a, await contagemDocs(a.colaborador.id, cfg), agora, cfg),
     etapaPendente: pendente,
     faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios: obrigatoriosDa(cfg.documentos) }) : [],
     documentos: linhas.map((l) => ({
@@ -561,11 +606,11 @@ const SELECT_PUBLICO = {
   id: true, token: true, empresaId: true, situacao: true, expiraEm: true, etapa: true, rascunho: true,
   abertoEm: true, consentimentoEm: true, concluidoEm: true, assinaturaEm: true, assinaturaNome: true,
   emailVerificado: true, emailCodigoHash: true, emailCodigoExpiraEm: true, emailCodigoTentativas: true,
-  contratoTexto: true,
+  contratoTexto: true, semEmailConfirmadoEm: true,
   colaborador: {
     select: {
       id: true, nome: true, cpf: true, salario: true, dataAdmissao: true,
-      jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaFaixas: true,
+      jornadaEntrada: true, jornadaSaida: true, jornadaDias: true, jornadaFaixas: true, jornadaEscala: true,
       cargo: { select: { nome: true } },
     },
   },
@@ -600,6 +645,8 @@ export interface AdmissaoPublica {
   documentos: DocumentoPedido[];
   enviados: { id: string; docId: string; nome: string }[];
   emailVerificado: string | null;
+  /** PJ4.2 (decisão 9): "Não tenho e-mail" já confirmado pelo RH */
+  semEmailConfirmado: boolean;
   faltando: string[];
   etapaPendente: Etapa | null;
   /** O contrato montado (antes de assinar) ou o texto congelado (depois) */
@@ -623,7 +670,7 @@ function dadosDoContrato(a: LinhaPublica, form: FormAdmissao, cfg: ConfigAdmissa
     endereco: enderecoEmLinha(form),
     cargo: col.cargo?.nome ?? "",
     salario: col.salario === null || col.salario === undefined ? "" : formatarMoeda(Number(col.salario)),
-    jornada: textoDaJornada(faixasDoColaborador(col)),
+    jornada: textoJornadaDoColaborador(col),
     admissao: col.dataAdmissao ? formatarData(col.dataAdmissao) : "",
     experienciaDias: cfg.experienciaDias,
     experienciaProrrogacaoDias: cfg.experienciaProrrogacaoDias,
@@ -646,7 +693,7 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
   };
   if (!consentido) {
     return {
-      ...base, form: null, documentos: [], enviados: [], emailVerificado: null,
+      ...base, form: null, documentos: [], enviados: [], emailVerificado: null, semEmailConfirmado: false,
       faltando: [], etapaPendente: null, contrato: null, orientacoes: null,
     };
   }
@@ -662,6 +709,7 @@ async function serializarPublica(a: LinhaPublica, agora: Date): Promise<Admissao
     documentos: cfg.documentos,
     enviados: linhas.map((l) => ({ id: l.id, docId: l.tipo, nome: l.nome })),
     emailVerificado: a.emailVerificado,
+    semEmailConfirmado: !!a.semEmailConfirmadoEm,
     faltando: pendente ? faltaNaEtapa(pendente, form, { enviados, obrigatorios }) : [],
     etapaPendente: pendente,
     contrato: assinado
@@ -739,6 +787,8 @@ export async function salvarRascunho(
       etapa: limpo(etapa).slice(0, 40) || a.etapa,
       ...(a.situacao === "CONVIDADO" && { situacao: "PREENCHENDO" }),
       ...(perdeVerificacao && { emailVerificado: null, emailVerificadoEm: null }),
+      // PJ4.2 (decisão 9): a confirmação do RH valia para "sem e-mail"; desmarcou, volta o código
+      ...(!form.semEmail && a.semEmailConfirmadoEm && { semEmailConfirmadoEm: null, semEmailConfirmadoPorId: null }),
     },
     select: SELECT_PUBLICO,
   });
@@ -898,6 +948,8 @@ export async function concluirPreenchimento(token: string, agora: Date = new Dat
   // último pedido de código não falhou — sem o envio (ou com ele falhando) o código nunca chegaria e a admissão ficaria presa
   const envioFalhou = !a.emailCodigoHash && !!a.emailCodigoExpiraEm;
   if (form.email && !emailConfere(form.email, a.emailVerificado) && !envioFalhou && (await emailConfigAtiva(a.empresaId))) throw new ErroAdmissao(MSG_EMAIL_NAO_VERIFICADO, 409);
+  // PJ4.2 (decisão 9): sem e-mail, quem confirma é o RH (no painel) — sem a confirmação, não segue para o contrato
+  if (semEmailAguardandoRh(form, a.semEmailConfirmadoEm)) throw new ErroAdmissao(MSG_SEM_EMAIL_AGUARDANDO_RH, 409);
 
   const data = new Date(form.dataNascimento);
   const nascimento = Number.isNaN(data.getTime()) ? null : data;

@@ -4,12 +4,13 @@ import { contatoSeguro } from "@/lib/contato-cliente";
 import { perdasRecentesDoCliente } from "@/lib/financeiro/perda-estorno-server";
 import { satisfacaoDosClientes } from "@/lib/clientes/satisfacao-server";
 import { SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
+import type { QuemVe } from "@/lib/escopo/proprios";
 
 /**
  * O cliente como a ficha e a edição precisam: o mesmo carregamento nas duas telas (/clientes/[id] em
  * consulta e /clientes/[id]/editar). Sempre filtrado pela empresa da sessão; null se não for dela.
  */
-export async function carregarFichaCliente(id: string, empresaId: string) {
+export async function carregarFichaCliente(id: string, empresaId: string, quem?: QuemVe | null) {
   const cliente = await prisma.cliente.findFirst({
     where: { id, empresaId },
     include: {
@@ -27,7 +28,8 @@ export async function carregarFichaCliente(id: string, empresaId: string) {
   const [{ status, totalProximos30Dias, valorEmAtraso }, perdas12m, satisfacao, unidadesInativas, contatosInativos] = await Promise.all([
     calcularStatusFinanceiroDetalhado(id, empresaId),
     perdasRecentesDoCliente(id, empresaId),
-    satisfacaoDosClientes(empresaId, [id]),
+    // PJ4.2 (decisão 14): com "Ver só os próprios" em OS, o selo conta só as OS da pessoa
+    satisfacaoDosClientes(empresaId, [id], quem),
     // Os inativos vão à parte: a seção "Inativos" da edição reativa por aqui (o resto do sistema só vê os ativos)
     prisma.unidade.findMany({ where: { clienteId: id, empresaId, ativo: false }, orderBy: { nome: "asc" } }),
     prisma.contatoCliente.findMany({ where: { clienteId: id, empresaId, ativo: false }, orderBy: { nome: "asc" } }),

@@ -158,9 +158,21 @@ describe.skipIf(!URL_PG)("Leva H — ficha do cliente (PostgreSQL real)", () => 
   it("corte: no máximo `limite` eventos (os mais recentes) e `porFonte` por fonte", async () => {
     const evs = await historicoServer.carregarHistoricoCliente("e1", "c1", { comFinanceiro: true, limite: 3 });
     expect(evs.map((e) => e.titulo)).toEqual(["Fatura FAT-3 paga", "Cliente abriu a documentação da equipe", "Documentação da equipe enviada por e-mail"]);
-    const um = await historicoServer.carregarHistoricoCliente("e1", "c1", { comFinanceiro: false, porFonte: 1 });
-    expect(um.filter((e) => e.id.startsWith("os-criada-")).length).toBe(1);
-    // o aceite NÃO confirmado da OS-2 não ocupa a vaga: com 1 por fonte, vem o confirmado da OS-1
+    // PJ4.2 (decisão 13): com 1 por fonte, cada página traz no máximo 1 de cada fonte e vai só até o corte (nada pulado);
+    // juntando as páginas, vem tudo
+    const { juntarPaginas } = await import("@/lib/clientes/historico");
+    let um: Awaited<ReturnType<typeof historicoServer.carregarHistoricoCliente>> = [];
+    let ate: Date | null = null;
+    for (let i = 0; i < 40; i++) {
+      const p = await historicoServer.paginaHistoricoCliente("e1", "c1", { comFinanceiro: false, porFonte: 1, ate });
+      expect(p.eventos.filter((e) => e.id.startsWith("os-criada-")).length).toBeLessThanOrEqual(1);
+      const j = juntarPaginas(um, p.eventos);
+      um = j.eventos;
+      if (!p.maisAntigos || j.novos === 0) break;
+      ate = p.proximo;
+    }
+    expect(um.filter((e) => e.id.startsWith("os-criada-")).length).toBe(2);
+    // o aceite NÃO confirmado da OS-2 nunca ocupa a vaga: só o confirmado da OS-1 aparece
     expect(um.filter((e) => e.titulo.startsWith("Cliente confirmou")).map((e) => e.titulo)).toEqual(["Cliente confirmou o serviço da OS OS-1"]);
   });
 

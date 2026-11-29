@@ -124,11 +124,13 @@ const semDdi = (d: string) => (d.length > 11 && d.startsWith("55") ? d.slice(2) 
 
 export const MSG_CODIGO_NAO_ENVIADO = "Não foi possível enviar o código agora. Siga sem confirmar o e-mail: isso não trava a admissão.";
 
-export function VerificarEmail({ form, set, token, verificado, onVerificado }: CamposProps & {
+export function VerificarEmail({ form, set, token, verificado, onVerificado, semEmailConfirmado = false }: CamposProps & {
   token: string;
   /** O e-mail já verificado (null = nenhum) */
   verificado: string | null;
   onVerificado: (email: string) => void;
+  /** PJ4.2 (decisão 9): o RH já confirmou "Não tenho e-mail" */
+  semEmailConfirmado?: boolean;
 }) {
   const [pedindo, setPedindo] = useState(false);
   const [conferindo, setConferindo] = useState(false);
@@ -169,12 +171,36 @@ export function VerificarEmail({ form, set, token, verificado, onVerificado }: C
     } catch { setErro("Erro de conexão. Tente de novo."); } finally { setConferindo(false); }
   }
 
+  // PJ4.2 (decisão 9): "Não tenho e-mail" — sem o campo e sem o código; o RH confirma antes do contrato
+  const semEmail = (
+    <label className="flex items-center gap-2 text-sm text-ink min-h-[36px]" data-sem-email>
+      <input type="checkbox" className="w-4 h-4 accent-primary-600" checked={form.semEmail}
+        onChange={(e) => { set("semEmail", e.target.checked); if (e.target.checked) set("email", ""); setPedido(false); setErro(""); setAviso(""); }} />
+      Não tenho e-mail
+    </label>
+  );
+  if (form.semEmail) {
+    return (
+      <div className="space-y-2" data-verificar-email="sem-email">
+        {semEmail}
+        {semEmailConfirmado ? (
+          <p className="flex items-center gap-1.5 text-sm text-ok-texto" data-sem-email-confirmado>
+            <Check className="w-4 h-4 shrink-0" aria-hidden /> O RH confirmou: admissão sem e-mail.
+          </p>
+        ) : (
+          <p className="text-xs text-ink-muted" data-sem-email-aguardando>O RH confirma antes do contrato. Os avisos da empresa chegam pelo celular.</p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3" data-verificar-email={confere ? "ok" : "pendente"}>
       <FormField label="E-mail" required hint="Para receber o contrato e os avisos da empresa.">
         <Input type="email" value={form.email} onChange={(e) => { set("email", e.target.value); setPedido(false); }}
           caixa="email" data-campo="email" autoComplete="email" inputMode="email" />
       </FormField>
+      {semEmail}
 
       {confere ? (
         <p className="flex items-center gap-1.5 text-sm text-ok-texto" data-email-verificado>

@@ -14,6 +14,7 @@ import { SITUACOES, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissa
 import { admissoesDaEmpresa, configDaEmpresa, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
+import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
 
 export const metadata: Metadata = { title: "Admissões" };
 
@@ -21,6 +22,11 @@ export const metadata: Metadata = { title: "Admissões" };
 const AJUDA = "O RH pré-cadastra o colaborador (nome, CPF, cargo e salário) e manda um link pessoal. Pelo link, no celular, o colaborador aceita o tratamento dos dados, preenche a ficha, envia os documentos e assina o contrato — com nome, IP, navegador, data e foto como prova. Depois de assinado, o RH marca o envio ao contador e conclui a admissão.";
 
 const POR_PAGINA = 25;
+
+/** PJ4.2 (decisões 6 e 9): o que pede atenção do RH, junto ao nome (na tabela, só os ícones) */
+const avisos = (a: AdmissaoDoRh, compacto = false) => (
+  <AvisosDaAdmissao semJornada={a.semJornadaNoContrato} semEmailAguardando={a.semEmail && !a.semEmailConfirmadoEm} compacto={compacto} />
+);
 
 /** O progresso em palavras: onde parou e quantos documentos obrigatórios chegaram. */
 function progressoCurto(a: AdmissaoDoRh): string {
@@ -80,11 +86,17 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
     celulas: {
       colaborador: (
         abreFicha ? (
-          <Link href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
-            {a.colaborador.nome}
-          </Link>
+          <span className="flex items-center gap-2 min-w-0">
+            <Link href={`/colaboradores/${a.colaborador.id}/editar`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")} data-linha-nome>
+              {a.colaborador.nome}
+            </Link>
+            {avisos(a, true)}
+          </span>
         ) : (
-          <span className={cn(PLANILHA.nome, "truncate")} data-linha-nome>{a.colaborador.nome}</span>
+          <span className="flex items-center gap-2 min-w-0">
+            <span className={cn(PLANILHA.nome, "truncate")} data-linha-nome>{a.colaborador.nome}</span>
+            {avisos(a, true)}
+          </span>
         )
       ),
       cargo: <span className="truncate">{a.colaborador.cargo ?? "—"}</span>,
@@ -125,6 +137,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
               <SeloSituacao situacao={a.situacao} />
               <span className="text-xs text-ink-muted">{progressoCurto(a)}</span>
             </div>
+            {avisos(a)}
             {!a.assinaturaEm && (
               <p className={`text-xs flex items-center gap-1 ${a.expirado ? "text-atrasado" : "text-ink-muted"}`}>
                 <CalendarClock className="w-3 h-3" aria-hidden /> Link até {formatarData(a.expiraEm)}

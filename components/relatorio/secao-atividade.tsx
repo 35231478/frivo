@@ -12,8 +12,9 @@ export interface AtividadeSecao {
   observacao?: string | null;
   resumo?: string | null;
   tipoOs?: { nome: string; cor?: string | null } | null;
-  tecnico?: { nome: string } | null;
-  tecnicosEquipe?: { tecnico: { nome: string } }[];
+  // PJ4.2 (decisão 8): as especialidades já chegam conforme a empresa (desligada: vazias) — o carregador decide
+  tecnico?: { nome: string; especialidades?: string[] | null } | null;
+  tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] | null } }[];
   equipe?: { nome: string } | null;
   respostas: { resposta: string | null; arquivoUrl: string | null; campo: { label: string; tipo: string } }[];
 }
@@ -44,7 +45,7 @@ export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSeca
         )}
       </div>
       <p className="text-xs text-ink-muted mb-3">
-        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade) ?? "Sem técnico"}</span> · Início {formatarDataHora(atividade.dataAgendada ?? atividade.criadoEm)} · Duração {duracaoTxt(atividade.duracaoMin)}
+        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span> · Início {formatarDataHora(atividade.dataAgendada ?? atividade.criadoEm)} · Duração {duracaoTxt(atividade.duracaoMin)}
       </p>
 
       {(atividade.observacao || atividade.resumo) && (

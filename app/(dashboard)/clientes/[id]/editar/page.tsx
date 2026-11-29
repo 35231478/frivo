@@ -13,7 +13,7 @@ export default async function EditarClientePage({ params, searchParams }: { para
   const { id } = await params;
   const { aba } = await searchParams;
   const session = await auth();
-  const ficha = await carregarFichaCliente(id, session!.user!.empresaId);
+  const ficha = await carregarFichaCliente(id, session!.user!.empresaId, session!.user);
   if (!ficha) notFound();
   // Os valores do financeiro só saem do servidor para quem vê o financeiro (contas a receber ou faturas)
   const u = session!.user!;

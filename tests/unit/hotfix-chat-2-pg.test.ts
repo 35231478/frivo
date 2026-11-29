@@ -16,6 +16,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, permissoesTotais } from "@/lib/permissoes";
 
+import { instanteBR, partesBR } from "@/lib/fuso";
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_hfchat2_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -47,7 +48,10 @@ const esperarPush = () => new Promise((r) => setTimeout(r, 30));
 
 describe.skipIf(!URL_PG)("HOTFIX 2: o seletor de OS e a gravação na mesma fonte (PostgreSQL real)", () => {
   let prisma: any;
-  const agora = new Date();
+  // As atividades "de hoje" ficam ao redor do MEIO-DIA de Brasília de hoje: entre 21h e a meia-noite (e logo depois
+  // dela), "agora ± horas" caía em outro dia de Brasília e o seletor (corretamente) não as oferecia como do dia.
+  const hojeBR = partesBR(new Date());
+  const agora = instanteBR(hojeBR.ano, hojeBR.mes, hojeBR.dia, 12);
   const horas = (h: number) => new Date(agora.getTime() + h * 3_600_000);
 
   beforeAll(async () => {

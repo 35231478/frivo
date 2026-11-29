@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { enderecoDoCep } from "@/lib/cep";
 import { cnpjValido } from "@/lib/documento";
 import { CampoCep } from "@/components/ui/campo-cep";
-import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO } from "@/lib/clientes/endereco-principal";
+import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCIPAL, perguntarAtualizarLocal } from "@/lib/clientes/endereco-principal";
 import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { HistoricoCliente } from "@/components/clientes/historico-cliente";
@@ -276,6 +276,9 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     erros.focar();
   }
 
+  // PJ4.2 (decisão 12): os locais como estão agora (a aba Endereços edita sem recarregar a página)
+  const [enderecosLocais, setEnderecosLocais] = useState<{ principal?: boolean; logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null }[] | null>(null);
+
   async function onSubmit(data: ClienteInput, continuar = false) {
     if (!podeSalvar) return;
     erros.limparTudo();
@@ -304,6 +307,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       payload.unidades = unidadesNovas.map(({ _tempId, ...u }) => u);
       payload.anexos = anexosNovos.map(({ _tempId, ...a }) => a);
       payload.contatos = contatosNovos.map(({ _tempId, ...c }) => c);
+    }
+
+    // PJ4.2 (decisão 12): mudou o endereço principal e o local Principal tinha o de antes: pergunta (só com o "sim" ele muda)
+    if (isEditing) {
+      const localPrincipal = (enderecosLocais ?? initialData!.unidades ?? []).find((u) => u.principal) ?? null;
+      if (perguntarAtualizarLocal(initialData!, data, localPrincipal)) payload.atualizarLocalPrincipal = await confirmar({ ...PERGUNTA_LOCAL_PRINCIPAL });
     }
 
     try {
@@ -666,7 +675,13 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           {isEditing ? (
             <UnidadesManager clienteId={initialData!.id} unidadesIniciais={initialData!.unidades ?? []} inativosIniciais={initialData!.unidadesInativas ?? []}
               somenteLeitura={!pode("clientes", "editar")}
-              enderecoCliente={{ endereco: initialData!.endereco, numero: initialData!.numero, complemento: initialData!.complemento, bairro: initialData!.bairro, cidade: initialData!.cidade, estado: initialData!.estado, cep: initialData!.cep, telefone: initialData!.telefone }} />
+              enderecoCliente={{ endereco: watch("endereco"), numero: watch("numero"), complemento: watch("complemento"), bairro: watch("bairro"), cidade: watch("cidade"), estado: watch("estado"), cep: watch("cep"), telefone: initialData!.telefone }}
+              onLocais={setEnderecosLocais}
+              onEnderecoClienteAtualizado={(e) => {
+                // PJ4.2 (decisão 12): o local Principal levou junto o endereço principal (com o "sim"): o formulário
+                // passa a mostrar o novo — salvar depois não volta ao antigo
+                for (const c of CAMPOS_ENDERECO) setValue(c, e[c] ?? "");
+              }} />
           ) : (
             <div className="space-y-3">
               {temEndereco(enderecoAtual) && (

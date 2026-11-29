@@ -1034,6 +1034,7 @@ model Usuario {
 
   admissoesCriadas             Admissao[]                @relation("AdmissaoCriadaPor")
   admissoesCanceladas          Admissao[]                @relation("AdmissaoCanceladaPor")
+  admissoesSemEmail            Admissao[]                @relation("AdmissaoSemEmailPor")
   admissoesAoContador          Admissao[]                @relation("AdmissaoContadorPor")
   documentoModelosCriados      DocumentoModelo[]         @relation("DocumentoModeloCriadoPor")
   documentosEmitidosCriados    DocumentoEmitido[]        @relation("DocumentoEmitidoCriadoPor")
@@ -1196,6 +1197,9 @@ model Tecnico {
   /// Leva J: a jornada em faixas [{ dias, entrada, saida, intervaloInicio, intervaloFim }] (lib/colaborador/jornada).
   /// Os três campos acima seguem gravados (dias de todas as faixas; horário da 1ª) para quem ainda os lê.
   jornadaFaixas     Json?             @map("jornada_faixas")
+  /// PJ4.2 (decisão 10): a jornada em ESCALA, em texto livre ("12x36, das 07:00 às 19:00"). Com ela, as faixas ficam
+  /// vazias; vai para o contrato como escrita e nunca entra em conta de hora.
+  jornadaEscala     String?           @map("jornada_escala")
   statusColaborador StatusColaborador @default(ATIVO) @map("status_colaborador")
 
   latitude          Float?
@@ -6302,6 +6306,9 @@ model Admissao {
   emailCodigoHash       String?   @map("email_codigo_hash")
   emailCodigoExpiraEm   DateTime? @map("email_codigo_expira_em")
   emailCodigoTentativas Int       @default(0) @map("email_codigo_tentativas")
+  /// PJ4.2 (decisão 9): o candidato marcou "Não tenho e-mail" e o RH confirmou (quem e quando) — faz o papel do código
+  semEmailConfirmadoEm    DateTime? @map("sem_email_confirmado_em")
+  semEmailConfirmadoPorId String?   @map("sem_email_confirmado_por_id")
 
   /// Rascunho etapa a etapa (fecha e volta sem perder nada) e onde parou
   rascunho    Json?
@@ -6335,6 +6342,7 @@ model Admissao {
   criadoPor          Usuario? @relation("AdmissaoCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   canceladaPor       Usuario? @relation("AdmissaoCanceladaPor", fields: [canceladaPorId], references: [id], onDelete: SetNull)
   enviadoContadorPor Usuario? @relation("AdmissaoContadorPor", fields: [enviadoContadorPorId], references: [id], onDelete: SetNull)
+  semEmailConfirmadoPor Usuario? @relation("AdmissaoSemEmailPor", fields: [semEmailConfirmadoPorId], references: [id], onDelete: SetNull)
 
   @@index([empresaId, situacao])
   @@index([colaboradorId])

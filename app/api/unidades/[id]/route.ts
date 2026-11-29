@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { dadosParciais, unidadeContextoSchema, unidadeSchema } from "@/lib/validations";
 import { impactoEndereco } from "@/lib/inativacao-server";
+import { enderecoDoLocal, enderecoDoLocalMudou, enderecosIguais } from "@/lib/clientes/endereco-principal";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -47,14 +48,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(atualizado);
   }
 
-  const parsed = unidadeSchema.safeParse(body);
+  // PJ4.2 (decisão 12): "Atualizar também o endereço principal?" — só com o "sim" (a tela pergunta)
+  const { atualizarEnderecoCliente, ...dados } = body && typeof body === "object" ? body : {} as Record<string, unknown>;
+  const parsed = unidadeSchema.safeParse(dados);
   if (!parsed.success) {
     return erroDeValidacao(parsed.error);
   }
 
   // Não permite reatribuir a unidade a outro cliente nesta rota (evita mover entre clientes/tenants)
   const { clienteId: _clienteId, ...dadosAtualizacao } = parsed.data;
-  const atualizado = await prisma.unidade.update({ where: { id }, data: dadosAtualizacao });
+  const atualizado = await prisma.$transaction(async (tx) => {
+    const u = await tx.unidade.update({ where: { id }, data: dadosAtualizacao });
+    // Com o "sim": o endereço principal do cliente acompanha — só do local Principal, e só se o cliente tinha
+    // EXATAMENTE o endereço de antes do local (nunca sincroniza sozinho; as OS já criadas não mudam)
+    if (atualizarEnderecoCliente === true && existente.principal && enderecoDoLocalMudou(existente, u)) {
+      const cliente = await tx.cliente.findFirst({ where: { id: existente.clienteId, empresaId } });
+      if (cliente && enderecosIguais(existente, cliente)) await tx.cliente.update({ where: { id: cliente.id }, data: enderecoDoLocal(u) });
+    }
+    return u;
+  });
   return NextResponse.json(atualizado);
 }
 

@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
+import { conformeEspecialidades } from "@/lib/atividade-equipe";
 
 /** Campos do equipamento no relatório da OS (ambiente/setor separados do tipo + capacidade). */
 const SELECT_EQUIP_RELATORIO = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, localizacao: true,
   setor: true, capacidade: true, patrimonio: true, nome: true, tipoEquipamento: { select: { nome: true } },
 } as const;
-import { adicionaisDe, blocosAtendidos, resolverFotosServico, SELECT_ADICIONAIS, SELECT_CHECKLIST, SELECT_FOTOS, SELECT_FOTOS_CHAT, SELECT_FOTOS_SERVICO } from "@/lib/relatorio-os/dados";
+import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServico, SELECT_ADICIONAIS, SELECT_CHECKLIST, SELECT_FOTOS, SELECT_FOTOS_CHAT, SELECT_FOTOS_SERVICO } from "@/lib/relatorio-os/dados";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -127,9 +128,9 @@ export async function carregarRelatorioPorToken(token: string) {
           atividades: {
             orderBy: { criadoEm: "asc" },
             include: {
-              tecnico: { select: { nome: true } },
+              tecnico: { select: { nome: true, especialidades: true } },
               equipe: { select: { nome: true } },
-              tecnicosEquipe: { select: { tecnico: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
+              tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
               tipoOs: { select: { nome: true } },
               respostas: { include: { campo: { select: { label: true, tipo: true } } } },
               ...INCLUDE_ATENDIMENTO,
@@ -142,6 +143,9 @@ export async function carregarRelatorioPorToken(token: string) {
 
   if (!relatorio) return null;
   await resolverFotosServico(relatorio.ordemServico.atividades); // fotos que moram no armazenamento (Fase 1)
+  // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
+  const mostrar = await mostrarEspecialidades(relatorio.empresaId);
+  relatorio.ordemServico.atividades = relatorio.ordemServico.atividades.map((a) => conformeEspecialidades(a, mostrar));
 
   // SÓ os equipamentos atendidos (na atividade do relatório, ou na OS toda), nunca todos os da unidade
   const os = relatorio.ordemServico;
@@ -162,9 +166,9 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
   const atividade = await prisma.atividadeOs.findUnique({
     where: { tokenRelatorio: token },
     include: {
-      tecnico: { select: { nome: true } },
+      tecnico: { select: { nome: true, especialidades: true } },
       equipe: { select: { nome: true } },
-      tecnicosEquipe: { select: { tecnico: { select: { nome: true } } }, orderBy: { criadoEm: "asc" } },
+      tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
       tipoOs: { select: { nome: true, cor: true } },
       respostas: { include: { campo: { select: { label: true, tipo: true } } } },
       ...INCLUDE_ATENDIMENTO,
@@ -182,6 +186,8 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
   });
   if (!atividade || atividade.id !== atividadeId) return null;
   await resolverFotosServico([atividade]); // fotos que moram no armazenamento (Fase 1)
+  // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
+  Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
 
   const os = atividade.ordemServico;
   // SÓ os equipamentos atendidos nesta atividade, cada um com o checklist, as fotos e a observação dele

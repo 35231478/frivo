@@ -55,7 +55,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(r.corpo), { status: r.status, headers: { "Content-Type": "application/json" } });
   }));
 });
-afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; vi.unstubAllGlobals(); vi.useRealTimers(); document.body.innerHTML = ""; });
 
 const esperar = () => act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); await new Promise((r) => setTimeout(r, 0)); });
 const $ = (s: string) => document.querySelector(s) as HTMLElement | null;
@@ -378,6 +378,10 @@ describe("a tela Conversas por PESSOA (o desenho aprovado)", () => {
   });
 
   it("CHAT-1.2: a linha de situação e o ponto (lista e cabeçalho); o tempo real atualiza sem recarregar a lista", async () => {
+    // O relógio fixo ao meio-dia de Brasília: "visto há 40 min" cai sempre no mesmo dia (perto da meia-noite, a tela
+    // diria "ontem", com razão — e o teste dependia da hora em que rodava). Só o Date: os timers seguem reais.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T15:00:00.000Z"));
     const agora = Date.now();
     const atras = (min: number) => new Date(agora - min * 60_000).toISOString();
     const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });

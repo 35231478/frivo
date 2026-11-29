@@ -68,3 +68,31 @@ export const MSG_SEM_EXECUTOR_TELA = "Escolha quem executa: uma equipe ou um ou 
 export function atividadeSemExecutor(a: any) {
   return !!a && !a.tecnico?.id && !a.tecnicoId && !(a.tecnicosEquipe ?? []).length;
 }
+
+// ── PJ4.2 (decisão 8): a MESMA configuração "Mostrar especialidades do técnico" vale para todos os documentos do cliente ──
+
+/**
+ * Os técnicos da atividade conforme a empresa: com a configuração desligada, as especialidades saem vazias ANTES de
+ * chegar ao documento (nenhuma tela do cliente consegue mostrá-las). Ligada: como vieram.
+ */
+export function conformeEspecialidades<T extends TecnicosAtividadeInfo>(a: T, mostrar: boolean): T {
+  if (mostrar) return a;
+  return {
+    ...a,
+    tecnico: a.tecnico && { ...a.tecnico, especialidades: [] },
+    tecnicosEquipe: a.tecnicosEquipe?.map((t) => ({ ...t, tecnico: { ...t.tecnico, especialidades: [] } })),
+  };
+}
+
+/**
+ * Todos os técnicos das atividades de uma OS, sem repetir (pelo nome), cada um com as especialidades quando a empresa
+ * mostra: "Ana Lima — especialista em VRF; Caio Reis". Sem técnico: null.
+ */
+export function textoTecnicosDaOs(atividades: readonly TecnicosAtividadeInfo[], mostrar: boolean): string | null {
+  const porNome = new Map<string, TecnicoComEspecialidades>();
+  for (const t of atividades.flatMap((a) => tecnicosAtividade(a))) if (!porNome.has(t.nome)) porNome.set(t.nome, t);
+  const tecnicos = [...porNome.values()];
+  if (!tecnicos.length) return null;
+  const comEsp = mostrar && tecnicos.some((t) => textoEspecialidades(t.especialidades));
+  return tecnicos.map((t) => nomeComEspecialidades(t, mostrar)).join(comEsp ? "; " : ", ");
+}

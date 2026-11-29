@@ -1,13 +1,52 @@
 "use client";
 
-import { Clock, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Clock, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { InputHora } from "@/components/ui/input-hora";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import {
-  DIAS_SEMANA, FAIXAS_MAX, ROTULO_DIA, faixaNova, horasDaJornada, minutosDaFaixa, ordenarDias, problemasDaJornada, textoHoras,
-  type DiaSemana, type FaixaJornada,
+  DIAS_SEMANA, DICA_AVISO_JORNADA, ESCALA_MAX, FAIXAS_MAX, ROTULO_DIA, avisosDaJornada, faixaNoturna, faixaNova, horasDaJornada,
+  minutosDaFaixa, ordenarDias, problemasDaJornada, textoHoras, type DiaSemana, type FaixaJornada,
 } from "@/lib/colaborador/jornada";
+
+/**
+ * PJ4.2 (decisão 10): a jornada por dias da semana (as faixas) OU em escala (texto livre, ex.: "12x36"). A escala não
+ * entra em conta de hora: vai para o contrato como escrita. `escala === null` = por dias da semana.
+ */
+export function JornadaDoColaborador({ faixas, onChange, escala, onEscala, disabled = false }: {
+  faixas: FaixaJornada[]; onChange: (f: FaixaJornada[]) => void;
+  escala: string | null; onEscala: (e: string | null) => void; disabled?: boolean;
+}) {
+  const emEscala = escala !== null;
+  const modos = [{ id: "dias", rotulo: "Por dias da semana", ativo: !emEscala, ir: () => onEscala(null) },
+    { id: "escala", rotulo: "Escala", ativo: emEscala, ir: () => onEscala(escala ?? "") }];
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex rounded-lg border border-surface-border p-0.5 bg-surface-page" role="group" aria-label="Tipo de jornada">
+        {modos.map((m) => (
+          <button key={m.id} type="button" aria-pressed={m.ativo} disabled={disabled} onClick={m.ir} data-modo-jornada={m.id}
+            className={cn("min-h-[36px] px-3 rounded-md text-sm font-medium transition-colors",
+              m.ativo ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+            {m.rotulo}
+          </button>
+        ))}
+      </div>
+      {emEscala ? (
+        <label className="block text-xs text-ink-muted space-y-1" data-jornada-escala>
+          <span className="inline-flex items-center gap-1">Escala
+            <Dica rotulo="Escala" texto="Para turnos que não seguem os dias da semana (12x36, 6x1, revezamento). Vai para o contrato como escrita; não entra no contador de horas." />
+          </span>
+          <Input value={escala} onChange={(e) => onEscala(e.target.value.slice(0, ESCALA_MAX))} maxLength={ESCALA_MAX} disabled={disabled}
+            placeholder="Ex.: 12x36, das 07:00 às 19:00" aria-label="Escala" data-campo-escala />
+        </label>
+      ) : (
+        <JornadaFaixas faixas={faixas} onChange={onChange} disabled={disabled} />
+      )}
+    </div>
+  );
+}
 
 /**
  * A JORNADA em faixas (Leva J): cada faixa com os seus dias, a entrada, a saída e o intervalo. Um dia não pode estar
@@ -17,6 +56,7 @@ import {
 export function JornadaFaixas({ faixas, onChange, disabled = false }: { faixas: FaixaJornada[]; onChange: (f: FaixaJornada[]) => void; disabled?: boolean }) {
   const problemas = problemasDaJornada(faixas);
   const { porDia, semana } = horasDaJornada(faixas);
+  const avisos = avisosDaJornada(faixas);
   const donoDoDia = (d: DiaSemana) => faixas.findIndex((f) => f.dias.includes(d));
   const mudar = (i: number, p: Partial<FaixaJornada>) => onChange(faixas.map((f, j) => (j === i ? { ...f, ...p } : f)));
 
@@ -37,6 +77,7 @@ export function JornadaFaixas({ faixas, onChange, disabled = false }: { faixas: 
               <p className="text-sm font-semibold text-ink">Faixa {i + 1}</p>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-ink-muted" data-horas-faixa>{min !== null ? `${textoHoras(min)} por dia` : "—"}</span>
+                {min !== null && faixaNoturna(f) && <span className="text-xs text-ink-muted" data-faixa-noturna>· termina no dia seguinte</span>}
                 {!disabled && (
                   <button type="button" onClick={() => onChange(faixas.filter((_, j) => j !== i))} aria-label={`Excluir a faixa ${i + 1}`}
                     className="p-2 -m-1 rounded-lg text-ink-muted hover:text-atrasado hover:bg-atrasado-claro min-w-[36px] min-h-[36px] inline-flex items-center justify-center" data-remover-faixa>
@@ -101,6 +142,14 @@ export function JornadaFaixas({ faixas, onChange, disabled = false }: { faixas: 
             </div>
           ))}
         </div>
+        {/* PJ4.2 (decisão 11): acima de 44h por semana ou 10h num dia, só um aviso — o salvar segue */}
+        {avisos.length > 0 && (
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-atencao-texto" data-aviso-jornada>
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden />
+            <span>{avisos.join(" ")}</span>
+            <Dica rotulo="Limite da jornada" texto={DICA_AVISO_JORNADA} lado="esquerda" />
+          </p>
+        )}
       </div>
     </div>
   );

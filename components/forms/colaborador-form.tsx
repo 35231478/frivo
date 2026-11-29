@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { JornadaFaixas } from "@/components/colaborador/jornada-faixas";
+import { JornadaDoColaborador } from "@/components/colaborador/jornada-faixas";
 import { faixasDoColaborador, jornadaValida, problemasDaJornada, type FaixaJornada } from "@/lib/colaborador/jornada";
 import { DICA_CAMPO, DICA_RT, MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, funcaoDaFicha, gravarFuncao } from "@/lib/colaborador/funcao";
 
@@ -88,6 +88,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   // Leva J: a jornada em faixas (a antiga, de um horário só, abre como uma faixa); colaborador novo nasce com Seg–Sex
   const [faixas, setFaixas] = useState<FaixaJornada[]>(() => (initialData ? faixasDoColaborador(initialData)
     : [{ dias: ["SEG", "TER", "QUA", "QUI", "SEX"], entrada: "08:00", saida: "17:00", intervaloInicio: "12:00", intervaloFim: "13:00" }]));
+  // PJ4.2 (decisão 10): a jornada em escala (texto livre); null = por dias da semana (as faixas)
+  const [escala, setEscala] = useState<string | null>(initialData?.jornadaEscala ?? null);
   const [competenciaIds, setCompetenciaIds] = useState<string[]>(
     initialData?.competencias?.map((c: any) => c.id) ?? [],
   );
@@ -157,7 +159,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const [motivoInativacao, setMotivoInativacao] = useState("");
   const inativandoPeloStatus = isEditing && watch("statusColaborador") === "INATIVO" && initialData?.ativo !== false && initialData?.statusColaborador !== "INATIVO";
 
-  const jornadaOk = jornadaValida(faixas);
+  const jornadaOk = escala !== null || jornadaValida(faixas);
   // ERRO NO CAMPO: os erros do zod + os da tela/servidor no mesmo lugar; o 1º erro abre a aba e recebe o foco
   const erros = useErrosDoFormulario({ rhf: errors, abaDoCampo: CAMPO_ABA, abrirAba: (a) => setAba(a as Aba) });
   // A jornada voltou a fechar: o erro dela some (as faixas já mostram o problema de cada uma)
@@ -212,7 +214,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           perfilAcessoId: perfilAcessoId || null,
           veiculoId: veiculoId || null,
           ...gravarFuncao({ campo, rt }, initialData?.tipo),
-          especialidades, competenciaIds, jornadaFaixas: faixas,
+          especialidades, competenciaIds,
+          // Com a escala, ela é a jornada (as faixas saem); por dias da semana, a escala sai
+          jornadaFaixas: escala !== null ? [] : faixas, jornadaEscala: escala !== null ? escala : null,
           ...(inativandoPeloStatus && { motivoInativacao }),
         }),
       });
@@ -421,10 +425,10 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
               {isEditing && <AvisoInativacaoStatus url={`/api/tecnicos/${initialData.id}`} mostrar={inativandoPeloStatus} motivo={motivoInativacao} onMotivo={setMotivoInativacao} />}
             </FormSection>
 
-            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30 e Sex 07:30–16:30). O intervalo é descontado das horas. Vai para o contrato e os documentos.">
+            <FormSection title="Jornada de trabalho" dica="Uma faixa por grupo de dias com o mesmo horário (ex.: Seg–Qui 07:30–17:30 e Sex 07:30–16:30). Saída antes da entrada (22:00–06:00) termina no dia seguinte. O intervalo é descontado das horas. Para 12x36 e outros revezamentos, use Escala. Vai para o contrato e os documentos.">
               {/* A jornada é um campo do formulário (jornadaFaixas): o erro dela leva até aqui; cada faixa diz o seu problema */}
               <div data-campo-nome="jornadaFaixas" data-campo-com-erro={erros.erroDe("jornadaFaixas") ? "" : undefined}>
-                <JornadaFaixas faixas={faixas} onChange={setFaixas} disabled={somenteLeitura} />
+                <JornadaDoColaborador faixas={faixas} onChange={setFaixas} escala={escala} onEscala={setEscala} disabled={somenteLeitura} />
               </div>
             </FormSection>
 

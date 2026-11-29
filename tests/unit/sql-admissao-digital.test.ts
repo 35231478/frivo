@@ -219,7 +219,10 @@ describe.skipIf(!URL)("SQL de produção: admissão digital (PostgreSQL real)", 
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}` }, stdio: "pipe",
     });
     // as três tabelas nascem inteiras neste SQL: têm de bater coluna por coluna
-    for (const t of NOVAS) expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t).replaceAll(`${PRISMA}.`, ""));
+    // (as colunas que levas SEGUINTES acrescentam, cada uma com o seu SQL e o seu teste, ficam de fora)
+    const DE_LEVAS_SEGUINTES = /^(sem_email_confirmado_em|sem_email_confirmado_por_id) /; // PJ4.2 PR C (sql-pj42c)
+    const semAsSeguintes = (c: string) => c.split("\n").filter((l) => !DE_LEVAS_SEGUINTES.test(l)).join("\n");
+    for (const t of NOVAS) expect(colunas(SCHEMA, t), t).toBe(semAsSeguintes(colunas(PRISMA, t).replaceAll(`${PRISMA}.`, "")));
 
     // "tecnicos" e "cargos" aqui são a versão reduzida que o teste monta (produção tem mais
     // colunas): comparo só as colunas que ESTA leva acrescenta

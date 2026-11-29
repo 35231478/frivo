@@ -4,7 +4,7 @@
  * que merece um segundo olhar. Um sinal NÃO bloqueia nada: só tira a despesa da aprovação em massa.
  */
 import { partesBR } from "@/lib/fuso";
-import { minutosDaHora, type DiaSemana, type FaixaJornada } from "@/lib/colaborador/jornada";
+import { faixaNoturna, minutosDaHora, type DiaSemana, type FaixaJornada } from "@/lib/colaborador/jornada";
 import { formatarDistancia, haversine } from "@/lib/geo";
 
 export const SINAIS = {
@@ -59,11 +59,17 @@ const DIA_DA_SEMANA: DiaSemana[] = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "S
 export function dentroDaJornada(lancadaEm: Date, faixas: readonly FaixaJornada[]): boolean | null {
   if (!faixas.length) return null;
   const p = partesBR(lancadaEm);
+  const agora = p.hora * 60 + p.minuto;
+  // PJ4.2 (decisão 10): a madrugada de uma faixa noturna (22:00–06:00) é da faixa do dia ANTERIOR
+  const ontem = faixas.find((x) => x.dias.includes(DIA_DA_SEMANA[(p.diaSemana + 6) % 7]));
+  const sOntem = ontem && faixaNoturna(ontem) ? minutosDaHora(ontem.saida) : null;
+  if (sOntem !== null && agora <= sOntem + FOLGA_MIN) return true;
   const f = faixas.find((x) => x.dias.includes(DIA_DA_SEMANA[p.diaSemana]));
   if (!f) return false;
   const e = minutosDaHora(f.entrada), s = minutosDaHora(f.saida);
   if (e === null || s === null) return null;
-  const agora = p.hora * 60 + p.minuto;
+  // A noturna de hoje: da entrada (com a folga) até a meia-noite; a do dia, como sempre
+  if (s < e) return agora >= e - FOLGA_MIN;
   return agora >= e - FOLGA_MIN && agora <= s + FOLGA_MIN;
 }
 

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
+import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
 import { cn, formatarMoeda, LABELS_TIPO_TABELA_PRECO } from "@/lib/utils";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
@@ -78,6 +79,9 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   const [ultimoLote, setUltimoLote] = useState<LoteResumo | null>(null);
   const [recarga, setRecarga] = useState(0);
   const sujo = itensOk && assinatura(itens) !== carregados;
+  // PJ4.2 (decisão 16): fechar com mudança não salva (nome, tipo, descrição ou os preços) pergunta antes
+  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "") || tipo !== (item?.tipo ?? "PERSONALIZADA");
+  const fechar = useFecharComPergunta(aberto && (sujo || mudouCabecalho), onFechar);
 
   useEffect(() => {
     if (!aberto) return;
@@ -158,11 +162,11 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
 
   return (
     <Drawer
-      aberto={aberto} onFechar={onFechar}
+      aberto={aberto} onFechar={onFechar} alteracoesNaoSalvas={sujo || mudouCabecalho}
       titulo={item ? `Editar ${item.nome}` : "Nova tabela de preços"}
       largura="w-full sm:w-[62vw] sm:min-w-[560px] sm:max-w-[940px]"
       rodape={<>
-        <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+        <Button type="button" variant="secondary" onClick={() => void fechar()} data-cancelar-gaveta>Cancelar</Button>
         <Button type="button" loading={salvando} disabled={carregando} onClick={salvar}><Check className="w-4 h-4" /> {item ? "Salvar" : "Criar"}</Button>
       </>}
     >

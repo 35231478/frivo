@@ -1,6 +1,6 @@
 /**
  * Reajuste em massa da tabela de preço — a parte do servidor (regras em lib/precos/reajuste-tabela): ler os itens,
- * gravar o lote (tabela_preco_reajustes, com o antes e o depois) e desfazer o último lote ainda não desfeito.
+ * gravar o lote (tabela_preco_reajustes, com o antes e o depois) e desfazer SÓ o último lote (PJ4.2, decisão 18).
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -34,11 +34,19 @@ export async function itensDaTabela(empresaId: string, tabelaId: string, db: Db 
     .sort((a, b) => a.descricao.localeCompare(b.descricao, "pt-BR"));
 }
 
+/** Só o último reajuste se desfaz; desfeito ele, nada mais até o próximo reajuste */
+export const MSG_SEM_REAJUSTE_PARA_DESFAZER = "Só o último reajuste pode ser desfeito, e não há um para desfazer nesta tabela.";
+
 export interface ResumoLote { id: string; tipo: string; valor: number; motivo: string; criadoEm: Date; usuarioNome: string | null; itens: number }
 
-/** O último lote ainda não desfeito (é ele que o "Desfazer reajuste" desfaz) */
+/**
+ * O lote que o "Desfazer reajuste" desfaz: SÓ o último aplicado, e só se ele ainda não foi desfeito (PJ4.2, decisão
+ * 18). Desfeito o último, o anterior NÃO vira desfazível: antes, desfazer de novo ia em cadeia até o primeiro. O
+ * histórico dos lotes fica todo gravado.
+ */
 async function loteAtivo(empresaId: string, tabelaId: string, db: Db) {
-  return db.tabelaPrecoReajuste.findFirst({ where: { empresaId, tabelaPrecoId: tabelaId, desfeitoEm: null }, orderBy: { criadoEm: "desc" } });
+  const ultimo = await db.tabelaPrecoReajuste.findFirst({ where: { empresaId, tabelaPrecoId: tabelaId }, orderBy: [{ criadoEm: "desc" }, { id: "desc" }] });
+  return ultimo && !ultimo.desfeitoEm ? ultimo : null;
 }
 
 export async function ultimoReajuste(empresaId: string, tabelaId: string, db: Db = prisma): Promise<ResumoLote | null> {
@@ -80,9 +88,9 @@ export async function reajustarTabela(o: {
 }
 
 /**
- * Desfazer o último lote ainda não desfeito: volta o antes de cada item que está como o lote deixou; os outros ficam
- * (e voltam no aviso). `previa`: só o plano. Marca o lote como desfeito (quem e quando) mesmo que nenhum item volte:
- * o lote anterior passa a ser o "último".
+ * Desfazer o último lote: volta o antes de cada item que está como o lote deixou; os outros (editados à mão depois)
+ * ficam (e voltam no aviso). `previa`: só o plano. Marca o lote como desfeito (quem e quando) mesmo que nenhum item
+ * volte. Depois disso não há o que desfazer até o próximo reajuste (o anterior não volta a ser desfazível).
  */
 export async function desfazerReajuste(o: { empresaId: string; usuarioId: string | null; tabelaId: string; previa: boolean }):
   Promise<{ ok: true; previa: boolean; lote: { id: string; tipo: string; valor: number; motivo: string; criadoEm: Date }; plano: PlanoDesfazer } | Falha> {
@@ -90,7 +98,7 @@ export async function desfazerReajuste(o: { empresaId: string; usuarioId: string
     const itens = await itensDaTabela(o.empresaId, o.tabelaId, tx);
     if (!itens) return falha(404, "Tabela de preço não encontrada.");
     const lote = await loteAtivo(o.empresaId, o.tabelaId, tx);
-    if (!lote) return falha(409, "Não há reajuste para desfazer nesta tabela.");
+    if (!lote) return falha(409, MSG_SEM_REAJUSTE_PARA_DESFAZER);
     const plano = planoDeDesfazer(lote.itens as unknown as LinhaReajuste[], itens);
     const resumo = { id: lote.id, tipo: lote.tipo, valor: Number(lote.valor), motivo: lote.motivo, criadoEm: lote.criadoEm };
     if (o.previa) return { ok: true as const, previa: true, lote: resumo, plano };
