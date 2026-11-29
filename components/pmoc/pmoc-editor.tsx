@@ -84,6 +84,9 @@ function SeloNoPlano({ e, clienteId, className }: { e: EquipamentoPmoc; clienteI
   );
 }
 
+/** Quantos equipamentos o plano cobre (ativos e do mesmo cliente): a mesma conta do servidor */
+const cobertosDoPlano = (p: PmocDados) => contarCobertos(p.equipamentos.map((x) => ({ ativo: x.equipamento.ativo, unidade: x.equipamento.unidade ?? null })), p.clienteId);
+
 const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.trim();
 // Tipo e capacidade no formato único do sistema (lib/equipamento-descricao): "48.000 BTU/h", "5 TR"
 const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
@@ -248,7 +251,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     let geral: string | null = null;
     if (status === "PUBLICADO") {
       // Só conta o que o plano cobre: ativo e do mesmo cliente (a mesma conta do servidor)
-      const p = errosPublicacao(form, pmoc ? contarCobertos(pmoc.equipamentos.map((x) => ({ ativo: x.equipamento.ativo, unidade: x.equipamento.unidade ?? null })), pmoc.clienteId) : 0);
+      const p = errosPublicacao(form, pmoc ? cobertosDoPlano(pmoc) : 0);
       Object.assign(campos, { ...p.campos, ...campos });
       geral = p.geral;
     }
@@ -342,7 +345,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
             className={cn("flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors disabled:opacity-40",
               aba === id ? "border-primary-500 text-primary-600" : "border-transparent text-ink-muted hover:text-ink")}>
             <Icone className="w-4 h-4" /> {rotulo}
-            {id === "equipamentos" && pmoc && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-surface-alt">{pmoc.equipamentos.length}</span>}
+            {id === "equipamentos" && pmoc && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-surface-alt" data-total-cobertos>{cobertosDoPlano(pmoc)}</span>}
             {id === "ocorrencias" && pendentes > 0 && (
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-atencao-claro text-atencao-texto" data-ocorrencias-pendentes title="Ocorrências não resolvidas">{pendentes}</span>
             )}
@@ -567,7 +570,11 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       {/* Cobertos pelo PMOC */}
       <div className="bg-white border border-surface-border rounded-xl overflow-hidden">
         <div className="px-4 py-3 border-b border-surface-border flex items-center justify-between">
-          <h2 className="font-semibold text-ink">Equipamentos cobertos ({pmoc.equipamentos.length})</h2>
+          {/* Conta só os que o plano cobre; os que ficaram fora (inativo, outro cliente) aparecem na lista com o selo */}
+          <h2 className="font-semibold text-ink" data-titulo-cobertos>
+            Equipamentos cobertos ({cobertosDoPlano(pmoc)})
+            {pmoc.equipamentos.length > cobertosDoPlano(pmoc) && <span className="text-sm font-normal text-ink-muted"> · {pmoc.equipamentos.length - cobertosDoPlano(pmoc)} fora do plano</span>}
+          </h2>
         </div>
         {pmoc.equipamentos.length === 0 ? (
           <p className="text-sm text-ink-muted text-center py-8 px-4">Nenhum equipamento neste PMOC ainda.{!somenteLeitura && " Adicione abaixo os equipamentos do local."}</p>

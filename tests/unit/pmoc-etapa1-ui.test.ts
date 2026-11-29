@@ -321,6 +321,9 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     await abrirEditor({ inicial: plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }, { id: "v2", equipamento: deOutro as any }, { id: "v3", equipamento: inativo as any }] }), abaInicial: "equipamentos" });
     expect($$("[data-coberto]").flatMap((l) => [...l.querySelectorAll("[data-selo-no-plano]")].map((x) => [l.getAttribute("data-coberto"), x.getAttribute("data-selo-no-plano"), texto(x)])))
       .toEqual([["q9", "OUTRO_CLIENTE", "outro cliente"], ["q8", "INATIVO", "inativo"]]);
+    // O título e o número da aba contam só o que o plano cobre; o resto aparece como "fora do plano"
+    expect(texto($("[data-titulo-cobertos]"))).toBe("Equipamentos cobertos (1) · 2 fora do plano");
+    expect(texto($("[data-total-cobertos]"))).toBe("1");
   });
 
   it("publicar com tudo preenchido: salva como PUBLICADO e o selo vira Vigente; depois dá para voltar para rascunho", async () => {
