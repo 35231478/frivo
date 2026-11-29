@@ -280,7 +280,13 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 2: cronograma que gera as OS (PostgreSQ
 
   it("todos os equipamentos do item inativos: nenhuma OS", async () => {
     await prisma.equipamento.updateMany({ where: { id: { in: ["q1", "q2"] } }, data: { ativo: false } });
-    const { id } = await publicado();
+    // PMOC pronto pra janeiro: o plano SÓ com inativos nem publica (o inativo não conta para publicar)
+    const soInativos = await rascunho(["q1", "q2"]);
+    await novoItem(soInativos);
+    expect((await publicar(soInativos)).status).toBe(422);
+    await prisma.pmoc.delete({ where: { id: soInativos } });
+    // Com um ativo de outro tipo, o plano publica; o item dos Splits (todos inativos) não gera nada
+    const { id } = await publicado(["q1", "q2", "qChiller"], { tipoEquipamentoId: "teSplit" });
     expect(await prisma.ordemServico.count()).toBe(0);
     expect((await ler(id)).previa).toMatchObject({ criar: 0 });
   });
