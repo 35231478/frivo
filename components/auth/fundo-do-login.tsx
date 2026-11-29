@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { enderecoDoFundo, ESCURECIDO, fundoPedido, LARGURA_CELULAR, LISTA, lerCreditos, semFundo } from "@/lib/login/fundo-do-dia";
+import { enderecoDoFundo, fundoPedido, LARGURA_CELULAR, LISTA, lerCreditos, semFundo } from "@/lib/login/fundo-do-dia";
 
 /**
  * O fundo do login: a imagem do dia (public/login/, a lista em CREDITOS.md) atrás do cartão branco de sempre.
@@ -49,7 +49,10 @@ export function FundoDoLogin({ children }: { children: ReactNode }) {
     <div className="group relative min-h-screen flex items-center justify-center p-4 bg-surface-page" data-com-foto={foto ? "" : undefined} data-fundo-login>
       {foto && (
         <div aria-hidden className={cn("absolute inset-0 bg-cover bg-center transition-opacity duration-700", visivel ? "opacity-100" : "opacity-0")}
-          style={{ backgroundImage: `linear-gradient(rgba(10,20,30,${ESCURECIDO}), rgba(10,20,30,${ESCURECIDO})), url("${foto}")` }} data-foto-fundo={foto} />
+          style={{ backgroundImage: `url("${foto}")` }} data-foto-fundo={foto}>
+          {/* O escurecido leve (ESCURECIDO = 25%), na cor de texto do sistema */}
+          <div className="absolute inset-0 bg-ink/25" data-escurecido />
+        </div>
       )}
       <div className="relative w-full max-w-md">{children}</div>
     </div>

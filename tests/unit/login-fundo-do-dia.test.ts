@@ -160,6 +160,7 @@ describe("a tela de login com o fundo do dia", () => {
     expect($("[data-foto-fundo]")!.getAttribute("data-foto-fundo")).toBe(enderecoDoFundo(hoje, false));
     expect($("[data-fundo-login]")!.hasAttribute("data-com-foto")).toBe(true);
     expect($("[data-foto-fundo]")!.className).toMatch(/transition-opacity/);
+    expect($("[data-escurecido]")!.className).toContain(`bg-ink/${ESCURECIDO * 100}`); // o escurecido leve, na cor do sistema
     expect(fetchMock).toHaveBeenCalledWith("/login/CREDITOS.md");
     // Com a foto, TUDO o que fica fora do cartão branco (logo, subtítulo, rodapé) está numa faixa (contraste AA)
     const faixas = [...document.querySelectorAll("[data-faixa-login]")];
