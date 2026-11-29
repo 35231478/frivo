@@ -123,7 +123,7 @@ export function AcoesAdmissao({ admissao, variante = "menu", abreFicha = true }:
   async function semEmail() {
     const ok = await confirmar({
       titulo: "Confirmar a admissão sem e-mail?",
-      mensagem: `${admissao.colaborador.nome} informou que não tem e-mail. Com a confirmação, segue para o contrato sem o código. Nenhum acesso ao sistema é criado.`,
+      mensagem: "Segue para o contrato sem o código. Nenhum acesso ao sistema é criado.",
       confirmarTexto: "Confirmar sem e-mail",
     });
     if (!ok) return;

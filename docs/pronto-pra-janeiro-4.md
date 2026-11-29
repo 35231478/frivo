@@ -242,12 +242,28 @@ Cada item segue a decisão já tomada na lista acima. Onde a passagem deixava d�
 10. **Turno noturno e escala.** Uma faixa com a saída antes da entrada termina no dia seguinte (22:00–06:00 = 8 h), e o intervalo pode cair depois da meia-noite. Saída igual à entrada continua recusada. As jornadas que já existem são calculadas como antes. "Escala" (texto livre, até 80 caracteres, ex.: "12x36, das 07:00 às 19:00") substitui as faixas e vai para o contrato como escrita. Ela nunca entra em conta de hora: sem faixas, a situação no chat e o reembolso não julgam o horário. No reembolso, a madrugada de uma faixa noturna conta como da faixa do dia anterior.
 11. **Aviso da CLT.** Acima de 44 h por semana ou de 10 h num dia (a faixa noturna conta as horas dela), aparece um aviso suave no contador da jornada. O porquê fica na dica, e o salvar não é bloqueado.
 12. **Endereço principal × local Principal.** Ao salvar o endereço principal, a pergunta "Atualizar também o local Principal?" só aparece se o local Principal tinha exatamente o endereço de antes. O caminho inverso também pergunta: salvar o local Principal pode atualizar o endereço principal. O servidor só aplica com o "sim" e confere de novo se os dois eram iguais. As OS já criadas não mudam. *Ambiguidade:* a pergunta vale nos dois sentidos.
-13. **Histórico do cliente.** Aparecem o aviso "Mostrando os mais recentes." e o botão "Carregar mais" (`?ate=`). A página só vai até o corte da fonte mais recente que veio cheia, então nada é pulado, e a junção não repete. O limite por página e o filtro por permissão de cada módulo continuam.
+13. **Histórico do cliente.** Aparecem o aviso "Mostrando os mais recentes." e o botão "Carregar mais". A página vai só até o corte da fonte mais recente que veio cheia, e o instante desse corte vem inteiro, de todas as fontes. A página seguinte (`?ate=`) começa antes dele. Assim nada é pulado, nem quando uma importação grava muitos registros no mesmo instante, e nada se repete. O limite por página e o filtro por permissão de cada módulo continuam.
 14. **Selo ★ com "Ver só os próprios".** O selo conta só as OS da pessoa. Sem nenhuma avaliação dessas OS, o selo some. Para o administrador e para quem não tem a marca, nada muda (lista, ficha e edição).
 16. **Gavetas com rascunho.** Tabela de preço, produto e serviço perguntam "Sair sem salvar?" ao fechar com mudança não salva: Esc, clique fora, X, Cancelar e o voltar do aparelho, com uma pergunta só. Sem mudança, fecham direto, e as outras gavetas seguem como estavam. *Ambiguidade:* o "Cancelar" também pergunta.
 18. **Desfazer do reajuste.** Só o último lote pode ser desfeito; desfeito ele, o anterior não volta (409 com o motivo). O histórico dos lotes fica, e o preço editado à mão depois do lote também.
 
-**Testes que dependiam da hora.** `chat-1-ui` passou a rodar com o relógio fixo, e `hotfix-chat-2-pg` passou a usar o meio-dia do dia de Brasília, sem mudar o código do chat. A suíte inteira foi rodada com o relógio em 23:30 e 00:10 de Brasília: com o Node no relógio falso para todos os testes e, nos testes com banco, também com o PostgreSQL no mesmo relógio.
+**Testes que dependiam da hora.** `chat-1-ui` passou a rodar com o relógio fixo, e `hotfix-chat-2-pg` passou a usar o meio-dia do dia de Brasília. O código do chat não mudou.
+
+A suíte inteira também rodou com o relógio em 23:30 e em 00:10 de Brasília:
+- **testes sem banco:** todos passaram nas duas horas;
+- **testes com banco:** rodaram com o Node e um PostgreSQL à parte no mesmo relógio falso (`faketime`). Passaram 2.266 de 2.280. Os 14 que falham comparam a hora do Node com a que o Prisma grava sozinho (`@default(now())`). O Prisma usa o relógio real, que o `faketime` não consegue trocar, e a diferença foi de cerca de 21 h em todos os casos. Não é a hora do dia: os mesmos testes passam no horário normal.
+
+**Testes.**
+- **Novos:** `pj42c-regras` (regras puras dos 10 itens), `pj42c-pg` (documentos, endereço, histórico e selo, no PostgreSQL), `pj42c-admissao-pg` (admissão e jornada, com as rotas), `pj42c-ui` (as telas) e `sql-pj42c`.
+- **Atualizados de propósito:**
+  - `leva-j-colaborador`: a faixa noturna agora vale;
+  - `leva-i2-b-pg`: só o último lote é desfeito;
+  - `levah-ficha-cliente-pg`: o corte por fonte percorre as páginas;
+  - `sql-admissao-digital`: as colunas desta leva não fazem parte dela;
+  - `golive-acabamentos-regras`: o selo com o escopo.
+  - `nfse-servico-ui`: a gaveta do serviço pergunta antes de sair sem salvar (item 16);
+  - `despoluicao-lote-a`: o formulário do cliente também importa o `confirmar`.
+- **Mutação:** 45 mutantes, todos mortos. Dois sobreviveram na 1ª rodada e ganharam teste: a mesma pessoa em duas atividades da OS e a fonte cheia sem nada mais antigo na página. O teste antigo do corte do histórico mostrou o caso em que o "Carregar mais" parava: os registros do mesmo instante. Ele foi corrigido nesta leva.
 
 🔵 **SQL (aditivo e idempotente):** `prisma/sql/2027-03-06_pj42c_escala_admissao_sem_email.sql`.
 - `tecnicos.jornada_escala`;

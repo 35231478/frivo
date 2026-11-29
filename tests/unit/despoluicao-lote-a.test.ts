@@ -34,7 +34,8 @@ describe("paleta de dado", () => {
 describe("cadastros", () => {
   it("cliente-form: toast da casa, sem toast local nem exclamação", () => {
     const src = ler("components/forms/cliente-form.tsx");
-    expect(src).toContain('import { toast } from "@/components/ui/avisos";');
+    // (PJ4.2: o formulário também importa o `confirmar` da casa, na mesma linha)
+    expect(src).toMatch(/import \{ (confirmar, )?toast \} from "@\/components\/ui\/avisos";/);
     expect(src).not.toMatch(/setToast|mostrarToast|fixed top-5 right-5/);
     expect(src).toContain('toast("Cliente cadastrado.")');
     expect(src).not.toMatch(/toast\([^)]*!["'`]/);
