@@ -68,6 +68,7 @@ export default async function ContasReceberPage({
           medicao: { select: { numero: true, avulsa: true, status: true } },
           orcamento: { select: { codigo: true } },
           contrato: { select: { numero: true } },
+          projeto: { select: { numero: true } },
           notasFiscais: { select: { status: true } },
           // Renegociação: de onde veio (esta é a conta nova) e para onde foi (esta é a original)
           renegociadaEm: { select: { numero: true } },
@@ -120,7 +121,7 @@ export default async function ContasReceberPage({
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
-    medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId,
+    medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: c.projetoId, projetoNumero: c.projeto?.numero ?? null,
     // A fatura desta conta espera o pedido do cliente (lib/pedido-cliente): a etiqueta na linha
     aguardandoPedido: o.medicao?.status === "AGUARDANDO_PC",
     medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null, contratoNumero: o.contrato?.numero ?? null,

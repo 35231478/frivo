@@ -5,13 +5,15 @@
  */
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 
-export type OrigemConta = "MANUAL" | "MEDICAO" | "ORCAMENTO" | "CONTRATO";
+export type OrigemConta = "MANUAL" | "MEDICAO" | "ORCAMENTO" | "CONTRATO" | "OBRA";
 
 export interface ContaGestao {
   status: string;
   medicaoId?: string | null;
   orcamentoId?: string | null;
   contratoId?: string | null;
+  /** O-4: a obra (o plano de recebimento da obra; a conta da medição da obra é "Medição") */
+  projetoId?: string | null;
   boletoStatus?: string | null;
   excluidaEm?: Date | string | null;
   /** Notas fiscais ligadas à conta (só o status importa; na parcela, as do lançamento) */
@@ -25,15 +27,16 @@ export interface ContaGestao {
 }
 
 /** Medição vem antes de contrato: a mensalidade aprovada é uma medição do contrato. */
-export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" | "contratoId">): OrigemConta {
+export function origemDaConta(c: Pick<ContaGestao, "medicaoId" | "orcamentoId" | "contratoId" | "projetoId">): OrigemConta {
   if (c.medicaoId) return "MEDICAO";
   if (c.orcamentoId) return "ORCAMENTO";
   if (c.contratoId) return "CONTRATO";
+  if (c.projetoId) return "OBRA";
   return "MANUAL";
 }
 
 export const ROTULO_ORIGEM: Record<OrigemConta, string> = {
-  MANUAL: "Lançamento manual", MEDICAO: "Medição", ORCAMENTO: "Orçamento", CONTRATO: "Contrato",
+  MANUAL: "Lançamento manual", MEDICAO: "Medição", ORCAMENTO: "Orçamento", CONTRATO: "Contrato", OBRA: "Obra",
 };
 
 /** Nota fiscal que conta como "documento fiscal": em emissão ou autorizada (rejeitada/cancelada não). */
@@ -204,6 +207,7 @@ export function valorPorExtenso(valor: number): string {
 export const hrefOrcamento = (id: string) => `/orcamentos/${id}`;
 export const hrefMedicao = (id: string) => `/financeiro/medicoes/${id}`;
 export const hrefContrato = (id: string) => `/contratos/${id}`;
+export const hrefObra = (id: string) => `/projetos/${id}?aba=financeiro`;
 export const hrefOs = (id: string) => `/ordens/${id}`;
 /** A fatura avulsa ("Faturar") abre a mesma tela da medição, com o breadcrumb "Faturas" */
 export const hrefFatura = (id: string) => `/financeiro/faturas/${id}`;
@@ -214,6 +218,8 @@ export const hrefContaReceber = (id: string) => `/financeiro/contas-receber?cont
 export function origemComLink(c: {
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null;
+  /** O-4: a obra (plano de recebimento): "Obra OBR-N" */
+  projetoId?: string | null; projetoNumero?: string | null;
   /** Fatura avulsa ("Faturar"): aparece como "Fatura 2026-0012" */
   medicaoAvulsa?: boolean | null;
 }): { rotulo: string; href: string } | null {
@@ -223,5 +229,6 @@ export function origemComLink(c: {
   }
   if (c.orcamentoId) return { rotulo: `Orçamento ${c.orcamentoCodigo ?? ""}`.trim(), href: hrefOrcamento(c.orcamentoId) };
   if (c.contratoId) return { rotulo: `Contrato ${c.contratoNumero ?? ""}`.trim(), href: hrefContrato(c.contratoId) };
+  if (c.projetoId) return { rotulo: `Obra ${c.projetoNumero ?? ""}`.trim(), href: hrefObra(c.projetoId) };
   return null;
 }

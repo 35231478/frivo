@@ -9,7 +9,7 @@ import { cn, formatarData, formatarDataHora, formatarMoeda, formatarCpfCnpj, LAB
 import { statusVisualReceber } from "@/lib/financeiro-status";
 import { LABEL_STATUS_NOTA, type StatusNota } from "@/lib/nfse/nota";
 import {
-  hrefContrato, hrefMedicao, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
+  hrefContrato, hrefMedicao, hrefObra, hrefOrcamento, hrefOs, ROTULO_EVENTO_CR, ROTULO_ORIGEM, type OrigemConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { abrirPdfBoleto } from "@/components/financeiro/conta-receber-acoes";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
@@ -33,6 +33,8 @@ export interface DetalheConta {
   retencoes?: Detalhamento | null;
   orcamento: { id: string; codigo: string; nome: string } | null;
   contrato: { id: string; numero: string } | null;
+  /** O-4: a obra do plano de recebimento */
+  projeto?: { id: string; numero: string; titulo: string } | null;
   ordens: { id: string; numero: string }[];
   itens: { descricao: string; quantidade: number; valorUnitario: number; valorTotal: number }[];
   boleto: { status: string; emitidoEm: string | null; vencimento: string | null; linhaDigitavel: string | null; temPdf: boolean } | null;
@@ -122,6 +124,7 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
                 {d.medicao && <Vinculo href={hrefMedicao(d.medicao.id)}>{d.medicao.rotulo ?? `Medição ${d.medicao.numero}`}</Vinculo>}
                 {d.medicao?.relatorios.map((r) => <span key={r.id} className="text-xs px-2 py-1 rounded-full bg-surface-alt text-ink-muted">Relatório {r.numero}</span>)}
                 {d.contrato && <Vinculo href={hrefContrato(d.contrato.id)}>Contrato {d.contrato.numero}</Vinculo>}
+                {d.projeto && <Vinculo href={hrefObra(d.projeto.id)}>Obra {d.projeto.numero} {d.projeto.titulo}</Vinculo>}
                 {d.ordens.map((o) => <Vinculo key={o.id} href={hrefOs(o.id)}>OS {o.numero}</Vinculo>)}
               </div>
             </Secao>
