@@ -28,6 +28,7 @@ import {
 } from "@/lib/tecnico/comentarios";
 import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
+import { encarregadoDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
@@ -37,7 +38,7 @@ const equipTela = (e: NomeEquip | null | undefined) => (e ? { id: e.id, titulo: 
 
 export const SELECT_MENSAGEM = {
   id: true, clientId: true, texto: true, autorNome: true, origem: true, criadoEm: true, usuarioId: true, lidaEm: true, lidaPorId: true,
-  ordemServicoId: true, paraUsuarioId: true,
+  ordemServicoId: true, paraUsuarioId: true, canal: true,
   atividade: { select: { titulo: true } },
   // A foto: só a miniatura (a inteira, `conteudo`, só ao ampliar) e o equipamento dela
   foto: { select: { id: true, miniatura: true, equipamentoOrigem: true, noRelatorio: true, equipamento: { select: SELECT_NOME_EQUIP }, equipamentoSugerido: { select: SELECT_NOME_EQUIP } } },
@@ -49,6 +50,7 @@ type Linha = {
   lidaEm?: Date | null; lidaPorId?: string | null; atividade?: { titulo: string } | null;
   foto?: { id: string; miniatura: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
   paraUsuarioId?: string | null;
+  canal?: string;
   ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null } | null;
   respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura: string } | null } | null;
 };
@@ -71,7 +73,9 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
   } : null,
   lida: c.lidaEm ? { por: (c.lidaPorId && nomes.get(c.lidaPorId)) || "Alguém", em: c.lidaEm.toISOString() } : null,
   os: c.ordemServico ? { id: c.ordemServico.id, numero: c.ordemServico.numero, cliente: (c.ordemServico.cliente?.nomeFantasia || c.ordemServico.cliente?.nome || "").trim() } : null,
-  para: c.paraUsuarioId ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
+  // Na conversa do encarregado o destinatário é sempre o técnico dono: o balão diz o papel (CHAT-2), não "para Fulano"
+  para: c.paraUsuarioId && c.canal !== "ENCARREGADO" ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
+  ...(c.canal === "ENCARREGADO" && { canal: "ENCARREGADO" as const, papel: c.paraUsuarioId ? "encarregado" as const : "tecnico" as const }),
   respostaA: c.respostaA ? {
     id: c.respostaA.id, clientId: c.respostaA.clientId, autor: c.respostaA.autorNome, meu: c.respostaA.usuarioId === usuarioId,
     texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto ? miniaturaDe(c.respostaA.foto, miniatura) : null,
@@ -85,16 +89,26 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
  * escritório escreveu sem destinatário numa OS em que ele tem atividade (= para todos os técnicos da OS).
  */
 export const ondeConversaDoTecnico = (usuarioId: string, tecnicoId: string | null): Prisma.OsComentarioWhereInput => ({
-  OR: [
-    { usuarioId },
-    { paraUsuarioId: usuarioId },
-    ...(tecnicoId ? [{ paraUsuarioId: null, origem: "ESCRITORIO", ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] : []),
-  ],
+  // CHAT-2: só a conversa PRINCIPAL (a do encarregado é outra conversa: lib/chat/canais.ts)
+  AND: [SO_PRINCIPAL, {
+    OR: [
+      { usuarioId },
+      { paraUsuarioId: usuarioId },
+      ...(tecnicoId ? [{ paraUsuarioId: null, origem: "ESCRITORIO", ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] : []),
+    ],
+  }],
 });
 
-/** O que o técnico vê: a conversa dele e as mensagens das OS em que tem atividade. */
-export const ondeTecnicoVe = (usuarioId: string, tecnicoId: string | null): Prisma.OsComentarioWhereInput => ({
-  OR: [ondeConversaDoTecnico(usuarioId, tecnicoId), ...(tecnicoId ? [{ ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] : [])],
+/**
+ * O que o técnico vê: a conversa principal dele, as mensagens PRINCIPAIS das OS em que tem atividade e as conversas do
+ * encarregado que ele pode ver (`donos`: a dele e, se é líder, as da equipe — CHAT-2).
+ */
+export const ondeTecnicoVe = (usuarioId: string, tecnicoId: string | null, donos: readonly string[] = [usuarioId]): Prisma.OsComentarioWhereInput => ({
+  OR: [
+    ondeConversaDoTecnico(usuarioId, tecnicoId),
+    encarregadoDe(donos),
+    ...(tecnicoId ? [{ AND: [SO_PRINCIPAL, { ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] }] : []),
+  ],
 });
 
 /**
@@ -203,6 +217,8 @@ async function guardarFoto(empresaId: string, f: FotoValidada) {
  */
 async function gravar(a: {
   empresaId: string; osId: string | null; usuarioId: string; origem: OrigemComentario; atividadeId: string | null; paraUsuarioId?: string | null; d: DadosComentario;
+  /** CHAT-2: a conversa (padrão: a principal) */
+  canal?: Canal;
   /** O que quem escreve pode citar (a mesma conversa/OS) */
   citavel: Prisma.OsComentarioWhereInput;
   /** O técnico que escreve pelo app (a atividade em andamento dele decide o equipamento da foto) */
@@ -211,10 +227,11 @@ async function gravar(a: {
   Promise<Resultado<{ comentario: ComentarioTela }>> {
   const { empresaId, osId, usuarioId, d } = a;
   const paraUsuarioId = a.paraUsuarioId ?? null;
-  const buscar = () => prisma.osComentario.findUnique({ where: { empresaId_clientId: { empresaId, clientId: d.clientId } }, select: { ...SELECT_MENSAGEM, ordemServicoId: true } });
+  const canal: Canal = a.canal ?? "PRINCIPAL";
+  const buscar = () => prisma.osComentario.findUnique({ where: { empresaId_clientId: { empresaId, clientId: d.clientId } }, select: { ...SELECT_MENSAGEM, ordemServicoId: true, canal: true } });
   const ja = await buscar();
   if (ja) {
-    if (ja.ordemServicoId !== osId || ja.usuarioId !== usuarioId) return { ok: false, status: 409, erro: MSG_COMENTARIO_DUPLICADO };
+    if (ja.ordemServicoId !== osId || ja.usuarioId !== usuarioId || ja.canal !== canal) return { ok: false, status: 409, erro: MSG_COMENTARIO_DUPLICADO };
     return { ok: true, status: 200, dados: { comentario: apresentar(ja, usuarioId) } };
   }
   if (osId) {
@@ -230,7 +247,7 @@ async function gravar(a: {
     if (!r.ok) return { ok: false, status: 404, erro: MSG_CITADA_NAO_ENCONTRADA };
     respostaAId = r.id;
   }
-  const vinculo = foto.foto ? await vinculoNaGravacao(a) : SEM_VINCULO;
+  const vinculo = foto.foto && canal === "PRINCIPAL" ? await vinculoNaGravacao(a) : SEM_VINCULO;
   // ARQUIVOS FORA DO BANCO: só aqui (a mesma gravação reenviada já voltou acima, sem enviar de novo). A foto inteira vai
   // ao armazenamento (sem ele ou com falha: no banco, marcada para migrar); a miniatura TAMBÉM fica no banco sempre — o
   // app guarda a conversa offline com ela embutida —, e a cópia de fora dá ao escritório o endereço com cache longo.
@@ -241,7 +258,7 @@ async function gravar(a: {
     const c = await criarComArquivo([guardadas?.foto.ok ? guardadas.foto : null, guardadas?.miniatura.ok ? guardadas.miniatura : null], () => prisma.osComentario.create({
       data: {
         empresaId, ordemServicoId: osId, atividadeId: a.atividadeId, usuarioId, autorNome, origem: a.origem,
-        texto: d.texto.trim(), clientId: d.clientId, paraUsuarioId, respostaAId,
+        texto: d.texto.trim(), clientId: d.clientId, paraUsuarioId, respostaAId, canal,
         ...(foto.foto && guardadas && { foto: { create: {
           empresaId, tipo: foto.foto.tipo, tamanho: foto.foto.tamanho, miniatura: foto.foto.miniatura,
           ...camposDoArquivo(guardadas.foto, foto.foto.conteudo), chaveMiniatura: guardadas.miniatura.ok ? guardadas.miniatura.chave : null,
@@ -252,11 +269,16 @@ async function gravar(a: {
     }));
     // Push: com OS e sem destinatário, os técnicos da OS e o escritório ligado a ela; para uma pessoa, só ela; do técnico
     // sem OS, o escritório que conversa com ele (menos o autor) — depois da resposta
-    agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : "") }));
-    // Quem escreveu leu tudo até aqui: a OS e a conversa da pessoa (a do técnico; a do destinatário, no escritório)
-    if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm);
-    const conversa = a.origem === "APP" ? usuarioId : paraUsuarioId;
-    if (conversa) await marcarLeituraDaPessoa(usuarioId, conversa, c.criadoEm);
+    agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : ""), canal }));
+    if (canal === "ENCARREGADO") {
+      // Quem escreveu leu a conversa do encarregado até aqui (a do técnico dono)
+      await marcarLeituraCanal(usuarioId, paraUsuarioId ?? usuarioId, "ENCARREGADO", "", c.criadoEm);
+    } else {
+      // Quem escreveu leu tudo até aqui: a OS e a conversa da pessoa (a do técnico; a do destinatário, no escritório)
+      if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm);
+      const conversa = a.origem === "APP" ? usuarioId : paraUsuarioId;
+      if (conversa) await marcarLeituraDaPessoa(usuarioId, conversa, c.criadoEm);
+    }
     return { ok: true, status: 201, dados: { comentario: apresentar(c, usuarioId, await nomesDeQuemLeu(empresaId, [c])) } };
   } catch (e) {
     // Dois envios simultâneos da mesma gravação: o segundo perde na chave única e devolve o primeiro
@@ -272,6 +294,14 @@ async function gravar(a: {
 export async function comentarDoApp(ctx: ContextoExecucao, d: DadosComentario): Promise<Resultado<{ comentario: ComentarioTela }>> {
   return gravar({ empresaId: ctx.empresaId, osId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, origem: "APP", atividadeId: ctx.atividade.id, d,
     citavel: ondeTecnicoVe(ctx.usuarioId, ctx.escopo.tecnicoId), tecnicoId: ctx.escopo.tecnicoId });
+}
+
+/**
+ * CHAT-2: escreve na conversa do encarregado (quem pode escrever para quem foi conferido antes, em
+ * lib/chat/encarregado-conversa.ts). O dono é o técnico: o próprio autor, ou o membro para quem o líder escreve.
+ */
+export async function gravarNoEncarregado(a: { empresaId: string; usuarioId: string; paraUsuarioId: string | null; osId: string | null; atividadeId: string | null; d: DadosComentario; citavel: Prisma.OsComentarioWhereInput }) {
+  return gravar({ empresaId: a.empresaId, osId: a.osId, usuarioId: a.usuarioId, origem: "APP", atividadeId: a.atividadeId, paraUsuarioId: a.paraUsuarioId, d: a.d, citavel: a.citavel, canal: "ENCARREGADO" });
 }
 
 /** O técnico escreve SEM OS ("chego em 10 minutos") pela fila do app: só na conversa dele com o escritório. */
@@ -363,6 +393,14 @@ export async function fotoNoRelatorio(a: { empresaId: string; usuarioId: string;
 }
 
 /** Até quando `usuarioId` leu a conversa do técnico `conversaUsuarioId` (o contador por pessoa). */
+/** CHAT-2: até quando esta pessoa leu a conversa de canal do técnico (o encarregado; no PR B, o setor) */
+export async function marcarLeituraCanal(usuarioId: string, conversaUsuarioId: string, canal: Canal, setorId = "", agora: Date = new Date()) {
+  await prisma.conversaLeituraCanal.upsert({
+    where: { usuarioId_conversaUsuarioId_canal_setorId: { usuarioId, conversaUsuarioId, canal, setorId } },
+    create: { usuarioId, conversaUsuarioId, canal, setorId, lidoEm: agora }, update: { lidoEm: agora },
+  });
+}
+
 export async function marcarLeituraDaPessoa(usuarioId: string, conversaUsuarioId: string, agora: Date = new Date()) {
   await prisma.conversaLeitura.upsert({
     where: { usuarioId_conversaUsuarioId: { usuarioId, conversaUsuarioId } },
@@ -405,9 +443,11 @@ export async function mensagensDaConversa(empresaId: string, onde: Prisma.OsCome
  * outra conversa só se quem vê pode vê-la (`visivel`; sem ele, só as da mesma OS).
  */
 export async function comentariosDaOs(empresaId: string, osId: string, usuarioId: string,
-  op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput; miniatura?: ModoMiniatura } = {}): Promise<ComentarioTela[]> {
-  return ordenarComentarios(await mensagensDaConversa(empresaId, { ordemServicoId: osId }, usuarioId,
-    { limite: LIMITE_MENSAGENS_OS, ate: op.ate, visivel: op.visivel ?? { ordemServicoId: osId }, miniatura: op.miniatura }));
+  op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput; miniatura?: ModoMiniatura; canais?: Prisma.OsComentarioWhereInput } = {}): Promise<ComentarioTela[]> {
+  // CHAT-2: por padrão só a conversa principal; o encarregado e o setor só para quem pode (lib/chat/canais.ts)
+  const daOs: Prisma.OsComentarioWhereInput = { AND: [{ ordemServicoId: osId }, op.canais ?? SO_PRINCIPAL] };
+  return ordenarComentarios(await mensagensDaConversa(empresaId, daOs, usuarioId,
+    { limite: LIMITE_MENSAGENS_OS, ate: op.ate, visivel: op.visivel ?? daOs, miniatura: op.miniatura }));
 }
 
 /**
@@ -418,7 +458,8 @@ export async function marcarConversaLida(empresaId: string, osId: string, usuari
   // Só avança a leitura quando chegou mensagem desde a última: reler sem novidade não muda nada (a marca do tempo real
   // inclui a leitura de quem pergunta — avançar sempre faria a tela reler em laço)
   const antes = await prisma.osComentarioLeitura.findUnique({ where: { usuarioId_ordemServicoId: { usuarioId, ordemServicoId: osId } }, select: { lidoEm: true } });
-  const novidade = !antes || !!(await prisma.osComentario.findFirst({ where: { empresaId, ordemServicoId: osId, criadoEm: { gt: antes.lidoEm, lte: agora } }, select: { id: true } }));
+  // CHAT-2: a leitura pela OS é a da conversa principal (a do encarregado tem a leitura dela)
+  const novidade = !antes || !!(await prisma.osComentario.findFirst({ where: { empresaId, ordemServicoId: osId, canal: "PRINCIPAL", criadoEm: { gt: antes.lidoEm, lte: agora } }, select: { id: true } }));
   if (novidade) {
     await prisma.osComentarioLeitura.upsert({
       where: { usuarioId_ordemServicoId: { usuarioId, ordemServicoId: osId } },
@@ -428,7 +469,7 @@ export async function marcarConversaLida(empresaId: string, osId: string, usuari
   }
   // O ✓✓ só toca o que ainda não foi lido por ninguém: sem nada a marcar, não muda nada
   await prisma.osComentario.updateMany({
-    where: { empresaId, ordemServicoId: osId, usuarioId: { not: usuarioId }, lidaEm: null, criadoEm: { lte: agora } },
+    where: { empresaId, ordemServicoId: osId, canal: "PRINCIPAL", usuarioId: { not: usuarioId }, lidaEm: null, criadoEm: { lte: agora } },
     data: { lidaEm: agora, lidaPorId: usuarioId },
   });
 }
@@ -452,13 +493,13 @@ export async function marcarRespondidas(empresaId: string, onde: Prisma.OsComent
 
 /** Escritório abre a conversa: lê as mensagens e marca como lidas até agora (o sino e o contador apagam para esta pessoa). */
 export async function comentariosParaEscritorio(empresaId: string, osId: string, usuarioId: string, agora: Date = new Date(),
-  op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput } = {}): Promise<ComentarioTela[] | null> {
+  op: { ate?: string | null; visivel?: Prisma.OsComentarioWhereInput; canais?: Prisma.OsComentarioWhereInput } = {}): Promise<ComentarioTela[] | null> {
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true } });
   if (!os) return null;
   const leitura = await prisma.osComentarioLeitura.findUnique({ where: { usuarioId_ordemServicoId: { usuarioId, ordemServicoId: osId } }, select: { lidoEm: true } });
   // "novo": de outra pessoa, depois da última vez que esta pessoa leu (nunca leu: todos os dos outros)
   const desde = leitura?.lidoEm?.toISOString() ?? null;
-  await marcarRespondidas(empresaId, { ordemServicoId: osId });
+  await marcarRespondidas(empresaId, { ordemServicoId: osId, canal: "PRINCIPAL" });
   await marcarConversaLida(empresaId, osId, usuarioId, agora);
   // TODAS as mensagens da OS, de todas as atividades (a do app vem com a atividade de onde foi escrita), já com o ✓✓.
   // A miniatura vai como endereço (cache longo): o escritório não guarda a conversa offline
@@ -489,7 +530,8 @@ export async function miniaturaDaMensagem(empresaId: string, fotoId: string): Pr
 /** Sino: OS com comentário do campo que esta pessoa ainda não leu (janela de DIAS_SINO_COMENTARIOS). */
 export async function contarComentariosNovos(empresaId: string, usuarioId: string, agora: Date = new Date()): Promise<{ comentariosCampo: number; comentarioCampoOsId: string | null }> {
   const desde = new Date(agora.getTime() - DIAS_SINO_COMENTARIOS * 86_400_000);
-  const grupos = await prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, origem: "APP", ordemServicoId: { not: null }, criadoEm: { gte: desde } }, _max: { criadoEm: true } });
+  // CHAT-2: o sino do escritório é da conversa principal
+  const grupos = await prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, origem: "APP", canal: "PRINCIPAL", ordemServicoId: { not: null }, criadoEm: { gte: desde } }, _max: { criadoEm: true } });
   const ultimos = grupos.filter((u): u is typeof u & { ordemServicoId: string } => !!u.ordemServicoId);
   if (!ultimos.length) return { comentariosCampo: 0, comentarioCampoOsId: null };
   const lidos = await prisma.osComentarioLeitura.findMany({ where: { usuarioId, ordemServicoId: { in: ultimos.map((u) => u.ordemServicoId) } }, select: { ordemServicoId: true, lidoEm: true } });

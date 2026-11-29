@@ -18,6 +18,7 @@ import { pode } from "@/lib/permissoes";
 import { filtroOrdens } from "@/lib/escopo/proprios";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { ondeMeuDia } from "@/lib/tecnico/dia";
+import { visivelNaOs } from "@/lib/chat/canais";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
 import { marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
@@ -269,14 +270,14 @@ export async function naoLidasDoTecnico(empresaId: string, usuarioId: string, te
 
 /** O escritório vê esta mensagem? (sem OS: precisa de "Conversas"; com OS: permissão e escopo de OS) */
 export async function escritorioVeMensagem(u: QuemEscritorio, comentarioId: string): Promise<boolean> {
-  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u)] }, select: { ordemServicoId: true } });
+  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), visivelNaOs(u, [])] }, select: { ordemServicoId: true } });
   if (!m) return false;
   return m.ordemServicoId ? true : podeConversas(u, "visualizar");
 }
 
 /** O técnico vê esta mensagem? (a conversa dele, ou uma OS em que tem atividade) */
-export async function tecnicoVeMensagem(empresaId: string, usuarioId: string, tecnicoId: string, comentarioId: string): Promise<boolean> {
-  return !!(await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId }, ondeTecnicoVe(usuarioId, tecnicoId)] }, select: { id: true } }));
+export async function tecnicoVeMensagem(empresaId: string, usuarioId: string, tecnicoId: string, comentarioId: string, donos: readonly string[] = [usuarioId]): Promise<boolean> {
+  return !!(await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId }, ondeTecnicoVe(usuarioId, tecnicoId, donos)] }, select: { id: true } }));
 }
 
 // ── CHAT-1.1: os equipamentos das OS da conversa (a foto se vincula a um deles) ───────────────────

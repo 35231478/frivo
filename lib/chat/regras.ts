@@ -299,4 +299,5 @@ export const esperaDepoisDeErro = (falhas: number) => Math.min(ESPERA_ERRO_MAX_M
 export const urlConversaEscritorio = (osId?: string | null) => (osId ? `/conversas?os=${encodeURIComponent(osId)}` : "/conversas");
 /** A conversa com uma pessoa no escritório (o padrão da tela Conversas) */
 export const urlConversaPessoa = (usuarioId?: string | null) => (usuarioId ? `/conversas?pessoa=${encodeURIComponent(usuarioId)}` : "/conversas");
-export const urlConversaApp = (osId?: string | null) => (osId ? `/tecnico?ver=chat&os=${encodeURIComponent(osId)}` : "/tecnico?ver=chat");
+export const urlConversaApp = (osId?: string | null, conversa?: string | null) =>
+  `/tecnico?ver=chat${osId ? `&os=${encodeURIComponent(osId)}` : ""}${conversa ? `&c=${encodeURIComponent(conversa)}` : ""}`;
