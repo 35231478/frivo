@@ -90,7 +90,7 @@ interface UnidadesManagerProps {
    * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). `abrir`: o
    * local cujos laudos abrem já ao entrar (o toque no aviso do sino).
    */
-  laudos?: { podeRegistrar: boolean; podeExcluir: boolean; abrir?: string | null } | null;
+  laudos?: { podeRegistrar: boolean; podeExcluir: boolean; podeEditar?: boolean; abrir?: string | null } | null;
 }
 
 export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos }: UnidadesManagerProps) {
@@ -392,7 +392,7 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         <Modal aberto={!!laudosDe} onFechar={() => setLaudosDe(null)} titulo="Laudos da qualidade do ar" tamanho="lg">
           {laudosDe && (
             <LaudosQualidadeAr unidadeId={laudosDe} unidadeNome={unidades.find((u) => u.id === laudosDe)?.nome}
-              podeRegistrar={laudos.podeRegistrar} podeExcluir={laudos.podeExcluir} />
+              podeRegistrar={laudos.podeRegistrar} podeExcluir={laudos.podeExcluir} podeEditar={laudos.podeEditar} />
           )}
         </Modal>
       )}

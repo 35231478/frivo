@@ -8,6 +8,8 @@
 --      armazenamento falhou ou está desligado ("arquivo_pendente"). Excluir só desativa ("ativo").
 --   2. "pmoc_configuracoes"."dias_aviso_laudo": a antecedência do aviso de vencimento do laudo, por empresa.
 --      Coluna nova com PADRÃO 30 — a linha que já existe passa a ler 30 sem nenhum UPDATE.
+--   3. "laudos_qualidade_ar_historico": a trilha do laudo (decisão 6) — quem registrou, alterou os dados, trocou o
+--      arquivo ou excluiu, quando e o que mudou. O nome de quem fez fica gravado; apagar o laudo apaga a trilha dele.
 --
 -- IDEMPOTENTE: IF NOT EXISTS na tabela, na coluna e nos índices; a chave estrangeira só é criada quando ainda
 -- não existe. Pode rodar mais de uma vez. Não usa `prisma migrate`.
@@ -54,5 +56,29 @@ BEGIN
 END $$;
 
 ALTER TABLE "pmoc_configuracoes" ADD COLUMN IF NOT EXISTS "dias_aviso_laudo" INTEGER NOT NULL DEFAULT 30;
+
+CREATE TABLE IF NOT EXISTS "laudos_qualidade_ar_historico" (
+    "id" TEXT NOT NULL,
+    "empresa_id" TEXT NOT NULL,
+    "laudo_id" TEXT NOT NULL,
+    "usuario_id" TEXT,
+    "usuario_nome" TEXT NOT NULL,
+    "acao" TEXT NOT NULL,
+    "detalhes" TEXT,
+    "criado_em" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "laudos_qualidade_ar_historico_pkey" PRIMARY KEY ("id")
+);
+
+CREATE INDEX IF NOT EXISTS "laudos_qualidade_ar_historico_laudo_id_criado_em_idx" ON "laudos_qualidade_ar_historico"("laudo_id", "criado_em");
+
+DO $$
+DECLARE
+  tabela CONSTANT regclass := to_regclass('"laudos_qualidade_ar_historico"');
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'laudos_qualidade_ar_historico_laudo_id_fkey' AND conrelid = tabela) THEN
+    ALTER TABLE "laudos_qualidade_ar_historico" ADD CONSTRAINT "laudos_qualidade_ar_historico_laudo_id_fkey"
+      FOREIGN KEY ("laudo_id") REFERENCES "laudos_qualidade_ar"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+  END IF;
+END $$;
 
 COMMIT;

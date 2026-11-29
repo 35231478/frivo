@@ -4,7 +4,7 @@ import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
 import { FileText, ScrollText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
-import { planosDoPortal } from "@/lib/pmoc-portal-server";
+import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 
 export const metadata: Metadata = { title: "Portal — Documentos" };
@@ -33,6 +33,8 @@ export default async function PortalDocumentos() {
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
+  // Decisão 4 do PR C: os laudos dos locais sem plano no portal
+  const locaisSemPlano = await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planos.map((p) => p.unidadeId), agora);
 
   return (
     <div className="space-y-6">
@@ -44,7 +46,7 @@ export default async function PortalDocumentos() {
         return <div key={c.id} className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Contrato {c.numero} vence em {dias} dia(s).</div>;
       })}
 
-      <PmocDoPortal planos={planos} />
+      <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />
 
       <Secao titulo="PMOC e Relatórios" icone={FileText}>
         {relatorios.length === 0 ? <Vazio /> : relatorios.map((r) => (

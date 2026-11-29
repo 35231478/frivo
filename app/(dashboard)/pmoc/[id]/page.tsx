@@ -38,7 +38,8 @@ export default async function PmocPage({ params, searchParams }: {
       {/* PMOC PR C (C3): o laudo da qualidade do ar é do LOCAL do plano (o mesmo da ficha do cliente) */}
       <div className="mt-6 rounded-card border border-surface-border bg-white p-4" data-laudos-do-plano>
         <LaudosQualidadeAr unidadeId={pmoc.unidadeId} unidadeNome={local?.nome}
-          podeRegistrar={pode(quem.permissoes, "pmoc", "criar", quem.role)} podeExcluir={pode(quem.permissoes, "pmoc", "excluir", quem.role)} />
+          podeRegistrar={pode(quem.permissoes, "pmoc", "criar", quem.role)} podeExcluir={pode(quem.permissoes, "pmoc", "excluir", quem.role)}
+          podeEditar={pode(quem.permissoes, "pmoc", "editar", quem.role)} />
       </div>
     </div>
   );

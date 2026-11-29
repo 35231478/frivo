@@ -25,13 +25,28 @@ export interface PlanoPortal {
   laudos: LaudoTela[];
 }
 
-/** O plano que o cliente pode abrir no portal (para o documento e a ART): publicado, ativo, do cliente e da empresa */
-export const ondePlanoDoPortal = (empresaId: string, clienteId: string) =>
-  ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const, unidade: { ativo: true, clienteId } });
+/** Decisão 5 do PR C: o plano com a vigência encerrada fica no portal (com o selo) por 12 meses e depois some */
+export const MESES_ENCERRADO_NO_PORTAL = 12;
+/** O primeiro dia de expiração que ainda aparece: hoje − 12 meses (29/02 vira 28/02) */
+export function limiteEncerradoNoPortal(agora = new Date()): string {
+  const [a, m, d] = hojeISO(agora).split("-").map(Number);
+  const alvo = new Date(Date.UTC(a, m - 1 - MESES_ENCERRADO_NO_PORTAL, 1));
+  const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(d, ultimo));
+  return alvo.toISOString().slice(0, 10);
+}
+
+/**
+ * O plano que o cliente pode abrir no portal (a lista, o documento e a ART): publicado, ativo, do cliente e da empresa,
+ * e não encerrado há mais de 12 meses (decisão 5).
+ */
+export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora = new Date()) =>
+  ({ empresaId, clienteId, ativo: true, status: "PUBLICADO" as const, unidade: { ativo: true, clienteId },
+    dataExpiracao: { gte: new Date(`${limiteEncerradoNoPortal(agora)}T00:00:00Z`) } });
 
 export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
-    where: ondePlanoDoPortal(empresaId, clienteId),
+    where: ondePlanoDoPortal(empresaId, clienteId, agora),
     select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true,
       unidade: { select: { nome: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
@@ -90,4 +105,30 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
       laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === p.unidadeId), agora, diasAviso),
     };
   });
+}
+
+/** Decisão 4 do PR C: um local do cliente sem plano no portal, com os laudos dele */
+export interface LocalComLaudos { unidadeId: string; unidadeNome: string; laudos: LaudoTela[] }
+
+/**
+ * Os laudos da qualidade do ar dos locais do cliente que NÃO têm um plano no portal (o laudo aparece mesmo sem plano;
+ * o do local com plano já está no cartão do plano). Só locais ativos do cliente, só laudos ativos.
+ */
+export async function laudosSemPlanoDoPortal(empresaId: string, clienteId: string, locaisComPlano: readonly string[], agora = new Date()): Promise<LocalComLaudos[]> {
+  const [linhas, diasAviso] = await Promise.all([
+    prisma.laudoQualidadeAr.findMany({
+      where: { empresaId, ativo: true, unidade: { clienteId, ativo: true, empresaId }, unidadeId: { notIn: [...locaisComPlano] } },
+      select: { ...SELECT_LAUDO, unidade: { select: { nome: true } } },
+    }),
+    diasAvisoLaudo(empresaId),
+  ]);
+  const porLocal = new Map<string, { nome: string; linhas: typeof linhas }>();
+  for (const l of linhas) {
+    const atual = porLocal.get(l.unidadeId) ?? { nome: l.unidade.nome, linhas: [] };
+    atual.linhas.push(l);
+    porLocal.set(l.unidadeId, atual);
+  }
+  return [...porLocal.entries()]
+    .map(([unidadeId, v]) => ({ unidadeId, unidadeNome: v.nome, laudos: laudosParaTela(v.linhas, agora, diasAviso) }))
+    .sort((a, b) => a.unidadeNome.localeCompare(b.unidadeNome, "pt-BR"));
 }

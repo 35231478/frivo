@@ -5699,11 +5699,32 @@ model LaudoQualidadeAr {
   criadoEm        DateTime @default(now()) @map("criado_em")
   atualizadoEm    DateTime @updatedAt @map("atualizado_em")
 
-  unidade Unidade @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  unidade   Unidade                     @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  /// Decisão 6 do PR C: a trilha (quem registrou, alterou os dados, trocou o arquivo ou excluiu)
+  historico LaudoQualidadeArHistorico[]
 
   @@index([empresaId, ativo])
   @@index([unidadeId, dataColeta])
   @@map("laudos_qualidade_ar")
+}
+
+/// PMOC PR C (decisão 6) — a trilha do laudo da qualidade do ar: quem fez o quê e quando. O nome de quem fez fica
+/// gravado (apagar o usuário não apaga a trilha). `acao`: "REGISTROU" | "EDITOU" | "TROCOU_ARQUIVO" | "EXCLUIU".
+model LaudoQualidadeArHistorico {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  laudoId     String   @map("laudo_id")
+  usuarioId   String?  @map("usuario_id")
+  usuarioNome String   @map("usuario_nome")
+  acao        String
+  /// O que mudou ("Validade: 10/12/2026 → 15/12/2026; Resultado: Não conforme → Conforme"; o arquivo antigo → o novo)
+  detalhes    String?  @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  laudo LaudoQualidadeAr @relation(fields: [laudoId], references: [id], onDelete: Cascade)
+
+  @@index([laudoId, criadoEm])
+  @@map("laudos_qualidade_ar_historico")
 }
 
 model PmocConfiguracao {

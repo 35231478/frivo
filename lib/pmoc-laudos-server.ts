@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { hojeISO, dataISO } from "@/lib/pmoc";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
-import { DIAS_AVISO_LAUDO_PADRAO, laudoAtual, situacaoLaudo, type LaudoInput, type ResultadoLaudo, type SituacaoLaudo } from "@/lib/pmoc-laudos";
+import { diferencasDoLaudo, DIAS_AVISO_LAUDO_PADRAO, laudoAtual, situacaoLaudo, type AcaoLaudo, type LaudoInput, type ResultadoLaudo, type SituacaoLaudo } from "@/lib/pmoc-laudos";
 
 export const SELECT_LAUDO = {
   id: true, unidadeId: true, dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true,
@@ -18,7 +18,15 @@ export const SELECT_LAUDO = {
 export interface LaudoTela {
   id: string; unidadeId: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
+  /** Decisão 6: a trilha (só no escritório; o portal não a recebe), a mais nova primeiro */
+  historico?: ItemTrilha[];
 }
+export interface ItemTrilha { acao: AcaoLaudo; usuarioNome: string; detalhes: string | null; criadoEm: string }
+
+/** Quem fez (a trilha grava o nome: apagar o usuário não apaga a trilha) */
+export interface QuemFez { usuarioId: string; usuarioNome: string }
+/** Quantas linhas da trilha a tela mostra por laudo */
+export const TRILHA_NA_TELA = 20;
 
 type LinhaLaudo = { id: string; unidadeId: string; dataColeta: Date; laboratorio: string; validade: Date; resultado: string; observacao: string | null;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: Date };
@@ -49,15 +57,18 @@ export const localDaEmpresa = (empresaId: string, unidadeId: string) =>
 export async function laudosDoLocal(empresaId: string, unidadeId: string, agora = new Date()): Promise<{ laudos: LaudoTela[]; diasAviso: number } | null> {
   if (!(await localDaEmpresa(empresaId, unidadeId))) return null;
   const [linhas, diasAviso] = await Promise.all([
-    prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId, ativo: true }, select: SELECT_LAUDO }),
+    prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId, ativo: true }, select: {
+      ...SELECT_LAUDO, historico: { select: { acao: true, usuarioNome: true, detalhes: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA },
+    } }),
     diasAvisoLaudo(empresaId),
   ]);
-  return { laudos: laudosParaTela(linhas, agora, diasAviso), diasAviso };
+  const trilha = new Map(linhas.map((l) => [l.id, l.historico.map((h) => ({ acao: h.acao as AcaoLaudo, usuarioNome: h.usuarioNome, detalhes: h.detalhes, criadoEm: h.criadoEm.toISOString() }))]));
+  return { laudos: laudosParaTela(linhas, agora, diasAviso).map((l) => ({ ...l, historico: trilha.get(l.id) ?? [] })), diasAviso };
 }
 
 /** Grava o laudo do local (o local já conferido) com o arquivo validado (data URL) */
 export async function registrarLaudo(a: {
-  empresaId: string; usuarioId: string; unidadeId: string; dados: LaudoInput; arquivo: { nome: string; tipo: string; tamanho: number; conteudo: string };
+  empresaId: string; usuarioId: string; usuarioNome: string; unidadeId: string; dados: LaudoInput; arquivo: { nome: string; tipo: string; tamanho: number; conteudo: string };
 }): Promise<LinhaLaudo> {
   const g = await guardar(a.empresaId, "pmoc-laudo", decodificarDataUrl(a.arquivo.conteudo) ?? new Uint8Array(), a.arquivo.tipo);
   return criarComArquivo([g.ok ? g : null], () => prisma.laudoQualidadeAr.create({
@@ -66,15 +77,57 @@ export async function registrarLaudo(a: {
       validade: new Date(`${a.dados.validade}T00:00:00Z`), resultado: a.dados.resultado, observacao: a.dados.observacao,
       arquivoNome: a.arquivo.nome, arquivoTipo: a.arquivo.tipo, arquivoTamanho: a.arquivo.tamanho, criadoPorId: a.usuarioId,
       ...camposDoArquivo(g, a.arquivo.conteudo),
+      historico: { create: { empresaId: a.empresaId, usuarioId: a.usuarioId, usuarioNome: a.usuarioNome, acao: "REGISTROU", detalhes: a.arquivo.nome } },
     },
     select: SELECT_LAUDO,
   }));
 }
 
-/** Exclui (desativa) o laudo desta empresa. false: não existe (ou é de outra empresa) */
-export async function excluirLaudo(empresaId: string, laudoId: string): Promise<boolean> {
-  const r = await prisma.laudoQualidadeAr.updateMany({ where: { id: laudoId, empresaId, ativo: true }, data: { ativo: false } });
-  return r.count > 0;
+/** Exclui (desativa) o laudo desta empresa, com a trilha. false: não existe (ou é de outra empresa) */
+export async function excluirLaudo(empresaId: string, laudoId: string, quem: QuemFez): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const r = await tx.laudoQualidadeAr.updateMany({ where: { id: laudoId, empresaId, ativo: true }, data: { ativo: false } });
+    if (!r.count) return false;
+    await tx.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "EXCLUIU" } });
+    return true;
+  });
+}
+
+/**
+ * Decisão 6 — altera os DADOS do laudo (datas, laboratório, resultado, observação), com a trilha do que mudou.
+ * null: o laudo não existe (ou é de outra empresa); `mudou: false`: nada mudou (nada é gravado).
+ */
+export async function editarLaudo(empresaId: string, laudoId: string, dados: LaudoInput, quem: QuemFez): Promise<{ mudou: boolean; detalhes: string[] } | null> {
+  const atual = await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true },
+    select: { dataColeta: true, laboratorio: true, validade: true, resultado: true, observacao: true } });
+  if (!atual) return null;
+  const detalhes = diferencasDoLaudo(atual, dados);
+  if (!detalhes.length) return { mudou: false, detalhes };
+  await prisma.$transaction([
+    prisma.laudoQualidadeAr.update({ where: { id: laudoId }, data: {
+      dataColeta: new Date(`${dados.dataColeta}T00:00:00Z`), laboratorio: dados.laboratorio, validade: new Date(`${dados.validade}T00:00:00Z`),
+      resultado: dados.resultado, observacao: dados.observacao,
+    } }),
+    prisma.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "EDITOU", detalhes: detalhes.join("; ") } }),
+  ]);
+  return { mudou: true, detalhes };
+}
+
+/**
+ * Decisão 6 — troca o ARQUIVO do laudo (o arquivo continua obrigatório: trocar, nunca tirar), com a trilha (o nome do
+ * antigo e do novo). O antigo fica guardado (a trilha aponta para ele pelo nome). false: o laudo não existe.
+ */
+export async function trocarArquivoDoLaudo(empresaId: string, laudoId: string, arquivo: { nome: string; tipo: string; tamanho: number; conteudo: string }, quem: QuemFez): Promise<boolean> {
+  const atual = await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true }, select: { arquivoNome: true } });
+  if (!atual) return false;
+  const g = await guardar(empresaId, "pmoc-laudo", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
+  await criarComArquivo([g.ok ? g : null], () => prisma.$transaction([
+    prisma.laudoQualidadeAr.update({ where: { id: laudoId }, data: {
+      arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho, ...camposDoArquivo(g, arquivo.conteudo),
+    } }),
+    prisma.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "TROCOU_ARQUIVO", detalhes: `${atual.arquivoNome} → ${arquivo.nome}` } }),
+  ]));
+  return true;
 }
 
 /** O arquivo do laudo (para baixar), com o filtro de quem pede: a empresa e, no portal, o cliente */
@@ -123,4 +176,26 @@ export async function contarAvisosLaudo(empresaId: string, agora = new Date()): 
     }
   }
   return r;
+}
+
+/** Decisão 2 do PR C: os locais com plano VIGENTE e nenhum laudo (uma linha nas Pendências, fora do número do sino) */
+export interface ContagemSemLaudo { locaisSemLaudo: number; localSemLaudo: AvisoLaudo | null }
+export const SEM_LOCAIS_SEM_LAUDO: ContagemSemLaudo = { locaisSemLaudo: 0, localSemLaudo: null };
+
+/**
+ * Os locais ativos com um PMOC publicado e ativo EM VIGÊNCIA hoje (já começado e não expirado) e nenhum laudo da
+ * qualidade do ar valendo. `localSemLaudo`: o primeiro (pelo nome do cliente e do local), para onde o toque leva.
+ */
+export async function contarLocaisSemLaudo(empresaId: string, agora = new Date()): Promise<ContagemSemLaudo> {
+  const hoje = new Date(`${hojeISO(agora)}T00:00:00Z`);
+  const locais = await prisma.unidade.findMany({
+    where: { empresaId, ativo: true,
+      pmocs: { some: { empresaId, ativo: true, status: "PUBLICADO", dataInicio: { lte: hoje }, dataExpiracao: { gte: hoje } } },
+      laudosQualidadeAr: { none: { ativo: true } } },
+    select: { id: true, nome: true, clienteId: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+  });
+  const ordenados = locais
+    .map((u) => ({ clienteId: u.clienteId, clienteNome: u.cliente.nomeFantasia || u.cliente.nome, unidadeId: u.id, unidadeNome: u.nome, situacao: "VENCIDO" as SituacaoLaudo, dias: 0 }))
+    .sort((a, b) => a.clienteNome.localeCompare(b.clienteNome, "pt-BR") || a.unidadeNome.localeCompare(b.unidadeNome, "pt-BR"));
+  return { locaisSemLaudo: ordenados.length, localSemLaudo: ordenados[0] ?? null };
 }

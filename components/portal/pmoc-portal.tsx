@@ -3,7 +3,7 @@ import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR } from "@/lib/pmoc";
 import { registroRt } from "@/lib/pmoc-rt-relatorio";
-import { LABEL_SITUACAO_PORTAL, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
+import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 
 const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado" };
 const botao = "inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-2 text-sm font-medium text-primary-700 hover:bg-surface-alt touch-target";
@@ -12,7 +12,7 @@ const botao = "inline-flex items-center gap-1.5 rounded-lg border border-surface
  * PMOC PR C (C1) — os planos PMOC do cliente no portal (Documentos): um cartão por plano publicado, com a vigência, o
  * responsável técnico, a ART, o documento, as OS do plano (com "Ver OS") e o laudo da qualidade do ar do local.
  */
-export function PmocDoPortal({ planos }: { planos: PlanoPortal[] }) {
+export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPortal[]; locaisSemPlano?: LocalComLaudos[] }) {
   return (
     <section className="bg-white rounded-card border border-surface-border overflow-hidden" data-pmoc-portal>
       <div className="px-4 py-3 border-b border-surface-border flex items-center gap-2">
@@ -23,6 +23,15 @@ export function PmocDoPortal({ planos }: { planos: PlanoPortal[] }) {
       ) : (
         <div className="divide-y divide-surface-border">{planos.map((p) => <CartaoPlano key={p.id} p={p} />)}</div>
       )}
+      {/* Decisão 4: o laudo do local aparece mesmo sem plano */}
+      {locaisSemPlano.map((l) => (
+        <div key={l.unidadeId} className="px-4 py-4 border-t border-surface-border" data-laudos-local-portal={l.unidadeId}>
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {l.unidadeNome}</h3>
+          <ul className="divide-y divide-surface-border">
+            {l.laudos.map((x) => <LinhaLaudo key={x.id} l={x} urlArquivo={`/api/portal/laudos/${encodeURIComponent(x.id)}/arquivo?inline=1`} />)}
+          </ul>
+        </div>
+      ))}
     </section>
   );
 }

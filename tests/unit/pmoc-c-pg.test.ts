@@ -80,6 +80,8 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
     await prisma.unidade.createMany({ data: [
       { id: "u1", empresaId: "e1", clienteId: "c1", nome: "Sede" }, { id: "u2", empresaId: "e1", clienteId: "c1", nome: "Anexo" },
       { id: "u3", empresaId: "e1", clienteId: "c2", nome: "Matriz Delta" }, { id: "u9", empresaId: "e2", clienteId: "c9", nome: "Outra" },
+      // decisão 4: um local da Clínica SEM plano nenhum
+      { id: "u4", empresaId: "e1", clienteId: "c1", nome: "Depósito" },
     ] });
     const eq = (id: string, unidadeId: string, ativo = true) => ({ id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca", modelo: `Split ${id}`, ativo });
     await prisma.equipamento.createMany({ data: [eq("q1", "u1"), eq("q2", "u1"), eq("qInativo", "u1", false), eq("qMudou", "u3"), eq("qAnexo", "u2")] });
@@ -197,6 +199,8 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       expect((await rota("pmocs/laudos/[laudoId]", "DELETE", { laudoId: id })).status).toBe(200);
       expect((await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos).toEqual([]);
       expect((await prisma.laudoQualidadeAr.findUnique({ where: { id } })).ativo).toBe(false);
+      // decisão 6: excluir também deixa a trilha (quem excluiu)
+      expect((await prisma.laudoQualidadeArHistorico.findMany({ where: { laudoId: id }, orderBy: { criadoEm: "asc" } })).map((h: any) => [h.acao, h.usuarioNome])).toEqual([["REGISTROU", "Ana"], ["EXCLUIU", "Ana"]]);
       expect((await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: id })).status).toBe(404);
       // de volta, para o portal
       definirArmazenamento(armazenamentoEmMemoria());
@@ -262,6 +266,100 @@ describe.skipIf(!URL_PG)("PMOC PR C (PostgreSQL real)", () => {
       // antes de o plano começar, também nada; e a outra empresa nunca vê o plano daqui
       expect(await pmocDoEquipamento("e1", e("q1"), new Date("2026-12-20T15:00:00Z"))).toBeNull();
       expect(await pmocDoEquipamento("e2", e("q1"), AGORA)).toBeNull();
+    });
+  });
+
+  describe("decisões do PR C", () => {
+    it("6: alterar os dados deixa a trilha (quem e o que mudou); nada mudou, nada grava; só com PMOC › Editar; outra empresa, 404", async () => {
+      comoAdmin();
+      definirArmazenamento(armazenamentoEmMemoria());
+      const id = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos[0].id;
+      const atual = await prisma.laudoQualidadeAr.findUnique({ where: { id } });
+      const dados = { dataColeta: "2027-01-10", laboratorio: atual.laboratorio, validade: "2027-07-10", resultado: "CONFORME", observacao: null };
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: id }, dados)).json).toEqual({ mudou: false, detalhes: [] });
+      const r = await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: id }, { ...dados, validade: "2027-07-20", resultado: "NAO_CONFORME", observacao: "Recoleta pedida." });
+      expect(r.json).toEqual({ mudou: true, detalhes: ["Validade: 10/07/2027 → 20/07/2027", "Resultado: Conforme → Não conforme", "Observação incluída"] });
+      expect(await prisma.laudoQualidadeAr.findUnique({ where: { id }, select: { resultado: true, observacao: true } })).toEqual({ resultado: "NAO_CONFORME", observacao: "Recoleta pedida." });
+      // a validação de sempre (por campo)
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: id }, { ...dados, validade: "2027-01-01" })).json.campos).toEqual({ validade: "A validade deve ser depois da data da coleta." });
+      comoSoVer();
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: id }, dados)).status).toBe(403);
+      comoAdmin("e2");
+      expect((await rota("pmocs/laudos/[laudoId]", "PATCH", { laudoId: id }, dados)).status).toBe(404);
+      const trilha = await prisma.laudoQualidadeArHistorico.findMany({ where: { laudoId: id }, orderBy: { criadoEm: "asc" } });
+      expect(trilha.map((h: any) => [h.acao, h.usuarioNome, h.usuarioId])).toEqual([["REGISTROU", "Ana", "uA"], ["EDITOU", "Ana", "uA"]]);
+      expect(trilha[1].detalhes).toBe("Validade: 10/07/2027 → 20/07/2027; Resultado: Conforme → Não conforme; Observação incluída");
+    });
+
+    it("6: trocar o arquivo deixa a trilha (o antigo → o novo) e serve o novo; sem arquivo, recusa (continua obrigatório); a lista traz a trilha", async () => {
+      comoAdmin();
+      const id = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos[0].id;
+      const fd = (arquivo?: { bytes: Uint8Array; nome: string; tipo: string }) => { const f = new FormData(); if (arquivo) f.append("arquivo", new File([new Uint8Array(arquivo.bytes)], arquivo.nome, { type: arquivo.tipo })); return f; };
+      const vazio = await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd());
+      expect([vazio.status, vazio.json.campos.arquivo]).toEqual([400, "Anexe o arquivo do laudo (PDF, JPG ou PNG)."]);
+      const zero = await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd({ bytes: new Uint8Array(), nome: "vazio.pdf", tipo: "application/pdf" }));
+      expect([zero.status, zero.json.campos?.arquivo]).toEqual([400, "Anexe o arquivo do laudo (PDF, JPG ou PNG)."]);
+      const html = await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd({ bytes: HTML, nome: "x.pdf", tipo: "application/pdf" }));
+      expect(html.status).toBe(400);
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd({ bytes: PNG, nome: "laudo-novo.png", tipo: "image/png" }))).status).toBe(200);
+      const baixado = await rota("pmocs/laudos/[laudoId]/arquivo", "GET", { laudoId: id });
+      expect(Buffer.from(await baixado.res.arrayBuffer()).equals(Buffer.from(PNG))).toBe(true);
+      comoSoVer();
+      expect((await rota("pmocs/laudos/[laudoId]/arquivo", "PUT", { laudoId: id }, fd({ bytes: PDF, nome: "a.pdf", tipo: "application/pdf" }))).status).toBe(403);
+      comoAdmin();
+      const lista = (await rota("pmocs/laudos", "GET", {}, undefined, "?unidade=u1")).json.laudos[0];
+      expect(lista.historico.map((h: any) => [h.acao, h.detalhes])).toEqual([
+        ["TROCOU_ARQUIVO", "laudo.pdf → laudo-novo.png"], ["EDITOU", "Validade: 10/07/2027 → 20/07/2027; Resultado: Conforme → Não conforme; Observação incluída"], ["REGISTROU", "laudo.pdf"],
+      ]);
+      // o portal nunca recebe a trilha
+      const { planosDoPortal } = await import("@/lib/pmoc-portal-server");
+      expect((await planosDoPortal("e1", "c1", { verOS: true }, AGORA)).find((p) => p.id === "p1")!.laudos[0]).not.toHaveProperty("historico");
+    });
+
+    it("5: o plano encerrado fica no portal por 12 meses (com o selo) e depois some — da lista, do documento e da ART", async () => {
+      const { planosDoPortal, limiteEncerradoNoPortal } = await import("@/lib/pmoc-portal-server");
+      expect(limiteEncerradoNoPortal(AGORA)).toBe("2026-03-10");
+      // pVencido expirou em 31/12/2026: em 10/03/2027 ainda aparece; em 01/01/2028 (12 meses e 1 dia depois), não
+      expect((await planosDoPortal("e1", "c1", { verOS: false }, AGORA)).map((p) => p.id)).toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false }, new Date("2027-12-31T15:00:00Z"))).map((p) => p.id)).toContain("pVencido");
+      expect((await planosDoPortal("e1", "c1", { verOS: false }, new Date("2028-01-01T15:00:00Z"))).map((p) => p.id)).not.toContain("pVencido");
+      comoContato("c1");
+      vi.setSystemTime(new Date("2028-01-01T15:00:00Z"));
+      expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "pVencido" })).status).toBe(404);
+      vi.setSystemTime(AGORA);
+      expect((await rota("portal/pmocs/[id]/documento", "GET", { id: "pVencido" })).status).toBe(200);
+    });
+
+    it("4: o laudo aparece no portal no local SEM plano (o do local com plano fica no cartão do plano); só do cliente", async () => {
+      const { laudosSemPlanoDoPortal } = await import("@/lib/pmoc-portal-server");
+      comoAdmin();
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await laudo({ ...VALIDO, unidadeId: "u4", dataColeta: "2027-02-01", validade: "2027-08-01" })).status).toBe(201);
+      const locais = await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2"], AGORA);
+      expect(locais.map((l) => [l.unidadeId, l.unidadeNome, l.laudos.length])).toEqual([["u4", "Depósito", 1]]);
+      expect(await laudosSemPlanoDoPortal("e1", "c1", ["u1", "u2", "u4"], AGORA)).toEqual([]);
+      expect(await laudosSemPlanoDoPortal("e1", "c2", [], AGORA)).toEqual([]);
+      // e o arquivo dele baixa pelo portal
+      comoContato("c1");
+      expect((await rota("portal/laudos/[id]/arquivo", "GET", { id: locais[0].laudos[0].id })).status).toBe(200);
+    });
+
+    it("2: local com plano VIGENTE e nenhum laudo entra nas Pendências (fora do número do sino); com laudo, sai", async () => {
+      const { contarLocaisSemLaudo } = await import("@/lib/pmoc-laudos-server");
+      // a Delta (pDelta em vigor, sem laudo) entra; a Sede e o Anexo têm laudo; o Depósito não tem plano
+      expect(await contarLocaisSemLaudo("e1", AGORA)).toEqual({ locaisSemLaudo: 1, localSemLaudo: expect.objectContaining({ clienteId: "c2", unidadeId: "u3", unidadeNome: "Matriz Delta" }) });
+      // antes de o plano começar, não conta
+      expect((await contarLocaisSemLaudo("e1", new Date("2026-12-20T15:00:00Z"))).locaisSemLaudo).toBe(0);
+      // na contagem do sino: em foraDoNumero (o número do sino não muda)
+      const { contarSino } = await import("@/lib/alertas/sino-server");
+      const { escopoDoSino } = await import("@/lib/alertas/sino");
+      const c = await contarSino({ empresaId: "e1", usuarioId: "uA", escopo: escopoDoSino({ permissoes: TOTAIS, role: "ADMIN", restrito: false }), filtroTecnico: {}, agora: AGORA } as any);
+      expect(c.foraDoNumero).toMatchObject({ locaisSemLaudo: 1 });
+      expect(c).not.toHaveProperty("locaisSemLaudo");
+      comoAdmin();
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await laudo({ ...VALIDO, unidadeId: "u3" })).status).toBe(201);
+      expect((await contarLocaisSemLaudo("e1", AGORA)).locaisSemLaudo).toBe(0);
     });
   });
 });

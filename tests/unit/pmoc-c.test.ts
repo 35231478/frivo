@@ -6,7 +6,7 @@
  *  - C2: a chave nova do QR ("mostrar a situação do PMOC") nasce ligada sem UPDATE no que já está gravado.
  */
 import { describe, expect, it } from "vitest";
-import { errosDoLaudo, laudoAtual, laudoSchema, situacaoLaudo, textoSituacaoLaudo, validadeSugerida } from "@/lib/pmoc-laudos";
+import { diferencasDoLaudo, errosDoLaudo, laudoAtual, laudoSchema, situacaoLaudo, textoSituacaoLaudo, validadeSugerida } from "@/lib/pmoc-laudos";
 import { hrefDoLaudo, itemPendencia } from "@/lib/alertas/pendencias";
 import { mesclarQrConfig } from "@/lib/qr-config";
 import { configPmocSchema } from "@/lib/pmoc-avisos";
@@ -79,6 +79,29 @@ describe("o aviso do laudo no sino e nas Pendências", () => {
     expect(vencido).toMatchObject({ valor: 1, href: "/clientes/c1?aba=enderecos&laudos=u1", tom: "atrasado", detalhe: "Clínica Boa Saúde (fictícia) · Sede" });
     // vários locais: o toque vai ao mais urgente, sem o nome no detalhe
     expect(itemPendencia("laudosVencendo", d({ laudosVencendo: 3, laudoVencendo: { ...aviso, dias: 2 } }))).toMatchObject({ valor: 3, tom: "atencao", detalhe: null });
+  });
+});
+
+describe("decisões do PR C (regras puras)", () => {
+  const aviso = { clienteId: "c1", clienteNome: "Clínica Boa Saúde (fictícia)", unidadeId: "u1", unidadeNome: "Sede", dias: 0 };
+  it("2: 'Sem laudo da qualidade do ar' vem de foraDoNumero (não conta no sino) e leva à ficha com os laudos do local", () => {
+    const d = (fora: object | undefined) => ({ laudosVencidos: 0, laudosVencendo: 0, foraDoNumero: fora }) as any;
+    expect(itemPendencia("laudosAusentes", d({ locaisSemLaudo: 1, localSemLaudo: aviso }))).toMatchObject({
+      valor: 1, rotulo: "Sem laudo da qualidade do ar", tom: "atencao", href: "/clientes/c1?aba=enderecos&laudos=u1", detalhe: "Clínica Boa Saúde (fictícia) · Sede",
+    });
+    expect(itemPendencia("laudosAusentes", d({ locaisSemLaudo: 4, localSemLaudo: aviso }))).toMatchObject({ valor: 4, detalhe: null });
+    expect(itemPendencia("laudosAusentes", d(undefined))).toMatchObject({ valor: 0, href: "/pmoc" });
+  });
+
+  it("6: a trilha diz o que mudou, campo a campo; nada mudou, lista vazia", () => {
+    const antes = { dataColeta: new Date("2027-01-10T00:00:00Z"), laboratorio: "Lab A", validade: "2027-07-10", resultado: "CONFORME", observacao: null };
+    const igual = { dataColeta: "2027-01-10", laboratorio: "Lab A", validade: "2027-07-10", resultado: "CONFORME" as const, observacao: null };
+    expect(diferencasDoLaudo(antes, igual)).toEqual([]);
+    expect(diferencasDoLaudo(antes, { dataColeta: "2027-01-12", laboratorio: "Lab B", validade: "2027-07-12", resultado: "NAO_CONFORME", observacao: "x" })).toEqual([
+      "Data da coleta: 10/01/2027 → 12/01/2027", "Laboratório: Lab A → Lab B", "Validade: 10/07/2027 → 12/07/2027", "Resultado: Conforme → Não conforme", "Observação incluída",
+    ]);
+    expect(diferencasDoLaudo({ ...antes, observacao: "a" }, { ...igual, observacao: "b" })).toEqual(["Observação alterada"]);
+    expect(diferencasDoLaudo({ ...antes, observacao: "a" }, igual)).toEqual(["Observação removida"]);
   });
 });
 

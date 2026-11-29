@@ -9,7 +9,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId) }, select: { artArquivo: true, artArquivoNome: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date()) }, select: { artArquivo: true, artArquivoNome: true } });
   if (!p?.artArquivo) return NextResponse.json({ erro: "Este plano não tem o arquivo da ART." }, { status: 404 });
   return respostaAnexo({ nome: p.artArquivoNome ?? "ART", conteudo: p.artArquivo }, req.nextUrl.searchParams.get("inline") === "1");
 }

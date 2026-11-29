@@ -127,6 +127,72 @@ describe("C3 — os laudos do local", () => {
   });
 });
 
+describe("decisão 6 — alterar o laudo, com a trilha", () => {
+  const COM_TRILHA = [{ ...LAUDOS[0], historico: [
+    { acao: "EDITOU", usuarioNome: "Ana (fictícia)", detalhes: "Resultado: Conforme → Não conforme", criadoEm: "2027-02-01T13:00:00.000Z" },
+    { acao: "REGISTROU", usuarioNome: "Ana (fictícia)", detalhes: "laudo.pdf", criadoEm: "2027-01-12T13:00:00.000Z" },
+  ] }, LAUDOS[1]];
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-03-10T15:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+  async function tela(podeEditar: boolean) {
+    respostas["GET /api/pmocs/laudos?unidade=u1"] = { status: 200, corpo: { laudos: COM_TRILHA, diasAviso: 30 } };
+    const { LaudosQualidadeAr } = await import("@/components/pmoc/laudos-qualidade-ar");
+    await montar(createElement(LaudosQualidadeAr, { unidadeId: "u1", unidadeNome: "Sede", podeRegistrar: true, podeExcluir: true, podeEditar }));
+  }
+  const valor = (rotulo: string) => ($(`[data-form-laudo] [aria-label='${rotulo}']`) as HTMLInputElement).value;
+
+  it("a trilha: quem fez o quê, do mais recente ao mais antigo; sem trilha, nada; sem PMOC › Editar, sem o lápis", async () => {
+    await tela(false);
+    expect($("[data-laudo='l2'] [data-trilha-laudo] summary")!.textContent).toBe("Histórico (2)");
+    expect($$("[data-laudo='l2'] [data-trilha-item]").map((e) => e.getAttribute("data-trilha-item"))).toEqual(["EDITOU", "REGISTROU"]);
+    expect(txt($("[data-laudo='l2'] [data-trilha-item='EDITOU']"))).toBe("01/02/2027, 10:00 · Ana (fictícia) · Alterou os dados: Resultado: Conforme → Não conforme");
+    expect($("[data-laudo='l1'] [data-trilha-laudo]")).toBeNull();
+    expect($("[data-editar-laudo]")).toBeNull();
+  });
+
+  it("alterar: o formulário vem preenchido e o arquivo é opcional; salva pelo PATCH e não troca o arquivo sem escolher outro", async () => {
+    await tela(true);
+    respostas["PATCH /api/pmocs/laudos/l2"] = { status: 200, corpo: { mudou: true, detalhes: [] } };
+    await clicar($("[data-laudo='l2'] [data-editar-laudo]"));
+    expect($("[data-form-laudo]")!.getAttribute("aria-label")).toBe("Alterar laudo da qualidade do ar");
+    expect(valor("Laboratório")).toBe("Laboratório Ar Puro (fictício)");
+    expect(valor("Resultado")).toBe("NAO_CONFORME");
+    expect(valor("Observação")).toBe("Fungos acima do limite.");
+    expect(txt($("[data-form-laudo]"))).toContain("Trocar o arquivo");
+    await clicar($("[data-salvar-laudo]"));
+    const patch = chamadas.filter((c) => c.metodo === "PATCH");
+    expect(patch.map((c) => c.url)).toEqual(["/api/pmocs/laudos/l2"]);
+    expect(JSON.parse(String(patch[0].corpo))).toMatchObject({ dataColeta: "2027-01-10", validade: "2027-03-22", resultado: "NAO_CONFORME", laboratorio: "Laboratório Ar Puro (fictício)" });
+    expect(chamadas.some((c) => c.metodo === "PUT" || c.metodo === "POST")).toBe(false);
+    expect($("[data-form-laudo]")).toBeNull();
+  });
+
+  it("alterar com arquivo novo: PATCH e depois PUT do arquivo; o erro do servidor volta ao campo", async () => {
+    await tela(true);
+    respostas["PATCH /api/pmocs/laudos/l2"] = { status: 200, corpo: { mudou: false, detalhes: [] } };
+    respostas["PUT /api/pmocs/laudos/l2/arquivo"] = { status: 400, corpo: { erro: "Envie um PDF, JPG ou PNG.", campos: { arquivo: "Envie um PDF, JPG ou PNG." } } };
+    await clicar($("[data-laudo='l2'] [data-editar-laudo]"));
+    const input = $("[data-arquivo-laudo]") as HTMLInputElement;
+    const arq = new File([new Uint8Array([1, 2, 3])], "novo.pdf", { type: "application/pdf" });
+    Object.defineProperty(input, "files", { value: [arq], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await clicar($("[data-salvar-laudo]"));
+    expect(chamadas.filter((c) => c.metodo !== "GET").map((c) => `${c.metodo} ${c.url}`)).toEqual(["PATCH /api/pmocs/laudos/l2", "PUT /api/pmocs/laudos/l2/arquivo"]);
+    expect(txt($("[data-form-laudo]"))).toContain("Envie um PDF, JPG ou PNG.");
+  });
+});
+
+describe("decisão 4 — laudo no portal do local sem plano", () => {
+  it("o local sem plano ganha a lista dos laudos dele, que baixam pela rota do portal, sem excluir, alterar nem trilha", async () => {
+    const { PmocDoPortal } = await import("@/components/portal/pmoc-portal");
+    document.body.innerHTML = renderToStaticMarkup(createElement(PmocDoPortal, { planos: [], locaisSemPlano: [{ unidadeId: "u4", unidadeNome: "Depósito", laudos: [{ ...LAUDOS[0], id: "l9", unidadeId: "u4" }] }] as any }));
+    const bloco = $("[data-laudos-local-portal='u4']")!;
+    expect(txt(bloco)).toContain("Laudos da qualidade do ar · Depósito");
+    expect(bloco.querySelector("[data-abrir-laudo]")!.getAttribute("href")).toBe("/api/portal/laudos/l9/arquivo?inline=1");
+    expect(bloco.querySelector("[data-excluir-laudo], [data-editar-laudo], [data-trilha-laudo]")).toBeNull();
+  });
+});
+
 describe("C1 — o plano no portal", () => {
   const PLANO = {
     id: "p1", nome: "PMOC 2027 — Sede", unidadeId: "u1", unidadeNome: "Sede", dataInicio: "2027-01-01", dataExpiracao: "2027-12-31", situacao: "VIGENTE",

@@ -1,7 +1,8 @@
 /**
  * PMOC PR C (C3) — LAUDO DA QUALIDADE DO AR: o SQL de produção (prisma/sql/2027-03-10_pmoc_c_laudo_qualidade_ar.sql)
  * rodado de verdade num PostgreSQL descartável, POR CIMA de um banco que já tem locais e a configuração do PMOC:
- *  - cria UMA tabela ("laudos_qualidade_ar") e UMA coluna ("pmoc_configuracoes"."dias_aviso_laudo", padrão 30);
+ *  - cria DUAS tabelas ("laudos_qualidade_ar" e a trilha "laudos_qualidade_ar_historico") e UMA coluna
+ *    ("pmoc_configuracoes"."dias_aviso_laudo", padrão 30);
  *  - a configuração que já existe passa a ler 30 SEM nenhum UPDATE (o texto e a antecedência do plano ficam);
  *  - é idempotente (roda três vezes), inclusive com laudos já gravados;
  *  - resultado é TEXTO (sem enum); apagar o local apaga os laudos dele;
@@ -36,9 +37,10 @@ const BASE = `
 `;
 const colunas = (schema: string, t = T) => sql(`SELECT column_name || ' ' || data_type || ' ' || udt_name || ' ' || is_nullable || ' ' || coalesce(column_default, '-') || ' ' || coalesce(datetime_precision::text, '-')
   FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${t}' ORDER BY column_name`).replaceAll(`${schema}.`, "");
-const indices = (schema: string) => sql(`SELECT replace(indexdef, '${schema}.', '') FROM pg_indexes WHERE schemaname = '${schema}' AND tablename = '${T}' ORDER BY indexname`);
-const chaves = (schema: string) => sql(`SELECT conname || ' ' || replace(pg_get_constraintdef(c.oid), '${schema}.', '') FROM pg_constraint c
-  JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = '${schema}' AND conrelid = '${schema}.${T}'::regclass ORDER BY conname`);
+const H = "laudos_qualidade_ar_historico";
+const indices = (schema: string, t = T) => sql(`SELECT replace(indexdef, '${schema}.', '') FROM pg_indexes WHERE schemaname = '${schema}' AND tablename = '${t}' ORDER BY indexname`);
+const chaves = (schema: string, t = T) => sql(`SELECT conname || ' ' || replace(pg_get_constraintdef(c.oid), '${schema}.', '') FROM pg_constraint c
+  JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = '${schema}' AND conrelid = '${schema}.${t}'::regclass ORDER BY conname`);
 const tabelas = () => sql(`SELECT string_agg(table_name, ',' ORDER BY table_name) FROM information_schema.tables WHERE table_schema = '${SCHEMA}'`);
 const laudo = (id: string, extra: Record<string, string> = {}) => {
   const campos = { id, empresa_id: "e1", unidade_id: "u1", data_coleta: "2027-01-10", laboratorio: "Laboratório Ar Puro (fictício)", validade: "2027-07-10",
@@ -58,8 +60,8 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
     if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("cria UMA tabela e UMA coluna; a configuração que já existe lê 30 sem UPDATE e o resto dela fica", () => {
-    expect(tabelas()).toBe(["laudos_qualidade_ar", "pmoc_configuracoes", "unidades"].join(","));
+  it("cria DUAS tabelas e UMA coluna; a configuração que já existe lê 30 sem UPDATE e o resto dela fica", () => {
+    expect(tabelas()).toBe(["laudos_qualidade_ar", "laudos_qualidade_ar_historico", "pmoc_configuracoes", "unidades"].join(","));
     expect(sql(`SELECT string_agg(column_name, ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = '${SCHEMA}' AND table_name = 'pmoc_configuracoes'`))
       .toBe("empresa_id,dias_aviso,texto_padrao,atualizado_em,dias_aviso_laudo");
     expect(sql(`SELECT concat_ws('|', "dias_aviso", "texto_padrao", "atualizado_em", "dias_aviso_laudo") FROM "pmoc_configuracoes"`))
@@ -77,7 +79,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
 
   it("é IDEMPOTENTE: rodar de novo (três vezes) não dá erro e não muda nada — nem com laudos já gravados", () => {
     laudo("l2", { unidade_id: "u2", resultado: "NAO_CONFORME", observacao: "Fungos acima do limite" });
-    const retrato = () => [tabelas(), colunas(SCHEMA), colunas(SCHEMA, "pmoc_configuracoes"), indices(SCHEMA), chaves(SCHEMA),
+    const retrato = () => [tabelas(), colunas(SCHEMA), colunas(SCHEMA, "pmoc_configuracoes"), indices(SCHEMA), chaves(SCHEMA), colunas(SCHEMA, H), indices(SCHEMA, H), chaves(SCHEMA, H),
       sql(`SELECT string_agg(concat_ws('|', "id", "unidade_id", "resultado", coalesce("observacao", '-')), ';' ORDER BY "id") FROM "${T}"`),
       sql(`SELECT concat_ws('|', "dias_aviso", "dias_aviso_laudo") FROM "pmoc_configuracoes"`)].join("\n---\n");
     const antes = retrato();
@@ -86,28 +88,39 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
     expect(retrato()).toContain("l2|u2|NAO_CONFORME|Fungos acima do limite");
   });
 
-  it("apagar o LOCAL apaga os laudos dele (os do outro local ficam)", () => {
+  it("a trilha: o nome de quem fez fica gravado; só aceita laudo que existe; apagar o laudo (ou o local) apaga a trilha dele", () => {
+    const trilha = (id: string, laudo: string, acao: string) => sql(`INSERT INTO "${H}" ("id", "empresa_id", "laudo_id", "usuario_id", "usuario_nome", "acao", "detalhes")
+      VALUES ('${id}', 'e1', '${laudo}', NULL, 'Ana (fictícia)', '${acao}', 'Validade: 10/07/2027 → 15/07/2027') RETURNING ("criado_em" IS NOT NULL)::text`);
+    expect(trilha("h1", "l1", "EDITOU")).toBe("true");
+    expect(trilha("h2", "l2", "TROCOU_ARQUIVO")).toBe("true");
+    expect(() => trilha("h3", "nao-existe", "EDITOU")).toThrow(/laudos_qualidade_ar_historico_laudo_id_fkey/);
+    expect(() => sql(`UPDATE "${H}" SET "usuario_nome" = NULL WHERE "id" = 'h1'`)).toThrow(/null value in column/);
+  });
+
+  it("apagar o LOCAL apaga os laudos dele e a trilha deles (os do outro local ficam)", () => {
     sql(`DELETE FROM "unidades" WHERE "id" = 'u1'`);
     expect(sql(`SELECT string_agg("id", ',') FROM "${T}"`)).toBe("l2");
+    expect(sql(`SELECT string_agg("id", ',') FROM "${H}"`)).toBe("h2");
   });
 
   it("não cria enum, não apaga nem altera dado, e cada criação tem a sua guarda", () => {
     const fonte = fs.readFileSync(ARQUIVO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
     expect(fonte).not.toMatch(/CREATE TYPE|ALTER TYPE|DROP |TRUNCATE|(?<!ON )DELETE |(?<!ON )UPDATE |ALTER COLUMN|RENAME|INSERT /);
-    expect(fonte.match(/^\s*CREATE (UNIQUE )?(TABLE|INDEX)/gm)).toHaveLength(3);
-    expect(fonte.match(/ADD CONSTRAINT/g)).toHaveLength(1);
+    expect(fonte.match(/^\s*CREATE (UNIQUE )?(TABLE|INDEX)/gm)).toHaveLength(5);   // 2 tabelas e 3 índices
+    expect(fonte.match(/ADD CONSTRAINT/g)).toHaveLength(2);
     expect(fonte.match(/ADD COLUMN IF NOT EXISTS/g)).toHaveLength(1);
-    expect(fonte.match(/IF NOT EXISTS/g)).toHaveLength(3 + 1 + 1);
-    expect([...new Set([...fonte.matchAll(/ALTER TABLE "([^"]+)"/g)].map((m) => m[1]))].sort()).toEqual([T, "pmoc_configuracoes"]);
+    expect(fonte.match(/IF NOT EXISTS/g)).toHaveLength(5 + 2 + 1);
+    expect([...new Set([...fonte.matchAll(/ALTER TABLE "([^"]+)"/g)].map((m) => m[1]))].sort()).toEqual([T, H, "pmoc_configuracoes"].sort());
     expect(fonte).toMatch(/^BEGIN;[\s\S]*COMMIT;\s*$/m);
   });
 
   it("o resultado é EXATAMENTE o que o Prisma espera: a tabela nova e a coluna da configuração", () => {
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
-    for (const f of [colunas, indices, chaves]) expect(f(SCHEMA)).toBe(f(PRISMA));
+    for (const f of [colunas, indices, chaves]) for (const t of [T, H]) expect(f(SCHEMA, t), t).toBe(f(PRISMA, t));
     const coluna = (s: string) => colunas(s, "pmoc_configuracoes").split("\n").find((l) => l.startsWith("dias_aviso_laudo "));
     expect(coluna(SCHEMA)).toBe(coluna(PRISMA));
     expect(chaves(SCHEMA)).toContain("laudos_qualidade_ar_unidade_id_fkey FOREIGN KEY (unidade_id) REFERENCES unidades(id) ON UPDATE CASCADE ON DELETE CASCADE");
+    expect(chaves(SCHEMA, H)).toContain("laudos_qualidade_ar_historico_laudo_id_fkey FOREIGN KEY (laudo_id) REFERENCES laudos_qualidade_ar(id) ON UPDATE CASCADE ON DELETE CASCADE");
   }, 180_000);
 });

@@ -97,3 +97,33 @@ export function textoSituacaoLaudo(s: { situacao: SituacaoLaudo; dias: number })
   if (s.dias === 0) return "Vence hoje";
   return s.dias === 1 ? "Vence amanhã" : `Vence em ${s.dias} dias`;
 }
+
+/* ───────── Decisão 6 do PR C: editar os dados e trocar o arquivo, com a trilha ───────── */
+
+export const ACOES_LAUDO = ["REGISTROU", "EDITOU", "TROCOU_ARQUIVO", "EXCLUIU"] as const;
+export type AcaoLaudo = (typeof ACOES_LAUDO)[number];
+export const LABEL_ACAO_LAUDO: Record<AcaoLaudo, string> = {
+  REGISTROU: "Registrou o laudo", EDITOU: "Alterou os dados", TROCOU_ARQUIVO: "Trocou o arquivo", EXCLUIU: "Excluiu o laudo",
+};
+export const MSG_NADA_MUDOU = "Nada mudou nos dados do laudo.";
+
+const br = (iso: string) => { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; };
+
+/**
+ * O que mudou nos dados (a trilha): uma linha por campo, "Campo: antes → depois". A observação, que pode ser longa,
+ * aparece como incluída, alterada ou removida. Vazio: nada mudou (a gravação não acontece).
+ */
+export function diferencasDoLaudo(
+  antes: { dataColeta: Date | string; laboratorio: string; validade: Date | string; resultado: string; observacao: string | null },
+  depois: { dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null },
+): string[] {
+  const d: string[] = [];
+  const coletaAntes = dataISO(antes.dataColeta)!, validadeAntes = dataISO(antes.validade)!;
+  if (coletaAntes !== depois.dataColeta) d.push(`Data da coleta: ${br(coletaAntes)} → ${br(depois.dataColeta)}`);
+  if (antes.laboratorio !== depois.laboratorio) d.push(`Laboratório: ${antes.laboratorio} → ${depois.laboratorio}`);
+  if (validadeAntes !== depois.validade) d.push(`Validade: ${br(validadeAntes)} → ${br(depois.validade)}`);
+  if (antes.resultado !== depois.resultado) d.push(`Resultado: ${LABEL_RESULTADO[antes.resultado as ResultadoLaudo] ?? antes.resultado} → ${LABEL_RESULTADO[depois.resultado]}`);
+  const obsAntes = antes.observacao ?? null, obsDepois = depois.observacao ?? null;
+  if (obsAntes !== obsDepois) d.push(!obsAntes ? "Observação incluída" : !obsDepois ? "Observação removida" : "Observação alterada");
+  return d;
+}

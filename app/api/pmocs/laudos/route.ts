@@ -40,6 +40,6 @@ export async function POST(req: NextRequest) {
   // O tipo é decidido pelo conteúdo (não pelo que o navegador declara)
   const v = await validarArquivoUpload(arquivo, { tipos: TIPOS_ARQUIVO_LAUDO, tamanhoMax: TAMANHO_MAX_ARQUIVO_LAUDO, mensagemTipo: MSG_TIPO_ARQUIVO });
   if (!v.ok) return NextResponse.json({ erro: v.erro, campos: { arquivo: v.erro } }, { status: 400 });
-  const laudo = await registrarLaudo({ empresaId, usuarioId: guard.session.user!.id, unidadeId, dados: parsed.data, arquivo: v.arquivo });
+  const laudo = await registrarLaudo({ empresaId, usuarioId: guard.session.user!.id, usuarioNome: guard.session.user!.name ?? "Usuário", unidadeId, dados: parsed.data, arquivo: v.arquivo });
   return NextResponse.json({ id: laudo.id }, { status: 201 });
 }

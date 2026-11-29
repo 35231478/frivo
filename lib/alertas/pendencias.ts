@@ -47,6 +47,8 @@ export interface DadosPendencias {
     contasPagarHoje: number; contasReceberHoje: number; pedidosAguardando?: number; pedidosAguardandoTotal?: number;
     /** Colaboradores com aviso obrigatório e sem notificações no celular (um só: a ficha dele) */
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
+    /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
+    locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
   };
 }
 
@@ -132,6 +134,11 @@ export const PENDENCIAS = {
   laudosVencidos: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.laudosVencidos ?? 0, href: (d) => hrefDoLaudo(d.laudoVencido), detalhe: (d) => localDoLaudo(d.laudosVencidos ?? 0, d.laudoVencido),
+  },
+  laudosAusentes: {
+    area: "operacao", rotulo: "Sem laudo da qualidade do ar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.locaisSemLaudo ?? 0, href: (d) => hrefDoLaudo(d.foraDoNumero?.localSemLaudo),
+    detalhe: (d) => localDoLaudo(d.foraDoNumero?.locaisSemLaudo ?? 0, d.foraDoNumero?.localSemLaudo),
   },
   laudosVencendo: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencendo", tom: "atencao", icone: "pmoc", escopo: "pmoc",
