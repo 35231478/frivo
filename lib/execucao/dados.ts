@@ -5,6 +5,7 @@
  * tipo (tipo de OS × tipo de equipamento), com o que falta para concluir.
  * A empresa SEMPRE vem da sessão de quem chama.
  */
+import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import { textoPortaoConsumo } from "@/lib/estoque/separacao";
@@ -126,6 +127,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true, tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true } },
+      empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
   });
@@ -140,10 +142,12 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     select: { id: true, feito: true, observacao: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
   });
   const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
+  // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
+  const modelos = await modelosDaAtividade(atividade, tipoIds);
 
   const [itensAtivos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico] = await Promise.all([
     tipoIds.length ? prisma.checklistTipoItem.findMany({
-      where: { tipoEquipamentoId: { in: tipoIds }, ativo: true },
+      where: filtroItensDosModelos(empresaId, modelos),
       orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
       select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
     }) : Promise.resolve([]),

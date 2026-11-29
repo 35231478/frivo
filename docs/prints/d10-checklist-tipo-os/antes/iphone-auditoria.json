@@ -1,0 +1,52 @@
+[
+ {
+  "tela": "corretiva-topo",
+  "alvos": [],
+  "cortados": [],
+  "lateral": 0,
+  "eventos": [
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   },
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   },
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   }
+  ]
+ },
+ {
+  "tela": "corretiva-checklist",
+  "alvos": [],
+  "cortados": [],
+  "lateral": 0,
+  "eventos": []
+ },
+ {
+  "tela": "preventiva-topo",
+  "alvos": [],
+  "cortados": [],
+  "lateral": 0,
+  "eventos": [
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   },
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   }
+  ]
+ },
+ {
+  "tela": "preventiva-checklist",
+  "alvos": [],
+  "cortados": [],
+  "lateral": 0,
+  "eventos": []
+ }
+]

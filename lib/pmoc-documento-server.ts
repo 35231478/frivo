@@ -123,7 +123,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const servicos = [...new Set(cron.estado.itens.filter((i) => i.ativo).map((i) => i.tipoOsId))];
   const idsTipos = tipos.map((t) => t.id);
   const [checklist, formularios, config, ocorrencias] = await Promise.all([
-    prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
+    prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
     prisma.formTypeMapping.findMany({
       where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
       select: { tipoEquipamentoId: true, tipoOsId: true, formularioTemplate: { select: { nome: true, campos: { where: { ativo: true }, orderBy: { ordem: "asc" }, select: { label: true } } } } },

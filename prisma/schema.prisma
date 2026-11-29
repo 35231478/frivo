@@ -512,6 +512,8 @@ model Empresa {
   formularios             FormularioTemplate[]
   tiposEquipamentoCustom  TipoEquipamentoCustom[]
   checklistTipoItens      ChecklistTipoItem[]
+  checklistModelos        ChecklistModelo[]
+  atividadesChecklist     AtividadeChecklistModelo[]
   checklistRespostas      ChecklistResposta[]
   fotosAtendimento        FotoAtendimento[]
   servicosAdicionais      ServicoAdicional[]
@@ -1851,6 +1853,8 @@ model TipoEquipamentoCustom {
   equipamentos     Equipamento[]
   formTypeMappings FormTypeMapping[]
   checklistItens   ChecklistTipoItem[]
+  checklistModelos ChecklistModelo[]
+  atividadesModelo AtividadeChecklistModelo[]
 
   pmocCronogramas PmocCronograma[]
 
@@ -2316,6 +2320,8 @@ model AtividadeOs {
   equipamentos         AtividadeEquipamento[]
   respostasEquipamento RespostaFormularioEquipamento[]
   checklistRespostas   ChecklistResposta[]
+  /// D10: o modelo de checklist de cada tipo de equipamento, congelado quando a atividade começou
+  checklistModelos     AtividadeChecklistModelo[]
   fotosAtendimento     FotoAtendimento[]
   servicosAdicionais   ServicoAdicional[]
   anexosOs             OsAnexo[]
@@ -2613,17 +2619,68 @@ model ChecklistTipoItem {
   valorMax          Decimal?              @map("valor_max") @db.Decimal(12, 3)
   ordem             Int                   @default(0)
   ativo             Boolean               @default(true)
+  /// D10: o modelo do item. Nulo = o checklist GERAL do tipo (o de sempre, que vale para todos os tipos de OS
+  /// sem modelo próprio). Um modelo extra (ex.: "Corretiva (curto)") vale só para os tipos de OS dele.
+  modeloId          String?               @map("modelo_id")
   criadoEm          DateTime              @default(now()) @map("criado_em")
   atualizadoEm      DateTime              @updatedAt @map("atualizado_em")
 
   empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  modelo          ChecklistModelo?      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
   respostas       ChecklistResposta[]
   fotos           FotoAtendimento[]
 
   @@index([tipoEquipamentoId, ativo, ordem])
+  @@index([modeloId])
   @@index([empresaId])
   @@map("checklist_tipo_itens")
+}
+
+/// D10 — CHECKLIST POR TIPO DE OS: um modelo extra do checklist de um tipo de equipamento (ex.: "Corretiva (curto)"),
+/// que vale só para os tipos de OS escolhidos. Sem modelo para o tipo da OS, vale o checklist GERAL (os itens sem
+/// modelo): quem não configura nada segue exatamente como antes. Nunca é apagado (inativar); um tipo de OS fica em
+/// no máximo UM modelo ativo por tipo de equipamento.
+model ChecklistModelo {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  nome              String
+  /// "Vale para os tipos de OS…" (ids de TipoOs da empresa)
+  tiposOsIds        String[] @map("tipos_os_ids")
+  ativo             Boolean  @default(true)
+  criadoEm          DateTime @default(now()) @map("criado_em")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  empresa         Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom      @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  itens           ChecklistTipoItem[]
+  atividades      AtividadeChecklistModelo[]
+
+  @@index([tipoEquipamentoId, ativo])
+  @@index([empresaId])
+  @@map("checklist_modelos")
+}
+
+/// D10: o modelo de checklist que uma atividade usa para um tipo de equipamento, CONGELADO quando ela começa —
+/// a OS em andamento não troca de checklist no meio (nem se a OS mudar de tipo ou o modelo for editado).
+/// modeloId nulo = o checklist geral.
+model AtividadeChecklistModelo {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  atividadeId       String   @map("atividade_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  modeloId          String?  @map("modelo_id")
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividade       AtividadeOs           @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  modelo          ChecklistModelo?      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+
+  @@unique([atividadeId, tipoEquipamentoId])
+  @@index([empresaId])
+  @@map("atividade_checklist_modelos")
 }
 
 /// Resposta de UM item do checklist para UM equipamento atendido numa atividade. Gravada item a
