@@ -18,15 +18,25 @@ export const SELECT_LAUDO = {
 export interface LaudoTela {
   id: string; unidadeId: string; dataColeta: string; laboratorio: string; validade: string; resultado: ResultadoLaudo; observacao: string | null;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: string; situacao: SituacaoLaudo; dias: number; atual: boolean;
-  /** Decisão 6: a trilha (só no escritório; o portal não a recebe), a mais nova primeiro */
+  /** Decisão 6: a trilha (só no escritório; o portal não a recebe), a mais nova primeiro — as TRILHA_NA_TELA primeiras */
   historico?: ItemTrilha[];
+  /** Decisão B: quantas linhas a trilha tem ao todo (o resto vem pelo "Carregar mais") */
+  historicoTotal?: number;
 }
-export interface ItemTrilha { acao: AcaoLaudo; usuarioNome: string; detalhes: string | null; criadoEm: string }
+/** `temArquivo` (decisão A): a troca guardou o arquivo que saiu, e ele abre pela trilha */
+export interface ItemTrilha { id: string; acao: AcaoLaudo; usuarioNome: string; detalhes: string | null; criadoEm: string; temArquivo: boolean }
 
 /** Quem fez (a trilha grava o nome: apagar o usuário não apaga a trilha) */
 export interface QuemFez { usuarioId: string; usuarioNome: string }
-/** Quantas linhas da trilha a tela mostra por laudo */
+/** Quantas linhas da trilha a tela mostra por laudo (e quantas o "Carregar mais" traz de cada vez) */
 export const TRILHA_NA_TELA = 20;
+
+/** A linha da trilha como a tela recebe (sem o arquivo: só se ele existe) */
+const SELECT_TRILHA = { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true, arquivoNome: true } as const;
+/** A mais nova primeiro; o id desempata (duas linhas no mesmo milissegundo) e é o cursor do "Carregar mais" */
+const ORDEM_TRILHA = [{ criadoEm: "desc" as const }, { id: "desc" as const }];
+const itemTrilha = (h: { id: string; acao: string; usuarioNome: string; detalhes: string | null; criadoEm: Date; arquivoNome: string | null }): ItemTrilha =>
+  ({ id: h.id, acao: h.acao as AcaoLaudo, usuarioNome: h.usuarioNome, detalhes: h.detalhes, criadoEm: h.criadoEm.toISOString(), temArquivo: !!h.arquivoNome });
 
 type LinhaLaudo = { id: string; unidadeId: string; dataColeta: Date; laboratorio: string; validade: Date; resultado: string; observacao: string | null;
   arquivoNome: string; arquivoTipo: string; arquivoTamanho: number; criadoEm: Date };
@@ -58,12 +68,39 @@ export async function laudosDoLocal(empresaId: string, unidadeId: string, agora 
   if (!(await localDaEmpresa(empresaId, unidadeId))) return null;
   const [linhas, diasAviso] = await Promise.all([
     prisma.laudoQualidadeAr.findMany({ where: { empresaId, unidadeId, ativo: true }, select: {
-      ...SELECT_LAUDO, historico: { select: { acao: true, usuarioNome: true, detalhes: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA },
+      ...SELECT_LAUDO, historico: { select: SELECT_TRILHA, orderBy: ORDEM_TRILHA, take: TRILHA_NA_TELA }, _count: { select: { historico: true } },
     } }),
     diasAvisoLaudo(empresaId),
   ]);
-  const trilha = new Map(linhas.map((l) => [l.id, l.historico.map((h) => ({ acao: h.acao as AcaoLaudo, usuarioNome: h.usuarioNome, detalhes: h.detalhes, criadoEm: h.criadoEm.toISOString() }))]));
-  return { laudos: laudosParaTela(linhas, agora, diasAviso).map((l) => ({ ...l, historico: trilha.get(l.id) ?? [] })), diasAviso };
+  const trilha = new Map(linhas.map((l) => [l.id, { itens: l.historico.map(itemTrilha), total: l._count.historico }]));
+  return { laudos: laudosParaTela(linhas, agora, diasAviso).map((l) => ({ ...l, historico: trilha.get(l.id)?.itens ?? [], historicoTotal: trilha.get(l.id)?.total ?? 0 })), diasAviso };
+}
+
+/**
+ * Decisão B — o "Carregar mais" da trilha: as próximas TRILHA_NA_TELA linhas DEPOIS de `depoisDe` (a última que a tela
+ * já tem), na mesma ordem. null: o laudo não é desta empresa (ou foi excluído), ou o cursor não é da trilha dele.
+ */
+export async function trilhaDoLaudo(empresaId: string, laudoId: string, depoisDe: string | null): Promise<{ itens: ItemTrilha[]; temMais: boolean } | null> {
+  if (!(await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true }, select: { id: true } }))) return null;
+  if (depoisDe && !(await prisma.laudoQualidadeArHistorico.findFirst({ where: { id: depoisDe, laudoId, empresaId }, select: { id: true } }))) return null;
+  const linhas = await prisma.laudoQualidadeArHistorico.findMany({
+    where: { laudoId, empresaId }, select: SELECT_TRILHA, orderBy: ORDEM_TRILHA, take: TRILHA_NA_TELA + 1,
+    ...(depoisDe ? { cursor: { id: depoisDe }, skip: 1 } : {}),
+  });
+  return { itens: linhas.slice(0, TRILHA_NA_TELA).map(itemTrilha), temMais: linhas.length > TRILHA_NA_TELA };
+}
+
+/**
+ * Decisão A — o arquivo ANTIGO guardado numa linha da trilha (a troca), para abrir. Mesma regra de ver o laudo: desta
+ * empresa e o laudo não excluído. null: não existe, é de outra empresa, ou a linha não guardou arquivo.
+ */
+export async function arquivoDaTrilha(empresaId: string, laudoId: string, itemId: string): Promise<(LinhaArquivo & { nome: string; tamanho: number }) | null> {
+  const h = await prisma.laudoQualidadeArHistorico.findFirst({
+    where: { id: itemId, laudoId, empresaId, laudo: { empresaId, ativo: true } },
+    select: { arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, conteudo: true, chaveArquivo: true },
+  });
+  if (!h?.arquivoNome) return null;
+  return { conteudo: h.conteudo ?? "", chaveArquivo: h.chaveArquivo, tipo: h.arquivoTipo, nome: h.arquivoNome, tamanho: h.arquivoTamanho ?? 0 };
 }
 
 /** Grava o laudo do local (o local já conferido) com o arquivo validado (data URL) */
@@ -115,17 +152,21 @@ export async function editarLaudo(empresaId: string, laudoId: string, dados: Lau
 
 /**
  * Decisão 6 — troca o ARQUIVO do laudo (o arquivo continua obrigatório: trocar, nunca tirar), com a trilha (o nome do
- * antigo e do novo). O antigo fica guardado (a trilha aponta para ele pelo nome). false: o laudo não existe.
+ * antigo e do novo). Decisão A: a linha da trilha guarda o arquivo antigo (a chave no armazenamento, ou o conteúdo
+ * quando ele estava no banco), que abre pela trilha. false: o laudo não existe.
  */
 export async function trocarArquivoDoLaudo(empresaId: string, laudoId: string, arquivo: { nome: string; tipo: string; tamanho: number; conteudo: string }, quem: QuemFez): Promise<boolean> {
-  const atual = await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true }, select: { arquivoNome: true } });
+  const atual = await prisma.laudoQualidadeAr.findFirst({ where: { id: laudoId, empresaId, ativo: true },
+    select: { arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, conteudo: true, chaveArquivo: true } });
   if (!atual) return false;
   const g = await guardar(empresaId, "pmoc-laudo", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
   await criarComArquivo([g.ok ? g : null], () => prisma.$transaction([
     prisma.laudoQualidadeAr.update({ where: { id: laudoId }, data: {
       arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho, ...camposDoArquivo(g, arquivo.conteudo),
     } }),
-    prisma.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "TROCOU_ARQUIVO", detalhes: `${atual.arquivoNome} → ${arquivo.nome}` } }),
+    prisma.laudoQualidadeArHistorico.create({ data: { empresaId, laudoId, ...quem, acao: "TROCOU_ARQUIVO", detalhes: `${atual.arquivoNome} → ${arquivo.nome}`,
+      arquivoNome: atual.arquivoNome, arquivoTipo: atual.arquivoTipo, arquivoTamanho: atual.arquivoTamanho, chaveArquivo: atual.chaveArquivo,
+      conteudo: atual.chaveArquivo ? null : atual.conteudo } }),
   ]));
   return true;
 }
