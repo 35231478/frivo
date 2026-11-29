@@ -2272,6 +2272,8 @@ model OrdemServico {
   comissaoRevisoesRetorno   ComissaoRevisao[] @relation("ComissaoRevisaoOsRetorno")
   /// Aceite do cliente na conclusão (uma linha por OS). Ver OsAceite.
   aceite                    OsAceite?
+  /// Projetos (O-1, PR B): a obra e a etapa desta OS (uma OS está em uma obra só)
+  projetoVinculo            ProjetoOs?
 
   /// Desempenho: itens da lista "a revisar" ligados a esta OS (o serviço avaliado / a OS corretiva do retorno)
   desempenhoPenalidades DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOs")
@@ -7046,6 +7048,8 @@ model Projeto {
   etapas      ProjetoEtapa[]
   documentos  ProjetoDocumento[]
   historico   ProjetoHistorico[]
+  /// PR B: as OS da obra (geradas pelas etapas ou ligadas à mão)
+  ordens      ProjetoOs[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7089,6 +7093,7 @@ model ProjetoEtapa {
   tecnico Tecnico? @relation("ProjetoEtapaTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
   equipe  Equipe?  @relation("ProjetoEtapaEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
   tipoOs  TipoOs?  @relation("ProjetoEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
+  ordens  ProjetoOs[]
 
   @@index([projetoId, ordem])
   @@index([tecnicoId])
@@ -7185,4 +7190,36 @@ model ProjetoModeloEtapa {
   @@index([modeloId, ordem])
   @@index([tipoOsId])
   @@map("projeto_modelo_etapas")
+}
+
+/// Projetos (O-1, PR B) — a OS da obra: gerada por uma etapa (com a chave de geração) ou ligada à mão (avulsa).
+/// `ordem_servico_id` é único: uma OS está em uma obra só. A chave única (etapa, chave) é o que impede gerar a mesma OS
+/// duas vezes; quando a OS é apagada, a linha fica (sem OS) e a geração não a recria. A quantidade executada nesta OS
+/// alimenta o avanço da etapa (lib/projetos/regras › avancoEtapa).
+model ProjetoOs {
+  id                   String    @id @default(cuid())
+  empresaId            String    @map("empresa_id")
+  projetoId            String    @map("projeto_id")
+  etapaId              String?   @map("etapa_id")
+  ordemServicoId       String?   @unique @map("ordem_servico_id")
+  /// "GERADA" (pela etapa) | "VINCULADA" (OS avulsa ligada à obra)
+  origem               String    @default("GERADA")
+  /// A chave da geração: "D:AAAA-MM-DD" (por dia), "S:AAAA-MM-DD" (a segunda-feira da semana) ou "U" (única). Vazia na vinculada
+  chave                String?
+  /// O dia que a geração marcou (para saber se alguém mudou a data da OS à mão)
+  dataPrevista         DateTime? @map("data_prevista")
+  /// Quanto da quantidade prevista da etapa foi executado nesta OS ("3 aparelhos")
+  quantidadeExecutada  Decimal?  @map("quantidade_executada") @db.Decimal(12, 2)
+  criadoPorId          String?   @map("criado_por_id")
+  criadoEm             DateTime  @default(now()) @map("criado_em")
+  atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
+
+  projeto      Projeto       @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  etapa        ProjetoEtapa? @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+  ordemServico OrdemServico? @relation(fields: [ordemServicoId], references: [id], onDelete: SetNull)
+
+  @@unique([etapaId, chave])
+  @@index([projetoId])
+  @@index([empresaId])
+  @@map("projeto_os")
 }

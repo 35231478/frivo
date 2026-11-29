@@ -202,11 +202,24 @@ export async function definirAtivo(empresaId: string, id: string, ativo: boolean
 /* ───────── leitura ───────── */
 
 /**
- * A execução das etapas (OS da etapa e quantidade executada) que alimenta o avanço. Na O-1 / PR A as etapas ainda
- * não geram OS: devolve vazio e o avanço vem do ajuste manual. O PR B lê as OS ligadas (projeto_os).
+ * A execução das etapas que alimenta o avanço (PR B): as OS da etapa que contam (não canceladas), as concluídas e a soma
+ * da quantidade executada informada em cada OS (projeto_os).
  */
-export async function execucaoDasEtapas(_etapaIds: readonly string[]): Promise<Map<string, ExecucaoEtapa>> {
-  return new Map();
+export async function execucaoDasEtapas(etapaIds: readonly string[]): Promise<Map<string, ExecucaoEtapa>> {
+  const r = new Map<string, ExecucaoEtapa>();
+  if (!etapaIds.length) return r;
+  const linhas = await prisma.projetoOs.findMany({
+    where: { etapaId: { in: [...etapaIds] }, ordemServico: { status: { not: "CANCELADA" } } },
+    select: { etapaId: true, quantidadeExecutada: true, ordemServico: { select: { status: true } } },
+  });
+  for (const l of linhas) {
+    const x = r.get(l.etapaId!) ?? { osTotal: 0, osConcluidas: 0, quantidadeExecutada: 0 };
+    x.osTotal++;
+    if (l.ordemServico?.status === "CONCLUIDA") x.osConcluidas++;
+    x.quantidadeExecutada = Math.round((x.quantidadeExecutada + Number(l.quantidadeExecutada ?? 0)) * 100) / 100;
+    r.set(l.etapaId!, x);
+  }
+  return r;
 }
 
 type EtapaAvanco = { id: string; peso: Prisma.Decimal | number; avancoManual: Prisma.Decimal | number | null; quantidadePrevista: Prisma.Decimal | number | null };
@@ -355,14 +368,11 @@ export async function editarEtapa(empresaId: string, projetoId: string, etapaId:
   return { mudou: true };
 }
 
-/**
- * A trava de excluir: a etapa que já tem OS não sai (a OS perderia a etapa). Na O-1 / PR A as etapas ainda não geram
- * OS; o PR B conta as OS ligadas à etapa (projeto_os).
- */
-export async function osDaEtapa(_etapaId: string): Promise<number> {
-  return 0;
+/** A trava de excluir: a etapa que já tem OS (não cancelada) não sai — a OS perderia a etapa */
+export async function osDaEtapa(etapaId: string): Promise<number> {
+  return prisma.projetoOs.count({ where: { etapaId, ordemServicoId: { not: null }, ordemServico: { status: { not: "CANCELADA" } } } });
 }
-export const MSG_ETAPA_COM_OS = (n: number) => `A etapa tem ${n} ${n === 1 ? "OS" : "OS"} e não pode ser excluída. Cancele ou desligue as OS antes.`;
+export const MSG_ETAPA_COM_OS = (n: number) => `A etapa tem ${n} OS e não pode ser excluída. Cancele ou desligue as OS antes.`;
 
 export async function excluirEtapa(empresaId: string, projetoId: string, etapaId: string, quem: QuemFez) {
   await projetoDaEmpresa(prisma, empresaId, projetoId);
