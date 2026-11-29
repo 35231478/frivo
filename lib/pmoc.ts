@@ -74,15 +74,16 @@ export function filtroStatusPmoc(status: string, agora = new Date(), diasAviso =
 /** Os filtros da lista de PMOC lidos da URL (o resto é ignorado). */
 export function lerFiltrosPmoc(sp: Record<string, string | string[] | undefined>) {
   const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] ?? "" : v ?? "");
-  return { busca: um(sp.busca).trim(), status: um(sp.status), inativos: um(sp.inativos) === "1" };
+  return { busca: um(sp.busca).trim(), status: um(sp.status), inativos: um(sp.inativos) === "1", atrasadas: um(sp.atrasadas) === "1" };
 }
 
 /**
  * A mensagem da lista vazia: com busca ou com filtro de situação, diz que NADA COMBINA (não manda criar o
  * "primeiro" plano a quem já tem planos); sem filtro, o convite de sempre.
  */
-export function mensagemListaVazia(f: { busca: string; status: string }, podeCriar: boolean): string {
+export function mensagemListaVazia(f: { busca: string; status: string; atrasadas?: boolean }, podeCriar: boolean): string {
   if (f.busca) return `Nada combina com “${f.busca}”.`;
+  if (f.atrasadas) return "Nenhum plano com OS atrasada.";
   if (f.status) return "Nenhum plano nesta situação. Troque o filtro de status para ver os outros.";
   return podeCriar ? "Crie o primeiro plano em “Novo PMOC”." : "Ainda não há planos cadastrados.";
 }

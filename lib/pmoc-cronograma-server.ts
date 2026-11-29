@@ -93,7 +93,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
 }
 
 /** As OS das execuções, com a atividade gerada (a primeira) e os equipamentos dela */
-async function carregarOs(db: Db, ids: string[]): Promise<Map<string, OsDaExecucao>> {
+export async function carregarOs(db: Db, ids: string[]): Promise<Map<string, OsDaExecucao>> {
   if (!ids.length) return new Map();
   const ordens = await db.ordemServico.findMany({
     where: { id: { in: ids } },
