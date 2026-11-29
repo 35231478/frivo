@@ -159,9 +159,9 @@ describe("o documento: planejado × executado", () => {
     expect(c.totalMes).toEqual(["100%", "50%", "0%", "—"]);
     expect([c.percentual, c.ate, c.resumo]).toEqual(["50%", "15/03/2027", "Até 15/03/2027: 3 de 6 manutenções devidas realizadas (50%); 1 atrasada e 2 não realizadas."]);
     expect(c.pendencias).toEqual([
-      { data: "25/12/2026", equipamento: "AC-002 · Split UTI 1", servico: "Manutenção Preventiva", os: "OS-102", situacao: "Atrasada" },
-      { data: "25/01/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-103", situacao: "Não realizada: OS cancelada" },
-      { data: "25/01/2027", equipamento: "AC-002 · Split UTI 1", servico: "Manutenção Preventiva", os: "—", situacao: "Não realizada: OS excluída" },
+      { data: "25/12/2026", equipamento: "AC-002 · Split UTI 1", servico: "Manutenção Preventiva", os: "OS-102", situacao: "Atrasada", osHref: null },
+      { data: "25/01/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-103", situacao: "Não realizada: OS cancelada", osHref: null },
+      { data: "25/01/2027", equipamento: "AC-002 · Split UTI 1", servico: "Manutenção Preventiva", os: "—", situacao: "Não realizada: OS excluída", osHref: null },
     ]);
   });
 

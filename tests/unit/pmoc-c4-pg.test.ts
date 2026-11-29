@@ -181,6 +181,39 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     expect((await chamar("publico", "GET", { token: tokenPublico, mes: "2027-02" })).status).toBe(404);
   });
 
+  it("o número da OS abre o relatório dela (a versão do cliente): só a concluída com o relatório geral, com a origem do pedido", async () => {
+    const { id, os } = await planoComHistoria();
+    // relatório GERAL de fevereiro (concluída) e de março (ainda aberta: não vira link); e um por atividade (não é o geral)
+    await prisma.relatorioOs.createMany({ data: [
+      { empresaId: "e1", ordemServicoId: os["2027-02"].id, numero: "REL-1", escopo: "GERAL", mesReferencia: 2, anoReferencia: 2027, tokenPublico: "TokenGeralFevereiro_0001" },
+      { empresaId: "e1", ordemServicoId: os["2027-03"].id, numero: "REL-2", escopo: "GERAL", mesReferencia: 3, anoReferencia: 2027, tokenPublico: "TokenGeralMarcoAberta_002" },
+    ] });
+    const ger = await import("@/lib/pmoc-relatorio-mensal-server");
+    const fev = await ger.gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA, "https://app.exemplo") as any;
+    expect(fev.modelo.manutencoes.map((m: any) => m.osHref)).toEqual(["https://app.exemplo/relatorio/os/TokenGeralFevereiro_0001", "https://app.exemplo/relatorio/os/TokenGeralFevereiro_0001"]);
+    expect(fev.modelo.ocorrencias.find((o: any) => o.descricao === "Bandeja com corrosão leve").osHref).toBe("https://app.exemplo/relatorio/os/TokenGeralFevereiro_0001");
+    const mar = await ger.gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-03", AGORA, "https://app.exemplo") as any;
+    expect(mar.modelo.manutencoes.map((m: any) => m.osHref)).toEqual([null, null]); // OS aberta: sem link, mesmo com relatório
+    // a ocorrência cuja OS corretiva NÃO é do cronograma também abre o relatório dela (concluída)
+    const corretiva = await prisma.ordemServico.create({ data: { empresaId: "e1", numero: "OS-CORR-1", clienteId: "c1", criadoPorId: "uA", status: "CONCLUIDA", descricao: "Corretiva do vazamento" } });
+    await prisma.relatorioOs.create({ data: { empresaId: "e1", ordemServicoId: corretiva.id, numero: "REL-3", escopo: "GERAL", mesReferencia: 2, anoReferencia: 2027, tokenPublico: "TokenGeralCorretiva_0003" } });
+    await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q1", data: new Date("2027-02-20T00:00:00Z"), descricao: "Vazamento (corretiva feita)", gravidade: "ALTA", situacao: "RESOLVIDA", resolucao: "Conexão trocada", resolvidaEm: new Date("2027-02-21T00:00:00Z"), osCorretivaId: corretiva.id } });
+    const comCorretiva = await ger.gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA, "https://app.exemplo") as any;
+    expect(comCorretiva.modelo.ocorrencias.find((o: any) => o.descricao.startsWith("Vazamento"))).toMatchObject({ os: "OS-CORR-1", osHref: "https://app.exemplo/relatorio/os/TokenGeralCorretiva_0003" });
+    // sem a origem, nada de link
+    expect((await ger.gerarRelatorioMensal({ id, empresaId: "e1" }, "2027-02", AGORA) as any).modelo.manutencoes.map((m: any) => m.osHref)).toEqual([null, null]);
+    // pelo link público: a origem é a do pedido
+    const r = await chamar("enviar", "POST", { id, corpo: { canal: "LINK", mes: "2027-02" } });
+    const { tokenPublico } = await prisma.pmoc.findUnique({ where: { id }, select: { tokenPublico: true } });
+    sessao.atual = null;
+    const publico = await chamar("publico", "GET", { token: tokenPublico, mes: "2027-02" });
+    expect(r.status).toBe(200);
+    const { PDFDocument, PDFName, PDFArray, PDFDict } = await import("pdf-lib");
+    const doc = await PDFDocument.load(publico.bytes!);
+    const links = doc.getPages().flatMap((p) => { const a = p.node.lookup(PDFName.of("Annots")); return a instanceof PDFArray ? Array.from({ length: a.size() }, (_, i) => (a.lookup(i, PDFDict).lookup(PDFName.of("A"), PDFDict).lookup(PDFName.of("URI")) as any).decodeText()) : []; });
+    expect(new Set(links)).toEqual(new Set(["https://app.exemplo.com/relatorio/os/TokenGeralFevereiro_0001", "https://app.exemplo.com/relatorio/os/TokenGeralCorretiva_0003"]));
+  });
+
   it("ENVIAR O RELATÓRIO POR E-MAIL: o modelo PMOC_RELATORIO_MENSAL com o mês; mês inválido: 400 no campo", async () => {
     const { id } = await planoComHistoria();
     email.ativa = true;

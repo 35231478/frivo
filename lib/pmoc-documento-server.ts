@@ -8,11 +8,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
-import { montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
+import { linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
 import { decodificarDataUrl } from "@/lib/anexos-server";
+import { laudoAtual } from "@/lib/pmoc-laudos";
+import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -85,7 +87,7 @@ export async function destinoDoCliente(clienteId: string, empresaId: string): Pr
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
 const SELECT_DOCUMENTO = {
-  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true,
+  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true,
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -102,7 +104,11 @@ const SELECT_DOCUMENTO = {
 export interface DocumentoCarregado { pmocId: string; empresaId: string; status: string; ativo: boolean; dados: DadosDocumento; art: ArquivoArt | null }
 
 /** Tudo o que o documento do plano precisa (null = plano não existe para esta referência) */
-export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date()): Promise<DocumentoCarregado | null> {
+/**
+ * `origem` ("https://app.exemplo"): com ela, o número de cada OS concluída vira link para a versão do cliente do relatório
+ * dela; sem ela, o documento sai sem links.
+ */
+export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<DocumentoCarregado | null> {
   const p = await prisma.pmoc.findFirst({ where: "tokenPublico" in ref ? { tokenPublico: ref.tokenPublico } : { id: ref.id, empresaId: ref.empresaId }, select: SELECT_DOCUMENTO });
   if (!p) return null;
   const cron = await carregarCronograma(prisma, p.id, p.empresaId);
@@ -123,7 +129,9 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   });
   const servicos = [...new Set(cron.estado.itens.filter((i) => i.ativo).map((i) => i.tipoOsId))];
   const idsTipos = tipos.map((t) => t.id);
-  const [checklist, formularios, config, ocorrencias] = await Promise.all([
+  // O laudo da qualidade do ar: o local do plano e os locais dos equipamentos cobertos (o do plano primeiro)
+  const locais = [...new Map([[p.unidadeId, p.unidade?.nome ?? ""], ...ativos.map((e) => [e.unidadeId, e.unidadeNome ?? ""] as [string, string])]).entries()];
+  const [checklist, formularios, config, ocorrencias, laudos, diasLaudo] = await Promise.all([
     prisma.checklistTipoItem.findMany({ where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }], select: { tipoEquipamentoId: true, texto: true } }),
     prisma.formTypeMapping.findMany({
       where: { empresaId: p.empresaId, tipoEquipamentoId: { in: idsTipos }, tipoOsId: { in: servicos }, formularioTemplate: { ativo: true } },
@@ -135,15 +143,35 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
       where: { pmocId: p.id, ativo: true }, orderBy: [{ data: "asc" }, { criadoEm: "asc" }],
       select: {
         data: true, criadoEm: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, equipamento: { select: { patrimonio: true, nome: true, marca: true, modelo: true } },
-        ordemServico: { select: { numero: true } }, osCorretiva: { select: { numero: true } },
+        ordemServico: { select: { id: true, numero: true } }, osCorretiva: { select: { id: true, numero: true } },
       },
     }),
+    prisma.laudoQualidadeAr.findMany({
+      where: { empresaId: p.empresaId, unidadeId: { in: locais.map(([id]) => id) }, ativo: true },
+      select: { unidadeId: true, dataColeta: true, criadoEm: true, laboratorio: true, validade: true, resultado: true, observacao: true },
+    }),
+    diasAvisoLaudo(p.empresaId),
   ]);
   const atividades: AtividadesDoTipo[] = tipos.map((t) => ({
     tipoEquipamentoId: t.id, nome: t.nome, chaveEnum: t.chaveEnum,
     checklist: checklist.filter((c) => c.tipoEquipamentoId === t.id).map((c) => c.texto),
     formularios: formularios.filter((f) => f.tipoEquipamentoId === t.id).map((f) => ({ tipoOsId: f.tipoOsId, nome: f.formularioTemplate.nome, campos: f.formularioTemplate.campos.map((c) => c.label) })),
   }));
+
+  // O relatório de cada OS (o geral, versão do cliente) — só da OS concluída, e só se houver a origem para o endereço
+  const idsOs = [...new Set([
+    ...cron.estado.execucoes.map((x) => x.os?.id),
+    ...ocorrencias.map((o) => o.ordemServico?.id ?? o.osCorretiva?.id),
+  ].filter((id): id is string => !!id))];
+  const relatorios = origem && idsOs.length ? await prisma.relatorioOs.findMany({
+    where: { empresaId: p.empresaId, ordemServicoId: { in: idsOs }, escopo: "GERAL", ordemServico: { status: "CONCLUIDA" } },
+    orderBy: { criadoEm: "desc" }, select: { ordemServicoId: true, tokenPublico: true, ordemServico: { select: { status: true } } },
+  }) : [];
+  const linksOs: Record<string, string> = {};
+  for (const r of relatorios) {
+    const url = linkRelatorioCliente({ status: r.ordemServico.status, tokenGeral: r.tokenPublico }, origem);
+    if (url && !linksOs[r.ordemServicoId]) linksOs[r.ordemServicoId] = url; // o mais recente
+  }
 
   const bytesArt = p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
   return {
@@ -157,8 +185,14 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         equipamentoRotulo: l.equipamento ? [l.equipamento.patrimonio, l.equipamento.nome || `${l.equipamento.marca} ${l.equipamento.modelo}`.trim()].filter(Boolean).join(" · ") : null,
       })),
       atividades, textoPadrao: config.textoPadrao, geradoEm: agora,
+      laudos: locais.map(([unidadeId, local]) => {
+        const l = laudoAtual(laudos.filter((x) => x.unidadeId === unidadeId));
+        return { local, laudo: l ? { dataColeta: dataISO(l.dataColeta)!, laboratorio: l.laboratorio, validade: dataISO(l.validade)!, resultado: l.resultado, observacao: l.observacao } : null };
+      }),
+      diasAvisoLaudo: diasLaudo,
+      linksOs,
       ocorrencias: ocorrencias.map(({ ordemServico, osCorretiva, ...o }) => ({
-        ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null,
+        ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null, osId: ordemServico?.id ?? osCorretiva?.id ?? null,
       })),
     },
     art: bytesArt?.length ? { nome: p.artArquivoNome, bytes: bytesArt } : null,
@@ -166,8 +200,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
 }
 
 /** O PDF do documento do plano (null = plano não existe para esta referência) */
-export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date()): Promise<(DocumentoPdf & { carregado: DocumentoCarregado }) | null> {
-  const c = await carregarDocumento(ref, agora);
+export async function gerarDocumento(ref: ReferenciaDoPlano, agora: Date = new Date(), origem?: string | null): Promise<(DocumentoPdf & { carregado: DocumentoCarregado }) | null> {
+  const c = await carregarDocumento(ref, agora, origem);
   if (!c) return null;
   return { ...(await gerarPdfDocumento(montarDocumento(c.dados), c.art)), carregado: c };
 }

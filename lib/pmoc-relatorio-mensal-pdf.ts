@@ -71,7 +71,9 @@ function manutencoes(d: Desenho, r: RelatorioMensal) {
     [{ titulo: "Data", largura: 62 }, { titulo: "Equipamento", largura: 170, negrito: true }, { titulo: "Serviço", largura: 120 }, { titulo: "OS", largura: 60 },
       { titulo: "Situação", largura: 130 }, { titulo: "Atendimento e observação", largura: d.util - 542 }],
     r.manutencoes.map((m) => [m.data, m.equipamento, m.servico, m.os, m.situacao, m.atendimento || "—"]),
+    { links: r.manutencoes.map((m) => [null, null, null, m.osHref]) },
   );
+  if (r.manutencoes.some((m) => m.osHref)) d.paragrafo("O número da OS abre o relatório completo dela: fotos de antes e depois, medições, checklist e assinatura.", { tamanho: 8, cor: C.apoio });
 }
 
 function ocorrencias(d: Desenho, r: RelatorioMensal) {
@@ -83,13 +85,14 @@ function ocorrencias(d: Desenho, r: RelatorioMensal) {
     return;
   }
   const linha = (o: RelatorioMensal["ocorrencias"][number]) => [o.data, o.equipamento, o.descricao, o.os, o.gravidade, o.situacao];
-  if (r.ocorrencias.length) d.tabela(colunas, r.ocorrencias.map(linha));
+  const links = (l: RelatorioMensal["ocorrencias"]) => ({ links: l.map((o) => [null, null, null, o.osHref]) });
+  if (r.ocorrencias.length) d.tabela(colunas, r.ocorrencias.map(linha), links(r.ocorrencias));
   else d.paragrafo("Nenhuma ocorrência registrada no mês.", { cor: C.apoio });
   if (r.ocorrenciasAbertas.length) {
     d.y += 8;
     d.garantir(60);
     d.paragrafo("Registradas antes e ainda não resolvidas", { tamanho: 10, fonte: d.negrito, depois: 4 });
-    d.tabela(colunas, r.ocorrenciasAbertas.map(linha));
+    d.tabela(colunas, r.ocorrenciasAbertas.map(linha), links(r.ocorrenciasAbertas));
   }
 }
 
@@ -103,6 +106,7 @@ function pendencias(d: Desenho, r: RelatorioMensal) {
   d.tabela(
     [{ titulo: "Data prevista", largura: 76 }, { titulo: "Equipamento", largura: 200, negrito: true }, { titulo: "Serviço", largura: 150 }, { titulo: "OS", largura: 70 }, { titulo: "Situação", largura: d.util - 496 }],
     r.pendenciasAnteriores.map((p) => [p.data, p.equipamento, p.servico, p.os, p.situacao]),
+    { links: r.pendenciasAnteriores.map((p) => [null, null, null, p.osHref]) },
   );
 }
 

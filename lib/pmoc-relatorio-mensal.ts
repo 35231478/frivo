@@ -13,7 +13,7 @@ import { LABELS_GRAVIDADE, ROTULO_GERAL, textoDaSituacao, type GravidadeOcorrenc
 import {
   ROTULO_SITUACAO, cumprimentoDoPlano, motivoNaoRealizada, resumoDoCumprimento, textoPercentual, type ExecucaoClassificada,
 } from "@/lib/pmoc-cumprimento";
-import { descricaoEquipamento, enderecoDoc, mesesDoPlano, type CampoDoc, type DadosDocumento } from "@/lib/pmoc-documento";
+import { descricaoEquipamento, enderecoDoc, hrefDaOs, mesesDoPlano, type CampoDoc, type DadosDocumento } from "@/lib/pmoc-documento";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const txt = (v: string | null | undefined) => (v ?? "").trim();
@@ -53,9 +53,10 @@ export interface AtendimentoDoMes { osId: string; equipamentoId: string; feitoEm
 
 /* ───────── o que sai ───────── */
 
-export interface LinhaManutencaoMes { data: string; equipamento: string; servico: string; os: string; situacao: string; atendimento: string }
-export interface LinhaOcorrenciaMes { data: string; equipamento: string; descricao: string; gravidade: string; situacao: string; /** A OS de origem ("—" = registrada à mão) */ os: string }
-export interface LinhaPendenciaAnterior { data: string; equipamento: string; servico: string; os: string; situacao: string }
+/** `osHref`: o relatório da OS para o cliente (só a concluída; null = sem link) */
+export interface LinhaManutencaoMes { data: string; equipamento: string; servico: string; os: string; osHref: string | null; situacao: string; atendimento: string }
+export interface LinhaOcorrenciaMes { data: string; equipamento: string; descricao: string; gravidade: string; situacao: string; /** A OS de origem ("—" = registrada à mão) */ os: string; osHref: string | null }
+export interface LinhaPendenciaAnterior { data: string; equipamento: string; servico: string; os: string; osHref: string | null; situacao: string }
 
 export interface RelatorioMensal {
   nome: string; mes: string; mesTitulo: string;
@@ -120,7 +121,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     const a = x.osId ? atendimento.get(`${x.osId}|${x.equipamentoId}`) : undefined;
     const feito = x.situacao === "REALIZADA" && a?.feitoEm ? [`Atendido em ${dataBR(chaveDiaBR(a.feitoEm))}`, txt(a.tecnico) ? `por ${txt(a.tecnico)}` : ""].filter(Boolean).join(" ") : "";
     return {
-      data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", situacao: situacao(x),
+      data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
       atendimento: [feito, txt(a?.observacao)].filter(Boolean).join(". "),
     };
   });
@@ -129,7 +130,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
   const ate = fim < hoje ? fim : hoje;
   const acumulado = cumprimentoDoPlano(d.estado.execucoes.filter((x) => x.periodo <= mes), vigencia, hoje);
   const pendenciasAnteriores = acumulado.pendencias.filter((x) => x.periodo < mes).map((x) => ({
-    data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", situacao: situacao(x),
+    data: dataBR(x.dia), equipamento: rotulo(x.equipamentoId), servico: servico.get(x.cronogramaId) ?? "Serviço", os: x.osNumero ?? "—", osHref: hrefDaOs(d, x.osId), situacao: situacao(x),
   }));
 
   // Ocorrências: as registradas no mês e as de antes que seguem abertas
@@ -137,7 +138,7 @@ export function montarRelatorioMensal(d: DadosDocumento, mes: string, atendiment
     data: dataBR(o.data),
     equipamento: o.equipamento ? [txt(o.equipamento.patrimonio), descricaoEquipamento(o.equipamento)].filter(Boolean).join(" · ") : ROTULO_GERAL,
     descricao: o.situacao === "RESOLVIDA" && txt(o.resolucao) ? `${txt(o.descricao)}\nResolução: ${txt(o.resolucao)}` : txt(o.descricao),
-    gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade, situacao: textoDaSituacao(o), os: txt(o.os) || "—",
+    gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade, situacao: textoDaSituacao(o), os: txt(o.os) || "—", osHref: hrefDaOs(d, o.osId),
   });
   const ocorrencias = [...(d.ocorrencias ?? [])].sort((a, b) => a.data.localeCompare(b.data) || (a.criadoEm ?? "").localeCompare(b.criadoEm ?? ""));
   const inicioMes = `${mes}-01`;

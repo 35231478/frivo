@@ -89,13 +89,13 @@ describe("o modelo do relatório", () => {
     expect(r.resumoMes).toBe("Em fevereiro de 2027, 2 manutenções no cronograma: 2 realizadas (100% das que já venceram).");
     expect(r.resumoAcumulado).toBe("Desde o início do plano. Até 28/02/2027: 3 de 6 manutenções devidas realizadas (50%); 1 atrasada e 2 não realizadas.");
     expect(r.manutencoes).toEqual([
-      { data: "25/02/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-14", situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia). Filtro trocado; dreno desobstruído." },
-      { data: "25/02/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-14", situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia)" },
+      { data: "25/02/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia). Filtro trocado; dreno desobstruído." },
+      { data: "25/02/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-14", osHref: null, situacao: "Realizada", atendimento: "Atendido em 25/02/2027 por Rita Campos (fictícia)" },
     ]);
     expect(r.pendenciasAnteriores).toEqual([
-      { data: "25/12/2026", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-12", situacao: "Atrasada" },
-      { data: "25/01/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-13", situacao: "Não realizada: OS cancelada" },
-      { data: "25/01/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-13", situacao: "Não realizada: OS cancelada" },
+      { data: "25/12/2026", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-12", osHref: null, situacao: "Atrasada" },
+      { data: "25/01/2027", equipamento: "AC-001 · Split q1", servico: "Manutenção Preventiva", os: "OS-13", osHref: null, situacao: "Não realizada: OS cancelada" },
+      { data: "25/01/2027", equipamento: "AC-002 · Split consultório", servico: "Manutenção Preventiva", os: "OS-13", osHref: null, situacao: "Não realizada: OS cancelada" },
     ]);
     expect(r.nomeArquivo).toBe("PMOC 2027 — Clínica (fictícia) - relatorio 2027-02.pdf");
   });

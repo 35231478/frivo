@@ -36,8 +36,8 @@ export type ResultadoRelatorio =
   | { ok: false; motivo: "PLANO" | "MES" };
 
 /** O relatório do mês `mes` ("AAAA-MM") do plano: PLANO = não existe para esta referência; MES = mês sem relatório */
-export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date()): Promise<ResultadoRelatorio> {
-  const carregado = await carregarDocumento(ref, agora);
+export async function gerarRelatorioMensal(ref: ReferenciaDoPlano, mes: unknown, agora: Date = new Date(), origem?: string | null): Promise<ResultadoRelatorio> {
+  const carregado = await carregarDocumento(ref, agora, origem);
   if (!carregado) return { ok: false, motivo: "PLANO" };
   if (!competenciaValida(mes, carregado.dados.pmoc, chaveDiaBR(agora))) return { ok: false, motivo: "MES" };
   const osIds = [...new Set(carregado.dados.estado.execucoes.filter((x) => x.periodo === mes && x.os).map((x) => x.os!.id))];
