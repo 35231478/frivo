@@ -129,8 +129,8 @@ describe("C3 — os laudos do local", () => {
 
 describe("decisão 6 — alterar o laudo, com a trilha", () => {
   const COM_TRILHA = [{ ...LAUDOS[0], historico: [
-    { acao: "EDITOU", usuarioNome: "Ana (fictícia)", detalhes: "Resultado: Conforme → Não conforme", criadoEm: "2027-02-01T13:00:00.000Z" },
-    { acao: "REGISTROU", usuarioNome: "Ana (fictícia)", detalhes: "laudo.pdf", criadoEm: "2027-01-12T13:00:00.000Z" },
+    { id: "h2", acao: "EDITOU", usuarioNome: "Ana (fictícia)", detalhes: "Resultado: Conforme → Não conforme", criadoEm: "2027-02-01T13:00:00.000Z", temArquivo: false },
+    { id: "h1", acao: "REGISTROU", usuarioNome: "Ana (fictícia)", detalhes: "laudo.pdf", criadoEm: "2027-01-12T13:00:00.000Z", temArquivo: false },
   ] }, LAUDOS[1]];
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-03-10T15:00:00Z")); });
   afterEach(() => { vi.useRealTimers(); });
@@ -179,6 +179,43 @@ describe("decisão 6 — alterar o laudo, com a trilha", () => {
     await clicar($("[data-salvar-laudo]"));
     expect(chamadas.filter((c) => c.metodo !== "GET").map((c) => `${c.metodo} ${c.url}`)).toEqual(["PATCH /api/pmocs/laudos/l2", "PUT /api/pmocs/laudos/l2/arquivo"]);
     expect(txt($("[data-form-laudo]"))).toContain("Envie um PDF, JPG ou PNG.");
+  });
+});
+
+describe("depois do PR C — A (abrir o anterior) e B (Carregar mais) na trilha", () => {
+  const item = (id: string, acao: string, criadoEm: string, extra: object = {}) => ({ id, acao, usuarioNome: "Ana (fictícia)", detalhes: null, criadoEm, temArquivo: false, ...extra });
+  const TRILHA = [
+    item("h3", "TROCOU_ARQUIVO", "2027-02-02T13:00:00.000Z", { detalhes: "antigo.pdf → novo.png", temArquivo: true }),
+    item("h2", "EDITOU", "2027-02-01T13:00:00.000Z"),
+  ];
+  async function tela(total: number) {
+    respostas["GET /api/pmocs/laudos?unidade=u1"] = { status: 200, corpo: { laudos: [{ ...LAUDOS[0], historico: TRILHA, historicoTotal: total }], diasAviso: 30 } };
+    const { LaudosQualidadeAr } = await import("@/components/pmoc/laudos-qualidade-ar");
+    await montar(createElement(LaudosQualidadeAr, { unidadeId: "u1", unidadeNome: "Sede", podeRegistrar: false, podeExcluir: false }));
+  }
+
+  it("A: só a troca que guardou o arquivo ganha 'Abrir o anterior', pela rota da trilha", async () => {
+    await tela(2);
+    const links = $$("[data-abrir-anterior]");
+    expect(links.map((a) => [a.getAttribute("data-abrir-anterior"), a.getAttribute("href"), txt(a)])).toEqual([["h3", "/api/pmocs/laudos/l2/historico/h3/arquivo?inline=1", "Abrir o anterior"]]);
+    expect($("[data-trilha-item='EDITOU'] [data-abrir-anterior]")).toBeNull();
+    // tudo carregado: sem o botão
+    expect($("[data-carregar-trilha]")).toBeNull();
+  });
+
+  it("B: o título mostra o total; 'Carregar mais' pede depois da última e junta; sem mais, o botão some; erro mostra o aviso e deixa tentar de novo", async () => {
+    await tela(4);
+    expect($("[data-trilha-laudo] summary")!.textContent).toBe("Histórico (4)");
+    respostas["GET /api/pmocs/laudos/l2/historico?depois=h2"] = { status: 500, corpo: { erro: "Falhou." } };
+    await clicar($("[data-carregar-trilha]"));
+    expect(txt($("[data-erro-trilha]"))).toBe("Falhou.");
+    expect($$("[data-trilha-item]")).toHaveLength(2);
+    respostas["GET /api/pmocs/laudos/l2/historico?depois=h2"] = { status: 200, corpo: { itens: [item("h1", "REGISTROU", "2027-01-12T13:00:00.000Z"), item("h0", "EDITOU", "2027-01-11T13:00:00.000Z")], temMais: false } };
+    await clicar($("[data-carregar-trilha]"));
+    expect($$("[data-trilha-item]").map((e) => e.getAttribute("data-trilha-item"))).toEqual(["TROCOU_ARQUIVO", "EDITOU", "REGISTROU", "EDITOU"]);
+    expect($("[data-erro-trilha]")).toBeNull();
+    expect($("[data-carregar-trilha]")).toBeNull();
+    expect(chamadas.filter((c) => c.url.includes("/historico")).map((c) => c.url)).toEqual(["/api/pmocs/laudos/l2/historico?depois=h2", "/api/pmocs/laudos/l2/historico?depois=h2"]);
   });
 });
 

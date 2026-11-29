@@ -199,6 +199,60 @@ Em `docs/prints/pmoc-c/`, com dados fictícios (Gelo Norte e Clínica Boa Saúde
 **Para depois, quando avisarem:**
 - **1:** o laudo no documento PDF do plano, num PR pequeno depois do PR B.
 
-**Novas, para decidir:**
-- **A. O arquivo trocado:** o antigo continua guardado, mas a trilha só mostra o nome dele e não há como abri-lo. Abrir o arquivo antigo pela trilha?
-- **B. O tamanho da trilha na tela:** a linha mostra as 20 entradas mais recentes, e as mais antigas ficam só no banco. Basta?
+**Decididas depois, e feitas num PR pequeno à parte** (ver [Depois do PR C](#depois-do-pr-c-a-e-b)):
+- **A:** a trilha abre o arquivo antigo, com a mesma permissão de ver o laudo.
+- **B:** as 20 mais recentes, com "Carregar mais".
+
+## Depois do PR C: A e B
+
+🔵 **SQL novo, aditivo e idempotente:** `prisma/sql/2027-03-12_pmoc_c_laudo_trilha_arquivo.sql`. Roda **antes** do merge, depois do `2027-03-11` (já em produção).
+- Cinco colunas **opcionais** na trilha (`laudos_qualidade_ar_historico`): `arquivo_nome`, `arquivo_tipo`, `arquivo_tamanho`, `chave_arquivo` e `conteudo`.
+- Sem enum e sem UPDATE. As linhas que já existem ficam como estão.
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-03-12_pmoc_c_laudo_trilha_arquivo.sql
+```
+
+**A. Abrir o arquivo antigo pela trilha**
+- **Ao trocar o arquivo,** a linha "Trocou o arquivo" guarda o arquivo que **saiu**: nome, tipo, tamanho e a chave no armazenamento. O conteúdo só é guardado quando o antigo estava no banco (pendente).
+- **Na trilha,** essa linha ganha o link **"Abrir o anterior"**. O botão "Abrir laudo" continua abrindo o atual.
+- **Permissão:** PMOC › Visualizar, a mesma de ver o laudo. Só desta empresa, e só enquanto o laudo não foi excluído.
+- **Rota:** `/api/pmocs/laudos/[laudoId]/historico/[itemId]/arquivo`.
+- **Linhas sem arquivo** (o registro, a edição, a exclusão e as trocas gravadas antes deste PR): sem o link; a rota dá 404.
+- **A limpeza do armazenamento** passa a contar a trilha como referência, então o arquivo antigo nunca é tratado como "nunca referenciado".
+
+**B. Trilha com "Carregar mais"**
+- **"Histórico (n)"** mostra o total.
+- **As 20 mais recentes** vêm com o laudo.
+- **"Carregar mais"** traz as próximas 20 a partir da última da tela, até acabar; então o botão some. Se der erro, aparece o aviso e dá para tentar de novo.
+- **Ordem:** a mais nova primeiro; com horários iguais, o id desempata. Nada se repete nem se perde entre as páginas.
+- **Rota:** `/api/pmocs/laudos/[laudoId]/historico?depois=<id>`, com PMOC › Visualizar.
+- **Recusada (404):** um cursor de outro laudo, ou um laudo de outra empresa.
+
+**O portal** continua sem a trilha.
+
+**Testes:**
+- `pmoc-c-pg.test.ts` (PostgreSQL real):
+  - a troca guarda o arquivo que saiu e ele abre pela trilha;
+  - o antigo que estava no banco também abre;
+  - só ver o laudo basta; sem PMOC, 403;
+  - outra empresa, a linha sem arquivo, outro laudo e o laudo excluído dão 404;
+  - o arquivo antigo conta como referenciado;
+  - B: 20 e o total; as páginas pelo cursor, sem repetir nem pular, mesmo com horários iguais; exatamente 20 restantes; cursor de outro laudo, outra empresa e sem PMOC.
+- `pmoc-c-ui.test.ts`:
+  - "Abrir o anterior" só na troca que guardou o arquivo;
+  - o total no título;
+  - "Carregar mais" pede depois da última, junta, some no fim e mostra o erro.
+- `sql-pmoc-c-laudo.test.ts`:
+  - as cinco colunas opcionais, por cima de uma trilha que já tem linhas, que ficam como estão;
+  - idempotente;
+  - igual ao Prisma;
+  - o de 2027-03-11 não muda.
+- `arquivos-nucleo.test.ts`: o mock conta a trilha.
+
+**Mutação:** 22 mutantes; 21 mortos e 1 equivalente (o valor inicial do botão, que o efeito recalcula ao montar). O sobrevivente da 1ª rodada, o filtro da empresa, só aparecia com o arquivo antigo guardado no banco (sem chave): ganhou esse caso.
+
+**Prints** (`docs/prints/pmoc-c/`, 390 px e 1366 px):
+- 11: a trilha com "Abrir o anterior";
+- 11b: o botão "Carregar mais" no fim das 20;
+- 12: a trilha depois de carregar tudo.
