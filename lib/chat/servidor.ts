@@ -14,7 +14,8 @@ import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { equipamentosDasOsDaConversa, ondeConversaDoTecnico, ondeEscritorioVe, type EquipamentosDasOs } from "@/lib/chat/pessoas-servidor";
 import { comentariosDaOs, comentariosParaEscritorio, marcarConversaLida } from "@/lib/execucao/comentarios";
 import { visivelNaOs } from "@/lib/chat/canais";
-import { encarregadoDe, SO_PRINCIPAL } from "@/lib/chat/canais";
+import { setoresQueAtende } from "@/lib/chat/setores-dados";
+import { encarregadoDe, setorDe, SO_PRINCIPAL } from "@/lib/chat/canais";
 import { ESPERA_NOVIDADES_MS, PASSO_NOVIDADES_MS, marcaNovidades, ordenarConversas, type ConversaResumo } from "@/lib/chat/regras";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 
@@ -113,7 +114,7 @@ export async function conversaDoEscritorio(u: QuemEscritorio, osId: string, op: 
   if (!os) return null;
   // A citação de outra conversa aparece se esta pessoa pode ver a original (senão, "Mensagem indisponível")
   // CHAT-2: o admin vê também as do encarregado com esta OS; o resto do escritório, só a principal
-  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: ondeEscritorioVe(u), canais: visivelNaOs(u, []) })) ?? [];
+  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: ondeEscritorioVe(u), canais: visivelNaOs(u, [], { atende: await setoresQueAtende(u) }) })) ?? [];
   const [[conversa], equipamentosDasOs] = await Promise.all([resumosDasConversas(u.empresaId, u.id, [osId]), equipamentosDasOsDaConversa(u.empresaId, [osId])]);
   return { conversa, mensagens, equipamentosDasOs };
 }
@@ -164,7 +165,9 @@ export const ondeNovidadesEscritorio = (empresaId: string): Prisma.OsComentarioW
 /** O técnico olha a conversa dele com o escritório (com e sem OS) e as OS dele (o que se escreve dentro delas). */
 export async function ondeNovidadesTecnico(empresaId: string, tecnicoId: string, usuarioId: string, agora: Date = new Date(), donos: readonly string[] = []): Promise<Prisma.OsComentarioWhereInput> {
   // CHAT-2: as OS dele só pela conversa principal; o encarregado pelas conversas que ele vê (`donos`)
-  return { empresaId, OR: [ondeConversaDoTecnico(usuarioId, tecnicoId), { AND: [SO_PRINCIPAL, { ordemServicoId: { in: [...(await osDoTecnico(empresaId, tecnicoId, agora)).keys()] } }] }, encarregadoDe(donos)] };
+  return { empresaId, OR: [ondeConversaDoTecnico(usuarioId, tecnicoId), { AND: [SO_PRINCIPAL, { ordemServicoId: { in: [...(await osDoTecnico(empresaId, tecnicoId, agora)).keys()] } }] }, encarregadoDe(donos),
+    // CHAT-2 (PR B): as conversas dele com os setores
+    setorDe(null, [usuarioId])] };
 }
 
 export interface OpcoesEspera { esperaMs?: number; passoMs?: number; dormir?: (ms: number) => Promise<void>; agora?: () => number; cancelado?: () => boolean }

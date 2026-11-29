@@ -10,7 +10,8 @@
  * ressalva/comentário/nota baixa, chamado do portal, resposta de orçamento, saldo negativo em campo, comentário
  * na OS e despesa de campo (enviada, aprovada, recusada).
  */
-import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa } from "@/lib/chat/regras";
+import { urlConversaApp, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor } from "@/lib/chat/regras";
+import { atendentesDoSetor, identidadeDoSetor, setorDaEmpresa } from "@/lib/chat/setores-dados";
 import { after } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -218,15 +219,57 @@ async function notificarEncarregado(m: { empresaId: string; comentarioId: string
 }
 
 /**
+ * CHAT-2 (PR B) — a mensagem da conversa de um setor (o técnico dono × quem atende):
+ *  - o técnico escreveu: só quem atende o setor (o toque abre a conversa dele naquele setor, no escritório);
+ *  - quem atende escreveu (para o técnico): só o técnico, com o nome e a imagem do setor; o toque abre a conversa.
+ */
+async function notificarSetor(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; texto?: string | null; setorId: string }) {
+  const dono = m.paraUsuarioId ?? m.autorId;
+  const [autor, os, setor] = await Promise.all([
+    prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),
+    m.osId ? prisma.ordemServico.findFirst({ where: { id: m.osId, empresaId: m.empresaId }, select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } }) : null,
+    setorDaEmpresa(m.empresaId, m.setorId),
+  ]);
+  if (!setor) return null;
+  const base = { osNumero: os?.numero ?? null, cliente: os ? nomeCliente(os.cliente) : null, autor: autor?.nome ?? null, texto: m.texto };
+  const chave = `comentario:${m.comentarioId}`;
+  if (dono === m.autorId) {
+    const alvo = (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId);
+    if (!alvo.length) return null;
+    return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: alvo, chave,
+      mensagem: msgComentario(base, urlConversaSetor(dono, m.setorId), `setor-${m.setorId}-${dono}`, identidadeDoSetor(setor)) });
+  }
+  return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: [dono], chave,
+    mensagem: msgComentario(base, urlConversaApp(null, `setor:${m.setorId}`), `setor-${m.setorId}`, identidadeDoSetor(setor)) });
+}
+
+/**
+ * CHAT-2 (PR B) — uma conversa passada para um setor: quem atende o setor de destino (menos quem passou) é avisado; o
+ * toque abre a conversa do técnico naquele setor. O técnico vê o aviso no balão.
+ */
+export async function notificarTransferencia(m: { empresaId: string; autorId: string; dono: string; tecnico: string; setorId: string }) {
+  const [setor, autor] = await Promise.all([
+    setorDaEmpresa(m.empresaId, m.setorId), prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),
+  ]);
+  const alvo = (await atendentesDoSetor(m.empresaId, m.setorId)).filter((u) => u !== m.autorId);
+  if (!setor || !alvo.length) return null;
+  return enviarPush({ empresaId: m.empresaId, tipo: "OS_COMENTARIO", alcance: "pessoal", usuarios: alvo, chave: `transferencia:${m.dono}:${m.setorId}:${Date.now()}`,
+    mensagem: msgComentario({ osNumero: null, autor: autor?.nome ?? null, texto: `Conversa de ${m.tecnico} passada para ${setor.nome}.` },
+      urlConversaSetor(m.dono, m.setorId), `setor-${m.setorId}-${m.dono}`, identidadeDoSetor(setor)) });
+}
+
+/**
  * CHAT-1 — o aviso de uma mensagem do chat, pelo tipo dela:
  *  - com OS e sem destinatário (a do técnico, ou a do escritório para todos da OS): `notificarComentarioOS`;
  *  - do escritório para UMA pessoa (com ou sem OS): só ela, no app (o Chat com o escritório);
  *  - do técnico SEM OS: o escritório que conversa com ele (quem escreveu para ele ou leu a conversa dele); sem ninguém
  *    com aparelho, o escritório que vê OS. O toque abre a conversa com ele.
  */
-export async function notificarMensagem(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; origem: string; texto?: string | null; canal?: string }) {
+export async function notificarMensagem(m: { empresaId: string; comentarioId: string; osId: string | null; autorId: string; paraUsuarioId: string | null; origem: string; texto?: string | null; canal?: string; setorId?: string | null }) {
   // CHAT-2: a conversa do encarregado avisa só o líder (ou só o técnico) — nunca o escritório nem os outros da OS
   if (m.canal === "ENCARREGADO") return notificarEncarregado(m);
+  // CHAT-2 (PR B): a de setor avisa só quem atende o setor (ou só o técnico)
+  if (m.canal === "SETOR" && m.setorId) return notificarSetor({ ...m, setorId: m.setorId });
   if (m.osId && !m.paraUsuarioId) return notificarComentarioOS(m.osId, m.autorId, { comentarioId: m.comentarioId, texto: m.texto, doTecnico: m.origem === "APP" });
   const [autor, os] = await Promise.all([
     prisma.usuario.findFirst({ where: { id: m.autorId, empresaId: m.empresaId }, select: { nome: true } }),

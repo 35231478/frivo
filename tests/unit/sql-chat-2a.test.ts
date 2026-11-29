@@ -47,6 +47,8 @@ describe.skipIf(!URL)("SQL de produção: CHAT-2A Meu encarregado (PostgreSQL re
       INSERT INTO "os_comentarios" ("id", "client_id", "empresa_id", "usuario_id", "autor_nome", "origem", "texto") VALUES ('m1', 'k1', 'e1', 'u1', 'Ana Exemplo', 'ESCRITORIO', 'Mensagem de antes');`);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
+    // CHAT-2B: a produção roda o SQL dos setores depois deste (a chave estrangeira do setor da mensagem)
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-05_chat_2b_setores.sql")]);
   }, 240_000);
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 

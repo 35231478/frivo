@@ -20,7 +20,9 @@ export interface ConversaConfig {
   padrao: string | null;
 }
 
-export function ConversaConfigSecao({ valor, onValor, onErro }: {
+export function ConversaConfigSecao({ valor, onValor, onErro, children }: {
+  /** CHAT-2 (PR B): os setores, no fim da mesma seção */
+  children?: React.ReactNode;
   valor: ConversaConfig;
   onValor: (v: ConversaConfig) => void;
   onErro: (erro: string) => void;
@@ -73,6 +75,7 @@ export function ConversaConfigSecao({ valor, onValor, onErro }: {
           <span className="block text-xs text-ink-muted mt-1">{valor.nome.trim() ? `${valor.nome.trim().length}/${NOME_CONVERSA_MAX}` : `Vazio: "${NOME_CONVERSA_PADRAO}".`}</span>
         </label>
       </div>
+      {children}
     </section>
   );
 }

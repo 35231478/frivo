@@ -1,5 +1,6 @@
 "use client";
 
+import { useVoltarDoApp } from "@/components/tecnico/voltar-raiz";
 import { useEffect, useRef } from "react";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
@@ -58,6 +59,8 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null }: 
 
 function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial; resumoPorteiro: ResumoPorteiro | null }) {
   const { estado, semBanco, motor, config, usuario, avatar } = useTecnico();
+  // D15: o voltar do Android fecha só a camada de cima, volta de vista e, no Meu dia, pede o segundo toque para sair
+  useVoltarDoApp();
   const vista = useVista();
   const ativa = vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "despesas" ? "perfil" : vista?.ver;
   // "Exigir localização ativa": sem GPS, o app fica travado (libera sozinho quando a posição volta)

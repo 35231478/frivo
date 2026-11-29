@@ -39,7 +39,9 @@ describe("quem vê cada canal (lib/chat/canais.ts)", () => {
   it("a chave da conversa no app: só as conhecidas; o resto é a principal", () => {
     expect(lerChaveConversa("encarregado")).toBe("encarregado");
     expect(lerChaveConversa("equipe:uD")).toBe("equipe:uD");
-    for (const v of [null, undefined, "", "principal", "equipe:", "setor:x", "ENCARREGADO"]) expect(lerChaveConversa(v)).toBe("principal");
+    for (const v of [null, undefined, "", "principal", "equipe:", "setor:", "ENCARREGADO"]) expect(lerChaveConversa(v)).toBe("principal");
+    // CHAT-2 (PR B): a conversa de um setor
+    expect(lerChaveConversa("setor:s1")).toBe("setor:s1");
     expect(membroDaChave("equipe:uD")).toBe("uD");
     expect(membroDaChave("encarregado")).toBeNull();
     expect(membroDaChave("principal")).toBeNull();

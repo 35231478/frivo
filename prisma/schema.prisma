@@ -464,8 +464,8 @@ model Empresa {
   logo                 String?
   // CHAT-1.3: a conversa do técnico com o escritório (a principal). Sem nome = "Escritório"; sem imagem = a logo
   // (sem logo, o ícone de sempre). A imagem é pequena (recortada e reduzida no navegador: <= 256 px, poucos KB).
-  chatNome             String? @map("chat_nome")
-  chatImagem           String? @map("chat_imagem") @db.Text
+  chatNome             String?  @map("chat_nome")
+  chatImagem           String?  @map("chat_imagem") @db.Text
   endereco             String?
   numero               String?
   complemento          String?
@@ -592,17 +592,19 @@ model Empresa {
   comissaoTetos              ComissaoTeto[]
   comissaoRevisoes           ComissaoRevisao[]
 
-  admissoes          Admissao[]
-  admissaoConfig     AdmissaoConfig?
-  documentoModelos   DocumentoModelo[]
-  documentosEmitidos DocumentoEmitido[]
-  documentacaoEnvios DocumentacaoEnvio[]
-  modulos            EmpresaModulo[]
-  anotacoesInternas  AnotacaoInterna[]
-  importacaoLotes    ImportacaoLote[]
-  exportacoesDados   ExportacaoDados[]
-  eventosEmpresa     EmpresaEvento[]
-  reajustesTabela    TabelaPrecoReajuste[]
+  admissoes              Admissao[]
+  admissaoConfig         AdmissaoConfig?
+  documentoModelos       DocumentoModelo[]
+  documentosEmitidos     DocumentoEmitido[]
+  documentacaoEnvios     DocumentacaoEnvio[]
+  modulos                EmpresaModulo[]
+  anotacoesInternas      AnotacaoInterna[]
+  importacaoLotes        ImportacaoLote[]
+  exportacoesDados       ExportacaoDados[]
+  eventosEmpresa         EmpresaEvento[]
+  reajustesTabela        TabelaPrecoReajuste[]
+  conversaSetores        ConversaSetor[]
+  conversaTransferencias ConversaTransferencia[]
 
   @@map("empresas")
 }
@@ -938,28 +940,28 @@ model EmailLog {
 // ─────────────────────────────────────────────
 
 model Usuario {
-  id           String    @id @default(cuid())
-  empresaId    String    @map("empresa_id")
-  nome         String
-  email        String
-  senha        String
-  role         Role      @default(OPERADOR)
-  avatar       String?
-  telefone     String?
-  ativo        Boolean   @default(true)
-  ultimoAcesso DateTime? @map("ultimo_acesso")
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  nome            String
+  email           String
+  senha           String
+  role            Role      @default(OPERADOR)
+  avatar          String?
+  telefone        String?
+  ativo           Boolean   @default(true)
+  ultimoAcesso    DateTime? @map("ultimo_acesso")
   /// CHAT-1.2: o último contato do APP do técnico com o servidor (sincronização, tempo real do chat, localização), gravado
   /// no máximo 1 vez por minuto (lib/chat/presenca-servidor). O escritório vê a presença (ponto verde, visto por último).
   ultimoContatoEm DateTime? @map("ultimo_contato_em")
   /// "Apenas um dispositivo ativo" (Configuracao.appUmDispositivo): nonce do login atual.
   /// Entrar em outro aparelho regrava o nonce; a sessão anterior cai na leitura seguinte (lib/sessao-ativa).
-  sessaoAtiva  String?   @map("sessao_ativa")
+  sessaoAtiva     String?   @map("sessao_ativa")
   /// Troca de senha no 1º acesso: a senha foi definida por OUTRA pessoa (1º admin criado em Empresas,
   /// acesso ao app dado ou redefinido na ficha do colaborador). Até a própria pessoa trocar, o sistema
   /// só abre a tela de troca (middleware + lib/acesso/troca-obrigatoria). Ela mesma trocando: volta a false.
-  trocarSenha  Boolean   @default(false) @map("trocar_senha")
-  criadoEm     DateTime  @default(now()) @map("criado_em")
-  atualizadoEm DateTime  @updatedAt @map("atualizado_em")
+  trocarSenha     Boolean   @default(false) @map("trocar_senha")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
 
   empresa                Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistsDiarios      ChecklistDiario[]
@@ -1040,8 +1042,9 @@ model Usuario {
   documentosExcluidos          ColaboradorDocumento[]    @relation("DocumentoColaboradorExcluidoPor")
   anotacoesInternas            AnotacaoInterna[]
 
-  importacoesFeitas    ImportacaoLote[] @relation("LoteImportadoPor")
-  importacoesDesfeitas ImportacaoLote[] @relation("LoteDesfeitoPor")
+  importacoesFeitas    ImportacaoLote[]         @relation("LoteImportadoPor")
+  importacoesDesfeitas ImportacaoLote[]         @relation("LoteDesfeitoPor")
+  conversaSetores      ConversaSetorAtendente[]
 
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
@@ -1538,8 +1541,8 @@ model Equipamento {
   respostasFormulario RespostaFormularioEquipamento[]
   checklistRespostas  ChecklistResposta[]
   fotosAtendimento    FotoAtendimento[]
-  fotosChat           OsComentarioFoto[] @relation("FotoChatEquipamento")
-  fotosChatSugeridas  OsComentarioFoto[] @relation("FotoChatSugerido")
+  fotosChat           OsComentarioFoto[]              @relation("FotoChatEquipamento")
+  fotosChatSugeridas  OsComentarioFoto[]              @relation("FotoChatSugerido")
   servicosAdicionais  ServicoAdicional[]
   anexosOs            OsAnexo[]
 
@@ -1660,7 +1663,7 @@ model Contrato {
   vendedorId        String? @map("vendedor_id")
 
   // D3: adicionais na fatura do contrato (CONSOLIDADO) ou em faturas separadas (SEPARADO, padrão)
-  faturamentoAdicionais FaturamentoAdicionais @default(SEPARADO) @map("faturamento_adicionais")
+  faturamentoAdicionais FaturamentoAdicionais   @default(SEPARADO) @map("faturamento_adicionais")
   /// PJ4.2 (item 17) — o material de campo das OS deste contrato: junto na fatura do mês, cobrança à parte ou
   /// incluso. Nulo = o comportamento de antes (a regra da OS/empresa): os contratos que já existiam ficam assim.
   materiaisCampo        MateriaisCampoContrato? @map("materiais_campo")
@@ -2913,10 +2916,11 @@ model OsComentario {
   setorId        String?   @map("setor_id")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  setor        ConversaSetor?    @relation(fields: [setorId], references: [id], onDelete: Restrict)
   atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
   foto         OsComentarioFoto?
-  respostaA    OsComentario?  @relation("RespostaA", fields: [respostaAId], references: [id], onDelete: SetNull)
-  respostas    OsComentario[] @relation("RespostaA")
+  respostaA    OsComentario?     @relation("RespostaA", fields: [respostaAId], references: [id], onDelete: SetNull)
+  respostas    OsComentario[]    @relation("RespostaA")
 
   @@unique([empresaId, clientId])
   @@index([ordemServicoId, criadoEm])
@@ -2956,18 +2960,74 @@ model ConversaLeituraCanal {
   @@map("conversa_leituras_canal")
 }
 
+/// CHAT-2 (PR B): um SETOR da conversa (Financeiro, RH…): uma fila com quem atende. Cada técnico tem uma conversa com
+/// cada setor. Nunca se apaga: inativo, a conversa fica só para leitura. Quem vê: o técnico dela, quem atende e o admin.
+model ConversaSetor {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  nome         String
+  /// A imagem (data URL pequeno, como a da conversa principal); sem ela, o ícone
+  imagem       String?  @db.Text
+  ativo        Boolean  @default(true)
+  ordem        Int      @default(0)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa    Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atendentes ConversaSetorAtendente[]
+  mensagens  OsComentario[]
+
+  @@index([empresaId, ativo, ordem])
+  @@map("conversa_setores")
+}
+
+/// CHAT-2 (PR B): quem atende um setor (qualquer um responde; o balão mostra quem foi)
+model ConversaSetorAtendente {
+  setorId   String @map("setor_id")
+  usuarioId String @map("usuario_id")
+
+  setor   ConversaSetor @relation(fields: [setorId], references: [id], onDelete: Cascade)
+  usuario Usuario       @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([setorId, usuarioId])
+  @@index([usuarioId])
+  @@map("conversa_setor_atendentes")
+}
+
+/// CHAT-2 (PR B): a conversa de um técnico passada de um canal (a principal ou um setor) para outro. As mensagens antigas
+/// ficam onde estão (nunca se editam); o aviso aparece nas duas conversas.
+model ConversaTransferencia {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  /// O técnico (o usuário dele): de quem é a conversa
+  conversaUsuarioId String   @map("conversa_usuario_id")
+  deCanal           String   @map("de_canal")
+  deSetorId         String?  @map("de_setor_id")
+  paraCanal         String   @map("para_canal")
+  paraSetorId       String?  @map("para_setor_id")
+  porUsuarioId      String   @map("por_usuario_id")
+  porNome           String   @map("por_nome")
+  motivo            String?
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, conversaUsuarioId, criadoEm])
+  @@map("conversa_transferencias")
+}
+
 /// CHAT-1: a foto de uma mensagem da conversa da OS. Guardada como os anexos da OS (data URL no banco, mesma validação),
 /// mas em tabela PRÓPRIA: a conversa é interna e esta foto nunca entra na galeria, no relatório nem no portal do cliente.
 /// A miniatura vem pronta do aparelho (a tela mostra ela no balão; a foto inteira só ao ampliar).
 model OsComentarioFoto {
-  id           String   @id @default(cuid())
-  comentarioId String   @unique @map("comentario_id")
-  empresaId    String   @map("empresa_id")
-  tipo         String
-  tamanho      Int
-  conteudo     String   @db.Text
-  miniatura    String   @db.Text
-  criadoEm     DateTime @default(now()) @map("criado_em")
+  id                    String   @id @default(cuid())
+  comentarioId          String   @unique @map("comentario_id")
+  empresaId             String   @map("empresa_id")
+  tipo                  String
+  tamanho               Int
+  conteudo              String   @db.Text
+  miniatura             String   @db.Text
+  criadoEm              DateTime @default(now()) @map("criado_em")
   /// CHAT-1.1: o equipamento da foto (só foto com OS). Vazio = sem equipamento
   equipamentoId         String?  @map("equipamento_id")
   /// Como o vínculo nasceu: UNICO (a OS tem um só), ANDAMENTO (a atividade em andamento), QR (o QR code na foto),
@@ -3235,21 +3295,21 @@ enum StatusMedicao {
 // ─────────────────────────────────────────────
 
 model OsAnexo {
-  id             String   @id @default(cuid())
-  ordemServicoId String   @map("ordem_servico_id")
-  nome           String
-  tipo           String
-  tamanho        Int
-  conteudo       String   @db.Text
+  id              String   @id @default(cuid())
+  ordemServicoId  String   @map("ordem_servico_id")
+  nome            String
+  tipo            String
+  tamanho         Int
+  conteudo        String   @db.Text
   /// Foto: o equipamento da OS a que se refere (nulo = "Geral da OS"). Documento não tem.
-  equipamentoId  String?  @map("equipamento_id")
+  equipamentoId   String?  @map("equipamento_id")
   /// Atividade em que a foto foi tirada (app do técnico); nulo = enviada pelo escritório
-  atividadeId    String?  @map("atividade_id")
-  legenda        String?
-  criadoPorId    String?  @map("criado_por_id")
+  atividadeId     String?  @map("atividade_id")
+  legenda         String?
+  criadoPorId     String?  @map("criado_por_id")
   /// Id gerado no aparelho (app offline): reenviar a mesma foto não duplica
-  clientId       String?  @unique @map("client_id")
-  criadoEm       DateTime @default(now()) @map("criado_em")
+  clientId        String?  @unique @map("client_id")
+  criadoEm        DateTime @default(now()) @map("criado_em")
   /// ARQUIVOS FORA DO BANCO (Fase 1): o arquivo no armazenamento (privado). Com chave, `conteudo` fica vazio
   chaveArquivo    String?  @map("chave_arquivo")
   /// Reservada para a miniatura (ainda não gerada para os anexos)
@@ -3696,12 +3756,12 @@ model MedicaoItem {
   /// PJ4.2 (item 17) — o material de campo (item da OS) que esta linha cobra: um material nunca sai em duas faturas vivas
   osItemId   String? @map("os_item_id")
 
-  medicao      Medicao       @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+  medicao      Medicao          @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
   osItem       OsItemOrcamento? @relation("MedicaoItemMaterialCampo", fields: [osItemId], references: [id], onDelete: SetNull)
-  servico      Servico?      @relation(fields: [servicoId], references: [id])
-  produto      Produto?      @relation(fields: [produtoId], references: [id])
-  ordemServico OrdemServico? @relation(fields: [ordemServicoId], references: [id])
-  orcamento    Orcamento?    @relation(fields: [orcamentoId], references: [id])
+  servico      Servico?         @relation(fields: [servicoId], references: [id])
+  produto      Produto?         @relation(fields: [produtoId], references: [id])
+  ordemServico OrdemServico?    @relation(fields: [ordemServicoId], references: [id])
+  orcamento    Orcamento?       @relation(fields: [orcamentoId], references: [id])
 
   notasFiscaisItens NotaFiscalItem[]
 

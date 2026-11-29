@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
+import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 
 interface ModalProps {
   aberto: boolean;
@@ -21,7 +22,9 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md" }: Mo
   // Esc fecha só a camada do topo (modal dentro de gaveta não fecha a gaveta); foco preso no modal
   useEffect(() => {
     if (!aberto) return;
-    const camada = abrirCamada();
+    // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
+    const vigia = vigiarAlteracoes(() => painelRef.current);
+    const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair: vigia.podeSair, cancelarPergunta: vigia.cancelarPergunta });
     const antes = document.activeElement as HTMLElement | null;
     function onKey(e: KeyboardEvent) {
       if (!noTopo(camada)) return;
@@ -31,6 +34,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md" }: Mo
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      vigia.parar();
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
     };

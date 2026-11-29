@@ -4,8 +4,12 @@
  * quem, em lib/chat/encarregado-servidor.ts.
  */
 import { prisma } from "@/lib/prisma";
-import { encarregadoDe, membroDaChave, MSG_FORA_DA_EQUIPE, MSG_SEM_ENCARREGADO, NOME_ENCARREGADO, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
+import {
+  autoresQueLeio, encarregadoDe, membroDaChave, MSG_FORA_DA_EQUIPE, MSG_SEM_ENCARREGADO, MSG_SETOR_NAO_ENCONTRADO, NOME_ENCARREGADO, setorDe,
+  type AvisoTransferencia, type ChaveConversa, type ConversaDoApp,
+} from "@/lib/chat/canais";
 import { donosVisiveis, type PessoaDaEquipe } from "@/lib/chat/encarregado-servidor";
+import { avisosDaConversa, lerConversaSetor, naoLidasDoTecnicoNosSetores, setorDaEmpresa, setoresComConversa, setoresDaEmpresa, type SetorResumo } from "@/lib/chat/setores-servidor";
 import { LIMITE_MENSAGENS_PESSOA, naoLidasDoTecnico, osDoDiaDoTecnico } from "@/lib/chat/pessoas-servidor";
 import { osPadraoDaMensagem, type OsDoDia } from "@/lib/chat/regras";
 import { gravarNoEncarregado, marcarLeituraCanal, marcarRespondidas, mensagensDaConversa, ondeTecnicoVe } from "@/lib/execucao/comentarios";
@@ -39,10 +43,14 @@ export async function naoLidasEncarregado(empresaId: string, quemLe: string, don
   return conta;
 }
 
-/** O contador da barra do app: a principal mais todas as conversas do encarregado que ele vê */
+/** O contador da barra do app: a principal mais todas as conversas de canal que ele vê (encarregado e setores) */
 export async function naoLidasTotais(empresaId: string, usuarioId: string, tecnicoId: string, donos: readonly string[]): Promise<number> {
-  const [principal, enc] = await Promise.all([naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, donos)]);
-  return principal + [...enc.values()].reduce((a, b) => a + b, 0);
+  const setores = (await setoresDaEmpresa(empresaId)).map((s) => s.id);
+  const [principal, enc, set] = await Promise.all([
+    naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, donos), naoLidasDoTecnicoNosSetores(empresaId, usuarioId, setores),
+  ]);
+  const soma = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+  return principal + soma(enc) + soma(set);
 }
 
 /** O maior avatar que vai na lista (o data URL já reduzido a ~256 px cabe); maior que isso, as iniciais */
@@ -58,11 +66,16 @@ async function avataresDaEquipe(empresaId: string, equipe: PessoaDaEquipe[]): Pr
 /** A lista curta: a principal, "Meu encarregado" (se tem) e, para o líder, os membros. Sem nada além da principal: só ela. */
 export async function conversasDoApp(empresaId: string, usuarioId: string, tecnicoId: string, principal: IdentidadeConversa,
   c: { encarregados: PessoaDaEquipe[]; equipe: PessoaDaEquipe[]; donos: string[] }): Promise<ConversaDoApp[]> {
-  const [naoPrincipal, naoEnc, avatares] = await Promise.all([
+  const [naoPrincipal, naoEnc, avatares, setores, comConversa] = await Promise.all([
     naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, c.donos), avataresDaEquipe(empresaId, c.equipe),
+    setoresDaEmpresa(empresaId), setoresComConversa(empresaId, usuarioId),
   ]);
+  // CHAT-2 (PR B): os setores ativos; o inativo só se ele tem conversa nele (fica só para leitura)
+  const visiveis = setores.filter((s) => s.ativo || comConversa.has(s.id));
+  const naoSetores = await naoLidasDoTecnicoNosSetores(empresaId, usuarioId, visiveis.map((s) => s.id));
   return [
     { chave: "principal", nome: principal.nome, detalhe: null, imagem: principal.imagem, naoLidas: naoPrincipal },
+    ...visiveis.map((s) => ({ chave: `setor:${s.id}` as const, nome: s.nome, detalhe: s.ativo ? null : "Inativo", imagem: s.imagem, naoLidas: naoSetores.get(s.id) ?? 0, ...(!s.ativo && { somenteLeitura: true }) })),
     ...(c.encarregados.length ? [{ chave: "encarregado" as const, nome: NOME_ENCARREGADO, detalhe: c.encarregados.map((l) => l.nome).join(", "), imagem: null, naoLidas: naoEnc.get(usuarioId) ?? 0 }] : []),
     ...c.equipe.map((m) => ({ chave: `equipe:${m.usuarioId}` as const, nome: m.nome, detalhe: "Equipe", imagem: avatares.get(m.usuarioId) ?? null, naoLidas: naoEnc.get(m.usuarioId) ?? 0 })),
   ];
@@ -73,7 +86,7 @@ async function lerConversaEncarregado(empresaId: string, quemLe: string, dono: s
   const onde = encarregadoDe([dono]);
   await marcarRespondidas(empresaId, onde);
   await marcarLeituraCanal(quemLe, dono, "ENCARREGADO", "", agora);
-  const semLeitura = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, { usuarioId: { not: quemLe }, lidaEm: null, criadoEm: { lte: agora } }] }, select: { id: true } });
+  const semLeitura = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, autoresQueLeio(quemLe, dono), { lidaEm: null, criadoEm: { lte: agora } }] }, select: { id: true } });
   if (semLeitura.length) await prisma.osComentario.updateMany({ where: { id: { in: semLeitura.map((m) => m.id) } }, data: { lidaEm: agora, lidaPorId: quemLe } });
 }
 
@@ -117,3 +130,26 @@ export async function escreverNoEncarregado(ator: { empresaId: string; usuarioId
   if (r.ok) await lerConversaEncarregado(ator.empresaId, ator.usuarioId, dono, new Date());
   return r;
 }
+
+// ── O app: a conversa do técnico com um setor ────────────────────────────────────────────────────────────────────────
+
+export type ResultadoConversaSetor = { ok: true; setor: SetorResumo; dados: { mensagens: ComentarioTela[]; osDoDia: OsDoDia[]; osPadrao: string | null; avisos: AvisoTransferencia[]; somenteLeitura: boolean } }
+  | { ok: false; status: number; erro: string };
+
+/**
+ * A conversa do técnico com um setor (lê e marca como lida): as mensagens, os avisos de transferência (sem o motivo) e
+ * as OS do dia dele (o seletor). Setor inativo: só leitura. `principal`: o nome da conversa principal (nos avisos).
+ */
+export async function conversaSetorApp(empresaId: string, usuarioId: string, tecnicoId: string, setorId: string, principal: string, agora: Date = new Date(), op: { ate?: string | null; donos?: readonly string[] } = {}):
+  Promise<ResultadoConversaSetor> {
+  const setor = await setorDaEmpresa(empresaId, setorId);
+  if (!setor) return { ok: false, status: 404, erro: MSG_SETOR_NAO_ENCONTRADO };
+  await lerConversaSetor(empresaId, usuarioId, usuarioId, setorId, agora);
+  const [mensagens, osDoDia, avisos] = await Promise.all([
+    mensagensDaConversa(empresaId, setorDe([setorId], [usuarioId]), usuarioId, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeTecnicoVe(usuarioId, tecnicoId, op.donos ?? []) }),
+    osDoDiaDoTecnico(empresaId, tecnicoId, agora),
+    avisosDaConversa(empresaId, usuarioId, setorId, principal, false),
+  ]);
+  return { ok: true, setor, dados: { mensagens, osDoDia, osPadrao: osPadraoDaMensagem({ osDoDia, mensagens, agora }), avisos, somenteLeitura: !setor.ativo } };
+}
+

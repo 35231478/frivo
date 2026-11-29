@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Camera, CheckCheck, MessageCircle, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRightLeft, Camera, CheckCheck, MessageCircle, Search, X } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
 import { cn } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
 import { ConversaEscritorio, type AlvoConversa, type ResumoConversa } from "@/components/chat/conversa-escritorio";
@@ -12,11 +17,18 @@ import { LinhaSituacao, PontoPresenca, useAgora } from "@/components/chat/situac
 import { aguardandoTecnico, LEGENDA_SITUACAO, type EstadoTecnico } from "@/lib/chat/presenca";
 import { URL_NOVIDADES_ESCRITORIO } from "@/lib/chat/novidades-cliente";
 import {
-  filtrarConversas, horaDaLista, iniciais, textoDaUltima, urlConversaEscritorio, urlConversaPessoa, type ConversaResumo, type PessoaResumo,
+  filtrarConversas, horaDaLista, iniciais, textoDaUltima, urlConversaEscritorio, urlConversaPessoa, urlConversaSetor, type ConversaResumo, type PessoaResumo,
 } from "@/lib/chat/regras";
 
 type SemConversa = { osId: string; osNumero: string; cliente: string };
 type Visao = "pessoas" | "os";
+/** CHAT-2 (PR B): um setor que quem vê atende (os chips da lista) e para onde se transfere */
+type SetorDaLista = { id: string; nome: string; ativo: boolean; naoLidas: number };
+type Destino = { id: string; nome: string };
+const MOTIVO_MAX = 200;
+const NOME_PRINCIPAL = "Escritório";
+const AJUDA_TRANSFERIR = "Passa a conversa desta pessoa para outro setor (ou de volta para o escritório). As mensagens antigas ficam onde estão; as duas conversas mostram o aviso, e quem atende o setor de destino é avisado no celular. O motivo aparece só para o escritório.";
+const AJUDA_SETORES = "Escritório: a conversa de sempre. Cada setor (Financeiro, RH…) é uma fila à parte, que só quem atende o setor e o administrador veem.";
 
 const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS; cada mensagem leva a OS dela, e dentro da OS aparecem só as daquela OS. OS: uma conversa por OS, com todos os envolvidos. O cliente não vê. Atualiza sozinha enquanto esta tela está aberta.";
 
@@ -29,13 +41,21 @@ const AJUDA = "Pessoas: a conversa com cada técnico, com e sem OS; cada mensage
  * No celular, uma coisa de cada vez (a lista; tocar abre; voltar). A conversa aberta fica no endereço (?pessoa= ou ?os=),
  * para o push e o sino.
  */
-export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas }: {
+export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, podeConversas, podeEnviarConversas, setorInicial = null }: {
   pessoaInicial: string | null; osInicial: string | null; podeEscrever: boolean; podeConversas: boolean; podeEnviarConversas: boolean;
+  /** CHAT-2 (PR B): o setor aberto (o push de quem atende traz ?setor=) */
+  setorInicial?: string | null;
 }) {
   const router = useRouter();
   const [visao, setVisao] = useState<Visao>(osInicial || !podeConversas ? "os" : "pessoas");
+  const [setor, setSetor] = useState<string | null>(podeConversas && !osInicial ? setorInicial : null);
+  const [setores, setSetores] = useState<SetorDaLista[]>([]);
+  const [destinos, setDestinos] = useState<Destino[]>([]);
+  const [transferindo, setTransferindo] = useState(false);
+  // Muda depois de transferir: a conversa aberta relê (o aviso aparece)
+  const [versao, setVersao] = useState(0);
   const [aberta, setAberta] = useState<AlvoConversa | null>(
-    osInicial ? { tipo: "os", osId: osInicial } : pessoaInicial && podeConversas ? { tipo: "pessoa", usuarioId: pessoaInicial } : null);
+    osInicial ? { tipo: "os", osId: osInicial } : pessoaInicial && podeConversas ? { tipo: "pessoa", usuarioId: pessoaInicial, setorId: setorInicial } : null);
   const [conversas, setConversas] = useState<ConversaResumo[] | null>(null);
   const [pessoas, setPessoas] = useState<PessoaResumo[] | null>(null);
   const [semConversa, setSemConversa] = useState<SemConversa[]>([]);
@@ -49,17 +69,22 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
   // A conversa aberta está sendo lida: o contador dela fica zerado mesmo quando a lista chega depois dela
   const abertaRef = useRef(aberta);
   abertaRef.current = aberta;
-  const chaveAberta = (a: AlvoConversa | null) => (a ? (a.tipo === "os" ? `os:${a.osId}` : `p:${a.usuarioId}`) : "");
+  const chaveAberta = (a: AlvoConversa | null) => (a ? (a.tipo === "os" ? `os:${a.osId}` : `p:${a.usuarioId}${a.setorId ? `:${a.setorId}` : ""}`) : "");
 
-  const carregar = useCallback(async (v: Visao, q: string) => {
-    const qs = q.trim() ? `?busca=${encodeURIComponent(q.trim())}` : "";
+  const carregar = useCallback(async (v: Visao, q: string, s: string | null = null) => {
+    const ps = new URLSearchParams();
+    if (q.trim()) ps.set("busca", q.trim());
+    if (v === "pessoas" && s) ps.set("setor", s);
+    const qs = ps.toString() ? `?${ps}` : "";
     try {
       const r = await fetch(v === "pessoas" ? `/api/conversas/pessoas${qs}` : `/api/conversas${qs}`, { cache: "no-store" });
       const j = await r.json().catch(() => null);
       const a = abertaRef.current;
       if (v === "pessoas") {
         if (!r.ok || !Array.isArray(j?.pessoas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setPessoas((c) => c ?? []); return; }
-        setPessoas((j.pessoas as PessoaResumo[]).map((p) => (a?.tipo === "pessoa" && a.usuarioId === p.usuarioId ? { ...p, naoLidas: 0 } : p)));
+        setPessoas((j.pessoas as PessoaResumo[]).map((p) => (a?.tipo === "pessoa" && a.usuarioId === p.usuarioId && (a.setorId ?? null) === s ? { ...p, naoLidas: 0 } : p)));
+        setSetores(Array.isArray(j.setores) ? j.setores : []);
+        setDestinos(Array.isArray(j.destinos) ? j.destinos : []);
       } else {
         if (!r.ok || !Array.isArray(j?.conversas)) { setErro(j?.erro ?? "Não foi possível carregar as conversas."); setConversas((c) => c ?? []); return; }
         setConversas((j.conversas as ConversaResumo[]).map((c) => (a?.tipo === "os" && a.osId === c.osId ? { ...c, naoLidas: 0 } : c)));
@@ -73,24 +98,41 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
 
   // A busca vai ao servidor (nome, nº de OS e cliente), com uma pausa de digitação
   useEffect(() => {
-    const t = setTimeout(() => void carregar(visao, busca), busca ? 300 : 0);
+    const t = setTimeout(() => void carregar(visao, busca, setor), busca ? 300 : 0);
     return () => clearTimeout(t);
-  }, [busca, visao, carregar]);
+  }, [busca, visao, setor, carregar]);
   useNovidades(URL_NOVIDADES_ESCRITORIO, (r) => {
     if (r.tecnicos) setEstados(new Map(r.tecnicos.map((e) => [e.usuarioId, e])));
-    if (r.mudou) void carregar(visao, busca);
+    if (r.mudou) void carregar(visao, busca, setor);
   });
   const estadoDe = (usuarioId: string, daLista?: EstadoTecnico | null) => estados.get(usuarioId) ?? daLista ?? null;
 
-  function abrir(a: AlvoConversa | null) {
+  function abrir(a: AlvoConversa | null, s: string | null = setor) {
     setAberta(a);
     setResumo(null);
-    router.replace(!a ? "/conversas" : a.tipo === "os" ? urlConversaEscritorio(a.osId) : urlConversaPessoa(a.usuarioId), { scroll: false });
+    router.replace(!a ? (s ? `/conversas?setor=${encodeURIComponent(s)}` : "/conversas") : a.tipo === "os" ? urlConversaEscritorio(a.osId)
+      : a.setorId ? urlConversaSetor(a.usuarioId, a.setorId) : urlConversaPessoa(a.usuarioId), { scroll: false });
   }
   function trocarVisao(v: Visao) {
     if (v === visao) return;
-    setVisao(v); setBusca(""); setSoNaoLidas(false); abrir(null);
+    setVisao(v); setBusca(""); setSoNaoLidas(false); setSetor(null); abrir(null, null);
   }
+  /** CHAT-2 (PR B): a lista de outra conversa (a principal ou um setor que atende) */
+  function trocarSetor(s: string | null) {
+    if (s === setor) return;
+    setSetor(s); setPessoas(null); setSoNaoLidas(false); abrir(null, s);
+  }
+  /** O atalho do aviso de transferência: a mesma pessoa, na conversa de destino (só a que quem vê acessa) */
+  const podeAbrirConversa = (chave: string) => chave === "principal" || setores.some((x) => `setor:${x.id}` === chave);
+  function abrirConversa(chave: string) {
+    if (aberta?.tipo !== "pessoa" || !podeAbrirConversa(chave)) return;
+    const s = chave === "principal" ? null : chave.slice(6);
+    setSetor(s);
+    abrir({ tipo: "pessoa", usuarioId: aberta.usuarioId, setorId: s }, s);
+  }
+  // Para onde a conversa aberta pode ir: a principal (se está num setor) e os setores ativos, menos o de agora
+  const opcoesTransferir: Destino[] = aberta?.tipo === "pessoa"
+    ? [...(aberta.setorId ? [{ id: "", nome: NOME_PRINCIPAL }] : []), ...destinos.filter((d) => d.id !== aberta.setorId)] : [];
 
   const aoCarregar = useCallback((r: ResumoConversa) => {
     setResumo(r);
@@ -109,8 +151,9 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
       const p = pessoas?.find((x) => x.usuarioId === aberta.usuarioId);
       const nome = p?.nome ?? (resumo?.tipo === "pessoa" ? resumo.pessoa.nome : "");
       const estado = estadoDe(aberta.usuarioId, p?.estado ?? (resumo?.tipo === "pessoa" ? resumo.pessoa.estado : null));
+      const nomeSetor = aberta.setorId ? setores.find((s) => s.id === aberta.setorId)?.nome ?? "Setor" : null;
       return {
-        titulo: nome || "Conversa", sub: "A OS de cada mensagem aparece na conversa", avatar: p?.avatar ?? (resumo?.tipo === "pessoa" ? resumo.pessoa.avatar : null), linkOs: null as string | null,
+        titulo: nome || "Conversa", sub: nomeSetor ? `Conversa com ${nomeSetor}` : "A OS de cada mensagem aparece na conversa", avatar: p?.avatar ?? (resumo?.tipo === "pessoa" ? resumo.pessoa.avatar : null), linkOs: null as string | null,
         estado, aguardando: aguardandoTecnico(p?.ultima),
       };
     }
@@ -135,6 +178,20 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
         {/* Lista */}
         <aside className={cn("flex flex-col min-h-0 border-r border-surface-border", aberta && "hidden lg:flex")} data-lista-conversas>
           <div className="p-3 space-y-2 border-b border-surface-border">
+            {visao === "pessoas" && setores.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto -mx-1 px-1 pb-0.5" role="tablist" aria-label="Conversa" data-setores-lista>
+                {[{ id: null as string | null, nome: NOME_PRINCIPAL, ativo: true, naoLidas: 0 }, ...setores].map((s) => (
+                  <button key={s.id ?? "principal"} type="button" role="tab" aria-selected={setor === s.id} onClick={() => trocarSetor(s.id)} data-setor-chip={s.id ?? "principal"}
+                    className={cn("shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border",
+                      setor === s.id ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink-muted border-surface-border")}>
+                    {s.nome}{!s.ativo && " · inativo"}
+                    {s.naoLidas > 0 && <span className={cn("min-w-4 h-4 px-1 rounded-full text-[10px] leading-4 text-center", setor === s.id ? "bg-white text-primary-700" : "bg-primary-600 text-white")}
+                      aria-label={s.naoLidas === 1 ? "1 conversa por ler" : `${s.naoLidas} conversas por ler`} data-setor-nao-lidas={s.naoLidas}>{s.naoLidas}</span>}
+                  </button>
+                ))}
+                <span className="shrink-0"><Dica texto={AJUDA_SETORES} rotulo="Setores" lado="esquerda" /></span>
+              </div>
+            )}
             <label className="relative block">
               <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" aria-hidden />
               <input value={busca} onChange={(e) => setBusca(e.target.value)} data-busca-conversas
@@ -164,7 +221,7 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                       const ativa = aberta?.tipo === "pessoa" && aberta.usuarioId === p.usuarioId;
                       return (
                         <li key={p.usuarioId}>
-                          <button type="button" onClick={() => abrir({ tipo: "pessoa", usuarioId: p.usuarioId })} data-pessoa-item={p.usuarioId} aria-current={ativa || undefined}
+                          <button type="button" onClick={() => abrir({ tipo: "pessoa", usuarioId: p.usuarioId, setorId: setor })} data-pessoa-item={p.usuarioId} aria-current={ativa || undefined}
                             className={cn("w-full text-left px-3 py-2.5 flex gap-3 border-b border-surface-linha hover:bg-surface-alt", ativa && "bg-primary-50")}>
                             <span className="relative shrink-0 self-start">
                               {p.avatar
@@ -275,9 +332,21 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
                       <Dica texto={LEGENDA_SITUACAO} rotulo="Situação e presença" />
                     </div>
                   ) : <p className="text-xs text-ink-muted truncate">{cabecalho.sub}</p>}
+                  {aberta.tipo === "pessoa" && aberta.setorId && cabecalho.estado && <p className="text-xs text-ink-muted truncate" data-conversa-setor>{cabecalho.sub}</p>}
                 </div>
+                {aberta.tipo === "pessoa" && podeEnviarConversas && opcoesTransferir.length > 0 && (
+                  <button type="button" onClick={() => setTransferindo(true)} aria-label="Transferir a conversa" title="Transferir a conversa" data-transferir
+                    className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-surface-border px-3 py-1.5 text-sm font-semibold text-ink-muted hover:bg-surface-alt touch-target">
+                    <ArrowRightLeft className="w-4 h-4" aria-hidden /><span className="hidden sm:inline">Transferir</span>
+                  </button>
+                )}
               </header>
-              <ConversaEscritorio key={chaveAberta(aberta)} alvo={aberta} className="flex-1" aoCarregar={aoCarregar} abrirOs={(id) => router.push(`/ordens/${id}`)}
+              {aberta.tipo === "pessoa" && (
+                <TransferirConversa aberto={transferindo} onFechar={() => setTransferindo(false)} usuarioId={aberta.usuarioId} deSetorId={aberta.setorId ?? null} opcoes={opcoesTransferir}
+                  aoTransferir={() => { setTransferindo(false); setVersao((v) => v + 1); void carregar(visao, busca, setor); }} />
+              )}
+              <ConversaEscritorio key={`${chaveAberta(aberta)}:${versao}`} alvo={aberta} className="flex-1" aoCarregar={aoCarregar} abrirOs={(id) => router.push(`/ordens/${id}`)}
+                abrirConversa={abrirConversa} podeAbrirConversa={podeAbrirConversa}
                 podeEscrever={aberta.tipo === "os" ? podeEscrever : podeEnviarConversas} podeCorrigirFoto={podeEscrever}
                 semPermissao={aberta.tipo === "os" ? undefined : "Para escrever é preciso a permissão Conversas › Enviar."} />
             </>
@@ -290,5 +359,53 @@ export function ConversasEscritorio({ pessoaInicial, osInicial, podeEscrever, po
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * CHAT-2 (PR B) — transferir a conversa de uma pessoa: o destino (a principal ou um setor ativo) e o motivo, opcional.
+ * Registra de/para/quem/quando; o aviso aparece nas duas conversas.
+ */
+function TransferirConversa({ aberto, onFechar, usuarioId, deSetorId, opcoes, aoTransferir }: {
+  aberto: boolean; onFechar: () => void; usuarioId: string; deSetorId: string | null; opcoes: Destino[]; aoTransferir: () => void;
+}) {
+  const [destino, setDestino] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => { if (aberto) { setDestino(opcoes[0]?.id ?? ""); setMotivo(""); setErro(null); } }, [aberto, opcoes]);
+  async function transferir() {
+    setEnviando(true); setErro(null);
+    try {
+      const r = await fetch(`/api/conversas/pessoas/${encodeURIComponent(usuarioId)}/transferir`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deSetorId, paraSetorId: destino || null, ...(motivo.trim() && { motivo: motivo.trim() }) }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok) { setErro(j?.erro ?? "Não foi possível transferir."); return; }
+      aoTransferir();
+    } catch {
+      setErro("Sem conexão: a conversa não foi transferida.");
+    } finally { setEnviando(false); }
+  }
+  return (
+    <Modal aberto={aberto} onFechar={onFechar} titulo="Transferir a conversa" tamanho="sm">
+      <div className="space-y-4" data-transferir-conversa>
+        <FormField label="Para" dica={AJUDA_TRANSFERIR}>
+          <Select value={destino} onChange={(e) => setDestino(e.target.value)} data-transferir-destino>
+            {opcoes.map((o) => <option key={o.id || "principal"} value={o.id}>{o.nome}</option>)}
+          </Select>
+        </FormField>
+        <FormField label="Motivo" hint={`Opcional, até ${MOTIVO_MAX} caracteres.`}>
+          <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value.slice(0, MOTIVO_MAX))} rows={2} maxLength={MOTIVO_MAX} data-transferir-motivo
+            placeholder="Ex.: assunto de folha de pagamento" />
+        </FormField>
+        {erro && <p className="text-sm text-atrasado" role="alert" data-erro-transferir>{erro}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+          <Button type="button" onClick={transferir} loading={enviando} disabled={!opcoes.length} data-transferir-confirmar>Transferir</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }

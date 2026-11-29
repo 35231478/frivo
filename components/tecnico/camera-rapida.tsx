@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Loader2, QrCode, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -81,6 +82,10 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
   }
 
   useEffect(() => { momentoRef.current = momento; }, [momento]);
+  // D15: o voltar do aparelho sai da câmera como o "Pronto": só depois da última foto guardada (nenhuma se perde)
+  const prontoRef = useRef(pronto);
+  prontoRef.current = pronto;
+  useEffect(() => registrarVoltar({ fechar: () => void prontoRef.current() }), []);
 
   useEffect(() => {
     let cancelado = false;
