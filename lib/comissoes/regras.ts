@@ -14,6 +14,7 @@
  *  - "% do lucro" só se calcula no servidor, com o custo que o vendedor não vê: a tela do vendedor recebe só o valor.
  */
 import { z } from "zod";
+import { chaveDiaCivil, inicioDiaBR } from "@/lib/fuso";
 
 export const QUEM = ["PESSOA", "CARGO", "TODOS"] as const;
 export const PAPEIS = ["VENDEDOR", "EXECUTOR", "RESPONSAVEL"] as const;
@@ -282,7 +283,29 @@ export interface FaturaRecebida {
   recebido: number;
 }
 
-/** Quanto da venda já entrou (0 a 1): o recebido de cada fatura, na proporção do que é desta venda, sobre o total da venda. */
+/**
+ * PJ4.2b (decisão 1) — a venda está TODA faturada? Uma fatura que cobre a origem inteira (medição de contrato/manual,
+ * ou a fatura avulsa cheia — ex.: a OS gerada faturou só os executados) ou faturas parciais que somam 100%. É a
+ * mesma ideia de "saldo a faturar zero" do faturamento (lib/faturamento-os › faturamentoDaOrigem).
+ */
+export function vendaTodaFaturada(meds: readonly { avulsa: boolean; faturaParcial?: boolean | null; percentualFaturado?: unknown }[]): boolean {
+  if (meds.some((m) => !m.avulsa || !m.faturaParcial)) return true;
+  return meds.length > 0 && meds.reduce((s, m) => s + num(m.percentualFaturado), 0) >= 99.99;
+}
+
+/**
+ * PJ4.2b (decisão 1) — a BASE da fração recebida. Com a venda toda faturada, é o total FATURADO da venda (a fatura
+ * pode sair menor que a venda: ISS do orçamento fora da fatura da OS, desconto na fatura): receber tudo libera 100%.
+ * Enquanto não está toda faturada, segue o total da venda. A base nunca passa do total da venda: faturar a mais
+ * (adicional cobrado na OS) não pode baixar a fração de quem já recebeu a venda inteira (nada já liberado estorna).
+ */
+export function baseDaFracao(totalVenda: number, f: { todaFaturada: boolean; faturado: number }): number {
+  const total = num(totalVenda);
+  if (total <= 0 || !f.todaFaturada || num(f.faturado) <= 0) return total;
+  return Math.min(total, round2(num(f.faturado)));
+}
+
+/** Quanto da venda já entrou (0 a 1): o recebido de cada fatura, na proporção do que é desta venda, sobre o total da venda (ou a base de `baseDaFracao`). */
 export function fracaoRecebida(faturas: readonly FaturaRecebida[], totalVenda: number): number {
   if (num(totalVenda) <= 0) return 0;
   let entrou = 0;
@@ -324,7 +347,8 @@ export function entradasDaFatura(f: FaturaRecebida, brutas: readonly EntradaDaVe
 export function liberacaoPorMes(o: { valorComissao: number; totalVenda: number; jaLiberado: number; valor: number; entradas: readonly EntradaDaVenda[]; reserva: Date }): { data: Date; valor: number }[] {
   const total = round2(num(o.valor));
   if (total <= 0) return [];
-  const mes = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  // PJ4.2b (decisão 3): o mês em Brasília (o recebimento é dia civil; o estorno/aprovação, instante)
+  const mes = competenciaDaData;
   const porMes = new Map<string, { data: Date; parte: number }>();
   let acum = 0, anterior = 0;
   if (num(o.totalVenda) > 0) {
@@ -356,11 +380,20 @@ export function liberacaoPorMes(o: { valorComissao: number; totalVenda: number; 
   return r.filter((x) => x.valor > 0);
 }
 
-/** Quanto da venda (0 a 1) entrou ENTRE as datas [ini, fim): o relatório "por data de recebimento" */
+/**
+ * PJ4.2b (decisão 3) — a data está ANTES do dia `limite`? Compara o DIA (em Brasília): o dia civil gravado à
+ * meia-noite UTC (recebimento, pagamento) vale o dia gravado; o instante (aprovação, conclusão, emissão, estorno)
+ * vale o dia dele em Brasília. Os limites do período são dias civis (`inicioDaCompetencia`/`fimDaCompetencia`).
+ */
+export const antesDoDia = (d: Date, limite: Date) => chaveDiaCivil(d) < chaveDiaCivil(limite);
+/** A data está no período [ini, fim) — pelo dia em Brasília (veja `antesDoDia`) */
+export const noPeriodo = (d: Date, ini: Date, fim: Date) => !antesDoDia(d, ini) && antesDoDia(d, fim);
+
+/** Quanto da venda (0 a 1) entrou ENTRE os dias [ini, fim) (em Brasília): o relatório "por data de recebimento" */
 export function fracaoRecebidaNoPeriodo(entradas: readonly EntradaDaVenda[], totalVenda: number, ini: Date, fim: Date): number {
   if (num(totalVenda) <= 0) return 0;
-  const antes = entradas.filter((e) => e.data < ini).reduce((s, e) => s + num(e.valor), 0);
-  const ate = entradas.filter((e) => e.data < fim).reduce((s, e) => s + num(e.valor), 0);
+  const antes = entradas.filter((e) => antesDoDia(e.data, ini)).reduce((s, e) => s + num(e.valor), 0);
+  const ate = entradas.filter((e) => antesDoDia(e.data, fim)).reduce((s, e) => s + num(e.valor), 0);
   // O que passa do total da venda (recebido a mais) não gera comissão a mais
   const cap = (v: number) => Math.min(1, Math.max(0, v / num(totalVenda)));
   return Math.max(0, cap(ate) - cap(antes));
@@ -412,7 +445,7 @@ export function fracaoEmitidaNoPeriodo(faturas: readonly FaturaDaVenda[], totalV
 
 /** A última emissão de fatura viva da venda no período (a data que o relatório mostra) */
 export function ultimaEmissaoNoPeriodo(faturas: readonly FaturaDaVenda[], ini: Date, fim: Date): Date | null {
-  const ds = faturas.filter((f) => !f.cancelada && f.emitidaEm && f.emitidaEm >= ini && f.emitidaEm < fim).map((f) => f.emitidaEm as Date);
+  const ds = faturas.filter((f) => !f.cancelada && f.emitidaEm && noPeriodo(f.emitidaEm, ini, fim)).map((f) => f.emitidaEm as Date);
   return ds.sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
 }
 
@@ -464,6 +497,42 @@ export const inicioDaCompetencia = (competencia: string): Date => {
 export function fimDaCompetencia(competencia: string): Date {
   const [a, m] = competencia.split("-").map(Number);
   return new Date(Date.UTC(m === 12 ? a + 1 : a, m === 12 ? 0 : m, 1));
+}
+
+/**
+ * PJ4.2b (decisão 3) — o MÊS de uma data das comissões, em Brasília ("AAAA-MM"). Dois tipos de data, convertidos
+ * separadamente: o DIA CIVIL (recebimento, pagamento: gravado à meia-noite UTC do dia) vale o dia gravado — o
+ * recebimento do dia 1º não volta para o mês anterior —; o INSTANTE (aprovação, conclusão, emissão, estorno) vale o
+ * dia em Brasília — a aprovação às 22h do dia 31 fica no próprio mês.
+ */
+export const competenciaDaData = (d: Date): string => chaveDiaCivil(d).slice(0, 7);
+
+/** O primeiro instante do mês em Brasília (03:00 UTC do dia 1º) — para colunas que são só INSTANTE (criadoEm) */
+export function inicioDaCompetenciaBR(competencia: string): Date {
+  const [a, m] = competencia.split("-").map(Number);
+  return inicioDiaBR(a, m - 1, 1);
+}
+export function fimDaCompetenciaBR(competencia: string): Date {
+  const [a, m] = competencia.split("-").map(Number);
+  return inicioDiaBR(a, m, 1);
+}
+
+/**
+ * PJ4.2b (decisão 3) — o filtro do banco "até o fim do mês" sobre a data do lançamento (que guarda os dois tipos):
+ * o instante até o fim do mês em Brasília (03:00 UTC do dia 1º seguinte), MENOS a meia-noite UTC do dia 1º seguinte
+ * (é o dia civil 1º, do mês seguinte). Entre 00:00 e 03:00 UTC só essa meia-noite é dia civil; o resto é instante
+ * das 21h às 24h do último dia em Brasília, que fica no mês.
+ */
+export function ateOFimDaCompetencia(competencia: string): { lt: Date; not: Date } {
+  return { lt: fimDaCompetenciaBR(competencia), not: fimDaCompetencia(competencia) };
+}
+
+/**
+ * O filtro do banco "dentro do mês" sobre a data do lançamento — as duas faixas, para um OR: o instante do mês em
+ * Brasília (sem a meia-noite UTC do dia 1º seguinte) ou o dia civil 1º deste mês (a meia-noite UTC, antes das 03:00).
+ */
+export function dentroDaCompetencia(competencia: string): [{ gte: Date; lt: Date; not: Date }, { equals: Date }] {
+  return [{ gte: inicioDaCompetenciaBR(competencia), ...ateOFimDaCompetencia(competencia) }, { equals: inicioDaCompetencia(competencia) }];
 }
 
 export interface ComissaoDaPessoa { usuarioId: string; nome: string; tecnicoId: string | null; valor: number }

@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
+import { noEscopo } from "@/lib/escopo/proprios-server";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { BarraRelatorioOs } from "@/components/relatorio/barra-relatorio-os";
@@ -24,6 +25,8 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   const u = session?.user;
   if (!u) redirect(`/login?callbackUrl=/ordens/${id}/relatorio`);
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
+  // PJ4.2 — "Ver só os próprios": a OS de outra pessoa não existe para quem tem a marca (o mesmo 404 da OS)
+  if (!(await noEscopo(u, "ordem", id))) notFound();
   const r = await relatorioInterno(id, u.empresaId);
   if (!r) notFound();
   const versao = sp.versao === "cliente" ? "cliente" : "interna";
