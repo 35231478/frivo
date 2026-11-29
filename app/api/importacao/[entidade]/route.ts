@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ErroPlanilha, lerPlanilha } from "@/lib/folha/planilha";
 import { defPara } from "@/lib/importacao/entidades";
 import { analisar, ErroColunas, ErroImportacao, lerLigacoes, MAX_BYTES_IMPORTACAO } from "@/lib/importacao/motor";
-import { carregarContexto, gravarImportacao } from "@/lib/importacao/servidor";
+import { carregarContexto, conferirEmailsUnicos, gravarImportacao } from "@/lib/importacao/servidor";
 import { exigirImportacao, type Ctx } from "@/lib/importacao/rotas";
 
 /**
@@ -32,6 +32,8 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     const ligacoes = lerLigacoes(form.get("ligacoes"), def.colunas);
     const tabela = lerPlanilha(Buffer.from(await arquivo.arrayBuffer()), (arquivo as File).name ?? "", MAX_BYTES_IMPORTACAO);
     analise = analisar(tabela, def, await carregarContexto(g.entidade, g.empresaId, g.podeAtualizar, g.permitido), ligacoes);
+    // E-mail que é login (colaborador com acesso ao app, contato com portal): a mesma checagem da ficha, já na prévia
+    analise = await conferirEmailsUnicos(g.entidade, analise, g.empresaId);
   } catch (e) {
     if (e instanceof ErroColunas) return NextResponse.json({ erro: e.message, ligar: e.ligar }, { status: 400 });
     if (e instanceof ErroPlanilha || e instanceof ErroImportacao) return NextResponse.json({ erro: e.message }, { status: 400 });

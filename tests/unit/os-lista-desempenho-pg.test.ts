@@ -162,7 +162,8 @@ describe.skipIf(!URL_PG)("lista de OS e sessão: o mesmo resultado, menos idas a
       const novo = await lista.carregarListaOs("e1", sp, AGORA);
       const antigo = await listaAntiga("e1", sp);
       // O pedido do cliente (PC-1) chegou depois: esta empresa não exige pedido, então nada disso aparece
-      const { opcoes, resumoPedido, semAgendamento, ...semOpcoes } = novo;
+      const { opcoes, resumoPedido, semAgendamento, materialConferir, ...semOpcoes } = novo;
+      expect(materialConferir).toBe(0); // PJ4.2 (item 17): a contagem do filtro "Material de campo a conferir" (nenhum aqui)
       expect(resumoPedido).toBeNull();
       expect(typeof semAgendamento).toBe("number"); // Leva I: a contagem do filtro rápido "Sem agendamento" (à parte)
       expect(semOpcoes.linhas.every((l) => l.pedidoCliente === null), JSON.stringify(sp)).toBe(true);

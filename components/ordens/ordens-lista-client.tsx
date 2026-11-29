@@ -13,6 +13,7 @@ import { OsInativarBotao } from "@/components/os/os-inativar";
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { DICA_FILTRO_MATERIAL, FILTRO_MATERIAL_CONFERIR, ROTULO_FILTRO_MATERIAL } from "@/lib/contratos/materiais-campo";
 import { Dica } from "@/components/ui/dica";
 import { cn, formatarData, LABELS_STATUS_OS, LABELS_PRIORIDADE, LABELS_ORIGEM_OS } from "@/lib/utils";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
@@ -96,7 +97,9 @@ function PrazoDaOs({ os, compacto }: { os: OrdemView; compacto?: boolean }) {
     : <span className={cn(PLANILHA.data, PLANILHA.apagado, "whitespace-nowrap")} data-prazo-herdado title={TITULO_PRAZO_HERDADO}>{data}</span>;
 }
 
-export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0 }: {
+export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, periodo, resumoPedido = null, semAgendamento = 0, materialConferir = 0 }: {
+  /** PJ4.2 (item 17): quantas OS têm material de campo a conferir (o filtro rápido) */
+  materialConferir?: number;
   ordens: OrdemView[]; total: number; pagina: number; porPagina: number; opcoes: Opcoes; periodo: PeriodoTela;
   /** O filtro rápido "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number; conferir?: number } | null;
@@ -211,6 +214,8 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
         ] : []),
           // Leva I: o período olha a data agendada; a OS sem data aparece aqui, para não se perder
           { param: "agenda", valor: FILTRO_SEM_AGENDAMENTO, rotulo: "Sem agendamento", quantidade: semAgendamento, dica: DICA_SEM_AGENDAMENTO },
+          // PJ4.2 (item 17): o sino e o painel de pendências trazem para cá; só aparece com algo a conferir (ou o filtro ligado)
+          ...(materialConferir > 0 || sp.get("material") === FILTRO_MATERIAL_CONFERIR ? [{ param: "material", valor: FILTRO_MATERIAL_CONFERIR, rotulo: ROTULO_FILTRO_MATERIAL, quantidade: materialConferir, dica: DICA_FILTRO_MATERIAL }] : []),
         ]}
         extras={
           <>

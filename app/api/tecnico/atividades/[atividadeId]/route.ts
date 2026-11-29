@@ -1,3 +1,4 @@
+import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
@@ -18,6 +19,8 @@ import { aceiteParaRetrato } from "@/lib/os/aceite-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
+import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
+import { visivelNaOs } from "@/lib/chat/canais";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -61,8 +64,12 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];
+  // D10: de cada tipo, o modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou) —
+  // o mesmo que a execução e o escritório usam
+  const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
+  const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
   const itens = tipoIds.length ? await prisma.checklistTipoItem.findMany({
-    where: { tipoEquipamentoId: { in: tipoIds }, empresaId, ativo: true },
+    where: filtroItensDosModelos(empresaId, modelos),
     orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
     select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
   }) : [];
@@ -80,7 +87,13 @@ export async function GET(_: NextRequest, { params }: Params) {
     materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), whatsappDoCliente(empresaId, config, cartao.osId),
     // Comentários da OS (conversa interna com o escritório; o cliente nunca vê)
     // (a citação de outra conversa só aparece se o técnico pode ver a original)
-    comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, { visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId) }),
+    // CHAT-2: na OS, a mensagem do encarregado só para o técnico dono, os líderes dele e o admin
+    (async () => {
+      const { donos } = await donosVisiveis(empresaId, guard.session.user.id, escopo.tecnicoId);
+      return comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, {
+        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos), canais: visivelNaOs(guard.session.user, donos),
+      });
+    })(),
     separadoDaOsParaUso(empresaId, cartao.osId),
   ]);
   return NextResponse.json({

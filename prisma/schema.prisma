@@ -512,6 +512,8 @@ model Empresa {
   formularios             FormularioTemplate[]
   tiposEquipamentoCustom  TipoEquipamentoCustom[]
   checklistTipoItens      ChecklistTipoItem[]
+  checklistModelos        ChecklistModelo[]
+  atividadesChecklist     AtividadeChecklistModelo[]
   checklistRespostas      ChecklistResposta[]
   fotosAtendimento        FotoAtendimento[]
   servicosAdicionais      ServicoAdicional[]
@@ -1672,6 +1674,12 @@ model Contrato {
 
   // D3: adicionais na fatura do contrato (CONSOLIDADO) ou em faturas separadas (SEPARADO, padrão)
   faturamentoAdicionais FaturamentoAdicionais @default(SEPARADO) @map("faturamento_adicionais")
+  /// PJ4.2 (item 17) — o material de campo das OS deste contrato: junto na fatura do mês, cobrança à parte ou
+  /// incluso. Nulo = o comportamento de antes (a regra da OS/empresa): os contratos que já existiam ficam assim.
+  materiaisCampo        MateriaisCampoContrato? @map("materiais_campo")
+  /// Quando o contrato passou a ter a opção: só o material conferido daí em diante segue a opção (o de antes fica
+  /// como sempre foi — nunca é cobrado duas vezes)
+  materiaisCampoDesde   DateTime?               @map("materiais_campo_desde")
 
   // Faturamento automático (rotina diária): cada etapa só anda com a sua chave ligada
   faturamentoAutomatico Boolean        @default(false) @map("faturamento_automatico")
@@ -1855,6 +1863,8 @@ model TipoEquipamentoCustom {
   equipamentos     Equipamento[]
   formTypeMappings FormTypeMapping[]
   checklistItens   ChecklistTipoItem[]
+  checklistModelos ChecklistModelo[]
+  atividadesModelo AtividadeChecklistModelo[]
 
   pmocCronogramas PmocCronograma[]
 
@@ -2320,6 +2330,8 @@ model AtividadeOs {
   equipamentos         AtividadeEquipamento[]
   respostasEquipamento RespostaFormularioEquipamento[]
   checklistRespostas   ChecklistResposta[]
+  /// D10: o modelo de checklist de cada tipo de equipamento, congelado quando a atividade começou
+  checklistModelos     AtividadeChecklistModelo[]
   fotosAtendimento     FotoAtendimento[]
   servicosAdicionais   ServicoAdicional[]
   anexosOs             OsAnexo[]
@@ -2617,17 +2629,68 @@ model ChecklistTipoItem {
   valorMax          Decimal?              @map("valor_max") @db.Decimal(12, 3)
   ordem             Int                   @default(0)
   ativo             Boolean               @default(true)
+  /// D10: o modelo do item. Nulo = o checklist GERAL do tipo (o de sempre, que vale para todos os tipos de OS
+  /// sem modelo próprio). Um modelo extra (ex.: "Corretiva (curto)") vale só para os tipos de OS dele.
+  modeloId          String?               @map("modelo_id")
   criadoEm          DateTime              @default(now()) @map("criado_em")
   atualizadoEm      DateTime              @updatedAt @map("atualizado_em")
 
   empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  modelo          ChecklistModelo?      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
   respostas       ChecklistResposta[]
   fotos           FotoAtendimento[]
 
   @@index([tipoEquipamentoId, ativo, ordem])
+  @@index([modeloId])
   @@index([empresaId])
   @@map("checklist_tipo_itens")
+}
+
+/// D10 — CHECKLIST POR TIPO DE OS: um modelo extra do checklist de um tipo de equipamento (ex.: "Corretiva (curto)"),
+/// que vale só para os tipos de OS escolhidos. Sem modelo para o tipo da OS, vale o checklist GERAL (os itens sem
+/// modelo): quem não configura nada segue exatamente como antes. Nunca é apagado (inativar); um tipo de OS fica em
+/// no máximo UM modelo ativo por tipo de equipamento.
+model ChecklistModelo {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  nome              String
+  /// "Vale para os tipos de OS…" (ids de TipoOs da empresa)
+  tiposOsIds        String[] @map("tipos_os_ids")
+  ativo             Boolean  @default(true)
+  criadoEm          DateTime @default(now()) @map("criado_em")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  empresa         Empresa                    @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom      @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  itens           ChecklistTipoItem[]
+  atividades      AtividadeChecklistModelo[]
+
+  @@index([tipoEquipamentoId, ativo])
+  @@index([empresaId])
+  @@map("checklist_modelos")
+}
+
+/// D10: o modelo de checklist que uma atividade usa para um tipo de equipamento, CONGELADO quando ela começa —
+/// a OS em andamento não troca de checklist no meio (nem se a OS mudar de tipo ou o modelo for editado).
+/// modeloId nulo = o checklist geral.
+model AtividadeChecklistModelo {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  atividadeId       String   @map("atividade_id")
+  tipoEquipamentoId String   @map("tipo_equipamento_id")
+  modeloId          String?  @map("modelo_id")
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa         Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividade       AtividadeOs           @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  tipoEquipamento TipoEquipamentoCustom @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Cascade)
+  modelo          ChecklistModelo?      @relation(fields: [modeloId], references: [id], onDelete: Restrict)
+
+  @@unique([atividadeId, tipoEquipamentoId])
+  @@index([empresaId])
+  @@map("atividade_checklist_modelos")
 }
 
 /// Resposta de UM item do checklist para UM equipamento atendido numa atividade. Gravada item a
@@ -2855,6 +2918,12 @@ model OsComentario {
   paraUsuarioId  String?   @map("para_usuario_id")
   /// CHAT-1.1: a mensagem que esta RESPONDE (a citação no topo do balão). Só da mesma conversa/OS, conferido na gravação
   respostaAId    String?   @map("resposta_a_id")
+  /// CHAT-2: a conversa da mensagem — PRINCIPAL (a do técnico com o escritório, como sempre), ENCARREGADO (técnico ×
+  /// o líder da equipe dele) ou SETOR (CHAT-2 PR B). As linhas de antes ficam PRINCIPAL pelo padrão. A regra de quem vê
+  /// cada canal mora em lib/chat/canais.ts.
+  canal          String    @default("PRINCIPAL")
+  /// CHAT-2 (PR B): o setor da mensagem (só no canal SETOR)
+  setorId        String?   @map("setor_id")
 
   ordemServico OrdemServico?     @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   atividade    AtividadeOs?      @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
@@ -2869,6 +2938,7 @@ model OsComentario {
   @@index([empresaId, lidaEm])
   @@index([empresaId, paraUsuarioId, criadoEm])
   @@index([empresaId, usuarioId, criadoEm])
+  @@index([empresaId, canal, setorId, criadoEm])
   @@map("os_comentarios")
 }
 
@@ -2882,6 +2952,21 @@ model ConversaLeitura {
   @@id([usuarioId, conversaUsuarioId])
   @@index([conversaUsuarioId])
   @@map("conversas_leituras")
+}
+
+/// CHAT-2: até quando cada pessoa leu uma conversa de canal (o "Meu encarregado"; no PR B, a de cada setor). A conversa
+/// é a do técnico (conversa_usuario_id) naquele canal; `setor_id` vazio fora do canal SETOR. A principal continua em
+/// conversas_leituras.
+model ConversaLeituraCanal {
+  usuarioId         String   @map("usuario_id")
+  conversaUsuarioId String   @map("conversa_usuario_id")
+  canal             String
+  setorId           String   @default("") @map("setor_id")
+  lidoEm            DateTime @map("lido_em")
+
+  @@id([usuarioId, conversaUsuarioId, canal, setorId])
+  @@index([conversaUsuarioId, canal])
+  @@map("conversa_leituras_canal")
 }
 
 /// CHAT-1: a foto de uma mensagem da conversa da OS. Guardada como os anexos da OS (data URL no banco, mesma validação),
@@ -3119,6 +3204,8 @@ model OsItemOrcamento {
   material         OsMaterial?        @relation("OsPecaDerivada", fields: [materialId], references: [id], onDelete: Cascade)
   materiais        OsMaterial[]       @relation("OsItemMateriais")
   materialCampo    AtividadeMaterial? @relation("OsItemMaterialCampo", fields: [materialCampoId], references: [id], onDelete: SetNull)
+  /// PJ4.2 (item 17) — as linhas de fatura que cobram este material de campo
+  faturadoEm       MedicaoItem[]      @relation("MedicaoItemMaterialCampo")
 
   @@index([ordemServicoId])
   @@index([orcamentoServicoId])
@@ -3653,8 +3740,11 @@ model MedicaoItem {
 
   observacao String?
   ordem      Int     @default(0)
+  /// PJ4.2 (item 17) — o material de campo (item da OS) que esta linha cobra: um material nunca sai em duas faturas vivas
+  osItemId   String? @map("os_item_id")
 
   medicao      Medicao       @relation(fields: [medicaoId], references: [id], onDelete: Cascade)
+  osItem       OsItemOrcamento? @relation("MedicaoItemMaterialCampo", fields: [osItemId], references: [id], onDelete: SetNull)
   servico      Servico?      @relation(fields: [servicoId], references: [id])
   produto      Produto?      @relation(fields: [produtoId], references: [id])
   ordemServico OrdemServico? @relation(fields: [ordemServicoId], references: [id])
@@ -3662,6 +3752,7 @@ model MedicaoItem {
 
   notasFiscaisItens NotaFiscalItem[]
 
+  @@index([osItemId])
   @@map("medicao_itens")
 }
 
@@ -3892,6 +3983,16 @@ enum UsoProduto {
 enum CobrancaMateriais {
   INCLUSO
   A_PARTE
+}
+
+/// PJ4.2 (item 17) — o material de campo das OS de um contrato
+enum MateriaisCampoContrato {
+  /// Entra na fatura (medição) do mês do contrato, em linhas próprias, depois de conferido
+  JUNTO_FATURA
+  /// Vira uma cobrança avulsa separada (fatura dos materiais da OS), depois de conferido
+  A_PARTE
+  /// Não se cobra (como a regra "Incluso")
+  INCLUSO
 }
 
 enum ComportamentoFaturamento {

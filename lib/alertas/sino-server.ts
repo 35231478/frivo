@@ -6,6 +6,7 @@
  * conta o que o escopo liberou. Os grupos que não entram no número do sino (as contas do dia) vêm à parte,
  * em `foraDoNumero`, e só o painel os mostra.
  */
+import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -90,7 +91,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
 
-  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, semNotificacao] = await Promise.all([
+  const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
     e.boletos
@@ -157,6 +158,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     contarPedidos(),
     // D1: impedimentos em aberto (pausa por impedimento no app) e visitas não concluídas esperando nova data
     e.impedimentos ? contarPausasDoSino(empresaId) : Promise.resolve(SEM_PAUSAS_NO_SINO),
+    // PJ4.2 (item 17): material de campo esperando a conferência (só entra na cobrança depois de conferido)
+    e.materiaisConferir ? contarMateriaisAConferir(empresaId) : Promise.resolve({ materiaisConferir: 0, materialConferirOsId: null as string | null }),
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
   ]);
@@ -214,6 +217,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirId: pedidosConferir.pedidoConferirId,
     pedidoConferirOsId: pedidosConferir.pedidoConferirOsId,
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
+    ...materiaisCampo,
   };
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)

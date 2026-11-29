@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Calculator, Camera, Check, Gauge, ListChecks, MessageSquareText, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Calculator, Camera, Check, Gauge, Layers, ListChecks, MessageSquareText, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { UNIDADES_SUGERIDAS, type TipoRespostaItem } from "@/lib/checklist/tipo";
+import { NOME_GERAL, TEXTO_GERAL, textoValePara } from "@/lib/checklist/modelos";
+import { confirmar } from "@/components/ui/avisos";
 import {
   aplicarFaixasSugeridas, ehCalculada, GASES, GRANDEZA, grandezaDoItem, NOME_GAS, type Gas, type Grandeza, type MudancaFaixa,
 } from "@/lib/checklist/faixas";
@@ -55,16 +57,34 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   const [faixas, setFaixas] = useState(false);
+  // D10: o modelo em edição (null = o geral), os modelos do tipo e os tipos de OS da empresa
+  const [modeloId, setModeloId] = useState<string | null>(null);
+  const [modelos, setModelos] = useState<ModeloTela[]>([]);
+  const [tiposOs, setTiposOs] = useState<TipoOsOpcao[]>([]);
+  const [recarga, setRecarga] = useState(0);
+  const [editandoModelo, setEditandoModelo] = useState<ModeloTela | "novo" | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/tipos-equipamento/${tipoId}/checklist`).then((r) => r.json()).then((d) => {
+    setItens(null);
+    fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`).then((r) => r.json()).then((d) => {
       if (!vivo) return;
       setItens(Array.isArray(d?.itens) ? d.itens.map(daApi) : []);
       setSugestao(Array.isArray(d?.sugestao) ? d.sugestao : []);
+      setModelos(Array.isArray(d?.modelos) ? d.modelos : []);
+      setTiposOs(Array.isArray(d?.tiposOs) ? d.tiposOs : []);
+      setSujo(false);
     }).catch(() => vivo && setItens([]));
     return () => { vivo = false; };
-  }, [tipoId]);
+  }, [tipoId, modeloId, recarga]);
+
+  /** Trocar de modelo com alteração não salva: pergunta antes (a lista não salva se perderia) */
+  async function escolherModelo(id: string | null) {
+    if (id === modeloId) return;
+    if (sujo && !(await confirmar({ titulo: "Alterações não salvas", mensagem: "O checklist deste modelo tem alterações não salvas. Trocar de modelo e descartar?", confirmarTexto: "Descartar e trocar", perigo: true }))) return;
+    setMsg(null); setModeloId(id);
+  }
+  const modeloAtual = modelos.find((m) => m.id === modeloId) ?? null;
 
   const mudar = (f: (l: ItemTela[]) => ItemTela[]) => { setItens((l) => f(l ?? [])); setSujo(true); setMsg(null); };
   const editar = (i: number, patch: Partial<ItemTela>) => mudar((l) => l.map((it, j) => (j === i ? { ...it, ...patch } : it)));
@@ -88,7 +108,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
     if (invertida >= 0) { setMsg({ tipo: "erro", texto: `Item ${invertida + 1}: o mínimo da faixa não pode passar do máximo.` }); return; }
     setSalvando(true); setMsg(null);
     try {
-      const res = await fetch(`/api/tipos-equipamento/${tipoId}/checklist`, {
+      const res = await fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           itens: itens.map((i) => ({
@@ -102,6 +122,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setMsg({ tipo: "erro", texto: d.erro ?? "Não foi possível salvar o checklist." }); return; }
       setItens(d.itens.map(daApi)); setSujo(false);
+      if (Array.isArray(d.modelos)) setModelos(d.modelos);
       setMsg({ tipo: "ok", texto: "Checklist salvo. Vale para as próximas respostas das OS." });
     } catch {
       setMsg({ tipo: "erro", texto: "Erro de conexão." });
@@ -110,10 +131,26 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
     }
   }
 
-  if (!itens) return <p className="text-sm text-ink-muted py-4">Carregando…</p>;
+  const barra = (
+    <BarraModelos modelos={modelos} tiposOs={tiposOs} modeloId={modeloId} podeEditar={podeEditar}
+      onEscolher={escolherModelo} onNovo={() => setEditandoModelo("novo")} onEditar={(m) => setEditandoModelo(m)} />
+  );
+  const modal = editandoModelo && (
+    <ModalModelo tipoId={tipoId} tiposOs={tiposOs} modelo={editandoModelo === "novo" ? null : editandoModelo} temGeral={(modelos[0]?.itens ?? 0) > 0} modelos={modelos}
+      onFechar={() => setEditandoModelo(null)}
+      onSalvo={(id, texto) => { setEditandoModelo(null); setMsg({ tipo: "ok", texto }); if (id !== undefined && id !== modeloId) setModeloId(id); else setRecarga((n) => n + 1); }} />
+  );
+
+  if (!itens) return <div className="space-y-3">{barra}<p className="text-sm text-ink-muted py-4">Carregando…</p>{modal}</div>;
 
   return (
     <div className="space-y-3" data-checklist-tipo>
+      {barra}
+      {modeloAtual && modeloAtual.id && !modeloAtual.ativo && (
+        <p className="text-xs rounded-lg px-3 py-2 bg-surface-linha text-ink-muted" data-modelo-inativo>
+          Modelo inativo: não vale para as próximas OS. As OS que já começaram com ele seguem com ele.
+        </p>
+      )}
       <p className="text-xs text-ink-muted">
         Cada equipamento deste tipo responde estes itens na OS: <strong>OK</strong>, <strong>Atenção</strong> ou <strong>Não se aplica</strong> —
         ou, nos itens de <strong>medição</strong>, o número com a unidade. Com a <strong>faixa esperada</strong>, o app alerta quando a medição sai dela (não bloqueia).
@@ -123,7 +160,7 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       {itens.length === 0 && (
         <div className="rounded-lg border border-dashed border-surface-border p-4 text-center space-y-2" data-checklist-vazio>
           <ListChecks className="w-6 h-6 text-ink-subtle mx-auto" />
-          <p className="text-sm text-ink-muted">Este tipo ainda não tem checklist.</p>
+          <p className="text-sm text-ink-muted">{modeloId ? "Este modelo ainda não tem itens." : "Este tipo ainda não tem checklist."}</p>
           {podeEditar && sugestao.length > 0 && (
             <Button type="button" variant="secondary" data-usar-sugestao
               onClick={() => mudar(() => sugestao.map(deSugestao))}>
@@ -223,7 +260,146 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       <p className="text-[11px] text-ink-subtle">Item removido sai das próximas OS; respostas antigas ficam no histórico.</p>
       <datalist id="unidades-medicao">{UNIDADES_SUGERIDAS.map((u) => <option key={u} value={u} />)}</datalist>
       {faixas && <ModalFaixas itens={itens} onFechar={() => setFaixas(false)} onAplicar={(l) => { mudar(() => l); setFaixas(false); setMsg({ tipo: "ok", texto: "Faixas aplicadas. Confira e salve o checklist." }); }} />}
+      {modal}
     </div>
+  );
+}
+
+/* ───────── D10: modelos do checklist por tipo de OS ───────── */
+
+interface ModeloTela { id: string | null; nome: string; tiposOsIds: string[]; ativo: boolean; itens: number }
+interface TipoOsOpcao { id: string; nome: string; ativo: boolean }
+
+/**
+ * Os modelos do checklist deste tipo: o GERAL (vale para todos os tipos de OS sem modelo próprio) e os extras
+ * ("Vale para: Corretiva"). Escolher um mostra os itens dele logo abaixo, no mesmo editor.
+ */
+function BarraModelos({ modelos, tiposOs, modeloId, podeEditar, onEscolher, onNovo, onEditar }: {
+  modelos: ModeloTela[]; tiposOs: TipoOsOpcao[]; modeloId: string | null; podeEditar: boolean;
+  onEscolher: (id: string | null) => void; onNovo: () => void; onEditar: (m: ModeloTela) => void;
+}) {
+  const atual = modelos.find((m) => m.id === modeloId) ?? null;
+  return (
+    <div className="rounded-lg border border-surface-border bg-surface-linha/40 p-2.5 space-y-2" data-modelos-checklist>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+          <Layers className="w-3.5 h-3.5" /> Modelos
+          <Dica rotulo="Checklist por tipo de OS" texto="O Geral vale para todos os tipos de OS. Um modelo extra (ex.: Corretiva curto) vale só para os tipos de OS dele. A OS que já começou não troca de checklist no meio." />
+        </span>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Modelo do checklist">
+          {modelos.map((m) => (
+            <button key={m.id ?? "geral"} type="button" role="radio" aria-checked={m.id === modeloId} onClick={() => onEscolher(m.id)}
+              data-modelo={m.id ?? "geral"}
+              className={cn("min-h-[36px] rounded-full border px-3 py-1 text-xs font-semibold", m.id === modeloId ? "bg-acento text-white border-acento" : "bg-white text-ink border-surface-border",
+                !m.ativo && m.id !== modeloId && "text-ink-subtle line-through")}>
+              {m.nome} <span className={cn("font-normal", m.id === modeloId ? "text-white/80" : "text-ink-subtle")}>· {m.itens}</span>
+            </button>
+          ))}
+        </div>
+        {podeEditar && (
+          <Button type="button" variant="secondary" size="sm" onClick={onNovo} data-novo-modelo>
+            <Plus className="w-3.5 h-3.5" /> Novo modelo
+          </Button>
+        )}
+      </div>
+      {atual && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs" data-vale-para>
+          <span className="text-ink-muted">{atual.id ? textoValePara(atual.tiposOsIds, tiposOs) : TEXTO_GERAL}</span>
+          {podeEditar && atual.id && (
+            <button type="button" onClick={() => onEditar(atual)} className="inline-flex items-center gap-1 min-h-[32px] font-semibold text-primary-700 hover:underline" data-editar-modelo>
+              <Pencil className="w-3.5 h-3.5" /> Editar modelo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Criar ou editar um modelo: nome, "Vale para os tipos de OS…" e (ao criar) começar com a cópia do geral; inativar/reativar */
+function ModalModelo({ tipoId, tiposOs, modelo, temGeral, modelos, onFechar, onSalvo }: {
+  tipoId: string; tiposOs: TipoOsOpcao[]; modelo: ModeloTela | null; temGeral: boolean; modelos: ModeloTela[];
+  onFechar: () => void; onSalvo: (id: string | null | undefined, texto: string) => void;
+}) {
+  const [nome, setNome] = useState(modelo?.nome ?? "");
+  const [tipos, setTipos] = useState<string[]>(modelo?.tiposOsIds ?? []);
+  const [copiar, setCopiar] = useState(temGeral);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const base = `/api/tipos-equipamento/${tipoId}/checklist/modelos`;
+  const visiveis = tiposOs.filter((t) => t.ativo || tipos.includes(t.id));
+  // Um tipo de OS vale em um modelo só: o que já está em OUTRO modelo ativo aparece travado, dizendo qual
+  const emOutro = new Map(modelos.filter((m) => m.id && m.ativo && m.id !== modelo?.id).flatMap((m) => m.tiposOsIds.map((t) => [t, m.nome] as const)));
+
+  async function enviar(url: string, metodo: "POST" | "PATCH", corpo: unknown) {
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch(url, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível salvar o modelo."); return null; }
+      return d as { id?: string };
+    } catch { setErro("Erro de conexão."); return null; } finally { setSalvando(false); }
+  }
+  async function salvar() {
+    if (nome.trim().length < 2) { setErro("Dê um nome ao modelo (ex.: Corretiva curto)."); return; }
+    if (!tipos.length) { setErro("Escolha para quais tipos de OS o modelo vale."); return; }
+    if (modelo?.id) {
+      if (await enviar(`${base}/${modelo.id}`, "PATCH", { nome: nome.trim(), tiposOsIds: tipos })) onSalvo(undefined, "Modelo salvo.");
+    } else {
+      const d = await enviar(base, "POST", { nome: nome.trim(), tiposOsIds: tipos, copiarDoGeral: copiar });
+      if (d?.id) onSalvo(d.id, copiar ? "Modelo criado com os itens do Geral. Tire o que a corretiva não precisa e salve." : "Modelo criado. Adicione os itens e salve.");
+    }
+  }
+  async function alternarAtivo() {
+    if (!modelo?.id) return;
+    if (modelo.ativo && !(await confirmar({ titulo: "Inativar modelo", mensagem: `"${modelo.nome}" sai das próximas OS (elas voltam ao Geral); as que já começaram seguem com ele.`, confirmarTexto: "Inativar", perigo: true }))) return;
+    if (await enviar(`${base}/${modelo.id}`, "PATCH", { ativo: !modelo.ativo })) onSalvo(undefined, modelo.ativo ? "Modelo inativado." : "Modelo reativado.");
+  }
+
+  return (
+    <Modal aberto titulo={modelo?.id ? "Editar modelo de checklist" : "Novo modelo de checklist"} onFechar={onFechar}>
+      <div className="space-y-4" data-modal-modelo>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-semibold text-ink">Nome do modelo</span>
+          <Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={60} placeholder="Ex.: Corretiva (curto)" name="nome-modelo" />
+        </label>
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-semibold text-ink">Vale para os tipos de OS…</legend>
+          {visiveis.length === 0 && <p className="text-sm text-ink-muted">Nenhum tipo de OS cadastrado.</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+            {visiveis.map((t) => (
+              <label key={t.id} className={cn("flex items-center gap-2 min-h-[44px] rounded-lg px-2", emOutro.has(t.id) ? "opacity-60 cursor-not-allowed" : "hover:bg-surface-linha cursor-pointer")} data-tipo-os-opcao={t.id}>
+                <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={tipos.includes(t.id)} disabled={emOutro.has(t.id) && !tipos.includes(t.id)}
+                  onChange={(e) => setTipos((l) => (e.target.checked ? [...l, t.id] : l.filter((x) => x !== t.id)))} />
+                <span className="text-sm text-ink">
+                  {t.nome}{!t.ativo && <span className="text-ink-subtle"> (inativo)</span>}
+                  {emOutro.has(t.id) && <span className="block text-xs text-ink-muted" data-em-outro-modelo>já no modelo {emOutro.get(t.id)}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-ink-muted">Os tipos de OS que não estão em nenhum modelo usam o {NOME_GERAL}.</p>
+        </fieldset>
+        {!modelo?.id && temGeral && (
+          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer" data-copiar-geral>
+            <input type="checkbox" className="accent-primary-600 w-4 h-4" checked={copiar} onChange={(e) => setCopiar(e.target.checked)} />
+            <span className="text-sm text-ink">Começar com os itens do {NOME_GERAL} (para enxugar)</span>
+          </label>
+        )}
+        {erro && <p role="alert" className="text-sm rounded-lg px-3 py-2 border bg-atrasado-claro border-atrasado/20 text-atrasado-texto">{erro}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {modelo?.id ? (
+            <Button type="button" variant="secondary" onClick={alternarAtivo} disabled={salvando} data-alternar-modelo>
+              {modelo.ativo ? "Inativar modelo" : "Reativar modelo"}
+            </Button>
+          ) : <span />}
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={onFechar}>Cancelar</Button>
+            <Button type="button" onClick={salvar} loading={salvando} data-salvar-modelo>{modelo?.id ? "Salvar" : "Criar modelo"}</Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

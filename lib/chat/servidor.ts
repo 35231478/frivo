@@ -13,6 +13,8 @@ import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { equipamentosDasOsDaConversa, ondeConversaDoTecnico, ondeEscritorioVe, type EquipamentosDasOs } from "@/lib/chat/pessoas-servidor";
 import { comentariosDaOs, comentariosParaEscritorio, marcarConversaLida } from "@/lib/execucao/comentarios";
+import { visivelNaOs } from "@/lib/chat/canais";
+import { encarregadoDe, SO_PRINCIPAL } from "@/lib/chat/canais";
 import { ESPERA_NOVIDADES_MS, PASSO_NOVIDADES_MS, marcaNovidades, ordenarConversas, type ConversaResumo } from "@/lib/chat/regras";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 
@@ -47,7 +49,7 @@ export async function resumosDasConversas(empresaId: string, usuarioId: string, 
         atividades: { select: { tecnico: { select: { nome: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true } } } } } },
       },
     }),
-    prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, ordemServicoId: { in: osIds } }, _max: { criadoEm: true } }),
+    prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, canal: "PRINCIPAL", ordemServicoId: { in: osIds } }, _max: { criadoEm: true } }),
     prisma.osComentarioLeitura.findMany({ where: { usuarioId, ordemServicoId: { in: osIds } }, select: { ordemServicoId: true, lidoEm: true } }),
   ]);
   const ultimoEm = new Map(ultimos.filter((u) => u.ordemServicoId).map((u) => [u.ordemServicoId!, u._max.criadoEm!]));
@@ -55,13 +57,13 @@ export async function resumosDasConversas(empresaId: string, usuarioId: string, 
   const comMensagem = [...ultimoEm.keys()];
   const [ultimas, naoLidas] = await Promise.all([
     comMensagem.length ? prisma.osComentario.findMany({
-      where: { empresaId, OR: comMensagem.map((id) => ({ ordemServicoId: id, criadoEm: ultimoEm.get(id)! })) },
+      where: { empresaId, canal: "PRINCIPAL", OR: comMensagem.map((id) => ({ ordemServicoId: id, criadoEm: ultimoEm.get(id)! })) },
       orderBy: { criadoEm: "desc" },
       select: { ordemServicoId: true, texto: true, autorNome: true, usuarioId: true, criadoEm: true, foto: { select: { id: true } } },
     }) : [],
     comMensagem.length ? prisma.osComentario.groupBy({
       by: ["ordemServicoId"], _count: { _all: true },
-      where: { empresaId, usuarioId: { not: usuarioId }, OR: comMensagem.map((id) => (lidoEm.has(id) ? { ordemServicoId: id, criadoEm: { gt: lidoEm.get(id)! } } : { ordemServicoId: id })) },
+      where: { empresaId, canal: "PRINCIPAL", usuarioId: { not: usuarioId }, OR: comMensagem.map((id) => (lidoEm.has(id) ? { ordemServicoId: id, criadoEm: { gt: lidoEm.get(id)! } } : { ordemServicoId: id })) },
     }) : [],
   ]);
   const ultimaDe = new Map<string, (typeof ultimas)[number]>();
@@ -92,7 +94,7 @@ export async function conversasDoEscritorio(u: QuemEscritorio, op: { busca?: str
   Promise<{ conversas: ConversaResumo[]; semConversa: { osId: string; osNumero: string; cliente: string }[] }> {
   const ondeOs: Prisma.OrdemServicoWhereInput = { ...osDoEscritorio(u), ...filtroBusca(op.busca) };
   const grupos = await prisma.osComentario.groupBy({
-    by: ["ordemServicoId"], where: { empresaId: u.empresaId, ordemServico: ondeOs },
+    by: ["ordemServicoId"], where: { empresaId: u.empresaId, canal: "PRINCIPAL", ordemServico: ondeOs },
     _max: { criadoEm: true }, orderBy: { _max: { criadoEm: "desc" } }, take: op.limite ?? LIMITE_CONVERSAS,
   });
   const conversas = await resumosDasConversas(u.empresaId, u.id, grupos.map((g) => g.ordemServicoId).filter((x): x is string => !!x));
@@ -110,7 +112,8 @@ export async function conversaDoEscritorio(u: QuemEscritorio, osId: string, op: 
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, ...osDoEscritorio(u) }, select: { id: true } });
   if (!os) return null;
   // A citação de outra conversa aparece se esta pessoa pode ver a original (senão, "Mensagem indisponível")
-  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: ondeEscritorioVe(u) })) ?? [];
+  // CHAT-2: o admin vê também as do encarregado com esta OS; o resto do escritório, só a principal
+  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: ondeEscritorioVe(u), canais: visivelNaOs(u, []) })) ?? [];
   const [[conversa], equipamentosDasOs] = await Promise.all([resumosDasConversas(u.empresaId, u.id, [osId]), equipamentosDasOsDaConversa(u.empresaId, [osId])]);
   return { conversa, mensagens, equipamentosDasOs };
 }
@@ -144,22 +147,24 @@ async function osDoTecnico(empresaId: string, tecnicoId: string, agora: Date): P
 
 /** A marca atual de um conjunto de conversas para esta pessoa (mensagem mais nova, ✓✓ mais novo, a leitura dela). */
 export async function marcaAtual(onde: Prisma.OsComentarioWhereInput, usuarioId: string): Promise<string> {
-  const [a, minhaOs, minhaPessoa] = await Promise.all([
+  const [a, minhaOs, minhaPessoa, meuCanal] = await Promise.all([
     prisma.osComentario.aggregate({ where: onde, _max: { criadoEm: true, lidaEm: true } }),
     prisma.osComentarioLeitura.aggregate({ where: { usuarioId }, _max: { lidoEm: true } }),
     prisma.conversaLeitura.aggregate({ where: { usuarioId }, _max: { lidoEm: true } }),
+    // CHAT-2: ler a conversa do encarregado também muda a marca (o contador da barra se atualiza na hora)
+    prisma.conversaLeituraCanal.aggregate({ where: { usuarioId }, _max: { lidoEm: true } }),
   ]);
-  // A minha leitura mais nova, pela OS ou pela conversa da pessoa
-  const os = minhaOs._max.lidoEm?.getTime() ?? 0;
-  const pessoa = minhaPessoa._max.lidoEm?.getTime() ?? 0;
-  return marcaNovidades(a._max.criadoEm, a._max.lidaEm, os || pessoa ? new Date(Math.max(os, pessoa)) : null);
+  // A minha leitura mais nova: pela OS, pela conversa da pessoa ou por uma conversa de canal
+  const minha = Math.max(minhaOs._max.lidoEm?.getTime() ?? 0, minhaPessoa._max.lidoEm?.getTime() ?? 0, meuCanal._max.lidoEm?.getTime() ?? 0);
+  return marcaNovidades(a._max.criadoEm, a._max.lidaEm, minha ? new Date(minha) : null);
 }
 
 /** Onde olhar: o escritório olha a empresa toda (só diz "mudou"; quem lê depois filtra); o técnico, as OS dele. */
 export const ondeNovidadesEscritorio = (empresaId: string): Prisma.OsComentarioWhereInput => ({ empresaId });
 /** O técnico olha a conversa dele com o escritório (com e sem OS) e as OS dele (o que se escreve dentro delas). */
-export async function ondeNovidadesTecnico(empresaId: string, tecnicoId: string, usuarioId: string, agora: Date = new Date()): Promise<Prisma.OsComentarioWhereInput> {
-  return { empresaId, OR: [ondeConversaDoTecnico(usuarioId, tecnicoId), { ordemServicoId: { in: [...(await osDoTecnico(empresaId, tecnicoId, agora)).keys()] } }] };
+export async function ondeNovidadesTecnico(empresaId: string, tecnicoId: string, usuarioId: string, agora: Date = new Date(), donos: readonly string[] = []): Promise<Prisma.OsComentarioWhereInput> {
+  // CHAT-2: as OS dele só pela conversa principal; o encarregado pelas conversas que ele vê (`donos`)
+  return { empresaId, OR: [ondeConversaDoTecnico(usuarioId, tecnicoId), { AND: [SO_PRINCIPAL, { ordemServicoId: { in: [...(await osDoTecnico(empresaId, tecnicoId, agora)).keys()] } }] }, encarregadoDe(donos)] };
 }
 
 export interface OpcoesEspera { esperaMs?: number; passoMs?: number; dormir?: (ms: number) => Promise<void>; agora?: () => number; cancelado?: () => boolean }

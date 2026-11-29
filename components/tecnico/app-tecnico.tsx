@@ -175,7 +175,7 @@ function Conteudo({ vista, perfilInicial }: { vista: Vista; perfilInicial: Perfi
     case "os": return <VistaOs key={vista.a} atividadeId={vista.a} equipamentoId={vista.e} camera={vista.cam} incluir={vista.inc} fim={vista.fim} primeiro={vista.primeiro} />;
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
-    case "chat": return <VistaChat />;
+    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} />;
     default: return <MeuDia />;
   }
 }

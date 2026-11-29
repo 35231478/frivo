@@ -301,6 +301,8 @@ export const contratoSchema = z.object({
   ajusteFinsDeSemana: z.preprocess((v) => (v === "" || v == null ? null : v), z.nativeEnum(TratamentoFimSemana).nullable()).default(null),
   // D3: adicionais do contrato em faturas separadas (padrão) ou consolidados na fatura mensal
   faturamentoAdicionais: z.enum(["SEPARADO", "CONSOLIDADO"]).default("SEPARADO"),
+  // PJ4.2 (item 17): como o material de campo das OS do contrato é cobrado. null = como antes; ausente = não mexe
+  materiaisCampo: z.preprocess((v) => (v === "" ? null : v), z.enum(["JUNTO_FATURA", "A_PARTE", "INCLUSO"]).nullable()).optional(),
   // PR3-A: faturamento automático (rotina diária) e referência do período na nota. Ausente = não mexe
   faturamentoAutomatico: z.boolean().optional(),
   aprovacaoAutomatica: z.boolean().optional(),
@@ -353,6 +355,14 @@ export const ordemServicoSchema = z.object({
 });
 
 // Colaborador (antigo "Técnico") — cadastro completo em abas
+/**
+ * As especialidades do colaborador: sem espaço sobrando, sem vazia e sem repetida (maiúscula/minúscula não conta), até
+ * 20 de até 60 letras. A mesma regra na ficha e na planilha da Implantação (coluna `especialidades`, separada por ";").
+ */
+export const especialidadesSchema = z.array(z.string().trim().max(60, "Cada especialidade pode ter até 60 caracteres"))
+  .max(20, "Informe no máximo 20 especialidades").default([])
+  .transform((l) => l.filter((e, i) => e && l.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i));
+
 export const tecnicoSchema = z.object({
   // Dados pessoais
   nome: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").transform(caixaNome),
@@ -402,9 +412,7 @@ export const tecnicoSchema = z.object({
   // Competências e especialidades
   competenciaIds: z.array(z.string()).default([]),
   // Sem espaço sobrando, sem vazia e sem repetida (maiúscula/minúscula não conta); a OS e o relatório mostram a lista
-  especialidades: z.array(z.string().trim().max(60, "Cada especialidade pode ter até 60 caracteres"))
-    .max(20, "Informe no máximo 20 especialidades").default([])
-    .transform((l) => l.filter((e, i) => e && l.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i)),
+  especialidades: especialidadesSchema,
   // Os DOCUMENTOS do colaborador NÃO entram no cadastro: cada arquivo tem a sua própria rota
   // (/api/tecnicos/[id]/documentos), que registra quem anexou e exclui com rastro. Salvar a ficha
   // não mexe nos papéis da pessoa.

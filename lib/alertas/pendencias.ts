@@ -16,6 +16,7 @@ import { FILTRO_SEM_TECNICO } from "@/lib/os/sem-tecnico";
 import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
 import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
+import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
@@ -35,6 +36,8 @@ export interface DadosPendencias {
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
+  /** PJ4.2 (item 17): material de campo esperando a conferência do escritório (e a OS, se for uma só) */
+  materiaisConferir?: number; materialConferirOsId?: string | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
   foraDoNumero?: {
@@ -136,6 +139,12 @@ export const PENDENCIAS = {
     href: (d) => (d.pedidoConferirOsId ? `/ordens/${d.pedidoConferirOsId}`
       : d.pedidoConferirOrcamentoId ? `/orcamentos/${d.pedidoConferirOrcamentoId}`
       : `/ordens?pedido=${FILTRO_CONFERIR_PEDIDO}&periodo=todos`),
+  },
+  materiaisConferir: {
+    // PJ4.2 (item 17): o material que o técnico lançou só entra na cobrança depois de conferido (uma OS: ela; mais: a lista filtrada)
+    area: "financeiro", rotulo: "Material de campo a conferir", tom: "acento", icone: "estoque", escopo: "materiaisConferir",
+    valor: (d) => d.materiaisConferir ?? 0,
+    href: (d) => umOuLista(d.materiaisConferir ?? 0, d.materialConferirOsId ?? null, (id) => `/ordens/${id}?aba=comercial`, `/ordens?material=${FILTRO_MATERIAL_CONFERIR}&periodo=todos`),
   },
   despesasCampo: {
     area: "financeiro", rotulo: "Despesas de campo a aprovar", tom: "atencao", icone: "despesa", escopo: "despesasCampo",

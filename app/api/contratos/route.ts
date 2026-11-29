@@ -75,6 +75,8 @@ export async function POST(req: NextRequest) {
       artVencimento: artVencimento ? new Date(artVencimento) : null,
       // COM-1.2: o vendedor do contrato criado à mão é quem o criou (travado; "Trocar vendedor" muda)
       vendedorId: session.user!.id,
+      // PJ4.2 (item 17): a opção do material de campo vale a partir de agora
+      materiaisCampoDesde: resto.materiaisCampo ? new Date() : null,
       unidades: {
         create: unidadeIds.map((unidadeId) => ({ unidadeId })),
       },

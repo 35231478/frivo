@@ -16,6 +16,7 @@ import { acharCitada } from "@/lib/chat/regras";
 import type { EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
+import { membroDaChave, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 
 /** GET /api/tecnico/conversas */
 export interface RespostaConversa {
@@ -26,6 +27,8 @@ export interface RespostaConversa {
   atividadesDasOs?: OsDoDia[];
   /** CHAT-1.1: por OS, os equipamentos (a foto se vincula a um deles) e o da atividade em andamento dele */
   equipamentosDasOs?: EquipamentosDasOsTela;
+  /** CHAT-2: a lista curta das conversas dele (com as não lidas) */
+  conversas?: ConversaDoApp[];
 }
 export type EquipamentosDasOsTela = Record<string, { equipamentos: EquipamentoFotoTela[]; emAndamento: string | null }>;
 /** A OS como a etiqueta mostra */
@@ -39,6 +42,59 @@ export const urlFotoApp = (fotoId: string) => `${URL_CONVERSA_APP}/fotos/${encod
 
 /** A chave no banco do aparelho (`dados`): a conversa guardada para ler sem sinal */
 export const CHAVE_CONVERSA = "conversas" as const;
+
+/* ───────── CHAT-2: as conversas do app (a principal, "Meu encarregado" e, para o líder, as da equipe) ───────── */
+
+/** A lista curta, sem ler nenhuma conversa */
+export const URL_LISTA_CONVERSAS = `${URL_CONVERSA_APP}?lista=1`;
+/** A lista guardada no aparelho (abre sem sinal; sem ela, a tela de sempre) */
+export const CHAVE_LISTA_CONVERSAS = "conversas:lista" as const;
+
+/** O endereço de uma conversa (desde uma mensagem antiga, se pedida) */
+export function urlDaConversa(chave: ChaveConversa, ate: string | null): string {
+  if (chave === "principal") return urlConversaAte(ate);
+  return `${URL_CONVERSA_APP}?c=${encodeURIComponent(chave)}${ate ? `&ate=${encodeURIComponent(ate)}` : ""}`;
+}
+/** Cada conversa guardada à parte no aparelho (a principal na chave de sempre: a guardada de antes continua valendo) */
+export const chaveNoAparelho = (chave: ChaveConversa) => (chave === "principal" ? CHAVE_CONVERSA : `conversas:${chave}` as const);
+
+/** A lista só aparece quando há mais que a principal: sem encarregado nem equipe, a tela de sempre */
+export const temLista = (conversas: readonly ConversaDoApp[] | null | undefined) => (conversas?.length ?? 0) > 1;
+
+export function listaValida(x: unknown): x is { conversas: ConversaDoApp[] } {
+  const r = x as { conversas?: unknown };
+  return !!r && typeof r === "object" && Array.isArray(r.conversas);
+}
+
+/**
+ * As mensagens da fila que são DESTA conversa: a principal leva as de sempre (sem canal); "Meu encarregado", as do
+ * técnico para o encarregado; a de um membro (o líder), as que o líder escreveu para ele. Uma nunca aparece na outra.
+ */
+export function filaDaConversa(fila: OperacaoFila[], chave: ChaveConversa): OperacaoFila[] {
+  const membro = membroDaChave(chave);
+  return fila.filter((o) => {
+    if (o.tipo !== "comentario") return true;
+    const d = o.dados;
+    if (chave === "principal") return d.canal !== "ENCARREGADO";
+    return d.canal === "ENCARREGADO" && (d.paraUsuarioId ?? null) === membro;
+  });
+}
+
+/** O que a mensagem leva a mais para a conversa certa (a principal: nada — exatamente como sempre) */
+export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO"; paraUsuarioId?: string } {
+  if (chave === "principal") return {};
+  const membro = membroDaChave(chave);
+  return { canal: "ENCARREGADO", ...(membro && { paraUsuarioId: membro }) };
+}
+
+/** "Escreva para o encarregado" / "Escreva para Diego Fictício" (o líder, na conversa de um membro) */
+export const placeholderEncarregado = (chave: ChaveConversa, nome: string) => (chave === "encarregado" ? "Escreva para o encarregado" : `Escreva para ${nome}`);
+
+/** As iniciais (o avatar de quem não tem foto) */
+export function iniciais(nome: string): string {
+  const p = nome.trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+}
 
 export const MSG_CONVERSA_SEM_SINAL = "Sem sinal e a conversa ainda não foi aberta neste aparelho. As mensagens anteriores aparecem quando o sinal voltar.";
 

@@ -45,6 +45,7 @@ import { SomenteLeitura } from "@/components/config/permissao-config";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado, percentualDe } from "@/lib/contratos/reajuste";
 import Link from "next/link";
+import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 
 // Opções de mudança de status oferecidas no cabeçalho (ícone, cor e descrição).
 const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: any; cor: string }[] = [
@@ -98,6 +99,8 @@ interface ContratoFormProps {
   vendedor?: React.ReactNode;
   /** O horário comercial da empresa, por extenso (Configurações › Horário comercial) */
   horarioComercial?: string;
+  /** PJ4.2 (item 17): a regra de cobrança de materiais da empresa (o padrão do contrato novo) */
+  regraMateriaisEmpresa?: "INCLUSO" | "A_PARTE";
 }
 
 function Painel({ ativo, id, children }: { ativo: boolean; id: string; children: React.ReactNode }) {
@@ -136,7 +139,7 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
  * `somenteLeitura`: quem tem "Contratos › visualizar" mas não "Contratos › editar" abre a ficha,
  * lê tudo e não encontra caminho nenhum que o servidor fosse recusar (o PUT exige editar).
  */
-export function ContratoForm({ initialData, somenteLeitura = false, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor }: ContratoFormProps) {
+export function ContratoForm({ initialData, somenteLeitura = false, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -230,6 +233,8 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
           tecnicoRecorrenciaId: initialData.tecnicoRecorrenciaId ?? "",
           // Faturamento
           faturamentoAdicionais: (initialData as any).faturamentoAdicionais ?? "SEPARADO",
+          // PJ4.2 (item 17): o contrato que nunca escolheu fica "como antes" (nulo)
+          materiaisCampo: (initialData as any).materiaisCampo ?? null,
           faturamentoAutomatico: initialData.faturamentoAutomatico ?? false,
           aprovacaoAutomatica: initialData.aprovacaoAutomatica ?? false,
           reembolsaDespesas: initialData.reembolsaDespesas ?? false,
@@ -272,6 +277,8 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
           numero: "CT-",
           recorrencia: false,
           faturamentoAdicionais: "SEPARADO",
+          // PJ4.2 (item 17): o contrato novo já traz a opção da regra da empresa (o cliente ajusta ao ser escolhido)
+          materiaisCampo: modoPadraoDoContrato(regraMateriaisEmpresa, null),
           faturamentoAutomatico: false,
           aprovacaoAutomatica: false,
           reembolsaDespesas: false,
@@ -307,6 +314,10 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   const reajusteNotificarDiasVal = watch("reajusteNotificarDias");
   const tipoVencimentoVal = watch("tipoVencimento");
   const faturamentoAdicionaisVal = watch("faturamentoAdicionais");
+  const materiaisCampoVal = watch("materiaisCampo") as ModoMateriaisCampo | null | undefined;
+  // O contrato que já existia sem a opção mostra "Como antes" (a opção some depois que ele escolhe e salva)
+  const semModoNoInicio = !!initialData && !(initialData as any).materiaisCampo;
+  const tocouMateriais = useRef(false);
   const statusVal = watch("status");
   const dataInicioVal = watch("dataInicio");
   const dataFimVal = watch("dataFim");
@@ -328,7 +339,12 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
       .then((d) => { setUnidades(Array.isArray(d) ? d : []); setUnidadesDe(clienteIdSelecionado); }).catch(() => {});
     // Endereço do cadastro do cliente (para o 1º local coberto)
     fetch(`/api/clientes/${clienteIdSelecionado}`).then((r) => (r.ok ? r.json() : null))
-      .then((c) => { if (c?.id) setEnderecoCliente({ clienteId: c.id, end: c }); }).catch(() => {});
+      .then((c) => {
+        if (!c?.id) return;
+        setEnderecoCliente({ clienteId: c.id, end: c });
+        // PJ4.2 (item 17): no contrato novo, a opção do material segue o jeito de faturar do cliente (até alguém mexer)
+        if (!initialData && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
+      }).catch(() => {});
   }, [clienteIdSelecionado]);
 
   // Ao abrir o contrato SEM locais: o 1º local vem do endereço do cliente. Se o cliente já tem um
@@ -866,6 +882,27 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
                 <span className="text-xs text-ink-muted">Os serviços do mês entram junto da mensalidade na medição do contrato.</span>
               </label>
             </div>
+          </div>
+
+          <div className="space-y-2" data-materiais-campo-contrato role="radiogroup" aria-label={ROTULO_CAMPO_CONTRATO}>
+            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">{ROTULO_CAMPO_CONTRATO}</p>
+            <div className={cn("grid grid-cols-1 gap-3", semModoNoInicio ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3")}>
+              {[...(semModoNoInicio ? [null] : []), ...MODOS_MATERIAIS_CAMPO].map((modo) => {
+                const ativo = (materiaisCampoVal ?? null) === modo;
+                return (
+                  <label key={modo ?? "antes"} data-modo-materiais={modo ?? "antes"}
+                    className={cn("flex flex-col gap-1 p-3 min-h-[44px] border rounded-lg cursor-pointer transition-colors", ativo ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
+                    <span className="flex items-center gap-2 text-sm font-medium text-ink">
+                      <input type="radio" name="materiaisCampo" checked={ativo} disabled={somenteLeitura}
+                        onChange={() => { tocouMateriais.current = true; setValue("materiaisCampo", modo, { shouldDirty: true }); }} className="accent-primary-600" />
+                      {modo ? ROTULO_MODO[modo] : ROTULO_SEM_MODO}
+                    </span>
+                    <span className="text-xs text-ink-muted">{modo ? DICA_MODO[modo] : DICA_SEM_MODO}</span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-ink-muted">O material só entra na cobrança depois de conferido pelo escritório na OS.</p>
           </div>
 
           {/* Mais opções: ajuste de dia não útil, tipo e período na nota (continuam valendo; só ficam recolhidos) */}

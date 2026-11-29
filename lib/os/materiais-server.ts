@@ -9,6 +9,7 @@ import { prepararItemOs, type EntradaItemOs, type ItemOsPreparado } from "@/lib/
 import { custoDoMaterialOs } from "@/lib/os/custo";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
+import { regraDoContrato } from "@/lib/contratos/materiais-campo";
 
 /**
  * Estoque E3.3b — lado do servidor dos itens da OS com materiais/peças. A regra é a pura (lib/os/materiais +
@@ -61,10 +62,12 @@ export async function catalogoParaItemOs(empresaId: string, clienteId: string | 
  * diante (mudar a configuração depois não altera esta OS).
  */
 export async function regraDaOs(osId: string, empresaId: string, fixar: boolean): Promise<CobrancaMateriais> {
-  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { cobrancaMateriais: true } });
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { cobrancaMateriais: true, contrato: { select: { materiaisCampo: true } } } });
   if (os?.cobrancaMateriais) return os.cobrancaMateriais;
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } });
-  const regra = regraDeCobranca(cfg?.orcamentoCobrancaMateriais);
+  // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato; sem a opção, a empresa
+  const doContrato = regraDoContrato(os?.contrato?.materiaisCampo);
+  const cfg = doContrato ? null : await prisma.configuracao.findUnique({ where: { empresaId }, select: { orcamentoCobrancaMateriais: true } });
+  const regra = doContrato ?? regraDeCobranca(cfg?.orcamentoCobrancaMateriais);
   if (fixar && os) await prisma.ordemServico.updateMany({ where: { id: osId, empresaId, cobrancaMateriais: null }, data: { cobrancaMateriais: regra } });
   return regra;
 }

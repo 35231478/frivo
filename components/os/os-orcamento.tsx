@@ -17,6 +17,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { itensComPrecoDeTabelaAlterado } from "@/lib/precos/trava-tabela";
 import { Plus, X, Check, CheckCircle, Lock, Trash2, Package, Wrench } from "lucide-react";
 import { MaterialCampoConferir } from "@/components/os/material-campo-conferir";
+import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
+import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
 
 type Tipo = "SERVICO" | "PRODUTO";
@@ -53,7 +55,13 @@ const ALVO_LINHA = "este item da OS";
  * preço aplicado NESTA OS; o catálogo nunca muda). Registro fechado (OS assinada pelo cliente, faturada ou com
  * nota) trava as linhas: cadeado com o motivo no ⓘ, e nada entra nem sai. O servidor confere de novo.
  */
-export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null }: {
+export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao = null, verCusto = false, regraMateriais = null, modoMateriaisCampo = null, podeFaturarMateriais = false, materiaisAFaturar = 0 }: {
+  /** "Cobrança à parte": materiais conferidos ainda não faturados */
+  materiaisAFaturar?: number;
+  /** PJ4.2 (item 17): a opção do contrato da OS para o material de campo (null = sem contrato ou "como antes") */
+  modoMateriaisCampo?: ModoMateriaisCampo | null;
+  /** Financeiro › Medições: pode pedir a fatura dos materiais ("Cobrança à parte") */
+  podeFaturarMateriais?: boolean;
   osId: string; itens: ItemOs[]; clienteId?: string | null;
   /** "Orçamento E2": regra de cobrança dos materiais da OS (A_PARTE: o Material também vira item com valor) */
   regraMateriais?: CobrancaMateriais | null;
@@ -220,6 +228,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
       </div>
 
       <MaterialCampoConferir osId={osId} itens={aConferir} podeConferir={podeConferir} onConferido={conferido} />
+      <MateriaisDoContrato osId={osId} modo={modoMateriaisCampo} aConferir={aConferir.length} aFaturar={materiaisAFaturar} podeFaturar={podeFaturarMateriais} />
 
       {erro && <p className="text-sm text-atrasado bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2" data-erro-orcamento>{erro}</p>}
 

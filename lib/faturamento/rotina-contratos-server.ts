@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
 import { enviarBoleto, enviarMedicao } from "@/lib/email";
 import { cobrancaDoContrato, gerarMedicaoDeContratos } from "@/lib/faturamento/medicao-contrato-server";
+import { MSG_ROTINA_MATERIAIS } from "@/lib/contratos/materiais-campo";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
 import {
   aposFalha, competenciaDevida, emailDesligado, etapaAposAprovacao, etapaAposNf, LEASE_MS, medicaoComNf, medicaoJaAprovada,
@@ -81,6 +82,17 @@ async function avancar(ex: Execucao): Promise<boolean> {
       if (proxima === "CONCLUIDA") { await encerrar(ex.id, "CONCLUIDA"); return false; }
       await gravar(ex.id, { etapa: proxima, situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null });
       return true;
+    }
+    // PJ4.2 (item 17): nada fatura sozinho — a medição em rascunho que leva material de campo espera alguém conferir
+    // a prévia e enviar (ou aprovar); depois disso a rotina segue de onde parou
+    if (m.status === "RASCUNHO" && (await prisma.medicaoItem.count({ where: { medicaoId: m.id, osItemId: { not: null } } })) > 0) {
+      if (ex.situacao !== "PENDENCIA" || ex.erro !== MSG_ROTINA_MATERIAIS) await pendencia(ex, MSG_ROTINA_MATERIAIS);
+      return false;
+    }
+    // Alguém conferiu e enviou à mão (a pendência acabou): segue esperando o cliente, sem reenviar
+    if (ex.erro === MSG_ROTINA_MATERIAIS && m.status === "AGUARDANDO_APROVACAO" && !ct.aprovacaoAutomatica) {
+      await gravar(ex.id, { situacao: "AGUARDANDO", erro: null, tentativas: 0, proximaTentativa: null });
+      return false;
     }
     if (ct.aprovacaoAutomatica) {
       // D4: o contrato aprova sozinho (sem esperar o cliente)

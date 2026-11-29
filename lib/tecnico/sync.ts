@@ -41,6 +41,7 @@ async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string
   return res;
 }
 import { despesaEdicaoSchema, despesaExclusaoSchema, despesaSchema, SEM_OS } from "@/lib/tecnico/despesas";
+import { escreverNoEncarregado } from "@/lib/chat/encarregado-conversa";
 import { restaurarLegendaFoto, editarLegendaFoto } from "@/lib/os/legenda-foto-server";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
 import { editarDespesa, excluirDespesa, lancarDespesa } from "@/lib/execucao/despesas";
@@ -140,6 +141,8 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   if (op.tipo === "despesaEditar") return editarDespesa(ator, op.dados);
   if (op.tipo === "despesaExcluir") return excluirDespesa(ator, op.dados.clientId);
   // CHAT-1: mensagem SEM OS ("chego em 10 minutos"): só na conversa do técnico com o escritório
+  // CHAT-2: a conversa do encarregado (quem pode escrever para quem é conferido lá; sem OS também)
+  if (op.tipo === "comentario" && op.dados.canal === "ENCARREGADO" && op.atividadeId === SEM_OS) return escreverNoEncarregado(ator, null, op.dados);
   if (op.tipo === "comentario" && op.atividadeId === SEM_OS) return comentarELer(ator, comentarSemOsDoApp(ator, op.dados));
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
   const ctx = await carregarContexto(ator, op.atividadeId, { equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda" });
@@ -178,7 +181,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     }
     case "material": return gravarMaterial(ctx, op.dados);
     case "materialRemover": return removerMaterial(ctx, op.dados);
-    case "comentario": return comentarELer(ctx, comentarDoApp(ctx, op.dados));
+    case "comentario": return op.dados.canal === "ENCARREGADO" ? escreverNoEncarregado(ator, ctx, op.dados) : comentarELer(ctx, comentarDoApp(ctx, op.dados));
     case "fotoChatEquipamento": return corrigirEquipamentoDaFoto({
       empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, ref: op.dados.comentario, equipamentoId: op.dados.equipamentoId,
       podeVer: ondeTecnicoVe(ctx.usuarioId, ctx.escopo.tecnicoId), osId: ctx.atividade.ordemServico.id, doApp: true,

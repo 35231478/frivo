@@ -10,6 +10,10 @@ import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcam
 import { faixaDiaCivil, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
+import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
+
+/** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
+export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
 import { FILTRO_SEM_TECNICO, whereOsSemTecnico } from "@/lib/os/sem-tecnico";
 
 type SP = Record<string, string | undefined>;
@@ -92,6 +96,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.tecnico === FILTRO_SEM_TECNICO) e.push(whereOsSemTecnico());
   // Aguardando o pedido do cliente (filtro rápido e painel de pendências): a regra única de lib/pedido-cliente
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOsAguardando());
+  // PJ4.2 (item 17): material de campo esperando a conferência (filtro rápido, sino e painel de pendências)
+  if (sp.material === FILTRO_MATERIAL_CONFERIR) e.push(WHERE_MATERIAL_A_CONFERIR);
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {
