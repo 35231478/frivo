@@ -3925,6 +3925,9 @@ model ContaReceber {
   renegJuros         Decimal?  @map("renegociacao_juros") @db.Decimal(12, 2)
   renegMulta         Decimal?  @map("renegociacao_multa") @db.Decimal(12, 2)
   renegDesconto      Decimal?  @map("renegociacao_desconto") @db.Decimal(12, 2)
+  projetoId          String?   @map("projeto_id")
+  projetoParcelaId   String?   @map("projeto_parcela_id")
+  projetoDocumento   String?   @map("projeto_documento")
   criadoEm           DateTime  @default(now()) @map("criado_em")
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
@@ -3943,6 +3946,10 @@ model ContaReceber {
   orcamento           Orcamento?                @relation(fields: [orcamentoId], references: [id])
   contrato            Contrato?                 @relation(fields: [contratoId], references: [id], onDelete: SetNull)
   categoriaFinanceira CategoriaFinanceira?      @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  /// O-4 (Projetos / obras): a obra da conta, a linha do plano de recebimento que a gerou e qual documento ela é
+  /// ("SERVICO" | "MATERIAIS"; vazio = documento único). A conta da medição da obra também leva a obra.
+  projeto             Projeto?                  @relation(fields: [projetoId], references: [id], onDelete: SetNull)
+  projetoParcela      ProjetoParcela?           @relation(fields: [projetoParcelaId], references: [id], onDelete: SetNull)
 
   notasFiscais NotaFiscal[]
 
@@ -3959,6 +3966,8 @@ model ContaReceber {
   @@index([lancamentoId])
   @@index([empresaId, perdaEm])
   @@index([renegociadaEmId])
+  @@index([projetoId])
+  @@index([projetoParcelaId])
   @@map("contas_receber")
 }
 
@@ -7027,6 +7036,15 @@ model Projeto {
   /// Como a obra é recebida: "MEDICAO" | "PARCELAS" | "ENTRADA_ENTREGA" | "A_VISTA" | "OUTRA". O-1 só guarda (O-4 usa)
   formaRecebimento   String?   @map("forma_recebimento")
   recebimentoObs     String?   @map("recebimento_obs") @db.Text
+  /// O-4 (PR A): o plano de recebimento — "MEDICAO" | "ENTRADA_PARCELAS" | "ENTREGA" | "MISTO" (entrada + medições).
+  /// Vazio = ainda não definido (a obra criada antes da O-4 usa `formaRecebimento` só como texto de referência)
+  planoRecebimento   String?   @map("plano_recebimento")
+  /// O-4 (PR A): a forma de faturamento — "SERVICO" (tudo como serviço) | "SEPARADO" (materiais e equipamentos à parte
+  /// da mão de obra: dois documentos por cobrança, com a divisão abaixo)
+  faturamento        String    @default("SERVICO")
+  /// SEPARADO: a parte de materiais e equipamentos — "PERCENTUAL" (do valor) | "VALOR" (do valor fechado da obra)
+  divisaoTipo        String?   @map("divisao_tipo")
+  divisaoMateriais   Decimal?  @map("divisao_materiais") @db.Decimal(14, 2)
   /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
   situacao           String    @default("EM_ORCAMENTO")
   /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
@@ -7059,6 +7077,9 @@ model Projeto {
   /// O-2: as planilhas da obra (a do contrato e a de custo), capítulos e itens
   capitulos   ProjetoCapitulo[]
   itens       ProjetoItem[]
+  /// O-4: o plano de recebimento (entrada, parcelas, entrega) e as contas a receber da obra
+  parcelas      ProjetoParcela[]
+  contasReceber ContaReceber[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7312,6 +7333,28 @@ model ProjetoItem {
   @@index([produtoId])
   @@index([cargoId])
   @@map("projeto_itens")
+}
+
+/// O-4 (PR A): uma linha do plano de recebimento da obra (a entrada, cada parcela, o valor na entrega). Cada linha vira
+/// uma conta a receber prevista ligada à obra (duas, com o faturamento separado), editável enquanto não recebida.
+model ProjetoParcela {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  projetoId    String   @map("projeto_id")
+  /// "ENTRADA" | "PARCELA" | "ENTREGA"
+  tipo         String
+  ordem        Int
+  vencimento   DateTime @db.Date
+  valor        Decimal  @db.Decimal(14, 2)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  projeto Projeto        @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  contas  ContaReceber[]
+
+  @@index([projetoId, ordem])
+  @@index([empresaId])
+  @@map("projeto_parcelas")
 }
 
 /// O-2 (PR B): os MODELOS DE COMPOSIÇÃO da empresa (ex.: "Ponto de split 12.000"): itens de custo por 1 unidade do

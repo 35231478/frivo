@@ -45,6 +45,8 @@ export interface ContaView {
   observacao?: string | null; centroCustoId?: string | null; contaBancariaId?: string | null;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null; medicaoAvulsa?: boolean | null;
+  /** O-4: a conta do plano de recebimento da obra */
+  projetoId?: string | null; projetoNumero?: string | null;
   /** A fatura desta conta espera o pedido do cliente (etiqueta "Aguardando pedido" que abre a gaveta) */
   aguardandoPedido?: boolean;
   notas?: { status: string }[];

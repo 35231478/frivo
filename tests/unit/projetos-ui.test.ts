@@ -245,16 +245,17 @@ describe("a gaveta do projeto", () => {
 });
 
 describe("a aba Financeiro", () => {
-  it("o valor fechado e o recebimento; salvar só com mudança; quem só visualiza lê", async () => {
+  // O-4 (PR A): o plano de recebimento substituiu a forma de recebimento (testes completos em projetos-recebimento-ui)
+  const PLANO = { plano: null, faturamento: "SERVICO", divisaoTipo: null, divisaoMateriais: null, recebimentoObs: "Saldo por medição mensal", formaRecebimentoAntiga: "MEDICAO", valorFechado: 480000, linhas: [], total: 0, aviso: null, pelasMedicoes: null };
+  it("o valor fechado e o plano (a forma antiga sugere o plano); quem só visualiza lê", async () => {
+    respostas["GET /api/projetos/p1/plano-recebimento"] = { status: 200, corpo: PLANO };
     await abrir(PROJETO(), permissoesTotais(), "financeiro");
     expect(texto($("[data-valor-fechado]"))).toContain("480.000,00");
-    expect(($("[data-salvar-recebimento]") as HTMLButtonElement).disabled).toBe(true);
-    await escolher($("[data-campo-recebimento]"), "PARCELAS");
-    await clicar($("[data-salvar-recebimento]"));
-    expect(pedidos.at(-1)).toEqual({ url: "/api/projetos/p1/recebimento", metodo: "PUT", corpo: { formaRecebimento: "PARCELAS", recebimentoObs: "Saldo por medição mensal" } });
-    await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar"] }), "financeiro");
-    expect($("[data-salvar-recebimento]")).toBeNull();
-    expect(texto($("[data-bloco-recebimento]"))).toContain("Por medição");
+    expect(($("[data-campo-plano]") as HTMLSelectElement).value).toBe("MEDICAO");
+    expect(($("[data-salvar-plano]") as HTMLButtonElement).disabled).toBe(true);
+    await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar", "editar"] }), "financeiro");
+    expect($("[data-salvar-plano]")).toBeNull();
+    expect(($("[data-campo-plano]") as HTMLSelectElement).disabled).toBe(true);
   });
 });
 

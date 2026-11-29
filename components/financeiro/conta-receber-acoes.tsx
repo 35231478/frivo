@@ -44,6 +44,8 @@ export interface ContaAcoes {
   centroCustoId?: string | null; contaBancariaId?: string | null;
   medicaoId?: string | null; orcamentoId?: string | null; contratoId?: string | null;
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null; medicaoAvulsa?: boolean | null;
+  /** O-4: a conta do plano de recebimento da obra */
+  projetoId?: string | null; projetoNumero?: string | null;
   /** Status das notas fiscais ligadas (só o status importa para as regras) */
   notas?: { status: string }[];
   interAtivo: boolean;

@@ -52,6 +52,7 @@ const INCLUDE_ORIGEM = {
         },
       },
       contrato: { select: { id: true, numero: true } },
+      projeto: { select: { id: true, numero: true, titulo: true } },
       notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.ContaReceberInclude;
 
@@ -161,6 +162,7 @@ export async function detalhesDaConta(empresaId: string, id: string) {
     retencoes: c.medicao && num(c.medicao.valorRetencoes) > 0 ? calcularRetencoes(num(c.medicao.valorLiquido), retencoesDaMedicao(c.medicao)) : null,
     orcamento: c.orcamento ? { id: c.orcamento.id, codigo: c.orcamento.codigo, nome: c.orcamento.nome } : null,
     contrato: c.contrato,
+    projeto: c.projeto,
     ordens,
     itens,
     boleto: c.boletoStatus ? {
