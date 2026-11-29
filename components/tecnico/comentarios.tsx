@@ -63,7 +63,7 @@ export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: 
         <Dica rotulo="Comentários" texto="Conversa interna com o escritório sobre esta OS. O cliente não vê. Sem sinal, o comentário fica no aparelho e sobe sozinho." />
       </h2>
       {/* CHAT-1: a conversa com o Escritório (todas as OS; aqui ficam só as desta) */}
-      <button type="button" onClick={() => irPara({ ver: "chat" })} data-abrir-chat
+      <button type="button" onClick={() => irPara({ ver: "chat", c: "principal" })} data-abrir-chat
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 touch-target">
         <MessageCircle className="w-4 h-4" aria-hidden /> Abrir no Chat
       </button>

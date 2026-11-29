@@ -23,7 +23,7 @@ import { avisosDaConversa, lerConversaSetor, naoLidasCanal, setorDaEmpresa, seto
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
-import { marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
+import { doOutroLado, marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import { ordenarPessoas, osPadraoDaMensagem, type OsDoDia, type PessoaResumo } from "@/lib/chat/regras";
 import type { QuemEscritorio } from "@/lib/chat/servidor";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -130,13 +130,15 @@ async function lerConversa(empresaId: string, quemLe: string, conversaUsuarioId:
   const antes = (await prisma.conversaLeitura.findUnique({ where: { usuarioId_conversaUsuarioId: { usuarioId: quemLe, conversaUsuarioId } }, select: { lidoEm: true } }))?.lidoEm;
   const novidade = !antes || !!(await prisma.osComentario.findFirst({ where: { AND: [{ empresaId }, onde, { criadoEm: { gt: antes, lte: agora } }] }, select: { id: true } }));
   if (novidade) await marcarLeituraDaPessoa(quemLe, conversaUsuarioId, agora);
-  // O ✓✓: só o que dos outros ainda não foi lido por ninguém (sem nada a marcar, não muda nada)
-  const semLeitura = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, { usuarioId: { not: quemLe }, lidaEm: null, criadoEm: { lte: agora } }] }, select: { id: true } });
+  // O ✓✓: só o do OUTRO lado que ainda não foi lido por ninguém (o técnico é o dono da conversa; o resto, o escritório) —
+  // quem é do escritório nunca marca a mensagem de um colega do escritório como lida pelo técnico (varredura do chat)
+  const lado = quemLe === conversaUsuarioId ? "APP" : "ESCRITORIO";
+  const semLeitura = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, { usuarioId: { not: quemLe }, lidaEm: null, criadoEm: { lte: agora } }, doOutroLado(lado, quemLe)] }, select: { id: true } });
   if (semLeitura.length) await prisma.osComentario.updateMany({ where: { id: { in: semLeitura.map((m) => m.id) } }, data: { lidaEm: agora, lidaPorId: quemLe } });
   // A leitura das OS que chegaram nesta conversa desde a última vez (o sino e a visão por OS ficam coerentes)
   if (novidade) {
     const oss = await prisma.osComentario.findMany({ where: { AND: [{ empresaId }, onde, { ordemServicoId: { not: null }, criadoEm: { ...(antes && { gt: antes }), lte: agora } }] }, select: { ordemServicoId: true }, distinct: ["ordemServicoId"] });
-    for (const o of oss) if (o.ordemServicoId) await marcarConversaLida(empresaId, o.ordemServicoId, quemLe, agora);
+    for (const o of oss) if (o.ordemServicoId) await marcarConversaLida(empresaId, o.ordemServicoId, quemLe, agora, lado);
   }
 }
 
@@ -200,7 +202,7 @@ export async function conversaComPessoa(u: QuemEscritorio, usuarioIdTecnico: str
   else await lerConversa(u.empresaId, u.id, p.usuarioId, onde, agora);
   const [mensagens, osDoDia, [estado], avisos] = await Promise.all([
     // A miniatura como endereço com cache longo: o escritório não guarda a conversa offline (o app guarda: embutida)
-    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: ondeEscritorioVe(u), miniatura: "endereco" }),
+    mensagensDaConversa(u.empresaId, onde, u.id, { limite: LIMITE_MENSAGENS_PESSOA, ate: op.ate, visivel: await ondeEscritorioVeComCanais(u), miniatura: "endereco" }),
     osDoDiaDoTecnico(u.empresaId, p.tecnicoId, agora),
     estadosDosTecnicos(u, [p], agora),
     identidadeDaConversa(u.empresaId).then((i) => avisosDaConversa(u.empresaId, p.usuarioId, setor?.id ?? null, i.nome, true)),
@@ -301,6 +303,14 @@ export async function naoLidasDoTecnico(empresaId: string, usuarioId: string, te
 // ── Quem pode ver uma mensagem (a foto inteira) ─────────────────────────────────────────────
 
 /** O escritório vê esta mensagem? (sem OS: precisa de "Conversas"; com OS: permissão e escopo de OS) */
+/**
+ * Varredura do chat — o que esta pessoa do escritório vê, com os canais: a principal, os setores que atende (o admin,
+ * todos). Para a citação e para corrigir a foto: o trecho de uma mensagem de setor não chega a quem não atende.
+ */
+export async function ondeEscritorioVeComCanais(u: QuemEscritorio): Promise<Prisma.OsComentarioWhereInput> {
+  return { AND: [ondeEscritorioVe(u), visivelNaOs(u, [], { atende: await setoresQueAtende(u) })] };
+}
+
 export async function escritorioVeMensagem(u: QuemEscritorio, comentarioId: string): Promise<boolean> {
   const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), visivelNaOs(u, [], { atende: await setoresQueAtende(u) })] }, select: { ordemServicoId: true } });
   if (!m) return false;

@@ -21,10 +21,14 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
   const [buscando, setBuscando] = useState(false);
   const [q, setQ] = useState("");
   const [achadas, setAchadas] = useState<OsDoDia[]>([]);
+  // Varredura do chat: o resultado da última pesquisa (nenhuma OS / sem conexão), para a tela dizer
+  const [resultado, setResultado] = useState<"" | "vazio" | "erro">("");
   const [extra, setExtra] = useState<OsDoDia | null>(null);
   useEffect(() => {
-    if (!buscando || !buscar || q.trim().length < 2) { setAchadas([]); return; }
-    const t = setTimeout(() => void buscar(q.trim()).then(setAchadas).catch(() => setAchadas([])), 300);
+    if (!buscando || !buscar || q.trim().length < 2) { setAchadas([]); setResultado(""); return; }
+    const t = setTimeout(() => void buscar(q.trim())
+      .then((l) => { setAchadas(l); setResultado(l.length ? "" : "vazio"); })
+      .catch(() => { setAchadas([]); setResultado("erro"); }), 300);
     return () => clearTimeout(t);
   }, [q, buscando, buscar]);
 
@@ -65,6 +69,11 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
               className="w-full rounded-full border border-surface-border pl-3 pr-8 py-1.5 text-sm" data-busca-os-texto />
             <button type="button" onClick={() => { setBuscando(false); setQ(""); }} aria-label="Fechar a pesquisa" className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-subtle"><X className="w-4 h-4" /></button>
           </label>
+          {resultado && (
+            <p className="px-1 text-xs text-ink-muted" data-busca-os-resultado={resultado}>
+              {resultado === "vazio" ? "Nenhuma OS encontrada." : "Não foi possível pesquisar. Tente de novo."}
+            </p>
+          )}
           {achadas.length > 0 && (
             <div className="flex gap-1.5 flex-wrap">
               {achadas.map((o) => (

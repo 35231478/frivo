@@ -14,7 +14,7 @@ import { cadastroParaRetrato } from "@/lib/execucao/cadastro-campo";
 import { avisoParaRetrato, avisosDeHoje, whatsappDoCliente } from "@/lib/execucao/aviso-cliente";
 import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
-import { comentariosDaOs, ondeTecnicoVe } from "@/lib/execucao/comentarios";
+import { comentariosDaOs, ondeTecnicoVe, principalParaMim } from "@/lib/execucao/comentarios";
 import { aceiteParaRetrato } from "@/lib/os/aceite-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
@@ -91,7 +91,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     (async () => {
       const { donos } = await donosVisiveis(empresaId, guard.session.user.id, escopo.tecnicoId);
       return comentariosDaOs(empresaId, cartao.osId, guard.session.user.id, {
-        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos), canais: visivelNaOs(guard.session.user, donos, { dono: guard.session.user.id }),
+        visivel: ondeTecnicoVe(guard.session.user.id, escopo.tecnicoId, donos),
+        // varredura do chat: da principal, só a para todos, a para ele e a dele (a "para outro técnico" da OS, não)
+        canais: { AND: [visivelNaOs(guard.session.user, donos, { dono: guard.session.user.id }), principalParaMim(guard.session.user.id)] },
       });
     })(),
     separadoDaOsParaUso(empresaId, cartao.osId),

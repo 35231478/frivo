@@ -16,7 +16,10 @@ import { acharCitada } from "@/lib/chat/regras";
 import type { EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
-import { membroDaChave, setorDaChave, type AvisoTransferencia, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
+import {
+  membroDaChave, MSG_FORA_DA_EQUIPE, MSG_NAO_ATENDE, MSG_SEM_ENCARREGADO, MSG_SETOR_INATIVO, MSG_SETOR_NAO_ENCONTRADO, setorDaChave,
+  type AvisoTransferencia, type ChaveConversa, type ConversaDoApp,
+} from "@/lib/chat/canais";
 
 /** GET /api/tecnico/conversas */
 export interface RespostaConversa {
@@ -188,12 +191,18 @@ export function aplicarCorrecoesDaFila(mensagens: ComentarioTela[], fila: Operac
  * que o celular não mostra). Recusa de regra é definitiva: o texto já diz o que fazer.
  */
 export function motivoDaRecusa(status: number | null, erro: string | null, comOs: boolean): string {
+  // Varredura do chat: a recusa da CONVERSA (sem encarregado, fora da equipe, setor sumido ou inativo) fala por si — antes,
+  // todo 403 virava "Esta OS não está atribuída…" e todo 404 "OS não encontrada", mesmo sem OS
+  if (MOTIVOS_DA_CONVERSA.includes((erro ?? "").trim())) return (erro ?? "").trim();
   const saida = comOs ? " Envie sem OS ou troque a OS." : "";
   if (status === 403) return `Esta OS não está atribuída a este técnico.${saida}`;
   if (status === 404) return `OS não encontrada.${saida}`;
   if (status === 409 && /cancelad/i.test(erro ?? "")) return `OS cancelada: não recebe mais mensagens.${saida}`;
   return (erro ?? "").trim() || "Recusada pelo servidor.";
 }
+
+/** As recusas que são da conversa, não da OS (o texto do servidor já diz o que houve) */
+const MOTIVOS_DA_CONVERSA: readonly string[] = [MSG_SEM_ENCARREGADO, MSG_FORA_DA_EQUIPE, MSG_SETOR_NAO_ENCONTRADO, MSG_SETOR_INATIVO, MSG_NAO_ATENDE];
 
 /** O tamanho do começo do texto no rótulo da gravação (Perfil › Sincronização) */
 export const INICIO_TEXTO = 40;

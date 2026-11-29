@@ -31,7 +31,7 @@ import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
-import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
+import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
@@ -240,7 +240,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       }
       continue;
     }
-    if (travadas.has(op.atividadeId)) {
+    if (travadas.has(op.atividadeId) && !NAO_ESPERAM.has(op.tipo)) {
       resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
       continue;
     }

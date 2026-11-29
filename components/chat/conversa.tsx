@@ -36,7 +36,7 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
  * computador). Quem envia de fato é a tela (`onEnviar`): o escritório pela rota; o app pela fila do aparelho.
  */
 export function ConversaChat({
-  mensagens, carregando, erro, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
+  mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
   origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos,
 }: {
@@ -70,6 +70,8 @@ export function ConversaChat({
   mensagens: ComentarioTela[];
   carregando?: boolean;
   erro?: string | null;
+  /** Varredura do chat: sem a conversa (nem guardada), o aviso de cima já diz por quê — sem "Nenhuma mensagem ainda" embaixo */
+  semTextoVazio?: boolean;
   /** Motivo de a conversa ser só leitura (OS cancelada) */
   somenteLeitura?: string | null;
   /** Tem a permissão de escrever (escritório: editar OS) */
@@ -161,7 +163,8 @@ export function ConversaChat({
     }, citando ?? undefined);
     setEnviando(false);
     if (e) { setAviso(e); return; }
-    setTexto(""); tirarFoto(); setCitando(null);
+    // Varredura do chat: só limpa o campo se ele ainda tem o texto enviado (o que se digitou durante o envio fica)
+    setTexto((atual) => (atual.trim() === t ? "" : atual)); tirarFoto(); setCitando(null);
   }
 
   function responder(m: ComentarioTela) {
@@ -215,7 +218,7 @@ export function ConversaChat({
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
           <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
-        ) : !mensagens.length && !avisos?.length ? (
+        ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
           <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
         ) : (
           <ul className="space-y-1.5">

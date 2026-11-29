@@ -93,7 +93,8 @@ const osDoEscritorio = (u: QuemEscritorio): Prisma.OrdemServicoWhereInput => ({ 
  */
 export async function conversasDoEscritorio(u: QuemEscritorio, op: { busca?: string | null; limite?: number } = {}):
   Promise<{ conversas: ConversaResumo[]; semConversa: { osId: string; osNumero: string; cliente: string }[] }> {
-  const ondeOs: Prisma.OrdemServicoWhereInput = { ...osDoEscritorio(u), ...filtroBusca(op.busca) };
+  // Varredura do chat: AND (o "Ver só os próprios" e a busca têm OR cada um; espalhar um por cima do outro apagava o escopo)
+  const ondeOs: Prisma.OrdemServicoWhereInput = { AND: [osDoEscritorio(u), filtroBusca(op.busca)] };
   const grupos = await prisma.osComentario.groupBy({
     by: ["ordemServicoId"], where: { empresaId: u.empresaId, canal: "PRINCIPAL", ordemServico: ondeOs },
     _max: { criadoEm: true }, orderBy: { _max: { criadoEm: "desc" } }, take: op.limite ?? LIMITE_CONVERSAS,
@@ -114,7 +115,9 @@ export async function conversaDoEscritorio(u: QuemEscritorio, osId: string, op: 
   if (!os) return null;
   // A citação de outra conversa aparece se esta pessoa pode ver a original (senão, "Mensagem indisponível")
   // CHAT-2: o admin vê também as do encarregado com esta OS; o resto do escritório, só a principal
-  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: ondeEscritorioVe(u), canais: visivelNaOs(u, [], { atende: await setoresQueAtende(u) }) })) ?? [];
+  const canais = visivelNaOs(u, [], { atende: await setoresQueAtende(u) });
+  // a citação também segue os canais (varredura do chat: o trecho de uma mensagem de setor não chega a quem não atende)
+  const mensagens = (await comentariosParaEscritorio(u.empresaId, osId, u.id, new Date(), { ate: op.ate, visivel: { AND: [ondeEscritorioVe(u), canais] }, canais })) ?? [];
   const [[conversa], equipamentosDasOs] = await Promise.all([resumosDasConversas(u.empresaId, u.id, [osId]), equipamentosDasOsDaConversa(u.empresaId, [osId])]);
   return { conversa, mensagens, equipamentosDasOs };
 }

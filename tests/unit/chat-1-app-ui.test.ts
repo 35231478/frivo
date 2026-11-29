@@ -259,6 +259,16 @@ describe("a conversa Escritório", () => {
     expect($("[data-os-opcao='osB']")!.className).toContain("touch-target");
   });
 
+  it("varredura do chat: sem 'OS › Editar', o campo de escrever dá lugar ao aviso (antes, a fila recusava para sempre)", async () => {
+    USUARIO.podeGravar = false;
+    try {
+      await abrirVistas("/tecnico?ver=chat");
+      await esperarAte(() => $$("[data-mensagem]").length === 5, "mensagens");
+      expect($("[data-texto-mensagem]")).toBeNull();
+      expect(texto(document.body)).toContain("Para escrever no chat é preciso a permissão OS › Editar.");
+    } finally { USUARIO.podeGravar = true; }
+  });
+
   it("sem OS padrão (nada em andamento, nada hoje): começa em 'Sem OS'", async () => {
     osPadrao = null;
     await abrirVistas("/tecnico?ver=chat");
@@ -523,7 +533,7 @@ describe("a etiqueta e a execução da OS", () => {
     expect(texto($("[data-abrir-chat]"))).toBe("Abrir no Chat");
     expect($("[data-abrir-chat]")!.className).toContain("touch-target");
     await clicar($("[data-abrir-chat]"));
-    expect(window.location.search).toBe("?ver=chat");
+    expect(window.location.search).toBe("?ver=chat&c=principal"); // varredura do chat: a conversa, mesmo com a lista
     await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
   });
 });

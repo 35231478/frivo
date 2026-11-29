@@ -45,7 +45,8 @@ export async function naoLidasCanal(empresaId: string, quemLe: string, canal: Ex
     : { canal: "ENCARREGADO", OR: [{ paraUsuarioId: { in: donos } }, { paraUsuarioId: null, usuarioId: { in: donos } }] };
   const msgs = await prisma.osComentario.findMany({
     where: { AND: [{ empresaId }, onde, { usuarioId: { not: quemLe } }, ...(desde ? [{ criadoEm: { gt: desde } }] : [])] },
-    select: { usuarioId: true, paraUsuarioId: true, setorId: true, criadoEm: true }, take: 5_000,
+    // as mais novas primeiro: com o teto, o que fica de fora é o mais antigo (antes, um recorte qualquer)
+    select: { usuarioId: true, paraUsuarioId: true, setorId: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 5_000,
   });
   for (const m of msgs) {
     const dono = m.paraUsuarioId ?? m.usuarioId;
@@ -121,11 +122,12 @@ export async function avisosDaConversa(empresaId: string, dono: string, setorId:
   const [ts, setores] = await Promise.all([
     prisma.conversaTransferencia.findMany({
       where: { empresaId, conversaUsuarioId: dono, OR: [{ deCanal: deste.canal, deSetorId: deste.setorId }, { paraCanal: deste.canal, paraSetorId: deste.setorId }] },
-      orderBy: { criadoEm: "asc" }, take: 100,
+      // os 100 MAIS NOVOS (antes, os 100 mais antigos: a partir da 101ª transferência, as novas nunca apareciam)
+      orderBy: { criadoEm: "desc" }, take: 100,
     }),
     setoresDaEmpresa(empresaId),
   ]);
-  return ts.map((t) => ({
+  return ts.reverse().map((t) => ({
     id: t.id, criadoEm: t.criadoEm.toISOString(), de: nomeDoLado(t.deSetorId, setores, principal), para: nomeDoLado(t.paraSetorId, setores, principal),
     por: t.porNome, motivo: comMotivo ? t.motivo : null, destino: t.paraSetorId ? `setor:${t.paraSetorId}` : "principal",
   }));
@@ -178,14 +180,20 @@ export async function configuracaoDosSetores(empresaId: string): Promise<{ setor
 }
 
 export const MSG_ATENDENTE_INVALIDO = "Quem atende precisa ser uma pessoa ativa do escritório.";
+export const MSG_SETOR_NOME_REPETIDO = "Já existe um setor com este nome. Atualize a página e confira a lista.";
 
 /**
  * Salva a lista de setores (a ordem é a da lista). Setor nunca se apaga: o que não vier fica como está; inativar é
  * desmarcar "Ativo". Quem atende é trocado pela lista enviada. Devolve o erro (ou null).
  */
 export async function salvarSetores(empresaId: string, d: DadosSetores): Promise<string | null> {
-  const existentes = new Set((await prisma.conversaSetor.findMany({ where: { empresaId }, select: { id: true } })).map((s) => s.id));
+  const todos = await prisma.conversaSetor.findMany({ where: { empresaId }, select: { id: true, nome: true } });
+  const existentes = new Set(todos.map((s) => s.id));
   if (d.setores.some((s) => s.id && !existentes.has(s.id))) return MSG_SETOR_NAO_ENCONTRADO;
+  // Varredura do chat: o nome não repete nem com um setor que já existe e não veio nesta gravação (salvar duas vezes
+  // seguidas, ou duas pessoas ao mesmo tempo, criava dois "Financeiro")
+  const nomes = [...todos.filter((s) => !d.setores.some((x) => x.id === s.id)).map((s) => s.nome), ...d.setores.map((s) => s.nome)].map((n) => n.trim().toLowerCase());
+  if (new Set(nomes).size !== nomes.length) return MSG_SETOR_NOME_REPETIDO;
   const pedidos = [...new Set(d.setores.flatMap((s) => s.atendentes))];
   const validos = new Set((await prisma.usuario.findMany({ where: { empresaId, ativo: true, role: { not: "TECNICO" }, id: { in: pedidos } }, select: { id: true } })).map((u) => u.id));
   if (pedidos.some((u) => !validos.has(u))) return MSG_ATENDENTE_INVALIDO;

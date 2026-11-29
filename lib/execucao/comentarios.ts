@@ -110,9 +110,16 @@ export const ondeTecnicoVe = (usuarioId: string, tecnicoId: string | null, donos
     encarregadoDe(donos),
     // CHAT-2 (PR B): as conversas dele com os setores (qualquer setor)
     setorDe(null, [usuarioId]),
-    ...(tecnicoId ? [{ AND: [SO_PRINCIPAL, { ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] }] : []),
+    ...(tecnicoId ? [{ AND: [SO_PRINCIPAL, { ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }, principalParaMim(usuarioId)] }] : []),
   ],
 });
+
+/**
+ * Varredura do chat — da conversa principal, o técnico vê a mensagem para todos, a para ele e a dele: a do escritório
+ * "para outro técnico" da mesma OS não chega a ele (docs/chat-1.md › Isolamento). Os outros canais passam como estão.
+ */
+export const principalParaMim = (usuarioId: string): Prisma.OsComentarioWhereInput =>
+  ({ OR: [{ canal: { not: "PRINCIPAL" } }, { paraUsuarioId: null }, { paraUsuarioId: usuarioId }, { usuarioId }] });
 
 /**
  * A citada que quem VÊ não pode ver (outra OS, fora do escopo dele) aparece sem o conteúdo: "Mensagem indisponível".
@@ -279,7 +286,7 @@ async function gravar(a: {
       await marcarLeituraCanal(usuarioId, paraUsuarioId ?? usuarioId, canal, canal === "SETOR" ? a.setorId ?? "" : "", c.criadoEm);
     } else {
       // Quem escreveu leu tudo até aqui: a OS e a conversa da pessoa (a do técnico; a do destinatário, no escritório)
-      if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm);
+      if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm, a.origem === "APP" ? "APP" : "ESCRITORIO");
       const conversa = a.origem === "APP" ? usuarioId : paraUsuarioId;
       if (conversa) await marcarLeituraDaPessoa(usuarioId, conversa, c.criadoEm);
     }
@@ -339,7 +346,9 @@ const SELECT_FOTO_DA_MENSAGEM = {
 /** A mensagem com foto que quem corrige pode ver (pelo id, ou pelo clientId se ainda há pouco estava na fila). */
 async function fotoParaCorrigir(empresaId: string, ref: RefCitacao, podeVer: Prisma.OsComentarioWhereInput, osId?: string) {
   const chave = ref.id ? { id: ref.id } : { clientId: ref.clientId! };
-  const m = await prisma.osComentario.findFirst({ where: { AND: [{ empresaId }, chave, podeVer, { foto: { isNot: null } }] }, select: SELECT_FOTO_DA_MENSAGEM });
+  // Varredura do chat: só a foto da conversa PRINCIPAL vai para equipamento e relatório (docs chat-2a/2b: a do setor e a do
+  // encarregado nunca se vinculam — antes, a rota aceitava e a foto interna podia sair no relatório do cliente)
+  const m = await prisma.osComentario.findFirst({ where: { AND: [{ empresaId }, chave, podeVer, SO_PRINCIPAL, { foto: { isNot: null } }] }, select: SELECT_FOTO_DA_MENSAGEM });
   if (!m?.foto || (osId && m.ordemServicoId !== osId)) return { ok: false as const, status: 404, erro: MSG_FOTO_NAO_ENCONTRADA };
   if (!m.ordemServicoId) return { ok: false as const, status: 409, erro: MSG_FOTO_SEM_OS };
   if (somenteLeitura(m.ordemServico?.status)) return { ok: false as const, status: 409, erro: MSG_OS_CANCELADA };
@@ -423,7 +432,8 @@ export async function marcarLeituraDaPessoa(usuarioId: string, conversaUsuarioId
 /** O escritório escreve na conversa da OS (texto e/ou foto); idempotente pelo clientId como o app. */
 export async function comentarDoEscritorio(empresaId: string, osId: string, usuarioId: string, d: DadosComentario): Promise<Resultado<{ comentario: ComentarioTela }>> {
   // Pela OS: cita só mensagem da mesma OS
-  return gravar({ empresaId, osId, usuarioId, origem: "ESCRITORIO", atividadeId: null, d, citavel: { ordemServicoId: osId } });
+  // (varredura do chat: só da conversa principal — a do setor ou do encarregado não vira citação na principal)
+  return gravar({ empresaId, osId, usuarioId, origem: "ESCRITORIO", atividadeId: null, d, citavel: { ordemServicoId: osId, ...SO_PRINCIPAL } });
 }
 
 /** Quantas mensagens uma conversa traz (as mais recentes) e, ao ir até uma citada antiga, no máximo quantas */
@@ -466,7 +476,7 @@ export async function comentariosDaOs(empresaId: string, osId: string, usuarioId
  * A pessoa leu a conversa até `agora`: avança a leitura dela (os_comentarios_lidos — o contador de não lidas e o sino)
  * e marca o ✓✓ das mensagens dos OUTROS que ainda não tinham sido lidas por ninguém (a 1ª leitura fica: quem e quando).
  */
-export async function marcarConversaLida(empresaId: string, osId: string, usuarioId: string, agora: Date = new Date()) {
+export async function marcarConversaLida(empresaId: string, osId: string, usuarioId: string, agora: Date = new Date(), lado: LadoDoLeitor = "ESCRITORIO") {
   // Só avança a leitura quando chegou mensagem desde a última: reler sem novidade não muda nada (a marca do tempo real
   // inclui a leitura de quem pergunta — avançar sempre faria a tela reler em laço)
   const antes = await prisma.osComentarioLeitura.findUnique({ where: { usuarioId_ordemServicoId: { usuarioId, ordemServicoId: osId } }, select: { lidoEm: true } });
@@ -479,9 +489,9 @@ export async function marcarConversaLida(empresaId: string, osId: string, usuari
       update: { lidoEm: agora },
     });
   }
-  // O ✓✓ só toca o que ainda não foi lido por ninguém: sem nada a marcar, não muda nada
+  // O ✓✓ só toca o que ainda não foi lido por ninguém, e só o do outro lado (varredura do chat): sem nada, não muda nada
   await prisma.osComentario.updateMany({
-    where: { empresaId, ordemServicoId: osId, canal: "PRINCIPAL", usuarioId: { not: usuarioId }, lidaEm: null, criadoEm: { lte: agora } },
+    where: { AND: [{ empresaId, ordemServicoId: osId, canal: "PRINCIPAL", usuarioId: { not: usuarioId }, lidaEm: null, criadoEm: { lte: agora } }, doOutroLado(lado, usuarioId)] },
     data: { lidaEm: agora, lidaPorId: usuarioId },
   });
 }
@@ -539,11 +549,23 @@ export async function miniaturaDaMensagem(empresaId: string, fotoId: string): Pr
   return f ? { comentarioId: f.comentario.id, miniatura: f.miniatura, chaveMiniatura: f.chaveMiniatura } : null;
 }
 
+/**
+ * Varredura do chat — o ✓✓ é do OUTRO lado: o escritório lê o que veio do app; o técnico, o que o escritório mandou para
+ * ele (ou para todos da OS). Ler a conversa nunca marca a mensagem de um colega do mesmo lado (o técnico ainda não leu a
+ * do escritório que outro do escritório abriu; o técnico A não lê a mensagem "para B").
+ */
+export type LadoDoLeitor = "APP" | "ESCRITORIO";
+export function doOutroLado(lado: LadoDoLeitor, usuarioId: string): Prisma.OsComentarioWhereInput {
+  return lado === "ESCRITORIO" ? { origem: "APP" } : { origem: { not: "APP" }, OR: [{ paraUsuarioId: null }, { paraUsuarioId: usuarioId }] };
+}
+
 /** Sino: OS com comentário do campo que esta pessoa ainda não leu (janela de DIAS_SINO_COMENTARIOS). */
-export async function contarComentariosNovos(empresaId: string, usuarioId: string, agora: Date = new Date()): Promise<{ comentariosCampo: number; comentarioCampoOsId: string | null }> {
+export async function contarComentariosNovos(empresaId: string, usuarioId: string, agora: Date = new Date(), op: { ordens?: Prisma.OrdemServicoWhereInput } = {}): Promise<{ comentariosCampo: number; comentarioCampoOsId: string | null }> {
   const desde = new Date(agora.getTime() - DIAS_SINO_COMENTARIOS * 86_400_000);
+  // Varredura do chat: com "Ver só os próprios", só as OS da pessoa (as dos outros nem abrem — o aviso nunca apagaria)
+  const escopo = op.ordens && Object.keys(op.ordens).length ? { ordemServico: op.ordens } : {};
   // CHAT-2: o sino do escritório é da conversa principal
-  const grupos = await prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, origem: "APP", canal: "PRINCIPAL", ordemServicoId: { not: null }, criadoEm: { gte: desde } }, _max: { criadoEm: true } });
+  const grupos = await prisma.osComentario.groupBy({ by: ["ordemServicoId"], where: { empresaId, origem: "APP", canal: "PRINCIPAL", ordemServicoId: { not: null }, criadoEm: { gte: desde }, ...escopo }, _max: { criadoEm: true } });
   const ultimos = grupos.filter((u): u is typeof u & { ordemServicoId: string } => !!u.ordemServicoId);
   if (!ultimos.length) return { comentariosCampo: 0, comentarioCampoOsId: null };
   const lidos = await prisma.osComentarioLeitura.findMany({ where: { usuarioId, ordemServicoId: { in: ultimos.map((u) => u.ordemServicoId) } }, select: { ordemServicoId: true, lidoEm: true } });

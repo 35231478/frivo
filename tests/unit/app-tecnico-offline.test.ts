@@ -280,6 +280,17 @@ describe("motor de sincronização + IndexedDB", () => {
     expect(await fila()).toEqual([]);
   });
 
+  it("varredura do chat: a mensagem do chat escrita depois de uma recusa da mesma atividade não espera (o serviço espera)", async () => {
+    s.recusar.set("concluir", { status: 400, erro: "Preencha o resumo do serviço." });
+    await motor.registrar([{ tipo: "concluir", atividadeId: "aA", dados: {} }]);
+    await motor.sincronizar(true);
+    s.lotes = [];
+    await motor.registrar([resposta("i1", { status: "OK" }), { tipo: "comentario", atividadeId: "aA", dados: { texto: "Cliente pediu para voltar amanhã.", clientId: "cmvarredura1" } }]);
+    await motor.sincronizar(true);
+    expect(s.lotes.flat()).toEqual(["comentario"]);
+    expect((await fila()).map((o) => [o.tipo, o.estado])).toEqual([["concluir", "erro"], ["resposta", "pendente"]]);
+  });
+
   it("falha do servidor (5xx) não marca erro: tenta de novo sozinho, com espera crescente; sessão expirada não perde nada", async () => {
     const original = s.fetch;
     (motor as any).fetch = (async (url: string, init?: RequestInit) => (url === "/api/tecnico/sync" ? new Response("{}", { status: 503 }) : original(url, init))) as typeof fetch;

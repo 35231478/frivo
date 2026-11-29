@@ -15,7 +15,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
-import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
+import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao";
 export interface EstadoSync {
@@ -315,7 +315,7 @@ export class MotorSync {
     // resolver (tentar de novo ou descartar) — não se conclui por cima de uma resposta que não entrou
     const travada = new Map<string, number>();
     for (const o of toda) if (travaAtividade(o) && !travada.has(o.atividadeId)) travada.set(o.atividadeId, o.seq!);
-    const fila = toda.filter((o) => o.estado === "pendente" && !(travada.has(o.atividadeId) && o.seq! > travada.get(o.atividadeId)!));
+    const fila = toda.filter((o) => o.estado === "pendente" && (NAO_ESPERAM.has(o.tipo) || !(travada.has(o.atividadeId) && o.seq! > travada.get(o.atividadeId)!)));
     const enviadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
