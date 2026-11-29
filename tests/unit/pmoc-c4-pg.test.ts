@@ -208,9 +208,9 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     sessao.atual = null;
     const publico = await chamar("publico", "GET", { token: tokenPublico, mes: "2027-02" });
     expect(r.status).toBe(200);
-    const { PDFDocument, PDFName, PDFArray, PDFDict, PDFString } = await import("pdf-lib");
+    const { PDFDocument, PDFName, PDFArray, PDFDict } = await import("pdf-lib");
     const doc = await PDFDocument.load(publico.bytes!);
-    const links = doc.getPages().flatMap((p) => { const a = p.node.lookup(PDFName.of("Annots")); return a instanceof PDFArray ? Array.from({ length: a.size() }, (_, i) => (a.lookup(i, PDFDict).lookup(PDFName.of("A"), PDFDict).lookup(PDFName.of("URI")) as InstanceType<typeof PDFString>).decodeText()) : []; });
+    const links = doc.getPages().flatMap((p) => { const a = p.node.lookup(PDFName.of("Annots")); return a instanceof PDFArray ? Array.from({ length: a.size() }, (_, i) => (a.lookup(i, PDFDict).lookup(PDFName.of("A"), PDFDict).lookup(PDFName.of("URI")) as any).decodeText()) : []; });
     expect(new Set(links)).toEqual(new Set(["https://app.exemplo.com/relatorio/os/TokenGeralFevereiro_0001", "https://app.exemplo.com/relatorio/os/TokenGeralCorretiva_0003"]));
   });
 
