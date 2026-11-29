@@ -52,6 +52,9 @@ export function detalheAviso(tipo: TipoAviso, dataExpiracao: Date | string, dias
 export const configPmocSchema = z.object({
   diasAviso: z.number({ invalid_type_error: "Informe com quantos dias de antecedência avisar." }).int("Use um número inteiro de dias.")
     .min(DIAS_AVISO_MIN, `A antecedência vai de ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias.`).max(DIAS_AVISO_MAX, `A antecedência vai de ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias.`),
+  /** PMOC PR C (C3): a antecedência do aviso de vencimento do laudo da qualidade do ar (sem o campo, fica como está) */
+  diasAvisoLaudo: z.number({ invalid_type_error: "Informe com quantos dias de antecedência avisar do laudo." }).int("Use um número inteiro de dias.")
+    .min(DIAS_AVISO_MIN, `A antecedência vai de ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias.`).max(DIAS_AVISO_MAX, `A antecedência vai de ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias.`).optional(),
   /** Vazio = volta ao texto padrão do sistema */
   textoPadrao: z.string().max(20_000, "O texto padrão vai até 20.000 caracteres.").optional().nullable().transform((v) => (v && v.trim() ? v.trim() : null)),
 });

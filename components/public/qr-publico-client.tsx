@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, MapPin, CheckCircle2, Copy, Upload, X } from "lucide-react";
+import { MessageCircle, Globe, ClipboardList, FileText, Wrench, CalendarClock, MapPin, CheckCircle2, Copy, Upload, X, ShieldCheck } from "lucide-react";
 import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 
 type Botao = "login" | "form" | null;
@@ -18,6 +18,8 @@ type Dados = {
   /** Atalho para o histórico completo no sistema (só para a equipe interna logada). */
   linkEquipe?: string | null;
   proxima: { data: string; tipo: string } | null;
+  /** PMOC PR C (C2): a situação do PMOC do equipamento (datas já em dd/mm/aaaa); null sem plano em vigor */
+  pmoc?: { vigenteAte: string; rtNome: string | null; rtRegistro: string | null; ultima: string | null; proxima: string | null } | null;
   botoes: { whatsapp: string | null; site: string | null; chamado: Botao; orcamento: Botao };
 };
 
@@ -76,6 +78,24 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
             <p className="text-sm text-ink-muted">
               {[dados.localizacao.unidade, dados.localizacao.local].filter(Boolean).join(" · ")}
             </p>
+          </section>
+        )}
+
+        {/* PMOC PR C (C2): a situação do PMOC deste equipamento */}
+        {dados.pmoc && (
+          <section className="bg-white rounded-card border border-surface-border shadow-sm p-5" data-qr-pmoc>
+            <div className="flex items-center gap-2 mb-2 text-ink">
+              <ShieldCheck className="w-4 h-4 text-ok-texto" />
+              <h2 className="font-semibold">Coberto pelo PMOC</h2>
+            </div>
+            <p className="text-sm text-ink" data-qr-pmoc-vigencia>Plano em vigor até {dados.pmoc.vigenteAte}</p>
+            {dados.pmoc.rtNome && (
+              <p className="text-sm text-ink-muted" data-qr-pmoc-rt>Responsável técnico: {dados.pmoc.rtNome}{dados.pmoc.rtRegistro && ` · ${dados.pmoc.rtRegistro}`}</p>
+            )}
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-xs text-ink-muted">Última manutenção do plano</dt><dd className="text-ink" data-qr-pmoc-ultima>{dados.pmoc.ultima ?? "Nenhuma ainda"}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Próxima prevista</dt><dd className="text-ink" data-qr-pmoc-proxima>{dados.pmoc.proxima ?? "Nenhuma prevista"}</dd></div>
+            </dl>
           </section>
         )}
 

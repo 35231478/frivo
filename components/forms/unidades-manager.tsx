@@ -17,7 +17,9 @@ import { MapaEndereco } from "@/components/ui/mapa-endereco";
 import { EnderecoAutocomplete, type EnderecoSelecionado } from "@/components/ui/endereco-autocomplete";
 import { haversine, formatarDistancia } from "@/lib/geo";
 import type { Unidade } from "@prisma/client";
-import { Plus, Pencil, X, Check, Navigation, MapPin } from "lucide-react";
+import { Plus, Pencil, X, Check, Navigation, MapPin, Wind } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
 import { enderecoEmUmaLinha } from "@/lib/clientes/ficha";
 import { enderecoDoLocal, PERGUNTA_ENDERECO_PRINCIPAL, perguntarAtualizarEnderecoPrincipal } from "@/lib/clientes/endereco-principal";
 import { confirmar } from "@/components/ui/avisos";
@@ -84,9 +86,16 @@ interface UnidadesManagerProps {
   onLocais?: (locais: Unidade[]) => void;
   /** PJ4.2 (decisão 12): com o "sim", o endereço principal do cliente acompanhou o local Principal */
   onEnderecoClienteAtualizado?: (e: Record<"endereco" | "numero" | "complemento" | "bairro" | "cidade" | "estado" | "cep", string | null>) => void;
+  /**
+   * PMOC PR C (C3): os laudos da qualidade do ar de cada local (com PMOC › Visualizar e o módulo ligado). `abrir`: o
+   * local cujos laudos abrem já ao entrar (o toque no aviso do sino).
+   */
+  laudos?: { podeRegistrar: boolean; podeExcluir: boolean; podeEditar?: boolean; abrir?: string | null } | null;
 }
 
-export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado }: UnidadesManagerProps) {
+export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais = [], enderecoCliente, somenteLeitura = false, onLocais, onEnderecoClienteAtualizado, laudos }: UnidadesManagerProps) {
+  // PMOC PR C (C3): o local cujos laudos da qualidade do ar estão abertos
+  const [laudosDe, setLaudosDe] = useState<string | null>(laudos?.abrir && unidadesIniciais.some((u) => u.id === laudos.abrir) ? laudos.abrir : null);
   const [unidades, setUnidades] = useState<Unidade[]>(unidadesIniciais);
   useEffect(() => { onLocais?.(unidades); }, [unidades, onLocais]);
   const [inativas, setInativas] = useState<Unidade[]>(inativosIniciais);
@@ -336,6 +345,11 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
                   </p>
                   <p className={cn("text-sm mt-0.5 sm:pl-6 break-words", linha ? "text-ink-muted" : "text-ink-muted italic")}>{linha || "Sem endereço preenchido"}</p>
                 </div>
+                {laudos && (
+                  <Button type="button" variant="ghost" onClick={() => setLaudosDe(u.id)} className="min-h-[44px] text-sm shrink-0 self-start sm:self-auto" data-laudos-endereco={u.id}>
+                    <Wind className="w-4 h-4" aria-hidden /> Laudos do ar
+                  </Button>
+                )}
                 {!somenteLeitura && (
                   <div className="flex items-center gap-1 flex-wrap shrink-0 sm:justify-end">
                     <Button type="button" variant="ghost" onClick={() => abrirEditar(u)} className="min-h-[44px] text-sm" data-editar-endereco={u.id}>
@@ -372,6 +386,15 @@ export function UnidadesManager({ clienteId, unidadesIniciais, inativosIniciais 
         <Button type="button" variant="secondary" onClick={abrirNova} className="min-h-[44px]" data-novo-endereco>
           <Plus className="w-4 h-4" /> Novo endereço
         </Button>
+      )}
+
+      {laudos && (
+        <Modal aberto={!!laudosDe} onFechar={() => setLaudosDe(null)} titulo="Laudos da qualidade do ar" tamanho="lg">
+          {laudosDe && (
+            <LaudosQualidadeAr unidadeId={laudosDe} unidadeNome={unidades.find((u) => u.id === laudosDe)?.nome}
+              podeRegistrar={laudos.podeRegistrar} podeExcluir={laudos.podeExcluir} podeEditar={laudos.podeEditar} />
+          )}
+        </Modal>
       )}
     </div>
   );

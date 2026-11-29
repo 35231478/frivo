@@ -8,6 +8,8 @@ export type QrConfig = {
   mostrarProximaManutencao: boolean;
   mostrarDadosEquipamento: boolean;
   mostrarLocalizacao: boolean;
+  /** PMOC PR C (C2): a situação do PMOC do equipamento (coberto até, RT, última e próxima do plano) */
+  mostrarPmoc: boolean;
   // Botões de contato
   botaoWhatsapp: boolean;
   botaoOrcamento: boolean;
@@ -27,6 +29,8 @@ export const QR_CONFIG_PADRAO: QrConfig = {
   mostrarProximaManutencao: true,
   mostrarDadosEquipamento: true,
   mostrarLocalizacao: true,
+  // padrão ligado: o que já está gravado não tem a chave e lê "ligado" pela mescla (nenhum UPDATE)
+  mostrarPmoc: true,
   botaoWhatsapp: true,
   botaoOrcamento: false,
   botaoChamado: true,

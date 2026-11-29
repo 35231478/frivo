@@ -10,6 +10,8 @@ import { mesclarQrConfig } from "@/lib/qr-config";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { QrPublicoClient } from "@/components/public/qr-publico-client";
 import { formatarData } from "@/lib/utils";
+import { pmocDoEquipamento } from "@/lib/pmoc-qr-server";
+import { dataBR as dataBRDoPlano } from "@/lib/pmoc";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "QR Code", robots: { index: false, follow: false } };
@@ -136,6 +138,9 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
       })
     : null;
 
+  // ── PMOC PR C (C2): a situação do PMOC deste equipamento (nada sem plano em vigor) ──
+  const pmoc = cfg.mostrarPmoc ? await pmocDoEquipamento(empresaId, equip) : null;
+
   const dados = {
     token,
     empresaNome: branding.empresaNome,
@@ -166,6 +171,10 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
     linkEquipe,
     proxima: proxima
       ? { data: dataBR(proxima.dataAgendada), tipo: proxima.tipoOs?.nome ?? proxima.titulo }
+      : null,
+    pmoc: pmoc
+      ? { vigenteAte: dataBRDoPlano(pmoc.vigenteAte), rtNome: pmoc.rtNome, rtRegistro: pmoc.rtRegistro,
+          ultima: pmoc.ultima ? dataBRDoPlano(pmoc.ultima) : null, proxima: pmoc.proxima ? dataBRDoPlano(pmoc.proxima) : null }
       : null,
     botoes: {
       whatsapp: cfg.botaoWhatsapp && soDigitos(cfg.whatsappNumero) ? `https://wa.me/55${soDigitos(cfg.whatsappNumero)}` : null,

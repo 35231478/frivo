@@ -33,6 +33,9 @@ export interface DadosPendencias {
   visitasNaoConcluidas?: number; naoConcluidaOsId?: string | null;
   comentariosCampo: number; comentarioCampoOsId: string | null;
   pmocsVencendo: number;
+  /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
+  laudosVencendo?: number; laudosVencidos?: number;
+  laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
@@ -46,8 +49,16 @@ export interface DadosPendencias {
     semNotificacoes?: number; semNotificacaoTecnicoId?: string | null;
     /** PMOC B-2: OS de PMOC com manutenção atrasada (um plano só: ele) */
     pmocOsAtrasadas?: number; pmocAtrasadoId?: string | null;
+    /** Decisão 2 do PR C: locais com plano vigente e nenhum laudo da qualidade do ar (e o primeiro deles) */
+    locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
   };
 }
+
+/** O laudo mais urgente (o mesmo de lib/pmoc-laudos-server › AvisoLaudo, sem depender do servidor) */
+export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeId: string; unidadeNome: string; dias: number }
+/** O toque leva à ficha do cliente, aba Endereços, com os laudos daquele local abertos */
+export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a ? `/clientes/${a.clienteId}?aba=enderecos&laudos=${encodeURIComponent(a.unidadeId)}` : "/pmoc");
+const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1 && a ? `${a.clienteNome} · ${a.unidadeNome}` : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -127,6 +138,19 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
     href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
+  },
+  laudosVencidos: {
+    area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.laudosVencidos ?? 0, href: (d) => hrefDoLaudo(d.laudoVencido), detalhe: (d) => localDoLaudo(d.laudosVencidos ?? 0, d.laudoVencido),
+  },
+  laudosAusentes: {
+    area: "operacao", rotulo: "Sem laudo da qualidade do ar", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.foraDoNumero?.locaisSemLaudo ?? 0, href: (d) => hrefDoLaudo(d.foraDoNumero?.localSemLaudo),
+    detalhe: (d) => localDoLaudo(d.foraDoNumero?.locaisSemLaudo ?? 0, d.foraDoNumero?.localSemLaudo),
+  },
+  laudosVencendo: {
+    area: "operacao", rotulo: "Laudo da qualidade do ar vencendo", tom: "atencao", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.laudosVencendo ?? 0, href: (d) => hrefDoLaudo(d.laudoVencendo), detalhe: (d) => localDoLaudo(d.laudosVencendo ?? 0, d.laudoVencendo),
   },
   orcamentosVencendo: {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",
