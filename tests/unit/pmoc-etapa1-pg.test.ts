@@ -52,9 +52,10 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
   const vincular = (id: string, equipamentoIds: string[]) => chamar("equipamentos", "POST", { id, corpo: { equipamentoIds } });
   const salvar = (id: string, extra: Record<string, unknown> = {}) => chamar("item", "PUT", { id, corpo: base(extra) });
   /** Plano pronto: com RT, ART e um equipamento — e publicado */
-  const publicado = async (extra: Record<string, unknown> = {}) => {
+  // PMOC B-1: um equipamento só pode estar em UM plano vigente — planos que se cruzam no mesmo teste usam equipamentos diferentes
+  const publicado = async (extra: Record<string, unknown> = {}, equipamento = "q1") => {
     const id = await criar({ ...RT, ...extra });
-    expect((await vincular(id, ["q1"])).status).toBe(200);
+    expect((await vincular(id, [equipamento])).status).toBe(200);
     expect((await salvar(id, { ...RT, ...extra, status: "PUBLICADO" })).status).toBe(200);
     return id;
   };
@@ -192,7 +193,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
   it("publicar exige nome do RT, CREA, nº da ART e ao menos 1 equipamento — o servidor diz o que falta (422)", async () => {
     const id = await criar();
     const r = await salvar(id, { status: "PUBLICADO" });
-    expect(r).toMatchObject({ status: 422, json: { erro: "Para publicar, falta: nome do Responsável Técnico, registro CREA do Responsável Técnico, número da ART, pelo menos 1 equipamento coberto." } });
+    expect(r).toMatchObject({ status: 422, json: { erro: "Para publicar, falta: nome do Responsável Técnico, registro (CREA/CFT/CRT) do Responsável Técnico, número da ART, pelo menos 1 equipamento coberto." } });
     expect((await salvar(id, { ...RT, status: "PUBLICADO" })).json.erro).toBe("Para publicar, falta: pelo menos 1 equipamento coberto.");
     await vincular(id, ["q1"]);
     expect((await salvar(id, { ...RT, artNumero: "  ", status: "PUBLICADO" })).json.erro).toBe("Para publicar, falta: número da ART.");
@@ -211,8 +212,8 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
 
   it("Vigente e Expirado NÃO são gravados: o banco guarda só RASCUNHO ou PUBLICADO, e a data decide", async () => {
     const vigente = await publicado();
-    const expirado = await publicado({ dataInicio: dia(-400), dataExpiracao: dia(-1) });
-    const venceHoje = await publicado({ dataInicio: dia(-364), dataExpiracao: dia(0) });
+    const expirado = await publicado({ dataInicio: dia(-400), dataExpiracao: dia(-1) }, "q2");
+    const venceHoje = await publicado({ dataInicio: dia(-364), dataExpiracao: dia(0) }, "q3");
     expect((await prisma.pmoc.findMany({ select: { status: true } })).map((p: any) => p.status)).toEqual(["PUBLICADO", "PUBLICADO", "PUBLICADO"]);
     const { filtroStatusPmoc, situacaoPmoc } = await import("@/lib/pmoc");
     const ids = async (status: string) => (await prisma.pmoc.findMany({ where: { empresaId: "e1", ...filtroStatusPmoc(status) }, select: { id: true } })).map((p: any) => p.id).sort();
@@ -300,7 +301,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 1: cadastro base (PostgreSQL real)", ()
     ]);
     const rascunho = await criar();
     expect((await chamar("impacto", "GET", { id: rascunho })).json).toEqual({ bloqueio: null, avisos: [] });
-    const expirado = await publicado({ dataInicio: dia(-400), dataExpiracao: dia(-1) });
+    const expirado = await publicado({ dataInicio: dia(-400), dataExpiracao: dia(-1) }, "q2");
     expect((await chamar("impacto", "GET", { id: expirado })).json.avisos).toEqual(["Os 1 equipamento(s) vinculados continuam no cadastro e no PMOC (nada é apagado)."]);
   });
 

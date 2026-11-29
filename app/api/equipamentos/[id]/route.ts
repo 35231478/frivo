@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { definirAtivoEquipamento } from "@/lib/acoes-massa/regras";
-import { pode } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { validarFotos } from "@/lib/anexos-server";
 import { dadosParciais, equipamentoContextoSchema, equipamentoSchema } from "@/lib/validations";
@@ -70,7 +71,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },
   });
-  return NextResponse.json(atualizado);
+  // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo
+  let pmoc: string | null = null;
+  const clienteAntes = (await prisma.unidade.findUnique({ where: { id: existente.unidadeId }, select: { clienteId: true } }))?.clienteId;
+  if (clienteAntes && clienteAntes !== unidade.clienteId) {
+    pmoc = textoRetirada(await retirarEquipamentoDasFuturas(id, {
+      empresaId, usuarioId: session.user!.id, podeCancelarOs: pode(session.user!.permissoes, "ordens", "excluir", session.user!.role),
+    }, "mudou de cliente"));
+  }
+  return NextResponse.json({ ...atualizado, pmoc });
 }
 
 // Reativa/inativa sem mexer no cadastro. Inativar exige "excluir" (mesma regra do DELETE).
@@ -105,8 +114,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (body.ativo === false && !pode(session.user!.permissoes, "equipamentos", "excluir", session.user!.role))
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
 
-  await definirAtivoEquipamento(id, body.ativo, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário" });
-  return NextResponse.json({ ok: true, ativo: body.ativo });
+  const r = await definirAtivoEquipamento(id, body.ativo, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", role: session.user!.role, permissoes: session.user!.permissoes as Permissoes });
+  // PMOC B-1: o que saiu das OS futuras dos planos (o aviso; o histórico do plano guarda a trilha)
+  return NextResponse.json({ ok: true, ativo: body.ativo, pmoc: (r.ok && r.detalhe) || null });
 }
 
 export async function DELETE(_: NextRequest, { params }: Params) {
@@ -119,6 +129,6 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const existente = await prisma.equipamento.findFirst({ where: { id, empresaId } });
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
-  await definirAtivoEquipamento(id, false, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário" });
-  return NextResponse.json({ ok: true });
+  const r = await definirAtivoEquipamento(id, false, { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", role: session.user!.role, permissoes: session.user!.permissoes as Permissoes });
+  return NextResponse.json({ ok: true, pmoc: (r.ok && r.detalhe) || null });
 }

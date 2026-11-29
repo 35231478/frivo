@@ -20,6 +20,7 @@ const RAIZ = path.resolve(__dirname, "../..");
 const sqlDe = (nome: string) => path.join(RAIZ, "prisma/sql", nome);
 const ANTERIORES = ["2026-10-06_pmoc_etapa1_1_enum.sql", "2026-10-06_pmoc_etapa1_2.sql", "2026-12-10_pmoc_etapa2_cronograma.sql", "2026-12-12_pmoc_cronograma_fim_semana.sql"].map(sqlDe);
 const ARQUIVO = sqlDe("2026-12-15_pmoc_etapa3_documento_alertas_envio.sql");
+const B1 = sqlDe("2027-03-07_pmoc_b1_executor_contrato.sql"); // PMOC B-1, por cima (ordem de produção)
 const SCHEMA = `teste_pmoc3_sql_${process.pid}`;
 const PRISMA = `teste_pmoc3_sql_prisma_${process.pid}`;
 const NOVAS = ["pmoc_historico", "pmoc_avisos", "pmoc_configuracoes"] as const;
@@ -43,6 +44,8 @@ const BASE = `
   CREATE TABLE "tipos_os" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "tipos_equipamento_custom" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'AGENDADA');
+  CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "contratos" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL);
   INSERT INTO "empresas" VALUES ('e1', 'Clima Total'), ('e2', 'Outra');
   INSERT INTO "clientes" VALUES ('c1', 'Hospital');
   INSERT INTO "unidades" VALUES ('u1', 'Matriz');
@@ -99,6 +102,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 3, documento, alertas e
   });
 
   it("as quatro tabelas ficam IDÊNTICAS às que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
+    psql(["-f", B1]); // as colunas do B-1 (executor e contrato), por cima, na ordem em que vão para produção
     for (const t of ["pmocs", ...NOVAS]) {
       expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
@@ -144,7 +148,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 3, documento, alertas e
     expect(sql(`SELECT count(*) FROM "pmoc_historico"`)).toBe("2");
     expect(sql(`SELECT "token_publico" FROM "pmocs" WHERE "id" = 'p1'`)).toBe("tok-1");
     expect(sql(`SELECT "dias_aviso" FROM "pmoc_configuracoes" WHERE "empresa_id" = 'e1'`)).toBe("30");
-    expect(nomesDasColunas("pmocs").split(",")).toHaveLength(22);
+    expect(nomesDasColunas("pmocs").split(",")).toHaveLength(25); // 22 + as 3 do B-1 (aplicado na comparação com o Prisma)
   });
 
   it("apagar o usuário não apaga o histórico nem a ciência (ficam sem o autor); apagar o plano leva os dois; apagar a empresa leva a configuração", () => {

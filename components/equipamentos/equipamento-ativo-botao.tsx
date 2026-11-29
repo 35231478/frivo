@@ -30,8 +30,11 @@ export function EquipamentoAtivoBotao({
 
   async function executar() {
     // Reativar não destrói nada: vai direto. Inativar pede confirmação.
+    // PMOC B-1: o impacto diz de quais OS futuras dos planos ele sai sozinho
+    const avisos: string[] = ativo ? await fetch(`/api/equipamentos/${id}/impacto`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).then((d: { avisos?: string[] }) => d.avisos ?? []).catch(() => []) : [];
     if (ativo && !(await confirmar({
-      titulo: `Inativar ${nome}?`, mensagem: "Sai das listas de seleção. O histórico e o QR Code ficam, e o equipamento pode ser reativado.",
+      titulo: `Inativar ${nome}?`,
+      mensagem: ["Sai das listas de seleção. O histórico e o QR Code ficam, e o equipamento pode ser reativado.", ...avisos].join("\n\n"),
       perigo: true, confirmarTexto: "Inativar",
     }))) return;
     setCarregando(true);
@@ -48,7 +51,8 @@ export function EquipamentoAtivoBotao({
         toast(e.erro ?? "Não foi possível alterar o equipamento.", "erro");
         return;
       }
-      toast(ativo ? "Equipamento inativado." : "Equipamento reativado.");
+      const d = await res.json().catch(() => ({}));
+      toast((ativo ? "Equipamento inativado." : "Equipamento reativado.") + (d.pmoc ? ` ${d.pmoc}` : ""));
       router.refresh();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");

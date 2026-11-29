@@ -7,13 +7,15 @@ import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server"
 import { aplicarVeiculosEquipe, planejarVeiculosEquipe, validarPessoasEquipe } from "@/lib/equipe-veiculos";
 
 export async function GET(req: NextRequest) {
-  // Equipes são lidas pela tela de equipes/veículos e pelo seletor de técnicos da OS
-  const guard = await exigirAlgumaPermissao([["equipes", "visualizar"], ["veiculos", "visualizar"], ["ordens", "editar"], ["ordens", "criar"]]);
+  // Equipes são lidas pela tela de equipes/veículos e pelo seletor de técnicos da OS. PMOC B-1: o resumo (nome e
+  // membros, sem fotos) também pelo seletor "quem executa" do plano PMOC
+  const resumo = req.nextUrl.searchParams.get("resumo") === "1";
+  const guard = await exigirAlgumaPermissao([["equipes", "visualizar"], ["veiculos", "visualizar"], ["ordens", "editar"], ["ordens", "criar"], ...(resumo ? [["pmoc", "criar"], ["pmoc", "editar"]] as [string, "criar" | "editar"][] : [])]);
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
 
   // ?resumo=1: só o necessário para o seletor da OS (sem avatares em base64)
-  if (req.nextUrl.searchParams.get("resumo") === "1") {
+  if (resumo) {
     const equipes = await prisma.equipe.findMany({
       where: { empresaId, status: "ATIVA" },
       select: { id: true, nome: true, cor: true, liderId: true, membros: { where: { ativo: true }, select: { id: true } } },

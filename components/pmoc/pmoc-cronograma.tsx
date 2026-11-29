@@ -21,6 +21,7 @@ import {
   ocorrenciasDoItem, rotuloFrequencia, textoResultado, type EscopoItem, type FimSemana, type ResumoPlano,
 } from "@/lib/pmoc-cronograma";
 import type { CronogramaTela, ItemCronogramaTela, OsDoCronograma } from "@/lib/pmoc-cronograma-server";
+import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
 
 /** A quem o item se aplica, por extenso */
 function rotuloEscopo(i: ItemCronogramaTela): string {
@@ -47,7 +48,7 @@ function linhasDaPrevia(p: ResumoPlano): string[] {
 }
 const temPendencia = (p: ResumoPlano) => p.criar + p.incluir + p.mover + p.retirar + p.cancelar > 0;
 
-interface FormItem { escopo: EscopoItem; tipoEquipamentoId: string; equipamentoId: string; tipoOsId: string; dataInicio: string; intervaloMeses: string; diaExecucao: string; fimSemana: FimSemana }
+interface FormItem { escopo: EscopoItem; tipoEquipamentoId: string; equipamentoId: string; tipoOsId: string; dataInicio: string; intervaloMeses: string; diaExecucao: string; fimSemana: FimSemana; executor: string }
 
 /** A regra da substituição, na dica da lista de itens */
 const AJUDA_SUBSTITUICAO = (
@@ -291,7 +292,13 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
     tipoOsId: item?.tipoOsId ?? (dados.opcoes.tiposOs.length === 1 ? dados.opcoes.tiposOs[0].id : ""),
     dataInicio: item?.dataInicio ?? hojeISO(), intervaloMeses: String(item?.intervaloMeses ?? 1), diaExecucao: String(item?.diaExecucao ?? ""),
     fimSemana: item?.fimSemana ?? FIM_SEMANA_PADRAO,
+    // PMOC B-1: "" = o padrão do plano; "t:<id>" / "e:<id>" = troca só neste item
+    executor: codificarExecutor({ tecnicoId: item?.tecnicoId, equipeId: item?.equipeId }),
   }));
+  // Os técnicos com competência no tipo de OS escolhido, e as equipes
+  const opcoesExecutor = useOpcoesExecutor(f.tipoOsId || null);
+  const executorAtual = item?.tecnico ? { valor: `t:${item.tecnico.id}`, nome: item.tecnico.nome }
+    : item?.equipe ? { valor: `e:${item.equipe.id}`, nome: `Equipe ${item.equipe.nome}` } : null;
   const set = <K extends keyof FormItem>(k: K, v: FormItem[K]) => setF((x) => ({ ...x, [k]: v }));
   /** Há outro item no plano? Então a substituição pode valer para este */
   const outrosItens = dados.itens.filter((i) => i.id !== item?.id).length;
@@ -323,7 +330,7 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
         body: JSON.stringify({
           tipoEquipamentoId: f.escopo === "TIPO" ? f.tipoEquipamentoId : null, equipamentoId: f.escopo === "EQUIPAMENTO" ? f.equipamentoId : null,
           tipoOsId: f.tipoOsId, dataInicio: f.dataInicio, intervaloMeses: f.intervaloMeses === "" ? NaN : intervalo, diaExecucao: f.diaExecucao === "" ? NaN : dia,
-          fimSemana: f.fimSemana,
+          fimSemana: f.fimSemana, ...decodificarExecutor(f.executor),
         }),
       });
       const d = await res.json().catch(() => ({}));
@@ -389,6 +396,10 @@ function ModalItem({ item, dados, dataExpiracao, url, onFechar, onSalvo }: {
             <Select aria-label="Se cair no fim de semana" value={f.fimSemana} onChange={(e) => set("fimSemana", e.target.value as FimSemana)}>
               {FINS_DE_SEMANA.map((v) => <option key={v} value={v}>{LABELS_TRATAMENTO_FIM_SEMANA[v]}</option>)}
             </Select>
+          </FormField>
+          <FormField label="Quem executa" name="executor" hint="As OS deste item já nascem com ele. Só os técnicos com competência neste tipo de OS aparecem.">
+            <CampoExecutor rotulo="Quem executa" valor={f.executor} onChange={(v) => set("executor", v)} opcoes={opcoesExecutor} atual={executorAtual}
+              vazio={dados.executorPlano ? `O do plano (${dados.executorPlano})` : "O do plano (ninguém: atribuir na OS)"} />
           </FormField>
         </FormGrid>
         <p data-proximas className="text-xs text-ink-muted">

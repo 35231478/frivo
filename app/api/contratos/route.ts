@@ -10,7 +10,8 @@ import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/li
 import { gerarOsRecorrentesContrato, gerarOsRecorrentesLocais } from "@/lib/recorrencia-server";
 
 export async function GET(req: NextRequest) {
-  const guard = await exigirAlgumaPermissao([["contratos", "visualizar"], ["ordens", "criar"], ["financeiro", "medicoes"]]);
+  // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
+  const guard = await exigirAlgumaPermissao([["contratos", "visualizar"], ["ordens", "criar"], ["financeiro", "medicoes"], ["pmoc", "criar"], ["pmoc", "editar"]]);
   if (guard.erro) return guard.resposta;
   const { session } = guard;
 

@@ -77,7 +77,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
     expect(campo(m, "Situação")).toBe("Vigente — expira em 11/11/2027");
     expect(campo(m, "Equipamentos cobertos")).toBe("2");
     expect(campo(m, "Responsável Técnico")).toBe("Eng. Roberto Mendes");
-    expect(campo(m, "Registro CREA")).toBe("5012345-D/SP");
+    expect(campo(m, "Registro (CREA/CFT/CRT)")).toBe("5012345-D/SP");
     expect(campo(m, "ART nº")).toBe("28027230241234567");
     expect(m.rt).toEqual({ nome: "Eng. Roberto Mendes", crea: "5012345-D/SP" });
     expect(m.nomeArquivo).toBe("PMOC 2027 — Hospital Santa Clara.pdf");
@@ -115,7 +115,7 @@ describe("documento do PMOC: identificação, RT, ART e texto", () => {
 
   it("sem RT, CREA ou ART (rascunho em montagem): o documento sai e diz que não foi informado", () => {
     const m = montarDocumento(dados({ pmoc: { status: "RASCUNHO", rtNome: null, rtCrea: " ", artNumero: null } }));
-    expect([campo(m, "Responsável Técnico"), campo(m, "Registro CREA"), campo(m, "ART nº")]).toEqual(["Não informado", "Não informado", "Não informada"]);
+    expect([campo(m, "Responsável Técnico"), campo(m, "Registro (CREA/CFT/CRT)"), campo(m, "ART nº")]).toEqual(["Não informado", "Não informado", "Não informada"]);
   });
 });
 

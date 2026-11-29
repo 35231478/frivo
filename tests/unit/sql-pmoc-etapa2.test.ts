@@ -18,6 +18,7 @@ const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2026-12-10_pmoc_etapa2_cronograma.sql");
 const ARQUIVO_2_1 = path.join(RAIZ, "prisma/sql/2026-12-12_pmoc_cronograma_fim_semana.sql");
+const B1 = path.join(RAIZ, "prisma/sql/2027-03-07_pmoc_b1_executor_contrato.sql"); // PMOC B-1, por cima (ordem de produção)
 const SCHEMA = `teste_pmoc2_sql_${process.pid}`;
 const PRISMA = `teste_pmoc2_sql_prisma_${process.pid}`;
 const TABELAS = ["pmoc_cronogramas", "pmoc_execucoes"] as const;
@@ -37,6 +38,9 @@ const BASE = `
   CREATE TABLE "tipos_equipamento_custom" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "equipamentos" ("id" TEXT PRIMARY KEY, "nome" TEXT);
   CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'AGENDADA');
+  CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "contratos" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL);
   INSERT INTO "pmocs" VALUES ('p1', 'PMOC 2026'), ('p2', 'PMOC do anexo');
   INSERT INTO "tipos_os" VALUES ('to1', 'PMOC mensal');
   INSERT INTO "tipos_equipamento_custom" VALUES ('te1', 'Split');
@@ -68,21 +72,24 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 2, cronograma (PostgreS
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
 
   it("as duas tabelas são IDÊNTICAS às que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
+    psql(["-f", B1]); // o executor do item (B-1), por cima
     for (const t of TABELAS) {
       expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
       expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
       expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
     }
-    expect(colunas(SCHEMA, "pmoc_cronogramas").split("\n")).toHaveLength(12); // 11 da Etapa 2 + "fim_semana" (Etapa 2.1)
+    expect(colunas(SCHEMA, "pmoc_cronogramas").split("\n")).toHaveLength(14); // 11 da Etapa 2 + "fim_semana" (Etapa 2.1) + técnico e equipe (B-1)
     expect(colunas(SCHEMA, "pmoc_execucoes").split("\n")).toHaveLength(8);
-    // 4 chaves estrangeiras + a primária em cada tabela
-    expect(chaves(SCHEMA, "pmoc_cronogramas").split("\n")).toHaveLength(5);
+    // 4 chaves estrangeiras + a primária em cada tabela (+ técnico e equipe do item, B-1)
+    expect(chaves(SCHEMA, "pmoc_cronogramas").split("\n")).toHaveLength(7);
     expect(chaves(SCHEMA, "pmoc_execucoes").split("\n")).toHaveLength(5);
   });
 
   it("a tabela de ordens de serviço NÃO ganha coluna: a OS é ligada ao plano pela tabela de execuções", () => {
     expect(colunasDe(SCHEMA, "ordens_servico")).toBe("id,numero,status");
-    for (const t of ["pmocs", "tipos_os", "tipos_equipamento_custom", "equipamentos"]) expect(colunasDe(SCHEMA, t), t).toBe(t === "equipamentos" ? "id,nome" : "id,nome");
+    for (const t of ["tipos_os", "tipos_equipamento_custom", "equipamentos"]) expect(colunasDe(SCHEMA, t), t).toBe("id,nome");
+    // O plano só ganha as colunas do B-1 (aplicado por cima na comparação com o Prisma), nunca as da Etapa 2
+    expect(colunasDe(SCHEMA, "pmocs")).toBe("id,nome,tecnico_padrao_id,equipe_padrao_id,contrato_id");
   });
 
   it("o item nasce mensal (a cada 1 mês) e ativo; sem tipo nem equipamento = todos os equipamentos do plano", () => {

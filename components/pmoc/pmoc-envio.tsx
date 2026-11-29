@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, Mail, MessageCircle, Send } from "lucide-react";
+import { Copy, Download, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -26,8 +26,15 @@ export function PmocBaixarDocumento({ pmocId }: { pmocId: string }) {
  * `bloqueio` é o motivo de não poder enviar agora (plano em rascunho ou inativo). Cada envio fica no
  * histórico do plano; `aoEnviar` avisa a tela para reler o histórico.
  */
-export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar }: { pmocId: string; bloqueio: string | null; destino?: DestinoEnvio; aoEnviar?: () => void }) {
-  const [aberto, setAberto] = useState(false);
+export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, oculto, abrirAoMontar, onFechar }: {
+  pmocId: string; bloqueio: string | null; destino?: DestinoEnvio; aoEnviar?: () => void;
+  /** PMOC B-1: o plano expirou nesta data: envia, mas com o aviso "Vigência encerrada" bem à vista */
+  encerradaEm?: string | null;
+  /** Aberto de fora (o menu "Mais" do cabeçalho): sem o botão, abre ao montar e avisa ao fechar */
+  oculto?: boolean; abrirAoMontar?: boolean; onFechar?: () => void;
+}) {
+  const [aberto, setAbertoBruto] = useState(!!abrirAoMontar);
+  const setAberto = (v: boolean) => { setAbertoBruto(v); if (!v) onFechar?.(); };
   const [enviando, setEnviando] = useState<CanalEnvio | null>(null);
   const [erro, setErro] = useState("");
 
@@ -68,14 +75,22 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar }: { pmocId: st
 
   return (
     <>
-      <button type="button" onClick={() => { setErro(""); setAberto(true); }} data-enviar-cliente
-        className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
-        <Send className="w-4 h-4" /> Enviar ao cliente
-      </button>
+      {!oculto && (
+        <button type="button" onClick={() => { setErro(""); setAberto(true); }} data-enviar-cliente
+          className="inline-flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold">
+          <Send className="w-4 h-4" /> Enviar ao cliente
+        </button>
+      )}
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Enviar ao cliente">
         <div className="space-y-4" data-modal-enviar>
           {bloqueio ? <p className="text-sm text-ink" data-envio-bloqueado>{bloqueio}</p> : (
             <>
+              {encerradaEm && (
+                <p role="alert" data-vigencia-encerrada className="flex items-start gap-2 text-sm font-semibold rounded-lg px-3 py-2.5 border text-atrasado-texto bg-atrasado-claro border-atrasado/30">
+                  <ShieldX className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+                  <span>Vigência encerrada em {encerradaEm}. O cliente recebe o documento de um plano que já não está em vigor, e a mensagem diz isso.</span>
+                </p>
+              )}
               <p className="text-sm text-ink-muted">O cliente recebe um link para abrir o documento em PDF. Cada envio fica no histórico do plano.</p>
               {destino && (
                 <dl className="text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-destino-envio>

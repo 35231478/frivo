@@ -68,6 +68,7 @@ export function rotuloFrequencia(intervaloMeses: number): string {
 }
 
 const idOpcional = z.string().optional().nullable().transform((v) => v || null);
+const executorOpcional = z.string().nullable().optional().transform((v) => (v === undefined ? undefined : v || null));
 export const itemCronogramaSchema = z.object({
   tipoEquipamentoId: idOpcional,
   equipamentoId: idOpcional,
@@ -79,7 +80,14 @@ export const itemCronogramaSchema = z.object({
     .min(1, "O dia de execução vai de 1 a 28.").max(DIA_EXECUCAO_MAX, "O dia de execução vai de 1 a 28."),
   /** Ausente = o servidor decide (item novo: o padrão proposto; edição: mantém o que estava) */
   fimSemana: z.enum(FINS_DE_SEMANA, { errorMap: () => ({ message: "Escolha o que fazer no fim de semana." }) }).optional(),
-}).refine((d) => !(d.tipoEquipamentoId && d.equipamentoId), { message: "Escolha um tipo de equipamento OU um equipamento, não os dois.", path: ["equipamentoId"] });
+  /**
+   * PMOC B-1: quem executa as OS deste item, no lugar do padrão do plano (um OU outro). Ausente = na edição, fica o que
+   * estava; vazio = volta a valer o padrão do plano.
+   */
+  tecnicoId: executorOpcional,
+  equipeId: executorOpcional,
+}).refine((d) => !(d.tipoEquipamentoId && d.equipamentoId), { message: "Escolha um tipo de equipamento OU um equipamento, não os dois.", path: ["equipamentoId"] })
+  .refine((d) => !(d.tecnicoId && d.equipeId), { message: "Escolha um técnico OU uma equipe, não os dois.", path: ["executor"] });
 export type ItemCronogramaInput = z.infer<typeof itemCronogramaSchema>;
 
 export interface ItemCronograma {

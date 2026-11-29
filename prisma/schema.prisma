@@ -1236,6 +1236,8 @@ model Tecnico {
   posicao               TecnicoPosicao?
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
+  pmocsTecnicoPadrao Pmoc[]                 @relation("PmocTecnicoPadrao")
+  pmocItensTecnico  PmocCronograma[]        @relation("PmocItemTecnico")
   contasPagar       ContaPagar[]
   recorrenciasPagar ContaPagarRecorrencia[]
 
@@ -1714,6 +1716,7 @@ model Contrato {
   reajustes            ReajusteContrato[]
   historicoStatus      ContratoHistoricoStatus[]
   recorrenciasLocais   ContratoRecorrenciaLocal[]
+  pmocs                Pmoc[]
   /// O prazo de atendimento que este contrato promete, por prioridade do chamado
   prazosAtendimento    ContratoPrazoAtendimento[]
   contasReceber        ContaReceber[]
@@ -4835,6 +4838,8 @@ model Equipe {
   membros      Tecnico[]     @relation("EquipeMembros")
   veiculos     Veiculo[]
   atividadesOs AtividadeOs[]
+  pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
+  pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
 
   @@map("equipes")
 }
@@ -5603,6 +5608,14 @@ model Pmoc {
   artArquivoTipo    String? @map("art_arquivo_tipo")
   artArquivoTamanho Int?    @map("art_arquivo_tamanho")
 
+  /// PMOC B-1: quem executa as OS geradas pelo cronograma (opcional; vazio = a OS nasce sem técnico, como antes).
+  /// Um OU outro: o técnico padrão vira o responsável; a equipe padrão entra com os membros aptos (o líder responde).
+  /// O item do cronograma pode trocar (PmocCronograma.tecnicoId / equipeId).
+  tecnicoPadraoId String? @map("tecnico_padrao_id")
+  equipePadraoId  String? @map("equipe_padrao_id")
+  /// PMOC B-1: o contrato do cliente a que o plano está ligado (opcional; a ficha do contrato mostra o plano)
+  contratoId      String? @map("contrato_id")
+
   /// Segredo do link público do documento (/relatorio/pmoc/<token>): nasce no 1º envio ao cliente.
   /// Sem token, o plano não tem link público.
   tokenPublico String? @unique @map("token_publico")
@@ -5616,6 +5629,9 @@ model Pmoc {
   cliente            Cliente           @relation(fields: [clienteId], references: [id])
   unidade            Unidade           @relation(fields: [unidadeId], references: [id])
   responsavelTecnico Tecnico?          @relation("PmocResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
+  tecnicoPadrao      Tecnico?          @relation("PmocTecnicoPadrao", fields: [tecnicoPadraoId], references: [id], onDelete: SetNull)
+  equipePadrao       Equipe?           @relation("PmocEquipePadrao", fields: [equipePadraoId], references: [id], onDelete: SetNull)
+  contrato           Contrato?         @relation(fields: [contratoId], references: [id], onDelete: SetNull)
   criadoPor          Usuario?          @relation("PmocCriador", fields: [criadoPorId], references: [id], onDelete: SetNull)
   equipamentos       PmocEquipamento[]
   cronograma         PmocCronograma[]
@@ -5627,6 +5643,7 @@ model Pmoc {
   @@index([empresaId, ativo])
   @@index([clienteId])
   @@index([unidadeId])
+  @@index([contratoId])
   @@map("pmocs")
 }
 
@@ -5786,6 +5803,9 @@ model PmocCronograma {
   /// segunda — o mesmo tipo e a mesma regra da recorrência de OS dos contratos. O padrão do BANCO é
   /// MANTER (os itens criados antes desta opção continuam como estavam); a tela propõe POSTERGAR nos novos.
   fimSemana         TratamentoFimSemana @default(MANTER) @map("fim_semana")
+  /// PMOC B-1: quem executa as OS deste item, no lugar do padrão do plano (um OU outro; os dois vazios = o do plano)
+  tecnicoId         String?             @map("tecnico_id")
+  equipeId          String?             @map("equipe_id")
   /// false = item excluído que já gerou OS (fica para o histórico; não gera mais)
   ativo             Boolean             @default(true)
   criadoEm          DateTime            @default(now()) @map("criado_em")
@@ -5795,6 +5815,8 @@ model PmocCronograma {
   tipoEquipamento TipoEquipamentoCustom? @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Restrict)
   equipamento     Equipamento?           @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
   tipoOs          TipoOs                 @relation(fields: [tipoOsId], references: [id])
+  tecnico         Tecnico?               @relation("PmocItemTecnico", fields: [tecnicoId], references: [id], onDelete: SetNull)
+  equipe          Equipe?                @relation("PmocItemEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
   execucoes       PmocExecucao[]
 
   @@index([pmocId])

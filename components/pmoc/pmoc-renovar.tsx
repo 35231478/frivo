@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, RefreshCw, X } from "lucide-react";
@@ -23,10 +23,19 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * vai). Exige pmoc.CRIAR: renovar cria um plano novo — a mesma permissão da cópia e do "Novo PMOC"
  * (antes pedia "editar", e quem só edita criava planos por aqui).
  */
-export function PmocRenovar({ pmocId }: { pmocId: string }) {
+export function PmocRenovar({ pmocId, oculto, abrirAoMontar, onFechar, principal }: {
+  pmocId: string;
+  /** Aberto de fora (o menu "Mais" do cabeçalho): sem o botão, abre ao montar e avisa ao fechar */
+  oculto?: boolean; abrirAoMontar?: boolean; onFechar?: () => void;
+  /** A ação principal do cabeçalho (plano expirado): o botão em destaque */
+  principal?: boolean;
+}) {
   const router = useRouter();
   const { pode } = usePermissoes();
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAbertoBruto] = useState(false);
+  const setAberto = (v: boolean) => { setAbertoBruto(v); if (!v) onFechar?.(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (abrirAoMontar) abrir(); }, []);
   const [previa, setPrevia] = useState<PreviaRenovacao | null>(null);
   const [form, setForm] = useState({ nome: "", dataInicio: "", dataExpiracao: "" });
   const [erro, setErro] = useState("");
@@ -65,10 +74,14 @@ export function PmocRenovar({ pmocId }: { pmocId: string }) {
 
   return (
     <>
-      <button type="button" onClick={abrir} data-renovar
-        className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
-        <RefreshCw className="w-4 h-4" /> Renovar
-      </button>
+      {!oculto && (
+        <button type="button" onClick={abrir} data-renovar
+          className={principal
+            ? "inline-flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold"
+            : "inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"}>
+          <RefreshCw className="w-4 h-4" /> Renovar
+        </button>
+      )}
       <Modal aberto={aberto} onFechar={() => setAberto(false)} titulo="Renovar PMOC" tamanho="lg">
         <div className="space-y-4" data-modal-renovar>
           <p className="text-sm text-ink-muted">

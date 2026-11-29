@@ -304,7 +304,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
       });
       if (res.status === 413) { setErroGlobal("As fotos ficaram grandes demais para enviar. Remova alguma foto e tente de novo."); return; }
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErroGlobal(e.erro ?? "Erro ao salvar equipamento."); return; }
-      toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
+      // PMOC B-1: levado para a unidade de outro cliente, sai das OS futuras dos planos do cliente antigo (o aviso vem junto)
+      const salvo = await res.json().catch(() => ({}));
+      toast((isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.") + (salvo?.pmoc ? ` ${salvo.pmoc}` : ""));
       router.push("/equipamentos");
       router.refresh();
     } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }

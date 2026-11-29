@@ -167,7 +167,7 @@ describe("publicar: o que falta, por campo", () => {
     expect(errosPublicacao({ rtNome: "", rtCrea: " ", artNumero: null }, 0)).toEqual({
       campos: {
         rtNome: "Para publicar, informe o nome do Responsável Técnico.",
-        rtCrea: "Para publicar, informe o registro CREA do Responsável Técnico.",
+        rtCrea: "Para publicar, informe o registro (CREA/CFT/CRT) do Responsável Técnico.",
         artNumero: "Para publicar, informe o número da ART.",
       },
       geral: "Para publicar, inclua pelo menos 1 equipamento coberto (aba Equipamentos AVAC).",

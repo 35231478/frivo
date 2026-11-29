@@ -1,4 +1,5 @@
 import type { StatusContrato } from "@prisma/client";
+import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
 import { agendarPush, notificarOsCancelada } from "@/lib/push/eventos";
@@ -9,7 +10,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { REGRAS, type Registro } from "@/lib/cadastros/especificos";
-import type { Permissoes } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 
 /**
  * Regras de inativar/reativar POR REGISTRO — a mesma função atende a ação individual (rotas
@@ -78,7 +79,14 @@ export async function definirAtivoEquipamento(id: string, ativo: boolean, ctx: C
   if (!e) return NAO_ENCONTRADO;
   if (e.ativo === ativo) return ok(ativo ? "Já estava ativo" : "Já estava inativo");
   await prisma.equipamento.update({ where: { id }, data: { ativo } });
-  return ok();
+  if (ativo) return ok();
+  // PMOC B-1: o inativado sai sozinho das OS futuras (não iniciadas) dos planos; o plano registra o aviso
+  const retirada = await retirarEquipamentoDasFuturas(id, {
+    empresaId: ctx.empresaId, usuarioId: ctx.usuarioId,
+    podeCancelarOs: !!ctx.permissoes && pode(ctx.permissoes, "ordens", "excluir", ctx.role),
+  }, "inativado");
+  const aviso = textoRetirada(retirada);
+  return aviso ? ok(aviso) : ok();
 }
 
 /** Gera (e vincula) um QR para o equipamento; se já tiver, só devolve o QR existente. */
