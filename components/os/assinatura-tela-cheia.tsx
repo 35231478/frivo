@@ -54,9 +54,9 @@ export function AssinaturaTelaCheia({ inicial, aoUsar, aoVoltar, ambiente }: {
     q.fromData(inicial.tracos as unknown as ReturnType<SignatureCanvas["toData"]>);
   }, [inicial]);
 
-  // Esc fecha só esta camada (o modal do aceite continua aberto)
+  // Esc e o voltar do aparelho (D15) fecham só esta camada (o modal do aceite continua aberto)
   useEffect(() => {
-    const camada = abrirCamada();
+    const camada = abrirCamada({ fechar: () => voltarRef.current() });
     const onKey = (e: KeyboardEvent) => { if (noTopo(camada) && e.key === "Escape") { e.stopPropagation(); voltarRef.current(); } };
     document.addEventListener("keydown", onKey, true);
     return () => { document.removeEventListener("keydown", onKey, true); fecharCamada(camada); };

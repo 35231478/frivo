@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
@@ -33,11 +34,13 @@ export interface OpcoesConfirmar {
   cancelarTexto?: string;
   /** Ação destrutiva: botão vermelho. */
   perigo?: boolean;
+  /** D15: sem entrada própria no histórico (a pergunta do voltar de uma camada: quem a chamou trata o voltar) */
+  semVoltar?: boolean;
 }
 interface PedidoConfirmar extends OpcoesConfirmar { resolver: (ok: boolean) => void }
 
 let proximoId = 1;
-const estado: { toasts: ItemToast[]; confirmacao: PedidoConfirmar | null } = { toasts: [], confirmacao: null };
+const estado: { toasts: ItemToast[]; confirmacao: PedidoConfirmar | null; soltarVoltar: (() => void) | null } = { toasts: [], confirmacao: null, soltarVoltar: null };
 const ouvintes = new Set<() => void>();
 let hosts = 0;
 const avisar = () => ouvintes.forEach((f) => f());
@@ -60,17 +63,26 @@ export function confirmar(opcoes: OpcoesConfirmar | string): Promise<boolean> {
   if (hosts === 0) return Promise.resolve(window.confirm(o.mensagem));
   return new Promise((resolver) => {
     // Um pedido por vez: um novo cancela o anterior (não deveria acontecer)
-    estado.confirmacao?.resolver(false);
+    if (estado.confirmacao) responder(false);
     estado.confirmacao = { ...o, resolver };
+    // D15: o voltar do aparelho com a confirmação na tela = "Cancelar" (e não sai da tela de trás)
+    if (!o.semVoltar) estado.soltarVoltar = registrarVoltar({ fechar: () => responder(false) });
     avisar();
   });
 }
 
 function responder(ok: boolean) {
-  estado.confirmacao?.resolver(ok);
+  const soltar = estado.soltarVoltar;
+  estado.soltarVoltar = null;
+  soltar?.();
+  const c = estado.confirmacao;
   estado.confirmacao = null;
+  c?.resolver(ok);
   avisar();
 }
+
+/** Fecha a confirmação na tela como "Cancelar" (o voltar do aparelho durante a pergunta de uma camada) */
+export function cancelarConfirmacao() { if (estado.confirmacao) responder(false); }
 
 const ICONE: Record<TipoToast, typeof CheckCircle2> = { sucesso: CheckCircle2, erro: XCircle, info: Info };
 const COR: Record<TipoToast, string> = {
