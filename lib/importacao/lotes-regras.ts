@@ -67,6 +67,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   qrcode: "QR Code", atividades: "atividades de OS", respostasFormulario: "formulários respondidos", checklistRespostas: "checklists",
   fotosAtendimento: "fotos de atendimento", fotosChat: "fotos do chat", fotosChatSugeridas: "fotos do chat (sugestão)", servicosAdicionais: "serviços adicionais", anexosOs: "anexos de OS",
   pmocCronogramas: "cronograma de PMOC", pmocExecucoes: "execuções de PMOC", pmocOcorrencias: "ocorrências de PMOC",
+  // PMOC PR C: o laudo da qualidade do ar do local
+  laudosQualidadeAr: "laudos da qualidade do ar",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",

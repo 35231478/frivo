@@ -529,7 +529,8 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
 
   /* ───────── configuração e histórico ───────── */
   it("CONFIGURAÇÃO por empresa: antecedência (1 a 365 dias) e texto técnico; ler é 'visualizar', salvar é 'editar'; uma empresa não vê a da outra", async () => {
-    expect((await chamar("config", "GET")).json).toEqual({ diasAviso: 30, textoPadrao: null, textoDoSistema: DESCRICAO_PADRAO_PMOC });
+    // PMOC PR C (C3): a antecedência do aviso do laudo da qualidade do ar vem junto (padrão 30)
+    expect((await chamar("config", "GET")).json).toEqual({ diasAviso: 30, diasAvisoLaudo: 30, textoPadrao: null, textoDoSistema: DESCRICAO_PADRAO_PMOC });
     for (const [corpo, erro] of [
       [{ diasAviso: 0 }, "A antecedência vai de 1 a 365 dias."], [{ diasAviso: 366 }, "A antecedência vai de 1 a 365 dias."],
       [{ diasAviso: 7.5 }, "Use um número inteiro de dias."], [{ diasAviso: "30" }, "Informe com quantos dias de antecedência avisar."], [{}, "Required"],

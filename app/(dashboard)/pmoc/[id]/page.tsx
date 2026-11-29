@@ -8,6 +8,8 @@ import { serializarPmoc } from "@/lib/pmoc";
 import { avisoDoPlano } from "@/lib/pmoc-avisos";
 import { configPmoc, destinoDoCliente } from "@/lib/pmoc-documento-server";
 import { ocorrenciasPendentes } from "@/lib/pmoc-ocorrencias-server";
+import { pode } from "@/lib/permissoes";
+import { LaudosQualidadeAr } from "@/components/pmoc/laudos-qualidade-ar";
 
 export const metadata: Metadata = { title: "PMOC" };
 
@@ -22,13 +24,23 @@ export default async function PmocPage({ params, searchParams }: {
   const [pmoc, config] = await Promise.all([prisma.pmoc.findFirst({ where: { id, empresaId }, select: SELECT_PMOC }), configPmoc(empresaId)]);
   if (!pmoc) notFound();
   const dados = serializarPmoc<PmocDados>(JSON.parse(JSON.stringify(pmoc)));
-  const [destino, pendentes] = await Promise.all([destinoDoCliente(pmoc.clienteId, empresaId), ocorrenciasPendentes(pmoc.id)]);
+  const [destino, pendentes, local] = await Promise.all([
+    destinoDoCliente(pmoc.clienteId, empresaId), ocorrenciasPendentes(pmoc.id),
+    prisma.unidade.findFirst({ where: { id: pmoc.unidadeId, empresaId }, select: { nome: true } }),
+  ]);
+  const quem = session!.user!;
   // O aviso de vencimento de hoje já teve ciência? (aí não aparece mais no cabeçalho do plano)
   const aviso = avisoDoPlano(pmoc, config.diasAviso);
   const ciente = aviso ? await prisma.pmocAviso.findFirst({ where: { pmocId: pmoc.id, tipo: aviso.tipo, dataExpiracao: pmoc.dataExpiracao, vistoEm: { not: null } }, select: { id: true } }) : null;
   return (
     <div className="max-w-5xl mx-auto">
       <PmocEditor key={`${pmoc.id}-${pmoc.ativo}`} inicial={dados} abaInicial={aba} copiaRecente={copia === "1"} criadoRecente={criado === "1"} renovadoRecente={renovado === "1"} config={config} avisoCiente={ciente && aviso ? aviso.tipo : null} destino={destino} ocorrenciasPendentes={pendentes} />
+      {/* PMOC PR C (C3): o laudo da qualidade do ar é do LOCAL do plano (o mesmo da ficha do cliente) */}
+      <div className="mt-6 rounded-card border border-surface-border bg-white p-4" data-laudos-do-plano>
+        <LaudosQualidadeAr unidadeId={pmoc.unidadeId} unidadeNome={local?.nome}
+          podeRegistrar={pode(quem.permissoes, "pmoc", "criar", quem.role)} podeExcluir={pode(quem.permissoes, "pmoc", "excluir", quem.role)}
+          podeEditar={pode(quem.permissoes, "pmoc", "editar", quem.role)} />
+      </div>
     </div>
   );
 }
