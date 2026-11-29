@@ -40,6 +40,15 @@ Na raiz, um voltar sem querer **fechava o app**.
 rápida, a câmera em sequência, a assinatura em tela cheia, a foto ampliada, a dica, o menu de ações e a confirmação
 foram ligados um a um. Os campos de data e hora usam o seletor **nativo** do Android, que já trata o voltar.
 
+## Prints (dados fictícios, banco local; o voltar = `history.back()`, como o do aparelho)
+
+`docs/prints/d15-voltar/antes/` (master) e `.../depois/`, no iPhone e no Android 360 px.
+
+| Situação | Antes | Depois |
+|---|---|---|
+| OS-2604 com o modal "material" aberto, voltar | O modal some **e o app sai da OS** (cai no Meu dia). | Fecha **só o modal**; continua na OS. |
+| App recém-aberto no Meu dia, voltar | **Sai do app** (`about:blank`). | "Toque em voltar de novo para sair do app"; continua no Meu dia. O 2º voltar, logo em seguida, sai. |
+
 ## Testes (`d15-voltar-ui`, DOM de verdade com o histórico do navegador simulado)
 
 **Uma prova por camada:**
@@ -60,3 +69,10 @@ foram ligados um a um. Os campos de data e hora usam o seletor **nativo** do And
 - escritório sem efeito;
 - raiz: 1º voltar avisa, 2º sai, depois de 2,5 s avisa de novo;
 - app aberto direto numa OS volta para o Meu dia.
+
+**Isolamento e tempo:**
+- o voltar da camada (e o do X) não chega à vista nem ao roteador;
+- trocar de vista com o voltar do X ainda a caminho espera por ele;
+- digitar fora da camada não conta como alteração dela.
+
+**Mutação:** 30 mutantes, 30 mortos (os 4 que sobreviveram na primeira rodada viraram prova).
