@@ -28,6 +28,8 @@ export interface ContextoExecucao {
     ordemServico: { id: string; clienteId: string; unidadeId: string | null };
   };
   vinculo: { id: string; feito: boolean; equipamento: { id: string; tipoEquipamentoId: string | null } } | null;
+  /** Quem preenche: o app do técnico (a fila de sincronização) ou o escritório (as rotas de execução da OS) */
+  canal: "app" | "escritorio";
 }
 
 export const falha = (status: number, erro: string): Falha => ({ ok: false, status, erro, resposta: NextResponse.json({ erro }, { status }) });
@@ -42,7 +44,7 @@ export const atorDaSessao = (session: Session): Ator => ({
  */
 export async function carregarContexto(
   ator: Ator, atividadeId: string,
-  op: { osId?: string; equipamentoId?: string; permitirBloqueada?: boolean } = {},
+  op: { osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; canal?: "app" | "escritorio" } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
     id: true, titulo: true, status: true, tipoOsId: true, tecnicoId: true,
@@ -65,14 +67,14 @@ export async function carregarContexto(
     });
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }
-  return { ok: true, ...ator, atividade, vinculo };
+  return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app" };
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */
 export async function contextoExecucao(osId: string, atividadeId: string, equipamentoId?: string): Promise<ContextoExecucao | Falha> {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
   if (guard.erro) return { ok: false, status: guard.resposta.status, erro: "Sem permissão", resposta: guard.resposta };
-  return carregarContexto(atorDaSessao(guard.session), atividadeId, { osId, equipamentoId });
+  return carregarContexto(atorDaSessao(guard.session), atividadeId, { osId, equipamentoId, canal: "escritorio" });
 }
 
 /** Respondeu algo do equipamento: ele passa a contar como ATENDIDO nesta atividade. */

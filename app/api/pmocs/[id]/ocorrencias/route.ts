@@ -18,7 +18,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   const edita = pode(user.permissoes as Permissoes, "pmoc", "editar", user.role);
   const dados = await ocorrenciasDoPlano(id, user.empresaId, edita);
   if (!dados) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
-  return NextResponse.json(dados);
+  // Item 3: gerar o orçamento pede também "Orçamentos › Criar"; a OS corretiva, "OS › Criar"
+  const permissoes = user.permissoes as Permissoes;
+  const gerar = { orcamento: edita && pode(permissoes, "orcamentos", "criar", user.role), os: edita && pode(permissoes, "ordens", "criar", user.role) };
+  return NextResponse.json({ ...dados, gerar });
 }
 
 /** Registra uma ocorrência no plano. Exige "PMOC › Editar". */

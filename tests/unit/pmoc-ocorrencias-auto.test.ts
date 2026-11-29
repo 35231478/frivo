@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   descricaoDaOs, descricaoDaResposta, ehAutomatica, ehPreventivaDoCronograma, gravidadeDaPrioridade, osGeraOcorrencia, resolucaoDaOs,
-  respostaPedeOcorrencia, situacaoDaOs,
+  respostaPedeOcorrencia, situacaoDaOs, prioridadeDaGravidade, descricaoParaGerar, nomeDoOrcamentoDaOcorrencia, origemDoCanal,
 } from "@/lib/pmoc-ocorrencias-auto";
 import { itemPendencia } from "@/lib/alertas/pendencias";
 
@@ -69,5 +69,21 @@ describe("o aviso ao gestor (Pendências e sino)", () => {
       valor: 2, rotulo: "Ocorrência nova Alta ou Crítica no PMOC", tom: "atrasado", href: "/pmoc/p1?aba=ocorrencias",
     });
     expect(itemPendencia("ocorrenciasNovas", d({}))).toMatchObject({ valor: 0, href: "/pmoc" });
+  });
+});
+
+describe("item 3 e o selo", () => {
+  it("a gravidade vira a prioridade da OS corretiva; a descrição leva o equipamento e o plano; o nome do orçamento é curto", () => {
+    expect(["BAIXA", "MEDIA", "ALTA", "CRITICA", "OUTRA"].map(prioridadeDaGravidade)).toEqual(["BAIXA", "NORMAL", "ALTA", "CRITICO", "NORMAL"]);
+    expect(descricaoParaGerar({ descricao: "  Vazamento no dreno. ", equipamento: "AC-01 · Split", plano: "PMOC 2027" }))
+      .toBe("Vazamento no dreno.\n\nEquipamento: AC-01 · Split\nOcorrência do PMOC: PMOC 2027");
+    expect(descricaoParaGerar({ descricao: "x".repeat(5000), equipamento: "E", plano: "P" })).toHaveLength(4000);
+    expect(nomeDoOrcamentoDaOcorrencia("AC-01 · Split")).toBe("Correção — AC-01 · Split");
+    expect(nomeDoOrcamentoDaOcorrencia("y".repeat(300))).toHaveLength(120);
+  });
+
+  it("o selo: App quando veio do app; Checklist quando o escritório preencheu; sem canal, App", () => {
+    expect([origemDoCanal("app"), origemDoCanal("escritorio"), origemDoCanal(undefined)]).toEqual(["APP", "CHECKLIST", "APP"]);
+    expect(ehAutomatica("CHECKLIST")).toBe(true);
   });
 });

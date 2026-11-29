@@ -12,9 +12,16 @@ import type { GravidadeOcorrencia, SituacaoOcorrencia } from "@/lib/pmoc-ocorren
 import { DESCRICAO_MAX } from "@/lib/pmoc-ocorrencias";
 
 export const ORIGEM_APP = "APP";
+/** A mesma "Atenção" do checklist, mas preenchido pelo ESCRITÓRIO (as rotas de execução da OS): selo "Checklist" */
+export const ORIGEM_CHECKLIST = "CHECKLIST";
 export const ORIGEM_OS = "OS";
+/** As origens da resposta do checklist (o app ou o escritório) */
+export const ORIGENS_DO_CHECKLIST = [ORIGEM_APP, ORIGEM_CHECKLIST] as const;
 /** As origens que a automação cria e mantém (a "MANUAL" é só do escritório) */
-export const ORIGENS_AUTOMATICAS = [ORIGEM_APP, ORIGEM_OS] as const;
+export const ORIGENS_AUTOMATICAS = [ORIGEM_APP, ORIGEM_CHECKLIST, ORIGEM_OS] as const;
+/** De onde veio a resposta: o app do técnico ou o escritório preenchendo o checklist da OS */
+export type CanalDoChecklist = "app" | "escritorio";
+export const origemDoCanal = (canal: CanalDoChecklist | undefined) => (canal === "escritorio" ? ORIGEM_CHECKLIST : ORIGEM_APP);
 export const ehAutomatica = (origem: string) => (ORIGENS_AUTOMATICAS as readonly string[]).includes(origem);
 
 /** Gravidade da ocorrência do app: Média; o escritório ajusta (o técnico não escolhe) */
@@ -111,3 +118,19 @@ export const ACAO_AUTO_FORA_DA_OS = "Ocorrência retirada (o equipamento saiu da
 export const ACAO_AUTO_VOLTOU = "Ocorrência de volta (OS reaberta)";
 export const ACAO_AUTO_SITUACAO = "Situação da ocorrência pela OS";
 export const ACAO_TRAZIDAS = "Ocorrências trazidas do período";
+export const ACAO_GEROU_ORCAMENTO = "Orçamento gerado da ocorrência";
+export const ACAO_GEROU_OS = "OS corretiva gerada da ocorrência";
+
+/* ───────── 3. gerar o orçamento e a OS corretiva a partir da ocorrência ───────── */
+
+/** A gravidade da ocorrência vira a prioridade da OS corretiva (o inverso da regra da OS → ocorrência) */
+export const PRIORIDADE_DA_GRAVIDADE: Record<string, "BAIXA" | "NORMAL" | "ALTA" | "CRITICO"> = { BAIXA: "BAIXA", MEDIA: "NORMAL", ALTA: "ALTA", CRITICA: "CRITICO" };
+export const prioridadeDaGravidade = (gravidade: string) => PRIORIDADE_DA_GRAVIDADE[gravidade] ?? "NORMAL";
+
+/** A descrição do orçamento e da OS gerados: o problema, o equipamento e o plano (de onde veio) */
+export function descricaoParaGerar(a: { descricao: string; equipamento: string; plano: string }): string {
+  return `${a.descricao.trim()}\n\nEquipamento: ${a.equipamento}\nOcorrência do PMOC: ${a.plano}`.slice(0, 4000);
+}
+
+/** O nome do orçamento gerado: curto, com o equipamento */
+export const nomeDoOrcamentoDaOcorrencia = (equipamento: string) => `Correção — ${equipamento}`.slice(0, 120);

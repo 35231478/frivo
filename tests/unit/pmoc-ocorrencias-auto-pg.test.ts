@@ -370,4 +370,97 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       expect((await chamar("pmocs/[id]/ocorrencias/periodo", "POST", { id: "p1" })).json).toEqual({ criadas: 0 });
     });
   });
+
+  describe("item 3: gerar o orçamento e a OS corretiva a partir da ocorrência; o selo Checklist", () => {
+    const ITEM = "ordens/[id]/atividades/[atividadeId]/execucao/equipamentos/[equipamentoId]/itens/[itemId]";
+    let ocId: string;
+    const gerar = (tipo: "orcamento" | "os", corpo?: unknown, oc = ocId) => chamar(`pmocs/[id]/ocorrencias/[ocorrenciaId]/${tipo}`, "POST", { id: "p1", ocorrenciaId: oc }, corpo);
+    const EXEC = { execucao: { tipoOsId: "tpCorr", tecnicoIds: ["t1"], responsavelId: "t1" } };
+
+    beforeAll(async () => {
+      await Promise.all(["pmocs/[id]/ocorrencias/[ocorrenciaId]/orcamento", "pmocs/[id]/ocorrencias/[ocorrenciaId]/os", ITEM].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+      escritorio();
+      const r = await chamar("pmocs/[id]/ocorrencias", "POST", { id: "p1" }, { data: HOJE, equipamentoId: "eqA", ordemServicoId: null, descricao: "Serpentina da evaporadora com corrosão.", gravidade: "ALTA", situacao: "ABERTA" });
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      ocId = r.json.id;
+    });
+
+    it("gerar o orçamento: rascunho com o cliente, o local e a descrição; grava o vínculo e a trilha; gerar de novo, 409", async () => {
+      escritorio();
+      const r = await gerar("orcamento");
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      const orc = await prisma.orcamento.findUnique({ where: { id: r.json.id } });
+      expect([orc.clienteId, orc.unidadeId, orc.status, orc.criadoPorId, orc.nome]).toEqual(["c1", "un1", "RASCUNHO", "uA", "Correção — Split recepção"]);
+      expect(orc.descricao).toBe("Serpentina da evaporadora com corrosão.\n\nEquipamento: Split recepção\nOcorrência do PMOC: PMOC 2026/2027 — Sede");
+      expect((await prisma.pmocOcorrencia.findUnique({ where: { id: ocId } })).orcamentoId).toBe(orc.id);
+      expect(await historico("Orçamento gerado da ocorrência")).toEqual([`${orc.codigo} · Split recepção: Serpentina da evaporadora com corrosão.`]);
+      expect((await gerar("orcamento")).status).toBe(409);
+      expect(await prisma.orcamento.count({ where: { clienteId: "c1" } })).toBe(1);
+      // A lista mostra o orçamento com a situação dele, e o que quem vê pode gerar
+      const lista = (await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json;
+      expect(lista.ocorrencias.find((o: any) => o.id === ocId).orcamento).toEqual({ id: orc.id, codigo: orc.codigo, status: "RASCUNHO" });
+      expect(lista.gerar).toEqual({ orcamento: true, os: true });
+    });
+
+    it("permissões e isolamento: sem Orçamentos › Criar (ou OS › Criar), 403 e sem o botão; outra empresa, 404; excluída, 409", async () => {
+      escritorio(montarPermissoes({ pmoc: ["visualizar", "editar"] }));
+      expect((await gerar("os", EXEC)).status).toBe(403);
+      expect((await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json.gerar).toEqual({ orcamento: false, os: false });
+      escritorio(montarPermissoes({ pmoc: ["visualizar"], orcamentos: ["criar"], ordens: ["criar"] }));
+      expect((await gerar("orcamento")).status).toBe(403);
+      escritorio(permissoesTotais(), "e2");
+      expect((await gerar("os", EXEC)).status).toBe(404);
+      escritorio();
+      const r = await chamar("pmocs/[id]/ocorrencias", "POST", { id: "p1" }, { data: HOJE, equipamentoId: "eqB", ordemServicoId: null, descricao: "Excluída antes de gerar.", gravidade: "BAIXA", situacao: "ABERTA" });
+      expect((await chamar("pmocs/[id]/ocorrencias/[ocorrenciaId]", "DELETE", { id: "p1", ocorrenciaId: r.json.id })).status).toBe(200);
+      expect((await gerar("orcamento", undefined, r.json.id)).status).toBe(409);
+    });
+
+    it("gerar a OS corretiva: pede quem executa; vai com o cliente, o local, o equipamento, a descrição e a prioridade da gravidade; não vira outra ocorrência; de novo, 409", async () => {
+      escritorio();
+      const sem = await gerar("os", {});
+      expect([sem.status, Object.keys(sem.json.campos ?? {})]).toEqual([400, ["execucao"]]);
+      const r = await gerar("os", EXEC);
+      expect(r.status, JSON.stringify(r.json)).toBe(201);
+      const os = await prisma.ordemServico.findUnique({ where: { id: r.json.id }, include: { atividades: { include: { equipamentos: true } } } });
+      expect([os.clienteId, os.unidadeId, os.prioridade, os.equipamentoId, os.criadoPorId]).toEqual(["c1", "un1", "ALTA", "eqA", "uA"]);
+      expect(os.descricao).toContain("Serpentina da evaporadora com corrosão.");
+      expect(os.atividades.map((a: any) => [a.tecnicoId, a.equipamentos.map((e: any) => e.equipamentoId)])).toEqual([["t1", ["eqA"]]]);
+      expect((await prisma.pmocOcorrencia.findUnique({ where: { id: ocId } })).osCorretivaId).toBe(os.id);
+      // eqA é coberto, mas a OS nasceu desta ocorrência: nenhuma automática para ela
+      expect(await ocorrencias({ ordemServicoId: os.id })).toEqual([]);
+      expect(await historico("OS corretiva gerada da ocorrência")).toEqual([`${os.numero} · Split recepção: Serpentina da evaporadora com corrosão.`]);
+      expect((await gerar("os", EXEC)).status).toBe(409);
+      // A lista mostra a OS com a situação dela (e segue a OS)
+      await prisma.ordemServico.update({ where: { id: os.id }, data: { status: "EM_ANDAMENTO" } });
+      const lista = (await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json;
+      expect(lista.ocorrencias.find((o: any) => o.id === ocId).osCorretiva).toEqual({ id: os.id, numero: os.numero, status: "EM_ANDAMENTO" });
+    });
+
+    it("a OS que nasce do orçamento gerado da ocorrência também não vira outra ocorrência", async () => {
+      const { sincronizarOcorrenciasDaOs } = await import("@/lib/pmoc-ocorrencias-auto-server");
+      const orcamentoId = (await prisma.pmocOcorrencia.findUnique({ where: { id: ocId } })).orcamentoId;
+      await prisma.ordemServico.create({ data: { id: "osDoOrc", numero: "OS-990", empresaId: "e1", clienteId: "c1", unidadeId: "un1", criadoPorId: "uA", equipamentoId: "eqB", descricao: "Troca da serpentina", orcamentoOrigemId: orcamentoId } });
+      await sincronizarOcorrenciasDaOs("osDoOrc", "e1");
+      expect(await ocorrencias({ ordemServicoId: "osDoOrc" })).toEqual([]);
+    });
+
+    it("o selo: o checklist preenchido pelo ESCRITÓRIO (rotas da OS) vira origem Checklist; o do app continua App; no Trazer do período, pelo papel de quem respondeu", async () => {
+      const { osId, atividadeId } = await novaOs("Checagem pedida pelo escritório", ["eqB"]);
+      escritorio();
+      const r = await chamar(ITEM, "PUT", { id: osId, atividadeId, equipamentoId: "eqB", itemId: "i1" }, { status: "ATENCAO", observacao: "Filtro saturado." });
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      const [o] = await prisma.pmocOcorrencia.findMany({ where: { atividadeId, equipamentoId: "eqB", checklistResposta: { itemId: "i1" } } });
+      expect([o.origem, o.descricao]).toEqual(["CHECKLIST", "Limpeza dos filtros: Atenção — Filtro saturado."]);
+      // A tela recebe a origem (o selo "Checklist"); conforme desfaz igual
+      expect((await chamar("pmocs/[id]/ocorrencias", "GET", { id: "p1" })).json.ocorrencias.find((x: any) => x.id === o.id).origem).toBe("CHECKLIST");
+      await chamar(ITEM, "PUT", { id: osId, atividadeId, equipamentoId: "eqB", itemId: "i1" }, { status: "OK" });
+      expect(await prisma.pmocOcorrencia.count({ where: { id: o.id } })).toBe(0);
+      // Retroativo: a resposta antiga de quem não é técnico vira Checklist
+      const at = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osAntiga", titulo: "Visita", tipoOsId: "tpCorr", status: "CONCLUIDA" } });
+      await prisma.checklistResposta.create({ data: { empresaId: "e1", atividadeId: at.id, equipamentoId: "eqB", itemId: "i4", textoItem: "Isolamento térmico", status: "ATENCAO", respondidoPorId: "uA", respondidoEm: new Date(`${diasDeHoje(-60)}T15:00:00Z`) } });
+      const p = (await chamar("pmocs/[id]/ocorrencias/periodo", "GET", { id: "p1" })).json;
+      expect(p.itens.filter((i: any) => i.descricao.startsWith("Isolamento térmico")).map((i: any) => i.origem)).toEqual(["CHECKLIST"]);
+    });
+  });
 });
