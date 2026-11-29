@@ -2,6 +2,7 @@
  * FAIXA ESPERADA no servidor: a foto da faixa na resposta (para o relatório continuar fiel) e o ΔT calculado.
  * As regras são as de lib/checklist/faixas.ts (as mesmas do app).
  */
+import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
@@ -30,8 +31,11 @@ export const alimentaCalculo = (g: Grandeza | null) => !!g && Object.values(GRAN
  */
 export async function recalcularCalculadas(p: { empresaId: string; atividadeId: string; equipamentoId: string; tipoEquipamentoId: string | null; usuarioId: string }) {
   if (!p.tipoEquipamentoId) return [];
+  // D10: só as medições do modelo desta atividade (o ΔT nunca é gravado num item de outro modelo)
+  const atividade = await prisma.atividadeOs.findFirst({ where: { id: p.atividadeId, empresaId: p.empresaId }, select: SELECT_ATIVIDADE_MODELO });
+  const modelos = atividade ? await modelosDaAtividade(atividade, [p.tipoEquipamentoId]) : new Map([[p.tipoEquipamentoId, null]]);
   const itens = await prisma.checklistTipoItem.findMany({
-    where: { tipoEquipamentoId: p.tipoEquipamentoId, empresaId: p.empresaId, ativo: true, tipoResposta: "MEDICAO" },
+    where: { ...filtroItensDosModelos(p.empresaId, modelos), tipoResposta: "MEDICAO" },
     select: { id: true, texto: true, tipoResposta: true, unidade: true, ...SELECT_FAIXA },
   });
   const calculadas = itens.filter((i) => ehCalculada(grandezaDoItem(i)));

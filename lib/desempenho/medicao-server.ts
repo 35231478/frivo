@@ -93,7 +93,7 @@ export async function relatoriosDasAtividades(
   const [itens, respostas, comAudio, fotos, mappings, respForm, comArquivo] = await Promise.all([
     tipoIds.length ? prisma.checklistTipoItem.findMany({
       where: { tipoEquipamentoId: { in: tipoIds }, ativo: true },
-      select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, tipoResposta: true, unidade: true, criadoEm: true },
+      select: { id: true, tipoEquipamentoId: true, modeloId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, tipoResposta: true, unidade: true, criadoEm: true },
     }) : Promise.resolve([]),
     prisma.checklistResposta.findMany({
       where: { atividadeId: { in: ids } },
@@ -132,13 +132,17 @@ export async function relatoriosDasAtividades(
   const respFormDe = new Map<string, typeof respForm>();
   for (const r of respForm) { const k = chave(r.atividadeId, r.equipamentoId, r.formularioId); respFormDe.set(k, [...(respFormDe.get(k) ?? []), r]); }
   const atividadeDe = new Map(atividades.map((a) => [a.id, a]));
+  // D10: o modelo de checklist congelado de cada atividade × tipo (sem registro = o geral, o que valia antes dos modelos)
+  const congelados = await prisma.atividadeChecklistModelo.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true } });
+  const modeloDe = new Map(congelados.map((c) => [chave(c.atividadeId, c.tipoEquipamentoId), c.modeloId]));
 
   for (const v of vinculos) {
     const a = atividadeDe.get(v.atividadeId)!;
     const e = v.equipamento;
     // Só o que o checklist do tipo já pedia quando a atividade foi concluída
+    const modeloDaAtividade = e.tipoEquipamentoId ? modeloDe.get(chave(a.id, e.tipoEquipamentoId)) ?? null : null;
     const itensDaEpoca: ItemExecucao[] = (e.tipoEquipamentoId ? itensDoTipo.get(e.tipoEquipamentoId) ?? [] : [])
-      .filter((i) => i.criadoEm.getTime() <= a.concluidaEm.getTime())
+      .filter((i) => i.modeloId === modeloDaAtividade && i.criadoEm.getTime() <= a.concluidaEm.getTime())
       .map((i) => ({ id: i.id, texto: i.texto, pedirFoto: i.pedirFoto, pedirObservacao: i.pedirObservacao, ativo: i.ativo, tipoResposta: i.tipoResposta as TipoResposta, unidade: i.unidade }));
     const resp: Record<string, RespostaItem> = Object.fromEntries((respostasDe.get(chave(a.id, e.id)) ?? []).map((r) => [r.itemId, {
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade, audio: audios.has(r.id),

@@ -129,6 +129,9 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
       { empresaId: "e1", tipoEquipamentoId: "teSplit", texto: "Item que foi excluído do checklist", ordem: 3, ativo: false },
       { empresaId: "e2", tipoEquipamentoId: "teE2", texto: "Checklist secreto da outra empresa", ordem: 1 },
     ] });
+    // D10: um modelo extra (ex.: o checklist curto da corretiva) não entra no documento do plano: lá vale o Geral
+    await prisma.checklistModelo.create({ data: { id: "mCorr", empresaId: "e1", tipoEquipamentoId: "teSplit", nome: "Corretiva (curto)", tiposOsIds: [] } });
+    await prisma.checklistTipoItem.create({ data: { empresaId: "e1", tipoEquipamentoId: "teSplit", modeloId: "mCorr", texto: "Item só do modelo da corretiva", ordem: 1 } });
   }, 180_000);
 
   afterAll(async () => {
@@ -175,6 +178,7 @@ describe.skipIf(!URL_PG)("PMOC — Etapa 3: documento, ART, alertas e envio (Pos
     expect(texto).toContain("24 execuções previstas na vigência do plano.");
     expect(texto).not.toContain("25/04"); // 25/04/2027 é domingo: a data já vem ajustada (26/04)
     expect(texto).not.toContain("Item que foi excluído do checklist");
+    expect(texto).not.toContain("Item só do modelo da corretiva"); // D10: o plano lista o checklist Geral
     expect(texto).not.toMatch(/secret[oa] da outra empresa|ZZ-900/);
     // ?inline=1 abre no navegador
     expect((await chamar("documento", "GET", { id, query: "inline=1" })).headers.get("content-disposition")).toMatch(/^inline;/);
