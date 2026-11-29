@@ -153,41 +153,48 @@ export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { pro
 
               {tipos.length > 0 && (
                 <div className="space-y-2" data-linhas-plano>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm min-w-[560px]">
-                      <thead className="text-xs text-ink-muted">
-                        <tr><th className="text-left font-medium py-1 pr-2 w-32">Tipo</th><th className="text-left font-medium py-1 pr-2 w-40">Vencimento</th><th className="text-right font-medium py-1 pr-2 w-36">Valor</th><th className="text-left font-medium py-1 pr-2">Conta a receber</th>{podeEditar && <th className="w-8" aria-label="Ações" />}</tr>
-                      </thead>
-                      <tbody>
-                        {linhas.map((l, k) => {
-                          const so = !podeEditar || !!l.travada;
-                          const erro = (c: string) => erros.erroDe(`linhas.${k}.${c}`);
-                          const cls = (c: string) => cn("w-full rounded border bg-white px-2 py-1.5 text-sm disabled:bg-surface-alt", erro(c) ? "border-atrasado ring-1 ring-atrasado" : "border-surface-border");
-                          return (
-                            <tr key={l.chave} className="border-t border-surface-border/60 align-top" data-linha={k} title={l.travada ?? undefined}>
-                              <td className="py-1 pr-2">
-                                {tipos.length > 1 ? (
-                                  <select value={l.tipo} onChange={(e) => setLinha(k, { tipo: e.target.value as TipoLinha })} disabled={so} aria-label={`Tipo, linha ${k + 1}`} aria-invalid={!!erro("tipo") || undefined} className={cls("tipo")} data-campo-linha="tipo">
-                                    {tipos.map((t) => <option key={t} value={t}>{LABEL_TIPO_LINHA[t]}</option>)}
-                                  </select>
-                                ) : <span className="text-ink">{LABEL_TIPO_LINHA[l.tipo]}</span>}
-                              </td>
-                              <td className="py-1 pr-2" data-campo-linha-vencimento={k} aria-invalid={!!erro("vencimento") || undefined}><InputData value={l.vencimento} onChange={(v) => setLinha(k, { vencimento: v })} disabled={so} aria-label={`Vencimento, linha ${k + 1}`} title={erro("vencimento")} className={cn("w-full", erro("vencimento") && "ring-1 ring-atrasado rounded")} /></td>
-                              <td className="py-1 pr-2"><input value={l.valor} onChange={(e) => setLinha(k, { valor: e.target.value })} disabled={so} inputMode="decimal" aria-label={`Valor, linha ${k + 1}`} aria-invalid={!!erro("valor") || undefined} title={erro("valor")} className={cn(cls("valor"), "text-right tabular-nums")} data-campo-linha="valor" /></td>
-                              <td className="py-1 pr-2">{contas(l)}</td>
-                              {podeEditar && (
-                                <td className="py-1 text-right">
-                                  <button type="button" onClick={() => { setLinhas((ls) => ls.filter((_, j) => j !== k)); setSujo(true); }} disabled={!!l.travada} aria-label={`Excluir linha ${k + 1}`}
-                                    className="p-1.5 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt disabled:opacity-30" data-excluir-linha><Trash2 className="w-4 h-4" aria-hidden /></button>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                        {!linhas.length && <tr><td colSpan={5} className="py-2 text-sm text-ink-muted" data-sem-linhas>Nenhuma linha</td></tr>}
-                      </tbody>
-                      <tfoot><tr className="border-t border-surface-border"><td colSpan={2} className="py-1.5 text-sm text-ink-muted">Total</td><td className="py-1.5 pr-2 text-right font-semibold tabular-nums" data-total-plano>{reais(total)}</td><td colSpan={2} /></tr></tfoot>
-                    </table>
+                  {/* Uma linha por cobrança: em linha no computador, empilhada no celular (sem rolagem para o lado) */}
+                  <div className="text-sm" data-tabela-plano>
+                    <div className="hidden sm:grid grid-cols-[8rem_10rem_9rem_1fr_2rem] gap-2 text-xs text-ink-muted font-medium pb-1">
+                      <span>Tipo</span><span>Vencimento</span><span className="text-right">Valor</span><span>Conta a receber</span><span />
+                    </div>
+                    {linhas.map((l, k) => {
+                      const so = !podeEditar || !!l.travada;
+                      const erro = (c: string) => erros.erroDe(`linhas.${k}.${c}`);
+                      const cls = (c: string) => cn("w-full rounded border bg-white px-2 py-1.5 text-sm disabled:bg-surface-alt", erro(c) ? "border-atrasado ring-1 ring-atrasado" : "border-surface-border");
+                      const rotulo = (t: string) => <span className="sm:hidden text-xs text-ink-muted">{t}</span>;
+                      return (
+                        <div key={l.chave} className="grid grid-cols-2 sm:grid-cols-[8rem_10rem_9rem_1fr_2rem] gap-2 items-start border-t border-surface-border/60 py-2" data-linha={k} title={l.travada ?? undefined}>
+                          <div className="space-y-0.5">
+                            {rotulo("Tipo")}
+                            {tipos.length > 1 ? (
+                              <select value={l.tipo} onChange={(e) => setLinha(k, { tipo: e.target.value as TipoLinha })} disabled={so} aria-label={`Tipo, linha ${k + 1}`} aria-invalid={!!erro("tipo") || undefined} className={cls("tipo")} data-campo-linha="tipo">
+                                {tipos.map((t) => <option key={t} value={t}>{LABEL_TIPO_LINHA[t]}</option>)}
+                              </select>
+                            ) : <span className="block py-1.5 text-ink">{LABEL_TIPO_LINHA[l.tipo]}</span>}
+                          </div>
+                          <div className="space-y-0.5" data-campo-linha-vencimento={k} aria-invalid={!!erro("vencimento") || undefined}>
+                            {rotulo("Vencimento")}
+                            <InputData value={l.vencimento} onChange={(v) => setLinha(k, { vencimento: v })} disabled={so} aria-label={`Vencimento, linha ${k + 1}`} title={erro("vencimento")} className={cn("w-full", erro("vencimento") && "ring-1 ring-atrasado rounded")} />
+                          </div>
+                          <div className="space-y-0.5">
+                            {rotulo("Valor")}
+                            <input value={l.valor} onChange={(e) => setLinha(k, { valor: e.target.value })} disabled={so} inputMode="decimal" aria-label={`Valor, linha ${k + 1}`} aria-invalid={!!erro("valor") || undefined} title={erro("valor")} className={cn(cls("valor"), "text-right tabular-nums")} data-campo-linha="valor" />
+                          </div>
+                          <div className="space-y-0.5 min-w-0">{rotulo("Conta a receber")}{contas(l)}</div>
+                          {podeEditar && (
+                            <div className="col-span-2 sm:col-span-1 text-right">
+                              <button type="button" onClick={() => { setLinhas((ls) => ls.filter((_, j) => j !== k)); setSujo(true); }} disabled={!!l.travada} aria-label={`Excluir linha ${k + 1}`}
+                                className="p-1.5 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt disabled:opacity-30" data-excluir-linha><Trash2 className="w-4 h-4" aria-hidden /></button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {!linhas.length && <p className="py-2 text-sm text-ink-muted border-t border-surface-border/60" data-sem-linhas>Nenhuma linha</p>}
+                    <div className="flex justify-between sm:grid sm:grid-cols-[8rem_10rem_9rem_1fr_2rem] gap-2 border-t border-surface-border py-1.5">
+                      <span className="text-ink-muted sm:col-span-2">Total</span><span className="text-right font-semibold tabular-nums" data-total-plano>{reais(total)}</span>
+                    </div>
                   </div>
                   {podeEditar && (
                     <div className="flex flex-wrap gap-3">
