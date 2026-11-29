@@ -187,16 +187,16 @@ describe.skipIf(!URL_PG)("PJ4.2 PR C (PostgreSQL real)", () => {
     const mesmo = new Date(Date.UTC(2026, 8, 1, 12));
     await prisma.ordemServico.createMany({ data: Array.from({ length: 130 }, (_, i) => ({ id: `imp-os-${i}`, numero: `IMP-${i}`, empresaId: "e1", clienteId: "cImport", criadoPorId: "uA", descricao: "Importada", criadoEm: mesmo })) });
     await prisma.interacaoCliente.create({ data: { id: "imp-nota", empresaId: "e1", clienteId: "cImport", usuarioId: "uA", tipo: "LIGACAO", descricao: "Antes da importação", criadoEm: new Date(mesmo.getTime() - 86_400_000) } });
-    let tela: EventoCliente[] = [];
-    let ate: string | null = null;
+    let telaImp: EventoCliente[] = [];
+    let ateImp: string | null = null;
     for (let i = 0; i < 10; i++) {
-      const r = await chamar("api/clientes/[id]/historico", "GET", { params: { id: "cImport" }, query: ate ? `ate=${encodeURIComponent(ate)}` : "" });
-      tela = juntarPaginas(tela, r.json.eventos.map((e: any) => ({ ...e, quando: new Date(e.quando) }))).eventos;
+      const r = await chamar("api/clientes/[id]/historico", "GET", { params: { id: "cImport" }, query: ateImp ? `ate=${encodeURIComponent(ateImp)}` : "" });
+      telaImp = juntarPaginas(telaImp, r.json.eventos.map((e: any) => ({ ...e, quando: new Date(e.quando) }))).eventos;
       if (!r.json.maisAntigos) break;
-      ate = r.json.proximo;
+      ateImp = r.json.proximo;
     }
-    expect(tela.filter((e) => e.id.startsWith("os-criada-"))).toHaveLength(130);
-    expect(tela.map((e) => e.id)).toContain("nota-imp-nota");
+    expect(telaImp.filter((e) => e.id.startsWith("os-criada-"))).toHaveLength(130);
+    expect(telaImp.map((e) => e.id)).toContain("nota-imp-nota");
   });
 
   /* ───────── 14 ───────── */

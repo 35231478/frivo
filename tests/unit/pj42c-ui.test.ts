@@ -18,6 +18,7 @@ import { HistoricoCliente } from "@/components/clientes/historico-cliente";
 import { JornadaDoColaborador } from "@/components/colaborador/jornada-faixas";
 import { VerificarEmail } from "@/components/admissao/campos-admissao";
 import { PainelAdmissao } from "@/components/admissao/painel-admissao";
+import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { formVazio, type FormAdmissao } from "@/lib/admissao/admissao";
 import type { FaixaJornada } from "@/lib/colaborador/jornada";
@@ -209,6 +210,20 @@ describe("PJ4.2 (decisões 9 e 6): o painel do RH", () => {
     expect($("[data-painel-sem-email]")).toBeNull();
     await montar(createElement(PainelAdmissao, props(ADMISSAO({ semEmail: true, situacao: "AGUARDANDO_ASSINATURA" }))));
     expect($("[data-acao-sem-email]")).toBeNull();
+  });
+  it("a lista do RH: os avisos junto ao nome (fora da coluna de progresso, que corta o texto); sem nada, nada", async () => {
+    await montar(createElement(AvisosDaAdmissao, { semJornada: true, semEmailAguardando: true }));
+    expect(txt($("[data-aviso-jornada-contrato]"))).toBe("Sem jornada");
+    expect(txt($("[data-aviso-sem-email]"))).toBe("Sem e-mail");
+    expect(document.body.textContent).toContain("o RH confirma na ficha do colaborador (aba Admissão)");
+    await montar(createElement(AvisosDaAdmissao, { semJornada: false, semEmailAguardando: false }));
+    expect($("[data-aviso-jornada-contrato]")).toBeNull();
+    expect($("[data-aviso-sem-email]")).toBeNull();
+    // na tabela, só os ícones (o nome não some), com o porquê no título
+    await montar(createElement(AvisosDaAdmissao, { semJornada: true, semEmailAguardando: true, compacto: true }));
+    expect($("[data-aviso-jornada-contrato]")!.getAttribute("title")).toContain("{{jornada}}");
+    expect($("[data-aviso-sem-email]")!.getAttribute("aria-label")).toBe("Sem e-mail: confirmar na ficha");
+    expect(txt($("[data-aviso-sem-email]"))).toBe("");
   });
   it("6: a jornada em branco no contrato vira um aviso (com o porquê na dica), sem tirar nenhuma ação", async () => {
     await montar(createElement(PainelAdmissao, props(ADMISSAO({ semJornadaNoContrato: true }))));

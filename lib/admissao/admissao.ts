@@ -400,6 +400,7 @@ export const MSG_EMAIL_NAO_VERIFICADO = "Confirme o e-mail com o código antes d
  * nenhum login é criado para o candidato sem e-mail.
  */
 export const semEmailAguardandoRh = (f: Pick<FormAdmissao, "semEmail">, confirmadoEm: Date | string | null | undefined) => f.semEmail && !confirmadoEm;
+export const DICA_SEM_EMAIL = "O candidato marcou \u201cNão tenho e-mail\u201d. Para seguir ao contrato, o RH confirma na ficha do colaborador (aba Admissão). Nenhum acesso ao sistema é criado.";
 export const MSG_SEM_EMAIL_AGUARDANDO_RH = "Sem e-mail, o RH precisa confirmar antes do contrato. Avise o RH e volte por este mesmo link.";
 /** O RH só confirma enquanto o candidato ainda preenche (antes do contrato) */
 export const podeConfirmarSemEmail = (situacao: string) => situacao === "CONVIDADO" || situacao === "PREENCHENDO";
