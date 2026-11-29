@@ -15,6 +15,7 @@ import { nomeComPmoc } from "@/lib/pmoc-cronograma";
 // A folha, o cabeçalho corrido, a seção, o parágrafo, a tabela e o rodapé moram em lib/pdf: esta
 // maquinaria nasceu aqui e saiu quando a Ficha de Admissão passou a precisar da mesma coisa.
 import { A4, C, Desenho, MARGEM, cor } from "@/lib/pdf/desenho";
+import { registroRt } from "@/lib/pmoc-rt-relatorio";
 
 /** Tamanho máximo do PDF entregue: a resposta de uma função da Vercel vai até 4,5 MB */
 export const TAMANHO_MAX_DOCUMENTO = 4_000_000;
@@ -221,18 +222,30 @@ function ocorrencias(d: Desenho, m: ModeloDocumento, numero: number) {
   );
 }
 
+/** As linhas da assinatura do RT no documento do PMOC (pura, testável) */
+export function linhasAssinaturaRt(m: Pick<ModeloDocumento, "rt" | "art">): string[] {
+  const registro = registroRt(m.rt.crea);
+  return [
+    m.rt.nome || "Responsável Técnico",
+    ["Responsável Técnico", registro].filter(Boolean).join(" · "),
+    ...(m.art.numero ? [`ART nº ${m.art.numero}`] : []),
+  ];
+}
+
 function assinaturas(d: Desenho, m: ModeloDocumento) {
   d.garantir(120);
   d.y += 34;
   const largura = (d.util - 40) / 2;
-  const bloco = (x: number, linha1: string, linha2: string) => {
+  // Cada informação na sua linha: o nº da ART não é mais cortado ("ART ART-...") e o CREA não se repete
+  const bloco = (x: number, linha1: string, demais: string[]) => {
     d.reta(x, d.y, x + largura, d.y, C.texto);
     d.escrever(d.caber(linha1, largura, 9.5, d.negrito), x, d.y + 6, { tamanho: 9.5, fonte: d.negrito });
-    d.escrever(d.caber(linha2, largura, 8.5), x, d.y + 20, { tamanho: 8.5, cor: C.apoio });
+    demais.forEach((l, i) => d.escrever(d.caber(l, largura, 8.5), x, d.y + 20 + i * 12, { tamanho: 8.5, cor: C.apoio }));
   };
-  bloco(MARGEM, m.rt.nome || "Responsável Técnico", ["Responsável Técnico", m.rt.crea ? `CREA ${m.rt.crea}` : "", m.art.numero ? `ART ${m.art.numero}` : ""].filter(Boolean).join(" · "));
-  bloco(MARGEM + largura + 40, "Responsável pelo estabelecimento", m.identificacao[0]?.campos[0]?.valor ?? "");
-  d.y += 44;
+  const rt = linhasAssinaturaRt(m);
+  bloco(MARGEM, rt[0], rt.slice(1));
+  bloco(MARGEM + largura + 40, "Responsável pelo estabelecimento", [m.identificacao[0]?.campos[0]?.valor ?? ""]);
+  d.y += 56;
 }
 
 /** A ART numa página do documento, quando o arquivo é imagem */

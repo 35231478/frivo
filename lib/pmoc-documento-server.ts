@@ -6,7 +6,7 @@
 import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { dataISO } from "@/lib/pmoc";
+import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
 import { montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
@@ -85,7 +85,7 @@ export async function destinoDoCliente(clienteId: string, empresaId: string): Pr
 export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPublico: string };
 
 const SELECT_DOCUMENTO = {
-  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
+  id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true,
   rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true,
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
@@ -94,7 +94,7 @@ const SELECT_DOCUMENTO = {
     orderBy: { criadoEm: "asc" as const },
     select: { equipamento: { select: {
       id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
-      setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } },
+      setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true, clienteId: true } },
     } } },
   },
 } satisfies Prisma.PmocSelect;
@@ -108,7 +108,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
   const cron = await carregarCronograma(prisma, p.id, p.empresaId);
   if (!cron) return null;
   const equipamentos = p.equipamentos.map(({ equipamento: e }) => ({
-    id: e.id, ativo: e.ativo, patrimonio: e.patrimonio, nome: e.nome, marca: e.marca, modelo: e.modelo, tipo: e.tipo, tipoEquipamentoId: e.tipoEquipamentoId,
+    // O que mudou para outro cliente sai do documento, como o inativo (lib/pmoc › cobertoPeloPlano)
+    id: e.id, ativo: cobertoPeloPlano(e, p.clienteId), patrimonio: e.patrimonio, nome: e.nome, marca: e.marca, modelo: e.modelo, tipo: e.tipo, tipoEquipamentoId: e.tipoEquipamentoId,
     tipoNome: e.tipoEquipamento?.nome ?? null, capacidade: e.capacidade, setor: e.setor, localizacao: e.localizacao, unidadeId: e.unidadeId, unidadeNome: e.unidade?.nome ?? null,
   }));
 

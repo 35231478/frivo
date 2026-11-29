@@ -14,7 +14,7 @@ import { deslocarPrazo, prazoPadrao } from "@/lib/os/prazo-execucao";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR } from "@/lib/fuso";
-import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
+import { cobertoPeloPlano, dataBR, dataISO, hojeISO } from "@/lib/pmoc";
 import {
   descricaoDaOs, equipamentoNoItem, equipamentosSemCronograma, execucaoPendente, execucoesDesejadas, periodoDaOs, planejarCronograma,
   nomeComPmoc, resumirPlano, soCriar, type EstadoCronograma, type ExecucaoExistente, type ItemCronograma, type MotivoSemGerar, type OsDaExecucao,
@@ -48,7 +48,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true } } } },
+      equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
     },
@@ -71,7 +71,12 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId,
     estado: {
       pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)! },
-      itens, equipamentos: pmoc.equipamentos.map((v) => v.equipamento), tipos, execucoes,
+      // Só conta o equipamento ativo e do MESMO cliente (lib/pmoc › cobertoPeloPlano): o que mudou de cliente
+      // ou foi inativado fica fora das OS novas, como o inativo sempre ficou
+      itens, tipos, execucoes,
+      equipamentos: pmoc.equipamentos.map(({ equipamento: e }) => ({
+        id: e.id, unidadeId: e.unidadeId, tipoEquipamentoId: e.tipoEquipamentoId, tipo: e.tipo, ativo: cobertoPeloPlano(e, pmoc.clienteId),
+      })),
     },
     tipoOsNome: new Map(pmoc.cronograma.map((i) => [i.tipoOsId, i.tipoOs.nome])),
     tipoOsPrazo: new Map(pmoc.cronograma.map((i) => [i.tipoOsId, i.tipoOs.prazoExecucaoDias])),
@@ -318,7 +323,7 @@ export async function lerCronograma(pmocId: string, empresaId: string, agora: Da
     prisma.tipoOs.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.tipoEquipamentoCustom.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, chaveEnum: true }, orderBy: { nome: "asc" } }),
     prisma.pmocEquipamento.findMany({
-      where: { pmocId, equipamento: { ativo: true } }, orderBy: { criadoEm: "asc" },
+      where: { pmocId, equipamento: { ativo: true, unidade: { clienteId: c.clienteId } } }, orderBy: { criadoEm: "asc" },
       select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { nome: true } } } } },
     }),
   ]);

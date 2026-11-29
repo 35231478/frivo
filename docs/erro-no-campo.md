@@ -97,7 +97,7 @@ Legenda:
 | OS | Agendar no calendário | ⬜ |
 | Contrato | Novo/Editar contrato (abas + "Mais opções") | ✅ |
 | Contrato | Documentos, reajuste, relatório | ◐ / ⬜ |
-| Medição / PMOC | Medição, retenções, PMOC (editor, cronograma, ocorrências, renovar, envio) | ◐ / ⬜ |
+| Medição / PMOC | **PMOC editor (Identificação)**: ✅ (PMOC pronto pra janeiro, `docs/pmoc-pronto-pra-janeiro.md`). Medição, retenções e PMOC cronograma, ocorrências, renovar e envio: ◐ / ⬜ | ✅ / ◐ / ⬜ |
 | Produto/Serviço e cadastros | Gaveta do cadastro padrão (produtos, serviços, fornecedores, cargos, categorias, centros de custo, contas…) | ✅ |
 | Produto/Serviço e cadastros | Usuário (e-mail de login único) | ✅ |
 | Produto/Serviço e cadastros | Tabela de preço, kit, modelos (documento, prazo, encargos), perfil, termo, tipo de equipamento, checklist, reajuste | ⬜ (o servidor já devolve `campos`) |

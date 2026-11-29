@@ -224,29 +224,106 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     expect(fonte).not.toMatch(/whatsapp|pdf-lib|enviarEmail|notifica/i);
   });
 
+  // Preenche a identificação de um plano NOVO como a pessoa faz: nome, cliente e unidade pelos seletores
+  async function preencherNovo() {
+    respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara Ltda", nomeFantasia: "Hospital Santa Clara", cpfCnpj: "11222333000181" }] };
+    respostas["GET /api/unidades?clienteId=c1"] = { status: 200, corpo: [{ id: "u1", nome: "Matriz" }] };
+    await abrirEditor();
+    const nome = $<HTMLInputElement>("input[aria-label='Nome do PMOC']")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nome, "PMOC 2027 — Hospital"); nome.dispatchEvent(new Event("input", { bubbles: true })); });
+    for (const [campo, rotulo] of [["clienteId", "Hospital Santa Clara"], ["unidadeId", "Matriz"]] as const) {
+      await clicar($(`[data-campo-nome='${campo}'] button`));
+      await clicar($$(`[data-campo-nome='${campo}'] .overflow-y-auto button`).find((b) => texto(b).startsWith(rotulo)));
+    }
+  }
+  const comErro = () => $$("[data-campo-com-erro]").map((c) => c.getAttribute("data-campo-nome"));
+
   it("criar: envia a identificação, nasce Rascunho e abre a aba de equipamentos do plano novo", async () => {
     respostas["POST /api/pmocs"] = { status: 201, corpo: { id: "novo1" } };
-    await abrirEditor();
+    await preencherNovo();
     await clicar(botao("Criar PMOC"));
     const post = pedidos.find((p) => p.metodo === "POST")!;
     expect(post.url).toBe("/api/pmocs");
-    expect(post.corpo).toMatchObject({ status: "RASCUNHO", dataInicio: "2026-11-12", dataExpiracao: "2027-11-11", descricao: DESCRICAO_PADRAO_PMOC, responsavelTecnicoId: null });
+    expect(post.corpo).toMatchObject({ nome: "PMOC 2027 — Hospital", clienteId: "c1", unidadeId: "u1", status: "RASCUNHO", dataInicio: "2026-11-12", dataExpiracao: "2027-11-11", descricao: DESCRICAO_PADRAO_PMOC, responsavelTecnicoId: null });
     expect(navegacao.push).toHaveBeenCalledWith("/pmoc/novo1?aba=equipamentos&criado=1");
   });
 
-  it("o servidor recusou: a mensagem dele aparece na tela e nada navega", async () => {
-    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "Selecione o cliente." } };
+  it("criar vazio (erro no campo): nome, cliente e unidade marcados, a faixa resume e NADA vai ao servidor", async () => {
     await abrirEditor();
     await clicar(botao("Criar PMOC"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Selecione o cliente.");
+    expect(pedidos.filter((p) => p.metodo === "POST")).toEqual([]);
+    expect(comErro()).toEqual(["nome", "clienteId", "unidadeId"]);
+    expect(texto($("[data-campo-nome='nome']"))).toContain("Informe o nome do PMOC (mín. 3 caracteres).");
+    expect(texto($("[data-erro-pmoc]"))).toMatch(/^3 campos para corrigir/);
+    // A faixa leva a cada campo pelo nome dele
+    expect($$("[data-ir-campo]").map((b) => b.getAttribute("data-ir-campo"))).toEqual(["nome", "clienteId", "unidadeId"]);
+  });
+
+  it("o servidor recusou no campo: a mensagem cai no campo certo, a faixa repete e nada navega", async () => {
+    respostas["POST /api/pmocs"] = { status: 400, corpo: { erro: "A unidade/local não pertence a este cliente.", campos: { unidadeId: "A unidade/local não pertence a este cliente." } } };
+    await preencherNovo();
+    await clicar(botao("Criar PMOC"));
+    expect(texto($("[data-erro-pmoc]"))).toBe("A unidade/local não pertence a este cliente.");
+    expect(comErro()).toEqual(["unidadeId"]);
     expect(navegacao.push).not.toHaveBeenCalled();
   });
 
-  it("publicar sem RT, ART e equipamento: a tela diz o que falta e NÃO chama o servidor", async () => {
+  it("o servidor recusou sem campo: a mensagem dele fica na faixa", async () => {
+    respostas["POST /api/pmocs"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
+    await preencherNovo();
+    await clicar(botao("Criar PMOC"));
+    expect(texto($("[data-erro-pmoc]"))).toBe("Sem permissão para esta ação");
+    expect(comErro()).toEqual([]);
+  });
+
+  it("publicar sem RT, ART e equipamento: RT, CREA e ART marcados no campo, o equipamento na faixa, e NÃO chama o servidor", async () => {
     await abrirEditor({ inicial: plano() });
     await clicar(botao("Publicar"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Para publicar, falta: nome do Responsável Técnico, registro CREA do Responsável Técnico, número da ART, pelo menos 1 equipamento coberto.");
+    expect(comErro()).toEqual(["rtNome", "rtCrea", "artNumero"]);
+    const faixa = texto($("[data-erro-pmoc]"));
+    expect(faixa).toContain("Para publicar, inclua pelo menos 1 equipamento coberto (aba Equipamentos AVAC).");
+    expect(faixa).toContain("3 campos para corrigir");
     expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
+  });
+
+  it("publicar de OUTRA aba com o RT faltando: a Identificação abre sozinha e o campo recebe o foco", async () => {
+    const semRt = plano({ rtCrea: "SP-1", artNumero: "123", equipamentos: [{ id: "v1", equipamento: Q1 as any }] });
+    await abrirEditor({ inicial: semRt, abaInicial: "historico" });
+    await clicar(botao("Publicar"));
+    await esperar(); await esperar();
+    expect($("[data-aba='identificacao']")!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe($("input[aria-label='Nome do responsável técnico']"));
+    expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
+  });
+
+  it("o equipamento inativo ou de outro cliente NÃO conta para publicar (a mesma conta do servidor)", async () => {
+    const deOutro = equip("q9", { unidade: { nome: "Delta", clienteId: "c2" } });
+    const inativo = equip("q8", { ativo: false, unidade: { nome: "Matriz", clienteId: "c1" } });
+    await abrirEditor({ inicial: plano({ rtNome: "Eng. Paula", rtCrea: "SP-1", artNumero: "123", equipamentos: [{ id: "v1", equipamento: deOutro as any }, { id: "v2", equipamento: inativo as any }] }) });
+    await clicar(botao("Publicar"));
+    expect(texto($("[data-erro-pmoc]"))).toBe("Para publicar, inclua pelo menos 1 equipamento coberto (aba Equipamentos AVAC).");
+    expect(pedidos.filter((p) => p.metodo === "PUT")).toEqual([]);
+  });
+
+  it("a dica da base legal só aparece com o texto do Frivo; com o texto próprio da empresa, não afirma o que ele cita", async () => {
+    await abrirEditor({ inicial: plano() });
+    expect($$("[data-campo-nome='descricao'] [data-dica]")).toHaveLength(1);
+    expect(texto($("[data-campo-nome='descricao']"))).toContain("Texto padrão com a base legal; pode ser editado.");
+    act(() => root.unmount()); caixa.remove();
+    await abrirEditor({ inicial: plano(), config: { diasAviso: 30, textoPadrao: "Texto próprio da Ventura (fictícia)." } });
+    expect($$("[data-campo-nome='descricao'] [data-dica]")).toHaveLength(0);
+    expect(texto($("[data-campo-nome='descricao']"))).toContain("Texto padrão da empresa (Configurações do PMOC); pode ser editado.");
+  });
+
+  it("a aba Equipamentos mostra o porquê de quem não conta: 'outro cliente' e 'inativo'", async () => {
+    const deOutro = equip("q9", { nome: "Split movido", unidade: { nome: "Delta", clienteId: "c2" } });
+    const inativo = equip("q8", { nome: "Split parado", ativo: false, unidade: { nome: "Matriz", clienteId: "c1" } });
+    await abrirEditor({ inicial: plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }, { id: "v2", equipamento: deOutro as any }, { id: "v3", equipamento: inativo as any }] }), abaInicial: "equipamentos" });
+    expect($$("[data-coberto]").flatMap((l) => [...l.querySelectorAll("[data-selo-no-plano]")].map((x) => [l.getAttribute("data-coberto"), x.getAttribute("data-selo-no-plano"), texto(x)])))
+      .toEqual([["q9", "OUTRO_CLIENTE", "outro cliente"], ["q8", "INATIVO", "inativo"]]);
+    // O título e o número da aba contam só o que o plano cobre; o resto aparece como "fora do plano"
+    expect(texto($("[data-titulo-cobertos]"))).toBe("Equipamentos cobertos (1) · 2 fora do plano");
+    expect(texto($("[data-total-cobertos]"))).toBe("1");
   });
 
   it("publicar com tudo preenchido: salva como PUBLICADO e o selo vira Vigente; depois dá para voltar para rascunho", async () => {

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
-import { ErroPmoc, SELECT_PMOC, dadosArt, mudancaDaArt, paraData, validarVinculos } from "@/lib/pmoc-server";
+import { contarCobertos, errosPublicacao, pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
+import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { ErroPmoc, SELECT_PMOC, dadosArt, mudancaDaArt, paraData, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
 
@@ -24,18 +25,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, _count: { select: { equipamentos: true } } } });
+  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
   if (!existente) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
   const parsed = pmocSchema.safeParse(await req.json().catch(() => ({})));
-  if (!parsed.success) return NextResponse.json({ erro: parsed.error.issues[0]?.message ?? "Dados inválidos" }, { status: 400 });
+  // Erro no campo: `campos` diz qual; o `erro` segue a 1ª mensagem de sempre
+  if (!parsed.success) return erroDeValidacao(parsed.error, parsed.error.issues[0]?.message ?? "Dados inválidos");
   const d = parsed.data;
   if (d.clienteId !== existente.clienteId && existente._count.equipamentos > 0)
     return NextResponse.json({ erro: "Para trocar o cliente, exclua antes os equipamentos deste PMOC (eles pertencem ao cliente atual)." }, { status: 409 });
   if (d.status === "PUBLICADO") {
-    const faltam = pendenciasPublicacao(d, existente._count.equipamentos);
-    if (faltam.length) return NextResponse.json({ erro: `Para publicar, falta: ${faltam.join(", ")}.` }, { status: 422 });
+    // Só conta o equipamento que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
+    const cobertos = contarCobertos(existente.equipamentos.map((v) => v.equipamento), existente.clienteId);
+    const faltam = pendenciasPublicacao(d, cobertos);
+    if (faltam.length) return NextResponse.json({ erro: `Para publicar, falta: ${faltam.join(", ")}.`, campos: errosPublicacao(d, cobertos).campos }, { status: 422 });
   }
   try {
     await validarVinculos(empresaId, d);
@@ -57,7 +61,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const gerado = d.status === "PUBLICADO" ? await gerarAoSalvar(id, atorDoCronograma(guard.session)) : null;
     return NextResponse.json({ ...(await prisma.pmoc.findFirst({ where: { id }, select: SELECT_PMOC })), osGeradas: gerado?.criadas.length ?? 0 });
   } catch (e) {
-    if (e instanceof ErroPmoc) return NextResponse.json({ erro: e.message }, { status: e.status });
+    if (e instanceof ErroPmoc) return respostaErroPmoc(e);
     throw e;
   }
 }
