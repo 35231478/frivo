@@ -4,7 +4,8 @@ import { LoginForm } from "@/components/auth/login-form";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
 import { anoBR } from "@/lib/fuso";
 import { cn } from "@/lib/utils";
-import { FAIXA, FundoDoLogin } from "@/components/auth/fundo-do-login";
+import { FundoDoLogin } from "@/components/auth/fundo-do-login";
+import { FAIXA } from "@/lib/login/fundo-do-dia";
 
 export const metadata: Metadata = { title: "Entrar" };
 

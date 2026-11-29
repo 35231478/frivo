@@ -5,8 +5,9 @@
  *  - A lista é o arquivo de créditos (public/login/CREDITOS.md): cada linha da tabela é uma imagem — trocar ou
  *    adicionar = pôr o arquivo na pasta e uma linha na tabela, sem mexer em código.
  *  - Cada imagem tem a versão de tela grande (`nome.webp`) e a de celular (`nome-celular.webp`).
- *  - O fundo limpo de sempre fica quando: a imagem falha, o aparelho pede menos dados (Save-Data / prefers-reduced-data),
- *    a pessoa prefere menos movimento, ou é o app do técnico instalado no celular (ver docs/login-fundo-do-dia.md).
+ *  - O fundo limpo de sempre fica quando: a imagem falha, o aparelho pede menos dados (Save-Data / prefers-reduced-data)
+ *    ou a pessoa prefere menos movimento. No celular (inclusive o app do técnico instalado) vai a versão leve: medido,
+ *    custa ~5–12 KB e não atrasa o formulário (docs/login-fundo-do-dia.md).
  */
 import { partesBR } from "@/lib/fuso";
 
@@ -54,14 +55,19 @@ export function lerCreditos(md: string): FundoLogin[] {
   return lista;
 }
 
+/** `?fundo=<nome>`: mostra aquela imagem da lista (conferir/aprovar uma foto); nome fora da lista = a do dia */
+export function fundoPedido(lista: readonly FundoLogin[], pedido: string | null | undefined, agora: Date = new Date()): FundoLogin | null {
+  return (pedido && lista.find((f) => f.arquivo === pedido)) || fundoDoDia(lista, agora);
+}
+
 /** O endereço da versão certa para a tela */
 export function enderecoDoFundo(f: FundoLogin, celular: boolean): string {
   return `${PASTA}/${f.arquivo}${celular ? "-celular" : ""}.webp`;
 }
 
 /** Fica o fundo limpo (não baixa imagem)? */
-export function semFundo(p: { economiaDeDados?: boolean; menosDados?: boolean; menosMovimento?: boolean; appInstaladoNoCelular?: boolean }): boolean {
-  return !!(p.economiaDeDados || p.menosDados || p.menosMovimento || p.appInstaladoNoCelular);
+export function semFundo(p: { economiaDeDados?: boolean; menosDados?: boolean; menosMovimento?: boolean }): boolean {
+  return !!(p.economiaDeDados || p.menosDados || p.menosMovimento);
 }
 
 /* ───────── contraste (WCAG) ───────── */
@@ -80,3 +86,10 @@ export const sobre = (cor: string, alfa: number, fundo: readonly number[]) => rg
 export const OPACIDADE_FAIXA = 0.95;
 /** O escurecido leve sobre a foto (o cartão e as faixas são brancos: o escurecido é só estética) */
 export const ESCURECIDO = 0.25;
+
+/**
+ * A faixa branca atrás do que fica fora do cartão (logo, subtítulo, rodapé): só com a foto; sem ela, nada muda.
+ * Mora aqui (módulo comum), e não no componente "use client": a página do login é do servidor, e uma constante que
+ * vem de um módulo de cliente chega lá como referência, não como o texto das classes.
+ */
+export const FAIXA = "group-data-[com-foto]:bg-white/95 group-data-[com-foto]:rounded-card group-data-[com-foto]:px-4 group-data-[com-foto]:py-2 group-data-[com-foto]:shadow-card";

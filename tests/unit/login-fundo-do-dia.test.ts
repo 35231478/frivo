@@ -17,7 +17,7 @@ import { createRoot, type Root } from "react-dom/client";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  contraste, diaDoAnoBR, enderecoDoFundo, ESCURECIDO, fundoDoDia, lerCreditos, OPACIDADE_FAIXA, semFundo, sobre, type FundoLogin,
+  contraste, diaDoAnoBR, enderecoDoFundo, ESCURECIDO, FAIXA, fundoDoDia, fundoPedido, lerCreditos, OPACIDADE_FAIXA, semFundo, sobre, type FundoLogin,
 } from "@/lib/login/fundo-do-dia";
 import { neutro } from "@/lib/ui/tokens";
 
@@ -74,6 +74,14 @@ describe("a lista é o arquivo de créditos (trocar = arquivo na pasta + uma lin
     expect(naPasta.filter((n) => !listados.has(n))).toEqual([]);
   });
 
+  it("?fundo=<nome> mostra aquela imagem (para aprovar a foto); nome fora da lista = a do dia", () => {
+    const l = ["a", "b", "c"].map((arquivo) => ({ arquivo } as FundoLogin));
+    const dia60 = z("2027-03-01T12:00:00Z");
+    expect(fundoPedido(l, "b", dia60)!.arquivo).toBe("b");
+    expect(fundoPedido(l, "../../x", dia60)!.arquivo).toBe("c");
+    expect(fundoPedido(l, null, dia60)!.arquivo).toBe("c");
+  });
+
   it("versão de celular e de tela grande", () => {
     expect(enderecoDoFundo({ arquivo: "ceu-01" } as FundoLogin, false)).toBe("/login/ceu-01.webp");
     expect(enderecoDoFundo({ arquivo: "ceu-01" } as FundoLogin, true)).toBe("/login/ceu-01-celular.webp");
@@ -89,6 +97,13 @@ describe("contraste AA sobre qualquer foto", () => {
       expect(contraste(neutro.texto, fundo), `texto sobre ${px}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it("a página (do servidor) recebe as classes da faixa de um módulo comum, nunca de um módulo 'use client'", () => {
+    const pagina = fs.readFileSync(path.join(__dirname, "../../app/(auth)/login/page.tsx"), "utf8");
+    expect(pagina).toMatch(/import \{ FAIXA \} from "@\/lib\/login\/fundo-do-dia"/);
+    expect(fs.readFileSync(path.join(__dirname, "../../lib/login/fundo-do-dia.ts"), "utf8")).not.toMatch(/^"use client"/);
+    expect(FAIXA).toMatch(/group-data-\[com-foto\]:bg-white\/95/);
+  });
+
   it("a faixa precisa ser quase opaca (com 85%, o texto de apoio já não passa no preto) — por isso 95%, com folga", () => {
     expect(contraste(neutro.secundario, sobre("#FFFFFF", 0.85, [0, 0, 0]))).toBeLessThan(4.5);
     expect(OPACIDADE_FAIXA).toBeGreaterThanOrEqual(0.95);
@@ -97,9 +112,9 @@ describe("contraste AA sobre qualquer foto", () => {
 });
 
 describe("quando fica o fundo limpo", () => {
-  it("menos dados, economia de dados, menos movimento e o app instalado no celular", () => {
+  it("menos dados, economia de dados e menos movimento", () => {
     expect(semFundo({})).toBe(false);
-    for (const k of ["economiaDeDados", "menosDados", "menosMovimento", "appInstaladoNoCelular"] as const) expect(semFundo({ [k]: true }), k).toBe(true);
+    for (const k of ["economiaDeDados", "menosDados", "menosMovimento"] as const) expect(semFundo({ [k]: true }), k).toBe(true);
   });
   it("as imagens não passam pelo middleware; a página /login passa", async () => {
     const { config } = await import("@/middleware");
@@ -145,7 +160,7 @@ describe("a tela de login com o fundo do dia", () => {
     expect($("[data-foto-fundo]")!.getAttribute("data-foto-fundo")).toBe(enderecoDoFundo(hoje, false));
     expect($("[data-fundo-login]")!.hasAttribute("data-com-foto")).toBe(true);
     expect($("[data-foto-fundo]")!.className).toMatch(/transition-opacity/);
-    expect(fetchMock).toHaveBeenCalledWith("/login/CREDITOS.md", expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith("/login/CREDITOS.md");
   });
 
   it("no celular, a versão de celular", async () => {
@@ -169,10 +184,10 @@ describe("a tela de login com o fundo do dia", () => {
     expect($("[data-foto-fundo]")).toBeNull();
   });
 
-  it("o app do técnico instalado no celular: o fundo limpo (nem busca)", async () => {
+  it("o app do técnico instalado no celular: a versão LEVE (medido: ~5–12 KB, o formulário não espera)", async () => {
     midia["max-width"] = true; midia["display-mode: standalone"] = true;
     await montarLogin(); await esperar();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect($("[data-foto-fundo]")!.getAttribute("data-foto-fundo")).toBe(enderecoDoFundo(fundoDoDia(LISTA)!, true));
   });
 
   it("economia de dados do aparelho (Save-Data): o fundo limpo", async () => {
