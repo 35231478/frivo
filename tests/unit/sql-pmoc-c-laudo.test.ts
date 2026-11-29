@@ -1,8 +1,10 @@
 /**
- * PMOC PR C (C3) — LAUDO DA QUALIDADE DO AR: o SQL de produção (prisma/sql/2027-03-10_pmoc_c_laudo_qualidade_ar.sql)
- * rodado de verdade num PostgreSQL descartável, POR CIMA de um banco que já tem locais e a configuração do PMOC:
- *  - cria DUAS tabelas ("laudos_qualidade_ar" e a trilha "laudos_qualidade_ar_historico") e UMA coluna
+ * PMOC PR C (C3) — LAUDO DA QUALIDADE DO AR: os SQL de produção rodados de verdade num PostgreSQL descartável, POR CIMA
+ * de um banco que já tem locais e a configuração do PMOC, na ordem em que vão para produção:
+ *  - 2027-03-10_pmoc_c_laudo_qualidade_ar.sql (JÁ APLICADO em produção): a tabela "laudos_qualidade_ar" e UMA coluna
  *    ("pmoc_configuracoes"."dias_aviso_laudo", padrão 30);
+ *  - 2027-03-11_pmoc_c_laudo_trilha.sql (decisão 6, NOVO): a trilha "laudos_qualidade_ar_historico", por cima de um
+ *    banco que já tem laudos gravados (como produção hoje);
  *  - a configuração que já existe passa a ler 30 SEM nenhum UPDATE (o texto e a antecedência do plano ficam);
  *  - é idempotente (roda três vezes), inclusive com laudos já gravados;
  *  - resultado é TEXTO (sem enum); apagar o local apaga os laudos dele;
@@ -17,6 +19,7 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-10_pmoc_c_laudo_qualidade_ar.sql");
+const TRILHA = path.join(RAIZ, "prisma/sql/2027-03-11_pmoc_c_laudo_trilha.sql");
 const SCHEMA = `teste_laudo_sql_${process.pid}`;
 const PRISMA = `teste_laudo_sql_prisma_${process.pid}`;
 const T = "laudos_qualidade_ar";
@@ -60,8 +63,13 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
     if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("cria DUAS tabelas e UMA coluna; a configuração que já existe lê 30 sem UPDATE e o resto dela fica", () => {
+  it("o de 2027-03-10 cria UMA tabela e UMA coluna; a configuração que já existe lê 30 sem UPDATE; o de 2027-03-11 cria a trilha por cima, sem mexer nos laudos", () => {
+    expect(tabelas()).toBe(["laudos_qualidade_ar", "pmoc_configuracoes", "unidades"].join(","));
+    expect(laudo("l0")).toBe("|false|true|true");
+    psql(["-f", TRILHA]);
     expect(tabelas()).toBe(["laudos_qualidade_ar", "laudos_qualidade_ar_historico", "pmoc_configuracoes", "unidades"].join(","));
+    expect(sql(`SELECT concat_ws('|', "id", "resultado", "ativo") FROM "${T}"`)).toBe("l0|CONFORME|t");
+    expect(sql(`SELECT count(*) FROM "${H}"`)).toBe("0");
     expect(sql(`SELECT string_agg(column_name, ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = '${SCHEMA}' AND table_name = 'pmoc_configuracoes'`))
       .toBe("empresa_id,dias_aviso,texto_padrao,atualizado_em,dias_aviso_laudo");
     expect(sql(`SELECT concat_ws('|', "dias_aviso", "texto_padrao", "atualizado_em", "dias_aviso_laudo") FROM "pmoc_configuracoes"`))
@@ -83,7 +91,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
       sql(`SELECT string_agg(concat_ws('|', "id", "unidade_id", "resultado", coalesce("observacao", '-')), ';' ORDER BY "id") FROM "${T}"`),
       sql(`SELECT concat_ws('|', "dias_aviso", "dias_aviso_laudo") FROM "pmoc_configuracoes"`)].join("\n---\n");
     const antes = retrato();
-    for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]);
+    for (let i = 0; i < 3; i++) { psql(["-f", ARQUIVO]); psql(["-f", TRILHA]); }
     expect(retrato()).toBe(antes);
     expect(retrato()).toContain("l2|u2|NAO_CONFORME|Fungos acima do limite");
   });
@@ -103,15 +111,26 @@ describe.skipIf(!URL)("SQL de produção: PMOC PR C — laudo da qualidade do ar
     expect(sql(`SELECT string_agg("id", ',') FROM "${H}"`)).toBe("h2");
   });
 
-  it("não cria enum, não apaga nem altera dado, e cada criação tem a sua guarda", () => {
-    const fonte = fs.readFileSync(ARQUIVO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
-    expect(fonte).not.toMatch(/CREATE TYPE|ALTER TYPE|DROP |TRUNCATE|(?<!ON )DELETE |(?<!ON )UPDATE |ALTER COLUMN|RENAME|INSERT /);
-    expect(fonte.match(/^\s*CREATE (UNIQUE )?(TABLE|INDEX)/gm)).toHaveLength(5);   // 2 tabelas e 3 índices
-    expect(fonte.match(/ADD CONSTRAINT/g)).toHaveLength(2);
-    expect(fonte.match(/ADD COLUMN IF NOT EXISTS/g)).toHaveLength(1);
-    expect(fonte.match(/IF NOT EXISTS/g)).toHaveLength(5 + 2 + 1);
-    expect([...new Set([...fonte.matchAll(/ALTER TABLE "([^"]+)"/g)].map((m) => m[1]))].sort()).toEqual([T, H, "pmoc_configuracoes"].sort());
-    expect(fonte).toMatch(/^BEGIN;[\s\S]*COMMIT;\s*$/m);
+  it("não cria enum, não apaga nem altera dado, e cada criação tem a sua guarda (cada arquivo)", () => {
+    const casos = [
+      // 2027-03-10 (produção): 1 tabela e 2 índices, 1 chave, 1 coluna
+      { arquivo: ARQUIVO, criacoes: 3, chaves: 1, colunasNovas: 1, alteradas: [T, "pmoc_configuracoes"] },
+      // 2027-03-11 (a trilha): 1 tabela e 1 índice, 1 chave, nenhuma coluna em tabela existente
+      { arquivo: TRILHA, criacoes: 2, chaves: 1, colunasNovas: 0, alteradas: [H] },
+    ];
+    for (const c of casos) {
+      const fonte = fs.readFileSync(c.arquivo, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+      const nome = path.basename(c.arquivo);
+      expect(fonte, nome).not.toMatch(/CREATE TYPE|ALTER TYPE|DROP |TRUNCATE|(?<!ON )DELETE |(?<!ON )UPDATE |ALTER COLUMN|RENAME|INSERT /);
+      expect(fonte.match(/^\s*CREATE (UNIQUE )?(TABLE|INDEX)/gm), nome).toHaveLength(c.criacoes);
+      expect(fonte.match(/ADD CONSTRAINT/g), nome).toHaveLength(c.chaves);
+      expect(fonte.match(/ADD COLUMN IF NOT EXISTS/g) ?? [], nome).toHaveLength(c.colunasNovas);
+      expect(fonte.match(/IF NOT EXISTS/g), nome).toHaveLength(c.criacoes + c.chaves + c.colunasNovas);
+      expect([...new Set([...fonte.matchAll(/ALTER TABLE "([^"]+)"/g)].map((m) => m[1]))].sort(), nome).toEqual([...c.alteradas].sort());
+      expect(fonte, nome).toMatch(/^BEGIN;[\s\S]*COMMIT;\s*$/m);
+    }
+    // o de 2027-03-10 já está em produção: a trilha nunca entra nele
+    expect(fs.readFileSync(ARQUIVO, "utf8")).not.toContain(H);
   });
 
   it("o resultado é EXATAMENTE o que o Prisma espera: a tabela nova e a coluna da configuração", () => {

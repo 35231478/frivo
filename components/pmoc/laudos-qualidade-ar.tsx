@@ -143,7 +143,7 @@ export function LaudosQualidadeAr({ unidadeId, unidadeNome, podeRegistrar, podeE
             <LinhaLaudo key={l.id} l={l} urlArquivo={`/api/pmocs/laudos/${encodeURIComponent(l.id)}/arquivo?inline=1`}
               acoes={<>
                 {podeEditar && (
-                  <button type="button" onClick={() => setEditando(l)} aria-label="Alterar o laudo" title="Alterar o laudo" data-editar-laudo
+                  <button type="button" onClick={() => setEditando(l)} aria-label="Editar o laudo" title="Editar o laudo" data-editar-laudo
                     className="rounded-lg p-2 text-ink-muted hover:text-primary-700 hover:bg-surface-alt touch-target">
                     <Pencil className="w-4 h-4" aria-hidden />
                   </button>
@@ -233,11 +233,11 @@ function FormLaudo({ aberto, unidadeId, laudo = null, onFechar, aoSalvar }: { ab
   }
 
   return (
-    <Modal aberto={aberto} onFechar={onFechar} titulo={editar ? "Alterar laudo da qualidade do ar" : "Registrar laudo da qualidade do ar"} tamanho="md">
+    <Modal aberto={aberto} onFechar={onFechar} titulo={editar ? "Editar laudo da qualidade do ar" : "Registrar laudo da qualidade do ar"} tamanho="md">
       <ErrosDoFormulario valor={f}>
         {/* Não é um <form>: o modal fica dentro da ficha do cliente, que já é um <form> (form dentro de form o navegador
             envia sozinho). Enter num campo salva este e não chega ao de fora. */}
-        <div ref={f.ref} role="form" aria-label={editar ? "Alterar laudo da qualidade do ar" : "Registrar laudo da qualidade do ar"} className="space-y-4" data-form-laudo
+        <div ref={f.ref} role="form" aria-label={editar ? "Editar laudo da qualidade do ar" : "Registrar laudo da qualidade do ar"} className="space-y-4" data-form-laudo
           onKeyDown={(e) => { if (e.key === "Enter" && !(e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); e.stopPropagation(); void salvar(); } }}>
           <ResumoDeErros />
           <div className="grid gap-4 sm:grid-cols-2">

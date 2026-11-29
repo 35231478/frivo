@@ -145,7 +145,7 @@ describe("decisão 6 — alterar o laudo, com a trilha", () => {
     await tela(false);
     expect($("[data-laudo='l2'] [data-trilha-laudo] summary")!.textContent).toBe("Histórico (2)");
     expect($$("[data-laudo='l2'] [data-trilha-item]").map((e) => e.getAttribute("data-trilha-item"))).toEqual(["EDITOU", "REGISTROU"]);
-    expect(txt($("[data-laudo='l2'] [data-trilha-item='EDITOU']"))).toBe("01/02/2027, 10:00 · Ana (fictícia) · Alterou os dados: Resultado: Conforme → Não conforme");
+    expect(txt($("[data-laudo='l2'] [data-trilha-item='EDITOU']"))).toBe("01/02/2027, 10:00 · Ana (fictícia) · Editou os dados: Resultado: Conforme → Não conforme");
     expect($("[data-laudo='l1'] [data-trilha-laudo]")).toBeNull();
     expect($("[data-editar-laudo]")).toBeNull();
   });
@@ -154,7 +154,7 @@ describe("decisão 6 — alterar o laudo, com a trilha", () => {
     await tela(true);
     respostas["PATCH /api/pmocs/laudos/l2"] = { status: 200, corpo: { mudou: true, detalhes: [] } };
     await clicar($("[data-laudo='l2'] [data-editar-laudo]"));
-    expect($("[data-form-laudo]")!.getAttribute("aria-label")).toBe("Alterar laudo da qualidade do ar");
+    expect($("[data-form-laudo]")!.getAttribute("aria-label")).toBe("Editar laudo da qualidade do ar");
     expect(valor("Laboratório")).toBe("Laboratório Ar Puro (fictício)");
     expect(valor("Resultado")).toBe("NAO_CONFORME");
     expect(valor("Observação")).toBe("Fungos acima do limite.");

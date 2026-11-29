@@ -103,7 +103,7 @@ export function textoSituacaoLaudo(s: { situacao: SituacaoLaudo; dias: number })
 export const ACOES_LAUDO = ["REGISTROU", "EDITOU", "TROCOU_ARQUIVO", "EXCLUIU"] as const;
 export type AcaoLaudo = (typeof ACOES_LAUDO)[number];
 export const LABEL_ACAO_LAUDO: Record<AcaoLaudo, string> = {
-  REGISTROU: "Registrou o laudo", EDITOU: "Alterou os dados", TROCOU_ARQUIVO: "Trocou o arquivo", EXCLUIU: "Excluiu o laudo",
+  REGISTROU: "Registrou o laudo", EDITOU: "Editou os dados", TROCOU_ARQUIVO: "Trocou o arquivo", EXCLUIU: "Excluiu o laudo",
 };
 export const MSG_NADA_MUDOU = "Nada mudou nos dados do laudo.";
 
