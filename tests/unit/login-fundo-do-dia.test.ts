@@ -161,6 +161,11 @@ describe("a tela de login com o fundo do dia", () => {
     expect($("[data-fundo-login]")!.hasAttribute("data-com-foto")).toBe(true);
     expect($("[data-foto-fundo]")!.className).toMatch(/transition-opacity/);
     expect(fetchMock).toHaveBeenCalledWith("/login/CREDITOS.md");
+    // Com a foto, TUDO o que fica fora do cartão branco (logo, subtítulo, rodapé) está numa faixa (contraste AA)
+    const faixas = [...document.querySelectorAll("[data-faixa-login]")];
+    expect(faixas).toHaveLength(2);
+    for (const f of faixas) expect(f.className, f.textContent ?? "").toContain(FAIXA);
+    expect(faixas.map((f) => f.textContent).join(" ")).toMatch(/Gestão para empresas[\s\S]*Frivo · by Termofrio/);
   });
 
   it("no celular, a versão de celular", async () => {
