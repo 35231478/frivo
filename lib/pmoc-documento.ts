@@ -50,6 +50,8 @@ export interface OcorrenciaDoDocumento {
   /** null = geral da unidade */
   equipamento: Pick<EquipamentoDoDocumento, "patrimonio" | "nome" | "marca" | "modelo"> | null;
   descricao: string; gravidade: string; situacao: string; resolvidaEm: string | null; resolucao: string | null;
+  /** PMOC C4: o número da OS de origem (onde foi encontrada; sem ela, a OS corretiva). Ausente = registrada à mão */
+  os?: string | null;
 }
 export interface DadosDocumento {
   empresa: EmpresaDoDocumento;
