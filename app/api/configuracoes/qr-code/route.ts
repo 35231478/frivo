@@ -11,6 +11,7 @@ const qrConfigSchema = z.object({
   mostrarProximaManutencao: z.boolean(),
   mostrarDadosEquipamento: z.boolean(),
   mostrarLocalizacao: z.boolean(),
+  mostrarPmoc: z.boolean().optional(),
   botaoWhatsapp: z.boolean(),
   botaoOrcamento: z.boolean(),
   botaoChamado: z.boolean(),

@@ -19,6 +19,8 @@ export function PmocConfigBotao() {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [dias, setDias] = useState("");
+  // PMOC PR C (C3): a antecedência do aviso do laudo da qualidade do ar
+  const [diasLaudo, setDiasLaudo] = useState("");
   const [texto, setTexto] = useState("");
   const [textoDoSistema, setTextoDoSistema] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -31,7 +33,7 @@ export function PmocConfigBotao() {
       const res = await fetch("/api/pmocs/configuracao");
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível carregar."); return; }
-      setDias(String(d.diasAviso)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
+      setDias(String(d.diasAviso)); setDiasLaudo(String(d.diasAvisoLaudo ?? 30)); setTextoDoSistema(d.textoDoSistema ?? ""); setTexto(d.textoPadrao ?? d.textoDoSistema ?? "");
     } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
   }
   async function salvar() {
@@ -39,7 +41,7 @@ export function PmocConfigBotao() {
     try {
       const res = await fetch("/api/pmocs/configuracao", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ diasAviso: dias === "" ? NaN : Number(dias), textoPadrao: texto }),
+        body: JSON.stringify({ diasAviso: dias === "" ? NaN : Number(dias), diasAvisoLaudo: diasLaudo === "" ? NaN : Number(diasLaudo), textoPadrao: texto }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível salvar."); return; }
@@ -61,6 +63,11 @@ export function PmocConfigBotao() {
             dica="A partir desse prazo o plano aparece no sino e no dashboard como perto de expirar.">
             <Input aria-label="Dias de antecedência do aviso" type="number" inputMode="numeric" min={DIAS_AVISO_MIN} max={DIAS_AVISO_MAX} step={1}
               value={dias} onChange={(e) => setDias(e.target.value)} className="max-w-[10rem]" />
+          </FormField>
+          <FormField label="Avisar quantos dias antes do vencimento do laudo da qualidade do ar" required hint={`De ${DIAS_AVISO_MIN} a ${DIAS_AVISO_MAX} dias`}
+            dica="O laudo atual de cada local com plano em vigor aparece no sino e nas Pendências a partir desse prazo, e como vencido depois da validade.">
+            <Input aria-label="Dias de antecedência do aviso do laudo" type="number" inputMode="numeric" min={DIAS_AVISO_MIN} max={DIAS_AVISO_MAX} step={1}
+              value={diasLaudo} onChange={(e) => setDiasLaudo(e.target.value)} className="max-w-[10rem]" data-dias-aviso-laudo />
           </FormField>
           <FormField label="Texto técnico dos planos novos" hint="Entra na descrição de cada PMOC criado; o plano pode ajustar o dele."
             dica="É o texto de apresentação e base normativa que sai no documento do plano.">
