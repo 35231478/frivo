@@ -61,7 +61,7 @@ No capítulo do grupo **Mão de obra**, cada linha é uma **função**:
 - **Os dias:**
   - vazios, valem os dias de trabalho do **prazo da obra** (do início ao fim previstos, segunda a sexta, mais sábado e
     domingo se a obra usa);
-  - o campo mostra "10 (prazo)";
+  - o campo mostra o número em cinza ("10") e a dica "Vazio: 10 dias, o prazo da obra";
   - **se o prazo muda, a linha e o resultado recalculam**;
   - digitados, valem eles;
   - obra sem prazo pede os dias, com erro na célula.

@@ -37,7 +37,7 @@ export function ResultadoPrevistoCartao({ resultado, className, onAbrirCusto }: 
         </div>
       </dl>
       {resultado.temCusto && (
-        <ul className="grid grid-cols-2 sm:grid-cols-5 gap-x-3 gap-y-1 text-xs border-t border-surface-border pt-2" data-resultado-grupos>
+        <ul className="grid grid-cols-1 sm:grid-cols-5 gap-x-3 gap-y-1 text-xs border-t border-surface-border pt-2" data-resultado-grupos>
           {resultado.grupos.map((g) => (
             <li key={g.grupo} className="flex justify-between gap-2 sm:block" data-grupo={g.grupo}>
               <span className="text-ink-muted">{g.rotulo}</span> <span className="tabular-nums text-ink sm:block">{reais(g.valor)}</span>

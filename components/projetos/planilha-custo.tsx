@@ -71,7 +71,7 @@ export function AdicionarDoCatalogo({ base, catalogo, capitulo, onFechar, onAdic
           {erros.temErros && <ResumoDeErros />}
           <p className="text-sm text-ink-muted">Capítulo {capitulo || "sem nome"}</p>
           <FormField label="Produto" required name="produtoId">
-            <BuscaSelect value={produtoId} onChange={(v) => { setProdutoId(v); erros.limpar("produtoId"); }} placeholder="Buscar no catálogo"
+            <BuscaSelect value={produtoId} onChange={(v) => { setProdutoId(v); erros.limpar("produtoId"); }} placeholder="Pesquisar no catálogo"
               options={catalogo.map((p) => ({ value: p.id, label: rotuloProduto(p) }))} rotulo="Produto" atributos={{ "data-produto-catalogo": true }} />
           </FormField>
           <FormField label="Quantidade" required name="quantidade">
@@ -242,7 +242,7 @@ function EditorModelo({ inicial, catalogo, onVoltar, onSalvo, onFechar }: { inic
   const [grupo, setGrupo] = useState<string>(inicial?.grupo ?? "MATERIAL");
   const [ativo, setAtivo] = useState(inicial?.ativo ?? true);
   const [linhas, setLinhas] = useState<LinhaModelo[]>(() => (inicial?.itens.length ? inicial.itens.map((i) => ({
-    chave: `m${++seqModelo}`, descricao: i.descricao, unidade: i.unidade ?? "", quantidade: textoNumero(i.quantidade), custoUnitario: textoNumero(i.custoUnitario, 4), produtoId: i.produtoId,
+    chave: `m${++seqModelo}`, descricao: i.descricao, unidade: i.unidade ?? "", quantidade: textoNumero(i.quantidade), custoUnitario: i.custoUnitario.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 }), produtoId: i.produtoId,
   })) : [linhaVazia()]));
   const [doCatalogo, setDoCatalogo] = useState("");
   const [ocupado, setOcupado] = useState(false);
@@ -317,7 +317,7 @@ function EditorModelo({ inicial, catalogo, onVoltar, onSalvo, onFechar }: { inic
                 <div className="col-span-2 sm:col-span-1">
                   <input value={l.descricao} onChange={(e) => setLinha(k, { descricao: e.target.value })} aria-label={`Descrição, linha ${k + 1}`} aria-invalid={!!erros.erroDe(`itens.${k}.descricao`) || undefined}
                     title={erros.erroDe(`itens.${k}.descricao`)} className={celula(k, "descricao")} data-campo-linha="descricao" />
-                  {l.produtoId && <span className="text-[11px] text-ink-muted">Catálogo: o custo atual vale ao aplicar</span>}
+                  {l.produtoId && <span className="text-[11px] text-ink-muted" title="Ao aplicar, vale o custo atual do produto" data-linha-catalogo>Catálogo</span>}
                 </div>
                 <input value={l.unidade} onChange={(e) => setLinha(k, { unidade: e.target.value })} aria-label={`Unidade, linha ${k + 1}`} className={celula(k, "unidade")} />
                 <input value={l.quantidade} onChange={(e) => setLinha(k, { quantidade: e.target.value })} inputMode="decimal" aria-label={`Quantidade por unidade, linha ${k + 1}`}

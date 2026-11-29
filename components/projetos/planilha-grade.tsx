@@ -421,10 +421,10 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                     if (mo) {
                       const f = funcoes.find((x) => x.cargoId === i.cargoId);
                       const ok = (campo: string) => chaveErro(ci, ii, campo);
-                      const num = (campo: "pessoas" | "dias" | "valorUnitario", rotulo: string, extra: Partial<ItemEd> = {}, placeholder?: string) => (
+                      const num = (campo: "pessoas" | "dias" | "valorUnitario", rotulo: string, extra: Partial<ItemEd> = {}, placeholder?: string, dica?: string) => (
                         <input value={i[campo]} onChange={(e) => setItem(ci, ii, { [campo]: e.target.value, ...extra })} readOnly={!editavel} inputMode="decimal" placeholder={placeholder}
                           onKeyDown={(e) => aoTeclar(e, ci, ii, campo)} aria-label={`${rotulo}, linha ${ii + 1} de ${c.nome || `capítulo ${ci + 1}`}`}
-                          {...invalido(ok(campo))} className={cn(celula, campo !== "pessoas" && "text-right", "tabular-nums", comErro(ok(campo)))} data-cel={`${ci}-${ii}-${campo}`} />
+                          {...invalido(ok(campo))} {...(!erros[ok(campo)] && dica && { title: dica })} className={cn(celula, campo !== "pessoas" && "text-right", "tabular-nums", comErro(ok(campo)))} data-cel={`${ci}-${ii}-${campo}`} />
                       );
                       return (
                         <tr key={i.chave} className="border-t border-surface-border/60 hover:bg-surface-alt/30" data-item={`${ci}-${ii}`} data-mao-de-obra>
@@ -437,7 +437,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                             </select>
                           </td>
                           <td className="px-1 py-0.5">{num("pessoas", "Pessoas")}</td>
-                          <td className="px-1 py-0.5">{num("dias", "Dias", {}, diasPrazo !== null ? `${diasPrazo} (prazo)` : undefined)}</td>
+                          <td className="px-1 py-0.5">{num("dias", "Dias", {}, diasPrazo !== null ? String(diasPrazo) : undefined, diasPrazo !== null ? `Vazio: ${diasPrazo} dias, o prazo da obra` : undefined)}</td>
                           <td className="px-1 py-0.5">{num("valorUnitario", "Custo por dia", { custoDiaOrigem: "DIGITADO" })}</td>
                           <td className="px-2 text-right tabular-nums text-ink-muted" data-total-item>{reais(totalLinha(i, c))}</td>
                           <td className="px-2 text-xs text-ink-muted" data-origem-custo-dia>

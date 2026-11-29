@@ -114,7 +114,8 @@ describe("a grade de custo", () => {
     expect([$<HTMLSelectElement>('[data-cap="0-grupo"]')!.value, $<HTMLSelectElement>('[data-cap="1-grupo"]')!.value]).toEqual(["MATERIAL", "MAO_DE_OBRA"]);
     expect($("[data-cabecalho-mao-de-obra]")).toBeTruthy();
     expect(cel<HTMLSelectElement>(1, 0, "cargoId")!.value).toBe("cgInst");
-    expect([cel(1, 0, "pessoas")!.value, cel(1, 0, "dias")!.value, cel(1, 0, "dias")!.placeholder, cel(1, 0, "valorUnitario")!.value]).toEqual(["3", "", "10 (prazo)", "190,91"]);
+    expect([cel(1, 0, "pessoas")!.value, cel(1, 0, "dias")!.value, cel(1, 0, "dias")!.placeholder, cel(1, 0, "valorUnitario")!.value]).toEqual(["3", "", "10", "190,91"]);
+    expect(cel(1, 0, "dias")!.title).toBe("Vazio: 10 dias, o prazo da obra");
     expect(texto($('[data-item="1-0"] [data-total-item]'))).toBe("R$ 5.727,30");
     expect(texto($('[data-item="1-0"] [data-origem-custo-dia]'))).toBe("Média da função");
     expect($("[data-origem-detalhe]")).toBeNull(); // sem Custo de pessoal, sem o número de pessoas
@@ -272,7 +273,7 @@ describe("a aba e o Resumo", () => {
     receita: 480000, origemReceita: "VALOR_FECHADO", custo: 182800, lucro: 297200, margem: 61.9, temCusto: true,
     grupos: [["MATERIAL", "Material", 115600], ["MAO_DE_OBRA", "Mão de obra", 6000], ["TERCEIROS", "Terceiros", 18000], ["INDIRETOS", "Despesas indiretas", 0], ["IMPOSTOS", "Impostos", 43200]].map(([grupo, rotulo, valor]) => ({ grupo, rotulo, valor })),
   };
-  async function montarTela(permissoes: Permissoes, resultado: unknown) {
+  async function montarTela(permissoes: Permissoes, resultado: any) {
     const { ProjetoTela } = await import("@/components/projetos/projeto-tela");
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const projeto: any = {
