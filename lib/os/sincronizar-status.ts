@@ -3,6 +3,7 @@ import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
 import { garantirAceite } from "@/lib/os/aceite-server";
 import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGravado } from "@/lib/os/status";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
 /**
  * Recalcula e GRAVA o status automático da OS depois de qualquer mudança que o afete
@@ -17,8 +18,17 @@ import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGra
  *    do cliente PENDENTE ("concluída, aguardando confirmação do cliente").
  *
  * Idempotente: chamar de novo sem mudança não grava nada. Devolve o status final.
+ *
+ * PMOC (ocorrências automáticas): depois, a OS corretiva ou o chamado de equipamento coberto por plano vigente vira
+ * (ou atualiza) a ocorrência do plano — com qualquer status final, inclusive o manual e o cancelado.
  */
 export async function sincronizarStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
+  const status = await recalcularStatusOs(osId, empresaId, usuarioId);
+  if (status !== null) await semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null));
+  return status;
+}
+
+async function recalcularStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
   const os = await prisma.ordemServico.findFirst({
     where: { id: osId, empresaId },
     select: {

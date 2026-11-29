@@ -73,8 +73,8 @@ A tabela já nasce com os vínculos opcionais das próximas etapas, hoje vazios:
 
 ## Fora desta etapa (pontas soltas)
 
-1. A "Atenção com foto" que o técnico marca no app virar ocorrência automaticamente.
-2. Gerar orçamento ou OS corretiva a partir de uma ocorrência.
+1. ~~A "Atenção com foto" que o técnico marca no app virar ocorrência automaticamente.~~ Feito, junto com a OS corretiva e o chamado: ver `docs/pmoc-ocorrencias-automaticas.md`.
+2. Gerar orçamento ou OS corretiva a partir de uma ocorrência (o próximo PR).
 
 Renovação e cópia do plano **não levam** as ocorrências: elas ficam no plano em que foram registradas.
 

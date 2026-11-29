@@ -36,6 +36,8 @@ export interface DadosPendencias {
   /** PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido, e o mais urgente de cada (o local e o cliente) */
   laudosVencendo?: number; laudosVencidos?: number;
   laudoVencendo?: AvisoDoLaudo | null; laudoVencido?: AvisoDoLaudo | null;
+  /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
+  ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
@@ -138,6 +140,12 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS do PMOC atrasadas", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
     valor: (d) => d.foraDoNumero?.pmocOsAtrasadas ?? 0,
     href: (d) => (d.foraDoNumero?.pmocAtrasadoId ? `/pmoc/${d.foraDoNumero.pmocAtrasadoId}?aba=cronograma` : "/pmoc?atrasadas=1"),
+  },
+  ocorrenciasNovas: {
+    // Uma só (ou todas no mesmo plano): a aba Ocorrências do plano; de vários planos, a lista do PMOC
+    area: "operacao", rotulo: "Ocorrência nova Alta ou Crítica no PMOC", tom: "atrasado", icone: "pmoc", escopo: "pmoc",
+    valor: (d) => d.ocorrenciasNovas ?? 0,
+    href: (d) => (d.ocorrenciaNovaPmocId ? `/pmoc/${d.ocorrenciaNovaPmocId}?aba=ocorrencias` : "/pmoc"),
   },
   laudosVencidos: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",

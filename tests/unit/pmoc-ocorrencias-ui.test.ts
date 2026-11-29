@@ -601,3 +601,51 @@ describe("PMOC › Ocorrências: só leitura", () => {
     expect(escritas()).toEqual([]);
   });
 });
+
+describe("ocorrências automáticas: de onde veio, a nova e o Trazer do período", () => {
+  const DO_APP = oc("doApp", { origem: "APP", nova: true, gravidade: "MEDIA", descricao: "Limpeza dos filtros: Atenção — Filtro rasgado", ordemServico: { id: "os7", numero: "OS-107" } });
+  const DA_OS = oc("daOs", { origem: "OS", nova: false, descricao: "Ar não gela", ordemServico: { id: "os8", numero: "OS-108" } });
+
+  it("o selo: App (e a OS onde foi detectada) ou a OS com o link; 'Nova' só na automática que o escritório ainda não mexeu", async () => {
+    await abrir([DO_APP, DA_OS, CORROSAO]);
+    expect(texto(linha("doApp")!.querySelector("[data-origem='APP']"))).toBe("App");
+    expect(linha("doApp")!.querySelector("[data-nova]")).toBeTruthy();
+    expect(linha("doApp")!.querySelector("[data-os-ocorrencia]")!.getAttribute("href")).toBe("/ordens/os7");
+    const selo = linha("daOs")!.querySelector("[data-origem='OS']")!;
+    expect([texto(selo), selo.getAttribute("href")]).toEqual(["OS-108", "/ordens/os8"]);
+    // a da OS não repete o "Detectada na"; a vista não tem "Nova"; a manual não tem selo
+    expect(linha("daOs")!.querySelector("[data-os-ocorrencia]")).toBeNull();
+    expect(linha("daOs")!.querySelector("[data-nova]")).toBeNull();
+    expect(linha("corrosao")!.querySelector("[data-origem]")).toBeNull();
+  });
+
+  it("Trazer do período: a prévia (nada é criado ao abrir), cria com a confirmação e recarrega a lista; sem nada, o aviso e o botão desligado", async () => {
+    respostas["GET /api/pmocs/p1/ocorrencias/periodo"] = { status: 200, corpo: { de: "2026-06-01", ate: "2026-11-12", itens: [
+      { chave: "O:os5:q1", origem: "OS", data: "2026-09-10", equipamento: "AC-001 · Split da recepção", descricao: "Gotejando", os: { id: "os5", numero: "OS-105" } },
+      { chave: "R:r1", origem: "APP", data: "2026-09-12", equipamento: "AC-002 · Split UTI 1", descricao: "Dreno e bandeja: Atenção", os: null },
+    ] } };
+    respostas["POST /api/pmocs/p1/ocorrencias/periodo"] = { status: 200, corpo: { criadas: 2 } };
+    await abrir([CORROSAO]);
+    await clicar($("[data-trazer-periodo]"));
+    expect(texto($("[data-modal-trazer]"))).toContain("Da vigência do plano, de 01/06/2026 a 12/11/2026.");
+    expect($$("[data-item-periodo]").map((li) => li.getAttribute("data-item-periodo"))).toEqual(["OS", "APP"]);
+    expect(texto($("[data-item-periodo='OS']"))).toContain("OS-105");
+    expect(escritas()).toEqual([]);
+    expect(texto($("[data-confirmar-trazer]"))).toBe("Criar 2 ocorrências");
+    const antes = pedidos.filter((p) => p.url === URL_L).length;
+    await clicar($("[data-confirmar-trazer]"));
+    expect(escritas().map((p) => `${p.metodo} ${p.url}`)).toEqual(["POST /api/pmocs/p1/ocorrencias/periodo"]);
+    expect($("[data-modal-trazer]")).toBeNull();
+    expect(pedidos.filter((p) => p.url === URL_L).length).toBe(antes + 1);
+    // de novo, nada a trazer
+    respostas["GET /api/pmocs/p1/ocorrencias/periodo"] = { status: 200, corpo: { de: "2026-06-01", ate: "2026-11-12", itens: [] } };
+    await clicar($("[data-trazer-periodo]"));
+    expect(texto($("[data-trazer-vazio]"))).toBe("Nada a trazer: tudo do período já está nas ocorrências.");
+    expect(($("[data-confirmar-trazer]") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("quem só visualiza não vê o Trazer do período", async () => {
+    await abrir([CORROSAO], { somenteLeitura: true });
+    expect($("[data-trazer-periodo]")).toBeNull();
+  });
+});

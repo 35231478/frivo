@@ -20,8 +20,11 @@ export const SITUACOES = ["ABERTA", "EM_ANDAMENTO", "RESOLVIDA"] as const;
 export type SituacaoOcorrencia = (typeof SITUACOES)[number];
 export const LABELS_SITUACAO: Record<SituacaoOcorrencia, string> = { ABERTA: "Aberta", EM_ANDAMENTO: "Em andamento", RESOLVIDA: "Resolvida" };
 
-/** De onde veio: hoje só o escritório registra; "APP" fica reservado para a "Atenção" do técnico */
-export const ORIGENS_OCORRENCIA = ["MANUAL", "APP"] as const;
+/**
+ * De onde veio: o escritório ("MANUAL"), a "Atenção" do técnico no checklist ("APP") ou a OS corretiva/chamado ("OS").
+ * As automáticas estão em lib/pmoc-ocorrencias-auto.ts.
+ */
+export const ORIGENS_OCORRENCIA = ["MANUAL", "APP", "OS"] as const;
 
 export const TIPOS_ANEXO_OCORRENCIA = ["image/jpeg", "image/png", "application/pdf"] as const;
 /**
@@ -53,6 +56,8 @@ export interface OcorrenciaPmoc {
   /** false = excluída */
   ativo: boolean;
   criadoEm: string;
+  /** Automática ("APP" ou "OS") em que o escritório ainda não mexeu */
+  nova?: boolean;
 }
 /** OS que podem ser ligadas à ocorrência: as do cliente do plano */
 export interface OrdemDaOcorrencia { id: string; numero: string; descricao: string }

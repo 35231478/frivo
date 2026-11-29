@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { paraData } from "@/lib/pmoc-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
+import { ehAutomatica } from "@/lib/pmoc-ocorrencias-auto";
 import { validarDataUrl } from "@/lib/anexos-server";
 import {
   ACAO_EXCLUIDA, ACAO_RESTAURADA, MSG_ANEXO_GRANDE, MSG_ANEXO_TIPO, TAMANHO_MAX_ANEXO_OCORRENCIA, TIPOS_ANEXO_OCORRENCIA,
@@ -32,7 +33,7 @@ export async function responder<T>(fazer: () => Promise<T>, status = 200): Promi
 
 /** O que a lista traz — nunca o arquivo do anexo, só os metadados */
 const SELECT_OCORRENCIA = {
-  id: true, data: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, origem: true, ativo: true, criadoEm: true,
+  id: true, data: true, descricao: true, gravidade: true, situacao: true, resolvidaEm: true, resolucao: true, origem: true, ativo: true, criadoEm: true, vistaEm: true,
   anexoNome: true, anexoTipo: true, anexoTamanho: true, equipamentoId: true, ordemServicoId: true,
   equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
   ordemServico: { select: { id: true, numero: true } },
@@ -47,6 +48,8 @@ export function serializarOcorrencia(o: Linha): OcorrenciaPmoc {
     ordemServico: o.ordemServico,
     anexo: o.anexoNome ? { nome: o.anexoNome, tipo: o.anexoTipo, tamanho: o.anexoTamanho } : null,
     origem: o.origem, ativo: o.ativo, criadoEm: o.criadoEm.toISOString(),
+    // Automática que o escritório ainda não mexeu: o selo "Nova" (e a Alta/Crítica vai ao sino)
+    nova: ehAutomatica(o.origem) && !o.vistaEm,
   };
 }
 
@@ -60,7 +63,7 @@ async function planoDaOcorrencia(pmocId: string, empresaId: string) {
 
 /** A ocorrência DESTE plano (404); a excluída só aceita ser restaurada (409) */
 async function ocorrenciaDoPlano(pmocId: string, id: string, op: { aceitaExcluida?: boolean } = {}) {
-  const atual = await prisma.pmocOcorrencia.findFirst({ where: { id, pmocId }, select: { ...SELECT_OCORRENCIA, resolvidaPorId: true } });
+  const atual = await prisma.pmocOcorrencia.findFirst({ where: { id, pmocId }, select: { ...SELECT_OCORRENCIA, resolvidaPorId: true, situacaoManual: true } });
   if (!atual) throw new ErroOcorrencia("Ocorrência não encontrada", 404);
   if (!atual.ativo && !op.aceitaExcluida) throw new ErroOcorrencia("Ocorrência excluída: restaure antes de editar.", 409);
   return atual;
@@ -140,6 +143,7 @@ export async function criarOcorrencia(pmocId: string, ator: AtorOcorrencia, d: O
         empresaId: ator.empresaId, pmocId: pmoc.id, equipamentoId: d.equipamentoId, ordemServicoId: d.ordemServicoId, data: paraData(d.data), descricao: d.descricao,
         gravidade: d.gravidade, situacao: d.situacao, resolvidaEm: paraDataOpcional(fim.resolvidaEm), resolucao: fim.resolucao,
         resolvidaPorId: d.situacao === "RESOLVIDA" ? ator.usuarioId : null, criadoPorId: ator.usuarioId, ...dadosDoAnexo(d),
+        vistaEm: new Date(),
       },
       select: SELECT_OCORRENCIA,
     });
@@ -164,6 +168,9 @@ export async function atualizarOcorrencia(pmocId: string, id: string, ator: Ator
         // Quem resolveu: fica quem já tinha resolvido; some ao reabrir
         resolvidaPorId: d.situacao !== "RESOLVIDA" ? null : atual.situacao === "RESOLVIDA" ? atual.resolvidaPorId : ator.usuarioId,
         ...dadosDoAnexo(d),
+        // A automação não sobrescreve o que o escritório mexeu: o texto nunca mais; a situação e a resolução, se mudaram aqui
+        vistaEm: atual.vistaEm ?? new Date(),
+        situacaoManual: atual.situacaoManual || d.situacao !== atual.situacao || (fim.resolucao ?? null) !== (atual.resolucao ?? null) || paraDataOpcional(fim.resolvidaEm)?.getTime() !== atual.resolvidaEm?.getTime(),
       },
       select: SELECT_OCORRENCIA,
     });
@@ -186,6 +193,8 @@ export async function mudarSituacao(pmocId: string, id: string, ator: AtorOcorre
       data: {
         situacao: d.situacao, resolvidaEm: paraDataOpcional(fim.resolvidaEm), resolucao: fim.resolucao,
         resolvidaPorId: d.situacao !== "RESOLVIDA" ? null : atual.situacao === "RESOLVIDA" ? atual.resolvidaPorId : ator.usuarioId,
+        // Resolver, reabrir ou "Em andamento" à mão: a situação deixa de seguir a OS
+        vistaEm: atual.vistaEm ?? new Date(), situacaoManual: true,
       },
       select: SELECT_OCORRENCIA,
     });
@@ -202,7 +211,7 @@ export async function excluirOuRestaurar(pmocId: string, id: string, ator: AtorO
   const atual = await ocorrenciaDoPlano(pmoc.id, id, { aceitaExcluida: true });
   if (atual.ativo === ativo) return serializarOcorrencia(atual);
   return prisma.$transaction(async (tx) => {
-    const o = await tx.pmocOcorrencia.update({ where: { id: atual.id }, data: { ativo }, select: SELECT_OCORRENCIA });
+    const o = await tx.pmocOcorrencia.update({ where: { id: atual.id }, data: { ativo, vistaEm: atual.vistaEm ?? new Date() }, select: SELECT_OCORRENCIA });
     await registrarHistorico(tx, { pmocId: pmoc.id, usuarioId: ator.usuarioId, acao: ativo ? ACAO_RESTAURADA : ACAO_EXCLUIDA, detalhes: detalhe(o) });
     return serializarOcorrencia(o);
   });

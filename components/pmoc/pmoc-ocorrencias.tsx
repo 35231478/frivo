@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertOctagon, CheckCircle2, FileText, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { AlertOctagon, CheckCircle2, FileText, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Search, Trash2, Undo2, Upload } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -51,6 +52,9 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
   const [resolvendo, setResolvendo] = useState<OcorrenciaPmoc | null>(null);
   const [excluindo, setExcluindo] = useState<OcorrenciaPmoc | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
+  const [trazendo, setTrazendo] = useState(false);
+  /** Recarregar a lista (depois do "Trazer do período") */
+  const [versao, setVersao] = useState(0);
   const avisar = useRef(aoMudar);
   avisar.current = aoMudar;
 
@@ -65,7 +69,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       avisar.current?.(contarOcorrencias(ocorrencias).pendentes);
     }).catch(() => { if (vivo) setErro("Erro de conexão."); });
     return () => { vivo = false; };
-  }, [pmocId]);
+  }, [pmocId, versao]);
 
   /** Coloca na lista o que o servidor devolveu (nova ou alterada) e avisa o editor */
   function guardar(o: OcorrenciaPmoc) {
@@ -99,9 +103,14 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
           </p>
         </div>
         {!somenteLeitura && (
-          <Button type="button" size="sm" onClick={() => setFormulario("nova")} disabled={!lista} data-nova-ocorrencia>
-            <Plus className="w-4 h-4" /> Nova ocorrência
-          </Button>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setTrazendo(true)} disabled={!lista} data-trazer-periodo>
+              <History className="w-4 h-4" /> Trazer do período
+            </Button>
+            <Button type="button" size="sm" onClick={() => setFormulario("nova")} disabled={!lista} data-nova-ocorrencia>
+              <Plus className="w-4 h-4" /> Nova ocorrência
+            </Button>
+          </div>
         )}
       </div>
 
@@ -142,7 +151,7 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
                   {o.situacao === "RESOLVIDA" && o.resolucao && <p className="text-sm text-ink-muted whitespace-pre-line break-words" data-resolucao-ocorrencia>Resolução: {o.resolucao}</p>}
                   {(o.ordemServico || o.anexo) && (
                     <p className="text-xs flex items-center gap-x-4 gap-y-1 flex-wrap">
-                      {o.ordemServico && <Link href={`/ordens/${o.ordemServico.id}`} className="text-primary-600 hover:underline" data-os-ocorrencia>Detectada na {o.ordemServico.numero}</Link>}
+                      {o.ordemServico && o.origem !== "OS" && <Link href={`/ordens/${o.ordemServico.id}`} className="text-primary-600 hover:underline" data-os-ocorrencia>Detectada na {o.ordemServico.numero}</Link>}
                       {o.anexo && (
                         <a href={`/api/pmocs/${pmocId}/ocorrencias/${o.id}/anexo?inline=1`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary-600 hover:underline" data-anexo-ocorrencia>
                           <Paperclip className="w-3.5 h-3.5" aria-hidden /> {o.anexo.nome}
@@ -152,6 +161,14 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
                   )}
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap md:w-44 md:justify-end shrink-0">
+                  {/* De onde veio (automática): o app do técnico ou a OS, com o link */}
+                  {o.origem === "APP" && <StatusPill tom="previsto" tamanho="sm" data-origem="APP">App</StatusPill>}
+                  {o.origem === "OS" && o.ordemServico && (
+                    <Link href={`/ordens/${o.ordemServico.id}`} className="inline-flex items-center rounded-full border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700 hover:underline" data-origem="OS">
+                      {o.ordemServico.numero}
+                    </Link>
+                  )}
+                  {o.nova && o.ativo && <StatusPill tom="atencao" tamanho="sm" data-nova>Nova</StatusPill>}
                   <StatusPill tom={TOM_GRAVIDADE[o.gravidade] ?? "previsto"} tamanho="sm" data-gravidade={o.gravidade}>{LABELS_GRAVIDADE[o.gravidade] ?? o.gravidade}</StatusPill>
                   {o.ativo
                     ? <StatusPill tom={TOM_SITUACAO[o.situacao] ?? "previsto"} tamanho="sm" data-pilula-situacao={o.situacao}>{textoDaSituacao(o)}</StatusPill>
@@ -185,7 +202,73 @@ export function PmocOcorrencias({ pmocId, equipamentos, somenteLeitura, aoMudar 
       )}
       {resolvendo && <ResolverOcorrencia key={resolvendo.id} pmocId={pmocId} ocorrencia={resolvendo} aoFechar={() => setResolvendo(null)} aoSalvar={(o) => { guardar(o); setResolvendo(null); }} />}
       {excluindo && <ExcluirOcorrencia key={excluindo.id} pmocId={pmocId} ocorrencia={excluindo} aoFechar={() => setExcluindo(null)} aoSalvar={(o) => { guardar(o); setExcluindo(null); }} />}
+      {trazendo && <TrazerDoPeriodo pmocId={pmocId} aoFechar={() => setTrazendo(false)} aoTrazer={() => { setTrazendo(false); setVersao((v) => v + 1); }} />}
     </div>
+  );
+}
+
+interface ItemDoPeriodo { chave: string; origem: "APP" | "OS"; data: string; equipamento: string; descricao: string; os: { id: string; numero: string } | null }
+
+/**
+ * "Trazer do período": a prévia das respostas "Atenção" e das OS corretivas/chamados da vigência (até hoje) que ainda
+ * não viraram ocorrência; só cria com a confirmação. O que já é ocorrência não aparece (trazer de novo não duplica).
+ */
+function TrazerDoPeriodo({ pmocId, aoFechar, aoTrazer }: { pmocId: string; aoFechar: () => void; aoTrazer: () => void }) {
+  const [previa, setPrevia] = useState<{ de: string; ate: string; itens: ItemDoPeriodo[] } | null>(null);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { cache: "no-store" }).then(async (r) => {
+      const d = await r.json().catch(() => ({}));
+      if (!vivo) return;
+      if (!r.ok) { setErro(d.erro ?? "Não foi possível montar a prévia."); return; }
+      setPrevia(d);
+    }).catch(() => { if (vivo) setErro("Erro de conexão."); });
+    return () => { vivo = false; };
+  }, [pmocId]);
+
+  async function trazer() {
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/pmocs/${pmocId}/ocorrencias/periodo`, { method: "POST" });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErro(d.erro ?? "Não foi possível trazer as ocorrências."); return; }
+      aoTrazer();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  const n = previa?.itens.length ?? 0;
+  return (
+    <Modal aberto onFechar={aoFechar} titulo="Trazer do período" tamanho="lg">
+      <div className="space-y-4" data-modal-trazer>
+        <p className="text-sm text-ink-muted flex items-center gap-1.5">
+          {previa ? `Da vigência do plano, de ${dataBR(previa.de)} a ${dataBR(previa.ate)}.` : "Montando a prévia…"}
+          <Dica texto="As respostas Atenção do checklist e as OS corretivas ou chamados dos equipamentos do plano que ainda não viraram ocorrência. Nada é criado sem confirmar; o que já é ocorrência não aparece." />
+        </p>
+        {!previa && !erro && <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>}
+        {previa && n === 0 && <p className="text-sm text-ink" data-trazer-vazio>Nada a trazer: tudo do período já está nas ocorrências.</p>}
+        {previa && n > 0 && (
+          <ul className="divide-y divide-surface-border border border-surface-border rounded-lg max-h-[50vh] overflow-y-auto" data-previa-periodo>
+            {previa.itens.map((i) => (
+              <li key={i.chave} className="px-3 py-2 text-sm flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3" data-item-periodo={i.origem}>
+                <span className="tabular-nums text-ink-muted sm:w-24 shrink-0">{dataBR(i.data)}</span>
+                <span className="min-w-0 flex-1 break-words"><strong className="text-ink">{i.equipamento}</strong> · {i.descricao}</span>
+                <span className="shrink-0 text-xs font-medium text-primary-700">{i.origem === "APP" ? "App" : i.os?.numero}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Erro texto={erro} />
+        <div className="flex justify-end gap-2 pt-2 border-t border-surface-border">
+          <Button type="button" variant="secondary" onClick={aoFechar}>Cancelar</Button>
+          <Button type="button" loading={salvando} onClick={trazer} disabled={!n} data-confirmar-trazer>
+            {n === 1 ? "Criar 1 ocorrência" : `Criar ${n} ocorrências`}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

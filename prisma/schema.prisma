@@ -5813,6 +5813,12 @@ model PmocOcorrencia {
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
 
+  /// Ocorrências automáticas (origem "APP" ou "OS"): quando o escritório mexeu nela pela 1ª vez. Até lá ela é "nova"
+  /// (selo na lista; Alta/Crítica vai ao sino) e a automação ainda pode refazer o texto, a foto ou desfazê-la.
+  vistaEm         DateTime? @map("vista_em")
+  /// O escritório mudou a situação ou a resolução à mão: daí em diante elas não seguem mais a OS.
+  situacaoManual  Boolean   @default(false) @map("situacao_manual")
+
   pmoc              Pmoc               @relation(fields: [pmocId], references: [id], onDelete: Cascade)
   equipamento       Equipamento?       @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
   ordemServico      OrdemServico?      @relation("PmocOcorrenciaOs", fields: [ordemServicoId], references: [id], onDelete: SetNull)

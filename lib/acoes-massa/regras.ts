@@ -1,4 +1,5 @@
 import type { StatusContrato } from "@prisma/client";
+import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { prisma } from "@/lib/prisma";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
@@ -70,6 +71,8 @@ export async function cancelarOs(id: string, ctx: ContextoItem, opts: { recusa?:
       detalhes: `${os.status} → CANCELADA${ctx.motivo ? ` — Motivo: ${ctx.motivo}` : ""}`,
     },
   });
+  // PMOC: a ocorrência automática da OS sai (fica na trilha)
+  await semDerrubar("OS cancelada", () => sincronizarOcorrenciasDaOs(id, ctx.empresaId, ctx.usuarioId));
   return ok();
 }
 
