@@ -4,6 +4,7 @@
  * apaga o que já subiu e, repetida, dá o mesmo resultado (fotos/serviços com o id gerado no aparelho
  * — `clientId` — não duplicam). O técnico só CAPTURA: medição é número + unidade, sem avaliar.
  */
+import { quantidadeDoCampo } from "@/lib/projetos/os-server";
 import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -631,6 +632,8 @@ export const concluirSchema = z.object({
   resumo: z.string().trim().max(4000, "Resumo com no máximo 4.000 caracteres.").nullable().optional(),
   /** Tempo suspeito: o término real que o técnico confirmou ou corrigiu (entre o início e o toque de concluir) */
   terminoEm: z.string().datetime({ offset: true, message: "Horário de término inválido." }).optional(),
+  /** Projetos (O-2): na OS de obra, quanto da quantidade prevista da etapa foi executado nesta OS (opcional) */
+  quantidadeObra: z.number().min(0, "Quantidade inválida.").max(9_999_999, "Quantidade inválida.").nullable().optional(),
 }).strict();
 
 /**
@@ -666,6 +669,12 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   // F (Pronto pra janeiro 2): a última atividade aberta concluída marca os itens da OS como executados (o escritório desmarca)
   await marcarItensAoConcluirUltima(ctx.empresaId, atividade.ordemServico.id, ctx.usuarioId, concluidaEm);
   await sincronizarStatusOs(atividade.ordemServico.id, ctx.empresaId, ctx.usuarioId);
+  // Projetos (O-2): a quantidade executada que o técnico informou ao concluir vai para a obra (a trilha diz que veio do
+  // campo). Depois da conclusão e sem travá-la: obra inativa, módulo desligado ou OS fora de obra só não registram.
+  if (d.quantidadeObra !== undefined && d.quantidadeObra !== null) {
+    await quantidadeDoCampo(ctx.empresaId, atividade.ordemServico.id, d.quantidadeObra, ctx.usuarioId)
+      .catch((e) => { console.error("[projetos] quantidade do campo não registrada", e); return false; });
+  }
   return ok({ status: "CONCLUIDA", jaEstava: false });
 }
 

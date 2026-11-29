@@ -13,8 +13,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { montarPermissoes, permissoesTotais, type Acao, type Permissoes } from "@/lib/permissoes";
+import { montarPermissoes, permissoesTotais, PRESETS, type Acao, type Permissoes } from "@/lib/permissoes";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_projetos_os_${process.pid}`;
@@ -27,11 +28,12 @@ const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => 
   sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela (fictícia)", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
 };
 const so = (m: Record<string, Acao[]>) => como(montarPermissoes(m));
+const comoTecnico = () => { sessao.atual = { user: { id: "uLia", name: "Lia Souza (fictícia)", email: "lia@x.exemplo", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tLia" } }; };
 
 const ROTAS = {
   projetos: "projetos", projeto: "projetos/[id]", situacao: "projetos/[id]/situacao", etapas: "projetos/[id]/etapas", etapa: "projetos/[id]/etapas/[etapaId]",
   os: "projetos/[id]/os", vinculo: "projetos/[id]/os/[vinculoId]", gerar: "projetos/[id]/os/gerar", reagendar: "projetos/[id]/os/reagendar",
-  cancelar: "projetos/[id]/os/cancelar", quantidade: "projetos/os/[osId]/quantidade",
+  cancelar: "projetos/[id]/os/cancelar", quantidade: "projetos/os/[osId]/quantidade", sync: "tecnico/sync",
 } as const;
 async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; etapaId?: string; vinculoId?: string; osId?: string; corpo?: unknown } = {}) {
   const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
@@ -65,13 +67,14 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       { id: "e1", nome: "Ventura Climatização (fictícia)", cnpj: "04.252.011/0001-10", email: "e@x.exemplo" },
       { id: "e2", nome: "Outra (fictícia)", cnpj: "98.765.432/0001-10", email: "o@x.exemplo" },
     ] });
-    await prisma.usuario.createMany({ data: [{ id: "uA", empresaId: "e1", nome: "Gabriela (fictícia)", email: "g@x.exemplo", senha: "x" }, { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.exemplo", senha: "x" }] });
+    await prisma.usuario.createMany({ data: [{ id: "uA", empresaId: "e1", nome: "Gabriela (fictícia)", email: "g@x.exemplo", senha: "x" }, { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.exemplo", senha: "x" },
+      { id: "uLia", empresaId: "e1", nome: "Lia Souza (fictícia)", email: "lia@x.exemplo", senha: "x", role: "TECNICO" }] });
     await prisma.cliente.createMany({ data: [
       { id: "c1", empresaId: "e1", nome: "Condomínio Aurora (fictício)", cpfCnpj: "11222333000181" },
       { id: "c2", empresaId: "e1", nome: "Escritório Delta (fictício)", cpfCnpj: "45723174000110" },
     ] });
     await prisma.unidade.create({ data: { id: "u1", empresaId: "e1", clienteId: "c1", nome: "Torre A" } });
-    await prisma.tipoOs.create({ data: { id: "toInst", empresaId: "e1", nome: "Instalação" } });
+    await prisma.tipoOs.create({ data: { id: "toInst", empresaId: "e1", nome: "Instalação", exigeEquipamento: false } });
     const tec = (id: string, nome: string) => prisma.tecnico.create({ data: { id, empresaId: "e1", nome, cpf: id, telefone: "62900000000", competencias: { connect: [{ id: "toInst" }] } } });
     await tec("tLia", "Lia Souza (fictícia)"); await tec("tBeto", "Beto Lima (fictício)");
     await prisma.equipe.create({ data: { id: "eqNorte", empresaId: "e1", nome: "Norte", liderId: "tLia", membros: { connect: [{ id: "tLia" }, { id: "tBeto" }] } } });
@@ -217,6 +220,60 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
     });
   });
 
+  describe("O-2: a quantidade executada informada pelo técnico no app, ao concluir", () => {
+    const lote = (operacoes: unknown[]) => chamar("sync", "POST", { corpo: { operacoes } });
+    it("vai para a obra com trilha do campo; a fila repetida não grava duas vezes; o escritório corrige com trilha", async () => {
+      const e = await etapaDe({ dataFim: "2026-12-01" });
+      await gerar([{ id: e }], { confirmar: true });
+      const [{ osId }] = await osDaObra();
+      const atividadeId = (await prisma.atividadeOs.findFirst({ where: { ordemServicoId: osId } })).id;
+      comoTecnico();
+      // O cartão leva a unidade e o previsto da etapa (o campo só aparece com quantidade prevista)
+      const { meuDia } = await import("@/lib/tecnico/dia");
+      expect((await meuDia("e1", "tLia", AGORA)).atividades.find((c: any) => c.osId === osId)?.obra).toMatchObject({ quantidadePrevista: 50, unidade: "aparelhos", quantidadeExecutada: null });
+      const ops = [
+        { id: randomUUID(), tipo: "iniciar", atividadeId, em: AGORA.toISOString() },
+        { id: randomUUID(), tipo: "concluir", atividadeId, em: AGORA.toISOString(), dados: { resumo: "Doze aparelhos e meio instalados", quantidadeObra: 12.5 } },
+      ];
+      const r = await lote(ops);
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(r.json.resultados.map((x: any) => x.ok), JSON.stringify(r.json)).toEqual([true, true]);
+      expect(Number((await prisma.projetoOs.findFirst({ where: { ordemServicoId: osId } })).quantidadeExecutada)).toBe(12.5);
+      // A fila reenviada (sem sinal na volta) não repete nada
+      expect((await lote(ops)).json.resultados.map((x: any) => x.ok)).toEqual([true, true]);
+      const trilha = async () => (await prisma.projetoHistorico.findMany({ where: { projetoId: obra, acao: "QUANTIDADE" }, orderBy: { criadoEm: "asc" } })).map((h: any) => [h.usuarioNome, h.detalhes]);
+      expect(await trilha()).toEqual([["Lia Souza (fictícia)", expect.stringMatching(/: — → 12,5 aparelhos \(informada no app, ao concluir\)$/)]]);
+      expect(await prisma.osHistorico.count({ where: { ordemServicoId: osId, acao: "Quantidade executada na obra" } })).toBe(1);
+      expect((await prisma.atividadeOs.findUnique({ where: { id: atividadeId } })).status).toBe("CONCLUIDA");
+      // O escritório corrige, com trilha
+      como();
+      expect((await chamar("quantidade", "PUT", { osId, corpo: { quantidadeExecutada: 13 } })).json).toEqual({ mudou: true });
+      expect((await trilha())[1]).toEqual(["Gabriela (fictícia)", expect.stringMatching(/12,5 aparelhos → 13 aparelhos$/)]);
+      expect((await chamar("projeto", "GET", { id: obra })).json.etapas[0].avanco).toBe(26);
+    });
+    it("é opcional e nunca trava: sem quantidade, etapa sem previsto, outra empresa ou obra inativa não gravam e a atividade conclui; número inválido é recusado", async () => {
+      const e1 = await etapaDe({ dataFim: "2026-12-01" });
+      const e2 = await etapaDe({ nome: "Infraestrutura", quantidadePrevista: null, unidadeQuantidade: null, dataFim: "2026-12-01" });
+      await gerar([{ id: e1 }, { id: e2 }], { confirmar: true });
+      const lista = await osDaObra();
+      const atv = async (etapaId: string) => (await prisma.atividadeOs.findFirst({ where: { ordemServicoId: lista.find((o) => o.etapaId === etapaId).osId } })).id;
+      const a1 = await atv(e1), a2 = await atv(e2);
+      comoTecnico();
+      const concluir = (atividadeId: string, dados: Record<string, unknown>) => lote([{ id: randomUUID(), tipo: "iniciar", atividadeId }, { id: randomUUID(), tipo: "concluir", atividadeId, dados }]);
+      const invalida = await lote([{ id: randomUUID(), tipo: "concluir", atividadeId: a1, dados: { quantidadeObra: -1 } }]);
+      expect(invalida.json.resultados[0].ok).toBe(false);
+      expect((await concluir(a2, { quantidadeObra: 3 })).json.resultados.map((x: any) => x.ok)).toEqual([true, true]);
+      expect((await concluir(a1, {})).json.resultados.map((x: any) => x.ok)).toEqual([true, true]);
+      expect(await prisma.projetoOs.count({ where: { projetoId: obra, quantidadeExecutada: { not: null } } })).toBe(0);
+      expect(await prisma.projetoHistorico.count({ where: { projetoId: obra, acao: "QUANTIDADE" } })).toBe(0);
+      const { quantidadeDoCampo } = await import("@/lib/projetos/os-server");
+      const os1 = lista.find((o) => o.etapaId === e1).osId;
+      expect(await quantidadeDoCampo("e2", os1, 5, "uLia")).toBe(false); // outra empresa
+      await prisma.projeto.update({ where: { id: obra }, data: { ativo: false } });
+      expect(await quantidadeDoCampo("e1", os1, 5, "uLia")).toBe(false); // obra inativa: não grava e não estoura
+    });
+  });
+
   describe("a OS mostra a obra", () => {
     it("a Central, a lista de OS (com filtro por obra), o app do técnico e as Pendências", async () => {
       const e = await etapaDe({ dataFim: "2026-12-01" });
@@ -231,7 +288,7 @@ describe.skipIf(!URL_PG)("Projetos O-1, PR B — as OS da obra (PostgreSQL real)
       expect(ids).toEqual([osId]);
       const { meuDia } = await import("@/lib/tecnico/dia");
       const cartoes = await meuDia("e1", "tLia", AGORA);
-      expect(cartoes.atividades.find((c: any) => c.osId === osId)?.obra).toEqual({ numero: "OBR-1", titulo: "Sede (fictícia)", etapa: "Instalação dos aparelhos" });
+      expect(cartoes.atividades.find((c: any) => c.osId === osId)?.obra).toEqual({ numero: "OBR-1", titulo: "Sede (fictícia)", etapa: "Instalação dos aparelhos", quantidadePrevista: 50, unidade: "aparelhos", quantidadeExecutada: null });
       // Pendências: a obra em execução com o fim previsto antes de hoje
       await chamar("situacao", "POST", { id: obra, corpo: { situacao: "APROVADO" } });
       await chamar("situacao", "POST", { id: obra, corpo: { situacao: "EM_EXECUCAO" } });

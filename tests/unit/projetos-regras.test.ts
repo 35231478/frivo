@@ -21,7 +21,7 @@ const projeto = (extra: Partial<ProjetoInput> = {}): ProjetoInput => ({
 });
 const etapa = (extra: Partial<EtapaInput> = {}): EtapaInput => ({
   nome: "Instalação dos aparelhos", descricao: null, peso: 25, dataInicio: "2027-01-15", dataFim: "2027-03-05", tecnicoId: null, equipeId: null, tipoOsId: null,
-  quantidadePrevista: 50, unidadeQuantidade: "aparelhos", frequenciaOs: "DIARIA", avancoManual: null, avancoManualMotivo: null, ...extra,
+  quantidadePrevista: 50, unidadeQuantidade: "aparelhos", frequenciaOs: "DIARIA", valor: null, avancoManual: null, avancoManualMotivo: null, ...extra,
 });
 
 describe("acesso: módulo, permissão, rota e numeração", () => {

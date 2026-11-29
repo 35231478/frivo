@@ -167,6 +167,9 @@ export const etapaSchema = z.object({
     .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
   unidadeQuantidade: textoOpcional(30),
   frequenciaOs: z.enum(FREQUENCIAS).default("UNICA"),
+  /** O-2: o valor da etapa no contrato (a obra simples usa as etapas com valor no lugar da planilha) */
+  valor: z.union([z.literal(""), z.null(), z.undefined(), z.coerce.number({ invalid_type_error: "Valor inválido." }).min(0, "Valor inválido.").max(999_999_999_999, "Valor inválido.")])
+    .transform((v) => (v === "" || v === undefined || v === null ? null : Math.round(v * 100) / 100)),
   avancoManual: percentualOpcional(MSG_AVANCO),
   avancoManualMotivo: textoOpcional(500),
 }).superRefine((d, ctx) => {
@@ -376,6 +379,8 @@ export const ACOES_HISTORICO = {
   // PR B: as OS da obra
   OS_GERADAS: "Gerou OS", OS_REAGENDADAS: "Reagendou OS", OS_CANCELADAS: "Cancelou OS futuras", OS_VINCULADA: "Ligou OS",
   OS_DESVINCULADA: "Desligou OS", QUANTIDADE: "Informou quantidade executada",
+  // O-2: as planilhas
+  PLANILHA_CONTRATO: "Alterou a planilha do contrato", PLANILHA_CUSTO: "Alterou a planilha de custo",
 } as const;
 export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);
@@ -422,6 +427,7 @@ export function diferencasDaEtapa(antes: EtapaInput, depois: EtapaInput, nomes: 
   const qtd = (q: number | null, u: string | null) => (q === null ? "—" : `${String(q).replace(".", ",")}${u ? ` ${u}` : ""}`);
   campo("Quantidade prevista", qtd(antes.quantidadePrevista, antes.unidadeQuantidade), qtd(depois.quantidadePrevista, depois.unidadeQuantidade));
   campo("OS", LABEL_FREQUENCIA[antes.frequenciaOs], LABEL_FREQUENCIA[depois.frequenciaOs]);
+  campo("Valor", reais(antes.valor ?? null), reais(depois.valor ?? null));
   const av = (v: number | null) => (v === null ? "Calculado" : textoPercentual(v));
   if (antes.avancoManual !== depois.avancoManual) d.push(`Avanço: ${av(antes.avancoManual)} → ${av(depois.avancoManual)}${depois.avancoManual !== null && depois.avancoManualMotivo ? ` — Motivo: ${depois.avancoManualMotivo}` : ""}`);
   if ((antes.descricao ?? "") !== (depois.descricao ?? "")) d.push("Descrição alterada");

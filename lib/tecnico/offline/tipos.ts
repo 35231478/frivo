@@ -44,7 +44,7 @@ export interface CartaoTela {
   criadoPor?: string | null;
   origem?: string;
   /** Projetos (O-1, PR B): a obra e a etapa desta OS. Ausente em listas antigas; null = OS fora de obra */
-  obra?: { numero: string; titulo: string; etapa: string | null } | null;
+  obra?: { numero: string; titulo: string; etapa: string | null; quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null } | null;
 }
 
 /** Atividade esquecida em andamento: o limite da empresa e a jornada (para o "fim do expediente"), no aparelho */

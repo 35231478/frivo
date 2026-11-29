@@ -29,9 +29,10 @@ import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
 import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
+import { PlanilhaGrade } from "@/components/projetos/planilha-grade";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "os", "documentos", "financeiro", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "os", "documentos", "financeiro", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -109,6 +110,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto:
         tabs={[
           { id: "resumo", label: "Resumo" },
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
+          { id: "contrato", label: "Planilha do contrato" },
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
@@ -118,6 +120,11 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [] }: { projeto:
         {(ativa) => (
           <div className="pt-4">
             {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} />}
+            {ativa === "contrato" && (
+              <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
+                etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
+                totalEtapas={projeto.etapas.some((e) => e.valor !== null) ? Math.round(projeto.etapas.reduce((s, e) => s + (e.valor ?? 0), 0) * 100) / 100 : null} />
+            )}
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}

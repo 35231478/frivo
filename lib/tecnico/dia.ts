@@ -23,7 +23,7 @@ const SELECT_CARTAO = {
       id: true, numero: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true,
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
-      projetoVinculo: { select: { projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true } } } },
+      projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
       cliente: { select: { nome: true, nomeFantasia: true, telefone: true, endereco: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
       unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true, latitude: true, longitude: true, telefone: true } },
     },
@@ -84,9 +84,15 @@ export interface CartaoAtividade {
   origem: string;
   /** D1: a pausa aberta (null = em execução) */
   pausa: { clientId: string; motivo: string; inicio: string; impedimento: boolean } | null;
-  /** Projetos (O-1, PR B): a obra e a etapa desta OS (null = OS fora de obra) */
-  obra: { numero: string; titulo: string; etapa: string | null } | null;
+  /** Projetos (O-1, PR B): a obra e a etapa desta OS (null = OS fora de obra). O-2: a quantidade da etapa, para o técnico
+   *  informar o executado ao concluir (só quando a etapa tem quantidade prevista) */
+  obra: ObraDoCartao | null;
 }
+
+export type ObraDoCartao = {
+  numero: string; titulo: string; etapa: string | null;
+  quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null;
+};
 
 /** Junta os textos do escritório (sem repetir o mesmo texto), um parágrafo cada. */
 const juntarTextos = (...textos: (string | null | undefined)[]) =>
@@ -113,7 +119,12 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     // Dado de escritório (vai para "Detalhes" no topo da OS)
     criadoPor: os.criadoPor?.nome ?? null, origem: os.origem,
     pausa: a.pausas[0] ? { clientId: a.pausas[0].clientId, motivo: a.pausas[0].motivo, inicio: a.pausas[0].inicio.toISOString(), impedimento: a.pausas[0].impedimento } : null,
-    obra: os.projetoVinculo ? { numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null } : null,
+    obra: os.projetoVinculo ? {
+      numero: os.projetoVinculo.projeto.numero, titulo: os.projetoVinculo.projeto.titulo, etapa: os.projetoVinculo.etapa?.nome ?? null,
+      quantidadePrevista: os.projetoVinculo.etapa?.quantidadePrevista != null ? Number(os.projetoVinculo.etapa.quantidadePrevista) : null,
+      unidade: os.projetoVinculo.etapa?.unidadeQuantidade ?? null,
+      quantidadeExecutada: os.projetoVinculo.quantidadeExecutada != null ? Number(os.projetoVinculo.quantidadeExecutada) : null,
+    } : null,
   };
 }
 
