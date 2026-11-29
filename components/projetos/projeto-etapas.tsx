@@ -130,12 +130,13 @@ export function ProjetoEtapas({ projeto, opcoes, podeEditar }: { projeto: Projet
 
 interface EtapaForm {
   nome: string; descricao: string; peso: string; dataInicio: string; dataFim: string; executor: string; tipoOsId: string;
-  quantidadePrevista: string; unidadeQuantidade: string; frequenciaOs: Frequencia; avancoManual: string; avancoManualMotivo: string;
+  quantidadePrevista: string; unidadeQuantidade: string; frequenciaOs: Frequencia; valor: string; avancoManual: string; avancoManualMotivo: string;
 }
 const formDe = (e: EtapaTela | null): EtapaForm => ({
   nome: e?.nome ?? "", descricao: e?.descricao ?? "", peso: e ? numTexto(e.peso) : "", dataInicio: e?.dataInicio ?? "", dataFim: e?.dataFim ?? "",
   executor: e?.tecnicoId ? `t:${e.tecnicoId}` : e?.equipeId ? `e:${e.equipeId}` : "", tipoOsId: e?.tipoOsId ?? "",
   quantidadePrevista: e ? numTexto(e.quantidadePrevista) : "", unidadeQuantidade: e?.unidadeQuantidade ?? "", frequenciaOs: e?.frequenciaOs ?? "UNICA",
+  valor: e?.valor === null || e?.valor === undefined ? "" : e.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   avancoManual: e ? numTexto(e.avancoManual) : "", avancoManualMotivo: e?.avancoManualMotivo ?? "",
 });
 
@@ -159,6 +160,8 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
     if (f.dataInicio && f.dataFim && f.dataFim < f.dataInicio) faltando.dataFim = MSG_FIM_ANTES;
     const qtd = f.quantidadePrevista.trim() ? numeroDigitado(f.quantidadePrevista) : null;
     if (f.quantidadePrevista.trim() && (qtd === null || qtd <= 0)) faltando.quantidadePrevista = "A quantidade é maior que zero.";
+    const valor = f.valor.trim() ? numeroDigitado(f.valor) : null;
+    if (f.valor.trim() && (valor === null || valor < 0)) faltando.valor = "Valor inválido.";
     const av = f.avancoManual.trim() ? numeroDigitado(f.avancoManual) : null;
     if (f.avancoManual.trim() && (av === null || av < 0 || av > 100)) faltando.avancoManual = MSG_AVANCO;
     if (av !== null && !f.avancoManualMotivo.trim()) faltando.avancoManualMotivo = MSG_MOTIVO_AVANCO;
@@ -166,7 +169,7 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
     const corpo = {
       nome: f.nome, descricao: f.descricao || null, peso, dataInicio: f.dataInicio || null, dataFim: f.dataFim || null,
       tecnicoId: f.executor.startsWith("t:") ? f.executor.slice(2) : null, equipeId: f.executor.startsWith("e:") ? f.executor.slice(2) : null,
-      tipoOsId: f.tipoOsId || null, quantidadePrevista: qtd, unidadeQuantidade: f.unidadeQuantidade || null, frequenciaOs: f.frequenciaOs,
+      tipoOsId: f.tipoOsId || null, quantidadePrevista: qtd, unidadeQuantidade: f.unidadeQuantidade || null, frequenciaOs: f.frequenciaOs, valor,
       avancoManual: av, avancoManualMotivo: f.avancoManualMotivo || null,
     };
     setSalvando(true);
@@ -229,6 +232,9 @@ function EtapaGaveta({ projetoId, etapa, opcoes, onFechar }: { projetoId: string
               <Input value={f.unidadeQuantidade} onChange={(e) => mudar("unidadeQuantidade", e.target.value)} maxLength={30} placeholder="Ex.: aparelhos" disabled={!f.quantidadePrevista.trim()} data-campo-unidade />
             </FormField>
           </div>
+          <FormField label="Valor no contrato (R$)" name="valor" formato="valor" hint="Para a obra sem planilha do contrato">
+            <Input inputMode="decimal" value={f.valor} onChange={(e) => mudar("valor", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Opcional" className="sm:max-w-[220px]" data-campo-valor-etapa />
+          </FormField>
           <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-4">
             <FormField label="Avanço manual (%)" name="avancoManual">
               <Input inputMode="decimal" value={f.avancoManual} onChange={(e) => mudar("avancoManual", e.target.value.replace(/[^\d.,]/g, ""))} placeholder="Calculado" data-campo-avanco-etapa />

@@ -34,7 +34,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { textoFaltas } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
-import type { AdicionalTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
 import { FaixaAndamento, inicioLocal } from "@/components/tecnico/andamento";
@@ -386,8 +386,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
       {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
       {adicional && <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicional} onFechar={() => setAdicional(null)} registrar={registrar} />}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm) => {
-        await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}) } }]);
+        obra={r.cartao.obra ?? null}
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra) => {
+        await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } }]);
         setConcluir(false);
       }} onJustificado={async () => { setConcluir(false); await motor?.baixarRetrato(atividadeId); }} />}
     </div>
@@ -698,11 +699,25 @@ export function ultimaGravacaoLocal(r: RetratoAtividade, fila: OperacaoFila[]): 
 
 type TempoConclusao = { inicio: string | null; ultima: Date | null; limite: number };
 
-export function ModalConcluir({ x, tempo, onFechar, onConcluir, onJustificado }: {
+/** Projetos (O-2): a quantidade executada digitada pelo técnico ("12", "12,5"). Vazio = não informou; NaN = inválida */
+export function lerQuantidadeObra(texto: string): number | null {
+  const t = texto.trim().replace(/\s/g, "");
+  if (!t) return null;
+  if (!/^\d{1,7}([.,]\d{1,2})?$/.test(t)) return Number.NaN;
+  return Number(t.replace(",", "."));
+}
+
+export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustificado }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
-  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string) => void; onJustificado: () => void;
+  /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
+  obra?: CartaoTela["obra"];
+  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
 }) {
   const [resumo, setResumo] = useState("");
+  const pedeQuantidade = !!obra && obra.quantidadePrevista != null && obra.quantidadePrevista > 0;
+  const [quantidade, setQuantidade] = useState(() => (pedeQuantidade && obra?.quantidadeExecutada != null ? String(obra.quantidadeExecutada).replace(".", ",") : ""));
+  const quantidadeObra = pedeQuantidade ? lerQuantidadeObra(quantidade) : null;
+  const quantidadeInvalida = quantidadeObra !== null && Number.isNaN(quantidadeObra);
   const { config } = useTecnico();
   const c = x.conclusao;
   // Tempo suspeito (esqueceu de concluir): sugere a última gravação como término; o técnico confirma ou corrige
@@ -753,6 +768,17 @@ export function ModalConcluir({ x, tempo, onFechar, onConcluir, onJustificado }:
           <p className="text-sm text-ink">{c.atendidos === 1 ? "1 equipamento atendido" : `${c.atendidos} equipamentos atendidos`}{c.naoAtendidos ? ` · ${c.naoAtendidos} não atendido${c.naoAtendidos > 1 ? "s" : ""}` : ""}{x.adicionais.length ? ` · ${x.adicionais.length} serviço${x.adicionais.length > 1 ? "s" : ""} extra` : ""}.</p>
           <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório (opcional)"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} />
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
+          {pedeQuantidade && (
+            <div className="space-y-1" data-quantidade-obra>
+              <label htmlFor="quantidade-obra" className="block text-sm font-semibold text-ink">Quantidade executada ({obra!.unidade ? `${obra!.unidade}, ` : ""}opcional)</label>
+              <input id="quantidade-obra" name="quantidadeObra" inputMode="decimal" autoComplete="off" value={quantidade} onChange={(e) => setQuantidade(e.target.value)}
+                aria-invalid={quantidadeInvalida || undefined} aria-describedby={quantidadeInvalida ? "quantidade-obra-erro" : "quantidade-obra-dica"}
+                className={`w-full rounded-card border bg-surface px-3 py-3 text-lg touch-target ${quantidadeInvalida ? "border-atrasado ring-1 ring-atrasado" : "border-surface-border"}`} />
+              {quantidadeInvalida
+                ? <p id="quantidade-obra-erro" className="text-xs text-atrasado-texto" data-erro-quantidade-obra>Informe um número, como 12 ou 12,5.</p>
+                : <p id="quantidade-obra-dica" className="text-xs text-ink-muted">Previsto na etapa: {String(obra!.quantidadePrevista).replace(".", ",")}{obra!.unidade ? ` ${obra!.unidade}` : ""}</p>}
+            </div>
+          )}
           {suspeito && (
             <fieldset className="space-y-2" data-termino>
               <legend className="text-sm font-semibold text-ink inline-flex items-center gap-1">Horário de término
@@ -773,7 +799,7 @@ export function ModalConcluir({ x, tempo, onFechar, onConcluir, onJustificado }:
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          <button type="button" disabled={faltaResumo || faltaTermino} onClick={() => onConcluir(resumo.trim(), terminoEm)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>

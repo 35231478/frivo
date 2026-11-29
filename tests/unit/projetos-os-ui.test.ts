@@ -69,7 +69,7 @@ async function montar(elemento: React.ReactElement) {
 const OPCOES: OpcoesProjeto = { usuarios: [], tecnicos: [{ id: "tLia", nome: "Lia (fictícia)" }], equipes: [{ id: "eqNorte", nome: "Norte" }], tiposOs: [{ id: "toInst", nome: "Instalação" }] };
 const ETAPA = (extra: Partial<Projeto["etapas"][number]> = {}): Projeto["etapas"][number] => ({
   id: "et1", ordem: 1, nome: "Instalação dos aparelhos", descricao: null, peso: 100, dataInicio: "2026-12-01", dataFim: "2026-12-08", tecnicoId: null, equipeId: "eqNorte",
-  tipoOsId: "toInst", tecnicoNome: null, equipeNome: "Norte", tipoOsNome: "Instalação", quantidadePrevista: 50, unidadeQuantidade: "aparelhos", frequenciaOs: "DIARIA",
+  tipoOsId: "toInst", tecnicoNome: null, equipeNome: "Norte", tipoOsNome: "Instalação", quantidadePrevista: 50, unidadeQuantidade: "aparelhos", frequenciaOs: "DIARIA", valor: null,
   avancoManual: null, avancoManualMotivo: null, avanco: 0, origemAvanco: "QUANTIDADE", execucao: { osTotal: 0, osConcluidas: 0, quantidadeExecutada: 0 }, ...extra,
 });
 const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({

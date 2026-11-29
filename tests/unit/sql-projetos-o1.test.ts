@@ -12,6 +12,7 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-12_projetos_o1.sql");
+const POSTERIORES = ["2027-03-14_projetos_o2_planilhas.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
 const SCHEMA = `teste_projetos_sql_${process.pid}`;
 const PRISMA = `teste_projetos_sql_prisma_${process.pid}`;
 const TABELAS = ["projetos", "projeto_etapas", "projeto_documentos", "projeto_historico", "projeto_modelos", "projeto_modelo_etapas"] as const;
@@ -33,6 +34,8 @@ const BASE = `
   CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "tipos_os" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "produtos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE "cargos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "perfis_acesso" ("id" TEXT PRIMARY KEY, "permissoes" JSONB NOT NULL);
   INSERT INTO "empresas" VALUES ('e1', 'Ventura (fictícia)');
   INSERT INTO "clientes" VALUES ('c1', 'Condomínio Aurora (fictício)');
@@ -56,6 +59,8 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-1, PR A (PostgreSQL real)",
     sql(BASE);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente, não pode falhar
+    // Os SQLs seguintes, na ordem de produção (a O-2 pôs "valor" em projeto_etapas): o Prisma de hoje é o de depois deles
+    for (const f of POSTERIORES) psql(["-f", f]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

@@ -10,6 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { reservarNumeros } from "@/lib/numeracao-server";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { chaveDiaBR, instanteBR } from "@/lib/fuso";
@@ -256,7 +257,7 @@ export async function desvincularOs(projetoId: string, vinculoId: string, ator: 
 }
 
 /** A quantidade executada nesta OS (da quantidade prevista da etapa), com a trilha na OS e na obra */
-export async function definirQuantidade(empresaId: string, osId: string, quantidade: number | null, quem: QuemFez) {
+export async function definirQuantidade(empresaId: string, osId: string, quantidade: number | null, quem: QuemFez, onde: "ESCRITORIO" | "CAMPO" = "ESCRITORIO") {
   const v = await prisma.projetoOs.findFirst({
     where: { ordemServicoId: osId, empresaId },
     select: { id: true, projetoId: true, quantidadeExecutada: true, etapa: { select: { nome: true, unidadeQuantidade: true } }, projeto: { select: { ativo: true, numero: true } }, ordemServico: { select: { numero: true } } },
@@ -268,10 +269,30 @@ export async function definirQuantidade(empresaId: string, osId: string, quantid
   const t = (q: number | null) => (q === null ? "—" : `${String(q).replace(".", ",")}${v.etapa?.unidadeQuantidade ? ` ${v.etapa.unidadeQuantidade}` : ""}`);
   await prisma.$transaction(async (tx) => {
     await tx.projetoOs.update({ where: { id: v.id }, data: { quantidadeExecutada: quantidade } });
-    await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId: quem.usuarioId, acao: "Quantidade executada na obra", detalhes: `${v.etapa?.nome ?? "Obra"}: ${t(antes)} → ${t(quantidade)}.` } });
-    await registrar(tx, empresaId, v.projetoId, quem, "QUANTIDADE", `${v.ordemServico?.numero ?? ""} (${v.etapa?.nome ?? "sem etapa"}): ${t(antes)} → ${t(quantidade)}`);
+    const origem = onde === "CAMPO" ? " (informada no app, ao concluir)" : "";
+    await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId: quem.usuarioId, acao: "Quantidade executada na obra", detalhes: `${v.etapa?.nome ?? "Obra"}: ${t(antes)} → ${t(quantidade)}${origem}.` } });
+    await registrar(tx, empresaId, v.projetoId, quem, "QUANTIDADE", `${v.ordemServico?.numero ?? ""} (${v.etapa?.nome ?? "sem etapa"}): ${t(antes)} → ${t(quantidade)}${origem}`);
   });
   return { mudou: true };
+}
+
+/**
+ * O-2: a quantidade que o TÉCNICO informou no app ao concluir a atividade da OS de obra. Só vale para a OS ligada a uma
+ * etapa com quantidade prevista, com o módulo ligado; nunca trava a conclusão (o que não cabe é ignorado). Repetir o mesmo
+ * valor não grava de novo (idempotente; a fila do app já não repete a operação).
+ */
+export async function quantidadeDoCampo(empresaId: string, osId: string, quantidade: number, usuarioId: string): Promise<boolean> {
+  if (!(await temModulo(empresaId, "projetos"))) return false;
+  const v = await prisma.projetoOs.findFirst({ where: { ordemServicoId: osId, empresaId, etapa: { quantidadePrevista: { not: null } } }, select: { id: true } });
+  if (!v) return false;
+  const u = await prisma.usuario.findFirst({ where: { id: usuarioId, empresaId }, select: { nome: true } });
+  try {
+    await definirQuantidade(empresaId, osId, Math.round(quantidade * 100) / 100, { usuarioId, usuarioNome: u?.nome ?? "Técnico" }, "CAMPO");
+    return true;
+  } catch (e) {
+    if (e instanceof ErroProjeto) return false;
+    throw e;
+  }
 }
 
 /* ───────── leituras ───────── */

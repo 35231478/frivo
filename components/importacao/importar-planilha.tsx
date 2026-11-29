@@ -349,7 +349,7 @@ function Assistente({ entidade, onConcluido }: { entidade: EntidadeImportacao; o
  * Ligar colunas: cada coluna do modelo ← uma coluna da planilha (ou "não importar"). Uma coluna da
  * planilha só liga a uma do modelo (escolher de novo tira da anterior). Aplicar refaz a prévia.
  */
-function LigarColunas({ colunas, ligar, ocupado, onAplicar, onCancelar }: {
+export function LigarColunas({ colunas, ligar, ocupado, onAplicar, onCancelar }: {
   colunas: ColunaImportacao[]; ligar: LigacaoColunas; ocupado: boolean; onAplicar: (l: Ligacoes) => void; onCancelar?: () => void;
 }) {
   const [valores, setValores] = useState<Record<string, string | null>>(() => ({ ...ligar.ligadas }));

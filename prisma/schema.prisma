@@ -2018,6 +2018,8 @@ model Produto {
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
   @@map("produtos")
+  /// O-2: os itens da planilha de custo das obras que puxaram este produto
+  projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
 }
 
 // ─────────────────────────────────────────────
@@ -4797,6 +4799,8 @@ model Cargo {
   comissaoTetos  ComissaoTeto[]
 
   @@map("cargos")
+  /// O-2: a mão de obra prevista das obras nesta função
+  projetoItens   ProjetoItem[] @relation("ProjetoItemCargo")
 }
 
 /// Os papéis de uma pessoa: o que o RH anexa na ficha e o que o colaborador manda pela admissão
@@ -7050,6 +7054,9 @@ model Projeto {
   historico   ProjetoHistorico[]
   /// PR B: as OS da obra (geradas pelas etapas ou ligadas à mão)
   ordens      ProjetoOs[]
+  /// O-2: as planilhas da obra (a do contrato e a de custo), capítulos e itens
+  capitulos   ProjetoCapitulo[]
+  itens       ProjetoItem[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7083,6 +7090,8 @@ model ProjetoEtapa {
   unidadeQuantidade  String?   @map("unidade_quantidade")
   /// Como as OS da etapa nascem: "DIARIA" | "SEMANAL" | "UNICA"
   frequenciaOs       String    @default("UNICA") @map("frequencia_os")
+  /// O-2: o valor da etapa no contrato (a obra simples usa as etapas com valor no lugar da planilha do contrato)
+  valor              Decimal?  @db.Decimal(14, 2)
   /// Ajuste manual do avanço da etapa (0 a 100). Vazio = o calculado (OS concluídas e quantidade executada)
   avancoManual       Decimal?  @map("avanco_manual") @db.Decimal(5, 2)
   avancoManualMotivo String?   @map("avanco_manual_motivo") @db.Text
@@ -7094,6 +7103,8 @@ model ProjetoEtapa {
   equipe  Equipe?  @relation("ProjetoEtapaEquipe", fields: [equipeId], references: [id], onDelete: SetNull)
   tipoOs  TipoOs?  @relation("ProjetoEtapaTipoOs", fields: [tipoOsId], references: [id], onDelete: SetNull)
   ordens  ProjetoOs[]
+  /// O-2: os itens da planilha do contrato ligados a esta etapa
+  itens   ProjetoItem[]
 
   @@index([projetoId, ordem])
   @@index([tecnicoId])
@@ -7222,4 +7233,81 @@ model ProjetoOs {
   @@index([projetoId])
   @@index([empresaId])
   @@map("projeto_os")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// PROJETOS / OBRAS — O-2: AS DUAS PLANILHAS DA OBRA. A do CONTRATO (o que foi vendido: código, descrição, unidade,
+// quantidade, preço unitário; cada item pode ser ligado a uma etapa e guarda a origem, contrato ou aditivo) e a de CUSTO
+// (interna, atrás da permissão de custo: itens do catálogo ou livres, a mão de obra por função com pessoas × dias × custo
+// por dia congelado). Um par de tabelas só, com `planilha` dizendo qual é: as regras de grade, importação, exportação,
+// cópia e trilha são as mesmas. Os valores são texto validado em lib/projetos/planilha.ts (sem enum).
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/// Um capítulo de uma planilha da obra ("Dutos", "Rede frigorígena", "Mão de obra"…)
+model ProjetoCapitulo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  projetoId    String   @map("projeto_id")
+  /// "CONTRATO" | "CUSTO"
+  planilha     String
+  ordem        Int
+  codigo       String?
+  nome         String
+  /// Só na planilha de custo: o grupo do resultado — "MATERIAL" | "MAO_DE_OBRA" | "TERCEIROS" | "INDIRETOS" | "IMPOSTOS"
+  grupo        String?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  projeto Projeto       @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  itens   ProjetoItem[]
+
+  @@index([projetoId, planilha, ordem])
+  @@index([empresaId])
+  @@map("projeto_capitulos")
+}
+
+/// Um item de uma planilha da obra. Na do contrato, `valorUnitario` é o preço; na de custo, o custo unitário.
+/// A mão de obra (capítulo do grupo MAO_DE_OBRA) usa `cargoId` (a função), `pessoas` e `dias`: a quantidade é
+/// pessoas × dias e o valor unitário é o custo por dia, CONGELADO na obra (`custoDiaOrigem` diz de onde veio).
+model ProjetoItem {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  projetoId      String   @map("projeto_id")
+  capituloId     String   @map("capitulo_id")
+  /// "CONTRATO" | "CUSTO" (o mesmo do capítulo)
+  planilha       String
+  ordem          Int
+  codigo         String?
+  descricao      String
+  unidade        String?
+  quantidade     Decimal  @default(0) @db.Decimal(14, 4)
+  valorUnitario  Decimal  @default(0) @map("valor_unitario") @db.Decimal(14, 4)
+  /// Contrato: a etapa que o item mede (opcional)
+  etapaId        String?  @map("etapa_id")
+  /// Contrato: "CONTRATO" (o vendido) | "ADITIVO" (O-6: o item que entrou por aditivo, com o aditivo em `aditivoId`)
+  origem         String   @default("CONTRATO")
+  /// O-6: o aditivo que trouxe o item (a tabela de aditivos vem na O-6; sem chave estrangeira até lá)
+  aditivoId      String?  @map("aditivo_id")
+  /// Custo: o produto do catálogo (o custo unitário veio do custo atual dele); vazio = linha livre
+  produtoId      String?  @map("produto_id")
+  /// Custo / mão de obra: a função (cargo), as pessoas, os dias e de onde veio o custo por dia ("MEDIA" | "DIGITADO")
+  cargoId        String?  @map("cargo_id")
+  pessoas        Decimal? @db.Decimal(8, 2)
+  dias           Decimal? @db.Decimal(8, 2)
+  custoDiaOrigem String?  @map("custo_dia_origem")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+  atualizadoEm   DateTime @updatedAt @map("atualizado_em")
+
+  projeto  Projeto         @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  capitulo ProjetoCapitulo @relation(fields: [capituloId], references: [id], onDelete: Cascade)
+  etapa    ProjetoEtapa?   @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+  produto  Produto?        @relation("ProjetoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
+  cargo    Cargo?          @relation("ProjetoItemCargo", fields: [cargoId], references: [id], onDelete: SetNull)
+
+  @@index([projetoId, planilha])
+  @@index([capituloId, ordem])
+  @@index([etapaId])
+  @@index([produtoId])
+  @@index([cargoId])
+  @@map("projeto_itens")
 }

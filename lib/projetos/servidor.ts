@@ -261,7 +261,7 @@ export async function carregarProjeto(empresaId: string, id: string) {
         orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
         select: {
           id: true, ordem: true, nome: true, descricao: true, peso: true, dataInicio: true, dataFim: true, tecnicoId: true, equipeId: true, tipoOsId: true,
-          quantidadePrevista: true, unidadeQuantidade: true, frequenciaOs: true, avancoManual: true, avancoManualMotivo: true,
+          quantidadePrevista: true, unidadeQuantidade: true, frequenciaOs: true, valor: true, avancoManual: true, avancoManualMotivo: true,
           tecnico: { select: { nome: true } }, equipe: { select: { nome: true } }, tipoOs: { select: { nome: true } },
         },
       },
@@ -291,7 +291,7 @@ export async function carregarProjeto(empresaId: string, id: string) {
     etapas: p.etapas.map((e) => ({
       id: e.id, ordem: e.ordem, nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim),
       tecnicoId: e.tecnicoId, equipeId: e.equipeId, tipoOsId: e.tipoOsId, tecnicoNome: e.tecnico?.nome ?? null, equipeNome: e.equipe?.nome ?? null, tipoOsNome: e.tipoOs?.nome ?? null,
-      quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade, frequenciaOs: e.frequenciaOs as Frequencia,
+      quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade, frequenciaOs: e.frequenciaOs as Frequencia, valor: num(e.valor),
       avancoManual: num(e.avancoManual), avancoManualMotivo: e.avancoManualMotivo,
       avanco: porEtapa.get(e.id)!.percentual, origemAvanco: porEtapa.get(e.id)!.origem,
       execucao: execucao.get(e.id) ?? SEM_EXECUCAO,
@@ -321,7 +321,7 @@ export type OpcoesProjeto = Awaited<ReturnType<typeof opcoesDoProjeto>>;
 const dadosDaEtapa = (d: EtapaInput) => ({
   nome: d.nome, descricao: d.descricao, peso: d.peso, dataInicio: paraData(d.dataInicio), dataFim: paraData(d.dataFim),
   tecnicoId: d.tecnicoId, equipeId: d.equipeId, tipoOsId: d.tipoOsId, quantidadePrevista: d.quantidadePrevista,
-  unidadeQuantidade: d.quantidadePrevista === null ? null : d.unidadeQuantidade, frequenciaOs: d.frequenciaOs,
+  unidadeQuantidade: d.quantidadePrevista === null ? null : d.unidadeQuantidade, frequenciaOs: d.frequenciaOs, valor: d.valor,
   avancoManual: d.avancoManual, avancoManualMotivo: d.avancoManual === null ? null : d.avancoManualMotivo,
 });
 
@@ -355,7 +355,7 @@ export async function editarEtapa(empresaId: string, projetoId: string, etapaId:
   const antes: EtapaInput = {
     nome: e.nome, descricao: e.descricao, peso: num(e.peso) ?? 0, dataInicio: dataISO(e.dataInicio), dataFim: dataISO(e.dataFim),
     tecnicoId: e.tecnicoId, equipeId: e.equipeId, tipoOsId: e.tipoOsId, quantidadePrevista: num(e.quantidadePrevista), unidadeQuantidade: e.unidadeQuantidade,
-    frequenciaOs: e.frequenciaOs as Frequencia, avancoManual: num(e.avancoManual), avancoManualMotivo: e.avancoManualMotivo,
+    frequenciaOs: e.frequenciaOs as Frequencia, valor: num(e.valor), avancoManual: num(e.avancoManual), avancoManualMotivo: e.avancoManualMotivo,
   };
   const depois: EtapaInput = { ...d, unidadeQuantidade: d.quantidadePrevista === null ? null : d.unidadeQuantidade, avancoManualMotivo: d.avancoManual === null ? null : d.avancoManualMotivo };
   const nomes = await nomesParaTrilha(empresaId, { tecnicos: [antes.tecnicoId, depois.tecnicoId], equipes: [antes.equipeId, depois.equipeId], tipos: [antes.tipoOsId, depois.tipoOsId] });
