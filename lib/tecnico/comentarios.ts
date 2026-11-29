@@ -37,15 +37,18 @@ export const comentarioSchema = z.object({
   equipamentoId: id.nullable().optional(),
   /** CHAT-1.1: o QR code Frivo lido na foto, no aparelho (o servidor confere empresa e cliente) */
   qr: z.string().trim().min(1).max(300).optional(),
-  /** CHAT-2: a conversa do encarregado (ausente = a principal, como sempre) */
-  canal: z.literal("ENCARREGADO").optional(),
+  /** CHAT-2: a conversa do encarregado ou de um setor (ausente = a principal, como sempre) */
+  canal: z.enum(["ENCARREGADO", "SETOR"]).optional(),
+  /** CHAT-2 (PR B): o setor (só no canal SETOR) */
+  setorId: id.optional(),
   /** CHAT-2: o líder escreve na conversa de um membro da equipe (o usuário dele); ausente = a do próprio técnico */
   paraUsuarioId: id.optional(),
 }).strict()
   .refine((d) => !!d.texto || !!d.foto, { message: MSG_MENSAGEM_VAZIA, path: ["texto"] })
   .refine((d) => !d.foto === !d.miniatura, { message: "A foto vai com a miniatura.", path: ["miniatura"] })
   .refine((d) => !!d.foto || (d.equipamentoId === undefined && d.qr === undefined), { message: "Equipamento só vale para foto.", path: ["equipamentoId"] })
-  .refine((d) => !d.paraUsuarioId || d.canal === "ENCARREGADO", { message: "Destinatário só na conversa do encarregado.", path: ["paraUsuarioId"] });
+  .refine((d) => !d.paraUsuarioId || d.canal === "ENCARREGADO", { message: "Destinatário só na conversa do encarregado.", path: ["paraUsuarioId"] })
+  .refine((d) => !d.setorId === (d.canal !== "SETOR"), { message: "A conversa de setor vai com o setor.", path: ["setorId"] });
 export type DadosComentario = z.infer<typeof comentarioSchema>;
 
 /**
@@ -95,7 +98,7 @@ export interface ComentarioTela {
   /** CHAT-1: o escritório escreveu para UMA pessoa (o nome); vazio = para todos os técnicos da OS */
   para?: string | null;
   /** CHAT-2: a mensagem é da conversa do encarregado (ausente = a principal) */
-  canal?: "ENCARREGADO";
+  canal?: "ENCARREGADO" | "SETOR";
   /** CHAT-2: quem escreveu na conversa do encarregado — o líder ("encarregado") ou o técnico dono ("tecnico") */
   papel?: "encarregado" | "tecnico";
   /** CHAT-1: a mensagem que esta responde (a citação no topo do balão) */

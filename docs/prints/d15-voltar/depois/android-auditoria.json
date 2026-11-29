@@ -1,0 +1,31 @@
+[
+ {
+  "tela": "modal-material-aberto",
+  "alvos": [],
+  "cortados": [
+   "Split Hi-Wall (parede) · Salão de vendas",
+   "Desempenho"
+  ],
+  "lateral": 0,
+  "eventos": [
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   },
+   {
+    "tipo": "pageerror",
+    "texto": "TypeError: Cannot read properties of undefined (reading 'waiting')"
+   }
+  ]
+ },
+ {
+  "tela": "depois-do-voltar-no-modal",
+  "alvos": [],
+  "cortados": [
+   "Split Hi-Wall (parede) · Salão de vendas",
+   "Desempenho"
+  ],
+  "lateral": 0,
+  "eventos": []
+ }
+]

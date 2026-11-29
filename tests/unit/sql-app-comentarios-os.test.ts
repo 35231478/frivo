@@ -42,6 +42,9 @@ describe.skipIf(!URL)("SQL de produção: comentários na OS (PostgreSQL real)",
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-02-27_chat_1_1.sql")]);
     // CHAT-2A: o canal da mensagem (e o setor, para o PR B) e o índice por canal
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-04_chat_2a_encarregado.sql")]);
+    // CHAT-2B: os setores (a chave estrangeira do setor da mensagem; o setor aponta para a empresa e quem atende, para o usuário)
+    sql(`CREATE TABLE IF NOT EXISTS "empresas" ("id" TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS "usuarios" ("id" TEXT PRIMARY KEY)`);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-05_chat_2b_setores.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

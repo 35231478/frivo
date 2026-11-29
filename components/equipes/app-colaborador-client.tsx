@@ -11,12 +11,14 @@ import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
 import { cn } from "@/lib/utils";
 import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
 import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
+import { SetoresConfigSecao } from "@/components/equipes/setores-config";
+import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
 
 /**
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
  * Por empresa (global). Salva na mesma Configuracao da empresa (/api/configuracoes).
  */
-export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: ConfigApp; conversaInicial?: ConversaConfig }) {
+export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais }: { inicial: ConfigApp; conversaInicial?: ConversaConfig; setoresIniciais?: SetoresConfig }) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
   const [salvando, setSalvando] = useState(false);
@@ -24,6 +26,9 @@ export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: Co
   // CHAT-1.3: o nome e a imagem da conversa (salvos junto, pelo mesmo botão)
   const [conversa, setConversa] = useState<ConversaConfig>(conversaInicial ?? { nome: "", imagem: null, padrao: null });
   const [conversaSalva, setConversaSalva] = useState<ConversaConfig>(conversa);
+  // CHAT-2 (PR B): os setores (salvos pelo mesmo botão, só quando mudaram)
+  const [setores, setSetores] = useState<SetoresConfig>(setoresIniciais ?? { setores: [], pessoas: [] });
+  const [setoresSalvos, setSetoresSalvos] = useState(() => JSON.stringify(paraSalvar(setoresIniciais ?? { setores: [], pessoas: [] })));
 
   const set = (k: keyof ConfigApp) => (v: boolean) => setCfg((c) => ({ ...c, [k]: v }));
   const setRegra = (t: TipoApp, r: RegraAviso) => setCfg((c) => ({ ...c, pushRegras: { ...c.pushRegras, [t]: r } }));
@@ -47,6 +52,14 @@ export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: Co
         const j = await rc.json().catch(() => ({}));
         if (!rc.ok) { setErro(j.erro ?? "Não foi possível salvar o nome e a imagem da conversa."); return; }
         setConversa(j); setConversaSalva(j);
+      }
+      const corpoSetores = JSON.stringify(paraSalvar(setores));
+      if (corpoSetores !== setoresSalvos) {
+        const rs = await fetch("/api/configuracoes/conversa/setores", { method: "PUT", headers: { "Content-Type": "application/json" }, body: corpoSetores });
+        const j = await rs.json().catch(() => ({}));
+        if (!rs.ok) { setErro(j.erro ?? "Não foi possível salvar os setores."); return; }
+        const novo = paraEdicao(j);
+        setSetores(novo); setSetoresSalvos(JSON.stringify(paraSalvar(novo)));
       }
       toast("Preferências do app salvas.");
       router.refresh();
@@ -222,7 +235,9 @@ export function AppColaboradorClient({ inicial, conversaInicial }: { inicial: Co
       </section>
 
       {/* ========== Conversas (CHAT-1.3) ========== */}
-      <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro} />
+      <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro}>
+        <SetoresConfigSecao valor={setores} onValor={setSetores} onErro={setErro} />
+      </ConversaConfigSecao>
 
       {/* ========== Dispositivo ========== */}
       <section className="bg-white rounded-card border border-surface-border p-6">

@@ -28,7 +28,7 @@ import {
 } from "@/lib/tecnico/comentarios";
 import { lidasPelaResposta, MSG_CITADA_NAO_ENCONTRADA, MSG_OS_CANCELADA, ROTULO_CITACAO_INDISPONIVEL, somenteLeitura, trechoDaCitacao } from "@/lib/chat/regras";
 import type { RefCitacao } from "@/lib/tecnico/comentarios";
-import { encarregadoDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
+import { encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/canais";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
@@ -73,9 +73,10 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
   } : null,
   lida: c.lidaEm ? { por: (c.lidaPorId && nomes.get(c.lidaPorId)) || "Alguém", em: c.lidaEm.toISOString() } : null,
   os: c.ordemServico ? { id: c.ordemServico.id, numero: c.ordemServico.numero, cliente: (c.ordemServico.cliente?.nomeFantasia || c.ordemServico.cliente?.nome || "").trim() } : null,
-  // Na conversa do encarregado o destinatário é sempre o técnico dono: o balão diz o papel (CHAT-2), não "para Fulano"
-  para: c.paraUsuarioId && c.canal !== "ENCARREGADO" ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
+  // Nas conversas de canal o destinatário é sempre o técnico dono: o balão diz o papel ou o setor (CHAT-2), não "para Fulano"
+  para: c.paraUsuarioId && (c.canal ?? "PRINCIPAL") === "PRINCIPAL" ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
   ...(c.canal === "ENCARREGADO" && { canal: "ENCARREGADO" as const, papel: c.paraUsuarioId ? "encarregado" as const : "tecnico" as const }),
+  ...(c.canal === "SETOR" && { canal: "SETOR" as const }),
   respostaA: c.respostaA ? {
     id: c.respostaA.id, clientId: c.respostaA.clientId, autor: c.respostaA.autorNome, meu: c.respostaA.usuarioId === usuarioId,
     texto: trechoDaCitacao(c.respostaA.texto, !!c.respostaA.foto), miniatura: c.respostaA.foto ? miniaturaDe(c.respostaA.foto, miniatura) : null,
@@ -107,6 +108,8 @@ export const ondeTecnicoVe = (usuarioId: string, tecnicoId: string | null, donos
   OR: [
     ondeConversaDoTecnico(usuarioId, tecnicoId),
     encarregadoDe(donos),
+    // CHAT-2 (PR B): as conversas dele com os setores (qualquer setor)
+    setorDe(null, [usuarioId]),
     ...(tecnicoId ? [{ AND: [SO_PRINCIPAL, { ordemServico: { atividades: { some: atividadesDoTecnico(tecnicoId) } } }] }] : []),
   ],
 });
@@ -217,8 +220,9 @@ async function guardarFoto(empresaId: string, f: FotoValidada) {
  */
 async function gravar(a: {
   empresaId: string; osId: string | null; usuarioId: string; origem: OrigemComentario; atividadeId: string | null; paraUsuarioId?: string | null; d: DadosComentario;
-  /** CHAT-2: a conversa (padrão: a principal) */
+  /** CHAT-2: a conversa (padrão: a principal) e, no canal SETOR, o setor */
   canal?: Canal;
+  setorId?: string | null;
   /** O que quem escreve pode citar (a mesma conversa/OS) */
   citavel: Prisma.OsComentarioWhereInput;
   /** O técnico que escreve pelo app (a atividade em andamento dele decide o equipamento da foto) */
@@ -258,7 +262,7 @@ async function gravar(a: {
     const c = await criarComArquivo([guardadas?.foto.ok ? guardadas.foto : null, guardadas?.miniatura.ok ? guardadas.miniatura : null], () => prisma.osComentario.create({
       data: {
         empresaId, ordemServicoId: osId, atividadeId: a.atividadeId, usuarioId, autorNome, origem: a.origem,
-        texto: d.texto.trim(), clientId: d.clientId, paraUsuarioId, respostaAId, canal,
+        texto: d.texto.trim(), clientId: d.clientId, paraUsuarioId, respostaAId, canal, setorId: canal === "SETOR" ? a.setorId ?? null : null,
         ...(foto.foto && guardadas && { foto: { create: {
           empresaId, tipo: foto.foto.tipo, tamanho: foto.foto.tamanho, miniatura: foto.foto.miniatura,
           ...camposDoArquivo(guardadas.foto, foto.foto.conteudo), chaveMiniatura: guardadas.miniatura.ok ? guardadas.miniatura.chave : null,
@@ -269,10 +273,10 @@ async function gravar(a: {
     }));
     // Push: com OS e sem destinatário, os técnicos da OS e o escritório ligado a ela; para uma pessoa, só ela; do técnico
     // sem OS, o escritório que conversa com ele (menos o autor) — depois da resposta
-    agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : ""), canal }));
-    if (canal === "ENCARREGADO") {
-      // Quem escreveu leu a conversa do encarregado até aqui (a do técnico dono)
-      await marcarLeituraCanal(usuarioId, paraUsuarioId ?? usuarioId, "ENCARREGADO", "", c.criadoEm);
+    agendarPush(() => notificarMensagem({ empresaId, comentarioId: c.id, osId, autorId: usuarioId, paraUsuarioId, origem: a.origem, texto: c.texto || (c.foto ? "Foto" : ""), canal, setorId: a.setorId ?? null }));
+    if (canal !== "PRINCIPAL") {
+      // Quem escreveu leu a conversa de canal até aqui (a do técnico dono)
+      await marcarLeituraCanal(usuarioId, paraUsuarioId ?? usuarioId, canal, canal === "SETOR" ? a.setorId ?? "" : "", c.criadoEm);
     } else {
       // Quem escreveu leu tudo até aqui: a OS e a conversa da pessoa (a do técnico; a do destinatário, no escritório)
       if (osId) await marcarConversaLida(empresaId, osId, usuarioId, c.criadoEm);
@@ -302,6 +306,14 @@ export async function comentarDoApp(ctx: ContextoExecucao, d: DadosComentario): 
  */
 export async function gravarNoEncarregado(a: { empresaId: string; usuarioId: string; paraUsuarioId: string | null; osId: string | null; atividadeId: string | null; d: DadosComentario; citavel: Prisma.OsComentarioWhereInput }) {
   return gravar({ empresaId: a.empresaId, osId: a.osId, usuarioId: a.usuarioId, origem: "APP", atividadeId: a.atividadeId, paraUsuarioId: a.paraUsuarioId, d: a.d, citavel: a.citavel, canal: "ENCARREGADO" });
+}
+
+/**
+ * CHAT-2 (PR B): escreve na conversa de um setor (quem pode, e se o setor está ativo, foi conferido antes, em
+ * lib/chat/setores-servidor.ts). O dono é o técnico: o próprio autor (pelo app), ou o técnico para quem quem atende escreve.
+ */
+export async function gravarNoSetor(a: { empresaId: string; usuarioId: string; origem: OrigemComentario; paraUsuarioId: string | null; setorId: string; osId: string | null; atividadeId: string | null; d: DadosComentario; citavel: Prisma.OsComentarioWhereInput }) {
+  return gravar({ empresaId: a.empresaId, osId: a.osId, usuarioId: a.usuarioId, origem: a.origem, atividadeId: a.atividadeId, paraUsuarioId: a.paraUsuarioId, d: a.d, citavel: a.citavel, canal: "SETOR", setorId: a.setorId });
 }
 
 /** O técnico escreve SEM OS ("chego em 10 minutos") pela fila do app: só na conversa dele com o escritório. */
@@ -392,8 +404,7 @@ export async function fotoNoRelatorio(a: { empresaId: string; usuarioId: string;
   return { ok: true, status: 200, dados: { comentario: await mensagemApresentada(a.empresaId, m.id, a.usuarioId) } };
 }
 
-/** Até quando `usuarioId` leu a conversa do técnico `conversaUsuarioId` (o contador por pessoa). */
-/** CHAT-2: até quando esta pessoa leu a conversa de canal do técnico (o encarregado; no PR B, o setor) */
+/** CHAT-2: até quando esta pessoa leu a conversa de canal do técnico (o encarregado ou um setor) */
 export async function marcarLeituraCanal(usuarioId: string, conversaUsuarioId: string, canal: Canal, setorId = "", agora: Date = new Date()) {
   await prisma.conversaLeituraCanal.upsert({
     where: { usuarioId_conversaUsuarioId_canal_setorId: { usuarioId, conversaUsuarioId, canal, setorId } },
@@ -401,6 +412,7 @@ export async function marcarLeituraCanal(usuarioId: string, conversaUsuarioId: s
   });
 }
 
+/** Até quando `usuarioId` leu a conversa do técnico `conversaUsuarioId` (o contador por pessoa). */
 export async function marcarLeituraDaPessoa(usuarioId: string, conversaUsuarioId: string, agora: Date = new Date()) {
   await prisma.conversaLeitura.upsert({
     where: { usuarioId_conversaUsuarioId: { usuarioId, conversaUsuarioId } },

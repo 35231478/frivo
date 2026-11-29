@@ -1,5 +1,6 @@
 "use client";
 
+import { registrarVoltar } from "@/components/ui/camadas";
 import { CAMADA } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
@@ -35,6 +36,11 @@ export function Lightbox({ itens, indice, onIndice, onFechar }: {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = prev; anterior?.focus?.(); };
   }, []);
+
+  // D15: o voltar do aparelho fecha a foto ampliada (e só ela)
+  const fecharRef = useRef(onFechar);
+  fecharRef.current = onFechar;
+  useEffect(() => registrarVoltar({ fechar: () => fecharRef.current() }), []);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

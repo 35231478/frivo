@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
 import { abrirCamada, fecharCamada, noTopo, prenderFoco } from "@/components/ui/camadas";
+import { vigiarAlteracoes } from "@/components/ui/voltar-camada";
 
 type Icone = React.ComponentType<{ className?: string }>;
 
@@ -76,7 +77,9 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
   // ESC fecha (só a camada do topo) + foco preso no painel + scroll do body travado enquanto aberto.
   useEffect(() => {
     if (!aberto) return;
-    const camada = abrirCamada();
+    // D15: o voltar do aparelho fecha só esta camada (com alteração não salva dentro dela, pergunta antes)
+    const vigia = vigiarAlteracoes(() => painelRef.current);
+    const camada = abrirCamada({ fechar: () => fecharRef.current(), podeSair: vigia.podeSair, cancelarPergunta: vigia.cancelarPergunta });
     const antes = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (!noTopo(camada)) return;
@@ -86,6 +89,7 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      vigia.parar();
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
     };
