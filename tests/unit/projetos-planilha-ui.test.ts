@@ -184,10 +184,10 @@ describe("salvar", () => {
     expect(put.url).toBe(BASE);
     expect(put.corpo).toEqual({ base: "v1", capitulos: [
       { id: "c1", codigo: "1", nome: "Dutos e difusão", grupo: null, itens: [
-        { id: "i1", codigo: "1.1", descricao: "Duto em chapa galvanizada", unidade: "m²", quantidade: "120", valorUnitario: "185,5", etapaId: "et2" },
-        { id: "i2", codigo: "1.2", descricao: "Grelha 625x625", unidade: "un", quantidade: "24", valorUnitario: "312,4", etapaId: "et1" },
+        { id: "i1", codigo: "1.1", descricao: "Duto em chapa galvanizada", unidade: "m²", quantidade: "120", valorUnitario: "185,50", etapaId: "et2" },
+        { id: "i2", codigo: "1.2", descricao: "Grelha 625x625", unidade: "un", quantidade: "24", valorUnitario: "312,40", etapaId: "et1" },
       ] },
-      { id: "c2", codigo: "2", nome: "Equipamentos", grupo: null, itens: [{ id: "i3", codigo: "2.1", descricao: "Split hi-wall 12.000 BTU/h", unidade: "un", quantidade: "40", valorUnitario: "2.890", etapaId: null }] },
+      { id: "c2", codigo: "2", nome: "Equipamentos", grupo: null, itens: [{ id: "i3", codigo: "2.1", descricao: "Split hi-wall 12.000 BTU/h", unidade: "un", quantidade: "40", valorUnitario: "2.890,00", etapaId: null }] },
     ] });
     expect(pedidos.filter((p) => p.metodo === "GET" && p.url === BASE)).toHaveLength(2);
     expect(navegacao.refresh).toHaveBeenCalled();
@@ -250,7 +250,7 @@ describe("vazio, só leitura e celular", () => {
     expect($("[data-importar-planilha]")).toBeNull();
     expect($("[data-excluir-item]")).toBeNull();
     await clicar($("[data-menu-planilha]"));
-    expect($$("[role='menuitem']").map(texto)).toEqual(["Exportar para Excel"]);
+    expect($$("[role='menuitem']").map(texto)).toEqual(["Exportar planilha"]);
     expect($("[role='menuitem']")!.getAttribute("href")).toBe(`${BASE}/exportar`);
   });
 

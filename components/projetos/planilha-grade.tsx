@@ -30,9 +30,11 @@ const doServidor = (caps: (PlanilhaTela["capitulos"][number] | CapituloGrade)[])
   chave: nova(), id: c.id ?? null, codigo: c.codigo ?? "", nome: c.nome, grupo: c.grupo ?? null,
   itens: c.itens.map((i) => ({
     chave: nova(), id: i.id ?? null, codigo: i.codigo ?? "", descricao: i.descricao, unidade: i.unidade ?? "", quantidade: textoNumero(i.quantidade),
-    valorUnitario: textoNumero(i.valorUnitario), etapaId: i.etapaId ?? "", origem: "origem" in i ? String(i.origem) : "CONTRATO",
+    valorUnitario: textoPreco(i.valorUnitario), etapaId: i.etapaId ?? "", origem: "origem" in i ? String(i.origem) : "CONTRATO",
   })),
 }));
+/** O preço com 2 casas (até 4 quando tem): "185,50", "2.890,00", "0,1234" */
+const textoPreco = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const vazioItem = (i: ItemEd) => !i.codigo.trim() && !i.descricao.trim() && !i.unidade.trim() && !i.quantidade.trim() && !i.valorUnitario.trim();
 const numDe = (t: string) => (t.trim() ? lerNumero(t) : 0);
 
@@ -217,13 +219,13 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
           {temItens ? <>Total <strong className="text-ink tabular-nums" data-planilha-total>{reais(total)}</strong>{valorFechado !== null && planilha === "CONTRATO" && <> · valor fechado <span className="tabular-nums">{reais(valorFechado)}</span></>}</> : null}
         </div>
         <div className="hidden md:flex items-center gap-2">
-          {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar do Excel</Button>}
+          {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
           <MenuAcoes rotulo="Mais ações da planilha" largura="w-60" dadosGatilho={{ "data-menu-planilha": "" }}
             classeGatilho="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium"
             gatilho={<>Mais <ChevronDown className="w-4 h-4" aria-hidden /></>}>
             {(fechar) => (
               <>
-                <ItemMenu id="exportar" icone={Download} href={`${base}/exportar`} novaAba>Exportar para Excel</ItemMenu>
+                <ItemMenu id="exportar" icone={Download} href={`${base}/exportar`} novaAba>Exportar planilha</ItemMenu>
                 {editavel && <ItemMenu id="copiar" icone={Copy} onClick={() => { fechar(); setDialogo("copiar"); }}>Copiar de outra obra</ItemMenu>}
               </>
             )}
@@ -255,14 +257,14 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
           <table className="w-full text-sm border-collapse min-w-[980px]">
             <thead className="sticky top-0 z-10 bg-surface-alt text-xs text-ink-muted uppercase tracking-wide">
               <tr>
-                <th className="text-left px-2 py-2 w-24">Código</th>
+                <th className="text-left px-2 py-2 w-20">Código</th>
                 <th className="text-left px-2 py-2">Descrição</th>
-                <th className="text-left px-2 py-2 w-20">Unid.</th>
-                <th className="text-right px-2 py-2 w-28">Quantidade</th>
-                <th className="text-right px-2 py-2 w-32">{planilha === "CONTRATO" ? "Preço unit." : "Custo unit."}</th>
+                <th className="text-left px-2 py-2 w-16">Unid.</th>
+                <th className="text-right px-2 py-2 w-24">Quantidade</th>
+                <th className="text-right px-2 py-2 w-28">{planilha === "CONTRATO" ? "Preço unit." : "Custo unit."}</th>
                 <th className="text-right px-2 py-2 w-32">Total</th>
-                {planilha === "CONTRATO" && <th className="text-left px-2 py-2 w-44">Etapa</th>}
-                {editavel && <th className="w-24" aria-label="Ações" />}
+                {planilha === "CONTRATO" && <th className="text-left px-2 py-2 w-36">Etapa</th>}
+                {editavel && <th className="w-[5.5rem]" aria-label="Ações" />}
               </tr>
             </thead>
             {caps.map((c, ci) => (
@@ -397,7 +399,7 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
   }
 
   return (
-    <Modal aberto onFechar={onFechar} titulo="Importar do Excel" tamanho="lg">
+    <Modal aberto onFechar={onFechar} titulo="Importar planilha" tamanho="lg">
       <div className="space-y-4" data-importar-dialogo>
         <FormField label="Arquivo (xlsx ou csv)" required name="arquivo" error={erro || undefined}>
           <input type="file" accept=".xlsx,.csv" onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setPrevia(null); setErro(""); }}
@@ -421,7 +423,7 @@ function ImportarPlanilhaObra({ base, temItens, onFechar, onAplicar }: { base: s
             )}
             <ul className="text-sm border border-surface-border rounded-lg divide-y divide-surface-border max-h-60 overflow-y-auto" data-capitulos-importados>
               {previa.capitulos.map((c, i) => (
-                <li key={i} className="px-3 py-1.5 flex justify-between gap-2"><span className="text-ink break-words">{c.nome}</span><span className="text-ink-muted tabular-nums shrink-0">{c.itens.length} itens</span></li>
+                <li key={i} className="px-3 py-1.5 flex justify-between gap-2"><span className="text-ink break-words">{c.nome}</span><span className="text-ink-muted tabular-nums shrink-0">{c.itens.length} {c.itens.length === 1 ? "item" : "itens"}</span></li>
               ))}
             </ul>
             {temItens && (

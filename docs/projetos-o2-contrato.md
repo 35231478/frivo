@@ -67,7 +67,7 @@ As duas planilhas da obra usam as mesmas tabelas. A coluna `planilha` diz qual �
 
 ## Importar do Excel
 
-**Importar do Excel** aceita `.xlsx` e `.csv`, com o leitor da casa (`lib/folha/planilha`).
+**Importar planilha** aceita `.xlsx` e `.csv`, com o leitor da casa (`lib/folha/planilha`).
 
 1. **Ler o arquivo.**
    - O cabeçalho é achado nas 15 primeiras linhas, mesmo com o título da planilha em cima.
@@ -97,7 +97,7 @@ As regras de leitura:
 
 ## Exportar, copiar e trilha
 
-- **Exportar para Excel** (menu Mais):
+- **Exportar planilha** (menu Mais), em `.xlsx`:
   - os capítulos, os itens, o subtotal de cada capítulo e o total;
   - o nome do arquivo é `OBR-N-planilha-contrato.xlsx`;
   - o texto que começa com `=` é exportado como texto, para não virar fórmula;
@@ -185,7 +185,10 @@ Tudo é filtrado pela empresa: outra empresa recebe 404 na obra, na cópia e na 
 - **`sql-projetos-o2`:** duas vezes por cima da O-1, igual ao Prisma, os CASCADE e SET NULL, e que é só aditivo.
 - **Testes antigos que mudaram de propósito:**
   - `projetos-os-pg`: o cartão do app traz a quantidade da etapa;
-  - `projetos-ui`, `projetos-os-ui` e `projetos-regras`: a etapa tem `valor`.
+  - `projetos-ui`, `projetos-os-ui` e `projetos-regras`: a etapa tem `valor`;
+  - `sql-projetos-o1` e `sql-projetos-o1-os`: aplicam também o SQL da O-2 (a ordem de produção) antes de comparar com o
+    Prisma, que agora tem `projeto_etapas.valor`;
+  - `implantacao-5`: as relações novas (`projetoItens` no produto e na função) têm nome no motivo do desfazer.
 
 ## Decisões de produto (para o dono confirmar)
 
