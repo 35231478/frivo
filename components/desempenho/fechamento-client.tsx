@@ -89,7 +89,7 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
             )}
           </section>
 
-          <TabelaDaFolha folha={previa.folha} definitiva={!!fechado} comissoes={previa.comissoes} />
+          <TabelaDaFolha folha={previa.folha} definitiva={!!fechado} comissoes={previa.comissoes} reembolsos={previa.reembolsos} />
           {/* COM-2: o retorno no mesmo equipamento segura a comissão do técnico até alguém decidir */}
           {previa.comissoes && <RevisoesDeComissao />}
           {previa.comissoes && <RelatorioDeComissoes key={mes} mes={mes} />}
@@ -105,7 +105,11 @@ export function FechamentoDesempenho({ mesInicial, mesAtual, pode }: { mesInicia
   );
 }
 
-function TabelaDaFolha({ folha, definitiva, comissoes = false }: { folha: Folha; definitiva: boolean; comissoes?: boolean }) {
+/** REEMBOLSO: a coluna "Reembolsos (não é remuneração)" só para conferir — fora do Total e da conta do fechamento */
+const ROTULO_REEMBOLSOS = "Reembolsos (não é remuneração)";
+function TabelaDaFolha({ folha, definitiva, comissoes = false, reembolsos }: { folha: Folha; definitiva: boolean; comissoes?: boolean; reembolsos?: Record<string, number> }) {
+  const temReembolso = !!reembolsos && folha.linhas.some((l) => (reembolsos[l.tecnicoId ?? ""] ?? 0) > 0);
+  const reembolsoDa = (l: Folha["linhas"][number]) => reembolsos?.[l.tecnicoId ?? ""] ?? 0;
   const rotuloValor = definitiva ? "Bônus" : "Bônus projetado";
   // COM-1: com comissão na empresa, a folha mostra Comissão e Total (bônus + comissão = a conta a pagar da pessoa)
   const totalComissao = folha.totalComissao ?? 0;
@@ -127,6 +131,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false }: { folha: Folha;
               {folha.linhas.length === 1 ? "1 colaborador" : `${folha.linhas.length} colaboradores`}
               {" · "}Total do mês <strong className="text-ink" data-folha-total>{formatarMoeda(comissoes ? totalGeral : folha.total)}</strong>
               {comissoes && <span data-folha-total-comissao>{" · "}Comissões {formatarMoeda(totalComissao)}</span>}
+              {temReembolso && <span data-folha-nota-reembolso>{" · "}Reembolsos ficam fora do total: não são remuneração (a conta do reembolso é separada; como lançar na folha, combine com o contador).</span>}
             </p>
           }
           cartoes={
@@ -141,6 +146,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false }: { folha: Folha;
                     <span className="text-right shrink-0">
                       <span className={cn(PLANILHA.numero, "block text-sm font-semibold text-ink")} data-folha-total-linha>{formatarMoeda(totalDa(l))}</span>
                       <span className="block text-xs text-ink-muted tabular-nums">Bônus {formatarMoeda(l.valor)} · Comissão {formatarMoeda(l.comissao ?? 0)}</span>
+                      {temReembolso && reembolsoDa(l) > 0 && <span className="block text-xs text-ink-muted tabular-nums" data-folha-reembolso-cartao>{ROTULO_REEMBOLSOS}: {formatarMoeda(reembolsoDa(l))}</span>}
                     </span>
                   ) : (
                     <span className={cn(PLANILHA.numero, "text-sm font-semibold text-ink")} data-folha-valor>{formatarMoeda(l.valor)}</span>
@@ -164,6 +170,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false }: { folha: Folha;
               { id: "comissao", titulo: "Comissão", alinhar: "direita" as const, largura: 130, obrigatoria: true },
               { id: "total", titulo: "Total", alinhar: "direita" as const, largura: 130, obrigatoria: true },
             ] : []),
+            ...(temReembolso ? [{ id: "reembolso", titulo: ROTULO_REEMBOLSOS, alinhar: "direita" as const, largura: 250 }] : []),
           ]}
           linhas={folha.linhas.map((l, i) => ({
             id: `${l.tecnicoId ?? l.nome}-${i}`,
@@ -178,6 +185,7 @@ function TabelaDaFolha({ folha, definitiva, comissoes = false }: { folha: Folha;
               valor: <span className={cn(PLANILHA.numero, "font-medium")} data-folha-valor>{formatarMoeda(l.valor)}</span>,
               comissao: <span className={cn(PLANILHA.numero, "font-medium")} data-folha-comissao>{formatarMoeda(l.comissao ?? 0)}</span>,
               total: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-folha-total-linha>{formatarMoeda(totalDa(l))}</span>,
+              reembolso: <span className={cn(PLANILHA.numero, PLANILHA.apagado)} data-folha-reembolso>{formatarMoeda(reembolsoDa(l))}</span>,
             },
           }))}
         />

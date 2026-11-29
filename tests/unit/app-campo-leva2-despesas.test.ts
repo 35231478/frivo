@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  aprovacaoSchema, CATEGORIAS_DESPESA, categoriaFinanceiraDe, dataDespesaValida, descricaoReembolso, DIAS_MAX_ATRAS, DIAS_VENCIMENTO_REEMBOLSO, despesaSchema, lerMapa, lerValor,
+  aprovacaoSchema, CATEGORIAS_DESPESA, categoriaFinanceiraDe, dataDespesaValida, descricaoReembolso, DIAS_MAX_ATRAS, despesaSchema, lerMapa, lerValor,
   mapaSchema, NOME_CATEGORIA, PAGAMENTO_ESCRITORIO, PAGAMENTOS, recusaSchema, resumoDespesas, SEM_OS, situacaoDespesa, VALOR_MAX, type DespesaTela,
 } from "@/lib/tecnico/despesas";
 import { despesasDoAparelho } from "@/components/tecnico/despesas";
@@ -37,10 +37,12 @@ describe("as categorias e os rótulos", () => {
 
 describe("o que a fila aceita", () => {
   it("completa: passa", () => expect(erro(base)).toBeNull());
-  it("categoria fora da lista, sem como pagou, sem foto ou foto que não é imagem: recusa", () => {
+  // REEMBOLSO: a foto agora depende da política da empresa ("Exigir a foto do cupom", ligada por padrão). O schema da
+  // fila aceita sem foto; quem recusa é lancarDespesa, lendo a política (ver reembolso-pg.test.ts). Foto inválida segue recusada.
+  it("categoria fora da lista, sem como pagou ou foto que não é imagem: recusa; sem foto, decide a política", () => {
     expect(erro({ ...base, categoria: "MULTA" })).toBe("Escolha a categoria.");
     expect(erro({ ...base, pagamento: undefined })).toBe("Diga como foi paga.");
-    expect(erro({ ...base, foto: undefined })).not.toBeNull();
+    expect(erro({ ...base, foto: undefined })).toBeNull();
     expect(erro({ ...base, foto: "data:application/pdf;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" })).toBe("Tire a foto do cupom.");
   });
   it("valor: maior que zero, até o teto, no máximo 2 casas", () => {
@@ -98,11 +100,16 @@ describe("escritório: aprovar, recusar, categorias", () => {
     expect(recusaSchema.safeParse({}).success).toBe(false);
     expect(recusaSchema.safeParse({ motivo: "Cupom ilegível" }).success).toBe(true);
   });
-  it("aprovar: vencimento em AAAA-MM-DD; nada além de vencimento e categoria; sugere 7 dias", () => {
-    expect(aprovacaoSchema.safeParse({ vencimento: "2026-12-04", categoriaId: "c1" }).success).toBe(true);
-    expect(aprovacaoSchema.safeParse({ vencimento: "04/12/2026" }).success).toBe(false);
+  // REEMBOLSO: a aprovação não pede mais o vencimento (vem de "Quando reembolsar"); aceita a categoria e, com a
+  // permissão, antecipar (data AAAA-MM-DD + motivo). Nada além disso.
+  it("aprovar: só categoria e antecipar (data AAAA-MM-DD + motivo); o vencimento saiu", () => {
+    expect(aprovacaoSchema.safeParse({ categoriaId: "c1" }).success).toBe(true);
+    expect(aprovacaoSchema.safeParse({}).success).toBe(true);
+    expect(aprovacaoSchema.safeParse({ antecipar: { dia: "2026-12-04", motivo: "Viagem longa" } }).success).toBe(true);
+    expect(aprovacaoSchema.safeParse({ antecipar: { dia: "04/12/2026", motivo: "Viagem longa" } }).success).toBe(false);
+    expect(aprovacaoSchema.safeParse({ antecipar: { dia: "2026-12-04" } }).success).toBe(false);
+    expect(aprovacaoSchema.safeParse({ vencimento: "2026-12-04" }).success).toBe(false);
     expect(aprovacaoSchema.safeParse({ valor: 1 }).success).toBe(false);
-    expect(DIAS_VENCIMENTO_REEMBOLSO).toBe(7);
   });
   it("categoria financeira: escolhida > ligada > de mesmo nome (sem acento/maiúscula) > nenhuma; só entre as ativas", () => {
     const ativas = [{ id: "cA", nome: "COMBUSTIVEL" }, { id: "cV", nome: "Veículos" }, { id: "cX", nome: "Viagens" }];

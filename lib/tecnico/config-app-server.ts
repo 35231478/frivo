@@ -8,7 +8,8 @@ import { CONFIG_APP_PADRAO, normalizarConfigApp, SELECT_CONFIG_APP, type ConfigA
 export async function carregarConfigApp(empresaId: string): Promise<ConfigApp> {
   const row = await prisma.configuracao.findUnique({
     where: { empresaId },
-    select: SELECT_CONFIG_APP,
+    // REEMBOLSO: a política das despesas (só leitura no app; não faz parte do que a tela do App do colaborador grava)
+    select: { ...SELECT_CONFIG_APP, reembolsoConfig: true },
   });
   return normalizarConfigApp(row);
 }

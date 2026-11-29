@@ -14,6 +14,8 @@ import { documentosDoColaborador } from "@/lib/colaborador/documentos-server";
 import { VALIDADE_PADRAO } from "@/lib/admissao/admissao";
 import { admissaoDoColaborador, configDaEmpresa } from "@/lib/admissao/admissao-server";
 import { documentosDoColaborador as documentosGeradosDoColaborador } from "@/lib/documentos/documentos-server";
+import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
+import { DadosPagamento } from "@/components/colaborador/dados-pagamento";
 
 export const metadata: Metadata = { title: "Editar colaborador" };
 
@@ -32,6 +34,8 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
 
   const user = session!.user!;
   const podeFolha = pode(user.permissoes, "financeiro", "folha", user.role);
+  // REEMBOLSO: os dados de pagamento (PIX/conta) são dado sensível — só Financeiro › Fluxo de caixa ou Custo de pessoal
+  const podePagamento = podeVerDadosPagamento(user.permissoes, user.role);
   // Documentos da ficha: ver e anexar pede a mesma permissão da ficha completa (já conferida
   // acima); EXCLUIR pede a permissão alta, a mesma de inativar/apagar o colaborador.
   const podeExcluirDocumento = pode(user.permissoes, "equipes", "excluir", user.role);
@@ -126,6 +130,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
         podeExcluirDocumento={podeExcluirDocumento}
         contratoAssinado={contratoAssinado}
       /></ProtegerSaida>
+      {podePagamento && <DadosPagamento colaboradorId={colaborador.id} />}
     </div>
   );
 }

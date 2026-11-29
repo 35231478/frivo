@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { statusVisualPagar } from "@/lib/financeiro-status";
 import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+import { ReembolsoDaConta } from "@/components/financeiro/reembolso-conta";
+import { podeVerDadosPagamento, type DestinoPagamento } from "@/lib/reembolso/pagamento";
 import { formatarLinhaDigitavel, lerBoleto } from "@/lib/financeiro/boleto";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
@@ -34,6 +36,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
       centroCusto: { select: { id: true, nome: true, ativo: true } },
       fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
       recorrencia: { select: { id: true, descricao: true, passoMeses: true, diaVencimento: true, situacao: true } },
+      tecnico: { select: { id: true, nome: true } },
     },
   });
   if (!conta) notFound();
@@ -90,6 +93,9 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           </div>
         </div>
       </div>
+
+      <ReembolsoDaConta tecnico={conta.tecnico} tipo={conta.reembolsoTipo} destino={(conta.pagamentoDestino ?? null) as DestinoPagamento | null}
+        pendentes={conta.dadosPagamentoPendentes} mostrarInteiro={podeVerDadosPagamento(session!.user!.permissoes, session!.user!.role)} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="card p-4 sm:p-5">

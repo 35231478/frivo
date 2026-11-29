@@ -149,6 +149,8 @@ export async function PUT(req: NextRequest) {
     implantacaoDispensadas: _impl,
     // Categorias das despesas de campo: rota própria (/api/despesas-campo/categorias); a tela geral não sobrescreve
     despesasCampoCategorias: _despCat,
+    // REEMBOLSO — política das despesas e "Quando reembolsar": rota própria (/api/despesas-campo/politica); a tela geral não sobrescreve
+    reembolsoConfig: _reemb,
     // COM-1 — quando a comissão fica devida e a base: rota própria (/api/comissoes); a tela geral não sobrescreve
     comissaoQuando: _comQuando, comissaoLiquidaImpostos: _comLiq,
     // COM-2 — o técnico (quando fica devida, dias do retorno): rota própria (/api/comissoes); a tela geral não sobrescreve

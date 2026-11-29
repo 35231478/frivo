@@ -171,6 +171,8 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const [modoPedido, setModoPedido] = useState<ModoPedido>(modoDoCliente(initialData));
   const [agrupaAdicionais, setAgrupaAdicionais] = useState<boolean>(initialData?.agrupaAdicionais ?? false);
   const [lembretesPedido, setLembretesPedido] = useState<boolean>(initialData?.pedidoLembretesAtivo !== false);
+  // REEMBOLSO: o cliente reembolsa as despesas de campo dos técnicos (só um aviso na aprovação da despesa)
+  const [reembolsaDespesas, setReembolsaDespesas] = useState<boolean>(initialData?.reembolsaDespesas ?? false);
 
   useEffect(() => {
     fetch("/api/configuracoes").then((r) => r.json()).then(setConfig).catch(() => {});
@@ -295,6 +297,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
       boletoUnicoMensal,
       ...camposDoModo(modoPedido),
       pedidoLembretesAtivo: lembretesPedido,
+      reembolsaDespesas,
       agrupaAdicionais,
     };
     if (!isEditing) {
@@ -608,6 +611,14 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
               </Select>
             </FormField>
           </FormGrid>
+          <div className="mt-3" data-reembolsa-despesas-cliente>
+            <ToggleSwitch
+              label="Reembolsa as despesas de campo"
+              dica="Ligado: a despesa de campo (combustível, estacionamento…) lançada numa OS deste cliente chega à aprovação com o aviso “Cliente reembolsa despesas”, para repassar a ele. Nada é faturado sozinho."
+              checked={reembolsaDespesas}
+              onChange={setReembolsaDespesas}
+            />
+          </div>
           {/* Contato de compras: só quando o cliente exige o pedido (é quem emite o pedido) */}
           {modoPedido !== "NAO" && (
             <div data-contato-compras><FormGrid>

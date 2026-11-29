@@ -29,8 +29,6 @@ export const PAGAMENTOS = { PROPRIO: "Do meu bolso", EMPRESA: "Cartão ou dinhei
 export type Pagamento = keyof typeof PAGAMENTOS;
 /** O mesmo, como o escritório lê */
 export const PAGAMENTO_ESCRITORIO: Record<Pagamento, string> = { PROPRIO: "Do bolso do colaborador", EMPRESA: "Pago pela empresa" };
-/** Vencimento sugerido do reembolso: daqui a 7 dias */
-export const DIAS_VENCIMENTO_REEMBOLSO = 7;
 
 export type StatusDespesa = "PENDENTE" | "APROVADA" | "RECUSADA";
 /** O que o colaborador lê no app (aprovada do bolso e já paga = reembolsada) */

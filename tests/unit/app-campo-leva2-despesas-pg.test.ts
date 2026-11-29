@@ -67,7 +67,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       "despesas-campo/[id]/recusar", "despesas-campo/categorias", "ordens/[id]/despesas-campo", "alertas", "configuracoes",
     ].map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
     await prisma.empresa.createMany({ data: [{ id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" }, { id: "e2", nome: "Outra", cnpj: "98.765.432/0001-10", email: "o@x.com" }] });
-    await prisma.configuracao.create({ data: { empresaId: "e1" } });
+    // REEMBOLSO: este arquivo roda com "Quando reembolsar = na aprovação" (uma conta por despesa, vencendo no dia),
+    // o mais perto do fluxo de antes; o agrupamento (padrão: junto com o salário) é provado em reembolso-pg.test.ts
+    await prisma.configuracao.create({ data: { empresaId: "e1", reembolsoConfig: { quando: "NA_APROVACAO" } } });
     await prisma.usuario.createMany({ data: [
       { id: "uT", empresaId: "e1", nome: "João Silva", email: "joao@clima.com", senha: "x", role: "TECNICO" },
       { id: "uT2", empresaId: "e1", nome: "Maria Souza", email: "maria@clima.com", senha: "x", role: "TECNICO" },
@@ -161,7 +163,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       const r = await minhas();
       expect(r.despesas.map((d: any) => d.clientId).sort()).toEqual(["d1", "d12", "d2", "d3", "d4"]);
       const d3 = r.despesas.find((d: any) => d.clientId === "d3");
-      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null });
+      expect(d3).toEqual({ id: expect.any(String), clientId: "d3", categoria: "ESTACIONAMENTO", valor: 18, data: HOJE, pagamento: "EMPRESA", descricao: null, osNumero: "OS-1", situacao: "PENDENTE", motivoRecusa: null, previsao: null }); // REEMBOLSO: pendente ainda não tem previsão
       expect(JSON.stringify(r)).not.toMatch(/data:image|contaPagar|custo/);
     });
     it("a foto: a própria sim; a da Maria não (não encontrada)", async () => {
@@ -174,7 +176,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       comoTecnico();
       expect((await chamar("despesas-campo", "GET")).status).toBe(403);
       expect((await chamar("despesas-campo/[id]/foto", "GET", { id: await idDe("dM") })).status).toBe(403);
-      expect((await aprovar(await idDe("d1"), { vencimento: HOJE })).status).toBe(403);
+      expect((await aprovar(await idDe("d1"))).status).toBe(403);
       expect((await recusar(await idDe("d1"), { motivo: "Eu mesmo" })).status).toBe(403);
       expect((await chamar("ordens/[id]/despesas-campo", "GET", { id: "osA" })).status).toBe(403);
       expect((await chamar("alertas", "GET")).json.despesasCampo).toBe(0);
@@ -184,7 +186,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       sessao.atual.user.permissoes = permissoesTotais();
       sessao.atual.user.role = "TECNICO";
       const bloqueadas = await Promise.all([
-        chamar("despesas-campo", "GET"), chamar("despesas-campo/[id]/foto", "GET", { id: await idDe("dM") }), aprovar(await idDe("d1"), { vencimento: HOJE }),
+        chamar("despesas-campo", "GET"), chamar("despesas-campo/[id]/foto", "GET", { id: await idDe("dM") }), aprovar(await idDe("d1")),
         recusar(await idDe("d1"), { motivo: "Eu mesmo" }), chamar("despesas-campo/categorias", "GET"), chamar("despesas-campo/categorias", "PUT", {}, { mapa: {} }),
         chamar("ordens/[id]/despesas-campo", "GET", { id: "osA" }),
       ]);
@@ -224,13 +226,12 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect([d.status, d.decididoPorId, !!d.decididoEm, d.contaPagarId]).toEqual(["APROVADA", "uA", true, null]);
       expect(await prisma.contaPagar.count()).toBe(contas);
     });
-    it("do bolso: pede o vencimento; gera UMA conta a pagar de reembolso ao colaborador (dois cliques não geram duas)", async () => {
+    it("do bolso: gera UMA conta a pagar de reembolso ao colaborador, no dia da regra da empresa (dois cliques não geram duas)", async () => {
       comoEscritorio();
       const id = await idDe("d1");
-      expect((await aprovar(id)).status).toBe(400);
-      expect((await prisma.despesaCampo.findFirst({ where: { clientId: "d1" } })).status).toBe("PENDENTE");
-      const venc = chaveHojeBR(7);
-      const rs = await Promise.all([aprovar(id, { vencimento: venc }), aprovar(id, { vencimento: venc }), aprovar(id, { vencimento: venc })]);
+      // REEMBOLSO: o vencimento não é mais pedido na aprovação: vem da regra da empresa (aqui, "na aprovação" = hoje)
+      const venc = HOJE;
+      const rs = await Promise.all([aprovar(id), aprovar(id), aprovar(id)]);
       expect(rs.map((r) => r.status).sort()).toEqual([200, 409, 409]);
       const contas = await prisma.contaPagar.findMany({ where: { tecnicoId: "t1" } });
       expect(contas).toHaveLength(1);
@@ -241,7 +242,8 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect(c.numero).toMatch(/\S/);
       // Nenhuma categoria ligada nem de mesmo nome: criou "Combustível"
       expect((await prisma.categoriaFinanceira.findUnique({ where: { id: c.categoriaId } })).nome).toBe("Combustível");
-      expect((await prisma.despesaCampo.findFirst({ where: { clientId: "d1" } })).contaPagarId).toBe(c.id);
+      // REEMBOLSO: a despesa aponta para a conta do reembolso pela ligação nova (a 1-1 antiga fica para as de antes)
+      expect((await prisma.despesaCampo.findFirst({ where: { clientId: "d1" } })).reembolsoContaId).toBe(c.id);
       expect(await prisma.categoriaFinanceira.count({ where: { empresaId: "e1", nome: "Combustível" } })).toBe(1);
     });
     it("categorias: a de mesmo nome já existente; a ligada pela empresa; a escolhida na hora", async () => {
@@ -251,11 +253,11 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await chamar("despesas-campo/categorias", "PUT", {}, { mapa: { ALIMENTACAO: "cfV" } })).status).toBe(200);
       const tela = (await chamar("despesas-campo/categorias", "GET")).json;
       expect(tela.efetivas).toMatchObject({ ALIMENTACAO: "cfV", ESTACIONAMENTO: "cfEst", PEDAGIO: null });
-      await aprovar(await idDe("d4"), { vencimento: HOJE });
-      expect((await prisma.contaPagar.findFirst({ where: { despesaCampo: { clientId: "d4" } } })).categoriaId).toBe("cfV");
-      // Escolhida só nesta aprovação (o padrão continua)
-      await aprovar(await idDe("d12"), { vencimento: HOJE, categoriaId: "cfEst" });
-      expect((await prisma.contaPagar.findFirst({ where: { despesaCampo: { clientId: "d12" } } })).categoriaId).toBe("cfEst");
+      await aprovar(await idDe("d4"));
+      expect((await prisma.contaPagar.findFirst({ where: { despesasReembolso: { some: { clientId: "d4" } } } })).categoriaId).toBe("cfV");
+      // Escolhida só nesta aprovação (o padrão continua; vale para a conta própria — aqui "na aprovação")
+      await aprovar(await idDe("d12"), { categoriaId: "cfEst" });
+      expect((await prisma.contaPagar.findFirst({ where: { despesasReembolso: { some: { clientId: "d12" } } } })).categoriaId).toBe("cfEst");
       expect((await chamar("despesas-campo/categorias", "GET")).json.efetivas.ALIMENTACAO).toBe("cfV");
       // A tela geral de Configurações manda a configuração inteira de volta: não sobrescreve o mapa (rota própria)
       const cfg = (await chamar("configuracoes", "GET")).json;
@@ -265,8 +267,8 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       comoTecnico();
       await sync([despesa(SEM_OS, "d13", { categoria: "ESTACIONAMENTO", valor: 7 })]);
       comoEscritorio();
-      await aprovar(await idDe("d13"), { vencimento: HOJE });
-      expect((await prisma.contaPagar.findFirst({ where: { despesaCampo: { clientId: "d13" } } })).categoriaId).toBe("cfEst");
+      await aprovar(await idDe("d13"));
+      expect((await prisma.contaPagar.findFirst({ where: { despesasReembolso: { some: { clientId: "d13" } } } })).categoriaId).toBe("cfEst");
     });
     it("recusar pede motivo; o colaborador lê o motivo; decidida não muda mais", async () => {
       comoEscritorio();
@@ -275,7 +277,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await recusar(id, {})).status).toBe(400);
       expect((await recusar(id, { motivo: "  Cupom ilegível: tire outra foto.  " })).status).toBe(200);
       expect((await recusar(id, { motivo: "De novo" })).status).toBe(409);
-      expect((await aprovar(id, { vencimento: HOJE })).status).toBe(409);
+      expect((await aprovar(id)).status).toBe(409);
       expect(await aprovar(id)).toMatchObject({ status: 409, json: { erro: "Esta despesa já foi decidida." } }); // não pede vencimento de quem já foi decidida
       expect(await prisma.contaPagar.count({ where: { tecnicoId: "t2" } })).toBe(0);
       comoTecnico("t2", "uT2", "maria@clima.com");
@@ -285,7 +287,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       comoTecnico();
       const sit = async () => Object.fromEntries((await minhas()).despesas.map((d: any) => [d.clientId, d.situacao]));
       expect(await sit()).toMatchObject({ d1: "APROVADA", d3: "APROVADA", d2: "PENDENTE" });
-      await prisma.contaPagar.updateMany({ where: { despesaCampo: { clientId: "d1" } }, data: { status: "PAGO_TOTAL" } });
+      await prisma.contaPagar.updateMany({ where: { despesasReembolso: { some: { clientId: "d1" } } }, data: { status: "PAGO_TOTAL" } });
       expect(await sit()).toMatchObject({ d1: "REEMBOLSADA", d3: "APROVADA" });
     });
     it("filtros e as despesas da OS (o custo na OS); outra empresa não encontra a OS", async () => {
@@ -341,7 +343,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect((await sync([excluir("e7c")]))[0]).toMatchObject({ ok: false, status: 403 });
       comoEscritorio();
       expect((await recusar(await idDe("e7c"), { motivo: "Cupom ilegível" })).status).toBe(200);
-      expect((await aprovar(await idDe("e7d"), { vencimento: chaveHojeBR(7) })).status).toBe(200);
+      expect((await aprovar(await idDe("e7d"))).status).toBe(200);
       comoTecnico();
       for (const cid of ["e7c", "e7d"]) {
         expect((await sync([editar(cid, { valor: 1 })]))[0]).toMatchObject({ ok: false, status: 409, erro: "O escritório já decidiu esta despesa: não dá mais para corrigir nem excluir." });
@@ -358,44 +360,18 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       expect(await trilha("e7c")).toEqual([]);
     });
 
-    it("corrigida entre a tela do escritório e o clique: a aprovação usa o valor gravado agora; virou 'do bolso' sem vencimento: recusa e desfaz", async () => {
+    it("corrigida entre a tela do escritório e o clique: a aprovação usa o que está gravado AGORA (virou 'do bolso': já sai o reembolso com o valor corrigido)", async () => {
+      // REEMBOLSO: antes a aprovação de "pela empresa" que virava "do bolso" falhava por falta do vencimento; agora o dia
+      // do reembolso vem da regra da empresa, então ela simplesmente gera o reembolso com o valor gravado
       comoTecnico();
       await sync([despesa("sem-os", "e7f", { pagamento: "EMPRESA", valor: 50 })]);
       const id = await idDe("e7f");
       await sync([editar("e7f", { pagamento: "PROPRIO", valor: 45 })]);
       comoEscritorio();
-      // a tela mostrava "pela empresa" (sem vencimento): agora é do bolso
-      const r = await aprovar(id);
-      expect(r.status).toBe(400); // a conferência antes da trava já lê a corrigida
-      expect((await prisma.despesaCampo.findUnique({ where: { id } })).status).toBe("PENDENTE");
-      // a corrida de verdade: a tela (e a conferência antes da trava) ainda viam "pela empresa"; dentro da trava, já é do
-      // bolso — recusa e desfaz (nada aprovado, nenhuma conta)
-      // (feito com uma trava de verdade: o "colaborador" segura a linha, a aprovação lê "pela empresa" e espera na trava;
-      // ele grava "do bolso" e solta)
-      await prisma.despesaCampo.update({ where: { id }, data: { pagamento: "EMPRESA" } });
-      let soltar = () => {};
-      const portao = new Promise<void>((r) => { soltar = r; });
-      const travou = new Promise<void>((r) => {
-        void prisma.$transaction(async (tx: any) => {
-          await tx.$queryRaw`SELECT id FROM despesas_campo WHERE id = ${id} FOR UPDATE`;
-          r(); await portao;
-          await tx.despesaCampo.update({ where: { id }, data: { pagamento: "PROPRIO" } });
-        }, { timeout: 20_000 }).then(() => liberada.r());
-      });
-      const liberada = { r: () => {}, p: null as unknown as Promise<void> };
-      liberada.p = new Promise<void>((r) => { liberada.r = r; });
-      await travou;
-      const pedido = aprovar(id);
-      await new Promise((r) => setTimeout(r, 400)); // a aprovação já leu e está esperando a trava
-      soltar(); await liberada.p;
-      const corrida = await pedido;
-      expect(corrida).toEqual({ status: 409, tipo: expect.any(String), json: { erro: "O colaborador acabou de corrigir esta despesa (agora é do bolso dele). Confira e aprove de novo, com o vencimento do reembolso." } });
-      expect((await prisma.despesaCampo.findUnique({ where: { id } })).status).toBe("PENDENTE");
-      expect(await prisma.contaPagar.count({ where: { despesaCampo: { id } } })).toBe(0);
-      const ok = await aprovar(id, { vencimento: chaveHojeBR(7) });
+      const ok = await aprovar(id);
       expect(ok.status).toBe(200);
       const conta = await prisma.contaPagar.findUnique({ where: { id: ok.json.contaPagarId } });
-      expect(Number(conta.valorTotal)).toBe(45);
+      expect([Number(conta.valorTotal), conta.tecnicoId, conta.reembolsoTipo]).toEqual([45, "t1", "AVULSO"]);
     });
 
     it("exclui: sai da lista do app, do escritório e do sino; a trilha guarda o que era; um reenvio atrasado do lançamento não a traz de volta", async () => {
@@ -437,13 +413,13 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
         // as duas de verdade ao mesmo tempo (sem a sessão do teste no meio), alternando quem sai primeiro
         const dados = { clientId: cid, categoria: "COMBUSTIVEL" as const, valor: 80, data: HOJE, pagamento: "PROPRIO" as const };
         const corr = () => editarDespesa(ator, dados);
-        const apr = () => aprovarDespesa("e1", id, "uA", { vencimento: chaveHojeBR(7) });
+        const apr = () => aprovarDespesa("e1", id, "uA");
         const [a, b] = await Promise.all(i % 2 ? [corr(), apr()] : [apr(), corr()]);
         const [rc, ra] = i % 2 ? [a, b] : [b, a];
         expect(ra.ok).toBe(true);
-        const d = await prisma.despesaCampo.findUnique({ where: { id }, include: { contaPagar: true } });
+        const d = await prisma.despesaCampo.findUnique({ where: { id }, include: { reembolsoConta: true } });
         expect(d.status).toBe("APROVADA");
-        expect(Number(d.contaPagar.valorTotal)).toBe(Number(d.valor));
+        expect(Number(d.reembolsoConta.valorTotal)).toBe(Number(d.valor));
         // a correção passou (antes da aprovação: a conta é de 80) ou foi recusada (depois: fica 100)
         expect(Number(d.valor)).toBe(rc.ok ? 80 : 100);
         if (!rc.ok) expect(rc.status).toBe(409);

@@ -271,6 +271,8 @@ async function montarEscritorio(podeDecidir = true) {
     if (u === "/api/despesas-campo/categorias" && !init?.method) return json(CATS);
     if (u.startsWith("/api/despesas-campo?")) return json({ despesas: lista });
     if (u.endsWith("/aprovar")) return json({ contaPagarId: "cp1" });
+    // REEMBOLSO: o modal de aprovação pede a prévia (o dia sai da regra "Quando reembolsar"; aqui, "Na aprovação")
+    if (u.endsWith("/previa")) return json({ quando: "NA_APROVACAO", dia: "2026-11-12", agrupa: false, destino: "PIX · CPF ***.***.**9-09 · João Silva", semDadosPagamento: false, grupo: null });
     return json({ ok: true });
   }));
   const { DespesasCampoView } = await import("@/components/financeiro/despesas-campo-view");
@@ -281,7 +283,8 @@ async function montarEscritorio(podeDecidir = true) {
 }
 
 describe("escritório: Financeiro › Despesas de campo", () => {
-  it("lista as pendentes com o resumo; a do bolso pede vencimento (sugere +7 dias) e manda a categoria; a da empresa não manda nada", async () => {
+  // REEMBOLSO: o vencimento saiu do modal (vem da regra da empresa e aparece na prévia); a categoria segue indo
+  it("lista as pendentes com o resumo; a do bolso mostra a prévia do reembolso e manda a categoria; a da empresa não manda nada", async () => {
     lista = [D({}), D({ id: "d2", categoria: "ESTACIONAMENTO", categoriaNome: "Estacionamento", valor: 18, pagamento: "EMPRESA", descricao: null, os: { id: "osA", numero: "OS-1" } })];
     await montarEscritorio();
     expect(pedidos[0].url).toBe("/api/despesas-campo?status=PENDENTE");
@@ -289,11 +292,13 @@ describe("escritório: Financeiro › Despesas de campo", () => {
     expect(texto($("[data-despesa-campo=d1]"))).toContain("Do bolso do colaborador");
     expect(texto($("[data-despesa-campo=d2]"))).toContain("Pago pela empresa · OS-1");
     await clicar($("[data-despesa-campo=d1] [data-aprovar]"));
-    expect((document.querySelector("[data-modal-aprovar] input") as HTMLInputElement).value).toBe("19/11/2026");
+    await esperarAte(() => texto($("[data-previa-reembolso]")).includes("12/11/2026"), "prévia");
+    expect(texto($("[data-previa-reembolso]"))).toContain("Na aprovação: reembolso em 12/11/2026");
+    expect(texto($("[data-previa-destino]"))).toBe("PIX · CPF ***.***.**9-09 · João Silva");
     expect(($("[data-categoria-financeira]") as HTMLSelectElement).value).toBe("cfC");
     await digitar($("[data-categoria-financeira]"), "cfV");
     await clicar($("[data-confirmar-aprovar]"));
-    expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { vencimento: "2026-11-19", categoriaId: "cfV" } });
+    expect(pedidos.find((p) => p.metodo === "POST")).toEqual({ url: "/api/despesas-campo/d1/aprovar", metodo: "POST", corpo: { categoriaId: "cfV" } });
     await clicar($("[data-despesa-campo=d2] [data-aprovar]"));
     expect($("[data-sem-reembolso]")).not.toBeNull();
     expect($("[data-categoria-financeira]")).toBeNull();
@@ -466,8 +471,13 @@ describe("D7: o escritório vê a trilha", () => {
   it("a despesa corrigida mostra o que mudou; a aba 'Excluídas pelo colaborador' mostra o que ela era", async () => {
     lista = [D({ correcoes: [{ em: "2026-11-12T14:00:00.000Z", detalhes: "Valor: R$ 187,40 → R$ 178,90" }] })];
     await montarEscritorio();
-    expect(texto($("[data-despesa-campo=d1] [data-correcoes]"))).toContain("Corrigida pelo colaborador em");
-    expect(texto($("[data-despesa-campo=d1] [data-correcoes]"))).toContain("Valor: R$ 187,40 → R$ 178,90");
+    // REEMBOLSO: a trilha D7 foi para a gaveta "Detalhes" (junto da foto grande e do contexto), fora do cartão
+    expect($("[data-despesa-campo=d1] [data-correcoes]")).toBeNull();
+    expect(texto($("[data-despesa-campo=d1] [data-corrigida]"))).toBe("Corrigida pelo colaborador"); // o selo avisa na lista
+    await clicar($("[data-despesa-campo=d1] [data-ver-detalhes]"));
+    expect(texto($("[data-correcoes]"))).toContain("Corrigida pelo colaborador");
+    expect(texto($("[data-correcoes]"))).toContain("Valor: R$ 187,40 → R$ 178,90");
+    await clicar($('[aria-label="Fechar"]'));
     vi.stubGlobal("fetch", vi.fn(async (u: string) => (u.includes("status=EXCLUIDAS")
       ? json({ despesas: [], excluidas: [{ id: "dx", colaborador: "João Silva", em: "2026-11-12T13:00:00.000Z", detalhes: "Pedágio · R$ 12,50 · 10/11/2026 · Cartão ou dinheiro da empresa" }] })
       : json(u.includes("categorias") ? CATS : { despesas: lista }))));

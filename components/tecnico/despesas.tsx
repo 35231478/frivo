@@ -19,6 +19,7 @@ import {
   faltaNaDespesa, textoFaltaDespesa,
 } from "@/lib/tecnico/despesas";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 
 const CLASSE_SITUACAO: Record<SituacaoDespesa, string> = {
   PENDENTE: "bg-atencao-claro text-atencao-texto", APROVADA: "bg-success-100 text-success-700", REEMBOLSADA: "bg-success-100 text-success-700", RECUSADA: "bg-atrasado-claro text-atrasado-texto",
@@ -64,6 +65,16 @@ export function minhasDespesas(fila: OperacaoFila[], servidor: DespesaTela[]): D
     }));
   }
   return lista;
+}
+
+/**
+ * REEMBOLSO — o que o colaborador já lançou na MESMA categoria e no MESMO dia (as não recusadas, servidor + aparelho),
+ * sem a que está sendo corrigida: é o "do dia" do limite por dia da política da empresa.
+ */
+export function somaDoDia(lista: readonly DespesaTela[], categoria: CategoriaDespesa, data: string, excetoClientId?: string): number {
+  const cent = lista.filter((d) => d.categoria === categoria && d.data === data && d.situacao !== "RECUSADA" && !d.erroEnvio && d.clientId !== excetoClientId)
+    .reduce((t, d) => t + Math.round(d.valor * 100), 0);
+  return cent / 100;
 }
 
 /** "Minhas despesas": as do colaborador (servidor + o que está no aparelho) e o botão de lançar. */
@@ -124,6 +135,7 @@ export function VistaDespesas() {
             </span>
             {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
             {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
+            {d.previsao && <p className="text-sm font-medium text-ink" data-previsao-reembolso>{d.previsao}</p>}
             {d.corrigidaNoAparelho && !d.erroCorrecao && <p className="text-xs text-ink-muted" data-correcao-no-aparelho>Correção no aparelho: sobe quando houver sinal.</p>}
             {d.erroCorrecao && <p className="text-sm text-atrasado-texto" data-erro-correcao>{d.erroCorrecao}</p>}
             {podeCorrigirDespesa(d) && !d.erroCorrecao && (
@@ -167,12 +179,23 @@ export function BotaoLancarDespesa({ atividadeId, osNumero, className }: { ativi
 const valorParaCampo = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\./g, "");
 
 /**
- * Categoria, valor, dia, como pagou, descrição e a FOTO DO CUPOM (obrigatória). Grava no aparelho.
+ * Categoria, valor, dia, como pagou, descrição e a FOTO DO CUPOM (obrigatória, salvo se a empresa liberou). Grava no
+ * aparelho. REEMBOLSO: acima do limite da categoria, avisa (não bloqueia); "exige OS" bloqueia a despesa fora de OS.
  * D7 — `corrigir`: a mesma tela, preenchida, para corrigir a despesa que o escritório ainda não decidiu (a foto já
  * enviada vale; trocar é opcional). O dia antigo que já estava continua valendo.
  */
 export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { atividadeId?: string; osNumero?: string; corrigir?: DespesaTela; onFechar: () => void }) {
-  const { motor } = useTecnico();
+  const { motor, config } = useTecnico();
+  const politica = config.politicaDespesas;
+  // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
+  const [conhecidas, setConhecidas] = useState<DespesaTela[]>([]);
+  useEffect(() => {
+    if (!motor) return;
+    let vivo = true;
+    void Promise.all([motor.banco.ler<{ dados: { despesas?: DespesaTela[] } }>("despesas").catch(() => null), motor.banco.fila().catch(() => [] as OperacaoFila[])])
+      .then(([guardada, f]) => { if (vivo) setConhecidas(minhasDespesas(f, guardada?.dados?.despesas ?? [])); });
+    return () => { vivo = false; };
+  }, [motor]);
   const hoje = chaveHojeBR();
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
@@ -189,8 +212,14 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   const faltaDescricao = categoria === "OUTROS" && descricao.trim().length < 3;
   // Na correção, a foto do cupom já foi (no servidor ou na fila): trocar é opcional
   const temFoto = !!foto || !!corrigir;
-  const falta = faltaNaDespesa({ categoria: !!categoria, valorOk, dataOk: !erroData, pagamento: !!pagamento, descricaoOk: !faltaDescricao, foto: temFoto });
-  const pronta = falta.length === 0;
+  const falta = faltaNaDespesa({ categoria: !!categoria, valorOk, dataOk: !erroData, pagamento: !!pagamento, descricaoOk: !faltaDescricao, foto: temFoto, exigeFoto: politica.exigeFoto });
+  // REEMBOLSO: a empresa pede a OS em toda despesa e esta é fora de OS (a correção não muda a OS: não bloqueia)
+  const semOsBloqueada = politica.exigeOs && !atividadeId && !corrigir;
+  const pronta = falta.length === 0 && !semOsBloqueada;
+  // REEMBOLSO: acima do limite da categoria — avisa e deixa lançar (o escritório vê o sinal)
+  const avisoLimite = categoria && valorOk
+    ? avisoDoLimite(categoria, excessoDoLimite(politica, { categoria, valor: n, doDia: somaDoDia(conhecidas, categoria, data, corrigir?.clientId) }))
+    : null;
 
   async function lancar() {
     if (!pronta || !motor) return;
@@ -202,7 +231,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
         await motor.registrar([{ tipo: "despesaEditar", atividadeId: corrigir.atividadeFila ?? SEM_OS, dados }]);
         toast(semSinal ? "Correção guardada no aparelho: sobe sozinha quando houver sinal." : "Despesa corrigida.");
       } else {
-        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, foto: foto!, ...(descricao.trim() && { descricao: descricao.trim() }) };
+        const dados: DadosDespesa = { clientId: novoClientId(), categoria: categoria!, valor: n, data, pagamento: pagamento!, ...(foto && { foto }), ...(descricao.trim() && { descricao: descricao.trim() }) };
         await motor.registrar([{ tipo: "despesa", atividadeId: atividadeId ?? SEM_OS, dados }]);
         toast(semSinal ? "Despesa guardada no aparelho: sobe sozinha quando houver sinal." : "Despesa lançada.");
       }
@@ -250,11 +279,13 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
                 <p className="text-sm text-ink-muted">{corrigir.fotoLocal ? "A foto do cupom continua esta." : "A foto do cupom já enviada continua valendo."}</p>
                 <BotaoFoto rotulo="Trocar a foto do cupom" onFoto={setFoto} />
               </div>
-            ) : <BotaoFoto grande rotulo="Foto do cupom" onFoto={setFoto} />}
+            ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
         </div>
+        {avisoLimite && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" role="status" data-aviso-limite>{avisoLimite}</p>}
+        {semOsBloqueada && <p className="rounded-card bg-atrasado-claro p-3 text-sm text-atrasado-texto" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{corrigir ? "Salvar correção" : "Lançar"}</button>
-        {!pronta && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}
+        {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}
       </div>
     </Modal>
   );

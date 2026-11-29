@@ -11,5 +11,5 @@ export default async function DespesasCampoPage() {
   const session = await auth();
   const u = session!.user!;
   if (!pode(u.permissoes, "financeiro", "visualizar", u.role)) redirect("/sem-permissao");
-  return <DespesasCampoView podeDecidir={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} />;
+  return <DespesasCampoView podeDecidir={pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)} podeAnteciparReembolso={pode(u.permissoes, "financeiro", "anteciparReembolso", u.role)} />;
 }

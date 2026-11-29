@@ -1,4 +1,4 @@
-import { PauseCircle } from "lucide-react";
+import { PauseCircle, Receipt } from "lucide-react";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ScrollText, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
@@ -94,6 +94,12 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "categorias-financeiras", href: "/configuracoes/financeiro/categorias", icone: Tags, label: "Categorias financeiras", dica: "Classificam cobranças e despesas (ex.: Contrato Mensal)" },
           { id: "centros-custo", href: "/configuracoes/financeiro/centros-custo", icone: Target, label: "Centros de custo", dica: "Alocação das despesas (ex.: obra, frota)" },
+        ],
+      },
+      {
+        titulo: "Despesas de campo",
+        itens: [
+          { id: "despesas-reembolso", href: "/configuracoes", modulo: "financeiro", icone: Receipt, label: "Despesas de campo e reembolso", dica: "Limites por categoria, OS e foto obrigatórias e quando o colaborador é reembolsado" },
         ],
       },
       {
