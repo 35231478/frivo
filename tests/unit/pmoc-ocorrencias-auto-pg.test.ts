@@ -54,7 +54,7 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
   const ocorrencias = (where: Record<string, unknown> = {}) => prisma.pmocOcorrencia.findMany({ where, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] });
   const historico = async (acao: string) => (await prisma.pmocHistorico.findMany({ where: { pmocId: "p1", acao }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] })).map((h: any) => h.detalhes);
   /** Uma operação da fila do app (o id é o da operação: reenviar o mesmo id é o reenvio offline) */
-  const sync = (op: Record<string, unknown>, id = randomUUID()) => {
+  const sync = (op: Record<string, unknown>, id: string = randomUUID()) => {
     tecnico();
     return chamar("tecnico/sync", "POST", {}, { operacoes: [{ id, em: new Date().toISOString(), ...op }] });
   };
@@ -92,15 +92,24 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       { id: "i1", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Limpeza dos filtros", ordem: 0 },
       { id: "i2", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Dreno e bandeja", ordem: 1 },
       { id: "i3", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Pressão de sucção", ordem: 2, tipoResposta: "MEDICAO", unidade: "psi", valorMin: 60, valorMax: 80 },
+      { id: "i4", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Isolamento térmico", ordem: 3 },
+      // O ΔT do ar é calculado das duas temperaturas (ninguém digita): fora da faixa também vira ocorrência
+      { id: "i5", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Temperatura de insuflamento", ordem: 4, tipoResposta: "MEDICAO", unidade: "°C", grandeza: "INSUFLAMENTO", valorMin: 10, valorMax: 16 },
+      { id: "i6", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Temperatura de retorno", ordem: 5, tipoResposta: "MEDICAO", unidade: "°C", grandeza: "RETORNO" },
+      { id: "i7", empresaId: "e1", tipoEquipamentoId: "te1", texto: "Diferença de temperatura do ar (ΔT)", ordem: 6, tipoResposta: "MEDICAO", unidade: "°C", grandeza: "DELTA_T", valorMin: 8, valorMax: 14 },
     ] });
     const eq = (id: string, nome: string) => ({ id, empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", tipoEquipamentoId: "te1", marca: "Marca", modelo: "M1", nome });
+    await prisma.cliente.create({ data: { id: "c2", empresaId: "e1", nome: "Outro cliente (fictício)", cpfCnpj: "3" } });
     await prisma.equipamento.createMany({ data: [eq("eqA", "Split recepção"), eq("eqB", "Split consultório"), eq("eqC", "Split almoxarifado (fora do plano)"),
+      eq("eqD", "Split do plano que ainda não começou"), { ...eq("eqE", "Split inativo"), ativo: false },
       { id: "eqE2", empresaId: "e2", unidadeId: "uE2", tipo: "AR_CONDICIONADO_SPLIT", marca: "X", modelo: "Y", nome: "Da outra" }] });
     // O plano vigente (de 150 dias atrás a 180 dias à frente) cobre A e B; C não está em plano nenhum
     await prisma.pmoc.create({ data: {
       id: "p1", empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: "PMOC 2026/2027 — Sede", status: "PUBLICADO", dataInicio: dia(INICIO), dataExpiracao: dia(FIM),
-      equipamentos: { create: [{ equipamentoId: "eqA" }, { equipamentoId: "eqB" }] },
+      equipamentos: { create: [{ equipamentoId: "eqA" }, { equipamentoId: "eqB" }, { equipamentoId: "eqE" }] },
     } });
+    // Um plano que só começa amanhã (cobre D)
+    await prisma.pmoc.create({ data: { id: "p2", empresaId: "e1", clienteId: "c1", unidadeId: "un1", nome: "PMOC que ainda não começou", status: "PUBLICADO", dataInicio: dia(diasDeHoje(1)), dataExpiracao: dia(FIM), equipamentos: { create: [{ equipamentoId: "eqD" }] } } });
     await prisma.pmoc.create({ data: { id: "pE2", empresaId: "e2", clienteId: "cE2", unidadeId: "uE2", nome: "Da outra", status: "PUBLICADO", dataInicio: dia(INICIO), dataExpiracao: dia(FIM), equipamentos: { create: [{ equipamentoId: "eqE2" }] } } });
   }, 180_000);
 
@@ -210,9 +219,29 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       expect((await chamar("pmocs/[id]/ocorrencias", "POST", { id: "p1" }, { data: HOJE, equipamentoId: "eqA", ordemServicoId: "osManual", descricao: "Capacitor estufado", gravidade: "MEDIA", situacao: "ABERTA" })).status).toBe(201);
       await sincronizarOcorrenciasDaOs("osManual", "e1");
       expect((await ocorrencias({ ordemServicoId: "osManual" })).map((o: any) => o.origem)).toEqual(["MANUAL"]);
+      // Plano que ainda não começou; equipamento do plano mas inativo; OS de outro cliente com equipamento do plano (dado inconsistente)
+      await prisma.ordemServico.createMany({ data: [
+        { ...base, id: "osNaoComecou", numero: "OS-904", equipamentoId: "eqD", descricao: "Ruído" },
+        { ...base, id: "osInativo", numero: "OS-905", equipamentoId: "eqE", descricao: "Ruído" },
+        { ...base, id: "osOutroCliente", numero: "OS-906", clienteId: "c2", descricao: "Ruído" },
+      ] });
+      await sincronizarOcorrenciasDaOs("osNaoComecou", "e1");
+      await sincronizarOcorrenciasDaOs("osInativo", "e1");
+      await sincronizarOcorrenciasDaOs("osOutroCliente", "e1");
+      expect(await ocorrencias({ ordemServicoId: { in: ["osNaoComecou", "osInativo", "osOutroCliente"] } })).toEqual([]);
       // Outra empresa: a OS de e1 nunca usa o plano de e2 (e vice-versa)
       await sincronizarOcorrenciasDaOs(osId, "e2");
       expect(await ocorrencias({ pmocId: "pE2" })).toEqual([]);
+    });
+
+    it("cancelada e reaberta: a que o escritório já tinha mexido NÃO volta sozinha (fica nas Excluídas)", async () => {
+      const { osId: y } = await novaOs("Cheiro de queimado na evaporadora.", ["eqB"]);
+      const [o] = await ocorrencias({ ordemServicoId: y });
+      escritorio();
+      expect((await chamar("pmocs/[id]/ocorrencias/[ocorrenciaId]", "PUT", { id: "p1", ocorrenciaId: o.id }, { data: HOJE, equipamentoId: "eqB", ordemServicoId: y, descricao: "Cheiro de queimado (escritório).", gravidade: "ALTA", situacao: "ABERTA" })).status).toBe(200);
+      expect((await chamar("ordens/[id]", "DELETE", { id: y }, { motivo: "Engano" })).status).toBe(200);
+      expect((await chamar("ordens/[id]", "PUT", { id: y }, { status: "ABERTA" })).status).toBe(200);
+      expect((await ocorrencias({ ordemServicoId: y })).map((x: any) => x.ativo)).toEqual([false]);
     });
 
     it("o chamado do portal de equipamento coberto também vira ocorrência (origem OS), Média por padrão", async () => {
@@ -281,6 +310,21 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       expect(await doItem("i3")).toEqual([]);
     });
 
+    it("a foto tirada ANTES da Atenção já vai junto quando a ocorrência nasce", async () => {
+      await sync({ tipo: "foto", atividadeId, equipamentoId: "eqA", dados: { dataUrl: dataUrl(PNG, "image/png"), itemId: "i4", clientId: randomUUID() } });
+      expect(await doItem("i4")).toEqual([]);
+      await resposta({ status: "ATENCAO" }, "eqA", "i4");
+      expect((await doItem("i4")).map((o: any) => [o.descricao, o.anexoTipo])).toEqual([["Isolamento térmico: Atenção", "image/png"]]);
+    });
+
+    it("o ΔT do ar (calculado das duas temperaturas) fora da faixa vira ocorrência; corrigida a leitura, desfaz", async () => {
+      await resposta({ valor: 14 }, "eqA", "i5");
+      await resposta({ valor: 18 }, "eqA", "i6");
+      expect((await doItem("i7")).map((o: any) => o.descricao)).toEqual(["Diferença de temperatura do ar (ΔT): 4 °C, fora da faixa (8 a 14 °C)"]);
+      await resposta({ valor: 25 }, "eqA", "i6");
+      expect(await doItem("i7")).toEqual([]);
+    });
+
     it("equipamento fora de plano: nada; a ocorrência APP não vai ao sino (Média)", async () => {
       await resposta({ status: "ATENCAO" }, "eqC", "i1");
       expect(await doItem("i1", "eqC")).toEqual([]);
@@ -300,6 +344,8 @@ describe.skipIf(!URL_PG)("PMOC — ocorrências automáticas (PostgreSQL real)",
       ] });
       const at = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osPrevAntiga", titulo: "Preventiva", tipoOsId: "tpCorr", tecnicoId: "t1", status: "CONCLUIDA" } });
       await prisma.checklistResposta.create({ data: { empresaId: "e1", atividadeId: at.id, equipamentoId: "eqB", itemId: "i2", textoItem: "Dreno e bandeja", status: "ATENCAO", observacao: "Bandeja com lodo", respondidoEm: new Date(`${diasDeHoje(-78)}T15:00:00Z`) } });
+      // Antes da vigência: não entra
+      await prisma.checklistResposta.create({ data: { empresaId: "e1", atividadeId: at.id, equipamentoId: "eqB", itemId: "i1", textoItem: "Limpeza dos filtros", status: "ATENCAO", respondidoEm: new Date(`${diasDeHoje(-200)}T15:00:00Z`) } });
 
       escritorio(montarPermissoes({ pmoc: ["visualizar"] }));
       expect((await chamar("pmocs/[id]/ocorrencias/periodo", "GET", { id: "p1" })).status).toBe(403);
