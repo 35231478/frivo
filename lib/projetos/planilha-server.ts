@@ -90,7 +90,7 @@ export async function salvarPlanilha(
     // Custo: o produto e a função precisam ser da empresa
     const idsDe = (k: "produtoId" | "cargoId") => [...new Set(grade.capitulos.flatMap((c) => c.itens.map((i) => i[k]).filter((x): x is string => !!x)))];
     const produtos = new Set(planilha === "CUSTO" && idsDe("produtoId").length ? (await tx.produto.findMany({ where: { empresaId, id: { in: idsDe("produtoId") } }, select: { id: true } })).map((x) => x.id) : []);
-    const cargos = new Set(planilha === "CUSTO" && idsDe("cargoId").length ? (await tx.cargo.findMany({ where: { empresaId, id: { in: idsDe("cargoId") } }, select: { id: true } })).map((x) => x.id) : []);
+    const cargos = new Map<string, string>(planilha === "CUSTO" && idsDe("cargoId").length ? (await tx.cargo.findMany({ where: { empresaId, id: { in: idsDe("cargoId") } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]) : []);
     const antes = await tx.projetoCapitulo.findMany({ where: { projetoId, empresaId, planilha }, select: { id: true, nome: true, codigo: true, grupo: true, itens: { select: SELECT_ITEM } } });
     const capsAntes = new Map(antes.map((c) => [c.id, c]));
     const itensAntes = new Map(antes.flatMap((c) => c.itens.map((i) => [i.id, { ...i, capituloId: c.id }] as const)));
@@ -112,7 +112,9 @@ export async function salvarPlanilha(
       ficamCaps.add(capId);
       for (const [ii, bruto] of c.itens.entries()) {
         // pessoas × dias é da mão de obra (planilha de custo); na do contrato vale a quantidade digitada
-        const i = planilha === "CUSTO" ? comMaoDeObra(bruto, diasPrazo) : bruto;
+        const i0 = planilha === "CUSTO" ? comMaoDeObra(bruto, diasPrazo) : bruto;
+        // A linha de mão de obra leva o nome da função (o da tela não vale)
+        const i = planilha === "CUSTO" && i0.cargoId && cargos.has(i0.cargoId) ? { ...i0, descricao: cargos.get(i0.cargoId)!, ...(i0.pessoas !== null && { unidade: "dia" }) } : i0;
         if (i.etapaId && planilha === "CONTRATO" && !etapas.has(i.etapaId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.etapaId`, "Etapa não encontrada.", 404);
         if (planilha === "CUSTO" && i.produtoId && !produtos.has(i.produtoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.descricao`, "Produto não encontrado.", 404);
         if (planilha === "CUSTO" && i.cargoId && !cargos.has(i.cargoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.cargoId`, "Função não encontrada.", 404);
