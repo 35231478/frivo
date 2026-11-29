@@ -107,6 +107,11 @@ describe("o modelo do relatório", () => {
       ["AC-002 · Split consultório", "Atrasada", "Sala trancada, cliente pediu para voltar."],
     ]);
     expect(dez.pendenciasAnteriores).toEqual([]);
+    // o acumulado de dezembro não olha janeiro e fevereiro (que já venceram, mas são depois)
+    expect(dez.resumoAcumulado).toBe("Desde o início do plano. Até 31/12/2026: 1 de 2 manutenções devidas realizadas (50%); 1 atrasada.");
+    // atendimento com data numa OS que segue atrasada para este equipamento (ex.: marcado numa visita que não vale): não diz "Atendido"
+    const incoerente = montarRelatorioMensal(dados(EXECUCOES), "2026-12", [{ osId: "d", equipamentoId: "q2", feitoEm: "2026-12-20T15:00:00.000Z", tecnico: "Rita", observacao: null }]);
+    expect(incoerente.manutencoes[1]).toMatchObject({ situacao: "Atrasada", atendimento: "" });
     const mar = montarRelatorioMensal(dados(EXECUCOES), "2027-03", ATENDIMENTOS);
     expect([mar.numeros, mar.resumoMes]).toEqual([
       { previstas: 2, realizadas: 0, atrasadas: 0, naoRealizadas: 0, aVencer: 2, percentual: "—" },

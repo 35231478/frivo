@@ -71,7 +71,16 @@ No **"Enviar ao cliente"** entrou o campo **"O que enviar"**, com "Documento do 
   - "Ver o PDF";
   - o mês no pedido, e sem mês o pedido de sempre;
   - o plano que ainda não começou.
-- MUTACAO_AQUI
+- **Mutação:** 33 mutantes; 4 sobraram e viraram prova, e os 3 vivos são equivalentes:
+  - **As provas:**
+    - "Atendido" só aparece com a manutenção realizada;
+    - o acumulado não conta os meses seguintes;
+    - a atividade cancelada não entra;
+    - a marcação desfeita não vira atendimento.
+  - **Os equivalentes:**
+    - a checagem do formato do mês já está garantida pela lista de meses, então saiu do código;
+    - o filtro das OS do mês na leitura só poupa banco;
+    - a checagem do formato do token no link público é uma defesa barata: o token errado já não encontra plano.
 
 ## Prints
 

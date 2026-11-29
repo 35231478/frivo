@@ -67,6 +67,13 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2027-02"].atividadeId, equipamentoId: "q1" }, data: { feito: true, feitoEm: new Date("2027-02-25T13:00:00Z") } });
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2027-02"].atividadeId, equipamentoId: "q2" }, data: { feito: true, feitoEm: new Date("2027-02-25T14:00:00Z"), observacao: "Bandeja com corrosão leve." } });
     await prisma.ordemServico.update({ where: { id: os["2027-02"].id }, data: { status: "CONCLUIDA" } });
+    // uma atividade CANCELADA na mesma OS, com o q1 "feito" depois: não vale (nem a data, nem a observação)
+    const cancelada = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: os["2027-02"].id, titulo: "Retorno cancelado", status: "CANCELADA", tecnicoId: "tRita", dataAgendada: new Date("2027-02-27T12:00:00Z") } });
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: cancelada.id, equipamentoId: "q1", feito: true, feitoEm: new Date("2027-02-27T13:00:00Z"), observacao: "Não deveria aparecer" } });
+    // novembro: a OS foi concluída; o q1 marcado, o q2 com a data de uma marcação desfeita (feito = false): sem "Atendido" para o q2
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2026-11"].atividadeId, equipamentoId: "q1" }, data: { feito: true, feitoEm: new Date("2026-11-25T13:00:00Z") } });
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: os["2026-11"].atividadeId, equipamentoId: "q2" }, data: { feito: false, feitoEm: new Date("2026-11-26T13:00:00Z") } });
+    await prisma.ordemServico.update({ where: { id: os["2026-11"].id }, data: { status: "CONCLUIDA" } });
     // janeiro: cancelada
     await prisma.ordemServico.update({ where: { id: os["2027-01"].id }, data: { status: "CANCELADA" } });
     await prisma.pmocOcorrencia.create({ data: { empresaId: "e1", pmocId: id, equipamentoId: "q2", data: new Date("2027-02-25T00:00:00Z"), descricao: "Bandeja com corrosão leve", gravidade: "BAIXA", situacao: "ABERTA" } });
@@ -121,6 +128,11 @@ describe.skipIf(!URL_PG)("PMOC C4: relatório mensal (PostgreSQL real)", () => {
       os["2027-02"].numero, "Atendido em 25/02/2027 por Rita Campos (fictícia)", "Bandeja com corrosão leve.", "Bandeja com corrosão leve",
       "3. Pendências de meses anteriores", os["2027-01"].numero, "Não realizada: OS cancelada", os["2026-12"].numero, "Atrasada",
     ]) expect(texto, t).toContain(t);
+    expect(texto).not.toContain("27/02/2027");
+    expect(texto).not.toContain("Não deveria aparecer");
+    const nov = await textoDoPdf((await chamar("relatorio", "GET", { id, query: "mes=2026-11" })).bytes!);
+    expect(nov).toContain("Atendido em 25/11/2026");
+    expect(nov).not.toContain("26/11/2026"); // a marcação desfeita do q2 não vira atendimento
     expect((await chamar("relatorio", "GET", { id, query: "mes=2027-02&inline=1" })).headers.get("content-disposition")).toMatch(/^inline;/);
 
     for (const q of ["mes=2027-04", "mes=2026-10", "mes=xx", ""]) expect((await chamar("relatorio", "GET", { id, query: q })).json, q).toEqual({ erro: "Escolha um mês da vigência do plano, até o mês atual." });

@@ -43,7 +43,7 @@ export function mesesDoRelatorio(p: { dataInicio: string; dataExpiracao: string 
 
 /** O mês pedido é "AAAA-MM" e tem relatório neste plano hoje? */
 export function competenciaValida(mes: unknown, p: { dataInicio: string; dataExpiracao: string }, hoje: string): mes is string {
-  return typeof mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(mes) && mesesDoRelatorio(p, hoje).includes(mes);
+  return typeof mes === "string" && mesesDoRelatorio(p, hoje).includes(mes); // a lista só tem "AAAA-MM" válidos
 }
 
 /* ───────── o que entra além do documento ───────── */
