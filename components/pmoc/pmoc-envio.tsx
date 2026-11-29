@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Download, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
+import { Copy, Download, ExternalLink, Mail, MessageCircle, Send, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import type { CanalEnvio } from "@/lib/pmoc-avisos";
+import { Select } from "@/components/ui/select";
+import { FormField } from "@/components/ui/form-field";
+import { tituloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 
 export interface DestinoEnvio { contato: string | null; whatsapp: string | null; email: string | null }
 interface RespostaEnvio { erro?: string; publicUrl?: string; whatsappUrl?: string; mailtoUrl?: string; emailEnviado?: boolean; erroEmail?: string | null; para?: string | null }
@@ -26,13 +29,18 @@ export function PmocBaixarDocumento({ pmocId }: { pmocId: string }) {
  * `bloqueio` é o motivo de não poder enviar agora (plano em rascunho ou inativo). Cada envio fica no
  * histórico do plano; `aoEnviar` avisa a tela para reler o histórico.
  */
-export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, oculto, abrirAoMontar, onFechar }: {
+export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, oculto, abrirAoMontar, onFechar, meses = [] }: {
   pmocId: string; bloqueio: string | null; destino?: DestinoEnvio; aoEnviar?: () => void;
   /** PMOC B-1: o plano expirou nesta data: envia, mas com o aviso "Vigência encerrada" bem à vista */
   encerradaEm?: string | null;
   /** Aberto de fora (o menu "Mais" do cabeçalho): sem o botão, abre ao montar e avisa ao fechar */
   oculto?: boolean; abrirAoMontar?: boolean; onFechar?: () => void;
+  /** PMOC C4: os meses com relatório ("AAAA-MM", do mais novo ao mais antigo); vazio = só o documento */
+  meses?: string[];
 }) {
+  /** "" = o documento do plano; "AAAA-MM" = o relatório daquele mês */
+  const [oQue, setOQue] = useState("");
+  const verPdf = oQue ? `/api/pmocs/${pmocId}/relatorio-mensal?mes=${oQue}&inline=1` : `/api/pmocs/${pmocId}/documento?inline=1`;
   const [aberto, setAbertoBruto] = useState(!!abrirAoMontar);
   const setAberto = (v: boolean) => { setAbertoBruto(v); if (!v) onFechar?.(); };
   const [enviando, setEnviando] = useState<CanalEnvio | null>(null);
@@ -41,7 +49,7 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
   async function pedir(canal: CanalEnvio): Promise<RespostaEnvio | null> {
     setErro(""); setEnviando(canal);
     try {
-      const res = await fetch(`/api/pmocs/${pmocId}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
+      const res = await fetch(`/api/pmocs/${pmocId}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(oQue ? { canal, mes: oQue } : { canal }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
       aoEnviar?.();
@@ -91,7 +99,20 @@ export function PmocEnviar({ pmocId, bloqueio, destino, aoEnviar, encerradaEm, o
                   <span>Vigência encerrada em {encerradaEm}. O cliente recebe o documento de um plano que já não está em vigor, e a mensagem diz isso.</span>
                 </p>
               )}
-              <p className="text-sm text-ink-muted">O cliente recebe um link para abrir o documento em PDF. Cada envio fica no histórico do plano.</p>
+              {meses.length > 0 && (
+                <FormField label="O que enviar" name="oQue" hint={oQue ? "As manutenções do mês, as ocorrências e as pendências, gerado na hora." : undefined}>
+                  <Select aria-label="O que enviar" value={oQue} onChange={(e) => setOQue(e.target.value)} data-o-que-enviar>
+                    <option value="">Documento do plano</option>
+                    {meses.map((m) => <option key={m} value={m}>Relatório de {tituloCompetencia(m)}</option>)}
+                  </Select>
+                </FormField>
+              )}
+              <p className="text-sm text-ink-muted">
+                O cliente recebe um link para abrir {oQue ? "o relatório" : "o documento"} em PDF. Cada envio fica no histórico do plano.{" "}
+                <a href={verPdf} target="_blank" rel="noopener noreferrer" data-ver-pdf className="inline-flex items-center gap-1 text-primary-600 hover:underline font-medium">
+                  Ver o PDF <ExternalLink className="w-3.5 h-3.5" aria-hidden />
+                </a>
+              </p>
               {destino && (
                 <dl className="text-sm grid grid-cols-[auto_1fr] gap-x-3 gap-y-1" data-destino-envio>
                   <dt className="text-ink-muted">WhatsApp</dt>

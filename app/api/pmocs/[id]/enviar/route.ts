@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { dataBR } from "@/lib/pmoc";
-import { ACAO_ENVIO, bloqueioEnvio, caminhoPublicoDocumento, envioSchema, mensagemEnvio, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
+import { dataBR, dataISO, hojeISO } from "@/lib/pmoc";
+import { acaoEnvio, bloqueioEnvio, caminhoPublicoDocumento, caminhoPublicoRelatorio, envioSchema, mensagemEnvio, mensagemRelatorioMensal, vigenciaEncerradaEm } from "@/lib/pmoc-avisos";
+import { competenciaValida, rotuloCompetencia } from "@/lib/pmoc-relatorio-mensal";
 import { destinoDoCliente, registrarHistorico, tokenDoPlano } from "@/lib/pmoc-documento-server";
 import { emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { whatsappLink } from "@/lib/utils";
@@ -17,6 +18,7 @@ import { whatsappLink } from "@/lib/utils";
  *    mailto para o programa de e-mail de quem está enviando;
  *  - LINK: só o link, para copiar.
  * Exige "PMOC › Visualizar" (quem vê o plano pode entregá-lo ao cliente) e o plano publicado e ativo.
+ * PMOC C4: com `mes` ("AAAA-MM"), o que vai é o RELATÓRIO MENSAL do plano (link próprio, mensagem e e-mail próprios).
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("pmoc", "visualizar");
@@ -27,6 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const corpo = envioSchema.safeParse(await req.json().catch(() => null));
   if (!corpo.success) return NextResponse.json({ erro: "Canal de envio inválido." }, { status: 400 });
   const { canal } = corpo.data;
+  const mes = corpo.data.mes || null;
 
   const p = await prisma.pmoc.findFirst({
     where: { id, empresaId },
@@ -38,6 +41,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!p) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   const bloqueio = bloqueioEnvio(p);
   if (bloqueio) return NextResponse.json({ erro: bloqueio }, { status: 409 });
+  if (mes && !competenciaValida(mes, { dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)! }, hojeISO()))
+    return NextResponse.json({ erro: "Escolha um mês da vigência do plano, até o mês atual.", campos: { mes: "Escolha um mês da vigência do plano, até o mês atual." } }, { status: 400 });
 
   const destino = await destinoDoCliente(p.clienteId, empresaId);
   const telefone = destino.whatsapp ?? "", email = destino.email ?? "";
@@ -46,13 +51,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const encerradaEm = vigenciaEncerradaEm(p);
   const vigencia = `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}${encerradaEm ? " — VIGÊNCIA ENCERRADA" : ""}`;
 
-  const publicUrl = `${new URL(req.url).origin}${caminhoPublicoDocumento(await tokenDoPlano(id))}`;
-  const mensagem = mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm });
+  const token = await tokenDoPlano(id);
+  const publicUrl = `${new URL(req.url).origin}${mes ? caminhoPublicoRelatorio(token, mes) : caminhoPublicoDocumento(token)}`;
+  const mensagem = mes
+    ? mensagemRelatorioMensal({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, mes, encerradaEm })
+    : mensagemEnvio({ contato: destino.contato, nomePmoc: p.nome, empresa: empresaNome, url: publicUrl, vigencia: `${dataBR(p.dataInicio)} a ${dataBR(p.dataExpiracao)}`, encerradaEm });
   const whatsappUrl = telefone ? whatsappLink(telefone, mensagem) : `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
-  const assunto = `${/pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`} — ${empresaNome}`;
+  const plano = /pmoc/i.test(p.nome) ? p.nome : `PMOC ${p.nome}`;
+  const assunto = mes ? `Relatório de ${rotuloCompetencia(mes)} — ${plano}` : `${plano} — ${empresaNome}`;
   const mailtoUrl = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(mensagem)}`;
   const historico = (detalhes: string | null) => registrarHistorico(prisma, {
-    pmocId: id, usuarioId: session.user!.id, acao: ACAO_ENVIO[canal],
+    pmocId: id, usuarioId: session.user!.id, acao: acaoEnvio(canal, mes),
     detalhes: [detalhes, encerradaEm ? `Vigência encerrada em ${encerradaEm}.` : null].filter(Boolean).join(" ") || null,
   });
 
@@ -64,8 +73,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   } else if (await emailConfigAtiva(empresaId)) {
     if (!email) return NextResponse.json({ erro: "O cliente não tem e-mail no cadastro. Cadastre o e-mail do contato principal ou envie por WhatsApp." }, { status: 422 });
     const r = await enviarEmail(empresaId, {
-      tipo: "PMOC_DOCUMENTO", para: email, referenciaId: id, referenciaTipo: "Pmoc",
-      variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, pmoc_nome: p.nome, vigencia, link_documento: publicUrl },
+      tipo: mes ? "PMOC_RELATORIO_MENSAL" : "PMOC_DOCUMENTO", para: email, referenciaId: id, referenciaTipo: "Pmoc",
+      variaveis: { cliente_nome: p.cliente.nomeFantasia ?? p.cliente.nome, pmoc_nome: p.nome, vigencia, link_documento: publicUrl, ...(mes ? { mes_referencia: rotuloCompetencia(mes) } : {}) },
     }).catch(() => ({ ok: false, erro: "Erro no envio." }));
     emailEnviado = r.ok;
     if (r.ok) await historico(email);

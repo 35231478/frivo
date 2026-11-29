@@ -32,6 +32,7 @@ import { PmocRenovar } from "@/components/pmoc/pmoc-renovar";
 import { umAnoDepois } from "@/lib/pmoc-renovacao";
 import { PmocCronograma } from "@/components/pmoc/pmoc-cronograma";
 import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
+import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
 import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
@@ -307,6 +308,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const titulo = novo ? "Novo PMOC" : pmoc!.nome;
   // PMOC B-1: a ação principal do cabeçalho, pelo momento do plano; as outras vão para o menu "Mais"
   const encerradaEm = pmoc ? vigenciaEncerradaEm(pmoc) : null;
+  // PMOC C4: os meses que já têm relatório mensal (do início do plano até o mês atual)
+  const mesesRelatorio = pmoc ? mesesDoRelatorio(pmoc, hojeISO()) : [];
   const principal: "publicar" | "enviar" | "renovar" | "reativar" | null = !pmoc ? null
     : !pmoc.ativo ? (pode("pmoc", "editar") ? "reativar" : null)
     : pmoc.status === "RASCUNHO" ? (somenteLeitura ? null : "publicar")
@@ -338,7 +341,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 {salvando === "PUBLICADO" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Publicar
               </button>
             )}
-            {principal === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
+            {principal === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} />}
             {principal === "renovar" && <PmocRenovar pmocId={pmoc.id} principal />}
             {principal === "reativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="botao" ativo={false} nome={pmoc.nome} entidade="PMOC" comMotivo={false}
@@ -373,7 +376,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 </>
               )}
             </MenuAcoes>
-            {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
+            {acaoMenu === "enviar" && <PmocEnviar pmocId={pmoc.id} bloqueio={bloqueioEnvio(pmoc)} destino={destino} encerradaEm={encerradaEm} meses={mesesRelatorio} aoEnviar={() => setHistoricoVersao((v) => v + 1)} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "renovar" && <PmocRenovar pmocId={pmoc.id} oculto abrirAoMontar onFechar={() => setAcaoMenu(null)} />}
             {acaoMenu === "inativar" && (
               <InativarRegistro url={`/api/pmocs/${pmoc.id}`} modulo="pmoc" acaoReativar="editar" variante="oculto" abrirAoMontar onFechar={() => setAcaoMenu(null)}
