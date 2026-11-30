@@ -233,7 +233,7 @@ export function origemComLink(c: {
   }
   if (c.orcamentoId) return { rotulo: `Orçamento ${c.orcamentoCodigo ?? ""}`.trim(), href: hrefOrcamento(c.orcamentoId) };
   if (c.contratoId) return { rotulo: `Contrato ${c.contratoNumero ?? ""}`.trim(), href: hrefContrato(c.contratoId) };
-  if (c.projetoId && c.projetoMedicaoId) return { rotulo: `Medição ${c.projetoMedicaoNumero ?? ""} · Obra ${c.projetoNumero ?? ""}`.replace(/\s+·/, " ·").trim(), href: hrefMedicaoObra(c.projetoId, c.projetoMedicaoId) };
+  if (c.projetoId && c.projetoMedicaoId) return { rotulo: `Medição${c.projetoMedicaoNumero ? ` ${c.projetoMedicaoNumero}` : ""} · Obra ${c.projetoNumero ?? ""}`.trim(), href: hrefMedicaoObra(c.projetoId, c.projetoMedicaoId) };
   if (c.projetoId && c.projetoRetencao) return { rotulo: `Retenção · Obra ${c.projetoNumero ?? ""}`.trim(), href: `/projetos/${c.projetoId}?aba=medicoes` };
   if (c.projetoId) return { rotulo: `Obra ${c.projetoNumero ?? ""}`.trim(), href: hrefObra(c.projetoId) };
   return null;

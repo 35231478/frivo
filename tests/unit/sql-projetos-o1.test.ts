@@ -12,7 +12,7 @@ import path from "node:path";
 const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-12_projetos_o1.sql");
-const POSTERIORES = ["2027-03-14_projetos_o2_planilhas.sql", "2027-03-16_projetos_o4_recebimento.sql", "2027-03-17_projetos_o4_medicoes.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
+const POSTERIORES = ["2027-03-14_projetos_o2_planilhas.sql", "2027-03-16_projetos_o4_recebimento.sql", "2027-03-17_projetos_o4_medicoes.sql", "2027-03-18_projetos_o4_medicoes_contas.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
 const SCHEMA = `teste_projetos_sql_${process.pid}`;
 const PRISMA = `teste_projetos_sql_prisma_${process.pid}`;
 const TABELAS = ["projetos", "projeto_etapas", "projeto_documentos", "projeto_historico", "projeto_modelos", "projeto_modelo_etapas"] as const;

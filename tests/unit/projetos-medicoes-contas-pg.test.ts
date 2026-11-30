@@ -283,4 +283,61 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     expect((await chamar("faturar", "POST", { id: obra, medicaoId: m1 })).status).toBe(404);
     como();
   });
+
+  it("Pendências: medição a emitir pela periodicidade (mensal, quinzenal, por etapa), nunca com rascunho; aguardando aprovação há mais que os dias da obra", async () => {
+    const { pendenciasDasMedicoes, contarMedicoesPendentes } = await import("@/lib/projetos/medicao-pendencias-server");
+    const em = (dia: string) => new Date(`${dia}T15:00:00Z`);
+    const emitir = async (dia: string) => (await pendenciasDasMedicoes("e1", em(dia))).aEmitir;
+    // a obra ainda em orçamento: não pede medição
+    expect(await emitir("2027-02-05")).toEqual([]);
+    await prisma.projeto.update({ where: { id: obra }, data: { situacao: "EM_EXECUCAO" } });
+    // mensal, sem medição: janeiro (desde o início, 01/01) fechou em 31/01
+    expect(await emitir("2027-01-31")).toEqual([]);
+    expect(await emitir("2027-02-01")).toEqual([obra]);
+    expect(await contarMedicoesPendentes("e1", em("2027-02-01"))).toMatchObject({ medicoesAEmitir: 1, medicaoAEmitirObraId: obra });
+    // com a medição de janeiro em rascunho: já está sendo emitida
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    expect(await emitir("2027-02-05")).toEqual([]);
+    await chamar("enviar", "POST", { id: obra, medicaoId: m1, corpo: { canal: "LINK" } });
+    // enviada janeiro: fevereiro só fecha em 28/02
+    expect(await emitir("2027-02-28")).toEqual([]);
+    expect(await emitir("2027-03-01")).toEqual([obra]);
+    // quinzenal: desde 01/02, 15 dias = até 15/02; pede em 16/02
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "QUINZENAL", diasVencimento: 10, retencao: true, retencaoPercentual: "5", assinatura: false } })).status).toBe(200);
+    expect(await emitir("2027-02-15")).toEqual([]);
+    expect(await emitir("2027-02-16")).toEqual([obra]);
+    // por etapa: os dutos terminam em 10/02 (OS-2), depois da última medição (31/01)
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "ETAPA", diasVencimento: 10, retencao: true, retencaoPercentual: "5", assinatura: false } })).status).toBe(200);
+    expect(await emitir("2027-02-09")).toEqual([]);
+    expect(await emitir("2027-02-10")).toEqual([obra]);
+
+    // aguardando aprovação: enviada há mais que 7 dias (o padrão da obra)
+    const enviada = (await prisma.projetoMedicao.findUnique({ where: { id: m1 }, select: { enviadaEm: true } })).enviadaEm as Date;
+    const depois = (n: number) => new Date(enviada.getTime() + n * 86_400_000);
+    expect((await pendenciasDasMedicoes("e1", depois(7))).aguardando).toEqual([]);
+    expect((await pendenciasDasMedicoes("e1", depois(8))).aguardando).toEqual([{ projetoId: obra, medicaoId: m1, dias: 8 }]);
+    expect(await contarMedicoesPendentes("e1", depois(8))).toMatchObject({ medicoesAguardando: 1, medicaoAguardandoObraId: obra, medicaoAguardandoId: m1 });
+    // a obra avisa em 3 dias
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "ETAPA", diasVencimento: 10, retencao: true, retencaoPercentual: "5", assinatura: false, diasAlerta: "3" } })).status).toBe(200);
+    expect((await pendenciasDasMedicoes("e1", depois(4))).aguardando.map((a) => a.dias)).toEqual([4]);
+    expect((await chamar("config", "PUT", { id: obra, corpo: { periodicidade: "ETAPA", diasAlerta: "0" } })).json.campos).toEqual({ diasAlerta: "Informe de 1 a 365 dias." });
+    // aprovada, sai da pendência; outra empresa não vê nada
+    await aprovar(m1);
+    expect((await pendenciasDasMedicoes("e1", depois(8))).aguardando).toEqual([]);
+    expect(await pendenciasDasMedicoes("e2", em("2027-03-01"))).toEqual({ aEmitir: [], aguardando: [] });
+  });
+
+  it("a planilha do contrato mostra o acumulado medido de cada item (sem as canceladas); sem medição, nada", async () => {
+    const { carregarPlanilha } = await import("@/lib/projetos/planilha-server");
+    expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toBeNull();
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    expect((await salvar(m1, await ler(m1), { "Grelha de insuflamento": 1 })).status).toBe(200);
+    await aprovar(m1);
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    // A: 48 (janeiro) + 72 (fevereiro) = 120; B: 1; C: 5 (+ 0)
+    expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toEqual({ [A]: 120, [B]: 1, [C]: 5 });
+    await chamar("medicao", "DELETE", { id: obra, medicaoId: m2 });
+    expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toEqual({ [A]: 48, [B]: 1, [C]: 5 });
+    expect((await carregarPlanilha("e1", obra, "CUSTO")).medido).toBeNull();
+  });
 });
