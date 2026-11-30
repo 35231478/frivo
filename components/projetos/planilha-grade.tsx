@@ -132,8 +132,10 @@ const ROTULO_COL: Record<string, string> = {
  * função (pessoas × dias × custo por dia), os itens do catálogo, os modelos de composição e o resultado previsto ao vivo.
  * No celular: só leitura com os totais.
  */
-export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFechado, totalEtapas, receita = null }: {
+export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFechado, totalEtapas, receita = null, rotuloValor = "valor fechado" }: {
   projetoId: string; planilha: Planilha; podeEditar: boolean; etapas: { id: string; nome: string }[]; valorFechado: number | null; totalEtapas: number | null;
+  /** O-6: com aditivo aprovado, a planilha do contrato confere com o valor vigente */
+  rotuloValor?: string;
   /** Custo: a receita da obra (para o resultado previsto ao vivo) */
   receita?: { receita: number | null; origem: OrigemReceita | null } | null;
 }) {
@@ -145,6 +147,8 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const [diasPrazo, setDiasPrazo] = useState<number | null>(null);
   /** O-4 (PR C): o acumulado medido de cada item da planilha do contrato (null = nenhuma medição) */
   const [medido, setMedido] = useState<Record<string, number> | null>(null);
+  /** O-6: os itens que um aditivo aprovado trouxe ou alterou (quantidade e preço travados, não saem) */
+  const [aditivos, setAditivos] = useState<{ origem: Record<string, string>; alterados: Record<string, string> } | null>(null);
   const [sujo, setSujo] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState("");
@@ -160,7 +164,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha."); return; }
-    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
+    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setAditivos(d.aditivos ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -169,7 +173,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const subtotal = (c: CapEd) => c.itens.reduce((t, i) => t + totalLinha(i, c), 0);
   const total = useMemo(() => (caps ?? []).reduce((s, c) => s + subtotal(c), 0), [caps, diasPrazo]); // eslint-disable-line react-hooks/exhaustive-deps
   const temItens = !!caps?.some((c) => c.itens.some((i) => !vazioItem(i)));
-  const div = planilha === "CONTRATO" && temItens ? textoDivergencia(divergenciaContrato(Math.round(total * 100) / 100, valorFechado)) : null;
+  const div = planilha === "CONTRATO" && temItens ? textoDivergencia(divergenciaContrato(Math.round(total * 100) / 100, valorFechado), rotuloValor) : null;
   const resultado = useMemo(() => (custo && receita && caps
     ? resultadoPrevisto(receita, caps.map((c) => ({ grupo: c.grupo, itens: c.itens.filter((i) => !vazioItem(i)).map((i) => ({ quantidade: quantidadeDe(i, ehMaoDeObra(c, planilha), diasPrazo), valorUnitario: numDe(i.valorUnitario) ?? 0 })) })))
     : null), [custo, receita, caps, diasPrazo, planilha]);
@@ -299,6 +303,8 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const colunas = (editavel ? 8 : 7) + (comMedido ? 2 : 0);
   const invalido = (k: string) => ({ "aria-invalid": !!erros[k] || undefined, title: erros[k] });
   const capituloAlvo = noCapitulo ? caps[noCapitulo.ci] : null;
+  /** O-6: o aditivo que definiu o item ("Aditivo N" para o item novo; "Alterado pelo Aditivo N") */
+  const doAditivo = (i: ItemEd) => (!i.id || !aditivos ? null : aditivos.origem[i.id] ?? (aditivos.alterados[i.id] ? `Alterado pelo ${aditivos.alterados[i.id]}` : null));
 
   return (
     <div ref={raiz} className="space-y-3" data-planilha={planilha}>
@@ -306,7 +312,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
       {/* A barra: ações e totais */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="text-sm text-ink-muted" data-planilha-resumo>
-          {temItens ? <>Total <strong className="text-ink tabular-nums" data-planilha-total>{reais(total)}</strong>{valorFechado !== null && planilha === "CONTRATO" && <> · valor fechado <span className="tabular-nums">{reais(valorFechado)}</span></>}</> : null}
+          {temItens ? <>Total <strong className="text-ink tabular-nums" data-planilha-total>{reais(total)}</strong>{valorFechado !== null && planilha === "CONTRATO" && <> · {rotuloValor} <span className="tabular-nums">{reais(valorFechado)}</span></>}</> : null}
         </div>
         <div className="hidden md:flex items-center gap-2">
           {editavel && <Button variant="secondary" onClick={() => setDialogo("importar")} data-importar-planilha><FileUp className="w-4 h-4" aria-hidden /> Importar planilha</Button>}
@@ -414,12 +420,13 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                     </tr>
                   )}
                   {c.itens.map((i, ii) => {
+                    const travado = planilha === "CONTRATO" ? doAditivo(i) : null;
                     const acoes = editavel && (
                       <td className="px-1 whitespace-nowrap text-right">
                         <button type="button" onClick={() => moverItem(ci, ii, -1)} disabled={ii === 0} aria-label="Subir item" tabIndex={-1} className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowUp className="w-4 h-4" aria-hidden /></button>
                         <button type="button" onClick={() => moverItem(ci, ii, 1)} disabled={ii === c.itens.length - 1} aria-label="Descer item" tabIndex={-1} className="p-1 rounded text-ink-muted hover:bg-surface-alt disabled:opacity-30"><ArrowDown className="w-4 h-4" aria-hidden /></button>
-                        <button type="button" onClick={() => mudar((x) => x.map((cc, k) => (k === ci ? { ...cc, itens: cc.itens.filter((_, j) => j !== ii) } : cc)))} aria-label="Excluir item" tabIndex={-1}
-                          className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-item><Trash2 className="w-4 h-4" aria-hidden /></button>
+                        {!travado && <button type="button" onClick={() => mudar((x) => x.map((cc, k) => (k === ci ? { ...cc, itens: cc.itens.filter((_, j) => j !== ii) } : cc)))} aria-label="Excluir item" tabIndex={-1}
+                          className="p-1 rounded text-ink-muted hover:text-atrasado hover:bg-surface-alt" data-excluir-item><Trash2 className="w-4 h-4" aria-hidden /></button>}
                       </td>
                     );
                     if (mo) {
@@ -460,9 +467,10 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                         {COLUNAS_GRADE.map((col) => {
                           const k = chaveErro(ci, ii, col);
                           const numerica = col === "quantidade" || col === "valorUnitario";
+                          const fixo = !!travado && numerica;
                           return (
                             <td key={col} className="px-1 py-0.5">
-                              <input value={i[col]} onChange={(e) => setItem(ci, ii, { [col]: e.target.value })} readOnly={!editavel}
+                              <input value={i[col]} onChange={(e) => setItem(ci, ii, { [col]: e.target.value })} readOnly={!editavel || fixo} {...(fixo && { title: `Definido pelo aditivo. Altere por um novo aditivo.` })}
                                 onKeyDown={(e) => aoTeclar(e, ci, ii, col)} onPaste={(e) => editavel && aoColar(e, ci, ii, col)}
                                 inputMode={numerica ? "decimal" : undefined} aria-label={`${ROTULO_COL[col]}, linha ${ii + 1} de ${c.nome || `capítulo ${ci + 1}`}`}
                                 {...invalido(k)} className={cn(celula, numerica && "text-right tabular-nums", comErro(k))} data-cel={`${ci}-${ii}-${col}`} />
@@ -486,7 +494,9 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                               <option value="">—</option>
                               {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
                             </select>
-                          ) : (
+                          ) : null}
+                          {travado && <span className="block px-2 text-[11px] text-acento font-medium" data-origem-aditivo={i.id ?? ""}>{travado}</span>}
+                          {planilha === "CONTRATO" ? null : (
                             <>
                               {etapas.length > 0 && (
                                 <select value={i.etapaId} onChange={(e) => setItem(ci, ii, { etapaId: e.target.value })} disabled={!editavel} aria-label={`Etapa, linha ${ii + 1}`}
@@ -540,6 +550,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                         {" = "}<strong className="text-ink">{reais(totalLinha(i, c))}</strong>
                       </p>
                       {custo && !mo && i.etapaId && <p className="text-xs text-ink-muted" data-etapa-cartao>{etapas.find((e) => e.id === i.etapaId)?.nome}</p>}
+                      {!custo && doAditivo(i) && <p className="text-xs text-acento font-medium" data-origem-aditivo-cartao={i.id ?? ""}>{doAditivo(i)}</p>}
                       {comMedido && !mo && (() => {
                         const med = (i.id && medido![i.id]) || 0;
                         const saldo = Math.round(((numDe(i.quantidade) ?? 0) - med) * 10000) / 10000;

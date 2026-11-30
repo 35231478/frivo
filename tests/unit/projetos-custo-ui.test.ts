@@ -280,7 +280,7 @@ describe("a aba e o Resumo", () => {
       id: "p1", numero: "OBR-7", titulo: "Sede (fictícia)", descricao: null, clienteId: "c1", unidadeId: null, responsavelId: null, clienteNome: "Condomínio Aurora (fictício)",
       unidadeNome: null, unidadeEndereco: null, responsavelNome: null, dataInicio: "2026-12-01", dataFim: "2026-12-14", dataInicioReal: null, dataEntrega: null, valorFechado: 480000,
       formaRecebimento: null, recebimentoObs: null, situacao: "APROVADO", situacaoMotivo: null, situacaoEm: null, incluiSabado: false, incluiDomingo: false, avancoManual: null,
-      avancoManualMotivo: null, avanco: 0, avancoEhManual: false, avancoCalculado: 0, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", etapas: [], documentos: [], historico: [],
+      avancoManualMotivo: null, avanco: 0, avancoEhManual: false, avancoCalculado: 0, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", aditivos: { total: 0, aprovados: 0, valor: 0, valorVigente: null, prazoOriginal: null }, etapas: [], documentos: [], historico: [],
     };
     caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
     await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ProjetoTela, { projeto, opcoes: { usuarios: [], tecnicos: [], equipes: [], tiposOs: [] }, resultado }) })); });

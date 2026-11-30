@@ -335,9 +335,14 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
       },
       historico: {
         where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
+      // O-6: os aditivos (a aba aparece com o primeiro; o valor e o prazo vigentes)
+      aditivos: { orderBy: { numero: "asc" }, select: { numero: true, situacao: true, valor: true, prazoNovo: true, prazoAnterior: true } },
     },
   });
   if (!p) return null;
+  const aprovados = p.aditivos.filter((a) => a.situacao === "APROVADO");
+  const valorAditivos = Math.round(aprovados.reduce((s, a) => s + Number(a.valor), 0) * 100) / 100;
+  const primeiroPrazo = aprovados.find((a) => a.prazoNovo);
   const execucao = await execucaoDasEtapas(p.etapas.map((e) => e.id));
   const { porEtapa, obra } = calcularAvanco(p, p.etapas, execucao);
   const calculado = calcularAvanco({ avancoManual: null }, p.etapas, execucao).obra.percentual;
@@ -363,6 +368,12 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
     })),
     documentos: p.documentos.map((d) => ({ ...d, tipo: d.tipo as TipoDocumento, criadoEm: d.criadoEm.toISOString() })),
     historico: p.historico.map((h) => ({ ...h, criadoEm: h.criadoEm.toISOString() })),
+    /** O-6: os aditivos — quantos (a aba só aparece com algum), os aprovados, o valor vigente e o prazo original */
+    aditivos: {
+      total: p.aditivos.length, aprovados: aprovados.length, valor: valorAditivos,
+      valorVigente: p.valorFechado === null ? null : Math.round((Number(p.valorFechado) + valorAditivos) * 100) / 100,
+      prazoOriginal: primeiroPrazo ? dataISO(primeiroPrazo.prazoAnterior) : dataISO(p.dataFim),
+    },
   };
 }
 export type ProjetoTela = NonNullable<Awaited<ReturnType<typeof carregarProjeto>>>;

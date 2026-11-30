@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, CalendarClock, ChevronDown, FileText, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, ChevronDown, FilePlus2, FileText, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Tabs } from "@/components/ui/tabs";
@@ -46,8 +46,9 @@ import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
 import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entrega";
 import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
+import { ProjetoAditivos } from "@/components/projetos/projeto-aditivos";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "aditivos", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -76,7 +77,10 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const verCusto = pode("projetos", "verCusto") && resultado !== null;
   // As medições: só a obra cujo plano de recebimento mede (Por medição ou Misto)
   const mede = planoMede(projeto.planoRecebimento);
-  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto) && (a !== "medicoes" || mede) && (a !== "materiais" || temMaterial);
+  // O-6: a aba Aditivos só aparece com o primeiro aditivo (antes dele, o "Novo aditivo" do menu Mais a abre)
+  const [novoAditivo, setNovoAditivo] = useState(false);
+  const temAditivos = projeto.aditivos.total > 0 || novoAditivo;
+  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto) && (a !== "medicoes" || mede) && (a !== "materiais" || temMaterial) && (a !== "aditivos" || projeto.aditivos.total > 0);
   const [aba, setAba] = useState<string>(abaValida(abaInicial ?? "") ? abaInicial! : "resumo");
   const [editando, setEditando] = useState(false);
   const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
@@ -133,6 +137,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                     {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setEditando(true); }}>Editar projeto</ItemMenu>}
                     {podeEditar && <ItemMenu id="avanco" icone={Gauge} onClick={() => { fechar(); setAjustando(true); }}>Ajustar avanço</ItemMenu>}
                     {podeEditar && <ItemMenu id="relatorio" icone={FileText} onClick={() => { fechar(); setRelatorio(true); }}>Relatório para o cliente</ItemMenu>}
+                    {podeEditar && <ItemMenu id="aditivo" icone={FilePlus2} onClick={() => { fechar(); setNovoAditivo(true); setAba("aditivos"); }}>Novo aditivo</ItemMenu>}
                     {podeEditar && outras.map((t) => (
                       <ItemMenu key={t} id={`situacao-${t}`} icone={t === "CANCELADO" ? Ban : t === "EM_ORCAMENTO" ? RotateCcw : CalendarClock} perigo={t === "CANCELADO"} onClick={() => { fechar(); setMudarPara(t); }}>
                         {rotuloTransicao(projeto.situacao, t)}
@@ -158,6 +163,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           { id: "resumo", label: "Resumo" },
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
           { id: "contrato", label: "Planilha do contrato" },
+          ...(temAditivos ? [{ id: "aditivos", label: "Aditivos", badge: projeto.aditivos.total }] : []),
           ...(verCusto ? [{ id: "custo", label: "Planilha de custo" }] : []),
           ...(temMaterial ? [{ id: "materiais", label: "Materiais" }] : []),
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
@@ -174,15 +180,17 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} custoReal={verCusto ? custoReal : null}
               comparacao={verCusto ? comparacao : null} avisosCusto={verCusto ? avisosCusto : null} sugestao={cartaoSugestao("lg:col-span-3")} />}
             {ativa === "contrato" && (
-              <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
+              <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.aditivos.aprovados ? projeto.aditivos.valorVigente : projeto.valorFechado}
+                rotuloValor={projeto.aditivos.aprovados ? "valor vigente" : undefined}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
                 totalEtapas={projeto.etapas.some((e) => e.valor !== null) ? Math.round(projeto.etapas.reduce((s, e) => s + (e.valor ?? 0), 0) * 100) / 100 : null} />
             )}
             {ativa === "custo" && verCusto && comparacao && (comparacao.total.realizado > 0 || comparacao.total.comprometido > 0) && (
               <OrcadoRealizadoCartao c={comparacao} porCapitulo className="mb-4" />
             )}
+            {ativa === "aditivos" && temAditivos && <ProjetoAditivos key={String(novoAditivo)} projeto={projeto} verCusto={verCusto} novo={novoAditivo} />}
             {ativa === "custo" && verCusto && (
-              <PlanilhaGrade projetoId={projeto.id} planilha="CUSTO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
+              <PlanilhaGrade projetoId={projeto.id} planilha="CUSTO" podeEditar={podeEditar} valorFechado={projeto.aditivos.aprovados ? projeto.aditivos.valorVigente : projeto.valorFechado}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))} totalEtapas={null}
                 receita={{ receita: resultado!.receita, origem: resultado!.origemReceita }} />
             )}
@@ -286,6 +294,9 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
         {pz.diasPrevistos !== null && (
           <p className="text-xs text-ink-muted" data-dias>{pz.diasDecorridos} de {pz.diasPrevistos} dias decorridos</p>
         )}
+        {projeto.aditivos.aprovados > 0 && projeto.aditivos.prazoOriginal !== projeto.dataFim && (
+          <p className="text-xs text-ink-muted" data-prazo-original>Prazo original {dataBR(projeto.aditivos.prazoOriginal)} · vigente {dataBR(projeto.dataFim)}</p>
+        )}
       </section>
       <section className="card p-4 space-y-2" data-bloco-pendencias>
         <h2 className="text-sm font-semibold text-ink">Pendências</h2>
@@ -336,7 +347,13 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
           <Dado rotulo="Período previsto" atributo="periodo">{projeto.dataInicio || projeto.dataFim ? `${dataBR(projeto.dataInicio)} a ${dataBR(projeto.dataFim)}` : "—"}</Dado>
           <Dado rotulo="Início real" atributo="inicio-real">{dataBR(projeto.dataInicioReal)}</Dado>
           <Dado rotulo="Entrega" atributo="entrega">{dataBR(projeto.dataEntrega)}</Dado>
-          <Dado rotulo="Valor fechado" atributo="valor">{projeto.valorFechado === null ? "—" : formatarMoeda(projeto.valorFechado)}</Dado>
+          <Dado rotulo={projeto.aditivos.aprovados ? "Valor original" : "Valor fechado"} atributo="valor">{projeto.valorFechado === null ? "—" : formatarMoeda(projeto.valorFechado)}</Dado>
+          {projeto.aditivos.aprovados > 0 && (
+            <Dado rotulo="Valor vigente" atributo="valor-vigente">
+              {projeto.aditivos.valorVigente === null ? "—" : formatarMoeda(projeto.aditivos.valorVigente)}
+              <span className="block text-xs text-ink-muted">{projeto.aditivos.aprovados} {projeto.aditivos.aprovados === 1 ? "aditivo" : "aditivos"}: {projeto.aditivos.valor < 0 ? "−" : "+"}{formatarMoeda(Math.abs(projeto.aditivos.valor))}</span>
+            </Dado>
+          )}
         </dl>
         {projeto.descricao && <p className="mt-4 text-sm text-ink whitespace-pre-line break-words" data-descricao>{projeto.descricao}</p>}
       </section>

@@ -72,7 +72,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   clienteNome: "Condomínio Aurora (fictício)", unidadeNome: "Torre A", unidadeEndereco: "Rua Exemplo, 100 — Centro — Goiânia/GO", responsavelNome: "Gabriela (fictícia)",
   dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: null, valorFechado: 480000, formaRecebimento: null, recebimentoObs: null, planoRecebimento: null,
   situacao: "EM_EXECUCAO", situacaoMotivo: null, situacaoEm: null, incluiSabado: false, incluiDomingo: false, avancoManual: null, avancoManualMotivo: null,
-  avanco: 80, avancoEhManual: false, avancoCalculado: 80, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z",
+  avanco: 80, avancoEhManual: false, avancoCalculado: 80, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", aditivos: { total: 0, aprovados: 0, valor: 0, valorVigente: null, prazoOriginal: null },
   etapas: [], documentos: [], historico: [], ...extra,
 });
 const EQUIP = (id: string, extra: Partial<EntregaTela["equipamentos"][number]> = {}): EntregaTela["equipamentos"][number] => ({

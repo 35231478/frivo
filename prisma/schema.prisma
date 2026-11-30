@@ -7138,6 +7138,8 @@ model Projeto {
   pendencias    ProjetoPendencia[]
   termoEntrega  ProjetoTermoEntrega?
   equipamentos  Equipamento[]
+  /// O-6: os aditivos do contrato (escopo, valor e prazo)
+  aditivos      ProjetoAditivo[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7188,6 +7190,8 @@ model ProjetoEtapa {
   itens   ProjetoItem[]
   /// O-4 (PR B): as linhas de medição desta etapa (obra medida por etapa)
   medicaoItens ProjetoMedicaoItem[]
+  /// O-6: os itens novos de aditivo ligados a esta etapa
+  aditivoItens ProjetoAditivoItem[]
 
   @@index([projetoId, ordem])
   @@index([tecnicoId])
@@ -7229,6 +7233,8 @@ model ProjetoDocumento {
   medicoesAprovadas ProjetoMedicao[]
   /// O-5 (PR C): o termo de entrega assinado anexado pelo escritório
   termosEntrega     ProjetoTermoEntrega[]
+  /// O-6: os aditivos aprovados com este documento do cliente
+  aditivosAprovados ProjetoAditivo[]
 
   @@index([projetoId, ativo])
   @@index([empresaId])
@@ -7491,7 +7497,7 @@ model ProjetoItem {
   etapaId        String?  @map("etapa_id")
   /// Contrato: "CONTRATO" (o vendido) | "ADITIVO" (O-6: o item que entrou por aditivo, com o aditivo em `aditivoId`)
   origem         String   @default("CONTRATO")
-  /// O-6: o aditivo que trouxe o item (a tabela de aditivos vem na O-6; sem chave estrangeira até lá)
+  /// O-6: o aditivo que trouxe o item (apagar o aditivo só solta o item)
   aditivoId      String?  @map("aditivo_id")
   /// Custo: o produto do catálogo (o custo unitário veio do custo atual dele); vazio = linha livre
   produtoId      String?  @map("produto_id")
@@ -7508,14 +7514,19 @@ model ProjetoItem {
   etapa    ProjetoEtapa?   @relation(fields: [etapaId], references: [id], onDelete: SetNull)
   produto  Produto?        @relation("ProjetoItemProduto", fields: [produtoId], references: [id], onDelete: SetNull)
   cargo    Cargo?          @relation("ProjetoItemCargo", fields: [cargoId], references: [id], onDelete: SetNull)
+  /// O-6: o aditivo que trouxe o item
+  aditivo  ProjetoAditivo? @relation("ProjetoItemAditivo", fields: [aditivoId], references: [id], onDelete: SetNull)
   /// O-4 (PR B): as linhas de medição deste item
   medicoes ProjetoMedicaoItem[]
+  /// O-6: as linhas de aditivo que alteram a quantidade deste item (ou que o criaram)
+  aditivoItens ProjetoAditivoItem[]
 
   @@index([projetoId, planilha])
   @@index([capituloId, ordem])
   @@index([etapaId])
   @@index([produtoId])
   @@index([cargoId])
+  @@index([aditivoId])
   @@map("projeto_itens")
 }
 
@@ -7633,6 +7644,115 @@ model ProjetoMedicaoEvento {
 
   @@index([medicaoId, criadoEm])
   @@map("projeto_medicao_eventos")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// PROJETOS / OBRAS — O-6: OS ADITIVOS DO CONTRATO. O aditivo traz itens NOVOS e acréscimo ou supressão de quantidade de
+// itens existentes da planilha do contrato, e um novo prazo final. Só o APROVADO (pelo cliente no link ou pelo escritório
+// com o documento do cliente) entra: os itens passam a valer na planilha do contrato (origem ADITIVO), o valor vigente da
+// obra é o valor fechado + os aditivos aprovados e o prazo final muda. Cancelar o aprovado desfaz, se nada dele foi medido.
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/// O-6: o aditivo do contrato da obra
+model ProjetoAditivo {
+  id                   String    @id @default(cuid())
+  empresaId            String    @map("empresa_id")
+  projetoId            String    @map("projeto_id")
+  /// 1, 2, 3… por obra
+  numero               Int
+  data                 DateTime  @db.Date
+  motivo               String    @db.Text
+  /// Os tipos, separados por vírgula: "ESCOPO" | "VALOR" | "PRAZO" (um ou mais)
+  tipos                String
+  /// "RASCUNHO" | "ENVIADO" | "APROVADO" | "RECUSADO" | "CANCELADO"
+  situacao             String    @default("RASCUNHO")
+  /// O novo prazo final (tipo PRAZO) e o prazo que valia quando o aditivo foi aprovado (para desfazer no cancelamento)
+  prazoNovo            DateTime? @map("prazo_novo") @db.Date
+  prazoAnterior        DateTime? @map("prazo_anterior") @db.Date
+  /// O valor do aditivo (a soma dos itens: novos mais acréscimos menos supressões), calculado a cada gravação
+  valor                Decimal   @default(0) @db.Decimal(14, 2)
+  observacao           String?   @db.Text
+  tokenPublico         String    @unique @map("token_publico")
+  enviadoEm            DateTime? @map("enviado_em")
+  aprovadoEm           DateTime? @map("aprovado_em")
+  /// "LINK" (o cliente, pelo link) | "ESCRITORIO" (com o documento do cliente)
+  aprovacaoOrigem      String?   @map("aprovacao_origem")
+  aprovadoPorNome      String?   @map("aprovado_por_nome")
+  aprovadoPorDocumento String?   @map("aprovado_por_documento")
+  assinaturaUrl        String?   @map("assinatura_url") @db.Text
+  aprovacaoDocumentoId String?   @map("aprovacao_documento_id")
+  recusadoEm           DateTime? @map("recusado_em")
+  recusaMotivo         String?   @map("recusa_motivo") @db.Text
+  canceladoEm          DateTime? @map("cancelado_em")
+  cancelamentoMotivo   String?   @map("cancelamento_motivo") @db.Text
+  criadoPorId          String?   @map("criado_por_id")
+  criadoEm             DateTime  @default(now()) @map("criado_em")
+  atualizadoEm         DateTime  @updatedAt @map("atualizado_em")
+
+  projeto            Projeto                @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  aprovacaoDocumento ProjetoDocumento?      @relation(fields: [aprovacaoDocumentoId], references: [id], onDelete: SetNull)
+  itens              ProjetoAditivoItem[]
+  eventos            ProjetoAditivoEvento[]
+  /// Os itens da planilha (do contrato e de custo) que entraram por este aditivo
+  itensPlanilha      ProjetoItem[]          @relation("ProjetoItemAditivo")
+
+  @@unique([projetoId, numero])
+  @@index([empresaId, situacao])
+  @@index([aprovacaoDocumentoId])
+  @@map("projeto_aditivos")
+}
+
+/// O-6: a linha do aditivo — um item NOVO (vira item da planilha do contrato na aprovação, em `itemId`) ou a ALTERACAO de
+/// quantidade de um item existente (`itemId`; `quantidade` é a diferença: positiva = acréscimo, negativa = supressão)
+model ProjetoAditivoItem {
+  id                 String   @id @default(cuid())
+  empresaId          String   @map("empresa_id")
+  aditivoId          String   @map("aditivo_id")
+  ordem              Int
+  /// "NOVO" | "ALTERACAO"
+  tipo               String
+  itemId             String?  @map("item_id")
+  /// O capítulo da planilha do contrato onde o item novo entra (o de mesmo nome, ou um capítulo novo)
+  capitulo           String?
+  codigo             String?
+  descricao          String
+  unidade            String?
+  /// ALTERACAO: a quantidade do item quando o aditivo foi gravado (e, no aprovado, a da aprovação)
+  quantidadeAnterior Decimal  @default(0) @map("quantidade_anterior") @db.Decimal(14, 4)
+  /// NOVO: a quantidade; ALTERACAO: a diferença (+ acréscimo, − supressão)
+  quantidade         Decimal  @db.Decimal(14, 4)
+  valorUnitario      Decimal  @map("valor_unitario") @db.Decimal(14, 4)
+  /// O custo unitário (opcional, só quem vê custo): entra na planilha de custo, no capítulo do aditivo
+  custoUnitario      Decimal? @map("custo_unitario") @db.Decimal(14, 4)
+  etapaId            String?  @map("etapa_id")
+  /// O efeito no valor: NOVO = quantidade × preço; ALTERACAO = preço × (anterior + diferença) − preço × anterior
+  valor              Decimal  @default(0) @db.Decimal(14, 2)
+
+  aditivo ProjetoAditivo @relation(fields: [aditivoId], references: [id], onDelete: Cascade)
+  item    ProjetoItem?   @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  etapa   ProjetoEtapa?  @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+
+  @@index([aditivoId, ordem])
+  @@index([itemId])
+  @@index([etapaId])
+  @@map("projeto_aditivo_itens")
+}
+
+/// O-6: a trilha do aditivo (criou, alterou, enviou, aprovou, recusou, reabriu, cancelou…)
+model ProjetoAditivoEvento {
+  id          String   @id @default(cuid())
+  empresaId   String   @map("empresa_id")
+  aditivoId   String   @map("aditivo_id")
+  usuarioId   String?  @map("usuario_id")
+  usuarioNome String   @map("usuario_nome")
+  acao        String
+  detalhes    String?  @db.Text
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  aditivo ProjetoAditivo @relation(fields: [aditivoId], references: [id], onDelete: Cascade)
+
+  @@index([aditivoId, criadoEm])
+  @@map("projeto_aditivo_eventos")
 }
 
 /// O-2 (PR B): os MODELOS DE COMPOSIÇÃO da empresa (ex.: "Ponto de split 12.000"): itens de custo por 1 unidade do

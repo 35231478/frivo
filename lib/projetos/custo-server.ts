@@ -75,12 +75,15 @@ export const custosAtuais = (empresaId: string, ids: string[]) => custosParaTela
 /* ───────── resultado previsto ───────── */
 
 export async function resultadoDaObra(empresaId: string, projetoId: string): Promise<ResultadoPrevisto> {
-  const p = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { valorFechado: true, etapas: { select: { valor: true } } } });
+  const p = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { valorFechado: true, etapas: { select: { valor: true } }, aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } } } });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
   const [contrato, custo] = await Promise.all([carregarPlanilha(empresaId, projetoId, "CONTRATO"), carregarPlanilha(empresaId, projetoId, "CUSTO")]);
   const comValor = p.etapas.filter((e) => e.valor !== null);
   const totalEtapas = comValor.length ? comValor.reduce((s, e) => s + Number(e.valor), 0) : null;
-  const receita = receitaDaObra(num(p.valorFechado), contrato.capitulos.length ? contrato.total : null, totalEtapas);
+  // O-6: com valor fechado, a receita é o valor vigente (o valor fechado + os aditivos aprovados); sem ele, a planilha do
+  // contrato já traz os itens dos aditivos
+  const vigente = p.valorFechado === null ? null : Math.round((Number(p.valorFechado) + p.aditivos.reduce((s, a) => s + Number(a.valor), 0)) * 100) / 100;
+  const receita = receitaDaObra(vigente, contrato.capitulos.length ? contrato.total : null, totalEtapas);
   return resultadoPrevisto(receita, custo.capitulos);
 }
 

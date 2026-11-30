@@ -151,14 +151,15 @@ export const planoSchema = z.object({
 export type PlanoEntrada = z.infer<typeof planoSchema>;
 
 /** O total das linhas contra o valor fechado: o aviso (só avisa; aditivo e arredondamento existem) */
-export function avisoDoPlano(plano: Plano, total: number, valorFechado: number | null): string | null {
+/** O-6: com aditivo aprovado, o plano é conferido contra o valor vigente (o valor fechado + os aditivos) */
+export function avisoDoPlano(plano: Plano, total: number, valorFechado: number | null, rotulo = "valor fechado"): string | null {
   if (valorFechado === null) return null;
   const t = r2(total);
-  if (plano === "MISTO") return t > valorFechado ? `A entrada (${reais(t)}) passa do valor fechado (${reais(valorFechado)}).` : null;
+  if (plano === "MISTO") return t > valorFechado ? `A entrada (${reais(t)}) passa do ${rotulo} (${reais(valorFechado)}).` : null;
   if (plano === "MEDICAO") return null;
   const d = r2(t - valorFechado);
   if (Math.abs(d) < 0.01) return null;
-  return `O plano soma ${reais(t)}: ${reais(Math.abs(d))} ${d > 0 ? "acima" : "abaixo"} do valor fechado.`;
+  return `O plano soma ${reais(t)}: ${reais(Math.abs(d))} ${d > 0 ? "acima" : "abaixo"} do ${rotulo}.`;
 }
 /** Misto: o que fica para as medições (o valor fechado menos a entrada) */
 export const aReceberPelasMedicoes = (valorFechado: number | null, entrada: number) => (valorFechado === null ? null : Math.max(0, r2(valorFechado - entrada)));
