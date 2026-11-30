@@ -84,7 +84,10 @@ describe("catálogo do painel", () => {
   it("cada item tem o seu grupo do escopo do sino (a segunda trava da tela usa o mesmo)", () => {
     expect(Object.fromEntries((Object.keys(PENDENCIAS) as (keyof typeof PENDENCIAS)[]).map((id) => [id, escopoDoItem(id)]))).toEqual({
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
-      pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra", laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
+      pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
+      // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo
+      osObraSemMaterial: "custoObra", notasSemObra: "custoObra", obrasCustoAcima: "custoObra",
+      laudosVencidos: "pmoc", laudosAusentes: "pmoc", laudosVencendo: "pmoc", orcamentosVencendo: "orcamentosVencendo", despesasCampo: "despesasCampo", contasPagarHoje: "contasPagarHoje",
       contasReceberHoje: "contasReceberHoje", estoqueNegativoCampo: "estoqueNegativoCampo", pedidosCliente: "pedidosCliente",
       // PC-2: os pedidos do portal para conferir (quem vê OS, como o pedido do cliente)
       pedidosConferir: "pedidosCliente",

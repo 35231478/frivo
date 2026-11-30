@@ -30,7 +30,7 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
   const busca = sp.q ?? "";
   // O período (por emissão ou entrada) também filtra: a lista vazia oferece "Limpar"
   const periodo = periodoNotas(sp);
-  const filtrando = !!(busca || sp.status || periodo.tipo !== "todos");
+  const filtrando = !!(busca || sp.status || periodo.tipo !== "todos" || sp.semObra === "1");
   const { pagina: pedida, porPagina } = lerPaginacao(sp);
   const [{ total }, descartes] = await Promise.all([
     listarNotas(u.empresaId, { pagina: 1, porPagina: 1 }, sp),
@@ -52,6 +52,12 @@ export default async function NotasCompraPage({ searchParams }: { searchParams: 
         </div>
         {doFinanceiro && <p className="text-sm text-ink-muted -mt-3">Importe o XML: ao confirmar, a nota vira conta a pagar e entrada no estoque de uma vez.</p>}
         {podeImportar && <ImportarNota de={doFinanceiro ? "contas-pagar" : null} />}
+        {/* Projetos O-3 (PR C): o filtro do aviso "Nota de compra sem obra" */}
+        {sp.semObra === "1" && (
+          <Link href="/estoque/notas" className="inline-flex items-center gap-1.5 self-start text-xs font-semibold px-2.5 py-1 rounded-full bg-atencao-claro text-atencao-texto hover:underline" data-filtro-sem-obra>
+            Sem obra, últimos 30 dias <span aria-hidden>×</span><span className="sr-only">Limpar filtro</span>
+          </Link>
+        )}
 
         <NotasLista
           notas={notas} periodo={periodoTela(periodo)} doFinanceiro={doFinanceiro}

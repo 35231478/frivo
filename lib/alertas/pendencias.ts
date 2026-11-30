@@ -58,6 +58,11 @@ export interface DadosPendencias {
     /** Projetos (O-4, PR C): medições a emitir (uma obra só: ela) e enviadas sem aprovação há mais que os dias da obra */
     medicoesAEmitir?: number; medicaoAEmitirObraId?: string | null;
     medicoesAguardando?: number; medicaoAguardandoObraId?: string | null; medicaoAguardandoId?: string | null;
+    /** Projetos (O-3, PR C): os avisos de custo (quem vê o custo da obra) — OS de obra concluída sem material, nota de
+     * compra sem obra, obra com o custo real acima do orçado num capítulo */
+    osObraSemMaterial?: number; osObraSemMaterialObraId?: string | null;
+    notasSemObra?: number; notaSemObraId?: string | null;
+    obrasCustoAcima?: number; obraCustoAcimaId?: string | null;
   };
 }
 
@@ -214,6 +219,24 @@ export const PENDENCIAS = {
     href: (d) => (d.foraDoNumero?.medicaoAguardandoObraId
       ? `/projetos/${d.foraDoNumero.medicaoAguardandoObraId}?aba=medicoes${d.foraDoNumero.medicaoAguardandoId ? `&medicao=${d.foraDoNumero.medicaoAguardandoId}` : ""}`
       : "/projetos?medicao=aguardando"),
+  },
+  osObraSemMaterial: {
+    // Projetos (O-3, PR C): a OS de obra concluída sem material lançado, quando a etapa previa material (uma obra: os materiais dela)
+    area: "operacao", rotulo: "OS de obra concluída sem material lançado", tom: "atencao", icone: "obra", escopo: "custoObra",
+    valor: (d) => d.foraDoNumero?.osObraSemMaterial ?? 0,
+    href: (d) => (d.foraDoNumero?.osObraSemMaterialObraId ? `/projetos/${d.foraDoNumero.osObraSemMaterialObraId}?aba=materiais` : "/projetos"),
+  },
+  notasSemObra: {
+    // Projetos (O-3, PR C): a nota de compra dos últimos 30 dias sem obra, com o que não passa pelo estoque (uma: ela)
+    area: "estoque", rotulo: "Nota de compra sem obra", tom: "atencao", icone: "estoque", escopo: "custoObra",
+    valor: (d) => d.foraDoNumero?.notasSemObra ?? 0,
+    href: (d) => (d.foraDoNumero?.notaSemObraId ? `/estoque/notas/${d.foraDoNumero.notaSemObraId}` : "/estoque/notas?semObra=1"),
+  },
+  obrasCustoAcima: {
+    // Projetos (O-3, PR C): a obra com o custo real acima do orçado num capítulo (uma: a aba de custo dela)
+    area: "financeiro", rotulo: "Obra com custo acima do orçado", tom: "atrasado", icone: "obra", escopo: "custoObra",
+    valor: (d) => d.foraDoNumero?.obrasCustoAcima ?? 0,
+    href: (d) => (d.foraDoNumero?.obraCustoAcimaId ? `/projetos/${d.foraDoNumero.obraCustoAcimaId}?aba=custo` : "/projetos"),
   },
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",
