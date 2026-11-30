@@ -33,6 +33,7 @@ const rotasPublicas = [
   "/orcamento/",
   "/pedido-compra/",  // PC para o fornecedor (link com token, sem preço)
   "/medicao/",
+  "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",
   "/api/publico/",
   "/admissao/",      // link da admissão digital (a barra final não libera "/admissoes", do RH)

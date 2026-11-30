@@ -63,6 +63,7 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-2, PR A — as planilhas da
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     // O SQL seguinte, na ordem de produção (a O-4 pôs colunas em projetos): o Prisma de hoje é o de depois dele
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-16_projetos_o4_recebimento.sql")]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-17_projetos_o4_medicoes.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
