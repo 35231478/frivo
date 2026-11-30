@@ -163,6 +163,20 @@ export async function estornarRecebimento(tx: Tx, p: { empresaId: string; contaI
     }
   }
 
+  // O-4 (PR C): a medição da obra recebida por esta cobrança volta a FATURADA
+  const projetoMedicaoId = c.projetoMedicaoId ?? (c.lancamentoId ? (await tx.contaReceber.findUnique({ where: { id: c.lancamentoId }, select: { projetoMedicaoId: true } }))?.projetoMedicaoId ?? null : null);
+  if (projetoMedicaoId) {
+    const n = await tx.projetoMedicao.updateMany({ where: { id: projetoMedicaoId, situacao: "RECEBIDA" }, data: { situacao: "FATURADA" } });
+    if (n.count) {
+      const m = await tx.projetoMedicao.findUnique({ where: { id: projetoMedicaoId }, select: { empresaId: true, projetoId: true, numero: true } });
+      const quem = p.usuarioId ? (await tx.usuario.findUnique({ where: { id: p.usuarioId }, select: { nome: true } }))?.nome ?? "Financeiro" : "Financeiro";
+      const detalhes = `Estorno de ${formatarMoeda(valor)} na conta ${c.numero}: volta a faturada. Motivo: ${motivo}`;
+      await tx.projetoMedicaoEvento.create({ data: { empresaId: m!.empresaId, medicaoId: projetoMedicaoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "Estorno", detalhes } });
+      await tx.projetoHistorico.create({ data: { empresaId: m!.empresaId, projetoId: m!.projetoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "MEDICAO", detalhes: `Medição ${m!.numero}: ${detalhes}` } });
+      medicaoReaberta = true;
+    }
+  }
+
   await tx.contaReceberEvento.create({
     data: {
       empresaId: p.empresaId, contaReceberId: c.id, tipo: "ESTORNADA", usuarioId: p.usuarioId ?? null,

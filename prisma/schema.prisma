@@ -3928,6 +3928,10 @@ model ContaReceber {
   projetoId          String?   @map("projeto_id")
   projetoParcelaId   String?   @map("projeto_parcela_id")
   projetoDocumento   String?   @map("projeto_documento")
+  /// O-4 (PR C): a medição da obra que gerou a conta (a aprovada vira conta a receber; materiais e serviços, duas contas)
+  projetoMedicaoId   String?   @map("projeto_medicao_id")
+  /// O-4 (PR C): a conta é a liberação da retenção contratual da obra
+  projetoRetencao    Boolean   @default(false) @map("projeto_retencao")
   criadoEm           DateTime  @default(now()) @map("criado_em")
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
@@ -3950,6 +3954,7 @@ model ContaReceber {
   /// ("SERVICO" | "MATERIAIS"; vazio = documento único). A conta da medição da obra também leva a obra.
   projeto             Projeto?                  @relation(fields: [projetoId], references: [id], onDelete: SetNull)
   projetoParcela      ProjetoParcela?           @relation(fields: [projetoParcelaId], references: [id], onDelete: SetNull)
+  projetoMedicao      ProjetoMedicao?           @relation(fields: [projetoMedicaoId], references: [id], onDelete: SetNull)
 
   notasFiscais NotaFiscal[]
 
@@ -3963,6 +3968,7 @@ model ContaReceber {
   @@index([clienteId])
   @@index([medicaoId])
   @@index([contratoId])
+  @@index([projetoMedicaoId])
   @@index([lancamentoId])
   @@index([empresaId, perdaEm])
   @@index([renegociadaEmId])
@@ -7051,6 +7057,8 @@ model Projeto {
   medicaoDiasVencimento Int?     @map("medicao_dias_vencimento")
   retencaoPercentual    Decimal? @map("retencao_percentual") @db.Decimal(5, 2)
   medicaoAssinatura     Boolean  @default(false) @map("medicao_assinatura")
+  /// O-4 (PR C): Pendências avisa a medição enviada sem aprovação há mais que estes dias
+  medicaoDiasAlerta     Int      @default(7) @map("medicao_dias_alerta")
   /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
   situacao           String    @default("EM_ORCAMENTO")
   /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
@@ -7412,6 +7420,7 @@ model ProjetoMedicao {
   aprovacaoDocumento ProjetoDocumento?      @relation(fields: [aprovacaoDocumentoId], references: [id], onDelete: SetNull)
   itens              ProjetoMedicaoItem[]
   eventos            ProjetoMedicaoEvento[]
+  contas             ContaReceber[]
 
   @@unique([projetoId, numero])
   @@index([empresaId, situacao])
