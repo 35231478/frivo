@@ -527,6 +527,11 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                           : <>{i.quantidade || "0"} {i.unidade} × {reais(numDe(i.valorUnitario) ?? 0)}</>}
                         {" = "}<strong className="text-ink">{reais(totalLinha(i, c))}</strong>
                       </p>
+                      {comMedido && !mo && (() => {
+                        const med = (i.id && medido![i.id]) || 0;
+                        const saldo = Math.round(((numDe(i.quantidade) ?? 0) - med) * 10000) / 10000;
+                        return <p className={cn("text-xs tabular-nums", saldo < 0 ? "text-atrasado-texto font-semibold" : "text-ink-muted")} data-medido-cartao={i.id ?? ""}>Medido {textoNumero(med)} · saldo {textoNumero(saldo)} {i.unidade}</p>;
+                      })()}
                     </li>
                   ))}
                 </ul>

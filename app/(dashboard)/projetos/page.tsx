@@ -153,10 +153,10 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             { id: "avanco", titulo: "Avanço", largura: 132 },
             { id: "periodo", titulo: "Período", largura: 172, oculta: true },
             { id: "prazo", titulo: "Prazo", ordenar: "prazo", largura: 150 },
-            { id: "medido", titulo: "Medido", largura: 124, alinhar: "direita" },
+            { id: "medido", titulo: "Medido", largura: 132, alinhar: "direita" },
             { id: "aMedir", titulo: "A medir", largura: 124, alinhar: "direita", oculta: true },
             { id: "faturado", titulo: "Faturado", largura: 124, alinhar: "direita", oculta: true },
-            { id: "recebido", titulo: "Recebido", largura: 124, alinhar: "direita" },
+            { id: "recebido", titulo: "Recebido", largura: 124, alinhar: "direita", oculta: true },
             { id: "retido", titulo: "Retido", largura: 112, alinhar: "direita", oculta: true },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
           ]}
@@ -177,7 +177,13 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
               avanco: <BarraAvanco percentual={avancos.get(p.id) ?? 0} compacta />,
               periodo: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{p.dataInicio || p.dataFim ? `${dataBR(p.dataInicio)} – ${dataBR(p.dataFim)}` : "—"}</span>,
               prazo: celulaPrazo(p),
-              medido: valor(p.id, "medido"), aMedir: valor(p.id, "aMedir"), faturado: valor(p.id, "faturado"), recebido: valor(p.id, "recebido"), retido: valor(p.id, "retido"),
+              // A coluna visível: o medido e, embaixo, o recebido (as outras ligam em "Colunas")
+              medido: financeiro.get(p.id)
+                ? <span className="flex flex-col items-end leading-tight" data-financeiro="medido">
+                    <span className="tabular-nums whitespace-nowrap">{reais(financeiro.get(p.id)!.medido)}</span>
+                    <span className="text-[11px] text-ink-muted tabular-nums whitespace-nowrap">recebido {reais(financeiro.get(p.id)!.recebido)}</span>
+                  </span>
+                : valor(p.id, "medido"), aMedir: valor(p.id, "aMedir"), faturado: valor(p.id, "faturado"), recebido: valor(p.id, "recebido"), retido: valor(p.id, "retido"),
               acoes: acoes(p),
             },
           }))}
