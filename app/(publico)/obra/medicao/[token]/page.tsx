@@ -20,6 +20,16 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   return { title: m ? `${tituloMedicao(m.numero)} — obra ${m.projeto.numero}` : "Medição", robots: { index: false, follow: false } };
 }
 
+/** Uma célula de valor: no celular, o rótulo em cima e o valor inteiro numa linha; no computador, a coluna da tabela */
+function Celula({ rotulo, valor, forte }: { rotulo: string; valor: number; forte?: boolean }) {
+  return (
+    <span className="flex flex-col md:block md:text-right">
+      <span className="md:hidden text-xs text-ink-muted">{rotulo}</span>
+      <span className={`tabular-nums whitespace-nowrap${forte ? " font-semibold" : ""}`}>{reais(valor)}</span>
+    </span>
+  );
+}
+
 /** O boletim de medição da obra que o cliente abre pelo link: a medição, os valores, o relatório do período e a aprovação */
 export default async function MedicaoObraPublicaPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -89,27 +99,27 @@ export default async function MedicaoObraPublicaPage({ params }: { params: Promi
                 <div key={c.nome} data-capitulo-boletim={c.nome}>
                   {b.capitulos.length > 1 && <p className="pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink">{c.nome}</p>}
                   {c.linhas.map((l, i) => (
-                    <div key={i} className="grid grid-cols-2 md:grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-x-2 gap-y-0.5 border-t border-surface-border/60 py-2">
+                    <div key={i} className="grid grid-cols-2 md:grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-x-3 gap-y-1.5 border-t border-surface-border/60 py-2">
                       <span className="col-span-2 md:col-span-1 text-ink">
                         {l.codigo && <span className="text-ink-muted tabular-nums">{l.codigo} </span>}{l.descricao}
                         {l.quantidadePeriodo > 0 && <span className="block text-xs text-ink-muted">{textoNumero(l.quantidadePeriodo)} {l.unidade ?? ""} no período · acumulado {pct(l.percentualAcumulado)}</span>}
                       </span>
-                      <span className="md:text-right tabular-nums"><span className="md:hidden text-xs text-ink-muted">Contratado </span>{reais(l.contratado)}</span>
-                      <span className="text-right tabular-nums"><span className="md:hidden text-xs text-ink-muted">Anterior </span>{reais(l.anterior)}</span>
-                      <span className="md:text-right tabular-nums font-semibold"><span className="md:hidden text-xs text-ink-muted font-normal">Período </span>{reais(l.periodo)}</span>
-                      <span className="text-right tabular-nums"><span className="md:hidden text-xs text-ink-muted">Acumulado </span>{reais(l.acumulado)}</span>
-                      <span className="col-span-2 md:col-span-1 text-right tabular-nums"><span className="md:hidden text-xs text-ink-muted">Saldo </span>{reais(l.saldo)}</span>
+                      <Celula rotulo="Contratado" valor={l.contratado} />
+                      <Celula rotulo="Anterior" valor={l.anterior} />
+                      <Celula rotulo="Período" valor={l.periodo} forte />
+                      <Celula rotulo="Acumulado" valor={l.acumulado} />
+                      <Celula rotulo="Saldo" valor={l.saldo} />
                     </div>
                   ))}
                 </div>
               ))}
-              <div className="grid grid-cols-2 md:grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-x-2 border-t-2 border-surface-border py-2 font-semibold" data-total-boletim>
+              <div className="grid grid-cols-2 md:grid-cols-[1fr_7rem_7rem_7rem_7rem_7rem] gap-x-3 gap-y-1.5 border-t-2 border-surface-border py-2 font-semibold" data-total-boletim>
                 <span className="col-span-2 md:col-span-1">Total da obra</span>
-                <span className="md:text-right tabular-nums">{reais(b.total.contratado)}</span>
-                <span className="text-right tabular-nums">{reais(b.total.anterior)}</span>
-                <span className="md:text-right tabular-nums">{reais(b.total.periodo)}</span>
-                <span className="text-right tabular-nums">{reais(b.total.acumulado)}</span>
-                <span className="col-span-2 md:col-span-1 text-right tabular-nums">{reais(b.total.saldo)}</span>
+                <Celula rotulo="Contratado" valor={b.total.contratado} />
+                <Celula rotulo="Anterior" valor={b.total.anterior} />
+                <Celula rotulo="Período" valor={b.total.periodo} forte />
+                <Celula rotulo="Acumulado" valor={b.total.acumulado} />
+                <Celula rotulo="Saldo" valor={b.total.saldo} />
               </div>
             </div>
 
@@ -129,7 +139,7 @@ export default async function MedicaoObraPublicaPage({ params }: { params: Promi
                 {b.os.map((o) => (
                   <li key={o.numero} className="py-2 flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      {o.href ? <a href={o.href} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-os-link>OS {o.numero}</a> : <span className="font-medium">OS {o.numero}</span>}
+                      {o.href ? <a href={o.href} target="_blank" rel="noopener noreferrer" className="font-medium text-acento hover:underline" data-os-link>{o.numero}</a> : <span className="font-medium">{o.numero}</span>}
                       {o.etapa && <span className="text-ink-muted"> · {o.etapa}</span>}
                     </span>
                     <span className="text-ink-muted tabular-nums">{dataBR(o.data)}{o.quantidade !== null ? ` · ${textoNumero(o.quantidade)}` : ""}</span>
