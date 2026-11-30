@@ -325,6 +325,10 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     await aprovar(m1);
     expect((await pendenciasDasMedicoes("e1", depois(8))).aguardando).toEqual([]);
     expect(await pendenciasDasMedicoes("e2", em("2027-03-01"))).toEqual({ aEmitir: [], aguardando: [] });
+    // por etapa: com a medição de fevereiro (até 28/02), os dutos (terminados em 10/02) já foram medidos — nada a emitir
+    const m2 = await nova("2027-02-01", "2027-02-28");
+    await chamar("enviar", "POST", { id: obra, medicaoId: m2, corpo: { canal: "LINK" } });
+    expect(await emitir("2027-03-05")).toEqual([]);
   });
 
   it("a planilha do contrato mostra o acumulado medido de cada item (sem as canceladas); sem medição, nada", async () => {
@@ -338,6 +342,9 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toEqual({ [A]: 120, [B]: 1, [C]: 5 });
     await chamar("medicao", "DELETE", { id: obra, medicaoId: m2 });
     expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toEqual({ [A]: 48, [B]: 1, [C]: 5 });
+    // a medição 1 cancelada sai do acumulado: nenhuma medição conta
+    expect((await chamar("cancelar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Refazer" } })).status).toBe(200);
+    expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toBeNull();
     expect((await carregarPlanilha("e1", obra, "CUSTO")).medido).toBeNull();
   });
 });
