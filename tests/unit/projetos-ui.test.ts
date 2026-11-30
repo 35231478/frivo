@@ -270,7 +270,7 @@ describe("os documentos", () => {
     expect(pedidos.some((p) => p.metodo === "POST")).toBe(false);
   });
   it("a lista: tipo, descrição, quem enviou; baixar aponta para a rota; sem editar, só baixar", async () => {
-    const doc = { id: "d1", tipo: "ART" as const, descricao: "ART de execução", arquivoNome: "art.pdf", arquivoTipo: "application/pdf", arquivoTamanho: 204800, enviadoPorNome: "Gabriela (fictícia)", criadoEm: "2026-12-02T12:00:00.000Z" };
+    const doc = { id: "d1", tipo: "ART" as const, descricao: "ART de execução", arquivoNome: "art.pdf", arquivoTipo: "application/pdf", arquivoTamanho: 204800, enviadoPorNome: "Gabriela (fictícia)", visivelCliente: false, criadoEm: "2026-12-02T12:00:00.000Z" };
     await abrir(PROJETO({ documentos: [doc] }), montarPermissoes({ projetos: ["visualizar"] }), "documentos");
     expect(texto($("[data-documento='d1']"))).toContain("ART de execução");
     expect(texto($("[data-documento='d1']"))).toContain("art.pdf · 200 KB · Gabriela (fictícia) · 02/12/2026");

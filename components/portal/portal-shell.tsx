@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { portalLogout } from "@/app/(portal)/portal/actions";
-import { LayoutDashboard, Headset, Thermometer, FileText, Wallet, CalendarDays, LogOut, FileSignature } from "lucide-react";
+import { LayoutDashboard, Headset, Thermometer, FileText, Wallet, CalendarDays, LogOut, FileSignature, HardHat } from "lucide-react";
 import { acento } from "@/lib/ui/tokens";
 
 interface Branding { empresaNome: string; logo: string | null; cor: string }
@@ -15,13 +15,17 @@ interface Props {
   permissoes: Record<string, boolean>;
   /** PC-2: o contato é o comprador (permissão ou "Contato de compras") e o cliente exige o pedido de compra */
   pedidoCompra?: boolean;
+  /** O-5 (PR B): o contato vê obras no portal */
+  obras?: boolean;
   children: React.ReactNode;
 }
 
 type Perms = Record<string, boolean>;
-const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; perm: (p: Perms, extra: { pedidoCompra: boolean }) => boolean }[] = [
+const ITENS: { href: string; label: string; curto?: string; icone: typeof LayoutDashboard; perm: (p: Perms, extra: { pedidoCompra: boolean; obras: boolean }) => boolean }[] = [
   { href: "/portal/dashboard", label: "Início", icone: LayoutDashboard, perm: () => true },
   { href: "/portal/chamados", label: "Chamados", icone: Headset, perm: (p) => !!(p?.verOS || p?.abrirChamados) },
+  // O-5 (PR B): as obras do cliente (Ver histórico de OS, o módulo Projetos e ao menos uma obra visível)
+  { href: "/portal/obras", label: "Obras", icone: HardHat, perm: (_, e) => e.obras },
   { href: "/portal/equipamentos", label: "Equipamentos", icone: Thermometer, perm: (p) => !!p?.verEquipamentos },
   { href: "/portal/documentos", label: "Documentos", icone: FileText, perm: (p) => !!p?.verDocumentos },
   // "Faturas" (rótulo leigo — C1): é aqui que o boleto e a fatura do mês se entregam sozinhos
@@ -31,9 +35,9 @@ const ITENS: { href: string; label: string; curto?: string; icone: typeof Layout
   { href: "/portal/pedidos-compra", label: "Pedido de compra", curto: "Pedido", icone: FileSignature, perm: (_, e) => e.pedidoCompra },
 ];
 
-export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, children }: Props) {
+export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pedidoCompra = false, obras = false, children }: Props) {
   const pathname = usePathname();
-  const itens = ITENS.filter((i) => i.perm(permissoes ?? {}, { pedidoCompra }));
+  const itens = ITENS.filter((i) => i.perm(permissoes ?? {}, { pedidoCompra, obras }));
   // A cor da empresa (configurada no portal) marca o topo; texto e item ativo ficam no acento, que tem contraste garantido
   const cor = branding.cor || acento.DEFAULT;
 
