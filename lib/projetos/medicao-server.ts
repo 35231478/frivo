@@ -9,12 +9,12 @@ import { randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
-import { avancoEtapa, dataISO, type ExecucaoEtapa } from "@/lib/projetos/regras";
+import { dataISO, type ExecucaoEtapa } from "@/lib/projetos/regras";
 import { documentosDaCobranca, planoMede, type Divisao, type Faturamento } from "@/lib/projetos/recebimento";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import {
   acumuladoAtual, contaNoAcumulado, erroDaLinha, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, periodoSugerido, podeCancelarMedicao,
-  podeEditarMedicao, podeExcluirMedicao, quantidadeProposta, resumoValores, saldoLinha, tituloMedicao, valorContratadoLinha, valoresDaMedicao,
+  fracaoDaEtapa, podeEditarMedicao, podeExcluirMedicao, quantidadeProposta, resumoValores, saldoLinha, tituloMedicao, valorContratadoLinha, valoresDaMedicao,
   valorPeriodoLinha, type BaseMedicao, type ConfigMedicao, type NovaMedicao, type Periodicidade, type SalvarMedicao, type SituacaoMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
@@ -123,7 +123,7 @@ export async function fracaoExecutadaAte(db: Tx | typeof prisma, projetoId: stri
     }
     exec.set(o.etapaId!, x);
   }
-  return new Map(etapas.map((e) => [e.id, avancoEtapa({ avancoManual: num(e.avancoManual), quantidadePrevista: num(e.quantidadePrevista) }, exec.get(e.id)).percentual / 100]));
+  return new Map(etapas.map((e) => [e.id, fracaoDaEtapa({ avancoManual: num(e.avancoManual), quantidadePrevista: num(e.quantidadePrevista) }, exec.get(e.id))]));
 }
 
 const chaveLinha = (l: { itemId: string | null; etapaId: string | null }) => (l.itemId ? `i:${l.itemId}` : `e:${l.etapaId}`);

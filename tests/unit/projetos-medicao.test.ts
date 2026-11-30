@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  acumuladoAtual, aprovacaoLinkSchema, cancelarMedicaoSchema, configMedicaoSchema, contaNoAcumulado, erroDaLinha, mensagemMedicao, msgPassaDe100,
+  acumuladoAtual, aprovacaoLinkSchema, cancelarMedicaoSchema, fracaoDaEtapa, configMedicaoSchema, contaNoAcumulado, erroDaLinha, mensagemMedicao, msgPassaDe100,
   percentualDe, periodoSugerido, podeAprovarMedicao, podeCancelarMedicao, podeEditarMedicao, podeEnviarMedicao, podeExcluirMedicao, podeRecusarMedicao,
   quantidadeDoPercentual, quantidadeProposta, recusaSchema, saldoLinha, salvarMedicaoSchema, SITUACOES_MEDICAO, textoPeriodo, valorContratadoLinha,
   valorPeriodoLinha, valoresDaMedicao,
@@ -49,6 +49,18 @@ describe("a proposta do período", () => {
     // fração acima de 1 fica no saldo
     expect(quantidadeProposta({ quantidadeContratada: 10, quantidadeAnterior: 5 }, 1.5)).toBe(5);
     expect(quantidadeProposta({ quantidadeContratada: 10, quantidadeAnterior: 0 }, null)).toBe(0);
+  });
+  it("a fração da etapa é EXATA (o avanço da tela arredonda o % a uma casa): 150 de 180 m propõe 150 m, não 149,94", () => {
+    const x = (quantidadeExecutada: number, osConcluidas = 0, osTotal = 0) => ({ quantidadeExecutada, osConcluidas, osTotal });
+    expect(quantidadeProposta({ quantidadeContratada: 180, quantidadeAnterior: 0 }, fracaoDaEtapa({ avancoManual: null, quantidadePrevista: 180 }, x(150)))).toBe(150);
+    expect(quantidadeProposta({ quantidadeContratada: 180, quantidadeAnterior: 100 }, fracaoDaEtapa({ avancoManual: null, quantidadePrevista: 180 }, x(150)))).toBe(50);
+    // 1 de 3 OS: 10 un × 1/3 = 3,3333
+    expect(quantidadeProposta({ quantidadeContratada: 10, quantidadeAnterior: 0 }, fracaoDaEtapa({ avancoManual: null, quantidadePrevista: null }, x(0, 1, 3)))).toBe(3.3333);
+    // a ordem: o ajuste manual ganha; executado acima do previsto fica em 1; sem OS nem quantidade, 0
+    expect(fracaoDaEtapa({ avancoManual: 25, quantidadePrevista: 180 }, x(150))).toBe(0.25);
+    expect(fracaoDaEtapa({ avancoManual: null, quantidadePrevista: 100 }, x(130))).toBe(1);
+    expect(fracaoDaEtapa({ avancoManual: null, quantidadePrevista: null }, undefined)).toBe(0);
+    expect(fracaoDaEtapa({ avancoManual: null, quantidadePrevista: 0 }, x(0, 2, 2))).toBe(1);
   });
 });
 

@@ -95,6 +95,20 @@ export function erroDaLinha(l: LinhaMedicao & { unidade?: string | null }): stri
  * entre 0 e o saldo. A fração da etapa é a do avanço (ajuste manual, quantidade executada sobre a prevista, ou OS
  * concluídas sobre as OS da etapa), contando só o que foi concluído até o fim do período. Linha sem etapa: 0.
  */
+/**
+ * A fração executada da etapa (0 a 1) para a PROPOSTA: a mesma ordem do avanço da etapa (ajuste manual, quantidade
+ * executada sobre a prevista, OS concluídas sobre as OS da etapa), mas SEM o arredondamento de tela do avanço (uma casa
+ * no %): 150 de 180 m é 0,8333…, e a proposta é 150 m, não 149,94.
+ */
+export function fracaoDaEtapa(e: { avancoManual: number | null; quantidadePrevista: number | null }, x: { osTotal: number; osConcluidas: number; quantidadeExecutada: number } | undefined): number {
+  const f = (n: number) => Math.max(0, Math.min(1, n));
+  if (e.avancoManual !== null && e.avancoManual !== undefined) return f(e.avancoManual / 100);
+  if (!x) return 0;
+  if (e.quantidadePrevista && e.quantidadePrevista > 0) return f(x.quantidadeExecutada / e.quantidadePrevista);
+  if (x.osTotal > 0) return f(x.osConcluidas / x.osTotal);
+  return 0;
+}
+
 export function quantidadeProposta(l: Pick<LinhaMedicao, "quantidadeContratada" | "quantidadeAnterior">, fracaoExecutada: number | null): number {
   if (fracaoExecutada === null) return 0;
   const f = Math.max(0, Math.min(1, fracaoExecutada));
