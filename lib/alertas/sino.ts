@@ -66,6 +66,8 @@ export interface EscopoDoSino {
   semNotificacoes: boolean;
   /** Projetos (O-1, PR B): obras atrasadas (andando com o fim previsto antes de hoje): quem vê Projetos; só no painel */
   projetos: boolean;
+  /** Projetos (O-4, PR C): medição a emitir e medição aguardando aprovação — quem emite medições (Projetos › Medições); só no painel */
+  medicoesObra: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -100,5 +102,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     nfDosMeusPedidos: true,
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),
     projetos: daEmpresa && p("projetos", "visualizar"),
+    medicoesObra: daEmpresa && p("projetos", "medicoes"),
   };
 }

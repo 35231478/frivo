@@ -208,6 +208,8 @@ export const hrefOrcamento = (id: string) => `/orcamentos/${id}`;
 export const hrefMedicao = (id: string) => `/financeiro/medicoes/${id}`;
 export const hrefContrato = (id: string) => `/contratos/${id}`;
 export const hrefObra = (id: string) => `/projetos/${id}?aba=financeiro`;
+/** O-4 (PR C): a medição da obra, aberta na aba Medições */
+export const hrefMedicaoObra = (projetoId: string, medicaoId: string) => `/projetos/${projetoId}?aba=medicoes&medicao=${medicaoId}`;
 export const hrefOs = (id: string) => `/ordens/${id}`;
 /** A fatura avulsa ("Faturar") abre a mesma tela da medição, com o breadcrumb "Faturas" */
 export const hrefFatura = (id: string) => `/financeiro/faturas/${id}`;
@@ -220,6 +222,8 @@ export function origemComLink(c: {
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null;
   /** O-4: a obra (plano de recebimento): "Obra OBR-N" */
   projetoId?: string | null; projetoNumero?: string | null;
+  /** O-4 (PR C): a medição da obra ("Medição 3 · Obra OBR-N", abre a medição) ou a liberação da retenção */
+  projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   /** Fatura avulsa ("Faturar"): aparece como "Fatura 2026-0012" */
   medicaoAvulsa?: boolean | null;
 }): { rotulo: string; href: string } | null {
@@ -229,6 +233,8 @@ export function origemComLink(c: {
   }
   if (c.orcamentoId) return { rotulo: `Orçamento ${c.orcamentoCodigo ?? ""}`.trim(), href: hrefOrcamento(c.orcamentoId) };
   if (c.contratoId) return { rotulo: `Contrato ${c.contratoNumero ?? ""}`.trim(), href: hrefContrato(c.contratoId) };
+  if (c.projetoId && c.projetoMedicaoId) return { rotulo: `Medição ${c.projetoMedicaoNumero ?? ""} · Obra ${c.projetoNumero ?? ""}`.replace(/\s+·/, " ·").trim(), href: hrefMedicaoObra(c.projetoId, c.projetoMedicaoId) };
+  if (c.projetoId && c.projetoRetencao) return { rotulo: `Retenção · Obra ${c.projetoNumero ?? ""}`.trim(), href: `/projetos/${c.projetoId}?aba=medicoes` };
   if (c.projetoId) return { rotulo: `Obra ${c.projetoNumero ?? ""}`.trim(), href: hrefObra(c.projetoId) };
   return null;
 }

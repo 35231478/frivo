@@ -12,6 +12,9 @@ import {
   TOM_PRAZO, TOM_SITUACAO, whereProjetos, type Situacao,
 } from "@/lib/projetos/regras";
 import { avancoDosProjetos } from "@/lib/projetos/servidor";
+import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
+import { pendenciasDasMedicoes } from "@/lib/projetos/medicao-pendencias-server";
+import { reais } from "@/lib/projetos/planilha";
 import { StatusPill } from "@/components/ui/status-pill";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { NovoProjetoBotao } from "@/components/projetos/projeto-gaveta";
@@ -31,7 +34,11 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   const podeCriar = pode(permissoes, "projetos", "criar", role);
   const hoje = hojeISO();
 
-  const where = whereProjetos(empresaId, f, hoje);
+  // O-4 (PR C): o filtro das Pendências — medição a emitir / aguardando aprovação
+  const filtroMedicao = sp.medicao === "emitir" || sp.medicao === "aguardando" ? sp.medicao : null;
+  const idsMedicao = filtroMedicao ? await pendenciasDasMedicoes(empresaId).then((pm) => (filtroMedicao === "emitir" ? pm.aEmitir : [...new Set(pm.aguardando.map((a) => a.projetoId))])) : null;
+  const base = whereProjetos(empresaId, f, hoje);
+  const where = idsMedicao ? { ...(base as object), id: { in: idsMedicao } } : base;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PROJETOS), ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS) as never;
   const [total, usuarios] = await Promise.all([
@@ -43,11 +50,19 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   const projetos = await prisma.projeto.findMany({
     where: where as never, orderBy, skip, take,
     select: {
-      id: true, numero: true, titulo: true, situacao: true, dataInicio: true, dataFim: true, dataEntrega: true, ativo: true, avancoManual: true,
+      id: true, numero: true, titulo: true, situacao: true, dataInicio: true, dataFim: true, dataEntrega: true, ativo: true, avancoManual: true, planoRecebimento: true,
       cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } }, responsavel: { select: { nome: true } },
     },
   });
-  const avancos = await avancoDosProjetos(projetos);
+  const [avancos, financeiro] = await Promise.all([
+    avancoDosProjetos(projetos),
+    // O-4 (PR C): medido, a medir, faturado, recebido e retido — só das obras que medem
+    financeiroDasObras(empresaId, projetos.filter((p) => p.planoRecebimento === "MEDICAO" || p.planoRecebimento === "MISTO").map((p) => p.id)),
+  ]);
+  const valor = (id: string, k: "medido" | "aMedir" | "faturado" | "recebido" | "retido") => {
+    const v = financeiro.get(id);
+    return <span className={cn(v ? "tabular-nums whitespace-nowrap" : PLANILHA.apagado)} data-financeiro={k}>{v ? reais(v[k]) : "—"}</span>;
+  };
   const prazo = (p: (typeof projetos)[number]) => prazoDaObra({ situacao: p.situacao, dataInicio: dataISO(p.dataInicio), dataFim: dataISO(p.dataFim), dataEntrega: dataISO(p.dataEntrega) }, hoje);
   const cliente = (p: (typeof projetos)[number]) => p.cliente.nomeFantasia || p.cliente.nome;
   const selo = (p: (typeof projetos)[number]) => <StatusPill tom={TOM_SITUACAO[p.situacao as Situacao] ?? "previsto"} data-situacao={p.situacao}>{LABEL_SITUACAO[p.situacao as Situacao] ?? p.situacao}</StatusPill>;
@@ -87,6 +102,8 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             <span className="text-xs text-ink-muted">a</span>
             <FiltroDataUrl param="ate" titulo="Período: até" />
           </div>
+          <FiltroSelectUrl param="medicao" vazio="Todas as medições" rotulo="Filtrar por medição"
+            opcoes={[{ value: "emitir", label: "Medição a emitir" }, { value: "aguardando", label: "Medição aguardando aprovação" }]} />
           <FiltroCheckUrl param="atrasadas" rotulo="Só atrasadas" />
           <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>
@@ -112,6 +129,11 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
               <p className="text-sm text-ink-muted">{cliente(p)}</p>
               {p.unidade && <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {p.unidade.nome}</p>}
               <BarraAvanco percentual={avancos.get(p.id) ?? 0} />
+              {financeiro.get(p.id) && (
+                <p className="text-xs text-ink-muted tabular-nums" data-financeiro-card>
+                  Medido {reais(financeiro.get(p.id)!.medido)} · a medir {reais(financeiro.get(p.id)!.aMedir)} · recebido {reais(financeiro.get(p.id)!.recebido)}
+                </p>
+              )}
               <div className="flex items-center justify-between gap-2">
                 {celulaPrazo(p)}
                 {acoes(p)}
@@ -131,6 +153,11 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             { id: "avanco", titulo: "Avanço", largura: 132 },
             { id: "periodo", titulo: "Período", largura: 172, oculta: true },
             { id: "prazo", titulo: "Prazo", ordenar: "prazo", largura: 150 },
+            { id: "medido", titulo: "Medido", largura: 124, alinhar: "direita" },
+            { id: "aMedir", titulo: "A medir", largura: 124, alinhar: "direita", oculta: true },
+            { id: "faturado", titulo: "Faturado", largura: 124, alinhar: "direita", oculta: true },
+            { id: "recebido", titulo: "Recebido", largura: 124, alinhar: "direita" },
+            { id: "retido", titulo: "Retido", largura: 112, alinhar: "direita", oculta: true },
             { id: "acoes", titulo: "Ações", fixa: true, semTitulo: true, largura: 56, alinhar: "direita", classe: "py-0.5" },
           ]}
           linhas={projetos.map((p) => ({
@@ -150,6 +177,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
               avanco: <BarraAvanco percentual={avancos.get(p.id) ?? 0} compacta />,
               periodo: <span className={cn(PLANILHA.apagado, PLANILHA.data)}>{p.dataInicio || p.dataFim ? `${dataBR(p.dataInicio)} – ${dataBR(p.dataFim)}` : "—"}</span>,
               prazo: celulaPrazo(p),
+              medido: valor(p.id, "medido"), aMedir: valor(p.id, "aMedir"), faturado: valor(p.id, "faturado"), recebido: valor(p.id, "recebido"), retido: valor(p.id, "retido"),
               acoes: acoes(p),
             },
           }))}

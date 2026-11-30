@@ -29,11 +29,12 @@ import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { ProjetoEtapas } from "@/components/projetos/projeto-etapas";
 import { ProjetoDocumentos } from "@/components/projetos/projeto-documentos";
 import { ProjetoFinanceiro } from "@/components/projetos/projeto-financeiro";
-import { ProjetoMedicoes } from "@/components/projetos/projeto-medicoes";
+import { MedicoesResumo, ProjetoMedicoes } from "@/components/projetos/projeto-medicoes";
 import { planoMede } from "@/lib/projetos/recebimento";
 import { PlanilhaGrade } from "@/components/projetos/planilha-grade";
 import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previsto";
 import type { ResultadoPrevisto } from "@/lib/projetos/custo";
+import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "os", "documentos", "financeiro", "medicoes", "historico"] as const;
@@ -44,8 +45,10 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null }: {
   projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[];
+  /** O-4 (PR C): os números das medições (só da obra que mede) e a medição a abrir (o link das Pendências e do contas a receber) */
+  medicoes?: FinanceiroMedicoes | null; medicaoInicial?: string | null;
   /** O-2 (PR B): o resultado previsto — o servidor só manda para quem vê o custo da obra */
   resultado?: ResultadoPrevisto | null;
 }) {
@@ -134,7 +137,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
       >
         {(ativa) => (
           <div className="pt-4">
-            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} />}
+            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} />}
             {ativa === "contrato" && (
               <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
@@ -148,7 +151,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
-            {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} />}
+            {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} medicaoInicial={medicaoInicial} />}
             {ativa === "historico" && <Historico projeto={projeto} />}
           </div>
         )}
@@ -201,7 +204,7 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, os, irPara, resultado }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null }) {
+function Resumo({ projeto, os, irPara, resultado, medicoes }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null }) {
   const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
   const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
@@ -211,6 +214,7 @@ function Resumo({ projeto, os, irPara, resultado }: { projeto: Projeto; os: OsDa
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
       {resultado && <ResultadoPrevistoCartao resultado={resultado} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />}
+      {medicoes && <MedicoesResumo m={medicoes} onAbrir={() => irPara("medicoes")} />}
       <section className="card p-4 space-y-3" data-bloco-avanco>
         <h2 className="text-sm font-semibold text-ink">Avanço físico</h2>
         <BarraAvanco percentual={projeto.avanco} esperado={SITUACOES_COM_ANDAMENTO.includes(projeto.situacao) ? pz.avancoEsperado : null} />

@@ -143,6 +143,8 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const [caps, setCaps] = useState<CapEd[] | null>(null);
   const [versao, setVersao] = useState<string | null>(null);
   const [diasPrazo, setDiasPrazo] = useState<number | null>(null);
+  /** O-4 (PR C): o acumulado medido de cada item da planilha do contrato (null = nenhuma medição) */
+  const [medido, setMedido] = useState<Record<string, number> | null>(null);
   const [sujo, setSujo] = useState(false);
   const [erros, setErros] = useState<Erros>({});
   const [erroGeral, setErroGeral] = useState("");
@@ -158,7 +160,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
     const d = await r?.json().catch(() => null);
     if (!r?.ok) { setErroGeral(d?.erro ?? "Não foi possível abrir a planilha."); return; }
-    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
+    setCaps(doServidor(d.capitulos)); setVersao(d.versao); setDiasPrazo(d.diasPrazo ?? null); setMedido(d.medido ?? null); setSujo(false); setErros({}); setErroGeral(""); setMudouFora(false);
   }, [base]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -293,7 +295,8 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
   const celula = "w-full bg-transparent px-2 py-1.5 text-sm text-ink outline-none focus:bg-white focus:ring-2 focus:ring-primary-500/40 rounded";
   const comErro = (k: string) => (erros[k] ? "ring-2 ring-atrasado/60 bg-atrasado-claro/40" : "");
   const editavel = podeEditar;
-  const colunas = editavel ? 8 : 7;
+  const comMedido = planilha === "CONTRATO" && medido !== null;
+  const colunas = (editavel ? 8 : 7) + (comMedido ? 2 : 0);
   const invalido = (k: string) => ({ "aria-invalid": !!erros[k] || undefined, title: erros[k] });
   const capituloAlvo = noCapitulo ? caps[noCapitulo.ci] : null;
 
@@ -357,6 +360,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                 <th className="text-right px-2 py-2 w-24">Quantidade</th>
                 <th className="text-right px-2 py-2 w-28">{custo ? "Custo unit." : "Preço unit."}</th>
                 <th className="text-right px-2 py-2 w-32">Total</th>
+                {comMedido && <><th className="text-right px-2 py-2 w-24">Medido</th><th className="text-right px-2 py-2 w-24">Saldo</th></>}
                 <th className="text-left px-2 py-2 w-36">{custo ? "Grupo / origem" : "Etapa"}</th>
                 {editavel && <th className="w-[5.5rem]" aria-label="Ações" />}
               </tr>
@@ -466,6 +470,14 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                           );
                         })}
                         <td className="px-2 text-right tabular-nums text-ink-muted" data-total-item>{reais(totalLinha(i, c))}</td>
+                        {comMedido && (() => {
+                          const med = (i.id && medido![i.id]) || 0;
+                          const saldo = Math.round(((numDe(i.quantidade) ?? 0) - med) * 10000) / 10000;
+                          return <>
+                            <td className="px-2 text-right tabular-nums text-ink-muted" data-medido-item={i.id ?? ""}>{med ? textoNumero(med) : "—"}</td>
+                            <td className={cn("px-2 text-right tabular-nums", saldo < 0 ? "text-atrasado-texto font-semibold" : "text-ink-muted")} data-saldo-item={i.id ?? ""}>{textoNumero(saldo)}</td>
+                          </>;
+                        })()}
                         <td className="px-1 py-0.5">
                           {planilha === "CONTRATO" ? (
                             <select value={i.etapaId} onChange={(e) => setItem(ci, ii, { etapaId: e.target.value })} disabled={!editavel} aria-label={`Etapa, linha ${ii + 1}`}

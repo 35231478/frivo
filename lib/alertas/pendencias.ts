@@ -55,6 +55,9 @@ export interface DadosPendencias {
     locaisSemLaudo?: number; localSemLaudo?: AvisoDoLaudo | null;
     /** Projetos (O-1, PR B): obras atrasadas (uma só: ela) */
     obrasAtrasadas?: number; obraAtrasadaId?: string | null;
+    /** Projetos (O-4, PR C): medições a emitir (uma obra só: ela) e enviadas sem aprovação há mais que os dias da obra */
+    medicoesAEmitir?: number; medicaoAEmitirObraId?: string | null;
+    medicoesAguardando?: number; medicaoAguardandoObraId?: string | null; medicaoAguardandoId?: string | null;
   };
 }
 
@@ -197,6 +200,20 @@ export const PENDENCIAS = {
   despesasCampo: {
     area: "financeiro", rotulo: "Despesas de campo a aprovar", tom: "atencao", icone: "despesa", escopo: "despesasCampo",
     valor: (d) => d.despesasCampo, href: () => "/financeiro/despesas-campo",
+  },
+  medicoesAEmitir: {
+    // Projetos (O-4, PR C): a periodicidade da obra já pede a próxima medição (uma obra: a aba Medições dela; mais: a lista filtrada)
+    area: "financeiro", rotulo: "Medição de obra a emitir", tom: "atencao", icone: "obra", escopo: "medicoesObra",
+    valor: (d) => d.foraDoNumero?.medicoesAEmitir ?? 0,
+    href: (d) => umOuLista(d.foraDoNumero?.medicoesAEmitir ?? 0, d.foraDoNumero?.medicaoAEmitirObraId ?? null, (id) => `/projetos/${id}?aba=medicoes`, "/projetos?medicao=emitir"),
+  },
+  medicoesAguardando: {
+    // Projetos (O-4, PR C): enviada ao cliente há mais que os dias da obra, sem aprovação (uma: ela; mais: a lista filtrada)
+    area: "financeiro", rotulo: "Medição de obra aguardando aprovação", tom: "atrasado", icone: "obra", escopo: "medicoesObra",
+    valor: (d) => d.foraDoNumero?.medicoesAguardando ?? 0,
+    href: (d) => (d.foraDoNumero?.medicaoAguardandoObraId
+      ? `/projetos/${d.foraDoNumero.medicaoAguardandoObraId}?aba=medicoes${d.foraDoNumero.medicaoAguardandoId ? `&medicao=${d.foraDoNumero.medicaoAguardandoId}` : ""}`
+      : "/projetos?medicao=aguardando"),
   },
   contasPagarHoje: {
     area: "financeiro", rotulo: "Contas a pagar vencendo hoje", tom: "acento", icone: "pagar", escopo: "contasPagarHoje",
