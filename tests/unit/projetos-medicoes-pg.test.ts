@@ -397,6 +397,12 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
       { numero: "OS-3", data: "2027-01-25", etapa: "Equipamentos", quantidade: null, href: null },
     ]);
     expect(b.etapas).toEqual([{ nome: "Dutos", avanco: 40 }, { nome: "Equipamentos", avanco: 50 }]);
+    // fevereiro: só a OS-2 (10/02) — as de janeiro ficam no boletim de janeiro; o avanço é o do fim de fevereiro
+    await chamar("enviar", "POST", { id: obra, medicaoId: id, corpo: { canal: "LINK" } });
+    const fev = (await carregarBoletim({ empresaId: "e1", projetoId: obra, medicaoId: await nova("2027-02-01", "2027-02-28") }, "https://app.exemplo"))!;
+    expect(fev.os.map((o) => o.numero)).toEqual(["OS-2"]);
+    expect(fev.etapas).toEqual([{ nome: "Dutos", avanco: 100 }, { nome: "Equipamentos", avanco: 50 }]);
+    expect(fev.total).toMatchObject({ anterior: 46950, periodo: 18000, acumulado: 64950 });
     expect(b).toMatchObject({ situacao: "RASCUNHO", medicao: { titulo: "Medição 1", periodo: "01/01/2027 a 31/01/2027" }, obra: { cliente: "Condomínio Aurora (fictício)" }, nomeArquivo: expect.stringMatching(/ - Medição 1\.pdf$/) });
     // nunca custos
     expect(JSON.stringify(b).toLowerCase()).not.toMatch(/custo|margem/);

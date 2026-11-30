@@ -63,7 +63,7 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo }: { token:
           {erros.temErros && <ResumoDeErros />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Nome" required={modo === "aprovar"} name="nome">
-              <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} autoComplete="name" data-campo-nome />
+              <Input value={nome} onChange={(e) => { setNome(e.target.value); erros.limpar("nome"); }} maxLength={120} autoComplete="name" data-link-nome />
             </FormField>
             {modo === "aprovar" && (
               <FormField label="CPF ou cargo" name="documento">
