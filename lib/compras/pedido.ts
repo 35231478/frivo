@@ -51,11 +51,14 @@ export const MOTIVO_AVULSO_PADRAO = "Reposição de estoque";
 export interface OrigemEntrada {
   ordemServico?: { id: string; numero: string } | null;
   orcamento?: { id: string; codigo: string; ordensServico?: { id: string; numero: string }[] | null } | null;
+  /** Projetos O-3: a obra que pediu (aba Materiais) */
+  projeto?: { id: string; numero: string } | null;
 }
 export interface Origem {
-  tipo: "OS" | "ORCAMENTO" | "AVULSO";
+  tipo: "OS" | "ORCAMENTO" | "OBRA" | "AVULSO";
   os: { id: string; numero: string } | null;
   orcamento: { id: string; codigo: string } | null;
+  obra?: { id: string; numero: string } | null;
 }
 
 /**
@@ -67,6 +70,7 @@ export function origemDoPedido(p: OrigemEntrada): Origem {
   const os = p.ordemServico ?? p.orcamento?.ordensServico?.[0] ?? null;
   if (os) return { tipo: "OS", os: { id: os.id, numero: os.numero }, orcamento: orc };
   if (orc) return { tipo: "ORCAMENTO", os: null, orcamento: orc };
+  if (p.projeto) return { tipo: "OBRA", os: null, orcamento: null, obra: { id: p.projeto.id, numero: p.projeto.numero } };
   return { tipo: "AVULSO", os: null, orcamento: null };
 }
 
@@ -76,6 +80,7 @@ export interface UsuarioPedido { id: string; role?: string; permissoes?: unknown
 export interface PedidoAcesso {
   ordemServicoId: string | null;
   orcamentoId: string | null;
+  projetoId?: string | null;
   compradorId: string | null;
   solicitanteId?: string | null;
 }
@@ -90,7 +95,8 @@ export function podeVerPedido(user: UsuarioPedido, pedido: PedidoAcesso): boolea
     || pedido.compradorId === user.id
     || (!!pedido.solicitanteId && pedido.solicitanteId === user.id)
     || (!!pedido.ordemServicoId && pode(p, "ordens", "visualizar", user.role))
-    || (!!pedido.orcamentoId && pode(p, "orcamentos", "visualizar", user.role));
+    || (!!pedido.orcamentoId && pode(p, "orcamentos", "visualizar", user.role))
+    || (!!pedido.projetoId && pode(p, "projetos", "visualizar", user.role));
 }
 
 /** Baixar/enviar o PC ao fornecedor: quem tem Compras ou o comprador designado (recebeu o aviso) */
@@ -108,7 +114,8 @@ export function podeEditarPedido(user: UsuarioPedido, pedido: PedidoAcesso): boo
     || pedido.compradorId === user.id
     || (!!pedido.solicitanteId && pedido.solicitanteId === user.id)
     || (!!pedido.ordemServicoId && pode(p, "ordens", "editar", user.role))
-    || (!!pedido.orcamentoId && pode(p, "orcamentos", "editar", user.role));
+    || (!!pedido.orcamentoId && pode(p, "orcamentos", "editar", user.role))
+    || (!!pedido.projetoId && pode(p, "projetos", "editar", user.role));
 }
 
 /** Comprador responsável: só quem tem Compras */

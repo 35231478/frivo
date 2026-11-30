@@ -190,7 +190,9 @@ describe("filtro da lista central", () => {
     expect(wherePedidosCompra("e1", { compradorId: "u9" }).compradorId).toBe("u9");
   });
   it("origem e busca viram condições no AND", () => {
-    expect(wherePedidosCompra("e1", { origem: "AVULSO" }).AND).toEqual([{ ordemServicoId: null, orcamentoId: null }]);
+    // Projetos O-3: o pedido da obra não é avulso, e tem a origem própria
+    expect(wherePedidosCompra("e1", { origem: "AVULSO" }).AND).toEqual([{ ordemServicoId: null, orcamentoId: null, projetoId: null }]);
+    expect(wherePedidosCompra("e1", { origem: "OBRA" }).AND).toEqual([{ ordemServicoId: null, orcamentoId: null, projetoId: { not: null } }]);
     expect(wherePedidosCompra("e1", { origem: "OS" }).AND[0].OR).toHaveLength(2);
     expect(wherePedidosCompra("e1", { origem: "ORCAMENTO" }).AND[0]).toMatchObject({ ordemServicoId: null, orcamentoId: { not: null } });
     const q = wherePedidosCompra("e1", { q: "  filtro " }).AND[0].OR;

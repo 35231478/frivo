@@ -20,7 +20,11 @@ interface PedidoLinha {
  * Compras dentro da OS / do orçamento: solicitar material e, na lista, abrir cada pedido ALI MESMO
  * (editar, baixar/enviar o PC ao fornecedor, histórico) — sem trocar de tela.
  */
-export function ComprasSecao({ ordemServicoId, orcamentoId }: { ordemServicoId?: string; orcamentoId?: string }) {
+export function ComprasSecao({ ordemServicoId, orcamentoId, projetoId, versaoExterna = 0, onMudou }: {
+  ordemServicoId?: string; orcamentoId?: string;
+  /** Projetos O-3: os pedidos da obra (aba Materiais); `versaoExterna` recarrega a lista e `onMudou` avisa a aba */
+  projetoId?: string; versaoExterna?: number; onMudou?: () => void;
+}) {
   const [pedidos, setPedidos] = useState<PedidoLinha[]>([]);
   const [novo, setNovo] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -33,14 +37,15 @@ export function ComprasSecao({ ordemServicoId, orcamentoId }: { ordemServicoId?:
   // passado); o que some é o botão de criar um novo — é a mesma regra do servidor, na tela.
   const temCompras = useModulos().tem("compras");
 
-  const query = ordemServicoId ? `ordemServicoId=${ordemServicoId}` : `orcamentoId=${orcamentoId}`;
+  const query = ordemServicoId ? `ordemServicoId=${ordemServicoId}` : orcamentoId ? `orcamentoId=${orcamentoId}` : `projetoId=${projetoId}`;
   function carregar() {
     fetch(`/api/pedidos-compra?${query}`).then((r) => r.json()).then((d) => { setPedidos(Array.isArray(d) ? d : []); setVersao((v) => v + 1); }).catch(() => {});
   }
+  const mudou = () => { carregar(); onMudou?.(); };
   useEffect(() => {
     carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [versaoExterna]);
 
   async function abrir(id: string) {
     setErroAbrir("");
@@ -77,12 +82,13 @@ export function ComprasSecao({ ordemServicoId, orcamentoId }: { ordemServicoId?:
           <EditorPedido
             ordemServicoId={ordemServicoId}
             orcamentoId={orcamentoId}
+            projetoId={projetoId}
             onCancelar={() => setNovo(false)}
             onSalvo={(p) => {
               setNovo(false);
               toast(`Pedido ${p.numero} solicitado.`);
               if (p.whatsappUrl) window.open(p.whatsappUrl, "_blank", "noopener");
-              carregar();
+              mudou();
             }}
           />
         </div>
@@ -112,7 +118,7 @@ export function ComprasSecao({ ordemServicoId, orcamentoId }: { ordemServicoId?:
                 <div className="px-3 pb-4 pt-1 bg-surface-alt/30">
                   {detalhe[p.id] ? (
                     <PedidoPainel inicial={detalhe[p.id]} compacto
-                      onMudou={(n) => { setDetalhe((m) => ({ ...m, [n.id]: n })); carregar(); }} />
+                      onMudou={(n) => { setDetalhe((m) => ({ ...m, [n.id]: n })); mudou(); }} />
                   ) : erroAbrir ? (
                     <p className="text-sm text-atrasado-texto py-2">{erroAbrir}</p>
                   ) : (

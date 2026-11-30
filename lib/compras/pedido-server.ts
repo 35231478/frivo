@@ -107,6 +107,7 @@ export const INCLUDE_PEDIDO = {
   fornecedor: { select: { id: true, nome: true, email: true, telefone: true, ativo: true } },
   ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
   orcamento: { select: { id: true, codigo: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, take: 1 } } },
+  projeto: { select: { id: true, numero: true } },
   eventos: { orderBy: { criadoEm: "desc" }, include: { usuario: { select: { nome: true } } } },
   vinculos: {
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
@@ -129,10 +130,12 @@ type Ref = { id: string; numero: string };
 export function origemDoPedidoCompleto(p: {
   ordemServico: Ref | null;
   orcamento: { id: string; codigo: string; ordensServico: { ordemServico: Ref }[] } | null;
+  projeto?: Ref | null;
 }) {
   return origemDoPedido({
     ordemServico: p.ordemServico ? { id: p.ordemServico.id, numero: p.ordemServico.numero } : null,
     orcamento: p.orcamento ? { id: p.orcamento.id, codigo: p.orcamento.codigo, ordensServico: p.orcamento.ordensServico.map((v) => v.ordemServico) } : null,
+    projeto: p.projeto ? { id: p.projeto.id, numero: p.projeto.numero } : null,
   });
 }
 

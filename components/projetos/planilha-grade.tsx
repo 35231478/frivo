@@ -103,7 +103,7 @@ function paraEnviar(caps: CapEd[], planilha: Planilha, funcoes: ApoioCusto["func
           const nome = funcoes.find((f) => f.cargoId === i.cargoId)?.nome ?? i.descricao.trim();
           return { ...base, unidade: "dia", descricao: nome || "Mão de obra", quantidade: 0, cargoId: i.cargoId || null, pessoas: i.pessoas, dias: i.dias.trim() ? i.dias : null, custoDiaOrigem: i.custoDiaOrigem ?? "DIGITADO" };
         }
-        return { ...base, descricao: i.descricao.trim(), quantidade: i.quantidade, produtoId: i.produtoId };
+        return { ...base, descricao: i.descricao.trim(), quantidade: i.quantidade, produtoId: i.produtoId, etapaId: i.etapaId || null };
       }),
     };
   });
@@ -361,7 +361,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                 <th className="text-right px-2 py-2 w-28">{custo ? "Custo unit." : "Preço unit."}</th>
                 <th className="text-right px-2 py-2 w-32">Total</th>
                 {comMedido && <><th className="text-right px-2 py-2 w-24">Medido</th><th className="text-right px-2 py-2 w-24">Saldo</th></>}
-                <th className="text-left px-2 py-2 w-36">{custo ? "Grupo / origem" : "Etapa"}</th>
+                <th className={cn("text-left px-2 py-2", custo && etapas.length ? "w-44" : "w-36")}>{custo ? (etapas.length ? "Etapa / origem" : "Grupo / origem") : "Etapa"}</th>
                 {editavel && <th className="w-[5.5rem]" aria-label="Ações" />}
               </tr>
             </thead>
@@ -486,7 +486,19 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                               <option value="">—</option>
                               {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
                             </select>
-                          ) : i.produtoId ? <span className="px-2 text-xs text-ink-muted" data-do-catalogo>Catálogo</span> : null}
+                          ) : (
+                            <>
+                              {etapas.length > 0 && (
+                                <select value={i.etapaId} onChange={(e) => setItem(ci, ii, { etapaId: e.target.value })} disabled={!editavel} aria-label={`Etapa, linha ${ii + 1}`}
+                                  onKeyDown={(e) => { if (e.key === "Enter") aoTeclar(e, ci, ii, "etapaId"); }} {...invalido(chaveErro(ci, ii, "etapaId"))}
+                                  className={cn(celula, "pr-6", comErro(chaveErro(ci, ii, "etapaId")))} data-cel={`${ci}-${ii}-etapaId`}>
+                                  <option value="">—</option>
+                                  {etapas.map((et) => <option key={et.id} value={et.id}>{et.nome}</option>)}
+                                </select>
+                              )}
+                              {i.produtoId ? <span className="px-2 text-xs text-ink-muted" data-do-catalogo>Catálogo</span> : null}
+                            </>
+                          )}
                         </td>
                         {acoes}
                       </tr>
@@ -527,6 +539,7 @@ export function PlanilhaGrade({ projetoId, planilha, podeEditar, etapas, valorFe
                           : <>{i.quantidade || "0"} {i.unidade} × {reais(numDe(i.valorUnitario) ?? 0)}</>}
                         {" = "}<strong className="text-ink">{reais(totalLinha(i, c))}</strong>
                       </p>
+                      {custo && !mo && i.etapaId && <p className="text-xs text-ink-muted" data-etapa-cartao>{etapas.find((e) => e.id === i.etapaId)?.nome}</p>}
                       {comMedido && !mo && (() => {
                         const med = (i.id && medido![i.id]) || 0;
                         const saldo = Math.round(((numDe(i.quantidade) ?? 0) - med) * 10000) / 10000;

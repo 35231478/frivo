@@ -58,7 +58,7 @@ export async function notaParaConciliar(db: Db, empresaId: string, notaId: strin
 }
 
 const SELECT_PEDIDO_CONC = {
-  id: true, numero: true, status: true, criadoEm: true, fornecedorId: true,
+  id: true, numero: true, status: true, criadoEm: true, fornecedorId: true, projetoId: true,
   itens: { orderBy: { id: "asc" }, select: { id: true, produtoId: true, descricao: true, quantidade: true, unidade: true, valorEstimado: true, vinculos: { select: { quantidade: true } } } },
 } satisfies Prisma.PedidoCompraInternoSelect;
 type PedidoSel = Prisma.PedidoCompraInternoGetPayload<{ select: typeof SELECT_PEDIDO_CONC }>;
@@ -198,6 +198,8 @@ export async function vincularNota(tx: Tx, p: {
     descricao: itemDe.get(id)!.descricao, unidade: itemDe.get(id)!.unidade,
     quantidade: arred4(pares.filter((x) => x.pedidoItemId === id).reduce((s, x) => s + x.quantidade, 0)),
   }));
+  // Projetos O-3: o pedido da obra leva a obra aos itens da NF que vinculou (o item já ligado a outra obra fica como está)
+  if (sel.projetoId) await tx.notaCompraItem.updateMany({ where: { notaId: nota.id, id: { in: pares.map((x) => x.notaItemId) }, projetoId: null }, data: { projetoId: sel.projetoId } });
   if (criados.count) {
     await tx.pedidoCompraInterno.update({ where: { id: pedido.id }, data: { nfVinculadaEm: new Date(), nfVistaEm: null } });
     await tx.notaCompra.updateMany({ where: { id: nota.id, pedidoCompraId: null }, data: { pedidoCompraId: pedido.id } });
@@ -215,9 +217,11 @@ export async function desvincularNota(tx: Tx, p: { empresaId: string; usuarioId:
   const vs = await tx.pedidoCompraVinculo.findMany({
     where: { empresaId: p.empresaId, notaId: p.notaId, pedidoId: p.pedidoId },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
-    select: { id: true, pedidoItemId: true, quantidade: true, valorRealAnterior: true, pedidoItem: { select: { descricao: true, unidade: true } }, pedido: { select: { numero: true } }, nota: { select: { numero: true, serie: true } } },
+    select: { id: true, pedidoItemId: true, notaItemId: true, quantidade: true, valorRealAnterior: true, pedidoItem: { select: { descricao: true, unidade: true } }, pedido: { select: { numero: true, projetoId: true } }, nota: { select: { numero: true, serie: true } } },
   });
   if (!vs.length) throw new ErroConciliacao("Esta NF não está vinculada a este pedido.", 404);
+  // Projetos O-3: os itens que receberam a obra pelo pedido voltam sem obra (o ligado à mão a outra obra fica)
+  if (vs[0].pedido.projetoId) await tx.notaCompraItem.updateMany({ where: { id: { in: vs.map((v) => v.notaItemId) }, projetoId: vs[0].pedido.projetoId }, data: { projetoId: null } });
   const anteriores = new Map<string, number | null>();
   for (const v of vs) if (!anteriores.has(v.pedidoItemId)) anteriores.set(v.pedidoItemId, v.valorRealAnterior == null ? null : Number(v.valorRealAnterior));
   await tx.pedidoCompraVinculo.deleteMany({ where: { id: { in: vs.map((v) => v.id) } } });

@@ -64,7 +64,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const idsAtuais = new Set(pedido.itens.map((i) => i.id));
   const itens = d.itens.map((it) => ({ ...it, id: it.id && idsAtuais.has(it.id) ? it.id : null }));
-  const avulso = !pedido.ordemServicoId && !pedido.orcamentoId;
+  const avulso = !pedido.ordemServicoId && !pedido.orcamentoId && !pedido.projetoId;
   const motivo = avulso ? d.motivo?.trim() || pedido.motivo : pedido.motivo;
   const prazo = diaCivilDeChave(d.prazoNecessario);
 

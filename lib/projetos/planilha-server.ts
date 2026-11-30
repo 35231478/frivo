@@ -122,13 +122,14 @@ export async function salvarPlanilha(
         const i0 = planilha === "CUSTO" ? comMaoDeObra(bruto, diasPrazo) : bruto;
         // A linha de mão de obra leva o nome da função (o da tela não vale)
         const i = planilha === "CUSTO" && i0.cargoId && cargos.has(i0.cargoId) ? { ...i0, descricao: cargos.get(i0.cargoId)!, ...(i0.pessoas !== null && { unidade: "dia" }) } : i0;
-        if (i.etapaId && planilha === "CONTRATO" && !etapas.has(i.etapaId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.etapaId`, "Etapa não encontrada.", 404);
+        if (i.etapaId && !etapas.has(i.etapaId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.etapaId`, "Etapa não encontrada.", 404);
         if (planilha === "CUSTO" && i.produtoId && !produtos.has(i.produtoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.descricao`, "Produto não encontrado.", 404);
         if (planilha === "CUSTO" && i.cargoId && !cargos.has(i.cargoId)) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.cargoId`, "Função não encontrada.", 404);
         if (planilha === "CUSTO" && i.pessoas !== null && i.dias === null && diasPrazo === null) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.dias`, "Informe os dias: a obra não tem início e fim previstos.", 400);
         const dados = {
           capituloId: capId, ordem: ii + 1, codigo: i.codigo, descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, valorUnitario: i.valorUnitario,
-          etapaId: planilha === "CONTRATO" ? i.etapaId : null,
+          // O-3: na planilha de custo, o material também tem etapa (a mão de obra não)
+          etapaId: planilha === "CONTRATO" || i.pessoas === null ? i.etapaId : null,
           produtoId: planilha === "CUSTO" ? i.produtoId : null, cargoId: planilha === "CUSTO" ? i.cargoId : null,
           pessoas: planilha === "CUSTO" ? i.pessoas : null, dias: planilha === "CUSTO" ? i.dias : null, custoDiaOrigem: planilha === "CUSTO" ? i.custoDiaOrigem : null,
         };

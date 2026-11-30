@@ -27,11 +27,13 @@ export async function GET(req: NextRequest) {
   const sp = new URL(req.url).searchParams;
   const ordemServicoId = sp.get("ordemServicoId");
   const orcamentoId = sp.get("orcamentoId");
+  const projetoId = sp.get("projetoId");
 
   const ok = pode(p, "compras", "visualizar", u.role)
     || (ordemServicoId ? pode(p, "ordens", "visualizar", u.role)
       : orcamentoId ? pode(p, "orcamentos", "visualizar", u.role)
-        : pode(p, "financeiro", "visualizar", u.role));
+        : projetoId ? pode(p, "projetos", "visualizar", u.role)
+          : pode(p, "financeiro", "visualizar", u.role));
   if (!ok) return semPermissao();
 
   const where: Prisma.PedidoCompraInternoWhereInput = { empresaId: u.empresaId };
@@ -39,6 +41,7 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status as Prisma.PedidoCompraInternoWhereInput["status"];
   if (ordemServicoId) where.ordemServicoId = ordemServicoId;
   if (orcamentoId) where.orcamentoId = orcamentoId;
+  if (projetoId) where.projetoId = projetoId;
   if (sp.get("compradorId")) where.compradorId = sp.get("compradorId");
 
   const pedidos = await prisma.pedidoCompraInterno.findMany({
@@ -50,6 +53,7 @@ export async function GET(req: NextRequest) {
       fornecedor: { select: { id: true, nome: true } },
       ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
       orcamento: { select: { id: true, codigo: true } },
+      projeto: { select: { id: true, numero: true, titulo: true } },
     },
     orderBy: { criadoEm: "desc" },
     take: 200,
@@ -74,11 +78,13 @@ export async function POST(req: NextRequest) {
   const data = parsed.data;
   const ordemServicoId = data.ordemServicoId || null;
   const orcamentoId = data.orcamentoId || null;
-  const avulso = !ordemServicoId && !orcamentoId;
+  const projetoId = data.projetoId || null;
+  const avulso = !ordemServicoId && !orcamentoId && !projetoId;
 
   const ok = pode(p, "compras", "gerenciar", u.role)
     || (!!ordemServicoId && pode(p, "ordens", "editar", u.role))
-    || (!!orcamentoId && pode(p, "orcamentos", "editar", u.role));
+    || (!!orcamentoId && pode(p, "orcamentos", "editar", u.role))
+    || (!!projetoId && pode(p, "projetos", "editar", u.role));
   if (!ok) return semPermissao();
   const empresaId = u.empresaId;
   // Compras desligado: não nasce pedido novo — nem pela OS, nem pelo orçamento. (Os que já
@@ -96,6 +102,9 @@ export async function POST(req: NextRequest) {
   if (orcamentoId && !(await prisma.orcamento.findFirst({ where: { id: orcamentoId, empresaId }, select: { id: true } }))) {
     return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
   }
+  if (projetoId && !(await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } }))) {
+    return NextResponse.json({ erro: "Projeto não encontrado" }, { status: 404 });
+  }
 
   // Produtos do catálogo e fornecedor: da empresa e ativos (pedido novo = escolha nova)
   try {
@@ -110,7 +119,7 @@ export async function POST(req: NextRequest) {
     const numero = await proximoNumeroPedido(empresaId, tx);
     const pedido = await tx.pedidoCompraInterno.create({
       data: {
-        empresaId, numero, ordemServicoId, orcamentoId, solicitanteId: u.id,
+        empresaId, numero, ordemServicoId, orcamentoId, projetoId, solicitanteId: u.id,
         compradorId: data.compradorId || null,
         fornecedorId: data.fornecedorId || null,
         status: "SOLICITADO",
@@ -129,6 +138,7 @@ export async function POST(req: NextRequest) {
         comprador: { select: { id: true, nome: true, telefone: true } },
         ordemServico: { select: { numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
         orcamento: { select: { codigo: true } },
+        projeto: { select: { numero: true, titulo: true } },
       },
     });
     await registrarEventoPedido({
@@ -148,7 +158,8 @@ export async function POST(req: NextRequest) {
   const link = `${req.nextUrl.origin}/compras/pedidos/${pedido.id}`;
   const origemTxt = pedido.ordemServico
     ? `OS: ${pedido.ordemServico.numero} — ${pedido.ordemServico.cliente.nomeFantasia ?? pedido.ordemServico.cliente.nome}`
-    : pedido.orcamento ? `Orçamento: ${pedido.orcamento.codigo}` : `Avulso: ${pedido.motivo}`;
+    : pedido.orcamento ? `Orçamento: ${pedido.orcamento.codigo}`
+      : pedido.projeto ? `Obra: ${pedido.projeto.numero} — ${pedido.projeto.titulo}` : `Avulso: ${pedido.motivo}`;
   const mensagem =
     `*Pedido de Compra ${pedido.numero}*\n${origemTxt}\n` +
     pedido.itens.map((i) => `- ${i.descricao} — ${Number(i.quantidade)} ${i.unidade}`).join("\n") + "\n" +

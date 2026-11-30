@@ -26,6 +26,8 @@ export function OrigemPedido({ pedido, className }: { pedido: Pick<PedidoTela, "
         </>
       ) : origem.orcamento ? (
         <>Orçamento <Link href={`/orcamentos/${origem.orcamento.id}`} className="font-mono font-semibold text-acento hover:underline">{origem.orcamento.codigo}</Link></>
+      ) : origem.obra ? (
+        <>Obra <Link href={`/projetos/${origem.obra.id}?aba=materiais`} className="font-mono font-semibold text-acento hover:underline">{origem.obra.numero}</Link></>
       ) : (
         <>Avulso{pedido.motivo ? <span className="text-ink-muted"> — {pedido.motivo}</span> : null}</>
       )}

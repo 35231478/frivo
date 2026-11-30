@@ -904,6 +904,8 @@ const pedidoCompraCampos = {
 export const pedidoCompraSchema = z.object({
   ordemServicoId: z.string().optional().nullable(),
   orcamentoId: z.string().optional().nullable(),
+  /** Projetos O-3: o pedido feito pela obra (aba Materiais) */
+  projetoId: z.string().optional().nullable(),
   /** PC avulso (sem OS/orçamento): o motivo, ex. "Reposição de estoque" */
   motivo: z.string().trim().max(200).optional().nullable(),
   ...pedidoCompraCampos,

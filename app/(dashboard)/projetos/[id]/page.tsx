@@ -7,6 +7,7 @@ import { podeVerCustoDaObra, resultadoDaObra } from "@/lib/projetos/custo-server
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
+import { obraTemMaterial } from "@/lib/projetos/materiais-server";
 
 export const metadata: Metadata = { title: "Projeto" };
 
@@ -25,10 +26,12 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const os = await osDaObra(empresaId, projeto.id);
   // O-4 (PR C): medido, a medir, faturado, recebido e retido (o Resumo), só da obra que mede
   const medicoes = planoMede(projeto.planoRecebimento) ? (await financeiroDasObras(empresaId, [projeto.id])).get(projeto.id) ?? null : null;
+  // O-3 (PR A): a aba Materiais só aparece quando a planilha de custo prevê material do catálogo (caminho curto)
+  const temMaterial = await obraTemMaterial(empresaId, projeto.id);
   return (
     <div className="max-w-6xl mx-auto">
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
-        medicoes={medicoes} medicaoInicial={medicao ?? null} />
+        medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} />
     </div>
   );
 }
