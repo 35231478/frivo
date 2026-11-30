@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { MedicaoForm } from "@/components/medicao/medicao-form";
+import { obrasQueMedemPorCliente } from "@/lib/projetos/medicao-antiga-server";
 
 export const metadata: Metadata = { title: "Nova medição" };
 
@@ -37,9 +38,13 @@ export default async function NovaMedicaoPage({
     }),
   ]);
 
+  // O-6 (PR B): o cliente com obra que mede vê o atalho para as medições da obra (só com Projetos › Visualizar)
+  const obrasPorCliente = pode(u.permissoes, "projetos", "visualizar", u.role) ? await obrasQueMedemPorCliente(empresaId) : {};
+
   return (
     <ProtegerSaida><MedicaoForm
       mode="novo"
+      obrasPorCliente={obrasPorCliente}
       clientes={clientes}
       catalogoServicos={servicos.map((s) => ({ ...s, valorPadrao: s.valorPadrao ? Number(s.valorPadrao) : null }))}
       catalogoProdutos={produtos.map((p) => ({ ...p, valorPadrao: p.valorPadrao ? Number(p.valorPadrao) : null }))}
