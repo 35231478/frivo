@@ -88,7 +88,8 @@ describe.skipIf(!URL)("SQL dos modelos de documento (PostgreSQL real)", () => {
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
       cwd: RAIZ, env: { ...process.env, DATABASE_URL: `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}` }, stdio: "pipe",
     });
-  });
+    // O `prisma db push` passa de 10 s com o CI carregado: o mesmo limite dos outros SQL tests
+  }, 180_000);
 
   afterAll(() => {
     for (const s of [SCHEMA, PRISMA, ISCA]) psql(["-c", `DROP SCHEMA IF EXISTS ${s} CASCADE;`], "public");
