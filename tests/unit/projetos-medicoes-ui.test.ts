@@ -211,6 +211,22 @@ describe("a aba Medições", () => {
     expect(pedidos.some((p) => p.url.endsWith("/aprovar"))).toBe(false);
   });
 
+  it("enviar com o diário de obra: as anotações só com o diário; vão no envio e no Ver o boletim", async () => {
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn(async () => {}) } });
+    await abrirMedicao();
+    await clicar($("[data-enviar-medicao]"));
+    expect(texto($("[data-modal-enviar-medicao] [data-opcao-diario]"))).toBe("Incluir o diário de obra do período");
+    expect($("[data-modal-enviar-medicao] [data-opcao-anotacoes]")).toBeNull();
+    await clicar($("[data-modal-enviar-medicao] [data-opcao-diario] [role='switch']"));
+    expect($("[data-modal-enviar-medicao] [data-ver-pdf]")?.getAttribute("href")).toBe(`${BASE}/m2/boletim?diario=1`);
+    expect(texto($("[data-modal-enviar-medicao] [data-opcao-anotacoes]"))).toBe("Incluir anotações");
+    await clicar($("[data-modal-enviar-medicao] [data-opcao-anotacoes] [role='switch']"));
+    expect($("[data-modal-enviar-medicao] [data-ver-pdf]")?.getAttribute("href")).toBe(`${BASE}/m2/boletim?diario=1&anotacoes=1`);
+    respostas[`POST ${BASE}/m2/enviar`] = { status: 200, corpo: { publicUrl: "http://localhost/obra/medicao/tok?o=a.b" } };
+    await clicar($("[data-canal='LINK']"));
+    expect(pedidos.find((p) => p.url.endsWith("/enviar"))?.corpo).toEqual({ canal: "LINK", diario: true, anotacoes: true });
+  });
+
   it("a recusa à vista no rascunho; a enviada não edita e oferece a recusa; quem só visualiza só vê o boletim", async () => {
     await abrirMedicao({ recusaMotivo: "O duto do 3º andar não foi concluído", recusadaEm: "2027-03-02T14:00:00.000Z" });
     expect(texto($("[data-aviso-recusa]"))).toContain("O duto do 3º andar não foi concluído");

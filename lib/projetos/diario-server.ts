@@ -4,11 +4,11 @@
  * estão em lib/projetos/diario.ts. Tudo filtrado pela empresa.
  */
 import { prisma } from "@/lib/prisma";
-import { respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { conteudoComoDataUrl, respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import {
-  dataBR, diaBR, diferencasDaNota, montarDiario, MSG_DIA_FUTURO, notaVazia,
-  type AtividadeDiario, type Clima, type DiaDiario, type NotaDia, type NotaDiarioInput,
+  dataBR, diaBR, diarioParaCliente, diferencasDaNota, montarDiario, MSG_DIA_FUTURO, notaVazia,
+  type AtividadeDiario, type Clima, type DiaCliente, type DiaDiario, type NotaDia, type NotaDiarioInput,
 } from "@/lib/projetos/diario";
 
 const MARGEM_MS = 36 * 3_600_000;
@@ -121,5 +121,50 @@ export async function respostaFotoDiario(empresaId: string, projetoId: string, f
   if (/^https?:\/\//.test(f.url)) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, no-store" } });
   const r = await respostaDoArquivo(empresaId, { nome: "foto.jpg", conteudo: f.url, chaveArquivo: null }, true);
   r.headers.set("Cache-Control", "private, max-age=3600");
+  return r;
+}
+
+/* ───────── a versão do cliente (O-5, o diário no envio) ───────── */
+
+/**
+ * O diário de [de, ate] na versão do cliente (lib/projetos/diario.ts › diarioParaCliente): sem as observações do campo,
+ * sem a observação das pausas, a anotação do escritório só com `anotacoes`, até 4 fotos por atividade e dia. `srcFoto`
+ * dá o endereço de cada foto (o link público, no cliente). Período invertido: vazio.
+ */
+export async function diarioDoCliente(empresaId: string, projetoId: string, de: string, ate: string, op: { anotacoes: boolean }, srcFoto: (foto: { id: string; src: string }) => string, agora = new Date()): Promise<DiaCliente[]> {
+  if (ate < de) return [];
+  const d = await carregarDiario(empresaId, projetoId, de, ate, agora);
+  return diarioParaCliente(d.dias, op, srcFoto);
+}
+
+/** A foto do diário como data URL, para o PDF (lida no servidor, nunca por HTTP). Fora da empresa ou sem imagem: null */
+export async function imagemFotoDiario(empresaId: string, fotoId: string): Promise<string | null> {
+  const f = await prisma.fotoAtendimento.findFirst({ where: { id: fotoId, empresaId }, select: { url: true } });
+  if (f) return /^data:image\//.test(f.url) ? f.url : null;
+  const a = await prisma.osAnexo.findFirst({ where: { id: fotoId, tipo: { startsWith: "image/" }, ordemServico: { empresaId } }, select: { conteudo: true, chaveArquivo: true, tipo: true } });
+  return a ? conteudoComoDataUrl(a).catch(() => null) : null;
+}
+
+/**
+ * A foto do diário pelo link do cliente (a rota pública já conferiu o token e as opções assinadas): só a foto de
+ * atendimento ou a imagem anexada de uma atividade das OS desta obra, tirada no período do diário que o link mostra
+ * (`de`/`ate` nulos: sem limite daquele lado). Fora disso: 404.
+ */
+export async function respostaFotoClienteDiario(empresaId: string, projetoId: string, fotoId: string, periodo: { de: string | null; ate: string | null }): Promise<Response> {
+  const nao = () => Response.json({ erro: "Foto não encontrada." }, { status: 404 });
+  const noPeriodo = (em: Date) => { const d = diaBR(em); return (!periodo.de || d >= periodo.de) && (!periodo.ate || d <= periodo.ate); };
+  const daObra = { ordemServico: { empresaId, projetoVinculo: { projetoId, empresaId } } };
+  const f = await prisma.fotoAtendimento.findFirst({ where: { id: fotoId, empresaId, atividade: daObra }, select: { url: true, criadoEm: true } });
+  let r: Response;
+  if (f) {
+    if (!noPeriodo(f.criadoEm)) return nao();
+    if (/^https?:\/\//.test(f.url)) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, no-store" } });
+    r = await respostaDoArquivo(empresaId, { nome: "foto.jpg", conteudo: f.url, chaveArquivo: null }, true);
+  } else {
+    const a = await prisma.osAnexo.findFirst({ where: { id: fotoId, tipo: { startsWith: "image/" }, atividadeId: { not: null }, ...daObra } });
+    if (!a || !noPeriodo(a.criadoEm)) return nao();
+    r = await respostaDoArquivo(empresaId, a, true);
+  }
+  if (r.ok) r.headers.set("Cache-Control", "private, max-age=3600");
   return r;
 }

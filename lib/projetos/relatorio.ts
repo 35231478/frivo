@@ -6,12 +6,15 @@
  */
 import { z } from "zod";
 import { LABELS_STATUS_OS } from "@/lib/utils";
+import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 
 export const TOKEN_RELATORIO_OBRA = /^[A-Za-z0-9_-]{20,80}$/;
-export const caminhoPublicoRelatorio = (token: string, periodo?: { de: string | null; ate: string | null }) => {
+/** O link do cliente: o período e, quando o diário vai junto, as opções assinadas (`o`, de lib/projetos/opcoes-link) */
+export const caminhoPublicoRelatorio = (token: string, periodo?: { de: string | null; ate: string | null }, o?: string | null) => {
   const q = new URLSearchParams();
   if (periodo?.de) q.set("de", periodo.de);
   if (periodo?.ate) q.set("ate", periodo.ate);
+  if (o) q.set("o", o);
   return `/obra/relatorio/${token}${q.size ? `?${q}` : ""}`;
 };
 
@@ -57,6 +60,7 @@ const dataOpcional = z.union([z.string(), z.null(), z.undefined()]).transform((v
 export const envioRelatorioSchema = z.object({
   canal: z.enum(CANAIS_ENVIO_RELATORIO, { errorMap: () => ({ message: "Canal de envio inválido." }) }),
   de: dataOpcional, ate: dataOpcional,
+  ...opcoesDiarioEnvio,
 }).superRefine((d, ctx) => { if (d.de && d.ate && d.ate < d.de) ctx.addIssue({ code: "custom", path: ["ate"], message: MSG_PERIODO_RELATORIO }); });
 export const configRelatorioSchema = z.object({ financeiro: z.boolean({ invalid_type_error: "Valor inválido." }).optional(), novoLink: z.literal(true).optional() });
 

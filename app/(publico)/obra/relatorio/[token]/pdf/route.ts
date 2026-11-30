@@ -2,13 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { periodoDoRelatorio } from "@/lib/projetos/relatorio";
 import { carregarRelatorio } from "@/lib/projetos/relatorio-server";
 import { gerarPdfRelatorio } from "@/lib/projetos/relatorio-pdf";
+import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
+import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 
-/** GET ?de=&ate=&baixar=1 — o relatório da obra em PDF, pelo link público (só com o token). Nunca custos. */
+/**
+ * GET ?de=&ate=&o=&baixar=1 — o relatório da obra em PDF, pelo link público (só com o token). Nunca custos. O diário de
+ * obra só com as opções assinadas (`o`), no período assinado.
+ */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const q = new URL(req.url).searchParams;
-  const r = await carregarRelatorio({ token }, new URL(req.url).origin, periodoDoRelatorio(q.get("de"), q.get("ate")));
+  const url = new URL(req.url);
+  const q = url.searchParams;
+  const o = q.get("o");
+  const op = lerOpcoesDiario(o, token);
+  const diario = op.diario && o ? { anotacoes: op.anotacoes, de: op.de, ate: op.ate, srcFoto: (f: { id: string }) => `${url.origin}${caminhoFotoClienteDiario(f.id, { relatorio: token }, o)}` } : null;
+  const r = await carregarRelatorio({ token }, url.origin, periodoDoRelatorio(q.get("de"), q.get("ate")), new Date(), { diario });
   if (!r) return NextResponse.json({ erro: "Relatório não encontrado." }, { status: 404 });
   return respostaPdfArquivo(await gerarPdfRelatorio(r), !q.get("baixar"));
 }

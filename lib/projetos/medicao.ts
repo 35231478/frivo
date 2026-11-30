@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { somarMeses } from "@/lib/projetos/recebimento";
+import { opcoesDiarioEnvio } from "@/lib/projetos/diario";
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const r4 = (n: number) => Math.round((n + Number.EPSILON) * 10000) / 10000;
@@ -231,14 +232,15 @@ export function resumoValores(v: ValoresMedicao): string {
 
 export const CANAIS_ENVIO_MEDICAO = ["WHATSAPP", "EMAIL", "LINK"] as const;
 export type CanalEnvioMedicao = (typeof CANAIS_ENVIO_MEDICAO)[number];
-export const enviarMedicaoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_MEDICAO, { errorMap: () => ({ message: "Canal de envio inválido." }) }) });
+export const enviarMedicaoSchema = z.object({ canal: z.enum(CANAIS_ENVIO_MEDICAO, { errorMap: () => ({ message: "Canal de envio inválido." }) }), ...opcoesDiarioEnvio });
 /** Pode ir ao cliente: o rascunho (vira Enviada) e a enviada (reenvio) */
 export const podeEnviarMedicao = (s: string) => s === "RASCUNHO" || s === "ENVIADA";
 /** O escritório marca como aprovada: a enviada (ou o rascunho, quando o cliente aprovou por fora) */
 export const podeAprovarMedicao = (s: string) => s === "RASCUNHO" || s === "ENVIADA";
 /** Recusar (volta a rascunho): só a enviada */
 export const podeRecusarMedicao = (s: string) => s === "ENVIADA";
-export const caminhoPublicoMedicao = (token: string) => `/obra/medicao/${token}`;
+/** O link do boletim; com o diário, as opções assinadas (`o`, de lib/projetos/opcoes-link) */
+export const caminhoPublicoMedicao = (token: string, o?: string | null) => `/obra/medicao/${token}${o ? `?${new URLSearchParams({ o })}` : ""}`;
 
 export const MSG_NOME_APROVACAO = "Informe o nome de quem aprova.";
 export const MSG_ASSINATURA = "Assine no quadro.";

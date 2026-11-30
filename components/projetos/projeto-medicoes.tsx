@@ -511,10 +511,14 @@ interface RespostaEnvio { erro?: string; publicUrl?: string; whatsappUrl?: strin
 function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string; pdf: string; reenvio: boolean; onFechar: () => void; onEnviado: () => void }) {
   const [enviando, setEnviando] = useState<CanalEnvioMedicao | null>(null);
   const [erro, setErro] = useState("");
+  // O diário de obra do período da medição (e as anotações): escolhido neste envio, não guardado
+  const [diario, setDiario] = useState(false);
+  const [anotacoes, setAnotacoes] = useState(false);
+  const verBoletim = diario ? `${pdf}?${new URLSearchParams([["diario", "1"], ...(anotacoes ? [["anotacoes", "1"]] : [])])}` : pdf;
   async function pedir(canal: CanalEnvioMedicao): Promise<RespostaEnvio | null> {
     setErro(""); setEnviando(canal);
     try {
-      const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal }) });
+      const res = await fetch(`${url}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, ...(diario ? { diario: true, anotacoes } : {}) }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
       if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar."); return null; }
       return d;
@@ -545,7 +549,17 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
   return (
     <Modal aberto onFechar={onFechar} titulo={reenvio ? "Enviar de novo" : "Enviar ao cliente"} tamanho="sm">
       <div className="space-y-4" data-modal-enviar-medicao>
-        <a href={pdf} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-acento hover:underline font-medium" data-ver-pdf>
+        <div>
+          <div data-opcao-diario>
+            <ToggleSwitch checked={diario} onChange={(v) => { setDiario(v); if (!v) setAnotacoes(false); }} disabled={!!enviando} label="Incluir o diário de obra do período" />
+          </div>
+          {diario && (
+            <div data-opcao-anotacoes>
+              <ToggleSwitch checked={anotacoes} onChange={setAnotacoes} disabled={!!enviando} label="Incluir anotações" />
+            </div>
+          )}
+        </div>
+        <a href={verBoletim} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-acento hover:underline font-medium" data-ver-pdf>
           Ver o boletim <ExternalLink className="w-3.5 h-3.5" aria-hidden />
         </a>
         <div className="grid gap-2">

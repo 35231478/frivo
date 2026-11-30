@@ -2,7 +2,8 @@
  * PROJETOS / OBRAS (O-4, PR B) — o BOLETIM DE MEDIÇÃO em PDF (pdf-lib, a maquinaria de lib/pdf/desenho), numa folha
  * deitada: a empresa e a obra no alto, a tabela por capítulo (contratado, anterior, período, acumulado e saldo), o
  * total, os valores (bruto, entrada, retenção, líquido) e a aprovação; em anexo, as OS do período (o número abre o
- * relatório de cada uma) e o avanço de cada etapa. Nunca custos.
+ * relatório de cada uma) e o avanço de cada etapa. Nunca custos. Com o diário escolhido no envio, a seção "Diário de
+ * obra" do período da medição (lib/projetos/diario-pdf).
  */
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
@@ -10,6 +11,8 @@ import { embutirFoto } from "@/lib/pdf/imagem";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { Boletim, LinhaBoletim, TotaisBoletim } from "@/lib/projetos/medicao-aprovacao-server";
+import { secaoDiarioPdf, type LerFotoDiario } from "@/lib/projetos/diario-pdf";
+import { imagemFotoDiario } from "@/lib/projetos/diario-server";
 
 export interface BoletimPdf { bytes: Uint8Array; paginas: number; nomeArquivo: string }
 
@@ -137,7 +140,7 @@ function anexo(d: Desenho, b: Boletim) {
   }
 }
 
-export async function gerarPdfBoletim(b: Boletim): Promise<BoletimPdf> {
+export async function gerarPdfBoletim(b: Boletim, op: { lerFoto?: LerFotoDiario } = {}): Promise<BoletimPdf> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${b.obra.numero} — ${b.medicao.titulo}`); doc.setAuthor(b.empresa.nome); doc.setSubject("Boletim de medição");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
@@ -147,6 +150,7 @@ export async function gerarPdfBoletim(b: Boletim): Promise<BoletimPdf> {
   tabela(d, b);
   await valores(d, b, await embutirFoto(doc, b.aprovacao?.assinaturaUrl));
   anexo(d, b);
+  if (b.diario) { d.y += 10; await secaoDiarioPdf(d, 2, b.diario, op.lerFoto ?? ((id) => imagemFotoDiario(b.empresaId, id))); }
   d.rodapes(d.paginas.length);
   return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: b.nomeArquivo };
 }

@@ -83,3 +83,71 @@ PDF, enviar por WhatsApp, e-mail ou link, e gerar novo link.
   relatório; o estornado no recebido; o novo link sem trocar; o período sem filtrar as OS; a foto de outra obra; o
   comentário do escritório no diário; o dia futuro; a quantidade em toda atividade da OS; a cancelada contando
   trabalho; o dia em UTC; a anotação vazia sem apagar; o envio sem trilha).
+
+## O diário de obra no relatório e no boletim
+
+O relatório da obra e o boletim de medição ganham, **em cada envio** (não fica guardado na obra), a opção **Incluir o
+diário de obra do período**, desligada por padrão. Com ela ligada, aparece **Incluir anotações** (também desligada).
+Nenhuma mudança no banco.
+
+**O período do diário:**
+- **Relatório:** o período escolhido; sem período, a obra inteira (do início real, ou do previsto, ou da criação, até
+  hoje).
+- **Boletim:** sempre o período da medição.
+
+**O que o cliente vê**, por dia (`lib/projetos/diario.ts › diarioParaCliente`, na página do link e no PDF):
+- **Quem trabalhou:** só a equipe das atividades do dia.
+- **O que foi feito:** o resumo de cada atividade, com a OS, o título e a etapa.
+- **Quantidade executada.**
+- **Fotos:** até 4 por atividade e dia; a miniatura abre a foto. No PDF, até 60 fotos ao todo; a que não abre fica de
+  fora.
+- **Pausas e impedimentos:** "Pausa", "Impedimento" ou "Não concluída" e o motivo, sem horário e sem a observação.
+- **A anotação do escritório** (clima, visita do cliente, observação): só com **Incluir anotações**, sem quem anotou.
+
+**O que o cliente nunca vê:** as observações do campo, a observação da pausa, os nomes de quem anotou e qualquer
+custo. O dia que fica sem nada depois do filtro some.
+
+**O link assinado** (`lib/projetos/opcoes-link.ts`):
+- **Relatório:** `/obra/relatorio/<token>?de=..&ate=..&o=<assinado>`; **boletim:** `/obra/medicao/<token>?o=<assinado>`.
+  Sem o diário, o link não leva `o`.
+- **O assinado:** `<payload base64url>.<HMAC-SHA256 de 22 caracteres>`, com `NEXTAUTH_SECRET`. O payload diz o diário,
+  as anotações e o período; a assinatura cobre também o token do link.
+- **Mexer no link** (ligar as anotações, alargar o período, levar o `o` para outro link) invalida a assinatura: o
+  diário simplesmente não aparece. No relatório, o período do diário é o assinado, não o `de`/`ate` soltos.
+- **Sem segredo:** nos testes, um segredo de teste; fora deles, a opção fica desligada.
+- **A página e o PDF públicos** só incluem o diário com o `o` válido. O boletim em rascunho ou de obra inativa, pelo
+  link, não mostra o diário.
+
+**A foto pelo link** (`/obra/diario/foto/<id>?r=<token do relatório>` ou `?m=<token da medição>`, e `&o=`): abre só
+quando tudo confere, senão 404.
+- **O token:** de obra ativa (o relatório) ou de medição que já foi ao cliente (qualquer situação menos o rascunho).
+- **O assinado:** válido para aquele token, com o diário ligado.
+- **A foto:** de atendimento, ou imagem anexada, de uma atividade das OS daquela obra.
+- **O período:** tirada no período do diário daquele link.
+
+**No escritório:**
+- **Os dois botões:** no modal do relatório e no Enviar da medição.
+- **O pedido:** vão no corpo do envio (`diario`, `anotacoes`) e no link "Ver o PDF" / "Ver o boletim"
+  (`?diario=1&anotacoes=1`). As rotas do escritório pedem login, sem assinatura.
+- **Trilha:** "Enviou o relatório da obra pelo link copiado (01/01/2027 a 31/01/2027), com o diário de obra"; "... com o
+  diário de obra e as anotações". Na medição, no histórico do envio e na trilha do primeiro envio.
+
+**Testes:**
+- **`projetos-diario-cliente`** (puro): o filtro (sem observação do campo, sem observação da pausa, anotações só com a
+  opção, 4 fotos, o dia vazio, os rótulos), a página do link, a assinatura válida, adulterada, de outro token, as
+  anotações forjadas e o segredo ausente.
+- **`projetos-diario-cliente-pg`** (PostgreSQL real, rotas reais):
+  - o envio com a trilha e o `o=`;
+  - o diário pelo relatório, com e sem as anotações, e da obra inteira;
+  - o PDF público com o `o` válido (o diário e as 3 miniaturas) e com o adulterado ou sem ele (nada do diário);
+  - o PDF do escritório com `?diario=1&anotacoes=1`;
+  - a foto pública: 200 da obra; 404 sem `o`, adulterado, de outra obra, de outra empresa, fora do período, com o `o`
+    de outro link e da obra inativa;
+  - o boletim: o `o=` no link, a trilha, só o período da medição, o rascunho sem diário;
+  - a multiempresa.
+- **`projetos-diario-ui`** e **`projetos-medicoes-ui`** (DOM real): "Incluir anotações" só com o diário ligado, o corpo
+  do envio e o link do PDF.
+- **Mutação à mão:** 14 mutantes, todos mortos (as observações do campo; a observação da pausa; as anotações sem a
+  opção; sem o limite de fotos; a assinatura sem conferir; a foto sem conferir a obra; o diário sem `o`; o boletim fora
+  do período; a foto da medição fora do período; a assinatura sem o token; o rascunho com diário; as anotações sempre
+  visíveis no modal; a foto do relatório fora do período; o dia vazio).

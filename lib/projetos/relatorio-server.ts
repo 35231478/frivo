@@ -13,6 +13,9 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { linkRelatorioCliente } from "@/lib/pmoc-documento";
 import { prazoDaObra, textoPrazo, labelSituacao, hojeISO } from "@/lib/projetos/regras";
 import { caminhoPublicoMedicao, LABEL_SITUACAO_MEDICAO, textoPeriodo, tituloMedicao, type SituacaoMedicao } from "@/lib/projetos/medicao";
+import { textoEnvioDiario, type DiaCliente } from "@/lib/projetos/diario";
+import { diarioDoCliente } from "@/lib/projetos/diario-server";
+import { assinarOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { carregarProjeto, ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import {
   caminhoPublicoRelatorio, dentroDoPeriodo, LABEL_CANAL_RELATORIO, LABEL_SITUACAO_ETAPA, mensagemRelatorio, situacaoEtapa, textoPeriodoRelatorio,
@@ -26,10 +29,17 @@ export type ReferenciaRelatorio = { token: string } | { empresaId: string; proje
 export interface Periodo { de: string | null; ate: string | null }
 
 /**
- * Os dados do relatório geral. Pelo token: só a obra ativa. `origem` monta os links completos (o PDF precisa); sem ela,
- * as OS e as medições saem sem link.
+ * O diário de obra no relatório ou no boletim (O-5, o diário no envio), escolhido em cada envio: as anotações do escritório, o
+ * período (sem ele, a obra inteira até hoje; o boletim usa o da medição) e o endereço de cada foto (no link do cliente,
+ * a rota pública com as opções assinadas; sem `srcFoto`, o endereço do escritório).
  */
-export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string | null, periodo: Periodo = { de: null, ate: null }, agora = new Date()) {
+export interface OpcaoDiario { anotacoes: boolean; de?: string | null; ate?: string | null; srcFoto?: (foto: { id: string; src: string }) => string }
+
+/**
+ * Os dados do relatório geral. Pelo token: só a obra ativa. `origem` monta os links completos (o PDF precisa); sem ela,
+ * as OS e as medições saem sem link. Com `op.diario`, o diário de obra na versão do cliente.
+ */
+export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string | null, periodo: Periodo = { de: null, ate: null }, agora = new Date(), op: { diario?: OpcaoDiario | null } = {}) {
   if ("token" in ref && !TOKEN_RELATORIO_OBRA.test(ref.token)) return null;
   const base = await prisma.projeto.findFirst({
     where: "token" in ref ? { relatorioToken: ref.token, ativo: true } : { id: ref.projetoId, empresaId: ref.empresaId },
@@ -92,6 +102,13 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
       recebido: r2(recebimentos.reduce((s, r) => s + Number(r.valor), 0)),
     };
   }
+  // O diário: o período pedido ou, sem ele, do início da obra até hoje
+  let diario: DiaCliente[] | null = null;
+  if (op.diario) {
+    const de = op.diario.de || p.dataInicioReal || p.dataInicio || chaveDiaBR(p.criadoEm);
+    const ate = op.diario.ate || hoje;
+    diario = await diarioDoCliente(base.empresaId, base.id, de, ate, { anotacoes: op.diario.anotacoes }, op.diario.srcFoto ?? ((f) => f.src), agora);
+  }
   const e = base.empresa;
   const concluidas = vinculos.filter((v) => v.ordemServico!.status === "CONCLUIDA").length;
   const canceladas = vinculos.filter((v) => v.ordemServico!.status === "CANCELADA").length;
@@ -111,7 +128,7 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
       const s = situacaoEtapa({ avanco: et.avanco, dataInicio: et.dataInicio, dataFim: et.dataFim }, hoje);
       return { nome: et.nome, dataInicio: et.dataInicio, dataFim: et.dataFim, avanco: et.avanco, situacao: s, situacaoRotulo: LABEL_SITUACAO_ETAPA[s] };
     }),
-    os, financeiro, periodo, periodoTexto: textoPeriodoRelatorio(periodo),
+    os, financeiro, periodo, periodoTexto: textoPeriodoRelatorio(periodo), diario,
     emitidoEm: chaveDiaBR(agora),
     nomeArquivo: `${p.numero} - Relatório da obra.pdf`,
   };
@@ -164,16 +181,18 @@ export async function configurarRelatorio(empresaId: string, projetoId: string, 
 /**
  * Envia o relatório geral ao cliente pelo link público (WhatsApp, e-mail ou copiado), com o período escolhido, e
  * registra na trilha da obra. O e-mail sai pelo servidor quando a empresa configurou o envio; sem isso, abre o e-mail de
- * quem envia.
+ * quem envia. Com o diário (escolhido neste envio), o link leva as opções assinadas: o cliente não liga as anotações
+ * nem alarga o período mexendo no endereço.
  */
-export async function enviarRelatorio(empresaId: string, projetoId: string, canal: CanalEnvioRelatorio, periodo: Periodo, origem: string, quem: QuemFez) {
+export async function enviarRelatorio(empresaId: string, projetoId: string, canal: CanalEnvioRelatorio, periodo: Periodo, origem: string, quem: QuemFez, opcoes: { diario?: boolean; anotacoes?: boolean } = {}) {
   const p = await obra(empresaId, projetoId);
   const token = await garantirToken(p);
   const empresa = await prisma.empresa.findUniqueOrThrow({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true } });
   const nomeEmpresa = empresa.nomeFantasia || empresa.nome;
   const nomeObra = `${p.numero} ${p.titulo}`;
   const textoPeriodo = textoPeriodoRelatorio(periodo);
-  const publicUrl = `${origem.replace(/\/+$/, "")}${caminhoPublicoRelatorio(token, periodo)}`;
+  const o = opcoes.diario ? assinarOpcoesDiario({ diario: true, anotacoes: !!opcoes.anotacoes, de: periodo.de, ate: periodo.ate }, token) : null;
+  const publicUrl = `${origem.replace(/\/+$/, "")}${caminhoPublicoRelatorio(token, periodo, o)}`;
   const mensagem = mensagemRelatorio({ obra: nomeObra, periodo: textoPeriodo, url: publicUrl, empresa: nomeEmpresa });
   const [telefone, email] = await Promise.all([whatsappContatoPrincipal(p.clienteId, p.cliente.celular), emailContatoPrincipal(p.clienteId, p.cliente.email)]);
   let emailEnviado = false, erroEmail: string | null = null, para: string | null = null;
@@ -192,7 +211,8 @@ export async function enviarRelatorio(empresaId: string, projetoId: string, cana
   }
   if (!erroEmail) {
     const destino = canal === "WHATSAPP" ? (telefone ? ` para ${telefone}` : "") : canal === "EMAIL" ? (email ? ` para ${email}` : "") : "";
-    await registrar(prisma, empresaId, projetoId, quem, "RELATORIO", `Enviou o relatório da obra ${LABEL_CANAL_RELATORIO[canal]}${destino} (${textoPeriodo.charAt(0).toLowerCase()}${textoPeriodo.slice(1)}).`);
+    const comDiario = o ? textoEnvioDiario(opcoes) : null;
+    await registrar(prisma, empresaId, projetoId, quem, "RELATORIO", `Enviou o relatório da obra ${LABEL_CANAL_RELATORIO[canal]}${destino} (${textoPeriodo.charAt(0).toLowerCase()}${textoPeriodo.slice(1)})${comDiario ? `, ${comDiario}` : ""}.`);
   }
   return {
     canal, publicUrl, emailEnviado, erroEmail, para,
