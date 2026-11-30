@@ -68,6 +68,8 @@ export interface EscopoDoSino {
   projetos: boolean;
   /** Projetos (O-4, PR C): medição a emitir e medição aguardando aprovação — quem emite medições (Projetos › Medições); só no painel */
   medicoesObra: boolean;
+  /** Projetos (O-3, PR C): os avisos de custo da obra — quem vê o custo da obra (Projetos › Ver custo e margem; o técnico nunca); só no painel */
+  custoObra: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -103,5 +105,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),
     projetos: daEmpresa && p("projetos", "visualizar"),
     medicoesObra: daEmpresa && p("projetos", "medicoes"),
+    custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
   };
 }

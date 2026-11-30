@@ -169,6 +169,11 @@ export async function carregarNota(empresaId: string, id: string) {
 /** A lista de notas, com a busca e o filtro de situação da URL (lib/listas/filtros › whereNotasCompra). */
 export async function listarNotas(empresaId: string, { pagina = 1, porPagina = 25 } = {}, sp: Record<string, string | undefined> = {}) {
   const where = whereNotasCompra(empresaId, sp);
+  // Projetos O-3 (PR C): "sem obra" — as notas do aviso (últimos 30 dias, com o que não passa pelo estoque, sem obra)
+  if (sp.semObra === "1") {
+    const { notasSemObra } = await import("@/lib/projetos/orcado-realizado-server");
+    where.id = { in: (await notasSemObra(empresaId)).map((n) => n.id) };
+  }
   const [total, brutas] = await Promise.all([
     prisma.notaCompra.count({ where }),
     prisma.notaCompra.findMany({

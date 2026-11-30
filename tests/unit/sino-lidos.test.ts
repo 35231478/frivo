@@ -68,7 +68,10 @@ describe("os avisos do número", () => {
     const m = Object.fromEntries((Object.keys(PENDENCIAS) as IdPendencia[]).map((id) => [id, avisoDoItem(id)]));
     expect(m).toEqual({
       osSemTecnico: "osSemTecnico", osAtrasadas: "atendimentosAtraso", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentosAbertos", visitasNaoConcluidas: "visitasNaoConcluidas", comentariosCampo: "comentariosCampo",
-      pmocsVencendo: "pmocsVencendo", ocorrenciasNovas: "ocorrenciasNovas", obrasAtrasadas: null, medicoesAEmitir: null, medicoesAguardando: null, laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo", despesasCampo: "despesasCampo",
+      pmocsVencendo: "pmocsVencendo", ocorrenciasNovas: "ocorrenciasNovas", obrasAtrasadas: null, medicoesAEmitir: null, medicoesAguardando: null,
+      // Projetos O-3 (PR C): os avisos de custo ficam fora do número
+      osObraSemMaterial: null, notasSemObra: null, obrasCustoAcima: null,
+      laudosVencidos: "laudosVencidos", laudosAusentes: null, laudosVencendo: "laudosVencendo", orcamentosVencendo: "orcamentosVencendo", despesasCampo: "despesasCampo",
       contasPagarHoje: null, contasReceberHoje: null, estoqueNegativoCampo: "estoqueNegativoCampo",
       // PC-1: o painel conta todas as OS que esperam o pedido (fora do número); o sino conta só as atrasadas (pedidosAtrasados)
       pedidosCliente: null,
