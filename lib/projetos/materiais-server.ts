@@ -159,7 +159,10 @@ async function sobrasDaObra(db: Db, empresaId: string, projetoId: string): Promi
 }
 
 /** As necessidades da aba Materiais (sem nenhum custo: quem vê a obra vê as quantidades) */
-export async function materiaisDaObra(empresaId: string, projetoId: string, horizonte: Horizonte, agora = new Date(), db: Db = prisma): Promise<MateriaisDaObra> {
+/** O-6 (PR C): o horizonte dos alertas da obra — as etapas que começam até daqui a 7 dias */
+export const HORIZONTE_SEMANA = 1;
+
+export async function materiaisDaObra(empresaId: string, projetoId: string, horizonte: Horizonte | typeof HORIZONTE_SEMANA, agora = new Date(), db: Db = prisma): Promise<MateriaisDaObra> {
   const p = await db.projeto.findFirst({
     where: { id: projetoId, empresaId },
     select: { id: true, dataInicio: true, etapas: { orderBy: { ordem: "asc" }, select: { id: true, nome: true, ordem: true, dataInicio: true } } },
@@ -182,7 +185,7 @@ export async function materiaisDaObra(empresaId: string, projetoId: string, hori
   const osAbertas = os.filter((o) => !STATUS_OS_FECHADA.includes(o.status))
     .map((o) => ({ id: o.id, numero: o.chamadoNumero ?? o.numero, etapaId: o.etapaId, data: o.dataPrevista ? chaveDiaBR(o.dataPrevista) : null }))
     .sort((a, b) => (a.data ?? "9999").localeCompare(b.data ?? "9999") || a.numero.localeCompare(b.numero));
-  return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte, sobras };
+  return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte: horizonte === HORIZONTE_SEMANA ? 0 : horizonte, sobras };
 }
 
 /* ───────── Solicitar compra dos faltantes ───────── */

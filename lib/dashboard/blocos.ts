@@ -8,7 +8,7 @@ import { empresaTemModulo, type ModulosDesligados } from "@/lib/modulos/catalogo
 
 export type BlocoId =
   | "operacional" | "os-do-dia" | "solicitacoes" | "agenda"
-  | "comercial" | "financeiro" | "equipamentos" | "pmoc" | "frota" | "prazos";
+  | "comercial" | "financeiro" | "equipamentos" | "pmoc" | "frota" | "prazos" | "obras";
 
 export interface BlocoDef {
   id: BlocoId;
@@ -72,6 +72,12 @@ export const BLOCOS: BlocoDef[] = [
     id: "prazos", titulo: "Etapas com prazo",
     descricao: "Etapas vencidas, vencendo hoje e compras pendentes",
     visivel: (p, r) => pode(p, "ordens", "visualizar", r),
+  },
+  {
+    // O-6 (PR C): só aparece quando a empresa tem obra (o dashboard confere antes de montar)
+    id: "obras", titulo: "Obras em andamento", modulo: "projetos",
+    descricao: "Obras em andamento, atrasadas e com alerta",
+    visivel: (p, r) => pode(p, "projetos", "visualizar", r),
   },
 ];
 

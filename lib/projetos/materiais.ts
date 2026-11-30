@@ -75,7 +75,7 @@ export interface LinhaMaterial {
 }
 
 /** O último dia do horizonte (AAAA-MM-DD): hoje + semanas × 7; null = a obra inteira */
-export function fimDoHorizonte(hoje: string, semanas: Horizonte): string | null {
+export function fimDoHorizonte(hoje: string, semanas: number): string | null {
   if (!semanas) return null;
   const d = new Date(`${hoje}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + semanas * 7);

@@ -18,10 +18,11 @@ import { carregarImplantacao } from "@/lib/implantacao/servidor";
 import { destaqueNoPainel } from "@/lib/implantacao/etapas";
 import {
   BlocoAgenda, BlocoComercial, BlocoEquipamentos, BlocoFinanceiro, BlocoFrota, BlocoOperacional, BlocoOsDoDia,
-  BlocoPmoc, BlocoPrazos, BlocoSolicitacoes,
+  BlocoObras, BlocoPmoc, BlocoPrazos, BlocoSolicitacoes,
 } from "@/components/dashboard/blocos";
+import { prisma } from "@/lib/prisma";
 import {
-  CalendarDays, ClipboardList, FileBadge, FileSignature, HardHat, Headset, LayoutDashboard, Thermometer, Timer, Truck, Wallet,
+  Building2, CalendarDays, ClipboardList, FileBadge, FileSignature, HardHat, Headset, LayoutDashboard, Thermometer, Timer, Truck, Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -29,7 +30,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 const ICONES: Record<BlocoId, LucideIcon> = {
   operacional: ClipboardList, "os-do-dia": HardHat, solicitacoes: Headset, agenda: CalendarDays,
-  comercial: FileSignature, financeiro: Wallet, equipamentos: Thermometer, pmoc: FileBadge, frota: Truck, prazos: Timer,
+  comercial: FileSignature, financeiro: Wallet, equipamentos: Thermometer, pmoc: FileBadge, frota: Truck, prazos: Timer, obras: Building2,
 };
 
 function renderizar<K extends BlocoId>(id: K, d: DadosBloco[K], temQr: boolean) {
@@ -44,6 +45,7 @@ function renderizar<K extends BlocoId>(id: K, d: DadosBloco[K], temQr: boolean) 
     case "pmoc": return <BlocoPmoc d={d as DadosBloco["pmoc"]} />;
     case "frota": return <BlocoFrota d={d as DadosBloco["frota"]} />;
     case "prazos": return <BlocoPrazos d={d as DadosBloco["prazos"]} />;
+    case "obras": return <BlocoObras d={d as DadosBloco["obras"]} />;
   }
 }
 
@@ -60,7 +62,10 @@ export default async function DashboardPage() {
   const pref = lerPreferencia((await cookies()).get(COOKIE_DASHBOARD)?.value);
   // Os módulos que a empresa desligou somem do dashboard (que é núcleo) junto com o menu
   const [desligados, empresaNome] = await Promise.all([modulosDesligados(user.empresaId), nomeDaEmpresa(user.empresaId)]);
-  const { todos, visiveis } = aplicarPreferencia(blocosPermitidos(permissoes, user.role, desligados), pref);
+  // O-6 (PR C): o bloco Obras em andamento só existe para a empresa que tem obra
+  const permitidos = blocosPermitidos(permissoes, user.role, desligados);
+  const temObra = permitidos.some((b) => b.id === "obras") && (await prisma.projeto.count({ where: { empresaId: user.empresaId, ativo: true } })) > 0;
+  const { todos, visiveis } = aplicarPreferencia(permitidos.filter((b) => b.id !== "obras" || temObra), pref);
   const temQr = empresaTemModulo(desligados, "qrcodes");
 
   // Só consulta o que vai aparecer; um bloco com erro não derruba a página

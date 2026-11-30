@@ -23,6 +23,9 @@ import {
   BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroDataUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl,
 } from "@/components/listagem/lista-url";
 import { PLANILHA } from "@/lib/planilha";
+import { alertasDasObras } from "@/lib/projetos/alertas-server";
+import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA, type Alerta } from "@/lib/projetos/alertas";
+import { podeVerCustoDaObra } from "@/lib/projetos/custo-server";
 
 export const metadata: Metadata = { title: "Projetos" };
 
@@ -37,8 +40,12 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
   // O-4 (PR C): o filtro das Pendências — medição a emitir / aguardando aprovação
   const filtroMedicao = sp.medicao === "emitir" || sp.medicao === "aguardando" ? sp.medicao : null;
   const idsMedicao = filtroMedicao ? await pendenciasDasMedicoes(empresaId).then((pm) => (filtroMedicao === "emitir" ? pm.aEmitir : [...new Set(pm.aguardando.map((a) => a.projetoId))])) : null;
+  // O-6 (PR C): os alertas de todas as obras num lugar só (o custo acima do orçado só para quem vê custo); "Com alerta" filtra
+  const alertas = await alertasDasObras(empresaId, { verCusto: podeVerCustoDaObra(session.user) });
+  const soComAlerta = sp.alerta === "1";
   const base = whereProjetos(empresaId, f, hoje);
-  const where = idsMedicao ? { ...(base as object), id: { in: idsMedicao } } : base;
+  const ids = [idsMedicao, soComAlerta ? [...alertas.keys()] : null].filter((x): x is string[] => !!x);
+  const where = ids.length ? { AND: [base, ...ids.map((l) => ({ id: { in: l } }))] } : base;
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
   const orderBy = ordemPrisma(lerOrdem(sp, ORDEM_PROJETOS), ORDEM_PROJETOS, ORDEM_PADRAO_PROJETOS) as never;
   const [total, usuarios] = await Promise.all([
@@ -70,6 +77,22 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
     const pz = prazo(p);
     const tom = TOM_PRAZO[pz.estado];
     return <span className={cn("text-sm whitespace-nowrap", tom === "atrasado" ? "text-atrasado-texto font-semibold" : tom === "atencao" ? "text-atencao-texto" : PLANILHA.apagado)} data-prazo={pz.estado}>{textoPrazo(pz, dataISO(p.dataFim))}</span>;
+  };
+  /** Os alertas da obra: cada um leva à aba que resolve */
+  const chips = (p: (typeof projetos)[number]) => {
+    const l = alertas.get(p.id);
+    if (!l?.length) return null;
+    return (
+      <span className="flex flex-wrap gap-1 min-w-0 max-w-full" data-alertas-obra={p.id}>
+        {l.map((a: Alerta) => (
+          <Link key={a.tipo} href={hrefAlerta(p.id, a)} data-alerta={a.tipo}
+            title={`${LABEL_ALERTA[a.tipo]}${a.detalhe ? ` · ${a.detalhe}` : ""}`}
+            className={cn("text-[11px] leading-4 font-medium px-1.5 py-0.5 rounded max-w-full truncate hover:underline", TOM_ALERTA[a.tipo] === "atrasado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}>
+            {LABEL_ALERTA[a.tipo]}{a.detalhe ? ` · ${a.detalhe}` : ""}
+          </Link>
+        ))}
+      </span>
+    );
   };
   const acoes = (p: (typeof projetos)[number]) => (
     <div className="flex items-center justify-end gap-0.5">
@@ -105,6 +128,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           <FiltroSelectUrl param="medicao" vazio="Todas as medições" rotulo="Filtrar por medição"
             opcoes={[{ value: "emitir", label: "Medição a emitir" }, { value: "aguardando", label: "Medição aguardando aprovação" }]} />
           <FiltroCheckUrl param="atrasadas" rotulo="Só atrasadas" />
+          <FiltroCheckUrl param="alerta" rotulo="Com alerta" />
           <FiltroCheckUrl param="inativos" rotulo="Mostrar inativos" />
         </div>
 
@@ -127,6 +151,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
                 {selo(p)}
               </div>
               <p className="text-sm text-ink-muted">{cliente(p)}</p>
+              {chips(p)}
               {p.unidade && <p className="text-xs text-ink-muted flex items-center gap-1"><MapPin className="w-3 h-3" aria-hidden /> {p.unidade.nome}</p>}
               <BarraAvanco percentual={avancos.get(p.id) ?? 0} />
               {financeiro.get(p.id) && (
@@ -166,9 +191,12 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             celulas: {
               numero: <span className={cn(PLANILHA.apagado, "tabular-nums")}>{p.numero}</span>,
               titulo: (
-                <span className="flex items-center gap-2 min-w-0">
-                  <Link href={`/projetos/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.titulo}</Link>
-                  {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                <span className="flex flex-col gap-0.5 min-w-0">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Link href={`/projetos/${p.id}`} className={cn(PLANILHA.nome, "truncate hover:text-primary-600")}>{p.titulo}</Link>
+                    {!p.ativo && <span className="text-[10px] font-bold bg-surface-linha text-ink-muted px-2 py-0.5 rounded-full whitespace-nowrap">Inativo</span>}
+                  </span>
+                  {chips(p)}
                 </span>
               ),
               cliente: <span className={PLANILHA.apagado}>{cliente(p)}</span>,
