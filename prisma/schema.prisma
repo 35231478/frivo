@@ -4445,6 +4445,8 @@ model PedidoCompraInterno {
   numero          String
   ordemServicoId  String?            @map("ordem_servico_id")
   orcamentoId     String?            @map("orcamento_id")
+  /// O-3 (PR A): a obra que pediu a compra ("Solicitar compra dos faltantes" da aba Materiais, ou o pedido ligado à mão)
+  projetoId       String?            @map("projeto_id")
   solicitanteId   String             @map("solicitante_id")
   compradorId     String?            @map("comprador_id")
   status          StatusPedidoCompra @default(SOLICITADO)
@@ -4467,6 +4469,7 @@ model PedidoCompraInterno {
   empresa      Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   ordemServico OrdemServico?         @relation(fields: [ordemServicoId], references: [id])
   orcamento    Orcamento?            @relation(fields: [orcamentoId], references: [id])
+  projeto      Projeto?              @relation("PedidoCompraProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   solicitante  Usuario               @relation("PedidoSolicitante", fields: [solicitanteId], references: [id])
   comprador    Usuario?              @relation("PedidoComprador", fields: [compradorId], references: [id])
   fornecedor   Fornecedor?           @relation(fields: [fornecedorId], references: [id], onDelete: SetNull)
@@ -4480,6 +4483,7 @@ model PedidoCompraInterno {
   @@index([empresaId, status])
   @@index([ordemServicoId])
   @@index([fornecedorId])
+  @@index([projetoId])
   @@map("pedidos_compra_interno")
 }
 
@@ -5370,14 +5374,18 @@ model NotaCompraItem {
   precoVenda          Decimal? @map("preco_venda") @db.Decimal(12, 2)
   margemVenda         Decimal? @map("margem_venda") @db.Decimal(5, 2)
   produtoId           String?  @map("produto_id")
+  /// O-3 (PR A): a obra deste item (a nota inteira = todos os itens; o pedido da obra preenche ao vincular). Vazio = sem obra
+  projetoId           String?  @map("projeto_id")
   criadoEm            DateTime @default(now()) @map("criado_em")
 
   nota           NotaCompra            @relation(fields: [notaId], references: [id], onDelete: Cascade)
   produto        Produto?              @relation(fields: [produtoId], references: [id], onDelete: SetNull)
+  projeto        Projeto?              @relation("NotaCompraItemProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   vinculosPedido PedidoCompraVinculo[]
 
   @@unique([notaId, numeroItem])
   @@index([produtoId])
+  @@index([projetoId])
   @@map("notas_compra_itens")
 }
 
@@ -7096,6 +7104,9 @@ model Projeto {
   contasReceber ContaReceber[]
   /// O-4 (PR B): as medições da obra
   medicoes      ProjetoMedicao[]
+  /// O-3 (PR A): os pedidos de compra e os itens de nota de compra da obra
+  pedidosCompra PedidoCompraInterno[] @relation("PedidoCompraProjeto")
+  notaItens     NotaCompraItem[]      @relation("NotaCompraItemProjeto")
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
