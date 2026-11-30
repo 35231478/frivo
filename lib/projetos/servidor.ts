@@ -9,11 +9,12 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { camposDoArquivo, criarComArquivo, guardar, type LinhaArquivo } from "@/lib/arquivos/servidor";
 import { decodificarDataUrl } from "@/lib/anexos-server";
 import {
-  avancoEtapa, avancoObra, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
+  avancoEtapa, avancoObra, dataBR, dataISO, diferencasDaEtapa, diferencasDoProjeto, diferencasDoRecebimento, efeitosDaSituacao, etapasDoModelo, etapasParaModelo,
   hojeISO, labelSituacao, labelTipoDocumento, LABEL_FREQUENCIA, MODELO_PADRAO, MSG_MODELO_EXISTE, MSG_SEM_ETAPAS, MSG_TECNICO_E_EQUIPE,
   MSG_TRANSICAO_INVALIDA, NOME_MODELO_PADRAO, paraData, podeIrPara, SEM_EXECUCAO, textoPercentual,
   type EtapaInput, type ExecucaoEtapa, type Frequencia, type ProjetoInput, type RecebimentoInput, type Situacao, type TipoDocumento,
 } from "@/lib/projetos/regras";
+import { garantiaDaObra, MSG_PENDENCIAS_ABERTAS, textoGarantiaMeses } from "@/lib/projetos/entrega";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -34,7 +35,10 @@ export const MSG_PROJETO_INATIVO = "O projeto está inativo. Reative para altera
 
 const num = (d: Prisma.Decimal | number | null | undefined): number | null => (d === null || d === undefined ? null : Number(d));
 
-export async function registrar(db: Db, empresaId: string, projetoId: string, quem: QuemFez, acao: string, detalhes?: string | null) {
+/** Quem aparece na trilha: um usuário do sistema ou o cliente no link público (sem usuário, só o nome) */
+export interface Autor { usuarioId: string | null; usuarioNome: string }
+
+export async function registrar(db: Db, empresaId: string, projetoId: string, quem: Autor, acao: string, detalhes?: string | null) {
   await db.projetoHistorico.create({ data: { empresaId, projetoId, usuarioId: quem.usuarioId, usuarioNome: quem.usuarioNome, acao, detalhes: detalhes || null } });
 }
 
@@ -145,23 +149,77 @@ export async function definirRecebimento(empresaId: string, id: string, d: Receb
   return { mudou: true };
 }
 
-export async function mudarSituacao(empresaId: string, id: string, para: Situacao, motivo: string | null, quem: QuemFez, agora = new Date()) {
-  const p = await prisma.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, situacao: true, dataInicioReal: true, dataEntrega: true } });
+export async function mudarSituacao(empresaId: string, id: string, para: Situacao, motivo: string | null, quem: Autor, agora = new Date()) {
+  await prisma.$transaction((tx) => mudarSituacaoTx(tx, empresaId, id, para, motivo, quem, agora));
+}
+
+/**
+ * A mudança de situação dentro de uma transação de quem chama (o termo de entrega assinado leva a obra para Entregue na
+ * mesma transação da assinatura). O-5 (PR C), ao ir para Entregue:
+ *  - a TRAVA: nenhuma pendência da obra aberta (resolvidas e justificadas não travam; reabrir o encerramento não confere);
+ *  - a GARANTIA DA OBRA vai para os equipamentos da obra que não têm garantia nenhuma (a do fabricante fica).
+ */
+export async function mudarSituacaoTx(tx: Tx, empresaId: string, id: string, para: Situacao, motivo: string | null, quem: Autor, agora = new Date()) {
+  const p = await tx.projeto.findFirst({ where: { id, empresaId }, select: { ativo: true, situacao: true, dataInicioReal: true, dataEntrega: true, garantiaMeses: true } });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
   if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
   if (!podeIrPara(p.situacao, para)) throw new ErroProjeto("situacao", MSG_TRANSICAO_INVALIDA(p.situacao, para), 409);
+  if (para === "ENTREGUE" && p.situacao !== "ENCERRADO") {
+    const abertas = await tx.projetoPendencia.count({ where: { projetoId: id, empresaId, situacao: "ABERTA" } });
+    if (abertas > 0) throw new ErroProjeto(null, MSG_PENDENCIAS_ABERTAS(abertas), 409);
+  }
   const efeitos = efeitosDaSituacao(para, { dataInicioReal: dataISO(p.dataInicioReal), dataEntrega: dataISO(p.dataEntrega) }, hojeISO(agora), p.situacao as Situacao);
-  await prisma.$transaction(async (tx) => {
-    await tx.projeto.update({
-      where: { id },
-      data: {
-        situacao: para, situacaoMotivo: motivo || null, situacaoEm: agora,
-        ...(efeitos.dataInicioReal !== undefined && { dataInicioReal: paraData(efeitos.dataInicioReal) }),
-        ...(efeitos.dataEntrega !== undefined && { dataEntrega: paraData(efeitos.dataEntrega) }),
-      },
-    });
-    await registrar(tx, empresaId, id, quem, "SITUACAO", `${labelSituacao(p.situacao)} → ${labelSituacao(para)}${motivo ? ` — Motivo: ${motivo}` : ""}`);
+  await tx.projeto.update({
+    where: { id },
+    data: {
+      situacao: para, situacaoMotivo: motivo || null, situacaoEm: agora,
+      ...(efeitos.dataInicioReal !== undefined && { dataInicioReal: paraData(efeitos.dataInicioReal) }),
+      ...(efeitos.dataEntrega !== undefined && { dataEntrega: paraData(efeitos.dataEntrega) }),
+    },
   });
+  await registrar(tx, empresaId, id, quem, "SITUACAO", `${labelSituacao(p.situacao)} → ${labelSituacao(para)}${motivo ? ` — Motivo: ${motivo}` : ""}`);
+  if (para === "ENTREGUE") {
+    const entrega = efeitos.dataEntrega !== undefined ? efeitos.dataEntrega : dataISO(p.dataEntrega);
+    const n = await aplicarGarantiaDaObra(tx, empresaId, id, entrega, p.garantiaMeses);
+    const g = garantiaDaObra(entrega, p.garantiaMeses);
+    if (n > 0 && g) await registrar(tx, empresaId, id, quem, "GARANTIA", `Garantia da obra (${textoGarantiaMeses(p.garantiaMeses)}, até ${dataBR(g.ate)}) aplicada a ${n} ${n === 1 ? "equipamento" : "equipamentos"} sem garantia.`);
+  }
+}
+
+/* ───────── a garantia da obra (O-5, PR C) ───────── */
+
+/**
+ * Os equipamentos da obra sem garantia nenhuma (nem início, nem fim) recebem a garantia da obra: do dia da entrega até a
+ * entrega + os meses. A garantia já cadastrada (a do fabricante) nunca é sobrescrita. `ids`: só estes (o equipamento que
+ * entra na obra depois da entrega). Devolve quantos receberam.
+ */
+export async function aplicarGarantiaDaObra(db: Db, empresaId: string, projetoId: string, dataEntrega: string | null, meses: number | null, ids?: readonly string[]): Promise<number> {
+  const g = garantiaDaObra(dataEntrega, meses);
+  if (!g || (ids && !ids.length)) return 0;
+  const r = await db.equipamento.updateMany({
+    where: { empresaId, projetoId, garantiaInicio: null, garantiaAte: null, ...(ids ? { id: { in: [...ids] } } : {}) },
+    data: { garantiaInicio: paraData(g.inicio), garantiaAte: paraData(g.ate) },
+  });
+  return r.count;
+}
+
+/**
+ * Grava a garantia da obra (meses), com a trilha. Com a obra já entregue, os equipamentos da obra ainda sem garantia
+ * recebem a nova (os que já receberam a anterior ficam como estão). Devolve se mudou.
+ */
+export async function gravarGarantiaTx(tx: Tx, empresaId: string, projetoId: string, meses: number | null, quem: Autor): Promise<boolean> {
+  const p = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { ativo: true, garantiaMeses: true, situacao: true, dataEntrega: true } });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  if (!p.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+  if ((p.garantiaMeses ?? null) === meses) return false;
+  await tx.projeto.update({ where: { id: projetoId }, data: { garantiaMeses: meses } });
+  await registrar(tx, empresaId, projetoId, quem, "GARANTIA", `Garantia da obra: ${textoGarantiaMeses(p.garantiaMeses)} → ${textoGarantiaMeses(meses)}`);
+  if ((p.situacao === "ENTREGUE" || p.situacao === "ENCERRADO") && p.dataEntrega) {
+    const n = await aplicarGarantiaDaObra(tx, empresaId, projetoId, dataISO(p.dataEntrega), meses);
+    const g = garantiaDaObra(dataISO(p.dataEntrega), meses);
+    if (n > 0 && g) await registrar(tx, empresaId, projetoId, quem, "GARANTIA", `Garantia da obra (até ${dataBR(g.ate)}) aplicada a ${n} ${n === 1 ? "equipamento" : "equipamentos"} sem garantia.`);
+  }
+  return true;
 }
 
 export async function ajustarAvancoObra(empresaId: string, id: string, avanco: number | null, motivo: string | null, quem: QuemFez) {

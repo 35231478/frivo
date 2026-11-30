@@ -33,6 +33,7 @@ const BASE = `
   CREATE TABLE "clientes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "unidades" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "usuarios" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS "equipamentos" ("id" TEXT PRIMARY KEY, "marca" TEXT NOT NULL);
   CREATE TABLE "orcamentos" ("id" TEXT PRIMARY KEY, "codigo" TEXT NOT NULL);
   CREATE TABLE "tecnicos" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
   CREATE TABLE "equipes" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
@@ -74,6 +75,7 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-4, PR B — medições (Pos
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-20_projetos_o3_custo_real.sql")]);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-22_projetos_o5_diario_relatorio.sql")]);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-23_projetos_o5_portal.sql")]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-24_projetos_o5_entrega.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

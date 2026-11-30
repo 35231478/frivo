@@ -54,6 +54,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PROJETO_RELATORIO", nome: "Relatório da obra", assunto: "Relatório da obra {{obra}} — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o relatório da obra <strong>{{obra}}</strong> ({{periodo}}), com o avanço, as etapas e as ordens de serviço.</p>",
     botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
+  // Projetos O-5 (PR C): o termo de entrega da obra para o cliente assinar, pelo link
+  { tipo: "PROJETO_TERMO_ENTREGA", nome: "Termo de entrega da obra", assunto: "Termo de entrega da obra {{obra}} — {{empresa_nome}}",
+    corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o termo de entrega da obra <strong>{{obra}}</strong>, com os equipamentos instalados e a garantia, para conferência e assinatura.</p>",
+    botaoLabel: "Abrir o termo", botaoVar: "link_documento" },
   // PMOC C4: o relatório mensal do plano (gerado na hora quando o cliente abre o link)
   { tipo: "PMOC_RELATORIO_MENSAL", nome: "Relatório mensal do PMOC", assunto: "Relatório de {{mes_referencia}} — PMOC {{pmoc_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o relatório de <strong>{{mes_referencia}}</strong> do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong> (vigência de {{vigencia}}).</p><p>O relatório traz as manutenções do mês, equipamento por equipamento, as ocorrências e as pendências.</p>",

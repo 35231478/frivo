@@ -1,0 +1,12 @@
+import { NextRequest, NextResponse } from "next/server";
+import { carregarTermo } from "@/lib/projetos/entrega-server";
+import { gerarPdfTermo } from "@/lib/projetos/termo-pdf";
+import { respostaPdfArquivo } from "@/lib/pdf/resposta";
+
+/** GET ?baixar=1 — o termo de entrega em PDF, pelo link público (só o token atual, da obra ativa). Nunca custos. */
+export async function GET(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const t = await carregarTermo({ token });
+  if (!t) return NextResponse.json({ erro: "Termo não encontrado." }, { status: 404 });
+  return respostaPdfArquivo(await gerarPdfTermo(t), !new URL(req.url).searchParams.get("baixar"));
+}

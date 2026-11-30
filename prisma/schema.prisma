@@ -1028,6 +1028,8 @@ model Usuario {
   pmocAvisosVistos     PmocAviso[]           @relation("PmocAvisoVistoPor")
   projetosResponsavel  Projeto[]             @relation("ProjetoResponsavel")
   projetosCriados      Projeto[]             @relation("ProjetoCriador")
+  /// Projetos O-5 (PR C): as pendencias da obra (punch list) de que o usuario e o responsavel
+  pendenciasProjeto    ProjetoPendencia[]    @relation("ProjetoPendenciaResponsavel")
   aceitesColhidos      OsAceite[]            @relation("OsAceiteColhidoPor")
   checklistsEditados   ChecklistPreenchido[] @relation("ChecklistEditadoPor")
   checklistsInativados ChecklistPreenchido[] @relation("ChecklistInativadoPor")
@@ -1555,11 +1557,15 @@ model Equipamento {
   observacoes         String?
   fotos               String[]
   ativo               Boolean         @default(true)
+  /// Projetos O-5 (PR C): a obra que instalou o equipamento (cadastro em lote na entrega, ou o equipamento cadastrado em
+  /// campo ligado a ela). Apagar a obra deixa o equipamento sem obra. A garantia da obra vem daqui.
+  projetoId           String?         @map("projeto_id")
   criadoEm            DateTime        @default(now()) @map("criado_em")
   atualizadoEm        DateTime        @updatedAt @map("atualizado_em")
 
   empresa             Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   unidade             Unidade                         @relation(fields: [unidadeId], references: [id])
+  projeto             Projeto?                        @relation(fields: [projetoId], references: [id], onDelete: SetNull)
   tipoEquipamento     TipoEquipamentoCustom?          @relation(fields: [tipoEquipamentoId], references: [id])
   ordensServico       OrdemServico[]
   qrcode              Qrcode?
@@ -1583,6 +1589,7 @@ model Equipamento {
   @@index([empresaId, ativo])
   @@index([unidadeId])
   @@index([tipoEquipamentoId])
+  @@index([projetoId])
   @@map("equipamentos")
 }
 
@@ -7078,6 +7085,9 @@ model Projeto {
   /// novo link" troca e o anterior deixa de abrir) e se o relatório mostra as medições e o que foi recebido
   relatorioToken        String?  @unique @map("relatorio_token")
   relatorioFinanceiro   Boolean  @default(false) @map("relatorio_financeiro")
+  /// O-5 (PR C): a garantia da obra, em meses, contada da entrega. Vazio = sem garantia da obra. Na entrega, os
+  /// equipamentos da obra sem garantia nenhuma ganham garantia_inicio = entrega e garantia_ate = entrega + meses
+  garantiaMeses         Int?     @map("garantia_meses")
   /// "EM_ORCAMENTO" | "APROVADO" | "EM_EXECUCAO" | "PAUSADO" | "ENTREGUE" | "ENCERRADO" | "CANCELADO"
   situacao           String    @default("EM_ORCAMENTO")
   /// O motivo da última mudança de situação (obrigatório ao pausar e ao cancelar)
@@ -7124,6 +7134,10 @@ model Projeto {
   apontamentos  ProjetoApontamento[]
   /// O-5 (PR A): as anotações do escritório no diário de obra (uma por dia)
   diarioNotas   ProjetoDiarioNota[]
+  /// O-5 (PR C): a entrega — as pendências (punch list), o termo de entrega e os equipamentos instalados pela obra
+  pendencias    ProjetoPendencia[]
+  termoEntrega  ProjetoTermoEntrega?
+  equipamentos  Equipamento[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7213,6 +7227,8 @@ model ProjetoDocumento {
   projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
   /// O-4 (PR B): as medições aprovadas com este documento do cliente
   medicoesAprovadas ProjetoMedicao[]
+  /// O-5 (PR C): o termo de entrega assinado anexado pelo escritório
+  termosEntrega     ProjetoTermoEntrega[]
 
   @@index([projetoId, ativo])
   @@index([empresaId])
@@ -7361,6 +7377,67 @@ model ProjetoDiarioNota {
   @@unique([projetoId, dia])
   @@index([empresaId])
   @@map("projeto_diario_notas")
+}
+
+/// Projetos (O-5, PR C) — uma PENDÊNCIA DA OBRA (punch list): o que falta acertar antes da entrega. A obra só é entregue
+/// com todas resolvidas ou justificadas (nenhuma "ABERTA"). Cada mudança vai para a trilha da obra.
+model ProjetoPendencia {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  projetoId        String    @map("projeto_id")
+  descricao        String    @db.Text
+  responsavelId    String?   @map("responsavel_id")
+  /// O prazo (dia civil). Vencida = prazo antes de hoje e ainda aberta
+  prazo            DateTime? @db.Date
+  /// "ABERTA" | "RESOLVIDA" | "JUSTIFICADA"
+  situacao         String    @default("ABERTA")
+  /// Por que a pendência fica para depois da entrega (obrigatória ao justificar; vai no termo de entrega)
+  justificativa    String?   @db.Text
+  resolvidaPorNome String?   @map("resolvida_por_nome")
+  resolvidaEm      DateTime? @map("resolvida_em")
+  criadoPorNome    String    @map("criado_por_nome")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  projeto     Projeto  @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  responsavel Usuario? @relation("ProjetoPendenciaResponsavel", fields: [responsavelId], references: [id], onDelete: SetNull)
+
+  @@index([projetoId])
+  @@index([empresaId])
+  @@index([responsavelId])
+  @@map("projeto_pendencias")
+}
+
+/// Projetos (O-5, PR C) — o TERMO DE ENTREGA da obra, um por obra: assinado pelo cliente no link público (nome, documento
+/// opcional, assinatura e IP) ou anexado assinado pelo escritório (vira documento "TERMO_ENTREGA" da obra). Assinado, a
+/// obra vai para Entregue. O PDF é gerado na hora, sempre com o estado guardado aqui.
+model ProjetoTermoEntrega {
+  id            String    @id @default(cuid())
+  empresaId     String    @map("empresa_id")
+  projetoId     String    @unique @map("projeto_id")
+  /// O segredo do link público (24 bytes aleatórios em base64url). "Gerar novo link" troca e o anterior deixa de abrir
+  token         String    @unique
+  /// "PENDENTE" | "ASSINADO"
+  situacao      String    @default("PENDENTE")
+  assinadoEm    DateTime? @map("assinado_em")
+  /// Quem assinou do lado do cliente (no link ou no documento anexado)
+  nome          String?
+  documento     String?
+  /// A assinatura desenhada no link (data URL da imagem)
+  assinaturaUrl String?   @map("assinatura_url") @db.Text
+  ip            String?
+  /// O termo assinado anexado pelo escritório (documento da obra)
+  documentoId   String?   @map("documento_id")
+  enviadoEm     DateTime? @map("enviado_em")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  atualizadoEm  DateTime  @updatedAt @map("atualizado_em")
+
+  projeto   Projeto           @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  documentoAssinado ProjetoDocumento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId])
+  @@index([documentoId])
+  @@map("projeto_termos_entrega")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────

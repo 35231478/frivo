@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { FichaCliente } from "@/components/clientes/ficha-cliente";
+import type { ObraEntregueFicha } from "@/lib/projetos/entrega-server";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import type { ResumoSatisfacao } from "@/lib/clientes/satisfacao";
 
@@ -68,6 +69,8 @@ interface ClienteFormProps {
     contatosInativos?: ContatoSeguro<ContatoCliente>[];
     interacoes?: InteracaoItem[];
     _count?: { contratos: number };
+    /** Projetos O-5 (PR C): as obras entregues e a garantia de cada uma (a ficha em consulta) */
+    obrasEntregues?: ObraEntregueFicha[];
   };
   /** Total a receber nos próximos 30 dias (parcelas em aberto): o sinal só aparece com valor */
   totalProximos30Dias?: number;

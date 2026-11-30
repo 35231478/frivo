@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { AlertTriangle, CheckCircle2, Download } from "lucide-react";
+import { carregarTermo } from "@/lib/projetos/entrega-server";
+import { textoGarantiaDoTermo, tokenTermoValido } from "@/lib/projetos/entrega";
+import { prisma } from "@/lib/prisma";
+import { formatarData } from "@/lib/utils";
+import { AssinaturaTermo } from "@/components/projetos/assinatura-termo";
+
+export const dynamic = "force-dynamic";
+
+const dataBR = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const t = tokenTermoValido(token) ? await prisma.projetoTermoEntrega.findUnique({ where: { token }, select: { projeto: { select: { numero: true } } } }) : null;
+  return { title: t ? `Termo de entrega — obra ${t.projeto.numero}` : "Termo de entrega", robots: { index: false, follow: false } };
+}
+
+/**
+ * O termo de entrega da obra que o cliente abre pelo link (O-5, PR C): a obra, os equipamentos entregues com a garantia e o
+ * start-up, as pendências justificadas, a garantia da obra e a assinatura. Nunca custos. O token antigo não abre.
+ */
+export default async function TermoObraPublicoPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  const t = await carregarTermo({ token });
+  if (!t) notFound();
+  return (
+    <div className="min-h-screen flex flex-col bg-surface-alt">
+      <header className="bg-white border-b border-surface-border py-4 px-4">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            {t.empresa.logo && /^data:image\//.test(t.empresa.logo) && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={t.empresa.logo} alt="" className="h-10 w-auto max-w-[8rem] object-contain" />
+            )}
+            <div className="min-w-0">
+              <p className="font-semibold text-ink truncate">{t.empresa.nome}</p>
+              <p className="text-xs text-ink-muted truncate">{[t.empresa.cnpj && `CNPJ ${t.empresa.cnpj}`, t.empresa.telefone, t.empresa.email].filter(Boolean).join(" · ")}</p>
+            </div>
+          </div>
+          <a href={`/obra/termo/${token}/pdf`} target="_blank" rel="noopener noreferrer" data-baixar-termo
+            className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
+            <Download className="w-4 h-4" aria-hidden /> PDF
+          </a>
+        </div>
+      </header>
+
+      <main className="flex-1 py-6 px-4">
+        <div className="max-w-5xl mx-auto space-y-4">
+          {t.assinatura && (
+            <p className="flex items-center gap-2 bg-ok-claro border border-ok/30 text-ok-texto rounded-card px-4 py-3" data-aviso-assinado>
+              <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden /> Assinado por {t.assinatura.nome}{t.assinatura.assinadoEm ? ` em ${formatarData(t.assinatura.assinadoEm, "dd/MM/yyyy 'às' HH:mm")}` : ""}.
+            </p>
+          )}
+          {t.emRevisao && (
+            <p className="flex items-center gap-2 bg-white border border-surface-border rounded-card px-4 py-3 text-sm text-ink" data-aviso-revisao>
+              <AlertTriangle className="w-5 h-5 shrink-0 text-atencao" aria-hidden /> Termo em revisão pela empresa.
+            </p>
+          )}
+
+          <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-4">
+            <h1 className="text-xl font-bold text-ink">Termo de entrega</h1>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+              <div><dt className="text-xs text-ink-muted">Obra</dt><dd className="text-ink">{t.obra.numero} — {t.obra.titulo}</dd></div>
+              <div><dt className="text-xs text-ink-muted">Cliente</dt><dd className="text-ink">{t.obra.cliente}</dd></div>
+              {t.obra.local && <div><dt className="text-xs text-ink-muted">Local</dt><dd className="text-ink">{t.obra.local}</dd></div>}
+              <div><dt className="text-xs text-ink-muted">Data da entrega</dt><dd className="text-ink" data-data-entrega>{t.obra.dataEntrega ? dataBR(t.obra.dataEntrega) : "Na assinatura deste termo"}</dd></div>
+            </dl>
+
+            <div className="space-y-2" data-equipamentos-termo>
+              <h2 className="text-base font-semibold text-ink">Equipamentos entregues</h2>
+              {t.equipamentos.length ? (
+                <ul className="divide-y divide-surface-border/60 text-sm">
+                  {t.equipamentos.map((e, i) => (
+                    <li key={i} className="py-2 space-y-0.5">
+                      <p className="text-ink font-medium">{[e.tipo, `${e.marca} ${e.modelo}`].filter(Boolean).join(" · ")}</p>
+                      <p className="text-xs text-ink-muted break-words">
+                        {[e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.tag && `TAG ${e.tag}`, e.ambiente, e.garantiaAte && `garantia até ${dataBR(e.garantiaAte)}`, `start-up: ${e.startup.charAt(0).toLowerCase()}${e.startup.slice(1)}`].filter(Boolean).join(" · ")}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-ink-muted">Nenhum equipamento cadastrado na obra.</p>}
+            </div>
+
+            {t.pendenciasJustificadas.length > 0 && (
+              <div className="space-y-2" data-pendencias-termo>
+                <h2 className="text-base font-semibold text-ink">Pendências justificadas</h2>
+                <ul className="divide-y divide-surface-border/60 text-sm">
+                  {t.pendenciasJustificadas.map((p, i) => (
+                    <li key={i} className="py-2"><p className="text-ink break-words">{p.descricao}</p><p className="text-xs text-ink-muted break-words">Justificativa: {p.justificativa}</p></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="space-y-1" data-garantia-termo>
+              <h2 className="text-base font-semibold text-ink">Garantia da obra</h2>
+              <p className="text-sm text-ink">
+                {textoGarantiaDoTermo(t.garantia)}
+              </p>
+            </div>
+          </section>
+
+          {t.podeAssinar && t.token === token && <AssinaturaTermo token={token} />}
+        </div>
+      </main>
+      <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
+        <p>{t.empresa.nome}{t.empresa.email && ` · ${t.empresa.email}`}</p>
+        <p className="mt-1">Documento eletrônico — Frivo</p>
+      </footer>
+    </div>
+  );
+}

@@ -117,10 +117,10 @@ export const labelFormaRecebimento = (f: string | null | undefined) =>
 
 /* ───────── documentos ───────── */
 
-export const TIPOS_DOCUMENTO = ["CONTRATO", "PROJETO", "ART", "ADITIVO", "OUTRO"] as const;
+export const TIPOS_DOCUMENTO = ["CONTRATO", "PROJETO", "ART", "ADITIVO", "TERMO_ENTREGA", "OUTRO"] as const;
 export type TipoDocumento = (typeof TIPOS_DOCUMENTO)[number];
 export const LABEL_TIPO_DOCUMENTO: Record<TipoDocumento, string> = {
-  CONTRATO: "Contrato", PROJETO: "Projeto", ART: "ART", ADITIVO: "Aditivo", OUTRO: "Outro",
+  CONTRATO: "Contrato", PROJETO: "Projeto", ART: "ART", ADITIVO: "Aditivo", TERMO_ENTREGA: "Termo de entrega", OUTRO: "Outro",
 };
 export const labelTipoDocumento = (t: string) => ((TIPOS_DOCUMENTO as readonly string[]).includes(t) ? LABEL_TIPO_DOCUMENTO[t as TipoDocumento] : t);
 /** O limite do corpo da função na Vercel é ~4,5 MB: o documento vai até 4 MB (o mesmo do laudo do PMOC) */
@@ -387,6 +387,9 @@ export const ACOES_HISTORICO = {
   MAO_DE_OBRA: "Recalculou o custo da mão de obra",
   // O-5: o diário e o relatório da obra
   DIARIO: "Anotou no diário", RELATORIO: "Relatório da obra",
+  // O-5 (PR C): a entrega da obra
+  ENTREGA: "Entrega da obra", GARANTIA: "Garantia da obra", PENDENCIA: "Pendência da obra", EQUIPAMENTOS: "Equipamentos da obra",
+  STARTUP: "Gerou OS de start-up", TERMO: "Termo de entrega",
 } as const;
 export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);
