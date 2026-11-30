@@ -4255,6 +4255,9 @@ model ContaPagar {
   categoriaId        String?          @map("categoria_id")
   /// Centro de custo (E2.1), por ID
   centroCustoId      String?          @map("centro_custo_id")
+  /// O-3 (PR B): a obra desta conta (o custo real da obra: "Terceiros e outros"). A conta da nota de compra, do reembolso
+  /// e do colaborador não leva obra (a nota, a despesa de campo e as horas já contam)
+  projetoId          String?          @map("projeto_id")
   /// DESPESA RECORRENTE: a regra que gerou esta conta e a competência dela (uma conta por
   /// competência da regra — o índice único abaixo é o que impede gerar duas vezes). A conta é
   /// INDEPENDENTE: pagar, ajustar ou cancelar uma ocorrência não mexe na regra nem nas outras.
@@ -4291,6 +4294,7 @@ model ContaPagar {
   notaCompra          NotaCompra?                 @relation(fields: [notaCompraId], references: [id], onDelete: SetNull)
   recorrencia         ContaPagarRecorrencia?      @relation(fields: [recorrenciaId], references: [id], onDelete: SetNull)
   tecnico             Tecnico?                    @relation(fields: [tecnicoId], references: [id], onDelete: SetNull)
+  projeto             Projeto?                    @relation("ContaPagarProjeto", fields: [projetoId], references: [id], onDelete: SetNull)
   pagamentos          PagamentoContaPagar[]
   /// Reembolso de despesa de campo que gerou esta conta
   despesaCampo        DespesaCampo?
@@ -4309,6 +4313,7 @@ model ContaPagar {
   @@index([empresaId, status])
   @@index([recorrenciaId])
   @@index([tecnicoId])
+  @@index([projetoId])
   @@map("contas_pagar")
 }
 
@@ -7107,6 +7112,8 @@ model Projeto {
   /// O-3 (PR A): os pedidos de compra e os itens de nota de compra da obra
   pedidosCompra PedidoCompraInterno[] @relation("PedidoCompraProjeto")
   notaItens     NotaCompraItem[]      @relation("NotaCompraItemProjeto")
+  /// O-3 (PR B): as contas a pagar ligadas à obra (terceiros e outros)
+  contasPagar   ContaPagar[]          @relation("ContaPagarProjeto")
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
