@@ -42,7 +42,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
   const mover = async (produtoId: string, operacao: string, valor: number, extra: Record<string, unknown> = {}, data?: Date) => {
     const { movimentar } = await import("@/lib/estoque/servidor");
     const r = await movimentar({ empresaId: "e1", produtoId, operacao: operacao as never, valor, usuarioId: "uA", ...extra } as never);
-    if (data) await prisma.movimentacaoEstoque.update({ where: { id: r.movimentacao.id }, data: { data } });
+    if (data) await prisma.movimentacaoEstoque.update({ where: { id: r.movimentacao!.id }, data: { data } });
   };
   const nota = (numero: string, status: string, itens: any[]) => prisma.notaCompra.create({ data: {
     empresaId: "e1", fornecedorId: "f1", chaveAcesso: `3527010000000000000055001${numero.padStart(9, "0")}1000000011`, numero, serie: "1", dataEmissao: new Date(), valorTotal: 1,
@@ -172,7 +172,7 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     expect(c.material).toMatchObject({ estoque: 292.5, notas: 940, despesas: 42, semCusto: 0 });
     expect(c.material.itens.map((i: any) => [i.produtoId, i.quantidade, i.valor])).toEqual([["tubo", 19.5, 292.5]]);
     expect(c.maoDeObra).toMatchObject({ horas: 36, valor: 560, horasSemCusto: 8 });
-    expect(c.maoDeObra.pessoas.map((p: any) => [p.nome, p.horas, p.custoHora, p.valor])).toEqual([["Rita Campos (fictícia)", 28, 20, 560], ["Bruno Lima (fictício)", 8, null, 0]]);
+    expect(c.maoDeObra.pessoas!.map((p: any) => [p.nome, p.horas, p.custoHora, p.valor])).toEqual([["Rita Campos (fictícia)", 28, 20, 560], ["Bruno Lima (fictício)", 8, null, 0]]);
     expect(c.contas.itens.map((x: any) => x.descricao)).toEqual(["Içamento das condensadoras (fictício)"]);
     // Sem Custo de pessoal: o total do grupo, sem ninguém
     const sem = await custo(false);
