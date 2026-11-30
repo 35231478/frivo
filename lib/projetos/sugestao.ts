@@ -4,6 +4,7 @@
  * tela de criação já preenchida. O sistema só sugere: nada é criado sem o clique de salvar de quem usa.
  * O banco está em lib/projetos/sugestao-server.ts.
  */
+import { formatarCapacidade } from "@/lib/equipamento-descricao";
 
 /** A obra só recebe a sugestão depois de entregue (ou encerrada) */
 export const SITUACOES_SUGESTAO = ["ENTREGUE", "ENCERRADO"] as const;
@@ -63,7 +64,7 @@ export interface EntradaSugestao {
 export interface Sugestao {
   contrato: boolean;
   pmoc: boolean;
-  /** A regra que obriga o PMOC, quando houver. Sem regra no sistema, o PMOC é sempre sugerido junto. */
+  /** A regra que obriga o PMOC: só no local que atinge o limite da lei (obrigatoriedadePmoc). O PMOC é sempre sugerido junto. */
   motivoPmoc?: string;
   /** Quantos equipamentos ativos a obra instalou */
   equipamentos: number;
@@ -102,6 +103,85 @@ export function sugestaoDaEntrega(d: EntradaSugestao): Sugestao | null {
   const contrato = semCobertura.some((e) => !localComContrato(e.unidadeId, d.contratosPorLocal, d.hoje));
   return { contrato, pmoc: true, equipamentos: ativos.length, semCobertura: semCobertura.map((e) => e.id) };
 }
+
+/* ───────── a capacidade do local e o PMOC obrigatório por lei ───────── */
+
+/** 1 TR (tonelada de refrigeração) = 12.000 BTU/h */
+export const BTUH_POR_TR = 12_000;
+/** Lei 13.589/2018 e Portaria 3.523/1998: o PMOC é obrigatório a partir desta capacidade instalada no local (5 TR) */
+export const LIMITE_PMOC_OBRIGATORIO_BTUH = 60_000;
+
+export const ROTULO_PMOC_OBRIGATORIO = "Obrigatório por lei";
+export const DICA_PMOC_OBRIGATORIO = `Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de ${formatarCapacidade(String(LIMITE_PMOC_OBRIGATORIO_BTUH))} precisam de PMOC.`;
+
+/** "12.000" e "1.234,5" (milhar com ponto), "7,5" e "7.5" (decimal) */
+function numeroDaCapacidade(t: string): number {
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
+  if (/^\d+([.,]\d+)?$/.test(t)) return Number(t.replace(",", "."));
+  return NaN;
+}
+
+/**
+ * A capacidade de refrigeração em BTU/h, lida do texto livre do cadastro: "12.000 BTU/h", "12000 btu", "18.000 Btus",
+ * "5 TR", "7,5 TR". O número sem unidade é BTU/h (a mesma leitura de formatarCapacidade). Outra unidade (kW, kcal/h),
+ * texto ilegível, vazio ou zero: nada.
+ */
+export function capacidadeBtuh(texto: string | null | undefined): number | null {
+  const m = /^([\d.,]+)\s*(btu\s*\/?\s*h|btus?|trs?)?$/i.exec((texto ?? "").trim());
+  if (!m) return null;
+  const n = numeroDaCapacidade(m[1]);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.round(/^tr/i.test(m[2] ?? "") ? n * BTUH_POR_TR : n);
+}
+
+export interface CapacidadeDoLocal {
+  /** A soma das capacidades legíveis, em BTU/h */
+  capacidadeBtuh: number;
+  /** Quantos equipamentos sem capacidade legível (ficam fora da soma) */
+  semCapacidade: number;
+}
+
+/** A soma da capacidade instalada num local: recebe a capacidade de cada equipamento ativo do cliente no local */
+export function capacidadeDoLocal(capacidades: readonly (string | null | undefined)[]): CapacidadeDoLocal {
+  let total = 0, sem = 0;
+  for (const c of capacidades) {
+    const btuh = capacidadeBtuh(c);
+    if (btuh === null) sem++;
+    else total += btuh;
+  }
+  return { capacidadeBtuh: total, semCapacidade: sem };
+}
+
+export const pmocObrigatorioPorLei = (btuh: number) => btuh >= LIMITE_PMOC_OBRIGATORIO_BTUH;
+
+export interface ObrigatoriedadePmoc extends CapacidadeDoLocal {
+  /** O local do plano PMOC atinge o limite da lei */
+  pmocObrigatorio: boolean;
+  motivoPmoc?: string;
+}
+
+/** O que o cartão mostra do local do PMOC. O motivo só existe quando obrigatório. */
+export function obrigatoriedadePmoc(c: CapacidadeDoLocal): ObrigatoriedadePmoc {
+  const pmocObrigatorio = pmocObrigatorioPorLei(c.capacidadeBtuh);
+  return { pmocObrigatorio, capacidadeBtuh: c.capacidadeBtuh, semCapacidade: c.semCapacidade, ...(pmocObrigatorio ? { motivoPmoc: DICA_PMOC_OBRIGATORIO } : {}) };
+}
+
+/**
+ * O local do plano PMOC: o da obra, quando tem equipamento sem cobertura, ou o que tem mais equipamentos sem cobertura.
+ * Se esse local não atinge o limite da lei e outro local da sugestão atinge, vai para ele (o de maior capacidade).
+ */
+export function localDoPmoc(d: { unidadeIdObra: string | null; semCobertura: readonly { unidadeId: string }[]; capacidadePorLocal: Record<string, CapacidadeDoLocal> }): string {
+  const conta = new Map<string, number>();
+  for (const e of d.semCobertura) conta.set(e.unidadeId, (conta.get(e.unidadeId) ?? 0) + 1);
+  const padrao = d.unidadeIdObra && conta.has(d.unidadeIdObra) ? d.unidadeIdObra : [...conta.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const btuh = (u: string) => d.capacidadePorLocal[u]?.capacidadeBtuh ?? 0;
+  if (pmocObrigatorioPorLei(btuh(padrao))) return padrao;
+  const obrigados = [...conta.keys()].filter((u) => pmocObrigatorioPorLei(btuh(u))).sort((a, b) => btuh(b) - btuh(a));
+  return obrigados[0] ?? padrao;
+}
+
+export const textoTotalLocal = (btuh: number) => `Total no local: ${formatarCapacidade(String(btuh))}`;
+export const textoSemCapacidade = (n: number) => `${n} ${n === 1 ? "equipamento sem capacidade cadastrada" : "equipamentos sem capacidade cadastrada"}`;
 
 /* ───────── o texto e os links ───────── */
 

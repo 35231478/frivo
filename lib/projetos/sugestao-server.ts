@@ -1,21 +1,26 @@
 /**
  * PROJETOS / OBRAS (O-5, PR D) — a SUGESTÃO DE CONTRATO OU PMOC no banco: os equipamentos instalados pela obra, os
- * planos PMOC em que estão, os contratos do cliente que cobrem os locais e a dispensa mais recente da trilha. Tudo
+ * planos PMOC em que estão, os contratos do cliente que cobrem os locais, a capacidade instalada no local do PMOC (todo
+ * equipamento ativo do cliente ali) e a dispensa mais recente da trilha. Tudo
  * filtrado pela empresa e pelo cliente da obra. Nada é criado aqui: a sugestão só leva à tela de criação preenchida.
  * As regras puras estão em lib/projetos/sugestao.ts.
  */
 import { prisma } from "@/lib/prisma";
 import { dataISO, hojeISO } from "@/lib/projetos/regras";
 import {
-  ACAO_SUGESTAO, linkContrato, linkPmoc, MSG_SEM_SUGESTAO, PREFIXO_DISPENSA, sugestaoDaEntrega, textoDispensa, type ContratoDoLocal, type Sugestao,
+  ACAO_SUGESTAO, capacidadeDoLocal, linkContrato, linkPmoc, localDoPmoc, MSG_SEM_SUGESTAO, obrigatoriedadePmoc, PREFIXO_DISPENSA, sugestaoDaEntrega,
+  textoDispensa, type CapacidadeDoLocal, type ContratoDoLocal, type ObrigatoriedadePmoc, type Sugestao,
 } from "@/lib/projetos/sugestao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 
-export type SugestaoTela = Sugestao & {
+export type SugestaoTela = Sugestao & ObrigatoriedadePmoc & {
   numero: string; clienteId: string;
   /** Os locais dos equipamentos sem cobertura (o contrato novo nasce com eles) */
   unidadeIds: string[];
-  /** O local do plano PMOC: o da obra, ou o que tem mais equipamentos sem cobertura */
+  /**
+   * O local do plano PMOC: o da obra, ou o que tem mais equipamentos sem cobertura; outro local da sugestão só quando
+   * ele atinge o limite da lei e esse não. A capacidade e o "Obrigatório por lei" são dele.
+   */
   unidadeIdPmoc: string;
   linkContrato: string; linkPmoc: string;
 };
@@ -65,11 +70,16 @@ export async function sugestaoDaObra(empresaId: string, projetoId: string, agora
   const semCobertura = new Set(s.semCobertura);
   const doLocal = equipamentos.filter((e) => semCobertura.has(e.id));
   const unidadeIds = [...new Set(doLocal.map((e) => e.unidadeId))];
-  const conta = new Map<string, number>();
-  for (const e of doLocal) conta.set(e.unidadeId, (conta.get(e.unidadeId) ?? 0) + 1);
-  const unidadeIdPmoc = p.unidadeId && conta.has(p.unidadeId) ? p.unidadeId : [...conta.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  // A lei olha o sistema instalado no local: todo equipamento ativo do cliente ali, não só os da obra
+  const instalados = await prisma.equipamento.findMany({
+    where: { empresaId, ativo: true, unidadeId: { in: unidadeIds }, unidade: { clienteId: p.clienteId } },
+    select: { unidadeId: true, capacidade: true },
+  });
+  const capacidadePorLocal: Record<string, CapacidadeDoLocal> = {};
+  for (const u of unidadeIds) capacidadePorLocal[u] = capacidadeDoLocal(instalados.filter((e) => e.unidadeId === u).map((e) => e.capacidade));
+  const unidadeIdPmoc = localDoPmoc({ unidadeIdObra: p.unidadeId, semCobertura: doLocal, capacidadePorLocal });
   return {
-    ...s, numero: p.numero, clienteId: p.clienteId, unidadeIds, unidadeIdPmoc,
+    ...s, ...obrigatoriedadePmoc(capacidadePorLocal[unidadeIdPmoc]), numero: p.numero, clienteId: p.clienteId, unidadeIds, unidadeIdPmoc,
     linkContrato: linkContrato({ clienteId: p.clienteId, unidadeIds, numero: p.numero }),
     linkPmoc: linkPmoc({ clienteId: p.clienteId, unidadeId: unidadeIdPmoc, equipamentoIds: s.semCobertura, numero: p.numero }),
   };

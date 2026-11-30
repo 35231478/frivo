@@ -1,13 +1,15 @@
 /**
  * Projetos / obras (O-5, PR D) — a sugestão de contrato ou PMOC depois da entrega, regras puras: cada condição da
  * sugestão, o equipamento coberto por plano PMOC e por contrato de manutenção do local, a dispensa e a volta com
- * equipamento novo, o texto e os links da tela de criação. Dados fictícios.
+ * equipamento novo, o texto e os links da tela de criação; a capacidade instalada no local e o PMOC obrigatório por lei.
+ * Dados fictícios.
  *   npx vitest run tests/unit/projetos-sugestao-regras
  */
 import { describe, expect, it } from "vitest";
 import {
-  contratoCobre, descricaoContratoDaObra, dispensaValendo, idsDaUrl, linkContrato, linkPmoc, origemObraDaUrl, pmocCobre, sugestaoDaEntrega, textoDispensa,
-  textoSugestao, type EntradaSugestao, type EquipamentoDaObra,
+  BTUH_POR_TR, capacidadeBtuh, capacidadeDoLocal, contratoCobre, descricaoContratoDaObra, DICA_PMOC_OBRIGATORIO, dispensaValendo, idsDaUrl, LIMITE_PMOC_OBRIGATORIO_BTUH,
+  linkContrato, linkPmoc, localDoPmoc, obrigatoriedadePmoc, origemObraDaUrl, pmocCobre, pmocObrigatorioPorLei, ROTULO_PMOC_OBRIGATORIO, sugestaoDaEntrega,
+  textoDispensa, textoSemCapacidade, textoSugestao, textoTotalLocal, type EntradaSugestao, type EquipamentoDaObra,
 } from "@/lib/projetos/sugestao";
 import { ACOES_HISTORICO, labelAcao } from "@/lib/projetos/regras";
 
@@ -24,7 +26,7 @@ describe("quando sugerir", () => {
     expect(sugestaoDaEntrega(entrada())).toEqual({ contrato: true, pmoc: true, equipamentos: 2, semCobertura: ["e1", "e2"] });
     expect(sugestaoDaEntrega(entrada({ situacao: "ENCERRADO" }))).toMatchObject({ semCobertura: ["e1", "e2"] });
   });
-  it("sem regra de obrigatoriedade no sistema: o PMOC é sempre sugerido junto, sem motivo", () => {
+  it("o PMOC é sempre sugerido junto; o motivo só vem da capacidade do local (obrigatoriedadePmoc)", () => {
     expect(sugestaoDaEntrega(entrada())!.pmoc).toBe(true);
     expect(sugestaoDaEntrega(entrada())).not.toHaveProperty("motivoPmoc");
   });
@@ -109,5 +111,54 @@ describe("o texto e os links", () => {
     expect(origemObraDaUrl("OBR-2027-0012")).toBe("OBR-2027-0012");
     expect(origemObraDaUrl("<script>")).toBeNull();
     expect(descricaoContratoDaObra("OBR-7")).toBe("Manutenção dos equipamentos da obra OBR-7");
+  });
+});
+
+describe("a capacidade do local e o PMOC obrigatório por lei", () => {
+  it("as constantes: 1 TR = 12.000 BTU/h; o limite é 60.000 BTU/h (5 TR); o selo e a dica", () => {
+    expect(BTUH_POR_TR).toBe(12_000);
+    expect(LIMITE_PMOC_OBRIGATORIO_BTUH).toBe(60_000);
+    expect(LIMITE_PMOC_OBRIGATORIO_BTUH).toBe(5 * BTUH_POR_TR);
+    expect(ROTULO_PMOC_OBRIGATORIO).toBe("Obrigatório por lei");
+    expect(DICA_PMOC_OBRIGATORIO).toBe("Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h precisam de PMOC.");
+  });
+  it("a leitura do texto livre: BTU/h, BTU, Btus, TR (com vírgula), o número sem unidade é BTU/h", () => {
+    expect(capacidadeBtuh("12.000 BTU/h")).toBe(12_000);
+    expect(capacidadeBtuh("12000 btu")).toBe(12_000);
+    expect(capacidadeBtuh("18.000 Btus")).toBe(18_000);
+    expect(capacidadeBtuh("9000BTU/H")).toBe(9_000);
+    expect(capacidadeBtuh("5 TR")).toBe(5 * BTUH_POR_TR);
+    expect(capacidadeBtuh("7,5 TR")).toBe(90_000);
+    expect(capacidadeBtuh("7.5 tr")).toBe(90_000);
+    expect(capacidadeBtuh("60000")).toBe(60_000);
+    expect(capacidadeBtuh(" 1.234,5 BTU ")).toBe(1_235);
+  });
+  it("outra unidade, ilegível, vazio ou zero: sem capacidade", () => {
+    for (const t of ["3 kW", "10.000 kcal/h", "grande", "12 mil BTU", "", "   ", null, undefined, "0", "0 TR"]) expect(capacidadeBtuh(t), String(t)).toBeNull();
+  });
+  it("a soma do local: só as legíveis; as outras contam como sem capacidade", () => {
+    expect(capacidadeDoLocal(["12.000 BTU/h", "5 TR", "3 kW", null, ""])).toEqual({ capacidadeBtuh: 72_000, semCapacidade: 3 });
+    expect(capacidadeDoLocal([])).toEqual({ capacidadeBtuh: 0, semCapacidade: 0 });
+  });
+  it("o limite: exatamente 60.000 BTU/h é obrigatório; 59.999 não", () => {
+    expect(pmocObrigatorioPorLei(LIMITE_PMOC_OBRIGATORIO_BTUH)).toBe(true);
+    expect(pmocObrigatorioPorLei(LIMITE_PMOC_OBRIGATORIO_BTUH - 1)).toBe(false);
+    expect(obrigatoriedadePmoc(capacidadeDoLocal(["5 TR"]))).toEqual({ pmocObrigatorio: true, capacidadeBtuh: 60_000, semCapacidade: 0, motivoPmoc: DICA_PMOC_OBRIGATORIO });
+    expect(obrigatoriedadePmoc(capacidadeDoLocal(["48.000 BTU/h", "11999", "3 kW"]))).toEqual({ pmocObrigatorio: false, capacidadeBtuh: 59_999, semCapacidade: 1 });
+  });
+  it("os textos do cartão", () => {
+    expect(textoTotalLocal(72_000)).toBe("Total no local: 72.000 BTU/h");
+    expect(textoSemCapacidade(1)).toBe("1 equipamento sem capacidade cadastrada");
+    expect(textoSemCapacidade(3)).toBe("3 equipamentos sem capacidade cadastrada");
+  });
+  it("o local do PMOC: o da obra (ou o de mais equipamentos sem cobertura); outro local só se ele atinge o limite e esse não", () => {
+    const sem = [{ unidadeId: "u1" }, { unidadeId: "u2" }, { unidadeId: "u2" }, { unidadeId: "u3" }];
+    const cap = (u1: number, u2: number, u3: number) => ({ u1: { capacidadeBtuh: u1, semCapacidade: 0 }, u2: { capacidadeBtuh: u2, semCapacidade: 0 }, u3: { capacidadeBtuh: u3, semCapacidade: 0 } });
+    expect(localDoPmoc({ unidadeIdObra: "u1", semCobertura: sem, capacidadePorLocal: cap(0, 0, 0) })).toBe("u1");
+    expect(localDoPmoc({ unidadeIdObra: null, semCobertura: sem, capacidadePorLocal: cap(0, 0, 0) })).toBe("u2");
+    expect(localDoPmoc({ unidadeIdObra: "uFora", semCobertura: sem, capacidadePorLocal: {} })).toBe("u2");
+    expect(localDoPmoc({ unidadeIdObra: "u1", semCobertura: sem, capacidadePorLocal: cap(60_000, 90_000, 0) })).toBe("u1");
+    expect(localDoPmoc({ unidadeIdObra: "u1", semCobertura: sem, capacidadePorLocal: cap(59_999, 60_000, 72_000) })).toBe("u3");
+    expect(localDoPmoc({ unidadeIdObra: "u1", semCobertura: sem, capacidadePorLocal: cap(59_999, 59_999, 0) })).toBe("u1");
   });
 });
