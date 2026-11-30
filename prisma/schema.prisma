@@ -2371,6 +2371,8 @@ model AtividadeOs {
   /// Comentários feitos nesta atividade (técnico pelo app)
   comentarios          OsComentario[]
   despesasCampo        DespesaCampo[]
+  /// Projetos (O-3): o custo por hora de cada pessoa congelado na conclusão (OS de obra)
+  apontamentosObra     ProjetoApontamento[]
   /// Ocorrências do PMOC detectadas nesta atividade
   pmocOcorrencias      PmocOcorrencia[]
   /// Aceites do cliente colhidos no local nesta atividade
@@ -7114,6 +7116,8 @@ model Projeto {
   notaItens     NotaCompraItem[]      @relation("NotaCompraItemProjeto")
   /// O-3 (PR B): as contas a pagar ligadas à obra (terceiros e outros)
   contasPagar   ContaPagar[]          @relation("ContaPagarProjeto")
+  /// O-3 (custo por hora congelado): os apontamentos de mão de obra das atividades das OS da obra
+  apontamentos  ProjetoApontamento[]
 
   @@unique([empresaId, numero])
   @@index([empresaId, ativo, situacao])
@@ -7294,6 +7298,35 @@ model ProjetoOs {
   @@index([projetoId])
   @@index([empresaId])
   @@map("projeto_os")
+}
+
+/// Projetos (O-3) — o APONTAMENTO de mão de obra da atividade de uma OS de obra: o custo por hora de cada pessoa (o
+/// responsável e a equipe) CONGELADO na conclusão da atividade, para que mudar o salário depois não mude o passado. As
+/// horas ficam registradas para conferência (o custo real segue as horas da atividade). A atividade concluída antes
+/// desta tabela não tem apontamento: usa o custo de hoje até alguém Recalcular ("RECALCULO", com trilha).
+model ProjetoApontamento {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  projetoId    String   @map("projeto_id")
+  atividadeId  String   @map("atividade_id")
+  /// O colaborador (sem chave: apagar o colaborador não muda o passado)
+  tecnicoId    String   @map("tecnico_id")
+  horas        Decimal  @db.Decimal(10, 4)
+  /// O custo por hora do Custo de pessoal no momento (0 = sem salário e sem dados de folha)
+  custoHora    Decimal  @map("custo_hora") @db.Decimal(12, 4)
+  /// "CONCLUSAO" (a atividade foi concluída) | "RECALCULO" (a atividade antiga congelada pelo botão Recalcular)
+  origem       String   @default("CONCLUSAO")
+  usuarioId    String?  @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  projeto   Projeto     @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  atividade AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+
+  @@unique([atividadeId, tecnicoId])
+  @@index([projetoId])
+  @@index([empresaId])
+  @@map("projeto_apontamentos")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────

@@ -30,6 +30,11 @@ export function podeVerOrigemMaoDeObra(u: Usuario): boolean {
   if (!u || u.role === "TECNICO") return false;
   return pode(u.permissoes as Permissoes, "financeiro", "folha", u.role ?? undefined);
 }
+/** Recalcula o custo da mão de obra (congela o custo de hoje nas horas antigas): Projetos › Editar e Ver custo e margem e
+ *  Financeiro › Custo de pessoal (o administrador sempre) */
+export function podeRecalcularMaoDeObra(u: Usuario): boolean {
+  return podeVerCustoDaObra(u) && podeVerOrigemMaoDeObra(u) && pode(u!.permissoes as Permissoes, "projetos", "editar", u!.role ?? undefined);
+}
 
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
 

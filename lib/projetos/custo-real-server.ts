@@ -2,7 +2,9 @@
  * PROJETOS / OBRAS (O-3, PR B) — o custo real das obras no servidor, em lote (a obra, a lista e as Pendências usam o
  * mesmo). Lê só o que já existe: o razão do Estoque (as saídas para as OS da obra), as notas de compra lançadas ligadas à
  * obra, as atividades das OS da obra e o Custo de pessoal, as despesas de campo aprovadas e as contas a pagar com a obra.
- * As regras puras (e o porquê de nada contar duas vezes) estão em lib/projetos/custo-real.ts. Tudo filtrado pela empresa.
+ * As regras puras (e o porquê de nada contar duas vezes) estão em lib/projetos/custo-real.ts. O custo por hora de cada
+ * pessoa é o congelado na conclusão da atividade (lib/projetos/apontamentos-server.ts); sem ele, o de hoje. Tudo filtrado
+ * pela empresa.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -19,7 +21,7 @@ export const contaAceitaObra = (c: { notaCompraId?: string | null; reembolsoTipo
   !c.notaCompraId && !c.reembolsoTipo && !c.tecnicoId;
 
 /** O custo por hora de cada colaborador (o mesmo cálculo do Custo de pessoal); 0 = sem salário e sem dados de folha */
-async function custosPorHora(db: Db, empresaId: string, ids: string[]): Promise<Map<string, { nome: string; custoHora: number }>> {
+export async function custosPorHora(db: Db, empresaId: string, ids: string[]): Promise<Map<string, { nome: string; custoHora: number }>> {
   if (!ids.length) return new Map();
   const [tecnicos, gravados] = await Promise.all([
     db.tecnico.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, salario: true, folha: true } }),
@@ -71,7 +73,11 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
       WHERE n.empresa_id = ${empresaId} AND n.status = 'LANCADA' AND i.projeto_id IN (${Prisma.join([...ids])})`,
     osIds.length ? db.atividadeOs.findMany({
       where: { empresaId, ordemServicoId: { in: osIds }, status: { not: "CANCELADA" }, iniciadaEm: { not: null }, concluidaEm: { not: null } },
-      select: { ordemServicoId: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } } },
+      select: {
+        ordemServicoId: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } },
+        // O custo por hora congelado na conclusão (o apontamento); sem ele, o custo de hoje
+        apontamentosObra: { select: { tecnicoId: true, custoHora: true } },
+      },
     }) : Promise.resolve([]),
     osIds.length ? db.despesaCampo.findMany({ where: { empresaId, ordemServicoId: { in: osIds }, status: "APROVADA" }, select: { ordemServicoId: true, valor: true, categoria: true } }) : Promise.resolve([]),
     db.contaPagar.findMany({
@@ -87,9 +93,12 @@ export async function fontesDasObras(empresaId: string, ids: readonly string[], 
   for (const a of atividades) {
     const horas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
     if (!(horas > 0)) continue;
+    const congelados = new Map(a.apontamentosObra.map((x) => [x.tecnicoId, Number(x.custoHora)]));
     for (const t of new Set([a.tecnicoId, ...a.tecnicosEquipe.map((x) => x.tecnicoId)].filter((x): x is string => !!x))) {
       const c = custos.get(t);
-      const h: HorasPessoa = { tecnicoId: t, nome: c?.nome ?? "Colaborador", horas, custoHora: c?.custoHora ? c.custoHora : null };
+      const congelado = congelados.get(t);
+      const custoHora = congelado !== undefined ? congelado : c?.custoHora;
+      const h: HorasPessoa = { tecnicoId: t, nome: c?.nome ?? "Colaborador", horas, custoHora: custoHora ? custoHora : null, congelado: congelado !== undefined };
       empurrar(obraDaOs.get(a.ordemServicoId), "horas", h);
     }
   }

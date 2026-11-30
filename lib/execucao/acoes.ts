@@ -5,6 +5,7 @@
  * — `clientId` — não duplicam). O técnico só CAPTURA: medição é número + unidade, sem avaliar.
  */
 import { quantidadeDoCampo } from "@/lib/projetos/os-server";
+import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -659,6 +660,10 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
   await prisma.atividadeOs.update({ where: { id: atividade.id }, data: { status: "CONCLUIDA", concluidaEm, ...(resumo !== undefined && { resumo }) } });
   // D1: concluiu pausada (esqueceu de retomar): a pausa fecha na hora da conclusão
   await fecharPausaAoConcluir(atividade.id, concluidaEm, ctx.usuarioId);
+  // Projetos (O-3): na OS de obra, o custo por hora de cada pessoa fica congelado (mudar o salário depois não muda o
+  // passado). Sem travar a conclusão: se falhar, a atividade conta pelo custo de hoje até alguém Recalcular
+  await congelarAoConcluir(ctx.empresaId, atividade.id, ctx.usuarioId)
+    .catch((e) => { console.error("[projetos] custo por hora não congelado", e); return false; });
   await prisma.osHistorico.create({
     data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Status da atividade alterado", detalhes: `"${atividade.titulo}": ${atividade.status} → CONCLUIDA` },
   });
