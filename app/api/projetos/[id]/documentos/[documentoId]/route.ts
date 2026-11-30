@@ -3,7 +3,7 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { respostaDoArquivo } from "@/lib/arquivos/servidor";
 import { validarArquivoUpload } from "@/lib/anexos-server";
 import { MSG_ARQUIVO_OBRIGATORIO, MSG_TIPO_DOCUMENTO_ARQUIVO, TAMANHO_MAX_DOCUMENTO } from "@/lib/projetos/regras";
-import { arquivoDoDocumento, excluirDocumento, MSG_DOCUMENTO_NAO_ENCONTRADO, substituirDocumento } from "@/lib/projetos/servidor";
+import { arquivoDoDocumento, definirVisibilidadeDocumento, excluirDocumento, MSG_DOCUMENTO_NAO_ENCONTRADO, substituirDocumento } from "@/lib/projetos/servidor";
 import { quemDa, tratar } from "@/lib/projetos/rotas";
 
 type Params = { params: Promise<{ id: string; documentoId: string }> };
@@ -41,4 +41,14 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     await excluirDocumento(guard.session.user!.empresaId, id, documentoId, quemDa(guard.session));
     return NextResponse.json({ ok: true });
   });
+}
+
+/** PATCH { visivelCliente } — o documento visível (ou não) ao contato do cliente no portal, com a trilha. Projetos › Editar. */
+export async function PATCH(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("projetos", "editar");
+  if (guard.erro) return guard.resposta;
+  const corpo = await req.json().catch(() => ({}));
+  if (typeof corpo?.visivelCliente !== "boolean") return NextResponse.json({ erro: "Valor inválido.", campos: { visivelCliente: "Valor inválido." } }, { status: 400 });
+  const { id, documentoId } = await params;
+  return tratar(async () => NextResponse.json(await definirVisibilidadeDocumento(guard.session.user!.empresaId, id, documentoId, corpo.visivelCliente, quemDa(guard.session))));
 }

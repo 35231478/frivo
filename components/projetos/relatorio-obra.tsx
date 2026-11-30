@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BarraAvanco } from "@/components/projetos/barra-avanco";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { RelatorioObra } from "@/lib/projetos/relatorio-server";
@@ -13,7 +14,7 @@ const TOM_ETAPA: Record<string, string> = {
  * medições e o recebido (quando a obra liga a opção) e todas as OS, cada número da concluída com o link do relatório
  * dela. Nunca custos nem margem (os dados já chegam sem eles).
  */
-export function RelatorioObraCorpo({ r }: { r: RelatorioObra }) {
+export function RelatorioObraCorpo({ r, depoisDoResumo }: { r: RelatorioObra; depoisDoResumo?: ReactNode }) {
   return (
     <div className="space-y-4" data-relatorio-obra>
       <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-4">
@@ -40,6 +41,8 @@ export function RelatorioObraCorpo({ r }: { r: RelatorioObra }) {
           <div><p className="text-xs text-ink-muted">Ordens de serviço</p><p className="text-sm text-ink tabular-nums">{r.resumo.os.concluidas} de {r.resumo.os.total} concluídas</p></div>
         </div>
       </section>
+
+      {depoisDoResumo}
 
       <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-3" data-etapas-relatorio>
         <h2 className="text-base font-semibold text-ink">Etapas</h2>
