@@ -3,7 +3,8 @@
  * Projetos / obras (O-5, PR D) — a sugestão de contrato ou PMOC nas telas, em DOM real (React de verdade, fetch
  * simulado): o cartão no Resumo e no alto da aba Entrega (o texto, os links com os parâmetros certos, cada botão pela
  * permissão e pelo módulo, o "Agora não"), o contrato novo preenchido pela URL (os locais do cliente e a descrição) e o
- * PMOC novo preenchido (o cliente, o local e os equipamentos, que entram só depois de criar o plano). Dados fictícios.
+ * PMOC novo preenchido (o cliente, o local e os equipamentos, que entram só depois de criar o plano); o selo "Obrigatório
+ * por lei" com a dica, o total do local e os equipamentos sem capacidade. Dados fictícios.
  *   npx vitest run tests/unit/projetos-sugestao-ui
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +69,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
 });
 const SUGESTAO = (extra: Partial<SugestaoTela> = {}): SugestaoTela => ({
   contrato: true, pmoc: true, equipamentos: 3, semCobertura: ["e1", "e2", "e3"], numero: "OBR-7", clienteId: "c1", unidadeIds: ["u1"], unidadeIdPmoc: "u1",
+  pmocObrigatorio: false, capacidadeBtuh: 36_000, semCapacidade: 0,
   linkContrato: "/contratos/novo?clienteId=c1&unidadeIds=u1&origemObra=OBR-7", linkPmoc: "/pmoc/novo?clienteId=c1&unidadeId=u1&equipamentoIds=e1,e2,e3&origemObra=OBR-7", ...extra,
 });
 async function abrirObra(sugestao: SugestaoTela | null = SUGESTAO(), permissoes: Permissoes = permissoesTotais(), opcoes: { aba?: string; desligados?: string[] } = {}) {
@@ -126,6 +128,52 @@ describe("o cartão da sugestão", () => {
     await clicar($("[data-dispensar-sugestao]"));
     expect($("[data-sugestao-obra]")).toBeTruthy();
     expect(texto($$("[data-toast='erro']").at(-1) ?? null)).toBe("Não há sugestão para esta obra.");
+  });
+});
+
+describe("o PMOC obrigatório por lei no cartão", () => {
+  const OBRIGATORIO = (extra: Partial<SugestaoTela> = {}) => SUGESTAO({
+    pmocObrigatorio: true, capacidadeBtuh: 72_000, semCapacidade: 3, motivoPmoc: "Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h precisam de PMOC.", ...extra,
+  });
+
+  it("a partir do limite: o selo com a dica da lei, o total do local e os equipamentos sem capacidade", async () => {
+    await abrirObra(OBRIGATORIO());
+    expect(texto($("[data-sugestao-obra] [data-selo-pmoc-obrigatorio]"))).toBe("Obrigatório por lei");
+    const dica = $("[data-pmoc-obrigatorio] [data-dica]")!;
+    expect(dica.getAttribute("aria-label")).toBe("Ajuda: PMOC obrigatório");
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h precisam de PMOC.");
+    expect(texto($("[data-total-local]"))).toBe("Total no local: 72.000 BTU/h");
+    expect(texto($("[data-sem-capacidade]"))).toBe("3 equipamentos sem capacidade cadastrada");
+    // Os botões e o texto não mudam
+    expect(texto($("[data-sugestao-texto]"))).toBe("3 equipamentos instalados sem contrato de manutenção nem plano PMOC");
+    expect(botoesDoCartao().filter((b) => b !== "")).toEqual(["Criar contrato de manutenção", "Criar plano PMOC", "Agora não"]);
+  });
+
+  it("todos com capacidade: sem a linha dos sem capacidade; 1 só: no singular", async () => {
+    await abrirObra(OBRIGATORIO({ semCapacidade: 0 }));
+    expect($("[data-selo-pmoc-obrigatorio]")).toBeTruthy();
+    expect($("[data-sem-capacidade]")).toBeNull();
+    await abrirObra(OBRIGATORIO({ semCapacidade: 1 }));
+    expect(texto($("[data-sem-capacidade]"))).toBe("1 equipamento sem capacidade cadastrada");
+  });
+
+  it("abaixo do limite: sem selo nem total; o aviso dos sem capacidade aparece (pode ser o que falta para chegar ao limite)", async () => {
+    await abrirObra(SUGESTAO({ semCapacidade: 2 }));
+    expect($("[data-sugestao-obra]")).toBeTruthy();
+    expect($("[data-pmoc-obrigatorio]")).toBeNull();
+    expect($("[data-selo-pmoc-obrigatorio]")).toBeNull();
+    expect($("[data-sugestao-obra] [data-dica]")).toBeNull();
+    expect($("[data-total-local]")).toBeNull();
+    expect(texto($("[data-sem-capacidade]"))).toBe("2 equipamentos sem capacidade cadastrada");
+    // Sem nenhum sem capacidade, o cartão fica exatamente como antes
+    await abrirObra(SUGESTAO({ semCapacidade: 0 }));
+    expect($("[data-sem-capacidade]")).toBeNull();
+  });
+
+  it("sem poder criar o PMOC, o selo não aparece (é da parte do PMOC)", async () => {
+    await abrirObra(OBRIGATORIO(), montarPermissoes({ projetos: ["visualizar"], contratos: ["criar"] }));
+    expect(botoesDoCartao()).toEqual(["Criar contrato de manutenção"]);
+    expect($("[data-selo-pmoc-obrigatorio]")).toBeNull();
   });
 });
 
