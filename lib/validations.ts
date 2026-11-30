@@ -790,6 +790,8 @@ export const contaPagarSchema = z.object({
   categoriaId: z.string().optional().nullable(),
   /** Centro de custo pelo ID (E2.1) */
   centroCustoId: z.string().optional().nullable(),
+  /** Projetos O-3: a obra da conta (o custo real da obra) */
+  projetoId: z.string().optional().nullable(),
   /** Boleto colado: linha digitável (47/48) ou código de barras (44); DVs conferidos na rota. "" = sem boleto */
   boleto: z.string().max(80).optional().nullable(),
 });

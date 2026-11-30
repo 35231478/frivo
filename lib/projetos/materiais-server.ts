@@ -25,7 +25,7 @@ import { dataISO } from "@/lib/projetos/regras";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import {
   descricaoItemMateriais, fimDoHorizonte, necessidadesDaObra, obraAceitaCompra, observacaoDaObra, pendenteDoItem, STATUS_COMPRADO, STATUS_SOLICITADO,
-  type Horizonte, type LinhaMaterial, type MovimentoMaterial,
+  type Horizonte, type LinhaMaterial, type MovimentoMaterial, type ProdutoMaterial,
 } from "@/lib/projetos/materiais";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -50,7 +50,7 @@ async function osDaObraComEtapa(db: Db, empresaId: string, projetoId: string) {
  *  - solicitado / comprado: o pendente (pedido − vinculado à nota) dos pedidos abertos da obra;
  *  - recebido: os itens das notas lançadas ligados à obra, na unidade do produto (quantidade × fator).
  */
-export async function movimentosDaObra(db: Db, empresaId: string, projetoId: string): Promise<{ movimentos: MovimentoMaterial[]; pedidosAbertos: PedidoAbertoResumo[] }> {
+export async function movimentosDaObra(db: Db, empresaId: string, projetoId: string): Promise<{ movimentos: MovimentoMaterial[]; pedidosAbertos: PedidoAbertoResumo[]; livres: ProdutoMaterial[] }> {
   const os = await osDaObraComEtapa(db, empresaId, projetoId);
   const etapaDaOs = new Map(os.map((o) => [o.id, o.etapaId ?? ""]));
   const osIds = os.map((o) => o.id);
@@ -60,8 +60,8 @@ export async function movimentosDaObra(db: Db, empresaId: string, projetoId: str
       select: { ordemServicoId: true, produtoId: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true, estadoSeparacao: true },
     }) : Promise.resolve([]),
     osIds.length ? db.atividadeMaterial.findMany({
-      where: { empresaId, ordemServicoId: { in: osIds }, removidoEm: null, osMaterialId: null, produtoId: { not: null } },
-      select: { ordemServicoId: true, produtoId: true, quantidade: true },
+      where: { empresaId, ordemServicoId: { in: osIds }, removidoEm: null, osMaterialId: null },
+      select: { ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidade: true },
     }) : Promise.resolve([]),
     db.pedidoCompraInterno.findMany({
       where: { empresaId, projetoId }, orderBy: { criadoEm: "desc" },
@@ -82,7 +82,16 @@ export async function movimentosDaObra(db: Db, empresaId: string, projetoId: str
     }
     if (Number(x.quantidadeConsumida) > 0) somarUsado(m, x.ordemServicoId, Number(x.quantidadeConsumida));
   }
-  for (const x of campo) somarUsado(de(x.produtoId!), x.ordemServicoId, Number(x.quantidade));
+  // O material digitado em campo (fora do catálogo) entra pela descrição: é sempre "Não previsto"
+  const livres = new Map<string, ProdutoMaterial>();
+  for (const x of campo) {
+    let chave = x.produtoId;
+    if (!chave) {
+      chave = `texto:${x.descricao.trim().toLowerCase()}`;
+      if (!livres.has(chave)) livres.set(chave, { id: chave, nome: x.descricao.trim(), unidade: x.unidade || "un", codigo: null, controlaEstoque: false, saldo: null });
+    }
+    somarUsado(de(chave), x.ordemServicoId, Number(x.quantidade));
+  }
   const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
   for (const p of abertos) {
     const campoDe = (STATUS_SOLICITADO as readonly string[]).includes(p.status) ? "solicitado" : (STATUS_COMPRADO as readonly string[]).includes(p.status) ? "comprado" : null;
@@ -99,7 +108,7 @@ export async function movimentosDaObra(db: Db, empresaId: string, projetoId: str
     id: p.id, numero: p.numero, status: p.status,
     itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)) })),
   }));
-  return { movimentos: [...por.values()], pedidosAbertos };
+  return { movimentos: [...por.values()], pedidosAbertos, livres: [...livres.values()] };
 }
 
 /** Os itens previstos (planilha de custo, produto do catálogo, fora a mão de obra), na ordem da planilha */
@@ -124,6 +133,29 @@ export interface MateriaisDaObra {
   estoque: boolean;
   compras: boolean;
   horizonte: Horizonte;
+  /** O-3 (PR B): o separado para as OS da obra que não foi usado (a devolver ao estoque) */
+  sobras: SobraObra[];
+}
+
+export interface SobraObra { materialId: string; osId: string; osNumero: string; osStatus: string; etapaId: string | null; produtoId: string; descricao: string; unidade: string; quantidade: number }
+
+/** O que sobrou do separado nas OS da obra: a sobra depois do consumo, ou todo o separado sem consumo (o fim da etapa) */
+async function sobrasDaObra(db: Db, empresaId: string, projetoId: string): Promise<SobraObra[]> {
+  const os = await osDaObraComEtapa(db, empresaId, projetoId);
+  if (!os.length) return [];
+  const de = new Map(os.map((o) => [o.id, o]));
+  const mats = await db.osMaterial.findMany({
+    where: { ordemServicoId: { in: os.map((o) => o.id) }, produtoId: { not: null }, estadoSeparacao: { in: ["SEPARADO", "CONSUMIDO"] } },
+    select: { id: true, ordemServicoId: true, produtoId: true, descricao: true, unidade: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true },
+    orderBy: [{ ordemServicoId: "asc" }, { ordem: "asc" }],
+  });
+  return mats.map((m) => {
+    const o = de.get(m.ordemServicoId)!;
+    return {
+      materialId: m.id, osId: o.id, osNumero: o.chamadoNumero ?? o.numero, osStatus: o.status, etapaId: o.etapaId, produtoId: m.produtoId!, descricao: m.descricao, unidade: m.unidade,
+      quantidade: arred(Number(m.quantidadeSeparada) - Number(m.quantidadeConsumida) - Number(m.quantidadeDevolvida)),
+    };
+  }).filter((s) => s.quantidade > 0);
 }
 
 /** As necessidades da aba Materiais (sem nenhum custo: quem vê a obra vê as quantidades) */
@@ -133,23 +165,24 @@ export async function materiaisDaObra(empresaId: string, projetoId: string, hori
     select: { id: true, dataInicio: true, etapas: { orderBy: { ordem: "asc" }, select: { id: true, nome: true, ordem: true, dataInicio: true } } },
   });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
-  const [itens, estoque, compras, { movimentos }, os] = await Promise.all([
+  const [itens, estoque, compras, { movimentos, livres }, os, sobras] = await Promise.all([
     itensPrevistos(db, empresaId, projetoId), temModulo(empresaId, "estoque"), temModulo(empresaId, "compras"),
-    movimentosDaObra(db, empresaId, projetoId), osDaObraComEtapa(db, empresaId, projetoId),
+    movimentosDaObra(db, empresaId, projetoId), osDaObraComEtapa(db, empresaId, projetoId), sobrasDaObra(db, empresaId, projetoId),
   ]);
-  const ids = [...new Set(itens.map((i) => i.produtoId!))];
+  // Os produtos previstos e os usados fora da planilha (o "Não previsto")
+  const ids = [...new Set([...itens.map((i) => i.produtoId!), ...movimentos.map((m) => m.produtoId).filter((x) => !x.startsWith("texto:"))])];
   const produtos = ids.length ? await db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, unidade: true, codigo: true, controlaEstoque: true, saldo: true } }) : [];
   const linhas = necessidadesDaObra(
     itens.map((i) => ({ produtoId: i.produtoId!, etapaId: i.etapaId, quantidade: i.quantidade })),
     p.etapas.map((e) => ({ id: e.id, nome: e.nome, ordem: e.ordem, dataInicio: dataISO(e.dataInicio) })),
     produtos.map((x) => ({ id: x.id, nome: x.nome, unidade: x.unidade, codigo: x.codigo, controlaEstoque: estoque && x.controlaEstoque, saldo: estoque ? Number(x.saldo) : null })),
     movimentos,
-    { fimHorizonte: fimDoHorizonte(chaveDiaBR(agora), horizonte), inicioObra: dataISO(p.dataInicio) },
+    { fimHorizonte: fimDoHorizonte(chaveDiaBR(agora), horizonte), inicioObra: dataISO(p.dataInicio), livres },
   );
   const osAbertas = os.filter((o) => !STATUS_OS_FECHADA.includes(o.status))
     .map((o) => ({ id: o.id, numero: o.chamadoNumero ?? o.numero, etapaId: o.etapaId, data: o.dataPrevista ? chaveDiaBR(o.dataPrevista) : null }))
     .sort((a, b) => (a.data ?? "9999").localeCompare(b.data ?? "9999") || a.numero.localeCompare(b.numero));
-  return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte };
+  return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte, sobras };
 }
 
 /* ───────── Solicitar compra dos faltantes ───────── */
@@ -332,4 +365,41 @@ export async function ligarNotaAObra(empresaId: string, notaId: string, itens: {
     for (const [id, n] of perdeu) await registrar(tx, empresaId, id, quem, "NOTA_DESLIGADA", `${nomeNota}: ${qtd(n)}`);
     return { mudou: ganhou.size + perdeu.size > 0 };
   });
+}
+
+/* ───────── Sobras de volta ao estoque (O-3, PR B) ───────── */
+
+/**
+ * Devolve ao estoque as sobras escolhidas (o fim da etapa ou da obra), pela devolução da OS (E4.3), OS por OS. O separado
+ * que ainda não teve consumo informado ganha o consumo do que foi usado (zero) antes, como na tela da OS. A trilha da
+ * obra registra o que voltou. Material de fora da obra é recusado.
+ */
+export async function devolverSobras(empresaId: string, projetoId: string, quem: QuemFez, materialIds: string[]) {
+  const obra = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } });
+  if (!obra) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  const sobras = await sobrasDaObra(prisma, empresaId, projetoId);
+  const escolhidas = sobras.filter((s) => materialIds.includes(s.materialId));
+  if (escolhidas.length !== new Set(materialIds).size) throw new ErroProjeto("materiais", "Há material que não é sobra desta obra. Recarregue a página.", 409);
+  const { consumirMateriais } = await import("@/lib/estoque/consumo-server");
+  const { devolverMateriais } = await import("@/lib/estoque/devolucao-server");
+  const porOs = new Map<string, SobraObra[]>();
+  for (const s of escolhidas) porOs.set(s.osId, [...(porOs.get(s.osId) ?? []), s]);
+  const feitos: string[] = [];
+  const avisos: string[] = [];
+  try {
+    for (const [osId, l] of porOs) {
+      const semConsumo = await prisma.osMaterial.findMany({ where: { id: { in: l.map((s) => s.materialId) }, estadoSeparacao: "SEPARADO" }, select: { id: true } });
+      const cancelada = l[0].osStatus === "CANCELADA";
+      if (semConsumo.length && !cancelada) await consumirMateriais(empresaId, osId, quem.usuarioId, semConsumo.map((m) => ({ id: m.id, quantidade: 0 })));
+      const r = await devolverMateriais(empresaId, osId, quem.usuarioId, l.map((s) => s.materialId));
+      avisos.push(...(r?.avisos ?? []));
+      for (const s of l) feitos.push(`${String(s.quantidade).replace(".", ",")} ${s.unidade} de ${s.descricao} (OS ${s.osNumero})`);
+    }
+  } catch (e) {
+    if (e instanceof ErroSeparacao) throw new ErroProjeto("materiais", e.message, 400);
+    throw e;
+  } finally {
+    if (feitos.length) await registrar(prisma, empresaId, projetoId, quem, "SOBRA_DEVOLVIDA", feitos.join("; ").slice(0, 1000));
+  }
+  return { devolvidos: feitos.length, avisos };
 }

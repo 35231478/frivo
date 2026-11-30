@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { contaPagarSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumeroContaPagar } from "@/lib/financeiro-server";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
 import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 
@@ -48,6 +50,10 @@ export async function POST(req: NextRequest) {
       categoriaParaGravar(d.categoriaId, empresaId), fornecedorParaGravar(d.fornecedorId, empresaId), centroCustoParaGravar(d.centroCustoId, empresaId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // Projetos O-3: a obra da conta (o custo real da obra)
+  let obra: { projetoId?: string | null } = {};
+  try { obra = await obraParaGravar(d.projetoId, empresaId); }
+  catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
   const numero = await proximoNumeroContaPagar(empresaId);
   const conta = await prisma.contaPagar.create({
@@ -70,8 +76,10 @@ export async function POST(req: NextRequest) {
       observacao: d.observacao || null,
       categoriaId: categoria.categoriaId ?? null,
       centroCustoId: centro.centroCustoId ?? null,
+      projetoId: obra.projetoId ?? null,
       ...boleto.dados,
     },
   });
+  if (conta.projetoId) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, null, conta.projetoId, conta);
   return NextResponse.json(conta, { status: 201 });
 }

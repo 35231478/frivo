@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { contaPagarUpdateSchema } from "@/lib/validations";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { recalcularContaPagar } from "@/lib/financeiro-server";
+import { erroNoCampo } from "@/lib/forms/erros-server";
+import { ErroObraDaConta, obraParaGravar, registrarContaNaObra } from "@/lib/projetos/conta-obra-server";
 import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respostaRefEmpresa } from "@/lib/ref-empresa";
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
@@ -71,6 +73,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
       centroCustoParaGravar(d.centroCustoId, empresaId, existente.centroCustoId),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // Projetos O-3: a obra da conta (o custo real da obra)
+  let obra: { projetoId?: string | null } = {};
+  try { obra = await obraParaGravar(d.projetoId, empresaId, existente); }
+  catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
   await prisma.contaPagar.update({
     where: { id },
@@ -85,9 +91,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
       observacao: d.observacao === undefined ? undefined : d.observacao || null,
       categoriaId: categoria.categoriaId,
       centroCustoId: centro.centroCustoId,
+      projetoId: obra.projetoId,
       ...boleto.dados,
     },
   });
+  if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);
   return NextResponse.json(conta);
 }

@@ -26,6 +26,7 @@ function psql(args: string[], schema = SCHEMA) {
 const sql = (q: string, schema = SCHEMA) => psql(["-c", q], schema);
 
 const BASE = `
+  CREATE TABLE IF NOT EXISTS "contas_pagar" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS "pedidos_compra_interno" ("id" TEXT PRIMARY KEY, "numero" TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS "notas_compra_itens" ("id" TEXT PRIMARY KEY, "numero_item" INTEGER NOT NULL);
   CREATE TABLE "empresas" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
@@ -70,7 +71,7 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-4, PR A — plano de recebi
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     // Os SQLs posteriores (O-4 PR B e PR C), na ordem de produção: o banco comparado é o de hoje
-    for (const f of ["2027-03-17_projetos_o4_medicoes.sql", "2027-03-18_projetos_o4_medicoes_contas.sql", "2027-03-19_projetos_o3_materiais.sql"]) psql(["-f", path.join(RAIZ, "prisma/sql", f)]);
+    for (const f of ["2027-03-17_projetos_o4_medicoes.sql", "2027-03-18_projetos_o4_medicoes_contas.sql", "2027-03-19_projetos_o3_materiais.sql", "2027-03-20_projetos_o3_custo_real.sql"]) psql(["-f", path.join(RAIZ, "prisma/sql", f)]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

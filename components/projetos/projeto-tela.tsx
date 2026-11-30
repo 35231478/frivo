@@ -34,6 +34,8 @@ import { planoMede } from "@/lib/projetos/recebimento";
 import { PlanilhaGrade } from "@/components/projetos/planilha-grade";
 import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previsto";
 import type { ResultadoPrevisto } from "@/lib/projetos/custo";
+import type { CustoReal } from "@/lib/projetos/custo-real";
+import { CustoRealCartao } from "@/components/projetos/custo-real";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
@@ -46,7 +48,9 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null }: {
+  /** O-3 (PR B): o custo real até agora — o servidor só manda para quem vê o custo da obra */
+  custoReal?: CustoReal | null;
   projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[];
   /** O-3 (PR A): a planilha de custo prevê material do catálogo (sem isso, a aba Materiais não aparece) */
   temMaterial?: boolean;
@@ -141,7 +145,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
       >
         {(ativa) => (
           <div className="pt-4">
-            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} />}
+            {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} custoReal={verCusto ? custoReal : null} />}
             {ativa === "contrato" && (
               <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
@@ -210,7 +214,7 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, os, irPara, resultado, medicoes }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null }) {
+function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null; custoReal?: CustoReal | null }) {
   const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
   const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
@@ -220,6 +224,8 @@ function Resumo({ projeto, os, irPara, resultado, medicoes }: { projeto: Projeto
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
       {resultado && <ResultadoPrevistoCartao resultado={resultado} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />}
+      {/* O-3 (PR B): o custo real, só quando a obra tem custo previsto ou algum custo lançado (caminho curto) */}
+      {custoReal && (resultado?.temCusto || custoReal.total > 0) && <CustoRealCartao custo={custoReal} className="lg:col-span-3" />}
       {medicoes && <MedicoesResumo m={medicoes} onAbrir={() => irPara("medicoes")} />}
       <section className="card p-4 space-y-3" data-bloco-avanco>
         <h2 className="text-sm font-semibold text-ink">Avanço físico</h2>

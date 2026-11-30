@@ -1,0 +1,124 @@
+/**
+ * PROJETOS / OBRAS (O-3, PR B) — o CUSTO REAL da obra. Regras PURAS (sem banco). Cada real entra uma vez só, de uma fonte
+ * só:
+ *  - MATERIAL:
+ *     - o consumo nas OS da obra que SAIU DO ESTOQUE (o razão do Estoque), pelo custo do estoque na data: o último custo
+ *       de compra até o dia da saída (a regra única do Estoque);
+ *     - os itens das notas de compra lançadas ligados à obra que NÃO entraram no estoque (sem produto, produto que não
+ *       controla estoque, ou Estoque desligado). O item que entrou no estoque NÃO conta pela nota: conta quando é usado
+ *       (é isso que impede o custo em dobro);
+ *     - a despesa de campo de categoria Material (comprado em campo, fora do estoque).
+ *  - MÃO DE OBRA: as horas das atividades das OS da obra (do início à conclusão, sem as pausas, no máximo a jornada de
+ *    cada dia) × o custo por hora real de quem trabalhou (o do Custo de pessoal). O detalhe por pessoa só vai para quem
+ *    tem Financeiro › Custo de pessoal; os demais veem o total do grupo.
+ *  - DESPESAS INDIRETAS: as despesas de campo aprovadas das OS da obra (fora as de Material).
+ *  - TERCEIROS E OUTROS: as contas a pagar ligadas à obra (campo Obra), não canceladas. A conta da nota de compra, do
+ *    reembolso de despesa e do colaborador não leva obra: a nota, a despesa e as horas já contam.
+ */
+import { GRUPOS_CUSTO, LABEL_GRUPO, type GrupoCusto } from "@/lib/projetos/planilha";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+const r4 = (n: number) => Math.round(n * 10000) / 10000;
+
+/** Jornada máxima de um dia de atividade (horas): a atividade que atravessa dias não conta as noites */
+export const JORNADA_MAXIMA_DIA = 10;
+
+/** O consumo de um produto numa OS da obra, pelo razão: a saída líquida (as saídas − os estornos) e o custo na data */
+export interface SaidaEstoque { produtoId: string; descricao: string; unidade: string; quantidade: number; custoUnitario: number | null }
+/** Um item de nota de compra lançada ligado à obra */
+export interface ItemNotaObra { id: string; produtoId: string | null; descricao: string; valor: number; passouPeloEstoque: boolean; nota: string }
+/** As horas de uma pessoa numa atividade (já sem pausas) e o custo por hora dela (null = sem Custo de pessoal) */
+export interface HorasPessoa { tecnicoId: string; nome: string; horas: number; custoHora: number | null }
+export interface DespesaObra { valor: number; categoria: string }
+export interface ContaObra { id: string; numero: string; descricao: string; valor: number }
+
+export interface FontesCustoReal {
+  saidas: readonly SaidaEstoque[];
+  notas: readonly ItemNotaObra[];
+  horas: readonly HorasPessoa[];
+  despesas: readonly DespesaObra[];
+  contas: readonly ContaObra[];
+}
+
+export interface CustoReal {
+  grupos: { grupo: GrupoCusto; rotulo: string; valor: number }[];
+  total: number;
+  material: {
+    estoque: number; notas: number; despesas: number;
+    /** os itens de nota que contam (os que não passaram pelo estoque), para distribuir nos capítulos */
+    notasItens: { produtoId: string | null; valor: number }[];
+    /** produtos que saíram sem custo de compra nenhum (contam zero) */
+    semCusto: number;
+    itens: { produtoId: string; descricao: string; unidade: string; quantidade: number; valor: number }[];
+  };
+  maoDeObra: {
+    horas: number; valor: number;
+    /** horas de quem não tem custo no Custo de pessoal (contam zero) */
+    horasSemCusto: number;
+    /** por pessoa: só para quem tem Custo de pessoal (null para os demais) */
+    pessoas: { tecnicoId: string; nome: string; horas: number; custoHora: number | null; valor: number }[] | null;
+  };
+  despesas: number;
+  contas: { total: number; itens: ContaObra[] };
+}
+
+/** O custo real por grupo, sem contar nada duas vezes. `porPessoa`: Financeiro › Custo de pessoal */
+export function custoReal(f: FontesCustoReal, porPessoa: boolean): CustoReal {
+  // Material: o consumo do estoque (por produto), as notas fora do estoque e as compras em campo
+  const porProduto = new Map<string, { produtoId: string; descricao: string; unidade: string; quantidade: number; valor: number }>();
+  let semCusto = 0;
+  for (const s of f.saidas) {
+    if (!(s.quantidade !== 0)) continue;
+    if (s.custoUnitario === null) semCusto++;
+    const atual = porProduto.get(s.produtoId) ?? { produtoId: s.produtoId, descricao: s.descricao, unidade: s.unidade, quantidade: 0, valor: 0 };
+    atual.quantidade = r3(atual.quantidade + s.quantidade);
+    atual.valor = r2(atual.valor + s.quantidade * (s.custoUnitario ?? 0));
+    porProduto.set(s.produtoId, atual);
+  }
+  const itens = [...porProduto.values()].filter((i) => i.quantidade !== 0 || i.valor !== 0).sort((a, b) => b.valor - a.valor || a.descricao.localeCompare(b.descricao, "pt-BR"));
+  const estoque = r2(itens.reduce((s, i) => s + i.valor, 0));
+  const notas = r2(f.notas.filter((n) => !n.passouPeloEstoque).reduce((s, n) => s + n.valor, 0));
+  const despMaterial = r2(f.despesas.filter((d) => d.categoria === "MATERIAL").reduce((s, d) => s + d.valor, 0));
+  const despesas = r2(f.despesas.filter((d) => d.categoria !== "MATERIAL").reduce((s, d) => s + d.valor, 0));
+  // Mão de obra: horas × custo por hora, por pessoa
+  const pessoas = new Map<string, { tecnicoId: string; nome: string; horas: number; custoHora: number | null; valor: number }>();
+  for (const h of f.horas) {
+    const p = pessoas.get(h.tecnicoId) ?? { tecnicoId: h.tecnicoId, nome: h.nome, horas: 0, custoHora: h.custoHora, valor: 0 };
+    p.horas = r4(p.horas + h.horas);
+    pessoas.set(h.tecnicoId, p);
+  }
+  for (const p of pessoas.values()) p.valor = r2(p.horas * (p.custoHora ?? 0));
+  const listaPessoas = [...pessoas.values()].sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+  const valorMO = r2(listaPessoas.reduce((s, p) => s + p.valor, 0));
+  const horas = r2(listaPessoas.reduce((s, p) => s + p.horas, 0));
+  const horasSemCusto = r2(listaPessoas.filter((p) => !p.custoHora).reduce((s, p) => s + p.horas, 0));
+  const contas = r2(f.contas.reduce((s, c) => s + c.valor, 0));
+  const por: Record<GrupoCusto, number> = {
+    MATERIAL: r2(estoque + notas + despMaterial), MAO_DE_OBRA: valorMO, TERCEIROS: contas, INDIRETOS: despesas, IMPOSTOS: 0,
+  };
+  return {
+    grupos: GRUPOS_CUSTO.map((g) => ({ grupo: g, rotulo: g === "TERCEIROS" ? "Terceiros e outros" : LABEL_GRUPO[g], valor: por[g] })),
+    total: r2(GRUPOS_CUSTO.reduce((s, g) => s + por[g], 0)),
+    material: { estoque, notas, despesas: despMaterial, semCusto, itens, notasItens: f.notas.filter((n) => !n.passouPeloEstoque).map((n) => ({ produtoId: n.produtoId, valor: n.valor })) },
+    maoDeObra: { horas, valor: valorMO, horasSemCusto, pessoas: porPessoa ? listaPessoas : null },
+    despesas,
+    contas: { total: contas, itens: [...f.contas] },
+  };
+}
+
+/** Um intervalo de tempo (pausa) */
+export interface Intervalo { inicio: Date; fim: Date | null }
+
+/**
+ * As horas de uma atividade: da largada à conclusão, sem as pausas (as que se cruzam contam uma vez); no máximo a
+ * jornada de cada dia (a atividade que atravessa a noite não conta as horas de madrugada). Sem início ou sem fim: zero.
+ */
+export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: readonly Intervalo[], tempoExecucaoMs: (i: Date, f: Date, p: readonly Intervalo[]) => number): number {
+  if (!inicio || !fim || fim <= inicio) return 0;
+  const ms = Math.max(0, tempoExecucaoMs(inicio, fim, pausas));
+  // Os dias de Brasília (UTC−3) que a atividade atravessa
+  const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
+  const dias = Math.max(1, diaBR(fim) - diaBR(inicio) + 1);
+  return r4(Math.min(ms / 3_600_000, dias * JORNADA_MAXIMA_DIA));
+}
