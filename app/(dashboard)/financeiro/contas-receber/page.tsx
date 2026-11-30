@@ -69,6 +69,7 @@ export default async function ContasReceberPage({
           orcamento: { select: { codigo: true } },
           contrato: { select: { numero: true } },
           projeto: { select: { numero: true } },
+          projetoMedicao: { select: { numero: true } },
           notasFiscais: { select: { status: true } },
           // Renegociação: de onde veio (esta é a conta nova) e para onde foi (esta é a original)
           renegociadaEm: { select: { numero: true } },
@@ -77,6 +78,7 @@ export default async function ContasReceberPage({
           lancamento: {
             select: {
               numero: true, medicaoId: true, orcamentoId: true, contratoId: true, _count: { select: { renegociadas: true } },
+              projetoId: true, projetoMedicaoId: true, projetoRetencao: true, projeto: { select: { numero: true } }, projetoMedicao: { select: { numero: true } },
               medicao: { select: { numero: true, avulsa: true, status: true } }, orcamento: { select: { codigo: true } }, contrato: { select: { numero: true } },
               notasFiscais: { select: { status: true } },
             },
@@ -121,7 +123,9 @@ export default async function ContasReceberPage({
     boletoLinhaDigitavel: c.boletoLinhaDigitavel,
     boletoCodigoBarras: c.boletoCodigoBarras,
     observacao: c.observacao, centroCustoId: c.centroCustoId, contaBancariaId: c.contaBancariaId,
-    medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: c.projetoId, projetoNumero: c.projeto?.numero ?? null,
+    medicaoId: o.medicaoId, orcamentoId: o.orcamentoId, contratoId: o.contratoId, projetoId: o.projetoId ?? c.projetoId, projetoNumero: o.projeto?.numero ?? c.projeto?.numero ?? null,
+    // O-4 (PR C): a conta da medição da obra (ou da liberação da retenção) — também na parcela, pelo lançamento
+    projetoMedicaoId: o.projetoMedicaoId, projetoMedicaoNumero: o.projetoMedicao?.numero ?? null, projetoRetencao: o.projetoRetencao,
     // A fatura desta conta espera o pedido do cliente (lib/pedido-cliente): a etiqueta na linha
     aguardandoPedido: o.medicao?.status === "AGUARDANDO_PC",
     medicaoNumero: o.medicao?.numero ?? null, medicaoAvulsa: o.medicao?.avulsa ?? false, orcamentoCodigo: o.orcamento?.codigo ?? null, contratoNumero: o.contrato?.numero ?? null,

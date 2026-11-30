@@ -189,6 +189,7 @@ export const cancelarMedicaoSchema = z.object({
 /** As configurações de medição da obra (aba Financeiro) */
 export const MSG_RETENCAO = "A retenção vai de 0,01% a 99,99%.";
 export const MSG_DIAS_VENCIMENTO = "Informe de 0 a 365 dias.";
+export const MSG_DIAS_ALERTA = "Informe de 1 a 365 dias.";
 export const configMedicaoSchema = z.object({
   periodicidade: z.enum(PERIODICIDADES, { errorMap: () => ({ message: "Escolha a periodicidade." }) }),
   diasVencimento: z.union([z.number(), z.string(), z.null(), z.undefined()]).transform((v, ctx) => {
@@ -200,6 +201,13 @@ export const configMedicaoSchema = z.object({
   retencao: z.boolean().default(false),
   retencaoPercentual: z.union([z.number(), z.string(), z.null(), z.undefined()]).transform((v) => (v === null || v === undefined || v === "" ? null : lerNumero(v) ?? Number.NaN)),
   assinatura: z.boolean().default(false),
+  /** PR C: Pendências avisa a enviada sem aprovação há mais que estes dias (vazio = mantém) */
+  diasAlerta: z.union([z.number(), z.string(), z.null(), z.undefined()]).transform((v, ctx) => {
+    if (v === null || v === undefined || v === "") return null;
+    const n = lerNumero(v);
+    if (n === null || !Number.isInteger(n) || n < 1 || n > 365) { ctx.addIssue({ code: "custom", message: MSG_DIAS_ALERTA }); return z.NEVER; }
+    return n;
+  }),
 }).superRefine((d, ctx) => {
   if (!d.retencao) return;
   const v = d.retencaoPercentual;
@@ -253,3 +261,55 @@ export function mensagemMedicao(d: { obra: string; numero: number; periodo: stri
   return `Prezados,\n\nSegue a ${tituloMedicao(d.numero).toLowerCase()} da obra ${d.obra} (período ${d.periodo}), no valor de ${reais(d.valor)}, para conferência e aprovação:\n${d.url}\n\nAtenciosamente,\n${d.empresa}`;
 }
 export const textoPeriodo = (inicio: string, fim: string) => `${inicio.split("-").reverse().join("/")} a ${fim.split("-").reverse().join("/")}`;
+
+/* ───────── a conta a receber, a retenção e as pendências (PR C) ───────── */
+
+/** Os dias do vencimento quando a obra não definiu (Configurar › Vencimento após a aprovação) */
+export const DIAS_VENCIMENTO_PADRAO = 30;
+/** O vencimento da conta da medição: N dias depois do dia da aprovação */
+export const vencimentoDaMedicao = (diaAprovacao: string, dias: number | null | undefined) => somarDias(diaAprovacao, dias ?? DIAS_VENCIMENTO_PADRAO);
+/** A aprovada antes das contas (PR B) ainda não tem conta: "Faturar" gera */
+export const podeFaturarMedicao = (s: string) => s === "APROVADA";
+const rotuloDoc = (doc: string | null) => (doc === "MATERIAIS" ? " (materiais e equipamentos)" : doc === "SERVICO" ? " (serviços)" : "");
+/** A descrição da conta da medição no contas a receber */
+export const descricaoContaMedicao = (numero: number, doc: string | null, obra: { numero: string; titulo: string }) =>
+  `${tituloMedicao(numero)}${rotuloDoc(doc)} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
+/** A descrição da conta da liberação da retenção */
+export const descricaoContaRetencao = (doc: string | null, obra: { numero: string; titulo: string }) =>
+  `Liberação da retenção${rotuloDoc(doc)} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
+/** A retenção só é retida de fato depois da aprovação (a aprovada, a faturada e a recebida): é o que pode ser liberado */
+export const SITUACOES_QUE_RETEM = ["APROVADA", "FATURADA", "RECEBIDA"] as const;
+export const retem = (s: string) => (SITUACOES_QUE_RETEM as readonly string[]).includes(s);
+/** O retido que ainda não virou conta a receber */
+export const retencaoALiberar = (retido: number, liberado: number) => Math.max(0, r2(retido - liberado));
+
+/** Dias inteiros de um dia ("AAAA-MM-DD") a outro */
+export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * A obra tem MEDIÇÃO A EMITIR? Pela periodicidade, contando do dia seguinte ao fim da última medição (ou do início da
+ * obra): mensal, quando o mês desse começo já fechou; quinzenal, quando passaram 15 dias; por etapa, quando uma etapa
+ * terminou depois da última medição. Nunca com uma medição em rascunho (já está sendo emitida) nem sem saldo a medir.
+ */
+export function temMedicaoAEmitir(p: {
+  periodicidade: string | null; ultimoFim: string | null; inicioObra: string | null; hoje: string;
+  temRascunho: boolean; saldo: number; etapaConcluidaSemMedir: boolean;
+}): boolean {
+  if (p.temRascunho || p.saldo < 0.01) return false;
+  if (p.periodicidade === "ETAPA") return p.etapaConcluidaSemMedir;
+  const inicio = p.ultimoFim ? somarDias(p.ultimoFim, 1) : p.inicioObra;
+  if (!inicio || inicio > p.hoje) return false;
+  if (p.periodicidade === "QUINZENAL") return somarDias(inicio, 14) < p.hoje;
+  return fimDoMes(inicio) < p.hoje;
+}
+
+/** A medição enviada está há mais que N dias sem aprovação? (os dias desde o envio, ou null) */
+export function diasAguardandoAprovacao(p: { situacao: string; enviadaDia: string | null; hoje: string; diasAlerta: number }): number | null {
+  if (p.situacao !== "ENVIADA" || !p.enviadaDia) return null;
+  const d = diasEntre(p.enviadaDia, p.hoje);
+  return d > p.diasAlerta ? d : null;
+}
+
+export const MSG_VENCIMENTO_RETENCAO = "Informe o vencimento.";
+/** A liberação da retenção: o vencimento da conta */
+export const liberarRetencaoSchema = z.object({ vencimento: z.string({ required_error: MSG_VENCIMENTO_RETENCAO }).regex(DATA, MSG_VENCIMENTO_RETENCAO) });

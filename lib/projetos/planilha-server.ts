@@ -68,7 +68,14 @@ export async function carregarPlanilha(empresaId: string, projetoId: string, pla
     }, diasPrazo));
     return { id: c.id, codigo: c.codigo, nome: c.nome, grupo: c.grupo, itens, subtotal: subtotalCapitulo({ itens }) };
   });
-  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), diasPrazo, versao: await versao(prisma, projetoId, planilha) };
+  // O-4 (PR C): na planilha do contrato, o acumulado medido de cada item (as medições que contam); null = nenhuma medição
+  let medido: Record<string, number> | null = null;
+  if (planilha === "CONTRATO") {
+    const ids = capitulos.flatMap((c) => c.itens.map((i) => i.id));
+    const g = ids.length ? await prisma.projetoMedicaoItem.groupBy({ by: ["itemId"], where: { empresaId, itemId: { in: ids }, medicao: { situacao: { not: "CANCELADA" } } }, _sum: { quantidadePeriodo: true } }) : [];
+    if (g.length) medido = Object.fromEntries(g.map((x) => [x.itemId!, Math.round(Number(x._sum.quantidadePeriodo ?? 0) * 10000) / 10000]));
+  }
+  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), diasPrazo, versao: await versao(prisma, projetoId, planilha), medido };
 }
 export type PlanilhaTela = Awaited<ReturnType<typeof carregarPlanilha>>;
 

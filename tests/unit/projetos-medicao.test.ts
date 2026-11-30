@@ -7,8 +7,10 @@ import {
   acumuladoAtual, aprovacaoLinkSchema, cancelarMedicaoSchema, fracaoDaEtapa, configMedicaoSchema, contaNoAcumulado, erroDaLinha, mensagemMedicao, msgPassaDe100,
   percentualDe, periodoSugerido, podeAprovarMedicao, podeCancelarMedicao, podeEditarMedicao, podeEnviarMedicao, podeExcluirMedicao, podeRecusarMedicao,
   quantidadeDoPercentual, quantidadeProposta, recusaSchema, saldoLinha, salvarMedicaoSchema, SITUACOES_MEDICAO, textoPeriodo, valorContratadoLinha,
-  valorPeriodoLinha, valoresDaMedicao,
+  valorPeriodoLinha, valoresDaMedicao, vencimentoDaMedicao, DIAS_VENCIMENTO_PADRAO, podeFaturarMedicao, descricaoContaMedicao, descricaoContaRetencao,
+  retencaoALiberar, temMedicaoAEmitir, diasAguardandoAprovacao, diasEntre, retem,
 } from "@/lib/projetos/medicao";
+import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 
 const sp = (s: string) => s.replace(/ /g, " ");
 const L = (q: number, vu: number, anterior: number, periodo: number) => ({ quantidadeContratada: q, valorUnitario: vu, quantidadeAnterior: anterior, quantidadePeriodo: periodo });
@@ -159,5 +161,57 @@ describe("o que a tela manda", () => {
   it("a mensagem do envio: a obra, o período, o valor a faturar e o link", () => {
     expect(sp(mensagemMedicao({ obra: "OBR-7 Sede (fictícia)", numero: 2, periodo: textoPeriodo("2027-02-01", "2027-02-28"), valor: 11970, url: "https://app.exemplo/obra/medicao/tok", empresa: "Ventura (fictícia)" })))
       .toBe("Prezados,\n\nSegue a medição 2 da obra OBR-7 Sede (fictícia) (período 01/02/2027 a 28/02/2027), no valor de R$ 11.970,00, para conferência e aprovação:\nhttps://app.exemplo/obra/medicao/tok\n\nAtenciosamente,\nVentura (fictícia)");
+  });
+});
+
+describe("PR C: a conta a receber, a retenção e as pendências", () => {
+  it("o vencimento: o dia da aprovação mais os dias da obra (vazio = 30), virando o mês e o ano", () => {
+    expect(vencimentoDaMedicao("2027-02-03", 10)).toBe("2027-02-13");
+    expect(vencimentoDaMedicao("2027-02-03", 0)).toBe("2027-02-03");
+    expect(vencimentoDaMedicao("2027-01-31", null)).toBe("2027-03-02");
+    expect(DIAS_VENCIMENTO_PADRAO).toBe(30);
+    expect(vencimentoDaMedicao("2027-12-20", 15)).toBe("2028-01-04");
+  });
+  it("faturar só a aprovada; a descrição das contas; o retido a liberar nunca negativo", () => {
+    expect(SITUACOES_MEDICAO.filter(podeFaturarMedicao)).toEqual(["APROVADA"]);
+    const obra = { numero: "OBR-7", titulo: "Sede (fictícia)" };
+    expect(sp(descricaoContaMedicao(3, "MATERIAIS", obra))).toBe("Medição 3 (materiais e equipamentos) — OBR-7 Sede (fictícia)");
+    expect(sp(descricaoContaMedicao(3, null, obra))).toBe("Medição 3 — OBR-7 Sede (fictícia)");
+    expect(sp(descricaoContaRetencao("SERVICO", obra))).toBe("Liberação da retenção (serviços) — OBR-7 Sede (fictícia)");
+    expect(descricaoContaMedicao(1, null, { numero: "OBR-1", titulo: "x".repeat(400) }).length).toBe(300);
+    // retido 2.273,25 − liberado 1.643,25 = 630,00
+    expect(retencaoALiberar(2273.25, 1643.25)).toBe(630);
+    expect(retencaoALiberar(1643.25, 2273.25)).toBe(0);
+    // retida de fato só depois da aprovação
+    expect(SITUACOES_MEDICAO.filter(retem)).toEqual(["APROVADA", "FATURADA", "RECEBIDA"]);
+  });
+  it("medição a emitir: mensal quando o mês fechou; quinzenal após 15 dias; por etapa quando uma etapa terminou; nunca com rascunho ou sem saldo", () => {
+    const p = { periodicidade: "MENSAL", ultimoFim: "2027-01-31", inicioObra: "2027-01-01", hoje: "2027-02-28", temRascunho: false, saldo: 1000, etapaConcluidaSemMedir: false };
+    expect(temMedicaoAEmitir(p)).toBe(false);                       // fevereiro fecha em 28/02
+    expect(temMedicaoAEmitir({ ...p, hoje: "2027-03-01" })).toBe(true);
+    expect(temMedicaoAEmitir({ ...p, ultimoFim: null, hoje: "2027-02-01" })).toBe(true);   // desde o início da obra
+    expect(temMedicaoAEmitir({ ...p, ultimoFim: null, inicioObra: null })).toBe(false);
+    expect(temMedicaoAEmitir({ ...p, ultimoFim: null, inicioObra: "2027-03-05" })).toBe(false); // obra ainda não começou
+    expect(temMedicaoAEmitir({ ...p, periodicidade: null, hoje: "2027-03-01" })).toBe(true);    // vazio = mensal
+    expect(temMedicaoAEmitir({ ...p, periodicidade: "QUINZENAL", hoje: "2027-02-15" })).toBe(false);
+    expect(temMedicaoAEmitir({ ...p, periodicidade: "QUINZENAL", hoje: "2027-02-16" })).toBe(true);
+    expect(temMedicaoAEmitir({ ...p, periodicidade: "ETAPA", hoje: "2027-12-31" })).toBe(false);
+    expect(temMedicaoAEmitir({ ...p, periodicidade: "ETAPA", etapaConcluidaSemMedir: true })).toBe(true);
+    expect(temMedicaoAEmitir({ ...p, hoje: "2027-03-01", temRascunho: true })).toBe(false);
+    expect(temMedicaoAEmitir({ ...p, hoje: "2027-03-01", saldo: 0.009 })).toBe(false);
+    expect(temMedicaoAEmitir({ ...p, hoje: "2027-03-01", saldo: 0.01 })).toBe(true);
+  });
+  it("aguardando aprovação: só a enviada, há MAIS que os dias da obra", () => {
+    const p = { situacao: "ENVIADA", enviadaDia: "2027-02-01", hoje: "2027-02-08", diasAlerta: 7 };
+    expect(diasAguardandoAprovacao(p)).toBeNull();
+    expect(diasAguardandoAprovacao({ ...p, hoje: "2027-02-09" })).toBe(8);
+    expect(diasAguardandoAprovacao({ ...p, hoje: "2027-02-09", situacao: "APROVADA" })).toBeNull();
+    expect(diasAguardandoAprovacao({ ...p, enviadaDia: null })).toBeNull();
+    expect(diasEntre("2027-02-27", "2027-03-02")).toBe(3);
+  });
+  it("a origem no contas a receber: a medição da obra abre a medição; a retenção e o plano abrem a obra", () => {
+    expect(origemComLink({ projetoId: "p1", projetoNumero: "OBR-7", projetoMedicaoId: "m3", projetoMedicaoNumero: 3 })).toEqual({ rotulo: "Medição 3 · Obra OBR-7", href: "/projetos/p1?aba=medicoes&medicao=m3" });
+    expect(origemComLink({ projetoId: "p1", projetoNumero: "OBR-7", projetoRetencao: true })).toEqual({ rotulo: "Retenção · Obra OBR-7", href: "/projetos/p1?aba=medicoes" });
+    expect(origemComLink({ projetoId: "p1", projetoNumero: "OBR-7" })).toEqual({ rotulo: "Obra OBR-7", href: "/projetos/p1?aba=financeiro" });
   });
 });

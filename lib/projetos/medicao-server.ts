@@ -14,10 +14,11 @@ import { documentosDaCobranca, planoMede, type Divisao, type Faturamento } from 
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import {
   acumuladoAtual, contaNoAcumulado, erroDaLinha, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, periodoSugerido, podeCancelarMedicao,
-  fracaoDaEtapa, podeEditarMedicao, podeExcluirMedicao, quantidadeProposta, resumoValores, saldoLinha, tituloMedicao, valorContratadoLinha, valoresDaMedicao,
+  fracaoDaEtapa, podeEditarMedicao, podeFaturarMedicao, podeExcluirMedicao, quantidadeProposta, resumoValores, saldoLinha, tituloMedicao, valorContratadoLinha, valoresDaMedicao,
   valorPeriodoLinha, type BaseMedicao, type ConfigMedicao, type NovaMedicao, type Periodicidade, type SalvarMedicao, type SituacaoMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { contasDasMedicoes, desfazerContasDaMedicao, financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 
 type Tx = Prisma.TransactionClient;
 const num = (d: { toString(): string } | number | null | undefined) => (d === null || d === undefined ? null : Number(d));
@@ -47,7 +48,7 @@ async function obraDaMedicao(db: Tx | typeof prisma, empresaId: string, projetoI
     where: { id: projetoId, empresaId },
     select: {
       id: true, numero: true, titulo: true, ativo: true, planoRecebimento: true, valorFechado: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true,
-      dataInicio: true, dataInicioReal: true, medicaoPeriodicidade: true, medicaoDiasVencimento: true, retencaoPercentual: true, medicaoAssinatura: true,
+      dataInicio: true, dataInicioReal: true, medicaoPeriodicidade: true, medicaoDiasVencimento: true, retencaoPercentual: true, medicaoAssinatura: true, medicaoDiasAlerta: true,
       parcelas: { where: { tipo: "ENTRADA" }, select: { valor: true } },
     },
   });
@@ -61,11 +62,12 @@ async function obraDaMedicao(db: Tx | typeof prisma, empresaId: string, projetoI
 type Obra = Awaited<ReturnType<typeof obraDaMedicao>>;
 
 /** A configuração de medição da obra para a tela */
-export const configDaObra = (o: Pick<Obra, "medicaoPeriodicidade" | "medicaoDiasVencimento" | "retencaoPercentual" | "medicaoAssinatura">) => ({
+export const configDaObra = (o: Pick<Obra, "medicaoPeriodicidade" | "medicaoDiasVencimento" | "retencaoPercentual" | "medicaoAssinatura" | "medicaoDiasAlerta">) => ({
   periodicidade: (o.medicaoPeriodicidade as Periodicidade | null) ?? "MENSAL",
   diasVencimento: o.medicaoDiasVencimento,
   retencaoPercentual: o.retencaoPercentual,
   assinatura: o.medicaoAssinatura,
+  diasAlerta: o.medicaoDiasAlerta,
 });
 
 /* ───────── as linhas que a obra mede ───────── */
@@ -184,6 +186,9 @@ export async function carregarMedicoes(empresaId: string, projetoId: string, ago
   const medido = r2(contam.reduce((s, m) => s + Number(m.valorBruto), 0));
   const ultimoFim = contam.length ? dataISO(contam.reduce((a, m) => (m.periodoFim > a ? m.periodoFim : a), contam[0].periodoFim)) : null;
   const rascunho = medicoes.find((m) => m.situacao === "RASCUNHO");
+  // PR C: o dinheiro (faturado, recebido, retenção liberada) e as contas de cada medição
+  const [fin, contas] = await Promise.all([financeiroDasObras(empresaId, [projetoId]), contasDasMedicoes(empresaId, medicoes.map((m) => m.id))]);
+  const f = fin.get(projetoId)!;
   return {
     mede: planoMede(obra.planoRecebimento),
     plano: obra.planoRecebimento,
@@ -191,13 +196,15 @@ export async function carregarMedicoes(empresaId: string, projetoId: string, ago
     base,
     resumo: {
       contratado, medido, saldo: r2(contratado - medido),
-      retido: r2(contam.reduce((s, m) => s + Number(m.retencaoValor), 0)),
+      retido: f.retido,
       descontoEntrada: r2(contam.reduce((s, m) => s + Number(m.descontoEntrada), 0)),
       entrada: obra.planoRecebimento === "MISTO" ? obra.entrada : 0,
+      faturado: f.faturado, recebido: f.recebido, retencaoLiberada: f.retencaoLiberada, retencaoALiberar: f.retencaoALiberar,
     },
     medicoes: medicoes.map((m) => ({
       id: m.id, numero: m.numero, titulo: tituloMedicao(m.numero), periodoInicio: dataISO(m.periodoInicio)!, periodoFim: dataISO(m.periodoFim)!,
       situacao: m.situacao as SituacaoMedicao, valorBruto: Number(m.valorBruto), descontoEntrada: Number(m.descontoEntrada), retencaoValor: Number(m.retencaoValor), valorLiquido: Number(m.valorLiquido),
+      recebido: r2((contas.get(m.id) ?? []).filter((c) => c.status !== "CANCELADO").reduce((s, c) => s + c.recebido, 0)),
     })),
     /** Por que não dá para criar uma medição agora (null = dá) */
     bloqueioNova: !obra.ativo ? MSG_PROJETO_INATIVO : !planoMede(obra.planoRecebimento) ? MSG_OBRA_NAO_MEDE : !fonte ? MSG_SEM_BASE : rascunho ? MSG_RASCUNHO_ABERTO : null,
@@ -251,6 +258,9 @@ export async function carregarMedicao(empresaId: string, projetoId: string, medi
     enviadaEm: m.enviadaEm?.toISOString() ?? null, aprovadaEm: m.aprovadaEm?.toISOString() ?? null, aprovacaoOrigem: m.aprovacaoOrigem, aprovadoPorNome: m.aprovadoPorNome,
     recusadaEm: m.recusadaEm?.toISOString() ?? null, recusaMotivo: m.recusaMotivo, canceladaEm: m.canceladaEm?.toISOString() ?? null, cancelamentoMotivo: m.cancelamentoMotivo,
     podeEditar: rascunho && obra.ativo, podeExcluir: podeExcluirMedicao(m.situacao) && obra.ativo, podeCancelar: podeCancelarMedicao(m.situacao) && obra.ativo,
+    /** PR C: a aprovada antes das contas ainda pode ser faturada; as contas a receber da medição */
+    podeFaturar: podeFaturarMedicao(m.situacao) && obra.ativo,
+    contas: (await contasDasMedicoes(empresaId, [m.id])).get(m.id) ?? [],
     versao: m.atualizadoEm.toISOString(),
     eventos: m.eventos.map((e) => ({ ...e, criadoEm: e.criadoEm.toISOString() })),
   };
@@ -401,9 +411,12 @@ export async function cancelarMedicao(empresaId: string, projetoId: string, medi
     const m = await tx.projetoMedicao.findFirst({ where: { id: medicaoId, projetoId, empresaId }, select: { id: true, numero: true, situacao: true, valorLiquido: true } });
     if (!m) throw new ErroProjeto(null, MSG_MEDICAO_NAO_ENCONTRADA, 404);
     if (!podeCancelarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_NAO_CANCELA, 409);
+    // PR C: as contas a receber da medição que ainda não andaram são desfeitas (a que andou recusa)
+    const desfeitas = await desfazerContasDaMedicao(tx, empresaId, m.id, motivo, quem);
+    const contas = desfeitas.length ? ` Conta a receber cancelada: ${desfeitas.join(", ")}.` : "";
     await tx.projetoMedicao.update({ where: { id: m.id }, data: { situacao: "CANCELADA", canceladaEm: agora, cancelamentoMotivo: motivo } });
-    await evento(tx, empresaId, m.id, quem, "Cancelou", `De ${LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao}. Motivo: ${motivo}`);
-    await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} cancelada. Motivo: ${motivo}`);
+    await evento(tx, empresaId, m.id, quem, "Cancelou", `De ${LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao}. Motivo: ${motivo}${contas}`);
+    await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} cancelada. Motivo: ${motivo}${contas}`);
     return { ok: true };
   });
 }
@@ -413,13 +426,14 @@ export async function cancelarMedicao(empresaId: string, projetoId: string, medi
 export async function salvarConfigMedicao(empresaId: string, projetoId: string, d: ConfigMedicao, quem: QuemFez) {
   const obra = await obraDaMedicao(prisma, empresaId, projetoId);
   if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO);
-  const novo = { medicaoPeriodicidade: d.periodicidade, medicaoDiasVencimento: d.diasVencimento, retencaoPercentual: d.retencao ? d.retencaoPercentual : null, medicaoAssinatura: d.assinatura };
+  const novo = { medicaoPeriodicidade: d.periodicidade, medicaoDiasVencimento: d.diasVencimento, retencaoPercentual: d.retencao ? d.retencaoPercentual : null, medicaoAssinatura: d.assinatura, ...(d.diasAlerta !== null ? { medicaoDiasAlerta: d.diasAlerta } : {}) };
   const antes = configDaObra(obra);
   const partes: string[] = [];
   if (antes.periodicidade !== d.periodicidade) partes.push(`Periodicidade: ${LABEL_PERIODICIDADE[antes.periodicidade]} → ${LABEL_PERIODICIDADE[d.periodicidade]}`);
   if (antes.diasVencimento !== d.diasVencimento) partes.push(`Vencimento: ${antes.diasVencimento ?? "—"} → ${d.diasVencimento ?? "—"} dias após a aprovação`);
   if (antes.retencaoPercentual !== novo.retencaoPercentual) partes.push(`Retenção: ${antes.retencaoPercentual === null ? "sem" : `${textoNumero(antes.retencaoPercentual, 2)}%`} → ${novo.retencaoPercentual === null ? "sem" : `${textoNumero(novo.retencaoPercentual!, 2)}%`}`);
   if (antes.assinatura !== d.assinatura) partes.push(`Assinatura na aprovação pelo link: ${d.assinatura ? "pedida" : "não pedida"}`);
+  if (d.diasAlerta !== null && antes.diasAlerta !== d.diasAlerta) partes.push(`Aviso de aprovação pendente: ${antes.diasAlerta} → ${d.diasAlerta} dias`);
   if (!partes.length) return { ok: true, mudou: false };
   await prisma.$transaction(async (tx) => {
     await tx.projeto.update({ where: { id: projetoId }, data: novo });

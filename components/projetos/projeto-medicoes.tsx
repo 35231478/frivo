@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, Copy, ExternalLink, FileText, Mail, MessageCircle, Plus, RefreshCw, Send, Settings2, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Ban, CheckCircle2, Receipt, Copy, ExternalLink, FileText, Mail, MessageCircle, Plus, RefreshCw, Send, Settings2, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -16,14 +16,17 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { cn, formatarData } from "@/lib/utils";
+import { cn, CLASSE_STATUS_CONTA_RECEBER, formatarData, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+import Link from "next/link";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
 import { LABEL_DOCUMENTO } from "@/lib/projetos/recebimento";
 import {
-  acumuladoAtual, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
+  acumuladoAtual, DIAS_VENCIMENTO_PADRAO, LABEL_PERIODICIDADE, LABEL_SITUACAO_MEDICAO, MSG_QUANTIDADE_MEDICAO, msgPassaDe100, percentualDe, PERIODICIDADES, quantidadeDoPercentual,
   textoPeriodo, TOM_SITUACAO_MEDICAO, valorContratadoLinha, valorPeriodoLinha, valoresDaMedicao, type CanalEnvioMedicao, type Periodicidade,
 } from "@/lib/projetos/medicao";
 import type { MedicaoTela, MedicoesTela } from "@/lib/projetos/medicao-server";
+import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import type { ProjetoTela } from "@/lib/projetos/servidor";
 
 type Linha = MedicaoTela["linhas"][number];
@@ -45,15 +48,16 @@ function erroLinha(l: Linha, q: number | null): string | null {
  * a proposta pela execução, a quantidade (ou o %) do período de cada item, os valores, o boletim, o envio e a aprovação.
  * Emitir, enviar, aprovar e configurar pedem Projetos › Medições.
  */
-export function ProjetoMedicoes({ projeto }: { projeto: ProjetoTela }) {
+export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: ProjetoTela; medicaoInicial?: string | null }) {
   const { pode } = usePermissoes();
   const podeMedir = projeto.ativo && pode("projetos", "medicoes");
   const base = `/api/projetos/${projeto.id}/medicoes`;
   const [dados, setDados] = useState<MedicoesTela | null>(null);
   const [erroCarga, setErroCarga] = useState("");
-  const [aberta, setAberta] = useState<string | null>(null);
+  const [aberta, setAberta] = useState<string | null>(medicaoInicial);
   const [nova, setNova] = useState(false);
   const [config, setConfig] = useState(false);
+  const [liberar, setLiberar] = useState(false);
 
   const carregar = useCallback(async () => {
     const r = await fetch(base, { cache: "no-store" }).catch(() => null);
@@ -65,21 +69,30 @@ export function ProjetoMedicoes({ projeto }: { projeto: ProjetoTela }) {
   if (aberta) return <MedicaoDetalhe base={base} medicaoId={aberta} podeMedir={podeMedir} onVoltar={() => { setAberta(null); void carregar(); }} onMudou={carregar} />;
 
   const r = dados.resumo;
-  const cartoes: [string, string, string][] = [
-    ["Contratado", reais(r.contratado), "contratado"], ["Medido", reais(r.medido), "medido"], ["A medir", reais(r.saldo), "saldo"],
-    ...(r.entrada > 0 ? [["Entrada descontada", `${reais(r.descontoEntrada)} de ${reais(r.entrada)}`, "entrada"] as [string, string, string]] : []),
-    ...(dados.config.retencaoPercentual !== null || r.retido > 0 ? [["Retido", reais(r.retido), "retido"] as [string, string, string]] : []),
+  const temRetencao = dados.config.retencaoPercentual !== null || r.retido > 0;
+  const cartoes: [string, string, string, string | null][] = [
+    ["Contratado", reais(r.contratado), "contratado", null], ["Medido", reais(r.medido), "medido", null], ["A medir", reais(r.saldo), "saldo", null],
+    ["Faturado", reais(r.faturado), "faturado", null], ["Recebido", reais(r.recebido), "recebido", null],
+    ...(r.entrada > 0 ? [["Entrada descontada", reais(r.descontoEntrada), "entrada", `de ${reais(r.entrada)}`] as [string, string, string, string | null]] : []),
+    ...(temRetencao ? [["Retido", reais(r.retido), "retido", r.retencaoLiberada > 0 ? `liberado ${reais(r.retencaoLiberada)}` : null] as [string, string, string, string | null]] : []),
   ];
   return (
     <div className="space-y-4" data-aba-medicoes>
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3" data-resumo-medicoes>
-        {cartoes.map(([rotulo, valor, k]) => (
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3" data-resumo-medicoes>
+        {cartoes.map(([rotulo, valor, k, sub]) => (
           <div key={k} className="card p-3" data-resumo={k}>
             <p className="text-xs text-ink-muted">{rotulo}</p>
-            <p className="text-base font-semibold text-ink tabular-nums break-words">{valor}</p>
+            <p className="text-base font-semibold text-ink tabular-nums whitespace-nowrap">{valor}</p>
+            {sub && <p className="text-xs text-ink-muted tabular-nums">{sub}</p>}
           </div>
         ))}
       </div>
+      {podeMedir && r.retencaoALiberar > 0 && (
+        <div className="card p-3 flex flex-wrap items-center justify-between gap-2" data-retencao-a-liberar>
+          <p className="text-sm text-ink">Retenção a liberar: <span className="font-semibold tabular-nums">{reais(r.retencaoALiberar)}</span></p>
+          <Button variant="secondary" onClick={() => setLiberar(true)} data-liberar-retencao>Liberar retenção</Button>
+        </div>
+      )}
       <section className="card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-ink">Medições</h2>
@@ -98,6 +111,7 @@ export function ProjetoMedicoes({ projeto }: { projeto: ProjetoTela }) {
           {dados.config.diasVencimento !== null && ` · vencimento ${dados.config.diasVencimento} dias após a aprovação`}
           {dados.config.retencaoPercentual !== null && ` · retenção ${textoNumero(dados.config.retencaoPercentual, 2)}%`}
           {dados.config.assinatura && " · aprovação com assinatura"}
+          {` · aviso de aprovação pendente após ${dados.config.diasAlerta} dias`}
         </p>
         {!dados.medicoes.length ? <p className="text-sm text-ink-muted border-t border-surface-border/60 pt-3" data-sem-medicoes>Nenhuma medição</p> : (
           <div className="text-sm" data-lista-medicoes>
@@ -111,7 +125,9 @@ export function ProjetoMedicoes({ projeto }: { projeto: ProjetoTela }) {
                 <span className="text-ink-muted sm:text-ink text-right sm:text-left">{textoPeriodo(m.periodoInicio, m.periodoFim)}</span>
                 <span><StatusPill tom={TOM_SITUACAO_MEDICAO[m.situacao]} tamanho="sm" data-situacao-medicao={m.situacao}>{LABEL_SITUACAO_MEDICAO[m.situacao]}</StatusPill></span>
                 <span className="text-right tabular-nums text-ink-muted sm:text-ink"><span className="sm:hidden text-xs">Medido </span>{reais(m.valorBruto)}</span>
-                <span className="col-span-2 sm:col-span-1 text-right tabular-nums font-medium"><span className="sm:hidden text-xs text-ink-muted font-normal">A faturar </span>{reais(m.valorLiquido)}</span>
+                <span className="col-span-2 sm:col-span-1 text-right tabular-nums font-medium"><span className="sm:hidden text-xs text-ink-muted font-normal">A faturar </span>{reais(m.valorLiquido)}
+                  {m.recebido > 0 && m.situacao !== "RECEBIDA" && <span className="block text-[11px] text-ink-muted font-normal" data-recebido-medicao>recebido {reais(m.recebido)}</span>}
+                </span>
               </button>
             ))}
           </div>
@@ -119,6 +135,7 @@ export function ProjetoMedicoes({ projeto }: { projeto: ProjetoTela }) {
       </section>
       {nova && <NovaMedicao base={base} sugerido={dados.periodoSugerido} onFechar={() => setNova(false)} onCriada={(id) => { setNova(false); setAberta(id); }} />}
       {config && <ConfigMedicoes base={base} inicial={dados.config} onFechar={() => setConfig(false)} onSalvo={() => { setConfig(false); void carregar(); }} />}
+      {liberar && <LiberarRetencao base={base} valor={r.retencaoALiberar} diasVencimento={dados.config.diasVencimento} onFechar={() => setLiberar(false)} onLiberada={() => { setLiberar(false); void carregar(); }} />}
     </div>
   );
 }
@@ -172,18 +189,21 @@ function ConfigMedicoes({ base, inicial, onFechar, onSalvo }: { base: string; in
   const [retencao, setRetencao] = useState(inicial.retencaoPercentual !== null);
   const [retPct, setRetPct] = useState(inicial.retencaoPercentual === null ? "" : textoNumero(inicial.retencaoPercentual, 2));
   const [assinatura, setAssinatura] = useState(inicial.assinatura);
+  const [alerta, setAlerta] = useState(String(inicial.diasAlerta));
   const [salvando, setSalvando] = useState(false);
   const erros = useErrosDoFormulario();
   async function salvar() {
     const e: Record<string, string> = {};
     const d = dias.trim() ? Number(dias) : null;
     if (d !== null && (!Number.isInteger(d) || d < 0 || d > 365)) e.diasVencimento = "Informe de 0 a 365 dias.";
+    const a = Number(alerta);
+    if (!alerta.trim() || !Number.isInteger(a) || a < 1 || a > 365) e.diasAlerta = "Informe de 1 a 365 dias.";
     const p = lerNumero(retPct);
     if (retencao && (p === null || p <= 0 || p >= 100)) e.retencaoPercentual = "A retenção vai de 0,01% a 99,99%.";
     if (!erros.validar(e)) return;
     setSalvando(true);
     try {
-      const res = await fetch(`${base}/config`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodicidade, diasVencimento: dias.trim() || null, retencao, retencaoPercentual: retencao ? retPct : null, assinatura }) });
+      const res = await fetch(`${base}/config`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ periodicidade, diasVencimento: dias.trim() || null, retencao, retencaoPercentual: retencao ? retPct : null, assinatura, diasAlerta: alerta.trim() }) });
       const r = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(r ?? {}, "Não foi possível salvar."); return; }
       toast("Configuração das medições salva.");
@@ -201,7 +221,10 @@ function ConfigMedicoes({ base, inicial, onFechar, onSalvo }: { base: string; in
             </Select>
           </FormField>
           <FormField label="Vencimento após a aprovação (dias)" name="diasVencimento">
-            <Input value={dias} onChange={(e) => { setDias(e.target.value); erros.limpar("diasVencimento"); }} inputMode="numeric" data-campo-dias-vencimento />
+            <Input value={dias} onChange={(e) => { setDias(e.target.value); erros.limpar("diasVencimento"); }} inputMode="numeric" placeholder={String(DIAS_VENCIMENTO_PADRAO)} data-campo-dias-vencimento />
+          </FormField>
+          <FormField label="Aviso de aprovação pendente após (dias)" required name="diasAlerta">
+            <Input value={alerta} onChange={(e) => { setAlerta(e.target.value); erros.limpar("diasAlerta"); }} inputMode="numeric" data-campo-dias-alerta />
           </FormField>
           <ToggleSwitch checked={retencao} onChange={(v) => { setRetencao(v); erros.limpar("retencaoPercentual"); }} label="Retenção contratual" />
           {retencao && (
@@ -319,6 +342,9 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
     setModal("enviar");
   }
   const depois = async () => { setModal(null); await carregar(modo); onMudou(); router.refresh(); };
+  async function faturar() {
+    if (await chamar("faturar", `${url}/faturar`, { method: "POST" }, `${m!.titulo} faturada.`)) await depois();
+  }
 
   const editar = podeMedir && m.podeEditar;
   const s = m.situacao;
@@ -344,6 +370,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
             {podeMedir && (s === "RASCUNHO" || s === "ENVIADA") && <Button variant="success" onClick={async () => { if (!sujo || (await salvar())) setModal("aprovar"); }} disabled={!!ocupado} data-aprovar-medicao><CheckCircle2 className="w-4 h-4" aria-hidden /> Marcar como aprovada</Button>}
             {podeMedir && s === "ENVIADA" && <Button variant="secondary" onClick={() => setModal("recusar")} disabled={!!ocupado} data-recusar-medicao><Undo2 className="w-4 h-4" aria-hidden /> Registrar recusa</Button>}
             {podeMedir && m.podeExcluir && <Button variant="ghost" onClick={excluir} loading={ocupado === "excluir"} disabled={!!ocupado} data-excluir-medicao><Trash2 className="w-4 h-4" aria-hidden /> Excluir</Button>}
+            {podeMedir && m.podeFaturar && <Button onClick={faturar} loading={ocupado === "faturar"} disabled={!!ocupado} data-faturar-medicao><Receipt className="w-4 h-4" aria-hidden /> Faturar</Button>}
             {podeMedir && m.podeCancelar && s !== "RASCUNHO" && <Button variant="ghost" onClick={() => setModal("cancelar")} disabled={!!ocupado} data-cancelar-medicao><Ban className="w-4 h-4" aria-hidden /> Cancelar</Button>}
           </div>
         </div>
@@ -433,6 +460,23 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
             </dl>
           </div>
         </section>
+
+        {m.contas.length > 0 && (
+          <section className="card p-4" data-contas-medicao>
+            <h3 className="text-sm font-semibold text-ink mb-2">Contas a receber</h3>
+            <ul className="divide-y divide-surface-border/60 text-sm">
+              {m.contas.map((c) => (
+                <li key={c.id} className="py-2 grid grid-cols-2 sm:grid-cols-[8rem_1fr_9rem_9rem_8rem] gap-x-3 gap-y-0.5 items-center" data-conta-medicao={c.numero}>
+                  <Link href={hrefContaReceber(c.id)} className="font-medium text-acento hover:underline tabular-nums">{c.numero}</Link>
+                  <span className="text-ink-muted text-right sm:text-left">{c.documento ? LABEL_DOCUMENTO[c.documento as keyof typeof LABEL_DOCUMENTO] : "Única"}</span>
+                  <span className={cn("text-xs w-fit", CLASSE_STATUS_CONTA_RECEBER[c.status] ?? "")} data-status-conta={c.status}>{LABELS_STATUS_CONTA_RECEBER[c.status] ?? c.status}</span>
+                  <span className="text-right tabular-nums">{reais(c.valor)}{c.recebido > 0 && c.recebido < c.valor && <span className="block text-[11px] text-ink-muted">recebido {reais(c.recebido)}</span>}</span>
+                  <span className="col-span-2 sm:col-span-1 text-right text-ink-muted tabular-nums">{c.vencimento ? `vence ${c.vencimento.split("-").reverse().join("/")}` : ""}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="card p-4" data-trilha-medicao>
           <h3 className="text-sm font-semibold text-ink mb-2">Histórico</h3>
@@ -594,5 +638,67 @@ function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onFechar, 
         </div>
       </ErrosDoFormulario>
     </Modal>
+  );
+}
+
+/* ───────── liberar a retenção ───────── */
+
+function LiberarRetencao({ base, valor, diasVencimento, onFechar, onLiberada }: { base: string; valor: number; diasVencimento: number | null; onFechar: () => void; onLiberada: () => void }) {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [vencimento, setVencimento] = useState(new Date(Date.parse(`${hoje}T00:00:00Z`) + (diasVencimento ?? DIAS_VENCIMENTO_PADRAO) * 86_400_000).toISOString().slice(0, 10));
+  const [salvando, setSalvando] = useState(false);
+  const erros = useErrosDoFormulario();
+  async function liberar() {
+    if (!erros.validar(vencimento ? {} : { vencimento: "Informe o vencimento." })) return;
+    setSalvando(true);
+    try {
+      const res = await fetch(`${base}/retencao`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vencimento }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível liberar."); return; }
+      toast(`Retenção liberada: ${(d.contas as string[]).join(", ")}.`);
+      onLiberada();
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
+  }
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Liberar retenção" tamanho="sm">
+      <ErrosDoFormulario valor={erros}>
+        <div ref={erros.ref} className="space-y-3" data-liberar-dialogo>
+          {erros.temErros && <ResumoDeErros />}
+          <p className="text-sm text-ink">Conta a receber de <span className="font-semibold tabular-nums">{reais(valor)}</span></p>
+          <FormField label="Vencimento" required name="vencimento" valor={vencimento}><InputData value={vencimento} onChange={setVencimento} aria-label="Vencimento" /></FormField>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+            <Button onClick={liberar} loading={salvando} data-confirmar-liberar>Liberar</Button>
+          </div>
+        </div>
+      </ErrosDoFormulario>
+    </Modal>
+  );
+}
+
+/* ───────── o Resumo da obra ───────── */
+
+/** O cartão do Resumo da obra: medido x a medir, faturado, recebido e retido; abre a aba Medições */
+export function MedicoesResumo({ m, onAbrir }: { m: FinanceiroMedicoes; onAbrir: () => void }) {
+  const pct = m.contratado > 0 ? Math.min(100, Math.round((m.medido / m.contratado) * 1000) / 10) : 0;
+  const linhas: [string, number, string][] = [["Medido", m.medido, "medido"], ["A medir", m.aMedir, "aMedir"], ["Faturado", m.faturado, "faturado"], ["Recebido", m.recebido, "recebido"]];
+  if (m.retido > 0) linhas.push(["Retido", m.retido, "retido"]);
+  return (
+    <section className="card p-4 lg:col-span-3 space-y-3" data-bloco-medicoes>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-ink">Medições</h2>
+        <button type="button" onClick={onAbrir} className="text-xs font-medium text-acento hover:underline" data-abrir-medicoes>Abrir medições</button>
+      </div>
+      <div className="h-2 rounded-full bg-surface-alt overflow-hidden" aria-label={`Medido ${pct}% do contratado`}><div className="h-full bg-acento" style={{ width: `${pct}%` }} /></div>
+      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+        {linhas.map(([rotulo, v, k]) => (
+          <div key={k} data-resumo-medicao={k}>
+            <dt className="text-xs text-ink-muted">{rotulo}</dt>
+            <dd className="font-semibold text-ink tabular-nums whitespace-nowrap">{reais(v)}</dd>
+          </div>
+        ))}
+      </dl>
+      {m.retencaoALiberar > 0 && <p className="text-xs text-ink-muted tabular-nums" data-retencao-resumo>Retenção a liberar {reais(m.retencaoALiberar)}</p>}
+    </section>
   );
 }

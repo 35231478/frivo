@@ -53,6 +53,7 @@ const INCLUDE_ORIGEM = {
       },
       contrato: { select: { id: true, numero: true } },
       projeto: { select: { id: true, numero: true, titulo: true } },
+      projetoMedicao: { select: { numero: true } },
       notasFiscais: { select: { id: true, numero: true, status: true }, orderBy: { criadoEm: "asc" } },
 } satisfies Prisma.ContaReceberInclude;
 

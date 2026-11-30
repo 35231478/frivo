@@ -184,8 +184,10 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     // retenção 5% de 24.511,67 = 1.225,5835 → 1.225,58; líquido 24.511,67 − 1.225,58 = 23.286,09
     expect(m.valores).toEqual({ valorBruto: 35016.67, descontoEntrada: 10505, retencaoPercentual: 5, retencaoValor: 1225.58, valorLiquido: 23286.09 });
     const lista = (await chamar("medicoes", "GET", { id: obra })).json;
-    // retido: 1.644,42 (m1, já com a grelha) + 630,00 + 1.225,58 = 3.500,00 — 5% de (100.000 − 30.000)
-    expect(lista.resumo).toEqual({ contratado: 100000, medido: 100000, saldo: 0, retido: 3500, descontoEntrada: 30000, entrada: 30000 });
+    // a retenção das três: 1.644,42 (m1, já com a grelha) + 630,00 + 1.225,58 = 3.500,00 — 5% de (100.000 − 30.000)
+    expect(lista.medicoes.reduce((t: number, m: any) => t + m.retencaoValor, 0)).toBeCloseTo(3500, 10);
+    // retido de fato só depois da aprovação (PR C): só a medição 2 (aprovada) — 630,00
+    expect(lista.resumo).toEqual({ contratado: 100000, medido: 100000, saldo: 0, retido: 630, descontoEntrada: 30000, entrada: 30000, faturado: 0, recebido: 0, retencaoLiberada: 0, retencaoALiberar: 630 });
     // Nada passa de 100%: qualquer quantidade a mais no rascunho é recusada (saldo 0)
     const r = await salvar(m3, m, { "Duto galvanizado": "0,01" });
     expect(r.json.campos[`linha:${m.linhas[0].id}`]).toBe("Passa de 100% do item: o saldo é 0 m.");
@@ -244,7 +246,7 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     expect(m.base).toBe("ETAPAS");
     expect(m.linhas.map((l: any) => [l.descricao, l.unidade, l.quantidadeContratada, l.quantidadePeriodo, l.valorPeriodo])).toEqual([["Dutos", "vb", 1, 0.4, 24000], ["Equipamentos", "vb", 1, 0.5, 20000]]);
     expect(m.valores).toEqual({ valorBruto: 44000, descontoEntrada: 0, retencaoPercentual: null, retencaoValor: 0, valorLiquido: 44000 });
-    expect((await chamar("medicoes", "GET", { id: obra })).json.config).toEqual({ periodicidade: "QUINZENAL", diasVencimento: null, retencaoPercentual: null, assinatura: true });
+    expect((await chamar("medicoes", "GET", { id: obra })).json.config).toEqual({ periodicidade: "QUINZENAL", diasVencimento: null, retencaoPercentual: null, assinatura: true, diasAlerta: 7 });
   });
 
   it("quando não dá: plano sem medição, obra sem planilha nem valor; permissão; outra empresa; configuração com erro no campo", async () => {
@@ -321,8 +323,10 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     const ok = await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)", documento: "Síndica", assinaturaUrl: ASSINATURA }, headers: { "x-forwarded-for": "203.0.113.9" } });
     expect(ok.status, JSON.stringify(ok.json)).toBe(200);
     const salvo = await prisma.projetoMedicao.findUnique({ where: { id: m1 } });
-    expect(salvo).toMatchObject({ situacao: "APROVADA", aprovacaoOrigem: "LINK", aprovadoPorNome: "Marta Lins (fictícia)", aprovadoPorDocumento: "Síndica", assinaturaUrl: ASSINATURA, aprovacaoDocumentoId: null });
-    expect((await acoes(m1)).at(-1)).toEqual({ acao: "Aprovou pelo link", usuarioNome: "Marta Lins (fictícia)", detalhes: "Documento Síndica. Com assinatura. IP 203.0.113.9." });
+    // PR C: a aprovada vira conta a receber na hora (projetos-medicoes-contas-pg): fica Faturada
+    expect(salvo).toMatchObject({ situacao: "FATURADA", aprovacaoOrigem: "LINK", aprovadoPorNome: "Marta Lins (fictícia)", aprovadoPorDocumento: "Síndica", assinaturaUrl: ASSINATURA, aprovacaoDocumentoId: null });
+    expect((await acoes(m1)).find((x: any) => x.acao === "Aprovou pelo link")).toEqual({ acao: "Aprovou pelo link", usuarioNome: "Marta Lins (fictícia)", detalhes: "Documento Síndica. Com assinatura. IP 203.0.113.9." });
+    expect((await acoes(m1)).map((x: any) => x.acao).slice(-2)).toEqual(["Aprovou pelo link", "Faturou"]);
     expect((await chamar("linkAprovar", "POST", { token: t1, corpo: { nome: "Marta Lins (fictícia)", assinaturaUrl: ASSINATURA } })).json.erro).toBe("Esta medição não está disponível para aprovação.");
     await prisma.projeto.update({ where: { id: obra }, data: { medicaoAssinatura: false } });
 
@@ -357,8 +361,8 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     expect(ok.status, JSON.stringify(ok.json)).toBe(200);
     const doc = await prisma.projetoDocumento.findUnique({ where: { id: ok.json.documentoId } });
     expect(doc).toMatchObject({ projetoId: obra, tipo: "OUTRO", descricao: "Aprovação da medição 1", arquivoNome: "aprovacao-cliente.pdf", ativo: true });
-    expect(await prisma.projetoMedicao.findUnique({ where: { id: m1 } })).toMatchObject({ situacao: "APROVADA", aprovacaoOrigem: "ESCRITORIO", aprovadoPorNome: "Marta Lins (fictícia)", aprovacaoDocumentoId: doc.id });
-    expect((await acoes(m1)).at(-1)).toMatchObject({ acao: "Marcou como aprovada", usuarioNome: "Gabriela (fictícia)", detalhes: "Aprovada por Marta Lins (fictícia), com o documento aprovacao-cliente.pdf." });
+    expect(await prisma.projetoMedicao.findUnique({ where: { id: m1 } })).toMatchObject({ situacao: "FATURADA", aprovacaoOrigem: "ESCRITORIO", aprovadoPorNome: "Marta Lins (fictícia)", aprovacaoDocumentoId: doc.id });
+    expect((await acoes(m1)).find((x: any) => x.acao === "Marcou como aprovada")).toMatchObject({ acao: "Marcou como aprovada", usuarioNome: "Gabriela (fictícia)", detalhes: "Aprovada por Marta Lins (fictícia), com o documento aprovacao-cliente.pdf." });
     expect((await chamar("aprovar", "POST", { id: obra, medicaoId: m1, form: formAprovacao({ nome: "Marta Lins (fictícia)" }) })).json.erro).toBe("Esta medição não pode ser aprovada.");
     expect((await chamar("recusar", "POST", { id: obra, medicaoId: m1, corpo: { motivo: "Teste" } })).json.erro).toBe("Só a medição enviada ao cliente pode ser recusada.");
     // a recusa que o cliente mandou por fora

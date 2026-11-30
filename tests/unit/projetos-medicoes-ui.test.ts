@@ -91,9 +91,9 @@ async function abrir(projeto: Projeto = PROJETO(), permissoes: Permissoes = perm
 }
 
 const MEDICOES = (extra: Record<string, unknown> = {}) => ({
-  mede: true, plano: "MISTO", config: { periodicidade: "MENSAL", diasVencimento: 10, retencaoPercentual: 5, assinatura: false }, base: "PLANILHA",
-  resumo: { contratado: 100000, medido: 46950, saldo: 53050, retido: 1643.25, descontoEntrada: 14085, entrada: 30000 },
-  medicoes: [{ id: "m1", numero: 1, titulo: "Medição 1", periodoInicio: "2027-01-01", periodoFim: "2027-01-31", situacao: "ENVIADA", valorBruto: 46950, descontoEntrada: 14085, retencaoValor: 1643.25, valorLiquido: 31221.75 }],
+  mede: true, plano: "MISTO", config: { periodicidade: "MENSAL", diasVencimento: 10, retencaoPercentual: 5, assinatura: false, diasAlerta: 7 }, base: "PLANILHA",
+  resumo: { contratado: 100000, medido: 46950, saldo: 53050, retido: 1643.25, descontoEntrada: 14085, entrada: 30000, faturado: 0, recebido: 0, retencaoLiberada: 0, retencaoALiberar: 0 },
+  medicoes: [{ id: "m1", numero: 1, titulo: "Medição 1", periodoInicio: "2027-01-01", periodoFim: "2027-01-31", situacao: "ENVIADA", valorBruto: 46950, descontoEntrada: 14085, retencaoValor: 1643.25, valorLiquido: 31221.75, recebido: 0 }],
   bloqueioNova: null, periodoSugerido: { inicio: "2027-02-01", fim: "2027-02-28" }, ...extra,
 });
 const LINHA = (extra: Record<string, unknown>) => ({ itemId: null, etapaId: null, capitulo: "1 Dutos", codigo: null, unidade: "m", quantidadeAnterior: 0, valorPeriodo: 0, ...extra });
@@ -106,7 +106,7 @@ const MEDICAO = (extra: Record<string, unknown> = {}) => ({
   valores: { valorBruto: 18000, descontoEntrada: 5400, retencaoPercentual: 5, retencaoValor: 630, valorLiquido: 11970 },
   calculo: { plano: "MISTO", entrada: 30000, valorFechado: 100000, brutoAnterior: 46950, descontoAnterior: 14085, retencaoPercentual: 5 },
   documentos: null, plano: "MISTO", enviadaEm: null, aprovadaEm: null, aprovacaoOrigem: null, aprovadoPorNome: null, recusadaEm: null, recusaMotivo: null,
-  canceladaEm: null, cancelamentoMotivo: null, podeEditar: true, podeExcluir: true, podeCancelar: true, versao: "2027-02-28T12:00:00.000Z",
+  canceladaEm: null, cancelamentoMotivo: null, podeEditar: true, podeExcluir: true, podeCancelar: true, podeFaturar: false, contas: [], versao: "2027-02-28T12:00:00.000Z",
   eventos: [{ id: "ev1", acao: "Criou", usuarioNome: "Gabriela (fictícia)", detalhes: "Período 01/02/2027 a 28/02/2027.", criadoEm: "2027-02-28T12:00:00.000Z" }],
   ...extra,
 });
@@ -136,11 +136,11 @@ describe("a aba Medições", () => {
     await abrir(PROJETO({ planoRecebimento: "MISTO" }), permissoesTotais(), "medicoes");
     expect(texto($("[data-resumo='contratado']"))).toContain("100.000,00");
     expect(texto($("[data-resumo='saldo']"))).toContain("53.050,00");
-    expect(texto($("[data-resumo='entrada']"))).toContain("14.085,00 de R$ 30.000,00");
+    expect(texto($("[data-resumo='entrada']"))).toMatch(/Entrada descontadaR\$\s14\.085,00de R\$\s30\.000,00/);
     expect(texto($("[data-resumo='retido']"))).toContain("1.643,25");
     expect(texto($("[data-medicao='1']"))).toContain("01/01/2027 a 31/01/2027");
     expect(texto($("[data-medicao='1']"))).toContain("Enviada ao cliente");
-    expect(texto($("[data-config-resumo]"))).toBe("Mensal · vencimento 10 dias após a aprovação · retenção 5%");
+    expect(texto($("[data-config-resumo]"))).toBe("Mensal · vencimento 10 dias após a aprovação · retenção 5% · aviso de aprovação pendente após 7 dias");
     expect(($("[data-nova-medicao]") as HTMLButtonElement).disabled).toBe(false);
     respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES({ bloqueioNova: "Já existe uma medição em rascunho. Conclua ou exclua antes de criar outra." }) };
     await abrir(PROJETO({ planoRecebimento: "MISTO" }), permissoesTotais(), "medicoes");
@@ -227,7 +227,7 @@ describe("a aba Medições", () => {
   });
 
   it("configurar: retenção ligada pede o %, no campo; o corpo que vai ao servidor", async () => {
-    respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES({ config: { periodicidade: "MENSAL", diasVencimento: null, retencaoPercentual: null, assinatura: false } }) };
+    respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES({ config: { periodicidade: "MENSAL", diasVencimento: null, retencaoPercentual: null, assinatura: false, diasAlerta: 7 } }) };
     await abrir(PROJETO({ planoRecebimento: "MEDICAO" }), permissoesTotais(), "medicoes");
     await clicar($("[data-config-medicoes]"));
     await clicar($("[data-config-dialogo] [role='switch']"));
@@ -239,6 +239,77 @@ describe("a aba Medições", () => {
     await digitar($("[data-campo-dias-vencimento]"), "15");
     respostas[`PUT ${BASE}/config`] = { status: 200, corpo: { ok: true } };
     await clicar($("[data-salvar-config]"));
-    expect(pedidos.find((p) => p.metodo === "PUT")).toMatchObject({ url: `${BASE}/config`, corpo: { periodicidade: "QUINZENAL", diasVencimento: "15", retencao: true, retencaoPercentual: "5", assinatura: false } });
+    expect(pedidos.find((p) => p.metodo === "PUT")).toMatchObject({ url: `${BASE}/config`, corpo: { periodicidade: "QUINZENAL", diasVencimento: "15", retencao: true, retencaoPercentual: "5", assinatura: false, diasAlerta: "7" } });
+  });
+
+  /* ───────── PR C ───────── */
+
+  it("o dinheiro: faturado, recebido e retido (com o liberado); liberar a retenção pede o vencimento e manda", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES({ resumo: { ...MEDICOES().resumo, faturado: 31221.75, recebido: 10000, retido: 2273.25, retencaoLiberada: 1643.25, retencaoALiberar: 630 } }) };
+    await abrir(PROJETO({ planoRecebimento: "MISTO" }), permissoesTotais(), "medicoes");
+    expect(texto($("[data-resumo='faturado']"))).toContain("31.221,75");
+    expect(texto($("[data-resumo='recebido']"))).toContain("10.000,00");
+    expect(texto($("[data-resumo='retido']"))).toContain("liberado R$ 1.643,25");
+    expect(texto($("[data-retencao-a-liberar]"))).toContain("630,00");
+    await clicar($("[data-liberar-retencao]"));
+    respostas[`POST ${BASE}/retencao`] = { status: 200, corpo: { valor: 630, contas: ["CR-0042 R$ 630,00"] } };
+    await clicar($("[data-confirmar-liberar]"));
+    expect(pedidos.find((p) => p.url === `${BASE}/retencao`)?.corpo.vencimento).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // quem só visualiza não libera
+    await abrir(PROJETO({ planoRecebimento: "MISTO" }), montarPermissoes({ projetos: ["visualizar"] }), "medicoes");
+    expect($("[data-liberar-retencao]")).toBeNull();
+  });
+
+  it("a faturada mostra as contas a receber (link para a conta, documento, situação, recebido); a aprovada antes das contas tem Faturar", async () => {
+    const contas = [
+      { id: "cr1", numero: "CR-0040", status: "A_RECEBER", valor: 12488.7, recebido: 5000, documento: "MATERIAIS", vencimento: "2027-02-13" },
+      { id: "cr2", numero: "CR-0041", status: "RECEBIDO", valor: 18733.05, recebido: 18733.05, documento: "SERVICO", vencimento: "2027-02-13" },
+    ];
+    await abrirMedicao({ situacao: "FATURADA", podeEditar: false, podeExcluir: false, calculo: null, contas, aprovadaEm: "2027-02-03T15:00:00.000Z", aprovacaoOrigem: "LINK", aprovadoPorNome: "Marta Lins (fictícia)" });
+    expect($("[data-conta-medicao='CR-0040'] a")?.getAttribute("href")).toBe("/financeiro/contas-receber?conta=cr1");
+    expect(texto($("[data-conta-medicao='CR-0040']"))).toContain("Materiais e equipamentos");
+    expect(texto($("[data-conta-medicao='CR-0040']"))).toContain("recebido R$ 5.000,00");
+    expect(texto($("[data-conta-medicao='CR-0040']"))).toContain("vence 13/02/2027");
+    expect($("[data-conta-medicao='CR-0041'] [data-status-conta]")?.getAttribute("data-status-conta")).toBe("RECEBIDO");
+    expect($("[data-faturar-medicao]")).toBeNull();
+    await abrirMedicao({ situacao: "APROVADA", podeEditar: false, podeExcluir: false, calculo: null, podeFaturar: true });
+    respostas[`POST ${BASE}/m2/faturar`] = { status: 200, corpo: { contas: [] } };
+    await clicar($("[data-faturar-medicao]"));
+    expect(pedidos.some((p) => p.metodo === "POST" && p.url === `${BASE}/m2/faturar`)).toBe(true);
+  });
+
+  it("o link das Pendências e do contas a receber abre a medição direto", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES() };
+    respostas[`GET ${BASE}/m2`] = { status: 200, corpo: MEDICAO() };
+    const { ProjetoTela } = await import("@/components/projetos/projeto-tela");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ProjetoTela, { projeto: PROJETO({ planoRecebimento: "MISTO" }), opcoes: OPCOES, abaInicial: "medicoes", medicaoInicial: "m2" }) }));
+    expect($("[data-medicao-aberta='2']")).toBeTruthy();
+  });
+
+  it("o Resumo da obra que mede mostra medido x a medir, faturado, recebido e retido; a que não mede, não", async () => {
+    const medicoes = { contratado: 100000, medido: 64950, aMedir: 35050, faturado: 43191.75, recebido: 31221.75, retido: 2273.25, retencaoLiberada: 1643.25, retencaoALiberar: 630 };
+    const { ProjetoTela } = await import("@/components/projetos/projeto-tela");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const tela = (projeto: ReturnType<typeof PROJETO>) => createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(ProjetoTela, { projeto, opcoes: OPCOES, medicoes }) });
+    await montar(tela(PROJETO({ planoRecebimento: "MISTO" })));
+    expect(texto($("[data-resumo-medicao='medido']"))).toContain("64.950,00");
+    expect(texto($("[data-resumo-medicao='aMedir']"))).toContain("35.050,00");
+    expect(texto($("[data-resumo-medicao='faturado']"))).toContain("43.191,75");
+    expect(texto($("[data-resumo-medicao='recebido']"))).toContain("31.221,75");
+    expect(texto($("[data-resumo-medicao='retido']"))).toContain("2.273,25");
+    expect(texto($("[data-retencao-resumo]"))).toContain("630,00");
+    await montar(tela(PROJETO({ planoRecebimento: "ENTRADA_PARCELAS" })));
+    expect($("[data-bloco-medicoes]")).toBeNull();
+  });
+
+  it("configurar: o aviso de aprovação pendente vai de 1 a 365 dias, no campo", async () => {
+    respostas[`GET ${BASE}`] = { status: 200, corpo: MEDICOES() };
+    await abrir(PROJETO({ planoRecebimento: "MEDICAO" }), permissoesTotais(), "medicoes");
+    await clicar($("[data-config-medicoes]"));
+    await digitar($("[data-campo-dias-alerta]"), "0");
+    await clicar($("[data-salvar-config]"));
+    expect(texto($("[data-config-dialogo]"))).toContain("Informe de 1 a 365 dias.");
+    expect(pedidos.some((p) => p.metodo === "PUT")).toBe(false);
   });
 });

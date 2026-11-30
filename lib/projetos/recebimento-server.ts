@@ -22,12 +22,12 @@ const num = (d: { toString(): string } | number | null | undefined) => (d === nu
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 const paraData = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
-const SELECT_CONTA = {
+export const SELECT_CONTA = {
   id: true, numero: true, status: true, valor: true, valorRecebido: true, dataVencimento: true, projetoDocumento: true, boletoStatus: true,
   excluidaEm: true, lancamentoId: true, _count: { select: { renegociadas: true } }, notasFiscais: { select: { status: true } },
 } as const;
-type ContaBanco = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA }>;
-const viva = (c: ContaBanco) => c.status !== "CANCELADO" && !c.excluidaEm;
+export type ContaBanco = Prisma.ContaReceberGetPayload<{ select: typeof SELECT_CONTA }>;
+export const viva = (c: ContaBanco) => c.status !== "CANCELADO" && !c.excluidaEm;
 /** A conta que já andou (recebida, com recebimento parcial, boleto vivo, nota fiscal, parcelada, em perda): não muda mais pelo plano */
 export function motivoContaTravada(c: ContaBanco): string | null {
   if (!viva(c)) return null;
@@ -71,7 +71,7 @@ export type PlanoTela = Awaited<ReturnType<typeof carregarPlano>>;
 const descricaoDaConta = (tipo: TipoLinha, n: number, de: number, doc: Documento | null, obra: { numero: string; titulo: string }) =>
   `${LABEL_TIPO_LINHA[tipo]}${tipo === "PARCELA" ? ` ${n}/${de}` : ""}${doc ? ` (${LABEL_DOCUMENTO[doc].toLowerCase()})` : ""} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
 
-async function cancelarConta(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
+export async function cancelarConta(tx: Tx, empresaId: string, contaId: string, motivo: string, usuarioId: string) {
   await tx.contaReceber.update({ where: { id: contaId }, data: { status: "CANCELADO", canceladaEm: new Date(), motivoCancelamento: motivo } });
   await registrarEventoCR({ empresaId, contaReceberId: contaId, tipo: "CANCELADA", detalhe: motivo, usuarioId }, tx);
 }

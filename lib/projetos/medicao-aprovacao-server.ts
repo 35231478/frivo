@@ -24,6 +24,7 @@ import {
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, enviarDocumento, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { MSG_MEDICAO_NAO_ENCONTRADA, fracaoExecutadaAte } from "@/lib/projetos/medicao-server";
+import { faturarMedicao } from "@/lib/projetos/medicao-financeiro-server";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -111,7 +112,9 @@ export async function aprovarNoEscritorio(empresaId: string, projetoId: string, 
     if (!n.count) throw new ErroProjeto(null, MSG_NAO_APROVA, 409);
     await evento(tx, empresaId, m.id, quem, "Marcou como aprovada", `Aprovada por ${d.nome}, com o documento ${arquivo.nome}.`);
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} aprovada (documento do cliente: ${arquivo.nome}).`);
-    return { ok: true, documentoId: doc.id };
+    // PR C: a aprovada vira conta a receber
+    const f = await faturarMedicao(tx, empresaId, m.id, quem, agora);
+    return { ok: true, documentoId: doc.id, contas: f.contas.map((c) => c.numero) };
   });
 }
 
@@ -152,6 +155,8 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
     const quem = { usuarioId: null, usuarioNome: d.nome };
     await evento(tx, m.empresaId, m.id, quem, "Aprovou pelo link", [d.documento ? `Documento ${d.documento}` : null, d.assinaturaUrl ? "Com assinatura" : "Sem assinatura", d.ip ? `IP ${d.ip}` : null].filter(Boolean).join(". ") + ".");
     await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: null, usuarioNome: d.nome, acao: "MEDICAO", detalhes: `${tituloMedicao(m.numero)} aprovada pelo cliente no link (${d.nome}).` } });
+    // PR C: a aprovada vira conta a receber
+    await faturarMedicao(tx, m.empresaId, m.id, quem, agora);
     return { ok: true };
   });
 }

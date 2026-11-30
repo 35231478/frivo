@@ -47,6 +47,8 @@ export interface ContaView {
   medicaoNumero?: string | null; orcamentoCodigo?: string | null; contratoNumero?: string | null; medicaoAvulsa?: boolean | null;
   /** O-4: a conta do plano de recebimento da obra */
   projetoId?: string | null; projetoNumero?: string | null;
+  /** O-4 (PR C): a medição da obra ou a liberação da retenção */
+  projetoMedicaoId?: string | null; projetoMedicaoNumero?: number | null; projetoRetencao?: boolean | null;
   /** A fatura desta conta espera o pedido do cliente (etiqueta "Aguardando pedido" que abre a gaveta) */
   aguardandoPedido?: boolean;
   notas?: { status: string }[];

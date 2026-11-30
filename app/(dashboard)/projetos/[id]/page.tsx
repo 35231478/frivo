@@ -5,12 +5,14 @@ import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
 import { osDaObra } from "@/lib/projetos/os-server";
 import { podeVerCustoDaObra, resultadoDaObra } from "@/lib/projetos/custo-server";
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
+import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
+import { planoMede } from "@/lib/projetos/recebimento";
 
 export const metadata: Metadata = { title: "Projeto" };
 
-export default async function ProjetoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function ProjetoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; medicao?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, medicao } = await searchParams;
   // O middleware já exige Projetos › Visualizar para /projetos/*; editar e excluir são conferidos na tela e no servidor
   const session = await exigirModuloNaPagina("projetos");
   const empresaId = session.user!.empresaId;
@@ -21,9 +23,12 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const resultado = verCusto ? await resultadoDaObra(empresaId, projeto.id) : null;
   // PR B: as OS da obra (a aba, as próximas e as atrasadas do Resumo)
   const os = await osDaObra(empresaId, projeto.id);
+  // O-4 (PR C): medido, a medir, faturado, recebido e retido (o Resumo), só da obra que mede
+  const medicoes = planoMede(projeto.planoRecebimento) ? (await financeiroDasObras(empresaId, [projeto.id])).get(projeto.id) ?? null : null;
   return (
     <div className="max-w-6xl mx-auto">
-      <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado} />
+      <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
+        medicoes={medicoes} medicaoInicial={medicao ?? null} />
     </div>
   );
 }

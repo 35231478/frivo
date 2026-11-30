@@ -150,11 +150,14 @@ export async function renegociacaoQuitada(tx: Prisma.TransactionClient, id: stri
  * renegociação dela foi quitada; e quitar uma renegociação quita a origem de cada cobrança renegociada
  * (a medição de origem fica PAGA quando a renegociação é quitada — inclusive renegociação de renegociação).
  */
-async function quitarOrigem(tx: Prisma.TransactionClient, conta: { id: string; medicaoId: string | null; lancamentoId: string | null }, p: NovoRecebimento, prof = 0) {
+async function quitarOrigem(tx: Prisma.TransactionClient, conta: { id: string; medicaoId: string | null; lancamentoId: string | null; projetoMedicaoId?: string | null }, p: NovoRecebimento, prof = 0) {
   let medicaoId = conta.medicaoId;
+  // O-4 (PR C): a medição da OBRA de onde a cobrança veio (direto ou pelo lançamento da parcela)
+  let projetoMedicaoId = conta.projetoMedicaoId ?? null;
   if (conta.lancamentoId) {
     medicaoId = null;
-    const lanc = await tx.contaReceber.findUnique({ where: { id: conta.lancamentoId }, select: { medicaoId: true } });
+    const lanc = await tx.contaReceber.findUnique({ where: { id: conta.lancamentoId }, select: { medicaoId: true, projetoMedicaoId: true } });
+    projetoMedicaoId = lanc?.projetoMedicaoId ?? null;
     if (lanc?.medicaoId) {
       const parcelas = await tx.contaReceber.findMany({ where: { lancamentoId: conta.lancamentoId, excluidaEm: null }, select: { status: true, renegociadaEmId: true } });
       let todas = true;
@@ -168,12 +171,31 @@ async function quitarOrigem(tx: Prisma.TransactionClient, conta: { id: string; m
       data: { status: "PAGO", dataPagamento: p.data, ...(p.formaPagamento ? { formaPagamento: p.formaPagamento } : {}) },
     });
   }
+  if (projetoMedicaoId) await quitarMedicaoDaObra(tx, projetoMedicaoId, p);
   // Esta cobrança é (parte de) uma renegociação: quitada a renegociação inteira, as originais seguem
   const raiz = conta.lancamentoId ?? conta.id;
   if (prof >= MAX_CADEIA) return;
-  const originais = await tx.contaReceber.findMany({ where: { renegociadaEmId: raiz, status: "RENEGOCIADO" }, select: { id: true, medicaoId: true, lancamentoId: true } });
+  const originais = await tx.contaReceber.findMany({ where: { renegociadaEmId: raiz, status: "RENEGOCIADO" }, select: { id: true, medicaoId: true, lancamentoId: true, projetoMedicaoId: true } });
   if (!originais.length || !(await renegociacaoQuitada(tx, raiz))) return;
   for (const o of originais) await quitarOrigem(tx, o, p, prof + 1);
+}
+
+/**
+ * O-4 (PR C): a medição da obra fica RECEBIDA quando TODAS as contas dela (materiais e serviços; parceladas ou
+ * renegociadas, pela mesma regra da medição de Serviços) estão quitadas. Só a FATURADA muda; a trilha registra.
+ */
+async function quitarMedicaoDaObra(tx: Prisma.TransactionClient, projetoMedicaoId: string, p: NovoRecebimento) {
+  const contas = await tx.contaReceber.findMany({ where: { projetoMedicaoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: { id: true, numero: true } });
+  if (!contas.length) return;
+  for (const c of contas) if (!(await renegociacaoQuitada(tx, c.id))) return;
+  const m = await tx.projetoMedicao.findUnique({ where: { id: projetoMedicaoId }, select: { empresaId: true, projetoId: true, numero: true } });
+  if (!m) return;
+  const n = await tx.projetoMedicao.updateMany({ where: { id: projetoMedicaoId, situacao: "FATURADA" }, data: { situacao: "RECEBIDA" } });
+  if (!n.count) return;
+  const quem = p.usuarioId ? (await tx.usuario.findUnique({ where: { id: p.usuarioId }, select: { nome: true } }))?.nome ?? "Financeiro" : "Financeiro";
+  const detalhes = `Conta a receber ${contas.map((c) => c.numero).join(", ")} quitada em ${formatarData(p.data)}.`;
+  await tx.projetoMedicaoEvento.create({ data: { empresaId: m.empresaId, medicaoId: projetoMedicaoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "Recebida", detalhes } });
+  await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: p.usuarioId ?? null, usuarioNome: quem, acao: "MEDICAO", detalhes: `Medição ${m.numero} recebida: ${detalhes}` } });
 }
 
 /** Faixa de datas (dia civil): gte/lte ou gte/lt */
