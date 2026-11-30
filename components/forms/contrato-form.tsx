@@ -11,6 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { contratoSchema, MAX_DESCRICAO_SERVICOS, type ContratoInput } from "@/lib/validations";
 import { novoLocalDoCliente, temEndereco, textoEndereco, unidadeDoCliente, type EnderecoCliente, type NovoLocal } from "@/lib/contratos/local-padrao";
+import { descricaoContratoDaObra, idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -144,6 +145,9 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
   const clienteIdParam = searchParams.get("clienteId") ?? "";
+  // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
+  const unidadeIdsParam = isEditing || !clienteIdParam ? [] : idsDaUrl(searchParams.get("unidadeIds"));
+  const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
   const [aba, setAba] = useState<AbaContrato>("contrato");
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
@@ -269,6 +273,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         }
       : {
           clienteId: clienteIdParam || undefined,
+          ...(origemObra ? { descricaoServicos: descricaoContratoDaObra(origemObra) } : {}),
           status: "ATIVO",
           // Tipo continua obrigatório no banco: o padrão evita que a seção recolhida trave o cadastro
           tipo: "MANUTENCAO_PREVENTIVA",
@@ -346,6 +351,19 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         if (!initialData && !tocouMateriais.current) setValue("materiaisCampo", modoPadraoDoContrato(regraMateriaisEmpresa, c.tipoFaturamento));
       }).catch(() => {});
   }, [clienteIdSelecionado]);
+
+  // O-5 (PR D): os locais vindos da URL entram quando os locais do cliente chegam (só os deste cliente); com eles, o
+  // endereço do cliente não é sugerido
+  const locaisDaUrlAplicados = useRef(false);
+  useEffect(() => {
+    if (locaisDaUrlAplicados.current || !unidadeIdsParam.length || unidadesDe !== clienteIdParam || clienteIdSelecionado !== clienteIdParam) return;
+    locaisDaUrlAplicados.current = true;
+    const doCliente = unidadeIdsParam.filter((id) => unidades.some((u) => u.id === id));
+    if (!doCliente.length) return;
+    localSugeridoPara.current = clienteIdParam;
+    setValue("unidadeIds", doCliente);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unidadesDe, unidades]);
 
   // Ao abrir o contrato SEM locais: o 1º local vem do endereço do cliente. Se o cliente já tem um
   // local com esse endereço, é ele que entra (não duplica); senão, fica pendente e é criado ao salvar.

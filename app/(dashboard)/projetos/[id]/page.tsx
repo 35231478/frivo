@@ -9,6 +9,7 @@ import { ProjetoTela } from "@/components/projetos/projeto-tela";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
 import { obraTemMaterial } from "@/lib/projetos/materiais-server";
+import { sugestaoDaObra } from "@/lib/projetos/sugestao-server";
 
 export const metadata: Metadata = { title: "Projeto" };
 
@@ -38,11 +39,13 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
     notasSemObra: (await notasSemObra(empresaId)).length,
     acima: custoObra.comparacao.acima,
   } : null;
+  // O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados (só sugere; os botões pedem a permissão)
+  const sugestao = await sugestaoDaObra(empresaId, projeto.id);
   return (
     <div className="max-w-6xl mx-auto">
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
         medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} custoReal={custoReal}
-        comparacao={custoObra?.comparacao ?? null} avisosCusto={avisosCusto} />
+        comparacao={custoObra?.comparacao ?? null} avisosCusto={avisosCusto} sugestao={sugestao} />
     </div>
   );
 }
