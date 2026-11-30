@@ -140,7 +140,7 @@ describe("editor do pedido", () => {
     await clicar($("[data-salvar-pedido]"));
     const post = chamadas.find((c) => c.metodo === "POST")!;
     expect(post.corpo).toEqual({
-      ordemServicoId: null, orcamentoId: "o1", compradorId: "uComp", fornecedorId: "fFrig", prazoNecessario: null, observacao: null, motivo: null,
+      ordemServicoId: null, orcamentoId: "o1", projetoId: null, compradorId: "uComp", fornecedorId: "fFrig", prazoNecessario: null, observacao: null, motivo: null,
       itens: [{ id: null, produtoId: null, descricao: "Fita isolante", quantidade: 2.5, unidade: "un", valorEstimado: null }],
     });
     expect(salvo).toHaveBeenCalledOnce();

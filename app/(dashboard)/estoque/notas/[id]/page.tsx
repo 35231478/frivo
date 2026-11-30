@@ -21,6 +21,9 @@ import { PedidoDaNota, type SugestaoPedidoTela } from "@/components/compras/pedi
 import { DescartarNota } from "@/components/compras/descartar-nota";
 import { sugestoesDaNota, vinculosDaNota } from "@/lib/compras/conciliacao-server";
 import { PEDIDO_ABERTO_PARA_NF, type Avaliacao } from "@/lib/compras/conciliacao";
+import { temModulo } from "@/lib/modulos/servidor";
+import { obraDosItensDaNota, obrasParaLigar } from "@/lib/projetos/materiais-server";
+import { ObraDaNota } from "@/components/projetos/obra-da-nota";
 
 export const metadata: Metadata = { title: "Nota de compra" };
 
@@ -48,6 +51,9 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   // Conciliação com o pedido de compra: quem vê a nota vê a sugestão; confirmar/desvincular = Compras › gerenciar
   const compras = pode(u.permissoes, "compras", "gerenciar", u.role);
   const conc = await sugestoesDaNota(u.empresaId, nota.id);
+  // Projetos O-3: a obra da nota (inteira ou por item), para quem vê as obras, com o módulo Projetos ligado
+  const verObras = pode(u.permissoes, "projetos", "visualizar", u.role) && (await temModulo(u.empresaId, "projetos"));
+  const ligaObra = verObras && (gerencia || compras);
 
   return (
     <div className="space-y-5 max-w-5xl">
@@ -94,11 +100,27 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
       ) : (
         <ItensSomenteLeitura nota={nota} />
       )}
+
+      {verObras && <ObraDaNota notaId={nota.id} itens={await obraDosItensDaNota(u.empresaId, nota.id)} obras={await obrasDaTela(u.empresaId, nota.id, ligaObra)} podeEditar={ligaObra} />}
     </div>
   );
 }
 
 type Nota = NonNullable<Awaited<ReturnType<typeof carregarNota>>>;
+
+/** As obras do campo: as ativas (quem liga) e as já ligadas aos itens (a encerrada continua aparecendo) */
+async function obrasDaTela(empresaId: string, notaId: string, ligaObra: boolean) {
+  const ligadas = await obrasDaNota(empresaId, notaId);
+  if (!ligaObra) return ligadas;
+  const ativas = await obrasParaLigar(empresaId);
+  return [...ativas, ...ligadas.filter((l) => !ativas.some((a) => a.id === l.id))];
+}
+
+/** Só as obras já ligadas aos itens (para quem só lê) */
+async function obrasDaNota(empresaId: string, notaId: string) {
+  const l = await prisma.projeto.findMany({ where: { empresaId, notaItens: { some: { notaId } } }, select: { id: true, numero: true, titulo: true } });
+  return l.map((p) => ({ id: p.id, rotulo: `${p.numero} — ${p.titulo}` }));
+}
 
 /** Rascunho financeiro para a central: o salvo (ou o que veio na NF) + o que o XML informa. */
 function financeiroDaNota(nota: Nota): FinanceiroNota {

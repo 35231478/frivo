@@ -36,8 +36,9 @@ import { ResultadoPrevistoCartao } from "@/components/projetos/resultado-previst
 import type { ResultadoPrevisto } from "@/lib/projetos/custo";
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
+import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "os", "documentos", "financeiro", "medicoes", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "documentos", "financeiro", "medicoes", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -45,8 +46,10 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false }: {
   projeto: Projeto; opcoes: OpcoesProjeto; abaInicial?: string; os?: OsDaObraTela[];
+  /** O-3 (PR A): a planilha de custo prevê material do catálogo (sem isso, a aba Materiais não aparece) */
+  temMaterial?: boolean;
   /** O-4 (PR C): os números das medições (só da obra que mede) e a medição a abrir (o link das Pendências e do contas a receber) */
   medicoes?: FinanceiroMedicoes | null; medicaoInicial?: string | null;
   /** O-2 (PR B): o resultado previsto — o servidor só manda para quem vê o custo da obra */
@@ -58,7 +61,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const verCusto = pode("projetos", "verCusto") && resultado !== null;
   // As medições: só a obra cujo plano de recebimento mede (Por medição ou Misto)
   const mede = planoMede(projeto.planoRecebimento);
-  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto) && (a !== "medicoes" || mede);
+  const abaValida = (a: string) => (ABAS_PROJETO as readonly string[]).includes(a) && (a !== "custo" || verCusto) && (a !== "medicoes" || mede) && (a !== "materiais" || temMaterial);
   const [aba, setAba] = useState<string>(abaValida(abaInicial ?? "") ? abaInicial! : "resumo");
   const [editando, setEditando] = useState(false);
   const [mudarPara, setMudarPara] = useState<Situacao | null>(null);
@@ -128,6 +131,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           { id: "etapas", label: "Etapas", badge: projeto.etapas.length },
           { id: "contrato", label: "Planilha do contrato" },
           ...(verCusto ? [{ id: "custo", label: "Planilha de custo" }] : []),
+          ...(temMaterial ? [{ id: "materiais", label: "Materiais" }] : []),
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
@@ -144,9 +148,11 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                 totalEtapas={projeto.etapas.some((e) => e.valor !== null) ? Math.round(projeto.etapas.reduce((s, e) => s + (e.valor ?? 0), 0) * 100) / 100 : null} />
             )}
             {ativa === "custo" && verCusto && (
-              <PlanilhaGrade projetoId={projeto.id} planilha="CUSTO" podeEditar={podeEditar} valorFechado={projeto.valorFechado} etapas={[]} totalEtapas={null}
+              <PlanilhaGrade projetoId={projeto.id} planilha="CUSTO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
+                etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))} totalEtapas={null}
                 receita={{ receita: resultado!.receita, origem: resultado!.origemReceita }} />
             )}
+            {ativa === "materiais" && temMaterial && <ProjetoMateriais projeto={projeto} />}
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}

@@ -478,7 +478,8 @@ export function wherePedidosCompra(empresaId: string, sp: SP) {
   if (sp.compradorId) where.compradorId = sp.compradorId;
   if (sp.origem === "OS") and.push({ OR: [{ ordemServicoId: { not: null } }, { orcamento: { ordensServico: { some: {} } } }] });
   else if (sp.origem === "ORCAMENTO") and.push({ ordemServicoId: null, orcamentoId: { not: null }, orcamento: { ordensServico: { none: {} } } });
-  else if (sp.origem === "AVULSO") and.push({ ordemServicoId: null, orcamentoId: null });
+  else if (sp.origem === "OBRA") and.push({ ordemServicoId: null, orcamentoId: null, projetoId: { not: null } });
+  else if (sp.origem === "AVULSO") and.push({ ordemServicoId: null, orcamentoId: null, projetoId: null });
   const q = sp.q?.trim();
   if (q) {
     const c = { contains: q, mode: "insensitive" };
@@ -488,6 +489,7 @@ export function wherePedidosCompra(empresaId: string, sp: SP) {
       { fornecedor: { nome: c } },
       { ordemServico: { numero: c } },
       { orcamento: { codigo: c } },
+      { projeto: { numero: c } },
     ] });
   }
   if (and.length) where.AND = and;

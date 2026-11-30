@@ -1,0 +1,335 @@
+/**
+ * PROJETOS / OBRAS (O-3, PR A) — os materiais da obra no servidor. Nada aqui é um segundo estoque nem um segundo
+ * financeiro: tudo é lido do que já existe e gravado pelos fluxos da casa.
+ *  - necessidades (aba Materiais): a planilha de custo, o saldo do Estoque, a separação das OS da obra, os pedidos de
+ *    compra da obra (`pedidos_compra_interno.projeto_id`), as notas de compra lançadas ligadas à obra
+ *    (`notas_compra_itens.projeto_id`) e o consumo nas OS da obra;
+ *  - "Solicitar compra dos faltantes": o MESMO fluxo do orçamento (lib/orcamentos/compra-faltantes) — um pedido
+ *    Solicitado, sem valor estimado, idempotente por uma trava por obra; o que falta entra no pedido da obra que ainda
+ *    está Solicitado;
+ *  - reserva para a obra: a SEPARAÇÃO da OS (lib/estoque/separacao-server) numa OS da obra, sem tela de depósito;
+ *  - a nota de compra ligada à obra, inteira ou por item.
+ * Tudo filtrado pela empresa. As regras puras estão em lib/projetos/materiais.ts.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
+import { arred } from "@/lib/estoque/regras";
+import { ultimosCustos } from "@/lib/estoque/custo";
+import { ErroSeparacao, separarNaTransacao } from "@/lib/estoque/separacao-server";
+import { proximoNumeroPedido, registrarEventoPedido } from "@/lib/compras/pedido-server";
+import { pedidoEncerrado } from "@/lib/compras/pedido";
+import { planoDaSolicitacao, type Faltante, type PedidoAbertoResumo } from "@/lib/orcamentos/compra-faltantes";
+import { chaveDiaBR } from "@/lib/fuso";
+import { dataISO } from "@/lib/projetos/regras";
+import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import {
+  descricaoItemMateriais, fimDoHorizonte, necessidadesDaObra, obraAceitaCompra, observacaoDaObra, pendenteDoItem, STATUS_COMPRADO, STATUS_SOLICITADO,
+  type Horizonte, type LinhaMaterial, type MovimentoMaterial,
+} from "@/lib/projetos/materiais";
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+/** A OS em que ainda se reserva material (a fila de separação usa a mesma regra) */
+const STATUS_OS_FECHADA = ["CONCLUIDA", "CANCELADA"];
+
+/** As OS da obra (com a etapa) */
+async function osDaObraComEtapa(db: Db, empresaId: string, projetoId: string) {
+  const l = await db.projetoOs.findMany({
+    where: { projetoId, empresaId, ordemServicoId: { not: null } },
+    select: { etapaId: true, dataPrevista: true, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true } } },
+  });
+  return l.filter((x) => x.ordemServico).map((x) => ({ ...x.ordemServico!, etapaId: x.etapaId, dataPrevista: x.dataPrevista }));
+}
+
+/**
+ * O que veio do estoque e das compras, por produto, para esta obra:
+ *  - reservado: separado nas OS da obra e ainda não usado nem devolvido;
+ *  - usado (por etapa da OS): a separação consumida + o material de campo fora da separação (a linha ligada à
+ *    separação já está no consumido dela: não conta duas vezes);
+ *  - solicitado / comprado: o pendente (pedido − vinculado à nota) dos pedidos abertos da obra;
+ *  - recebido: os itens das notas lançadas ligados à obra, na unidade do produto (quantidade × fator).
+ */
+export async function movimentosDaObra(db: Db, empresaId: string, projetoId: string): Promise<{ movimentos: MovimentoMaterial[]; pedidosAbertos: PedidoAbertoResumo[] }> {
+  const os = await osDaObraComEtapa(db, empresaId, projetoId);
+  const etapaDaOs = new Map(os.map((o) => [o.id, o.etapaId ?? ""]));
+  const osIds = os.map((o) => o.id);
+  const [materiais, campo, pedidos, recebidos] = await Promise.all([
+    osIds.length ? db.osMaterial.findMany({
+      where: { ordemServicoId: { in: osIds }, produtoId: { not: null } },
+      select: { ordemServicoId: true, produtoId: true, quantidadeSeparada: true, quantidadeConsumida: true, quantidadeDevolvida: true, estadoSeparacao: true },
+    }) : Promise.resolve([]),
+    osIds.length ? db.atividadeMaterial.findMany({
+      where: { empresaId, ordemServicoId: { in: osIds }, removidoEm: null, osMaterialId: null, produtoId: { not: null } },
+      select: { ordemServicoId: true, produtoId: true, quantidade: true },
+    }) : Promise.resolve([]),
+    db.pedidoCompraInterno.findMany({
+      where: { empresaId, projetoId }, orderBy: { criadoEm: "desc" },
+      select: { id: true, numero: true, status: true, itens: { select: { produtoId: true, quantidade: true, vinculos: { select: { quantidade: true } } } } },
+    }),
+    db.notaCompraItem.findMany({
+      where: { projetoId, produtoId: { not: null }, nota: { empresaId, status: "LANCADA" } },
+      select: { produtoId: true, quantidade: true, fatorConversao: true },
+    }),
+  ]);
+  const por = new Map<string, MovimentoMaterial>();
+  const de = (id: string) => { let m = por.get(id); if (!m) { m = { produtoId: id, reservado: 0, solicitado: 0, comprado: 0, recebido: 0, usado: {} }; por.set(id, m); } return m; };
+  const somarUsado = (m: MovimentoMaterial, osId: string, q: number) => { const k = etapaDaOs.get(osId) ?? ""; m.usado![k] = arred((m.usado![k] ?? 0) + q); };
+  for (const x of materiais) {
+    const m = de(x.produtoId!);
+    if (x.estadoSeparacao === "SEPARADO" || x.estadoSeparacao === "CONSUMIDO") {
+      m.reservado = arred(m.reservado! + Math.max(0, Number(x.quantidadeSeparada) - Number(x.quantidadeConsumida) - Number(x.quantidadeDevolvida)));
+    }
+    if (Number(x.quantidadeConsumida) > 0) somarUsado(m, x.ordemServicoId, Number(x.quantidadeConsumida));
+  }
+  for (const x of campo) somarUsado(de(x.produtoId!), x.ordemServicoId, Number(x.quantidade));
+  const abertos = pedidos.filter((p) => !pedidoEncerrado(p.status));
+  for (const p of abertos) {
+    const campoDe = (STATUS_SOLICITADO as readonly string[]).includes(p.status) ? "solicitado" : (STATUS_COMPRADO as readonly string[]).includes(p.status) ? "comprado" : null;
+    if (!campoDe) continue;
+    for (const i of p.itens) {
+      if (!i.produtoId) continue;
+      const m = de(i.produtoId);
+      m[campoDe] = arred(m[campoDe]! + pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)));
+    }
+  }
+  for (const x of recebidos) { const m = de(x.produtoId!); m.recebido = arred(m.recebido! + Number(x.quantidade) * Number(x.fatorConversao)); }
+  // O resumo dos pedidos abertos (para o "acrescentar" no pedido Solicitado): o pendente de cada item
+  const pedidosAbertos: PedidoAbertoResumo[] = abertos.map((p) => ({
+    id: p.id, numero: p.numero, status: p.status,
+    itens: p.itens.map((i) => ({ produtoId: i.produtoId, quantidade: pendenteDoItem(i.quantidade, i.vinculos.reduce((s, v) => s + Number(v.quantidade), 0)) })),
+  }));
+  return { movimentos: [...por.values()], pedidosAbertos };
+}
+
+/** Os itens previstos (planilha de custo, produto do catálogo, fora a mão de obra), na ordem da planilha */
+async function itensPrevistos(db: Db, empresaId: string, projetoId: string) {
+  return db.projetoItem.findMany({
+    where: { projetoId, empresaId, planilha: "CUSTO", produtoId: { not: null }, pessoas: null },
+    orderBy: [{ capitulo: { ordem: "asc" } }, { ordem: "asc" }],
+    select: { produtoId: true, etapaId: true, quantidade: true },
+  });
+}
+
+/** A obra tem material previsto (a aba Materiais só aparece com ele) */
+export async function obraTemMaterial(empresaId: string, projetoId: string): Promise<boolean> {
+  return (await prisma.projetoItem.count({ where: { projetoId, empresaId, planilha: "CUSTO", produtoId: { not: null }, pessoas: null } })) > 0;
+}
+
+export interface MateriaisDaObra {
+  linhas: LinhaMaterial[];
+  etapas: { id: string; nome: string }[];
+  /** As OS da obra em que ainda se reserva (abertas), na ordem do dia previsto */
+  osAbertas: { id: string; numero: string; etapaId: string | null; data: string | null }[];
+  estoque: boolean;
+  compras: boolean;
+  horizonte: Horizonte;
+}
+
+/** As necessidades da aba Materiais (sem nenhum custo: quem vê a obra vê as quantidades) */
+export async function materiaisDaObra(empresaId: string, projetoId: string, horizonte: Horizonte, agora = new Date(), db: Db = prisma): Promise<MateriaisDaObra> {
+  const p = await db.projeto.findFirst({
+    where: { id: projetoId, empresaId },
+    select: { id: true, dataInicio: true, etapas: { orderBy: { ordem: "asc" }, select: { id: true, nome: true, ordem: true, dataInicio: true } } },
+  });
+  if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  const [itens, estoque, compras, { movimentos }, os] = await Promise.all([
+    itensPrevistos(db, empresaId, projetoId), temModulo(empresaId, "estoque"), temModulo(empresaId, "compras"),
+    movimentosDaObra(db, empresaId, projetoId), osDaObraComEtapa(db, empresaId, projetoId),
+  ]);
+  const ids = [...new Set(itens.map((i) => i.produtoId!))];
+  const produtos = ids.length ? await db.produto.findMany({ where: { empresaId, id: { in: ids } }, select: { id: true, nome: true, unidade: true, codigo: true, controlaEstoque: true, saldo: true } }) : [];
+  const linhas = necessidadesDaObra(
+    itens.map((i) => ({ produtoId: i.produtoId!, etapaId: i.etapaId, quantidade: i.quantidade })),
+    p.etapas.map((e) => ({ id: e.id, nome: e.nome, ordem: e.ordem, dataInicio: dataISO(e.dataInicio) })),
+    produtos.map((x) => ({ id: x.id, nome: x.nome, unidade: x.unidade, codigo: x.codigo, controlaEstoque: estoque && x.controlaEstoque, saldo: estoque ? Number(x.saldo) : null })),
+    movimentos,
+    { fimHorizonte: fimDoHorizonte(chaveDiaBR(agora), horizonte), inicioObra: dataISO(p.dataInicio) },
+  );
+  const osAbertas = os.filter((o) => !STATUS_OS_FECHADA.includes(o.status))
+    .map((o) => ({ id: o.id, numero: o.chamadoNumero ?? o.numero, etapaId: o.etapaId, data: o.dataPrevista ? chaveDiaBR(o.dataPrevista) : null }))
+    .sort((a, b) => (a.data ?? "9999").localeCompare(b.data ?? "9999") || a.numero.localeCompare(b.numero));
+  return { linhas, etapas: p.etapas.map((e) => ({ id: e.id, nome: e.nome })), osAbertas, estoque, compras, horizonte };
+}
+
+/* ───────── Solicitar compra dos faltantes ───────── */
+
+export type ResultadoCompraObra =
+  | { ok: true; acao: "criado" | "acrescentado" | "nada"; pedido: { id: string; numero: string } | null; pedidos: { id: string; numero: string }[]; itens: number }
+  | { ok: false; status: number; erro: string };
+
+export const MSG_NADA_FALTA = "Nenhum material da obra está faltando.";
+
+/**
+ * Cria (ou completa) o pedido de compra do que falta para a obra no horizonte escolhido. O mesmo fluxo do orçamento: o
+ * pedido nasce Solicitado, ligado à obra, com a observação de origem e sem valor estimado. Clicar de novo não duplica:
+ * a falta já desconta o que está a caminho nos pedidos da obra, e uma trava por obra põe dois cliques em fila.
+ */
+export async function solicitarCompraDaObra(empresaId: string, quem: QuemFez, projetoId: string, horizonte: Horizonte, agora = new Date()): Promise<ResultadoCompraObra> {
+  const executar = () => prisma.$transaction(async (tx): Promise<ResultadoCompraObra> => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-obra:${projetoId}`}))`;
+    const obra = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true, numero: true, ativo: true, situacao: true } });
+    if (!obra) return { ok: false, status: 404, erro: MSG_PROJETO_NAO_ENCONTRADO };
+    if (!obra.ativo) return { ok: false, status: 409, erro: MSG_PROJETO_INATIVO };
+    if (!obraAceitaCompra(obra.situacao)) return { ok: false, status: 409, erro: "Obra encerrada ou cancelada: não há compra a solicitar." };
+    const m = await materiaisDaObra(empresaId, projetoId, horizonte, agora, tx);
+    const { pedidosAbertos } = await movimentosDaObra(tx, empresaId, projetoId);
+    const faltantes: Faltante[] = m.linhas.filter((l) => l.faltaHorizonte > 0).map((l) => ({
+      produtoId: l.produtoId, descricao: l.descricao, unidade: l.unidade, necessario: l.previsto, disponivel: l.emEstoque ?? 0,
+      falta: l.faltaHorizonte, solicitado: l.solicitado, aSolicitar: l.faltaHorizonte,
+      pedidos: pedidosAbertos.filter((p) => p.itens.some((i) => i.produtoId === l.produtoId)).map((p) => ({ id: p.id, numero: p.numero, status: p.status })),
+    }));
+    if (!faltantes.length) {
+      const comMaterial = pedidosAbertos.filter((p) => p.itens.some((i) => Number(i.quantidade) > 0)).map((p) => ({ id: p.id, numero: p.numero }));
+      if (!comMaterial.length) return { ok: false, status: 400, erro: MSG_NADA_FALTA };
+      return { ok: true, acao: "nada", pedido: comMaterial[0], pedidos: comMaterial, itens: 0 };
+    }
+    const plano = planoDaSolicitacao(faltantes, pedidosAbertos);
+    const textoItens = (itens: { descricao: string; quantidade: number; unidade: string }[]) => itens.map((i) => `${i.descricao} ${String(i.quantidade).replace(".", ",")} ${i.unidade}`).join("; ");
+    if (plano.acao === "acrescentar") {
+      const pedido = await tx.pedidoCompraInterno.findUniqueOrThrow({ where: { id: plano.pedidoId }, select: { id: true, numero: true, itens: { select: { id: true, produtoId: true, quantidade: true } } } });
+      for (const it of plano.itens) {
+        const existente = pedido.itens.find((i) => i.produtoId === it.produtoId);
+        if (existente) await tx.pedidoCompraItem.update({ where: { id: existente.id }, data: { quantidade: arred(Number(existente.quantidade) + it.quantidade) } });
+        else await tx.pedidoCompraItem.create({ data: { pedidoId: pedido.id, produtoId: it.produtoId, descricao: it.descricao, quantidade: it.quantidade, unidade: it.unidade } });
+      }
+      await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "EDITADO", usuarioId: quem.usuarioId, detalhe: `Faltantes da obra ${obra.numero}: ${plano.itens.map((i) => `${i.descricao} +${i.quantidade} ${i.unidade}`).join("; ")}`.slice(0, 1000) }, tx);
+      await registrar(tx, empresaId, projetoId, quem, "COMPRA_SOLICITADA", `${pedido.numero}: ${textoItens(plano.itens)}`.slice(0, 1000));
+      return { ok: true, acao: "acrescentado", pedido: { id: pedido.id, numero: pedido.numero }, pedidos: [{ id: pedido.id, numero: pedido.numero }], itens: plano.itens.length };
+    }
+    if (plano.acao === "nada") return { ok: true, acao: "nada", pedido: plano.pedidos[0] ?? null, pedidos: plano.pedidos, itens: 0 };
+    const numero = await proximoNumeroPedido(empresaId, tx);
+    const pedido = await tx.pedidoCompraInterno.create({
+      data: {
+        empresaId, numero, projetoId, solicitanteId: quem.usuarioId, status: "SOLICITADO", observacao: observacaoDaObra(obra.numero, horizonte),
+        itens: { create: plano.itens.map((i) => ({ produtoId: i.produtoId, descricao: i.descricao, quantidade: i.quantidade, unidade: i.unidade })) },
+      },
+      select: { id: true, numero: true },
+    });
+    await registrarEventoPedido({ empresaId, pedidoId: pedido.id, tipo: "CRIADO", usuarioId: quem.usuarioId, detalhe: `${plano.itens.length} ${plano.itens.length === 1 ? "item" : "itens"} · faltantes da obra ${obra.numero}` }, tx);
+    await registrar(tx, empresaId, projetoId, quem, "COMPRA_SOLICITADA", `${pedido.numero}: ${textoItens(plano.itens)}`.slice(0, 1000));
+    return { ok: true, acao: "criado", pedido, pedidos: [pedido], itens: plano.itens.length };
+  }, { timeout: 60_000, maxWait: 20_000 });
+  // Dois pedidos de origens diferentes ao mesmo tempo podem disputar o número: tenta de novo (como o do orçamento)
+  for (let tentativa = 0; ; tentativa++) {
+    try { return await executar(); }
+    catch (e) { if (tentativa >= 2 || (e as { code?: string })?.code !== "P2002") throw e; }
+  }
+}
+
+/* ───────── Reserva para a obra (a separação da OS) ───────── */
+
+/**
+ * Reserva material para a obra numa OS dela: o material entra na OS (no item "Materiais da obra OBR-N", de valor zero
+ * — a obra é cobrada pelas medições) e é SEPARADO pelo fluxo do Estoque, na mesma transação. Dali em diante é a
+ * separação de sempre: aparece na OS e no "O que levar" do técnico, o uso em campo abate a reserva, a sobra volta pela
+ * devolução, e desfazer é na própria separação da OS. Saldo que não cobre não trava (volta o aviso, como na separação).
+ */
+export async function reservarParaObra(empresaId: string, projetoId: string, quem: QuemFez, d: { produtoId: string; ordemServicoId: string; quantidade: number }) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const obra = await tx.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true, numero: true, ativo: true } });
+      if (!obra) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+      if (!obra.ativo) throw new ErroProjeto(null, MSG_PROJETO_INATIVO, 409);
+      const vinc = await tx.projetoOs.findFirst({
+        where: { projetoId, empresaId, ordemServicoId: d.ordemServicoId },
+        select: { etapa: { select: { nome: true } }, ordemServico: { select: { id: true, numero: true, chamadoNumero: true, status: true } } },
+      });
+      if (!vinc?.ordemServico) throw new ErroProjeto("ordemServicoId", "A OS não é desta obra.", 404);
+      if (STATUS_OS_FECHADA.includes(vinc.ordemServico.status)) throw new ErroProjeto("ordemServicoId", "A OS já foi concluída ou cancelada.", 409);
+      const osId = vinc.ordemServico.id;
+      const produto = await tx.produto.findFirst({ where: { id: d.produtoId, empresaId }, select: { id: true, nome: true, unidade: true, controlaEstoque: true } });
+      if (!produto) throw new ErroProjeto("produtoId", "Produto não encontrado.", 404);
+      if (!produto.controlaEstoque) throw new ErroProjeto("produtoId", "O produto não controla estoque: não há o que reservar.", 400);
+      // Uma trava por OS: duas reservas juntas não criam dois itens "Materiais da obra"
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`reserva-obra:${osId}`}))`;
+      const descricao = descricaoItemMateriais(obra.numero);
+      let item = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId, descricao, servicoId: null, produtoId: null, materialId: null }, select: { id: true } });
+      if (!item) {
+        const ultimo = await tx.osItemOrcamento.findFirst({ where: { ordemServicoId: osId }, orderBy: { ordem: "desc" }, select: { ordem: true } });
+        item = await tx.osItemOrcamento.create({
+          data: { ordemServicoId: osId, tipo: "SERVICO", descricao, quantidade: 1, valorUnitario: 0, valorTotal: 0, valorBase: 0, valorManual: true, ordem: (ultimo?.ordem ?? -1) + 1 },
+          select: { id: true },
+        });
+      }
+      // O material deste produto no item, ainda separável (o devolvido ou consumido fica como está: nasce outro)
+      let mat = await tx.osMaterial.findFirst({
+        where: { osItemId: item.id, produtoId: produto.id, OR: [{ estadoSeparacao: null }, { estadoSeparacao: "SEPARADO" }] },
+        select: { id: true, quantidade: true, quantidadeSeparada: true },
+      });
+      if (!mat) {
+        const custo = (await ultimosCustos(empresaId, [produto.id], {}, tx)).get(produto.id) ?? null;
+        const ordem = await tx.osMaterial.count({ where: { osItemId: item.id } });
+        mat = await tx.osMaterial.create({
+          data: {
+            ordemServicoId: osId, osItemId: item.id, produtoId: produto.id, descricao: produto.nome, unidade: produto.unidade || "un", comportamento: "INCLUSO_NO_SERVICO",
+            quantidade: 0, valorVendaUnit: 0, custoUnit: custo, origem: "AVULSO", ordem,
+          },
+          select: { id: true, quantidade: true, quantidadeSeparada: true },
+        });
+      }
+      const alvo = arred(Number(mat.quantidadeSeparada) + d.quantidade);
+      await tx.osMaterial.update({ where: { id: mat.id }, data: { quantidade: arred(Math.max(Number(mat.quantidade), alvo)) } });
+      const feito = await separarNaTransacao(tx, empresaId, osId, quem.usuarioId, [{ id: mat.id, quantidade: alvo }]);
+      const numeroOs = vinc.ordemServico.chamadoNumero ?? vinc.ordemServico.numero;
+      await registrar(tx, empresaId, projetoId, quem, "MATERIAL_RESERVADO",
+        `${String(d.quantidade).replace(".", ",")} ${produto.unidade || "un"} de ${produto.nome} para a OS ${numeroOs}${vinc.etapa ? ` (${vinc.etapa.nome})` : ""}`);
+      return { avisos: feito?.avisos ?? [], os: { id: osId, numero: numeroOs } };
+    }, { timeout: 60_000, maxWait: 20_000 });
+  } catch (e) {
+    if (e instanceof ErroSeparacao) throw new ErroProjeto("quantidade", e.message, 400);
+    throw e;
+  }
+}
+
+/* ───────── A nota de compra ligada à obra ───────── */
+
+/** As obras ativas da empresa para ligar uma nota (a lista do campo Obra) */
+export async function obrasParaLigar(empresaId: string) {
+  const l = await prisma.projeto.findMany({
+    where: { empresaId, ativo: true, situacao: { notIn: ["CANCELADO", "ENCERRADO"] } }, orderBy: { numero: "desc" }, take: 300,
+    select: { id: true, numero: true, titulo: true },
+  });
+  return l.map((p) => ({ id: p.id, rotulo: `${p.numero} — ${p.titulo}` }));
+}
+
+/** A obra de cada item da nota (para a tela da nota) */
+export async function obraDosItensDaNota(empresaId: string, notaId: string) {
+  const itens = await prisma.notaCompraItem.findMany({
+    where: { notaId, nota: { empresaId } }, orderBy: { numeroItem: "asc" },
+    select: { id: true, numeroItem: true, descricaoFornecedor: true, quantidade: true, unidade: true, projetoId: true, projeto: { select: { numero: true, titulo: true } } },
+  });
+  return itens.map((i) => ({ id: i.id, numeroItem: i.numeroItem, descricao: i.descricaoFornecedor, quantidade: Number(i.quantidade), unidade: i.unidade, projetoId: i.projetoId, obra: i.projeto ? `${i.projeto.numero} — ${i.projeto.titulo}` : null }));
+}
+
+/**
+ * Liga (ou desliga) itens da nota de compra a uma obra: a nota inteira (a tela manda todos os itens) ou item a item.
+ * A obra precisa ser desta empresa; a trilha de cada obra que ganhou ou perdeu item registra a nota.
+ */
+export async function ligarNotaAObra(empresaId: string, notaId: string, itens: { id: string; projetoId: string | null }[], quem: QuemFez) {
+  return prisma.$transaction(async (tx) => {
+    const nota = await tx.notaCompra.findFirst({ where: { id: notaId, empresaId }, select: { id: true, numero: true, serie: true, fornecedor: { select: { nome: true } }, itens: { select: { id: true, projetoId: true } } } });
+    if (!nota) throw new ErroProjeto(null, "Nota não encontrada.", 404);
+    const atual = new Map(nota.itens.map((i) => [i.id, i.projetoId]));
+    const k = itens.findIndex((i) => !atual.has(i.id));
+    if (k >= 0) throw new ErroProjeto(`itens.${k}.id`, "Item não pertence a esta nota.", 404);
+    const obras = [...new Set(itens.map((i) => i.projetoId).filter((x): x is string => !!x))];
+    const validas = new Map((obras.length ? await tx.projeto.findMany({ where: { empresaId, id: { in: obras } }, select: { id: true, ativo: true } }) : []).map((o) => [o.id, o.ativo]));
+    const j = itens.findIndex((i) => i.projetoId && !validas.has(i.projetoId));
+    if (j >= 0) throw new ErroProjeto(`itens.${j}.projetoId`, MSG_PROJETO_NAO_ENCONTRADO, 404);
+    const ganhou = new Map<string, number>(), perdeu = new Map<string, number>();
+    for (const i of itens) {
+      const antes = atual.get(i.id) ?? null;
+      if (antes === i.projetoId) continue;
+      if (i.projetoId && validas.get(i.projetoId) === false) throw new ErroProjeto(`itens.${itens.indexOf(i)}.projetoId`, MSG_PROJETO_INATIVO, 409);
+      await tx.notaCompraItem.update({ where: { id: i.id }, data: { projetoId: i.projetoId } });
+      if (i.projetoId) ganhou.set(i.projetoId, (ganhou.get(i.projetoId) ?? 0) + 1);
+      if (antes) perdeu.set(antes, (perdeu.get(antes) ?? 0) + 1);
+    }
+    const nomeNota = `NF ${nota.numero}/${nota.serie} (${nota.fornecedor.nome})`;
+    const qtd = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
+    for (const [id, n] of ganhou) await registrar(tx, empresaId, id, quem, "NOTA_LIGADA", `${nomeNota}: ${n === nota.itens.length ? "a nota inteira" : qtd(n)}`);
+    for (const [id, n] of perdeu) await registrar(tx, empresaId, id, quem, "NOTA_DESLIGADA", `${nomeNota}: ${qtd(n)}`);
+    return { mudou: ganhou.size + perdeu.size > 0 };
+  });
+}

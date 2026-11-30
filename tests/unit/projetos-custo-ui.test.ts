@@ -159,7 +159,7 @@ describe("a grade de custo", () => {
     await digitar(cel(1, 1, "dias"), "5");
     await clicar($("[data-salvar-planilha]"));
     expect(pedidos.find((p) => p.metodo === "PUT")!.corpo).toEqual({ base: "v1", capitulos: [
-      { id: "c1", codigo: "1", nome: "Equipamentos", grupo: "MATERIAL", itens: [{ id: "i1", codigo: "1.1", descricao: "Split 12.000 BTU/h", unidade: "un", quantidade: "40", valorUnitario: "2.890,00", produtoId: "pSplit" }] },
+      { id: "c1", codigo: "1", nome: "Equipamentos", grupo: "MATERIAL", itens: [{ id: "i1", codigo: "1.1", descricao: "Split 12.000 BTU/h", unidade: "un", quantidade: "40", valorUnitario: "2.890,00", produtoId: "pSplit", etapaId: null }] },
       { id: "c2", codigo: "2", nome: "Mão de obra", grupo: "MAO_DE_OBRA", itens: [
         { id: "i2", codigo: null, unidade: "dia", valorUnitario: "190,91", descricao: "Instalador", quantidade: 0, cargoId: "cgInst", pessoas: "3", dias: null, custoDiaOrigem: "MEDIA" },
         { id: null, codigo: null, unidade: "dia", valorUnitario: "150", descricao: "Ajudante", quantidade: 0, cargoId: "cgAjud", pessoas: "2", dias: "5", custoDiaOrigem: "DIGITADO" },

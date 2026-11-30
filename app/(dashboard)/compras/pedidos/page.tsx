@@ -52,6 +52,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
           fornecedor: { select: { nome: true } },
           ordemServico: { select: { id: true, numero: true } },
           orcamento: { select: { id: true, codigo: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, take: 1 } } },
+          projeto: { select: { id: true, numero: true } },
         },
         orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
         ...janela(pagina, porPagina),
@@ -84,7 +85,7 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
               <BuscaUrl lista="pedidos-compra" placeholder="Pesquisar nº, item, fornecedor, OS…" rotulo="Pesquisar pedidos de compra" />
             </div>
             <FiltroSelectUrl param="status" vazio="Todos os status" opcoes={CICLO_PEDIDO.map((s) => ({ value: s, label: LABEL_STATUS_PEDIDO[s] }))} />
-            <FiltroSelectUrl param="origem" vazio="Toda origem" opcoes={[{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "AVULSO", label: "Avulso" }]} />
+            <FiltroSelectUrl param="origem" vazio="Toda origem" opcoes={[{ value: "OS", label: "OS" }, { value: "ORCAMENTO", label: "Orçamento" }, { value: "OBRA", label: "Obra" }, { value: "AVULSO", label: "Avulso" }]} />
             {compradores.length > 0 && <FiltroSelectUrl param="compradorId" vazio="Todos compradores" opcoes={compradores.map((c) => ({ value: c.id, label: c.nome }))} />}
             <FiltroCheckUrl param="abertos" rotulo="Só abertos" />
             <FiltroCheckUrl param="cancelados" rotulo="Mostrar cancelados" />

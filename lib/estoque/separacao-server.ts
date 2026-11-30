@@ -154,9 +154,20 @@ export interface ResultadoSeparacao { separacao: SeparacaoDaOs; avisos: string[]
  * null = OS não é da empresa.
  */
 export async function separarMateriais(empresaId: string, osId: string, usuarioId: string, alvos: { id: string; quantidade: number }[]): Promise<ResultadoSeparacao | null> {
+  const feito = await prisma.$transaction((tx) => separarNaTransacao(tx, empresaId, osId, usuarioId, alvos));
+  if (!feito) return null;
+  const separacao = (await separacaoDaOs(empresaId, osId))!;
+  return { separacao, ...feito };
+}
+
+/**
+ * A separação dentro da transação de quem chama (Projetos O-3: a reserva para a obra cria o material na OS e separa na
+ * MESMA transação). As mesmas regras de `separarMateriais`. null = OS não é da empresa.
+ */
+export async function separarNaTransacao(tx: Prisma.TransactionClient, empresaId: string, osId: string, usuarioId: string, alvos: { id: string; quantidade: number }[]): Promise<{ avisos: string[]; movimentos: number } | null> {
   const ids = alvos.map((a) => a.id);
   if (new Set(ids).size !== ids.length) throw new ErroSeparacao("Material repetido no pedido.");
-  const feito = await prisma.$transaction(async (tx) => {
+  {
     const os = await tx.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { id: true, numero: true, chamadoNumero: true } });
     if (!os) return null;
     const materiais = await tx.osMaterial.findMany({ where: { id: { in: ids }, ordemServicoId: osId }, select: SELECT_MATERIAL });
@@ -190,10 +201,7 @@ export async function separarMateriais(empresaId: string, osId: string, usuarioI
       await tx.osHistorico.create({ data: { ordemServicoId: osId, usuarioId, acao: desfez ? "Separação de material desfeita" : "Material separado", detalhes: feitos.join("; ").slice(0, 1000) } });
     }
     return { avisos, movimentos };
-  });
-  if (!feito) return null;
-  const separacao = (await separacaoDaOs(empresaId, osId))!;
-  return { separacao, ...feito };
+  }
 }
 
 /** Há material separado (reservado) ou consumido (baixado) neste item da OS? Editar/apagar o item apagaria o snapshot e deixaria o razão órfão. */

@@ -42,11 +42,13 @@ const fmtDica = { moeda: formatarMoeda, data: (d: string | Date) => formatarData
  * inline depois de "Solicitado": itens (produto, descrição, qtd, un.), valor estimado com a dica da
  * última compra, prazo, comprador (só quem tem Compras), fornecedor, motivo (avulso) e observação.
  */
-export function EditorPedido({ pedido, ordemServicoId, orcamentoId, avulso, onSalvo, onCancelar }: {
+export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, avulso, onSalvo, onCancelar }: {
   /** Editando este pedido; sem ele, cria um novo */
   pedido?: PedidoTela;
   ordemServicoId?: string;
   orcamentoId?: string;
+  /** Projetos O-3: o pedido nasce na aba Materiais da obra */
+  projetoId?: string;
   /** Novo PC avulso (sem OS/orçamento): pede o motivo */
   avulso?: boolean;
   onSalvo: (p: PedidoTela & { whatsappUrl?: string | null; mudancas?: string[] }) => void;
@@ -145,7 +147,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, avulso, onSa
     if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
     if (validos.some((i) => !(Number(i.quantidade.replace(",", ".")) > 0))) return setErro("A quantidade de cada item precisa ser maior que zero.");
     const corpo = {
-      ...(editando ? {} : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null }),
+      ...(editando ? {} : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
       compradorId: compradorId || null,
       fornecedorId: fornecedorId || null,
       prazoNecessario: prazo || null,

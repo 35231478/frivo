@@ -30,7 +30,7 @@ export function PedidoCompraDocumento({ pedido, empresa }: { pedido: DadosDocume
   const { origem } = pedido;
   const origemTxt = origem.os
     ? `OS ${origem.os.numero}${origem.orcamento ? ` (orçamento ${origem.orcamento.codigo})` : ""}`
-    : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : `Avulso${pedido.motivo ? ` — ${pedido.motivo}` : ""}`;
+    : origem.orcamento ? `Orçamento ${origem.orcamento.codigo}` : origem.obra ? `Obra ${origem.obra.numero}` : `Avulso${pedido.motivo ? ` — ${pedido.motivo}` : ""}`;
   const f = pedido.fornecedor;
 
   return (
