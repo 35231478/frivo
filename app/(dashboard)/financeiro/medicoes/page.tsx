@@ -20,7 +20,7 @@ import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
 import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
-import { whereMedicoes } from "@/lib/listas/filtros";
+import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 
 export const metadata: Metadata = { title: "Medições" };
@@ -43,7 +43,7 @@ export default async function MedicoesPage({
 
   // UX-4 (Y4): Medições no padrão das listas — paginação de servidor (sem o corte fixo de 100)
   const { pagina: paginaPedida, porPagina } = lerPaginacao(sp);
-  const [total, clientes, resumoPedido] = await Promise.all([
+  const [total, clientes, resumoPedido, temObra] = await Promise.all([
     prisma.medicao.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -52,6 +52,8 @@ export default async function MedicoesPage({
     }),
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido"
     usaPedidoCliente(empresaId).then((u) => (u ? resumoMedicoesAguardando(where) : null)),
+    // O-6: o filtro "Origem: Obra" só aparece para a empresa que tem obra
+    prisma.projeto.count({ where: { empresaId } }).then((n) => n > 0),
   ]);
   const pagina = paginaValida(paginaPedida, porPagina, total);
   const medicoes = total
@@ -99,6 +101,7 @@ export default async function MedicoesPage({
           status: Object.entries(LABELS_STATUS_MEDICAO).map(([value, label]) => ({ value, label })),
           tipos: Object.entries(LABELS_TIPO_MEDICAO).map(([value, label]) => ({ value, label })),
           clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
+          origens: temObra ? [{ value: ORIGEM_OBRA, label: "Obra" }] : [],
         }}
       />
 

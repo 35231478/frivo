@@ -13,7 +13,8 @@ import type { Opcao } from "@/components/listagem/listagem-ui";
  * mexe na URL.
  */
 export function FiltrosMedicoes({ periodo, opcoes, resumoPedido = null }: {
-  periodo: PeriodoTela; opcoes: { status: Opcao[]; tipos: Opcao[]; clientes: Opcao[] };
+  /** `origens`: vazio = a empresa não tem obra (o filtro Origem não aparece) */
+  periodo: PeriodoTela; opcoes: { status: Opcao[]; tipos: Opcao[]; clientes: Opcao[]; origens?: Opcao[] };
   /** O filtro rápido "Aguardando pedido" (contagem e R$); null = a empresa não tem cliente que exige pedido */
   resumoPedido?: { quantidade: number; total: number } | null;
 }) {
@@ -27,6 +28,7 @@ export function FiltrosMedicoes({ periodo, opcoes, resumoPedido = null }: {
       filtros={[
         { id: "status", label: "Status", params: ["status"], render: () => <FiltroSelectUrl param="status" vazio="Todos status" opcoes={opcoes.status} rotulo="Status" className="w-full" /> },
         { id: "tipo", label: "Tipo", params: ["tipo"], render: () => <FiltroSelectUrl param="tipo" vazio="Todos tipos" opcoes={opcoes.tipos} rotulo="Tipo" className="w-full" /> },
+        ...(opcoes.origens?.length ? [{ id: "origem", label: "Origem", params: ["origem"], render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={opcoes.origens!} rotulo="Origem" className="w-full" /> }] : []),
         { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <FiltroSelectUrl param="clienteId" vazio="Todos clientes" opcoes={opcoes.clientes} rotulo="Cliente" className="w-full" /> },
         filtroCancelados(navegar, "Mostrar canceladas"),
       ]}
