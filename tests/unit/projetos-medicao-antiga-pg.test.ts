@@ -64,6 +64,16 @@ describe.skipIf(!URL_PG)("Projetos O-6, PR B — a medição antiga que é de ob
     expect([...(await srv.obrasDasMedicoesAntigas("e2", ["m1", "m9"])).keys()]).toEqual(["m9"]);
   });
 
+  it("o filtro Origem: Obra da lista de Medições: só as medições de obra da empresa (a cancelada só com 'Mostrar canceladas')", async () => {
+    const { whereMedicoes } = await import("@/lib/listas/filtros");
+    const nums = async (empresaId: string, sp: Record<string, string>) => (await prisma.medicao.findMany({ where: whereMedicoes(empresaId, sp), orderBy: { numero: "asc" }, select: { numero: true } })).map((m: any) => m.numero);
+    expect(await nums("e1", { origem: "OBRA" })).toEqual(["MED-1", "MED-3"]);
+    expect(await nums("e1", { origem: "OBRA", status: "CANCELADA" })).toEqual(["MED-4"]);
+    // sem o filtro, todas as vivas (a de contrato e o dado cruzado também)
+    expect(await nums("e1", {})).toEqual(["MED-1", "MED-2", "MED-3", "MED-5"]);
+    expect(await nums("e2", { origem: "OBRA" })).toEqual(["MED-1"]);
+  });
+
   it("a Nova medição antiga: só as obras ativas em andamento que medem, por cliente", async () => {
     const r = await srv.obrasQueMedemPorCliente("e1");
     expect(Object.fromEntries(Object.entries(r).map(([c, l]) => [c, l.map((o) => o.numero)]))).toEqual({ c1: ["OBR-1"] });

@@ -51,7 +51,7 @@ Os atalhos para a obra aparecem só para quem tem Projetos › Visualizar. Tudo 
 | B | **Importar** as medições antigas de obra como medições da obra (uma "Medição 0 — anterior ao sistema", com o valor já faturado, sem itens) | Alto: mexe em dado, conta e NFS-e já emitidas | Não fazer sem conferir obra por obra; se fizer, só leitura (sem conta nova) |
 | C | Contar o faturado antigo no **medido / a medir / faturado** da obra | Médio: a obra que mede pela planilha passaria a ter um valor sem item | Decidir; hoje fica à parte, no bloco da aba Financeiro |
 | D | Tirar a medição de obra da lista de **Financeiro › Medições** | Alto: é onde o financeiro acha NFS-e, boleto e pedido | Não fazer; o link para a obra basta |
-| E | Filtro **Origem: Obra** na lista de Medições | Baixo | Fazer se o dono quiser |
+| E | Filtro **Origem: Obra** na lista de Medições | Baixo | **Feito** (PR pequeno depois da O-6; ver abaixo) |
 | F | O menu **Medições** do Financeiro | — | Continua: é a medição do contrato recorrente e as faturas |
 
 ## Testes
@@ -63,3 +63,16 @@ Os atalhos para a obra aparecem só para quem tem Projetos › Visualizar. Tudo 
 
 **Mutação à mão:** 5 mutantes (sem o orçamento, sem a empresa na OS, obra encerrada na Nova medição, o link sempre para
 Medições, o total com a cancelada), todos mortos.
+
+## Depois: o filtro "Origem: Obra" (PR pequeno, sem banco)
+
+Decisões do dono confirmadas: não importar as medições antigas, não bloquear a Nova medição antiga, o faturado antigo à
+parte. Pedido a mais: o filtro **Origem: Obra** em **Financeiro › Medições › Mais filtros**.
+- Mostra só as medições de obra: algum item aponta uma OS que está numa obra **da empresa** ou o orçamento que originou
+  uma obra **da empresa** (`lib/listas/filtros.ts › whereItemDeObra`). As canceladas seguem o "Mostrar canceladas".
+- Soma com os outros filtros (status, tipo, cliente, período, busca).
+- **Caminho curto:** a empresa sem obra não vê o filtro.
+- Teste (`projetos-medicao-antiga-pg`, PostgreSQL real): o filtro dá MED-1 e MED-3 (a cancelada só com o status
+  Cancelada; a de contrato e o dado cruzado entre empresas ficam fora; a outra empresa só vê a dela). Mutação: sem a
+  empresa na OS, sem o filtro, sem o orçamento — os três mortos.
+- Prints fictícios: `docs/prints/projetos-o6-origem-obra/`.

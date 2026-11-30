@@ -530,12 +530,19 @@ export function whereNotasCompra(empresaId: string, sp: SP, agora = new Date()) 
  * Lista de medições: status, cliente, tipo, período (pela criação) e a busca. A cancelada fica fora da
  * lista padrão (como em contas e orçamentos): o status "Cancelada" ou "Mostrar canceladas" a traz.
  */
+/** O-6: a origem da medição — "OBRA" = algum item aponta uma OS de obra ou o orçamento que originou uma obra (da empresa) */
+export const ORIGEM_OBRA = "OBRA";
+export const whereItemDeObra = (empresaId: string) => ({
+  OR: [{ ordemServico: { projetoVinculo: { is: { empresaId } } } }, { orcamento: { projetos: { some: { empresaId } } } }],
+});
+
 export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date | null; lt?: Date | null } = {}) {
   const where: any = { empresaId };
   if (sp.status) where.status = sp.status;
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADA" };
   if (sp.clienteId) where.clienteId = sp.clienteId;
   if (sp.tipo) where.tipo = sp.tipo;
+  if (sp.origem === ORIGEM_OBRA) where.itens = { some: whereItemDeObra(empresaId) };
   if (periodo.gte || periodo.lt) where.criadoEm = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) where.AND = [whereMedicaoAguardando()];
   if (sp.busca) {
