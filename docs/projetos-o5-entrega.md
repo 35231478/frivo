@@ -189,8 +189,8 @@ Todas as condições juntas (`lib/projetos/sugestao.ts`, regra pura):
   preventiva, corretiva, completa ou assistência técnica; situação ativo, em renovação ou aguardando assinatura; sem fim
   antes de hoje.
 
-**O que sugere:** o contrato, quando o local do equipamento sem cobertura não tem contrato; o PMOC, sempre junto (não há
-regra de obrigatoriedade do PMOC no sistema). `motivoPmoc` fica vazio até existir uma.
+**O que sugere:** o contrato, quando o local do equipamento sem cobertura não tem contrato; o PMOC, sempre junto. Quando
+o local do PMOC atinge 60.000 BTU/h, o PMOC leva o selo "Obrigatório por lei" (ver "O PMOC obrigatório por lei").
 
 ### O cartão
 
@@ -259,8 +259,8 @@ regra de obrigatoriedade do PMOC no sistema). `motivoPmoc` fica vazio até exist
 
 ### Decisões de produto
 
-1. **Não há regra de obrigatoriedade do PMOC no sistema** (nada de 60.000 BTU/h ou 5 TR nas regras do PMOC): o PMOC é
-   sempre sugerido junto com o contrato, sem motivo escrito.
+1. **O PMOC é sempre sugerido junto com o contrato.** A obrigatoriedade pela capacidade do local veio depois, só como
+   selo no cartão (ver "O PMOC obrigatório por lei").
 2. **O rascunho do PMOC cobre:** é o plano em preparo, o que a própria sugestão abre; sem isso, o cartão voltaria logo
    depois de seguir a sugestão.
 3. **Só o contrato de manutenção cobre** (preventiva, corretiva, completa e assistência técnica). O de instalação, que
@@ -273,3 +273,28 @@ regra de obrigatoriedade do PMOC no sistema). `motivoPmoc` fica vazio até exist
 7. **O PMOC sugerido leva todos os equipamentos sem cobertura,** mesmo os de outro local do cliente (o plano aceita
    equipamento do mesmo cliente); o local do plano é o da obra.
 8. **Os equipamentos entram no PMOC depois de criado,** pela rota de sempre; a recusa não desfaz o plano.
+
+### O PMOC obrigatório por lei
+
+Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h (5 TR) precisam de PMOC. **Sem SQL.**
+
+- **A soma:** a capacidade de **todo equipamento ativo do cliente no local** (`unidadeId`), não só os da obra, filtrada
+  pela empresa e pelo cliente. A lei olha o sistema instalado no local.
+- **A leitura** (`capacidadeBtuh`, regra pura): BTU/h, BTU, Btus e TR × 12.000; o número sem unidade é BTU/h (como
+  `formatarCapacidade`); "12.000" é milhar, "7,5" e "7.5" são decimais. Outra unidade (kW, kcal/h), texto ilegível,
+  vazio ou zero: sem capacidade, fora da soma.
+- **As constantes:** `LIMITE_PMOC_OBRIGATORIO_BTUH = 60_000` e `BTUH_POR_TR = 12_000` em `lib/projetos/sugestao.ts`; a dica
+  é montada a partir do limite.
+- **O local:** o do link do PMOC (o da obra, ou o de mais equipamentos sem cobertura). Se ele não atinge o limite e outro
+  local da sugestão atinge, o link do PMOC vai para esse (o de maior capacidade).
+- **A partir do limite** (o limite exato conta), na parte do PMOC do cartão: o selo "Obrigatório por lei" com a dica ⓘ
+  da lei e "Total no local: 72.000 BTU/h". A sugestão ganha
+  `pmocObrigatorio`, `capacidadeBtuh`, `semCapacidade` e o `motivoPmoc` (o texto da dica).
+- **Abaixo do limite:** sem selo e sem total; o resto do cartão como antes.
+- **Os sem capacidade:** acima ou abaixo do limite, sempre que houver, o cartão avisa "3 equipamentos sem capacidade
+  cadastrada" (abaixo do limite, eles podem ser o que falta para chegar a ele).
+- **Testes:** os da regra (a leitura, o limite exato, a contagem, as constantes, o local), os do PostgreSQL (o equipamento
+  de fora da obra levando o local a 60.000, o inativo, o de outra empresa e o de outro cliente fora) e os da tela (o selo
+  com a dica, sem selo abaixo do limite, a linha da contagem). **Mutação à mão:** 8 mutantes, 7 mortos; sobreviveu só a
+  retirada do filtro do cliente na soma, equivalente (os locais já vêm dos equipamentos do cliente, e o local pertence a
+  um só cliente). Fica como defesa.

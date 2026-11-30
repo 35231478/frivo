@@ -3,7 +3,8 @@
  * rotas reais: a sugestão só depois da entrega, os equipamentos da obra sem cobertura, os locais e os links; o plano
  * PMOC criado pela sugestão cobre (o expirado, o inativo e o de outro cliente não); o contrato de manutenção do local
  * cobre (instalação, cancelado, vencido e o de outro cliente não); o "Agora não" com a trilha e a volta com equipamento
- * novo; a multiempresa, o cliente e a permissão. Dados fictícios.
+ * novo; a multiempresa, o cliente e a permissão; a capacidade instalada no local e o PMOC obrigatório por lei (todo
+ * equipamento ativo do cliente no local, não só os da obra). Dados fictícios.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/projetos-sugestao-pg
  */
@@ -93,6 +94,9 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR D — a sugestão de contrato ou PMOC
     id, empresaId: "e1", clienteId: "c1", numero: `CT-${id}`, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2027-01-01"), ...extra,
     unidades: { create: [{ unidadeId }] },
   } });
+  const equip = (id: string, unidadeId: string, capacidade: string | null, extra: Record<string, unknown> = {}) => prisma.equipamento.create({ data: {
+    id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "Marca Polar (fictícia)", modelo: "Y", capacidade, ...extra,
+  } });
   const trilha = async () => (await prisma.projetoHistorico.findMany({ where: { projetoId: obra, acao: "SUGESTAO" }, orderBy: { criadoEm: "asc" }, select: { detalhes: true, usuarioNome: true } }));
 
   it("só depois da entrega: os equipamentos da obra sem cobertura, os locais e os links da tela de criação", async () => {
@@ -108,6 +112,8 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR D — a sugestão de contrato ou PMOC
     const s = await sugestaoDaObra("e1", obra);
     expect(s).toEqual({
       contrato: true, pmoc: true, equipamentos: 2, semCobertura: ids, numero, clienteId: "c1", unidadeIds: ["un1"], unidadeIdPmoc: "un1",
+      // O avulso (sem capacidade) não é da obra, mas está no local: conta como sem capacidade
+      pmocObrigatorio: false, capacidadeBtuh: 24_000, semCapacidade: 1,
       linkContrato: `/contratos/novo?clienteId=c1&unidadeIds=un1&origemObra=${numero}`,
       linkPmoc: `/pmoc/novo?clienteId=c1&unidadeId=un1&equipamentoIds=${ids.join(",")}&origemObra=${numero}`,
     });
@@ -197,5 +203,39 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR D — a sugestão de contrato ou PMOC
     expect((await chamar(DISPENSAR, "POST", { id: obra })).status).toBe(403);
     expect(await trilha()).toEqual([]);
     expect(await sugestaoDaObra("e1", obra)).not.toBeNull();
+  });
+
+  it("a capacidade do local: todo equipamento ativo do cliente no local conta, não só os da obra; o inativo, o de outra empresa e o de outro cliente não", async () => {
+    const [e1, e2] = await obraEntregue();
+    await equip("eqInativo", "un1", "10 TR", { ativo: false });
+    await equip("eqOutraEmpresa", "un1", "10 TR", { empresaId: "e2" });
+    await equip("eqOutroCliente", "un2", "10 TR");
+    const abaixo = await sugestaoDaObra("e1", obra);
+    expect(abaixo).toMatchObject({ pmocObrigatorio: false, capacidadeBtuh: 24_000, semCapacidade: 0, unidadeIdPmoc: "un1" });
+    expect(abaixo).not.toHaveProperty("motivoPmoc");
+    // Sem capacidade legível: fora da soma, contado
+    await equip("eqKw", "un1", "3 kW");
+    await equip("eqVazio", "un1", null);
+    expect(await sugestaoDaObra("e1", obra)).toMatchObject({ pmocObrigatorio: false, capacidadeBtuh: 24_000, semCapacidade: 2 });
+    // O equipamento do cliente instalado antes da obra leva o local ao limite: 24.000 + 3 TR = 60.000 BTU/h
+    await equip("eqAntigo", "un1", "3 TR");
+    expect(await sugestaoDaObra("e1", obra)).toMatchObject({
+      pmocObrigatorio: true, capacidadeBtuh: 60_000, semCapacidade: 2, unidadeIdPmoc: "un1", semCobertura: [e1, e2],
+      motivoPmoc: "Lei 13.589/2018 e Portaria 3.523/1998: sistemas a partir de 60.000 BTU/h precisam de PMOC.",
+    });
+    // Inativado, sai da soma
+    await prisma.equipamento.update({ where: { id: "eqAntigo" }, data: { ativo: false } });
+    expect(await sugestaoDaObra("e1", obra)).toMatchObject({ pmocObrigatorio: false, capacidadeBtuh: 24_000 });
+  });
+
+  it("o local do PMOC vai para o outro local da sugestão que atinge o limite; abaixo, fica o da obra", async () => {
+    const [, e2] = await obraEntregue();
+    await prisma.equipamento.update({ where: { id: e2 }, data: { unidadeId: "un1b" } });
+    await equip("eqTorreB", "un1b", "4 TR");
+    const s = await sugestaoDaObra("e1", obra);
+    expect(s).toMatchObject({ unidadeIds: ["un1", "un1b"], unidadeIdPmoc: "un1b", pmocObrigatorio: true, capacidadeBtuh: 60_000, semCapacidade: 0 });
+    expect(s!.linkPmoc).toContain("unidadeId=un1b&");
+    await prisma.equipamento.update({ where: { id: "eqTorreB" }, data: { capacidade: "3 TR" } });
+    expect(await sugestaoDaObra("e1", obra)).toMatchObject({ unidadeIdPmoc: "un1", pmocObrigatorio: false, capacidadeBtuh: 12_000 });
   });
 });
