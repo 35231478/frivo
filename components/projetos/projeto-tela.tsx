@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, CalendarClock, ChevronDown, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
+import { ArrowLeft, Ban, CalendarClock, ChevronDown, FileText, Gauge, MapPin, Pencil, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Tabs } from "@/components/ui/tabs";
@@ -41,8 +41,10 @@ import { AvisosCustoCartao, OrcadoRealizadoCartao, type AvisosCustoObra } from "
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
+import { ProjetoDiario } from "@/components/projetos/projeto-diario";
+import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "documentos", "financeiro", "medicoes", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "documentos", "financeiro", "medicoes", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -76,6 +78,8 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const [ajustando, setAjustando] = useState(false);
   const [inativando, setInativando] = useState(false);
   const [cancelarFuturas, setCancelarFuturas] = useState<string | null>(null);
+  const [relatorio, setRelatorio] = useState(false);
+  const router = useRouter();
   const futuras = os.filter((o) => o.futura && (o.status === "ABERTA" || o.status === "AGENDADA")).length;
 
   const transicoes = TRANSICOES[projeto.situacao] ?? [];
@@ -113,6 +117,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
                   <>
                     {podeEditar && <ItemMenu id="editar" icone={Pencil} onClick={() => { fechar(); setEditando(true); }}>Editar projeto</ItemMenu>}
                     {podeEditar && <ItemMenu id="avanco" icone={Gauge} onClick={() => { fechar(); setAjustando(true); }}>Ajustar avanço</ItemMenu>}
+                    {podeEditar && <ItemMenu id="relatorio" icone={FileText} onClick={() => { fechar(); setRelatorio(true); }}>Relatório para o cliente</ItemMenu>}
                     {podeEditar && outras.map((t) => (
                       <ItemMenu key={t} id={`situacao-${t}`} icone={t === "CANCELADO" ? Ban : t === "EM_ORCAMENTO" ? RotateCcw : CalendarClock} perigo={t === "CANCELADO"} onClick={() => { fechar(); setMudarPara(t); }}>
                         {rotuloTransicao(projeto.situacao, t)}
@@ -141,6 +146,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           ...(verCusto ? [{ id: "custo", label: "Planilha de custo" }] : []),
           ...(temMaterial ? [{ id: "materiais", label: "Materiais" }] : []),
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
+          { id: "diario", label: "Diário" },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
           ...(mede ? [{ id: "medicoes", label: "Medições" }] : []),
@@ -167,6 +173,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "materiais" && temMaterial && <ProjetoMateriais projeto={projeto} />}
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
+            {ativa === "diario" && <ProjetoDiario projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} medicaoInicial={medicaoInicial} />}
@@ -186,6 +193,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
         }} />}
       {cancelarFuturas !== null && <CancelarFuturas projeto={projeto} motivoSugerido={cancelarFuturas} onFechar={() => setCancelarFuturas(null)} />}
       {ajustando && <AjustarAvanco projeto={projeto} onFechar={() => setAjustando(false)} />}
+      {relatorio && <RelatorioEnvio projetoId={projeto.id} onFechar={() => setRelatorio(false)} onEnviado={() => { setRelatorio(false); router.refresh(); }} />}
       {inativando && (
         <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto"
           variante="oculto" abrirAoMontar onFechar={() => setInativando(false)} />

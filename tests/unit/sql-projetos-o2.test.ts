@@ -70,6 +70,7 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-2, PR A — as planilhas da
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-18_projetos_o4_medicoes_contas.sql")]);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-19_projetos_o3_materiais.sql")]);
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-20_projetos_o3_custo_real.sql")]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-22_projetos_o5_diario_relatorio.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);
