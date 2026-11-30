@@ -43,8 +43,9 @@ import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
 import { ProjetoDiario } from "@/components/projetos/projeto-diario";
 import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
+import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entrega";
 
-export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "documentos", "financeiro", "medicoes", "historico"] as const;
+export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
 /** A transição principal de cada situação (o botão do cabeçalho); as outras vão para o menu "Mais" */
 const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
@@ -79,6 +80,8 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const [inativando, setInativando] = useState(false);
   const [cancelarFuturas, setCancelarFuturas] = useState<string | null>(null);
   const [relatorio, setRelatorio] = useState(false);
+  // O-5 (PR C): "Marcar como entregue" abre o modal da entrega (garantia e o termo)
+  const [entregando, setEntregando] = useState(false);
   const router = useRouter();
   const futuras = os.filter((o) => o.futura && (o.status === "ABERTA" || o.status === "AGENDADA")).length;
 
@@ -104,7 +107,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {podeEditar && principal && (
-              <Button onClick={() => setMudarPara(principal)} className="flex-1 sm:flex-none" data-acao-principal={principal}>{rotuloTransicao(projeto.situacao, principal)}</Button>
+              <Button onClick={() => (principal === "ENTREGUE" ? setEntregando(true) : setMudarPara(principal))} className="flex-1 sm:flex-none" data-acao-principal={principal}>{rotuloTransicao(projeto.situacao, principal)}</Button>
             )}
             {!projeto.ativo && pode("projetos", "editar") && (
               <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo={false} nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto" variante="botao" />
@@ -147,6 +150,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
           ...(temMaterial ? [{ id: "materiais", label: "Materiais" }] : []),
           { id: "os", label: "Ordens de serviço", badge: os.filter((o) => o.status !== "CANCELADA").length },
           { id: "diario", label: "Diário" },
+          { id: "entrega", label: "Entrega" },
           { id: "documentos", label: "Documentos", badge: projeto.documentos.length },
           { id: "financeiro", label: "Financeiro" },
           ...(mede ? [{ id: "medicoes", label: "Medições" }] : []),
@@ -174,6 +178,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "diario" && <ProjetoDiario projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "entrega" && <ProjetoEntrega projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} medicaoInicial={medicaoInicial} />}
@@ -193,6 +198,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
         }} />}
       {cancelarFuturas !== null && <CancelarFuturas projeto={projeto} motivoSugerido={cancelarFuturas} onFechar={() => setCancelarFuturas(null)} />}
       {ajustando && <AjustarAvanco projeto={projeto} onFechar={() => setAjustando(false)} />}
+      {entregando && <EntregaModal projetoId={projeto.id} situacao={projeto.situacao} onFechar={() => setEntregando(false)} />}
       {relatorio && <RelatorioEnvio projetoId={projeto.id} onFechar={() => setRelatorio(false)} onEnviado={() => { setRelatorio(false); router.refresh(); }} />}
       {inativando && (
         <InativarRegistro url={`/api/projetos/${projeto.id}`} modulo="projetos" acaoReativar="editar" ativo nome={`${projeto.numero} — ${projeto.titulo}`} entidade="projeto"

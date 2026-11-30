@@ -22,6 +22,8 @@ export const SELECT_EQUIP_EXECUCAO = {
   id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, localizacao: true, setor: true,
   patrimonio: true, numeroSerie: true, ativo: true, tipoEquipamentoId: true, garantiaAte: true,
   tipoEquipamento: { select: { id: true, nome: true } }, unidade: { select: { nome: true, clienteId: true } },
+  // Projetos O-5 (PR C): a obra que instalou o equipamento (a garantia da obra ao lado dele na OS)
+  projeto: { select: { id: true, numero: true } },
 } as const;
 
 type EquipBanco = {
@@ -30,6 +32,8 @@ type EquipBanco = {
   tipoEquipamentoId: string | null; tipoEquipamento: { id: string; nome: string } | null; unidade: { nome: string; clienteId: string } | null;
   /** Fim da garantia do equipamento (cadastro); ausente nos selects antigos */
   garantiaAte?: Date | null;
+  /** A obra que instalou o equipamento; ausente nos selects antigos */
+  projeto?: { id: string; numero: string } | null;
 };
 
 /** Como o equipamento aparece na execução (o mesmo critério do relatório da OS). */
@@ -48,6 +52,8 @@ export function apresentarEquipamento(e: EquipBanco) {
     tipo: e.tipoEquipamento,
     /** Até quando o equipamento está em garantia (o app mostra "Em garantia até …"); null = sem garantia cadastrada */
     garantiaAte: e.garantiaAte ? e.garantiaAte.toISOString() : null,
+    /** Projetos O-5 (PR C): a obra que instalou (a OS mostra "Obra OBR-N" e a garantia ao lado do equipamento) */
+    obra: e.projeto ? { id: e.projeto.id, numero: e.projeto.numero } : null,
   };
 }
 

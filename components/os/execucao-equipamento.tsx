@@ -20,7 +20,7 @@ export interface EquipamentoTela {
   vinculoId: string;
   feito: boolean;
   observacao: string | null;
-  equipamento: { id: string; titulo: string; descricao: string; fabricante: string; tag: string | null; numeroSerie: string | null; local: string | null; unidade: string | null; ativo: boolean; tipo: { id: string; nome: string } | null };
+  equipamento: { id: string; titulo: string; descricao: string; fabricante: string; tag: string | null; numeroSerie: string | null; local: string | null; unidade: string | null; ativo: boolean; tipo: { id: string; nome: string } | null; garantiaAte?: string | null; obra?: { id: string; numero: string } | null };
   itens: ItemTela[];
   respostas: Record<string, RespostaItem & { audioId: string | null }>;
   fotos: { id: string; itemId: string | null; momento?: "ANTES" | "DEPOIS" | null; criadoEm: string }[];

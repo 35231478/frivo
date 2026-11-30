@@ -1,5 +1,7 @@
-import { Building2, DollarSign, FileText, MapPin, Receipt, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Building2, DollarSign, FileText, MapPin, Receipt, ShieldCheck, Users, Wallet } from "lucide-react";
 import { FormSection } from "@/components/ui/form-field";
+import { COR_SITUACAO_GARANTIA, LABELS_SITUACAO_GARANTIA, type SituacaoGarantia } from "@/lib/equipamento-garantia";
 import {
   emOrdem, meiosDoContato, secoesDaFicha,
   type ClienteDaFicha, type ContatoDaFicha,
@@ -17,8 +19,13 @@ const ICONE: Record<string, React.ReactNode> = {
  * "Dados" da ficha em CONSULTA: o cadastro como texto, nas mesmas seções da edição, só com o que está
  * preenchido. Contatos em lista; os locais de atendimento ficam na aba Endereços. Mudar é pelo "Editar".
  */
+/** Projetos O-5 (PR C): a obra entregue e a garantia dela (a seção "Obras entregues") */
+export interface ObraEntregueDaFicha { id: string; numero: string; titulo: string; dataEntrega: string; garantiaAte: string | null; situacaoGarantia: SituacaoGarantia | null }
+
+const dataBR = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
 export function FichaCliente({ cliente }: {
-  cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[] };
+  cliente: ClienteDaFicha & { contatosCliente?: ContatoDaFicha[]; obrasEntregues?: ObraEntregueDaFicha[] };
 }) {
   const secoes = secoesDaFicha(cliente);
   const contatos = emOrdem(cliente.contatosCliente ?? []);
@@ -51,6 +58,26 @@ export function FichaCliente({ cliente }: {
       </FormSection>
 
       {resto.map((s) => <Secao key={s.id} id={s.id} titulo={s.titulo} linhas={s.linhas} />)}
+
+      {!!cliente.obrasEntregues?.length && (
+        <FormSection title="Obras entregues" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+          <ul className="divide-y divide-surface-border" data-ficha-obras-entregues>
+            {cliente.obrasEntregues.map((o) => (
+              <li key={o.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-ficha-obra={o.numero}>
+                <Link href={`/projetos/${o.id}`} className="font-semibold text-acento hover:underline tabular-nums">{o.numero}</Link>
+                <span className="text-ink min-w-0 break-words">{o.titulo}</span>
+                <span className="text-ink-muted tabular-nums">Entregue em {dataBR(o.dataEntrega)}</span>
+                {o.garantiaAte && <span className="text-ink-muted tabular-nums" data-garantia-obra>Garantia até {dataBR(o.garantiaAte)}</span>}
+                {o.situacaoGarantia && (
+                  <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${COR_SITUACAO_GARANTIA[o.situacaoGarantia]}`} data-situacao-garantia={o.situacaoGarantia}>
+                    {LABELS_SITUACAO_GARANTIA[o.situacaoGarantia]}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </FormSection>
+      )}
 
       {observacoes && (
         <FormSection title="Observações" icon={<FileText className="w-3.5 h-3.5" />}>

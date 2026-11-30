@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { CadastroRapidoModal, EditarNoContexto, usePodeCriar, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { EQUIPAMENTO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { Plus, X, Check, Trash2, HardDrive, AlertTriangle, Camera, ListChecks } from "lucide-react";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { cn, formatarData } from "@/lib/utils";
+import { GarantiaSelo } from "@/components/equipamentos/selos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { situacaoEquipamento, type EquipamentoTela } from "@/components/os/execucao-equipamento";
@@ -146,6 +148,14 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                 <span className="flex items-center gap-1"><Camera className="w-3 h-3" /> {e.fotos.length} foto{e.fotos.length === 1 ? "" : "s"}</span>
                 {e.equipamento.tag && <span>TAG {e.equipamento.tag}</span>}
               </div>
+              {/* Projetos O-5 (PR C): o equipamento instalado por uma obra mostra a obra e a garantia */}
+              {e.equipamento.obra && (
+                <div className="flex items-center gap-2 flex-wrap text-[11px] text-ink-muted mt-1" data-obra-equipamento={e.equipamento.obra.numero}>
+                  <Link href={`/projetos/${e.equipamento.obra.id}`} className="text-acento hover:underline">Obra {e.equipamento.obra.numero}</Link>
+                  {e.equipamento.garantiaAte && <span>garantia até {formatarData(e.equipamento.garantiaAte)}</span>}
+                  <GarantiaSelo fim={e.equipamento.garantiaAte} />
+                </div>
+              )}
               {e.feito && !e.completo && <p className="text-[11px] text-atencao-texto mt-1" data-faltas>Falta: {textoFaltas(e.faltas)}</p>}
             </div>
           );
