@@ -79,3 +79,7 @@ PDF, enviar por WhatsApp, e-mail ou link, e gerar novo link.
   - o novo link, a obra inativa, o PDF pelo escritório e pelo link, e a multiempresa.
 - **`projetos-diario-ui`** (DOM real): o dia completo, o período no campo, a anotação e o envio do relatório.
 - **`sql-projetos-o5-diario-relatorio`.**
+- **Mutação à mão:** 14 mutantes, todos mortos (as medições sem a opção; a obra inativa abrindo; o rascunho no
+  relatório; o estornado no recebido; o novo link sem trocar; o período sem filtrar as OS; a foto de outra obra; o
+  comentário do escritório no diário; o dia futuro; a quantidade em toda atividade da OS; a cancelada contando
+  trabalho; o dia em UTC; a anotação vazia sem apagar; o envio sem trilha).

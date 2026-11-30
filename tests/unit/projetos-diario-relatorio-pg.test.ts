@@ -83,6 +83,9 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
     const a1 = await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: os1, titulo: "Fixação dos suportes", tecnicoId: "rita", status: "CONCLUIDA",
       iniciadaEm: br("2027-01-04", "08:00"), concluidaEm: br("2027-01-05", "11:00"), resumo: "12 suportes fixados no 2º pavimento." } });
     await prisma.atividadeTecnico.create({ data: { atividadeId: a1.id, tecnicoId: "bruno" } });
+    // Uma atividade anterior da mesma OS (02/01): a quantidade da OS vai só para a última concluída
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: os1, titulo: "Marcação dos pontos", tecnicoId: "rita", status: "CONCLUIDA",
+      iniciadaEm: br("2027-01-02", "08:00"), concluidaEm: br("2027-01-02", "12:00"), resumo: "Pontos marcados." } });
     await prisma.atividadePausa.create({ data: { empresaId: "e1", atividadeId: a1.id, inicio: br("2027-01-05", "09:00"), fim: br("2027-01-05", "09:40"), motivo: "Falta de energia (fictícia)", impedimento: true, observacao: "Quadro desligado pelo condomínio", clientId: "p1" } });
     const foto = await prisma.fotoAtendimento.create({ data: { empresaId: "e1", atividadeId: a1.id, equipamentoId: "eq1", url: "data:image/png;base64,iVBORw0KGgo=", criadoEm: br("2027-01-05", "10:30") } });
     await prisma.osComentario.create({ data: { empresaId: "e1", ordemServicoId: os1, atividadeId: a1.id, usuarioId: "uA", autorNome: "Rita Campos (fictícia)", origem: "APP", texto: "Laje sem furação prevista no eixo 3.", criadoEm: br("2027-01-04", "15:00") } });
@@ -98,9 +101,10 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       const r = await chamar(DIARIO, "GET", { id: obra }, undefined, "de=2027-01-01&ate=2027-01-31");
       expect(r.status).toBe(200);
       expect(r.json.dias.map((d: any) => [d.dia, d.pessoas])).toEqual([
-        ["2027-01-05", ["Bruno Lima (fictício)", "Rita Campos (fictícia)"]], ["2027-01-04", ["Bruno Lima (fictício)", "Rita Campos (fictícia)"]],
+        ["2027-01-05", ["Bruno Lima (fictício)", "Rita Campos (fictícia)"]], ["2027-01-04", ["Bruno Lima (fictício)", "Rita Campos (fictícia)"]], ["2027-01-02", ["Rita Campos (fictícia)"]],
       ]);
-      const [dia5, dia4] = r.json.dias;
+      const [dia5, dia4, dia2] = r.json.dias;
+      expect(dia2.itens[0]).toMatchObject({ titulo: "Marcação dos pontos", concluidaNoDia: true, feito: "Pontos marcados.", quantidade: null });
       expect(dia5.itens).toHaveLength(1);
       expect(dia5.itens[0]).toMatchObject({
         atividadeId: a1, osNumero: "OS-901", etapa: "Suportes", concluidaNoDia: true, feito: "12 suportes fixados no 2º pavimento.", quantidade: 12, unidade: "suportes",
@@ -139,7 +143,7 @@ describe.skipIf(!URL_PG)("Projetos O-5, PR A — o diário e o relatório geral 
       await put({ dia: "2027-01-08", observacao: "Concretagem da laje: acesso fechado." });
       const dias = (await chamar(DIARIO, "GET", { id: obra }, undefined, "de=2027-01-01&ate=2027-01-31")).json.dias;
       expect(dias.map((d: any) => [d.dia, d.nota?.clima ?? null, d.nota?.observacao ?? null, d.itens.length])).toEqual([
-        ["2027-01-08", null, "Concretagem da laje: acesso fechado.", 0], ["2027-01-05", "NUBLADO", null, 1], ["2027-01-04", null, null, 1],
+        ["2027-01-08", null, "Concretagem da laje: acesso fechado.", 0], ["2027-01-05", "NUBLADO", null, 1], ["2027-01-04", null, null, 1], ["2027-01-02", null, null, 1],
       ]);
       expect(dias[1].nota).toMatchObject({ visitaCliente: "Síndico vistoriou os suportes", atualizadoPorNome: "Gabriela (fictícia)" });
       const trilha = await prisma.projetoHistorico.findMany({ where: { projetoId: obra, acao: "DIARIO" }, orderBy: { criadoEm: "asc" }, select: { detalhes: true } });
