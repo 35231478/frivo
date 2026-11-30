@@ -15,6 +15,7 @@ import { contarAlertasVeiculos } from "@/lib/veiculo-server";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { chaveDiaBR, hojeDiaCivil, inicioHojeBR, inicioMesBR, inicioMesDiaCivil } from "@/lib/fuso";
 import type { BlocoId } from "@/lib/dashboard/blocos";
+import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -268,6 +269,7 @@ export type DadosBloco = {
   pmoc: Awaited<ReturnType<typeof dadosPmoc>>;
   frota: Awaited<ReturnType<typeof dadosFrota>>;
   prazos: Awaited<ReturnType<typeof dadosPrazos>>;
+  obras: Awaited<ReturnType<typeof resumoDasObras>>;
 };
 
 export interface ContextoUsuario { empresaId: string; podeVer: (modulo: string, acao?: string) => boolean; /** COM-1: quem vê ("Ver só os próprios") */ quem?: QuemVe }
@@ -287,6 +289,8 @@ export async function carregarBlocos(ids: BlocoId[], ctx: ContextoUsuario, agora
     pmoc: () => dadosPmoc(empresaId, agora),
     frota: () => dadosFrota(empresaId),
     prazos: () => dadosPrazos(empresaId, podeVer("compras"), eo),
+    // O-6 (PR C): o custo acima do orçado só para quem vê o custo da obra
+    obras: () => resumoDasObras(empresaId, { verCusto: podeVer("projetos", "verCusto") }, agora),
   };
   const resultados = await Promise.allSettled(ids.map((id) => carregadores[id]()));
   const dados: Partial<{ [K in BlocoId]: DadosBloco[K] | { erro: true } }> = {};

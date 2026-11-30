@@ -2,8 +2,9 @@ import Link from "next/link";
 import {
   AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ClipboardCheck, ClipboardList, Clock, FileSignature,
   FileText, Headset, HardHat, Inbox, PlayCircle, ShieldCheck, ShoppingCart, Thermometer, Timer, TrendingUp,
-  Truck, Wallet, Wrench, QrCode, Banknote, CalendarRange, FileBadge, ShieldAlert, ShieldX, Gauge,
+  Truck, Wallet, Wrench, QrCode, Banknote, CalendarRange, FileBadge, ShieldAlert, ShieldX, Gauge, Building2,
 } from "lucide-react";
+import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA } from "@/lib/projetos/alertas";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
@@ -274,6 +275,37 @@ export function BlocoPrazos({ d }: { d: DadosBloco["prazos"] }) {
         <Kpi rotulo="Vencendo hoje" valor={d.etapasVencendoHoje} icone={Clock} tom={d.etapasVencendoHoje ? "atencao" : "ok"} href="/ordens/etapas?status=ATIVO" />
         {d.pedidosPendentes !== null && <Kpi rotulo="Compras pendentes" valor={d.pedidosPendentes} icone={ShoppingCart} tom={d.pedidosPendentes ? "atencao" : "ok"} href="/compras/pedidos" />}
       </GradeKpi>
+    </Bloco>
+  );
+}
+
+/** O-6 (PR C): as obras em andamento — quantas, com alerta, atrasadas — e as primeiras com alerta (só com obra na empresa) */
+export function BlocoObras({ d }: { d: DadosBloco["obras"] }) {
+  if (!d.temObra) return null;
+  return (
+    <Bloco id="obras" titulo="Obras em andamento" icone={Building2} href="/projetos?situacao=ANDAMENTO" link="Ver obras">
+      <GradeKpi colunas={3}>
+        <Kpi rotulo="Em andamento" valor={d.emAndamento} icone={Building2} tom="info" href="/projetos?situacao=ANDAMENTO" />
+        <Kpi rotulo="Com alerta" valor={d.comAlerta} icone={AlertTriangle} tom={d.comAlerta ? "atencao" : "ok"} href="/projetos?alerta=1" />
+        <Kpi rotulo="Atrasadas" valor={d.atrasadas} icone={Clock} tom={d.atrasadas ? "critico" : "ok"} href="/projetos?atrasadas=1" />
+      </GradeKpi>
+      {d.obras.length > 0 && (
+        <ul className="divide-y divide-surface-border mt-3" data-obras-alerta>
+          {d.obras.map((o) => (
+            <li key={o.id} className="py-2 space-y-1" data-obra-alerta={o.numero}>
+              <Link href={`/projetos/${o.id}`} className="block text-sm text-ink truncate hover:text-acento"><span className="text-ink-muted tabular-nums">{o.numero}</span> {o.titulo}</Link>
+              <span className="flex flex-wrap gap-1">
+                {o.alertas.map((a) => (
+                  <Link key={a.tipo} href={hrefAlerta(o.id, a)} data-alerta={a.tipo}
+                    className={cn("text-[11px] leading-4 font-medium px-1.5 py-0.5 rounded whitespace-nowrap hover:underline", TOM_ALERTA[a.tipo] === "atrasado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}>
+                    {LABEL_ALERTA[a.tipo]}{a.detalhe ? ` · ${a.detalhe}` : ""}
+                  </Link>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Bloco>
   );
 }
