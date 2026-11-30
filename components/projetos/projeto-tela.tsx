@@ -46,6 +46,8 @@ import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
 import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entrega";
 import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
+import { MedicoesAntigasObra } from "@/components/projetos/medicoes-antigas";
+import type { MedicaoAntigaDaObra } from "@/lib/projetos/medicao-antiga-server";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
@@ -55,7 +57,9 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null, sugestao = null }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null, sugestao = null, medicoesAntigas = [] }: {
+  /** O-6 (PR B): o que já foi faturado desta obra pela medição de Financeiro › Medições (só leitura) */
+  medicoesAntigas?: MedicaoAntigaDaObra[];
   /** O-5 (PR D): a sugestão de contrato ou PMOC depois da entrega (nada quando não se aplica) */
   sugestao?: SugestaoTela | null;
   /** O-3 (PR C): o orçado × realizado e os avisos de custo — o servidor só manda para quem vê o custo da obra */
@@ -194,6 +198,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "entrega" && <ProjetoEntrega projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "financeiro" && <MedicoesAntigasObra medicoes={medicoesAntigas} className="mt-4" />}
             {ativa === "medicoes" && mede && <ProjetoMedicoes projeto={projeto} medicaoInicial={medicaoInicial} />}
             {ativa === "historico" && <Historico projeto={projeto} />}
           </div>

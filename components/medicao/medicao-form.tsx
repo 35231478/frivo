@@ -53,6 +53,8 @@ interface MedicaoFormProps {
   catalogoProdutos: CatalogoItem[];
   inicial?: MedicaoInicial;
   clienteIdInicial?: string;
+  /** O-6 (PR B): as obras que medem, por cliente — escolhido um cliente com obra, a tela aponta para as medições da obra */
+  obrasPorCliente?: Record<string, { id: string; numero: string; titulo: string; href: string }[]>;
 }
 
 function novoId() {
@@ -70,6 +72,7 @@ export function MedicaoForm({
   catalogoProdutos,
   inicial,
   clienteIdInicial,
+  obrasPorCliente = {},
 }: MedicaoFormProps) {
   const router = useRouter();
   const agora = new Date();
@@ -239,6 +242,9 @@ export function MedicaoForm({
             <FormField label="Cliente" required>
               <BuscaSelect value={clienteId} onChange={(v) => { setClienteId(v); setContratoId(""); }} rotulo="Cliente"
                 options={clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome }))} />
+              {(obrasPorCliente[clienteId] ?? []).map((o) => (
+                <a key={o.id} href={o.href} className="mt-1 block text-xs text-acento hover:underline font-medium" data-obra-do-cliente={o.numero}>Medir na obra {o.numero} — {o.titulo}</a>
+              ))}
             </FormField>
             <FormField label="Tipo">
               <Select value={tipo} onChange={(e) => setTipo(e.target.value)}>

@@ -13,7 +13,8 @@ import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-
 import { pode } from "@/lib/permissoes";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
 import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
-import { ArrowLeftRight, Layers, Receipt } from "lucide-react";
+import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
+import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
@@ -75,6 +76,10 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
     ? { total: faturamento.total, faturado: faturamento.faturado, saldo: faturamento.saldo, faturas: faturamento.faturas }
     : null;
 
+  // O-6 (PR B): a medição de obra aponta para as medições da obra (só leitura: nada muda nesta medição)
+  const obra = (await obrasDasMedicoesAntigas(empresaId, [medicao.id])).get(medicao.id) ?? null;
+  const verObra = !!obra && pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+
   // PJ4.2 (item 17): a prévia dos materiais de campo (por OS) e o que do contrato ainda espera a conferência
   const materiaisCampo = await materiaisDaMedicao(medicao.id);
   const aConferirCampo = medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && medicao.mes && medicao.ano && medicao.status === "RASCUNHO"
@@ -93,6 +98,12 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
       {hrefOrigem && rotuloOrigem && (
         <Link href={hrefOrigem} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-origem-venda={rotuloOrigem}>
           <ArrowLeftRight className="w-4 h-4" aria-hidden /> Origem: {rotuloOrigem}
+        </Link>
+      )}
+
+      {verObra && obra && (
+        <Link href={obra.href} className="inline-flex items-center gap-1.5 text-sm text-acento hover:underline" data-obra-medicao={obra.numero}>
+          <Building2 className="w-4 h-4" aria-hidden /> Obra {obra.numero} — {obra.titulo}
         </Link>
       )}
 
