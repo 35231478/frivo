@@ -141,3 +141,73 @@ export function montarDiario(atividades: readonly AtividadeDiario[], notas: Read
       return { dia, nota: notas.get(dia) ?? null, itens, pessoas };
     });
 }
+
+/* ───────── a versão do cliente (O-5, o diário no envio) ───────── */
+
+const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+/** "Terça, 05/01/2027" */
+export const tituloDiaDiario = (dia: string) => `${DIAS_SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()]}, ${dataBR(dia)}`;
+
+/** As fotos de cada atividade, por dia, na versão do cliente */
+export const MAX_FOTOS_CLIENTE = 4;
+export type TipoPausaCliente = "PAUSA" | "IMPEDIMENTO" | "NAO_CONCLUIDA";
+export const LABEL_PAUSA_CLIENTE: Record<TipoPausaCliente, string> = { PAUSA: "Pausa", IMPEDIMENTO: "Impedimento", NAO_CONCLUIDA: "Não concluída" };
+export const tipoPausaCliente = (p: { impedimento: boolean; naoConcluida: boolean }): TipoPausaCliente =>
+  (p.naoConcluida ? "NAO_CONCLUIDA" : p.impedimento ? "IMPEDIMENTO" : "PAUSA");
+
+export interface ItemCliente {
+  osNumero: string; etapa: string | null; titulo: string; situacao: "Concluída" | "Em andamento" | null;
+  feito: string | null; quantidade: number | null; unidade: string | null;
+  pausas: { tipo: TipoPausaCliente; rotulo: string; motivo: string }[];
+  fotos: { id: string; src: string }[];
+}
+export interface NotaCliente { clima: string | null; visitaCliente: string | null; observacao: string | null }
+export interface DiaCliente { dia: string; titulo: string; pessoas: string[]; itens: ItemCliente[]; nota: NotaCliente | null }
+
+/**
+ * O diário na versão do cliente. Sai, por dia: quem trabalhou (a equipe das atividades), o que foi feito, com a OS e a
+ * etapa, a quantidade executada, até 4 fotos por atividade e as pausas e impedimentos só com o motivo. NUNCA as
+ * observações do campo, a observação da pausa nem nomes de quem anotou; a anotação do escritório (clima, visita do
+ * cliente, observação) só com `anotacoes`. O dia que fica sem nada é omitido. Cada campo é copiado um a um: o que
+ * entrar no diário do escritório depois não vaza para o cliente.
+ */
+export function diarioParaCliente(dias: readonly DiaDiario[], op: { anotacoes: boolean }, srcFoto: (foto: { id: string; src: string }) => string): DiaCliente[] {
+  const out: DiaCliente[] = [];
+  for (const d of dias) {
+    const itens: ItemCliente[] = [];
+    for (const i of d.itens) {
+      const pausas = i.pausas.map((p) => { const tipo = tipoPausaCliente(p); return { tipo, rotulo: LABEL_PAUSA_CLIENTE[tipo], motivo: p.motivo }; });
+      const fotos = i.fotos.slice(0, MAX_FOTOS_CLIENTE).map((f) => ({ id: f.id, src: srcFoto(f) }));
+      const trabalho = i.concluidaNoDia || i.emAndamento;
+      // A atividade que só tinha observação do campo no dia não aparece
+      if (!trabalho && !i.feito && i.quantidade === null && !pausas.length && !fotos.length) continue;
+      itens.push({
+        osNumero: i.osNumero, etapa: i.etapa, titulo: i.titulo, situacao: i.concluidaNoDia ? "Concluída" : i.emAndamento ? "Em andamento" : null,
+        feito: i.feito, quantidade: i.quantidade, unidade: i.quantidade === null ? null : i.unidade, pausas, fotos,
+      });
+    }
+    const n = op.anotacoes && d.nota ? { clima: d.nota.clima ? LABEL_CLIMA[d.nota.clima] ?? null : null, visitaCliente: d.nota.visitaCliente || null, observacao: d.nota.observacao || null } : null;
+    const nota = n && (n.clima || n.visitaCliente || n.observacao) ? n : null;
+    if (!itens.length && !nota) continue;
+    out.push({ dia: d.dia, titulo: tituloDiaDiario(d.dia), pessoas: [...d.pessoas], itens, nota });
+  }
+  return out;
+}
+
+/** A foto do diário pelo link do cliente: o token do relatório (r) ou da medição (m) e as opções assinadas (o) */
+export function caminhoFotoClienteDiario(fotoId: string, ref: { relatorio: string } | { medicao: string }, o: string) {
+  const q = new URLSearchParams("relatorio" in ref ? { r: ref.relatorio } : { m: ref.medicao });
+  q.set("o", o);
+  return `/obra/diario/foto/${encodeURIComponent(fotoId)}?${q}`;
+}
+
+/** O que o envio levou do diário, para a trilha: "com o diário de obra" (e as anotações). Sem o diário: null */
+export const textoEnvioDiario = (o: { diario?: boolean; anotacoes?: boolean } | null | undefined) =>
+  (o?.diario ? `com o diário de obra${o.anotacoes ? " e as anotações" : ""}` : null);
+
+/** As opções do diário pedidas no envio (as anotações só contam com o diário ligado) */
+export const opcoesDiarioEnvio = {
+  diario: z.boolean({ invalid_type_error: "Valor inválido." }).optional(),
+  anotacoes: z.boolean({ invalid_type_error: "Valor inválido." }).optional(),
+};
+export const normalizarOpcoesDiario = (o: { diario?: boolean; anotacoes?: boolean }) => ({ diario: !!o.diario, anotacoes: !!o.diario && !!o.anotacoes });

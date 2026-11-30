@@ -2,12 +2,15 @@
  * PROJETOS / OBRAS (O-5, PR A) — o RELATÓRIO GERAL DA OBRA em PDF (pdf-lib, a maquinaria de lib/pdf/desenho), em A4:
  * a empresa e a obra no alto, o resumo (avanço e prazo), as etapas com a situação, as medições e o recebido (quando a
  * obra liga a opção) e todas as OS (o número abre a versão do cliente do relatório da OS). Nunca custos nem margem.
+ * Com o diário escolhido no envio, a seção "Diário de obra" no fim (lib/projetos/diario-pdf).
  */
 import { PDFDocument, StandardFonts, type PDFImage } from "pdf-lib";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirLogo } from "@/lib/pmoc-documento-pdf";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { RelatorioObra } from "@/lib/projetos/relatorio-server";
+import { secaoDiarioPdf, type LerFotoDiario } from "@/lib/projetos/diario-pdf";
+import { imagemFotoDiario } from "@/lib/projetos/diario-server";
 
 export interface RelatorioPdf { bytes: Uint8Array; paginas: number; nomeArquivo: string }
 
@@ -87,7 +90,7 @@ function ordens(d: Desenho, r: RelatorioObra, n: number) {
   );
 }
 
-export async function gerarPdfRelatorio(r: RelatorioObra): Promise<RelatorioPdf> {
+export async function gerarPdfRelatorio(r: RelatorioObra, op: { lerFoto?: LerFotoDiario } = {}): Promise<RelatorioPdf> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${r.obra.numero} — Relatório da obra`); doc.setAuthor(r.empresa.nome); doc.setSubject("Relatório da obra");
   doc.setCreator("Frivo"); doc.setProducer("Frivo"); doc.setLanguage("pt-BR");
@@ -98,7 +101,8 @@ export async function gerarPdfRelatorio(r: RelatorioObra): Promise<RelatorioPdf>
   etapas(d, r);
   let n = 3;
   if (r.financeiro) financeiro(d, r, n++);
-  ordens(d, r, n);
+  ordens(d, r, n++);
+  if (r.diario) await secaoDiarioPdf(d, n, r.diario, op.lerFoto ?? ((id) => imagemFotoDiario(r.empresaId, id)));
   d.rodapes(d.paginas.length);
   return { bytes: await doc.save(), paginas: doc.getPageCount(), nomeArquivo: r.nomeArquivo };
 }

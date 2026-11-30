@@ -186,6 +186,37 @@ describe("o relatório para o cliente", () => {
     expect(document.body.textContent).toContain("O fim do período precisa ser depois do início.");
   });
 
+  it("o diário de obra por envio: as anotações só aparecem com o diário ligado; vão no envio e no PDF; desligar o diário desliga as anotações", async () => {
+    await abrirRelatorio();
+    expect($("[data-opcao-diario] [role='switch']")?.getAttribute("aria-checked")).toBe("false");
+    expect(texto($("[data-opcao-diario]"))).toBe("Incluir o diário de obra do período");
+    expect($("[data-opcao-anotacoes]")).toBeNull();
+    expect($("[data-ver-pdf-relatorio]")!.getAttribute("href")).toBe("/api/projetos/p1/relatorio/pdf");
+    await clicar($("[data-opcao-diario] [role='switch']"));
+    expect(texto($("[data-opcao-anotacoes]"))).toBe("Incluir anotações");
+    expect($("[data-opcao-anotacoes] [role='switch']")?.getAttribute("aria-checked")).toBe("false");
+    expect($("[data-ver-pdf-relatorio]")!.getAttribute("href")).toBe("/api/projetos/p1/relatorio/pdf?diario=1");
+    await clicar($("[data-opcao-anotacoes] [role='switch']"));
+    await digitar(periodo()[0], "01/12/2026");
+    expect($("[data-ver-pdf-relatorio]")!.getAttribute("href")).toBe("/api/projetos/p1/relatorio/pdf?de=2026-12-01&diario=1&anotacoes=1");
+    vi.stubGlobal("navigator", { clipboard: { writeText: vi.fn(async () => {}) } });
+    respostas["POST /api/projetos/p1/relatorio/enviar"] = { status: 200, corpo: { publicUrl: "http://x/obra/relatorio/t?o=a.b" } };
+    await clicar($("[data-modal-relatorio] [data-canal='LINK']"));
+    expect(pedidos.filter((p) => p.metodo === "POST").map((p) => p.corpo)).toEqual([{ canal: "LINK", de: "2026-12-01", ate: null, diario: true, anotacoes: true }]);
+    // Desligar o diário esconde e desliga as anotações; o envio volta a ir sem o diário
+    await abrirRelatorio();
+    await clicar($("[data-opcao-diario] [role='switch']"));
+    await clicar($("[data-opcao-anotacoes] [role='switch']"));
+    await clicar($("[data-opcao-diario] [role='switch']"));
+    expect($("[data-opcao-anotacoes]")).toBeNull();
+    expect($("[data-ver-pdf-relatorio]")!.getAttribute("href")).toBe("/api/projetos/p1/relatorio/pdf");
+    await clicar($("[data-opcao-diario] [role='switch']"));
+    expect($("[data-opcao-anotacoes] [role='switch']")?.getAttribute("aria-checked")).toBe("false");
+    await clicar($("[data-opcao-diario] [role='switch']"));
+    await clicar($("[data-modal-relatorio] [data-canal='LINK']"));
+    expect(pedidos.filter((p) => p.metodo === "POST").map((p) => p.corpo).at(-1)).toEqual({ canal: "LINK", de: null, ate: null });
+  });
+
   it("mostrar medições e recebimentos grava na obra; gerar novo link só quando já há link", async () => {
     await abrirRelatorio({ financeiro: false, temLink: false });
     expect($("[data-novo-link]")).toBeNull();

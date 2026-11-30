@@ -17,11 +17,14 @@ interface RespostaEnvio { erro?: string; publicUrl?: string; whatsappUrl?: strin
 /**
  * O RELATÓRIO DA OBRA PARA O CLIENTE (O-5, PR A): o período (opcional), mostrar as medições e o recebido (por obra), ver
  * o PDF como o cliente recebe e enviar por WhatsApp, e-mail ou link (registrado na trilha). Nunca custos.
+ * PR B: incluir o diário de obra do período (e as anotações do escritório), escolhido neste envio, não guardado na obra.
  */
 export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: string; onFechar: () => void; onEnviado: () => void }) {
   const base = `/api/projetos/${projetoId}/relatorio`;
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
+  const [diario, setDiario] = useState(false);
+  const [anotacoes, setAnotacoes] = useState(false);
   const [config, setConfig] = useState<{ financeiro: boolean; temLink: boolean } | null>(null);
   const [enviando, setEnviando] = useState<CanalEnvioRelatorio | "financeiro" | "link" | null>(null);
   const erros = useErrosDoFormulario();
@@ -31,13 +34,17 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
   }, [base]);
 
   const periodoOk = () => erros.validar(de && ate && ate < de ? { ate: MSG_PERIODO_RELATORIO } : {});
-  const qs = new URLSearchParams(Object.entries({ de, ate }).filter(([, v]) => v)).toString();
+  const opcoesDiario = diario ? { diario: true, anotacoes } : {};
+  const qs = new URLSearchParams([
+    ...Object.entries({ de, ate }).filter(([, v]) => v),
+    ...(diario ? [["diario", "1"], ...(anotacoes ? [["anotacoes", "1"]] : [])] : []),
+  ]).toString();
 
   async function pedir(canal: CanalEnvioRelatorio): Promise<RespostaEnvio | null> {
     if (!periodoOk()) return null;
     setEnviando(canal);
     try {
-      const res = await fetch(`${base}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, de: de || null, ate: ate || null }) });
+      const res = await fetch(`${base}/enviar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ canal, de: de || null, ate: ate || null, ...opcoesDiario }) });
       const d: RespostaEnvio = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível enviar."); return null; }
       setConfig((c) => (c ? { ...c, temLink: true } : c));
@@ -99,6 +106,14 @@ export function RelatorioEnvio({ projetoId, onFechar, onEnviado }: { projetoId: 
           </div>
           {config && (
             <ToggleSwitch checked={config.financeiro} onChange={mudarFinanceiro} disabled={!!enviando} label="Mostrar medições e recebimentos" />
+          )}
+          <div data-opcao-diario>
+            <ToggleSwitch checked={diario} onChange={(v) => { setDiario(v); if (!v) setAnotacoes(false); }} disabled={!!enviando} label="Incluir o diário de obra do período" />
+          </div>
+          {diario && (
+            <div data-opcao-anotacoes>
+              <ToggleSwitch checked={anotacoes} onChange={setAnotacoes} disabled={!!enviando} label="Incluir anotações" />
+            </div>
           )}
           <a href={`${base}/pdf${qs ? `?${qs}` : ""}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-acento hover:underline font-medium" data-ver-pdf-relatorio>
             Ver o PDF <ExternalLink className="w-3.5 h-3.5" aria-hidden />

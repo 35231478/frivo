@@ -25,6 +25,9 @@ import {
 import { ErroProjeto, MSG_PROJETO_INATIVO, enviarDocumento, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { MSG_MEDICAO_NAO_ENCONTRADA, fracaoExecutadaAte } from "@/lib/projetos/medicao-server";
 import { faturarMedicao } from "@/lib/projetos/medicao-financeiro-server";
+import { textoEnvioDiario, type DiaCliente } from "@/lib/projetos/diario";
+import { diarioDoCliente } from "@/lib/projetos/diario-server";
+import { assinarOpcoesDiario } from "@/lib/projetos/opcoes-link";
 
 type Tx = Prisma.TransactionClient;
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -53,16 +56,19 @@ async function evento(db: Tx | typeof prisma, empresaId: string, medicaoId: stri
 
 /**
  * Envia a medição ao cliente: o link público do boletim por WhatsApp, e-mail ou copiado. O rascunho vira "Enviada ao
- * cliente" (com a data do primeiro envio); a enviada pode ir de novo. Medição sem nada medido não vai.
+ * cliente" (com a data do primeiro envio); a enviada pode ir de novo. Medição sem nada medido não vai. Com o diário
+ * (escolhido neste envio), o link leva as opções assinadas; o diário é sempre o do período da medição.
  */
-export async function enviarMedicao(empresaId: string, projetoId: string, medicaoId: string, canal: CanalEnvioMedicao, origem: string, quem: QuemFez, agora = new Date()) {
+export async function enviarMedicao(empresaId: string, projetoId: string, medicaoId: string, canal: CanalEnvioMedicao, origem: string, quem: QuemFez, agora = new Date(), opcoes: { diario?: boolean; anotacoes?: boolean } = {}) {
   const m = await medicaoDaObra(prisma, empresaId, projetoId, medicaoId);
   if (!podeEnviarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_NAO_ENVIA, 409);
   if (Number(m.valorBruto) <= 0) throw new ErroProjeto(null, MSG_NADA_MEDIDO);
   const empresa = await nomeDaEmpresa(empresaId);
   const obra = `${m.projeto.numero} ${m.projeto.titulo}`;
   const periodo = textoPeriodo(dataISO(m.periodoInicio)!, dataISO(m.periodoFim)!);
-  const publicUrl = `${origem}${caminhoPublicoMedicao(m.tokenPublico)}`;
+  const o = opcoes.diario ? assinarOpcoesDiario({ diario: true, anotacoes: !!opcoes.anotacoes }, m.tokenPublico) : null;
+  const comDiario = o ? textoEnvioDiario(opcoes) : null;
+  const publicUrl = `${origem}${caminhoPublicoMedicao(m.tokenPublico, o)}`;
   const mensagem = mensagemMedicao({ obra, numero: m.numero, periodo, valor: Number(m.valorLiquido), url: publicUrl, empresa });
   const [telefone, email] = await Promise.all([whatsappContatoPrincipal(m.projeto.clienteId, m.projeto.cliente.celular), emailContatoPrincipal(m.projeto.clienteId, m.projeto.cliente.email)]);
   let emailEnviado = false, erroEmail: string | null = null, detalhe: string | null = null;
@@ -83,9 +89,10 @@ export async function enviarMedicao(empresaId: string, projetoId: string, medica
     await prisma.$transaction(async (tx) => {
       if (m.situacao === "RASCUNHO") {
         await tx.projetoMedicao.update({ where: { id: m.id }, data: { situacao: "ENVIADA", enviadaEm: agora } });
-        await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} enviada ao cliente: ${reais(Number(m.valorLiquido))}.`);
+        await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} enviada ao cliente: ${reais(Number(m.valorLiquido))}${comDiario ? `, ${comDiario}` : ""}.`);
       }
-      await evento(tx, empresaId, m.id, quem, ACAO_ENVIO_MEDICAO[canal], detalhe);
+      const detalhes = comDiario ? (detalhe ? `${detalhe} · ${comDiario}` : `${comDiario.charAt(0).toUpperCase()}${comDiario.slice(1)}`) : detalhe;
+      await evento(tx, empresaId, m.id, quem, ACAO_ENVIO_MEDICAO[canal], detalhes);
     });
   }
   return {
@@ -184,8 +191,10 @@ export type ReferenciaMedicao = { token: string } | { empresaId: string; projeto
  * período, acumulado e saldo, em R$, e a quantidade do período), os valores, as OS concluídas no período (com o link
  * para o relatório de cada uma, quando há) e o avanço de cada etapa no fim do período. Nunca custos.
  * `origem` monta os links completos (o PDF precisa); sem ela, as OS saem sem link.
+ * Com `op.diario`, o diário de obra do PERÍODO DA MEDIÇÃO na versão do cliente (pelo link: só da obra ativa e da
+ * medição que já foi ao cliente, como a foto pública).
  */
-export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | null, agora = new Date()) {
+export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | null, agora = new Date(), op: { diario?: { anotacoes: boolean; srcFoto?: (foto: { id: string; src: string }) => string } | null } = {}) {
   const where = "token" in ref ? { tokenPublico: ref.token } : { id: ref.medicaoId, projetoId: ref.projetoId, empresaId: ref.empresaId };
   if ("token" in ref && !/^[A-Za-z0-9_-]{20,80}$/.test(ref.token)) return null;
   const m = await prisma.projetoMedicao.findFirst({
@@ -242,9 +251,13 @@ export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | n
   }
   const total = vazio();
   for (const c of capitulos) somar(total, c.total);
+  let diario: DiaCliente[] | null = null;
+  if (op.diario && (!("token" in ref) || (m.projeto.ativo && m.situacao !== "RASCUNHO"))) {
+    diario = await diarioDoCliente(m.empresaId, m.projetoId, inicio, fim, { anotacoes: op.diario.anotacoes }, op.diario.srcFoto ?? ((f) => f.src), agora);
+  }
   const e = m.projeto.empresa, u = m.projeto.unidade;
   return {
-    id: m.id, situacao: m.situacao as SituacaoMedicao, situacaoRotulo: LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao, ativo: m.projeto.ativo,
+    id: m.id, empresaId: m.empresaId, projetoId: m.projetoId, situacao: m.situacao as SituacaoMedicao, situacaoRotulo: LABEL_SITUACAO_MEDICAO[m.situacao as SituacaoMedicao] ?? m.situacao, ativo: m.projeto.ativo,
     pedeAssinatura: m.projeto.medicaoAssinatura, tokenPublico: m.tokenPublico,
     empresa: { nome: e.nomeFantasia || e.nome, cnpj: e.cnpj, telefone: e.telefone ?? e.celular, email: e.email, endereco: [e.endereco, [e.cidade, e.estado].filter(Boolean).join("/")].filter(Boolean).join(" — "), logo: e.logo },
     obra: {
@@ -254,7 +267,7 @@ export async function carregarBoletim(ref: ReferenciaMedicao, origem: string | n
     medicao: { numero: m.numero, titulo: tituloMedicao(m.numero), periodo: textoPeriodo(inicio, fim), inicio, fim, base: m.base, observacao: m.observacao },
     capitulos, total,
     valores: { valorBruto: Number(m.valorBruto), descontoEntrada: Number(m.descontoEntrada), retencaoPercentual: m.retencaoPercentual === null ? null : Number(m.retencaoPercentual), retencaoValor: Number(m.retencaoValor), valorLiquido: Number(m.valorLiquido) },
-    os, etapas,
+    os, etapas, diario,
     aprovacao: m.aprovadaEm ? { em: m.aprovadaEm.toISOString(), origem: m.aprovacaoOrigem, nome: m.aprovadoPorNome, documento: m.aprovadoPorDocumento, assinaturaUrl: m.assinaturaUrl } : null,
     recusaMotivo: m.recusaMotivo,
     emitidoEm: chaveDiaBR(agora),

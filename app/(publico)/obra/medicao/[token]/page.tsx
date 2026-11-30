@@ -8,6 +8,9 @@ import { reais, textoNumero } from "@/lib/projetos/planilha";
 import { tituloMedicao } from "@/lib/projetos/medicao";
 import { formatarData } from "@/lib/utils";
 import { AprovacaoMedicaoObra } from "@/components/projetos/aprovacao-medicao-obra";
+import { DiarioCliente } from "@/components/projetos/diario-cliente";
+import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
+import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +33,20 @@ function Celula({ rotulo, valor, forte }: { rotulo: string; valor: number; forte
   );
 }
 
-/** O boletim de medição da obra que o cliente abre pelo link: a medição, os valores, o relatório do período e a aprovação */
-export default async function MedicaoObraPublicaPage({ params }: { params: Promise<{ token: string }> }) {
+/**
+ * O boletim de medição da obra que o cliente abre pelo link: a medição, os valores, o relatório do período e a
+ * aprovação. O diário de obra do período só entra com as opções assinadas do envio (`o`).
+ */
+export default async function MedicaoObraPublicaPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { token } = await params;
+  const q = await searchParams;
+  const o = (Array.isArray(q.o) ? q.o[0] : q.o) ?? null;
+  const op = lerOpcoesDiario(o, token);
+  const diario = op.diario && o ? { anotacoes: op.anotacoes, srcFoto: (f: { id: string }) => caminhoFotoClienteDiario(f.id, { medicao: token }, o) } : null;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const origem = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : null;
-  const b = await carregarBoletim({ token }, origem);
+  const b = await carregarBoletim({ token }, origem, new Date(), { diario });
   if (!b) notFound();
   const v = b.valores;
   const responde = b.situacao === "ENVIADA" && b.ativo;
@@ -54,7 +64,7 @@ export default async function MedicaoObraPublicaPage({ params }: { params: Promi
               <p className="text-xs text-ink-muted truncate">{[b.empresa.cnpj && `CNPJ ${b.empresa.cnpj}`, b.empresa.telefone, b.empresa.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
-          <a href={`/obra/medicao/${token}/pdf`} target="_blank" rel="noopener noreferrer" data-baixar-boletim
+          <a href={`/obra/medicao/${token}/pdf${diario && o ? `?${new URLSearchParams({ o })}` : ""}`} target="_blank" rel="noopener noreferrer" data-baixar-boletim
             className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
             <Download className="w-4 h-4" aria-hidden /> PDF
           </a>
@@ -161,6 +171,8 @@ export default async function MedicaoObraPublicaPage({ params }: { params: Promi
               </div>
             )}
           </section>
+
+          {b.diario && <DiarioCliente dias={b.diario} />}
 
           {responde && <AprovacaoMedicaoObra token={token} pedeAssinatura={b.pedeAssinatura} titulo={b.medicao.titulo} />}
         </div>

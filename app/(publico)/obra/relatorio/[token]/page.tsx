@@ -5,7 +5,10 @@ import { Download } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { periodoDoRelatorio, TOKEN_RELATORIO_OBRA } from "@/lib/projetos/relatorio";
 import { carregarRelatorio } from "@/lib/projetos/relatorio-server";
+import { caminhoFotoClienteDiario } from "@/lib/projetos/diario";
+import { lerOpcoesDiario } from "@/lib/projetos/opcoes-link";
 import { RelatorioObraCorpo } from "@/components/projetos/relatorio-obra";
+import { DiarioCliente } from "@/components/projetos/diario-cliente";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +20,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: p ? `Relatório da obra ${p.numero}` : "Relatório da obra", robots: { index: false, follow: false } };
 }
 
-/** O relatório geral da obra que o cliente abre pelo link (só com o token): avanço, etapas, medições (opcional) e as OS */
+/**
+ * O relatório geral da obra que o cliente abre pelo link (só com o token): avanço, etapas, medições (opcional) e as OS.
+ * O diário de obra só entra com as opções assinadas do envio (`o`), no período assinado.
+ */
 export default async function RelatorioObraPublicoPage({ params, searchParams }: Props) {
   const { token } = await params;
   const q = await searchParams;
@@ -26,9 +32,12 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const origem = host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : null;
-  const r = await carregarRelatorio({ token }, origem, periodo);
+  const o = um(q.o);
+  const op = lerOpcoesDiario(o, token);
+  const diario = op.diario && o ? { anotacoes: op.anotacoes, de: op.de, ate: op.ate, srcFoto: (f: { id: string }) => caminhoFotoClienteDiario(f.id, { relatorio: token }, o) } : null;
+  const r = await carregarRelatorio({ token }, origem, periodo, new Date(), { diario });
   if (!r) notFound();
-  const qs = new URLSearchParams(Object.entries(periodo).filter(([, v]) => v) as [string, string][]).toString();
+  const qs = new URLSearchParams([...Object.entries(periodo).filter(([, v]) => v), ...(diario && o ? [["o", o]] : [])] as [string, string][]).toString();
   return (
     <div className="min-h-screen flex flex-col bg-surface-alt">
       <header className="bg-white border-b border-surface-border py-4 px-4">
@@ -50,7 +59,10 @@ export default async function RelatorioObraPublicoPage({ params, searchParams }:
         </div>
       </header>
       <main className="flex-1 py-6 px-4">
-        <div className="max-w-5xl mx-auto"><RelatorioObraCorpo r={r} /></div>
+        <div className="max-w-5xl mx-auto space-y-4">
+          <RelatorioObraCorpo r={r} />
+          {r.diario && <DiarioCliente dias={r.diario} />}
+        </div>
       </main>
       <footer className="bg-white border-t border-surface-border py-5 text-center text-xs text-ink-subtle">
         <p>{r.empresa.nome}{r.empresa.email && ` · ${r.empresa.email}`}</p>
