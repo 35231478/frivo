@@ -5,13 +5,20 @@ import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { PmocEditor } from "@/components/pmoc/pmoc-editor";
 import { configPmoc } from "@/lib/pmoc-documento-server";
+import { idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 
 export const metadata: Metadata = { title: "Novo PMOC" };
 
-export default async function NovoPmocPage() {
+type Busca = { clienteId?: string; unidadeId?: string; equipamentoIds?: string; origemObra?: string };
+
+export default async function NovoPmocPage({ searchParams }: { searchParams?: Promise<Busca> }) {
   const session = await auth();
   if (!pode(session?.user?.permissoes, "pmoc", "criar", session?.user?.role)) redirect("/pmoc");
   // O plano novo nasce com o texto técnico padrão DESTA empresa (ou o do sistema, se ela não tiver o seu)
   const config = await configPmoc(session!.user!.empresaId);
-  return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} /></ProtegerSaida></div>;
+  // Projetos O-5 (PR D): a sugestão da obra entregue abre o plano com o cliente, o local e os equipamentos
+  const sp = (await searchParams) ?? {};
+  const [clienteId] = idsDaUrl(sp.clienteId), [unidadeId] = idsDaUrl(sp.unidadeId);
+  const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra) } : null;
+  return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
 }

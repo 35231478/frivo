@@ -44,6 +44,8 @@ import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
 import { ProjetoDiario } from "@/components/projetos/projeto-diario";
 import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
 import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entrega";
+import { SugestaoObra } from "@/components/projetos/sugestao-obra";
+import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
@@ -53,7 +55,9 @@ const PRINCIPAL: Partial<Record<Situacao, Situacao>> = {
 };
 
 /** A tela do projeto: o cabeçalho (situação, ação principal, "Mais") e as abas numa tela só */
-export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null }: {
+export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = null, medicoes = null, medicaoInicial = null, temMaterial = false, custoReal = null, comparacao = null, avisosCusto = null, sugestao = null }: {
+  /** O-5 (PR D): a sugestão de contrato ou PMOC depois da entrega (nada quando não se aplica) */
+  sugestao?: SugestaoTela | null;
   /** O-3 (PR C): o orçado × realizado e os avisos de custo — o servidor só manda para quem vê o custo da obra */
   comparacao?: OrcadoRealizado | null; avisosCusto?: AvisosCustoObra | null;
   /** O-3 (PR B): o custo real até agora — o servidor só manda para quem vê o custo da obra */
@@ -82,6 +86,14 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
   const [relatorio, setRelatorio] = useState(false);
   // O-5 (PR C): "Marcar como entregue" abre o modal da entrega (garantia e o termo)
   const [entregando, setEntregando] = useState(false);
+  // O-5 (PR D): "Agora não" esconde o cartão na hora (o servidor guarda a dispensa na trilha)
+  // (vale só para a sugestão dispensada: com equipamento novo, a sugestão muda e o cartão volta)
+  const assinaturaSugestao = sugestao ? sugestao.semCobertura.join(",") : null;
+  const [sugestaoDispensada, setSugestaoDispensada] = useState<string | null>(null);
+  const cartaoSugestao = (className?: string) => (
+    <SugestaoObra projetoId={projeto.id} sugestao={assinaturaSugestao === sugestaoDispensada ? null : sugestao} podeEditar={podeEditar}
+      onDispensada={() => setSugestaoDispensada(assinaturaSugestao)} className={className} />
+  );
   const router = useRouter();
   const futuras = os.filter((o) => o.futura && (o.status === "ABERTA" || o.status === "AGENDADA")).length;
 
@@ -160,7 +172,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
         {(ativa) => (
           <div className="pt-4">
             {ativa === "resumo" && <Resumo projeto={projeto} os={os} irPara={setAba} resultado={verCusto ? resultado : null} medicoes={mede ? medicoes : null} custoReal={verCusto ? custoReal : null}
-              comparacao={verCusto ? comparacao : null} avisosCusto={verCusto ? avisosCusto : null} />}
+              comparacao={verCusto ? comparacao : null} avisosCusto={verCusto ? avisosCusto : null} sugestao={cartaoSugestao("lg:col-span-3")} />}
             {ativa === "contrato" && (
               <PlanilhaGrade projetoId={projeto.id} planilha="CONTRATO" podeEditar={podeEditar} valorFechado={projeto.valorFechado}
                 etapas={projeto.etapas.map((e) => ({ id: e.id, nome: e.nome }))}
@@ -178,6 +190,7 @@ export function ProjetoTela({ projeto, opcoes, abaInicial, os = [], resultado = 
             {ativa === "os" && <ProjetoOs projeto={projeto} os={os} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "etapas" && <ProjetoEtapas projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "diario" && <ProjetoDiario projeto={projeto} podeEditar={podeEditar} />}
+            {ativa === "entrega" && cartaoSugestao("mb-4")}
             {ativa === "entrega" && <ProjetoEntrega projeto={projeto} opcoes={opcoes} podeEditar={podeEditar} />}
             {ativa === "documentos" && <ProjetoDocumentos projeto={projeto} podeEditar={podeEditar} />}
             {ativa === "financeiro" && <ProjetoFinanceiro projeto={projeto} podeEditar={podeEditar} />}
@@ -236,7 +249,7 @@ export function pendenciasDaObra(p: Pick<Projeto, "etapas" | "responsavelId" | "
   return l;
 }
 
-function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparacao, avisosCusto }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null; custoReal?: CustoReal | null; comparacao?: OrcadoRealizado | null; avisosCusto?: AvisosCustoObra | null }) {
+function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparacao, avisosCusto, sugestao }: { projeto: Projeto; os: OsDaObraTela[]; irPara: (aba: string) => void; resultado: ResultadoPrevisto | null; medicoes: FinanceiroMedicoes | null; custoReal?: CustoReal | null; comparacao?: OrcadoRealizado | null; avisosCusto?: AvisosCustoObra | null; sugestao?: React.ReactNode }) {
   const proximas = os.filter((o) => o.futura && o.status !== "CANCELADA" && o.status !== "CONCLUIDA").slice(0, 5);
   const atrasadas = os.filter((o) => o.atrasada);
   const hoje = hojeISO();
@@ -248,6 +261,8 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
   const motivoVisivel = (projeto.situacao === "PAUSADO" || projeto.situacao === "CANCELADO") && projeto.situacaoMotivo;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
+      {/* O-5 (PR D): a sugestão de contrato ou PMOC para os equipamentos instalados */}
+      {sugestao}
       {resultado && <ResultadoPrevistoCartao resultado={resultado} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />}
       {/* O-3 (PR B): o custo real, só quando a obra tem custo previsto ou algum custo lançado (caminho curto) */}
       {avisosCusto && <AvisosCustoCartao avisos={avisosCusto} className="lg:col-span-3" />}

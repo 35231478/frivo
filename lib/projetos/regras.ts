@@ -390,6 +390,8 @@ export const ACOES_HISTORICO = {
   // O-5 (PR C): a entrega da obra
   ENTREGA: "Entrega da obra", GARANTIA: "Garantia da obra", PENDENCIA: "Pendência da obra", EQUIPAMENTOS: "Equipamentos da obra",
   STARTUP: "Gerou OS de start-up", TERMO: "Termo de entrega",
+  // O-5 (PR D): a sugestão de contrato ou PMOC depois da entrega
+  SUGESTAO: "Sugestão de contrato ou PMOC",
 } as const;
 export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);

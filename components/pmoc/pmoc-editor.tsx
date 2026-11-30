@@ -100,8 +100,10 @@ function lerArquivo(file: File): Promise<string> {
   return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = erro; r.readAsDataURL(file); });
 }
 
-export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes }: {
+export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes, daObra }: {
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;
+  /** Projetos O-5 (PR D): o plano novo sugerido pela obra entregue — o cliente, o local e os equipamentos (entram ao salvar) */
+  daObra?: { clienteId: string; unidadeId: string; equipamentoIds: string[]; numero: string | null } | null;
   /** Quantas ocorrências do plano ainda não foram resolvidas (o número na aba) */
   ocorrenciasPendentes?: number;
   /** O padrão da empresa: antecedência do aviso de vencimento e texto técnico dos planos novos */
@@ -136,8 +138,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const [form, setForm] = useState(() => ({
     nome: inicial?.nome ?? "",
     descricao: inicial ? (inicial.descricao ?? "") : textoPadrao,
-    clienteId: inicial?.clienteId ?? "",
-    unidadeId: inicial?.unidadeId ?? "",
+    clienteId: inicial?.clienteId ?? daObra?.clienteId ?? "",
+    unidadeId: inicial?.unidadeId ?? daObra?.unidadeId ?? "",
     dataInicio: inicial?.dataInicio ?? hoje,
     dataExpiracao: inicial?.dataExpiracao ?? umAnoDepois(hoje),
     responsavelTecnicoId: inicial?.responsavelTecnicoId ?? "",
@@ -149,6 +151,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     contratoId: inicial?.contratoId ?? "",
   }));
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  // Projetos O-5 (PR D): os equipamentos da obra valem enquanto o cliente for o da obra
+  const equipamentosDaObra = novo && daObra && form.clienteId === daObra.clienteId ? daObra.equipamentoIds : [];
   const [artNova, setArtNova] = useState<{ dataUrl: string; nome: string } | null>(null);
   const [removerArt, setRemoverArt] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
@@ -289,7 +293,14 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar."); return; }
-      if (novo) { router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return; }
+      if (novo) {
+        // Projetos O-5 (PR D): os equipamentos da obra entram no plano recém-criado (o servidor confere o cliente)
+        if (equipamentosDaObra.length) {
+          const r = await fetch(`/api/pmocs/${d.id}/equipamentos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ equipamentoIds: equipamentosDaObra }) }).catch(() => null);
+          if (!r?.ok) toast((r ? (await r.json().catch(() => null))?.erro : null) ?? "Os equipamentos da obra não entraram no plano. Adicione na aba Equipamentos.", "erro");
+        }
+        router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return;
+      }
       const antes = pmoc!;
       setPmoc(serializar(d)); setArtNova(null); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
       const geradas = Number(d.osGeradas) || 0, atribuidas = Number(d.osAtribuidas) || 0;
@@ -461,6 +472,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 />
               </FormField>
             </FormGrid>
+            {equipamentosDaObra.length > 0 && (
+              <p className="text-sm text-ink" data-equipamentos-da-obra>
+                {equipamentosDaObra.length === 1 ? "1 equipamento" : `${equipamentosDaObra.length} equipamentos`}{daObra?.numero ? ` da obra ${daObra.numero}` : " da obra"} {equipamentosDaObra.length === 1 ? "entra" : "entram"} no plano ao salvar.
+              </p>
+            )}
             <FormGrid>
               <FormField label="Data de início" required name="dataInicio" valor={form.dataInicio}>
                 <InputData aria-label="Data de início" value={form.dataInicio} onChange={(iso) => set("dataInicio", iso)} disabled={somenteLeitura} />

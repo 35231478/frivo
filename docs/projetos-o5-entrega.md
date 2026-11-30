@@ -167,3 +167,109 @@ Sem a permissão, o botão some e o servidor responde 403. O administrador passa
    registrada, sem mudar a situação.
 8. **O termo é gerado na hora**, nunca guardado como arquivo; o que fica guardado é a assinatura (ou o documento anexado).
 9. **"Termo de entrega"** entrou como tipo de documento da obra.
+
+## A sugestão de contrato ou PMOC (PR D)
+
+Depois da entrega, o sistema **sugere** um contrato de manutenção ou um plano PMOC para os equipamentos instalados pela
+obra. Nunca cria nada sozinho: um clique abre a tela de criação já preenchida, e só o salvar de quem usa grava.
+
+**Sem SQL:** nenhuma coluna, nenhuma tabela. A dispensa fica na trilha da obra.
+
+### Quando aparece
+
+Todas as condições juntas (`lib/projetos/sugestao.ts`, regra pura):
+- a obra está **Entregue ou Encerrada**;
+- a obra está **ativa**;
+- tem ao menos **um equipamento ativo instalado por ela** (`equipamento.projetoId`, do cliente da obra);
+- **nem todos estão cobertos.**
+
+**Coberto** é o equipamento:
+- **num plano PMOC** ativo, do mesmo cliente e não expirado (o dia da expiração ainda vale). O rascunho conta;
+- ou **num local com contrato de manutenção** do cliente (`ContratoUnidade` do local do equipamento): tipo manutenção
+  preventiva, corretiva, completa ou assistência técnica; situação ativo, em renovação ou aguardando assinatura; sem fim
+  antes de hoje.
+
+**O que sugere:** o contrato, quando o local do equipamento sem cobertura não tem contrato; o PMOC, sempre junto (não há
+regra de obrigatoriedade do PMOC no sistema). `motivoPmoc` fica vazio até existir uma.
+
+### O cartão
+
+- **Onde:** no Resumo da obra e no alto da aba Entrega. Os dados vêm do servidor com a página
+  (`sugestaoDaObra(empresaId, projetoId)` em `lib/projetos/sugestao-server.ts`), filtrados pela empresa e pelo cliente.
+- **O texto:** "3 equipamentos instalados sem contrato de manutenção nem plano PMOC" ("2 de 5 …" quando parte está
+  coberta).
+- **Criar contrato de manutenção** (Contratos › Criar): `/contratos/novo?clienteId=…&unidadeIds=…&origemObra=OBR-N`, com
+  os locais dos equipamentos sem cobertura.
+- **Criar plano PMOC** (PMOC › Criar e o módulo PMOC ligado): `/pmoc/novo?clienteId=…&unidadeId=…&equipamentoIds=a,b&origemObra=OBR-N`,
+  com o local da obra (ou o que tem mais equipamentos sem cobertura) e todos os equipamentos sem cobertura.
+- **Agora não** (Projetos › Editar): esconde o cartão desta obra.
+- **Sem nenhum dos dois botões de criar,** o cartão não aparece.
+
+### A dispensa
+
+- `POST /api/projetos/[id]/sugestao/dispensar` (Projetos › Editar). **Trilha:** "Dispensou a sugestão de contrato de
+  manutenção ou plano PMOC (2 equipamentos sem cobertura)." (ação "Sugestão de contrato ou PMOC").
+- **Lida no carregamento:** a linha mais recente da trilha com a ação `SUGESTAO` e o texto começando por "Dispensou".
+- **Volta sozinha** quando entra na obra equipamento cadastrado depois da dispensa (o `criadoEm` mais novo dos
+  equipamentos da obra contra a data da trilha).
+- **Sem sugestão, ou a obra inativa:** 409 ("Não há sugestão para esta obra."). Outra empresa: 404.
+
+### A tela de criação preenchida
+
+**Contrato novo** (`ContratoForm`):
+- lê também `unidadeIds` (lista separada por vírgula); entram só os locais do cliente escolhido. Com eles, o endereço do
+  cliente não é sugerido como local;
+- com `origemObra`, a descrição dos serviços nasce "Manutenção dos equipamentos da obra OBR-N";
+- sem os parâmetros, tudo como antes.
+
+**PMOC novo** (`PmocEditor`, mudança mínima):
+- a página lê `clienteId`, `unidadeId`, `equipamentoIds` e `origemObra` e passa ao editor, que já abre com o cliente e o
+  local escolhidos e mostra "2 equipamentos da obra OBR-N entram no plano ao salvar.";
+- criado o plano, os equipamentos entram pela rota de sempre (`POST /api/pmocs/[id]/equipamentos`, que confere o
+  cliente); a recusa vira aviso e o plano fica criado;
+- trocar o cliente na tela descarta os equipamentos da obra;
+- sem os parâmetros, tudo como antes.
+
+### Permissões
+
+| O quê | Pede |
+|---|---|
+| Ver o cartão | Projetos › Visualizar e um dos botões de criar |
+| Criar contrato de manutenção | Contratos › Criar |
+| Criar plano PMOC | PMOC › Criar e o módulo PMOC ligado (os equipamentos entram com PMOC › Editar) |
+| Agora não | Projetos › Editar |
+
+### Testes
+
+- **`projetos-sugestao-regras`** (puro): cada condição (situação, obra ativa, equipamento ativo, todos cobertos), o PMOC
+  que cobre (ativo, cliente, expiração, rascunho), o contrato que cobre (tipo, situação, fim, o local), a dispensa e a
+  volta, o texto e os links.
+- **`projetos-sugestao-pg`** (PostgreSQL real, rotas reais): só depois da entrega; os locais e os links; o equipamento
+  inativo e o de outro local; o plano criado pelo caminho da sugestão cobre, o expirado, o inativo e o de outro cliente
+  não; o contrato de manutenção cobre, instalação, cancelado, vencido e o de outro cliente não; o "Agora não" com a
+  trilha, o 409 e a volta com equipamento novo; a multiempresa, o cliente e o 403. O relógio fixo em 2027.
+- **`projetos-sugestao-ui`** (DOM real): o cartão no Resumo e na Entrega, os links, cada botão pela permissão e pelo
+  módulo, o "Agora não"; o contrato novo com os locais da URL e a descrição; o PMOC novo com o cliente, o local e os
+  equipamentos depois de criar, a recusa, a troca de cliente e o caminho de sempre.
+- **Mutação à mão:** 19 mutantes, todos mortos (a situação; a obra ativa; o equipamento inativo; o PMOC expirado; o PMOC
+  inativo; o tipo do contrato; a situação do contrato; o fim do contrato; a dispensa; a volta com equipamento novo; a
+  linha da trilha que não é dispensa; sem o filtro da empresa; sem o filtro do cliente nos equipamentos; sem o filtro do
+  cliente nos contratos; a rota sem Editar; o botão do contrato sem a permissão; o botão do PMOC sem o módulo; o PMOC
+  sem os equipamentos; o contrato sem os locais da URL).
+
+### Decisões de produto
+
+1. **Não há regra de obrigatoriedade do PMOC no sistema** (nada de 60.000 BTU/h ou 5 TR nas regras do PMOC): o PMOC é
+   sempre sugerido junto com o contrato, sem motivo escrito.
+2. **O rascunho do PMOC cobre:** é o plano em preparo, o que a própria sugestão abre; sem isso, o cartão voltaria logo
+   depois de seguir a sugestão.
+3. **Só o contrato de manutenção cobre** (preventiva, corretiva, completa e assistência técnica). O de instalação, que
+   costuma ser o da própria obra, e o de locação não cobrem.
+4. **O contrato aguardando assinatura cobre:** a sugestão já foi seguida. Suspenso, encerrado, cancelado e vencido não.
+5. **O cartão só aparece para quem pode agir:** sem Contratos › Criar e sem PMOC › Criar (ou com o módulo PMOC
+   desligado), não aparece.
+6. **A dispensa vale até entrar equipamento novo** na obra, pela data de cadastro do equipamento. O equipamento antigo
+   ligado à obra depois da dispensa não traz o cartão de volta.
+7. **O PMOC sugerido leva todos os equipamentos sem cobertura,** mesmo os de outro local do cliente (o plano aceita
+   equipamento do mesmo cliente); o local do plano é o da obra.
+8. **Os equipamentos entram no PMOC depois de criado,** pela rota de sempre; a recusa não desfaz o plano.
