@@ -85,7 +85,8 @@ O custo por hora **não muda o passado**: mudar o salário depois não muda o cu
   Sem a permissão, o aviso aparece sem o botão.
 - **O que faz:** congela com o custo de hoje só quem ainda não tem o custo congelado. A pessoa já congelada fica com o
   custo dela.
-- **Trilha da obra:** "Recalculou o custo da mão de obra: 1 atividade, 8 h, R$ 200,00".
+- **Trilha da obra:** "Recalculou o custo da mão de obra: 1 atividade, 8 h, R$ 200,00". A linha mostra custo: só quem
+  tem Projetos › Ver custo e margem a vê (como a da planilha de custo).
 - **Nada a recalcular:** recusa ("Todas as horas da obra já estão com o custo congelado."), sem trilha.
 
 Prints com dados fictícios em `docs/prints/projetos-o3-apontamentos/`: o aviso e o botão (390 e 1366 px) e o cartão

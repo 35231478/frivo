@@ -98,7 +98,7 @@ export async function recalcularMaoDeObra(empresaId: string, projetoId: string, 
     // Só quem ainda não tem o custo congelado: a pessoa já congelada fica como está
     const { horas, valor } = await gravarSoFaltantes(tx, empresaId, projetoId, pendentes, quem.usuarioId);
     const n = pendentes.length;
-    await registrar(tx, empresaId, projetoId, quem, "Recalculou o custo da mão de obra",
+    await registrar(tx, empresaId, projetoId, quem, "MAO_DE_OBRA",
       `${n === 1 ? "1 atividade" : `${n} atividades`}, ${textoNumero(Math.round(horas * 10) / 10, 1)} h, ${reais(valor)}`);
     return { atividades: n, horas, valor };
   });

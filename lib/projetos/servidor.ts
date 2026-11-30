@@ -246,7 +246,8 @@ export async function avancoDosProjetos(projetos: readonly { id: string; avancoM
 export const TRILHA_NA_TELA = 100;
 
 /** A trilha de custo (O-2, PR B): só quem vê o custo da obra a recebe */
-export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO"] as const;
+/** As linhas da trilha que mostram custo: só para quem tem Projetos › Ver custo e margem */
+export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO", "MAO_DE_OBRA"] as const;
 
 /**
  * O projeto inteiro para a tela (as datas "AAAA-MM-DD", os números como número). `verCusto` (Projetos › Ver custo e

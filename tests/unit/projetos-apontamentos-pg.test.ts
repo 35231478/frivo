@@ -148,8 +148,12 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
     // Congela o de hoje: 4 × 40 + 4 × 10 = R$ 200,00 em 1 atividade, 8 h
     expect(r.json).toEqual({ atividades: 1, horas: 8, valor: 200 });
     expect(await apontamentos(velha)).toEqual([["bruno", 10, "RECALCULO"], ["rita", 40, "RECALCULO"]]);
-    const trilha = await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "Recalculou o custo da mão de obra" } });
+    const trilha = await prisma.projetoHistorico.findFirst({ where: { projetoId: obra, acao: "MAO_DE_OBRA" } });
     expect(trilha).toMatchObject({ usuarioId: "uA", usuarioNome: "Gabriela (fictícia)", detalhes: "1 atividade, 8 h, R$ 200,00" });
+    // A linha da trilha mostra custo: só para quem vê o custo da obra
+    const { carregarProjeto } = await import("@/lib/projetos/servidor");
+    expect((await carregarProjeto("e1", obra, { verCusto: true }))!.historico.some((h: any) => h.acao === "MAO_DE_OBRA")).toBe(true);
+    expect((await carregarProjeto("e1", obra, { verCusto: false }))!.historico.some((h: any) => h.acao === "MAO_DE_OBRA")).toBe(false);
     // Congelado: o salário que volta não muda mais
     await salario("rita", 4400);
     expect(await custo()).toMatchObject({ valor: 200, horasCustoDeHoje: 0 });
@@ -157,7 +161,7 @@ describe.skipIf(!URL_PG)("Projetos O-3 — o custo por hora congelado na conclus
     const de2 = await chamar(RECALCULAR, "POST", { id: obra });
     expect(de2.status).toBe(409);
     expect(de2.json.erro).toBe("Todas as horas da obra já estão com o custo congelado.");
-    expect(await prisma.projetoHistorico.count({ where: { projetoId: obra, acao: "Recalculou o custo da mão de obra" } })).toBe(1);
+    expect(await prisma.projetoHistorico.count({ where: { projetoId: obra, acao: "MAO_DE_OBRA" } })).toBe(1);
   });
 
   it("Recalcular só congela quem falta: a pessoa já congelada fica com o custo dela", async () => {
