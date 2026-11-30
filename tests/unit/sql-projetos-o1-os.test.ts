@@ -14,7 +14,7 @@ const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const PR_A = path.join(RAIZ, "prisma/sql/2027-03-12_projetos_o1.sql");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-13_projetos_o1_os.sql");
-const POSTERIORES = ["2027-03-14_projetos_o2_planilhas.sql", "2027-03-16_projetos_o4_recebimento.sql", "2027-03-17_projetos_o4_medicoes.sql", "2027-03-18_projetos_o4_medicoes_contas.sql", "2027-03-19_projetos_o3_materiais.sql", "2027-03-20_projetos_o3_custo_real.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
+const POSTERIORES = ["2027-03-14_projetos_o2_planilhas.sql", "2027-03-16_projetos_o4_recebimento.sql", "2027-03-17_projetos_o4_medicoes.sql", "2027-03-18_projetos_o4_medicoes_contas.sql", "2027-03-19_projetos_o3_materiais.sql", "2027-03-20_projetos_o3_custo_real.sql", "2027-03-22_projetos_o5_diario_relatorio.sql"].map((f) => path.join(RAIZ, "prisma/sql", f));
 const SCHEMA = `teste_projetos_os_sql_${process.pid}`;
 const PRISMA = `teste_projetos_os_sql_prisma_${process.pid}`;
 
