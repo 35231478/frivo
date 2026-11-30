@@ -8,7 +8,7 @@ import {
   percentualDe, periodoSugerido, podeAprovarMedicao, podeCancelarMedicao, podeEditarMedicao, podeEnviarMedicao, podeExcluirMedicao, podeRecusarMedicao,
   quantidadeDoPercentual, quantidadeProposta, recusaSchema, saldoLinha, salvarMedicaoSchema, SITUACOES_MEDICAO, textoPeriodo, valorContratadoLinha,
   valorPeriodoLinha, valoresDaMedicao, vencimentoDaMedicao, DIAS_VENCIMENTO_PADRAO, podeFaturarMedicao, descricaoContaMedicao, descricaoContaRetencao,
-  retencaoALiberar, temMedicaoAEmitir, diasAguardandoAprovacao, diasEntre,
+  retencaoALiberar, temMedicaoAEmitir, diasAguardandoAprovacao, diasEntre, retem,
 } from "@/lib/projetos/medicao";
 import { origemComLink } from "@/lib/financeiro/conta-receber-gestao";
 
@@ -182,6 +182,8 @@ describe("PR C: a conta a receber, a retenção e as pendências", () => {
     // retido 2.273,25 − liberado 1.643,25 = 630,00
     expect(retencaoALiberar(2273.25, 1643.25)).toBe(630);
     expect(retencaoALiberar(1643.25, 2273.25)).toBe(0);
+    // retida de fato só depois da aprovação
+    expect(SITUACOES_MEDICAO.filter(retem)).toEqual(["APROVADA", "FATURADA", "RECEBIDA"]);
   });
   it("medição a emitir: mensal quando o mês fechou; quinzenal após 15 dias; por etapa quando uma etapa terminou; nunca com rascunho ou sem saldo", () => {
     const p = { periodicidade: "MENSAL", ultimoFim: "2027-01-31", inicioObra: "2027-01-01", hoje: "2027-02-28", temRascunho: false, saldo: 1000, etapaConcluidaSemMedir: false };

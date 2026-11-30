@@ -18,7 +18,7 @@ import { reais } from "@/lib/projetos/planilha";
 import { documentosDaCobranca, type Divisao, type Faturamento } from "@/lib/projetos/recebimento";
 import { cancelarConta, motivoContaTravada, SELECT_CONTA, viva } from "@/lib/projetos/recebimento-server";
 import {
-  contaNoAcumulado, descricaoContaMedicao, descricaoContaRetencao, podeFaturarMedicao, retencaoALiberar, tituloMedicao, vencimentoDaMedicao,
+  descricaoContaMedicao, retem, SITUACOES_QUE_RETEM, descricaoContaRetencao, podeFaturarMedicao, retencaoALiberar, tituloMedicao, vencimentoDaMedicao,
 } from "@/lib/projetos/medicao";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
 
@@ -120,7 +120,7 @@ export async function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicao
     if (t) throw new ErroProjeto(null, `A conta ${c.numero} desta medição não pode ser desfeita: ${t}`, 409);
   }
   const retencao = Number(m.retencaoValor);
-  if (retencao > 0 && contaNoAcumulado(m.situacao)) {
+  if (retencao > 0 && retem(m.situacao)) {
     const { retido, liberado } = await retencaoDaObra(tx, empresaId, m.projetoId);
     if (r2(retido - retencao) < r2(liberado) - 0.005) throw new ErroProjeto(null, `A retenção desta medição (${reais(retencao)}) já foi liberada em conta a receber. Cancele a conta da liberação antes.`, 409);
   }
@@ -131,10 +131,10 @@ export async function desfazerContasDaMedicao(tx: Tx, empresaId: string, medicao
 
 /* ───────── a retenção ───────── */
 
-/** Retido (nas medições que contam) e liberado (nas contas vivas da liberação) */
+/** Retido (nas medições aprovadas, faturadas e recebidas) e liberado (nas contas vivas da liberação) */
 export async function retencaoDaObra(db: Db, empresaId: string, projetoId: string) {
   const [ret, lib] = await Promise.all([
-    db.projetoMedicao.aggregate({ where: { projetoId, empresaId, situacao: { not: "CANCELADA" } }, _sum: { retencaoValor: true } }),
+    db.projetoMedicao.aggregate({ where: { projetoId, empresaId, situacao: { in: [...SITUACOES_QUE_RETEM] } }, _sum: { retencaoValor: true } }),
     db.contaReceber.aggregate({ where: { projetoId, empresaId, projetoRetencao: true, lancamentoId: null, excluidaEm: null, status: { not: "CANCELADO" } }, _sum: { valor: true } }),
   ]);
   return { retido: r2(Number(ret._sum.retencaoValor ?? 0)), liberado: r2(Number(lib._sum.valor ?? 0)) };
@@ -181,7 +181,8 @@ export interface FinanceiroMedicoes {
 /**
  * Os números das medições de cada obra: contratado (a planilha do contrato, ou o valor das etapas, na base das medições),
  * medido (o bruto das que contam), a medir, faturado (o líquido das faturadas e recebidas), recebido (os recebimentos
- * das contas das medições e da liberação da retenção, sem os estornados) e retido (liberado e a liberar).
+ * das contas das medições e da liberação da retenção, sem os estornados) e retido (das aprovadas, faturadas e recebidas;
+ * liberado e a liberar).
  */
 export async function financeiroDasObras(empresaId: string, ids: readonly string[]): Promise<Map<string, FinanceiroMedicoes>> {
   const out = new Map<string, FinanceiroMedicoes>();
@@ -215,7 +216,7 @@ export async function financeiroDasObras(empresaId: string, ids: readonly string
     const base = ms[0]?.base ?? ((planilha.get(id) ?? 0) > 0 ? "PLANILHA" : "ETAPAS");
     const contratado = base === "PLANILHA" ? planilha.get(id) ?? 0 : valorEtapas.get(id) ?? 0;
     const medido = r2(ms.reduce((s, m) => s + Number(m.valorBruto), 0));
-    const retido = r2(ms.reduce((s, m) => s + Number(m.retencaoValor), 0));
+    const retido = r2(ms.filter((m) => retem(m.situacao)).reduce((s, m) => s + Number(m.retencaoValor), 0));
     const liberado = r2(Number(liberadas.find((l) => l.projetoId === id)?._sum.valor ?? 0));
     out.set(id, {
       contratado, medido, aMedir: Math.max(0, r2(contratado - medido)),

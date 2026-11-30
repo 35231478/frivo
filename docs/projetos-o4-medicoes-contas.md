@@ -65,7 +65,7 @@ A Recebida não cancela (PR B).
 
 ## A retenção
 
-- **O retido** é a retenção somada das medições que contam.
+- **O retido** é a retenção das medições **aprovadas, faturadas e recebidas**. A da medição em rascunho ou só enviada ainda não foi aceita, então não está retida nem pode ser liberada.
 - **Liberar retenção** (botão na aba, quando há retido a liberar) cria a conta a receber do **retido que ainda não virou conta**:
   - no vencimento escolhido (sugerido: hoje mais os dias da obra);
   - na divisão da obra (uma ou duas contas).
@@ -81,7 +81,7 @@ A Recebida não cancela (PR B).
 | **A medir** | Contratado − medido |
 | **Faturado** | O a faturar das faturadas e recebidas |
 | **Recebido** | Os recebimentos (sem os estornados) das contas das medições, das parcelas delas e da liberação da retenção. A entrada do plano não entra. |
-| **Retido** | A retenção das medições que contam, com o liberado e o a liberar |
+| **Retido** | A retenção das aprovadas, faturadas e recebidas, com o liberado e o a liberar |
 
 **Onde aparecem:**
 - **Aba Medições:**

@@ -184,8 +184,10 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR B — as medições da obra (PostgreS
     // retenção 5% de 24.511,67 = 1.225,5835 → 1.225,58; líquido 24.511,67 − 1.225,58 = 23.286,09
     expect(m.valores).toEqual({ valorBruto: 35016.67, descontoEntrada: 10505, retencaoPercentual: 5, retencaoValor: 1225.58, valorLiquido: 23286.09 });
     const lista = (await chamar("medicoes", "GET", { id: obra })).json;
-    // retido: 1.644,42 (m1, já com a grelha) + 630,00 + 1.225,58 = 3.500,00 — 5% de (100.000 − 30.000)
-    expect(lista.resumo).toEqual({ contratado: 100000, medido: 100000, saldo: 0, retido: 3500, descontoEntrada: 30000, entrada: 30000, faturado: 0, recebido: 0, retencaoLiberada: 0, retencaoALiberar: 3500 });
+    // a retenção das três: 1.644,42 (m1, já com a grelha) + 630,00 + 1.225,58 = 3.500,00 — 5% de (100.000 − 30.000)
+    expect(lista.medicoes.reduce((t: number, m: any) => t + m.retencaoValor, 0)).toBeCloseTo(3500, 10);
+    // retido de fato só depois da aprovação (PR C): só a medição 2 (aprovada) — 630,00
+    expect(lista.resumo).toEqual({ contratado: 100000, medido: 100000, saldo: 0, retido: 630, descontoEntrada: 30000, entrada: 30000, faturado: 0, recebido: 0, retencaoLiberada: 0, retencaoALiberar: 630 });
     // Nada passa de 100%: qualquer quantidade a mais no rascunho é recusada (saldo 0)
     const r = await salvar(m3, m, { "Duto galvanizado": "0,01" });
     expect(r.json.campos[`linha:${m.linhas[0].id}`]).toBe("Passa de 100% do item: o saldo é 0 m.");

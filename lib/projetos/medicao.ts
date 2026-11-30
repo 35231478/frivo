@@ -277,6 +277,9 @@ export const descricaoContaMedicao = (numero: number, doc: string | null, obra: 
 /** A descrição da conta da liberação da retenção */
 export const descricaoContaRetencao = (doc: string | null, obra: { numero: string; titulo: string }) =>
   `Liberação da retenção${rotuloDoc(doc)} — ${obra.numero} ${obra.titulo}`.slice(0, 300);
+/** A retenção só é retida de fato depois da aprovação (a aprovada, a faturada e a recebida): é o que pode ser liberado */
+export const SITUACOES_QUE_RETEM = ["APROVADA", "FATURADA", "RECEBIDA"] as const;
+export const retem = (s: string) => (SITUACOES_QUE_RETEM as readonly string[]).includes(s);
 /** O retido que ainda não virou conta a receber */
 export const retencaoALiberar = (retido: number, liberado: number) => Math.max(0, r2(retido - liberado));
 

@@ -222,6 +222,10 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
 
   it("a retenção: liberada numa conta própria (não duas vezes); a medição com retenção liberada não cancela; o recebido conta a liberação", async () => {
     const m1 = await nova("2027-01-01", "2027-01-31");
+    // enviada (ainda não aprovada): a retenção dela não está retida — nada a liberar
+    await chamar("enviar", "POST", { id: obra, medicaoId: m1, corpo: { canal: "LINK" } });
+    expect(await resumo()).toMatchObject({ retido: 0, retencaoALiberar: 0 });
+    expect((await chamar("retencao", "POST", { id: obra, corpo: { vencimento: "2027-05-30" } })).json.erro).toBe("Não há retenção a liberar.");
     await aprovar(m1);
     expect((await chamar("retencao", "POST", { id: obra, corpo: {} })).json.campos).toEqual({ vencimento: "Informe o vencimento." });
     const r = await chamar("retencao", "POST", { id: obra, corpo: { vencimento: "2027-05-30" } });

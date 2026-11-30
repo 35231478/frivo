@@ -196,7 +196,7 @@ export async function carregarMedicoes(empresaId: string, projetoId: string, ago
     base,
     resumo: {
       contratado, medido, saldo: r2(contratado - medido),
-      retido: r2(contam.reduce((s, m) => s + Number(m.retencaoValor), 0)),
+      retido: f.retido,
       descontoEntrada: r2(contam.reduce((s, m) => s + Number(m.descontoEntrada), 0)),
       entrada: obra.planoRecebimento === "MISTO" ? obra.entrada : 0,
       faturado: f.faturado, recebido: f.recebido, retencaoLiberada: f.retencaoLiberada, retencaoALiberar: f.retencaoALiberar,
