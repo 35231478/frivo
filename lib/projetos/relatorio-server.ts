@@ -37,9 +37,10 @@ export interface OpcaoDiario { anotacoes: boolean; de?: string | null; ate?: str
 
 /**
  * Os dados do relatório geral. Pelo token: só a obra ativa. `origem` monta os links completos (o PDF precisa); sem ela,
- * as OS e as medições saem sem link. Com `op.diario`, o diário de obra na versão do cliente.
+ * as OS e as medições saem sem link. `semFinanceiro`: sem as medições e o recebido mesmo com a opção da obra (o portal,
+ * para o contato sem Ver financeiro ou sem Ver valores). Com `op.diario`, o diário de obra na versão do cliente.
  */
-export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string | null, periodo: Periodo = { de: null, ate: null }, agora = new Date(), op: { diario?: OpcaoDiario | null } = {}) {
+export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string | null, periodo: Periodo = { de: null, ate: null }, agora = new Date(), op: { semFinanceiro?: boolean; diario?: OpcaoDiario | null } = {}) {
   if ("token" in ref && !TOKEN_RELATORIO_OBRA.test(ref.token)) return null;
   const base = await prisma.projeto.findFirst({
     where: "token" in ref ? { relatorioToken: ref.token, ativo: true } : { id: ref.projetoId, empresaId: ref.empresaId },
@@ -80,7 +81,7 @@ export async function carregarRelatorio(ref: ReferenciaRelatorio, origem: string
 
   // As medições e o recebido: só com a opção ligada na obra
   let financeiro: null | { medicoes: { titulo: string; periodo: string; valor: number; situacao: string; href: string | null }[]; medido: number; recebido: number } = null;
-  if (base.relatorioFinanceiro) {
+  if (base.relatorioFinanceiro && !op.semFinanceiro) {
     const [medicoes, recebimentos] = await Promise.all([
       prisma.projetoMedicao.findMany({
         where: { empresaId: base.empresaId, projetoId: base.id, situacao: { notIn: ["RASCUNHO", "CANCELADA"] } }, orderBy: { numero: "asc" },

@@ -245,7 +245,6 @@ export async function avancoDosProjetos(projetos: readonly { id: string; avancoM
 
 export const TRILHA_NA_TELA = 100;
 
-/** A trilha de custo (O-2, PR B): só quem vê o custo da obra a recebe */
 /** As linhas da trilha que mostram custo: só para quem tem Projetos › Ver custo e margem */
 export const ACOES_DE_CUSTO = ["PLANILHA_CUSTO", "MAO_DE_OBRA"] as const;
 
@@ -274,7 +273,7 @@ export async function carregarProjeto(empresaId: string, id: string, opcoes: { v
       },
       documentos: {
         where: { ativo: true }, orderBy: { criadoEm: "desc" },
-        select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, criadoEm: true },
+        select: { id: true, tipo: true, descricao: true, arquivoNome: true, arquivoTipo: true, arquivoTamanho: true, enviadoPorNome: true, visivelCliente: true, criadoEm: true },
       },
       historico: {
         where: opcoes.verCusto ? {} : { acao: { notIn: [...ACOES_DE_CUSTO] } }, orderBy: { criadoEm: "desc" }, take: TRILHA_NA_TELA, select: { id: true, acao: true, usuarioNome: true, detalhes: true, criadoEm: true } },
@@ -518,16 +517,29 @@ export async function enviarDocumento(empresaId: string, projetoId: string, d: {
   }));
 }
 
+/** O-5 (PR B): o documento visível (ou não) ao contato do cliente no portal, com a trilha */
+export async function definirVisibilidadeDocumento(empresaId: string, projetoId: string, documentoId: string, visivel: boolean, quem: QuemFez) {
+  await projetoDaEmpresa(prisma, empresaId, projetoId);
+  const d = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { id: true, tipo: true, descricao: true, arquivoNome: true, visivelCliente: true } });
+  if (!d) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 404);
+  if (d.visivelCliente === visivel) return { visivelCliente: visivel, mudou: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.projetoDocumento.update({ where: { id: d.id }, data: { visivelCliente: visivel } });
+    await registrar(tx, empresaId, projetoId, quem, "DOCUMENTO_VISIBILIDADE", `${labelTipoDocumento(d.tipo as TipoDocumento)}: ${d.descricao || d.arquivoNome} — ${visivel ? "visível ao cliente no portal" : "não visível ao cliente"}`);
+  });
+  return { visivelCliente: visivel, mudou: true };
+}
+
 /** Substitui o arquivo: nasce um documento novo (mesmo tipo e descrição) e o anterior sai da lista, guardado */
 export async function substituirDocumento(empresaId: string, projetoId: string, documentoId: string, arquivo: Arquivo, quem: QuemFez): Promise<{ id: string }> {
   await projetoDaEmpresa(prisma, empresaId, projetoId);
-  const atual = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { tipo: true, descricao: true, arquivoNome: true } });
+  const atual = await prisma.projetoDocumento.findFirst({ where: { id: documentoId, projetoId, empresaId, ativo: true }, select: { tipo: true, descricao: true, arquivoNome: true, visivelCliente: true } });
   if (!atual) throw new ErroProjeto(null, MSG_DOCUMENTO_NAO_ENCONTRADO, 404);
   const g = await guardar(empresaId, "projeto-doc", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
   return criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
     const novo = await tx.projetoDocumento.create({
       data: {
-        empresaId, projetoId, tipo: atual.tipo, descricao: atual.descricao, arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho,
+        empresaId, projetoId, tipo: atual.tipo, descricao: atual.descricao, visivelCliente: atual.visivelCliente, arquivoNome: arquivo.nome, arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho,
         enviadoPorId: quem.usuarioId, enviadoPorNome: quem.usuarioNome, ...camposDoArquivo(g, arquivo.conteudo),
       },
       select: { id: true },

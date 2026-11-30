@@ -375,7 +375,7 @@ export const ACOES_HISTORICO = {
   CRIOU: "Criou o projeto", EDITOU: "Editou o projeto", SITUACAO: "Mudou a situação", INATIVOU: "Inativou", REATIVOU: "Reativou",
   AVANCO: "Ajustou o avanço", RECEBIMENTO: "Alterou o recebimento", ETAPA_CRIADA: "Criou etapa", ETAPA_EDITADA: "Editou etapa", ETAPA_EXCLUIDA: "Excluiu etapa",
   ETAPAS_REORDENADAS: "Reordenou as etapas", MODELO_APLICADO: "Aplicou modelo", MODELO_SALVO: "Salvou como modelo",
-  DOCUMENTO_ENVIADO: "Enviou documento", DOCUMENTO_SUBSTITUIDO: "Substituiu documento", DOCUMENTO_EXCLUIDO: "Excluiu documento",
+  DOCUMENTO_ENVIADO: "Enviou documento", DOCUMENTO_SUBSTITUIDO: "Substituiu documento", DOCUMENTO_EXCLUIDO: "Excluiu documento", DOCUMENTO_VISIBILIDADE: "Visibilidade ao cliente",
   // PR B: as OS da obra
   OS_GERADAS: "Gerou OS", OS_REAGENDADAS: "Reagendou OS", OS_CANCELADAS: "Cancelou OS futuras", OS_VINCULADA: "Ligou OS",
   OS_DESVINCULADA: "Desligou OS", QUANTIDADE: "Informou quantidade executada",

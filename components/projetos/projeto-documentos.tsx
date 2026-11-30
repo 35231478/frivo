@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Download, History, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Download, Eye, EyeOff, History, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,16 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
     toast("Documento excluído."); router.refresh();
   }
 
+  async function visibilidade(d: DocumentoTela) {
+    setTrocando(d.id);
+    try {
+      const res = await fetch(`${base}/${d.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visivelCliente: !d.visivelCliente }) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok) { toast(j?.erro ?? "Não foi possível alterar.", "erro"); return; }
+      toast(d.visivelCliente ? "Documento oculto do cliente." : "Documento visível ao cliente no portal."); router.refresh();
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setTrocando(null); }
+  }
+
   async function substituir(arquivo: File | undefined) {
     const d = alvoTroca.current;
     if (arquivoTroca.current) arquivoTroca.current.value = "";
@@ -74,7 +84,10 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
               <div className="flex items-start gap-3 flex-wrap sm:flex-nowrap">
                 <span className="text-[11px] font-semibold bg-surface-alt text-ink-muted px-2 py-0.5 rounded-full shrink-0 mt-0.5" data-tipo-documento={d.tipo}>{labelTipoDocumento(d.tipo)}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink break-words">{d.descricao || d.arquivoNome}</p>
+                  <p className="text-sm font-medium text-ink break-words">
+                    {d.descricao || d.arquivoNome}
+                    {d.visivelCliente && <span className="ml-2 align-middle text-[11px] font-semibold bg-acento-claro text-acento px-2 py-0.5 rounded-full" data-visivel-cliente>Visível ao cliente</span>}
+                  </p>
                   <p className="text-xs text-ink-muted break-words">{d.descricao ? `${d.arquivoNome} · ` : ""}{tamanho(d.arquivoTamanho)} · {d.enviadoPorNome} · {dataBR(d.criadoEm)}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
@@ -85,6 +98,11 @@ export function ProjetoDocumentos({ projeto, podeEditar }: { projeto: ProjetoTel
                   )}
                   {podeEditar && (
                     <>
+                      <button type="button" disabled={trocando === d.id} onClick={() => visibilidade(d)} aria-pressed={d.visivelCliente}
+                        aria-label={d.visivelCliente ? "Ocultar do cliente" : "Mostrar ao cliente no portal"} title={d.visivelCliente ? "Ocultar do cliente" : "Mostrar ao cliente no portal"}
+                        className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt disabled:opacity-40" data-visibilidade-documento>
+                        {d.visivelCliente ? <EyeOff className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}
+                      </button>
                       <button type="button" disabled={trocando === d.id} onClick={() => { alvoTroca.current = d; arquivoTroca.current?.click(); }} aria-label={`Substituir ${d.arquivoNome}`} title="Substituir"
                         className="p-2 sm:p-1.5 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt disabled:opacity-40" data-substituir-documento><RefreshCw className={trocando === d.id ? "w-4 h-4 animate-spin" : "w-4 h-4"} aria-hidden /></button>
                       <button type="button" onClick={() => excluir(d)} aria-label={`Excluir ${d.arquivoNome}`} title="Excluir"
