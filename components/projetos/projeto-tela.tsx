@@ -41,13 +41,13 @@ import { AvisosCustoCartao, OrcadoRealizadoCartao, type AvisosCustoObra } from "
 import type { FinanceiroMedicoes } from "@/lib/projetos/medicao-financeiro-server";
 import { CancelarFuturas, ProjetoOs } from "@/components/projetos/projeto-os";
 import { ProjetoMateriais } from "@/components/projetos/projeto-materiais";
+import { MedicoesAntigasObra } from "@/components/projetos/medicoes-antigas";
+import type { MedicaoAntigaDaObra } from "@/lib/projetos/medicao-antiga-server";
 import { ProjetoDiario } from "@/components/projetos/projeto-diario";
 import { RelatorioEnvio } from "@/components/projetos/relatorio-envio";
 import { EntregaModal, ProjetoEntrega } from "@/components/projetos/projeto-entrega";
 import { SugestaoObra } from "@/components/projetos/sugestao-obra";
 import type { SugestaoTela } from "@/lib/projetos/sugestao-server";
-import { MedicoesAntigasObra } from "@/components/projetos/medicoes-antigas";
-import type { MedicaoAntigaDaObra } from "@/lib/projetos/medicao-antiga-server";
 
 export const ABAS_PROJETO = ["resumo", "etapas", "contrato", "custo", "materiais", "os", "diario", "entrega", "documentos", "financeiro", "medicoes", "historico"] as const;
 
