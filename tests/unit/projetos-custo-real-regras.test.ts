@@ -19,15 +19,25 @@ const FONTES: FontesCustoReal = {
     { id: "n3", produtoId: "gas", descricao: "GAS R410A", valor: 640, passouPeloEstoque: false, nota: "3/1" },
   ],
   horas: [
-    { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 8, custoHora: 20 },
-    { tecnicoId: "bruno", nome: "Bruno (fictício)", horas: 8, custoHora: null },
-    { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 20, custoHora: 20 },
+    { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 8, custoHora: 20, congelado: true },
+    { tecnicoId: "bruno", nome: "Bruno (fictício)", horas: 8, custoHora: null, congelado: true },
+    { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 20, custoHora: 20, congelado: true },
   ],
   despesas: [{ valor: 85.4, categoria: "COMBUSTIVEL" }, { valor: 42, categoria: "MATERIAL" }],
   contas: [{ id: "cp1", numero: "CP-2027-0001", descricao: "Içamento (fictício)", valor: 4800 }],
 };
 
 describe("custoReal", () => {
+  it("a mesma pessoa com custos congelados diferentes: cada custo multiplica as horas dele; as horas sem congelar à parte", () => {
+    // Rita: 4 h congeladas a R$ 20,00 + 2 h pelo custo de hoje, R$ 40,00 = 80 + 80 = R$ 160,00; média 160 ÷ 6 = R$ 26,67
+    const c = custoReal({ ...FONTES, horas: [
+      { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 4, custoHora: 20, congelado: true },
+      { tecnicoId: "rita", nome: "Rita (fictícia)", horas: 2, custoHora: 40, congelado: false },
+    ] }, true);
+    expect(c.maoDeObra).toMatchObject({ horas: 6, valor: 160, horasSemCusto: 0, horasCustoDeHoje: 2 });
+    expect(c.maoDeObra.pessoas).toEqual([{ tecnicoId: "rita", nome: "Rita (fictícia)", horas: 6, custoHora: 26.67, valor: 160 }]);
+  });
+
   it("cada real entra uma vez, de uma fonte só; a nota que passou pelo estoque não conta (conta o consumo)", () => {
     // Material: estoque (18 + 1,5) × 15 = 292,50 (o cabo sem custo de compra conta 0); notas fora do estoque 300 + 640 = 940
     //   (a de 360 entrou no estoque: não); compra em campo 42 → 292,50 + 940 + 42 = 1.274,50

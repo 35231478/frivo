@@ -1,0 +1,122 @@
+/**
+ * PROJETOS / OBRAS (O-3) — o custo por hora da mão de obra CONGELADO. Na conclusão de uma atividade de OS de obra, o
+ * custo por hora de cada pessoa da atividade (o responsável e a equipe) é gravado no apontamento: mudar o salário depois
+ * não muda o custo real das horas já feitas. Reconcluir (reabriu e concluiu de novo) sobrescreve.
+ * A atividade concluída antes disto não tem apontamento: conta pelo custo de hoje até alguém Recalcular (com trilha).
+ * Tudo filtrado pela empresa.
+ */
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
+import { horasDaAtividade } from "@/lib/projetos/custo-real";
+import { custosPorHora } from "@/lib/projetos/custo-real-server";
+import { ErroProjeto, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { reais, textoNumero } from "@/lib/projetos/planilha";
+
+type Db = Prisma.TransactionClient | typeof prisma;
+export type OrigemApontamento = "CONCLUSAO" | "RECALCULO";
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+const r4 = (n: number) => Math.round(n * 10000) / 10000;
+
+const SELECT_ATIVIDADE = {
+  id: true, ordemServicoId: true, status: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true,
+  tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } },
+} satisfies Prisma.AtividadeOsSelect;
+type AtividadeLida = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
+
+const pessoasDa = (a: Pick<AtividadeLida, "tecnicoId" | "tecnicosEquipe">) =>
+  [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+
+/** Grava (ou sobrescreve) os apontamentos das atividades concluídas, com o custo por hora de agora. Devolve horas e valor */
+async function gravar(db: Db, empresaId: string, projetoId: string, atividades: readonly AtividadeLida[], origem: OrigemApontamento, usuarioId: string | null) {
+  const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap(pessoasDa))]);
+  let horasTotal = 0, valor = 0;
+  for (const a of atividades) {
+    const horas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
+    const pessoas = pessoasDa(a);
+    // Quem saiu da atividade antes de reconcluir não fica com apontamento
+    await db.projetoApontamento.deleteMany({ where: { empresaId, atividadeId: a.id, tecnicoId: { notIn: pessoas } } });
+    for (const tecnicoId of pessoas) {
+      const custoHora = r4(custos.get(tecnicoId)?.custoHora ?? 0);
+      const dados = { projetoId, horas: r4(horas), custoHora, origem, usuarioId };
+      await db.projetoApontamento.upsert({
+        where: { atividadeId_tecnicoId: { atividadeId: a.id, tecnicoId } },
+        create: { empresaId, atividadeId: a.id, tecnicoId, ...dados },
+        update: dados,
+      });
+      horasTotal += horas;
+      valor += r2(horas * custoHora);
+    }
+  }
+  return { horas: r2(horasTotal), valor: r2(valor) };
+}
+
+/**
+ * Na conclusão da atividade: se a OS está numa obra, congela o custo por hora de cada pessoa. Fora de obra, nada.
+ * A atividade que não está concluída (reaberta) não muda nada: a próxima conclusão sobrescreve.
+ */
+export async function congelarAoConcluir(empresaId: string, atividadeId: string, usuarioId: string | null, db: Db = prisma): Promise<boolean> {
+  const a = await db.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE });
+  if (!a || a.status !== "CONCLUIDA" || !a.concluidaEm) return false;
+  const vinculo = await db.projetoOs.findFirst({ where: { empresaId, ordemServicoId: a.ordemServicoId }, select: { projetoId: true } });
+  if (!vinculo) return false;
+  await gravar(db, empresaId, vinculo.projetoId, [a], "CONCLUSAO", usuarioId);
+  return true;
+}
+
+/** As atividades concluídas das OS da obra que ainda não têm o custo congelado (de alguém da atividade) */
+async function semApontamento(db: Db, empresaId: string, projetoId: string) {
+  const vinculos = await db.projetoOs.findMany({ where: { empresaId, projetoId, ordemServicoId: { not: null } }, select: { ordemServicoId: true } });
+  const osIds = vinculos.map((v) => v.ordemServicoId!);
+  if (!osIds.length) return [];
+  const atividades = await db.atividadeOs.findMany({
+    where: { empresaId, ordemServicoId: { in: osIds }, status: "CONCLUIDA", iniciadaEm: { not: null }, concluidaEm: { not: null } },
+    select: { ...SELECT_ATIVIDADE, apontamentosObra: { select: { tecnicoId: true } } },
+    orderBy: { concluidaEm: "asc" },
+  });
+  return atividades.filter((a) => {
+    const congeladas = new Set(a.apontamentosObra.map((x) => x.tecnicoId));
+    return pessoasDa(a).some((t) => !congeladas.has(t));
+  });
+}
+
+export const MSG_NADA_A_RECALCULAR = "Todas as horas da obra já estão com o custo congelado.";
+
+/**
+ * Recalcular: congela com o custo de hoje só as atividades concluídas da obra que não têm o custo congelado (as
+ * anteriores a esta regra). A já congelada não muda. Trilha: "Recalculou o custo da mão de obra: N atividades, X h, R$ Y".
+ */
+export async function recalcularMaoDeObra(empresaId: string, projetoId: string, quem: QuemFez) {
+  const projeto = await prisma.projeto.findFirst({ where: { id: projetoId, empresaId }, select: { id: true } });
+  if (!projeto) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  return prisma.$transaction(async (tx) => {
+    // Trava a obra: dois cliques ao mesmo tempo não gravam a trilha duas vezes
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`apontamento-obra:${projetoId}`}))`;
+    const pendentes = await semApontamento(tx, empresaId, projetoId);
+    if (!pendentes.length) throw new ErroProjeto(null, MSG_NADA_A_RECALCULAR, 409);
+    // Só quem ainda não tem o custo congelado: a pessoa já congelada fica como está
+    const { horas, valor } = await gravarSoFaltantes(tx, empresaId, projetoId, pendentes, quem.usuarioId);
+    const n = pendentes.length;
+    await registrar(tx, empresaId, projetoId, quem, "MAO_DE_OBRA",
+      `${n === 1 ? "1 atividade" : `${n} atividades`}, ${textoNumero(Math.round(horas * 10) / 10, 1)} h, ${reais(valor)}`);
+    return { atividades: n, horas, valor };
+  });
+}
+
+/** Como `gravar`, mas só para as pessoas da atividade sem apontamento (o congelado de antes não muda) */
+async function gravarSoFaltantes(db: Db, empresaId: string, projetoId: string, atividades: readonly (AtividadeLida & { apontamentosObra: { tecnicoId: string }[] })[], usuarioId: string) {
+  const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap(pessoasDa))]);
+  let horasTotal = 0, valor = 0;
+  for (const a of atividades) {
+    const horas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
+    const congeladas = new Set(a.apontamentosObra.map((x) => x.tecnicoId));
+    for (const tecnicoId of pessoasDa(a).filter((t) => !congeladas.has(t))) {
+      const custoHora = r4(custos.get(tecnicoId)?.custoHora ?? 0);
+      await db.projetoApontamento.create({ data: { empresaId, projetoId, atividadeId: a.id, tecnicoId, horas: r4(horas), custoHora, origem: "RECALCULO", usuarioId } });
+      horasTotal += horas;
+      valor += r2(horas * custoHora);
+    }
+  }
+  return { horas: r2(horasTotal), valor: r2(valor) };
+}

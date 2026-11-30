@@ -9,8 +9,9 @@
  *       (é isso que impede o custo em dobro);
  *     - a despesa de campo de categoria Material (comprado em campo, fora do estoque).
  *  - MÃO DE OBRA: as horas das atividades das OS da obra (do início à conclusão, sem as pausas, no máximo a jornada de
- *    cada dia) × o custo por hora real de quem trabalhou (o do Custo de pessoal). O detalhe por pessoa só vai para quem
- *    tem Financeiro › Custo de pessoal; os demais veem o total do grupo.
+ *    cada dia) × o custo por hora de quem trabalhou: o CONGELADO na conclusão da atividade (o apontamento); a atividade
+ *    antiga sem apontamento usa o custo de hoje do Custo de pessoal até alguém Recalcular. O detalhe por pessoa só vai
+ *    para quem tem Financeiro › Custo de pessoal; os demais veem o total do grupo.
  *  - DESPESAS INDIRETAS: as despesas de campo aprovadas das OS da obra (fora as de Material).
  *  - TERCEIROS E OUTROS: as contas a pagar ligadas à obra (campo Obra), não canceladas. A conta da nota de compra, do
  *    reembolso de despesa e do colaborador não leva obra: a nota, a despesa e as horas já contam.
@@ -28,8 +29,11 @@ export const JORNADA_MAXIMA_DIA = 10;
 export interface SaidaEstoque { produtoId: string; descricao: string; unidade: string; quantidade: number; custoUnitario: number | null }
 /** Um item de nota de compra lançada ligado à obra */
 export interface ItemNotaObra { id: string; produtoId: string | null; descricao: string; valor: number; passouPeloEstoque: boolean; nota: string }
-/** As horas de uma pessoa numa atividade (já sem pausas) e o custo por hora dela (null = sem Custo de pessoal) */
-export interface HorasPessoa { tecnicoId: string; nome: string; horas: number; custoHora: number | null }
+/**
+ * As horas de uma pessoa numa atividade (já sem pausas) e o custo por hora dela (null = sem Custo de pessoal).
+ * `congelado`: o custo veio do apontamento da conclusão; false = o custo de hoje (atividade antiga, sem apontamento).
+ */
+export interface HorasPessoa { tecnicoId: string; nome: string; horas: number; custoHora: number | null; congelado: boolean }
 export interface DespesaObra { valor: number; categoria: string }
 export interface ContaObra { id: string; numero: string; descricao: string; valor: number }
 
@@ -56,6 +60,8 @@ export interface CustoReal {
     horas: number; valor: number;
     /** horas de quem não tem custo no Custo de pessoal (contam zero) */
     horasSemCusto: number;
+    /** horas das atividades antigas, sem o custo congelado na conclusão: contam pelo custo de hoje até Recalcular */
+    horasCustoDeHoje: number;
     /** por pessoa: só para quem tem Custo de pessoal (null para os demais) */
     pessoas: { tecnicoId: string; nome: string; horas: number; custoHora: number | null; valor: number }[] | null;
   };
@@ -81,18 +87,28 @@ export function custoReal(f: FontesCustoReal, porPessoa: boolean): CustoReal {
   const notas = r2(f.notas.filter((n) => !n.passouPeloEstoque).reduce((s, n) => s + n.valor, 0));
   const despMaterial = r2(f.despesas.filter((d) => d.categoria === "MATERIAL").reduce((s, d) => s + d.valor, 0));
   const despesas = r2(f.despesas.filter((d) => d.categoria !== "MATERIAL").reduce((s, d) => s + d.valor, 0));
-  // Mão de obra: horas × custo por hora, por pessoa
-  const pessoas = new Map<string, { tecnicoId: string; nome: string; horas: number; custoHora: number | null; valor: number }>();
+  // Mão de obra: horas × custo por hora, por pessoa. A mesma pessoa pode ter custos diferentes (congelados em datas
+  // diferentes): as horas somam por custo, e cada custo multiplica as horas dele
+  const pessoas = new Map<string, { tecnicoId: string; nome: string; porCusto: Map<number, number> }>();
   for (const h of f.horas) {
-    const p = pessoas.get(h.tecnicoId) ?? { tecnicoId: h.tecnicoId, nome: h.nome, horas: 0, custoHora: h.custoHora, valor: 0 };
-    p.horas = r4(p.horas + h.horas);
+    const p = pessoas.get(h.tecnicoId) ?? { tecnicoId: h.tecnicoId, nome: h.nome, porCusto: new Map<number, number>() };
+    const c = h.custoHora ?? 0;
+    p.porCusto.set(c, r4((p.porCusto.get(c) ?? 0) + h.horas));
     pessoas.set(h.tecnicoId, p);
   }
-  for (const p of pessoas.values()) p.valor = r2(p.horas * (p.custoHora ?? 0));
-  const listaPessoas = [...pessoas.values()].sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+  const listaPessoas = [...pessoas.values()].map((p) => {
+    const faixas = [...p.porCusto];
+    const horasP = r4(faixas.reduce((s, [, h]) => s + h, 0));
+    const valor = r2(faixas.reduce((s, [c, h]) => s + r2(h * c), 0));
+    const comCusto = faixas.filter(([c]) => c > 0);
+    // Um custo só: ele; mais de um: a média ponderada pelas horas (o valor é a soma exata de cada faixa)
+    const custoHora = !comCusto.length ? null : comCusto.length === 1 && faixas.length === 1 ? comCusto[0][0] : (horasP > 0 ? r2(valor / horasP) : null);
+    return { tecnicoId: p.tecnicoId, nome: p.nome, horas: horasP, custoHora, valor };
+  }).sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
   const valorMO = r2(listaPessoas.reduce((s, p) => s + p.valor, 0));
   const horas = r2(listaPessoas.reduce((s, p) => s + p.horas, 0));
-  const horasSemCusto = r2(listaPessoas.filter((p) => !p.custoHora).reduce((s, p) => s + p.horas, 0));
+  const horasSemCusto = r2(f.horas.filter((h) => !h.custoHora).reduce((s, h) => s + h.horas, 0));
+  const horasCustoDeHoje = r2(f.horas.filter((h) => !h.congelado).reduce((s, h) => s + h.horas, 0));
   const contas = r2(f.contas.reduce((s, c) => s + c.valor, 0));
   const por: Record<GrupoCusto, number> = {
     MATERIAL: r2(estoque + notas + despMaterial), MAO_DE_OBRA: valorMO, TERCEIROS: contas, INDIRETOS: despesas, IMPOSTOS: 0,
@@ -101,7 +117,7 @@ export function custoReal(f: FontesCustoReal, porPessoa: boolean): CustoReal {
     grupos: GRUPOS_CUSTO.map((g) => ({ grupo: g, rotulo: g === "TERCEIROS" ? "Terceiros e outros" : LABEL_GRUPO[g], valor: por[g] })),
     total: r2(GRUPOS_CUSTO.reduce((s, g) => s + por[g], 0)),
     material: { estoque, notas, despesas: despMaterial, semCusto, itens, notasItens: f.notas.filter((n) => !n.passouPeloEstoque).map((n) => ({ produtoId: n.produtoId, valor: n.valor })) },
-    maoDeObra: { horas, valor: valorMO, horasSemCusto, pessoas: porPessoa ? listaPessoas : null },
+    maoDeObra: { horas, valor: valorMO, horasSemCusto, horasCustoDeHoje, pessoas: porPessoa ? listaPessoas : null },
     despesas,
     contas: { total: contas, itens: [...f.contas] },
   };

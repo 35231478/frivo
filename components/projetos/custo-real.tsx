@@ -1,6 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 import type { CustoReal } from "@/lib/projetos/custo-real";
@@ -10,9 +14,23 @@ const horasTexto = (h: number) => `${textoNumero(Math.round(h * 10) / 10, 1)} h`
 /**
  * O custo real da obra até agora (O-3, PR B), por grupo, e de onde veio cada parte. Só chega à tela de quem vê o custo da
  * obra; as horas e o custo de cada pessoa, só a quem tem Custo de pessoal (o servidor não manda para os demais).
+ * As horas antigas, sem o custo congelado na conclusão, contam pelo custo de hoje: Recalcular congela (com trilha).
  */
-export function CustoRealCartao({ custo, className }: { custo: CustoReal; className?: string }) {
+export function CustoRealCartao({ custo, className, projetoId, podeRecalcular = false }: { custo: CustoReal; className?: string; projetoId?: string; podeRecalcular?: boolean }) {
   const m = custo.material, mo = custo.maoDeObra;
+  const router = useRouter();
+  const [recalculando, setRecalculando] = useState(false);
+  async function recalcular() {
+    if (!projetoId) return;
+    setRecalculando(true);
+    try {
+      const r = await fetch(`/api/projetos/${projetoId}/custo-real/recalcular`, { method: "POST" }).catch(() => null);
+      const j = r ? await r.json().catch(() => ({})) : {};
+      if (!r?.ok) { toast(j.erro ?? "Não foi possível recalcular.", "erro"); return; }
+      toast("Custo da mão de obra recalculado.");
+      router.refresh();
+    } finally { setRecalculando(false); }
+  }
   const fontes = [
     ["estoque", "Material do estoque", m.estoque],
     ["notas", "Notas de compra fora do estoque", m.notas],
@@ -39,6 +57,12 @@ export function CustoRealCartao({ custo, className }: { custo: CustoReal; classN
           <li key={k} className="flex justify-between gap-2" data-fonte={k}><span className="text-ink-muted">{rotulo}</span><span className="tabular-nums text-ink">{reais(v)}</span></li>
         ))}
         {mo.horasSemCusto > 0 && <li className="text-atencao-texto" data-horas-sem-custo>{horasTexto(mo.horasSemCusto)} sem custo no Custo de pessoal</li>}
+        {mo.horasCustoDeHoje > 0 && (
+          <li className="flex items-center justify-between gap-2 text-atencao-texto" data-horas-custo-de-hoje>
+            <span>{horasTexto(mo.horasCustoDeHoje)} pelo custo de hoje</span>
+            {podeRecalcular && projetoId && <Button size="sm" variant="secondary" onClick={recalcular} loading={recalculando} data-recalcular-mao-de-obra>Recalcular</Button>}
+          </li>
+        )}
         {m.semCusto > 0 && <li className="text-atencao-texto" data-material-sem-custo>{m.semCusto === 1 ? "1 material sem custo de compra" : `${m.semCusto} materiais sem custo de compra`}</li>}
       </ul>
       {mo.pessoas && mo.pessoas.length > 0 && (

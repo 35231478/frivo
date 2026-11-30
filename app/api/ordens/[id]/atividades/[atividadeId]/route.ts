@@ -12,6 +12,7 @@ import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { chaveDiaCivil } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
+import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -126,6 +127,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
         data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Atividade editada", detalhes: `"${atualizado.titulo}": ${mudou.join(", ")}` },
       });
     }
+  }
+
+  // Projetos (O-3): concluiu pelo escritório uma atividade de OS de obra: o custo por hora fica congelado (sem travar)
+  if (status === "CONCLUIDA" && existente.status !== "CONCLUIDA") {
+    await congelarAoConcluir(empresaId, atividadeId, session.user!.id ?? null)
+      .catch((e) => { console.error("[projetos] custo por hora não congelado", e); return false; });
   }
 
   if (status && status !== existente.status) {

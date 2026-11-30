@@ -184,7 +184,7 @@ const CUSTO = (extra: Record<string, unknown> = {}) => ({
   ],
   total: 6719.9,
   material: { estoque: 292.5, notas: 940, despesas: 42, semCusto: 0, itens: [] },
-  maoDeObra: { horas: 36, valor: 560, horasSemCusto: 8, pessoas: [{ tecnicoId: "rita", nome: "Rita Campos (fictícia)", horas: 28, custoHora: 20, valor: 560 }, { tecnicoId: "bruno", nome: "Bruno Lima (fictício)", horas: 8, custoHora: null, valor: 0 }] },
+  maoDeObra: { horas: 36, valor: 560, horasSemCusto: 8, horasCustoDeHoje: 0, pessoas: [{ tecnicoId: "rita", nome: "Rita Campos (fictícia)", horas: 28, custoHora: 20, valor: 560 }, { tecnicoId: "bruno", nome: "Bruno Lima (fictício)", horas: 8, custoHora: null, valor: 0 }] },
   despesas: 85.4, contas: { total: 4800, itens: [{ id: "cp1", numero: "CP-2027-0001", descricao: "Içamento (fictício)", valor: 4800 }] },
   ...extra,
 });
@@ -216,6 +216,39 @@ describe("o Custo real no Resumo", () => {
     const zerado = CUSTO({ total: 0 });
     await abrir(PROJETO(), permissoesTotais(), "resumo", false, { resultado: { ...RESULTADO, temCusto: false }, custoReal: zerado });
     expect($("[data-custo-real]")).toBeNull();
+  });
+});
+
+describe("as horas pelo custo de hoje e o Recalcular", () => {
+  const MO = (horasCustoDeHoje: number) => CUSTO({ maoDeObra: { ...CUSTO().maoDeObra, horasCustoDeHoje } });
+  it("as horas antigas aparecem pelo custo de hoje; Recalcular chama o servidor e atualiza a tela", async () => {
+    await abrir(PROJETO(), permissoesTotais(), "resumo", false, { resultado: RESULTADO, custoReal: MO(12.5) });
+    expect(texto($("[data-horas-custo-de-hoje]"))).toBe("12,5 h pelo custo de hojeRecalcular");
+    respostas["POST /api/projetos/p1/custo-real/recalcular"] = { status: 200, corpo: { atividades: 2, horas: 12.5, valor: 250 } };
+    await clicar($("[data-recalcular-mao-de-obra]"));
+    expect(pedidos.filter((p) => p.metodo === "POST").map((p) => p.url)).toEqual(["/api/projetos/p1/custo-real/recalcular"]);
+    expect(navegacao.refresh).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).toContain("Custo da mão de obra recalculado.");
+  });
+
+  it("a recusa do servidor aparece no aviso e a tela não recarrega", async () => {
+    await abrir(PROJETO(), permissoesTotais(), "resumo", false, { resultado: RESULTADO, custoReal: MO(4) });
+    respostas["POST /api/projetos/p1/custo-real/recalcular"] = { status: 409, corpo: { erro: "Todas as horas da obra já estão com o custo congelado." } };
+    await clicar($("[data-recalcular-mao-de-obra]"));
+    expect(document.body.textContent).toContain("Todas as horas da obra já estão com o custo congelado.");
+    expect(navegacao.refresh).not.toHaveBeenCalled();
+  });
+
+  it("sem Custo de pessoal, sem Editar ou com a obra inativa, o aviso fica sem o botão; tudo congelado, sem aviso", async () => {
+    const semFolha = permissoesTotais(); semFolha.financeiro = { ...semFolha.financeiro, folha: false };
+    const semEditar = permissoesTotais(); semEditar.projetos = { ...semEditar.projetos, editar: false };
+    for (const [perm, proj] of [[semFolha, PROJETO()], [semEditar, PROJETO()], [permissoesTotais(), PROJETO({ ativo: false })]] as const) {
+      await abrir(proj, perm, "resumo", false, { resultado: RESULTADO, custoReal: MO(4) });
+      expect(texto($("[data-horas-custo-de-hoje]"))).toBe("4 h pelo custo de hoje");
+      expect($("[data-recalcular-mao-de-obra]")).toBeNull();
+    }
+    await abrir(PROJETO(), permissoesTotais(), "resumo", false, { resultado: RESULTADO, custoReal: MO(0) });
+    expect($("[data-horas-custo-de-hoje]")).toBeNull();
   });
 });
 

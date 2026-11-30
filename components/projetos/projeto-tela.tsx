@@ -228,6 +228,9 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
   const hoje = hojeISO();
   const pz = prazoDaObra(projeto, hoje);
   const pend = pendenciasDaObra(projeto);
+  const { pode } = usePermissoes();
+  // Recalcular o custo da mão de obra: Projetos › Editar e Ver custo e margem e Financeiro › Custo de pessoal (o servidor confere de novo)
+  const podeRecalcular = projeto.ativo && pode("projetos", "editar") && pode("projetos", "verCusto") && pode("financeiro", "folha");
   const motivoVisivel = (projeto.situacao === "PAUSADO" || projeto.situacao === "CANCELADO") && projeto.situacaoMotivo;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>
@@ -238,7 +241,7 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
       {comparacao && resultado?.temCusto && (comparacao.total.realizado > 0 || comparacao.total.comprometido > 0) && (
         <OrcadoRealizadoCartao c={comparacao} className="lg:col-span-3" onAbrirCusto={() => irPara("custo")} />
       )}
-      {custoReal && (resultado?.temCusto || custoReal.total > 0) && <CustoRealCartao custo={custoReal} className="lg:col-span-3" />}
+      {custoReal && (resultado?.temCusto || custoReal.total > 0) && <CustoRealCartao custo={custoReal} className="lg:col-span-3" projetoId={projeto.id} podeRecalcular={podeRecalcular} />}
       {medicoes && <MedicoesResumo m={medicoes} onAbrir={() => irPara("medicoes")} />}
       <section className="card p-4 space-y-3" data-bloco-avanco>
         <h2 className="text-sm font-semibold text-ink">Avanço físico</h2>

@@ -47,12 +47,63 @@ Prints com dados fictícios em `docs/prints/projetos-o3-custo-real/`, a 390 px e
   que fica aberta de um dia para o outro não conta a madrugada.
 - **Quem conta:** cada pessoa da atividade (o responsável e a equipe) com as mesmas horas.
 - **O custo por hora:**
-  - é o do Custo de pessoal (o custo do mês ÷ as horas do mês) de hoje;
+  - é o do Custo de pessoal (o custo do mês ÷ as horas do mês) **na conclusão da atividade**: fica congelado (ver
+    "O custo por hora congelado", abaixo);
   - quem não tem salário nem dados de folha conta zero, e o cartão avisa "N h sem custo no Custo de pessoal".
 
 **Quem vê:**
 - **O custo real:** só quem tem **Projetos › Ver custo e margem**. O servidor nem calcula para os demais.
 - **As horas e o custo de cada pessoa:** só quem tem **Financeiro › Custo de pessoal**. Os demais veem o total do grupo.
+
+## O custo por hora congelado
+
+O custo por hora **não muda o passado**: mudar o salário depois não muda o custo real das horas já feitas.
+
+🔵 **SQL aditivo e idempotente:** `prisma/sql/2027-03-21_projetos_o3_apontamentos.sql`.
+- **Uma tabela nova:** `projeto_apontamentos` (obra, atividade, pessoa, horas, custo por hora, origem, quem e quando),
+  um por atividade e pessoa, com as chaves `ON DELETE CASCADE` para a obra e a atividade.
+- **Por que uma tabela e não colunas em `atividade_tecnicos`:** o responsável da atividade (`atividades_os.tecnico_id`)
+  não está em `atividade_tecnicos`.
+- **Nada mais muda:** nenhuma coluna em tabela existente, nenhum enum, nenhuma linha alterada, nenhum perfil tocado.
+- **Conferido** em `sql-projetos-o3-apontamentos`: aplicado duas vezes, igual ao Prisma, o CASCADE e só aditivo.
+
+**Congelar:**
+- **Quando:** na conclusão da atividade de uma OS de obra, pelo app do técnico (`concluirAtividade`) e pelo escritório
+  (a rota da atividade). Fora de obra, nada.
+- **O quê:** o custo por hora de cada pessoa da atividade (o responsável e a equipe), o do Custo de pessoal naquele
+  momento. As horas ficam gravadas para conferência; o custo real segue as horas da atividade.
+- **Reconcluir** (reabriu e concluiu de novo) sobrescreve com o custo da nova conclusão; quem saiu da equipe sai do
+  apontamento.
+- **Sem travar a conclusão:** se o congelamento falhar, a atividade conta pelo custo de hoje até alguém Recalcular.
+
+**A atividade antiga, sem custo congelado:**
+- conta pelo custo de hoje, como antes;
+- o cartão Custo real mostra "N h pelo custo de hoje", com o botão **Recalcular**.
+
+**Recalcular** (`POST /api/projetos/[id]/custo-real/recalcular`):
+- **Quem:** Projetos › Editar, Projetos › Ver custo e margem e Financeiro › Custo de pessoal (o administrador sempre).
+  Sem a permissão, o aviso aparece sem o botão.
+- **O que faz:** congela com o custo de hoje só quem ainda não tem o custo congelado. A pessoa já congelada fica com o
+  custo dela.
+- **Trilha da obra:** "Recalculou o custo da mão de obra: 1 atividade, 8 h, R$ 200,00". A linha mostra custo: só quem
+  tem Projetos › Ver custo e margem a vê (como a da planilha de custo).
+- **Nada a recalcular:** recusa ("Todas as horas da obra já estão com o custo congelado."), sem trilha.
+
+Prints com dados fictícios em `docs/prints/projetos-o3-apontamentos/`: o aviso e o botão (390 e 1366 px) e o cartão
+depois de Recalcular.
+
+**A mesma pessoa com custos diferentes** (congelados em datas diferentes): cada custo multiplica as horas dele. Em
+"Mão de obra por pessoa", o custo por hora é a média ponderada pelas horas; o valor é a soma exata.
+
+**Testes:**
+- `projetos-apontamentos-pg` (PostgreSQL real, rotas reais, contas à mão no arquivo): concluir pelo escritório e pelo app
+  congela; o aumento depois não muda o custo; a antiga sem valor usa o custo de hoje; Recalcular (permissões, trilha, só
+  quem falta, nada a recalcular); reconcluir sobrescreve; fora de obra; multiempresa.
+- `projetos-custo-real-regras`: a mesma pessoa com dois custos; `projetos-custo-real-ui`: o aviso e o botão.
+- **Mutação à mão:** 11 mutantes, todos mortos (o custo de hoje no lugar do congelado; o app e o escritório sem
+  congelar; congelar fora de obra ou sem estar concluída; quem saiu da equipe ficando; Recalcular sobrescrevendo o
+  congelado ou recalculando a já congelada; Recalcular sem Custo de pessoal; sem as horas pelo custo de hoje; os custos
+  diferentes da mesma pessoa se perdendo).
 
 ## Onde aparece
 
@@ -141,8 +192,8 @@ Prints com dados fictícios em `docs/prints/projetos-o3-custo-real/`, a 390 px e
    da obra.
 2. **As horas contam do início à conclusão da atividade, sem as pausas, no máximo 10 h por dia.** Todos da atividade com
    as mesmas horas. O sistema não tem ponto por pessoa.
-3. **O custo por hora é o de hoje** no Custo de pessoal, como a média da O-2. Mudar o salário muda o custo real das
-   horas já feitas.
+3. **O custo por hora é congelado na conclusão da atividade** (ajuste pedido pelo dono). A atividade antiga, sem valor
+   congelado, usa o custo de hoje até alguém Recalcular.
 4. **As despesas de campo contam quando aprovadas.** As de Material vão para Material; as demais, para Despesas
    indiretas.
 5. **A conta a pagar com a obra vai para "Terceiros e outros",** sem escolher o grupo. Imposto ou despesa indireta paga
