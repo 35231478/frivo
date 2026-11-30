@@ -34,6 +34,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
       pedidoCompra: { select: { id: true, numero: true } },
       notaCompra: { select: { id: true, numero: true, serie: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
+      projeto: { select: { id: true, numero: true, titulo: true } },
       fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
       recorrencia: { select: { id: true, descricao: true, passoMeses: true, diaVencimento: true, situacao: true } },
       tecnico: { select: { id: true, nome: true } },
@@ -107,6 +108,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             {linha("Centro de custo", conta.centroCusto
               ? <span data-centro-custo={conta.centroCusto.id}>{conta.centroCusto.nome}{!conta.centroCusto.ativo && <span className="text-ink-muted"> (inativo)</span>}</span>
               : <span className="text-ink-subtle">—</span>)}
+            {conta.projeto && linha("Obra", <Link href={`/projetos/${conta.projeto.id}`} className="text-acento hover:underline" data-obra-conta>{conta.projeto.numero} — {conta.projeto.titulo}</Link>)}
             {linha("Forma de pagamento", conta.formaPagamento ? LABELS_FORMA_PAGAMENTO[conta.formaPagamento] : <span className="text-ink-subtle">—</span>, "data-forma-pagamento")}
             {conta.banco && linha("Banco do fornecedor", conta.banco)}
             {conta.notaCompra && linha("Origem", (

@@ -18,6 +18,8 @@ import { InputData } from "@/components/ui/input-data";
 import { Dica } from "@/components/ui/dica";
 import { AJUDA_REPETIR, CamposRecorrencia } from "@/components/financeiro/campos-recorrencia";
 import { chaveHojeBR } from "@/lib/fuso";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import {
   AJUDA_ESCOPO, ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao,
@@ -60,7 +62,18 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
     categoriaId: initialData?.categoriaId ?? "",
     centroCustoId: initialData?.centroCustoId ?? "",
     boleto: initialData?.linhaDigitavel ?? "",
+    projetoId: initialData?.projetoId ?? "",
   });
+  // Projetos O-3: a obra da conta (o custo real da obra). A conta da nota, do reembolso e do colaborador não leva obra
+  const { pode } = usePermissoes();
+  const temProjetos = useModulos().tem("projetos");
+  const aceitaObra = temProjetos && pode("projetos", "visualizar") && !initialData?.notaCompraId && !initialData?.reembolsoTipo && !initialData?.tecnicoId;
+  const [obras, setObras] = useState<{ id: string; rotulo: string }[]>([]);
+  const [erroObra, setErroObra] = useState<string | null>(null);
+  useEffect(() => {
+    if (!aceitaObra) return;
+    fetch(`/api/projetos${initialData?.projetoId ? `?incluir=${initialData.projetoId}` : ""}`).then((r) => r.json()).then((d) => setObras(Array.isArray(d) ? d : [])).catch(() => {});
+  }, [aceitaObra, initialData?.projetoId]);
   const upd = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
   // Conta antiga cujo fornecedor (texto) não casou com nenhum cadastro: mostra o texto e pede a escolha
   const textoAntigo = isEditing && !initialData?.fornecedorId && initialData?.fornecedor ? String(initialData.fornecedor) : null;
@@ -134,11 +147,12 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
           categoriaId: form.categoriaId || null,
           centroCustoId: form.centroCustoId || null,
           boleto: form.boleto.trim() || null,
+          ...(aceitaObra ? { projetoId: form.projetoId || null } : { projetoId: undefined }),
           // Conta de despesa recorrente: o alcance do ajuste (a paga em parte muda só ela)
           ...(daRecorrencia && !jaPagaEmParte && { escopo }),
         }),
       });
-      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar a conta."); return; }
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErroObra(e.campos?.projetoId ?? null); setErro(e.erro ?? "Não foi possível salvar a conta."); return; }
       // Sucesso é toast (padrão da casa); o erro de validação fica na tela
       const salva = await res.json().catch(() => ({}));
       const fim = isEditing ? "atualizada" : "criada";
@@ -225,6 +239,14 @@ export function ContaPagarForm({ initialData }: { initialData?: any }) {
             <FormField label="Centro de custo">
               <SeletorCadastro entidade="centros-custo" valor={form.centroCustoId} vazio="Sem centro de custo" editavel onChange={(v) => upd("centroCustoId", v)} />
             </FormField>
+            {aceitaObra && !recorrente && (
+              <FormField label="Obra" name="projetoId" error={erroObra ?? undefined}>
+                <Select value={form.projetoId} onChange={(e) => { upd("projetoId", e.target.value); setErroObra(null); }} data-campo-obra-conta>
+                  <option value="">Sem obra</option>
+                  {obras.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                </Select>
+              </FormField>
+            )}
           </FormGrid>
         </FormSection>
 

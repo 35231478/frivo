@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { PackageCheck, ShoppingCart } from "lucide-react";
+import { PackageCheck, ShoppingCart, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
   const [erro, setErro] = useState("");
   const [comprando, setComprando] = useState(false);
   const [reservar, setReservar] = useState<LinhaMaterial | null>(null);
+  const [devolvendo, setDevolvendo] = useState(false);
   const [versaoPedidos, setVersaoPedidos] = useState(0);
 
   const carregar = useCallback(async (h: Horizonte) => {
@@ -54,6 +55,8 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
   const algoFalta = (dados?.linhas ?? []).some((l) => (horizonte ? l.faltaHorizonte : l.falta) > 0);
   const podeComprar = !!dados?.compras && projeto.ativo && (pode("compras", "gerenciar") || pode("projetos", "editar"));
   const podeReservar = !!dados?.estoque && projeto.ativo && pode("estoque", "separar") && (dados?.osAbertas.length ?? 0) > 0;
+  const sobras = (dados?.sobras ?? []).filter((s) => !etapa || (s.etapaId ?? "") === etapa);
+  const podeDevolver = !!dados?.estoque && pode("estoque", "separar") && sobras.length > 0;
 
   async function solicitar() {
     setComprando(true);
@@ -85,11 +88,18 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
             </Select>
           )}
         </div>
-        {podeComprar && (
-          <Button onClick={solicitar} loading={comprando} disabled={!algoFalta} className="w-full sm:w-auto" data-comprar-faltantes>
-            <ShoppingCart className="w-4 h-4" aria-hidden /> Solicitar compra dos faltantes
-          </Button>
-        )}
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          {podeDevolver && (
+            <Button variant="secondary" onClick={() => setDevolvendo(true)} className="w-full sm:w-auto" data-devolver-sobras>
+              <Undo2 className="w-4 h-4" aria-hidden /> Devolver sobras
+            </Button>
+          )}
+          {podeComprar && (
+            <Button onClick={solicitar} loading={comprando} disabled={!algoFalta} className="w-full sm:w-auto" data-comprar-faltantes>
+              <ShoppingCart className="w-4 h-4" aria-hidden /> Solicitar compra dos faltantes
+            </Button>
+          )}
+        </div>
       </div>
 
       {linhas.length === 0 ? (
@@ -116,9 +126,9 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
               </thead>
               <tbody>
                 {linhas.map((l) => (
-                  <tr key={l.produtoId} className="border-t border-surface-border/60 align-top" data-material={l.produtoId}>
+                  <tr key={l.produtoId} className={cn("border-t border-surface-border/60 align-top", l.naoPrevisto && "bg-atencao-claro/40")} data-material={l.produtoId} data-nao-previsto={l.naoPrevisto || undefined}>
                     <td className="px-3 py-2 min-w-[14rem]">
-                      <p className="text-ink break-words">{l.descricao} <span className="text-xs text-ink-muted">{l.unidade}</span></p>
+                      <p className="text-ink break-words">{l.descricao} <span className="text-xs text-ink-muted">{l.unidade}</span>{l.naoPrevisto && <NaoPrevisto />}</p>
                       <Etapas l={l} />
                     </td>
                     <Num v={l.previsto} />
@@ -132,7 +142,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
                     <td className={cn("px-2 py-2 text-right tabular-nums", faltaNaTela(l) > 0 ? "text-atencao-texto font-semibold" : "text-ink-muted")} data-falta-material>{faltaNaTela(l) > 0 ? q(faltaNaTela(l)) : "—"}</td>
                     {podeReservar && (
                       <td className="px-2 py-1.5 text-right">
-                        {l.controlaEstoque && <Button size="sm" variant="ghost" onClick={() => setReservar(l)} data-reservar={l.produtoId}>Reservar</Button>}
+                        {l.controlaEstoque && !l.naoPrevisto && <Button size="sm" variant="ghost" onClick={() => setReservar(l)} data-reservar={l.produtoId}>Reservar</Button>}
                       </td>
                     )}
                   </tr>
@@ -144,10 +154,10 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
           {/* Celular: os cartões */}
           <ul className="md:hidden space-y-3" data-materiais-cartoes>
             {linhas.map((l) => (
-              <li key={l.produtoId} className="card p-3 space-y-2" data-material-cartao={l.produtoId}>
+              <li key={l.produtoId} className={cn("card p-3 space-y-2", l.naoPrevisto && "border-atencao/40")} data-material-cartao={l.produtoId}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink break-words">{l.descricao}</p>
+                    <p className="text-sm font-medium text-ink break-words">{l.descricao}{l.naoPrevisto && <NaoPrevisto />}</p>
                     <Etapas l={l} />
                   </div>
                   {faltaNaTela(l) > 0 && <span className="text-xs font-semibold text-atencao-texto shrink-0 tabular-nums">Falta {q(faltaNaTela(l))} {l.unidade}</span>}
@@ -157,7 +167,7 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
                   <Par r="Solicitado" v={l.solicitado} /><Par r="Comprado" v={l.comprado} /><Par r="Recebido" v={l.recebido} />
                   <Par r="Usado" v={l.usado} /><Par r="Saldo" v={l.saldo} alerta={l.saldo < 0} />
                 </dl>
-                {podeReservar && l.controlaEstoque && <Button size="sm" variant="secondary" className="w-full" onClick={() => setReservar(l)} data-reservar-cartao={l.produtoId}>Reservar</Button>}
+                {podeReservar && l.controlaEstoque && !l.naoPrevisto && <Button size="sm" variant="secondary" className="w-full" onClick={() => setReservar(l)} data-reservar-cartao={l.produtoId}>Reservar</Button>}
               </li>
             ))}
           </ul>
@@ -168,11 +178,74 @@ export function ProjetoMateriais({ projeto }: { projeto: ProjetoTela }) {
         <ComprasSecao projetoId={projeto.id} versaoExterna={versaoPedidos} onMudou={() => void carregar(horizonte)} />
       </div>
 
+      {devolvendo && (
+        <DevolverSobras projetoId={projeto.id} sobras={sobras} etapas={dados.etapas}
+          onFechar={() => setDevolvendo(false)} onDevolvido={() => { setDevolvendo(false); void carregar(horizonte); }} />
+      )}
+
       {reservar && dados && (
         <Reservar projetoId={projeto.id} linha={reservar} etapa={etapa} osAbertas={dados.osAbertas} etapas={dados.etapas}
           onFechar={() => setReservar(null)} onReservado={() => { setReservar(null); void carregar(horizonte); }} />
       )}
     </div>
+  );
+}
+
+function NaoPrevisto() {
+  return <span className="ml-1.5 inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded bg-atencao-claro text-atencao-texto align-middle" data-selo-nao-previsto>Não previsto</span>;
+}
+
+/** Devolver ao estoque as sobras das OS da obra (o fim da etapa ou da obra): a devolução da OS, com a trilha */
+function DevolverSobras({ projetoId, sobras, etapas, onFechar, onDevolvido }: {
+  projetoId: string; sobras: MateriaisDaObra["sobras"]; etapas: MateriaisDaObra["etapas"]; onFechar: () => void; onDevolvido: () => void;
+}) {
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set(sobras.map((s) => s.materialId)));
+  const [ocupado, setOcupado] = useState(false);
+  const erros = useErrosDoFormulario();
+  const nomeEtapa = (id: string | null) => etapas.find((e) => e.id === id)?.nome ?? "Sem etapa";
+  const alternar = (id: string) => setMarcados((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  async function devolver() {
+    if (!erros.validar(marcados.size ? {} : { materiais: "Escolha o que devolver." })) return;
+    setOcupado(true);
+    try {
+      const r = await fetch(`/api/projetos/${projetoId}/materiais/sobras`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ materiais: [...marcados] }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) { erros.erroDaApi(d ?? {}, "Não foi possível devolver."); return; }
+      toast(d.devolvidos === 1 ? "1 sobra devolvida ao estoque." : `${d.devolvidos} sobras devolvidas ao estoque.`);
+      for (const a of d.avisos ?? []) toast(a, "info");
+      onDevolvido();
+    } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setOcupado(false); }
+  }
+
+  return (
+    <Modal aberto onFechar={onFechar} titulo="Devolver sobras ao estoque" tamanho="md">
+      <ErrosDoFormulario valor={erros}>
+        <div ref={erros.ref} className="space-y-4" data-devolver-sobras-modal>
+          {erros.temErros && <ResumoDeErros />}
+          <FormField label="Sobras" name="materiais" rotuloOculto>
+            <ul className="divide-y divide-surface-border border border-surface-border rounded-lg max-h-[50vh] overflow-y-auto">
+              {sobras.map((s) => (
+                <li key={s.materialId}>
+                  <label className="flex items-start gap-3 p-2.5 cursor-pointer min-h-[44px]">
+                    <input type="checkbox" className="mt-1" checked={marcados.has(s.materialId)} onChange={() => alternar(s.materialId)} data-sobra={s.materialId} />
+                    <span className="min-w-0 text-sm">
+                      <span className="text-ink break-words">{s.descricao}</span>
+                      <span className="block text-xs text-ink-muted">OS {s.osNumero} · {nomeEtapa(s.etapaId)}</span>
+                    </span>
+                    <span className="ml-auto text-sm font-semibold tabular-nums shrink-0">{q(s.quantidade)} {s.unidade}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={onFechar}>Cancelar</Button>
+            <Button onClick={devolver} loading={ocupado} data-confirmar-devolucao><Undo2 className="w-4 h-4" aria-hidden /> Devolver</Button>
+          </div>
+        </div>
+      </ErrosDoFormulario>
+    </Modal>
   );
 }
 
@@ -192,7 +265,7 @@ function Etapas({ l }: { l: LinhaMaterial }) {
   if (!com.length) return null;
   return (
     <p className="text-xs text-ink-muted break-words" data-etapas-material>
-      {l.etapas.map((e) => `${e.nome}${dataCurta(e.dataInicio) ? ` (${dataCurta(e.dataInicio)})` : ""} ${q(e.previsto)}`).join(" · ")}
+      {l.etapas.map((e) => `${e.nome}${dataCurta(e.dataInicio) ? ` (${dataCurta(e.dataInicio)})` : ""}${l.naoPrevisto ? "" : ` ${q(e.previsto)}`}`).join(" · ")}
     </p>
   );
 }

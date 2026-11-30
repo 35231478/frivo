@@ -383,6 +383,7 @@ export const ACOES_HISTORICO = {
   PLANILHA_CONTRATO: "Alterou a planilha do contrato", PLANILHA_CUSTO: "Alterou a planilha de custo",
   // O-3: os materiais
   COMPRA_SOLICITADA: "Solicitou compra", MATERIAL_RESERVADO: "Reservou material", NOTA_LIGADA: "Ligou nota de compra", NOTA_DESLIGADA: "Desligou nota de compra",
+  SOBRA_DEVOLVIDA: "Devolveu sobra ao estoque", CONTA_LIGADA: "Ligou conta a pagar", CONTA_DESLIGADA: "Desligou conta a pagar",
 } as const;
 export type AcaoHistorico = keyof typeof ACOES_HISTORICO;
 export const labelAcao = (a: string) => (a in ACOES_HISTORICO ? ACOES_HISTORICO[a as AcaoHistorico] : a);

@@ -49,7 +49,10 @@ export interface MovimentoMaterial {
 export interface EtapaDaLinha { etapaId: string | null; nome: string; dataInicio: string | null; previsto: number; usado: number; restante: number; falta: number; noHorizonte: boolean }
 
 export interface LinhaMaterial {
+  /** O produto; no material fora do catálogo lançado em campo, "texto:<descrição>" */
   produtoId: string;
+  /** O-3 (PR B): usado na obra e fora da planilha de custo */
+  naoPrevisto: boolean;
   descricao: string;
   codigo: number | null;
   unidade: string;
@@ -88,7 +91,7 @@ export function necessidadesDaObra(
   etapas: readonly EtapaMaterial[],
   produtos: readonly ProdutoMaterial[],
   movimentos: readonly MovimentoMaterial[],
-  opcoes: { fimHorizonte: string | null; inicioObra?: string | null },
+  opcoes: { fimHorizonte: string | null; inicioObra?: string | null; livres?: readonly ProdutoMaterial[] },
 ): LinhaMaterial[] {
   const etapaDe = new Map(etapas.map((e) => [e.id, e]));
   const produtoDe = new Map(produtos.map((p) => [p.id, p]));
@@ -140,11 +143,30 @@ export function necessidadesDaObra(
     }
     const prev = arred(linhasEtapa.reduce((s, l) => s + l.previsto, 0));
     linhas.push({
-      produtoId, descricao: p.nome, codigo: p.codigo, unidade: p.unidade || "un", controlaEstoque: p.controlaEstoque,
+      produtoId, naoPrevisto: false, descricao: p.nome, codigo: p.codigo, unidade: p.unidade || "un", controlaEstoque: p.controlaEstoque,
       previsto: prev, emEstoque, reservado, solicitado, comprado, recebido, usado: usadoTotal, saldo: arred(prev - usadoTotal),
       falta: arred(linhasEtapa.reduce((s, l) => s + l.falta, 0)),
       faltaHorizonte: arred(linhasEtapa.filter((l) => l.noHorizonte).reduce((s, l) => s + l.falta, 0)),
       etapas: linhasEtapa,
+    });
+  }
+  // O-3 (PR B): o usado na obra que a planilha não prevê — "Não previsto" (o produto do catálogo e o material digitado em
+  // campo), por último, com o usado por etapa
+  for (const mov of movimentos) {
+    if (previsto.has(mov.produtoId)) continue;
+    const usadoPor = mov.usado ?? {};
+    const usado = arred(Object.values(usadoPor).reduce((s, v) => s + n(v), 0));
+    if (!(usado > 0)) continue;
+    const p = produtoDe.get(mov.produtoId) ?? (opcoes.livres ?? []).find((l) => l.id === mov.produtoId);
+    if (!p) continue;
+    const etapasUso: EtapaDaLinha[] = Object.entries(usadoPor).filter(([, v]) => n(v) > 0).map(([chave, v]) => {
+      const e = chave ? etapaDe.get(chave) : undefined;
+      return { etapaId: e?.id ?? null, nome: e?.nome ?? "Sem etapa", dataInicio: e?.dataInicio ?? null, previsto: 0, usado: arred(n(v)), restante: 0, falta: 0, noHorizonte: true };
+    });
+    linhas.push({
+      produtoId: mov.produtoId, naoPrevisto: true, descricao: p.nome, codigo: p.codigo, unidade: p.unidade || "un", controlaEstoque: p.controlaEstoque,
+      previsto: 0, emEstoque: p.controlaEstoque && p.saldo !== null ? arred(p.saldo) : null, reservado: arred(n(mov.reservado)), solicitado: arred(n(mov.solicitado)),
+      comprado: arred(n(mov.comprado)), recebido: arred(n(mov.recebido)), usado, saldo: arred(-usado), falta: 0, faltaHorizonte: 0, etapas: etapasUso,
     });
   }
   return linhas;
@@ -201,3 +223,7 @@ export const notaObraSchema = z.object({
 
 /** O item da OS que guarda os materiais reservados pela obra (valor zero: a obra é cobrada pelas medições) */
 export const descricaoItemMateriais = (numeroObra: string) => `Materiais da obra ${numeroObra}`;
+
+export const sobrasSchema = z.object({
+  materiais: z.array(z.string().min(1), { required_error: "Escolha o que devolver." }).min(1, "Escolha o que devolver.").max(500),
+});

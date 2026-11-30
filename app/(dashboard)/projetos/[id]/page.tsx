@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { carregarProjeto, opcoesDoProjeto } from "@/lib/projetos/servidor";
 import { osDaObra } from "@/lib/projetos/os-server";
-import { podeVerCustoDaObra, resultadoDaObra } from "@/lib/projetos/custo-server";
+import { podeVerCustoDaObra, podeVerOrigemMaoDeObra, resultadoDaObra } from "@/lib/projetos/custo-server";
+import { custoRealDasObras } from "@/lib/projetos/custo-real-server";
 import { ProjetoTela } from "@/components/projetos/projeto-tela";
 import { financeiroDasObras } from "@/lib/projetos/medicao-financeiro-server";
 import { planoMede } from "@/lib/projetos/recebimento";
@@ -28,10 +29,12 @@ export default async function ProjetoPage({ params, searchParams }: { params: Pr
   const medicoes = planoMede(projeto.planoRecebimento) ? (await financeiroDasObras(empresaId, [projeto.id])).get(projeto.id) ?? null : null;
   // O-3 (PR A): a aba Materiais só aparece quando a planilha de custo prevê material do catálogo (caminho curto)
   const temMaterial = await obraTemMaterial(empresaId, projeto.id);
+  // O-3 (PR B): o custo real (o detalhe por pessoa só com Custo de pessoal), só para quem vê o custo da obra
+  const custoReal = verCusto ? (await custoRealDasObras(empresaId, [projeto.id], podeVerOrigemMaoDeObra(session.user))).get(projeto.id) ?? null : null;
   return (
     <div className="max-w-6xl mx-auto">
       <ProjetoTela key={`${projeto.id}-${projeto.ativo}`} projeto={projeto} opcoes={opcoes} abaInicial={aba} os={os} resultado={resultado}
-        medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} />
+        medicoes={medicoes} medicaoInicial={medicao ?? null} temMaterial={temMaterial} custoReal={custoReal} />
     </div>
   );
 }
