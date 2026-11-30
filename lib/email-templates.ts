@@ -58,6 +58,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "PROJETO_TERMO_ENTREGA", nome: "Termo de entrega da obra", assunto: "Termo de entrega da obra {{obra}} — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o termo de entrega da obra <strong>{{obra}}</strong>, com os equipamentos instalados e a garantia, para conferência e assinatura.</p>",
     botaoLabel: "Abrir o termo", botaoVar: "link_documento" },
+  // Projetos O-6: o aditivo do contrato da obra para o cliente conferir e aprovar pelo link
+  { tipo: "PROJETO_ADITIVO", nome: "Aditivo do contrato da obra", assunto: "{{aditivo}} — obra {{obra}} — {{empresa_nome}}",
+    corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o <strong>{{aditivo}}</strong> ao contrato da obra <strong>{{obra}}</strong>, no valor de <strong>{{valor}}</strong>.</p><p>Pelo botão abaixo, você confere os itens, o valor e o prazo e aprova o aditivo.</p>",
+    botaoLabel: "Abrir o aditivo", botaoVar: "link_documento" },
   // PMOC C4: o relatório mensal do plano (gerado na hora quando o cliente abre o link)
   { tipo: "PMOC_RELATORIO_MENSAL", nome: "Relatório mensal do PMOC", assunto: "Relatório de {{mes_referencia}} — PMOC {{pmoc_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Segue o relatório de <strong>{{mes_referencia}}</strong> do Plano de Manutenção, Operação e Controle <strong>{{pmoc_nome}}</strong> (vigência de {{vigencia}}).</p><p>O relatório traz as manutenções do mês, equipamento por equipamento, as ocorrências e as pendências.</p>",

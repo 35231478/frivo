@@ -13,11 +13,18 @@ import { exportarAssinatura, useAssinaturaPreservada } from "@/lib/assinatura-qu
 import { MSG_ASSINATURA, MSG_MOTIVO_RECUSA, MSG_NOME_APROVACAO } from "@/lib/projetos/medicao";
 import { neutro } from "@/lib/ui/tokens";
 
+/** O-6: o mesmo bloco responde o aditivo do contrato (outra rota e outros textos) */
+export interface RespostaDocumentoObra { api: string; tituloAprovar: string; tituloRecusar: string; botaoAprovar: string; botaoRecusar: string }
+
 /**
  * A resposta do cliente no link da medição da obra: aprovar (nome, documento opcional e a assinatura quando a obra pede)
- * ou recusar com o motivo (a medição volta à empresa).
+ * ou recusar com o motivo (a medição volta à empresa). Com `documento`, o mesmo para o aditivo do contrato.
  */
-export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo }: { token: string; pedeAssinatura: boolean; titulo: string }) {
+export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo, documento: doc }: { token: string; pedeAssinatura: boolean; titulo: string; documento?: RespostaDocumentoObra }) {
+  const textos = doc ?? {
+    api: `/api/publico/obras/medicoes/${token}`, tituloAprovar: `Aprovar a ${titulo.toLowerCase()}`, tituloRecusar: `Recusar a ${titulo.toLowerCase()}`,
+    botaoAprovar: "Aprovar medição", botaoRecusar: "Recusar medição",
+  };
   const router = useRouter();
   const quadro = useRef<SignatureCanvas | null>(null);
   useAssinaturaPreservada(quadro);
@@ -40,7 +47,7 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo }: { token:
       : { nome: nome.trim() || null, motivo: motivo.trim() };
     setEnviando(true);
     try {
-      const res = await fetch(`/api/publico/obras/medicoes/${token}/${modo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+      const res = await fetch(`${textos.api}/${modo}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível registrar a resposta."); return; }
       router.refresh();
@@ -52,7 +59,7 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo }: { token:
       <ErrosDoFormulario valor={erros}>
         <div ref={erros.ref} className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-ink">{modo === "aprovar" ? `Aprovar a ${titulo.toLowerCase()}` : `Recusar a ${titulo.toLowerCase()}`}</h2>
+            <h2 className="text-base font-semibold text-ink">{modo === "aprovar" ? textos.tituloAprovar : textos.tituloRecusar}</h2>
             <div className="inline-flex rounded-lg border border-surface-border overflow-hidden text-sm" role="group" aria-label="Resposta">
               {(["aprovar", "recusar"] as const).map((x) => (
                 <button key={x} type="button" aria-pressed={modo === x} onClick={() => { setModo(x); erros.limparTudo(); }} data-resposta={x}
@@ -88,7 +95,7 @@ export function AprovacaoMedicaoObra({ token, pedeAssinatura, titulo }: { token:
             </FormField>
           )}
           <Button variant={modo === "aprovar" ? "success" : "danger"} onClick={enviar} loading={enviando} className="w-full justify-center py-3" data-enviar-resposta>
-            {modo === "aprovar" ? <><CheckCircle2 className="w-5 h-5" aria-hidden /> Aprovar medição</> : <><Undo2 className="w-5 h-5" aria-hidden /> Recusar medição</>}
+            {modo === "aprovar" ? <><CheckCircle2 className="w-5 h-5" aria-hidden /> {textos.botaoAprovar}</> : <><Undo2 className="w-5 h-5" aria-hidden /> {textos.botaoRecusar}</>}
           </Button>
         </div>
       </ErrosDoFormulario>

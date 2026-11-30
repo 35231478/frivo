@@ -64,9 +64,9 @@ export function divergenciaContrato(total: number | null, valorFechado: number |
   const d = r2(total - valorFechado);
   return { situacao: Math.abs(d) < 0.01 ? "IGUAL" : d > 0 ? "MAIOR" : "MENOR", diferenca: d };
 }
-export function textoDivergencia(d: ReturnType<typeof divergenciaContrato>): string | null {
+export function textoDivergencia(d: ReturnType<typeof divergenciaContrato>, rotulo = "valor fechado"): string | null {
   if (!d || d.situacao === "IGUAL") return null;
-  return `O total da planilha está ${reais(Math.abs(d.diferenca))} ${d.situacao === "MAIOR" ? "acima" : "abaixo"} do valor fechado.`;
+  return `O total da planilha está ${reais(Math.abs(d.diferenca))} ${d.situacao === "MAIOR" ? "acima" : "abaixo"} do ${rotulo}.`;
 }
 
 /* ───────── o que a grade manda ao salvar ───────── */

@@ -75,6 +75,7 @@ describe.skipIf(!URL)("SQL de produção: Projetos O-5, PR A — o diário e o r
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
     // O SQL seguinte da obra (O-5, PR C: a garantia em "projetos"), para a obra ficar igual à do Prisma
     psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-24_projetos_o5_entrega.sql")]);
+    psql(["-f", path.join(RAIZ, "prisma/sql/2027-03-25_projetos_o6_aditivos.sql")]);
     const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
     execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
   }, 180_000);

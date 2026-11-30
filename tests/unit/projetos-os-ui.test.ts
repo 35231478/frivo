@@ -76,7 +76,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   id: "p1", numero: "OBR-7", titulo: "Sede (fictícia)", descricao: null, clienteId: "c1", unidadeId: null, responsavelId: "uA", clienteNome: "Condomínio Aurora (fictício)",
   unidadeNome: null, unidadeEndereco: null, responsavelNome: "Gabriela", dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: null,
   valorFechado: null, formaRecebimento: null, recebimentoObs: null, planoRecebimento: null, situacao: "EM_EXECUCAO", situacaoMotivo: null, situacaoEm: null, incluiSabado: true, incluiDomingo: false,
-  avancoManual: null, avancoManualMotivo: null, avanco: 0, avancoEhManual: false, avancoCalculado: 0, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z",
+  avancoManual: null, avancoManualMotivo: null, avanco: 0, avancoEhManual: false, avancoCalculado: 0, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", aditivos: { total: 0, aprovados: 0, valor: 0, valorVigente: null, prazoOriginal: null },
   etapas: [ETAPA(), ETAPA({ id: "et2", ordem: 2, nome: "Infraestrutura", dataInicio: null, dataFim: null, quantidadePrevista: null, unidadeQuantidade: null })], documentos: [], historico: [], ...extra,
 });
 const OS = (extra: Partial<OsDaObraTela> = {}): OsDaObraTela => ({

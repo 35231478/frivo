@@ -14,6 +14,7 @@ import {
 } from "@/lib/projetos/planilha";
 import { diasDeTrabalho, grupoDe, quantidadeMaoDeObra } from "@/lib/projetos/custo";
 import { ErroProjeto, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
+import { itensTravadosPorAditivo } from "@/lib/projetos/aditivo-server";
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | typeof prisma;
@@ -75,7 +76,14 @@ export async function carregarPlanilha(empresaId: string, projetoId: string, pla
     const g = ids.length ? await prisma.projetoMedicaoItem.groupBy({ by: ["itemId"], where: { empresaId, itemId: { in: ids }, medicao: { situacao: { not: "CANCELADA" } } }, _sum: { quantidadePeriodo: true } }) : [];
     if (g.length) medido = Object.fromEntries(g.map((x) => [x.itemId!, Math.round(Number(x._sum.quantidadePeriodo ?? 0) * 10000) / 10000]));
   }
-  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), diasPrazo, versao: await versao(prisma, projetoId, planilha), medido };
+  // O-6: os itens que um aditivo aprovado trouxe ("Aditivo N") ou cuja quantidade ele mudou — a grade não muda a quantidade
+  // nem o preço deles, nem os exclui
+  let aditivos: { origem: Record<string, string>; alterados: Record<string, string> } | null = null;
+  if (planilha === "CONTRATO") {
+    const t = await itensTravadosPorAditivo(prisma, empresaId, projetoId);
+    if (t.origem.size || t.alterados.size) aditivos = { origem: Object.fromEntries(t.origem), alterados: Object.fromEntries(t.alterados) };
+  }
+  return { planilha, capitulos, total: totalPlanilha(capitulos), valorFechado: num(p.valorFechado), diasPrazo, versao: await versao(prisma, projetoId, planilha), medido, aditivos };
 }
 export type PlanilhaTela = Awaited<ReturnType<typeof carregarPlanilha>>;
 
@@ -99,6 +107,9 @@ export async function salvarPlanilha(
     const produtos = new Set(planilha === "CUSTO" && idsDe("produtoId").length ? (await tx.produto.findMany({ where: { empresaId, id: { in: idsDe("produtoId") } }, select: { id: true } })).map((x) => x.id) : []);
     const cargos = new Map<string, string>(planilha === "CUSTO" && idsDe("cargoId").length ? (await tx.cargo.findMany({ where: { empresaId, id: { in: idsDe("cargoId") } }, select: { id: true, nome: true } })).map((x) => [x.id, x.nome]) : []);
     const antes = await tx.projetoCapitulo.findMany({ where: { projetoId, empresaId, planilha }, select: { id: true, nome: true, codigo: true, grupo: true, itens: { select: SELECT_ITEM } } });
+    // O-6: o item que um aditivo aprovado definiu não muda de quantidade nem de preço pela grade, e não sai
+    const t = planilha === "CONTRATO" ? await itensTravadosPorAditivo(tx, empresaId, projetoId) : null;
+    const travas = new Map<string, string>([...(t?.alterados ?? []), ...(t?.origem ?? [])]);
     const capsAntes = new Map(antes.map((c) => [c.id, c]));
     const itensAntes = new Map(antes.flatMap((c) => c.itens.map((i) => [i.id, { ...i, capituloId: c.id }] as const)));
     const ficamCaps = new Set<string>(), ficamItens = new Set<string>();
@@ -134,6 +145,11 @@ export async function salvarPlanilha(
           pessoas: planilha === "CUSTO" ? i.pessoas : null, dias: planilha === "CUSTO" ? i.dias : null, custoDiaOrigem: planilha === "CUSTO" ? i.custoDiaOrigem : null,
         };
         const a = i.id ? itensAntes.get(i.id) : undefined;
+        const trava = a ? travas.get(a.id) : undefined;
+        if (a && trava) {
+          const campo = Math.abs(Number(a.quantidade) - i.quantidade) > 0.00005 ? "quantidade" : Math.abs(Number(a.valorUnitario) - i.valorUnitario) > 0.00005 ? "valorUnitario" : null;
+          if (campo) throw new ErroProjeto(`capitulos.${ci}.itens.${ii}.${campo}`, `Definido pelo ${trava}. Altere por um novo aditivo.`, 409);
+        }
         if (a) {
           await tx.projetoItem.update({ where: { id: a.id }, data: dados });
           ficamItens.add(a.id);
@@ -146,6 +162,8 @@ export async function salvarPlanilha(
       }
     }
     const sairItens = [...itensAntes.keys()].filter((id) => !ficamItens.has(id));
+    const saiTravado = sairItens.find((id) => travas.has(id));
+    if (saiTravado) throw new ErroProjeto(null, `O item "${itensAntes.get(saiTravado)!.descricao}" foi definido pelo ${travas.get(saiTravado)} e não sai da planilha. Cancele o aditivo para tirá-lo.`, 409);
     const sairCaps = [...capsAntes.keys()].filter((id) => !ficamCaps.has(id));
     if (sairItens.length) await tx.projetoItem.deleteMany({ where: { id: { in: sairItens } } });
     if (sairCaps.length) { await tx.projetoCapitulo.deleteMany({ where: { id: { in: sairCaps } } }); mudouEstrutura = true; }

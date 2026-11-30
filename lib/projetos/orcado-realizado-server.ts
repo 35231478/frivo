@@ -48,7 +48,7 @@ export async function orcadoRealizadoDasObras(empresaId: string, ids: readonly s
   if (!ids.length) return out;
   const obras = await prisma.projeto.findMany({
     where: { empresaId, id: { in: [...ids] } },
-    select: { id: true, valorFechado: true, planoRecebimento: true, avancoManual: true, etapas: { select: { valor: true } } },
+    select: { id: true, valorFechado: true, planoRecebimento: true, avancoManual: true, etapas: { select: { valor: true } }, aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } } },
   });
   const [reais, compromissos, fin, avancos] = await Promise.all([
     custoRealDasObras(empresaId, obras.map((o) => o.id), porPessoa),
@@ -59,7 +59,9 @@ export async function orcadoRealizadoDasObras(empresaId: string, ids: readonly s
   for (const o of obras) {
     const [contrato, custo] = await Promise.all([carregarPlanilha(empresaId, o.id, "CONTRATO"), carregarPlanilha(empresaId, o.id, "CUSTO")]);
     const comValor = o.etapas.filter((e) => e.valor !== null);
-    const receita = receitaDaObra(o.valorFechado === null ? null : Number(o.valorFechado), contrato.capitulos.length ? contrato.total : null, comValor.length ? comValor.reduce((s, e) => s + Number(e.valor), 0) : null).receita;
+    // O-6: o valor vigente (o valor fechado + os aditivos aprovados)
+    const vigente = o.valorFechado === null ? null : Math.round((Number(o.valorFechado) + o.aditivos.reduce((s, a) => s + Number(a.valor), 0)) * 100) / 100;
+    const receita = receitaDaObra(vigente, contrato.capitulos.length ? contrato.total : null, comValor.length ? comValor.reduce((s, e) => s + Number(e.valor), 0) : null).receita;
     const medido = planoMede(o.planoRecebimento) ? fin.get(o.id)?.medido ?? 0 : null;
     const real = reais.get(o.id)!;
     out.set(o.id, {

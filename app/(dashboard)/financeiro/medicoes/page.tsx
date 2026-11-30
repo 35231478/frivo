@@ -21,6 +21,7 @@ import { FiltrosMedicoes } from "@/components/financeiro/medicoes-filtros";
 import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { whereMedicoes } from "@/lib/listas/filtros";
+import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 
 export const metadata: Metadata = { title: "Medições" };
 
@@ -62,6 +63,9 @@ export default async function MedicoesPage({
       })
     : [];
   const esperando = await medicoesAguardando(empresaId, medicoes.map((m) => m.id));
+  // O-6 (PR B): a medição que é de obra (item com OS da obra ou com o orçamento que a originou) aponta para a obra
+  const verObras = pode(session!.user!.permissoes, "projetos", "visualizar", session!.user!.role);
+  const obras = await obrasDasMedicoesAntigas(empresaId, medicoes.map((m) => m.id));
   // A etiqueta abre a gaveta do pedido; a fatura "Aguardando pedido" já diz isso no status, então só as outras ganham a etiqueta
   const etiqueta = (m: { id: string; status: string }) => (esperando.has(m.id) && m.status !== "AGUARDANDO_PC"
     ? <EtiquetaPedido situacao={{ aguardando: true, pedido: null }} alvo={{ medicaoId: m.id }} /> : null);
@@ -124,6 +128,7 @@ export default async function MedicoesPage({
                             <span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>
                             {etiqueta(m)}
                             <span>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>
+                            {obras.get(m.id) && <span className="text-acento font-medium" data-obra-medicao={obras.get(m.id)!.numero}>Obra {obras.get(m.id)!.numero}</span>}
                             <span>· {m.mes ? `${nomeMes(m.mes)}/${m.ano}` : formatarData(m.criadoEm)}</span>
                           </div>
                         </Link>
@@ -154,7 +159,14 @@ export default async function MedicoesPage({
                         <span className={cn(PLANILHA.nome, "truncate")}>{cliente}</span>
                       </div>
                     ),
-                    tipo: <span className={PLANILHA.apagado}>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>,
+                    tipo: (() => {
+                      const o = obras.get(m.id);
+                      const tipo = <span className={PLANILHA.apagado}>{m.avulsa ? "Avulsa" : LABELS_TIPO_MEDICAO[m.tipo]}</span>;
+                      if (!o) return tipo;
+                      return <span className="inline-flex flex-col">{tipo}{verObras
+                        ? <Link href={o.href} className="text-xs text-acento hover:underline font-medium" data-obra-medicao={o.numero}>Obra {o.numero}</Link>
+                        : <span className="text-xs text-ink-muted" data-obra-medicao={o.numero}>Obra {o.numero}</span>}</span>;
+                    })(),
                     referencia: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{m.mes ? `${nomeMes(m.mes)}/${m.ano}` : formatarData(m.criadoEm)}</span>,
                     status: <span className="inline-flex flex-wrap items-center gap-1"><span className={CLASSE_STATUS_MEDICAO[m.status]}>{rotuloStatusMedicao(m, LABELS_STATUS_MEDICAO)}</span>{etiqueta(m)}</span>,
                     valor: <span className={cn(PLANILHA.numero, "font-semibold text-ink")} data-valor>{valorSemMoeda(Number(m.valorLiquido))}</span>,
