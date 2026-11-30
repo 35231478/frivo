@@ -81,7 +81,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   clienteNome: "Condomínio Aurora (fictício)", unidadeNome: "Torre A", unidadeEndereco: "Rua Exemplo, 100 — Centro — Goiânia/GO", responsavelNome: "Gabriela (fictícia)",
   dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: null, valorFechado: 480000, formaRecebimento: "MEDICAO", recebimentoObs: "Saldo por medição mensal", planoRecebimento: null,
   situacao: "EM_EXECUCAO", situacaoMotivo: null, situacaoEm: null, incluiSabado: true, incluiDomingo: false, avancoManual: null, avancoManualMotivo: null,
-  avanco: 14.4, avancoEhManual: false, avancoCalculado: 14.4, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z",
+  avanco: 14.4, avancoEhManual: false, avancoCalculado: 14.4, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", aditivos: { total: 0, aprovados: 0, valor: 0, valorVigente: null, prazoOriginal: null },
   etapas: [ETAPA({ id: "et0", ordem: 1, nome: "Infraestrutura", peso: 40, quantidadePrevista: null, unidadeQuantidade: null, avanco: 0, origemAvanco: "SEM_DADOS", execucao: { osTotal: 0, osConcluidas: 0, quantidadeExecutada: 0 } }), ETAPA({ ordem: 2 })],
   documentos: [], historico: [{ id: "h1", acao: "CRIOU", usuarioNome: "Gabriela (fictícia)", detalhes: "OBR-7 — Climatização", criadoEm: "2026-11-20T12:00:00.000Z" }],
   ...extra,
@@ -97,15 +97,15 @@ describe("o cabeçalho: a ação principal e o menu 'Mais'", () => {
   it("cada situação tem a sua ação principal; as outras transições, editar, avanço e inativar ficam no 'Mais'", async () => {
     await abrir(PROJETO({ situacao: "EM_ORCAMENTO" }));
     expect($("[data-acao-principal]")?.getAttribute("data-acao-principal")).toBe("APROVADO");
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "situacao-CANCELADO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-CANCELADO", "inativar"]);
     await abrir();
     expect(texto($("[data-acao-principal]"))).toBe("Marcar como entregue");
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "situacao-PAUSADO", "situacao-CANCELADO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-PAUSADO", "situacao-CANCELADO", "inativar"]);
     await abrir(PROJETO({ situacao: "PAUSADO" }));
     expect(texto($("[data-acao-principal]"))).toBe("Retomar execução");
     await abrir(PROJETO({ situacao: "CANCELADO" }));
     expect($("[data-acao-principal]")).toBeNull();
-    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "situacao-EM_ORCAMENTO", "inativar"]);
+    expect(await itensDoMais()).toEqual(["editar", "avanco", "relatorio", "aditivo", "situacao-EM_ORCAMENTO", "inativar"]);
   });
   it("quem só visualiza não vê ação nenhuma; quem edita sem excluir não vê inativar; o inativo mostra Reativar", async () => {
     await abrir(PROJETO(), montarPermissoes({ projetos: ["visualizar"] }));

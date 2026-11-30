@@ -63,7 +63,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   clienteNome: "Condomínio Aurora (fictício)", unidadeNome: "Torre A", unidadeEndereco: null, responsavelNome: null,
   dataInicio: "2026-12-01", dataFim: "2027-03-30", dataInicioReal: "2026-12-01", dataEntrega: "2027-03-15", valorFechado: null, formaRecebimento: null, recebimentoObs: null, planoRecebimento: null,
   situacao: "ENTREGUE", situacaoMotivo: null, situacaoEm: null, incluiSabado: false, incluiDomingo: false, avancoManual: null, avancoManualMotivo: null,
-  avanco: 100, avancoEhManual: false, avancoCalculado: 100, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z",
+  avanco: 100, avancoEhManual: false, avancoCalculado: 100, ativo: true, criadoEm: "2026-11-20T12:00:00.000Z", aditivos: { total: 0, aprovados: 0, valor: 0, valorVigente: null, prazoOriginal: null },
   etapas: [], documentos: [], historico: [], ...extra,
 });
 const SUGESTAO = (extra: Partial<SugestaoTela> = {}): SugestaoTela => ({

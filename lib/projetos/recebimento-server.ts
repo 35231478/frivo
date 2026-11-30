@@ -43,6 +43,7 @@ export async function carregarPlano(empresaId: string, projetoId: string) {
     where: { id: projetoId, empresaId },
     select: {
       planoRecebimento: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true, valorFechado: true, recebimentoObs: true, formaRecebimento: true,
+      aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } },
       parcelas: { orderBy: [{ ordem: "asc" }, { vencimento: "asc" }], select: { id: true, tipo: true, vencimento: true, valor: true, contas: { where: { empresaId }, select: SELECT_CONTA, orderBy: { projetoDocumento: "asc" } } } },
     },
   });
@@ -57,11 +58,17 @@ export async function carregarPlano(empresaId: string, projetoId: string) {
   });
   const total = Math.round(linhas.reduce((s, l) => s + l.valor, 0) * 100) / 100;
   const plano = (p.planoRecebimento as Plano | null) ?? null;
+  // O-6: com aditivo aprovado, o plano é conferido contra o valor vigente e o aviso mostra a diferença a planejar
+  const aditivos = Math.round(p.aditivos.reduce((s, a) => s + Number(a.valor), 0) * 100) / 100;
+  const vigente = valorFechado === null ? null : Math.round((valorFechado + aditivos) * 100) / 100;
+  const rotulo = p.aditivos.length ? "valor vigente (contrato + aditivos)" : "valor fechado";
   return {
     plano, faturamento: p.faturamento as Faturamento, divisaoTipo: (p.divisaoTipo as Divisao | null) ?? null, divisaoMateriais: num(p.divisaoMateriais),
     recebimentoObs: p.recebimentoObs, formaRecebimentoAntiga: p.formaRecebimento, valorFechado, linhas, total,
-    aviso: plano ? avisoDoPlano(plano, total, valorFechado) : null,
-    pelasMedicoes: plano === "MISTO" ? aReceberPelasMedicoes(valorFechado, total) : plano === "MEDICAO" ? valorFechado : null,
+    /** O-6: os aditivos aprovados e o valor vigente (null = sem aditivo aprovado) */
+    aditivos: p.aditivos.length ? { valor: aditivos, vigente } : null,
+    aviso: plano ? avisoDoPlano(plano, total, vigente, rotulo) : null,
+    pelasMedicoes: plano === "MISTO" ? aReceberPelasMedicoes(vigente, total) : plano === "MEDICAO" ? vigente : null,
   };
 }
 export type PlanoTela = Awaited<ReturnType<typeof carregarPlano>>;

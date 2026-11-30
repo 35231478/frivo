@@ -576,7 +576,8 @@ function EnviarMedicao({ url, pdf, reenvio, onFechar, onEnviado }: { url: string
 
 /* ───────── aprovar no escritório ───────── */
 
-function AprovarMedicao({ url, titulo, onFechar, onAprovada }: { url: string; titulo: string; onFechar: () => void; onAprovada: () => void }) {
+/** O-6: o aditivo usa o mesmo diálogo (`sucesso` troca o aviso) */
+export function AprovarMedicao({ url, titulo, sucesso, onFechar, onAprovada }: { url: string; titulo: string; sucesso?: string; onFechar: () => void; onAprovada: () => void }) {
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -593,7 +594,7 @@ function AprovarMedicao({ url, titulo, onFechar, onAprovada }: { url: string; ti
       const res = await fetch(`${url}/aprovar`, { method: "POST", body: f });
       const d = await res.json().catch(() => null);
       if (!res.ok) { erros.erroDaApi(d ?? {}, "Não foi possível aprovar."); return; }
-      toast(`${titulo} aprovada.`);
+      toast(sucesso ?? `${titulo} aprovada.`);
       onAprovada();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
@@ -620,7 +621,7 @@ function AprovarMedicao({ url, titulo, onFechar, onAprovada }: { url: string; ti
 
 /* ───────── recusa e cancelamento: só o motivo ───────── */
 
-function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onFechar, onFeito }: {
+export function MotivoMedicao({ url, titulo, botao, rotulo, sucesso, perigo, onFechar, onFeito }: {
   url: string; titulo: string; botao: string; rotulo: string; sucesso: string; perigo?: boolean; onFechar: () => void; onFeito: () => void;
 }) {
   const [motivo, setMotivo] = useState("");

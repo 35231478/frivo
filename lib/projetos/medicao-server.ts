@@ -50,13 +50,18 @@ async function obraDaMedicao(db: Tx | typeof prisma, empresaId: string, projetoI
       id: true, numero: true, titulo: true, ativo: true, planoRecebimento: true, valorFechado: true, faturamento: true, divisaoTipo: true, divisaoMateriais: true,
       dataInicio: true, dataInicioReal: true, medicaoPeriodicidade: true, medicaoDiasVencimento: true, retencaoPercentual: true, medicaoAssinatura: true, medicaoDiasAlerta: true,
       parcelas: { where: { tipo: "ENTRADA" }, select: { valor: true } },
+      // O-6: os aditivos aprovados (o valor vigente é o valor fechado + eles)
+      aditivos: { where: { situacao: "APROVADO" }, select: { valor: true } },
     },
   });
   if (!p) throw new ErroProjeto(null, MSG_PROJETO_NAO_ENCONTRADO, 404);
+  const valorFechado = num(p.valorFechado);
   return {
     ...p,
-    valorFechado: num(p.valorFechado), retencaoPercentual: num(p.retencaoPercentual), divisaoMateriais: num(p.divisaoMateriais),
+    valorFechado, retencaoPercentual: num(p.retencaoPercentual), divisaoMateriais: num(p.divisaoMateriais),
     entrada: r2(p.parcelas.reduce((s, l) => s + Number(l.valor), 0)),
+    /** O-6: o valor fechado + os aditivos aprovados — o desconto da entrada se espalha sobre ele */
+    valorVigente: valorFechado === null ? null : r2(valorFechado + p.aditivos.reduce((s, a) => s + Number(a.valor), 0)),
   };
 }
 type Obra = Awaited<ReturnType<typeof obraDaMedicao>>;
@@ -156,7 +161,7 @@ async function valoresAnteriores(db: Tx | typeof prisma, projetoId: string, nume
 
 async function calcularValores(db: Tx | typeof prisma, obra: Obra, numero: number, brutoLinhas: number[]) {
   const ant = await valoresAnteriores(db, obra.id, numero);
-  return valoresDaMedicao({ brutoLinhas, plano: obra.planoRecebimento, entrada: obra.entrada, valorFechado: obra.valorFechado, ...ant, retencaoPercentual: obra.retencaoPercentual });
+  return valoresDaMedicao({ brutoLinhas, plano: obra.planoRecebimento, entrada: obra.entrada, valorFechado: obra.valorVigente, ...ant, retencaoPercentual: obra.retencaoPercentual });
 }
 
 async function evento(db: Tx, empresaId: string, medicaoId: string, quem: QuemFez, acao: string, detalhes?: string | null) {
@@ -243,7 +248,7 @@ export async function carregarMedicao(empresaId: string, projetoId: string, medi
   });
   const ant = rascunho ? await valoresAnteriores(prisma, obra.id, m.numero) : null;
   /** No rascunho, o que a tela precisa para refazer os valores enquanto a pessoa digita (o servidor confere ao salvar) */
-  const calculo = ant ? { plano: obra.planoRecebimento, entrada: obra.entrada, valorFechado: obra.valorFechado, ...ant, retencaoPercentual: obra.retencaoPercentual } : null;
+  const calculo = ant ? { plano: obra.planoRecebimento, entrada: obra.entrada, valorFechado: obra.valorVigente, ...ant, retencaoPercentual: obra.retencaoPercentual } : null;
   const valores = calculo ? valoresDaMedicao({ brutoLinhas: linhas.map((l) => valorPeriodoLinha(l)), ...calculo }) : {
     valorBruto: Number(m.valorBruto), descontoEntrada: Number(m.descontoEntrada), retencaoPercentual: num(m.retencaoPercentual), retencaoValor: Number(m.retencaoValor), valorLiquido: Number(m.valorLiquido),
   };
@@ -440,6 +445,42 @@ export async function salvarConfigMedicao(empresaId: string, projetoId: string, 
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `Configuração das medições: ${partes.join("; ")}.`);
   });
   return { ok: true, mudou: true };
+}
+
+/**
+ * O-6: a medição em RASCUNHO (base planilha) acompanha a planilha do contrato quando um aditivo é aprovado ou cancelado:
+ * o contratado de cada linha passa a ser a quantidade de agora do item, o item novo ganha a sua linha (zerada, com o
+ * anterior das outras medições) e os valores são refeitos (o desconto da entrada usa o valor vigente). As medições já
+ * enviadas ou aprovadas ficam como foram emitidas.
+ */
+export async function sincronizarRascunhoComPlanilha(tx: Tx, empresaId: string, projetoId: string) {
+  const m = await tx.projetoMedicao.findFirst({
+    where: { projetoId, empresaId, situacao: "RASCUNHO", base: "PLANILHA" },
+    select: { id: true, numero: true, itens: { select: { id: true, itemId: true, ordem: true, quantidadeContratada: true, valorPeriodo: true } } },
+  });
+  if (!m) return;
+  const fonte = await linhasDaObra(tx, projetoId, "PLANILHA");
+  if (!fonte) return;
+  const { anterior } = await medidoPelasOutras(tx, projetoId, m.id, m.numero);
+  const porItem = new Map(m.itens.filter((l) => l.itemId).map((l) => [l.itemId!, l]));
+  let ordem = m.itens.reduce((x, l) => Math.max(x, l.ordem), -1);
+  for (const l of fonte.linhas) {
+    const ex = porItem.get(l.itemId!);
+    if (ex) {
+      if (Number(ex.quantidadeContratada) !== l.quantidadeContratada) await tx.projetoMedicaoItem.update({ where: { id: ex.id }, data: { quantidadeContratada: l.quantidadeContratada } });
+      continue;
+    }
+    await tx.projetoMedicaoItem.create({
+      data: {
+        empresaId, medicaoId: m.id, ordem: ++ordem, itemId: l.itemId, etapaId: null, capitulo: l.capitulo, codigo: l.codigo, descricao: l.descricao, unidade: l.unidade,
+        quantidadeContratada: l.quantidadeContratada, valorUnitario: l.valorUnitario, quantidadeAnterior: anterior.get(chaveLinha(l)) ?? 0, quantidadePeriodo: 0, valorPeriodo: 0,
+      },
+    });
+  }
+  const obra = await obraDaMedicao(tx, empresaId, projetoId);
+  const linhas = await tx.projetoMedicaoItem.findMany({ where: { medicaoId: m.id }, select: { valorPeriodo: true } });
+  const valores = await calcularValores(tx, obra, m.numero, linhas.map((l) => Number(l.valorPeriodo)));
+  await tx.projetoMedicao.update({ where: { id: m.id }, data: valores });
 }
 
 /** O que a linha mostra (para a tela e o boletim): acumulado atual e saldo */
