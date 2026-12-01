@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
+import { PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
 
 /**
  * Acesso ao app do colaborador (Equipes › Colaboradores › Acesso ao app).
@@ -19,6 +20,8 @@ import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-un
  */
 
 type Params = { params: Promise<{ id: string }> };
+
+const MSG_LOGIN_DO_PAINEL = "Este e-mail é login de um usuário do painel, não do app: o acesso dele é gerido em Configurações › Usuários.";
 
 const SELECT_USUARIO = { id: true, email: true, ativo: true, role: true } as const;
 
@@ -61,9 +64,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const email = (tecnico.email ?? "").trim();
   const usuario = await usuarioLigado(empresaId, email);
 
-  // Desligar o acesso: inativa o login (bloqueia a entrada), sem apagar nada.
+  // Desligar o acesso: inativa o login DO APP (bloqueia a entrada), sem apagar nada. Login de painel com o mesmo
+  // e-mail (dono, administrador…) não é o acesso ao app deste colaborador: nunca é inativado por aqui.
   if (!acessoAtivo) {
-    if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id }, data: { ativo: false } });
+    if (usuario && usuario.role !== PAPEL_LOGIN_DO_APP) return erroNoCampo("email", MSG_LOGIN_DO_PAINEL, 409);
+    if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id, role: PAPEL_LOGIN_DO_APP }, data: { ativo: false } });
     return NextResponse.json(estado(email, await usuarioLigado(empresaId, email)));
   }
 

@@ -162,7 +162,8 @@ export async function impactoColaborador(id: string, empresaId: string): Promise
   // Também é usuário do sistema? Inativar só o colaborador não bloqueia o login: o modal oferece
   // inativar o usuário junto, pela MESMA regra de Configurações › Usuários (definirAtivoCadastro)
   const usuario = t.email
-    ? await prisma.usuario.findFirst({ where: { empresaId, ativo: true, email: { equals: t.email, mode: "insensitive" } }, select: { id: true, nome: true, email: true } })
+    // O dono do Frivo (SUPER_ADMIN) nunca é oferecido para inativar junto com um colaborador de mesmo e-mail
+    ? await prisma.usuario.findFirst({ where: { empresaId, ativo: true, role: { not: "SUPER_ADMIN" }, email: { equals: t.email, mode: "insensitive" } }, select: { id: true, nome: true, email: true } })
     : null;
   if (usuario) avisos.push(`Ele também é usuário do sistema (${usuario.email}). Inativar só o colaborador NÃO bloqueia o login — marque abaixo para inativar o usuário junto (ou faça depois em Configurações › Usuários).`);
   return { bloqueio: null, avisos, usuarioVinculado: usuario };

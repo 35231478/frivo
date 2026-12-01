@@ -8,6 +8,7 @@ import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib
 import { tecnicoSchema } from "@/lib/validations";
 import { Prisma } from "@prisma/client";
 import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
+import { PAPEL_LOGIN_DO_APP, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { MSG_EMAIL_COM_LOGIN, MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { caixaNome } from "@/lib/texto/zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
@@ -93,18 +94,16 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!r.ok) return NextResponse.json({ erro: `Foto do colaborador: ${r.erro}` }, { status: 400 });
     rest.avatar = r.arquivo.conteudo;
   }
-  // O login do app acompanha o e-mail do colaborador (o vínculo é por e-mail). Se o e-mail muda e há um
-  // usuário ligado ao antigo, ele é renomeado junto — e o novo não pode ser login de outro usuário do Frivo
-  // (de qualquer empresa: lib/acesso/email-unico). Confere ANTES de gravar: nada muda se não der.
-  const emailAntigo = (existente.email ?? "").trim();
+  // O login do APP acompanha o e-mail do colaborador (o vínculo é por e-mail). Só o login de papel TECNICO, ligado a
+  // ESTE colaborador sem ambiguidade, muda junto; login de painel (dono, administrador…) nunca muda por aqui
+  // (lib/colaborador/login-vinculado). O e-mail novo não pode ser login de outro usuário do Frivo (de qualquer
+  // empresa: lib/acesso/email-unico). Confere ANTES de gravar: nada muda se não der.
   const emailNovo = (email ?? "").trim();
-  const login = emailNovo && emailAntigo && emailNovo.toLowerCase() !== emailAntigo.toLowerCase()
-    ? await prisma.usuario.findFirst({ where: { empresaId, email: { equals: emailAntigo, mode: "insensitive" } }, select: { id: true } })
-    : null;
+  const troca = await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: id, emailAntigo: existente.email, emailNovo });
+  const login = emailNovo ? troca.login : null;
   if (login && await emailDeLoginEmUso(emailNovo, login.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
-  // Apagar o e-mail de quem tem login deixaria o login no e-mail velho, solto do colaborador: recusa
-  if (!emailNovo && emailAntigo && await prisma.usuario.findFirst({ where: { empresaId, email: { equals: emailAntigo, mode: "insensitive" } }, select: { id: true } }))
-    return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
+  // Apagar o e-mail de quem tem login do app deixaria o login no e-mail velho, solto do colaborador: recusa
+  if (!emailNovo && troca.login) return erroNoCampo("email", MSG_EMAIL_COM_LOGIN);
 
   // Status "Inativo" no formulário = inativar o colaborador pela MESMA função do botão e da ação em
   // massa (impacto/bloqueio, motivo e anotação nas observações; exige "excluir"). Sair de "Inativo"
@@ -144,13 +143,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
     },
   });
   // Renomeia o login junto (evita um login órfão no e-mail velho); a unicidade já foi conferida acima
-  if (login) await prisma.usuario.update({ where: { id: login.id }, data: { email: emailNovo } });
+  if (login) await prisma.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: emailNovo } });
+  // Avisos (gravou mesmo assim): e-mail repetido entre colaboradores, login de painel que não mudou
+  const avisos = troca.avisos.length ? { avisos: troca.avisos } : {};
   if (virandoInativo) {
     const r = await inativarColaborador(id, ctxStatus);
     if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
-    return NextResponse.json(semSalario({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session));
+    return NextResponse.json({ ...semSalario({ ...atualizado, ativo: false, statusColaborador: "INATIVO" as const }, session), ...avisos });
   }
-  return NextResponse.json(semSalario(atualizado, session));
+  return NextResponse.json({ ...semSalario(atualizado, session), ...avisos });
 }
 
 /**

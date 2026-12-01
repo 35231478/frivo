@@ -17,6 +17,7 @@ import { proximoCodigoProduto } from "@/lib/cadastros/codigos-server";
 import { ErroEstoque, movimentar } from "@/lib/estoque/servidor";
 import { ultimosCustos } from "@/lib/estoque/custo";
 import { arred } from "@/lib/estoque/regras";
+import { PAPEL_LOGIN_DO_APP, avisoOutrosColaboradores, loginDoAppDoColaborador, outrosColaboradoresComEmail, trocaDeEmailDoColaborador } from "@/lib/colaborador/login-vinculado";
 import { emailDeLoginEmUso, emailDePortalEmUso, MSG_EMAIL_LOGIN_EM_USO, MSG_EMAIL_PORTAL_EM_USO, normalizarEmailLogin } from "@/lib/acesso/email-unico";
 
 export { PERMISSOES_IMPORTACAO };
@@ -296,13 +297,6 @@ export const emailMudou = (atual: string | null | undefined, novo: unknown) => {
   return !!n && n !== normalizarEmailLogin(atual);
 };
 
-/** O login (usuário da empresa) ligado ao colaborador pelo e-mail de hoje — o mesmo vínculo da ficha */
-async function loginDoEmail(db: Pick<typeof prisma, "usuario">, empresaId: string, email: string | null | undefined) {
-  const e = normalizarEmailLogin(email);
-  if (!e) return null;
-  return db.usuario.findFirst({ where: { empresaId, email: { equals: e, mode: "insensitive" } }, select: { id: true } });
-}
-
 /** Por que o e-mail desta linha não pode ser gravado (null = pode). Lê o cadastro de hoje. */
 async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada, empresaId: string): Promise<string | null> {
   const novo = l.dados?.email;
@@ -310,7 +304,8 @@ async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada,
   if (entidade === "colaboradores") {
     const t = await prisma.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
     if (!t || !emailMudou(t.email, novo)) return null;
-    const login = await loginDoEmail(prisma, empresaId, t.email);
+    // Só o login do APP ligado a este colaborador muda junto (lib/colaborador/login-vinculado)
+    const { login } = await loginDoAppDoColaborador(prisma, empresaId, l.existenteId, t.email);
     return login && (await emailDeLoginEmUso(novo, login.id)) ? `email: ${MSG_EMAIL_LOGIN_EM_USO}` : null;
   }
   if (entidade === "contatos") {
@@ -329,8 +324,9 @@ async function erroDeEmailUnico(entidade: EntidadeImportacao, l: LinhaAnalisada,
  */
 export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise: Analise, empresaId: string): Promise<Analise> {
   if (entidade !== "colaboradores" && entidade !== "contatos") return analise;
+  if (entidade === "colaboradores") await avisosDeEmailDeColaborador(analise, empresaId);
   const candidatas = analise.linhas.filter((l) => l.status === "atualizar" && typeof l.dados?.email === "string");
-  if (!candidatas.length) return analise;
+  if (!candidatas.length && entidade !== "colaboradores") return analise;
   const erros = await Promise.all(candidatas.map((l) => erroDeEmailUnico(entidade, l, empresaId)));
   candidatas.forEach((l, i) => {
     const e = erros[i];
@@ -342,6 +338,27 @@ export async function conferirEmailsUnicos(entidade: EntidadeImportacao, analise
     erros: ls.filter((l) => l.status === "erro").length, avisos: ls.filter((l) => l.status !== "erro" && l.avisos?.length).length,
   };
   return analise;
+}
+
+/**
+ * Colaboradores: os avisos de e-mail na prévia, como na ficha — o e-mail que já é de outro colaborador do cadastro e o
+ * login do painel que NÃO muda junto (lib/colaborador/login-vinculado). Não recusa. (O mesmo e-mail em duas linhas da
+ * planilha já é erro: emailRepetidoNaPlanilha.)
+ */
+async function avisosDeEmailDeColaborador(analise: Analise, empresaId: string) {
+  for (const l of analise.linhas) {
+    const e = normalizarEmailLogin(l.dados?.email as string | undefined);
+    if (!e || (l.status !== "criar" && l.status !== "atualizar")) continue;
+    let avisos: string[];
+    if (l.status === "atualizar" && l.existenteId) {
+      const t = await prisma.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
+      avisos = (await trocaDeEmailDoColaborador(prisma, { empresaId, tecnicoId: l.existenteId, emailAntigo: t?.email, emailNovo: e })).avisos;
+    } else {
+      const outros = await outrosColaboradoresComEmail(prisma, empresaId, e);
+      avisos = outros.length ? [avisoOutrosColaboradores(outros.map((o) => o.nome))] : [];
+    }
+    if (avisos.length) l.avisos = [...(l.avisos ?? []), ...avisos];
+  }
 }
 
 /**
@@ -522,14 +539,15 @@ async function gravarColaborador(l: LinhaAnalisada, dados: Record<string, unknow
     return { r: "criado", id: novo.id };
   }
   const { cpf: _cpf, ...resto } = dados;
-  // O login do app acompanha o e-mail (o vínculo é por e-mail), como na ficha: muda junto, na mesma transação, e o
-  // novo não pode ser login de outro usuário do Frivo (a prévia já conferiu; aqui confere de novo, perto de gravar)
+  // O login do APP acompanha o e-mail (o vínculo é por e-mail), como na ficha: muda junto, na mesma transação, e o
+  // novo não pode ser login de outro usuário do Frivo (a prévia já conferiu; aqui confere de novo, perto de gravar).
+  // Só o login de papel TECNICO ligado a ESTE colaborador sem ambiguidade; login de painel nunca (lib/colaborador/login-vinculado)
   return prisma.$transaction(async (tx) => {
     const atual = await tx.tecnico.findFirst({ where: { id: l.existenteId, empresaId }, select: { email: true } });
-    const login = atual && emailMudou(atual.email, resto.email) ? await loginDoEmail(tx, empresaId, atual.email) : null;
+    const { login } = atual && emailMudou(atual.email, resto.email) ? await loginDoAppDoColaborador(tx, empresaId, l.existenteId!, atual.email) : { login: null };
     if (login && (await emailDeLoginEmUso(String(resto.email), login.id))) throw new ErroLinha(`email: ${MSG_EMAIL_LOGIN_EM_USO}`);
     await atualizar(tx.tecnico as unknown as Delegate, { id: l.existenteId, empresaId }, resto);
-    if (login) await tx.usuario.update({ where: { id: login.id }, data: { email: String(resto.email).trim() } });
+    if (login) await tx.usuario.update({ where: { id: login.id, role: PAPEL_LOGIN_DO_APP }, data: { email: String(resto.email).trim() } });
     return { r: "atualizado", id: l.existenteId } as Feito;
   });
 }
