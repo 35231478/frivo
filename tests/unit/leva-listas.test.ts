@@ -19,10 +19,10 @@ import {
 } from "@/lib/listagem";
 import type { Banco } from "./helpers/banco-memoria";
 
-// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil), como nos testes de comissões e de material de campo:
-// as 130 OS do teste são datadas de hora em hora para trás (até ~5 dias) e a lista de OS abre no mês corrente — nos
-// primeiros dias do mês parte delas caía no mês anterior e o teste falhava só nesses dias (falha de calendário, não do
-// código). O relógio anda normalmente a partir daí (shouldAdvanceTime).
+// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil; o mês de hoje no Brasil). As 130 OS/orçamentos/contratos
+// do fixture vão de "agora" até ~5 dias para trás, e a lista de OS abre em "Este mês" (horário de Brasília): nos primeiros
+// dias do mês quase todas caíam no mês anterior e a paginação/sugestão encolhia (falha de calendário, não do código).
+// O banco aqui é em memória: o relógio do app é o único. O comportamento na virada do mês está em periodo-virada-mes.test.
 vi.hoisted(() => {
   const noBrasil = new Date(Date.now() - 3 * 3_600_000);
   vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { osDaEmpresa } from "@/lib/os-server";
@@ -137,12 +138,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const materiais = item.materiais.map((x) => ({
     produtoId: x.produtoId, descricao: x.descricao, unidade: x.unidade, comportamento: x.comportamento, quantidade: Number(x.quantidade),
     quantidadePadrao: Number(x.quantidadePadrao), valorVendaUnit: Number(x.valorVendaUnit), custoUnit: x.custoUnit == null ? null : Number(x.custoUnit), origem: x.origem, kitNome: x.kitNome,
+    ...metrosDoMaterialParaTela(x),
   }));
   const p = prepararItemOs({
     tipo: item.tipo, servicoId: item.servicoId, produtoId: item.produtoId,
     descricao: m.descricao ?? item.descricao, quantidade: m.quantidade ?? Number(item.quantidade),
     valorUnitario: m.valorUnitario ?? unitarioParaEdicao(item),
-    ...(materiais.length ? { valorManual: item.valorManual, valorTotal: item.valorManual ? Number(item.valorTotal) : undefined, materiais } : {}),
+    ...(materiais.length ? { valorManual: item.valorManual, valorTotal: item.valorManual ? Number(item.valorTotal) : undefined, materiais, ...metrosParaTela(item) } : {}),
   }, await regraDaOs(id, session.user!.empresaId, materiais.length > 0));
   const mudou = [
     p.descricao !== item.descricao && `descrição: ${item.descricao} → ${p.descricao}`,

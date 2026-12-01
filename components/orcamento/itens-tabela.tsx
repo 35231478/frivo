@@ -33,6 +33,10 @@ export interface ItemTabela {
   materiais?: MaterialOrcamento[];
   /** E3.3: o total digitado na mão vale (não segue base + ajuste) */
   valorManual?: boolean;
+  /** Parte 3 (metros de linha): os metros desta linha, o que o kit cobre e o valor do metro adicional */
+  metrosLinha?: number | null;
+  metrosPadrao?: number | null;
+  valorMetroAdicional?: number | null;
   /** E3.3 (produto): peça derivada de um material de serviço — linha só de leitura, recomposta das linhas de serviço */
   /** Linha derivada dos materiais de um serviço (só leitura). `material`: é um Material cobrado à parte ("Orçamento E2") */
   derivada?: { deServico: string; material?: boolean };

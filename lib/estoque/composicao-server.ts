@@ -17,11 +17,12 @@ export async function kitMaterialComNome(empresaId: string, nome: string, exceto
 }
 
 /** Itens do kit prontos para gravar: produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica). */
-export async function montarItensKit(itens: { produtoId: string; quantidade: unknown }[], empresaId: string, jaTinha: { produtoId?: unknown }[] = []) {
+export async function montarItensKit(itens: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null }[], empresaId: string, jaTinha: { produtoId?: unknown }[] = []) {
   const erro = erroDosItensDoKit(itens);
   if (erro) throw new ErroRefEmpresa(erro);
   await validarRefsEmpresa("produto", itens.map((i) => i.produtoId), empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((i) => i.produtoId as string) });
-  return itens.map((i, ordem) => ({ produtoId: i.produtoId, quantidade: qtd(i.quantidade), ordem }));
+  // Parte 3 (metros de linha): acompanha os metros e arredonda para cima (só quem acompanha arredonda)
+  return itens.map((i, ordem) => ({ produtoId: i.produtoId, quantidade: qtd(i.quantidade), escalaComprimento: !!i.escalaComprimento, arredondaCima: !!i.escalaComprimento && !!i.arredondaCima, ordem }));
 }
 
 /**

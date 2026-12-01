@@ -22,7 +22,7 @@ const SELECT_LINHA = {
         select: {
           produtoId: true, kitId: true, quantidade: true, comportamento: true,
           produto: { select: PRODUTO },
-          kit: { select: { id: true, nome: true, ativo: true, itens: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, produto: { select: PRODUTO } } } } },
+          kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, escalaComprimento: true, arredondaCima: true, produto: { select: PRODUTO } } } } },
         },
       },
     },

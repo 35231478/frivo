@@ -2,6 +2,7 @@ import type { OrcamentoInput } from "./validations";
 import { calcularDataFimContrato } from "./utils";
 import { calcularOrcamento, descontoGeralPorGrupo, totalDoItem, type TotaisOrcamento } from "./orcamentos/calculo";
 import { prepararServicosComMateriais, type CobrancaMateriais } from "./orcamentos/materiais";
+import { camposMetrosDoMaterial, camposMetrosParaGravar } from "./orcamentos/metros-linha";
 import { linhasNaoIncluso, normasValidas } from "./orcamentos/proposta";
 
 /**
@@ -55,9 +56,12 @@ export function montarValoresOrcamento(data: OrcamentoInput, issAliquota: number
       servicoId: s.catalogoId || null, ...item(s, idx),
       // O que vale: base + ajuste (ou o manual); o unitário efetivo = total ÷ qtd (o que a OS, a fatura e a nota leem)
       valorUnitario: v.valorUnitario, valorTotal: v.valorTotal, valorBase: v.valorBase, ajusteMateriais: v.ajuste, valorManual: v.valorManual,
+      // Parte 3: os metros da linha (só com o kit que tem comprimento)
+      ...camposMetrosParaGravar(s),
       materiais: materiais.map((m) => ({
         id: m.id ?? undefined, produtoId: m.produtoId ?? null, descricao: m.descricao, unidade: m.unidade || "un", comportamento: m.comportamento,
         quantidade: m.quantidade, quantidadePadrao: m.quantidadePadrao, valorVendaUnit: m.valorVendaUnit, custoUnit: m.custoUnit ?? null, origem: m.origem, kitNome: m.kitNome ?? null, ordem: m.ordem,
+        ...camposMetrosDoMaterial(m),
       })),
     })),
     produtos: produtosDoUsuario.map((p, idx) => ({ produtoId: p.catalogoId || null, ...item(p, idx) })),

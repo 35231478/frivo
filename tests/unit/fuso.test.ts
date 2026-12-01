@@ -125,8 +125,11 @@ describe("quem compara datas usa a regra", () => {
         { iniciadaEm: { gte: H("2026-10-28T03:00:00Z"), lt: H("2026-10-29T03:00:00Z") } },
         { concluidaEm: { gte: H("2026-10-28T03:00:00Z"), lt: H("2026-10-29T03:00:00Z") } },
       ] } } },
-      { previsaoConclusao: { gte: H(VENC), lt: H("2026-10-29T00:00:00Z") } },
-      { previsaoConclusao: { gte: H("2026-10-28T03:00:00Z"), lt: H("2026-10-29T03:00:00Z") } },
+      // A previsão (dia civil OU com hora) sem vazar a noite anterior nem o dia civil seguinte (periodo-virada-mes.test):
+      // o miolo, a meia-noite que abre o dia (dia civil 28/10) e a última noite do dia em Brasília
+      { previsaoConclusao: { gte: H("2026-10-28T03:00:00Z"), lt: H("2026-10-29T00:00:00Z") } },
+      { previsaoConclusao: { equals: H(VENC) } },
+      { previsaoConclusao: { gt: H("2026-10-29T00:00:00Z"), lt: H("2026-10-29T03:00:00Z") } },
     ]);
   });
 

@@ -1,3 +1,4 @@
+import { comprimentoDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { comportamentoDoProduto, ehComportamento, type Comportamento } from "@/lib/estoque/categoria";
 
 /**
@@ -22,8 +23,8 @@ export interface ProdutoDaComposicao {
   ativo?: boolean;
   categoriaProduto?: { comportamento: string } | null;
 }
-export interface ItemDoKit { produtoId: string; quantidade: unknown; produto?: ProdutoDaComposicao | null }
-export interface KitDaComposicao { id: string; nome: string; ativo?: boolean; itens?: ItemDoKit[] | null }
+export interface ItemDoKit { produtoId: string; quantidade: unknown; produto?: ProdutoDaComposicao | null; escalaComprimento?: boolean | null; arredondaCima?: boolean | null }
+export interface KitDaComposicao { id: string; nome: string; ativo?: boolean; itens?: ItemDoKit[] | null; comprimentoPadrao?: unknown; valorMetroAdicional?: unknown }
 
 /** Uma linha gravada (ou em edição) da composição do serviço */
 export interface LinhaComposicao {
@@ -43,8 +44,12 @@ export interface MaterialEfetivo {
   unidade: string;
   quantidade: number;
   comportamento: Comportamento;
-  /** De onde veio: produto solto ou um kit (id + nome) */
-  origem: { tipo: "solto" } | { tipo: "kit"; kitId: string; kitNome: string };
+  /** De onde veio: produto solto ou um kit (id + nome; e os metros do kit, quando tem — parte 3) */
+  origem: { tipo: "solto" } | { tipo: "kit"; kitId: string; kitNome: string; comprimentoPadrao?: number | null; valorMetroAdicional?: number | null };
+  /** METROS DE LINHA (parte 3): o item acompanha os metros (quanto por metro) e arredonda para cima */
+  escalaComprimento?: boolean;
+  arredondaCima?: boolean;
+  quantidadePorMetro?: number | null;
   /** Produto inativo no catálogo (continua valendo na composição; a tela avisa) */
   inativo: boolean;
 }
@@ -74,11 +79,16 @@ export function expandirComposicao(linhas: readonly LinhaComposicao[] | null | u
       });
     } else if (l.kitId && l.kit) {
       const vezes = qtd(l.quantidade);
+      const comprimento = comprimentoDoKit(l.kit);
+      const valorMetro = comprimento != null && Number.isFinite(Number(l.kit.valorMetroAdicional)) && l.kit.valorMetroAdicional != null ? Number(l.kit.valorMetroAdicional) : null;
       for (const it of l.kit.itens ?? []) {
         if (!it.produto) continue;
+        // Parte 3: item que acompanha os metros vale "por metro × comprimento do kit" (arredondado se pede)
+        const { quantidade, porMetro } = quantidadeDoItemNoKit(it, l.kit, vezes);
         out.push({
-          produtoId: it.produtoId, nome: it.produto.nome, unidade: it.produto.unidade || "un", quantidade: arred(qtd(it.quantidade) * vezes),
-          comportamento: comportamentoDoProduto(it.produto), origem: { tipo: "kit", kitId: l.kit.id, kitNome: l.kit.nome }, inativo: it.produto.ativo === false,
+          produtoId: it.produtoId, nome: it.produto.nome, unidade: it.produto.unidade || "un", quantidade,
+          comportamento: comportamentoDoProduto(it.produto), origem: { tipo: "kit", kitId: l.kit.id, kitNome: l.kit.nome, ...(comprimento != null && { comprimentoPadrao: comprimento, valorMetroAdicional: valorMetro }) }, inativo: it.produto.ativo === false,
+          ...(porMetro != null && { escalaComprimento: true, arredondaCima: !!it.arredondaCima, quantidadePorMetro: porMetro }),
         });
       }
     }
@@ -108,13 +118,14 @@ export function custoDosMateriais(materiais: readonly MaterialEfetivo[], custos:
 }
 
 /** Custo de referência de 1 kit (soma de custo × quantidade dos itens). */
-export function custoDoKit(kit: Pick<KitDaComposicao, "itens">, custos: ReadonlyMap<string, number>): { total: number; semCusto: string[] } {
+export function custoDoKit(kit: Pick<KitDaComposicao, "itens" | "comprimentoPadrao">, custos: ReadonlyMap<string, number>): { total: number; semCusto: string[] } {
   let total = 0;
   const semCusto = new Set<string>();
   for (const it of kit.itens ?? []) {
     const c = custos.get(it.produtoId);
     if (c == null) { semCusto.add(it.produtoId); continue; }
-    total += c * qtd(it.quantidade);
+    // Parte 3: o item que acompanha os metros entra pela quantidade do comprimento padrão
+    total += c * quantidadeDoItemNoKit(it, kit).quantidade;
   }
   return { total: arred(total, 2), semCusto: [...semCusto] };
 }
