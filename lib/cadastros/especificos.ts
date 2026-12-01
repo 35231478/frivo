@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { erroDosMetrosDoKit } from "@/lib/orcamentos/metros-linha";
 import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import { permissoesDoUsuario, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
@@ -515,11 +516,17 @@ const msgKit = (k: { nome: string; ativo: boolean }) =>
  * Kit: nome único na empresa; itens = produtos da empresa (novo precisa estar ativo; o que o kit já tinha fica).
  * A lista traz o custo de referência (último custo de compra × quantidade) — informativo, nunca vira preço.
  */
+type ItemKitEntrada = { produtoId: string; quantidade: unknown; escalaComprimento?: boolean | null; arredondaCima?: boolean | null };
+/** O erro dos metros do kit no campo certo (comprimento, valor do metro ou os itens) */
+const campoDoErroDeMetros = (erro: string) => (/valor do metro adicional não pode/.test(erro) ? "valorMetroAdicional" : /comprimento padrão/i.test(erro) ? "comprimentoPadrao" : undefined);
+
 const kitsMaterial: RegrasCadastro = {
   criar: (dados, ator) => comRef(async () => {
-    const { itens, ...d } = dados as { itens: { produtoId: string; quantidade: number }[]; nome: string; descricao?: string | null };
+    const { itens, ...d } = dados as { itens: ItemKitEntrada[]; nome: string; descricao?: string | null; comprimentoPadrao?: number | null; valorMetroAdicional?: number | null };
     const dup = await kitMaterialComNome(ator.empresaId, d.nome);
     if (dup) return falha(409, msgKit(dup), "nome");
+    const erroMetros = erroDosMetrosDoKit(d, itens ?? []);
+    if (erroMetros) return falha(400, erroMetros, campoDoErroDeMetros(erroMetros));
     const linhas = await montarItensKit(itens ?? [], ator.empresaId);
     // A resposta já traz os itens com o produto (o que a lista mostra), como a listagem
     const item = await prisma.kitMaterial.create({ data: { ...d, empresaId: ator.empresaId, ativo: true, itens: { create: linhas } }, include: CADASTROS["kits-material"].incluir as any });
@@ -527,11 +534,15 @@ const kitsMaterial: RegrasCadastro = {
   }),
   // Parcial: sem `itens` no corpo, os itens não mudam
   editar: (existente, dados, ator) => comRef(async () => {
-    const { itens, ...d } = dados as { itens?: { produtoId: string; quantidade: number }[]; nome?: string; descricao?: string | null };
+    const { itens, ...d } = dados as { itens?: ItemKitEntrada[]; nome?: string; descricao?: string | null; comprimentoPadrao?: number | null; valorMetroAdicional?: number | null };
     if (typeof d.nome === "string") {
       const dup = await kitMaterialComNome(ator.empresaId, d.nome, existente.id);
       if (dup) return falha(409, msgKit(dup), "nome");
     }
+    // Parte 3: os metros conferem com o que vale DEPOIS de gravar (o que veio por cima do que já estava)
+    const kitDepois = { comprimentoPadrao: "comprimentoPadrao" in d ? d.comprimentoPadrao : existente.comprimentoPadrao, valorMetroAdicional: "valorMetroAdicional" in d ? d.valorMetroAdicional : existente.valorMetroAdicional };
+    const erroMetros = erroDosMetrosDoKit(kitDepois, itens ?? ((existente.itens ?? []) as ItemKitEntrada[]));
+    if (erroMetros) return falha(400, erroMetros, campoDoErroDeMetros(erroMetros));
     const linhas = itens && await montarItensKit(itens, ator.empresaId, (existente.itens ?? []) as { produtoId?: unknown }[]);
     const item = await prisma.kitMaterial.update({ where: { id: existente.id }, data: { ...d, ...(linhas && { itens: { deleteMany: {}, create: linhas } }) } });
     return { ok: true, item };
@@ -539,7 +550,7 @@ const kitsMaterial: RegrasCadastro = {
   async enriquecer(itens, empresaId) {
     const produtoIds = itens.flatMap((k) => ((k.itens ?? []) as { produtoId: string }[]).map((i) => i.produtoId));
     const custos = await ultimosCustos(empresaId, produtoIds);
-    return itens.map((k) => ({ ...k, custoReferencia: custoDoKit({ itens: (k.itens ?? []) as { produtoId: string; quantidade: unknown }[] }, custos) }));
+    return itens.map((k) => ({ ...k, custoReferencia: custoDoKit({ itens: (k.itens ?? []) as ItemKitEntrada[], comprimentoPadrao: k.comprimentoPadrao }, custos) }));
   },
   async impacto(k, empresaId) {
     const servicos = await prisma.servico.count({ where: { empresaId, materiais: { some: { kitId: k.id } } } });

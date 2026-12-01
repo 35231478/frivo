@@ -539,7 +539,20 @@ export const materialOrcamentoSchema = z.object({
   custoUnit: z.preprocess((v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number().nonnegative("Valor do material não pode ser negativo.").nullable()),
   origem: z.enum(["SOLTO", "KIT", "AVULSO"], { errorMap: () => ({ message: "Origem do material inválida." }) }).default("AVULSO"),
   kitNome: z.string().max(120).optional().nullable(),
+  // METROS DE LINHA (parte 3; lib/orcamentos/metros-linha). O padrão dos que acompanham é refeito no servidor
+  escalaComprimento: z.boolean().optional(),
+  arredondaCima: z.boolean().optional(),
+  quantidadePorMetro: z.preprocess((v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number().nonnegative("A quantidade do material não pode ser negativa.").max(1_000_000).nullable()).optional(),
+  alteradoMao: z.boolean().optional(),
 }).strict();
+
+/** Metros de linha (parte 3): os metros digitados, o que o kit cobre e o valor do metro adicional (cópia do kit) */
+const metrosOpcional = (msg: string) => z.preprocess((v) => (v === "" || v == null ? null : typeof v === "string" ? Number(v.trim().replace(",", ".")) : Number(v)), z.number({ invalid_type_error: msg }).nonnegative(msg).max(100_000, msg).nullable()).optional();
+const camposMetros = {
+  metrosLinha: metrosOpcional("Metros de linha inválidos."),
+  metrosPadrao: metrosOpcional("Metros padrão inválidos."),
+  valorMetroAdicional: metrosOpcional("Valor do metro adicional inválido."),
+};
 
 /** E3.3b — item da OS sem orçamento (linha livre, serviço/produto do catálogo, serviço com materiais) */
 export const itemOsSchema = z.object({
@@ -552,6 +565,7 @@ export const itemOsSchema = z.object({
   valorTotal: z.preprocess((v) => (v === "" || v == null ? undefined : typeof v === "string" ? Number(v.replace(",", ".")) : Number(v)), z.number().nonnegative("Valor não pode ser negativo").optional()),
   valorManual: z.boolean().default(false),
   materiais: z.lazy(() => z.array(materialOrcamentoSchema).max(200, "Uma linha vai até 200 materiais.")).optional(),
+  ...camposMetros,
   /** Motivo de alterar o preço que veio da tabela de preço do cliente (lib/precos/trava-tabela; vai para o histórico) */
   motivoPrecoTabela: z.string().trim().max(300).optional().nullable(),
 }).strict();
@@ -576,6 +590,7 @@ export const orcamentoItemSchema = z.object({
   /** E3.3 (só serviços): o snapshot dos materiais da linha; o total digitado na mão vale quando `valorManual` */
   materiais: z.array(materialOrcamentoSchema).max(200, "Uma linha vai até 200 materiais.").optional(),
   valorManual: z.boolean().default(false),
+  ...camposMetros,
 });
 
 const descontoGrupo = z.preprocess(

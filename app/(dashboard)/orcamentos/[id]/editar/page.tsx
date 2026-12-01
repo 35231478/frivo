@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metros-linha";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { notFound, redirect } from "next/navigation";
@@ -128,10 +129,13 @@ export default async function EditarOrcamentoPage({
       valorTotal: Number(s.valorTotal),
       observacao: s.observacao,
       valorManual: s.valorManual,
+      // Parte 3: os metros da linha
+      ...metrosParaTela(s),
       materiais: s.materiais.map((m) => ({
         id: m.id, produtoId: m.produtoId, descricao: m.descricao, unidade: m.unidade, comportamento: m.comportamento,
         quantidade: Number(m.quantidade), quantidadePadrao: Number(m.quantidadePadrao), valorVendaUnit: Number(m.valorVendaUnit),
         custoUnit: m.custoUnit == null ? null : Number(m.custoUnit), origem: m.origem, kitNome: m.kitNome,
+        ...metrosDoMaterialParaTela(m),
       })),
     }))),
     // Peças derivadas dos materiais (materialId) não são editadas aqui: a tela as recompõe das linhas de serviço

@@ -3287,6 +3287,10 @@ model OsItemOrcamento {
   valorBase           Decimal?   @map("valor_base") @db.Decimal(10, 2)
   ajusteMateriais     Decimal    @default(0) @map("ajuste_materiais") @db.Decimal(10, 2)
   valorManual         Boolean    @default(false) @map("valor_manual")
+  /// METROS DE LINHA (parte 3): como na linha do orçamento (copiado no "Gerar OS"; editável na OS)
+  metrosLinha         Decimal?   @map("metros_linha") @db.Decimal(10, 2)
+  metrosPadrao        Decimal?   @map("metros_padrao") @db.Decimal(10, 2)
+  valorMetroAdicional Decimal?   @map("valor_metro_adicional") @db.Decimal(12, 2)
   /// Peça (venda à parte) derivada de um material de serviço desta OS: linha só de leitura
   materialId          String?    @unique @map("material_id")
   ordem               Int        @default(0)
@@ -3339,6 +3343,11 @@ model OsMaterial {
   origem              OrigemMaterialOrcamento  @default(AVULSO)
   kitNome             String?                  @map("kit_nome")
   ordem               Int                      @default(0)
+  /// METROS DE LINHA (parte 3): como no material do orçamento
+  escalaComprimento   Boolean                  @default(false) @map("escala_comprimento")
+  arredondaCima       Boolean                  @default(false) @map("arredonda_cima")
+  quantidadePorMetro  Decimal?                 @map("quantidade_por_metro") @db.Decimal(14, 6)
+  alteradoMao         Boolean                  @default(false) @map("alterado_mao")
   /// E4.1 — separação: quanto já foi separado (reservado) deste material, o estado e quem/quando separou
   quantidadeSeparada  Decimal                  @default(0) @map("quantidade_separada") @db.Decimal(12, 3)
   estadoSeparacao     EstadoSeparacaoMaterial? @map("estado_separacao")
@@ -3650,6 +3659,11 @@ model OrcamentoServico {
   ajusteMateriais Decimal  @default(0) @map("ajuste_materiais") @db.Decimal(12, 2)
   /// Valor digitado na mão (override): o total não segue mais base + ajuste
   valorManual     Boolean  @default(false) @map("valor_manual")
+  /// METROS DE LINHA (parte 3): os metros desta linha, o comprimento que o kit cobre e o valor do metro adicional
+  /// (cópia do kit na hora de orçar). Nulos = linha sem metros (como sempre). O ajuste soma (metros a mais × valor)
+  metrosLinha         Decimal? @map("metros_linha") @db.Decimal(10, 2)
+  metrosPadrao        Decimal? @map("metros_padrao") @db.Decimal(10, 2)
+  valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
 
   orcamento Orcamento           @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   servico   Servico?            @relation(fields: [servicoId], references: [id])
@@ -3706,6 +3720,12 @@ model OrcamentoMaterial {
   origem             OrigemMaterialOrcamento  @default(AVULSO)
   kitNome            String?                  @map("kit_nome")
   ordem              Int                      @default(0)
+  /// METROS DE LINHA (parte 3): o item acompanha os metros da linha (quantidade por metro, na unidade do estoque) e
+  /// arredonda para cima; "alterado à mão" = a quantidade digitada não é sobrescrita ao mudar os metros
+  escalaComprimento  Boolean                  @default(false) @map("escala_comprimento")
+  arredondaCima      Boolean                  @default(false) @map("arredonda_cima")
+  quantidadePorMetro Decimal?                 @map("quantidade_por_metro") @db.Decimal(14, 6)
+  alteradoMao        Boolean                  @default(false) @map("alterado_mao")
 
   orcamento        Orcamento         @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
   orcamentoServico OrcamentoServico  @relation(fields: [orcamentoServicoId], references: [id], onDelete: Cascade)
@@ -4143,6 +4163,10 @@ model KitMaterial {
   empresaId    String   @map("empresa_id")
   nome         String
   descricao    String?
+  /// METROS DE LINHA (ESTOQUE-CONTAGEM, parte 3), opcional: o comprimento que o kit já cobre (ex.: 3 m) e quanto o
+  /// serviço soma por metro a mais (ex.: R$ 150,00). Sem comprimento, o kit é como sempre. Ver lib/orcamentos/metros-linha
+  comprimentoPadrao   Decimal? @map("comprimento_padrao") @db.Decimal(10, 2)
+  valorMetroAdicional Decimal? @map("valor_metro_adicional") @db.Decimal(12, 2)
   ativo        Boolean  @default(true)
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -4162,6 +4186,10 @@ model KitMaterialItem {
   /// Quantidade por 1 kit (na unidade do produto)
   quantidade Decimal @db.Decimal(12, 3)
   ordem      Int     @default(0)
+  /// METROS DE LINHA: a quantidade acompanha os metros (é a do comprimento padrão do kit) e, opcional, arredonda para
+  /// cima em unidade inteira (barra de 2 m: 3 m = 2 barras, 5 m = 3 barras)
+  escalaComprimento Boolean @default(false) @map("escala_comprimento")
+  arredondaCima     Boolean @default(false) @map("arredonda_cima")
 
   kit     KitMaterial @relation(fields: [kitId], references: [id], onDelete: Cascade)
   produto Produto     @relation(fields: [produtoId], references: [id], onDelete: Cascade)

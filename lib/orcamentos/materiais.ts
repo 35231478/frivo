@@ -1,3 +1,4 @@
+import { ajusteDosMetros, aplicarMetros, metrosDaLinha, temMetros } from "@/lib/orcamentos/metros-linha";
 import { type Comportamento, ehComportamento } from "@/lib/estoque/categoria";
 import type { MaterialEfetivo } from "@/lib/estoque/composicao";
 import { round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
@@ -45,6 +46,11 @@ export interface MaterialOrcamento {
   custoUnit: number | null;
   origem: OrigemMaterial;
   kitNome?: string | null;
+  /** METROS DE LINHA (parte 3; lib/orcamentos/metros-linha): acompanha os metros, arredonda, por metro, alterado à mão */
+  escalaComprimento?: boolean;
+  arredondaCima?: boolean;
+  quantidadePorMetro?: number | null;
+  alteradoMao?: boolean;
 }
 
 const num = (v: unknown) => { const n = typeof v === "number" ? v : Number(v ?? 0); return Number.isFinite(n) ? n : 0; };
@@ -92,6 +98,7 @@ export function materializarComposicao(
     quantidade: arred3(m.quantidade), quantidadePadrao: arred3(m.quantidade),
     valorVendaUnit: round2(num(precoVenda(m.produtoId))), custoUnit: custos.get(m.produtoId) ?? null,
     origem: m.origem.tipo === "kit" ? "KIT" : "SOLTO", kitNome: m.origem.tipo === "kit" ? m.origem.kitNome : null,
+    ...(m.escalaComprimento && m.quantidadePorMetro != null && { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro, alteradoMao: false }),
   }));
 }
 
@@ -126,6 +133,10 @@ export function pecasDosMateriais(ms: readonly MaterialOrcamento[] | null | unde
 }
 
 export interface LinhaServicoComMateriais {
+  /** METROS DE LINHA (parte 3): os metros da linha, o que o kit cobre e o valor do metro adicional */
+  metrosLinha?: unknown;
+  metrosPadrao?: unknown;
+  valorMetroAdicional?: unknown;
   quantidade: unknown;
   /** Com materiais: o unitário BASE (antes do ajuste); sem: o unitário como sempre */
   valorUnitario: unknown;
@@ -138,7 +149,10 @@ export interface ValorDaLinha {
   temMateriais: boolean;
   /** unitário base × quantidade (null sem materiais) */
   valorBase: number | null;
+  /** Materiais + metros a mais (o que fica em `ajusteMateriais`) */
   ajuste: number;
+  /** Parte 3: o que os metros a mais somam (já dentro de `ajuste`) */
+  ajusteMetros: number;
   valorManual: boolean;
   valorTotal: number;
   /** O unitário efetivo (total ÷ qtd) — o que a OS, a fatura e a nota leem */
@@ -152,12 +166,14 @@ export interface ValorDaLinha {
  */
 export function valorDaLinha(l: LinhaServicoComMateriais, regra?: CobrancaMateriais | null): ValorDaLinha {
   const ms = l.materiais ?? [];
-  if (!ms.length) return { temMateriais: false, valorBase: null, ajuste: 0, valorManual: false, valorTotal: totalDoItem(l), valorUnitario: num(l.valorUnitario) };
+  if (!ms.length) return { temMateriais: false, valorBase: null, ajuste: 0, ajusteMetros: 0, valorManual: false, valorTotal: totalDoItem(l), valorUnitario: num(l.valorUnitario) };
   const valorBase = totalDoUnitario(l.quantidade, l.valorUnitario);
-  const ajuste = ajusteDosMateriais(ms, regra);
+  // Parte 3: metros a mais × valor do metro adicional (por linha; a quantidade do serviço não multiplica)
+  const ajusteMetros = ajusteDosMetros(l);
+  const ajuste = round2(ajusteDosMateriais(ms, regra) + ajusteMetros);
   const manual = !!l.valorManual && l.valorTotal !== undefined && l.valorTotal !== null && l.valorTotal !== "";
   const valorTotal = manual ? round2(num(l.valorTotal)) : round2(Math.max(0, valorBase + ajuste));
-  return { temMateriais: true, valorBase, ajuste, valorManual: manual, valorTotal, valorUnitario: unitarioDoTotal(valorTotal, l.quantidade) };
+  return { temMateriais: true, valorBase, ajuste, ajusteMetros, valorManual: manual, valorTotal, valorUnitario: unitarioDoTotal(valorTotal, l.quantidade) };
 }
 
 export interface ResumoMateriais {
@@ -208,7 +224,10 @@ export function erroDosMateriais(ms: readonly Partial<MaterialOrcamento>[] | nul
  * linhas de PRODUTO derivadas do que vai à parte (peças; e materiais com a regra "Cobrado à parte"), na ordem dos
  * serviços. Serviço sem materiais sai como entrou.
  */
-export function prepararServicosComMateriais<T extends LinhaServicoComMateriais & { descricao: string }>(servicos: readonly T[], regra?: CobrancaMateriais | null) {
+export function prepararServicosComMateriais<T extends LinhaServicoComMateriais & { descricao: string }>(servicosEntrada: readonly T[], regra?: CobrancaMateriais | null) {
+  // Parte 3: os itens que acompanham os metros são refeitos aqui (padrão e quantidade, menos o alterado à mão), para o
+  // padrão nunca ser o que veio do navegador
+  const servicos = servicosEntrada.map((s) => (temMetros(s) && s.materiais?.length ? { ...s, materiais: aplicarMetros(s.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao) })), metrosDaLinha(s)) } : s));
   const linhas = servicos.map((s) => {
     const v = valorDaLinha(s, regra);
     const materiais = (s.materiais ?? []).map((m, ordem) => ({ ...m, quantidade: arred3(num(m.quantidade)), quantidadePadrao: arred3(num(m.quantidadePadrao)), valorVendaUnit: round2(num(m.valorVendaUnit)), ordem }));

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { materialAvulso } from "@/lib/orcamentos/materiais";
-import { materiaisPadraoDoServico, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
+import { materiaisPadraoDoServico, metrosPadraoDoServico, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosMateriais } from "@/lib/orcamentos/estoque-margem";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
@@ -26,7 +26,9 @@ export async function GET(req: NextRequest) {
   if (servicoId) {
     const materiais = await materiaisPadraoDoServico(empresaId, servicoId, clienteId);
     if (!materiais) return NextResponse.json({ erro: "Serviço não encontrado" }, { status: 404 });
-    return NextResponse.json({ materiais: verCusto ? materiais : semCustoNosMateriais(materiais) });
+    // Parte 3: os metros de linha do kit (null = sem metros)
+    const metros = await metrosPadraoDoServico(empresaId, servicoId);
+    return NextResponse.json({ materiais: verCusto ? materiais : semCustoNosMateriais(materiais), ...(metros && { metros }) });
   }
   if (produtoId) {
     const r = await produtoComoMaterial(empresaId, produtoId, clienteId);

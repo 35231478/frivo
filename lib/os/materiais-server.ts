@@ -4,7 +4,8 @@ import { chaveCatalogo } from "@/lib/precos/trava-tabela";
 import { prisma } from "@/lib/prisma";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDosMateriais, materialAvulso, regraDeCobranca, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
-import { materiaisPadraoDoServico, precosDeVendaParaCliente, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
+import { materiaisPadraoDoServico, metrosPadraoDoServico, precosDeVendaParaCliente, produtoComoMaterial } from "@/lib/orcamentos/materiais-server";
+import { camposMetrosDoMaterial } from "@/lib/orcamentos/metros-linha";
 import { prepararItemOs, type EntradaItemOs, type ItemOsPreparado } from "@/lib/os/materiais";
 import { custoDoMaterialOs } from "@/lib/os/custo";
 import { ultimosCustos } from "@/lib/estoque/custo";
@@ -42,7 +43,9 @@ export async function catalogoParaItemOs(empresaId: string, clienteId: string | 
     const r = await precoDoServicoParaCliente(empresaId, clienteId, p.servicoId);
     if (!r) return null;
     const materiais = r.temMateriais ? await materiaisPadraoDoServico(empresaId, p.servicoId, clienteId) : [];
-    return { tipo: "SERVICO" as const, servicoId: r.servico.id, descricao: r.servico.nome, unidade: r.servico.unidade, valorUnitario: r.valorUnitario, origemPreco: r.origemPreco, materiais: materiais ?? [] };
+    // Parte 3: os metros de linha do kit (padrão = o comprimento do kit)
+    const metros = r.temMateriais ? await metrosPadraoDoServico(empresaId, p.servicoId) : null;
+    return { tipo: "SERVICO" as const, servicoId: r.servico.id, descricao: r.servico.nome, unidade: r.servico.unidade, valorUnitario: r.valorUnitario, origemPreco: r.origemPreco, materiais: materiais ?? [], ...(metros && { metrosLinha: metros.metrosPadrao, ...metros }) };
   }
   if (p.produtoId) {
     const r = await produtoComoMaterial(empresaId, p.produtoId, clienteId);
@@ -87,10 +90,12 @@ export async function prepararItemOsConferido(empresaId: string, e: EntradaItemO
 const linha = (p: ItemOsPreparado) => ({
   tipo: p.tipo, servicoId: p.servicoId, produtoId: p.produtoId, descricao: p.descricao, quantidade: p.quantidade, valorUnitario: p.valorUnitario, valorTotal: p.valorTotal,
   valorBase: p.valorBase, ajusteMateriais: p.ajusteMateriais, valorManual: p.valorManual,
+  metrosLinha: p.metrosLinha, metrosPadrao: p.metrosPadrao, valorMetroAdicional: p.valorMetroAdicional,
 });
 const materialData = (m: MaterialOrcamento & { ordem: number }) => ({
   produtoId: m.produtoId ?? null, descricao: m.descricao, unidade: m.unidade || "un", comportamento: m.comportamento, quantidade: m.quantidade, quantidadePadrao: m.quantidadePadrao,
   valorVendaUnit: m.valorVendaUnit, custoUnit: m.custoUnit ?? null, origem: m.origem, kitNome: m.kitNome ?? null, ordem: m.ordem,
+  ...camposMetrosDoMaterial(m),
 });
 
 /** Grava os filhos de um item de serviço já criado: o snapshot e, para cada peça, o item PRODUTO derivado. */

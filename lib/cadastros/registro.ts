@@ -266,7 +266,7 @@ export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVI
 export const GRUPO_MATERIAIS = "Materiais padrão";
 /** O que a composição precisa saber do produto (nome, unidade, categoria → comportamento) */
 export const PRODUTO_DA_COMPOSICAO = { id: true, nome: true, unidade: true, unidadeUso: true, fatorUso: true, ativo: true, uso: true, categoriaProduto: { select: { id: true, nome: true, comportamento: true } } } as const;
-const ITENS_DO_KIT = { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } as const;
+const ITENS_DO_KIT = { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, escalaComprimento: true, arredondaCima: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } as const;
 
 const SO_GESTOR: Requisito = [["configuracoes", "gerenciar"]];
 const SO_FOLHA: Requisito = [["financeiro", "folha"]];
@@ -311,7 +311,11 @@ const comRegra = <T,>(regra: (xs: T[]) => string | null) => (xs: T[], ctx: z.Ref
   const erro = regra(xs);
   if (erro) ctx.addIssue({ code: z.ZodIssueCode.custom, message: erro });
 };
-export const itemKitSchema = z.object({ produtoId: z.string().trim().min(1, "Cada item do kit precisa de um produto.").max(40), quantidade: quantidadeMaterial }).strict();
+export const itemKitSchema = z.object({
+  produtoId: z.string().trim().min(1, "Cada item do kit precisa de um produto.").max(40), quantidade: quantidadeMaterial,
+  // Parte 3 (metros de linha): acompanha os metros (a quantidade é POR METRO) e arredonda para cima
+  escalaComprimento: z.boolean().optional().default(false), arredondaCima: z.boolean().optional().default(false),
+}).strict();
 export const itensKitSchema = z.preprocess(listaOuJson, z.array(itemKitSchema, { invalid_type_error: "Itens do kit inválidos." }).max(500, "Um kit vai até 500 itens.").superRefine(comRegra(erroDosItensDoKit)));
 export const linhaComposicaoSchema = z.object({
   produtoId: idOpcional.optional(),
@@ -420,7 +424,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     // A lista só conta as linhas da composição; a composição inteira (com o kit "aberto") vem no registro único
     incluir: { _count: { select: { materiais: true } } },
     incluirItem: {
-      materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, itens: ITENS_DO_KIT } } } },
+      materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } } },
     },
     ...schemas({
       // Código: normalizado e conferido (único na empresa) pela regra do cadastro (especificos.ts)
@@ -671,7 +675,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "custo", label: "Custo ref." }, { key: "uso", label: "Serviços", ordenar: (dir) => ({ servicoMateriais: { _count: dir } }) },
     ],
     // Nome único na empresa (sem diferença de maiúsculas) e itens da empresa: regras em especificos.ts
-    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), itens: itensKitSchema }, { descricao: null, itens: [] }),
+    // Parte 3: comprimento padrão (m) e valor do metro adicional (R$), opcionais; regra em lib/orcamentos/metros-linha
+    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), comprimentoPadrao: numero(), valorMetroAdicional: numero(), itens: itensKitSchema }, { descricao: null, comprimentoPadrao: null, valorMetroAdicional: null, itens: [] }),
   },
   "contas-bancarias": {
     entidade: "contas-bancarias", modelo: "contaBancaria", singular: "conta bancária", plural: "contas bancárias",
