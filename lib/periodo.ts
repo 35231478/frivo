@@ -233,3 +233,36 @@ export function faixaDiaCivil(p: Periodo): { gte?: Date; lt?: Date } | null {
   const utcDia = (y: Ymd, mais = 0) => new Date(Date.UTC(y.ano, y.mes, y.dia + mais));
   return { ...(a && { gte: utcDia(a) }), ...(b && { lt: utcDia(b, 1) }) };
 }
+
+/** Um INSTANTE (ex.: a abertura da OS) está no período? No fuso de Brasília ([gte, lt)); todo o período = sempre. */
+export function instanteNoPeriodo(p: Pick<Periodo, "gte" | "lt">, quando: Date | string): boolean {
+  const d = new Date(quando);
+  return !(p.gte && d < p.gte) && !(p.lt && d >= p.lt);
+}
+
+type Faixa = { gte?: Date; lt?: Date; gt?: Date; equals?: Date };
+
+/**
+ * O período sobre uma coluna que guarda os DOIS jeitos — DIA CIVIL (meia-noite UTC do dia, ex.: a previsão digitada
+ * só com a data) e INSTANTE (com hora, ex.: a previsão vinda do calendário). Devolve as faixas para um OR na coluna.
+ *
+ * Por que não "dia OU instante" direto: a faixa do dia civil começa 3 h antes da do instante (meia-noite UTC = 21 h do
+ * dia anterior em Brasília). O OR simples deixava entrar no mês o INSTANTE das 21 h às 23 h59 do último dia do mês
+ * anterior (ex.: previsão às 23 h de 30/11 aparecia em dezembro) e, no fim, o DIA CIVIL seguinte (01/01 aparecia em
+ * dezembro). Aqui: entre o começo do instante e o fim do dia civil vale tudo; antes disso, só a meia-noite que abre o
+ * período (o dia civil 1º); depois, só o que não é a meia-noite que fecha o período (os instantes da última noite).
+ */
+export function faixasDiaOuInstante(p: Periodo): Faixa[] | null {
+  const dia = faixaDiaCivil(p);
+  if (!dia && !p.gte && !p.lt) return null;
+  const gD = dia?.gte, lD = dia?.lt, gI = p.gte ?? undefined, lI = p.lt ?? undefined;
+  const faixas: Faixa[] = [];
+  // O miolo, onde as duas leituras concordam
+  const ini = gI ?? gD, fim = lD ?? lI;
+  faixas.push({ ...(ini && { gte: ini }), ...(fim && { lt: fim }) });
+  // Antes do começo do instante: só o dia civil que abre o período (a meia-noite exata)
+  if (gD && gI && gD < gI) faixas.push({ equals: gD });
+  // Depois do fim do dia civil: só os instantes da última noite (não a meia-noite que é o dia seguinte)
+  if (lD && lI && lD < lI) faixas.push({ gt: lD, lt: lI });
+  return faixas;
+}

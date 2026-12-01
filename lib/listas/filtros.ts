@@ -7,7 +7,7 @@
 import { variantesDocumento } from "@/lib/listagem";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
-import { faixaDiaCivil, lerPeriodo, type Periodo } from "@/lib/periodo";
+import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
@@ -81,12 +81,13 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   const periodo = periodoOrdens(sp, agora);
   if (!semAgenda && (periodo.gte || periodo.lt)) {
     const instante = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
-    const dia = faixaDiaCivil(periodo);
+    // A previsão é gravada como DIA CIVIL (só a data) ou com hora (OS do calendário): faixas que não deixam a última
+    // noite do mês anterior nem o dia civil seguinte entrarem no período (lib/periodo › faixasDiaOuInstante)
+    const previsao = faixasDiaOuInstante(periodo) ?? [];
     e.push({
       OR: [
         { atividades: { some: { OR: [{ dataAgendada: instante }, { iniciadaEm: instante }, { concluidaEm: instante }] } } },
-        ...(dia ? [{ previsaoConclusao: dia }] : []),
-        { previsaoConclusao: instante }, // previsão gravada com hora (OS do calendário)
+        ...previsao.map((f) => ({ previsaoConclusao: f })),
       ],
     });
   }
