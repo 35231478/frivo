@@ -192,7 +192,7 @@ export function Contar({ contagemId, voltar }: { contagemId: string; voltar: str
         <form onSubmit={(e) => { e.preventDefault(); void procurar(busca); }} className="flex gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2" />
-            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Buscar produto" data-busca
+            <input value={busca} onChange={(e) => { setBusca(e.target.value); setParaIncluir(null); }} enterKeyHint="search" placeholder="Nome ou código" aria-label="Procurar produto" data-busca
               className="w-full h-12 rounded-lg border border-surface-campo pl-9 pr-3 text-base focus:outline-none focus:ring-4 focus:ring-acento/15" />
           </div>
           <button type="button" onClick={() => setLeitor(true)} aria-label="Ler código de barras" className="h-12 w-12 rounded-lg border border-surface-border inline-flex items-center justify-center" data-abrir-leitor>
