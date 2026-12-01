@@ -19,6 +19,16 @@ import {
 } from "@/lib/listagem";
 import type { Banco } from "./helpers/banco-memoria";
 
+// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil), como nos testes de comissões e de material de campo:
+// as 130 OS do teste são datadas de hora em hora para trás (até ~5 dias) e a lista de OS abre no mês corrente — nos
+// primeiros dias do mês parte delas caía no mês anterior e o teste falhava só nesses dias (falha de calendário, não do
+// código). O relógio anda normalmente a partir daí (shouldAdvanceTime).
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), 15, 15)));
+});
+
 const db = vi.hoisted(() => ({ t: {}, escritas: [], seq: 0 }) as unknown as Banco);
 vi.mock("@/lib/prisma", async () => {
   const { criarPrisma } = await import("./helpers/banco-memoria");
