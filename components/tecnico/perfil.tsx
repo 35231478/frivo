@@ -3,7 +3,8 @@
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { AlertTriangle, Car, ChevronDown, LogOut, Percent, Receipt, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Car, ChevronDown, ClipboardCheck, LogOut, Percent, Receipt, RefreshCw, Trash2 } from "lucide-react";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn } from "@/lib/utils";
 import { PerfilClient } from "@/components/perfil/perfil-client";
@@ -50,6 +51,7 @@ export function PerfilTecnico({ perfilInicial, abrirComissoes = false }: {
   abrirComissoes?: boolean;
 }) {
   const { motor, estado, usuario, config, armazenamento, avatar, definirAvatar } = useTecnico();
+  const podeContar = usePermissoes().pode("estoque", "contar");
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [osDe, setOsDe] = useState<Record<string, string>>({});
   const [dados, setDados] = useState(false);
@@ -177,6 +179,13 @@ export function PerfilTecnico({ perfilInicial, abrirComissoes = false }: {
       <a href="/veiculos/checklist" className="flex items-center gap-3 bg-white rounded-card border border-surface-border p-4 font-semibold text-ink touch-target">
         <Car className="w-5 h-5 text-ink-muted" /> Checklist do veículo
       </a>
+
+      {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui */}
+      {podeContar && (
+        <a href="/estoque/contagens" className="flex items-center gap-3 bg-white rounded-card border border-surface-border p-4 font-semibold text-ink touch-target" data-contagens-app>
+          <ClipboardCheck className="w-5 h-5 text-ink-muted" /> Contagem de estoque
+        </a>
+      )}
 
       <section className="bg-white rounded-card border border-surface-border">
         <button type="button" onClick={() => setDados((v) => !v)} aria-expanded={dados} className="w-full flex items-center justify-between p-4 font-semibold text-ink touch-target">
