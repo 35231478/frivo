@@ -6,7 +6,7 @@
  *
  *  - POST /api/contratos exige Contratos › criar (403 sem ela, 401 sem sessão) e nenhum contrato nasce;
  *  - PUT /api/contratos/[id] e PATCH .../status exigem Contratos › editar — nada muda no banco;
- *  - POST .../gerar-os aceita Ordens › criar OU Contratos › editar (e é idempotente no mês);
+ *  - POST .../gerar-os pede Ordens › criar OU Contratos › editar e responde 410 (a OS periódica vem do plano);
  *  - POST .../reajuste exige Contratos › editar — o valor do contrato fica como estava;
  *  - nada atravessa de outra empresa (404, não 403: a outra empresa não existe para quem pergunta).
  *
@@ -193,22 +193,14 @@ describe.skipIf(!URL_PG)("Leva 6A — Contratos (PostgreSQL real)", () => {
     expect(await prisma.ordemServico.count({})).toBe(0);
   });
 
-  it("POST .../gerar-os: Ordens › criar basta; Contratos › editar também; e repetir não duplica", async () => {
-    como(montarPermissoes({ ordens: ["criar"] }));
-    const r1 = await gerarOs("ct1", { mes: 3, ano: 2026 });
-    expect(r1.status, JSON.stringify(r1.json)).toBe(201);
-    expect(await prisma.ordemServico.count({})).toBe(1);
-
-    // segunda chamada do mesmo mês: devolve a que existe, sem criar outra
-    const r2 = await gerarOs("ct1", { mes: 3, ano: 2026 });
-    expect(r2.json.jaExistia).toBe(true);
-    expect(await prisma.ordemServico.count({})).toBe(1);
-
-    // quem administra o contrato também gera (outro mês, para não cair na idempotência)
-    como(montarPermissoes({ contratos: ["editar"] }));
-    const r3 = await gerarOs("ct1", { mes: 4, ano: 2026 });
-    expect(r3.status, JSON.stringify(r3.json)).toBe(201);
-    expect(await prisma.ordemServico.count({})).toBe(2);
+  it("POST .../gerar-os: com a permissão, 410 — a OS do mês vem do plano de manutenção (anotação do dono, 30/11); nada nasce", async () => {
+    for (const p of [montarPermissoes({ ordens: ["criar"] }), montarPermissoes({ contratos: ["editar"] })]) {
+      como(p);
+      const r = await gerarOs("ct1", { mes: 3, ano: 2026 });
+      expect(r.status, JSON.stringify(r.json)).toBe(410);
+      expect(r.json.erro).toMatch(/plano de manutenção/);
+    }
+    expect(await prisma.ordemServico.count({})).toBe(0);
   });
 
   /* ───── reajuste ───── */

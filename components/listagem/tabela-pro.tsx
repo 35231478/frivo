@@ -10,6 +10,7 @@ import { posicaoFlutuante, type PosicaoFlutuante } from "@/lib/ui/flutuante";
 import { cliqueAbreLinha, destinoDoClique, teclaAbreLinha } from "@/lib/listagem/abrir-linha";
 import { PLANILHA } from "@/lib/planilha";
 import { useLinhasSelecionadas } from "@/components/listagem/selecao-linhas";
+import { ALTURA_BARRA, colunasPresas, deslocamentoBarra, fundoVisivel } from "@/lib/listagem/rolagem-horizontal";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import {
   ajustarPreferencia, chaveTabela, LARGURA_MIN, lerPreferenciaTabela, moverColuna, ocultasEfetivas, ordenarColunas, PREFERENCIA_VAZIA,
@@ -46,6 +47,18 @@ import {
  */
 const GRUDADA_TD = "sticky right-0 z-[1] bg-white group-even/linha:bg-surface-alt group-hover/linha:bg-primary-50 group-data-[selecionada]/linha:bg-primary-50 shadow-[-6px_0_6px_-6px_rgb(0_0_0/0.18)]";
 const GRUDADA_TH = "sticky right-0 z-[2] bg-surface-alt shadow-[-6px_0_6px_-6px_rgb(0_0_0/0.18)]";
+/**
+ * Coluna presa à esquerda (a primeira de dados, e a caixa de seleção antes dela): o mesmo fundo sólido da grudada, com
+ * a sombra fina na borda direita só na última presa. O `left` de cada uma vai no style (lib/listagem/rolagem-horizontal).
+ */
+const PRESA_TD = "sticky z-[1] bg-white group-even/linha:bg-surface-alt group-hover/linha:bg-primary-50 group-data-[selecionada]/linha:bg-primary-50";
+const PRESA_TH = "sticky z-[2] bg-surface-alt";
+/**
+ * A barra desenhada (não a do sistema): no Mac a barra nativa é sobreposta e some sozinha — a flutuante tem de estar
+ * SEMPRE à vista. Trilho claro, alça na cor do texto apagado; no Firefox, a fina com as mesmas cores.
+ */
+const BARRA_DESENHADA = "[scrollbar-width:thin] [scrollbar-color:rgb(0_0_0/0.3)_transparent] [&::-webkit-scrollbar]:h-2.5 [&::-webkit-scrollbar-track]:bg-surface-alt [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-ink/30 hover:[&::-webkit-scrollbar-thumb]:bg-ink/50";
+const PRESA_SOMBRA = "shadow-[6px_0_6px_-6px_rgb(0_0_0/0.18)]";
 
 export interface ColunaPro {
   id: string;
@@ -338,6 +351,17 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
     alvo.addEventListener("pointermove", mover); alvo.addEventListener("pointerup", soltar); alvo.addEventListener("pointercancel", soltar);
   };
 
+  // ── Rolagem horizontal (lib/listagem/rolagem-horizontal): a barra no pé da área visível e a 1ª coluna presa ──
+  const { rolagemRef, barraRef, conteudoBarraRef, larguraVisivel, transborda } = useRolagemHorizontal(minWidth);
+  const presas = useMemo(
+    () => (transborda ? colunasPresas(visiveis, (c) => largura(c as ColunaPro), larguraVisivel) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [transborda, visiveis, larguraVisivel, pref.larguras, arrastando],
+  );
+  const ultimaPresa = presas ? [...presas.keys()].at(-1) : undefined;
+  const classePresa = (c: ColunaPro, base: string) => (presas?.has(c.id) ? cn(base, c.id === ultimaPresa && PRESA_SOMBRA) : undefined);
+  const estiloPresa = (c: ColunaPro) => (presas?.has(c.id) ? { left: presas.get(c.id) } : undefined);
+
   const esconder = quebra === "sm" ? "sm:hidden" : "md:hidden";
   const mostrar = quebra === "sm" ? "hidden sm:block" : "hidden md:block";
 
@@ -404,7 +428,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
             <span className="sr-only" aria-live="polite" data-aviso-colunas>{aviso}</span>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        {/* A barra nativa some (a flutuante, logo abaixo, faz o papel dela e fica sempre à vista) */}
+        <div ref={rolagemRef} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-rolagem-tabela>
           <table className={cn(PLANILHA.tabela, "table-fixed", arrastando && "select-none")} data-tabela-planilha style={{ minWidth }} {...atributos}>
             <colgroup>
               {visiveis.map((c) => <col key={c.id} data-col={c.id} style={largura(c) ? { width: largura(c) } : undefined} />)}
@@ -418,7 +443,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   return (
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
-                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH)}
+                      className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH))}
+                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (
@@ -475,7 +501,8 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                   } : undefined}
                   {...l.atributos}>
                   {visiveis.map((c) => (
-                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD)}
+                    <td key={c.id} className={cn(PLANILHA.td, "align-middle", ALINHAR[c.alinhar ?? "esquerda"], c.alinhar === "direita" && "tabular-nums whitespace-nowrap", c.classe, c.grudada && GRUDADA_TD, classePresa(c, PRESA_TD))}
+                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
                       title={l.titulos?.[c.id]} data-celula={c.id} data-fixa={c.fixa ? "" : undefined} data-grudada={c.grudada ? "" : undefined}>
                       {l.celulas[c.id]}
                     </td>
@@ -486,7 +513,72 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
             </tbody>
           </table>
         </div>
+        {/* A barra flutuante: só quando a tabela é mais larga que a área; sobe até o pé do que se vê */}
+        <div
+          ref={barraRef} aria-hidden data-barra-rolagem={transborda ? "" : undefined}
+          className={cn("relative z-[3] overflow-x-auto overflow-y-hidden bg-white/90 border-t border-surface-border", BARRA_DESENHADA, !transborda && "hidden")}
+          style={{ height: ALTURA_BARRA }}
+        >
+          <div ref={conteudoBarraRef} style={{ height: 1 }} />
+        </div>
       </div>
     </div>
   );
+}
+
+/**
+ * A barra de rolagem horizontal sempre à vista (lib/listagem/rolagem-horizontal): mede se a tabela transborda, espelha
+ * a largura do conteúdo na barra flutuante, sincroniza as duas rolagens e, a cada rolagem da página (ou da gaveta) e
+ * a cada mudança de tamanho, sobe a barra até o pé da área visível.
+ */
+function useRolagemHorizontal(minWidth: number) {
+  const rolagemRef = useRef<HTMLDivElement>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  const conteudoBarraRef = useRef<HTMLDivElement>(null);
+  const [medida, setMedida] = useState({ larguraVisivel: 0, transborda: false });
+
+  useLayoutEffect(() => {
+    const rolagem = rolagemRef.current, barra = barraRef.current, conteudo = conteudoBarraRef.current;
+    if (!rolagem || !barra || !conteudo) return;
+    let quadro = 0;
+
+    const posicionar = () => {
+      quadro = 0;
+      const transborda = rolagem.scrollWidth > rolagem.clientWidth + 1;
+      setMedida((m) => (m.transborda === transborda && m.larguraVisivel === rolagem.clientWidth ? m : { larguraVisivel: rolagem.clientWidth, transborda }));
+      conteudo.style.width = `${rolagem.scrollWidth}px`;
+      if (!transborda) { barra.style.transform = ""; return; }
+      // Sem o deslocamento atual: o lugar dela de verdade, logo abaixo da tabela
+      barra.style.transform = "";
+      const r = barra.getBoundingClientRect();
+      const sobe = deslocamentoBarra({ barraFundo: r.bottom, visivelFundo: fundoVisivel(barra), tabelaTopo: rolagem.getBoundingClientRect().top });
+      barra.style.transform = sobe ? `translateY(-${sobe}px)` : "";
+      if (Math.abs(barra.scrollLeft - rolagem.scrollLeft) > 0.5) barra.scrollLeft = rolagem.scrollLeft;
+    };
+    const agendar = () => { if (!quadro) quadro = requestAnimationFrame(posicionar); };
+
+    // As duas rolagens andam juntas (só escreve quando difere: o eco do outro lado já chega igual e para ali)
+    const espelhar = (de: HTMLElement, para: HTMLElement) => () => { if (Math.abs(para.scrollLeft - de.scrollLeft) > 0.5) para.scrollLeft = de.scrollLeft; };
+    const daTabela = espelhar(rolagem, barra);
+    const daBarra = espelhar(barra, rolagem);
+    rolagem.addEventListener("scroll", daTabela, { passive: true });
+    barra.addEventListener("scroll", daBarra, { passive: true });
+    // Qualquer rolagem vertical (a janela, a <main>, o corpo da gaveta) muda o pé visível: captura no documento
+    document.addEventListener("scroll", agendar, { passive: true, capture: true });
+    window.addEventListener("resize", agendar);
+    const obs = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(agendar);
+    obs?.observe(rolagem);
+    if (rolagem.firstElementChild) obs?.observe(rolagem.firstElementChild);
+    posicionar();
+    return () => {
+      if (quadro) cancelAnimationFrame(quadro);
+      rolagem.removeEventListener("scroll", daTabela);
+      barra.removeEventListener("scroll", daBarra);
+      document.removeEventListener("scroll", agendar, { capture: true });
+      window.removeEventListener("resize", agendar);
+      obs?.disconnect();
+    };
+  }, [minWidth]);
+
+  return { rolagemRef, barraRef, conteudoBarraRef, ...medida };
 }

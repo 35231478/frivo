@@ -11,18 +11,22 @@ import { AVISO_GESTAO, FUNCOES_CUSTO_HORA, REGIME_LABEL, competenciaDe, rotuloCo
 import { FecharMes } from "@/components/folha/fechar-mes";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
+import { BuscaSimplesUrl, ConteudoUrl, ListaUrl } from "@/components/listagem/lista-url";
+import { BotaoLancamentos } from "@/components/folha/botao-lancamentos";
+import { contagemColaboradores, filtrarFolha } from "@/lib/folha/lista";
+import { saldoDosLancamentos, valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
 import { PLANILHA } from "@/lib/planilha";
 import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Info, Percent, Settings2, Users } from "lucide-react";
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
-const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador — a planilha importada preenche os mesmos campos. \"Fechar o mês\" guarda a foto do custo: reajuste depois não muda mês fechado.";
+const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador — a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar o mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam.";
 
 /**
  * Custo de Pessoal (gestão de folha). Gate: "Financeiro › Custo de pessoal" — o middleware só exige
  * "Financeiro › visualizar", então a página confere a permissão específica.
  */
-export default async function CustoPessoalPage() {
+export default async function CustoPessoalPage({ searchParams }: { searchParams?: Promise<{ q?: string }> }) {
   const session = await auth();
   const user = session!.user!;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
@@ -31,6 +35,10 @@ export default async function CustoPessoalPage() {
   const { ano, mes } = partesBR();
   const competencia = competenciaDe(ano, mes);
   const [{ linhas }, historico] = await Promise.all([folhaAtual(empresaId, competencia), evolucao(empresaId, competencia, 12)]);
+  // A busca da lista "Por colaborador" (nome, função ou equipe): filtra só a tabela; indicadores e gráficos são da empresa
+  const busca = ((await searchParams)?.q ?? "").trim().slice(0, 100);
+  const naLista = filtrarFolha(linhas, busca);
+  const somaLista = (f: (l: (typeof linhas)[number]) => number) => Math.round(naLista.reduce((s, l) => s + f(l), 0) * 100) / 100;
 
   const soma = (f: (l: (typeof linhas)[number]) => number) => Math.round(linhas.reduce((s, l) => s + f(l), 0) * 100) / 100;
   const total = soma((l) => l.custo.total);
@@ -134,22 +142,30 @@ export default async function CustoPessoalPage() {
         <Distribuicao titulo="Por equipe" itens={porEquipe} total={total} />
       </div>
 
-      {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular */}
+      {/* Por colaborador — tabela da casa: colunas escolhíveis, cartões no celular; busca no padrão das listas */}
+      <ListaUrl chave="custo-pessoal" paramBusca="q" qAtual={busca}>
+      <div className="space-y-3">
+      <BuscaSimplesUrl placeholder="Pesquisar colaborador, função ou equipe" rotulo="Pesquisar colaborador" />
+      <ConteudoUrl>
       <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-colaboradores">
         <h2 id="titulo-colaboradores" className="sr-only">Por colaborador</h2>
-        {linhas.length === 0 ? (
-          <ListaVazia mensagem="Nenhum colaborador ativo. Cadastre em Equipes › Colaboradores ou importe uma planilha." />
+        {naLista.length === 0 ? (
+          <ListaVazia
+            mensagem={busca ? "Nenhum colaborador com essa busca." : "Nenhum colaborador ativo. Cadastre em Equipes › Colaboradores ou importe uma planilha."}
+            busca={busca || undefined}
+          />
         ) : (
           <TabelaPro
             tela="custo-pessoal"
             atributos={{ "data-tabela-custo-pessoal": true }}
             barra={
               <p className="text-xs text-ink-muted" data-resumo-folha>
-                Por colaborador · {plural(linhas.length, "ativo", "ativos")}
+                <strong className="text-ink font-semibold" data-total-colaboradores>{contagemColaboradores(naLista.length, linhas.length)}</strong>
                 <span className="hidden sm:inline">
-                  {" · "}Base {formatarMoeda(soma((l) => l.custo.base))}
-                  {" · "}Adicionais e HE {formatarMoeda(soma((l) => l.custo.adicional + l.custo.horasExtras))}
-                  {" · "}Descontos {formatarMoeda(soma((l) => l.custo.descontos))}
+                  {" · "}Custo total {formatarMoeda(somaLista((l) => l.custo.total))}
+                  {" · "}Base {formatarMoeda(somaLista((l) => l.custo.base))}
+                  {" · "}Adicionais, HE e bônus {formatarMoeda(somaLista((l) => l.custo.adicional + l.custo.horasExtras))}
+                  {" · "}Descontos {formatarMoeda(somaLista((l) => l.custo.descontos))}
                 </span>
               </p>
             }
@@ -158,14 +174,16 @@ export default async function CustoPessoalPage() {
                 {/* No celular a faixa da tabela não aparece: o título e a contagem vêm aqui */}
                 <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-surface-border">
                   <h3 className="text-sm font-semibold text-ink">Por colaborador</h3>
-                  <span className="text-xs text-ink-muted">{plural(linhas.length, "ativo", "ativos")}</span>
+                  <span className="text-xs text-ink-muted" data-total-colaboradores-celular>{contagemColaboradores(naLista.length, linhas.length)}</span>
                 </div>
                 <ul className="divide-y divide-surface-border" data-cartoes>
-                  {linhas.map((l) => (
+                  {naLista.map((l, i) => (
                       <li key={l.id} className="px-4 py-3" data-colaborador={l.id}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <Link href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block truncate">{l.nome}</Link>
+                            <Link href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="text-sm font-semibold text-ink hover:text-primary-600 block truncate">
+                              <span className="text-ink-subtle font-normal tabular-nums mr-1.5" data-numero-linha>{i + 1}.</span>{l.nome}
+                            </Link>
                             <p className="text-xs text-ink-muted truncate">{l.funcao} · {REGIME_LABEL[l.regime]}{l.equipe ? ` · ${l.equipe}` : ""}</p>
                           </div>
                           <div className="text-right shrink-0">
@@ -178,27 +196,35 @@ export default async function CustoPessoalPage() {
                             Base {formatarMoeda(l.custo.base)} · Encargos {formatarMoeda(l.custo.encargos)} · Benefícios {formatarMoeda(l.custo.beneficios)}
                           </p>
                         )}
+                        <div className="mt-2">
+                          <BotaoLancamentos colaboradorId={l.id} nome={l.nome} valorHoraExtra={valorHoraExtraSugerido(l.custo)}
+                            quantidade={l.lancamentos.quantidade} saldo={saldoDosLancamentos(l.lancamentos)} compacto />
+                        </div>
                       </li>
                       ))}
                   </ul>
               </>
             }
             colunas={[
+              // A numeração (1, 2, 3…) da lista mostrada: coluna de serviço, sempre visível e presa com o nome ao rolar
+              { id: "n", titulo: "Número da linha", semTitulo: true, fixa: true, largura: 44, alinhar: "direita" },
               { id: "nome", titulo: "Colaborador", minimo: 200, obrigatoria: true, classe: "truncate" },
               { id: "contrato", titulo: "Contrato", largura: 130 },
               { id: "base", titulo: "Base", alinhar: "direita", largura: 110 },
-              { id: "adicionais", titulo: "Adicionais e HE", alinhar: "direita", largura: 130 },
+              { id: "adicionais", titulo: "Adicionais, HE e bônus", alinhar: "direita", largura: 172 },
               { id: "encargos", titulo: "Encargos", alinhar: "direita", largura: 110 },
               { id: "beneficios", titulo: "Benefícios", alinhar: "direita", largura: 110 },
               { id: "descontos", titulo: "Descontos", alinhar: "direita", largura: 110, oculta: true },
               { id: "total", titulo: "Custo total", alinhar: "direita", largura: 120, obrigatoria: true },
               { id: "hora", titulo: "Custo-hora", alinhar: "direita", largura: 110 },
+              { id: "lancamentos", titulo: "Lançamentos do mês", largura: 160 },
             ]}
-            linhas={linhas.map((l) => ({
+            linhas={naLista.map((l, i) => ({
               id: l.id,
               atributos: { "data-linha": l.id }, href: `/financeiro/custo-pessoal/colaborador/${l.id}`,
               titulos: { nome: l.nome },
               celulas: {
+                n: <span className={cn(PLANILHA.numero, "text-ink-subtle")} data-numero-linha>{i + 1}</span>,
                 nome: (
                   <>
                     <Link href={`/financeiro/custo-pessoal/colaborador/${l.id}`} className="font-medium text-ink hover:text-primary-600">{l.nome}</Link>
@@ -215,11 +241,16 @@ export default async function CustoPessoalPage() {
                   ? <span className="text-xs text-atencao-texto">Sem dados de folha</span>
                   : <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{formatarMoeda(l.custo.total)}</span>,
                 hora: <Num v={l.custo.custoHora} vazio={l.semDados} />,
+                lancamentos: <BotaoLancamentos colaboradorId={l.id} nome={l.nome} valorHoraExtra={valorHoraExtraSugerido(l.custo)}
+                  quantidade={l.lancamentos.quantidade} saldo={saldoDosLancamentos(l.lancamentos)} />,
               },
             }))}
           />
         )}
       </section>
+      </ConteudoUrl>
+      </div>
+      </ListaUrl>
     </div>
   );
 }

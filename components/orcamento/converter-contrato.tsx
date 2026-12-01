@@ -55,7 +55,7 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
     <div className="bg-success-50/60 border border-success-500/40 rounded-card px-5 py-4 flex items-center justify-between gap-3 flex-wrap">
       <div>
         <p className="font-semibold text-ink flex items-center gap-2"><FileSignature className="w-4 h-4 text-success-600" /> Proposta aprovada pelo cliente</p>
-        <p className="text-sm text-ink-muted">Gere o contrato com recorrência de OS já configurada a partir desta proposta.</p>
+        <p className="text-sm text-ink-muted">Gere o contrato a partir desta proposta. A OS periódica vem do plano de manutenção ligado ao contrato.</p>
         {erro && <p className="text-sm text-atrasado mt-1 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" /> {erro}</p>}
       </div>
       <Button type="button" variant="primary" loading={carregando} onClick={converter}>

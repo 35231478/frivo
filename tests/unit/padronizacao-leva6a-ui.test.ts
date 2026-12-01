@@ -6,7 +6,7 @@
  *  - "Novo contrato" na lista só com Contratos › criar;
  *  - a ficha do contrato abre em SOMENTE LEITURA para quem só tem Contratos › visualizar: sem
  *    Salvar, sem menu de status e com os campos desabilitados (o PUT exigiria Contratos › editar);
- *  - "Gerar OS" do relatório só para quem a rota aceita (Ordens › criar OU Contratos › editar);
+ *  - o relatório não gera mais OS: o detalhe leva aos planos de manutenção do contrato;
  *    quando o servidor recusa, a tela NÃO muda (nenhuma OS aparece) e o motivo vai no toast;
  *  - aplicar/adiar/dispensar reajuste só com Contratos › editar.
  *
@@ -73,7 +73,6 @@ beforeAll(async () => {
     () => import("@/components/contratos/relatorio-contratos-client"),
     () => import("@/components/contratos/reajustes-view"),
     () => import("@/components/forms/contrato-form"),
-    () => import("@/components/forms/recorrencia-locais"),
     () => import("@/components/cadastro-rapido/definicoes"),
   ]) await m();
 }, 180_000);
@@ -187,38 +186,12 @@ async function abrirRelatorio(permissoes: Permissoes, itens = [itemRelatorio()])
   await clicar(botao(/CT-18/)); // abre o contrato (o botão "Gerar OS" vive no detalhe)
 }
 
-describe("Leva 6A — /contratos/relatorio: Gerar OS com a permissão da rota", () => {
-  it("quem pode abrir OS vê o botão; quem não pode (nem Ordens › criar, nem Contratos › editar) não vê", async () => {
-    await abrirRelatorio(montarPermissoes({ ordens: ["criar"] }));
-    expect($("[data-gerar-os='ct1']")).toBeTruthy();
-    act(() => root.unmount()); caixa.remove();
-
-    await abrirRelatorio(montarPermissoes({ contratos: ["editar"] }));
-    expect($("[data-gerar-os='ct1']"), "Contratos › editar também abre OS do contrato").toBeTruthy();
-    act(() => root.unmount()); caixa.remove();
-
-    await abrirRelatorio(montarPermissoes({ contratos: ["visualizar"] }));
+describe("Leva 6A — /contratos/relatorio: a OS do mês vem do plano de manutenção", () => {
+  it("o detalhe sem OS não gera mais OS: leva aos planos de manutenção do contrato (anotação do dono, 30/11)", async () => {
+    await abrirRelatorio(montarPermissoes({ ordens: ["criar"], contratos: ["editar"] }));
     expect($("[data-gerar-os='ct1']")).toBeNull();
-    expect(txt($("[data-previa-recorrencia]"))).toBe(""); // nada de prévia aqui: é outra tela
-  });
-
-  it("gerou: toast da casa e a tela se atualiza pelo servidor", async () => {
-    respostas["POST /api/contratos/ct1/gerar-os"] = { status: 200, corpo: { id: "os9", numero: "OS-2001" } };
-    await abrirRelatorio(montarPermissoes({ ordens: ["criar"] }));
-    await clicar($("[data-gerar-os='ct1']"));
-    expect(gravacoes()).toEqual([{ url: "/api/contratos/ct1/gerar-os", metodo: "POST", corpo: { ano: 2026, mes: 3 } }]);
-    expect((await toasts()).map((t) => t[1])).toEqual(["sucesso"]);
-    expect(nav.refresh).toHaveBeenCalled();
-  });
-
-  it("o servidor recusou (403): o motivo aparece no toast e NENHUMA OS entra na tela", async () => {
-    respostas["POST /api/contratos/ct1/gerar-os"] = RECUSA;
-    await abrirRelatorio(montarPermissoes({ ordens: ["criar"] }));
-    await clicar($("[data-gerar-os='ct1']"));
-    expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
-    expect($("[data-gerar-os='ct1']"), "o botão continua lá: nada mudou").toBeTruthy();
-    expect($$("a").some((a) => (a.getAttribute("href") ?? "").startsWith("/ordens/"))).toBe(false);
-    expect(nav.refresh).not.toHaveBeenCalled();
+    expect($("[data-planos-do-contrato-link='ct1']")?.getAttribute("href")).toBe("/contratos/ct1/editar?aba=planos");
+    expect(gravacoes()).toEqual([]);
   });
 
   it("a instrução do relatório fica no ⓘ do título", async () => {

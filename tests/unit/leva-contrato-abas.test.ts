@@ -155,15 +155,13 @@ describe("POST/PUT /api/contratos", () => {
     expect(meses.slice(1).map((m: number, i: number) => m - meses[i])).toEqual(meses.slice(1).map(() => 3)); // de 3 em 3
   });
 
-  it("recorrência de OS por local continua gerando as OS (nada quebrou)", async () => {
+  it("a recorrência de OS por local não é mais gravada nem gera OS (anotação do dono, 30/11: a OS periódica vem do plano)", async () => {
     const r = await chamar("POST", "/api/contratos", corpo({
       recorrenciasLocais: [{ unidadeId: "u1", ativa: true, frequencia: "MENSAL", tipoOsId: "to1", tecnicoId: "t1", dataPrimeiraOs: futuro(1) }],
     }));
     expect(r.status).toBe(201);
-    expect(db.t.contratoRecorrenciaLocal).toHaveLength(1);
-    const os = db.t.ordemServico.filter((o) => o.contratoId === r.json.id);
-    expect(os.length).toBeGreaterThan(0);
-    expect(os.every((o) => o.empresaId === "e1" && o.unidadeId === "u1" && o.origem === "RECORRENTE")).toBe(true);
+    expect(db.t.contratoRecorrenciaLocal).toHaveLength(0);
+    expect(db.t.ordemServico.filter((o) => o.contratoId === r.json.id)).toHaveLength(0);
   });
 
   it("editar NÃO apaga o que já estava gravado nos campos que saíram (nem se o corpo mandar outra coisa)", async () => {

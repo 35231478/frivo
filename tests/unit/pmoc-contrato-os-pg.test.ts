@@ -1,0 +1,242 @@
+/**
+ * DECISÃO C.2 (anotações de 30/11, aprovada): o plano de manutenção ligado a um contrato passa o contrato para as OS.
+ * Rotas reais, Prisma real, PostgreSQL real (schema descartável). Prova:
+ *  - a OS que o cronograma gera já nasce com o contrato do plano;
+ *  - ligar o contrato DEPOIS (PUT do plano) leva as OS do plano ainda abertas, com a linha no histórico; a concluída e a
+ *    cancelada ficam como foram; a que alguém ligou à mão a outro contrato não muda; trocar e desligar acompanham;
+ *  - o plano renovado continua ligado ao mesmo contrato;
+ *  - com o contrato na OS: o material de campo enxerga o contrato (contratoDaOs) e a saída de Ativo cancela as OS futuras
+ *    e intocadas do plano;
+ *  - o Relatório de manutenções lê as OS do plano (inclusive a antiga, sem o contrato na OS), e o contrato com a
+ *    recorrência antiga continua aparecendo como pendente;
+ *  - o SQL opcional (docs/sql-opcional/pmoc-os-abertas-com-contrato.sql) leva o contrato para as OS abertas dos planos que
+ *    já estavam ligados, com a mesma regra, e é idempotente.
+ *
+ *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/pmoc-contrato-os-pg
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { NextRequest } from "next/server";
+import { montarPermissoes, permissoesTotais, type Acao, type Permissoes } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_pmoc_contrato_os_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+const AGORA = new Date("2026-11-12T15:00:00.000Z");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+const como = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
+  sessao.atual = { user: { id: empresaId === "e1" ? "uA" : "uB", name: "Gabriela", email: "g@x.exemplo", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
+};
+const so = (m: Record<string, Acao[]>) => como(montarPermissoes(m));
+
+const ROTAS = {
+  planos: "pmocs", plano: "pmocs/[id]", equipamentos: "pmocs/[id]/equipamentos", cronograma: "pmocs/[id]/cronograma", item: "pmocs/[id]/cronograma/[itemId]",
+  futuras: "pmocs/[id]/futuras", enviar: "pmocs/[id]/enviar", renovacao: "pmocs/[id]/renovacao",
+  equipamento: "equipamentos/[id]", impactoEquipamento: "equipamentos/[id]/impacto", equipes: "equipes", contratos: "contratos",
+} as const;
+async function chamar(rota: keyof typeof ROTAS, metodo: string, op: { id?: string; itemId?: string; corpo?: unknown; query?: string } = {}) {
+  const mod = await import(/* @vite-ignore */ `@/app/api/${ROTAS[rota]}/route`);
+  const req = new NextRequest(`http://localhost/api/x${op.query ? `?${op.query}` : ""}`, { method: metodo, headers: { "Content-Type": "application/json" }, body: op.corpo === undefined ? undefined : JSON.stringify(op.corpo) });
+  const res: Response = await mod[metodo](req, { params: Promise.resolve({ id: op.id ?? "", itemId: op.itemId ?? "" }) });
+  return { status: res.status, json: (res.headers.get("content-type") ?? "").includes("json") ? await res.json() : null };
+}
+
+const RT = { rtNome: "Eng. Paula Rezende (fictícia)", rtCrea: "CREA-GO 000000", artNumero: "ART-0000-FICT" };
+const corpo = (extra: Record<string, unknown> = {}) => ({ nome: "PMOC 2027 — Clínica", clienteId: "c1", unidadeId: "u1", dataInicio: "2026-11-12", dataExpiracao: "2027-11-11", ...RT, ...extra });
+const item = (extra: Record<string, unknown> = {}) => ({ tipoOsId: "toMensal", dataInicio: "2026-11-12", intervaloMeses: 1, diaExecucao: 25, fimSemana: "MANTER", ...extra });
+
+describe.skipIf(!URL_PG)("Decisão C.2: o plano ligado a um contrato passa o contrato para as OS (PostgreSQL real)", () => {
+  let prisma: any;
+  const rascunho = async (equipamentoIds: string[], extra: Record<string, unknown> = {}) => (await prisma.pmoc.create({ data: {
+    empresaId: "e1", clienteId: "c1", unidadeId: "u1", nome: "PMOC 2027 — Clínica", status: "RASCUNHO", ...RT,
+    dataInicio: new Date("2026-11-12T00:00:00Z"), dataExpiracao: new Date("2027-11-11T00:00:00Z"), ...extra,
+    equipamentos: { create: equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
+  }, select: { id: true } })).id as string;
+  const novoItem = async (id: string, extra: Record<string, unknown> = {}) => {
+    const r = await chamar("cronograma", "POST", { id, corpo: item(extra) });
+    expect(r.status, JSON.stringify(r.json)).toBe(201);
+    return r.json.cronograma.itens.at(-1).id as string;
+  };
+  const publicar = (id: string, extra: Record<string, unknown> = {}) => chamar("plano", "PUT", { id, corpo: corpo({ status: "PUBLICADO", ...extra }) });
+  /** As atividades das OS do plano, em ordem de data: quem executa */
+  type Exec = { dia: string; tecnicoId: string | null; equipeId: string | null; outros: string[]; status: string; osId: string };
+  const executores = async (id: string): Promise<Exec[]> => (await prisma.atividadeOs.findMany({
+    where: { ordemServico: { pmocExecucoes: { some: { pmocId: id } } } }, orderBy: { dataAgendada: "asc" },
+    select: { dataAgendada: true, tecnicoId: true, equipeId: true, status: true, ordemServicoId: true, tecnicosEquipe: { select: { tecnicoId: true }, orderBy: { tecnicoId: "asc" } } },
+  })).map((a: any) => ({ dia: a.dataAgendada.toISOString().slice(0, 10), tecnicoId: a.tecnicoId, equipeId: a.equipeId, outros: a.tecnicosEquipe.map((t: any) => t.tecnicoId), status: a.status, osId: a.ordemServicoId }));
+  const historicoDaOs = async (osId: string) => (await prisma.osHistorico.findMany({ where: { ordemServicoId: osId }, orderBy: { criadoEm: "asc" }, select: { acao: true, detalhes: true } }));
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+    process.env.DATABASE_URL = url;
+    process.env.NEXTAUTH_SECRET ||= "segredo-de-teste-0123456789abcdef";
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+    await Promise.all(Object.values(ROTAS).map((r) => import(/* @vite-ignore */ `@/app/api/${r}/route`)));
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Ventura Climatização (fictícia)", cnpj: "04.252.011/0001-10", email: "e@x.exemplo" },
+      { id: "e2", nome: "Outra (fictícia)", cnpj: "98.765.432/0001-10", email: "o@x.exemplo" },
+    ] });
+    await prisma.usuario.createMany({ data: [{ id: "uA", empresaId: "e1", nome: "Gabriela", email: "g@x.exemplo", senha: "x" }, { id: "uB", empresaId: "e2", nome: "Beto", email: "b@x.exemplo", senha: "x" }] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Clínica Boa Saúde (fictícia)", cpfCnpj: "11222333000181", email: "c@x.exemplo", celular: "62900002000" },
+      { id: "c2", empresaId: "e1", nome: "Escritório Delta (fictício)", cpfCnpj: "45723174000110" },
+    ] });
+    await prisma.unidade.createMany({ data: [
+      { id: "u1", empresaId: "e1", clienteId: "c1", nome: "Sede Centro" },
+      { id: "u1b", empresaId: "e1", clienteId: "c1", nome: "Anexo Norte" },
+      { id: "u2", empresaId: "e1", clienteId: "c2", nome: "Delta Matriz" },
+    ] });
+    await prisma.tipoOs.createMany({ data: [{ id: "toMensal", empresaId: "e1", nome: "Manutenção Preventiva" }, { id: "toQuimica", empresaId: "e1", nome: "Limpeza química" }] });
+    await prisma.tipoEquipamentoCustom.createMany({ data: [{ id: "teSplit", empresaId: "e1", nome: "Split", chaveEnum: "AR_CONDICIONADO_SPLIT" }] });
+    const tec = (id: string, nome: string, extra: Record<string, unknown> = {}) => prisma.tecnico.create({ data: { id, empresaId: "e1", nome, cpf: id, telefone: "62900000000", ...extra } });
+    await tec("tRita", "Rita Campos (fictícia)", { competencias: { connect: [{ id: "toMensal" }, { id: "toQuimica" }] } });
+    await tec("tLia", "Lia Souza (fictícia)", { competencias: { connect: [{ id: "toMensal" }] } });
+    await tec("tBeto", "Beto Lima (fictício)", { competencias: { connect: [{ id: "toMensal" }] } });
+    await tec("tSem", "Sem Competência (fictício)");
+    await tec("tInativo", "Inativo (fictício)", { ativo: false, competencias: { connect: [{ id: "toMensal" }] } });
+    await prisma.equipe.create({ data: { id: "eqNorte", empresaId: "e1", nome: "Norte", liderId: "tLia", membros: { connect: [{ id: "tLia" }, { id: "tBeto" }, { id: "tSem" }] } } });
+    await prisma.equipe.create({ data: { id: "eqVazia", empresaId: "e1", nome: "Sem aptos", membros: { connect: [{ id: "tSem" }] } } });
+    await prisma.contrato.createMany({ data: [
+      { id: "k1", empresaId: "e1", clienteId: "c1", numero: "CT-2027-001", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-11-01") },
+      { id: "k2", empresaId: "e1", clienteId: "c2", numero: "CT-2027-002", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-11-01") },
+      { id: "k3", empresaId: "e1", clienteId: "c1", numero: "CT-2027-003", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-11-01") },
+      // a recorrência antiga (não gera mais OS): o relatório ainda mostra o contrato no mês, como "pendente"
+      { id: "k4", empresaId: "e1", clienteId: "c2", numero: "CT-2027-004", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-11-01"), recorrencia: true, frequenciaRecorrencia: "MENSAL", diaRecorrencia: 28 },
+    ] });
+    const eq = (id: string, unidadeId: string, nome: string) => ({ id, empresaId: "e1", unidadeId, tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4", tipoEquipamentoId: "teSplit", nome });
+    await prisma.equipamento.createMany({ data: [eq("q1", "u1", "Split recepção"), eq("q2", "u1", "Split consultório"), eq("q3", "u1b", "Split sala de espera")] });
+  }, 180_000);
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await prisma?.$disconnect();
+    execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
+  });
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AGORA);
+    await prisma.pmoc.deleteMany({});
+    await prisma.ordemServico.deleteMany({});
+    await prisma.contrato.updateMany({ data: { status: "ATIVO" } });
+    como();
+  });
+
+  const osDoPlano = async (id: string) => prisma.ordemServico.findMany({
+    where: { pmocExecucoes: { some: { pmocId: id } } }, orderBy: { previsaoConclusao: "asc" },
+    select: { id: true, numero: true, status: true, contratoId: true, previsaoConclusao: true },
+  });
+  const planoPublicado = async (extra: Record<string, unknown> = {}) => {
+    const id = await rascunho(["q1"]);
+    await novoItem(id, { intervaloMeses: 3 });
+    const r = await publicar(id, extra);
+    expect(r.status, JSON.stringify(r.json)).toBe(200);
+    return id;
+  };
+
+  it("a OS que o cronograma gera já nasce com o contrato do plano", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    const os = await osDoPlano(id);
+    expect(os.length).toBe(4); // 25/11, 25/02, 25/05, 25/08 dentro da vigência
+    expect(os.every((o: any) => o.contratoId === "k1")).toBe(true);
+  });
+
+  it("ligar DEPOIS leva as OS abertas (com histórico); concluída, cancelada e a ligada à mão a outro contrato ficam; trocar e desligar acompanham", async () => {
+    const id = await planoPublicado();
+    const [a, b, c, d] = await osDoPlano(id);
+    expect([a, b, c, d].every((o: any) => o.contratoId === null)).toBe(true);
+    await prisma.ordemServico.update({ where: { id: b.id }, data: { status: "CONCLUIDA" } });
+    await prisma.ordemServico.update({ where: { id: c.id }, data: { status: "CANCELADA" } });
+    await prisma.ordemServico.update({ where: { id: d.id }, data: { contratoId: "k3" } }); // alguém ligou à mão
+
+    expect((await publicar(id, { contratoId: "k1" })).status).toBe(200);
+    const contratos = async () => (await osDoPlano(id)).map((o: any) => [o.status, o.contratoId]);
+    expect(await contratos()).toEqual([["AGENDADA", "k1"], ["CONCLUIDA", null], ["CANCELADA", null], ["AGENDADA", "k3"]]);
+    expect((await historicoDaOs(a.id)).at(-1)).toEqual({ acao: "Contrato ligado pelo plano de manutenção", detalhes: "Plano PMOC 2027 — Clínica: a OS passou para o contrato CT-2027-001." });
+    expect((await historicoDaOs(b.id)).some((h: any) => h.acao.startsWith("Contrato"))).toBe(false);
+
+    // salvar de novo sem mudar o vínculo não mexe em nada nem repete o histórico
+    expect((await publicar(id, { contratoId: "k1" })).status).toBe(200);
+    expect((await historicoDaOs(a.id)).filter((h: any) => h.acao.startsWith("Contrato"))).toHaveLength(1);
+
+    // trocar: só a que estava no contrato de antes vai para o novo
+    expect((await publicar(id, { contratoId: "k3" })).status).toBe(200);
+    expect(await contratos()).toEqual([["AGENDADA", "k3"], ["CONCLUIDA", null], ["CANCELADA", null], ["AGENDADA", "k3"]]);
+    // desligar: as abertas que estavam no contrato do plano ficam sem contrato
+    expect((await publicar(id, { contratoId: null })).status).toBe(200);
+    expect(await contratos()).toEqual([["AGENDADA", null], ["CONCLUIDA", null], ["CANCELADA", null], ["AGENDADA", null]]);
+    expect((await historicoDaOs(a.id)).at(-1)?.acao).toBe("Contrato desligado pelo plano de manutenção");
+  });
+
+  it("o plano renovado continua ligado ao mesmo contrato", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    const ren = await chamar("renovacao", "POST", { id, corpo: { nome: "PMOC 2028 — Clínica", dataInicio: "2027-11-12", dataExpiracao: "2028-11-11" } });
+    expect(ren.status, JSON.stringify(ren.json)).toBe(201);
+    expect((await prisma.pmoc.findUnique({ where: { id: ren.json.id }, select: { contratoId: true } })).contratoId).toBe("k1");
+  });
+
+  it("com o contrato na OS: o material de campo enxerga o contrato e a saída de Ativo cancela as OS futuras e intocadas do plano", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    await prisma.contrato.update({ where: { id: "k1" }, data: { materiaisCampo: "JUNTO_FATURA", materiaisCampoDesde: new Date("2026-11-01") } });
+    const [primeira] = await osDoPlano(id);
+    const { contratoDaOs } = await import("@/lib/contratos/materiais-campo-server");
+    expect(await contratoDaOs(primeira.id)).toMatchObject({ id: "k1", modo: "JUNTO_FATURA" });
+
+    const { encerrarFinanceiroDoContrato } = await import("@/lib/financeiro-server");
+    const r = await encerrarFinanceiroDoContrato("k1", "Contrato suspenso", "uA");
+    expect(r.osCanceladas).toBe(4);
+    expect((await osDoPlano(id)).every((o: any) => o.status === "CANCELADA")).toBe(true);
+    // o plano salvo de novo não ressuscita a OS cancelada (a execução continua contando como gerada)
+    expect((await publicar(id, { contratoId: "k1" })).status).toBe(200);
+    expect((await osDoPlano(id)).map((o: any) => o.status)).toEqual(["CANCELADA", "CANCELADA", "CANCELADA", "CANCELADA"]);
+  });
+
+  it("o Relatório de manutenções lê as OS do plano (até a antiga, sem o contrato na OS); a recorrência antiga aparece como pendente", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    const [nov] = await osDoPlano(id);
+    const { manutencoesDoMes } = await import("@/lib/contratos/relatorio-manutencoes-server");
+    let r = await manutencoesDoMes("e1", 2026, 11, AGORA);
+    const k1 = r.itens.find((i: any) => i.contratoId === "k1")!;
+    expect([k1.origem, k1.os?.id, k1.dataAgendada.slice(0, 10), k1.statusMes]).toEqual(["PLANO", nov.id, "2026-11-25", "EM_ANDAMENTO"]);
+    const k4 = r.itens.find((i: any) => i.contratoId === "k4")!;
+    expect([k4.origem, k4.os, k4.statusMes]).toEqual(["RECORRENCIA_ANTIGA", null, "PENDENTE"]);
+    // dezembro: o plano trimestral não tem manutenção no mês — o k1 não entra
+    r = await manutencoesDoMes("e1", 2026, 12, AGORA);
+    expect(r.itens.map((i: any) => i.contratoId)).toEqual(["k4"]);
+    // a OS antiga do plano (sem o contrato na OS) também é achada, pelo cronograma
+    await prisma.ordemServico.update({ where: { id: nov.id }, data: { contratoId: null, status: "CONCLUIDA" } });
+    r = await manutencoesDoMes("e1", 2026, 11, AGORA);
+    expect(r.itens.find((i: any) => i.contratoId === "k1")).toMatchObject({ statusMes: "CONCLUIDO", os: { id: nov.id } });
+    // contrato fora de Ativo sai do relatório; outra empresa não vê nada
+    await prisma.contrato.update({ where: { id: "k1" }, data: { status: "SUSPENSO" } });
+    expect((await manutencoesDoMes("e1", 2026, 11, AGORA)).itens.some((i: any) => i.contratoId === "k1")).toBe(false);
+    expect((await manutencoesDoMes("e2", 2026, 11, AGORA)).itens).toEqual([]);
+  });
+
+  it("o SQL opcional leva o contrato para as OS abertas dos planos que já estavam ligados (mesma regra) e é idempotente", async () => {
+    const id = await planoPublicado({ contratoId: "k1" });
+    await prisma.pmoc.update({ where: { id }, data: { criadoPorId: "uA" } });
+    const [a, b, c, d] = await osDoPlano(id);
+    // como antes desta versão: as OS do plano ligado sem o contrato
+    await prisma.ordemServico.updateMany({ where: { id: { in: [a.id, b.id, c.id] } }, data: { contratoId: null } });
+    await prisma.ordemServico.update({ where: { id: b.id }, data: { status: "CONCLUIDA" } });
+    await prisma.ordemServico.update({ where: { id: d.id }, data: { contratoId: "k3" } });
+    const arquivo = path.join(RAIZ, "docs/sql-opcional/pmoc-os-abertas-com-contrato.sql");
+    const rodar = () => execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-At", "-f", arquivo], {
+      env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA} --client_min_messages=warning` }, encoding: "utf8",
+    });
+    const previa = rodar();
+    expect(previa.split("\n").filter(Boolean).length).toBe(2); // a prévia lista as duas abertas sem contrato
+    const contratos = async () => (await osDoPlano(id)).map((o: any) => [o.status, o.contratoId]);
+    expect(await contratos()).toEqual([["AGENDADA", "k1"], ["CONCLUIDA", null], ["AGENDADA", "k1"], ["AGENDADA", "k3"]]);
+    expect((await historicoDaOs(a.id)).at(-1)?.acao).toBe("Contrato ligado pelo plano de manutenção");
+    expect(rodar().split("\n").filter(Boolean)).toEqual([]); // de novo: nada a fazer
+    expect((await historicoDaOs(a.id)).filter((h: any) => h.acao.startsWith("Contrato"))).toHaveLength(1);
+  });
+});

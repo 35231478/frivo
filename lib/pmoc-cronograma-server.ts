@@ -37,6 +37,8 @@ export const SELECT_ITEM_CRONOGRAMA = {
 
 interface PlanoCarregado {
   id: string; nome: string; empresaId: string; clienteId: string;
+  /** O contrato ligado ao plano: a OS gerada leva o contrato (relatório de manutenções, material de campo, saída de Ativo) */
+  contratoId: string | null;
   /** PMOC B-1: o técnico OU a equipe padrão do plano */
   executorPlano: { tecnicoPadraoId: string | null; equipePadraoId: string | null };
   estado: EstadoCronograma;
@@ -54,7 +56,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     where: { id: pmocId, empresaId },
     select: {
       id: true, nome: true, empresaId: true, clienteId: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true,
-      tecnicoPadraoId: true, equipePadraoId: true,
+      tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
       equipamentos: { select: { equipamento: { select: { id: true, ativo: true, unidadeId: true, tipoEquipamentoId: true, tipo: true, unidade: { select: { clienteId: true } } } } } },
       cronograma: { select: { ...SELECT_ITEM_CRONOGRAMA }, orderBy: { criadoEm: "asc" } },
       execucoes: { select: { id: true, cronogramaId: true, equipamentoId: true, periodo: true, dataPrevista: true, ordemServicoId: true } },
@@ -75,7 +77,7 @@ export async function carregarCronograma(db: Db, pmocId: string, empresaId: stri
     os: x.ordemServicoId ? ordens.get(x.ordemServicoId) ?? null : null,
   }));
   return {
-    id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId,
+    id: pmoc.id, nome: pmoc.nome, empresaId: pmoc.empresaId, clienteId: pmoc.clienteId, contratoId: pmoc.contratoId,
     executorPlano: { tecnicoPadraoId: pmoc.tecnicoPadraoId, equipePadraoId: pmoc.equipePadraoId },
     estado: {
       pmoc: { status: pmoc.status, ativo: pmoc.ativo, dataInicio: dataISO(pmoc.dataInicio)!, dataExpiracao: dataISO(pmoc.dataExpiracao)! },
@@ -180,6 +182,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
       const os = await tx.ordemServico.create({
         data: {
           empresaId: c.empresaId, numero: numeros[i], clienteId: c.clienteId, unidadeId: nova.unidadeId, criadoPorId: ator.usuarioId,
+          // O plano ligado a um contrato passa o contrato para a OS (anotação do dono, 30/11 — decisão C.2)
+          contratoId: c.contratoId,
           status: "AGENDADA", origem: "RECORRENTE", periodoRecorrencia: periodoDaOs(nova.periodo), prioridade: "NORMAL",
           descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
           prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
