@@ -145,7 +145,7 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
                         <StatusPill tom={TOM_SITUACAO_MATERIAL[m.situacao]} tamanho="sm">{LABEL_SITUACAO_MATERIAL[m.situacao]}</StatusPill>
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-xs">
-                        <div><p className="text-ink-subtle uppercase text-[10px]">Necessário</p><p className="font-semibold tabular-nums" data-necessario>{texto(m.quantidade)} {m.unidade}</p></div>
+                        <div><p className="text-ink-subtle uppercase text-[10px]">Necessário</p><p className="font-semibold tabular-nums" data-necessario>{m.necessarioEmUso ?? `${texto(m.quantidade)} ${m.unidade}`}</p></div>
                         <div><p className="text-ink-subtle uppercase text-[10px]">Separado</p><p className="font-semibold tabular-nums" data-separado>{texto(m.quantidadeSeparada)}</p></div>
                         <div><p className="text-ink-subtle uppercase text-[10px]">Disponível</p><p className={cn("font-semibold tabular-nums", saldoVermelho && "text-atrasado")} data-saldo>{m.saldo == null ? "—" : texto(m.saldo)}</p></div>
                       </div>

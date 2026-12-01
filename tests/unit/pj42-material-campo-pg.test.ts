@@ -25,6 +25,16 @@ import {
   FILTRO_MATERIAL_CONFERIR, MSG_FATURAR_MATERIAIS_SEM_MODO, MSG_MATERIAIS_A_CONFERIR, MSG_NADA_A_FATURAR_MATERIAIS, MSG_ROTINA_MATERIAIS,
 } from "@/lib/contratos/materiais-campo";
 
+// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil) — o mês de hoje em UTC: este arquivo fecha o mês com
+// `new Date(ano, mes, 0, 23, 59…)` no fuso do servidor (UTC), que é onde caem os carimbos `now()` do banco. Sem isso, no
+// dia 1º (nas 3 primeiras horas UTC, ainda o último dia do mês no Brasil) o mês do teste, o do sistema e o do banco
+// divergiam e estes testes falhavam só nessa janela (falha de calendário, não do código). O relógio anda a partir daí.
+vi.hoisted(() => {
+  const d = new Date();
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true, advanceTimeDelta: 1 });
+  vi.setSystemTime(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 15, 15)));
+});
+
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pj42_mc_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");

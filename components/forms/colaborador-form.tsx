@@ -32,6 +32,7 @@ import type { OpcaoCargo } from "@/components/admissao/nova-admissao";
 import type { AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
+import { toast } from "@/components/ui/avisos";
 import {
   X, Plus, Upload, Trash2, CalendarClock, User, Briefcase, ListChecks, FileText, Wallet, KeyRound, UserPlus,
 } from "lucide-react";
@@ -222,6 +223,9 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
       });
       // O erro do servidor cai no campo certo ({ erro, campos }: CPF já cadastrado, e-mail em uso, CREA…)
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao salvar colaborador."); return; }
+      // Salvou, com aviso (e-mail repetido entre colaboradores, login do painel que não mudou): o toast vai junto
+      const salvo = await res.json().catch(() => ({}));
+      for (const aviso of Array.isArray(salvo?.avisos) ? salvo.avisos : []) toast(String(aviso), "info");
       router.push("/colaboradores");
       router.refresh();
     } catch {

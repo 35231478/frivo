@@ -8,7 +8,8 @@ import { corDado } from "@/lib/ui/tokens";
 export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
-  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso";
+  | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
+  | "contar" | "aprovarContagem";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -46,6 +47,8 @@ export const ACOES_LABEL: Record<Acao, string> = {
   trocarVendedor: "Trocar vendedor",
   verSoProprios: "Ver só os próprios",
   anteciparReembolso: "Antecipar reembolso",
+  contar: "Contar estoque",
+  aprovarContagem: "Aprovar contagem",
 };
 
 /**
@@ -81,7 +84,10 @@ export const SECOES: SecaoDef[] = [
       { id: "calendario", label: "Calendário", icone: "CalendarDays", acoes: ["visualizar"] },
       { id: "qrcodes", label: "QR Codes", icone: "QrCode", acoes: ["visualizar", "gerenciar"] },
       // Estoque: ver saldos/extrato; gerenciar = lançar entrada, ajuste e inventário
-      { id: "estoque", label: "Estoque", icone: "Package", acoes: ["visualizar", "gerenciar", "separar"] },
+      // contar (ESTOQUE-CONTAGEM): ser escolhido para contar e contar pelo celular, às cegas (não vê saldo nem custo);
+      // aprovarContagem: abrir a contagem, ver a conferência (diferenças com valor), aprovar, pedir recontagem e
+      // cancelar. Perfis gravados antes não as têm (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre.
+      { id: "estoque", label: "Estoque", icone: "Package", acoes: ["visualizar", "gerenciar", "separar", "contar", "aprovarContagem"] },
       // Compras: ver pedidos de compra, baixar/enviar o PC ao fornecedor; gerenciar = criar PC avulso,
       // editar e cancelar qualquer pedido. Só quem tem Compras pode ser o comprador responsável.
       { id: "compras", label: "Compras", icone: "ShoppingCart", acoes: ["visualizar", "gerenciar"] },
@@ -316,6 +322,9 @@ export function moduloDaRota(pathname: string): string | null {
   // Exceção (E4.1): a fila "A separar" e a tela de separação são de quem tem "Estoque › Separar material",
   // mesmo sem "Estoque › Visualizar" (o almoxarife que só separa) — a página confere a ação sozinha
   if (seg === "estoque" && (segs[1] === "separacao" || segs[1] === "devolucao")) return null;
+  // Exceção (ESTOQUE-CONTAGEM): as contagens são de quem tem "Estoque › Contar" ou "Aprovar contagem", mesmo sem
+  // "Estoque › Visualizar" (quem só conta) — a página confere a ação sozinha
+  if (seg === "estoque" && segs[1] === "contagens") return null;
   // Exceção: Equipes › App do colaborador é de quem tem "Configurações › Gerenciar" — o endereço
   // mora em /equipes, mas não pede "Equipes › Visualizar". A página confere a ação sozinha.
   if (seg === "equipes" && segs[1] === "app-colaborador") return null;

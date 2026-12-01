@@ -14,7 +14,8 @@ import { Select } from "@/components/ui/select";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { comportamentoDoProduto, LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
 import { expandirComposicao, qtd, type KitDaComposicao, type LinhaComposicao, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
-import { formatarQtd } from "@/lib/estoque/regras";
+import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
+import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao;
 type KitLista = ItemCadastro & KitDaComposicao;
@@ -129,8 +130,8 @@ function LinhaProduto({ linha, produtos, produto, custos, disabled, onChange, on
         <FormField label="Produto" required>
           <SeletorCadastro entidade="produtos" itens={produtos} valor={linha.id} onChange={(v) => onChange({ id: v })} nome="produtoId" disabled={disabled} />
         </FormField>
-        <FormField label={`Quantidade${produto?.unidade ? ` (${produto.unidade})` : ""}`} required>
-          <Input type="text" inputMode="decimal" value={linha.quantidade} onChange={(e) => onChange({ quantidade: e.target.value })} disabled={disabled} data-quantidade-material />
+        <FormField label={`Quantidade${usoDoProduto(produto) ? ` (${usoDoProduto(produto)!.unidadeUso})` : produto?.unidade ? ` (${produto.unidade})` : ""}`} required>
+          <QuantidadeUso produto={produto} valor={linha.quantidade} onValor={(q) => onChange({ quantidade: q })} disabled={disabled} data-quantidade-material />
         </FormField>
         <FormField label="Faturamento" dica="Vem do Uso no cadastro do produto (Material ou Peça). Mude aqui só como exceção pontual deste serviço (ex.: uma peça que neste serviço vai inclusa).">
           <Select value={linha.comportamento} onChange={(e) => onChange({ comportamento: e.target.value as LinhaEdit["comportamento"] })} disabled={disabled} name="comportamento">
@@ -173,7 +174,7 @@ function LinhaKit({ linha, kits, kit, custos, disabled, onChange, onRemover }: {
           {(kit.itens ?? []).map((it) => (
             <li key={it.produtoId} className="flex flex-wrap items-center gap-2 text-ink-muted" data-kit-item={it.produtoId}>
               <span className="text-ink">{it.produto?.nome ?? "(produto removido)"}</span>{" "}
-              <span className="tabular-nums">{formatarQtd(qtd(it.quantidade) * vezes)} {it.produto?.unidade || "un"}</span>{" "}
+              <span className="tabular-nums" data-qtd-kit-item>{textoQuantidade(qtd(it.quantidade) * vezes, it.produto)}</span>{" "}
               <PilulaComportamento comportamento={comportamentoDoProduto(it.produto)} />{" "}
               <CustoDoMaterial produtoId={it.produtoId} quantidade={qtd(it.quantidade) * vezes} custos={custos} />
             </li>

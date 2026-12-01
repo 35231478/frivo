@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import { permissoesDoUsuario, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import { garantirModelosPadrao } from "@/lib/folha/server";
@@ -427,6 +428,8 @@ const INCLUIR_PRODUTO = { categoriaProduto: { select: { id: true, nome: true, co
 
 const produtos: RegrasCadastro = {
   async criar(dados, ator) {
+    const erroUso = erroUnidadeUso(dados as ProdutoComUso);
+    if (erroUso) return falha(400, erroUso, dados.unidadeUso ? "fatorUso" : "unidadeUso");
     const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId);
     if (erro) return falha(400, erro);
     // "Orçamento E": sem Uso escolhido, vale o que a categoria sugere (Peças de reposição = Peça); sem categoria, Material
@@ -441,6 +444,10 @@ const produtos: RegrasCadastro = {
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
+    // A unidade de uso confere com o que vale DEPOIS de gravar (o que veio por cima do que já estava)
+    const depois = { unidade: dados.unidade ?? existente.unidade, unidadeUso: "unidadeUso" in dados ? dados.unidadeUso : existente.unidadeUso, fatorUso: "fatorUso" in dados ? dados.fatorUso : existente.fatorUso } as ProdutoComUso;
+    const erroUso = erroUnidadeUso(depois);
+    if (erroUso) return falha(400, erroUso, depois.unidadeUso ? "fatorUso" : "unidadeUso");
     const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId, existente.categoriaProdutoId as string | null);
     if (erro) return falha(400, erro);
     // (a rota do item relê o produto com a categoria depois de gravar)

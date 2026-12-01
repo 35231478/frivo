@@ -16,6 +16,9 @@ export interface ProdutoDaComposicao {
   id: string;
   nome: string;
   unidade?: string | null;
+  /** ESTOQUE-CONTAGEM (parte 2): a unidade de uso e o fator (lib/estoque/unidade-uso); vazios = como sempre */
+  unidadeUso?: string | null;
+  fatorUso?: unknown;
   ativo?: boolean;
   categoriaProduto?: { comportamento: string } | null;
 }

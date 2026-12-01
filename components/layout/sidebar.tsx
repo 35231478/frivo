@@ -97,6 +97,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/estoque/notas", icone: FileText, label: "Notas de compra" },
           { href: "/estoque/separacao", icone: PackageOpen, label: "A separar", modulo: "estoque", acao: "separar", somenteAcao: true },
           { href: "/estoque/devolucao", icone: PackageMinus, label: "A devolver", modulo: "estoque", acao: "separar", somenteAcao: true },
+          { href: "/estoque/contagens", icone: ClipboardCheck, label: "Contagens", modulo: "estoque", qualquer: [["estoque", "contar"], ["estoque", "aprovarContagem"]] },
           { href: "/compras/pedidos", icone: ShoppingCart, label: "Pedidos de compra", modulo: "compras" },
         ],
       },

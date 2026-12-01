@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { avisoOutrosColaboradores, outrosColaboradoresComEmail } from "@/lib/colaborador/login-vinculado";
 import { validarFoto } from "@/lib/anexos-server";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { tecnicoSchema } from "@/lib/validations";
@@ -110,5 +111,7 @@ export async function POST(req: NextRequest) {
 
   // Salário só pela seção de folha (financeiro.folha): não volta na resposta do cadastro geral
   const { salario: _, ...resposta } = tecnico;
-  return NextResponse.json(resposta, { status: 201 });
+  // E-mail repetido entre colaboradores: grava, mas avisa (o vínculo com o login do app fica ambíguo)
+  const outros = await outrosColaboradoresComEmail(prisma, empresaId, email, tecnico.id);
+  return NextResponse.json({ ...resposta, ...(outros.length && { avisos: [avisoOutrosColaboradores(outros.map((o) => o.nome))] }) }, { status: 201 });
 }

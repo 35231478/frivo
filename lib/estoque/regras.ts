@@ -16,7 +16,7 @@ export type OrigemMov = "COMPRA" | "OS" | "AJUSTE" | "INVENTARIO";
  * desfeito) idem para a SAIDA: fica no razão como SAIDA com sinal +. DEVOLUCAO (E4.3, a sobra separada que volta ao
  * estoque) soma; ESTORNO_DEVOLUCAO (devolução desfeita) é DEVOLUCAO com sinal −.
  */
-export type Operacao = "ENTRADA" | "SAIDA" | "ESTORNO_SAIDA" | "DEVOLUCAO" | "ESTORNO_DEVOLUCAO" | "RESERVA" | "ESTORNO_RESERVA" | "AJUSTE" | "INVENTARIO";
+export type Operacao = "ENTRADA" | "SAIDA" | "ESTORNO_SAIDA" | "DEVOLUCAO" | "ESTORNO_DEVOLUCAO" | "RESERVA" | "ESTORNO_RESERVA" | "AJUSTE" | "INVENTARIO" | "DIFERENCA_CONTAGEM";
 
 export const CASAS = 3;
 export const arred = (n: number) => Math.round(n * 10 ** CASAS) / 10 ** CASAS;
@@ -28,7 +28,8 @@ export const LABEL_ORIGEM: Record<OrigemMov, string> = { COMPRA: "Compra", OS: "
  * Lançamento que a operação gera, dado o saldo atual:
  *  - ENTRADA / DEVOLUCAO somam a quantidade; SAIDA / RESERVA subtraem;
  *  - AJUSTE / INVENTARIO levam o saldo ao valor informado: o lançamento é a DIFERENÇA (pode ser 0
- *    no inventário — a contagem que confirma o saldo também fica registrada).
+ *    no inventário — a contagem que confirma o saldo também fica registrada);
+ *  - DIFERENCA_CONTAGEM lança a diferença informada (com sinal, nunca 0).
  */
 export function calcularMovimento(op: Operacao, saldoAtual: number, valor: number): { tipo: TipoMov; origem: OrigemMov; delta: number } {
   const v = arred(valor);
@@ -42,6 +43,9 @@ export function calcularMovimento(op: Operacao, saldoAtual: number, valor: numbe
     case "ESTORNO_RESERVA": return { tipo: "RESERVA", origem: "OS", delta: v };
     case "AJUSTE": return { tipo: "AJUSTE", origem: "AJUSTE", delta: arred(v - saldoAtual) };
     case "INVENTARIO": return { tipo: "AJUSTE", origem: "INVENTARIO", delta: arred(v - saldoAtual) };
+    // Contagem de estoque aprovada (lib/estoque/contagem): a DIFERENÇA contado − sistema (com sinal), lançada sobre o
+    // saldo de agora — o que entrou e saiu depois da contagem continua valendo
+    case "DIFERENCA_CONTAGEM": return { tipo: "AJUSTE", origem: "INVENTARIO", delta: v };
   }
 }
 
