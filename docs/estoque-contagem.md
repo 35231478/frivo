@@ -64,4 +64,5 @@ Não gerados nesta leva (sem app rodando com dados fictícios no ambiente). Tela
   atrasado, incluir); o saldo da hora da contagem; conferência com valores; aprovar item a item e tudo (ajuste sobre o
   saldo de agora, a observação, razão = cache); recontagem; cancelar; outra empresa.
 - `estoque-contagem` (puro): a fila do aparelho, a busca, o próximo a contar, a conta da conferência.
+- `estoque-contagem-ui` (DOM real): a tela de contar às cegas, Próximo, a fila sem sinal que sobrevive a reabrir e sobe com o sinal, incluir e concluir.
 - `sql-estoque-contagem`: o SQL.
