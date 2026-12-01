@@ -523,6 +523,7 @@ model Empresa {
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
+  contagensEstoque        ContagemEstoque[]
   notasCompra             NotaCompra[]
   notasCompraDescartes    NotaCompraDescarte[]
   pushEnvios              PushEnvio[]
@@ -1002,6 +1003,7 @@ model Usuario {
   pushSubscriptions      PushSubscription[]
   contratoHistoricos     ContratoHistoricoStatus[]
   movimentacoesEstoque   MovimentacaoEstoque[]
+  contagensEstoque       ContagemEstoque[]           @relation("ContagemResponsavel")
   osMateriaisSeparados   OsMaterial[]                @relation("OsMaterialSeparadoPor")
   osMateriaisConsumidos  OsMaterial[]                @relation("OsMaterialConsumidoPor")
   osMateriaisDevolvidos  OsMaterial[]                @relation("OsMaterialDevolvidoPor")
@@ -2027,6 +2029,7 @@ model Produto {
   osItens            OsItemOrcamento[]
   osMateriais        OsMaterial[]
   materiaisCampo     AtividadeMaterial[]
+  contagemItens      ContagemEstoqueItem[]
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
@@ -2055,6 +2058,81 @@ enum OrigemMovimentacaoEstoque {
   OS
   AJUSTE
   INVENTARIO
+}
+
+/// CONTAGEM DE ESTOQUE (inventário pelo celular, às cegas, com conferência). Quem tem Estoque › Aprovar contagem abre
+/// a contagem (local, categoria opcional, quem conta); quem conta (Estoque › Contar) registra produto a produto sem ver
+/// o saldo; ao concluir, a conferência mostra só as diferenças; aprovado, cada diferença vira um AJUSTE de origem
+/// INVENTARIO no razão (ref_id = a contagem). Nada é apagado: cancelar marca `cancelada_*`. Ver lib/estoque/contagem*.
+model ContagemEstoque {
+  id                 String    @id @default(cuid())
+  empresaId          String    @map("empresa_id")
+  /// Número sequencial por empresa (CNT-1, CNT-2…)
+  numero             Int
+  /// "ALMOXARIFADO" | "VEICULO"
+  localTipo          String    @default("ALMOXARIFADO") @map("local_tipo")
+  /// O veículo contado (local VEICULO) — sem FK, como o local_id do razão
+  veiculoId          String?   @map("veiculo_id")
+  /// Só os produtos desta categoria (opcional) — sem FK: a categoria inativada não some da contagem
+  categoriaProdutoId String?   @map("categoria_produto_id")
+  /// Quem conta (usuário com Estoque › Contar)
+  responsavelId      String    @map("responsavel_id")
+  /// "ABERTA" (contando) | "CONFERENCIA" (concluída, aguarda o gestor) | "APROVADA" | "CANCELADA"
+  situacao           String    @default("ABERTA")
+  observacao         String?
+  criadoPorId        String?   @map("criado_por_id")
+  iniciadaEm         DateTime? @map("iniciada_em")
+  concluidaEm        DateTime? @map("concluida_em")
+  aprovadaEm         DateTime? @map("aprovada_em")
+  aprovadoPorId      String?   @map("aprovado_por_id")
+  canceladaEm        DateTime? @map("cancelada_em")
+  canceladoPorId     String?   @map("cancelado_por_id")
+  cancelamentoMotivo String?   @map("cancelamento_motivo")
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa               @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  responsavel Usuario               @relation("ContagemResponsavel", fields: [responsavelId], references: [id])
+  itens       ContagemEstoqueItem[]
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, situacao])
+  @@index([responsavelId, situacao])
+  @@map("contagens_estoque")
+}
+
+/// Um produto da contagem. `quantidade` nula = ainda não contado. `saldo_sistema` é o saldo do razão no momento em
+/// que foi contado (quem conta nunca vê). A diferença aprovada é lançada sobre o saldo de agora (o que entrou e saiu
+/// depois da contagem continua valendo).
+model ContagemEstoqueItem {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  contagemId     String    @map("contagem_id")
+  produtoId      String    @map("produto_id")
+  quantidade     Decimal?  @db.Decimal(12, 3)
+  saldoSistema   Decimal?  @map("saldo_sistema") @db.Decimal(12, 3)
+  /// Último custo de compra quando foi contado (o valor da diferença)
+  custoUnitario  Decimal?  @map("custo_unitario") @db.Decimal(14, 4)
+  /// Incluído por quem conta (não estava na lista)
+  incluido       Boolean   @default(false)
+  /// "PENDENTE" | "RECONTAR" | "APROVADO"
+  situacao       String    @default("PENDENTE")
+  recontagens    Int       @default(0)
+  contadoEm      DateTime? @map("contado_em")
+  contadoPorId   String?   @map("contado_por_id")
+  aprovadoEm     DateTime? @map("aprovado_em")
+  aprovadoPorId  String?   @map("aprovado_por_id")
+  /// O AJUSTE lançado no razão (sem FK: o razão nunca é apagado)
+  movimentacaoId String?   @map("movimentacao_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  contagem ContagemEstoque @relation(fields: [contagemId], references: [id], onDelete: Cascade)
+  produto  Produto         @relation(fields: [produtoId], references: [id])
+
+  @@unique([contagemId, produtoId])
+  @@index([empresaId, produtoId])
+  @@map("contagem_estoque_itens")
 }
 
 /// Uma linha por movimento. `quantidade` é COM SINAL (+ entra, − sai): o saldo do produto é a soma.

@@ -97,6 +97,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   comissoes: "comissões",
   // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
   pagamentoEventos: "trilha dos dados de pagamento",
+  // ESTOQUE-CONTAGEM: o produto que já entrou numa contagem de estoque não é apagado pelo desfazer
+  contagemItens: "contagens de estoque",
 };
 
 export const nomeVinculo = (campo: string) =>
