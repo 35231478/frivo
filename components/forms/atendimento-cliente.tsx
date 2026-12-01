@@ -6,7 +6,7 @@ import { LABELS_STATUS_OS, LABELS_PRIORIDADE, formatarData, cn } from "@/lib/uti
 import { ClipboardList, ClipboardPlus, MapPin, User, ExternalLink, Loader2 } from "lucide-react";
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
-import { lerPeriodo, faixaDiaCivil, periodoTela, type Periodo } from "@/lib/periodo";
+import { instanteNoPeriodo, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
 
 interface OsCard {
   id: string;
@@ -63,14 +63,12 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
   });
 
   const filtradas = useMemo(() => {
-    const faixa = faixaDiaCivil(periodo as Periodo); // null => todo o período
+    // A abertura da OS é um INSTANTE: vale o período no fuso de Brasília (não a faixa de dia civil, que é em UTC e
+    // punha a OS aberta às 22 h do último dia do mês no mês seguinte). Todo o período = sem gte/lt
+    const p = periodo as Periodo;
     const q = busca.trim().toLowerCase();
     return (ordens ?? []).filter((os) => {
-      if (faixa) {
-        const d = new Date(os.criadoEm);
-        if (faixa.gte && d < faixa.gte) return false;
-        if (faixa.lt && d >= faixa.lt) return false;
-      }
+      if (!instanteNoPeriodo(p, os.criadoEm)) return false;
       if (q && !texto(os).includes(q)) return false;
       return true;
     });

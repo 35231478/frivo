@@ -11,20 +11,25 @@ export function motivoNaoGerarOs(o: { status: string; tipo: string }): string | 
   return null;
 }
 
-interface MaterialOrc { id?: string; produtoId?: string | null; descricao: string; unidade?: string | null; comportamento: string; quantidade: unknown; quantidadePadrao: unknown; valorVendaUnit: unknown; custoUnit?: unknown; origem: string; kitNome?: string | null; ordem?: number | null }
+interface MaterialOrc { id?: string; produtoId?: string | null; descricao: string; unidade?: string | null; comportamento: string; quantidade: unknown; quantidadePadrao: unknown; valorVendaUnit: unknown; custoUnit?: unknown; origem: string; kitNome?: string | null; ordem?: number | null; escalaComprimento?: boolean | null; arredondaCima?: boolean | null; quantidadePorMetro?: unknown; alteradoMao?: boolean | null }
 interface ItemOrcamento {
   id?: string; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; ordem?: number | null;
   servicoId?: string | null; produtoId?: string | null;
   /** E3.3: a linha de serviço com materiais e a peça derivada (materialId) */
   valorBase?: unknown; ajusteMateriais?: unknown; valorManual?: boolean | null; materiais?: MaterialOrc[] | null; materialId?: string | null;
+  /** Parte 3: os metros da linha */
+  metrosLinha?: unknown; metrosPadrao?: unknown; valorMetroAdicional?: unknown;
 }
 
 export interface ItemParaOs {
   descricao: string; quantidade: number; valorUnitario: number; valorTotal: number; orcamentoServicoId: string | null;
   tipo: "SERVICO" | "PRODUTO"; servicoId: string | null; produtoId: string | null;
   valorBase: number | null; ajusteMateriais: number; valorManual: boolean;
+  /** Parte 3: os metros da linha (copiados do orçamento; nulos = sem metros) */
+  metrosLinha: number | null; metrosPadrao: number | null; valorMetroAdicional: number | null;
   /** Snapshot copiado do orçamento (E3.3b): o id de origem liga a peça derivada ao material na OS */
-  materiais: { origemId: string | null; produtoId: string | null; descricao: string; unidade: string; comportamento: string; quantidade: number; quantidadePadrao: number; valorVendaUnit: number; custoUnit: number | null; origem: string; kitNome: string | null; ordem: number }[];
+  materiais: { origemId: string | null; produtoId: string | null; descricao: string; unidade: string; comportamento: string; quantidade: number; quantidadePadrao: number; valorVendaUnit: number; custoUnit: number | null; origem: string; kitNome: string | null; ordem: number;
+    escalaComprimento: boolean; arredondaCima: boolean; quantidadePorMetro: number | null; alteradoMao: boolean }[];
   /** Peça derivada: o id do material do ORÇAMENTO de onde veio */
   materialOrigemId: string | null;
 }
@@ -46,10 +51,12 @@ export function itensParaOs(servicos: ItemOrcamento[], produtos: ItemOrcamento[]
     orcamentoServicoId,
     tipo, servicoId: tipo === "SERVICO" ? i.servicoId ?? null : null, produtoId: tipo === "PRODUTO" ? i.produtoId ?? null : null,
     valorBase: i.valorBase == null ? null : n(i.valorBase), ajusteMateriais: n(i.ajusteMateriais), valorManual: !!i.valorManual,
+    metrosLinha: i.metrosLinha == null ? null : n(i.metrosLinha), metrosPadrao: i.metrosPadrao == null ? null : n(i.metrosPadrao), valorMetroAdicional: i.valorMetroAdicional == null ? null : n(i.valorMetroAdicional),
     materiais: (i.materiais ?? []).map((m, ordem) => ({
       origemId: m.id ?? null, produtoId: m.produtoId ?? null, descricao: m.descricao, unidade: m.unidade || "un", comportamento: m.comportamento,
       quantidade: n(m.quantidade), quantidadePadrao: n(m.quantidadePadrao), valorVendaUnit: n(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : n(m.custoUnit),
       origem: m.origem, kitNome: m.kitNome ?? null, ordem,
+      escalaComprimento: !!m.escalaComprimento, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro == null ? null : n(m.quantidadePorMetro), alteradoMao: !!m.alteradoMao,
     })),
     materialOrigemId: i.materialId ?? null,
   });

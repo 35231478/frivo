@@ -11,10 +11,11 @@ const AGORA = new Date("2026-11-04T01:30:00.000Z"); // terça 03/11/2026 22:30 e
 const iso = (d?: Date) => d?.toISOString();
 const faixaDe = (where: any) => {
   const ou = where.AND?.[0]?.OR;
-  // ordem (Leva I): atividade (agendada | iniciada | concluída), data prevista (dia), data prevista (com hora)
+  // ordem (Leva I): atividade (agendada | iniciada | concluída) e a data prevista (dia civil ou com hora) em três faixas:
+  // o miolo, a meia-noite que abre o período (dia civil) e a última noite em Brasília (lib/periodo › faixasDiaOuInstante)
   if (!ou) return null;
   const [agendada, iniciada, concluida] = ou[0].atividades.some.OR;
-  return { agenda: agendada.dataAgendada, iniciada: iniciada.iniciadaEm, concluida: concluida.concluidaEm, previsaoDia: ou[1].previsaoConclusao, previsaoHora: ou[2].previsaoConclusao, qtd: ou.length };
+  return { agenda: agendada.dataAgendada, iniciada: iniciada.iniciadaEm, concluida: concluida.concluidaEm, previsao: ou.slice(1).map((c: any) => c.previsaoConclusao), qtd: ou.length };
 };
 
 describe("período da lista de OS", () => {
@@ -28,9 +29,14 @@ describe("período da lista de OS", () => {
   it("hoje: dia de Brasília nos instantes (agendada, iniciada, concluída, previsão com hora) e dia civil na previsão; sem abertura nem prazo", () => {
     const f = faixaDe(whereOrdens("e1", { periodo: "hoje" }, AGORA))!;
     expect([iso(f.agenda.gte), iso(f.agenda.lt)]).toEqual(["2026-11-03T03:00:00.000Z", "2026-11-04T03:00:00.000Z"]);
-    expect([f.iniciada, f.concluida, f.previsaoHora]).toEqual([f.agenda, f.agenda, f.agenda]);
-    expect([iso(f.previsaoDia.gte), iso(f.previsaoDia.lt)]).toEqual(["2026-11-03T00:00:00.000Z", "2026-11-04T00:00:00.000Z"]);
-    expect(f.qtd).toBe(3);
+    expect([f.iniciada, f.concluida]).toEqual([f.agenda, f.agenda]);
+    // A previsão: do começo do dia em Brasília à meia-noite UTC; o dia civil 03/11; a última noite (21h–24h) de 03/11
+    expect(JSON.parse(JSON.stringify(f.previsao))).toEqual([
+      { gte: "2026-11-03T03:00:00.000Z", lt: "2026-11-04T00:00:00.000Z" },
+      { equals: "2026-11-03T00:00:00.000Z" },
+      { gt: "2026-11-04T00:00:00.000Z", lt: "2026-11-04T03:00:00.000Z" },
+    ]);
+    expect(f.qtd).toBe(4);
     const w = JSON.stringify(whereOrdens("e1", { periodo: "hoje" }, AGORA));
     expect(w).not.toContain("criadoEm");
     expect(w).not.toContain("prazoExecucao");

@@ -15,15 +15,20 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { custoDoKit, erroDosItensDoKit, qtd, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
 import { formatarMoeda } from "@/lib/utils";
 import { usoDoProduto } from "@/lib/estoque/unidade-uso";
+import { formatarQtd } from "@/lib/estoque/regras";
+import { comprimentoDoKit, erroDosMetrosDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao & { unidade?: string | null };
-interface ItemEdit { _id: string; produtoId: string; quantidade: string }
+interface ItemEdit { _id: string; produtoId: string; quantidade: string; escalaComprimento: boolean; arredondaCima: boolean }
 const uid = () => Math.random().toString(36).slice(2);
 
 /** Itens gravados → edição */
 const paraEdicao = (itens: unknown): ItemEdit[] =>
-  (Array.isArray(itens) ? itens : []).map((it: { produtoId: string; quantidade: unknown }) => ({ _id: uid(), produtoId: it.produtoId, quantidade: String(qtd(it.quantidade)) }));
+  (Array.isArray(itens) ? itens : []).map((it: { produtoId: string; quantidade: unknown; escalaComprimento?: boolean; arredondaCima?: boolean }) => ({ _id: uid(), produtoId: it.produtoId, quantidade: String(qtd(it.quantidade)), escalaComprimento: !!it.escalaComprimento, arredondaCima: !!it.arredondaCima }));
+const textoNum = (v: unknown) => (v == null || v === "" ? "" : String(v).replace(".", ","));
+/** "1.500,00" / "2,5" / "1.5" → texto com ponto decimal (o servidor lê); vazio = null */
+const lerNum = (t: string) => { const v = t.trim(); if (!v) return null; return v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v; };
 
 /**
  * Editor de kit de material (CadastroPadrao › kits-material): nome, descrição e os itens (produto + quantidade).
@@ -34,6 +39,9 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
   const [itens, setItens] = useState<ItemEdit[]>([]);
+  // Parte 3 (metros de linha): o comprimento que o kit cobre e o valor do metro adicional
+  const [comprimento, setComprimento] = useState("");
+  const [valorMetro, setValorMetro] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -44,6 +52,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
   useEffect(() => {
     if (!aberto) return;
     setErro(""); setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setItens([]); setItensOk(!item);
+    setComprimento(textoNum(item?.comprimentoPadrao)); setValorMetro(textoNum(item?.valorMetroAdicional));
     if (!item) return;
     let cancelado = false;
     setCarregando(true);
@@ -58,18 +67,21 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
   const ids = useMemo(() => itens.map((i) => i.produtoId).filter(Boolean), [itens]);
   const { custos, carregando: custosCarregando } = useCustosProdutos(ids);
   // Sem permissão de ver custo de compra (custos === null): nem o custo por item nem o total aparecem
-  const custo = custos ? custoDoKit({ itens: itens.filter((i) => i.produtoId).map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })) }, custos) : null;
+  const custo = custos ? custoDoKit({ comprimentoPadrao: lerNum(comprimento), itens: itens.filter((i) => i.produtoId).map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade, escalaComprimento: i.escalaComprimento, arredondaCima: i.arredondaCima })) }, custos) : null;
+  const comprimentoNum = comprimentoDoKit({ comprimentoPadrao: lerNum(comprimento) });
   const patch = (id: string, p: Partial<ItemEdit>) => setItens((arr) => arr.map((i) => (i._id === id ? { ...i, ...p } : i)));
 
   async function salvar() {
     if (!nome.trim()) { setErro("Informe o nome do kit."); return; }
     if (!itensOk) { setErro("Os itens do kit não carregaram: feche e abra de novo antes de salvar."); return; }
-    const problema = erroDosItensDoKit(itens);
+    const problema = erroDosItensDoKit(itens) ?? erroDosMetrosDoKit({ comprimentoPadrao: lerNum(comprimento), valorMetroAdicional: lerNum(valorMetro) }, itens);
     if (problema) { setErro(problema); return; }
     setSalvando(true); setErro("");
     const r = await salvarCadastro("kits-material", item?.id ?? null, {
       nome: nome.trim(), descricao: descricao.trim() || null,
-      itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade })),
+      // Parte 3: os metros só vão quando o kit tem (ou tinha: apagar manda vazio); a marca do item, só quando ligada
+      ...(comprimento.trim() || valorMetro.trim() || item?.comprimentoPadrao != null || item?.valorMetroAdicional != null ? { comprimentoPadrao: lerNum(comprimento), valorMetroAdicional: lerNum(valorMetro) } : {}),
+      itens: itens.map((i) => ({ produtoId: i.produtoId, quantidade: i.quantidade, ...(i.escalaComprimento && { escalaComprimento: true, arredondaCima: i.arredondaCima }) })),
     });
     setSalvando(false);
     if (!r.ok) { setErro(r.erro); return; }
@@ -92,6 +104,14 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
 
         <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Kit instalação split 12k" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} maxLength={1000} /></FormField>
+        <div className="grid grid-cols-2 gap-3" data-metros-kit>
+          <FormField label="Comprimento padrão (m)" dica="Opcional. Os metros de linha que o kit já cobre (ex.: 3 m). No orçamento e na OS, a linha do serviço ganha o campo Metros de linha.">
+            <Input inputMode="decimal" value={comprimento} onChange={(e) => setComprimento(e.target.value)} placeholder="Ex.: 3" data-comprimento-kit />
+          </FormField>
+          <FormField label="Valor do metro adicional (R$)" dica="O que o serviço soma por metro além do padrão (no lugar do preço de venda de cada material que acompanha os metros).">
+            <Input inputMode="decimal" value={valorMetro} onChange={(e) => setValorMetro(e.target.value)} placeholder="Ex.: 150,00" data-valor-metro-kit />
+          </FormField>
+        </div>
 
         <div>
           <div className="flex items-center gap-1 mb-2">
@@ -108,7 +128,7 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
                   <FormField label="Produto" required>
                     <SeletorCadastro entidade="produtos" itens={produtos.itens} valor={it.produtoId} onChange={(v) => patch(it._id, { produtoId: v })} nome="produtoId" semCriar />
                   </FormField>
-                  <FormField label={`Quantidade${usoDoProduto(p) ? ` (${usoDoProduto(p)!.unidadeUso})` : p?.unidade ? ` (${p.unidade})` : ""}`} required>
+                  <FormField label={`${it.escalaComprimento && comprimentoNum ? "Por metro" : "Quantidade"}${usoDoProduto(p) ? ` (${usoDoProduto(p)!.unidadeUso})` : p?.unidade ? ` (${p.unidade})` : ""}`} required>
                     <QuantidadeUso produto={p} valor={it.quantidade} onValor={(q) => patch(it._id, { quantidade: q })} placeholder="1" data-quantidade-item />
                   </FormField>
                   <div className="flex items-center justify-between sm:justify-end gap-2 pb-2">
@@ -116,12 +136,19 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
                     {p && <CustoDoMaterial produtoId={p.id} quantidade={qtd(it.quantidade)} custos={custos} />}
                     <button type="button" onClick={() => setItens((a) => a.filter((x) => x._id !== it._id))} className="p-1.5 text-ink-muted hover:text-atrasado" aria-label={`Tirar ${p?.nome ?? "item"} do kit`}><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
+                  {comprimentoNum && (
+                    <div className="sm:col-span-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink" data-metros-item>
+                      <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={it.escalaComprimento} onChange={(e) => patch(it._id, { escalaComprimento: e.target.checked, arredondaCima: e.target.checked && it.arredondaCima })} data-escala-item /> Acompanha os metros</label>
+                      {it.escalaComprimento && <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={it.arredondaCima} onChange={(e) => patch(it._id, { arredondaCima: e.target.checked })} data-arredonda-item /> Arredonda para cima (inteiro)</label>}
+                      {it.escalaComprimento && <span className="text-ink-muted" data-no-padrao>Em {formatarQtd(comprimentoNum)} m: {formatarQtd(quantidadeDoItemNoKit({ quantidade: lerNum(it.quantidade) ?? 0, escalaComprimento: true, arredondaCima: it.arredondaCima }, { comprimentoPadrao: comprimentoNum }).quantidade)} {p?.unidade ?? ""}</span>}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 mt-3">
-            <Button type="button" variant="outline" size="sm" onClick={() => setItens((a) => [...a, { _id: uid(), produtoId: "", quantidade: "1" }])} data-acao="add-item-kit"><Plus className="w-4 h-4" /> Adicionar produto</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setItens((a) => [...a, { _id: uid(), produtoId: "", quantidade: "1", escalaComprimento: false, arredondaCima: false }])} data-acao="add-item-kit"><Plus className="w-4 h-4" /> Adicionar produto</Button>
             {itens.length > 0 && custo && custos && (
               <span className="text-sm text-ink-muted flex items-center gap-1" data-custo-kit={custo.total}>
                 Custo de referência: <strong className="tabular-nums text-ink">{custosCarregando && !custos.size ? "…" : formatarMoeda(custo.total)}</strong>

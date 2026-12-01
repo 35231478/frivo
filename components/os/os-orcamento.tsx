@@ -26,6 +26,8 @@ interface ItemOs {
   id: string; descricao: string; quantidade: unknown; valorUnitario: unknown; valorTotal: unknown; executado: boolean;
   tipo?: Tipo | null; servicoId?: string | null; produtoId?: string | null; orcamentoServicoId?: string | null;
   valorBase?: unknown; ajusteMateriais?: unknown; valorManual?: boolean | null; materialId?: string | null;
+  /** Parte 3: metros de linha */
+  metrosLinha?: unknown; metrosPadrao?: unknown; valorMetroAdicional?: unknown;
   materiais?: (MaterialOrcamento & { id: string })[] | null; material?: { osItemId: string } | null;
   pecas?: ItemOs[];
   /** Leva I.2: veio do material lançado em campo ("Cobrado à parte") e se ainda espera a conferência */
@@ -34,6 +36,8 @@ interface ItemOs {
 /** O item em edição (novo ou existente): o unitário é o BASE quando há materiais */
 interface Edicao {
   id?: string; tipo: Tipo; servicoId: string | null; produtoId: string | null; descricao: string; quantidade: number; valorUnitario: number; valorTotal?: number | null; valorManual: boolean; materiais?: MaterialOrcamento[]; origemPreco?: string;
+  /** Parte 3: metros de linha (nulos = sem metros) */
+  metrosLinha?: number | null; metrosPadrao?: number | null; valorMetroAdicional?: number | null;
   /** Preço da tabela do cliente (lib/precos/trava-tabela): travado sem a permissão; com ela, mudar pede motivo */
   valorTabela?: number; motivoPrecoTabela?: string;
   /** O servidor pediu o motivo (preço de tabela alterado num item já salvo) */
@@ -123,7 +127,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   const corpo = (e: Edicao) => ({
     tipo: e.tipo, servicoId: e.servicoId, produtoId: e.produtoId, descricao: e.descricao.trim(), quantidade: e.quantidade, valorUnitario: e.valorUnitario,
     ...(e.motivoPrecoTabela?.trim() ? { motivoPrecoTabela: e.motivoPrecoTabela.trim() } : {}),
-    ...(e.materiais?.length ? { valorTotal: valorDaLinha(e, regraMateriais).valorTotal, valorManual: e.valorManual, materiais: e.materiais.map(({ id: _id, ...m }) => ({ ...m, kitNome: m.kitNome ?? null, custoUnit: m.custoUnit ?? null })) } : {}),
+    ...(e.materiais?.length ? { valorTotal: valorDaLinha(e, regraMateriais).valorTotal, valorManual: e.valorManual, materiais: e.materiais.map(({ id: _id, ...m }) => ({ ...m, kitNome: m.kitNome ?? null, custoUnit: m.custoUnit ?? null })), metrosLinha: e.metrosLinha ?? null, metrosPadrao: e.metrosPadrao ?? null, valorMetroAdicional: e.valorMetroAdicional ?? null } : {}),
   });
   /** Resposta do servidor (item + peças derivadas) → lista: substitui o item e as peças dele */
   const aplicar = (d: ItemOs & { pecas?: ItemOs[] }, idAntigo?: string) => {
@@ -165,6 +169,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
       tipo: d.tipo, servicoId: d.servicoId ?? null, produtoId: d.produtoId ?? null, descricao: d.descricao, quantidade: 1, valorUnitario: num(d.valorUnitario), valorManual: false, origemPreco: d.origemPreco,
       valorTabela: d.origemPreco === "contrato" ? num(d.valorUnitario) : undefined,
       materiais: d.tipo === "SERVICO" && Array.isArray(d.materiais) && d.materiais.length ? d.materiais.map((m: MaterialOrcamento) => ({ ...m, id: uid() })) : undefined,
+      // Parte 3: os metros de linha do kit (padrão = o comprimento do kit)
+      ...(d.metrosPadrao != null && { metrosLinha: num(d.metrosLinha), metrosPadrao: num(d.metrosPadrao), valorMetroAdicional: num(d.valorMetroAdicional) }),
     });
   }
   const editar = (i: ItemOs) => {
@@ -174,7 +180,8 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
       valorUnitario: unitarioParaEdicao(i), valorTotal: num(i.valorTotal), valorManual: !!i.valorManual,
       // Item da tabela do cliente: o editor trava o preço sem a permissão (e mostra "Preço da tabela do cliente")
       origemPreco: naTabela(i) ? "contrato" : undefined,
-      materiais: i.materiais?.length ? i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit) })) : (i.tipo ?? "SERVICO") === "SERVICO" && i.servicoId ? [] : undefined,
+      materiais: i.materiais?.length ? i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit), quantidadePorMetro: m.quantidadePorMetro == null ? null : num(m.quantidadePorMetro) })) : (i.tipo ?? "SERVICO") === "SERVICO" && i.servicoId ? [] : undefined,
+      ...(i.metrosPadrao != null && { metrosLinha: num(i.metrosLinha), metrosPadrao: num(i.metrosPadrao), valorMetroAdicional: num(i.valorMetroAdicional) }),
     });
   };
   const buscarAvulso = async (produtoId: string) => {
@@ -281,7 +288,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
               </div>
               {/* Snapshot do item que veio do orçamento: à vista, sem edição */}
               {doOrcamento && !!i.materiais?.length && (
-                <div className="px-3 pb-2"><MateriaisLinha item={{ id: i.id, descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: unitarioParaEdicao(i), valorTotal: num(i.valorTotal), valorManual: !!i.valorManual, materiais: i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit) })) }} clienteId={clienteId} catalogoProdutos={produtos.itens} onChange={() => {}} somenteLeitura verCusto={verCusto} regra={regraMateriais} /></div>
+                <div className="px-3 pb-2"><MateriaisLinha item={{ id: i.id, descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: unitarioParaEdicao(i), valorTotal: num(i.valorTotal), valorManual: !!i.valorManual, ...(i.metrosPadrao != null && { metrosLinha: num(i.metrosLinha), metrosPadrao: num(i.metrosPadrao), valorMetroAdicional: num(i.valorMetroAdicional) }), materiais: i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit) })) }} clienteId={clienteId} catalogoProdutos={produtos.itens} onChange={() => {}} somenteLeitura verCusto={verCusto} regra={regraMateriais} /></div>
               )}
               {emEdicao && edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => setEdicao(null)} salvando={salvando} clienteId={clienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
             </div>

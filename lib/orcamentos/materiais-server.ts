@@ -5,6 +5,7 @@ import { ultimosCustos } from "@/lib/estoque/custo";
 import { PRODUTO_DA_COMPOSICAO } from "@/lib/cadastros/registro";
 import { ErroRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { erroDosMateriais, materializarComposicao, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
+import { metrosDosKits } from "@/lib/orcamentos/metros-linha";
 
 /**
  * Estoque E3.3 — lado do servidor dos materiais do orçamento. A regra (ajuste, peças, valor da linha) é a pura
@@ -32,7 +33,7 @@ export async function precosDeVendaParaCliente(empresaId: string, clienteId: str
 export async function materiaisPadraoDoServico(empresaId: string, servicoId: string, clienteId?: string | null): Promise<MaterialOrcamento[] | null> {
   const servico = await prisma.servico.findFirst({
     where: { id: servicoId, empresaId },
-    select: { id: true, materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, itens: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } } } } } },
+    select: { id: true, materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, escalaComprimento: true, arredondaCima: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } } } } } },
   });
   if (!servico) return null;
   const efetivos = expandirComposicao(servico.materiais);
@@ -40,6 +41,18 @@ export async function materiaisPadraoDoServico(empresaId: string, servicoId: str
   const ids = efetivos.map((m) => m.produtoId);
   const [precos, custos] = await Promise.all([precosDeVendaParaCliente(empresaId, clienteId, ids), ultimosCustos(empresaId, ids)]);
   return materializarComposicao(efetivos, (id) => precos.get(id), custos);
+}
+
+/**
+ * Parte 3 — os metros de linha do serviço: o primeiro kit da composição com comprimento padrão dá o padrão e o valor do
+ * metro adicional (null = o serviço não tem kit com metros: a linha fica como sempre).
+ */
+export async function metrosPadraoDoServico(empresaId: string, servicoId: string) {
+  const ms = await prisma.servicoMaterial.findMany({
+    where: { servicoId, servico: { empresaId }, kitId: { not: null } }, orderBy: { ordem: "asc" },
+    select: { kit: { select: { comprimentoPadrao: true, valorMetroAdicional: true } } },
+  });
+  return metrosDosKits(ms.map((m) => m.kit).filter((k): k is NonNullable<typeof k> => !!k));
 }
 
 /** Um produto do catálogo como material AVULSO: comportamento pelo Uso do produto, venda pela tabela/padrão, custo interno. */

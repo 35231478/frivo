@@ -15,6 +15,8 @@ import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { comportamentoDoProduto, LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
 import { expandirComposicao, qtd, type KitDaComposicao, type LinhaComposicao, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
 import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
+import { formatarQtd } from "@/lib/estoque/regras";
+import { comprimentoDoKit, quantidadeDoItemNoKit } from "@/lib/orcamentos/metros-linha";
 import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao;
@@ -174,9 +176,9 @@ function LinhaKit({ linha, kits, kit, custos, disabled, onChange, onRemover }: {
           {(kit.itens ?? []).map((it) => (
             <li key={it.produtoId} className="flex flex-wrap items-center gap-2 text-ink-muted" data-kit-item={it.produtoId}>
               <span className="text-ink">{it.produto?.nome ?? "(produto removido)"}</span>{" "}
-              <span className="tabular-nums" data-qtd-kit-item>{textoQuantidade(qtd(it.quantidade) * vezes, it.produto)}</span>{" "}
+              <span className="tabular-nums" data-qtd-kit-item>{textoQuantidade(quantidadeDoItemNoKit(it, kit, vezes).quantidade, it.produto)}{it.escalaComprimento && comprimentoDoKit(kit) ? ` (em ${formatarQtd(comprimentoDoKit(kit)!)} m)` : ""}</span>{" "}
               <PilulaComportamento comportamento={comportamentoDoProduto(it.produto)} />{" "}
-              <CustoDoMaterial produtoId={it.produtoId} quantidade={qtd(it.quantidade) * vezes} custos={custos} />
+              <CustoDoMaterial produtoId={it.produtoId} quantidade={quantidadeDoItemNoKit(it, kit, vezes).quantidade} custos={custos} />
             </li>
           ))}
         </ul>

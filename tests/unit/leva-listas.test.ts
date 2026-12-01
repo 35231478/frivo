@@ -19,6 +19,16 @@ import {
 } from "@/lib/listagem";
 import type { Banco } from "./helpers/banco-memoria";
 
+// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil; o mês de hoje no Brasil). As 130 OS/orçamentos/contratos
+// do fixture vão de "agora" até ~5 dias para trás, e a lista de OS abre em "Este mês" (horário de Brasília): nos primeiros
+// dias do mês quase todas caíam no mês anterior e a paginação/sugestão encolhia (falha de calendário, não do código).
+// O banco aqui é em memória: o relógio do app é o único. O comportamento na virada do mês está em periodo-virada-mes.test.
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), 15, 15)));
+});
+
 const db = vi.hoisted(() => ({ t: {}, escritas: [], seq: 0 }) as unknown as Banco);
 vi.mock("@/lib/prisma", async () => {
   const { criarPrisma } = await import("./helpers/banco-memoria");

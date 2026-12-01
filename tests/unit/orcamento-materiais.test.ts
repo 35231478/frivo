@@ -69,7 +69,7 @@ describe("material incluso ajusta o serviço pela diferença do padrão", () => 
     expect([porProduto(ms, "tubo"), porProduto(ms, "filtro"), porProduto(ms, "suporte"), porProduto(ms, "capacitor")].map((m) => diferencaDoMaterial(m))).toEqual([40, 70, 540, 0]);
     expect(ajusteDosMateriais(ms)).toBe(650);
     // Serviço de 800: vale 1.450; o unitário efetivo acompanha
-    expect(valorDaLinha({ quantidade: 1, valorUnitario: 800, materiais: ms })).toEqual({ temMateriais: true, valorBase: 800, ajuste: 650, valorManual: false, valorTotal: 1450, valorUnitario: 1450 });
+    expect(valorDaLinha({ quantidade: 1, valorUnitario: 800, materiais: ms })).toEqual({ temMateriais: true, valorBase: 800, ajuste: 650, ajusteMetros: 0, valorManual: false, valorTotal: 1450, valorUnitario: 1450 });
   });
 
   it("no padrão nada muda; usar menos abate; 'não usado' (0) abate o padrão inteiro; material novo (padrão 0) entra integral; nunca fica negativo", () => {
@@ -93,7 +93,7 @@ describe("material incluso ajusta o serviço pela diferença do padrão", () => 
     // Manual sem total digitado não vale: volta ao cálculo
     expect(valorDaLinha({ quantidade: 1, valorUnitario: 800, valorManual: true, materiais: ms }).valorTotal).toBe(840);
     // Sem materiais: o total manda (como sempre), unitário como veio
-    expect(valorDaLinha({ quantidade: 3, valorUnitario: 33.33, valorTotal: 100 })).toEqual({ temMateriais: false, valorBase: null, ajuste: 0, valorManual: false, valorTotal: 100, valorUnitario: 33.33 });
+    expect(valorDaLinha({ quantidade: 3, valorUnitario: 33.33, valorTotal: 100 })).toEqual({ temMateriais: false, valorBase: null, ajuste: 0, ajusteMetros: 0, valorManual: false, valorTotal: 100, valorUnitario: 33.33 });
     expect(valorDaLinha({ quantidade: 2, valorUnitario: 50, materiais: [] }).valorTotal).toBe(100);
   });
 });

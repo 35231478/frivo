@@ -418,7 +418,9 @@ export function OrcamentoForm({
       const d = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(d?.materiais)) { toast(d?.erro ?? "Não foi possível carregar os materiais do serviço.", "erro"); return; }
       const materiais = d.materiais.map((m: any, i: number) => ({ ...m, id: `${item.id}:m${i}` }));
-      setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais } : s)));
+      // Parte 3: o kit com comprimento traz os metros de linha (padrão = o comprimento do kit)
+      const metros = d.metros ? { metrosLinha: d.metros.metrosPadrao, metrosPadrao: d.metros.metrosPadrao, valorMetroAdicional: d.metros.valorMetroAdicional } : { metrosLinha: null, metrosPadrao: null, valorMetroAdicional: null };
+      setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
     } catch { toast("Erro de conexão ao carregar os materiais do serviço.", "erro"); }
   }
 
@@ -507,7 +509,11 @@ export function OrcamentoForm({
         materiais: s.materiais.map((m) => ({
           produtoId: m.produtoId ?? null, descricao: m.descricao, unidade: m.unidade, comportamento: m.comportamento, quantidade: m.quantidade,
           quantidadePadrao: m.quantidadePadrao, valorVendaUnit: m.valorVendaUnit, custoUnit: m.custoUnit ?? null, origem: m.origem, kitNome: m.kitNome ?? null,
+          // Parte 3: o item que acompanha os metros (o servidor refaz o padrão dele pelos metros)
+          ...(m.escalaComprimento && { escalaComprimento: true, arredondaCima: !!m.arredondaCima, quantidadePorMetro: m.quantidadePorMetro ?? null, alteradoMao: !!m.alteradoMao }),
         })),
+        // Parte 3: os metros de linha (só com o kit que tem comprimento)
+        ...(s.metrosPadrao != null && { metrosLinha: s.metrosLinha ?? s.metrosPadrao, metrosPadrao: s.metrosPadrao, valorMetroAdicional: s.valorMetroAdicional ?? 0 }),
       } : {}),
     }));
     // As peças derivadas NÃO vão como produto: o servidor as recompõe dos materiais
