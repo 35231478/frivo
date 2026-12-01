@@ -174,6 +174,34 @@ Carlos: CLT, salário R$ 3.200,00, 220 h, encargos 20% + 8% = 28%, VT 220 com de
 
 ---
 
+## C.2 (aprovada): o plano ligado a um contrato passa o contrato para as OS
+
+Sem isso a troca deixava ponta solta: a OS do plano não levava o `contrato_id`, então o relatório de manutenções, o
+material de campo e o cancelamento das OS futuras quando o contrato sai de Ativo não enxergavam as OS do plano.
+
+- **A OS nova já nasce com o contrato do plano** (`lib/pmoc-cronograma-server › executarCronograma`).
+- **Ligar, trocar ou desligar o contrato depois** (salvar o plano): as OS do plano **ainda abertas** acompanham
+  (`lib/pmoc-contrato-server › levarContratoParaAsOsDoPlano`), cada uma com a linha no histórico ("Contrato ligado/desligado
+  pelo plano de manutenção"). Concluída e cancelada ficam como foram; a OS que alguém ligou **à mão** a outro contrato não
+  muda (só move a que ainda apontava o vínculo de antes). Salvar sem mudar o vínculo não mexe em nada.
+- **O plano renovado continua ligado ao mesmo contrato** (antes a renovação perdia o vínculo). A cópia do plano continua
+  sem o contrato (é para outro local/cliente).
+- **Com o contrato na OS**, voltam a enxergar as OS do plano: o **material de campo** (`contratoDaOs`) e a **saída de
+  Ativo** do contrato (cancela as OS futuras e intocadas; o plano salvo de novo não as ressuscita — a execução continua
+  contando como gerada, como sempre foi).
+- **Relatório de manutenções** (`lib/contratos/relatorio-manutencoes-server`, a conta saiu da página): a manutenção do mês
+  vem do **plano ligado** (publicado e ativo) que tem execução no mês — a data prevista é a primeira do mês e a OS é a do
+  cronograma, lida pela execução (vale também para a OS antiga do plano, sem o contrato na OS). O contrato com a
+  **recorrência antiga** continua aparecendo no mês da frequência dele, com a OS que já existia ou como pendente — o
+  sinal para criar o plano. A OS cancelada não conta como a manutenção do mês.
+- **Os planos que JÁ estavam ligados** antes desta versão geraram OS sem o contrato. O relatório já as enxerga; para o
+  material de campo e a saída de Ativo, as OS abertas passam a levar o contrato quando alguém mexer no vínculo do plano —
+  ou de uma vez, pelo **SQL opcional** `docs/sql-opcional/pmoc-os-abertas-com-contrato.sql` (prévia só leitura + a mesma
+  regra da tela + histórico; idempotente; não faz parte do deploy: mexe em dado, quem decide é o responsável).
+- **Decisão B** (não cancelar sozinho a sobreposição): confirmada, sem mudança.
+
+---
+
 ## Decisões de produto (para o dono confirmar)
 
 **A. Contratos que tinham recorrência ativa.** Nada foi migrado sozinho. A consulta `docs/sql/contratos-com-recorrencia-antiga.sql`
@@ -182,7 +210,7 @@ recorrentes futuras e abertas ele já gerou, até quando, e se já tem plano lig
 **continuam na agenda**: há esse prazo para criar os planos. Proposta: rodar a consulta e criar os planos dos contratos
 ATIVOS pelo atalho da aba (o banco desta sessão não foi consultado: sem dado real de cliente no PR).
 
-**B. As OS já geradas pelo contrato e o plano novo.** Quem criar o plano para um contrato que já tinha OS geradas vai ter as
+**B. As OS já geradas pelo contrato e o plano novo** (confirmada: não cancelar sozinho). Quem criar o plano para um contrato que já tinha OS geradas vai ter as
 duas na agenda nos meses que se sobrepõem. Proposta: **não cancelar sozinho**. O aviso da aba diz que as já geradas
 continuam; quem cria o plano cancela as do contrato (ou não) olhando a agenda. Se o dono quiser, um passo "cancelar as OS
 recorrentes futuras do contrato" no momento em que o plano ligado for publicado.
@@ -190,13 +218,10 @@ recorrentes futuras do contrato" no momento em que o plano ligado for publicado.
 **C. O que o plano não cobre (ver o levantamento do item 1).** As que mais pesam:
   1. **OS sem equipamento** (contrato de serviço mensal sem equipamento cadastrado): proposta, cadastrar os equipamentos
      do local (o plano precisa deles para o laudo) — ou o plano ganhar um item "visita geral" sem equipamento.
-  2. **A OS do plano ligada ao contrato** (`contrato_id`): hoje não vai. Proposta: o plano ligado a um contrato passar o
-     `contrato_id` para a OS que gera, para o relatório de manutenções, o material de campo e o cancelamento das OS quando o
-     contrato sai de Ativo voltarem a enxergar essas OS. É o próximo passo natural; não fiz para não mudar a OS do PMOC
-     neste PR.
+  2. **A OS do plano ligada ao contrato** (`contrato_id`): **APROVADA e feita neste PR** (ver a seção C.2 acima).
   3. **Contrato sem data de fim**: o plano tem data de expiração e renovação (com o aviso de vencimento que já existe).
-  4. **Relatório de manutenções** (Contratos › Relatório): continua listando os contratos com a recorrência antiga; o
-     botão "Gerar OS" virou o link para os planos do contrato. Depois de C.2, ele pode passar a ler as OS do plano.
+  4. **Relatório de manutenções** (Contratos › Relatório): **feito com a C.2** — lê as OS do plano ligado; o botão "Gerar
+     OS" virou o link para os planos do contrato.
 
 **D. Conta a pagar da folha.** A folha do Custo de pessoal não gera conta a pagar hoje (não há o que reusar). Os lançamentos
 entram no custo do mês e na foto do "Fechar mês", não em Contas a pagar. Caminhos possíveis, para o dono escolher:
@@ -229,6 +254,12 @@ no mês seguinte.
 ---
 
 ## Testes
+
+- `pmoc-contrato-os-pg` (PostgreSQL real, C.2): a OS nasce com o contrato; ligar depois leva as abertas (com histórico),
+  concluída/cancelada/ligada à mão ficam, trocar e desligar acompanham; a renovação mantém o vínculo; material de campo e
+  saída de Ativo enxergam as OS do plano; o relatório lê as OS do plano (até a antiga) e mostra a recorrência antiga como
+  pendente; o SQL opcional com a mesma regra, idempotente. Mutação à mão: 7 mutantes, 6 mortos — o vivo é a condição
+  repetida na gravação, que só protege contra uma corrida entre a leitura e a gravação.
 
 - `contrato-sem-os-periodica-pg` (PostgreSQL real, substitui o `os-recorrentes-horizonte-pg`): POST e PUT com a
   recorrência não criam OS; o PUT não mexe nas linhas antigas nem nas OS já geradas; a rotina diária não cria OS de

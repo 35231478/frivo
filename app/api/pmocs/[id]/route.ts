@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { levarContratoParaAsOsDoPlano } from "@/lib/pmoc-contrato-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, contarCobertos, errosPublicacao, pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
@@ -27,7 +28,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const empresaId = guard.session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
+  const existente = await prisma.pmoc.findFirst({ where: { id, empresaId }, select: { id: true, ativo: true, clienteId: true, status: true, artArquivoNome: true, contratoId: true, _count: { select: { equipamentos: true } }, equipamentos: { select: { equipamentoId: true, equipamento: { select: { ativo: true, unidade: { select: { clienteId: true } } } } } } } });
   if (!existente) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   if (!existente.ativo) return NextResponse.json({ erro: "PMOC inativo: reative antes de editar." }, { status: 409 });
 
@@ -61,6 +62,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     });
     // Etapa 3: o histórico do plano guarda a publicação e as mudanças no arquivo da ART
     const usuarioId = guard.session.user!.id;
+    // Decisão C.2 (30/11): ligou, trocou ou desligou o contrato — as OS do plano ainda abertas acompanham
+    if (d.contratoId !== undefined && (d.contratoId || null) !== existente.contratoId) {
+      await levarContratoParaAsOsDoPlano({ empresaId, pmocId: id, nomePlano: d.nome, de: existente.contratoId, para: d.contratoId || null, usuarioId });
+    }
     if (d.status !== existente.status) await registrarHistorico(prisma, { pmocId: id, usuarioId, acao: d.status === "PUBLICADO" ? "Plano publicado" : "Plano voltou para rascunho" });
     const art = mudancaDaArt(d, existente.artArquivoNome);
     if (art) await registrarHistorico(prisma, { pmocId: id, usuarioId, ...art });

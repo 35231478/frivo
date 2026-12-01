@@ -363,7 +363,8 @@ describe("Prazo de execução — a regra de \"atrasada\" mora num lugar só", (
     expect(fonte("lib/dashboard/dados.ts")).toContain("where: comEscopo({ empresaId, ...whereOsAtrasada(agora) }, eo)");
     expect(fonte("lib/prazo-server.ts")).toContain("where: comEscopo({ empresaId, ...whereOsAtrasada(agora) } as Prisma.OrdemServicoWhereInput, escopoOs)");
     expect(fonte("lib/ia/ferramentas.ts").match(/whereOsAtrasada\(agora\)\.OR/g)).toHaveLength(2);
-    expect(fonte("app/(dashboard)/contratos/relatorio/page.tsx")).toContain("diaCivilPassou(prazoEfetivo(os), agora)");
+    // o relatório de manutenções (a conta saiu da página para lib/contratos/relatorio-manutencoes-server, decisão C.2)
+    expect(fonte("lib/contratos/relatorio-manutencoes-server.ts")).toContain("diaCivilPassou(prazoEfetivo(os), agora)");
     expect(fonte("lib/os/central.ts")).toContain("situacaoPrazo(prazoEfetivo(os), encerrada, agora)");
   });
 

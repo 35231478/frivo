@@ -25,7 +25,7 @@ export interface PreviaRenovacao {
 
 const SELECT_ORIGEM = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true,
-  responsavelTecnicoId: true, rtNome: true, rtCrea: true,
+  responsavelTecnicoId: true, rtNome: true, rtCrea: true, contratoId: true,
   equipamentos: { select: { equipamento: { select: { id: true, ativo: true, nome: true, marca: true, modelo: true, patrimonio: true, unidade: { select: { clienteId: true } } } } } },
   cronograma: {
     orderBy: { criadoEm: "asc" },
@@ -98,6 +98,8 @@ export async function renovarPmoc(pmocId: string, ator: { empresaId: string; usu
         nome: d.nome, descricao: o.p.descricao, clienteId: o.p.clienteId, unidadeId: o.p.unidadeId,
         dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao),
         responsavelTecnicoId: o.p.responsavelTecnicoId, rtNome: o.p.rtNome, rtCrea: o.p.rtCrea,
+        // O plano renovado continua ligado ao mesmo contrato (as OS dele seguem no contrato — decisão C.2, 30/11)
+        contratoId: o.p.contratoId,
         equipamentos: { create: plano.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
       },
       select: { id: true },
