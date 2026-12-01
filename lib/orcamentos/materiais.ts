@@ -168,8 +168,9 @@ export function valorDaLinha(l: LinhaServicoComMateriais, regra?: CobrancaMateri
   const ms = l.materiais ?? [];
   if (!ms.length) return { temMateriais: false, valorBase: null, ajuste: 0, ajusteMetros: 0, valorManual: false, valorTotal: totalDoItem(l), valorUnitario: num(l.valorUnitario) };
   const valorBase = totalDoUnitario(l.quantidade, l.valorUnitario);
-  // Parte 3: metros a mais × valor do metro adicional (por linha; a quantidade do serviço não multiplica)
-  const ajusteMetros = ajusteDosMetros(l);
+  // Parte 3: metros a mais × valor do metro adicional (por linha; a quantidade do serviço não multiplica). Com a regra
+  // "Cobrado à parte" o material já vai em linha própria pela quantidade: o metro adicional não soma (não cobra duas vezes)
+  const ajusteMetros = regraDeCobranca(regra) === "A_PARTE" ? 0 : ajusteDosMetros(l);
   const ajuste = round2(ajusteDosMateriais(ms, regra) + ajusteMetros);
   const manual = !!l.valorManual && l.valorTotal !== undefined && l.valorTotal !== null && l.valorTotal !== "";
   const valorTotal = manual ? round2(num(l.valorTotal)) : round2(Math.max(0, valorBase + ajuste));

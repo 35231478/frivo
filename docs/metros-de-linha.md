@@ -36,6 +36,8 @@ comprimento do kit). Ao mudar:
   dele acompanha), e a diferença dele soma pela regra de sempre ((quantidade − padrão) × venda). **Voltar ao padrão** (o
   ícone ↺) desfaz.
 - Itens fora do kit seguem como hoje. O cliente continua vendo só a lista, sem valores.
+- Empresa com a regra **"Cobrado à parte"** (Configurações › Orçamento): os materiais já vão em linha própria pela
+  quantidade (que acompanha os metros), então o metro adicional **não** soma no serviço (não cobra duas vezes).
 
 O servidor **refaz** o padrão dos itens que acompanham a partir dos metros (o que veio do navegador não vale) e grava os
 metros da linha. **Gerar OS** copia os metros e os materiais; o serviço lançado **direto na OS** também vem com os metros

@@ -52,6 +52,8 @@ describe("metros de linha", () => {
     expect(valorDaLinha(linha(5, cinco))).toMatchObject({ valorBase: 800, ajusteMetros: 300, ajuste: 300, valorTotal: 1100 });
     expect(ajusteDosMetros({ metrosLinha: 2, metrosPadrao: 3, valorMetroAdicional: 150 })).toBe(0);
     expect(valorDaLinha(linha(2, aplicarMetros(base(), 2)))).toMatchObject({ ajusteMetros: 0, valorTotal: 800 });
+    // "Cobrado à parte": os materiais já vão em linha própria pela quantidade; o metro adicional não soma
+    expect(valorDaLinha(linha(5, cinco), "A_PARTE")).toMatchObject({ ajusteMetros: 0, valorTotal: 800 });
   });
 
   it("alterado à mão: não é sobrescrito ao mudar os metros; a diferença soma pela venda; voltar ao padrão desfaz", () => {
