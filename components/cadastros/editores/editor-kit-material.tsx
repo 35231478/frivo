@@ -14,6 +14,8 @@ import { ComportamentoDoProduto, CustoDoMaterial, useCustosProdutos } from "@/co
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { custoDoKit, erroDosItensDoKit, qtd, type ProdutoDaComposicao } from "@/lib/estoque/composicao";
 import { formatarMoeda } from "@/lib/utils";
+import { usoDoProduto } from "@/lib/estoque/unidade-uso";
+import { QuantidadeUso } from "@/components/estoque/quantidade-uso";
 
 type ProdutoLista = ItemCadastro & ProdutoDaComposicao & { unidade?: string | null };
 interface ItemEdit { _id: string; produtoId: string; quantidade: string }
@@ -106,8 +108,8 @@ export function EditorKitMaterial({ item, aberto, onFechar, onSalvo }: EditorCad
                   <FormField label="Produto" required>
                     <SeletorCadastro entidade="produtos" itens={produtos.itens} valor={it.produtoId} onChange={(v) => patch(it._id, { produtoId: v })} nome="produtoId" semCriar />
                   </FormField>
-                  <FormField label={`Quantidade${p?.unidade ? ` (${p.unidade})` : ""}`} required>
-                    <Input type="text" inputMode="decimal" value={it.quantidade} onChange={(e) => patch(it._id, { quantidade: e.target.value })} placeholder="1" data-quantidade-item />
+                  <FormField label={`Quantidade${usoDoProduto(p) ? ` (${usoDoProduto(p)!.unidadeUso})` : p?.unidade ? ` (${p.unidade})` : ""}`} required>
+                    <QuantidadeUso produto={p} valor={it.quantidade} onValor={(q) => patch(it._id, { quantidade: q })} placeholder="1" data-quantidade-item />
                   </FormField>
                   <div className="flex items-center justify-between sm:justify-end gap-2 pb-2">
                     {p && <ComportamentoDoProduto produto={p} />}

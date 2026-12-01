@@ -13,6 +13,7 @@
  *    cliente" (relatório GERAL, /relatorio/os/<token>) — o mesmo link que a tela da OS entrega ao cliente. A OS em
  *    si não tem link público (o cliente não tem login): sem esse relatório, o número fica só texto.
  */
+import { paraUso, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { numerosOsDoDocumento } from "@/lib/orcamentos/proposta";
 
 export interface OpcoesDocumentoOrcamento {
@@ -34,6 +35,8 @@ export interface MaterialOrcamentoEntrada {
   quantidade: unknown;
   comportamento: string;
   ordem?: number | null;
+  /** ESTOQUE-CONTAGEM (parte 2): com unidade de uso, o cliente vê na de uso (5 m), não na de estoque (0,615 kg) */
+  produto?: { unidadeUso?: string | null; fatorUso?: unknown } | null;
 }
 
 /** O material que vai ao documento do cliente: descrição e quantidade. Nunca valor, nunca custo. */
@@ -61,7 +64,12 @@ export function materiaisNoDocumento(
   return [...(materiais ?? [])]
     .filter((m) => m.comportamento === "INCLUSO_NO_SERVICO" && num(m.quantidade) > 0 && !!m.descricao?.trim())
     .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
-    .map((m) => ({ descricao: m.descricao.trim(), quantidade: round(num(m.quantidade), 3), unidade: m.unidade?.trim() || "un" }));
+    .map((m) => {
+      const uso = usoDoProduto({ ...m.produto, unidade: m.unidade });
+      return uso
+        ? { descricao: m.descricao.trim(), quantidade: paraUso(num(m.quantidade), uso.fator), unidade: uso.unidadeUso }
+        : { descricao: m.descricao.trim(), quantidade: round(num(m.quantidade), 3), unidade: m.unidade?.trim() || "un" };
+    });
 }
 
 /** OS vinculada como o documento recebe (com a "versão do cliente" da OS, se houver). */

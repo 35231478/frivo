@@ -2003,6 +2003,12 @@ model Produto {
   /// "Orçamento E": MATERIAL = consumo, vai dentro do serviço (sem valor para o cliente); PECA = vendida à parte,
   /// em linha própria com valor. O orçamento pode trocar o Uso de um item só naquele orçamento.
   uso                UsoProduto @default(MATERIAL)
+  /// UNIDADE DE USO (opcional, ESTOQUE-CONTAGEM parte 2): o produto é estocado em `unidade` (ex.: kg) e usado em outra
+  /// (ex.: m). No kit, na composição, no orçamento e na OS digita-se na unidade de uso; guarda e baixa em `unidade`.
+  /// Os dois juntos ou nenhum (sem eles, tudo como sempre). Ver lib/estoque/unidade-uso.
+  unidadeUso         String?    @map("unidade_uso")
+  /// Quanto vale 1 unidade de uso na unidade de estoque (tubo de cobre 1/4: 1 m = 0,123 kg)
+  fatorUso           Decimal?   @map("fator_uso") @db.Decimal(14, 6)
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
