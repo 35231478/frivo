@@ -49,7 +49,7 @@ export default async function ContagensPage() {
       </div>
 
       {contagens.length === 0 ? (
-        <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem ainda." : "Nenhuma contagem para você."}</div>
+        <div className="card py-12 text-center text-sm text-ink-muted" data-lista-vazia>{gestor ? "Nenhuma contagem ainda." : "Nenhuma contagem a fazer."}</div>
       ) : (
         <ul className="card divide-y divide-surface-border overflow-hidden">
           {contagens.map((c) => {

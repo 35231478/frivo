@@ -136,7 +136,8 @@ export function Contar({ contagemId, voltar }: { contagemId: string; voltar: str
 
   async function concluir() {
     if (pendentes && !(await sincronizar())) { toast(online ? "Ainda há itens para enviar. Tente de novo." : "Sem sinal: os itens contados estão no aparelho. Conclua com sinal.", "erro"); return; }
-    const msg = prog.faltam ? `${prog.faltam} ${prog.faltam === 1 ? "produto não contado fica" : "produtos não contados ficam"} fora do ajuste. Concluir?` : "Concluir a contagem?";
+    const faltam = prog.faltam === 1 ? "1 produto não contado fica" : `${prog.faltam} produtos não contados ficam`;
+    const msg = prog.faltam ? `${faltam} fora do ajuste. Concluir?` : "Concluir a contagem?";
     if (!(await confirmarCasa({ mensagem: msg, confirmarTexto: "Concluir" }))) return;
     const r = await fetch(`/api/estoque/contagens/${contagemId}/concluir`, { method: "POST" }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
