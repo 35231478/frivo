@@ -19,6 +19,17 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 
+// Relógio fixo no meio do mês (dia 15, 15h UTC = 12h no Brasil) — o mês de HOJE NO BRASIL, que é o do banco (os carimbos
+// `now()` do Postgres seguem o relógio real). Os cenários montam "o mês corrente" em UTC e datam as OS com "agora − 1 dia":
+// no dia 1º (e nas 3 primeiras horas UTC dele, ainda o último dia do mês no Brasil) o mês do teste, o do sistema (horário
+// do Brasil) e o do banco divergiam, e estes testes falhavam só nesses dias (falha de calendário, não do código).
+// O relógio anda normalmente a partir daí (shouldAdvanceTime).
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), 15, 15)));
+});
+
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_pj4_cenarios_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
