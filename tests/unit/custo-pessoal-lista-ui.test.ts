@@ -56,7 +56,7 @@ describe("a lista Por colaborador (página real)", () => {
     expect(html).toContain('placeholder="Pesquisar colaborador, função ou equipe"');
     // o atalho: o saldo do mês de quem tem lançamento; "Lançar" de quem não tem
     expect(texto(html)).toContain("+ R$ 468,30");
-    expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>.*?Lançar/s);
+    expect(html).toMatch(/data-abrir-lancamentos="t2"[^>]*>[\s\S]*?Lançar/);
   });
 
   it("a busca (sem acento, por nome, função ou equipe) filtra a lista e renumera; a contagem diz \"N de 3\"; sem resultado, avisa", async () => {

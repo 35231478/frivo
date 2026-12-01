@@ -50,8 +50,8 @@ describe("a aba Planos de manutenção", () => {
       ],
       novoHref: "/pmoc/novo?clienteId=c1&contratoId=ct1",
     }));
-    expect(html).toMatch(/Plano novo<\/a>.*?01\/01\/2027 – 31\/12\/2027 · Rascunho/s);
-    expect(html).toMatch(/Plano 2020<\/a>.*?· Expirado/s);
+    expect(html).toMatch(/Plano novo<\/a>[\s\S]*?01\/01\/2027 – 31\/12\/2027 · Rascunho/);
+    expect(html).toMatch(/Plano 2020<\/a>[\s\S]*?· Expirado/);
     expect(html).toContain('href="/pmoc/novo?clienteId=c1&amp;contratoId=ct1"');
   });
 });

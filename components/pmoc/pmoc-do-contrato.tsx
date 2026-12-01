@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileBadge, Plus } from "lucide-react";
 import { dataBR, LABELS_STATUS_PMOC, situacaoPmoc } from "@/lib/pmoc";
+import { Dica } from "@/components/ui/dica";
 
 export interface PlanoDoContrato { id: string; nome: string; status?: string; dataInicio: Date | string; dataExpiracao: Date | string }
 
@@ -34,9 +35,9 @@ export function PlanosManutencaoDoContrato({ planos, novoHref, recorrenciaAntiga
   return (
     <div className="space-y-3" data-planos-do-contrato>
       {recorrenciaAntiga && (
-        <p className="text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-recorrencia-antiga>
-          Este contrato tinha a recorrência de OS configurada. Ela não gera mais OS: a OS periódica vem do plano de
-          manutenção. As OS já geradas continuam na agenda.
+        <p className="flex items-center gap-1.5 text-sm rounded-lg border border-atencao/30 bg-atencao-claro text-atencao-texto px-3 py-2" data-recorrencia-antiga>
+          A recorrência de OS deste contrato não gera mais OS.
+          <Dica rotulo="Recorrência de OS" texto="A OS periódica vem do plano de manutenção ligado ao contrato. As OS que a recorrência já gerou continuam na agenda." />
         </p>
       )}
       {planos.length === 0 ? (

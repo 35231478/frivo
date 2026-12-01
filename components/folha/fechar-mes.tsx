@@ -14,7 +14,7 @@ export function FecharMes({ competencia, rotulo, jaFechado }: { competencia: str
   async function fechar() {
     const pergunta = jaFechado
       ? `${rotulo} já foi fechado. Refazer a foto com os dados de agora? A anterior é substituída.`
-      : `Fechar ${rotulo}? Grava o custo de cada colaborador neste mês; o histórico não muda depois e os lançamentos do mês (hora extra, bônus, desconto) ficam travados.`;
+      : `Fechar ${rotulo}? Grava a foto do custo (o histórico não muda) e trava os lançamentos do mês.`;
     if (!(await confirmar({ titulo: "Fechar o mês", mensagem: pergunta, confirmarTexto: "Fechar o mês" }))) return;
     setEnviando(true); setMsg(null);
     try {

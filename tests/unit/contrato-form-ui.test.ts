@@ -132,7 +132,7 @@ describe("5 abas com os campos certos", () => {
     expect(p.querySelector("[data-pmoc-ligado='p1']")?.getAttribute("href")).toBe("/pmoc/p1");
     expect(p.textContent).toContain("Vigente");
     expect(p.querySelector("[data-novo-plano]")?.getAttribute("href")).toBe("/pmoc/novo?clienteId=c1&contratoId=ct1");
-    expect(p.querySelector("[data-recorrencia-antiga]")?.textContent).toContain("Ela não gera mais OS");
+    expect(p.querySelector("[data-recorrencia-antiga]")?.textContent).toContain("não gera mais OS");
   });
 
   it("aba Contrato: cliente, número (+gerar), status, vigência, valores, faturamento, vencimento; o resto em “Mais opções”", async () => {

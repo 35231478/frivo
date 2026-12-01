@@ -114,7 +114,7 @@ export function LancamentosDoMes({ colaboradorId, nome, valorHoraExtra, aoMudar 
   async function excluir(l: Lancamento) {
     const ok = await confirmar({
       titulo: "Excluir da folha do mês",
-      mensagem: `${TIPO_LANCAMENTO_LABEL[l.tipo]} de ${formatarMoeda(l.valor)} (${dataBR(l.data)}) sai da conta do mês. O registro fica, com quem excluiu e quando.`,
+      mensagem: `${TIPO_LANCAMENTO_LABEL[l.tipo]} de ${formatarMoeda(l.valor)} sai da conta do mês. O registro fica.`,
       confirmarTexto: "Excluir",
     });
     if (!ok) return;

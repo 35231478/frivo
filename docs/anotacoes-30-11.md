@@ -46,8 +46,8 @@ quando o plano muda. Um plano cobre um local e pode ser ligado a um contrato (`p
 
 - **A aba "Recorrência de OS" saiu do contrato.** No lugar, a aba **"Planos de manutenção"**: os planos ligados a este
   contrato (nome, vigência e situação — Rascunho, Vigente, Expirado), o atalho **"Novo plano de manutenção"** e, quando o
-  contrato tinha a recorrência ligada, o aviso "Ela não gera mais OS: a OS periódica vem do plano de manutenção. As OS já
-  geradas continuam na agenda."
+  contrato tinha a recorrência ligada, o aviso "A recorrência de OS deste contrato não gera mais OS" (com a ⓘ: a OS
+  periódica vem do plano; as já geradas continuam na agenda)
   - A aba aparece para quem tem **PMOC › Visualizar**, com o módulo PMOC ligado (como a linha "PMOC:" que ficava no
     cabeçalho e foi para a aba — um lugar só). O atalho, só com **PMOC › Criar**.
   - O atalho abre `/pmoc/novo` com o **cliente**, o **contrato** e, quando o contrato cobre um local só, o **local** — o
