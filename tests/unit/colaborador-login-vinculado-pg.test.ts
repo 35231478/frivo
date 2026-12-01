@@ -134,7 +134,7 @@ describe.skipIf(!URL_PG)("Colaborador × login: só o login do app ligado ao col
       expect(r.status).toBe(200);
       expect(await tecnico("t-dup2")).toEqual({ email: "duda.2@clima.ficticio" });
       expect(await usuario("u-dup")).toEqual({ email: "duda@clima.ficticio", ativo: true });
-      expect(r.json.avisos).toEqual(["O e-mail antigo também está em Duda Técnica. O login do app não mudou: acerte o e-mail dos colaboradores e troque o login em Configurações › Usuários."]);
+      expect(r.json.avisos).toEqual(["O e-mail antigo também está em Duda Técnica. O login do app não mudou: deixe um e-mail por colaborador e troque de novo."]);
       // Sem o repetido, o da Duda volta a ser o vínculo único: agora muda junto
       expect((await chamar("tecnicos/[id]", "PUT", { id: "t-dup1" }, ficha("Duda Técnica", CPF.dup1, "duda.1@clima.ficticio"))).status).toBe(200);
       expect(await usuario("u-dup")).toEqual({ email: "duda.1@clima.ficticio", ativo: true });

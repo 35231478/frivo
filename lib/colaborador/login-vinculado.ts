@@ -8,7 +8,7 @@
  * A regra agora (uma só, usada na ficha e na importação):
  *  - Só o login do APP DO TÉCNICO muda junto: papel TECNICO, o único que a tela "Acesso ao app" cria e liga ao
  *    colaborador. Login de painel (SUPER_ADMIN, ADMIN, GERENTE, OPERADOR) NUNCA muda pela ficha: é gerido em
- *    Configurações › Usuários e em Meu perfil. A ficha muda só o e-mail do colaborador e avisa.
+ *    Meu perfil, pela própria pessoa. A ficha muda só o e-mail do colaborador e avisa.
  *  - O e-mail antigo de OUTRO colaborador também (de qualquer situação): o vínculo é ambíguo, o login não muda, e avisa.
  *  - O e-mail novo já usado por outro colaborador: grava, e avisa (dois colaboradores com o mesmo e-mail deixam o
  *    vínculo com o login ambíguo).
@@ -24,9 +24,9 @@ type Db = Pick<PrismaClient, "usuario" | "tecnico"> | Pick<Prisma.TransactionCli
 export const avisoOutrosColaboradores = (nomes: string[]) =>
   `${nomes.length === 1 ? "Outro colaborador usa" : "Outros colaboradores usam"} este e-mail: ${nomes.join(", ")}. Use um e-mail por colaborador.`;
 export const avisoLoginDoPainel = (nome: string) =>
-  `O e-mail antigo é login de ${nome}, usuário do painel. Esse login não mudou: troque em Configurações › Usuários, se for o caso.`;
+  `O e-mail antigo é login de ${nome}, usuário do painel. Esse login não mudou (a própria pessoa troca em Meu perfil).`;
 export const avisoLoginAmbiguo = (nomes: string[]) =>
-  `O e-mail antigo também está em ${nomes.join(", ")}. O login do app não mudou: acerte o e-mail dos colaboradores e troque o login em Configurações › Usuários.`;
+  `O e-mail antigo também está em ${nomes.join(", ")}. O login do app não mudou: deixe um e-mail por colaborador e troque de novo.`;
 
 const porEmail = (email: string) => ({ equals: email, mode: "insensitive" as const });
 
