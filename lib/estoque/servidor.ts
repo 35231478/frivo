@@ -22,7 +22,7 @@ export interface Movimentar {
   empresaId: string;
   produtoId: string;
   operacao: Operacao;
-  /** Quantidade (ENTRADA/SAIDA/DEVOLUCAO) ou saldo final (AJUSTE/INVENTARIO) */
+  /** Quantidade (ENTRADA/SAIDA/DEVOLUCAO), saldo final (AJUSTE/INVENTARIO) ou a diferença com sinal (DIFERENCA_CONTAGEM) */
   valor: number;
   usuarioId?: string | null;
   custoUnitario?: number | null;
@@ -60,8 +60,10 @@ export interface Movimentado {
  */
 export async function movimentar(m: Movimentar, tx?: Prisma.TransactionClient): Promise<Movimentado> {
   const defineSaldo = m.operacao === "AJUSTE" || m.operacao === "INVENTARIO";
-  // Quantidade > 0 (o sinal vem da operação); saldo final ≥ 0. Também barra NaN/Infinity.
-  if (!Number.isFinite(m.valor) || (defineSaldo ? m.valor < 0 : !(arred(m.valor) > 0)))
+  // Quantidade > 0 (o sinal vem da operação); saldo final ≥ 0; a diferença da contagem, com sinal, ≠ 0. Também barra NaN/Infinity.
+  if (m.operacao === "DIFERENCA_CONTAGEM") {
+    if (!Number.isFinite(m.valor) || arred(m.valor) === 0) throw new ErroEstoque("A diferença precisa ser diferente de zero.");
+  } else if (!Number.isFinite(m.valor) || (defineSaldo ? m.valor < 0 : !(arred(m.valor) > 0)))
     throw new ErroEstoque(defineSaldo ? "O saldo informado não pode ser negativo." : "A quantidade precisa ser maior que zero.");
   if (!(await temModulo(m.empresaId, "estoque"))) return SEM_ESTOQUE;
   if (tx) return lancarNaTransacao(tx, m);

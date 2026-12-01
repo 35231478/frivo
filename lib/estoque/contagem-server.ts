@@ -1,0 +1,354 @@
+/**
+ * CONTAGEM DE ESTOQUE — acesso ao banco (regras puras em lib/estoque/contagem.ts). Empresa sempre a da sessão.
+ *
+ * Quem pode o quê (o servidor confere em cada função):
+ *  - Estoque › Aprovar contagem: abrir, listar todas, ver a conferência (com saldo, diferença e valor), aprovar, pedir
+ *    recontagem e cancelar;
+ *  - quem foi ESCOLHIDO para contar (com Estoque › Contar): ver a lista dele, contar (às cegas — nunca recebe saldo
+ *    nem custo), incluir produto que não estava na lista e concluir.
+ *
+ * Contar é gravação por item, idempotente e tolerante à fila do celular: o mesmo item reenviado não duplica, e o que
+ * chega atrasado (contado ANTES do que já está gravado) não sobrescreve o mais novo.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
+import { arred } from "@/lib/estoque/regras";
+import { movimentar } from "@/lib/estoque/servidor";
+import { ultimosCustos } from "@/lib/estoque/custo";
+import {
+  diferencaDoItem, horaDaContagem, numeroContagem, resumoConferencia, rotuloLocal, valorDaDiferenca,
+  type AbrirContagem, type DecidirContagem, type LancamentoContagem, type SituacaoContagem, type SituacaoItem,
+} from "@/lib/estoque/contagem";
+
+type Tx = Prisma.TransactionClient;
+
+export interface AtorContagem { empresaId: string; usuarioId: string; role?: string | null; permissoes?: Permissoes | null }
+
+/** Recusa de regra (vira 4xx na API). `campo` = o erro cai no campo da tela. */
+export class ErroContagem extends Error {
+  constructor(msg: string, public status = 400, public campo?: string) { super(msg); }
+}
+
+export const podeAprovarContagem = (a: Pick<AtorContagem, "permissoes" | "role">) => pode(a.permissoes, "estoque", "aprovarContagem", a.role ?? undefined);
+export const podeContar = (a: Pick<AtorContagem, "permissoes" | "role">) => pode(a.permissoes, "estoque", "contar", a.role ?? undefined);
+
+/** O saldo do razão num momento: o `saldo_apos` do último movimento até ali (sem movimento, 0). */
+export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produtoId: string, quando: Date): Promise<number> {
+  const m = await db.movimentacaoEstoque.findFirst({
+    where: { empresaId, produtoId, data: { lte: quando } },
+    orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], select: { saldoApos: true },
+  });
+  return m ? arred(Number(m.saldoApos)) : 0;
+}
+
+/* ───────── Quem pode contar (o seletor do "Nova contagem") ───────── */
+export async function pessoasQueContam(empresaId: string) {
+  const us = await prisma.usuario.findMany({
+    where: { empresaId, ativo: true },
+    orderBy: { nome: "asc" },
+    select: { id: true, nome: true, role: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
+  });
+  return us.filter((u) => pode(permissoesDoUsuario(u), "estoque", "contar", u.role)).map((u) => ({ id: u.id, nome: u.nome }));
+}
+
+/* ───────── Abrir ───────── */
+export async function abrirContagem(ator: AtorContagem, d: AbrirContagem) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Sem permissão para abrir contagem.", 403);
+  const { empresaId } = ator;
+  const pessoa = (await pessoasQueContam(empresaId)).find((p) => p.id === d.responsavelId);
+  if (!pessoa) throw new ErroContagem("Escolha alguém ativo com a permissão Estoque › Contar.", 400, "responsavelId");
+  const veiculoId = d.localTipo === "VEICULO" ? d.veiculoId! : null;
+  if (veiculoId && !(await prisma.veiculo.findFirst({ where: { id: veiculoId, empresaId }, select: { id: true } })))
+    throw new ErroContagem("Veículo inválido.", 400, "veiculoId");
+  const categoriaProdutoId = d.categoriaProdutoId || null;
+  if (categoriaProdutoId && !(await prisma.categoriaProduto.findFirst({ where: { id: categoriaProdutoId, empresaId }, select: { id: true } })))
+    throw new ErroContagem("Categoria inválida.", 400, "categoriaProdutoId");
+
+  const produtos = await prisma.produto.findMany({
+    where: { empresaId, ativo: true, controlaEstoque: true, ...(categoriaProdutoId && { categoriaProdutoId }) },
+    orderBy: { nome: "asc" }, select: { id: true },
+  });
+  if (!produtos.length) throw new ErroContagem(categoriaProdutoId ? "Nenhum produto ativo que controla estoque nesta categoria." : "Nenhum produto ativo que controla estoque.", 400, categoriaProdutoId ? "categoriaProdutoId" : undefined);
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque:${empresaId}`}))`;
+    const ultimo = await tx.contagemEstoque.aggregate({ where: { empresaId }, _max: { numero: true } });
+    const numero = (ultimo._max.numero ?? 0) + 1;
+    const c = await tx.contagemEstoque.create({
+      data: {
+        empresaId, numero, localTipo: d.localTipo, veiculoId, categoriaProdutoId, responsavelId: pessoa.id,
+        observacao: d.observacao?.trim() || null, criadoPorId: ator.usuarioId,
+      },
+      select: { id: true, numero: true },
+    });
+    await tx.contagemEstoqueItem.createMany({ data: produtos.map((p) => ({ empresaId, contagemId: c.id, produtoId: p.id })) });
+    return { id: c.id, numero: c.numero, itens: produtos.length };
+  }, { timeout: 30_000 });
+}
+
+/* ───────── Carregar (com a trava de quem vê o quê) ───────── */
+async function contagemDaEmpresa(db: Tx | typeof prisma, empresaId: string, id: string) {
+  const c = await db.contagemEstoque.findFirst({ where: { id, empresaId } });
+  if (!c) throw new ErroContagem("Contagem não encontrada.", 404);
+  return c;
+}
+
+/** Quem conta só vê/mexe na contagem dele; o gestor (aprovar) vê todas. */
+function conferirAcesso(ator: AtorContagem, c: { responsavelId: string }, para: "contar" | "ver") {
+  const gestor = podeAprovarContagem(ator);
+  const contador = c.responsavelId === ator.usuarioId && podeContar(ator);
+  if (para === "contar" ? !contador : !(gestor || contador)) throw new ErroContagem("Contagem não encontrada.", 404);
+  return { gestor, contador };
+}
+
+/** O cabeçalho (o mesmo para quem conta e para o gestor): número, local, categoria, quem conta, situação. */
+async function cabecalho(c: { id: string; empresaId: string; numero: number; localTipo: string; veiculoId: string | null; categoriaProdutoId: string | null; responsavelId: string; situacao: string; observacao: string | null; criadoEm: Date; concluidaEm: Date | null; aprovadaEm: Date | null; canceladaEm: Date | null; cancelamentoMotivo: string | null }) {
+  const [veiculo, categoria, responsavel] = await Promise.all([
+    c.veiculoId ? prisma.veiculo.findFirst({ where: { id: c.veiculoId, empresaId: c.empresaId }, select: { placa: true } }) : null,
+    c.categoriaProdutoId ? prisma.categoriaProduto.findFirst({ where: { id: c.categoriaProdutoId, empresaId: c.empresaId }, select: { nome: true } }) : null,
+    prisma.usuario.findUnique({ where: { id: c.responsavelId }, select: { nome: true } }),
+  ]);
+  return {
+    id: c.id, numero: numeroContagem(c.numero), local: rotuloLocal(c.localTipo, veiculo?.placa), categoria: categoria?.nome ?? null,
+    responsavelId: c.responsavelId, responsavel: responsavel?.nome ?? "", situacao: c.situacao as SituacaoContagem, observacao: c.observacao,
+    criadoEm: c.criadoEm, concluidaEm: c.concluidaEm, aprovadaEm: c.aprovadaEm, canceladaEm: c.canceladaEm, cancelamentoMotivo: c.cancelamentoMotivo,
+  };
+}
+
+/**
+ * A tela de CONTAR (às cegas): os produtos, o que já foi contado e o que é para recontar — sem saldo e sem custo.
+ * Na recontagem, só os itens a recontar aparecem.
+ */
+export async function contagemParaContar(ator: AtorContagem, id: string) {
+  const c = await contagemDaEmpresa(prisma, ator.empresaId, id);
+  conferirAcesso(ator, c, "contar");
+  const recontagem = c.situacao === "ABERTA" && (await prisma.contagemEstoqueItem.count({ where: { contagemId: id, situacao: "RECONTAR" } })) > 0;
+  const itens = await prisma.contagemEstoqueItem.findMany({
+    where: { contagemId: id, ...(recontagem && { OR: [{ situacao: "RECONTAR" }, { recontagens: { gt: 0 } }] }) },
+    orderBy: { produto: { nome: "asc" } },
+    select: { id: true, produtoId: true, quantidade: true, situacao: true, incluido: true, produto: { select: { nome: true, codigo: true, gtin: true, unidade: true } } },
+  });
+  return {
+    ...(await cabecalho(c)), recontagem,
+    itens: itens.map((i) => ({
+      id: i.id, produtoId: i.produtoId, nome: i.produto.nome, codigo: i.produto.codigo, gtin: i.produto.gtin, unidade: i.produto.unidade,
+      quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), recontar: i.situacao === "RECONTAR", incluido: i.incluido,
+    })),
+  };
+}
+
+/** Produtos que quem conta pode INCLUIR (não estão na contagem): por nome, código ou código de barras. */
+export async function buscarParaIncluir(ator: AtorContagem, id: string, q: string) {
+  const c = await contagemDaEmpresa(prisma, ator.empresaId, id);
+  conferirAcesso(ator, c, "contar");
+  const t = q.trim().slice(0, 100);
+  if (!t) return [];
+  const cod = /^\d{1,9}$/.test(t) ? Number(t) : null;
+  const ps = await prisma.produto.findMany({
+    where: {
+      empresaId: ator.empresaId, ativo: true,
+      OR: [{ nome: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])],
+      NOT: { contagemItens: { some: { contagemId: id } } },
+    },
+    orderBy: { nome: "asc" }, take: 20, select: { id: true, nome: true, codigo: true, gtin: true, unidade: true },
+  });
+  return ps;
+}
+
+/**
+ * Grava os itens contados (a fila do celular manda em lote). Por item: o produto que não estava na lista entra
+ * (incluído por quem conta); o saldo do sistema é o do razão NA HORA EM QUE FOI CONTADO; o que chega atrasado não
+ * sobrescreve uma contagem mais nova. Devolve o que ficou gravado de cada um.
+ */
+export async function registrarContagem(ator: AtorContagem, id: string, itens: LancamentoContagem[], agora = new Date()) {
+  return prisma.$transaction(async (tx) => {
+    // Trava a contagem: concluir/cancelar/recontar não correm junto com a gravação
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    conferirAcesso(ator, c, "contar");
+    if (c.situacao !== "ABERTA") throw new ErroContagem(c.situacao === "CANCELADA" ? "A contagem foi cancelada." : "A contagem já foi concluída.", 409);
+    const custos = await ultimosCustos(ator.empresaId, itens.map((i) => i.produtoId), {}, tx);
+    const gravados: { produtoId: string; quantidade: number; ignorado?: boolean }[] = [];
+    for (const l of itens) {
+      const quando = horaDaContagem(l.contadoEm, c.criadoEm, agora);
+      let item = await tx.contagemEstoqueItem.findUnique({ where: { contagemId_produtoId: { contagemId: id, produtoId: l.produtoId } } });
+      if (!item) {
+        const p = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: ator.empresaId, ativo: true }, select: { id: true } });
+        if (!p) throw new ErroContagem("Produto inválido.", 400);
+        item = await tx.contagemEstoqueItem.create({ data: { empresaId: ator.empresaId, contagemId: id, produtoId: p.id, incluido: true } });
+      }
+      if (item.situacao === "APROVADO") { gravados.push({ produtoId: l.produtoId, quantidade: Number(item.quantidade), ignorado: true }); continue; }
+      // Mais novo já gravado (o aparelho reenviou um antigo): fica o mais novo
+      if (item.contadoEm && item.contadoEm > quando && item.situacao !== "RECONTAR") {
+        gravados.push({ produtoId: l.produtoId, quantidade: Number(item.quantidade), ignorado: true });
+        continue;
+      }
+      await tx.contagemEstoqueItem.update({
+        where: { id: item.id },
+        data: {
+          quantidade: l.quantidade, contadoEm: quando, contadoPorId: ator.usuarioId, situacao: "PENDENTE",
+          saldoSistema: await saldoEm(tx, ator.empresaId, l.produtoId, quando), custoUnitario: custos.get(l.produtoId) ?? null,
+        },
+      });
+      gravados.push({ produtoId: l.produtoId, quantidade: arred(l.quantidade) });
+    }
+    if (!c.iniciadaEm) await tx.contagemEstoque.update({ where: { id }, data: { iniciadaEm: agora } });
+    return gravados;
+  }, { timeout: 30_000 });
+}
+
+/** Quem conta conclui: a contagem vai para a conferência do gestor. */
+export async function concluirContagem(ator: AtorContagem, id: string, agora = new Date()) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    conferirAcesso(ator, c, "contar");
+    if (c.situacao !== "ABERTA") throw new ErroContagem("A contagem não está aberta.", 409);
+    const contados = await tx.contagemEstoqueItem.count({ where: { contagemId: id, quantidade: { not: null } } });
+    if (!contados) throw new ErroContagem("Conte ao menos um produto antes de concluir.", 400);
+    // Recontagem que não foi refeita: o item fica sem contagem (não entra no ajuste)
+    await tx.contagemEstoqueItem.updateMany({ where: { contagemId: id, situacao: "RECONTAR" }, data: { situacao: "PENDENTE" } });
+    await tx.contagemEstoque.update({ where: { id }, data: { situacao: "CONFERENCIA", concluidaEm: agora } });
+    return { ok: true };
+  });
+}
+
+/* ───────── Conferência (gestor) ───────── */
+export async function conferenciaDaContagem(ator: AtorContagem, id: string) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
+  const c = await contagemDaEmpresa(prisma, ator.empresaId, id);
+  const itens = await prisma.contagemEstoqueItem.findMany({
+    where: { contagemId: id }, orderBy: { produto: { nome: "asc" } },
+    select: {
+      id: true, quantidade: true, saldoSistema: true, custoUnitario: true, situacao: true, incluido: true, recontagens: true,
+      contadoEm: true, contadoPorId: true, aprovadoEm: true, aprovadoPorId: true, movimentacaoId: true,
+      produto: { select: { id: true, nome: true, codigo: true, unidade: true } },
+    },
+  });
+  const linhas = itens.map((i) => {
+    const base = { quantidade: i.quantidade == null ? null : arred(Number(i.quantidade)), saldoSistema: i.saldoSistema == null ? null : arred(Number(i.saldoSistema)), custoUnitario: i.custoUnitario == null ? null : Number(i.custoUnitario) };
+    return {
+      id: i.id, produtoId: i.produto.id, nome: i.produto.nome, codigo: i.produto.codigo, unidade: i.produto.unidade, ...base,
+      diferenca: diferencaDoItem(base), valor: valorDaDiferenca(base), situacao: i.situacao as SituacaoItem, incluido: i.incluido,
+      recontagens: i.recontagens, contadoEm: i.contadoEm, aprovadoEm: i.aprovadoEm, aprovadoPorId: i.aprovadoPorId, movimentacaoId: i.movimentacaoId,
+    };
+  });
+  const ids = [...new Set(itens.flatMap((i) => [i.aprovadoPorId, i.contadoPorId]).concat(c.aprovadoPorId, c.canceladoPorId, c.criadoPorId).filter((x): x is string => !!x))];
+  const nomes = new Map((await prisma.usuario.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]));
+  return {
+    ...(await cabecalho(c)),
+    abertaPor: c.criadoPorId ? nomes.get(c.criadoPorId) ?? null : null,
+    aprovadaPor: c.aprovadoPorId ? nomes.get(c.aprovadoPorId) ?? null : null,
+    canceladaPor: c.canceladoPorId ? nomes.get(c.canceladoPorId) ?? null : null,
+    resumo: resumoConferencia(linhas),
+    /** Só as diferenças (contado ≠ sistema); o resto vira número no resumo */
+    diferencas: linhas.filter((l) => l.diferenca != null && l.diferenca !== 0).map((l) => ({ ...l, aprovadoPor: l.aprovadoPorId ? nomes.get(l.aprovadoPorId) ?? null : null })),
+    naoContados: linhas.filter((l) => l.quantidade == null).map((l) => ({ id: l.id, nome: l.nome, codigo: l.codigo, recontar: l.situacao === "RECONTAR" })),
+  };
+}
+
+/**
+ * O gestor decide: APROVAR (todas as diferenças pendentes ou as escolhidas) e/ou pedir RECONTAGEM de itens.
+ * Aprovar lança, por item, o AJUSTE (origem Inventário) da diferença sobre o saldo de agora, com quem contou e quem
+ * aprovou na observação. Sem diferença pendente e sem recontagem, a contagem fica APROVADA. Recontagem devolve a
+ * contagem para quem conta, só com esses itens.
+ */
+export async function decidirContagem(ator: AtorContagem, id: string, d: DecidirContagem, agora = new Date()) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    if (c.situacao !== "CONFERENCIA") throw new ErroContagem(c.situacao === "ABERTA" ? "A contagem ainda está sendo feita." : "A contagem já foi encerrada.", 409);
+    const itens = await tx.contagemEstoqueItem.findMany({
+      where: { contagemId: id },
+      select: { id: true, produtoId: true, quantidade: true, saldoSistema: true, situacao: true, contadoPorId: true, produto: { select: { nome: true } } },
+    });
+    const porId = new Map(itens.map((i) => [i.id, i]));
+    const pendentesComDiferenca = itens.filter((i) => i.situacao === "PENDENTE" && i.quantidade != null && arred(Number(i.quantidade) - Number(i.saldoSistema ?? 0)) !== 0);
+    const recontar = [...new Set(d.recontar ?? [])];
+    for (const r of recontar) {
+      const i = porId.get(r);
+      if (!i) throw new ErroContagem("Item inválido.", 400);
+      if (i.situacao === "APROVADO") throw new ErroContagem(`${i.produto.nome}: já aprovado.`, 409);
+    }
+    const aprovar = d.aprovar === "todos"
+      ? pendentesComDiferenca.filter((i) => !recontar.includes(i.id))
+      : [...new Set(d.aprovar ?? [])].map((a) => {
+        const i = porId.get(a);
+        if (!i) throw new ErroContagem("Item inválido.", 400);
+        if (recontar.includes(a)) throw new ErroContagem(`${i.produto.nome}: aprovar ou recontar, não os dois.`, 400);
+        if (i.situacao === "APROVADO") throw new ErroContagem(`${i.produto.nome}: já aprovado.`, 409);
+        if (!pendentesComDiferenca.includes(i)) throw new ErroContagem(`${i.produto.nome}: sem diferença para aprovar.`, 400);
+        return i;
+      });
+
+    const contadores = new Map((await tx.usuario.findMany({ where: { id: { in: [...new Set(aprovar.map((i) => i.contadoPorId).filter((x): x is string => !!x))] } }, select: { id: true, nome: true } })).map((u) => [u.id, u.nome]));
+    const aprovador = (await tx.usuario.findUnique({ where: { id: ator.usuarioId }, select: { nome: true } }))?.nome ?? "";
+    for (const i of aprovar) {
+      const diferenca = arred(Number(i.quantidade) - Number(i.saldoSistema ?? 0));
+      const r = await movimentar({
+        empresaId: ator.empresaId, produtoId: i.produtoId, operacao: "DIFERENCA_CONTAGEM", valor: diferenca, usuarioId: ator.usuarioId, refId: id,
+        localId: c.veiculoId, observacao: `Contagem ${numeroContagem(c.numero)} · contou ${contadores.get(i.contadoPorId ?? "") ?? "—"} · aprovou ${aprovador}`,
+      }, tx);
+      await tx.contagemEstoqueItem.update({ where: { id: i.id }, data: { situacao: "APROVADO", aprovadoEm: agora, aprovadoPorId: ator.usuarioId, movimentacaoId: r.movimentacao?.id ?? null } });
+    }
+    if (recontar.length) {
+      await tx.contagemEstoqueItem.updateMany({ where: { id: { in: recontar } }, data: { situacao: "RECONTAR", quantidade: null, saldoSistema: null, contadoEm: null, recontagens: { increment: 1 } } });
+      await tx.contagemEstoque.update({ where: { id }, data: { situacao: "ABERTA", concluidaEm: null } });
+      return { situacao: "ABERTA" as const, aprovados: aprovar.length, recontar: recontar.length };
+    }
+    const faltam = pendentesComDiferenca.length - aprovar.length;
+    if (faltam > 0) return { situacao: "CONFERENCIA" as const, aprovados: aprovar.length, recontar: 0 };
+    // Tudo decidido: os itens sem diferença ficam confirmados (sem lançamento) e a contagem, aprovada
+    await tx.contagemEstoqueItem.updateMany({ where: { contagemId: id, situacao: "PENDENTE", quantidade: { not: null } }, data: { situacao: "APROVADO", aprovadoEm: agora, aprovadoPorId: ator.usuarioId } });
+    await tx.contagemEstoque.update({ where: { id }, data: { situacao: "APROVADA", aprovadaEm: agora, aprovadoPorId: ator.usuarioId } });
+    return { situacao: "APROVADA" as const, aprovados: aprovar.length, recontar: 0 };
+  }, { timeout: 60_000 });
+}
+
+/** Cancelar antes de aprovar. Os itens já aprovados (aprovação item a item) continuam no razão: nada é desfeito. */
+export async function cancelarContagem(ator: AtorContagem, id: string, motivo: string, agora = new Date()) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("A contagem já foi encerrada.", 409);
+    await tx.contagemEstoque.update({ where: { id }, data: { situacao: "CANCELADA", canceladaEm: agora, canceladoPorId: ator.usuarioId, cancelamentoMotivo: motivo.trim() } });
+    return { ok: true };
+  });
+}
+
+/* ───────── Lista ───────── */
+export async function listarContagens(ator: AtorContagem, filtro: { situacao?: string } = {}) {
+  const gestor = podeAprovarContagem(ator);
+  if (!gestor && !podeContar(ator)) return [];
+  const situacao = ["ABERTA", "CONFERENCIA", "APROVADA", "CANCELADA"].includes(filtro.situacao ?? "") ? filtro.situacao : undefined;
+  const cs = await prisma.contagemEstoque.findMany({
+    where: { empresaId: ator.empresaId, ...(!gestor && { responsavelId: ator.usuarioId }), ...(situacao && { situacao }) },
+    orderBy: [{ numero: "desc" }], take: 200,
+    select: {
+      id: true, numero: true, localTipo: true, veiculoId: true, categoriaProdutoId: true, situacao: true, criadoEm: true, concluidaEm: true, aprovadaEm: true,
+      responsavel: { select: { id: true, nome: true } },
+      _count: { select: { itens: true } },
+    },
+  });
+  const ids = cs.map((c) => c.id);
+  const [contados, recontar, veiculos, categorias] = await Promise.all([
+    prisma.contagemEstoqueItem.groupBy({ by: ["contagemId"], where: { contagemId: { in: ids }, quantidade: { not: null } }, _count: { _all: true } }),
+    prisma.contagemEstoqueItem.groupBy({ by: ["contagemId"], where: { contagemId: { in: ids }, situacao: "RECONTAR" }, _count: { _all: true } }),
+    prisma.veiculo.findMany({ where: { empresaId: ator.empresaId, id: { in: cs.map((c) => c.veiculoId).filter((x): x is string => !!x) } }, select: { id: true, placa: true } }),
+    prisma.categoriaProduto.findMany({ where: { empresaId: ator.empresaId, id: { in: cs.map((c) => c.categoriaProdutoId).filter((x): x is string => !!x) } }, select: { id: true, nome: true } }),
+  ]);
+  const nContados = new Map(contados.map((x) => [x.contagemId, x._count._all]));
+  const nRecontar = new Map(recontar.map((x) => [x.contagemId, x._count._all]));
+  const placa = new Map(veiculos.map((v) => [v.id, v.placa]));
+  const categoria = new Map(categorias.map((k) => [k.id, k.nome]));
+  return cs.map((c) => ({
+    id: c.id, numero: numeroContagem(c.numero), local: rotuloLocal(c.localTipo, c.veiculoId ? placa.get(c.veiculoId) : null),
+    categoria: c.categoriaProdutoId ? categoria.get(c.categoriaProdutoId) ?? null : null,
+    responsavel: c.responsavel.nome, minha: c.responsavel.id === ator.usuarioId, situacao: c.situacao as SituacaoContagem,
+    itens: c._count.itens, contados: nContados.get(c.id) ?? 0, recontar: nRecontar.get(c.id) ?? 0,
+    criadoEm: c.criadoEm, concluidaEm: c.concluidaEm, aprovadaEm: c.aprovadaEm,
+  }));
+}

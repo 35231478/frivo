@@ -13,13 +13,17 @@ import { PRESETS, permissoesExcedentes, pode, type Permissoes } from "@/lib/perm
 
 export const ROTA_TECNICO = "/tecnico";
 
+/** Permissões que cabem no app de campo além do perfil padrão de Técnico (não tiram ninguém do modo técnico). */
+export const PERMISSOES_DE_CAMPO: readonly string[] = ["estoque.contar"];
+
 export function ehTecnicoPuro(role: string | null | undefined, permissoes: Permissoes | null | undefined): boolean {
   if (role === "ADMIN" || role === "SUPER_ADMIN") return false;
   // O papel TECNICO é, por si só, app de campo: o painel fica travado para ele, independentemente do
   // perfil (quem libera o acesso de um colaborador cria um usuário TECNICO ligado a ele).
   if (role === "TECNICO") return true;
   if (!pode(permissoes, "ordens", "visualizar", role ?? undefined)) return false;
-  return permissoesExcedentes(PRESETS.TECNICO, permissoes).length === 0;
+  // Contar estoque (ESTOQUE-CONTAGEM) é tarefa de campo: não tira o técnico do app
+  return permissoesExcedentes(PRESETS.TECNICO, permissoes).filter((p) => !PERMISSOES_DE_CAMPO.includes(p)).length === 0;
 }
 
 /** O técnico do app não troca o próprio e-mail de login (o vínculo com as OS dele é por esse e-mail) */
@@ -39,7 +43,7 @@ export function emModoTecnico(u: UsuarioModo | null | undefined): boolean {
 }
 
 /** Rotas de tela que o técnico puro usa fora do app (o resto do sistema leva para "Meu dia"). */
-const LIBERADAS = ["/tecnico", "/veiculos/checklist", "/sem-permissao", "/offline", "/instalar", "/sessao-encerrada"];
+const LIBERADAS = ["/tecnico", "/veiculos/checklist", "/estoque/contagens", "/sem-permissao", "/offline", "/instalar", "/sessao-encerrada"];
 
 const dentro = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
