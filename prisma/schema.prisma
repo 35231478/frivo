@@ -549,6 +549,7 @@ model Empresa {
   colaboradoresFolha      ColaboradorFolha[]
   modelosEncargos         ModeloEncargos[]
   folhaSnapshots          FolhaSnapshot[]
+  folhaLancamentos        FolhaLancamento[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
   checklistTemplates      ChecklistTemplate[]
@@ -1057,6 +1058,8 @@ model Usuario {
   importacoesDesfeitas ImportacaoLote[]         @relation("LoteDesfeitoPor")
   conversaSetores      ConversaSetorAtendente[]
 
+  folhaLancamentosCriados FolhaLancamento[] @relation("FolhaLancamentoCriadoPor")
+
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -1240,6 +1243,7 @@ model Tecnico {
   equipamentosMarcados  AtividadeEquipamento[]
   respostasEquipamento  RespostaFormularioEquipamento[]
   folha                 ColaboradorFolha?
+  folhaLancamentos      FolhaLancamento[]
   posicao               TecnicoPosicao?
 
   pmocsResponsavel  Pmoc[]                  @relation("PmocResponsavelTecnico")
@@ -5261,6 +5265,43 @@ model FolhaSnapshot {
   @@unique([empresaId, competencia, colaboradorId])
   @@index([empresaId, competencia])
   @@map("folha_snapshots")
+}
+
+/// Lançamentos do mês (anotação do dono, 30/11): hora extra, bônus e desconto de UM colaborador numa competência.
+/// Entram no custo do mês (lib/folha/server › folhaAtual) e na foto do "Fechar mês". Editáveis enquanto a competência
+/// não foi fechada; "excluir" só marca (excluido_em/por): a folha é razão, a linha fica.
+model FolhaLancamento {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  colaboradorId   String    @map("colaborador_id")
+  /// "AAAA-MM", a mesma da foto do mês (folha_snapshots.competencia)
+  competencia     String
+  /// HORA_EXTRA | BONUS | DESCONTO (texto, como as situações do Desempenho)
+  tipo            String
+  /// O dia do fato (a hora extra feita, o desconto aplicado)
+  data            DateTime  @db.Date
+  /// Por horas: horas × valor da hora = valor (gravado); por valor: só o valor
+  horas           Decimal?  @db.Decimal(7, 2)
+  valorHora       Decimal?  @map("valor_hora") @db.Decimal(12, 2)
+  /// Sempre positivo; o desconto subtrai na conta
+  valor           Decimal   @db.Decimal(12, 2)
+  observacao      String?
+  criadoPorId     String?   @map("criado_por_id")
+  /// O nome fica gravado (a pessoa pode sair da empresa; o registro de quem lançou não some)
+  criadoPorNome   String    @map("criado_por_nome")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  alteradoPorNome String?   @map("alterado_por_nome")
+  alteradoEm      DateTime? @map("alterado_em")
+  excluidoPorNome String?   @map("excluido_por_nome")
+  excluidoEm      DateTime? @map("excluido_em")
+
+  empresa     Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  colaborador Tecnico  @relation(fields: [colaboradorId], references: [id], onDelete: Cascade)
+  criadoPor   Usuario? @relation("FolhaLancamentoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, competencia])
+  @@index([colaboradorId, competencia])
+  @@map("folha_lancamentos")
 }
 
 // ─────────────────────────────────────────────

@@ -9,7 +9,7 @@ import { idsDaUrl, origemObraDaUrl } from "@/lib/projetos/sugestao";
 
 export const metadata: Metadata = { title: "Novo PMOC" };
 
-type Busca = { clienteId?: string; unidadeId?: string; equipamentoIds?: string; origemObra?: string };
+type Busca = { clienteId?: string; unidadeId?: string; equipamentoIds?: string; origemObra?: string; contratoId?: string };
 
 export default async function NovoPmocPage({ searchParams }: { searchParams?: Promise<Busca> }) {
   const session = await auth();
@@ -18,7 +18,9 @@ export default async function NovoPmocPage({ searchParams }: { searchParams?: Pr
   const config = await configPmoc(session!.user!.empresaId);
   // Projetos O-5 (PR D): a sugestão da obra entregue abre o plano com o cliente, o local e os equipamentos
   const sp = (await searchParams) ?? {};
-  const [clienteId] = idsDaUrl(sp.clienteId), [unidadeId] = idsDaUrl(sp.unidadeId);
-  const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra) } : null;
+  // O "Novo plano de manutenção" do contrato (anotação do dono, 30/11) abre com o cliente, o contrato e o local (quando é um só).
+  // O editor confere o contrato na lista dos contratos DO CLIENTE e o servidor, ao salvar, confere a empresa.
+  const [clienteId] = idsDaUrl(sp.clienteId), [unidadeId] = idsDaUrl(sp.unidadeId), [contratoId] = idsDaUrl(sp.contratoId);
+  const daObra = clienteId ? { clienteId, unidadeId: unidadeId ?? "", equipamentoIds: idsDaUrl(sp.equipamentoIds), numero: origemObraDaUrl(sp.origemObra), contratoId: contratoId ?? "" } : null;
   return <div className="max-w-5xl mx-auto"><ProtegerSaida><PmocEditor config={config} daObra={daObra} /></ProtegerSaida></div>;
 }

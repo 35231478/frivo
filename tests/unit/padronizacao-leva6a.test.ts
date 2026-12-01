@@ -54,8 +54,8 @@ describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
 
   it("os botões que gravam checam permissão na lista, no relatório e nos reajustes", () => {
     expect(fonte(LISTA)).toMatch(/const podeCriar = pode\("contratos", "criar"\)/);
-    // a rota de gerar OS aceita Ordens › criar OU Contratos › editar: a tela usa a mesma regra
-    expect(fonte(REL)).toMatch(/const podeGerar = pode\("ordens", "criar"\) \|\| pode\("contratos", "editar"\)/);
+    // o relatório não grava mais nada: o "Gerar OS" saiu (a OS do mês vem do plano de manutenção)
+    expect(fonte(REL)).not.toMatch(/gerar-os|podeGerar/);
     expect(fonte(REAJ)).toMatch(/const podeDecidir = pode\("contratos", "editar"\)/);
   });
 });
@@ -79,17 +79,9 @@ describe("Leva 6A — seletores e tabelas são os componentes da casa", () => {
     expect(f).toMatch(/edicao=\{RESPONSAVEL_TECNICO\.edicao\(/);
     expect(f).toMatch(/edicao=\{CLIENTE\.edicao\(\)\}/);
 
-    const r = fonte(REC);
-    expect(r).not.toMatch(/<Select value=\{c\.tipoOsId\}/);
-    expect(r).not.toMatch(/<Select value=\{c\.tecnicoId\}/);
-    expect(r).toMatch(/entidade=\{TIPO_OS\.entidade\}/);
-    expect(r).toMatch(/entidade=\{TECNICO\.entidade\}/);
-    expect(r).toMatch(/edicao=\{c\.tipoOsId \? TIPO_OS\.edicao\(/);
-    expect(r).toMatch(/edicao=\{c\.tecnicoId \? COLABORADOR\.edicao\(/);
-    // o técnico novo nasce habilitado no tipo de OS já escolhido (senão sairia da própria lista)
-    expect(r).toMatch(/TECNICO\.criar\(v, c\.tipoOsId \|\| undefined\)/);
-    // a frequência continua um select: é escolha de uma lista fixa, não cadastro
-    expect(r).toMatch(/<Select value=\{c\.frequencia\}/);
+    // A recorrência de OS por local (components/forms/recorrencia-locais) saiu do contrato (anotação do dono, 30/11):
+    // a OS periódica vem do plano de manutenção — o arquivo e os seletores dele não existem mais
+    expect(fs.existsSync(path.join(RAIZ, REC))).toBe(false);
   });
 
   it("as tabelas próprias saíram: TabelaPro nas listas, planilha da casa na prévia", () => {
@@ -98,9 +90,6 @@ describe("Leva 6A — seletores e tabelas são os componentes da casa", () => {
     for (const p of [LISTA, REAJ]) {
       expect(fonte(p), `${p}: nenhum <thead> à mão`).not.toMatch(/<thead>/);
     }
-    const r = fonte(REC);
-    expect(r).toMatch(/className=\{PLANILHA\.tabela\}/);
-    expect(r).not.toMatch(/font-semibold text-ink-muted text-xs uppercase/);
   });
 
   it("a lista vazia e o contador usam o padrão (sem 'contrato(s)')", () => {

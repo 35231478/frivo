@@ -103,7 +103,8 @@ function lerArquivo(file: File): Promise<string> {
 export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes, daObra }: {
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;
   /** Projetos O-5 (PR D): o plano novo sugerido pela obra entregue — o cliente, o local e os equipamentos (entram ao salvar) */
-  daObra?: { clienteId: string; unidadeId: string; equipamentoIds: string[]; numero: string | null } | null;
+  /** Plano novo pré-preenchido pela URL: a obra entregue (O-5) ou o contrato ("Novo plano de manutenção", com o contratoId) */
+  daObra?: { clienteId: string; unidadeId: string; equipamentoIds: string[]; numero: string | null; contratoId?: string } | null;
   /** Quantas ocorrências do plano ainda não foram resolvidas (o número na aba) */
   ocorrenciasPendentes?: number;
   /** O padrão da empresa: antecedência do aviso de vencimento e texto técnico dos planos novos */
@@ -148,7 +149,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     artNumero: inicial?.artNumero ?? "",
     // PMOC B-1: "t:<id>" / "e:<id>" / "" (ninguém: a OS nasce sem técnico, como antes)
     executor: codificarExecutor({ tecnicoId: inicial?.tecnicoPadraoId, equipeId: inicial?.equipePadraoId }),
-    contratoId: inicial?.contratoId ?? "",
+    contratoId: inicial?.contratoId ?? daObra?.contratoId ?? "",
   }));
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   // Projetos O-5 (PR D): os equipamentos da obra valem enquanto o cliente for o da obra

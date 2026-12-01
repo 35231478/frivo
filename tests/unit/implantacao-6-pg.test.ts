@@ -136,12 +136,10 @@ describe.skipIf(!URL_PG)("Implantação, leva 6 — contratos e PMOC por planilh
     expect(fil).toMatchObject({ status: "SUSPENSO", periodicidade: "TRIMESTRAL" });
     expect(fil.unidades.map((u: any) => u.unidadeId).sort()).toEqual(["uA", "uA2"]);
 
-    // A importação não gerou previsão nem OS — e as rotinas diárias também não geram (só contrato ATIVO)
+    // A importação não gerou previsão nem OS — e a rotina diária também não gera (só contrato ATIVO; OS de contrato nenhuma rotina gera mais: ela vem do plano de manutenção)
     expect(await prisma.contaReceber.count()).toBe(0);
     const { rolarHorizonteDePrevisoes } = await import("@/lib/financeiro-server");
-    const { rolarHorizonteDeOsRecorrentes } = await import("@/lib/recorrencia-server");
     expect(await rolarHorizonteDePrevisoes({ empresaId: "e1" })).toMatchObject({ contratos: 0, previsoes: 0 });
-    expect(await rolarHorizonteDeOsRecorrentes({ empresaId: "e1" })).toMatchObject({ os: 0 });
     expect(await prisma.contaReceber.count()).toBe(0);
     expect(await prisma.ordemServico.count()).toBe(0);
 

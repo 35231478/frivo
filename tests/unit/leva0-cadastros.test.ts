@@ -36,7 +36,6 @@ vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 // O status automático da OS (central da OS) tem teste próprio no PostgreSQL real (os-central-pg)
 vi.mock("@/lib/os/sincronizar-status", () => ({ sincronizarStatusOs: vi.fn(async () => null) }));
 vi.mock("@/lib/financeiro-server", () => ({ gerarPrevisaoContratoContasReceber: vi.fn(async () => 0) }));
-vi.mock("@/lib/recorrencia-server", () => ({ gerarOsRecorrentesLocais: vi.fn(async () => 0), gerarOsRecorrentesContrato: vi.fn(async () => 0) }));
 
 const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
   sessao.atual = { user: { id: "u1", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes } };
@@ -316,7 +315,7 @@ describe("4. isolamento entre empresas", () => {
       const base = { clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: "2026-01-01" };
       for (const extra of [
         { tipoOsRecorrenciaId: "toB" },
-        { unidadeIds: ["u1"], recorrenciasLocais: [{ unidadeId: "u1", ativa: true, tipoOsId: "toB" }] },
+        // a recorrência por local não é mais gravada (a OS periódica vem do plano de manutenção): nada a validar nela
         { tecnicoRecorrenciaId: "tB" },
         { unidadeIds: ["uB"] },
         { clienteId: "cB" },

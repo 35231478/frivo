@@ -7,7 +7,6 @@ import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server"
 import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
 import { contratoGeraFinanceiro, gerarPrevisaoContratoContasReceber } from "@/lib/financeiro-server";
-import { gerarOsRecorrentesContrato, gerarOsRecorrentesLocais } from "@/lib/recorrencia-server";
 
 export async function GET(req: NextRequest) {
   // PMOC B-1: o plano escolhe o contrato do cliente (a lista é só número, tipo e status)
@@ -49,14 +48,17 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, ...resto } = parsed.data;
-  // Cliente, locais, tipos de OS e técnicos (inclusive os da recorrência por local) precisam ser da mesma empresa
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, ...resto } = parsed.data;
+  // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
+  // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
+  void _recorrenciaAntiga;
+  // Cliente, locais, tipos de OS e técnicos precisam ser da mesma empresa
   try {
     await Promise.all([
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
-      validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId, ...recorrenciasLocais.map((r) => r.tipoOsId)], empresaId, "Tipo de OS"),
-      validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId, ...recorrenciasLocais.map((r) => r.tecnicoId)], empresaId, "Técnico"),
+      validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
+      validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
       // Serviço padrão: da empresa; escolha nova precisa estar ativo (manter o atual, mesmo inativo, vale)
       validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true }),
     ]);
@@ -88,27 +90,12 @@ export async function POST(req: NextRequest) {
   // Prazo de atendimento prometido, por prioridade do chamado
   if (prazosAtendimento?.length) await salvarRegrasDoContrato(prisma, empresaId, contrato.id, prazosAtendimento);
 
-  // Configurações de recorrência por local
-  if (recorrenciasLocais.length) {
-    await prisma.contratoRecorrenciaLocal.createMany({
-      data: recorrenciasLocais
-        .filter((r) => unidadeIds.includes(r.unidadeId))
-        .map((r) => ({
-          empresaId, contratoId: contrato.id, unidadeId: r.unidadeId, ativa: r.ativa,
-          frequencia: r.frequencia ?? null, tipoOsId: r.tipoOsId || null, tecnicoId: r.tecnicoId || null,
-          dataPrimeiraOs: r.dataPrimeiraOs ? new Date(r.dataPrimeiraOs) : null,
-        })),
-    });
-  }
-
   // Gera a previsão de contas a receber (idempotente).
   // CO2: só contrato ATIVO movimenta financeiro/recorrência
   if (contratoGeraFinanceiro(contrato.status)) {
     await gerarPrevisaoContratoContasReceber(contrato.id).catch(() => 0);
   }
-  // Gera as OS recorrentes: por local (novo) + contrato-nível legado (idempotentes).
-  await gerarOsRecorrentesLocais(contrato.id, session.user!.id).catch(() => 0);
-  if (contrato.recorrencia) await gerarOsRecorrentesContrato(contrato.id, session.user!.id).catch(() => 0);
+  // O contrato NÃO gera OS periódica: ela vem do plano de manutenção (PMOC), ligado a este contrato
   // COM-1.2: contrato que já nasce ATIVO está fechado — gera a comissão do vendedor (nunca derruba a criação)
   const { comissoesDoContratoNoStatus } = await import("@/lib/comissoes/contrato-server");
   await comissoesDoContratoNoStatus(empresaId, contrato.id, null, contrato.status);

@@ -8,8 +8,6 @@
  *  - a regra ÚNICA de "atrasada": dashboard, sino e a conta feita OS a OS dão o MESMO resultado, por
  *    dia de Brasília; a OS antiga (só com data prevista) atrasa como sempre; o prazo próprio vence a
  *    data prevista nos dois sentidos; concluída e cancelada não atrasam; outra empresa não entra;
- *  - OS recorrente do contrato e "gerar OS" do relatório: a data prevista é a do agendamento; o prazo
- *    só existe quando o tipo de OS tem padrão.
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/prazos-pr1-pg
  */
@@ -232,61 +230,6 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 1: prazo de execução × data pre
     expect(await atrasadasEm("2026-11-18T23:00:00-03:00")).not.toContain(venceHoje);
     expect(await atrasadasEm("2026-11-19T00:30:00-03:00")).toContain(venceHoje);
   });
-
-  /* ───────── quem grava: recorrência do contrato ───────── */
-  it("OS recorrente do contrato: a data prevista é a do agendamento; o prazo só existe se o tipo de OS tem padrão", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-18T15:00:00-03:00"));
-    const rec = await import("@/lib/recorrencia-server");
-    const contrato = (numero: string, tipoOsRecorrenciaId: string | null) => prisma.contrato.create({ data: {
-      empresaId: "e1", clienteId: "c1", numero, tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-09-01T12:00:00.000Z"),
-      recorrencia: true, frequenciaRecorrencia: "MENSAL", diaRecorrencia: 20, tipoOsRecorrenciaId,
-    } });
-    const comPadrao = await contrato("CT-P1", "tp3");
-    const semPadrao = await contrato("CT-P2", "tpSem");
-    expect(await rec.gerarOsRecorrentesContrato(comPadrao.id, "uA", 3)).toBe(3);
-    expect(await rec.gerarOsRecorrentesContrato(semPadrao.id, "uA", 3)).toBe(3);
-
-    const doContrato = (id: string) => prisma.ordemServico.findMany({ where: { contratoId: id }, orderBy: { previsaoConclusao: "asc" } });
-    const a = await doContrato(comPadrao.id);
-    expect(a).toHaveLength(3);
-    for (const os of a) {
-      expect(os.previsaoConclusao).not.toBeNull();
-      // prazo = dia previsto + 3
-      expect(os.prazoExecucao.getTime() - prazoEfetivo({ previsaoConclusao: os.previsaoConclusao })!.getTime()).toBe(3 * 864e5);
-    }
-    for (const os of await doContrato(semPadrao.id)) {
-      expect(os.previsaoConclusao).not.toBeNull();
-      expect(os.prazoExecucao).toBeNull(); // sem padrão: vale o dia previsto, como sempre
-    }
-
-    // "Gerar OS" do relatório de contratos (um mês ainda sem OS)
-    const g = await chamar("contratos/[id]/gerar-os", "POST", { id: comPadrao.id }, { mes: 6, ano: 2027 });
-    expect(g.status, JSON.stringify(g.json)).toBe(201);
-    const gerada = await lerOs(g.json.id);
-    expect(gerada.prazoExecucao.getTime() - prazoEfetivo({ previsaoConclusao: gerada.previsaoConclusao })!.getTime()).toBe(3 * 864e5);
-    const g2 = await chamar("contratos/[id]/gerar-os", "POST", { id: semPadrao.id }, { mes: 6, ano: 2027 });
-    expect((await lerOs(g2.json.id)).prazoExecucao).toBeNull();
-  });
-
-  it("recorrência POR LOCAL: cada local usa o padrão do tipo de OS dele (ou nenhum)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-11-18T15:00:00-03:00"));
-    const rec = await import("@/lib/recorrencia-server");
-    await prisma.unidade.create({ data: { id: "un2", empresaId: "e1", clienteId: "c1", nome: "Anexo" } });
-    const ct = await prisma.contrato.create({ data: {
-      empresaId: "e1", clienteId: "c1", numero: "CT-L1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", dataInicio: new Date("2026-09-01T12:00:00.000Z"),
-      recorrenciasLocais: { create: [
-        { empresaId: "e1", unidadeId: "un1", ativa: true, frequencia: "MENSAL", tipoOsId: "tp0", dataPrimeiraOs: new Date("2026-12-10T12:00:00.000Z") },
-        { empresaId: "e1", unidadeId: "un2", ativa: true, frequencia: "MENSAL", tipoOsId: "tpSem", dataPrimeiraOs: new Date("2026-12-10T12:00:00.000Z") },
-      ] },
-    } });
-    expect(await rec.gerarOsRecorrentesLocais(ct.id, "uA", 2)).toBe(4);
-    const doLocal = (unidadeId: string) => prisma.ordemServico.findMany({ where: { contratoId: ct.id, unidadeId }, orderBy: { previsaoConclusao: "asc" } });
-    // tipo com padrão 0: o prazo é o próprio dia previsto, gravado como prazo próprio
-    for (const os of await doLocal("un1")) expect(iso(os.prazoExecucao)).toBe(iso(prazoEfetivo({ previsaoConclusao: os.previsaoConclusao })));
-    expect((await doLocal("un1")).length).toBe(2);
-    // tipo sem padrão: sem prazo próprio
-    expect((await doLocal("un2")).map((o: any) => o.prazoExecucao)).toEqual([null, null]);
-  });
+  // A OS recorrente do contrato saiu (anotação do dono, 30/11): a OS periódica vem do plano de manutenção, que grava o
+  // prazo pelo mesmo `prazoPadrao` do tipo de OS (tests/unit/contrato-sem-os-periodica-pg prova que o contrato não gera).
 });

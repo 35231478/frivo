@@ -8,7 +8,6 @@ import { faltaPermissaoAutomacao } from "@/lib/contratos/automacao";
 import { contratoSchema } from "@/lib/validations";
 import { materiaisCampoDesde } from "@/lib/contratos/materiais-campo";
 import { contratoGeraFinanceiro, encerrarFinanceiroDoContrato, gerarPrevisaoContratoContasReceber, sincronizarPrevisoesDoContrato } from "@/lib/financeiro-server";
-import { gerarOsRecorrentesContrato, gerarOsRecorrentesLocais } from "@/lib/recorrencia-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -59,18 +58,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, existente, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, status: _statusIgnorado, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, status: _statusIgnorado, ...resto } = parsed.data;
   // O status NÃO muda por aqui: o formulário só o mostra, e a troca passa por PATCH …/status (com as
   // regras e o histórico dela). Antes, o padrão "ATIVO" do schema reativava um contrato suspenso ou
   // encerrado a cada edição que não mandasse o campo.
   void _statusIgnorado;
-  // Cliente, locais, tipos de OS e técnicos (inclusive os da recorrência por local) precisam ser da mesma empresa
+  // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
+  // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
+  void _recorrenciaAntiga;
+  // Cliente, locais, tipos de OS e técnicos precisam ser da mesma empresa
   try {
     await Promise.all([
       validarRefEmpresa("cliente", resto.clienteId, empresaId, "Cliente"),
       validarRefsEmpresa("unidade", unidadeIds, empresaId, "Local"),
-      validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId, ...recorrenciasLocais.map((r) => r.tipoOsId)], empresaId, "Tipo de OS"),
-      validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId, ...recorrenciasLocais.map((r) => r.tecnicoId)], empresaId, "Técnico"),
+      validarRefsEmpresa("tipoOs", [tipoOsRecorrenciaId], empresaId, "Tipo de OS"),
+      validarRefsEmpresa("tecnico", [responsavelTecnicoId, tecnicoRecorrenciaId], empresaId, "Técnico"),
       // Serviço padrão: da empresa; escolha nova precisa estar ativo (manter o atual, mesmo inativo, vale)
       validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true, manter: [existente.servicoId] }),
     ]);
@@ -78,7 +80,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.contratoUnidade.deleteMany({ where: { contratoId: id } });
-    await tx.contratoRecorrenciaLocal.deleteMany({ where: { contratoId: id } });
     // Prazo de atendimento: troca as promessas do contrato. As OS já abertas ficam com os limites que
     // receberam — o que foi prometido a um chamado não muda quando o contrato muda.
     if (prazosAtendimento) await salvarRegrasDoContrato(tx, empresaId, id, prazosAtendimento);
@@ -103,17 +104,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
       include: { unidades: true },
     });
-    if (recorrenciasLocais.length) {
-      await tx.contratoRecorrenciaLocal.createMany({
-        data: recorrenciasLocais
-          .filter((r) => unidadeIds.includes(r.unidadeId))
-          .map((r) => ({
-            empresaId, contratoId: id, unidadeId: r.unidadeId, ativa: r.ativa,
-            frequencia: r.frequencia ?? null, tipoOsId: r.tipoOsId || null, tecnicoId: r.tecnicoId || null,
-            dataPrimeiraOs: r.dataPrimeiraOs ? new Date(r.dataPrimeiraOs) : null,
-          })),
-      });
-    }
     return c;
   });
 
@@ -124,9 +114,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // nascem os meses que entraram na vigência (idempotente).
     await sincronizarPrevisoesDoContrato(id, existente, session.user!.id).catch((e) => console.error("[contrato] sincronizar previsões", id, e));
     await gerarPrevisaoContratoContasReceber(id, session.user!.id).catch(() => 0);
-    // Gera as OS recorrentes: por local (novo) + contrato-nível legado (idempotentes).
-    await gerarOsRecorrentesLocais(id, session.user!.id).catch(() => 0);
-    if (atualizado.recorrencia) await gerarOsRecorrentesContrato(id, session.user!.id).catch(() => 0);
+    // O contrato NÃO gera OS periódica: ela vem do plano de manutenção (PMOC), ligado a este contrato
   } else {
     await encerrarFinanceiroDoContrato(id, `Contrato ${atualizado.numero} não está ativo (${atualizado.status})`, session.user!.id).catch(() => null);
   }

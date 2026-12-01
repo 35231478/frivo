@@ -7,6 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { PageHeader } from "@/components/ui/page-header";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
+import { LancamentosDoMes } from "@/components/folha/lancamentos-do-mes";
+import { FormSection } from "@/components/ui/form-field";
+import { folhaAtual } from "@/lib/folha/server";
+import { valorHoraExtraSugerido } from "@/lib/folha/lancamentos";
+import { competenciaAtual } from "@/lib/folha/lancamentos-server";
 
 export const metadata: Metadata = { title: "Dados financeiros do colaborador" };
 
@@ -28,6 +33,8 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
   });
   if (!c) notFound();
   const podeCadastro = pode(user.permissoes, "equipes", "visualizar", user.role);
+  // Os lançamentos do mês (o mesmo componente da gaveta da lista); a sugestão da hora extra vem do custo do mês
+  const linha = c.ativo ? (await folhaAtual(user.empresaId, competenciaAtual())).linhas.find((l) => l.id === c.id) : undefined;
 
   return (
     <div className="max-w-5xl mx-auto">
@@ -40,6 +47,11 @@ export default async function FolhaDoColaboradorPage({ params }: { params: Promi
       />
       <div className="bg-white rounded-2xl shadow-card border border-surface-border p-5 sm:p-6 lg:p-8">
         <FolhaColaborador colaboradorId={c.id} />
+      </div>
+      <div className="mt-6 bg-white rounded-2xl shadow-card border border-surface-border p-5 sm:p-6 lg:p-8" data-secao-lancamentos>
+        <FormSection title="Lançamentos do mês" dica="Hora extra, bônus e desconto deste mês. Entram no custo do mês na lista do Custo de pessoal e na foto do Fechar mês; o resumo acima é só o cadastro.">
+          <LancamentosDoMes colaboradorId={c.id} nome={c.nome} valorHoraExtra={linha ? valorHoraExtraSugerido(linha.custo) : 0} />
+        </FormSection>
       </div>
     </div>
   );

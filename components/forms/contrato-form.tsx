@@ -21,7 +21,6 @@ import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulari
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
-import { RecorrenciaLocais, type LocalConfig } from "@/components/forms/recorrencia-locais";
 import {
   LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO, COR_STATUS_CONTRATO, STATUS_CONTRATO_FORM,
   LABELS_AJUSTE_FIM_SEMANA, LABELS_TIPO_VENCIMENTO, LABELS_INDICE_REAJUSTE, LABELS_MES,
@@ -32,7 +31,7 @@ import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, BellRing, Settings2,
   Paperclip, Repeat, StickyNote, Building2, FileCheck, Wand2, DollarSign,
   Plus, CalendarDays, ChevronDown, CheckCircle2, PauseCircle, RefreshCw, XCircle, History, User, Trash2, SlidersHorizontal, Timer,
-  Loader2,
+  Loader2, CalendarClock,
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
@@ -81,7 +80,6 @@ type ReajusteItem = {
   anoReferencia?: number | null; situacao?: string; motivo?: string | null; usuario?: { nome: string } | null;
 };
 type HistoricoStatusItem = { id: string; statusAnterior: string; statusNovo: string; motivo: string | null; createdAt: string | Date; usuario?: { id: string; nome: string } | null };
-type RecorrenciaLocalItem = { unidadeId: string; ativa: boolean; frequencia: string | null; tipoOsId: string | null; tecnicoId: string | null; dataPrimeiraOs: string | Date | null };
 
 interface ContratoComRelacoes extends Contrato {
   unidades?: Array<{ unidade: Unidade }>;
@@ -89,7 +87,6 @@ interface ContratoComRelacoes extends Contrato {
   anexos?: AnexoItem[];
   reajustes?: ReajusteItem[];
   historicoStatus?: HistoricoStatusItem[];
-  recorrenciasLocais?: RecorrenciaLocalItem[];
   prazosAtendimento?: RegraAtendimento[];
 }
 
@@ -98,6 +95,12 @@ interface ContratoFormProps {
   somenteLeitura?: boolean;
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
   vendedor?: React.ReactNode;
+  /**
+   * A aba "Planos de manutenção" (components/pmoc/pmoc-do-contrato): os planos ligados e o atalho para criar um. Só
+   * para quem vê PMOC, com o módulo ligado; sem ela, a aba não aparece. A OS periódica nasce do plano — o contrato não
+   * gera mais OS (a antiga "Recorrência de OS" saiu: dois lugares gerando = OS duplicada).
+   */
+  planosManutencao?: React.ReactNode;
   /** O horário comercial da empresa, por extenso (Configurações › Horário comercial) */
   horarioComercial?: string;
   /** PJ4.2 (item 17): a regra de cobrança de materiais da empresa (o padrão do contrato novo) */
@@ -117,7 +120,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
 export const ABAS_CONTRATO = [
   { id: "contrato", label: "Contrato", icone: FileText },
   { id: "escopo", label: "Escopo e locais", icone: ClipboardList },
-  { id: "recorrencia", label: "Recorrência de OS", icone: Repeat },
+  { id: "planos", label: "Planos de manutenção", icone: CalendarClock },
   { id: "rt", label: "Responsável técnico e documentos", icone: HardHat },
   { id: "gestao", label: "Gestão", icone: Settings2 },
 ] as const;
@@ -128,7 +131,7 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
   clienteId: "contrato", numero: "contrato", tipo: "contrato", status: "contrato", periodicidade: "contrato",
   valorMensal: "contrato", valorTotal: "contrato", dataInicio: "contrato", dataFim: "contrato",
   diaFaturamento: "contrato", servicoId: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
-  descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo", recorrenciasLocais: "recorrencia",
+  descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
   artNumero: "rt", artVencimento: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
   alertaDias: "gestao", renovacaoMeses: "gestao", notificarClienteDias: "gestao", observacoes: "gestao",
@@ -140,7 +143,7 @@ const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
  * `somenteLeitura`: quem tem "Contratos › visualizar" mas não "Contratos › editar" abre a ficha,
  * lê tudo e não encontra caminho nenhum que o servidor fosse recusar (o PUT exige editar).
  */
-export function ContratoForm({ initialData, somenteLeitura = false, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
+export function ContratoForm({ initialData, somenteLeitura = false, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -148,14 +151,13 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   // O-5 (PR D): a sugestão da obra entregue abre o contrato novo com os locais dos equipamentos e a obra de origem
   const unidadeIdsParam = isEditing || !clienteIdParam ? [] : idsDaUrl(searchParams.get("unidadeIds"));
   const origemObra = isEditing ? null : origemObraDaUrl(searchParams.get("origemObra"));
-  const [aba, setAba] = useState<AbaContrato>("contrato");
+  // ?aba=planos (o atalho do relatório de manutenções) abre direto na aba dos planos, quando ela existe
+  const [aba, setAba] = useState<AbaContrato>(() => (searchParams.get("aba") === "planos" && planosManutencao ? "planos" : "contrato"));
   const [maisOpcoes, setMaisOpcoes] = useState(false);
 
   const [clientes, setClientes] = useState<ClienteItem[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
-  const [tiposOs, setTiposOs] = useState<{ id: string; nome: string }[]>([]);
-  const [tecnicos, setTecnicos] = useState<{ id: string; nome: string }[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
@@ -167,27 +169,6 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   const [impactoStatus, setImpactoStatus] = useState<{ avisos: string[] } | "carregando" | null>(null);
   const [salvandoStatus, setSalvandoStatus] = useState(false);
   const [historicoStatus, setHistoricoStatus] = useState<HistoricoStatusItem[]>(initialData?.historicoStatus ?? []);
-
-  // Recorrência de OS por local (config fora do RHF, indexada por unidadeId)
-  const [recLocais, setRecLocais] = useState<Record<string, LocalConfig>>(() => {
-    const o: Record<string, LocalConfig> = {};
-    for (const r of initialData?.recorrenciasLocais ?? []) {
-      o[r.unidadeId] = {
-        ativa: r.ativa,
-        frequencia: r.frequencia ?? "MENSAL",
-        tipoOsId: r.tipoOsId ?? "",
-        tecnicoId: r.tecnicoId ?? "",
-        dataPrimeiraOs: r.dataPrimeiraOs ? chaveDiaCivil(r.dataPrimeiraOs) : "",
-      };
-    }
-    return o;
-  });
-  function onChangeRecLocal(unidadeId: string, patch: Partial<LocalConfig>) {
-    setRecLocais((s) => {
-      const atual: LocalConfig = s[unidadeId] ?? { ativa: false, frequencia: "MENSAL", tipoOsId: "", tecnicoId: "", dataPrimeiraOs: "" };
-      return { ...s, [unidadeId]: { ...atual, ...patch } };
-    });
-  }
 
   // 1º local coberto = endereço do cadastro do cliente (sugerido ao abrir; removível; nunca duplica)
   // Prazo de atendimento prometido ao cliente (por prioridade do chamado)
@@ -308,7 +289,6 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
     abrirSecao: (c) => { if (CAMPOS_MAIS_OPCOES.includes(c)) setMaisOpcoes(true); },
   });
 
-  const recorrenciaAtiva = watch("recorrencia");
   const reajusteAtivo = watch("reajusteAtivo");
   const reajusteIndiceVal = watch("reajusteIndice");
   const renovacaoAtiva = watch("renovacaoAutomatica");
@@ -333,8 +313,6 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   useEffect(() => {
     fetch("/api/clientes").then((r) => r.json()).then((d) => setClientes(Array.isArray(d) ? d : [])).catch(() => {});
     fetch("/api/tecnicos?tipo=RESPONSAVEL_TECNICO").then((r) => r.json()).then((d) => setResponsaveis(Array.isArray(d) ? d : [])).catch(() => {});
-    fetch("/api/tipos-os").then((r) => r.json()).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
-    fetch("/api/tecnicos").then((r) => r.json()).then((d) => setTecnicos(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
   const [unidadesDe, setUnidadesDe] = useState<string | null>(null);
@@ -471,17 +449,11 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         setValue("unidadeIds", unidadeIds);
       } catch (e) { erros.validar({ unidadeIds: e instanceof Error ? e.message : "Não foi possível cadastrar o local do cliente." }); return; }
     }
-    const recPayload = unidadeIds.map((unidadeId) => {
-      const c = recLocais[unidadeId];
-      return c ? { unidadeId, ativa: c.ativa, frequencia: c.frequencia || null, tipoOsId: c.tipoOsId || null, tecnicoId: c.tecnicoId || null, dataPrimeiraOs: c.dataPrimeiraOs || null } : null;
-    }).filter(Boolean);
     const payload: any = {
       ...data,
       unidadeIds,
       // Valor total calculado automaticamente (valor mensal × meses de vigência)
       valorTotal: valorTotalCalc ?? undefined,
-      // Recorrência de OS por local coberto
-      recorrenciasLocais: recPayload,
       // Prazo de atendimento prometido, por prioridade do chamado
       prazosAtendimento: prazos.data,
       // Fallback: vencimento da ART = fim da vigência, se não informado
@@ -526,9 +498,8 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   }
   const bv = badgeVigencia();
 
-  // Locais cobertos atualmente selecionados (para a aba de recorrência por local)
+  // Locais cobertos atualmente selecionados
   const unidadeIdsAtuais = (watch("unidadeIds") ?? []) as string[];
-  const locaisCobertos = unidades.filter((u) => unidadeIdsAtuais.includes(u.id)).map((u) => ({ id: u.id, nome: u.nome }));
 
   // Atalho para enviar a documentação da equipe deste cliente. O contrato só vai junto quando está
   // ativo: é dos contratos ativos que a tela de envio tira "quem atende".
@@ -667,7 +638,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
 
         <div className="bg-white rounded-card shadow-card border border-surface-border overflow-hidden">
           <nav className="flex gap-1.5 overflow-x-auto px-4 pt-4 pb-4 border-b border-surface-border" role="tablist">
-            {ABAS_CONTRATO.map((t) => {
+            {ABAS_CONTRATO.filter((t) => t.id !== "planos" || planosManutencao).map((t) => {
               const ativa = aba === t.id;
               const nErros = erros.porAba[t.id] ?? 0;
               return (
@@ -1069,27 +1040,15 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         </div>
       </Painel>
 
-      {/* ABA 3 — Recorrência de OS por local (como estava) */}
-      <Painel ativo={aba === "recorrencia"} id="recorrencia">
-        <FormSection title="Recorrência de OS por local" icon={<Repeat className="w-3.5 h-3.5" />} dica="Cada local coberto tem a própria recorrência: frequência, tipo de OS, responsável e data da primeira OS. A OS recorrente nasce desses dados.">
-          {localPendente && (
-            <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">
-              O local “{localPendente.nome}” é criado ao salvar; depois disso a recorrência dele aparece aqui.
-            </p>
-          )}
-          <RecorrenciaLocais
-            locais={locaisCobertos}
-            tiposOs={tiposOs}
-            tecnicos={tecnicos}
-            aoMudarTiposOs={setTiposOs}
-            aoMudarTecnicos={setTecnicos}
-            value={recLocais}
-            onChange={onChangeRecLocal}
-          />
-        </FormSection>
-      </Painel>
+      {/* ABA 3 — Planos de manutenção: a OS periódica nasce do plano (o contrato só aponta e dá o atalho) */}
+      {planosManutencao && (
+        <Painel ativo={aba === "planos"} id="planos">
+          <FormSection title="Planos de manutenção" icon={<CalendarClock className="w-3.5 h-3.5" />} dica="A OS periódica é gerada pelo plano de manutenção (PMOC), com o cronograma por equipamento. O vínculo com este contrato é feito no plano.">
+            {planosManutencao}
+          </FormSection>
+        </Painel>
+      )}
 
-      {/* ABA 4 — Responsável técnico e documentos */}
       <Painel ativo={aba === "rt"} id="rt">
         <FormSection title="Responsável técnico" icon={<HardHat className="w-3.5 h-3.5" />}>
           <FormGrid>

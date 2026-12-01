@@ -71,10 +71,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
         origemOrcamentoId: orcamento.id,
         // COM-1.2: o vendedor do contrato é o da proposta (sem vendedor na proposta, quem converte)
         vendedorId: orcamento.vendedorId ?? session.user!.id,
-        // Recorrência de OS já configurada a partir da proposta
-        recorrencia: true,
-        frequenciaRecorrencia: orcamento.frequenciaContrato ?? "MENSAL",
-        diaRecorrencia: orcamento.diaExecucao && orcamento.diaExecucao <= 28 ? orcamento.diaExecucao : null,
+        // Sem recorrência de OS no contrato (anotação do dono, 30/11): a OS periódica vem do plano de manutenção
         unidades: unidadeIds.length ? { create: unidadeIds.map((unidadeId) => ({ unidadeId })) } : undefined,
       },
     });

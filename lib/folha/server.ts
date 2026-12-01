@@ -5,6 +5,7 @@ import {
   MODELOS_PADRAO, calcularCusto, competenciaAnterior, type CustoColaborador, type DadosFolha, type ItemEncargo, type Regime,
 } from "@/lib/folha/calculo";
 import { itensDoModelo } from "@/lib/folha/validacao";
+import { comLancamentos, SOMA_VAZIA, somarLancamentos, type SomaLancamentos } from "@/lib/folha/lancamentos";
 
 /**
  * Custo de Pessoal — consultas do servidor. TODA função recebe o empresaId da sessão e filtra por ele.
@@ -75,11 +76,14 @@ export interface LinhaFolha {
   /** Sem salário/base e sem dados de folha: entra com custo zero e aparece como pendência */
   semDados: boolean;
   admitidoNoMes: boolean;
+  /** Os lançamentos do mês (hora extra, bônus, desconto) que já estão dentro do `custo` */
+  lancamentos: SomaLancamentos;
   custo: CustoColaborador;
 }
 
-export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], competencia?: string): LinhaFolha {
-  const dados = dadosDoColaborador(c);
+export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], competencia?: string, lancamentos: SomaLancamentos = SOMA_VAZIA): LinhaFolha {
+  // Os lançamentos do mês entram pelo cálculo de sempre (lib/folha/lancamentos › comLancamentos)
+  const dados = comLancamentos(dadosDoColaborador(c), lancamentos);
   const modelo = modeloAplicado(modelos, dados.regime, c.folha?.modeloEncargosId);
   const custo = calcularCusto(dados, modelo?.itens ?? []);
   const equipe = c.equipesLideradas[0]?.nome ?? c.equipesMembro[0]?.nome ?? null;
@@ -90,18 +94,28 @@ export function montarLinha(c: ColaboradorComFolha, modelos: ModeloResumo[], com
     equipe, regime: dados.regime, modelo: modelo?.nome ?? null,
     semDados: custo.base === 0 && !c.folha,
     admitidoNoMes: !!competencia && adm === competencia,
+    lancamentos,
     custo,
   };
 }
 
-/** Folha atual (colaboradores ativos) com o custo calculado agora. */
+/** Folha atual (colaboradores ativos) com o custo calculado agora — com os lançamentos da competência, quando ela vem. */
 export async function folhaAtual(empresaId: string, competencia?: string) {
   await garantirModelosPadrao(empresaId);
-  const [colaboradores, modelos] = await Promise.all([
+  const [colaboradores, modelos, lancamentos] = await Promise.all([
     prisma.tecnico.findMany({ where: { empresaId, ativo: true }, select: selectColaborador, orderBy: { nome: "asc" } }),
     listarModelos(empresaId),
+    competencia
+      ? prisma.folhaLancamento.findMany({ where: { empresaId, competencia, excluidoEm: null }, select: { colaboradorId: true, tipo: true, valor: true } })
+      : Promise.resolve([]),
   ]);
-  return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia)), modelos };
+  const porColaborador = new Map<string, { tipo: string; valor: number }[]>();
+  for (const l of lancamentos) {
+    const lista = porColaborador.get(l.colaboradorId) ?? [];
+    lista.push({ tipo: l.tipo, valor: Number(l.valor) });
+    porColaborador.set(l.colaboradorId, lista);
+  }
+  return { linhas: colaboradores.map((c) => montarLinha(c, modelos, competencia, somarLancamentos(porColaborador.get(c.id) ?? []))), modelos };
 }
 
 export interface Agrupado { chave: string; qtd: number; total: number }
@@ -125,7 +139,7 @@ export async function fecharMes(empresaId: string, competencia: string, criadoPo
     base: l.custo.base, adicionais: l.custo.adicional + l.custo.horasExtras, encargos: l.custo.encargos,
     beneficios: l.custo.beneficios, descontos: l.custo.descontos, custoTotal: l.custo.total,
     horasMes: l.custo.horasMes, custoHora: l.custo.custoHora,
-    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados } as any,
+    detalhe: { modelo: l.modelo, percentualEncargos: l.custo.percentualEncargos, encargos: l.custo.encargosItens, semDados: l.semDados, lancamentos: l.lancamentos } as any,
     criadoPor,
   }));
   await prisma.$transaction([

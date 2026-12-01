@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Formulário de contrato (contrato-form.tsx real, num DOM de verdade). Prova:
- *  - 5 abas, nesta ordem, cada uma com os campos certos; o que saiu (NFS-e, itens inclusos,
+ *  - as abas, nesta ordem (a "Recorrência de OS" saiu: "Planos de manutenção" no lugar), cada uma com os campos certos; o que saiu (NFS-e, itens inclusos,
  *    visitas, RT na NFS-e) não aparece em lugar nenhum; Tipo, ajuste de dia não útil e período na nota
  *    ficam em "Mais opções"; a cobrança (periodicidade) fica à vista (PR3-A);
  *  - descrição dos serviços com limite (maxLength 1000) e contador "x/1000";
@@ -37,14 +37,14 @@ const $$ = (sel: string) => [...caixa.querySelectorAll(sel)];
 const painel = (id: string) => $(`[data-painel-contrato="${id}"]`)!;
 const visivel = (id: string) => !painel(id).hasAttribute("hidden");
 
-async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any) {
+async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any) {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ContratoForm, { initialData }) }));
+    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ContratoForm, { initialData, planosManutencao }) }));
   });
   await flush();
 }
@@ -108,13 +108,31 @@ afterEach(async () => {
 
 // ═════════════════════════ Abas e campos ═════════════════════════
 describe("5 abas com os campos certos", () => {
-  it("as 5 abas, nesta ordem; a 1ª aberta", async () => {
+  it("as abas, nesta ordem; a 1ª aberta. A \"Recorrência de OS\" saiu (anotação do dono, 30/11): no lugar, \"Planos de manutenção\" — só quando a página manda os planos (quem vê PMOC, com o módulo)", async () => {
     await montar();
     expect($$("[data-aba-contrato]").map((b) => b.textContent?.trim())).toEqual([
-      "Contrato", "Escopo e locais", "Recorrência de OS", "Responsável técnico e documentos", "Gestão",
+      "Contrato", "Escopo e locais", "Responsável técnico e documentos", "Gestão",
     ]);
     expect(visivel("contrato")).toBe(true);
-    expect(["escopo", "recorrencia", "rt", "gestao"].some(visivel)).toBe(false);
+    expect(["escopo", "rt", "gestao"].some(visivel)).toBe(false);
+    expect(document.body.textContent).not.toContain("Recorrência de OS");
+    await act(async () => root.unmount());
+    caixa.parentNode?.removeChild(caixa);
+
+    const { PlanosManutencaoDoContrato } = await import("@/components/pmoc/pmoc-do-contrato");
+    await montar(permissoesTotais(), undefined, createElement(PlanosManutencaoDoContrato, {
+      planos: [{ id: "p1", nome: "PMOC Bloco B", status: "PUBLICADO", dataInicio: "2026-12-01", dataExpiracao: "2099-11-30" }],
+      novoHref: "/pmoc/novo?clienteId=c1&contratoId=ct1", recorrenciaAntiga: true,
+    }));
+    expect($$("[data-aba-contrato]").map((b) => b.textContent?.trim())).toEqual([
+      "Contrato", "Escopo e locais", "Planos de manutenção", "Responsável técnico e documentos", "Gestão",
+    ]);
+    await aba("planos");
+    const p = painel("planos");
+    expect(p.querySelector("[data-pmoc-ligado='p1']")?.getAttribute("href")).toBe("/pmoc/p1");
+    expect(p.textContent).toContain("Vigente");
+    expect(p.querySelector("[data-novo-plano]")?.getAttribute("href")).toBe("/pmoc/novo?clienteId=c1&contratoId=ct1");
+    expect(p.querySelector("[data-recorrencia-antiga]")?.textContent).toContain("Ela não gera mais OS");
   });
 
   it("aba Contrato: cliente, número (+gerar), status, vigência, valores, faturamento, vencimento; o resto em “Mais opções”", async () => {
@@ -151,8 +169,6 @@ describe("5 abas com os campos certos", () => {
     expect(visivel("escopo") && !visivel("contrato")).toBe(true);
     expect(painel("escopo").textContent).toContain("Descrição dos serviços");
     expect(painel("escopo").textContent).toContain("Locais cobertos");
-    await aba("recorrencia");
-    expect(painel("recorrencia").textContent).toContain("Recorrência de OS por local");
     await aba("rt");
     const rt = painel("rt").textContent!;
     for (const c of ["Responsável técnico", "Número ART", "Vencimento da ART", "PDF/relatório da OS", "Contrato assinado e anexos"]) expect(rt).toContain(c);
