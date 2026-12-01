@@ -53,7 +53,8 @@ export default async function EditarOrcamentoPage({
     }),
     prisma.produto.findMany({
       where: { empresaId, ativo: true },
-      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true },
+      // A unidade de uso vai junto: os materiais do orçamento digitam e mostram nela (lib/estoque/unidade-uso)
+      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, unidadeUso: true, fatorUso: true, valorPadrao: true },
       orderBy: { nome: "asc" },
     }),
     prisma.tecnico.findMany({
@@ -157,7 +158,7 @@ export default async function EditarOrcamentoPage({
       mode="editar"
       clientes={clientes}
       catalogoServicos={servicos.map(({ _count, ...s }) => ({ ...s, valorPadrao: s.valorPadrao ? Number(s.valorPadrao) : null, temMateriais: _count.materiais > 0 }))}
-      catalogoProdutos={produtos.map((p) => ({ ...p, valorPadrao: p.valorPadrao ? Number(p.valorPadrao) : null }))}
+      catalogoProdutos={produtos.map((p) => ({ ...p, valorPadrao: p.valorPadrao ? Number(p.valorPadrao) : null, fatorUso: p.fatorUso == null ? null : Number(p.fatorUso) }))}
       tecnicos={tecnicos}
       termoTemplates={termoTemplates}
       inicial={inicial}

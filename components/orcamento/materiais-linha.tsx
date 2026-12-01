@@ -8,6 +8,7 @@ import { PilulaComportamento } from "@/components/estoque/categoria-produto";
 import { LABEL_COMPORTAMENTO } from "@/lib/estoque/categoria";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { paraEstoque, paraUso, textoQuantidade, usoDoProduto, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
 import {
   ajusteDosMateriais, cobradoAParte, diferencaDoMaterial, ehPeca, LABEL_ORIGEM, resumoMateriais, trocarUso, valorDaLinha, type CobrancaMateriais, type MaterialOrcamento,
 } from "@/lib/orcamentos/materiais";
@@ -104,6 +105,8 @@ export function MateriaisLinha({ item, clienteId, catalogoProdutos, onChange, so
           <div className="space-y-1">
             {ms.map((m) => {
               const peca = ehPeca(m);
+              const produtoUso = m.produtoId ? (catalogoProdutos.find((p) => p.id === m.produtoId) as ProdutoComUso | undefined) ?? null : null;
+              const uso = usoDoProduto(produtoUso);
               const naoUsado = m.quantidade <= 0 && m.quantidadePadrao > 0;
               const dif = diferencaDoMaterial(m, regra);
               // Vai em linha própria (com valor): a Peça sempre; o Material quando a empresa cobra à parte
@@ -128,11 +131,13 @@ export function MateriaisLinha({ item, clienteId, catalogoProdutos, onChange, so
                   )}
                   <label className="block">
                     <span className="block text-[10px] text-ink-subtle">Padrão</span>
-                    <span className="tabular-nums text-ink-muted" data-qtd-padrao={m.quantidadePadrao}>{formatarQtd(m.quantidadePadrao)} {m.unidade}</span>
+                    <span className="tabular-nums text-ink-muted" data-qtd-padrao={m.quantidadePadrao}>{uso ? textoQuantidade(m.quantidadePadrao, produtoUso, m.unidade) : `${formatarQtd(m.quantidadePadrao)} ${m.unidade}`}</span>
                   </label>
                   <label className="block">
-                    <span className="block text-[10px] text-ink-subtle">Qtd</span>
-                    <CampoNumero valor={m.quantidade} onValor={(q) => mudar(m.id!, { quantidade: Math.max(0, q) })} aria-label={`Quantidade de ${m.descricao}`} data-qtd-material className="!bg-white !border-surface-border !py-0.5 text-xs" disabled={somenteLeitura} />
+                    <span className="block text-[10px] text-ink-subtle">Qtd{uso ? ` (${uso.unidadeUso})` : ""}</span>
+                    {/* ESTOQUE-CONTAGEM (parte 2): com unidade de uso, digita em uso (m) e grava na de estoque (kg) */}
+                    <CampoNumero valor={uso ? paraUso(m.quantidade, uso.fator) : m.quantidade} onValor={(q) => mudar(m.id!, { quantidade: uso ? paraEstoque(Math.max(0, q), uso.fator) : Math.max(0, q) })} aria-label={`Quantidade de ${m.descricao}`} data-qtd-material className="!bg-white !border-surface-border !py-0.5 text-xs" disabled={somenteLeitura} />
+                    {uso && <span className="block text-[10px] text-ink-subtle tabular-nums text-right" data-qtd-estoque={m.quantidade}>{formatarQtd(m.quantidade)} {m.unidade}</span>}
                   </label>
                   <label className="block">
                     <span className="block text-[10px] text-ink-subtle">Venda (un.)</span>

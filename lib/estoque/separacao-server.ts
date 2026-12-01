@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { textoQuantidade, usoDoProduto } from "@/lib/estoque/unidade-uso";
 import { movimentar } from "@/lib/estoque/servidor";
 import { arred, situacaoEstoque, type Situacao } from "@/lib/estoque/regras";
 import { aDevolver, faltaSeparar, pendenteDevolucao, planoSeparacao, precisaSeparar, resumoSeparacao, situacaoDoMaterial, type EstadoSeparacao, type MaterialSeparavel, type SituacaoMaterial } from "@/lib/estoque/separacao";
@@ -24,12 +25,14 @@ const SELECT_MATERIAL = {
   separadoPor: { select: { nome: true } },
   consumidoPor: { select: { nome: true } },
   devolvidoPor: { select: { nome: true } },
-  produto: { select: { nome: true, saldo: true, estoqueMinimo: true, controlaEstoque: true } },
+  produto: { select: { nome: true, saldo: true, estoqueMinimo: true, controlaEstoque: true, unidadeUso: true, fatorUso: true } },
   item: { select: { descricao: true, ordem: true } },
 } as const;
 type MaterialBanco = Prisma.OsMaterialGetPayload<{ select: typeof SELECT_MATERIAL }>;
 
 export interface MaterialSeparacaoTela extends MaterialSeparavel {
+  /** ESTOQUE-CONTAGEM (parte 2): "5 m · 0,615 kg" do necessário (null = sem unidade de uso) */
+  necessarioEmUso: string | null;
   osItemId: string;
   item: string;
   kitNome: string | null;
@@ -66,6 +69,7 @@ export function materialParaTela(m: MaterialBanco, osCancelada = false): Materia
     consumidoEm: m.consumidoEm?.toISOString() ?? null, consumidoPor: m.consumidoPor?.nome ?? null, pendenteDevolucao: pendenteDevolucao(s),
     aDevolver: aDevolver(s, osCancelada), devolvidoEm: m.devolvidoEm?.toISOString() ?? null, devolvidoPor: m.devolvidoPor?.nome ?? null,
     saldo, situacaoSaldo: m.produto ? situacaoEstoque(saldo!, m.produto.estoqueMinimo) : null,
+    necessarioEmUso: m.produto && usoDoProduto({ ...m.produto, unidade: m.unidade }) ? textoQuantidade(s.quantidade, { ...m.produto, unidade: m.unidade }) : null,
   };
 }
 

@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 /** Material do serviço no documento do cliente: sem o custo (custoUnit fica de fora de propósito). */
 export const SELECT_MATERIAL_DOCUMENTO = {
   descricao: true, unidade: true, quantidade: true, comportamento: true, ordem: true,
+  // ESTOQUE-CONTAGEM (parte 2): a unidade de uso do produto (o cliente vê em metro, não em kg). Nunca valor nem custo
+  produto: { select: { unidadeUso: true, fatorUso: true } },
 } satisfies Prisma.OrcamentoMaterialSelect;
 
 /** A "versão do cliente" da OS: o relatório GERAL (link público com token), o mais recente. */
