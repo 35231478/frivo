@@ -41,8 +41,12 @@ describe("Metros de linha no painel de materiais", () => {
       return createElement(MateriaisLinha, { item, clienteId: null, catalogoProdutos: [], verCusto: false, onChange: (p: any) => setItem((i: any) => ({ ...i, ...p })) });
     }
     await montar(createElement(Tela));
-    expect($("[data-metros-linha]")?.textContent).toMatch(/padrão 3 m/);
-    expect($("[data-acompanha-metros]")).toBeTruthy();
+    // Anotações 01/12: o painel nasce recolhido (só o resumo); o padrão dos metros fica no ⓘ
+    expect($("[data-materiais-linha]")?.getAttribute("data-aberto")).toBe("false");
+    expect($("[data-qtd-material]")).toBeNull();
+    expect($("[data-metros-linha]")?.getAttribute("data-metros-padrao")).toBe("3");
+    await act(async () => { ($("[data-abrir-materiais]") as HTMLButtonElement).click(); });
+    expect($("[data-materiais-linha]")?.getAttribute("data-aberto")).toBe("true");
 
     await digitar($("[data-campo-metros]"), "5"); await sair($("[data-campo-metros]"));
     expect(atual.metrosLinha).toBe(5);
@@ -52,14 +56,18 @@ describe("Metros de linha no painel de materiais", () => {
 
     // À mão: 4 barras → "alterado à mão"; mudar para 6 m não sobrescreve (o padrão vai a 3)
     await digitar($$("[data-qtd-material]")[0], "4"); await sair($$("[data-qtd-material]")[0]);
-    expect($("[data-alterado-mao]")).toBeTruthy();
+    // Sem o selo "alterado à mão" (anotações 01/12): só o "voltar ao padrão" na linha mudada
+    expect($("[data-alterado-mao]")).toBeNull();
+    expect($$("[data-material]")[0].getAttribute("data-mudado")).toBe("true");
+    expect($$("[data-material]")[0].querySelector("[data-voltar-padrao]")).toBeTruthy();
+    expect($$("[data-material]")[1].querySelector("[data-voltar-padrao]")).toBeNull();
     await digitar($("[data-campo-metros]"), "6"); await sair($("[data-campo-metros]"));
     expect(atual.materiais[0]).toMatchObject({ quantidade: 4, quantidadePadrao: 3, alteradoMao: true });
     // 800 + (4 − 3) × 30 + 3 × 150 = 1.280
     expect($("[data-total-linha]")?.getAttribute("data-total-linha")).toBe("1280");
     await act(async () => { $("[data-voltar-padrao]")!.click(); });
     expect(atual.materiais[0]).toMatchObject({ quantidade: 3, alteradoMao: false });
-    expect($("[data-alterado-mao]")).toBeNull();
+    expect($("[data-voltar-padrao]")).toBeNull();
   });
 
   it("linha sem kit com comprimento: nenhum campo de metros (como sempre)", async () => {

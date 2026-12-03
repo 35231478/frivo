@@ -144,6 +144,8 @@ describe("Construtor do orçamento nos dois modos", () => {
   async function adicionarServico() {
     await digitar($("input[placeholder='Pesquisar serviço por nome ou código...']"), "Insta");
     await clicar($$("button").find((b) => b.textContent?.includes("Instalação split")));
+    // Anotações 01/12: o painel de materiais nasce recolhido; abre como a pessoa faz
+    for (const b of $$("[data-abrir-materiais][aria-expanded='false']")) await clicar(b);
   }
   const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
   const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
@@ -198,15 +200,11 @@ describe("Construtor do orçamento nos dois modos", () => {
     expect(produtos().map((p) => p[0])).toEqual(["Capacitor 35uF"]);
   });
 
-  it("à parte, a troca Material ⇄ Peça continua valendo: muda o rótulo da linha, não a cobrança", async () => {
+  it("à parte: sem a troca Material ⇄ Peça no painel (anotações 01/12); a Peça da composição segue como Peça", async () => {
     await form({ padroes: { cobrancaMateriais: "A_PARTE" } });
     await adicionarServico();
-    await clicar($("[data-material='suporte'] [data-trocar-uso]"));
-    expect(produtos()).toEqual([
-      ["Tubo de cobre", "MATERIAL", expect.stringMatching(/60,00/)],
-      ["Suporte", "PECA", expect.stringMatching(/60,00/)],
-      ["Capacitor 35uF", "PECA", expect.stringMatching(/80,00/)],
-    ]);
+    expect($("[data-trocar-uso]")).toBeNull();
+    expect(produtos().map((p) => [p[0], p[1]])).toEqual([["Tubo de cobre", "MATERIAL"], ["Suporte", "MATERIAL"], ["Capacitor 35uF", "PECA"]]);
     expect(totalServico()).toBe("800,00");
   });
 

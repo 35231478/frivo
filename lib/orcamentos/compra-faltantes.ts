@@ -102,5 +102,8 @@ export function planoDaSolicitacao(faltantes: readonly Faltante[], pedidos: read
 /** A observação de origem do pedido criado aqui (aparece no pedido e no PDF interno do comprador). */
 export const observacaoDeOrigem = (codigoOrcamento: string) => `Gerado do orçamento ${codigoOrcamento}: itens sem estoque suficiente.`;
 
-/** Status do orçamento em que a ação faz sentido: não em orçamento cancelado ou reprovado. */
-export const orcamentoAceitaSolicitacao = (status: string) => status !== "CANCELADO" && status !== "REPROVADO";
+/**
+ * Status do orçamento em que a ação faz sentido. Anotações 01/12: só DEPOIS que o cliente aprova (aprovado ou já
+ * convertido em contrato) — antes disso não há compra a fazer; quem orça vê só o disponível, discreto, na edição.
+ */
+export const orcamentoAceitaSolicitacao = (status: string) => status === "APROVADO" || status === "CONVERTIDA";

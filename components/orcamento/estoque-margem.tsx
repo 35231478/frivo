@@ -46,17 +46,24 @@ export function useSituacaoProdutos(ids: readonly string[]): SituacaoTela | null
   return estado;
 }
 
-/** "Disponível 4 un" e, se não cobre, "faltam 2" em atenção. Sem o dado (Estoque desligado / produto sem controle): nada. */
-export function Disponivel({ quantidade, situacao, compacto = false }: { quantidade: unknown; situacao?: SituacaoProduto | null; compacto?: boolean }) {
+/**
+ * "Disponível 4 un" e, se não cobre, "faltam 2" em atenção. Sem o dado (Estoque desligado / produto sem controle): nada.
+ * Anotações 01/12: `mostrarFalta=false` (orçamento ainda não aprovado pelo cliente) mostra só o disponível, discreto —
+ * o "faltam" e a compra dos faltantes aparecem depois da aprovação. `semRotulo`: só o número (coluna "Disp." da planilha).
+ */
+export function Disponivel({ quantidade, situacao, compacto = false, mostrarFalta = true, semRotulo = false }: {
+  quantidade: unknown; situacao?: SituacaoProduto | null; compacto?: boolean; mostrarFalta?: boolean; semRotulo?: boolean;
+}) {
   if (!situacao || situacao.disponivel === undefined || situacao.disponivel === null) return null;
-  const falta = faltaNoEstoque(quantidade, situacao.disponivel) ?? 0;
+  const falta = mostrarFalta ? faltaNoEstoque(quantidade, situacao.disponivel) ?? 0 : 0;
   const un = situacao.unidade ? ` ${situacao.unidade}` : "";
   return (
     <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", falta > 0 ? "text-atencao-texto" : "text-ink-muted")}
-      data-disponivel={situacao.disponivel} data-falta={falta > 0 ? falta : undefined}>
+      data-disponivel={situacao.disponivel} data-falta={falta > 0 ? falta : undefined}
+      title={falta > 0 && semRotulo ? `Faltam ${formatarQtd(falta)}${un} no estoque` : undefined}>
       {falta > 0 && <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />}
-      {compacto ? "Disp." : "Disponível"} {formatarQtd(situacao.disponivel)}{un}
-      {falta > 0 && <> · faltam {formatarQtd(falta)}</>}
+      {!semRotulo && <>{compacto ? "Disp." : "Disponível"} </>}{formatarQtd(situacao.disponivel)}{un}
+      {falta > 0 && !semRotulo && <> · faltam {formatarQtd(falta)}</>}
     </span>
   );
 }
@@ -76,12 +83,14 @@ export function CustoMargemLinha({ venda, custoUnit, quantidade }: { venda: numb
 }
 
 /** A linha de informação sob o produto: disponível (Estoque) e, com a permissão, custo/lucro/margem. */
-export function InfoProduto({ quantidade, venda, situacao, custoUnit, verCusto }: {
+export function InfoProduto({ quantidade, venda, situacao, custoUnit, verCusto, mostrarFalta = true }: {
   quantidade: unknown; venda: number; situacao?: SituacaoProduto | null;
+  /** Anotações 01/12: antes da aprovação do cliente, só o disponível (sem "faltam") */
+  mostrarFalta?: boolean;
   /** Custo unitário desta linha (peça: o copiado no material; produto: o último custo de compra). undefined = sem permissão */
   custoUnit?: number | null; verCusto: boolean;
 }) {
-  const disp = <Disponivel quantidade={quantidade} situacao={situacao} />;
+  const disp = <Disponivel quantidade={quantidade} situacao={situacao} mostrarFalta={mostrarFalta} />;
   const temDisp = !!situacao && situacao.disponivel !== undefined && situacao.disponivel !== null;
   const temCusto = verCusto && custoUnit !== undefined;
   if (!temDisp && !temCusto) return null;

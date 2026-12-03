@@ -112,12 +112,15 @@ describe("Editar orçamento — estoque e margem", () => {
     await montar(permissoesTotais(), SITUACAO_ADMIN, MATERIAIS);
     const linhas = $$("[data-info-produto]").map((e) => e.textContent!.replace(/\s+/g, " "));
     expect(linhas[0]).toMatch(/Disponível 4 un.*Custo R\$\s?154,00.*Lucro R\$\s?205,60.*Margem 57,2%/);
-    expect(linhas[1]).toMatch(/Disponível -1 un · faltam 3.*Custo R\$\s?42,00.*Lucro R\$\s?18,00.*Margem 30,0%/);
-    expect($$("[data-falta]").map((e) => e.getAttribute("data-falta"))).toEqual(["3"]);
+    // Anotações 01/12: antes de o cliente aprovar (a edição é só do rascunho), só o disponível, discreto — sem "faltam"
+    expect(linhas[1]).toMatch(/Disponível -1 un ?Custo R\$\s?42,00.*Lucro R\$\s?18,00.*Margem 30,0%/);
+    expect(linhas[1]).not.toMatch(/faltam/);
+    expect($$("[data-falta]")).toEqual([]);
     // Filtro: 4 pedidos, 4 disponíveis = cobre (sem aviso)
     expect($$("[data-info-produto]")[0].querySelector("[data-falta]")).toBeNull();
     // Materiais: disponível compacto e o custo
-    expect(texto("[data-materiais-linha]")).toMatch(/Disp\. 30 m/);
+    await act(async () => { ($("[data-abrir-materiais]") as HTMLButtonElement).click(); });
+    expect(texto("[data-materiais-linha] [data-disponivel]")).toMatch(/^30 m$/);
     expect($$("[data-custo-material]").length).toBeGreaterThan(0);
     expect($("[data-custo-interno]")).toBeTruthy();
     // Resumo: venda 400 + 419,60 = 819,60; custo 36 (tubo) + 154 + 42 = 232; fita sem custo
@@ -131,7 +134,7 @@ describe("Editar orçamento — estoque e margem", () => {
     await montar(VENDEDOR(), SITUACAO_VENDEDOR, semCusto(MATERIAIS));
     const form = ($("form")?.textContent ?? "").replace(/\s+/g, " ");
     expect(form).toMatch(/Disponível 4 un/);
-    expect(form).toMatch(/faltam 3/);
+    expect(form).not.toMatch(/faltam/);
     expect(form).not.toMatch(/Custo|Lucro|Margem|sem custo/);
     expect($("[data-resumo-margem]")).toBeNull();
     expect($("[data-custo-material]")).toBeNull();

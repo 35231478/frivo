@@ -1,7 +1,7 @@
 "use client";
 
 import { casaCodigo } from "@/lib/cadastros/codigos";
-import { descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
+import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "@/lib/orcamentos/proposta";
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
@@ -214,6 +214,40 @@ function ObservacaoItem({ valor, onChange, descricao }: { valor: string; onChang
   );
 }
 
+/**
+ * Anotações 01/12 — a descrição cadastrada do item, numa linha própria embaixo do nome (não mais colada nele no mesmo
+ * campo). Texto de várias linhas, discreto; editar recompõe o "Nome — descrição" que o orçamento grava (um jeito só).
+ * Apagar tudo tira a descrição do item.
+ */
+function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const ajustar = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  };
+  useEffect(ajustar, [valor]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={valor}
+      aria-label={`Descrição de ${nome || "item"}`}
+      title="Descrição do item: sai no orçamento do cliente, embaixo do nome"
+      onChange={(e) => onChange(e.target.value)}
+      onInput={ajustar}
+      placeholder="Descrição do item"
+      data-descricao-cadastrada
+      className={cn(
+        "block w-full resize-none overflow-hidden rounded text-xs leading-snug text-ink-muted placeholder:text-ink-subtle",
+        "bg-transparent border border-transparent px-1 py-0.5 hover:border-surface-border",
+        "focus:outline-none focus:bg-white focus:text-ink focus:border-acento focus:ring-2 focus:ring-acento/15",
+      )}
+    />
+  );
+}
+
 // Desktop: Descrição (com a observação embaixo) | Qtd | Unitário | Total | (excluir) — linhas compactas, tipo planilha
 const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
@@ -339,6 +373,10 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
             : undefined;
           const derivada = !!it.derivada;
           const travado = it.bloqueado || derivada;
+          // Anotações 01/12: o item do catálogo grava "Nome — descrição" num texto só (como sempre); aqui o nome fica no
+          // campo da linha e a descrição cadastrada vai para a linha PRÓPRIA dela, logo abaixo (editável, recompõe o texto)
+          const doCatalogo = !derivada && !!it.catalogoId;
+          const partes = doCatalogo ? partesEditaveisDoItem(it.descricao, catalogo.find((c) => c.id === it.catalogoId)?.nome) : { nome: it.descricao, detalhe: null };
           return (
             <div key={it.id} className="border-b border-surface-border last:border-b-0">
             <div role="row" data-item-linha data-linha-derivada={derivada ? "true" : undefined} data-valor-manual={it.valorManual && comMateriais(it) ? "true" : undefined} className={cn(COLUNAS, "group/linha gap-y-2 sm:items-center px-3 py-2.5 sm:py-1 hover:bg-surface-alt/40", derivada && "bg-surface-page/60")}>
@@ -346,8 +384,8 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
               <div className="flex items-start sm:items-center gap-2 min-w-0">
                 <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5">
                   <input
-                    value={it.descricao}
-                    onChange={(e) => atualizar(it.id, { descricao: e.target.value })}
+                    value={partes.nome}
+                    onChange={(e) => atualizar(it.id, { descricao: doCatalogo ? juntarPartesDoItem(e.target.value, partes.detalhe) : e.target.value })}
                     placeholder="Descrição do item"
                     aria-label="Descrição do item"
                     readOnly={derivada}
@@ -389,6 +427,10 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                   <Trash2 className="w-4 h-4" />
                 </button>}
               </div>
+              {/* A descrição cadastrada do serviço/produto, na linha própria dela (o PDF mostra igual: menor, embaixo do nome) */}
+              {doCatalogo && partes.detalhe != null && (
+                <DescricaoItem valor={partes.detalhe} nome={partes.nome} onChange={(d) => atualizar(it.id, { descricao: juntarPartesDoItem(partes.nome, d) })} />
+              )}
               {/* Observação: logo abaixo da descrição, discreta (como no PDF). Peça dos materiais não tem: edita-se lá */}
               {!derivada && <div className="pl-0.5"><ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={it.descricao} /></div>}
               </div>

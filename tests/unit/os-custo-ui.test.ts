@@ -3,7 +3,7 @@
  * Custo na OS — "Itens da OS" num DOM de verdade:
  *  - com permissão de ver custo: o painel de materiais mostra o custo de cada material e o "Custo interno";
  *  - SEM a permissão (o padrão): nem custo por material nem "Custo interno" — no item que veio do orçamento (só leitura),
- *    nos "Materiais e peças deste item" e ao adicionar um serviço do catálogo; o salvar não manda valor de custo.
+ *    nos "Materiais deste item" e ao adicionar um serviço do catálogo; o salvar não manda valor de custo.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -66,14 +66,17 @@ async function montar(itens: unknown[], verCusto?: boolean) {
 }
 async function abrirMateriaisDoItem(descricao: string) {
   await clicar($(`button[aria-label='Editar ${descricao}']`));
-  const botao = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Materiais e peças deste item"));
+  const botao = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Materiais deste item"));
   await clicar(botao);
 }
 
 describe("Itens da OS — custo só com permissão", () => {
   it("com permissão: item do orçamento (só leitura) mostra custo por material e o Custo interno", async () => {
     await montar([ITEM_DO_ORCAMENTO(true)], true);
-    expect($$("[data-custo-material]").map((e) => (e.textContent ?? "").replace(/\s+/g, " "))).toEqual(["custo R$ 24,00", "sem custo"]);
+    // Anotações 01/12: o painel do item do orçamento nasce recolhido (só o resumo)
+    expect($("[data-custo-material]")).toBeNull();
+    await clicar($("[data-abrir-materiais]"));
+    expect($$("[data-custo-material]").map((e) => (e.textContent ?? "").replace(/\s+/g, " "))).toEqual(["R$ 24,00", "sem custo"]);
     expect($("[data-custo-interno]")).toBeTruthy();
   });
 
@@ -85,7 +88,7 @@ describe("Itens da OS — custo só com permissão", () => {
     expect(texto()).not.toMatch(/Custo interno|custo R\$|sem custo/);
   });
 
-  it("SEM permissão: 'Materiais e peças deste item' (edição) sem custo; com permissão, com custo", async () => {
+  it("SEM permissão: 'Materiais deste item' (edição) sem custo; com permissão, com custo", async () => {
     await montar([ITEM_DIRETO(false)], false);
     await abrirMateriaisDoItem("Limpeza direta");
     expect($("[data-materiais-linha]")).toBeTruthy();

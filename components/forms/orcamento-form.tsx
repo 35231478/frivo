@@ -769,11 +769,11 @@ export function OrcamentoForm({
           regraMateriais={regraMateriais}
           onAdicionadoDoCatalogo={(it, c) => void materializarServico(it, c)}
           extraLinha={(it) => (it.materiais ? (
-            <MateriaisLinha item={it} clienteId={clienteId || null} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais}
+            <MateriaisLinha item={it} clienteId={clienteId || null} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />
           ) : (
             <button type="button" onClick={() => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, materiais: [] } : s)))}
-              className="mb-1 text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais e peças</button>
+              className="mb-1 text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais</button>
           ))}
         />
       </div>
@@ -796,7 +796,7 @@ export function OrcamentoForm({
           cadastro={cadastroProduto}
           totalEditavel
           infoLinha={(it, total) => (
-            <InfoProduto quantidade={it.quantidade} venda={total} verCusto={verCusto}
+            <InfoProduto quantidade={it.quantidade} venda={total} verCusto={verCusto} mostrarFalta={false}
               situacao={it.catalogoId ? situacao?.produtos[it.catalogoId] : undefined}
               custoUnit={!verCusto ? undefined : it.derivada ? it.custoUnit : it.catalogoId ? situacao?.produtos[it.catalogoId]?.custo : null} />
           )}

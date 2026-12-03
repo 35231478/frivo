@@ -10,7 +10,8 @@ import { comportamentoDoProduto } from "@/lib/estoque/categoria";
  * Estoque E3.3 — materializar no orçamento:
  *   GET ?servicoId=…&clienteId=…  → { materiais: [...] }  a composição do serviço (kit explodido), com quantidade
  *                                   padrão, valor de venda (tabela do cliente ou padrão) e custo interno;
- *   GET ?produtoId=…&clienteId=…  → { material: {...} }   um produto do catálogo como material AVULSO.
+ *   GET ?produtoId=…&clienteId=…  → { material: {...} }   um produto do catálogo como material AVULSO (só Material:
+ *                                   a Peça responde 400 — entra como produto, na lista de Produtos).
  * Tudo da empresa da sessão; quem monta orçamento (criar/editar) pode chamar.
  */
 export async function GET(req: NextRequest) {
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
     const r = await produtoComoMaterial(empresaId, produtoId, clienteId);
     if (!r) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
     const { produto: p } = r;
+    // Anotações 01/12: o painel de materiais do serviço só recebe material; a peça entra como produto
+    if (comportamentoDoProduto(p) === "VENDA_A_PARTE") return NextResponse.json({ erro: "Peça não entra nos materiais do serviço: adicione na lista de Produtos." }, { status: 400 });
     const material = materialAvulso({ produtoId: p.id, nome: p.nome, unidade: p.unidade, comportamento: comportamentoDoProduto(p), valorVendaUnit: r.valorVendaUnit, custoUnit: r.custoUnit });
     return NextResponse.json({ material: verCusto ? material : semCustoNosMateriais([material])[0] });
   }

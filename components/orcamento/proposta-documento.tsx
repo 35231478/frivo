@@ -1,3 +1,4 @@
+import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import {
   formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone,
   aplicarVariaveis, LABELS_PERIODICIDADE, LABELS_PERFIL_FATURAMENTO,
@@ -100,6 +101,7 @@ export function PropostaDocumento({ orcamento: o, empresa, cliente, responsavelT
 
   return (
     <div className="bg-white text-ink">
+      <MarcaCancelado status={o.status} />
       {/* PÁGINA 1 — CAPA */}
       <Pagina primeira>
         <div className="min-h-[60vh] flex flex-col items-center justify-center text-center py-16 border-b-2 border-success-500">

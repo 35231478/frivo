@@ -11,6 +11,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET /api/orcamentos/[id]/compra-faltantes — o que falta no estoque para este orçamento e o que já está pedido.
+ * Só depois que o cliente aprova (antes: `aguardandoAprovacao` e lista vazia — a seção some).
  * A tela do orçamento é do núcleo: com Compras ou Estoque desligado responde 200 com `disponivel: false` (a seção some,
  * nunca 403). Sem custo nenhum: só quantidades e os pedidos (número e status).
  */
@@ -24,9 +25,11 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (!(await compraFaltantesLigada(u.empresaId))) return NextResponse.json({ disponivel: false });
   const s = await situacaoDosFaltantes(u.empresaId, id);
   if (!s) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
+  // Anotações 01/12: o aviso "faltam · a solicitar" e a ação só existem depois que o cliente aprova o orçamento
+  if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return NextResponse.json({ disponivel: true, aguardandoAprovacao: true, podeSolicitar: false, faltantes: [] });
   return NextResponse.json({
     disponivel: true,
-    podeSolicitar: podeSolicitarCompraDoOrcamento(u) && orcamentoAceitaSolicitacao(s.orcamento.status),
+    podeSolicitar: podeSolicitarCompraDoOrcamento(u),
     faltantes: s.faltantes,
   });
 }

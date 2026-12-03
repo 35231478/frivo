@@ -76,6 +76,13 @@ describe.skipIf(!URL_PG)("Compra dos faltantes do orçamento (PostgreSQL real)",
     });
     expect(r.status).toBe(201);
     orc = r.json.id;
+    // Anotações 01/12: antes da aprovação do cliente, nada de faltantes nem de compra
+    expect((await get()).json).toMatchObject({ disponivel: true, aguardandoAprovacao: true, podeSolicitar: false, faltantes: [] });
+    const semAprovar = await post();
+    expect(semAprovar.status).toBe(400);
+    expect(semAprovar.json.erro).toMatch(/depois que o cliente aprova/);
+    expect(await prisma.pedidoCompraInterno.count()).toBe(0);
+    await prisma.orcamento.update({ where: { id: orc }, data: { status: "APROVADO" } });
   }, 120_000);
   afterAll(async () => {
     await prisma?.$disconnect();

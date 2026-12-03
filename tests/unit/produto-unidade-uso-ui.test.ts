@@ -36,11 +36,13 @@ describe("unidade de uso nas telas", () => {
       return createElement(MateriaisLinha, { item, clienteId: null, catalogoProdutos: [TUBO], verCusto: false, onChange: (p: any) => { mudancas.push(p); setItem((i) => ({ ...i, ...p })); } });
     }
     await montar(createElement(Tela));
-    expect(texto($("[data-qtd-padrao]"))).toBe("3 m · 0,369 kg");
+    await act(async () => { ($("[data-abrir-materiais]") as HTMLButtonElement).click(); });
+    // Anotações 01/12: o padrão saiu da coluna e foi para o ⓘ da quantidade (o mesmo texto)
+    expect($("[data-qtd-padrao]")?.getAttribute("data-texto-padrao")).toBe("3 m · 0,369 kg");
     expect(($("[data-qtd-material]") as HTMLInputElement).value).toBe("3");
     await digitar($("[data-qtd-material]"), "5");
     expect(mudancas.at(-1).materiais[0].quantidade).toBe(0.615);
-    expect(texto($("[data-qtd-estoque]"))).toBe("0,615 kg");
+    expect($("[data-qtd-estoque]")?.getAttribute("data-qtd-estoque")).toBe("0.615");
     // (5 − 3) m = 0,246 kg × R$ 100,00/kg = + R$ 24,60 no serviço: a venda segue por kg (unidade de estoque)
     expect($("[data-ajuste]")?.getAttribute("data-ajuste")).toBe("24.6");
   });

@@ -83,7 +83,7 @@ export async function solicitarCompraDosFaltantes(empresaId: string, usuarioId: 
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`compra-faltantes:${orcamentoId}`}))`;
     const s = await situacaoDosFaltantes(empresaId, orcamentoId, tx);
     if (!s) return { ok: false, status: 404, erro: "Orçamento não encontrado" };
-    if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return { ok: false, status: 400, erro: "Orçamento cancelado ou reprovado: não há compra a solicitar." };
+    if (!orcamentoAceitaSolicitacao(s.orcamento.status)) return { ok: false, status: 400, erro: "A compra dos faltantes só é solicitada depois que o cliente aprova o orçamento." };
     const plano = planoDaSolicitacao(s.faltantes, s.abertos);
     if (plano.acao === "nada") {
       if (!s.faltantes.length) return { ok: false, status: 400, erro: "Nenhum item deste orçamento está faltando no estoque." };

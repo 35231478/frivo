@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
 /**
  * "Orçamento E — Material × Peça", num DOM de verdade (API simulada):
- *  - no construtor, cada material do serviço tem o botão Material/Peça: trocar vale SÓ neste orçamento (o snapshot
- *    muda; o cadastro do produto não é chamado). Virou Peça: sai do serviço e ganha linha própria com valor; virou
- *    Material: some da tabela de produtos e vai para dentro do serviço; o payload leva o comportamento trocado;
- *  - leitura (orçamento travado, OS): pílula com o termo, sem botão;
+ *  - anotações 01/12: o painel de materiais do serviço não troca mais Material/Peça; a peça da composição fica
+ *    marcada "em Produtos" (linha própria com valor) e o avulso só oferece material;
+ *  - leitura (orçamento travado, OS): sem botão nem ações;
  *  - a observação do item fica logo abaixo da descrição (a coluna "Observação" do meio saiu).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,70 +125,55 @@ async function salvar() {
   return chamadas.find((c) => c.metodo === "POST" && c.url === "/api/orcamentos")?.corpo;
 }
 
-const trocar = (produtoId: string) => $(`[data-material='${produtoId}'] [data-trocar-uso]`);
 const comportamento = (produtoId: string) => $(`[data-material='${produtoId}']`)!.getAttribute("data-comportamento-material");
 const descricoesProdutos = () => linhasProduto().map((l) => l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value);
+/** Anotações 01/12: o painel nasce recolhido; abre todos (como a pessoa clica em "Materiais (N)") */
+async function abrirMateriais() {
+  for (const b of $$("[data-abrir-materiais][aria-expanded='false']")) await clicar(b);
+}
 
-describe("trocar Material × Peça só neste orçamento", () => {
-  it("Material → Peça: sai do serviço e vira linha própria com valor; Peça → Material: some dos produtos; o payload leva a troca; o cadastro não é chamado", async () => {
-    await montarForm();
+describe("Anotações 01/12: o painel de materiais só recebe material", () => {
+  it("sem o botão Material/Peça; a peça da composição fica marcada 'em Produtos' e vira linha de produto; o avulso só oferece material", async () => {
+    await montarForm({ catalogoProdutos: [...BASE.catalogoProdutos.map((p) => ({ ...p, uso: p.id === "cap" ? "PECA" : "MATERIAL" }))] });
     await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
-    // o botão mostra o Uso atual e diz o que faz
-    expect(txt(trocar("suporte"))).toBe("Material");
-    expect(trocar("suporte")!.getAttribute("title")).toBe("Trocar para Peça só neste orçamento (o cadastro não muda)");
-    expect(txt(trocar("cap"))).toBe("Peça");
-    expect(trocar("cap")!.getAttribute("title")).toBe("Trocar para Material só neste orçamento (o cadastro não muda)");
+    await abrirMateriais();
+    expect($("[data-trocar-uso]")).toBeNull();
+    expect(comportamento("cap")).toBe("VENDA_A_PARTE");
+    expect(txt($("[data-material='cap']"))).toContain("Peça · em Produtos");
     expect(descricoesProdutos()).toEqual(["Capacitor 35uF"]);
     expect(campo(linhasServico()[0], "total").value).toBe("800,00");
-
-    // Suporte (Material, 1 × 60) vira Peça: linha própria de 60; o serviço fica na base
-    await clicar(trocar("suporte"));
-    expect(comportamento("suporte")).toBe("VENDA_A_PARTE");
-    expect(txt(trocar("suporte"))).toBe("Peça");
-    expect(linhasProduto()).toHaveLength(2);
-    const suporte = linhasProduto().find((l) => l.querySelector<HTMLInputElement>("input[aria-label='Descrição do item']")?.value === "Suporte")!;
-    expect(suporte.getAttribute("data-linha-derivada")).toBe("true");
-    expect(txt(suporte.querySelector("[data-campo='total']"))).toMatch(/60,00/);
-    expect(campo(linhasServico()[0], "total").value).toBe("800,00");
-
-    // Capacitor (Peça) vira Material: some da tabela de produtos e passa a ir dentro do serviço
-    await clicar(trocar("cap"));
-    expect(comportamento("cap")).toBe("INCLUSO_NO_SERVICO");
-    expect(descricoesProdutos()).toEqual(["Suporte"]);
-    expect(campo(linhasServico()[0], "total").value).toBe("800,00");
-
+    // o avulso lista só o que é Material (a Fita), nunca a Peça (o Capacitor)
+    const { abrirBusca } = await import("../util/busca-select");
+    const raiz = await abrirBusca($("[name='material-avulso']"), "material avulso");
+    const opcoes = [...raiz.querySelectorAll("[data-lista-busca] [role='option']")].map((o) => txt(o));
+    expect(opcoes.some((o) => o.includes("Fita"))).toBe(true);
+    expect(opcoes.some((o) => o.includes("Capacitor"))).toBe(false);
+    // o payload leva o comportamento da composição, sem troca nenhuma
     const corpo = await salvar();
     expect(corpo.servicos[0].materiais.map((m: any) => [m.produtoId, m.comportamento])).toEqual([
-      ["tubo", "INCLUSO_NO_SERVICO"], ["filtro", "INCLUSO_NO_SERVICO"], ["suporte", "VENDA_A_PARTE"], ["cap", "INCLUSO_NO_SERVICO"],
+      ["tubo", "INCLUSO_NO_SERVICO"], ["filtro", "INCLUSO_NO_SERVICO"], ["suporte", "INCLUSO_NO_SERVICO"], ["cap", "VENDA_A_PARTE"],
     ]);
-    // só neste orçamento: nenhuma gravação no cadastro
-    expect(chamadas.filter((c) => c.metodo !== "GET" && c.url.startsWith("/api/cadastros"))).toEqual([]);
   });
 
-  it("peça com quantidade acima do padrão vira Material: o ajuste do serviço passa a contar; e volta", async () => {
+  it("peça com quantidade acima do padrão continua peça (à parte), e o serviço fica na base", async () => {
     await montarForm();
     await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await abrirMateriais();
     await digitar(materialQtd("cap"), "2"); // peça 2 × 80 = 160 à parte
-    expect(campo(linhasServico()[0], "total").value).toBe("800,00");
-    await clicar(trocar("cap")); // Material: (2 − 1) × 80 = +80 no serviço
-    expect($("[data-ajuste]")!.getAttribute("data-ajuste")).toBe("80");
-    expect(campo(linhasServico()[0], "total").value).toBe("880,00");
-    expect(linhasProduto()).toHaveLength(0);
-    await clicar(trocar("cap"));
     expect(campo(linhasServico()[0], "total").value).toBe("800,00");
     expect(txt(linhasProduto()[0].querySelector("[data-campo='total']"))).toMatch(/160,00/);
   });
 
-  it("somente leitura: pílula com o termo, sem botão de trocar", async () => {
+  it("somente leitura: sem botão de trocar e sem ações; a peça aparece marcada", async () => {
     const { MateriaisLinha } = await import("@/components/orcamento/materiais-linha");
     const html = renderToStaticMarkup(createElement(MateriaisLinha as any, {
       item: { id: "i1", descricao: "Instalação", quantidade: 1, valorUnitario: 800, valorTotal: 800, valorManual: false, materiais: MATERIAIS.map((m, i) => ({ ...m, id: `m${i}` })) },
-      clienteId: "c1", catalogoProdutos: [], onChange: () => {}, somenteLeitura: true, verCusto: true,
+      clienteId: "c1", catalogoProdutos: [], onChange: () => {}, somenteLeitura: true, verCusto: true, abertoInicial: true,
     }));
     const d = document.createElement("div"); d.innerHTML = html;
     expect(d.querySelector("[data-trocar-uso]")).toBeNull();
-    expect(d.textContent).toContain("Material");
-    expect(d.textContent).toContain("Peça");
+    expect(d.querySelector("[data-tirar-material], [data-voltar-padrao]")).toBeNull();
+    expect(d.textContent).toContain("Peça · em Produtos");
     expect(d.textContent).not.toMatch(/Incluso no serviço|Venda à parte/);
   });
 });
