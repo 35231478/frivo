@@ -25,14 +25,28 @@ import { dadosDoForm, FORM_VAZIO, totalCampos, type FormAplicarFiscal } from "@/
 
 interface Item { id: string; rotulo: string; ok: boolean; detalhe?: string; codigo?: string; motivo?: string; qrcodeId?: string }
 
-const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags };
+const ICONE: Record<AcaoItem, React.ComponentType<{ className?: string }>> = { inativar: Ban, reativar: RotateCcw, "gerar-qr": QrCode, "aplicar-fiscal": FileText, "definir-categoria": Tags, cancelar: XCircle };
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 
+/** Uma ação aberta de fora da barra para ids escolhidos (ex.: o botão "Inativar" de UMA linha da lista) */
+export interface PedidoAcaoMassa { acao: AcaoItem; ids: string[] }
+
 /** `aoConcluir`: listas carregadas no cliente recarregam por aqui (padrão: router.refresh()). */
-export function BarraAcoesMassa({ aoConcluir, extra }: {
+export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFechado }: {
   aoConcluir?: () => void;
   /** Uma ação própria da lista, ao lado das outras (ex.: "Informar pedido do cliente", components/pedido-cliente) */
   extra?: React.ReactNode;
+  /**
+   * "O que será afetado", no modal de confirmação, ANTES de confirmar (ex.: "12 selecionadas: 8 vinculadas…"). A lista
+   * que tem os dados na mão monta o resumo; sem a prop, o modal fica como sempre.
+   */
+  previa?: (acao: AcaoItem, ids: string[]) => React.ReactNode;
+  /**
+   * Abre a ação para estes ids sem passar pela seleção — a ação de UMA linha usa o mesmo modal (motivo, prévia,
+   * confirmação, resultado) e o mesmo endpoint do lote. `onPedidoFechado` avisa a lista para esquecer o pedido.
+   */
+  pedido?: PedidoAcaoMassa | null;
+  onPedidoFechado?: () => void;
 } = {}) {
   const sel = useSelecaoMassa();
   const { permissoes, role, pode } = usePermissoes();
@@ -75,7 +89,7 @@ export function BarraAcoesMassa({ aoConcluir, extra }: {
     }
   }
 
-  if (!montado || (n === 0 && !acao)) return null;
+  if (!montado || (n === 0 && !acao && !pedido)) return null;
   const faltam = Math.min(sel.total, MAX_SELECAO) - n;
 
   return createPortal(
@@ -131,9 +145,16 @@ export function BarraAcoesMassa({ aoConcluir, extra }: {
       )}
       {acao && (
         <ExecucaoMassa
-          acao={acao} ids={[...sel.selecionados]}
+          acao={acao} ids={[...sel.selecionados]} previa={previa}
           podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
           onFechar={(houveMudanca) => { setAcao(null); if (houveMudanca) { sel.limpar(); if (aoConcluir) aoConcluir(); else router.refresh(); } }}
+        />
+      )}
+      {!acao && pedido && (
+        <ExecucaoMassa
+          acao={pedido.acao} ids={pedido.ids} previa={previa} avulso
+          podeImprimirQr={temQr && pode("qrcodes", "visualizar")}
+          onFechar={(houveMudanca) => { onPedidoFechado?.(); if (houveMudanca) { if (aoConcluir) aoConcluir(); else router.refresh(); } }}
         />
       )}
     </>,
@@ -141,12 +162,18 @@ export function BarraAcoesMassa({ aoConcluir, extra }: {
   );
 }
 
-function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar }: { acao: AcaoItem; ids: string[]; podeImprimirQr: boolean; onFechar: (houveMudanca: boolean) => void }) {
+function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar, previa, avulso }: {
+  acao: AcaoItem; ids: string[]; podeImprimirQr: boolean; onFechar: (houveMudanca: boolean) => void;
+  previa?: (acao: AcaoItem, ids: string[]) => React.ReactNode;
+  /** Aberta de uma linha (não da seleção): nada de "todos do filtro" */
+  avulso?: boolean;
+}) {
   const sel = useSelecaoMassa();
   const ent = ENTIDADE[sel.entidade];
   const def = ent.acoes[acao]!;
   const total = ids.length;
-  const reforcada = total >= LIMITE_CONFIRMACAO_REFORCADA;
+  // Irreversível: sempre digitar a quantidade, mesmo para um item só
+  const reforcada = total >= LIMITE_CONFIRMACAO_REFORCADA || !!def.irreversivel;
   const [etapa, setEtapa] = useState<"confirmar" | "executando" | "resultado">("confirmar");
   const [digitado, setDigitado] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -205,7 +232,7 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar }: { acao: AcaoItem
   const jaEstavam = ok.filter((i) => i.detalhe?.startsWith("Já")).length;
   const qrIds = useMemo(() => itens.map((i) => i.qrcodeId).filter(Boolean) as string[], [itens]);
   const pct = total ? Math.round((feitos / total) * 100) : 0;
-  const podeConfirmar = (!reforcada || digitado.replace(/\D/g, "") === String(total)) && (!def.formulario || (def.formulario === "categoria-produto" ? formCategoria.categoriaProdutoId !== undefined : totalCampos(form) > 0));
+  const podeConfirmar = (!reforcada || digitado.replace(/\D/g, "") === String(total)) && (!def.motivoObrigatorio || motivo.trim().length > 0) && (!def.formulario || (def.formulario === "categoria-produto" ? formCategoria.categoriaProdutoId !== undefined : totalCampos(form) > 0));
   const [um, varios] = def.resultado ?? ["feita", "feitas"];
 
   return (
@@ -226,19 +253,22 @@ function ExecucaoMassa({ acao, ids, podeImprimirQr, onFechar }: { acao: AcaoItem
           {etapa === "confirmar" && (
             <>
               <p className="text-sm text-ink">{def.impacto}</p>
+              {previa && <div className="rounded-lg border border-surface-border bg-surface-page px-3 py-2 text-sm text-ink" data-previa-massa>{previa(acao, ids)}</div>}
               {def.formulario === "fiscal-servico" && <FormAplicarFiscalMassa valor={form} onChange={setForm} />}
               {def.formulario === "categoria-produto" && <FormDefinirCategoriaMassa valor={formCategoria} onChange={setFormCategoria} />}
-              {sel.todosDoFiltro && <p className="text-xs text-ink-muted">Inclui registros de outras páginas (todos os que batem no filtro atual).</p>}
+              {sel.todosDoFiltro && !avulso && <p className="text-xs text-ink-muted">Inclui registros de outras páginas (todos os que batem no filtro atual).</p>}
               {def.comMotivo && (
                 <label className="block text-sm font-semibold text-ink space-y-1.5">
-                  <span>Motivo <span className="font-normal text-ink-muted">(opcional, vai para o histórico)</span></span>
-                  <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} rows={2}
+                  <span>Motivo <span className="font-normal text-ink-muted">{def.motivoObrigatorio ? "(obrigatório, fica registrado)" : "(opcional, vai para o histórico)"}</span></span>
+                  <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} rows={2} required={def.motivoObrigatorio} data-motivo-massa
                     className="w-full rounded-lg border border-surface-border px-3 py-2 text-sm font-normal focus:outline-none focus:border-acento focus:ring-4 focus:ring-acento/15" />
                 </label>
               )}
               {reforcada && (
                 <div className="rounded-lg border border-atencao/20 bg-atencao-claro p-3 space-y-2" data-confirmacao-reforcada>
-                  <p className="flex gap-2 text-sm text-atencao-texto"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Lote grande: {fmt(total)} registros de uma vez.</p>
+                  <p className="flex gap-2 text-sm text-atencao-texto"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    {def.irreversivel ? <span><strong>Não dá para desfazer.</strong> {fmt(total)} {total === 1 ? ent.singular : ent.plural} de uma vez.</span> : <>Lote grande: {fmt(total)} registros de uma vez.</>}
+                  </p>
                   <label className="block text-sm text-atencao-texto">
                     Para confirmar, digite <strong>{total}</strong>:
                     <input value={digitado} onChange={(e) => setDigitado(e.target.value)} inputMode="numeric" autoFocus aria-label="Digite a quantidade para confirmar"

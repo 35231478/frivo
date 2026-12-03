@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
+import { qrUtilizavel } from "@/lib/qrcode-server";
 import { proximoNumeroOs } from "@/lib/os-server";
 import { mesclarQrConfig } from "@/lib/qr-config";
 import { getPortalSession } from "@/lib/auth-portal";
@@ -44,7 +45,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { tokenPublico: token },
     include: { equipamento: { select: { id: true, empresaId: true, unidadeId: true, unidade: { select: { clienteId: true } } } } },
   });
-  if (!qrcode || !qrcode.equipamento || !qrcode.ativo) {
+  // Inativo ou CANCELADO (etiqueta perdida/danificada) não abre chamado
+  if (!qrcode || !qrcode.equipamento || !qrUtilizavel(qrcode)) {
     return NextResponse.json({ erro: "QR Code inválido ou não vinculado a um equipamento." }, { status: 404 });
   }
   const equip = qrcode.equipamento;

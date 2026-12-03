@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { acento, corDado, status } from "@/lib/ui/tokens";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { qrUtilizavel } from "@/lib/qrcode-server";
 import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { auth } from "@/lib/auth";
@@ -44,8 +45,9 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
   if (!qrcode) notFound();
 
   const empresaId = qrcode.empresaId;
-  // QR inativado pela empresa não serve mais a página pública (etiqueta antiga, equipamento trocado…)
-  if (!qrcode.ativo) notFound();
+  // QR inativado pela empresa não serve mais a página pública (etiqueta antiga, equipamento trocado…), e o
+  // CANCELADO (perdido/danificado) nunca mais: não abre o equipamento nem o atalho da equipe
+  if (!qrUtilizavel(qrcode)) notFound();
 
   // Equipe interna logada (mesma empresa, com acesso a equipamentos) ganha atalho para o
   // histórico completo no sistema — vale mesmo com a página pública desativada.

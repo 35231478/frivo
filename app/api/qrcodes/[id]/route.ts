@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { gerarQrDataUrl } from "@/lib/portal-server";
 import { z } from "zod";
+import { statusHttp, type ResultadoItem } from "@/lib/acoes-massa/regras";
+import { inativarQrcode, reativarQrcode, vincularQrcode } from "@/lib/qrcodes/regras";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,8 +38,16 @@ export async function GET(_req: NextRequest, { params }: Params) {
 const patchSchema = z.object({
   equipamentoId: z.string().nullable().optional(),
   ativo: z.boolean().optional(),
+  /** Obrigatório para inativar (a mesma regra da ação em massa) */
+  motivo: z.string().trim().max(500).optional(),
 });
 
+/**
+ * Uma etiqueta: vincular/desvincular (`equipamentoId`) e inativar/reativar (`ativo`, com `motivo` para inativar). Tudo
+ * pelas regras de lib/qrcodes/regras — as mesmas da ação em massa: etiqueta CANCELADA recusa (409) qualquer mudança.
+ * Cancelar é só pela ação em massa (/api/acoes-massa, acao "cancelar"), com confirmação reforçada.
+ * Não há DELETE: apagar etiqueta foi substituído por CANCELAR (fica o histórico).
+ */
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("qrcodes", "gerenciar");
   if (guard.erro) return guard.resposta;
@@ -45,7 +55,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const empresaId = session.user!.empresaId;
   const { id } = await params;
 
-  const existente = await prisma.qrcode.findFirst({ where: { id, empresaId } });
+  const existente = await prisma.qrcode.findFirst({ where: { id, empresaId }, select: { id: true } });
   if (!existente) return NextResponse.json({ erro: "QR Code não encontrado" }, { status: 404 });
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
@@ -53,41 +63,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
-  const dados: any = {};
+  const ctx = { empresaId, usuarioId: session.user!.id, usuarioNome: session.user!.name ?? "usuário", origem: "individual" as const, motivo: d.motivo };
 
-  if (typeof d.ativo === "boolean") dados.ativo = d.ativo;
-
-  if (d.equipamentoId !== undefined) {
-    if (d.equipamentoId === null || d.equipamentoId === "") {
-      dados.equipamentoId = null;
-    } else {
-      // Equipamento precisa ser da empresa e não estar vinculado a outro QR
-      const equip = await prisma.equipamento.findFirst({
-        where: { id: d.equipamentoId, empresaId },
-        include: { qrcode: { select: { id: true } } },
-      });
-      if (!equip) return NextResponse.json({ erro: "Equipamento inválido" }, { status: 400 });
-      if (equip.qrcode && equip.qrcode.id !== id) {
-        return NextResponse.json({ erro: "Este equipamento já possui um QR Code vinculado." }, { status: 400 });
-      }
-      dados.equipamentoId = d.equipamentoId;
-    }
+  const passos: (() => Promise<ResultadoItem>)[] = [];
+  if (typeof d.ativo === "boolean") passos.push(() => (d.ativo ? reativarQrcode(id, ctx) : inativarQrcode(id, ctx)));
+  if (d.equipamentoId !== undefined) passos.push(() => vincularQrcode(id, d.equipamentoId || null, ctx));
+  for (const passo of passos) {
+    const r = await passo();
+    if (!r.ok) return NextResponse.json({ erro: r.motivo }, { status: statusHttp(r) });
   }
 
-  const qrcode = await prisma.qrcode.update({ where: { id }, data: dados });
+  const qrcode = await prisma.qrcode.findFirst({ where: { id, empresaId } });
   return NextResponse.json(qrcode);
-}
-
-export async function DELETE(_req: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("qrcodes", "gerenciar");
-  if (guard.erro) return guard.resposta;
-  const { session } = guard;
-  const empresaId = session.user!.empresaId;
-  const { id } = await params;
-
-  const existente = await prisma.qrcode.findFirst({ where: { id, empresaId } });
-  if (!existente) return NextResponse.json({ erro: "QR Code não encontrado" }, { status: 404 });
-
-  await prisma.qrcode.delete({ where: { id } });
-  return NextResponse.json({ ok: true });
 }

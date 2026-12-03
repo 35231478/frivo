@@ -12,19 +12,16 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { useFiltroUrl, useListagemUrl } from "@/components/listagem/use-listagem-url";
+import { CheckboxLinha, CheckboxPagina, SelecaoMassaProvider, useSelecaoMassa } from "@/components/acoes-massa/selecao";
+import { BarraAcoesMassa, type PedidoAcaoMassa } from "@/components/acoes-massa/barra";
 import { QrCode, Printer, Link2, Unlink, Plus, Ban, RotateCcw } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData } from "@/lib/utils";
+import type { AcaoItem } from "@/lib/acoes-massa/acoes";
+import { filtrarQrcodes, FILTROS_STATUS_QR, previaAcaoQr, type LinhaQr } from "@/lib/qrcodes/lista";
 
-type EquipamentoRef = { id: string; nome: string; local: string | null };
-type QrItem = {
-  id: string;
-  codigo: string;
-  ativo: boolean;
-  criadoEm: string;
-  equipamento: EquipamentoRef | null;
-};
+type QrItem = LinhaQr;
 
 interface Props {
   lista: QrItem[];
@@ -33,13 +30,14 @@ interface Props {
   proximoCodigo: string;
 }
 
-const AJUDA = "Etiquetas QR dos equipamentos. Inativa, a etiqueta deixa de abrir a página pública; pode ser reativada. Desvincular solta a etiqueta para outro equipamento.";
+const AJUDA = "Etiquetas QR dos equipamentos. Inativa, a etiqueta deixa de abrir a página pública; pode ser reativada. Cancelada (perdida ou danificada) morre de vez e solta o equipamento para uma etiqueta nova. Desvincular solta a etiqueta para outro equipamento.";
 
 const COLUNAS: ColunaPro[] = [
   { id: "sel", titulo: "Selecionar", fixa: true, largura: 36, semTitulo: true, classe: "pl-3" },
   { id: "codigo", titulo: "Código", largura: 150, obrigatoria: true },
   { id: "equipamento", titulo: "Equipamento", obrigatoria: true, minimo: 180, classe: "truncate" },
   { id: "status", titulo: "Status", largura: 100 },
+  { id: "motivo", titulo: "Motivo", largura: 240, classe: "truncate" },
   { id: "criado", titulo: "Criado em", largura: 110 },
   { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 128, alinhar: "direita" },
 ];
@@ -53,39 +51,78 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
+const hrefImprimir = (ids: string[]) => `/qrcodes/imprimir?ids=${ids.join(",")}`;
+
+/** "Etiqueta riscada · Ana em 02/12/2026" (inativa ou cancelada); null quando não há o que contar */
+function textoMotivo(x: QrItem): string | null {
+  const ev = x.cancelamento ?? x.inativacao;
+  if (!ev) return null;
+  const quem = [ev.por, ev.em ? `em ${formatarData(ev.em)}` : null].filter(Boolean).join(" ");
+  return [ev.motivo, quem].filter(Boolean).join(" · ") || null;
+}
+
 /**
  * Equipamentos › QR Codes, no padrão de lista: busca, filtros, tabela no desktop e cartões no celular (a
- * tela é usada em campo). Ver e imprimir: quem tem QR Codes › visualizar. Gerar, vincular, desvincular,
- * inativar e reativar: só QR Codes › gerenciar — a mesma permissão das rotas, que recusam de qualquer
- * jeito. Toda gravação avisa (toast); se o servidor recusa, a lista não muda.
+ * tela é usada em campo). Ver, selecionar e imprimir: quem tem QR Codes › visualizar. Gerar, vincular, desvincular,
+ * inativar, reativar e CANCELAR: só QR Codes › gerenciar — a mesma permissão das rotas, que recusam de qualquer jeito.
+ *
+ * A seleção é a das ações em massa (components/acoes-massa): a barra traz Imprimir, Exportar, Inativar, Reativar e
+ * Cancelar etiqueta, com motivo obrigatório, a contagem do que será afetado e o resultado item a item. O botão
+ * Inativar/Reativar da LINHA abre o mesmo modal só com aquela etiqueta (um jeito só). Canceladas só aparecem no
+ * filtro "Canceladas", sem ações (cancelamento não se desfaz).
  */
 export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Props) {
-  const router = useRouter();
-  const podeGerenciar = usePermissoes().pode("qrcodes", "gerenciar");
   // Busca e filtros na URL (q, vinculo, status) e lembrados ao voltar (o mesmo das outras listas)
   const sp = useSearchParams();
-  const { busca, setBusca, navegar } = useListagemUrl({ chave: "qrcodes", qAtual: sp.get("q") ?? "" });
-  const [filtroVinculo, setFiltroVinculo] = useFiltroUrl("vinculo", navegar);
-  const [filtroAtivo, setFiltroAtivo] = useFiltroUrl("status", navegar);
-  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const listagem = useListagemUrl({ chave: "qrcodes", qAtual: sp.get("q") ?? "" });
+  const [filtroVinculo, setFiltroVinculo] = useFiltroUrl("vinculo", listagem.navegar);
+  const [filtroStatus, setFiltroStatus] = useFiltroUrl("status", listagem.navegar);
+  // O MESMO filtro do servidor ("selecionar todos do filtro" em lib/acoes-massa/server)
+  const filtrada = useMemo(
+    () => filtrarQrcodes(lista, { vinculo: filtroVinculo, status: filtroStatus, q: listagem.busca }),
+    [lista, filtroVinculo, filtroStatus, listagem.busca],
+  );
+  const ids = useMemo(() => filtrada.map((x) => x.id), [filtrada]);
+  return (
+    <SelecaoMassaProvider entidade="qrcodes" idsPagina={ids} total={filtrada.length}>
+      <ConteudoQrcodes
+        lista={lista} filtrada={filtrada} equipamentosLivres={equipamentosLivres} proximoCodigo={proximoCodigo}
+        busca={listagem.busca} setBusca={listagem.setBusca}
+        filtroVinculo={filtroVinculo} setFiltroVinculo={setFiltroVinculo} filtroStatus={filtroStatus} setFiltroStatus={setFiltroStatus}
+      />
+    </SelecaoMassaProvider>
+  );
+}
+
+function ConteudoQrcodes({ lista, filtrada, equipamentosLivres, proximoCodigo, busca, setBusca, filtroVinculo, setFiltroVinculo, filtroStatus, setFiltroStatus }: Props & {
+  filtrada: QrItem[]; busca: string; setBusca: (v: string) => void;
+  filtroVinculo: string; setFiltroVinculo: (v: string) => void; filtroStatus: string; setFiltroStatus: (v: string) => void;
+}) {
+  const router = useRouter();
+  const podeGerenciar = usePermissoes().pode("qrcodes", "gerenciar");
+  const sel = useSelecaoMassa();
   const [modalGerar, setModalGerar] = useState(false);
   const [vinculando, setVinculando] = useState<QrItem | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
+  const [pedido, setPedido] = useState<PedidoAcaoMassa | null>(null);
 
   const q = busca.trim().toLowerCase();
-  const filtrada = useMemo(() => lista.filter((x) => {
-    if (filtroVinculo === "vinculado" && !x.equipamento) return false;
-    if (filtroVinculo === "nao" && x.equipamento) return false;
-    if (filtroAtivo === "ativo" && !x.ativo) return false;
-    if (filtroAtivo === "inativo" && x.ativo) return false;
-    if (q && !`${x.codigo} ${x.equipamento?.nome ?? ""} ${x.equipamento?.local ?? ""}`.toLowerCase().includes(q)) return false;
-    return true;
-  }), [lista, filtroVinculo, filtroAtivo, q]);
+  const porId = useMemo(() => new Map(lista.map((x) => [x.id, x])), [lista]);
+  // "N de M": M é o universo do filtro de status (canceladas à parte: não contam como etiquetas em uso)
+  const emUso = lista.filter((x) => x.status !== "cancelado").length;
+  const universo = filtroStatus === "cancelado" ? lista.length - emUso : emUso;
+  // Imprimir: só as que não foram canceladas (etiqueta cancelada não se imprime)
+  const paraImprimir = [...sel.selecionados].filter((id) => porId.get(id)?.status !== "cancelado");
 
-  const toggleSel = (id: string) => setSelecionados((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const todosMarcados = filtrada.length > 0 && filtrada.every((x) => selecionados.has(x.id));
-  const toggleTodos = () => setSelecionados(todosMarcados ? new Set() : new Set(filtrada.map((x) => x.id)));
-  const hrefImprimir = (ids: string[]) => `/qrcodes/imprimir?ids=${ids.join(",")}`;
+  /** A contagem do que será afetado, no modal de confirmação (as mesmas regras do servidor) */
+  const previa = (acao: AcaoItem, idsAcao: string[]) => {
+    const linhas = previaAcaoQr(acao, idsAcao.map((id) => porId.get(id)).filter((x): x is QrItem => !!x));
+    return (
+      <ul className="space-y-0.5" data-previa-qr>
+        {linhas.map((l, i) => <li key={i} className={i === 0 ? "font-semibold" : "text-ink-muted"}>{l}</li>)}
+      </ul>
+    );
+  };
 
   /** Grava pela rota e só então atualiza a lista; recusado, avisa e deixa como está */
   async function gravar(item: QrItem, corpo: Record<string, unknown>, sucesso: string, falha: string) {
@@ -107,26 +144,25 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
     await gravar(item, { equipamentoId: null }, `Etiqueta ${item.codigo} desvinculada.`, "Não foi possível desvincular a etiqueta.");
   }
 
-  async function alternarAtivo(item: QrItem) {
-    if (item.ativo && !(await confirmar({
-      titulo: `Inativar a etiqueta ${item.codigo}?`,
-      mensagem: "A leitura deixa de abrir a página do equipamento. A etiqueta pode ser reativada.",
-      perigo: true, confirmarTexto: "Inativar",
-    }))) return;
-    await gravar(item, { ativo: !item.ativo }, item.ativo ? `Etiqueta ${item.codigo} inativada.` : `Etiqueta ${item.codigo} reativada.`, "Não foi possível alterar a etiqueta.");
-  }
-
   const selo = (x: QrItem) => (
-    <span className={cn("inline-flex px-2 py-0.5 rounded-full text-xs font-medium", x.ativo ? "bg-ok-claro text-ok-texto" : "bg-surface-linha text-ink-muted")} data-status-qr>
-      {x.ativo ? "Ativo" : "Inativo"}
+    <span className={cn("inline-flex px-2 py-0.5 rounded-full text-xs font-medium",
+      x.status === "ativo" ? "bg-ok-claro text-ok-texto" : x.status === "cancelado" ? "bg-atrasado-claro text-atrasado-texto" : "bg-surface-linha text-ink-muted")} data-status-qr>
+      {x.status === "ativo" ? "Ativo" : x.status === "cancelado" ? "Cancelada" : "Inativo"}
     </span>
   );
   const equipamento = (x: QrItem) => x.equipamento
     ? <span className="text-ink">{x.equipamento.nome}{x.equipamento.local ? <span className="text-ink-muted"> · {x.equipamento.local}</span> : null}</span>
-    : <span className="text-ink-subtle">Não vinculado</span>;
+    : x.cancelamento?.equipamento
+      ? <span className="text-ink-muted" data-era-equipamento>Era de {x.cancelamento.equipamento}</span>
+      : <span className="text-ink-subtle">Não vinculado</span>;
+  const motivo = (x: QrItem) => {
+    const t = textoMotivo(x);
+    return t ? <span className="text-ink-muted" data-motivo-qr>{t}</span> : <span className="text-ink-subtle">—</span>;
+  };
   // No celular (uso em campo, com o dedo) a área de toque é maior; no desktop, a linha continua baixa
   const btn = "p-2.5 sm:p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50 transition-colors disabled:opacity-40";
-  const acoes = (x: QrItem) => (
+  // Cancelada: nenhuma ação (não imprime, não vincula, não volta)
+  const acoes = (x: QrItem) => x.status === "cancelado" ? null : (
     <span className="inline-flex items-center justify-end gap-0.5" data-acoes-qr>
       <Link href={hrefImprimir([x.id])} aria-label={`Imprimir ${x.codigo}`} title="Imprimir" className={btn} data-imprimir-qr={x.id}><Printer className="w-4 h-4" aria-hidden /></Link>
       {podeGerenciar && (x.equipamento ? (
@@ -135,14 +171,16 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
         <button type="button" onClick={() => setVinculando(x)} disabled={ocupado === x.id} aria-label={`Vincular ${x.codigo}`} title="Vincular a um equipamento" className={btn} data-vincular-qr={x.id}><Link2 className="w-4 h-4" aria-hidden /></button>
       ))}
       {podeGerenciar && (
-        <button type="button" onClick={() => void alternarAtivo(x)} disabled={ocupado === x.id} aria-label={`${x.ativo ? "Inativar" : "Reativar"} ${x.codigo}`} title={x.ativo ? "Inativar" : "Reativar"}
+        // O mesmo modal da ação em massa, só com esta etiqueta (motivo obrigatório para inativar)
+        <button type="button" onClick={() => setPedido({ acao: x.ativo ? "inativar" : "reativar", ids: [x.id] })} disabled={ocupado === x.id}
+          aria-label={`${x.ativo ? "Inativar" : "Reativar"} ${x.codigo}`} title={x.ativo ? "Inativar" : "Reativar"}
           className={cn(btn, x.ativo ? "hover:text-atrasado hover:bg-atrasado-claro" : "hover:text-ok-texto hover:bg-ok-claro")} data-alternar-qr={x.id}>
           {x.ativo ? <Ban className="w-4 h-4" aria-hidden /> : <RotateCcw className="w-4 h-4" aria-hidden />}
         </button>
       )}
     </span>
   );
-  const caixa = (x: QrItem) => <input type="checkbox" checked={selecionados.has(x.id)} onChange={() => toggleSel(x.id)} aria-label={`Selecionar ${x.codigo}`} data-selecionar-qr={x.id} className="w-4 h-4" />;
+  const caixa = (x: QrItem) => <CheckboxLinha id={x.id} rotulo={x.codigo} />;
 
   return (
     <div className="space-y-4" data-qrcodes>
@@ -150,19 +188,13 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
         <div className="flex items-center gap-3 min-w-0">
           <div className="p-2 bg-surface-alt rounded-lg shrink-0"><QrCode className="w-5 h-5 text-ink-muted" aria-hidden /></div>
           <h1 className="page-title flex items-center gap-1.5">QR Codes <Dica texto={AJUDA} rotulo="QR Codes" lado="direita" /></h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-qr>{lista.length}</span>
+          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-qr>{emUso}</span>
         </div>
-        {/* No celular: os botões ocupam a linha toda, um ao lado do outro */}
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Button variant="secondary" onClick={() => router.push(hrefImprimir([...selecionados]))} disabled={selecionados.size === 0} className="flex-1 sm:flex-none" data-imprimir-selecionados>
-            <Printer className="w-4 h-4" aria-hidden /> Imprimir{selecionados.size > 0 ? ` (${selecionados.size})` : ""}
+        {podeGerenciar && (
+          <Button onClick={() => setModalGerar(true)} className="w-full sm:w-auto" data-gerar-qr>
+            <Plus className="w-4 h-4" aria-hidden /> Gerar QR Codes
           </Button>
-          {podeGerenciar && (
-            <Button onClick={() => setModalGerar(true)} className="flex-1 sm:flex-none" data-gerar-qr>
-              <Plus className="w-4 h-4" aria-hidden /> Gerar QR Codes
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       <div className="card overflow-hidden">
@@ -176,21 +208,22 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
             <option value="vinculado">Vinculados</option>
             <option value="nao">Não vinculados</option>
           </Select>
-          <Select value={filtroAtivo} onChange={(e) => setFiltroAtivo(e.target.value)} aria-label="Filtrar por status" className="flex-1 sm:flex-none sm:w-40" data-filtro-status>
-            <option value="">Status: todos</option>
-            <option value="ativo">Ativos</option>
-            <option value="inativo">Inativos</option>
+          <Select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)} aria-label="Filtrar por status" className="flex-1 sm:flex-none sm:w-52" data-filtro-status>
+            {FILTROS_STATUS_QR.map((f) => <option key={f.valor} value={f.valor}>{f.rotulo}</option>)}
           </Select>
         </div>
 
         {filtrada.length === 0 ? (
-          <ListaVazia mensagem={lista.length === 0 ? "Nenhum QR Code gerado" : "Nenhum QR Code encontrado"} busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")} />
+          <ListaVazia
+            mensagem={lista.length === 0 ? "Nenhum QR Code gerado" : filtroStatus === "cancelado" && universo === 0 ? "Nenhuma etiqueta cancelada" : "Nenhum QR Code encontrado"}
+            busca={q ? busca.trim() : undefined} onLimpar={() => setBusca("")}
+          />
         ) : (
           <>
             {/* Celular: um cartão por etiqueta */}
             <div className="sm:hidden px-3 py-2 border-b border-surface-border flex items-center justify-between text-xs text-ink-muted">
-              <label className="inline-flex items-center gap-2"><input type="checkbox" checked={todosMarcados} onChange={toggleTodos} className="w-4 h-4" data-selecionar-todos-celular /> Selecionar todos</label>
-              <span>{filtrada.length} de {lista.length}</span>
+              <label className="inline-flex items-center gap-2" data-selecionar-todos-celular><CheckboxPagina /> Selecionar todos</label>
+              <span>{filtrada.length} de {universo}</span>
             </div>
             <ul className="sm:hidden divide-y divide-surface-border" data-cartoes>
               {filtrada.map((x) => (
@@ -199,6 +232,7 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
                   <div className="min-w-0 flex-1">
                     <p className={cn(PLANILHA.codigo, "text-ink")}>{x.codigo}</p>
                     <p className="text-sm break-words">{equipamento(x)}</p>
+                    {textoMotivo(x) && <p className="text-xs break-words">{motivo(x)}</p>}
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">{selo(x)}<span>{formatarData(x.criadoEm)}</span></div>
                   </div>
                   <div className="shrink-0 -mr-1">{acoes(x)}</div>
@@ -207,12 +241,16 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
             </ul>
             <TabelaPro
               tela="qrcodes" quebra="sm" className="hidden sm:block" atributos={{ "data-tabela-qrcodes": true }}
-              barra={<span data-contagem-qr>{filtrada.length} de {lista.length}</span>}
-              colunas={COLUNAS.map((c) => (c.id === "sel" ? { ...c, cabecalho: <input type="checkbox" checked={todosMarcados} onChange={toggleTodos} aria-label="Selecionar todos" className="w-4 h-4" data-selecionar-todos /> } : c))}
+              barra={<span data-contagem-qr>{filtrada.length} de {universo}</span>}
+              colunas={COLUNAS.map((c) => (c.id === "sel" ? { ...c, cabecalho: <CheckboxPagina /> } : c))}
               linhas={filtrada.map((x) => ({
-                id: x.id, atributos: { "data-qr": x.id }, classe: x.ativo ? undefined : "opacity-70", titulos: { equipamento: x.equipamento ? `${x.equipamento.nome}${x.equipamento.local ? ` · ${x.equipamento.local}` : ""}` : undefined },
+                id: x.id, atributos: { "data-qr": x.id }, classe: x.ativo ? undefined : "opacity-70",
+                titulos: {
+                  equipamento: x.equipamento ? `${x.equipamento.nome}${x.equipamento.local ? ` · ${x.equipamento.local}` : ""}` : undefined,
+                  motivo: textoMotivo(x) ?? undefined,
+                },
                 celulas: {
-                  sel: caixa(x), codigo: <span className={cn(PLANILHA.codigo, "text-ink")}>{x.codigo}</span>, equipamento: equipamento(x), status: selo(x),
+                  sel: caixa(x), codigo: <span className={cn(PLANILHA.codigo, "text-ink")}>{x.codigo}</span>, equipamento: equipamento(x), status: selo(x), motivo: motivo(x),
                   criado: <span className={cn(PLANILHA.data, PLANILHA.apagado)}>{formatarData(x.criadoEm)}</span>, acoes: acoes(x),
                 },
               }))}
@@ -220,6 +258,18 @@ export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Prop
           </>
         )}
       </div>
+
+      {/* Ações em massa (e a da linha, pelo `pedido`). Imprimir fica na barra: vale para quem só visualiza também */}
+      <BarraAcoesMassa
+        previa={previa} pedido={pedido} onPedidoFechado={() => setPedido(null)}
+        extra={(
+          <button type="button" onClick={() => router.push(hrefImprimir(paraImprimir))} disabled={paraImprimir.length === 0} data-imprimir-selecionados
+            title={paraImprimir.length < sel.selecionados.size ? "Etiqueta cancelada não se imprime" : undefined}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white hover:bg-surface-page px-3 py-1.5 text-sm font-medium disabled:opacity-50">
+            <Printer className="w-4 h-4" aria-hidden /> Imprimir ({paraImprimir.length})
+          </button>
+        )}
+      />
 
       <ModalGerar aberto={modalGerar} onFechar={() => setModalGerar(false)} proximoCodigo={proximoCodigo} onPronto={(n) => { setModalGerar(false); toast(n === 1 ? "1 QR Code gerado." : `${n} QR Codes gerados.`); router.refresh(); }} />
       <ModalVincular

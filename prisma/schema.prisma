@@ -1634,6 +1634,22 @@ model Qrcode {
   criadoEm      DateTime @default(now()) @map("criado_em")
   atualizadoEm  DateTime @updatedAt @map("atualizado_em")
 
+  /// Inativação (reversível): quem, quando e por quê. Reativar limpa (descreve a inativação ATUAL)
+  inativadoEm      DateTime? @map("inativado_em")
+  inativadoPorId   String?   @map("inativado_por_id")
+  inativadoPorNome String?   @map("inativado_por_nome")
+  inativacaoMotivo String?   @map("inativacao_motivo")
+
+  /// Cancelamento (IRREVERSÍVEL: etiqueta perdida/danificada). A etiqueta fica inativa, solta o equipamento e
+  /// nunca mais é lida, vinculada nem reativada. Sem FK de propósito: é histórico (o usuário e o equipamento
+  /// podem sumir; o nome fica como estava no dia)
+  canceladoEm              DateTime? @map("cancelado_em")
+  canceladoPorId           String?   @map("cancelado_por_id")
+  canceladoPorNome         String?   @map("cancelado_por_nome")
+  cancelamentoMotivo       String?   @map("cancelamento_motivo")
+  canceladoEquipamentoId   String?   @map("cancelado_equipamento_id")
+  canceladoEquipamentoNome String?   @map("cancelado_equipamento_nome")
+
   empresa     Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   equipamento Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
 

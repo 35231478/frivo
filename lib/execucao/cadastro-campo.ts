@@ -11,7 +11,7 @@ import { PREFIXO_TIPO_CUSTOM, opcoesTipoEquipamento } from "@/lib/cadastros/tipo
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
 import { criarComArquivo } from "@/lib/arquivos/servidor";
-import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
+import { gerarQrCodeEquipamento, WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
@@ -82,12 +82,14 @@ async function usarEtiquetaLida(empresaId: string, equipamentoId: string, valorL
   const valor = valorLido.trim();
   const m = valor.match(/\/qr\/([^/?#\s]+)/);
   const token = m ? m[1] : valor;
-  const qr = await prisma.qrcode.findFirst({ where: { empresaId, OR: [{ tokenPublico: token }, { codigo: valor }] }, select: { id: true, codigo: true, equipamentoId: true } });
+  const qr = await prisma.qrcode.findFirst({ where: { empresaId, OR: [{ tokenPublico: token }, { codigo: valor }] }, select: { id: true, codigo: true, equipamentoId: true, canceladoEm: true } });
   if (!qr) return { codigo: null, motivo: "a etiqueta lida não é desta empresa" };
+  // Cancelada (perdida/danificada) nunca volta a valer: o equipamento ganha um número novo
+  if (qr.canceladoEm) return { codigo: null, motivo: `a etiqueta ${qr.codigo} foi cancelada e não vale mais` };
   if (qr.equipamentoId === equipamentoId) return { codigo: qr.codigo, motivo: null };
   if (qr.equipamentoId) return { codigo: null, motivo: `a etiqueta ${qr.codigo} já é de outro equipamento` };
   // Só pega se ainda estiver avulsa (duas leituras ao mesmo tempo: uma ganha, a outra gera um número novo)
-  const { count } = await prisma.qrcode.updateMany({ where: { id: qr.id, equipamentoId: null }, data: { equipamentoId } });
+  const { count } = await prisma.qrcode.updateMany({ where: { id: qr.id, equipamentoId: null, ...WHERE_QR_NAO_CANCELADO }, data: { equipamentoId } });
   return count ? { codigo: qr.codigo, motivo: null } : { codigo: null, motivo: `a etiqueta ${qr.codigo} já é de outro equipamento` };
 }
 

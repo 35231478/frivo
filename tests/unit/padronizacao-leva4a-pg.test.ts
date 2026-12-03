@@ -70,9 +70,9 @@ const GRAVACOES: [string, string, string, unknown, Record<string, string>][] = [
   ["QR Codes: gerar lote", "qrcodes", "POST", { quantidade: 5 }, {}],
   ["QR Code: vincular", "qrcodes/[id]", "PATCH", { equipamentoId: "eq2" }, { id: "q2" }],
   ["QR Code: desvincular", "qrcodes/[id]", "PATCH", { equipamentoId: null }, { id: "q1" }],
-  ["QR Code: inativar", "qrcodes/[id]", "PATCH", { ativo: false }, { id: "q1" }],
+  ["QR Code: inativar", "qrcodes/[id]", "PATCH", { ativo: false, motivo: "Etiqueta riscada" }, { id: "q1" }],
   ["QR Code: reativar", "qrcodes/[id]", "PATCH", { ativo: true }, { id: "q3" }],
-  ["QR Code: excluir de vez (a tela não oferece)", "qrcodes/[id]", "DELETE", undefined, { id: "q2" }],
+  // (o DELETE de etiqueta saiu nas anotações de 02/12: apagar foi substituído por CANCELAR, em /api/acoes-massa)
 ];
 
 describe.skipIf(!URL_PG)("Leva 4A: Clientes, Equipamentos e QR Codes — o servidor recusa quem não pode (PostgreSQL real)", () => {
@@ -184,7 +184,9 @@ describe.skipIf(!URL_PG)("Leva 4A: Clientes, Equipamentos e QR Codes — o servi
     });
 
     it("inativar NÃO apaga (reversível): a etiqueta continua, com o vínculo; reativar devolve", async () => {
-      expect((await chamar("qrcodes/[id]", "PATCH", { ativo: false }, { id: "q1" })).status).toBe(200);
+      // 02/12: inativar pede motivo (a mesma regra da ação em massa)
+      expect((await chamar("qrcodes/[id]", "PATCH", { ativo: false }, { id: "q1" })).status).toBe(400);
+      expect((await chamar("qrcodes/[id]", "PATCH", { ativo: false, motivo: "Etiqueta riscada" }, { id: "q1" })).status).toBe(200);
       expect(await prisma.qrcode.findUnique({ where: { id: "q1" } })).toMatchObject({ ativo: false, equipamentoId: "eq1" });
       expect((await chamar("qrcodes/[id]", "PATCH", { ativo: true }, { id: "q1" })).status).toBe(200);
       expect(await prisma.qrcode.findUnique({ where: { id: "q1" } })).toMatchObject({ ativo: true, equipamentoId: "eq1" });

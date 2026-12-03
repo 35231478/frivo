@@ -13,6 +13,7 @@ import { z } from "zod";
 import { momentoDaConclusao, type RelogioDaConclusao } from "@/lib/os/conclusao-atividade";
 import { historicoTermino, inicioDaAtividade, MSG_TERMINO_FORA, terminoValido } from "@/lib/tecnico/andamento";
 import { prisma } from "@/lib/prisma";
+import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { marcarComparecimento } from "@/lib/atendimento/prazo-server";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
@@ -447,7 +448,8 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   const valor = valorLido.trim();
   const m = valor.match(/\/qr\/([^/?#\s]+)/);
   const token = m ? m[1] : valor;
-  const qrcode = await prisma.qrcode.findFirst({ where: { empresaId, OR: [{ tokenPublico: token }, { codigo: valor }] }, select: { equipamentoId: true } });
+  // Etiqueta CANCELADA (perdida/danificada) não é reconhecida
+  const qrcode = await prisma.qrcode.findFirst({ where: { empresaId, ...WHERE_QR_NAO_CANCELADO, OR: [{ tokenPublico: token }, { codigo: valor }] }, select: { equipamentoId: true } });
   if (!qrcode?.equipamentoId) return erro(404, "QR Code não reconhecido.");
   const equipamentoId = qrcode.equipamentoId;
   const eq = await prisma.equipamento.findFirst({
