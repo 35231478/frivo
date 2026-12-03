@@ -14,6 +14,8 @@ import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { ACAO_EMERGENCIA, MSG_GATE, gateDoChamado, rotuloDaOs } from "@/lib/os/aceite";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
+import { temModulo } from "@/lib/modulos/servidor";
 
 const MAP_URGENCIA: Record<string, "NORMAL" | "ALTA" | "CRITICO"> = {
   NORMAL: "NORMAL", URGENTE: "ALTA", CRITICO: "CRITICO",
@@ -24,6 +26,9 @@ export async function POST(req: NextRequest) {
   if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   // Senha provisória ainda não trocada: nada é feito até o contato criar a própria
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
+  // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
+  const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
+  if (semModulo) return semModulo;
   if (!sessao.user.permissoes?.abrirChamados) {
     return NextResponse.json({ erro: "Sem permissão para abrir chamados" }, { status: 403 });
   }
@@ -43,6 +48,8 @@ export async function POST(req: NextRequest) {
     return erroDeValidacao(parsed.error);
   }
   const d = parsed.data;
+  // Loja de Módulos (campo-ponte): Equipamentos desligado = o chamado abre sem o equipamento (if, nunca recusa)
+  if (d.equipamentoId && !(await temModulo(empresaId, "equipamentos"))) d.equipamentoId = undefined;
 
   // Confirmações de serviço pendentes: por padrão só aparecem na tela (não travam). Com a opção da
   // empresa ligada, o chamado só abre depois de confirmar — ou pela saída de emergência, que existe sempre

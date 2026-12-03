@@ -246,8 +246,11 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/mapa", "/api/mapa"], permissoes: [], dependeDe: ["app-tecnico"],
   },
   {
-    id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao",
+    id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao", gateAtivo: true,
     descricao: "A área do cliente: abrir chamado, acompanhar a OS e aprovar o serviço.",
+    // SEM par de RBAC (o contato do cliente tem as permissões DELE). O portal tem sessão própria: o gate é o layout
+    // protegido (mensagem clara) e cada rota de /api/portal (403 com o módulo) — ver lib/portal/modulos-server.
+    // Os links públicos por token (/relatorio/os, /medicao, /orcamento, /qr…) NÃO são o portal: continuam abrindo.
     rotas: ["/portal", "/api/portal"], permissoes: [],
   },
   {

@@ -8,6 +8,7 @@ import { problemaSenha } from "@/lib/acesso/senha";
 import { conferirBloqueio, limparTentativas, registrarTentativa } from "@/lib/acesso/limite";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { regravarSessaoPortal } from "@/lib/portal/sessao-cookie-portal";
+import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 
 /**
  * Portal do cliente: o PRÓPRIO contato troca a senha (o contato vem da sessão; nada de id no corpo). Exige a
@@ -24,6 +25,9 @@ const schema = z.object({
 export async function PATCH(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user?.id) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
+  const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
+  if (semModulo) return semModulo;
   const contatoId = sessao.user.id;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));

@@ -4,6 +4,7 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PedidoCompraPortal } from "@/components/portal/pedido-compra-portal";
 import { acessoPedidoNoPortal, pedidosEnviadosPeloPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
 import { PortalTitulo } from "@/components/portal/portal-ui";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Pedido de compra" };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,9 @@ export default async function PortalPedidosCompra() {
   const { user } = await requirePortalSession();
   const acesso = await acessoPedidoNoPortal(user);
   if (!acesso.pode) return <SemAcesso />;
-  const [itens, enviados] = await Promise.all([pendentesDoCliente(user.empresaId, user.clienteId), pedidosEnviadosPeloPortal(user.empresaId, user.clienteId)]);
+  const [todos, enviados, comOrcamentos] = await Promise.all([pendentesDoCliente(user.empresaId, user.clienteId), pedidosEnviadosPeloPortal(user.empresaId, user.clienteId), temModulo(user.empresaId, "orcamentos")]);
+  // Loja de Módulos: com Orçamentos desligado, a proposta sai da lista (como no lembrete); a OS continua
+  const itens = todos.filter((i) => comOrcamentos || i.tipo !== "orcamento");
 
   return (
     <div className="space-y-6">

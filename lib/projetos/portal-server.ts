@@ -18,6 +18,7 @@ import { avancoDosProjetos } from "@/lib/projetos/servidor";
 import { dataISO, hojeISO, labelSituacao, labelTipoDocumento, prazoDaObra, textoPrazo, type TipoDocumento } from "@/lib/projetos/regras";
 import { caminhoPublicoMedicao, LABEL_SITUACAO_MEDICAO, textoPeriodo, tituloMedicao, type SituacaoMedicao } from "@/lib/projetos/medicao";
 import { carregarRelatorio } from "@/lib/projetos/relatorio-server";
+import { exigirPortalNaApi, modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 
 /** As situações da obra que o cliente vê no portal (a em orçamento e a cancelada, não) */
 export const SITUACOES_NO_PORTAL = ["APROVADO", "EM_EXECUCAO", "PAUSADO", "ENTREGUE", "ENCERRADO"] as const;
@@ -60,7 +61,8 @@ export async function obraDoPortal(a: AcessoPortal, projetoId: string, origem: s
   if (!pode(a, "verOS") || !(await temModulo(a.empresaId, "projetos").catch(() => false))) return null;
   const p = await prisma.projeto.findFirst({ where: { id: projetoId, ...filtroObras(a) }, select: { id: true } });
   if (!p) return null;
-  const verFinanceiro = pode(a, "verFinanceiro"), verValores = pode(a, "verValores");
+  // Loja de Módulos: Financeiro desligado = as medições da obra somem do portal (o boletim público continua pelo link)
+  const verFinanceiro = pode(a, "verFinanceiro") && (await temModulo(a.empresaId, "financeiro")), verValores = pode(a, "verValores");
   const relatorio = (await carregarRelatorio({ empresaId: a.empresaId, projetoId }, origem, { de: null, ate: null }, agora, { semFinanceiro: true }))!;
   const hoje = chaveDiaBR(agora);
   const proximas = relatorio.os.filter((o) => !o.concluida && o.status !== "CANCELADA" && (!o.data || o.data >= hoje)).slice(0, PROXIMAS_OS_NO_PORTAL);
@@ -105,7 +107,12 @@ export async function guardaPortalObras(): Promise<{ resposta: Response } | { re
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user) return { resposta: NextResponse.json({ erro: "Não autorizado" }, { status: 401 }) };
   if (sessao.user.trocarSenha) return { resposta: NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 }) };
-  return { resposta: null, acesso: { empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, permissoes: sessao.user.permissoes ?? {} } };
+  // Loja de Módulos: portal desligado pela empresa = 403 com o módulo (Projetos desligado já esconde a obra: null → 404)
+  const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
+  if (semModulo) return { resposta: semModulo };
+  // As permissões efetivas: a do módulo desligado (o financeiro no PDF do relatório) vale false
+  const permissoes = permissoesComModulos(sessao.user.permissoes, await modulosDoPortal(sessao.user.empresaId));
+  return { resposta: null, acesso: { empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, permissoes } };
 }
 
 /** O arquivo de um documento visível ao cliente, de uma obra visível no portal (null = não pode) */
