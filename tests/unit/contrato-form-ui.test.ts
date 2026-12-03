@@ -81,14 +81,14 @@ beforeEach(() => {
     "GET /api/cadastros/servicos?ativo=todos": [
       { id: "s1", nome: "Manutenção preventiva", ativo: true }, { id: "s2", nome: "Consultoria", ativo: true }, { id: "s9", nome: "Antigo", ativo: false },
     ],
-    "GET /api/contratos/previa-cobranca?servicoId=s1&valor=1000": {
+    "GET /api/contratos/previa-cobranca?servicoId=s1&valor=1000&clienteId=c1": {
       servico: { id: "s1", nome: "Manutenção preventiva", codigo: "MANU01", ativo: true }, bruto: 1000, total: 65, liquido: 935, pendenciasNfse: [],
       linhas: [{ chave: "iss", rotulo: "ISS retido", aliquota: 5, valor: 50 }, { chave: "ir", rotulo: "IR", aliquota: 1.5, valor: 15 }],
     },
-    "GET /api/contratos/previa-cobranca?servicoId=s2&valor=1000": {
+    "GET /api/contratos/previa-cobranca?servicoId=s2&valor=1000&clienteId=c1": {
       servico: { id: "s2", nome: "Consultoria", codigo: "CONS01", ativo: true }, bruto: 1000, total: 0, liquido: 1000, linhas: [], pendenciasNfse: ["Código do serviço (LC 116)"],
     },
-    "GET /api/contratos/previa-cobranca?servicoId=s9&valor=1000": {
+    "GET /api/contratos/previa-cobranca?servicoId=s9&valor=1000&clienteId=c1": {
       servico: { id: "s9", nome: "Antigo", codigo: null, ativo: false }, bruto: 1000, total: 0, liquido: 1000, linhas: [], pendenciasNfse: [],
     },
   };
@@ -323,6 +323,8 @@ describe("serviço da nota e prévia: cobrança − retenções = cobrado", () =
     await montar(permissoesTotais(), editar({ servicoId: "s1" }));
     await esperar();
     expect(servicoEscolhido()).toBe("s1");
+    // ISS por município (anotações 01/12, B): a prévia leva o cliente (e os locais) do contrato
+    expect(previas().at(-1)!.url).toBe("/api/contratos/previa-cobranca?servicoId=s1&valor=1000&clienteId=c1");
     const p = $("[data-previa-cobranca]")!;
     expect(p.textContent!.replace(/\s+/g, " ")).toContain("Cobrança R$ 1.000,00 − retenções R$ 65,00 = cobrado R$ 935,00");
     expect($("[data-previa-retencoes]")!.textContent!.replace(/\s/g, " ")).toBe("ISS retido 5% (−R$ 50,00) · IR 1,5% (−R$ 15,00)");
@@ -355,7 +357,7 @@ describe("serviço da nota e prévia: cobrança − retenções = cobrado", () =
     await digitar($<HTMLInputElement>('input[name="valorMensal"]')!, "0");
     await esperar();
     expect($("[data-previa-sem-valor]")).toBeTruthy();
-    expect(previas().some((c) => c.url.endsWith("valor=0"))).toBe(false);
+    expect(previas().some((c) => c.url.includes("valor=0&") || c.url.endsWith("valor=0"))).toBe(false);
     await digitar($<HTMLInputElement>('input[name="valorMensal"]')!, "777");
     await esperar();
     expect($("[data-previa-erro]")!.textContent).toBe("Não foi possível calcular a prévia.");

@@ -13,6 +13,8 @@ import { ContasReceberVinculadas } from "@/components/financeiro/contas-receber-
 import { pode } from "@/lib/permissoes";
 import { ResumoRetencoes } from "@/components/medicao/medicao-retencoes";
 import { baseRetencoes, retencoesDaMedicao, retencoesDosServicos, SELECT_RETENCOES_SERVICO } from "@/lib/financeiro/retencoes";
+import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { regrasDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ArrowLeftRight, Building2, Layers, Receipt } from "lucide-react";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -51,6 +53,8 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   ]);
 
   if (!medicao || !empresa) notFound();
+  // ISS por município: o serviço de cada item como vale no local de prestação (cidade fora da tabela = o cadastro)
+  const regrasIss = await regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId });
   const vivas = medicao.contasReceber.filter((c) => c.status !== "CANCELADO");
   const bloqueioRetencoes =
     medicao.status === "PAGO" ? `${medicao.avulsa ? "Fatura paga" : "Medição paga"}: as retenções não mudam mais.` :
@@ -143,7 +147,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           liquido={Number(medicao.valorLiquido)}
           gravadas={retencoesDaMedicao(medicao)}
           sugestao={retencoesDosServicos(
-            medicao.itens.map((i) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico })),
+            medicao.itens.map((i, k) => ({ tipo: i.tipo, valorTotal: Number(i.valorTotal), servico: i.servico ? servicoNoMunicipio(i.servico, regrasIss[k]) : null })),
             config?.issAliquota != null ? Number(config.issAliquota) : null,
           )}
           podeEditar={pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)}

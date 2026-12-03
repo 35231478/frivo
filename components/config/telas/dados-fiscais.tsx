@@ -4,6 +4,7 @@ import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { DadosFiscaisClient } from "@/components/fiscal/dados-fiscais-client";
 import { carregarEmitente } from "@/lib/nfse/emitente-server";
+import { IssMunicipios } from "@/components/fiscal/iss-municipios";
 
 /**
  * Dados fiscais da empresa como emitente de NFS-e (PlugNotas). Abre na gaveta de Configurações e
@@ -19,6 +20,10 @@ export async function TelaDadosFiscais({ voltar = "/configuracoes" }: { voltar?:
         dica="Regime tributário, município, ambiente, autenticação na prefeitura e certificado digital A1 usados na emissão das notas fiscais de serviço." backHref={voltar} />
       <div className="bg-white rounded-card border border-surface-border p-4 sm:p-6">
         <DadosFiscaisClient inicial={await carregarEmitente(u.empresaId)} />
+      </div>
+      {/* Anotações 01/12 (B): a regra fiscal de cada cidade onde a empresa presta serviço */}
+      <div className="mt-4 bg-white rounded-card border border-surface-border p-4 sm:p-6">
+        <IssMunicipios />
       </div>
     </div>
   );

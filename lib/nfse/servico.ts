@@ -81,6 +81,8 @@ export interface ServicoFiscal {
   issRetido?: boolean | null;
   cnae?: string | null;
   discriminacaoPadrao?: string | null;
+  /** ISS por município: "Cidade/UF" quando a regra da cidade do local de prestação valeu (lib/fiscal/iss-municipio) */
+  municipioIss?: string | null;
 }
 
 /**

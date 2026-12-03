@@ -8,6 +8,8 @@ import { resumoRetencoes, type LinhaRetencao } from "@/lib/financeiro/retencoes"
 
 export interface PreviaCobranca {
   servico: { id: string; nome: string; codigo: string | null; ativo: boolean };
+  /** ISS por município: "Cidade/UF" quando a regra da cidade do local valeu */
+  municipioIss?: string | null;
   bruto: number;
   linhas: LinhaRetencao[];
   total: number;
@@ -20,7 +22,10 @@ export interface PreviaCobranca {
  * R$ Z" (a mesma conta do servidor: /api/contratos/previa-cobranca) e o que falta no serviço para a
  * NFS-e. Sem serviço: o aviso de que a nota fica pendente (comportamento de hoje).
  */
-export function PreviaCobrancaContrato({ servicoId, valor }: { servicoId: string | null | undefined; valor: number | null | undefined }) {
+export function PreviaCobrancaContrato({ servicoId, valor, clienteId, unidadeIds }: {
+  servicoId: string | null | undefined; valor: number | null | undefined; clienteId?: string | null; unidadeIds?: string[];
+}) {
+  const locais = (unidadeIds ?? []).join(",");
   const [previa, setPrevia] = useState<PreviaCobranca | null>(null);
   const [erro, setErro] = useState("");
   const temValor = typeof valor === "number" && Number.isFinite(valor) && valor > 0;
@@ -30,7 +35,8 @@ export function PreviaCobrancaContrato({ servicoId, valor }: { servicoId: string
     if (!servicoId || !temValor) { setPrevia(null); return; }
     let vivo = true;
     const t = setTimeout(() => {
-      fetch(`/api/contratos/previa-cobranca?servicoId=${encodeURIComponent(servicoId)}&valor=${valor}`)
+      const extra = `${clienteId ? `&clienteId=${encodeURIComponent(clienteId)}` : ""}${locais ? `&unidadeIds=${encodeURIComponent(locais)}` : ""}`;
+      fetch(`/api/contratos/previa-cobranca?servicoId=${encodeURIComponent(servicoId)}&valor=${valor}${extra}`)
         .then(async (r) => {
           const d = await r.json().catch(() => ({}));
           if (!vivo) return;
@@ -40,7 +46,7 @@ export function PreviaCobrancaContrato({ servicoId, valor }: { servicoId: string
         .catch(() => { if (vivo) { setPrevia(null); setErro("Não foi possível calcular a prévia."); } });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [servicoId, valor, temValor]);
+  }, [servicoId, valor, temValor, clienteId, locais]);
 
   if (!servicoId) {
     return (
@@ -72,6 +78,7 @@ export function PreviaCobrancaContrato({ servicoId, valor }: { servicoId: string
         <Dica rotulo="Valor cobrado" lado="esquerda" texto="É o que vai na conta a receber e no boleto de cada mês: o valor mensal menos as retenções marcadas no cadastro do serviço (a mesma regra do Faturar). Os impostos retidos o cliente paga direto ao governo." />
       </p>
       {comRetencao && <p data-previa-retencoes className="text-xs text-ink-muted">{resumoRetencoes(previa, formatarMoeda)}</p>}
+      {previa.municipioIss && <p data-previa-municipio className="text-xs text-ink-muted">ISS e retenções pela regra de {previa.municipioIss} (ISS por município, nos Dados fiscais).</p>}
       {!previa.servico.ativo && <p data-servico-inativo className="text-xs text-atencao-texto">Este serviço está inativo. Ele continua valendo neste contrato.</p>}
       {previa.pendenciasNfse.length > 0 && (
         <p data-previa-pendencias className="flex flex-wrap items-center gap-1 text-xs text-atencao-texto">

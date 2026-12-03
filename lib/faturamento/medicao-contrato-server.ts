@@ -75,10 +75,13 @@ export async function gerarMedicaoDeContratos(o: {
   const faturaUnica = !o.porContrato && cliente.tipoFaturamento === "FATURA_UNICA";
   const itens: Item[] = [];
   let ordem = 0;
+  // ISS por município: de que contrato é cada linha (a fatura única junta vários; o local de cada um vale para a sua)
+  const contratoDaLinha = new Map<number, string>();
 
   for (const ct of o.contratos) {
     const valor = valorMensalDe(ct);
     if (valor <= 0) continue;
+    contratoDaLinha.set(ordem, ct.id);
     itens.push({
       tipo: "SERVICO",
       descricao: descricaoItemContrato(ct, ano, mes),
@@ -149,7 +152,8 @@ export async function gerarMedicaoDeContratos(o: {
   const unico = !faturaUnica && o.contratos.length === 1 ? o.contratos[0] : null;
   const vencimento = unico ? vencimentoDaCompetencia(unico, ano, mes, cliente.diaFaturamento) : calcularVencimento(cliente.diaFaturamento, mes, ano);
   // Retenções herdadas dos serviços dos itens — a mesma regra do "Faturar" (sem serviço = sem retenção)
-  const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido: valorTotal, linhas: itens });
+  const linhasRet = itens.map((it) => ({ ...it, contratoId: contratoDaLinha.get(it.ordem) ?? null }));
+  const ret = await retencoesHerdadas(empresaId, { valorTotal, valorLiquido: valorTotal, linhas: linhasRet }, { clienteId: cliente.id, contratoId: o.contratos.length === 1 ? o.contratos[0].id : null });
   const passoUnico = unico ? passoCobranca(unico.periodicidade) : 1;
   const descricao = faturaUnica
     ? `Fatura única ${String(mes).padStart(2, "0")}/${ano}`

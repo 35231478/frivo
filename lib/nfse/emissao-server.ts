@@ -16,6 +16,8 @@ import { emailCobranca } from "@/lib/cliente/cobranca-destino";
 import { digitos } from "@/lib/documento";
 import { LABELS_STATUS_MEDICAO } from "@/lib/utils";
 import { buscarMunicipio, normalizarNome } from "@/lib/nfse/municipio";
+import { servicoNoMunicipio } from "@/lib/fiscal/iss-municipio";
+import { regrasDasLinhas } from "@/lib/fiscal/iss-municipio-server";
 import { ambienteDisponivel, baixarNfse, consultarNfse, emitirNfse, ErroPlugNotas, mensagemLimpa } from "@/lib/nfse/plugnotas";
 import { LABEL_AMBIENTE, type Ambiente } from "@/lib/nfse/regras";
 import {
@@ -81,7 +83,9 @@ async function carregar(empresaId: string, medicaoId: string) {
     prisma.configuracao.findUnique({ where: { empresaId }, select: { issAliquota: true } }),
   ]);
   if (!medicao) throw new ErroEmissao("Medição não encontrada.", 404);
-  return { medicao, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
+  // ISS por município (anotações 01/12, B): a regra da cidade do local de prestação de cada item (null = o serviço)
+  const regras = await regrasDasLinhas(empresaId, medicao.itens, { clienteId: medicao.clienteId, contratoId: medicao.contratoId });
+  return { medicao, regras, fiscal: empresa?.fiscal ?? null, cnaeEmpresa: empresa?.cnaePrincipal ?? null, aliquotaPadrao: config?.issAliquota != null ? Number(config.issAliquota) : null };
 }
 type Carga = Awaited<ReturnType<typeof carregar>>;
 
@@ -90,13 +94,15 @@ const ambienteDe = (fiscal: Carga["fiscal"]): Ambiente => (fiscal?.ambiente === 
 /** Itens da medição com o que a emissão precisa (e se já estão numa nota viva) */
 function itensDe(c: Carga): ItemEmissao[] {
   const emNota = new Set(c.medicao.notasFiscais.filter((n) => statusVivo(n.status)).flatMap((n) => n.itens.map((i) => i.medicaoItemId)));
-  return c.medicao.itens.map((it) => ({
+  return c.medicao.itens.map((it, k) => ({
     id: it.id,
     tipo: it.tipo,
     descricao: it.descricao,
     quantidade: Number(it.quantidade),
     valorTotal: Number(it.valorTotal),
-    servico: it.servico ? { ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null } : null,
+    servico: it.servico
+      ? servicoNoMunicipio({ ...it.servico, aliquotaISS: it.servico.aliquotaISS != null ? Number(it.servico.aliquotaISS) : null }, c.regras[k])
+      : null,
     emNota: emNota.has(it.id),
   }));
 }
@@ -141,7 +147,7 @@ async function preparar(empresaId: string, medicaoId: string) {
 }
 
 const grupoParaTela = (g: GrupoNota) => ({
-  chave: g.chave, rotulo: g.rotulo, codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
+  chave: g.chave, rotulo: g.rotulo, municipio: g.municipio ?? null, codigoLc116: g.codigoLc116, codigoTributacao: g.codigoTributacao,
   aliquota: g.aliquota, retido: g.retido, valorServicos: g.valorServicos, valorDesconto: g.valorDesconto, discriminacao: g.discriminacao,
   itens: g.itens.map(({ item, desconto }) => ({ id: item.id, descricao: item.descricao, quantidade: item.quantidade, valorTotal: item.valorTotal, desconto })),
 });

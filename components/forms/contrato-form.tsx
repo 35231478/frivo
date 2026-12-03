@@ -769,7 +769,10 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
                 )}
               />
             </FormField>
-            <PreviaCobrancaContrato servicoId={servicoIdVal || null} valor={typeof valorMensalVal === "number" ? valorMensalVal : null} />
+            <PreviaCobrancaContrato
+              servicoId={servicoIdVal || null} valor={typeof valorMensalVal === "number" ? valorMensalVal : null}
+              clienteId={clienteIdSelecionado || null} unidadeIds={(watch("unidadeIds") ?? []) as string[]}
+            />
           </div>
 
           {/* PR3-A/B: rotina diária (medição → aprovação → NFS-e → boleto). Ligar/desligar pede Financeiro › Medições;
