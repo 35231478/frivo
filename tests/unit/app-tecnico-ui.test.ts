@@ -238,10 +238,9 @@ describe("Meu dia", () => {
     await esperarAte(() => fetchFalso.mock.calls.filter(([u]) => String(u).startsWith("/api/tecnico/atividades/")).length === 3, "retratos baixados");
     await esperar();
     expect((await banco.retratos()).map((r) => r.atividadeId).sort()).toEqual(["aA", "aB", "aG"]);
-    // antes de chegar, tocar no cartão NÃO abre a OS: expande (a OS abre pelo "Cheguei" — tests/unit/meu-dia-chegada-ui)
+    // PR5: tocar no cartão abre a OS — antes de chegar, a PRÉVIA (só leitura; a execução abre pelo "Cheguei")
     await clicar(c.querySelector("[data-corpo-cartao]"));
-    expect(window.location.search).toBe("");
-    expect(c.querySelector("[data-detalhes-cartao]")!.textContent).toContain("Preventiva mensal");
+    expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
   it("SEM SINAL: mostra o Meu dia guardado (com a hora) e o indicador diz Offline", async () => {
@@ -711,7 +710,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     // incompleto: o rodapé conta (3 itens sem resposta) em vez de só "ver o que falta"
     expect(rodape().textContent).toBe("Faltam 3 — ver o que falta");
     await completar();
-    expect(rodape().textContent).toContain("Concluir e ir ao próximo");
+    expect(rodape().textContent).toContain("Concluir e ir para o próximo");
     expect($("[data-destino-concluir]")!.textContent).toBe("Split Sala 2 · equipamento 2 de 2");
     await clicar(rodape());
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "foi para o próximo");

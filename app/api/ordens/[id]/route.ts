@@ -11,8 +11,7 @@ import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
-import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
-import { garantirAceite } from "@/lib/os/aceite-server";
+import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
@@ -285,16 +284,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json(await prisma.ordemServico.findUniqueOrThrow({ where: { id } }));
   }
 
-  // Ao concluir a OS, gera automaticamente os relatórios (idempotente)
-  if (status === "CONCLUIDA" && existente.status !== "CONCLUIDA") {
-    try {
-      await gerarRelatoriosDaOs(id, empresaId);
-    } catch (e) {
-      console.error("Falha ao gerar relatórios automáticos da OS", e);
-    }
-    // … e fica "aguardando confirmação do cliente" (aceite pendente; não trava o faturamento)
-    try { await garantirAceite(id, empresaId); } catch (e) { console.error("Falha ao abrir o aceite do cliente da OS", e); }
-  }
+  // Ao concluir a OS: os relatórios, o aceite pendente e o relatório automático ao cliente (lib/os/ao-concluir-server)
+  if (status === "CONCLUIDA" && existente.status !== "CONCLUIDA") await aoConcluirOs(id, empresaId, usuarioId);
 
   // Mudou a previsão (e não há ajuste manual): o automático pode mudar (ex.: OS sem atividade com data → Agendada)
   if (previsaoConclusao !== undefined && !atualizado.statusManual && atualizado.status !== "CANCELADA") {

@@ -18,6 +18,9 @@ import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import { JORNADA_PADRAO } from "@/lib/atendimento/prazo";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
+/** PR4 (tela Concluir): o resumo que o app escreve com o que foi registrado (1 equipamento atendido, nada fora do normal) */
+const RESUMO_AUTOMATICO = "1 equipamento atendido.";
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
 const refresh = vi.fn();
@@ -202,14 +205,14 @@ describe("concluir com tempo suspeito", () => {
     expect(texto($('[data-opcao-termino="agora"]'))).toBe("15:00 · agora");
     await clicar($("[data-confirmar-conclusao]"));
     const [c] = await gravadas("concluir");
-    expect(c.dados).toEqual({ terminoEm: new Date(br(`${HOJE} 11:40`)).toISOString() });
+    expect(c.dados).toEqual({ terminoEm: new Date(br(`${HOJE} 11:40`)).toISOString(), resumo: RESUMO_AUTOMATICO });
   });
   it("'agora': conclui sem término informado", async () => {
     await abrirOs();
     await clicar($("[data-concluir-atividade]"));
     await clicar($('[data-opcao-termino="agora"]'));
     await clicar($("[data-confirmar-conclusao]"));
-    expect((await gravadas("concluir"))[0].dados).toEqual({});
+    expect((await gravadas("concluir"))[0].dados).toEqual({ resumo: RESUMO_AUTOMATICO }); // PR4: o resumo que o app escreveu; sem término
   });
   it("outro horário: fora do intervalo trava o botão com o motivo; dentro, vale", async () => {
     await abrirOs();
@@ -251,7 +254,7 @@ describe("concluir com tempo suspeito", () => {
     await clicar($("[data-concluir-atividade]"));
     expect($("[data-termino]")).toBeNull();
     await clicar($("[data-confirmar-conclusao]"));
-    expect((await gravadas("concluir"))[0].dados).toEqual({});
+    expect((await gravadas("concluir"))[0].dados).toEqual({ resumo: RESUMO_AUTOMATICO }); // PR4: o resumo que o app escreveu; sem término
   });
 });
 

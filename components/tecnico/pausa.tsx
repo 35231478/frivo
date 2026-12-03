@@ -12,7 +12,7 @@ import { PauseCircle, PlayCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { MOTIVOS_PADRAO, OBSERVACAO_MAX, problemaDaPausa, textoPausada, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -167,6 +167,7 @@ export function ModalPausar({ r, x, registrar, onFechar }: { r: RetratoAtividade
           <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={OBSERVACAO_MAX} data-observacao-pausar
             placeholder={escolhido?.pedeTexto ? "Escreva o motivo" : "Ex.: peça chega amanhã às 10h"} className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
         </label>
+        <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, OBSERVACAO_MAX))} rotulo={escolhido?.pedeTexto ? "motivo da pausa" : "observação da pausa"} />
         <div className="space-y-2">
           {foto ? <Miniatura src={foto} alt="foto da pausa" pendente onRemover={() => setFoto(null)} /> : <BotaoFoto rotulo="Foto (opcional)" onFoto={setFoto} />}
         </div>

@@ -19,6 +19,9 @@ import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import { JORNADA_PADRAO } from "@/lib/atendimento/prazo";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
+/** PR4 (tela Concluir): o resumo que o app escreve com o que foi registrado (1 equipamento atendido, nada fora do normal) */
+const RESUMO_AUTOMATICO = "1 equipamento atendido.";
+
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
 const refresh = vi.fn();
@@ -162,14 +165,14 @@ describe("O-2: a quantidade executada ao concluir a OS de obra", () => {
     await digitar($("[data-quantidade-obra] input") as HTMLInputElement, "12,5");
     await clicar($("[data-confirmar-conclusao]"));
     const [c] = await gravadas("concluir");
-    expect(c.dados).toEqual({ quantidadeObra: 12.5 });
+    expect(c.dados).toEqual({ quantidadeObra: 12.5, resumo: RESUMO_AUTOMATICO });
     expect((await banco.fila()).some((o) => o.tipo === "concluir")).toBe(true); // na fila do aparelho, sobe quando voltar o sinal
   });
   it("opcional: vazio conclui sem quantidade", async () => {
     await concluirComQuantidade();
     expect(($("[data-confirmar-conclusao]") as HTMLButtonElement).disabled).toBe(false);
     await clicar($("[data-confirmar-conclusao]"));
-    expect((await gravadas("concluir"))[0].dados).toEqual({});
+    expect((await gravadas("concluir"))[0].dados).toEqual({ resumo: RESUMO_AUTOMATICO }); // PR4: o resumo que o app escreveu
   });
   it("número inválido: erro no campo e o botão travado; corrigido, libera", async () => {
     await concluirComQuantidade("doze");
@@ -183,7 +186,7 @@ describe("O-2: a quantidade executada ao concluir a OS de obra", () => {
     await digitar(campo, "12");
     expect($("[data-erro-quantidade-obra]")).toBeNull();
     await clicar($("[data-confirmar-conclusao]"));
-    expect((await gravadas("concluir"))[0].dados).toEqual({ quantidadeObra: 12 });
+    expect((await gravadas("concluir"))[0].dados).toEqual({ quantidadeObra: 12, resumo: RESUMO_AUTOMATICO });
   });
   it("o que já foi informado vem preenchido", async () => {
     obra = { aA: { ...OBRA, quantidadeExecutada: 7.5 } };
