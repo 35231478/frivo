@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { PmocEditor } from "@/components/pmoc/pmoc-editor";
 import { configPmoc } from "@/lib/pmoc-documento-server";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Novo PMOC" };
 type Busca = { clienteId?: string; unidadeId?: string; equipamentoIds?: string; origemObra?: string; contratoId?: string };
 
 export default async function NovoPmocPage({ searchParams }: { searchParams?: Promise<Busca> }) {
-  const session = await auth();
+  const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
   if (!pode(session?.user?.permissoes, "pmoc", "criar", session?.user?.role)) redirect("/pmoc");
   // O plano novo nasce com o texto técnico padrão DESTA empresa (ou o do sistema, se ela não tiver o seu)
   const config = await configPmoc(session!.user!.empresaId);

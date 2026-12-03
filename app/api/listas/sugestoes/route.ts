@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import { exigirPermissao } from "@/lib/permissoes-server";
 import { ehListaSugestao, sugerir, SUGESTOES } from "@/lib/listas/sugestoes";
 
 /**
@@ -13,7 +13,8 @@ export async function GET(req: NextRequest) {
   if (!u) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const lista = req.nextUrl.searchParams.get("lista") ?? "";
   if (!ehListaSugestao(lista)) return NextResponse.json({ erro: "Lista inexistente" }, { status: 404 });
-  if (!pode(u.permissoes as Permissoes, SUGESTOES[lista].modulo, "visualizar", u.role))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  // exigirPermissao: a permissão e o MÓDULO da empresa (lista de módulo desligado = 403 com o módulo)
+  const g = await exigirPermissao(SUGESTOES[lista].modulo, "visualizar");
+  if (g.erro) return g.resposta;
   return NextResponse.json({ sugestoes: await sugerir(lista, u.empresaId, req.nextUrl.searchParams.get("q") ?? "") });
 }
