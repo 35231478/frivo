@@ -487,20 +487,20 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
                   />
                 </div>
               )}
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <div className="min-w-0 flex flex-col items-start gap-1">
-                  <span className="text-[11px] text-ink-subtle" data-anotacoes-estado-print>
-                    {rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}
-                  </span>
-                  <BotaoAnexarImagem
-                    onArquivos={anexarNoRascunho} ocupado={preparando}
-                    desabilitado={imagensRascunho.length >= IMAGENS_MAX}
-                  />
-                </div>
+              {/* Anotações 03/12: "Anexar imagem" em destaque, na linha do Salvar (imagem de fora: print de outro sistema) */}
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <BotaoAnexarImagem
+                  onArquivos={anexarNoRascunho} ocupado={preparando}
+                  desabilitado={imagensRascunho.length >= IMAGENS_MAX}
+                />
                 <Button type="button" size="sm" loading={salvando} disabled={!texto.trim() || preparando} onClick={salvar} data-anotacoes-salvar>
                   Salvar
                 </Button>
               </div>
+              <p className="mt-1.5 text-[11px] leading-snug text-ink-subtle">
+                <span data-anotacoes-estado-print>{rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}</span>
+                {" · "}até {IMAGENS_MAX} imagens: arquivo do computador, foto do celular ou Ctrl+V
+              </p>
             </div>
           )}
 

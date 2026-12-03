@@ -5,6 +5,8 @@ import { materiaisPadraoDoServico, metrosPadraoDoServico, produtoComoMaterial } 
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
 import { semCustoNosMateriais } from "@/lib/orcamentos/estoque-margem";
 import { comportamentoDoProduto } from "@/lib/estoque/categoria";
+import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
+import { respostaRefEmpresa } from "@/lib/ref-empresa";
 
 /**
  * Estoque E3.3 — materializar no orçamento:
@@ -32,6 +34,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ materiais: verCusto ? materiais : semCustoNosMateriais(materiais), ...(metros && { metros }) });
   }
   if (produtoId) {
+    // Anotações 03/12: o material avulso exclusivo da tabela de preço de outro cliente não entra (lib/precos/catalogo-cliente)
+    try { await conferirCatalogoDoCliente(empresaId, clienteId, { produtoIds: [produtoId] }); }
+    catch (e) { const resp = respostaRefEmpresa(e); if (resp) return resp; throw e; }
     const r = await produtoComoMaterial(empresaId, produtoId, clienteId);
     if (!r) return NextResponse.json({ erro: "Produto não encontrado" }, { status: 404 });
     const { produto: p } = r;

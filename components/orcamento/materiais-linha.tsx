@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 import { useState } from "react";
 import { Boxes, ChevronRight, Package, RotateCcw, Trash2 } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
@@ -62,9 +63,11 @@ const COLUNAS_COM_CUSTO = "sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6rem_6rem_5.5
 const COLUNAS_SEM_CUSTO = "sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6rem_6rem_3.25rem]";
 const rotuloCelular = "sm:sr-only text-[10px] text-ink-subtle";
 
-export function MateriaisLinha({ item, clienteId, catalogoProdutos, onChange, somenteLeitura = false, buscarAvulso, verCusto = true, situacao, regra, mostrarFalta = true, abertoInicial = false }: {
+export function MateriaisLinha({ item, clienteId, tabelaDoClienteId = null, catalogoProdutos, onChange, somenteLeitura = false, buscarAvulso, verCusto = true, situacao, regra, mostrarFalta = true, abertoInicial = false }: {
   item: LinhaComMateriais;
   clienteId: string | null;
+  /** Anotações 03/12: a tabela ligada ao cliente (null = sem tabela) — o avulso não oferece produto exclusivo de outra tabela */
+  tabelaDoClienteId?: string | null;
   catalogoProdutos: ItemCadastro[];
   onChange: (patch: Partial<LinhaComMateriais>) => void;
   /** Item que veio do orçamento aprovado (OS): mostra, não edita */
@@ -88,8 +91,9 @@ export function MateriaisLinha({ item, clienteId, catalogoProdutos, onChange, so
   const ms = item.materiais ?? [];
   const v = valorDaLinha(item, regra);
   const r = resumoMateriais(ms, regra);
-  // Aqui só entra material: o avulso não oferece peça (a peça entra como produto, na lista de Produtos)
-  const soMateriais = catalogoProdutos.filter((p) => p.uso !== "PECA");
+  // Aqui só entra material: o avulso não oferece peça (a peça entra como produto, na lista de Produtos). Anotações 03/12:
+  // nem o exclusivo da tabela de outro cliente; os da tabela do cliente vêm primeiro (lib/precos/catalogo-cliente)
+  const soMateriais = catalogoDoCliente(catalogoProdutos.filter((p) => p.uso !== "PECA"), tabelaDoClienteId).todos;
   const colunas = verCusto ? COLUNAS_COM_CUSTO : COLUNAS_SEM_CUSTO;
 
   const mudar = (id: string, patch: Partial<MaterialOrcamento>) => onChange({ materiais: ms.map((m) => (m.id === id ? { ...m, ...patch } : m)) });

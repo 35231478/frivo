@@ -3,7 +3,7 @@
 import { DICA_PRAZO_ATENDIMENTO, PrazosAtendimento } from "@/components/contratos/prazos-atendimento";
 import { JORNADA_PADRAO, regrasAtendimentoSchema, rotuloDaJornada, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import { prazosDoFormulario, prazosParaOFormulario, type PrazosDoFormulario } from "@/lib/atendimento/formulario";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { SelectCadastroRapido, CadastroRapidoModal, usePodeCriar, type CampoRapido, type PermissaoCriar } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
@@ -39,6 +39,8 @@ import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
+import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
+import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
@@ -144,6 +146,10 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
+  // Anotações 03/12: o "Serviço da nota" oferece só o que o cliente pode ver (sem tabela, o catálogo geral; com tabela,
+  // os dela primeiro; exclusivo de outra tabela, nunca — o já gravado fica). lib/precos/catalogo-cliente
+  const { tabela: tabelaDoCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteIdSelecionado || null);
+  const servicosDoCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabelaDoCliente?.itens), [tabelaDoClienteId, tabelaDoCliente]);
   // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
   const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
   // Trocou o cliente: a ART escolhida era do outro cliente
@@ -646,7 +652,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
                 control={control}
                 name="servicoId"
                 render={({ field }) => (
-                  <SeletorCadastro entidade="servicos" id="servicoId" nome="servicoId" valor={field.value ?? ""} vazio="Sem serviço padrão" onChange={(v) => field.onChange(v || "")} />
+                  <SeletorCadastro entidade="servicos" id="servicoId" nome="servicoId" valor={field.value ?? ""} vazio="Sem serviço padrão" filtrar={servicosDoCliente} onChange={(v) => field.onChange(v || "")} />
                 )}
               />
             </FormField>

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { osDaEmpresa } from "@/lib/os-server";
@@ -40,7 +41,12 @@ export async function POST(req: NextRequest, { params }: Params) {
   let prep;
   // "Orçamento E2": a regra de cobrança dos materiais da OS (fixada aqui se ainda não tinha e o item tem materiais)
   const regra = await regraDaOs(id, empresaId, !!parsed.data.materiais?.length);
-  try { prep = await prepararItemOsConferido(empresaId, parsed.data, regra); } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  try {
+    // Anotações 03/12: linha NOVA com serviço/produto exclusivo da tabela de preço de outro cliente não entra
+    const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true } });
+    await conferirCatalogoDoCliente(empresaId, os?.clienteId, { servicoIds: [parsed.data.servicoId], produtoIds: [parsed.data.produtoId] });
+    prep = await prepararItemOsConferido(empresaId, parsed.data, regra);
+  } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   // Preço que veio da tabela do cliente: travado (só com a permissão e o motivo — lib/precos/trava-tabela)
   const trava = await verificarItemDaOs({ user: session.user!, empresaId, osId: id, item: { ...parsed.data, ...prep }, motivo: parsed.data.motivoPrecoTabela });
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true }, { status: trava.veredito.status });

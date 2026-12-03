@@ -5,13 +5,14 @@ import { descricaoDoCatalogo, juntarPartesDoItem, partesEditaveisDoItem } from "
 import { useState, useRef, useEffect, useId, type InputHTMLAttributes } from "react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
-import { AlertTriangle, Plus, Trash2, Search, X, Lock, LockOpen, MessageSquarePlus } from "lucide-react";
+import { AlertTriangle, Plus, Trash2, Search, X, Lock, MessageSquarePlus } from "lucide-react";
 import {
   CadastroRapidoModal, usePodeCriar, type CampoRapido, type EntidadeCadastro, type PermissaoCriar,
 } from "@/components/ui/select-cadastro-rapido";
 import { round2, totalDoItem, totalDoUnitario, unitarioDoTotal } from "@/lib/orcamentos/calculo";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { useErrosCtx } from "@/components/ui/formulario-erros";
+import { catalogoDoCliente } from "@/lib/precos/catalogo-cliente";
 
 export interface ItemTabela {
   id: string;            // uuid local
@@ -54,14 +55,19 @@ export interface CatalogoItem {
   valorPadrao?: unknown; // Decimal | number | null
   /** E3.3 (serviço): tem composição (materiais padrão) para materializar ao entrar no orçamento */
   temMateriais?: boolean;
+  /** Anotações 03/12 — "Disponível para": vazio = todos os clientes; id = só os clientes dessa tabela (lib/precos/catalogo-cliente) */
+  tabelaExclusivaId?: string | null;
+  /** Produto: o código no sistema anterior (ex.: Field); a busca acha por ele */
+  codigoOrigem?: string | null;
 }
 
 /**
  * A tabela de preços do cliente (de /api/clientes/{id}/tabela-preco). Só existe quando o cliente tem tabela
- * ATIVA: o seletor mostra os itens dela (cadeado abre o catálogo todo) com o preço dela. Sem tabela, o
- * seletor mostra o catálogo padrão da empresa com o preço padrão de cada item.
+ * ATIVA: o seletor mostra primeiro os itens dela (com o preço dela) e depois o catálogo geral. Sem tabela, o
+ * seletor mostra só o catálogo geral com o preço padrão de cada item (lib/precos/catalogo-cliente).
  */
 export interface TabelaPrecoCliente {
+  id?: string | null;
   nome: string;
   tipo: string;
   itens: Record<string, { valorFinal: number; tipoPreco: string; descontoPercent: number | null }>;
@@ -86,6 +92,12 @@ interface ItensTabelaProps {
   itens: ItemTabela[];
   onChange: (itens: ItemTabela[]) => void;
   tabela?: TabelaPrecoCliente | null;
+  /**
+   * Anotações 03/12 — a tabela LIGADA ao cliente (ativa ou não; null = cliente sem tabela): decide o que a busca
+   * oferece — só o geral (sem tabela) ou os da tabela dele primeiro e depois o geral; o exclusivo de outra tabela nunca.
+   * (hooks/use-tabela-preco-cliente › tabelaId)
+   */
+  tabelaDoClienteId?: string | null;
   /** "Alterar preço de tabela" (Orçamentos): sem ela, o preço que vem da tabela do cliente fica travado */
   podeAlterarPrecoTabela?: boolean;
   cadastro?: CadastroCatalogo;
@@ -252,7 +264,7 @@ function DescricaoItem({ valor, nome, onChange }: { valor: string; nome: string;
 const COLUNAS = "grid grid-cols-3 sm:grid-cols-[minmax(0,1fr)_4.5rem_7.25rem_7.25rem_2rem] gap-x-2 sm:gap-x-3";
 const rotuloCelular = "block sm:sr-only text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-0.5";
 
-export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome }: ItensTabelaProps) {
+export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onChange, tabela, tabelaDoClienteId = null, podeAlterarPrecoTabela = false, cadastro, totalEditavel = false, extraLinha, infoLinha, onAdicionadoDoCatalogo, regraMateriais, nome }: ItensTabelaProps) {
   // ERRO NO CAMPO: os erros das células ("servicos.2.quantidade") e o da lista ("servicos") vêm do formulário
   const form = useErrosCtx();
   const idErro = useId();
@@ -315,7 +327,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
     let valorUnitario = padrao;
     let bloqueado = false;
     // Sem tabela vinculada: comportamento padrão (sem badge).
-    // Com tabela: item presente => "contrato"; ausente (via "mostrar todos") => "fora_tabela".
+    // Com tabela: item presente => "contrato"; ausente (do catálogo geral, embaixo na busca) => "fora_tabela".
     let origemPreco: ItemTabela["origemPreco"] = tabela ? "fora_tabela" : undefined;
     if (tItem) {
       valorUnitario = tItem.valorFinal;
@@ -422,7 +434,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                   onClick={() => remover(it.id)}
                   className="sm:hidden p-2 -mr-1 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded transition-colors"
                   title="Excluir"
-                  aria-label={`Excluir ${it.descricao || "item"}`}
+                  aria-label={`Excluir ${partes.nome || "item"}`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>}
@@ -432,7 +444,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                 <DescricaoItem valor={partes.detalhe} nome={partes.nome} onChange={(d) => atualizar(it.id, { descricao: juntarPartesDoItem(partes.nome, d) })} />
               )}
               {/* Observação: logo abaixo da descrição, discreta (como no PDF). Peça dos materiais não tem: edita-se lá */}
-              {!derivada && <div className="pl-0.5"><ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={it.descricao} /></div>}
+              {!derivada && <div className="pl-0.5"><ObservacaoItem valor={it.observacao ?? ""} onChange={(v) => atualizar(it.id, { observacao: v })} descricao={partes.nome} /></div>}
               </div>
 
               <label role="cell" className="block" {...cQtd.wrapper}>
@@ -483,7 +495,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
                   onClick={() => remover(it.id)}
                   className="p-1 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded transition-colors"
                   title="Excluir"
-                  aria-label={`Excluir ${it.descricao || "item"}`}
+                  aria-label={`Excluir ${partes.nome || "item"}`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>}
@@ -506,7 +518,7 @@ export function ItensTabela({ titulo, dica, labelAdicionar, catalogo, itens, onC
 
       <div className="space-y-1" data-campo-nome={nome} data-campo-com-erro={erroLista ? "" : undefined}>
       <div className="flex flex-wrap items-center gap-2">
-        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} cadastro={cadastro} erroId={erroLista ? `${idErro}-lista` : undefined} />
+        <BuscaCatalogo catalogo={catalogo} onSelect={adicionarDoCatalogo} placeholder={labelAdicionar} tabela={tabela} tabelaDoClienteId={tabelaDoClienteId ?? tabela?.id ?? null} cadastro={cadastro} erroId={erroLista ? `${idErro}-lista` : undefined} />
         <button
           type="button"
           onClick={adicionarVazio}
@@ -526,6 +538,7 @@ function BuscaCatalogo({
   onSelect,
   placeholder,
   tabela,
+  tabelaDoClienteId,
   cadastro,
   erroId,
 }: {
@@ -533,6 +546,7 @@ function BuscaCatalogo({
   onSelect: (c: CatalogoItem) => void;
   placeholder: string;
   tabela?: TabelaPrecoCliente | null;
+  tabelaDoClienteId: string | null;
   cadastro?: CadastroCatalogo;
   /** A lista está com erro (nenhum item): a busca fica marcada e descrita pela mensagem */
   erroId?: string;
@@ -542,10 +556,7 @@ function BuscaCatalogo({
   const [nomeInicial, setNomeInicial] = useState("");
   const [query, setQuery] = useState("");
   const [aberto, setAberto] = useState(false);
-  const [mostrarTodos, setMostrarTodos] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  // Trocou o cliente (outra tabela, ou nenhuma): o cadeado volta a fechar
-  useEffect(() => { setMostrarTodos(false); }, [tabela]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -555,26 +566,24 @@ function BuscaCatalogo({
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  // Quando o cliente tem tabela e não está no modo "mostrar todos",
-  // a busca exibe apenas os itens presentes na tabela do cliente.
-  const restritoTabela = !!tabela && !mostrarTodos;
-  const base = restritoTabela ? catalogo.filter((c) => !!tabela!.itens[c.id]) : catalogo;
-
+  // Anotações 03/12 (lib/precos/catalogo-cliente): cliente sem tabela vê só o catálogo geral; com tabela, os itens da
+  // tabela dele primeiro (com o preço dela) e depois o geral; o item exclusivo da tabela de OUTRO cliente nunca aparece.
   const q = query.trim().toLowerCase();
-  const filtrados = q
-    ? base.filter((c) => c.nome.toLowerCase().includes(q) || (c.descricao ?? "").toLowerCase().includes(q) || casaCodigo(c.codigo, q))
-    : base;
-
-  // Preço exibido no dropdown: o da tabela quando o item pertence a ela.
-  function precoExibido(c: CatalogoItem): { valor: number | null; contrato: boolean } {
-    const t = tabela?.itens[c.id];
-    if (t) return { valor: t.valorFinal, contrato: true };
-    return { valor: c.valorPadrao != null ? Number(c.valorPadrao) : null, contrato: false };
-  }
+  const casa = (c: CatalogoItem) => !q || c.nome.toLowerCase().includes(q) || (c.descricao ?? "").toLowerCase().includes(q)
+    || casaCodigo(c.codigo, q) || (c.codigoOrigem ?? "").toLowerCase().includes(q);
+  const visiveis = catalogoDoCliente(catalogo, tabelaDoClienteId, tabela?.itens);
+  const daTabela = visiveis.daTabela.filter(casa);
+  const geral = visiveis.geral.filter(casa);
+  // Até 30 de cada grupo (a busca afina): os da tabela vêm antes, e o geral aparece embaixo mesmo com tabela grande
+  const LIMITE = 30;
+  const mostrarTabela = daTabela.slice(0, LIMITE);
+  const mostrarGeral = geral.slice(0, LIMITE);
+  const filtrados = [...mostrarTabela, ...mostrarGeral];
+  const comGrupos = !!tabelaDoClienteId && daTabela.length > 0;
 
   return (
     <div className="flex-1 min-w-[240px]" ref={ref}>
-      {/* Ícone, campo e lista na mesma caixa: o "Mostrar todos" abaixo não desalinha o ícone */}
+      {/* Ícone, campo e lista na mesma caixa */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
         <input
@@ -582,7 +591,7 @@ function BuscaCatalogo({
           value={query}
           onChange={(e) => { setQuery(e.target.value); setAberto(true); }}
           onFocus={() => setAberto(true)}
-          placeholder={restritoTabela ? "Pesquisar na tabela do cliente..." : placeholder}
+          placeholder={placeholder}
           aria-label={placeholder}
           aria-invalid={erroId ? true : undefined} aria-describedby={erroId}
           className={cn(
@@ -603,38 +612,15 @@ function BuscaCatalogo({
           <div className="absolute z-20 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover">
             {filtrados.length === 0 && (
               <p className="px-3 py-3 text-xs text-ink-subtle italic">
-                {restritoTabela
-                  ? "Nenhum item na tabela do cliente. Use “Mostrar todos”."
-                  : catalogo.length === 0 && cadastro
-                    ? `Nenhum ${cadastro.entidade.singular} cadastrado.`
-                    : "Nenhum item encontrado."}
+                {catalogo.length === 0 && cadastro
+                  ? `Nenhum ${cadastro.entidade.singular} cadastrado.`
+                  : "Nenhum item encontrado."}
               </p>
             )}
-            {filtrados.slice(0, 20).map((c) => {
-              const pe = precoExibido(c);
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => { onSelect(c); setQuery(""); setAberto(false); }}
-                  className="w-full text-left px-3 py-2 hover:bg-primary-50 border-b border-surface-border last:border-0 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink truncate">
-                      {c.codigo != null && <span className="font-mono text-xs text-ink-muted mr-1.5" data-codigo-item>{c.codigo}</span>}
-                      {c.nome}
-                    </p>
-                    {c.descricao && <p className="text-xs text-ink-muted truncate">{c.descricao}</p>}
-                  </div>
-                  <span className={cn(
-                    "text-xs font-mono shrink-0",
-                    pe.valor == null ? "text-ink-subtle italic" : pe.contrato ? "text-success-700 font-semibold" : "text-ink-muted",
-                  )}>
-                    {pe.valor != null ? formatarMoeda(pe.valor) : "—"}
-                  </span>
-                </button>
-              );
-            })}
+            {comGrupos && mostrarTabela.length > 0 && <CabecalhoGrupo data-grupo-busca="tabela">{tabela?.nome ? `Tabela “${tabela.nome}”` : "Tabela do cliente"}</CabecalhoGrupo>}
+            {mostrarTabela.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
+            {comGrupos && mostrarGeral.length > 0 && <CabecalhoGrupo data-grupo-busca="geral">Catálogo geral</CabecalhoGrupo>}
+            {mostrarGeral.map((c) => <OpcaoCatalogo key={c.id} c={c} tabela={tabela} onClick={() => { onSelect(c); setQuery(""); setAberto(false); }} />)}
             {/* Cadastro rápido no rodapé do dropdown */}
             {podeCriar && (
               <button
@@ -673,18 +659,44 @@ function BuscaCatalogo({
         />
       )}
 
-      {/* Alterna entre "só da tabela" e "todos" quando há tabela vinculada */}
-      {tabela && (
-        <button
-          type="button"
-          onClick={() => setMostrarTodos((v) => !v)}
-          className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium text-primary-600 hover:text-primary-700"
-          title={mostrarTodos ? "Mostrar apenas os itens da tabela do cliente" : "Mostrar todos os serviços/produtos cadastrados"}
-        >
-          {mostrarTodos ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
-          {mostrarTodos ? "Mostrar só da tabela" : "Mostrar todos os serviços"}
-        </button>
-      )}
     </div>
+  );
+}
+
+function CabecalhoGrupo({ children, ...resto }: { children: React.ReactNode; "data-grupo-busca": string }) {
+  return (
+    <p {...resto} className="sticky top-0 z-[1] px-3 py-1 bg-surface-alt border-b border-surface-border text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+      {children}
+    </p>
+  );
+}
+
+/** Uma opção da busca: código, nome, descrição (com o código de origem, se tiver) e o preço — o da tabela do cliente quando o item está nela. */
+function OpcaoCatalogo({ c, tabela, onClick }: { c: CatalogoItem; tabela?: TabelaPrecoCliente | null; onClick: () => void }) {
+  const t = tabela?.itens[c.id];
+  const valor = t ? t.valorFinal : c.valorPadrao != null ? Number(c.valorPadrao) : null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-opcao-catalogo={c.id}
+      className="w-full text-left px-3 py-2 hover:bg-primary-50 border-b border-surface-border last:border-0 flex items-center justify-between gap-3"
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-ink truncate">
+          {c.codigo != null && <span className="font-mono text-xs text-ink-muted mr-1.5" data-codigo-item>{c.codigo}</span>}
+          {c.nome}
+        </p>
+        {(c.descricao || c.codigoOrigem) && (
+          <p className="text-xs text-ink-muted truncate">{[c.codigoOrigem && `Cód. origem ${c.codigoOrigem}`, c.descricao].filter(Boolean).join(" · ")}</p>
+        )}
+      </div>
+      <span className={cn(
+        "text-xs font-mono shrink-0",
+        valor == null ? "text-ink-subtle italic" : t ? "text-success-700 font-semibold" : "text-ink-muted",
+      )} data-preco-tabela={t ? "" : undefined}>
+        {valor != null ? formatarMoeda(valor) : "—"}
+      </span>
+    </button>
   );
 }

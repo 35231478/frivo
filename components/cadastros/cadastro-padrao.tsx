@@ -412,7 +412,7 @@ function FiltroVinculo({ filtro: fl, valor, onChange }: { filtro: FiltroCadastro
 export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
   const v = item[c.key];
   if (c.tipo === "booleano") return v === true || v === "true" ? c.rotulosBooleano?.sim ?? "Sim" : c.rotulosBooleano?.nao ?? "Não";
-  if (c.tipo === "cadastro") return (c.relacao ? item[c.relacao]?.nome : null) ?? (v ? String(v) : "—");
+  if (c.tipo === "cadastro") return (c.relacao ? item[c.relacao]?.nome : null) ?? (v ? String(v) : c.vazio ?? "—");
   if (c.tipo === "select" && (v == null || v === "")) return c.opcoes?.find((o) => o.value === "")?.label ?? "—";
   if (v == null || v === "") return "—";
   if (c.tipo === "select") return c.opcoes?.find((o) => o.value === String(v))?.label ?? String(v);
@@ -617,7 +617,7 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
     // Vínculo com outro cadastro: seletor da casa (ativos para escolher; o atual fica mesmo inativo; "+ Novo…" inline)
     const outro = CADASTROS[c.cadastro];
     // `editavel`: o lápis edita o cadastro escolhido aqui mesmo (ex.: a categoria, de dentro do produto)
-    return <SeletorCadastro entidade={c.cadastro} valor={valor} onChange={(v) => onChange(v)} id={id} nome={c.key} disabled={disabled} vazio={`Sem ${outro.singular.split(" ")[0]}`} editavel />;
+    return <SeletorCadastro entidade={c.cadastro} valor={valor} onChange={(v) => onChange(v)} id={id} nome={c.key} disabled={disabled} vazio={c.vazio ?? `Sem ${outro.singular.split(" ")[0]}`} editavel />;
   }
   if (c.tipo === "estruturado") return null; // só existe dentro da seção própria do grupo
   if (c.tipo === "booleano") {
