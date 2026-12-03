@@ -190,7 +190,8 @@ describe("Leva 6A — /contratos/relatorio: a OS do mês vem do plano de manuten
   it("o detalhe sem OS não gera mais OS: leva aos planos de manutenção do contrato (anotação do dono, 30/11)", async () => {
     await abrirRelatorio(montarPermissoes({ ordens: ["criar"], contratos: ["editar"] }));
     expect($("[data-gerar-os='ct1']")).toBeNull();
-    expect($("[data-planos-do-contrato-link='ct1']")?.getAttribute("href")).toBe("/contratos/ct1/editar?aba=planos");
+    // Anotações 02/12: abre a VISUALIZAÇÃO do contrato na aba dos planos (clique = ver)
+    expect($("[data-planos-do-contrato-link='ct1']")?.getAttribute("href")).toBe("/contratos/ct1?aba=planos");
     expect(gravacoes()).toEqual([]);
   });
 
@@ -271,37 +272,28 @@ const contratoFicha = (extra: Record<string, unknown> = {}) => ({
   dataFim: new Date("2026-01-10"), responsavelTecnicoId: "rt1", unidades: [], anexos: [], reajustes: [],
   historicoStatus: [], recorrenciasLocais: [], ...extra,
 });
-async function abrirFicha(permissoes: Permissoes, somenteLeitura: boolean) {
+async function abrirFicha(permissoes: Permissoes) {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
-  await montar(createElement(ContratoForm, { initialData: contratoFicha() as any, somenteLeitura }), permissoes);
+  await montar(createElement(ContratoForm, { initialData: contratoFicha() as any }), permissoes);
 }
 
-describe("Leva 6A — a ficha do contrato: quem só visualiza não encontra caminho que o servidor recuse", () => {
-  it("somente leitura: sem Salvar, sem menu de status, campos desabilitados e o motivo na tela", async () => {
-    await abrirFicha(montarPermissoes({ contratos: ["visualizar"] }), true);
-    expect(botao("Salvar")).toBeNull();
-    expect(botao(/Salvar e continuar|Continuar/)).toBeNull();
-    // pj4: "Voltar" virou link (o aviso de sair sem salvar só vê links)
-    expect([...document.querySelectorAll('a[href="/contratos"]')].some((a) => txt(a) === "Voltar"), "o caminho de volta continua").toBe(true);
-    expect(txt($("[data-somente-leitura]"))).toContain("Contratos › editar");
-    expect($<HTMLFieldSetElement>("fieldset")!.disabled).toBe(true);
-    // o status aparece, mas como informação: não há menu para mudá-lo
-    expect(botao(/Mudar status/)).toBeNull();
-    expect($("[title='Mudar status do contrato']")).toBeNull();
-  });
-
-  it("com Contratos › editar: Salvar e o menu de status voltam, e os campos respondem", async () => {
-    await abrirFicha(permissoesTotais(), false);
+describe("Leva 6A — a edição do contrato (quem só visualiza abre a visualização: Anotações 02/12)", () => {
+  it("o formulário é de edição: Salvar, campos que respondem, o status como informação (muda na visualização)", async () => {
+    await abrirFicha(permissoesTotais());
     expect(botao("Salvar")).toBeTruthy();
-    expect($("[title='Mudar status do contrato']")).toBeTruthy();
+    // o status muda pela visualização (ação, como o inativar do cliente): aqui é só a pílula
+    expect($("[title='Mudar status do contrato']")).toBeNull();
+    expect($("[data-status-contrato='ATIVO']")).toBeTruthy();
     expect($("[data-somente-leitura]")).toBeNull();
-    expect($<HTMLFieldSetElement>("fieldset")!.disabled).toBe(false);
+    expect($("fieldset[disabled]")).toBeNull();
     expect($<HTMLInputElement>("[data-valor-cobranca]")!.value).toBe("1200");
+    // Cancelar volta para a visualização do contrato
+    expect($("[data-cancelar-contrato]")?.getAttribute("href")).toBe("/contratos/ct1");
   });
 
   it("o cliente escolhido pode ser editado no contexto (sem sair do contrato)", async () => {
     respostas["GET /api/clientes"] = { status: 200, corpo: [{ id: "c1", nome: "Hospital Santa Clara", cpfCnpj: "1", ativo: true }] };
-    await abrirFicha(permissoesTotais(), false);
+    await abrirFicha(permissoesTotais());
     const painel = $("[data-painel-contrato='contrato']")!;
     expect($("[data-select-com-edicao]", painel), "o seletor de cliente vem com o lápis").toBeTruthy();
     const lapis = $("[data-editar-no-contexto]", painel);
@@ -316,7 +308,7 @@ describe("Leva 6A — a ficha do contrato: quem só visualiza não encontra cami
 
   it("o responsável técnico é cadastro rápido com edição no contexto: o select nativo saiu", async () => {
     respostas["GET /api/tecnicos?tipo=RESPONSAVEL_TECNICO"] = { status: 200, corpo: [{ id: "rt1", nome: "Eng. Marina Alves", crea: "5012345-D/SP" }] };
-    await abrirFicha(permissoesTotais(), false);
+    await abrirFicha(permissoesTotais());
     await clicar($("[data-aba-contrato='rt']"));
     const painel = $("[data-painel-contrato='rt']")!;
     expect($$("select", painel).some((s) => s.getAttribute("name") === "responsavelTecnicoId"), "não há mais select nativo de RT").toBe(false);

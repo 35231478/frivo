@@ -199,6 +199,23 @@ async function resumir(xs: LinhaResumo[]): Promise<ContaResumo[]> {
   }));
 }
 
+const ABERTAS = new Set(["PREVISTO", "A_RECEBER", "ATRASADO"]);
+
+/**
+ * Anotações 02/12 — as cobranças de um CONTRATO para a visualização dele: as próximas (em aberto, da que vence
+ * primeiro) e as últimas (recebidas, perdidas, renegociadas — da mais recente). A parcelada aparece pelas parcelas.
+ * Sem as canceladas. Quem chama só pede para quem vê o financeiro.
+ */
+export async function cobrancasDoContrato(empresaId: string, contratoId: string, limite = { proximas: 3, ultimas: 6 }): Promise<{ proximas: ContaResumo[]; ultimas: ContaResumo[]; total: number }> {
+  const xs = await resumir(await prisma.contaReceber.findMany({
+    where: { empresaId, contratoId, excluidaEm: null, status: { not: "CANCELADO" } }, select: RESUMO, orderBy: { dataVencimento: "asc" },
+  }));
+  const vence = (c: ContaResumo) => c.dataVencimento?.getTime() ?? 0;
+  const abertas = xs.filter((c) => ABERTAS.has(c.status)).sort((a, b) => vence(a) - vence(b));
+  const outras = xs.filter((c) => !ABERTAS.has(c.status) && c.status !== "CANCELADO").sort((a, b) => vence(b) - vence(a));
+  return { proximas: abertas.slice(0, limite.proximas), ultimas: outras.slice(0, limite.ultimas), total: xs.length };
+}
+
 /** Contas a receber de um orçamento, de uma medição ou de uma OS (pela medição ou pelo orçamento ligado). */
 export async function contasVinculadas(empresaId: string, de: { orcamentoId?: string; medicaoId?: string; ordemServicoId?: string }): Promise<ContaResumo[]> {
   const base = { empresaId, excluidaEm: null };

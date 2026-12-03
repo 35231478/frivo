@@ -44,7 +44,7 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
           <CheckCircle2 className="w-6 h-6 shrink-0" />
           <p className="font-semibold">Contrato {sucesso.numero} criado com sucesso!</p>
         </div>
-        <Link href={`/contratos/${sucesso.contratoId}/editar`} className="inline-flex items-center gap-1.5 font-semibold hover:underline">
+        <Link href={`/contratos/${sucesso.contratoId}`} className="inline-flex items-center gap-1.5 font-semibold hover:underline">
           Ver contrato <ArrowRight className="w-4 h-4" />
         </Link>
       </div>

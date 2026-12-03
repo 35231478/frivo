@@ -208,7 +208,7 @@ export default async function OrcamentoDetalhePage({
         </>
       )}
       {ehProposta && orcamento.contratoGerado && (
-        <Link href={`/contratos/${orcamento.contratoGerado.id}/editar`}
+        <Link href={`/contratos/${orcamento.contratoGerado.id}`}
           className="bg-primary-50 border-2 border-primary-300 text-primary-700 rounded-card px-5 py-3 flex items-center gap-2 text-sm font-semibold hover:bg-primary-100 transition-colors">
           <FileSignature className="w-5 h-5 shrink-0" /> Convertida em contrato {orcamento.contratoGerado.numero}
           <ExternalLink className="w-3.5 h-3.5" />

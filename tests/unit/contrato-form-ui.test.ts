@@ -625,9 +625,17 @@ describe("prazo de atendimento do contrato (aba Escopo e locais)", () => {
 });
 
 // ═════════════════════════ Cancelar: permissão própria e impacto antes ═════════════════════════
-describe("troca de status: cancelar pede Contratos › Excluir; o que cai aparece antes de confirmar", () => {
-  const EDITAR = { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
-    dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] };
+// Anotações 02/12: a troca de status é AÇÃO da visualização (/contratos/[id]) — o mesmo componente
+// (components/contratos/status-contrato), montado aqui direto; a edição mostra só a pílula
+describe("troca de status (visualização): cancelar pede Contratos › Excluir; o que cai aparece antes de confirmar", () => {
+  async function montarStatus(podeCancelar: boolean, status = "ATIVO", podeMudar = true) {
+    const { MudarStatusContrato } = await import("@/components/contratos/status-contrato");
+    caixa = document.createElement("div");
+    document.body.appendChild(caixa);
+    root = createRoot(caixa);
+    await act(async () => { root.render(createElement(MudarStatusContrato, { contratoId: "ct1", status, podeMudar, podeCancelar })); });
+    await flush();
+  }
   const opcoesMenu = () => $$("div.absolute button");
   const opcoesStatus = async () => {
     await clicar($('button[title="Mudar status do contrato"]'));
@@ -637,15 +645,20 @@ describe("troca de status: cancelar pede Contratos › Excluir; o que cai aparec
   const confirmarBtn = () => [...modal()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Confirmar") as HTMLButtonElement;
 
   it("sem Contratos › Excluir, a opção Cancelado não aparece (as outras sim)", async () => {
-    const semExcluir = { ...permissoesVazias(), contratos: { visualizar: true, criar: true, editar: true }, clientes: { visualizar: true } } as Permissoes;
-    await montar(semExcluir, EDITAR);
+    await montarStatus(false);
     expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Suspenso", "Em renovação", "Encerrado"]);
+  });
+
+  it("sem Contratos › editar: só a pílula, sem menu", async () => {
+    await montarStatus(true, "ATIVO", false);
+    expect($('button[title="Mudar status do contrato"]')).toBeNull();
+    expect($("[data-status-contrato='ATIVO']")?.textContent).toBe("Ativo");
   });
 
   it("com a permissão: Cancelado abre o modal com o impacto; confirmar manda o status e o motivo", async () => {
     rotas["GET /api/contratos/ct1/impacto?status=CANCELADO"] = { bloqueio: null, avisos: ["Cancela 1 OS agendada que ainda não começou (OS-7): sai da agenda.", "Cancela 6 previsões de cobrança em aberto (R$ 6.000,00): o que já foi faturado ou recebido não muda."] };
     rotas["PATCH /api/contratos/ct1/status"] = { ok: true, status: "CANCELADO", historico: { id: "h1", statusAnterior: "ATIVO", statusNovo: "CANCELADO", motivo: "Distrato", createdAt: "2026-11-27T12:00:00Z", usuario: { id: "u1", nome: "Ana" } } };
-    await montar(permissoesTotais(), EDITAR);
+    await montarStatus(true);
     expect(await opcoesStatus()).toEqual(["Ativo (atual)", "Suspenso", "Em renovação", "Encerrado", "Cancelado"]);
     await clicar(opcoesMenu().find((b) => b.textContent?.startsWith("Cancelado"))!);
     expect(chamadas.map((c) => `${c.metodo} ${c.url}`)).toContain("GET /api/contratos/ct1/impacto?status=CANCELADO");
@@ -661,11 +674,18 @@ describe("troca de status: cancelar pede Contratos › Excluir; o que cai aparec
 
   it("voltar a Ativo: sem avisos (nada é cancelado) e o Confirmar liberado", async () => {
     rotas["GET /api/contratos/ct1/impacto?status=ATIVO"] = { bloqueio: null, avisos: [] };
-    await montar(permissoesTotais(), { ...EDITAR, status: "SUSPENSO" });
+    await montarStatus(true, "SUSPENSO");
     await opcoesStatus();
     await clicar(opcoesMenu().find((b) => b.textContent?.startsWith("Ativo"))!);
     expect(modal()!.querySelector("[data-avisos]")).toBeNull();
     expect(confirmarBtn().disabled).toBe(false);
+  });
+
+  it("a edição não tem o menu: o status é informação (muda na visualização)", async () => {
+    await montar(permissoesTotais(), { id: "ct1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", status: "SUSPENSO", periodicidade: "MENSAL",
+      dataInicio: new Date("2026-11-01"), valorMensal: 1000, unidades: [], anexos: [], reajustes: [], historicoStatus: [], recorrenciasLocais: [] });
+    expect($('button[title="Mudar status do contrato"]')).toBeNull();
+    expect($$("[data-status-contrato='SUSPENSO']").length).toBeGreaterThan(0);
   });
 });
 

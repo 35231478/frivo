@@ -1,0 +1,47 @@
+/**
+ * Anotações 02/12 — o que a VISUALIZAÇÃO (/contratos/[id]) e a EDIÇÃO (/contratos/[id]/editar) do contrato
+ * carregam igual (um jeito só): os relacionamentos do contrato e os planos de manutenção ligados a ele.
+ * Sempre presos à empresa da sessão (quem chama passa `where: { id, empresaId }`).
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { pode, type Permissoes } from "@/lib/permissoes";
+import { temModulo } from "@/lib/modulos/servidor";
+import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
+
+/** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
+export const INCLUIR_CONTRATO = {
+  responsavelTecnico: { select: { id: true, nome: true, crea: true } },
+  unidades: { include: { unidade: true } },
+  // Anotações 01/12 (D): a ART do contrato é o item de ART aberto que aponta para ele
+  artItens: { where: { encerradoEm: null }, select: { artId: true }, take: 1 },
+  anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
+  reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
+  historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { createdAt: "desc" } },
+  recorrenciasLocais: true,
+  prazosAtendimento: { select: { prioridade: true, comparecerHoras: true, resolverHoras: true, soHorarioComercial: true } },
+  vendedor: { select: { id: true, nome: true } },
+} satisfies Prisma.ContratoInclude;
+
+interface Quem { permissoes: Permissoes | null | undefined; role?: string; empresaId: string }
+
+/**
+ * A OS periódica vem do plano de manutenção (anotação do dono, 30/11): os planos ligados a este contrato e o atalho
+ * para criar um — só para quem vê PMOC, com o módulo ligado (null = a seção não aparece). A recorrência de OS antiga
+ * (só leitura) não gera mais OS: o aviso pede o plano.
+ */
+export async function planosDoContrato(u: Quem, c: { id: string; clienteId: string; recorrencia: boolean; unidades: { unidadeId: string }[]; recorrenciasLocais: { ativa: boolean }[] }):
+  Promise<{ planos: PlanoDoContrato[]; novoHref: string | null; recorrenciaAntiga: boolean } | null> {
+  const vePmoc = pode(u.permissoes, "pmoc", "visualizar", u.role) && (await temModulo(u.empresaId, "pmoc"));
+  if (!vePmoc) return null;
+  const planos = await prisma.pmoc.findMany({
+    where: { empresaId: u.empresaId, contratoId: c.id, ativo: true }, orderBy: { dataInicio: "desc" },
+    select: { id: true, nome: true, status: true, dataInicio: true, dataExpiracao: true },
+  });
+  const podeCriarPlano = pode(u.permissoes, "pmoc", "criar", u.role);
+  return {
+    planos,
+    novoHref: podeCriarPlano ? hrefNovoPlanoDoContrato({ id: c.id, clienteId: c.clienteId, unidadeIds: c.unidades.map((x) => x.unidadeId) }) : null,
+    recorrenciaAntiga: c.recorrencia || c.recorrenciasLocais.some((r) => r.ativa),
+  };
+}

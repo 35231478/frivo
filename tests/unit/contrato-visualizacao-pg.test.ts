@@ -1,0 +1,221 @@
+/**
+ * Anotações 02/12 — a VISUALIZAÇÃO do contrato (/contratos/[id]), com PostgreSQL real e a página de verdade:
+ *  - quem vê: Contratos › visualizar (ou editar); sem as duas, /sem-permissao; o contrato de outra empresa = 404;
+ *  - as seções: dados, valores, vigência, renovação e alertas, reajuste; escopo, prazo, locais e os equipamentos
+ *    deles (link para a ficha); faturamento (regra) e cobranças; RT, ART (link para /arts?art=) e documentos
+ *    (só ver/baixar); histórico (reajustes, status e a nota dos aditivos);
+ *  - "Editar" e o menu de status só com Contratos › editar; "Cancelado" só com Contratos › excluir;
+ *  - as cobranças (valores do financeiro) só para quem vê o financeiro — sem ele, nem saem do servidor;
+ *  - os equipamentos só para quem vê equipamentos (sem: só a contagem por local);
+ *  - /contratos/[id]/editar: quem só visualiza vai para a visualização; quem não vê contratos, para /sem-permissao.
+ *   PG_TESTE_URL=postgresql://postgres:postgres@localhost:5432/postgres npx vitest run tests/unit/contrato-visualizacao-pg
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_ct_visualizar_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ atual: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/navigation", () => ({
+  redirect: (u: string) => { throw new Error(`redirect ${u}`); },
+  notFound: () => { throw new Error("404"); },
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, back: () => {} }),
+  usePathname: () => "/contratos/ct1",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const logar = (permissoes: Permissoes, empresaId = "e1") => {
+  sessao.atual = { user: { id: "uA", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes, tecnicoId: null } };
+};
+const SO_VER = () => montarPermissoes({ contratos: ["visualizar"], clientes: ["visualizar"] });
+
+vi.setConfig({ testTimeout: 90_000 });
+
+describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
+  let prisma: any;
+
+  async function abrir(id = "ct1", aba?: string) {
+    const { default: Pagina } = await import("@/app/(dashboard)/contratos/[id]/page");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const el = await Pagina({ params: Promise.resolve({ id }), searchParams: Promise.resolve(aba ? { aba } : {}) });
+    const u = sessao.atual.user;
+    return renderToStaticMarkup(createElement(PermissoesProvider, { role: u.role, permissoes: u.permissoes, children: el }));
+  }
+  async function erroDe(fn: () => Promise<unknown>) {
+    try { await fn(); return "sem erro"; } catch (e) { return (e as Error).message; }
+  }
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=8`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Fictícia", cnpj: "12345678000190", email: "e1@x.com" },
+      { id: "e2", nome: "Outra Fictícia", cnpj: "98765432000110", email: "e2@x.com" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "uA", empresaId: "e1", nome: "Ana", email: "ana@x.com", senha: "x" },
+      { id: "uB", empresaId: "e2", nome: "Beto", email: "beto@x.com", senha: "x" },
+    ] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Hotel Exemplo Ltda", nomeFantasia: "Hotel Exemplo", cpfCnpj: "11222333000181" },
+      { id: "c2", empresaId: "e2", nome: "Padaria Teste", cpfCnpj: "11222333000181" },
+    ] });
+    await prisma.unidade.createMany({ data: [
+      { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Bloco A", logradouro: "Rua das Flores", numero: "10", cidade: "Cidade Teste", estado: "MG" },
+      { id: "un2", empresaId: "e2", clienteId: "c2", nome: "Loja", cidade: "Outra" },
+    ] });
+    await prisma.equipamento.createMany({ data: [
+      { id: "eq1", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "MarcaX", modelo: "M12", nome: "Split da recepção", patrimonio: "TAG-01", capacidade: "12000", setor: "Térreo" },
+      { id: "eq2", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "MarcaX", modelo: "M18", nome: "Split da sala 2" },
+      { id: "eq3", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "MarcaX", modelo: "M9", nome: "Inativo", ativo: false },
+    ] });
+    await prisma.contrato.create({ data: {
+      id: "ct1", empresaId: "e1", clienteId: "c1", numero: "CT-77", tipo: "MANUTENCAO_PREVENTIVA", status: "ATIVO", periodicidade: "MENSAL",
+      valorMensal: 1500, valorTotal: 18000, dataInicio: new Date("2026-01-10T12:00:00Z"), dataFim: new Date("2027-01-10T12:00:00Z"),
+      descricaoServicos: "Manutenção preventiva mensal dos splits.", observacoes: "Cláusula fictícia de teste.",
+      diaFaturamento: 5, tipoVencimento: "DIAS_APOS_FATURAMENTO", diasAposVencimento: 10, faturamentoAutomatico: true, aprovacaoAutomatica: true,
+      reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO", reajustePercentual: 5, renovacaoAutomatica: true, renovacaoMeses: 12, alertaDias: 45,
+      artNumero: "ART-999",
+      unidades: { create: [{ unidadeId: "un1" }] },
+      prazosAtendimento: { create: [{ empresaId: "e1", prioridade: "NORMAL", comparecerHoras: 24, resolverHoras: 72, soHorarioComercial: false }] },
+    } });
+    await prisma.contrato.create({ data: { id: "ct2", empresaId: "e2", clienteId: "c2", numero: "CT-77", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: new Date("2026-01-10T12:00:00Z") } });
+    await prisma.anexoContrato.create({ data: { id: "an1", empresaId: "e1", contratoId: "ct1", nome: "contrato-assinado.pdf", tipo: "application/pdf", tamanho: 1000, conteudo: "", categoria: "ASSINADO" } });
+    await prisma.reajusteContrato.create({ data: { id: "rj1", empresaId: "e1", contratoId: "ct1", indice: "PERCENTUAL_FIXO", percentual: 5, valorAnterior: 1428.57, valorNovo: 1500, anoReferencia: 2025, usuarioId: "uA" } });
+    await prisma.contratoHistoricoStatus.create({ data: { id: "h1", empresaId: "e1", contratoId: "ct1", statusAnterior: "SUSPENSO", statusNovo: "ATIVO", motivo: "Retomado", usuarioId: "uA" } });
+    await prisma.art.create({ data: { id: "art1", empresaId: "e1", clienteId: "c1", numero: "ART-2026-1", termino: new Date("2027-06-30T00:00:00Z"), itens: { create: [{ id: "ai1", empresaId: "e1", contratoId: "ct1" }] } } });
+    await prisma.contaReceber.createMany({ data: [
+      { id: "cr1", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0001", descricao: "Mensalidade", valor: 1500, status: "RECEBIDO", valorRecebido: 1500, dataVencimento: new Date("2026-10-15T12:00:00Z") },
+      { id: "cr2", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0002", descricao: "Mensalidade", valor: 1500, status: "PREVISTO", dataVencimento: new Date("2027-01-15T12:00:00Z") },
+      { id: "cr3", empresaId: "e1", clienteId: "c1", contratoId: "ct1", numero: "CR-0003", descricao: "Cancelada", valor: 999, status: "CANCELADO", dataVencimento: new Date("2026-09-15T12:00:00Z") },
+    ] });
+  }, 240_000);
+
+  afterAll(async () => {
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma?.$disconnect();
+  });
+
+  it("todas as seções saem do servidor; Editar e o menu de status com Contratos › editar", async () => {
+    logar(permissoesTotais());
+    const h = await abrir();
+    expect(h).toContain('data-visualizacao-contrato="ct1"');
+    expect(h).toContain("Contrato CT-77");
+    for (const aba of ["contrato", "escopo", "faturamento", "planos", "rt", "historico"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
+    for (const s of ["dados", "valores", "vigencia", "renovacao", "regra-faturamento", "rt"]) expect(h, s).toContain(`data-secao-contrato="${s}"`);
+    // dados, vigência e reajuste
+    expect(h).toContain("Hotel Exemplo");
+    expect(h).toMatch(/R\$\s?1\.500,00/);
+    expect(h).toContain("10/01/2026");
+    expect(h).toContain("Sim, por 12 meses");
+    expect(h).toContain("45 dias antes");
+    expect(h).toContain("data-proximo-reajuste");
+    expect(h).toContain("Cláusula fictícia de teste.");
+    // escopo, prazo, locais e equipamentos (só os ativos; link para a ficha)
+    expect(h).toContain("Manutenção preventiva mensal dos splits.");
+    expect(h).toContain("comparecer em 24 h · resolver em 72 h");
+    expect(h).toContain('data-local-contrato="un1"');
+    expect(h).toContain('data-total-equipamentos="2"');
+    expect(h).toContain('href="/equipamentos/eq1"');
+    expect(h).toContain("TAG-01 · Split da recepção");
+    expect(h).not.toContain("/equipamentos/eq3");
+    // faturamento e cobranças (próximas e últimas; a cancelada não aparece)
+    expect(h).toContain("Dia 5");
+    expect(h).toContain("Ligado (medição, aprovação)");
+    expect(h).toContain("data-cobrancas-proximas");
+    expect(h).toContain('data-conta-vinculada="cr2"');
+    expect(h).toContain('data-conta-vinculada="cr1"');
+    expect(h).not.toContain('data-conta-vinculada="cr3"');
+    expect(h).toContain('data-abrir-conta="cr2"');
+    // ART do cadastro, documentos (só ver/baixar), histórico
+    expect(h).toContain('href="/arts?art=art1"');
+    expect(h).toContain("ART ART-2026-1");
+    expect(h).toContain('data-anexo-contrato="an1"');
+    expect(h).toContain('data-ver-anexo="an1"');
+    expect(h).not.toContain("Outros anexos");
+    expect(h).toContain('data-reajuste-historico="APLICADO"');
+    expect(h).toContain("Retomado");
+    expect(h).toContain("data-nota-aditivos");
+    // ações
+    expect(h).toContain('href="/contratos/ct1/editar"');
+    expect(h).toContain("data-mudar-status-contrato");
+  });
+
+  it("quem só visualiza: sem Editar, sem menu de status, sem cobranças (nem valores do financeiro) e sem a lista de equipamentos", async () => {
+    logar(SO_VER());
+    const h = await abrir();
+    expect(h).toContain("Contrato CT-77");
+    expect(h).not.toContain('href="/contratos/ct1/editar"');
+    expect(h).not.toContain("data-editar-contrato");
+    expect(h).not.toContain("data-mudar-status-contrato");
+    expect(h).toContain('data-status-contrato="ATIVO"');
+    expect(h).not.toContain("data-cobrancas-contrato");
+    expect(h).not.toContain("CR-0001");
+    expect(h).not.toContain("CR-0002");
+    // o valor do contrato é dado do contrato (o mesmo da lista de contratos)
+    expect(h).toMatch(/R\$\s?1\.500,00/);
+    // equipamentos: só a contagem, sem link (quem não vê equipamentos)
+    expect(h).toContain('data-total-equipamentos="2"');
+    expect(h).not.toContain("/equipamentos/eq1");
+    // sem PMOC: a aba dos planos não aparece
+    expect(h).not.toContain('data-aba-visualizacao="planos"');
+  });
+
+  it("financeiro sem Contas a receber (só Medições): as cobranças aparecem, sem o Abrir", async () => {
+    logar(montarPermissoes({ contratos: ["visualizar"], financeiro: ["visualizar", "medicoes"] }));
+    const h = await abrir();
+    expect(h).toContain('data-conta-vinculada="cr2"');
+    expect(h).not.toContain("data-abrir-conta");
+    expect(h).toContain("data-link-faturamento-contratos");
+    // sem Clientes › visualizar: o cliente e a ART não viram link
+    expect(h).not.toContain('href="/clientes/c1"');
+    expect(h).not.toContain('href="/arts?art=art1"');
+  });
+
+  it("menu de status com editar; Cancelado só com excluir (o menu é montado no cliente: a pílula vira botão)", async () => {
+    logar(montarPermissoes({ contratos: ["visualizar", "editar"] }));
+    const h = await abrir();
+    expect(h).toContain("data-mudar-status-contrato");
+    expect(h).toContain('href="/contratos/ct1/editar"');
+  });
+
+  it("?aba=planos abre na aba dos planos", async () => {
+    logar(permissoesTotais());
+    const h = await abrir("ct1", "planos");
+    expect(h).toMatch(/data-aba-visualizacao="planos"[^>]*aria-selected="true"|aria-selected="true"[^>]*data-aba-visualizacao="planos"/);
+  });
+
+  it("multiempresa: o contrato de outra empresa é 404 (mesmo número); sem permissão de ver: /sem-permissao", async () => {
+    logar(permissoesTotais());
+    expect(await erroDe(() => abrir("ct2"))).toBe("404");
+    logar(permissoesTotais(), "e2");
+    expect(await erroDe(() => abrir("ct1"))).toBe("404");
+    logar(montarPermissoes({ clientes: ["visualizar"] }));
+    expect(await erroDe(() => abrir("ct1"))).toBe("redirect /sem-permissao");
+  });
+
+  it("/contratos/[id]/editar: quem só visualiza vai para a visualização; quem não vê, para /sem-permissao; outra empresa, 404", async () => {
+    const { default: Editar } = await import("@/app/(dashboard)/contratos/[id]/editar/page");
+    const ir = (id: string) => erroDe(() => Editar({ params: Promise.resolve({ id }) }));
+    logar(SO_VER());
+    expect(await ir("ct1")).toBe("redirect /contratos/ct1");
+    logar(montarPermissoes({ clientes: ["visualizar"] }));
+    expect(await ir("ct1")).toBe("redirect /sem-permissao");
+    logar(permissoesTotais());
+    expect(await ir("ct2")).toBe("404");
+    expect(await ir("ct1")).toBe("sem erro");
+  });
+});

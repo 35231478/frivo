@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, RefreshCw, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/avisos";
+import { AvisosImpacto } from "@/components/ui/inativar-registro";
+import { COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO, cn } from "@/lib/utils";
+
+/** Uma linha do histórico de status do contrato (a troca de vendedor também mora aqui, com o status igual) */
+export type HistoricoStatusItem = { id: string; statusAnterior: string; statusNovo: string; motivo: string | null; createdAt: string | Date; usuario?: { id: string; nome: string } | null };
+
+// Opções de mudança de status (ícone, cor e descrição).
+const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: React.ComponentType<{ className?: string }>; cor: string }[] = [
+  { valor: "ATIVO", label: "Ativo", descricao: "Contrato vigente e em execução", icone: CheckCircle2, cor: "text-success-600" },
+  { valor: "SUSPENSO", label: "Suspenso", descricao: "Pausado temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
+  { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
+  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
+  { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
+];
+
+/** A pílula do status, só informação (quem não pode mudar, e a edição) */
+export function PilulaStatusContrato({ status }: { status: string }) {
+  return (
+    <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", COR_STATUS_CONTRATO[status] ?? "bg-surface-linha text-ink-muted")} data-status-contrato={status}>
+      {LABELS_STATUS_CONTRATO[status] ?? status}
+    </span>
+  );
+}
+
+/**
+ * Anotações 02/12 — a troca de status do contrato é uma AÇÃO da visualização (/contratos/[id]), como o
+ * Inativar/Reativar da ficha do cliente: a pílula vira menu (Ativo, Suspenso, Em renovação, Encerrado e, com
+ * Contratos › Excluir, Cancelado); antes de confirmar, o impacto (OS agendadas e previsões que caem) e o motivo.
+ * Quem não pode editar vê só a pílula. O PATCH /api/contratos/[id]/status confere as mesmas permissões. Mudou: a
+ * página recarrega do servidor (o histórico de status e o que a troca cancelou).
+ */
+export function MudarStatusContrato({ contratoId, status: statusInicial, podeMudar, podeCancelar }: {
+  contratoId: string;
+  status: string;
+  /** Contratos › editar */
+  podeMudar: boolean;
+  /** Contratos › excluir (Cancelado tem permissão própria) */
+  podeCancelar: boolean;
+}) {
+  const router = useRouter();
+  const [status, setStatus] = useState(statusInicial);
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
+  const [impacto, setImpacto] = useState<{ avisos: string[] } | "carregando" | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  if (!podeMudar) return <PilulaStatusContrato status={status} />;
+
+  function abrirConfirmacao(novo: string) {
+    setMenuAberto(false);
+    setMotivo("");
+    setAlvo(novo);
+    setImpacto("carregando");
+    fetch(`/api/contratos/${contratoId}/impacto?status=${encodeURIComponent(novo)}`, { cache: "no-store" })
+      .then(async (r) => { const d = await r.json().catch(() => null); setImpacto(r.ok && d ? { avisos: d.avisos ?? [] } : { avisos: [] }); })
+      .catch(() => setImpacto({ avisos: [] }));
+  }
+
+  async function confirmar() {
+    if (!alvo) return;
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/contratos/${contratoId}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: alvo, motivo: motivo || undefined }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d?.erro ?? "Erro ao alterar status.", "erro"); setAlvo(null); return; }
+      setStatus(alvo);
+      router.refresh();
+      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”.`);
+      setAlvo(null);
+    } catch { toast("Erro de conexão: o status não mudou.", "erro"); } finally { setSalvando(false); }
+  }
+
+  return (
+    <>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuAberto((o) => !o)}
+          title="Mudar status do contrato"
+          data-mudar-status-contrato
+          className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-opacity hover:opacity-80", COR_STATUS_CONTRATO[status] ?? "bg-surface-linha text-ink-muted")}
+        >
+          {LABELS_STATUS_CONTRATO[status] ?? status} <ChevronDown className="w-3 h-3" />
+        </button>
+        {menuAberto && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setMenuAberto(false)} />
+            <div className="absolute left-0 mt-2 z-50 w-72 bg-white border border-surface-border rounded-card shadow-card-hover p-1.5">
+              {/* Cancelar tem permissão própria (Contratos › Excluir): sem ela, a opção não aparece */}
+              {STATUS_OPCOES.filter((o) => o.valor !== "CANCELADO" || podeCancelar).map((o) => {
+                const atual = o.valor === status;
+                return (
+                  <button
+                    key={o.valor} type="button" disabled={atual}
+                    onClick={() => abrirConfirmacao(o.valor)}
+                    className={cn("w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors", atual ? "opacity-50 cursor-default" : "hover:bg-surface-alt")}
+                  >
+                    <o.icone className={cn("w-4 h-4 mt-0.5 shrink-0", o.cor)} />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-ink">{o.label}{atual && " (atual)"}</span>
+                      <span className="block text-xs text-ink-muted">{o.descricao}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Confirmação da mudança de status */}
+      {alvo && (
+        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={() => !salvando && setAlvo(null)}>
+          <div className="bg-white rounded-card shadow-card-hover w-full max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold text-ink">Mudar status para “{LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?</h3>
+            <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
+            {impacto === "carregando"
+              ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
+              : <AvisosImpacto avisos={impacto?.avisos} />}
+            <div>
+              <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
+              <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setAlvo(null)} disabled={salvando}>Cancelar</Button>
+              <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando"} onClick={confirmar}>Confirmar</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

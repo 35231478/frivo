@@ -189,7 +189,7 @@ export function RelatorioContratosClient({ mes, ano, itens, tecnicos, clientes }
                         <Link href={`/ordens/${i.os.id}`} className="inline-flex items-center gap-1.5 text-sm font-medium bg-white border border-surface-border px-3 py-1.5 rounded-lg hover:bg-surface-alt"><ExternalLink className="w-3.5 h-3.5" aria-hidden /> Ver OS</Link>
                       ) : (
                         // A OS do mês não é mais gerada pelo contrato (anotação do dono, 30/11): o caminho é o plano de manutenção
-                        <Link href={`/contratos/${i.contratoId}/editar?aba=planos`} data-planos-do-contrato-link={i.contratoId} className="inline-flex items-center gap-1.5 text-sm font-medium bg-white border border-surface-border px-3 py-1.5 rounded-lg hover:bg-surface-alt">
+                        <Link href={`/contratos/${i.contratoId}?aba=planos`} data-planos-do-contrato-link={i.contratoId} className="inline-flex items-center gap-1.5 text-sm font-medium bg-white border border-surface-border px-3 py-1.5 rounded-lg hover:bg-surface-alt">
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden /> Planos de manutenção
                         </Link>
                       )}

@@ -32,9 +32,11 @@ function iconeDoTipo(tipo: string) {
 interface ContratoDocumentosProps {
   contratoId: string;
   anexosIniciais: Anexo[];
+  /** Na visualização do contrato: só ver/baixar (anexar e excluir ficam na edição) */
+  somenteLeitura?: boolean;
 }
 
-export function ContratoDocumentos({ contratoId, anexosIniciais }: ContratoDocumentosProps) {
+export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura = false }: ContratoDocumentosProps) {
   const [anexos, setAnexos] = useState<Anexo[]>(anexosIniciais);
   const [uploading, setUploading] = useState<"ASSINADO" | "ANEXO" | null>(null);
   const [erro, setErro] = useState("");
@@ -85,6 +87,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais }: ContratoDocum
     <div className="space-y-4">
       {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
 
+      {!somenteLeitura && <>
       <input ref={inputAssinado} type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={(e) => handleUpload(e, "ASSINADO")} className="hidden" />
       <input ref={inputAnexo} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" onChange={(e) => handleUpload(e, "ANEXO")} className="hidden" />
 
@@ -97,13 +100,14 @@ export function ContratoDocumentos({ contratoId, anexosIniciais }: ContratoDocum
         </Button>
       </div>
       <p className="text-xs text-ink-muted text-center -mt-1">PDF, DOC, XLS ou imagens — máx. 5 MB</p>
+      </>}
 
       {anexos.length === 0 ? (
         <p className="text-sm text-ink-muted py-2">Nenhum documento anexado.</p>
       ) : (
         <div className="space-y-2">
           {anexos.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 p-2.5 border border-surface-border rounded-lg group hover:border-surface-border">
+            <div key={a.id} className="flex items-center gap-3 p-2.5 border border-surface-border rounded-lg group hover:border-surface-border" data-anexo-contrato={a.id}>
               {iconeDoTipo(a.tipo)}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -114,13 +118,15 @@ export function ContratoDocumentos({ contratoId, anexosIniciais }: ContratoDocum
                 </div>
                 <p className="text-xs text-ink-muted">{formatarTamanho(a.tamanho)} — {formatarData(a.criadoEm)}</p>
               </div>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button type="button" onClick={() => visualizar(a.id, a.tipo)} className="p-1 text-ink-muted hover:text-frivo-600 rounded" title="Visualizar/baixar">
+              <div className={cn("flex items-center gap-1 transition-opacity", !somenteLeitura && "opacity-0 group-hover:opacity-100")}>
+                <button type="button" onClick={() => visualizar(a.id, a.tipo)} className="p-1 text-ink-muted hover:text-frivo-600 rounded" title="Visualizar/baixar" aria-label={`Visualizar ou baixar ${a.nome}`} data-ver-anexo={a.id}>
                   <Eye className="w-3.5 h-3.5" />
                 </button>
-                <button type="button" onClick={() => remover(a.id)} className="p-1 text-ink-muted hover:text-atrasado rounded" title="Excluir">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                {!somenteLeitura && (
+                  <button type="button" onClick={() => remover(a.id)} className="p-1 text-ink-muted hover:text-atrasado rounded" title="Excluir">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))}

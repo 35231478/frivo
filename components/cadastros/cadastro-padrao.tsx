@@ -143,6 +143,8 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState("");
   const [editando, setEditando] = useState<Item | "novo" | null>(null);
+  // Anotações 02/12: o registro aberto em VISUALIZAÇÃO (só nos cadastros com `visualizarAoAbrir`)
+  const [vendo, setVendo] = useState<Item | null>(null);
   const [busca, setBusca] = useState(qUrl);
 
   function mudarUrl(m: Record<string, string | null>, manterPagina = false) {
@@ -216,6 +218,10 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
       )}
     </div>
   );
+  // Clique na linha: VISUALIZAÇÃO (cadastros com `visualizarAoAbrir`, para todos que veem a lista) ou o mesmo editor do
+  // lápis (quem não pode editar não recebe: a linha fica só leitura)
+  const visualiza = !!def.visualizarAoAbrir && !def.editorProprio;
+  const abrirLinha = visualiza ? (item: Item) => setVendo(item) : podeCad("editar") ? (item: Item) => setEditando(item) : null;
   // Título (em destaque) = 1ª coluna — ou código + nome, quando a 1ª é o código (produto/serviço)
   const nTitulo = def.colunas[0]?.formato === "codigo" ? 2 : 1;
   const valor = (col: ColunaCadastro, item: Item, i: number) => celula?.(col.key, item) ?? <Celula col={col} item={item} primeira={i === nTitulo - 1} />;
@@ -277,10 +283,18 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
                   <div className="flex items-start gap-2">
                     {massa && <span className="pt-0.5"><CheckboxLinha id={item.id} rotulo={item.nome} /></span>}
                     <div className="min-w-0 flex-1">
-                      {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão */}
-                      <div className="text-sm flex items-baseline gap-1.5 min-w-0">
-                        {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
-                      </div>
+                      {/* Coluna de código (produto/serviço): vai junto do nome no título do cartão; com visualização, o
+                          título abre a gaveta de leitura (o lápis, ao lado, edita) */}
+                      {visualiza ? (
+                        <button type="button" onClick={() => setVendo(item)} data-ver-cadastro={item.id} aria-label={`Ver ${item.nome}`}
+                          className="text-sm flex items-baseline gap-1.5 min-w-0 text-left hover:text-primary-600">
+                          {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                        </button>
+                      ) : (
+                        <div className="text-sm flex items-baseline gap-1.5 min-w-0">
+                          {def.colunas.slice(0, nTitulo).map((col, i) => <span key={col.key} className="min-w-0">{valor(col, item, i)}</span>)}
+                        </div>
+                      )}
                       {!item.ativo && <span className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">Inativo</span>}
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
                         {def.colunas.slice(nTitulo).map((col, i) => (
@@ -316,8 +330,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
               linhas={itens.map((item) => ({
                 id: item.id,
                 atributos: { "data-linha": item.id },
-                // A linha inteira abre o mesmo editor do lápis (quem não pode editar não recebe: a linha fica só leitura)
-                aoAbrir: podeCad("editar") ? () => setEditando(item) : undefined,
+                aoAbrir: abrirLinha ? () => abrirLinha(item) : undefined,
                 classe: !item.ativo ? "text-ink-muted" : undefined,
                 celulas: {
                   sel: massa ? <CheckboxLinha id={item.id} rotulo={item.nome} /> : null,
@@ -346,6 +359,12 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
         <FormularioCadastro
           def={def} titulo={Titulo} editando={editando} onFechar={() => setEditando(null)} grupos={grupos}
           onSalvo={() => { avisarSalvo(); setEditando(null); void carregar(); }}
+        />
+      )}
+      {visualiza && (
+        <VisualizacaoCadastro
+          def={def} titulo={Titulo} item={vendo} celula={celula} onFechar={() => setVendo(null)}
+          onEditar={podeCad("editar") ? (item) => { setVendo(null); setEditando(item); } : null}
         />
       )}
       {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
@@ -384,6 +403,69 @@ function FiltroVinculo({ filtro: fl, valor, onChange }: { filtro: FiltroCadastro
         {opcoes.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
       </select>
     </label>
+  );
+}
+
+/* ───────── Gaveta de visualização (clique = ver, botão = editar) ───────── */
+
+/** O valor gravado como texto de leitura: o rótulo da opção, Sim/Não do booleano, R$, o nome do vínculo; vazio = "—" */
+export function textoDoCampoCadastro(c: CampoCadastro, item: Item): ReactNode {
+  const v = item[c.key];
+  if (c.tipo === "booleano") return v === true || v === "true" ? c.rotulosBooleano?.sim ?? "Sim" : c.rotulosBooleano?.nao ?? "Não";
+  if (c.tipo === "cadastro") return (c.relacao ? item[c.relacao]?.nome : null) ?? (v ? String(v) : "—");
+  if (c.tipo === "select" && (v == null || v === "")) return c.opcoes?.find((o) => o.value === "")?.label ?? "—";
+  if (v == null || v === "") return "—";
+  if (c.tipo === "select") return c.opcoes?.find((o) => o.value === String(v))?.label ?? String(v);
+  if (c.tipo === "moeda") return formatarMoeda(Number(v));
+  if (c.tipo === "cor") return <span className="inline-flex items-center gap-2"><span className="w-3 h-3 rounded-full" style={{ backgroundColor: String(v) }} />{String(v)}</span>;
+  return c.formatar ? c.formatar(String(v)) : String(v);
+}
+
+/**
+ * Anotações 02/12 — a VISUALIZAÇÃO de um registro (`visualizarAoAbrir` no registro): os campos como texto, nas mesmas
+ * seções do formulário; "Editar" só para quem pode editar (abre a gaveta de edição de sempre). Nada grava daqui.
+ */
+function VisualizacaoCadastro({ def, titulo, item, celula, onFechar, onEditar }: {
+  def: DefCadastro; titulo: string; item: Item | null; celula?: CadastroPadraoProps["celula"];
+  onFechar: () => void; onEditar: ((item: Item) => void) | null;
+}) {
+  // O registro continua na gaveta durante a animação de saída (sem "piscar" vazia ao fechar)
+  const [mostrado, setMostrado] = useState<Item | null>(item);
+  useEffect(() => { if (item) setMostrado(item); }, [item]);
+  let grupoAnterior: string | undefined;
+  return (
+    <Drawer
+      aberto={!!item} onFechar={onFechar} titulo={mostrado?.nome ?? titulo}
+      rodape={<>
+        <Button type="button" variant="secondary" onClick={onFechar} data-fechar-visualizacao>Fechar</Button>
+        {onEditar && item && (
+          <Button type="button" onClick={() => onEditar(item)} data-editar-da-visualizacao><Pencil className="w-4 h-4" /> Editar</Button>
+        )}
+      </>}
+    >
+      {mostrado && (
+        <div data-visualizacao-cadastro={mostrado.id}>
+          {!mostrado.ativo && (
+            <div className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 mb-4">
+              {titulo} inativ{def.feminino ? "a" : "o"}: não aparece para novas escolhas até ser reativad{def.feminino ? "a" : "o"}.
+            </div>
+          )}
+          <dl className="space-y-3">
+            {def.campos.filter((c) => c.tipo !== "estruturado").map((c) => {
+              const cabecalho = c.grupo && c.grupo !== grupoAnterior ? c.grupo : null;
+              grupoAnterior = c.grupo;
+              return (
+                <div key={c.key}>
+                  {cabecalho && <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted pt-2 pb-1 border-b border-surface-border mb-3">{cabecalho}</h4>}
+                  <dt className="text-xs text-ink-muted">{c.label}</dt>
+                  <dd className="text-sm text-ink break-words whitespace-pre-wrap" data-valor-campo={c.key}>{celula?.(c.key, mostrado) ?? textoDoCampoCadastro(c, mostrado)}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+      )}
+    </Drawer>
   );
 }
 

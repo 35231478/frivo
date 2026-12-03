@@ -111,23 +111,29 @@ describe("Configurações › Produtos — o Editar pela linha (a gaveta estreit
     await montar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: montarPermissoes(permissoes as any), children: createElement(TelaProdutos) } as any));
   }
 
-  it("quem pode editar: clicar na linha abre o editor do produto; o lápis fica na coluna presa à direita", async () => {
+  // Anotações 02/12 (clique = ver, botão = editar): a linha abre a VISUALIZAÇÃO; o lápis (e o "Editar" dela) edita
+  it("quem pode editar: clicar na linha abre a visualização com Editar; o lápis fica na coluna presa à direita", async () => {
     await abrir({ configuracoes: ["visualizar", "gerenciar"] });
     const linha = $('tr[data-linha="p1"]')!;
     expect(linha.hasAttribute("data-abrir")).toBe(true);
     expect(linha.querySelector('[aria-label="Editar Filtro secador"]')!.closest("td")!.hasAttribute("data-grudada")).toBe(true);
     expect($('[role="dialog"]')).toBeNull();
     await clicar(linha.querySelector('[data-celula="nome"]'));
-    expect($('[role="dialog"]')!.textContent).toContain("Editar Filtro secador");
+    expect($('[data-visualizacao-cadastro="p1"]')).toBeTruthy();
+    expect($('[role="dialog"]')!.textContent).not.toContain("Editar Filtro secador");
+    await clicar($("[data-editar-da-visualizacao]"));
+    // a gaveta de edição abre por cima (a da leitura sai com a animação)
+    expect($$('[role="dialog"]').at(-1)!.textContent).toContain("Editar Filtro secador");
   });
 
-  it("quem só vê: a linha não abre nada e não há lápis", async () => {
+  it("quem só vê: a linha abre a visualização, sem Editar e sem lápis", async () => {
     await abrir({ configuracoes: ["visualizar"] });
     const linha = $('tr[data-linha="p1"]')!;
-    expect(linha.hasAttribute("data-abrir")).toBe(false);
+    expect(linha.hasAttribute("data-abrir")).toBe(true);
     expect(linha.querySelector('[aria-label="Editar Filtro secador"]')).toBeNull();
     await clicar(linha.querySelector("td"));
-    expect($('[role="dialog"]')).toBeNull();
+    expect($('[data-visualizacao-cadastro="p1"]')).toBeTruthy();
+    expect($("[data-editar-da-visualizacao]")).toBeNull();
   });
 });
 

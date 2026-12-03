@@ -1,0 +1,116 @@
+import Link from "next/link";
+import { User } from "lucide-react";
+import { COR_STATUS_CONTRATO, LABELS_INDICE_REAJUSTE, LABELS_STATUS_CONTRATO, cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { partesBR } from "@/lib/fuso";
+import { percentualDe, proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado } from "@/lib/contratos/reajuste";
+import type { HistoricoStatusItem } from "@/components/contratos/status-contrato";
+
+export type ReajusteItem = {
+  id: string; data: string | Date; indice: string; percentual: unknown; valorAnterior: unknown; valorNovo: unknown;
+  anoReferencia?: number | null; situacao?: string; motivo?: string | null; usuario?: { nome: string } | null;
+};
+
+/**
+ * Os históricos do contrato, iguais na visualização e na aba Gestão da edição (um jeito só):
+ *  - reajustes: cada aniversário decidido (aplicado ou dispensado), com o de-para do valor e quem decidiu;
+ *  - status: cada mudança (de → para), com o motivo e quem mudou; a troca de vendedor (COM-1.2) fica aqui com o
+ *    status igual antes e depois, e aparece como "Vendedor trocado".
+ */
+export function HistoricoReajustes({ reajustes }: { reajustes: ReajusteItem[] }) {
+  if (!reajustes.length) return null;
+  return (
+    <div className="overflow-x-auto" data-historico-reajustes>
+      <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico de reajustes</p>
+      <table className={PLANILHA.tabela}>
+        <thead>
+          <tr className={PLANILHA.cabecalho}>
+            <th className={cn(PLANILHA.th, "text-left")}>Data</th>
+            <th className={cn(PLANILHA.th, "text-left")}>Aniversário</th>
+            <th className={cn(PLANILHA.th, "text-left")}>Decisão</th>
+            <th className={cn(PLANILHA.th, "text-right")}>%</th>
+            <th className={cn(PLANILHA.th, "text-right")}>De (R$)</th>
+            <th className={cn(PLANILHA.th, "text-right")}>Para (R$)</th>
+            <th className={cn(PLANILHA.th, "text-left")}>Por</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reajustes.map((r) => (
+            <tr key={r.id} className={PLANILHA.linha} data-reajuste-historico={r.situacao ?? "APLICADO"}>
+              <td className={PLANILHA.td}>{formatarData(r.data)}</td>
+              <td className={PLANILHA.td}>{r.anoReferencia ?? "—"}</td>
+              <td className={PLANILHA.td} title={r.motivo ?? undefined}>{r.situacao === "DISPENSADO" ? `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}` : `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`}</td>
+              <td className={cn(PLANILHA.td, PLANILHA.numero)}>{Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%</td>
+              <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
+              <td className={cn(PLANILHA.td, PLANILHA.numero, "font-medium text-ink")}>{valorSemMoeda(Number(r.valorNovo))}</td>
+              <td className={PLANILHA.td}>{r.usuario?.nome ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function HistoricoStatusContrato({ historico }: { historico: HistoricoStatusItem[] }) {
+  if (historico.length === 0) return <p className="text-sm text-ink-muted py-1" data-historico-status-vazio>Nenhuma mudança de status registrada.</p>;
+  return (
+    <div className="space-y-2" data-historico-status>
+      {historico.map((h) => (
+        <div key={h.id} className="border border-surface-border rounded-lg p-3">
+          <div className="flex items-center gap-2 flex-wrap text-sm">
+            {h.statusAnterior === h.statusNovo ? (
+              // COM-1.2: a troca de vendedor fica neste histórico com o status igual antes e depois
+              <span className="text-xs font-semibold text-ink" data-historico-vendedor>Vendedor trocado</span>
+            ) : (<>
+              <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_CONTRATO[h.statusAnterior] ?? "bg-surface-linha text-ink-muted")}>
+                {LABELS_STATUS_CONTRATO[h.statusAnterior] ?? h.statusAnterior}
+              </span>
+              <span className="text-ink-subtle">→</span>
+              <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_CONTRATO[h.statusNovo] ?? "bg-surface-linha text-ink-muted")}>
+                {LABELS_STATUS_CONTRATO[h.statusNovo] ?? h.statusNovo}
+              </span>
+            </>)}
+            <span className="ml-auto text-xs text-ink-muted">{formatarDataHora(h.createdAt)}</span>
+          </div>
+          {h.motivo && <p className="text-sm text-ink mt-1.5">{h.motivo}</p>}
+          <p className="text-xs text-ink-subtle mt-1 flex items-center gap-1"><User className="w-3 h-3" /> {h.usuario?.nome ?? "—"}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * PR4 (D8): o próximo reajuste (ou o que está esperando decisão), pelas mesmas regras da lista "Reajustes".
+ * `comSugestao`: o contrato já existe (o aniversário vencido e não decidido aparece como pendente).
+ */
+export function ProximoReajuste({ c, decididos, comSugestao }: {
+  c: { status: string | null | undefined; dataInicio: Date | string | null | undefined; valorMensal: number | null; reajusteIndice: string | null | undefined; reajustePercentual: unknown; reajusteMesAniversario: number | null | undefined; reajusteAdiadoAte?: Date | string | null };
+  decididos: number[];
+  comSugestao: boolean;
+}) {
+  const pct = percentualDe({ reajusteIndice: c.reajusteIndice ?? null, reajustePercentual: c.reajustePercentual });
+  if (!c.dataInicio || pct == null || !c.valorMensal) return null;
+  const p = partesBR();
+  const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
+  const base = {
+    status: c.status ?? "ATIVO", dataInicio: c.dataInicio, valorMensal: c.valorMensal, reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO",
+    reajustePercentual: pct, reajusteMesAniversario: c.reajusteMesAniversario ? Number(c.reajusteMesAniversario) : null, reajusteAdiadoAte: c.reajusteAdiadoAte ?? null,
+  };
+  const s = comSugestao ? sugestaoReajuste(base, decididos, hoje) : null;
+  if (s && s.situacao !== "EM_BREVE") {
+    return (
+      <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">
+        Aniversário de {textoCompetencia(s.aniversario)}: {formatarMoeda(s.valorAtual)} → {formatarMoeda(s.valorNovo)}.{" "}
+        <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline">Decidir em Contratos › Reajustes</Link>
+      </p>
+    );
+  }
+  const prox = proximoAniversario(base, hoje); // sempre depois de hoje: nunca um ano já decidido
+  return (
+    <p className="text-sm text-ink-muted" data-proximo-reajuste="futuro">
+      Próximo reajuste: {textoCompetencia(prox)} · {formatarMoeda(c.valorMensal)} → {formatarMoeda(valorReajustado(c.valorMensal, pct))}
+    </p>
+  );
+}

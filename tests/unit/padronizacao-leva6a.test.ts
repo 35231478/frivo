@@ -2,7 +2,8 @@
  * Leva 6A — Contratos: as guardas de FONTE do que não dá para montar no DOM.
  *
  *  - as páginas do servidor (`/contratos/novo`, `/contratos/[id]/editar`, `/contratos/reajustes`)
- *    checam permissão ANTES de montar o formulário — a pessoa não preenche cinco abas para tomar 403;
+ *    checam permissão ANTES de montar o formulário — a pessoa não preenche cinco abas para tomar 403
+ *    (Anotações 02/12: quem só visualiza vai para a visualização, /contratos/[id]);
  *  - o ⓘ de cada tela existe (a instrução não voltou para o parágrafo acima da lista);
  *  - os seletores do formulário são os da casa, com cadastro rápido e editar no contexto — nenhum
  *    select nativo de responsável técnico, tipo de OS ou responsável da recorrência;
@@ -32,24 +33,22 @@ describe("Leva 6A — a permissão é checada antes de a tela abrir", () => {
     expect(f).toMatch(/redirect\("\/sem-permissao"\)/);
   });
 
-  it("/contratos/[id]/editar abre em somente leitura para quem só visualiza (e fecha para quem não vê)", () => {
+  // Anotações 02/12 (clique = ver, botão = editar): quem só visualiza vai para a VISUALIZAÇÃO (/contratos/[id])
+  it("/contratos/[id]/editar é de quem edita: quem só visualiza vai para a visualização (e quem não vê, para /sem-permissao)", () => {
     const f = fonte(EDITAR);
-    expect(f).toMatch(/const podeEditar = pode\(session!\.user!\.permissoes, "contratos", "editar"/);
-    expect(f).toMatch(/const podeVer = podeEditar \|\| pode\(session!\.user!\.permissoes, "contratos", "visualizar"/);
-    expect(f).toMatch(/if \(!podeVer\) redirect\("\/sem-permissao"\)/);
-    expect(f).toMatch(/somenteLeitura=\{!podeEditar\}/);
+    expect(f).toMatch(/if \(!pode\(u\.permissoes, "contratos", "editar", u\.role\)\) \{/);
+    expect(f).toMatch(/redirect\(pode\(u\.permissoes, "contratos", "visualizar", u\.role\) \? `\/contratos\/\$\{id\}` : "\/sem-permissao"\)/);
+    expect(f).not.toMatch(/somenteLeitura/);
   });
 
   it("/contratos/reajustes segue sendo de quem edita contrato", () => {
     expect(fonte(REAJ_PAG)).toMatch(/pode\(session!\.user!\.permissoes, "contratos", "editar"/);
   });
 
-  it("o formulário em somente leitura desabilita os campos e esconde o que grava", () => {
+  it("o formulário não tem mais o modo somente leitura (um jeito só de ver o contrato: a visualização)", () => {
     const f = fonte(FORM);
-    expect(f).toMatch(/<fieldset disabled=\{somenteLeitura\}/);
-    expect(f).toMatch(/somenteLeitura \? \(\s*\n?\s*<div className="flex items-center gap-3 flex-wrap">/);
-    expect(f).toMatch(/<SomenteLeitura permissao="Contratos › editar" \/>/);
-    expect(f).toMatch(/\{isEditing && !somenteLeitura \? \(/);
+    expect(f).not.toMatch(/somenteLeitura|<SomenteLeitura/);
+    expect(f).not.toMatch(/<fieldset disabled/);
   });
 
   it("os botões que gravam checam permissão na lista, no relatório e nos reajustes", () => {
