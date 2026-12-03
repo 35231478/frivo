@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { mesPedido } from "@/lib/desempenho/api";
 import { desempenhoAtivo, fichaDoColaborador, fichaParaOColaborador } from "@/lib/desempenho/servidor";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
+import { temModulo } from "@/lib/modulos/servidor";
 
 /**
  * O colaborador vê o DELE: a própria ficha do mês (escore, composição, posição, faixa e o bônus
@@ -14,7 +15,8 @@ export async function GET(req: NextRequest) {
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const semCache = { headers: { "Cache-Control": "private, no-store" } };
   const tecnico = await tecnicoDaSessao(session);
-  if (!tecnico || !(await desempenhoAtivo(session.user.empresaId))) return NextResponse.json({ participa: false, ficha: null }, semCache);
+  // Módulo desligado (Loja de Módulos) responde como "não participa": o app esconde a aba, sem erro
+  if (!tecnico || !(await temModulo(session.user.empresaId, "desempenho")) || !(await desempenhoAtivo(session.user.empresaId))) return NextResponse.json({ participa: false, ficha: null }, semCache);
   const ficha = await fichaDoColaborador(session.user.empresaId, tecnico.id, mesPedido(req), true);
   // A avaliação vai como média; o que o cliente escreveu (ressalva, reclamação) não vai para o app
   return NextResponse.json({ participa: !!ficha, ficha: ficha && fichaParaOColaborador(ficha) }, semCache);

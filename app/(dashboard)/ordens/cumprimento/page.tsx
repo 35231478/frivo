@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { lerPeriodo, periodoTela, PARAMS_PERIODO } from "@/lib/periodo";
@@ -25,7 +25,8 @@ type SP = { clienteId?: string; contratoId?: string; periodo?: string; mes?: str
  */
 export default async function CumprimentoPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const session = await auth();
+  // Loja de Módulos: com os Relatórios gerenciais desligados, a página redireciona e explica
+  const session = await exigirModuloNaPagina("relatorios");
   const u = session!.user!;
   if (!pode(u.permissoes, "relatorios", "visualizar", u.role)) redirect("/ordens");
   const empresaId = u.empresaId;

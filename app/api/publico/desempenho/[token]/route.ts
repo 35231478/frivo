@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { painelDaTv } from "@/lib/desempenho/servidor";
+import { painelDaTvComModulo } from "@/lib/desempenho/tv-modulo-server";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
  * nome, escore e faixa. Link desligado ou trocado = 404.
  */
 export async function GET(_: NextRequest, { params }: { params: Promise<{ token: string }> }) {
-  const painel = await painelDaTv((await params).token);
+  const painel = await painelDaTvComModulo((await params).token);
   if (!painel) return NextResponse.json({ erro: "Painel não encontrado" }, { status: 404 });
   return NextResponse.json(painel, { headers: { "Cache-Control": "no-store" } });
 }

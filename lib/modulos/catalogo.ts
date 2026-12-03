@@ -182,9 +182,16 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["financeiro", "folha"]], dependeDe: ["financeiro"],
   },
   {
-    id: "desempenho", nome: "Desempenho", icone: "Trophy", categoria: "equipe",
-    descricao: "Escore do colaborador, ranking, premiação e o fechamento do mês.",
-    rotas: ["/desempenho", "/api/desempenho"], permissoes: [["desempenho"]],
+    id: "desempenho", nome: "Desempenho", icone: "Trophy", categoria: "equipe", gateAtivo: true,
+    descricao: "Escore do colaborador, ranking, premiação, comissões e o fechamento do mês.",
+    // Comissões vão junto (decisão de produto): mesma permissão ("Desempenho › Gerenciar") e o mesmo
+    // fechamento do mês. "/relatorio/desempenho" é o modo TV público — catalogado, mas NÃO redireciona:
+    // a TV mostra "pausado" (a tela continua pendurada na parede da empresa).
+    rotas: [
+      "/desempenho", "/api/desempenho", "/api/comissoes", "/api/tecnico/desempenho", "/api/perfil/comissoes",
+      "/relatorio/desempenho", "/api/publico/desempenho",
+    ],
+    permissoes: [["desempenho"]],
   },
   {
     id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe",
@@ -224,9 +231,11 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/portal", "/api/portal"], permissoes: [],
   },
   {
-    id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao",
-    descricao: "Cumprimento de prazos e os relatórios que saem para o cliente.",
-    rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios"]],
+    id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao", gateAtivo: true,
+    descricao: "O relatório de cumprimento de prazos, na tela e em PDF para o cliente.",
+    // Só "Ver": "Relatórios › Exportar" é também o EXPORTAR DAS LISTAS (ações em massa), que é do núcleo e
+    // não pode cair com este módulo. O PDF do cumprimento é barrado pela rota (`exigirModuloNaApi`).
+    rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
   },
 
   // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta

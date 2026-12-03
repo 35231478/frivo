@@ -277,7 +277,9 @@ describe("a leva não tocou na lógica", () => {
     // COM-1: o fechamento ganha as comissões e a conta a pagar por pessoa (fechamento.ts e fechamento-server.ts, de propósito)
     // PMOC (ocorrências automáticas): no retorno, a ocorrência de origem "OS" (o problema que o CLIENTE relatou, criada
     // sozinha pela OS corretiva) não conta como "o técnico registrou o problema" (penalidades-server.ts, de propósito)
-    const mudouDeProposito = ["lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
+    // Loja de Módulos (PR 3): as duas rotas do app ganharam o gate do módulo (desligado = "não participa" e a imagem
+    // do prêmio 404) — nenhuma conta mudou; a pausa da TV mora fora da lógica (lib/desempenho/tv-modulo-server.ts)
+    const mudouDeProposito = ["app/api/tecnico/desempenho/route.ts", "app/api/tecnico/desempenho/premiacoes/[id]/imagem/route.ts", "lib/desempenho/regras.ts", "lib/desempenho/painel.ts", "lib/desempenho/medicao-server.ts", "lib/desempenho/fechamento-estado.ts", "lib/desempenho/servidor.ts", "lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/desempenho/penalidades-server.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 

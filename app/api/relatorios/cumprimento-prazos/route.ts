@@ -1,5 +1,5 @@
 import { type NextRequest } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaPdfArquivo } from "@/lib/pdf/resposta";
 import { lerPeriodo } from "@/lib/periodo";
@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("relatorios", "exportar");
   if (guard.erro) return guard.resposta;
   const empresaId = guard.session.user!.empresaId;
+  // "Exportar" também é o exportar das listas (núcleo): o gate do módulo aqui é pela rota, não pela permissão
+  const desligado = await exigirModuloNaApi(empresaId, "relatorios");
+  if (desligado) return desligado;
 
   const sp = Object.fromEntries(req.nextUrl.searchParams.entries());
   const agora = new Date();

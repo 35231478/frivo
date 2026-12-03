@@ -5,7 +5,7 @@ import { Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { formatarEscore, rotuloCompetencia } from "@/lib/desempenho/regras";
-import type { PainelTv } from "@/lib/desempenho/painel";
+import type { PainelTvNaTela } from "@/lib/desempenho/tv-modulo-server";
 import { posicaoTexto } from "./comum";
 import { PremioEmDisputa } from "./painel-client";
 
@@ -16,7 +16,7 @@ export const INTERVALO_TV_MS = 60_000;
  * Modo TV: o ranking do mês e o prêmio em disputa, em tela cheia, só leitura. Atualiza sozinho. Só
  * tem posição, nome, escore e faixa — o servidor não manda valor em reais para esta tela.
  */
-export function PainelDaTv({ token, inicial }: { token: string; inicial: PainelTv }) {
+export function PainelDaTv({ token, inicial }: { token: string; inicial: PainelTvNaTela }) {
   const [painel, setPainel] = useState(inicial);
   const [falhou, setFalhou] = useState(false);
 
@@ -46,6 +46,11 @@ export function PainelDaTv({ token, inicial }: { token: string; inicial: PainelT
         <p className="text-sm text-white/60" data-tv-atualizado>{falhou ? "Sem conexão · " : ""}Atualizado às {horaBR(painel.atualizadoEm)}</p>
       </header>
 
+      {painel.pausado ? (
+        <p className="text-white/70 text-xl py-16 text-center" data-tv-pausado>
+          Painel pausado: o Desempenho está desligado nesta empresa. Quando for religado, o ranking volta aqui sozinho.
+        </p>
+      ) : <>
       {painel.premiacoes.length > 0 && <PremioEmDisputa premiacoes={painel.premiacoes} escuro urlDaImagem={(id) => `/api/publico/desempenho/${token}/premiacoes/${id}/imagem`} />}
 
       {painel.grupos.length === 0 ? <p className="text-white/60 text-lg py-10 text-center" data-tv-vazio>Nenhum colaborador no ranking ainda.</p> : (
@@ -67,6 +72,7 @@ export function PainelDaTv({ token, inicial }: { token: string; inicial: PainelT
           ))}
         </div>
       )}
+      </>}
     </main>
   );
 }

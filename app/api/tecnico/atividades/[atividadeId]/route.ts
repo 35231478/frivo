@@ -128,8 +128,11 @@ export async function GET(_: NextRequest, { params }: Params) {
     modulos: { equipamentos: await temModulo(empresaId, "equipamentos"), qrcodes: await temModulo(empresaId, "qrcodes") },
     // COM-2B: a comissão de quem está com o aparelho, por equipamento (só o valor dele; a conta é do servidor).
     // Antes, a conta desta OS é refeita: o que o app acabou de enviar já volta "Prevista" (confirmada) no retrato.
+    // Com o Desempenho desligado (Loja de Módulos) a conta continua — é fato da OS, como o material consumido
+    // — mas o app não mostra comissão nenhuma
     comissao: await sincronizarExecutor(empresaId, { osIds: [cartao.osId] })
-      .then(() => comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id)).catch(() => null),
+      .then(async () => ((await temModulo(empresaId, "desempenho")) ? comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id) : null))
+      .catch(() => null),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
