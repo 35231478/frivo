@@ -10,7 +10,7 @@
  *  - toda mudança copia o objeto e mexe só nas chaves pedidas: chaves que o editor não mostra (módulos removidos,
  *    como "licitacoes") passam intactas.
  */
-import { ACOES_LABEL, SECOES, ehRestritiva, type Acao, type ModuloDef, type Permissoes } from "@/lib/permissoes";
+import { ACOES_LABEL, SECOES, ehRestritiva, type Acao, type ModuloDef, type Permissoes, type SecaoDef } from "@/lib/permissoes";
 
 /** As colunas da matriz, na ordem. "visualizar" aparece como "Ver". */
 export const COLUNAS_MATRIZ: { acao: Acao; rotulo: string }[] = [
@@ -70,9 +70,9 @@ const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
  * Busca: o módulo aparece se o nome dele, o da seção ou o de alguma ação casar. `abrir` = casou numa ação especial
  * (a linha abre para mostrar).
  */
-export function filtrarMatriz(busca: string) {
+export function filtrarMatriz(busca: string, secoes: readonly SecaoDef[] = SECOES) {
   const q = semAcento(busca.trim());
-  return SECOES.map((s) => {
+  return secoes.map((s) => {
     const modulos = s.modulos.flatMap((m) => {
       if (!q || semAcento(m.label).includes(q) || semAcento(s.label).includes(q)) return [{ modulo: m, abrir: false }];
       const casaEspecial = especiais(m).some((a) => semAcento(ACOES_LABEL[a]).includes(q));
@@ -91,11 +91,37 @@ export interface ResumoPerfil {
 }
 
 /** O que o perfil pode: por módulo, as ações ligadas (e se está limitado a "só os próprios"). */
-export function resumoDoPerfil(p: Permissoes): ResumoPerfil {
-  const modulos = SECOES.flatMap((s) => s.modulos).flatMap((m) => {
+export function resumoDoPerfil(p: Permissoes, secoes: readonly SecaoDef[] = SECOES): ResumoPerfil {
+  const modulos = secoes.flatMap((s) => s.modulos).flatMap((m) => {
     const acoes = m.acoes.filter((a) => !ehRestritiva(a) && ligada(p, m.id, a));
     if (acoes.length === 0) return [];
     return [{ id: m.id, label: m.label, acoes: acoes.map(rotuloAcao), limitado: m.acoes.some((a) => ehRestritiva(a) && ligada(p, m.id, a)) }];
   });
   return { permissoes: modulos.reduce((t, m) => t + m.acoes.length, 0), modulos };
+}
+
+/**
+ * As seções da matriz SEM as permissões de módulos que a empresa desligou (Loja de Módulos).
+ *
+ * `oculta(modulo, acao)` diz se a caixa sai da tela — quem responde é `permissaoDeModuloDesligado`, a mesma
+ * ponte RBAC → módulo do gate da API. A ação some da linha; a linha sem nenhuma ação some; a seção vazia
+ * some. As funções de marcar recebem estes módulos já filtrados, então marcar a linha ou a coluna NUNCA
+ * mexe na permissão escondida — e como toda mudança copia o objeto, o valor guardado no perfil passa
+ * intacto ao salvar. Religando o módulo, a caixa volta como estava.
+ */
+export function secoesVisiveis(oculta: (modulo: string, acao: Acao) => boolean, secoes: readonly SecaoDef[] = SECOES): SecaoDef[] {
+  return secoes
+    .map((s) => ({
+      ...s,
+      modulos: s.modulos
+        .map((m) => ({ ...m, acoes: m.acoes.filter((a) => !oculta(m.id, a)) }))
+        .filter((m) => m.acoes.length > 0),
+    }))
+    .filter((s) => s.modulos.length > 0);
+}
+
+/** Quantas permissões LIGADAS o perfil guarda em módulos desligados (a tela avisa que ficam guardadas). */
+export function guardadasEmModuloDesligado(p: Permissoes, oculta: (modulo: string, acao: Acao) => boolean): number {
+  return SECOES.flatMap((s) => s.modulos).reduce(
+    (t, m) => t + m.acoes.filter((a) => !ehRestritiva(a) && oculta(m.id, a) && ligada(p, m.id, a)).length, 0);
 }
