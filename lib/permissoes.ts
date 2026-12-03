@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
-  | "contar" | "aprovarContagem";
+  | "contar" | "aprovarContagem" | "atender" | "verTodas";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -49,6 +49,8 @@ export const ACOES_LABEL: Record<Acao, string> = {
   anteciparReembolso: "Antecipar reembolso",
   contar: "Contar estoque",
   aprovarContagem: "Aprovar contagem",
+  atender: "Atender (sem dono e as suas)",
+  verTodas: "Ver todas as conversas",
 };
 
 /**
@@ -107,6 +109,13 @@ export const SECOES: SecaoDef[] = [
       // permissão não a tem: o administrador marca em Configurações › Perfis de acesso (o SQL opcional está
       // em docs/sql-opcional/contratos-excluir.sql). Administrador e super admin podem tudo, sem nada no banco.
       { id: "contratos", label: "Contratos", icone: "FileText", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // ATENDIMENTO WHATSAPP (Fase 1) — o módulo da empresa "whatsapp" (padrão DESLIGADO) × estas ações:
+      //  - atender: vê as conversas SEM DONO e as SUAS, assume e responde;
+      //  - verTodas: vê as conversas de todo mundo (o dono do negócio, a supervisão);
+      //  - gerenciar: o número de WhatsApp da empresa (Configurações), os modelos, transferir e tirar o dono.
+      // Sem "visualizar": entra quem tem qualquer uma (podeEntrarNoModulo). Perfil gravado antes não a tem (nenhum
+      // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
+      { id: "atendimento", label: "Atendimento WhatsApp", icone: "MessageCircle", acoes: ["atender", "verTodas", "gerenciar"] },
     ],
   },
   {
@@ -289,6 +298,7 @@ const ROTA_MODULO: Record<string, string> = {
   configuracoes: "configuracoes",
   compras: "compras",
   "leads-site": "orcamentos",   // leads do site são orçamentos (nome/WhatsApp/valores)
+  atendimento: "atendimento",   // Atendimento WhatsApp: sem "visualizar" — entra quem tem alguma ação
 };
 
 /**
@@ -297,7 +307,7 @@ const ROTA_MODULO: Record<string, string> = {
  * de Configurações, que confere item a item — por isso não passa pelo portão de "Configurações".
  * (Um teste mantém esta lista igual à dos itens com permissão própria.)
  */
-export const CONFIG_COM_PERMISSAO_PROPRIA = ["dados-fiscais", "admissao", "modelos-documento"];
+export const CONFIG_COM_PERMISSAO_PROPRIA = ["dados-fiscais", "admissao", "modelos-documento", "whatsapp"];
 
 /**
  * Retorna o módulo da rota — aquele em que o middleware exige poder ENTRAR (`podeEntrarNoModulo`:

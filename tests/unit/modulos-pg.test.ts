@@ -100,10 +100,12 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
   describe("A tabela nasce vazia, e isso quer dizer TUDO LIGADO", () => {
     it("sem nenhuma linha, a empresa tem todos os módulos — é o estado de produção hoje", async () => {
       expect(await linhas()).toHaveLength(0);
-      expect([...(await mod.modulosDesligados("e1"))]).toEqual([]);
+      // …menos o Atendimento WhatsApp, vendido à parte, que nasce DESLIGADO (só liga com a linha)
+      expect([...(await mod.modulosDesligados("e1"))]).toEqual(["whatsapp"]);
       for (const id of ["veiculos", "compras", "estoque", "financeiro"]) {
         expect(await mod.temModulo("e1", id), id).toBe(true);
       }
+      expect(await mod.temModulo("e1", "whatsapp")).toBe(false);
     });
 
     it("desligar grava UMA linha só, com quem e quando — e o resto continua sem linha nenhuma", async () => {
@@ -372,7 +374,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       ] });
       mod.esquecerModulos();
       // a lista é o que o layout manda ao menu: núcleo ali seria o menu do Frivo sumindo
-      expect([...(await mod.modulosDesligados("e1"))]).toEqual(["veiculos"]);
+      expect([...(await mod.modulosDesligados("e1"))].sort()).toEqual(["veiculos", "whatsapp"]);
       expect(await mod.temModulo("e1", "ordens")).toBe(true);
     });
   });
@@ -389,7 +391,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       expect(antes.status).toBe(200);
       // a tela oferece os módulos COM GATE, na ordem do catálogo (a lista cresce a cada leva)
       expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(
-        [["veiculos", true], ["compras", true], ["equipamentos", true], ["qrcodes", true], ["estoque", true], ["projetos", true]]); // Projetos O-1: o sexto
+        [["veiculos", true], ["compras", true], ["equipamentos", true], ["qrcodes", true], ["estoque", true], ["projetos", true], ["whatsapp", false]]); // Projetos O-1: o sexto; o Atendimento WhatsApp nasce desligado
 
       const r = await definir("veiculos", false);
       expect(r.status).toBe(200);
