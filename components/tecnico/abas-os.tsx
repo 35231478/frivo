@@ -66,7 +66,7 @@ export function BuscaEquipamentos({ valor, onMudar }: { valor: string; onMudar: 
   return (
     <div className="relative" data-busca-equipamentos>
       <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden />
-      <input type="search" value={valor} onChange={(e) => onMudar(e.target.value)} placeholder="Buscar por nome, TAG ou local" aria-label="Buscar equipamento"
+      <input type="search" value={valor} onChange={(e) => onMudar(e.target.value)} placeholder="Pesquisar por nome, TAG ou local" aria-label="Pesquisar equipamento"
         enterKeyHint="search" className="w-full rounded-card border border-surface-border bg-white pl-10 pr-12 min-h-[48px] text-base" />
       {valor && (
         <button type="button" onClick={() => onMudar("")} aria-label="Limpar busca" data-limpar-busca
