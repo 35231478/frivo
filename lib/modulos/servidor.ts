@@ -12,7 +12,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import {
-  TUDO_LIGADO, dependentesLigados, ehModuloNucleo, empresaTemModulo, moduloCatalogo,
+  TUDO_LIGADO, cadeiaDoModulo, comDependencias, dependentesLigados, ehModuloNucleo, empresaTemModulo, moduloCatalogo,
   type ModulosDesligados,
 } from "./catalogo";
 
@@ -43,7 +43,8 @@ export async function modulosDesligados(empresaId: string): Promise<ModulosDesli
       select: { modulo: true },
     });
     // Núcleo nunca entra: nem uma linha no banco desliga o que o Frivo precisa para existir
-    const desligados = new Set(linhas.map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
+    // + quem depende de um desligado (a empresa que desligou a base antes de o dependente ter gate)
+    const desligados = comDependencias(linhas.map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
     cache.set(empresaId, { em: agora, desligados });
     return desligados;
   } catch {
@@ -98,8 +99,10 @@ export async function definirModulo(
     }
   }
 
-  // Desligar leva junto quem depende dele (em cascata)
-  const arrastados = ativo ? [] : dependentesLigados(desligados, modulo);
+  // Desligar leva junto quem depende dele (em cascata). A conta usa as LINHAS gravadas, não o efetivo:
+  // o dependente que só estava desligado por tabela (sem linha) também ganha a dele — e fica desligado
+  // até alguém religá-lo, como todo arrastado.
+  const arrastados = ativo ? [] : dependentesLigados(await linhasDesligadas(empresaId), modulo);
   const alvos = [modulo, ...arrastados];
   const quando = new Date();
 
@@ -117,7 +120,14 @@ export async function definirModulo(
 }
 
 /** O estado atual de todos os módulos pedidos, com a auditoria — para a tela de Configurações. */
+/** Só as linhas gravadas como desligadas (sem a cascata do efetivo e sem o cache). */
+async function linhasDesligadas(empresaId: string): Promise<Set<string>> {
+  const linhas = await prisma.empresaModulo.findMany({ where: { empresaId, ativo: false }, select: { modulo: true } });
+  return new Set(linhas.map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
+}
+
 export async function estadoDosModulos(empresaId: string, ids: string[]) {
+  const efetivo = await modulosDesligados(empresaId);
   const linhas = await prisma.empresaModulo.findMany({
     where: { empresaId, modulo: { in: ids } },
     select: { modulo: true, ativo: true, alteradoEm: true, alteradoPor: { select: { nome: true } } },
@@ -133,7 +143,7 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
       icone: def?.icone ?? "Package",
       dependeDe: def?.dependeDe ?? [],
       // sem linha = ligado (a regra que faz este recurso não mudar nada para quem não mexeu)
-      ativo: linha ? linha.ativo : true,
+      ativo: (linha ? linha.ativo : true) && empresaTemModulo(efetivo, id),
       alteradoEm: linha?.alteradoEm ?? null,
       alteradoPor: linha?.alteradoPor?.nome ?? null,
     };
@@ -149,8 +159,9 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
  */
 export async function empresasComModulo(empresaIds: string[], modulo: string): Promise<string[]> {
   if (ehModuloNucleo(modulo) || !empresaIds.length) return empresaIds;
+  // o módulo OU uma dependência dele desligada (a base desligada antes de o dependente ter gate)
   const linhas = await prisma.empresaModulo.findMany({
-    where: { empresaId: { in: empresaIds }, modulo, ativo: false },
+    where: { empresaId: { in: empresaIds }, modulo: { in: cadeiaDoModulo(modulo) }, ativo: false },
     select: { empresaId: true },
   });
   const fora = new Set(linhas.map((l) => l.empresaId));

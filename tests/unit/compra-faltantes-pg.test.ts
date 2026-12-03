@@ -209,7 +209,8 @@ describe.skipIf(!URL_PG)("Compra dos faltantes do orçamento (PostgreSQL real)",
         expect(g.json).toEqual({ disponivel: false });
         const p = await post();
         expect(p.status).toBe(403);
-        expect(p.json.modulo).toBe(modulo);
+        // sem Estoque, Compras também está fora (depende dele): a rota responde pelo primeiro gate que barra
+        expect(p.json.modulo).toBe("compras");
       });
     }
     expect(await pedidos()).toHaveLength(antes);
