@@ -20,7 +20,7 @@ import {
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
-import { PRIORIDADES, type RegraAtendimento } from "@/lib/atendimento/prazo";
+import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
 
@@ -355,15 +355,16 @@ function PainelRt({ contrato: c, art, veClientes }: ContratoVisualizacaoProps) {
 function PainelHistorico({ contrato: c }: ContratoVisualizacaoProps) {
   return (
     <>
-      <FormSection title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}>
+      <FormSection
+        title="Aditivos e reajustes" icon={<TrendingUp className="w-3.5 h-3.5" />}
+        dica="Aditivo não é um registro à parte: o termo assinado fica nos anexos (RT, ART e documentos), as mudanças de valor nos reajustes e as de situação no histórico de status."
+      >
         <div className="space-y-3">
           {c.reajustes.length > 0
             ? <HistoricoReajustes reajustes={c.reajustes} />
             : <p className="text-sm text-ink-muted" data-sem-reajustes>Nenhum reajuste decidido.</p>}
           {/* Não existe "aditivo de contrato" como registro: o termo assinado vai nos anexos; valor e situação ficam aqui */}
-          <p className="text-xs text-ink-muted" data-nota-aditivos>
-            O termo aditivo assinado fica em “RT, ART e documentos” (anexos). As mudanças de valor aparecem nos reajustes, e as de situação no histórico de status.
-          </p>
+          <p className="text-xs text-ink-muted" data-nota-aditivos>O termo aditivo assinado fica nos anexos, em “RT, ART e documentos”.</p>
         </div>
       </FormSection>
       <FormSection title="Histórico de status" icon={<BellRing className="w-3.5 h-3.5" />}>
@@ -402,16 +403,12 @@ function Secao({ id, titulo, icone, linhas }: { id: string; titulo: string; icon
 function PrazosDoContrato({ regras, horarioComercial }: { regras: RegraAtendimento[]; horarioComercial: string }) {
   const ordenadas = [...regras].sort((a, b) => (PRIORIDADES as readonly string[]).indexOf(a.prioridade) - (PRIORIDADES as readonly string[]).indexOf(b.prioridade));
   if (!ordenadas.length) return <p className="text-sm text-ink-muted" data-sem-prazos>Sem prazo de atendimento definido.</p>;
-  const h = (n: number | null | undefined) => (n == null ? null : `${n} h`);
   return (
     <ul className="space-y-1 text-sm" data-prazos-contrato>
       {ordenadas.map((r) => (
         <li key={r.prioridade}>
           <span className="font-medium text-ink">{LABELS_PRIORIDADE[r.prioridade] ?? r.prioridade}:</span>{" "}
-          <span className="text-ink-muted">
-            {[h(r.comparecerHoras) && `comparecer em ${h(r.comparecerHoras)}`, h(r.resolverHoras) && `resolver em ${h(r.resolverHoras)}`].filter(Boolean).join(" · ")}
-            {r.soHorarioComercial ? ` (horário comercial: ${horarioComercial})` : ""}
-          </span>
+          <span className="text-ink-muted">{textoDaRegra(r, horarioComercial)}</span>
         </li>
       ))}
     </ul>

@@ -379,10 +379,14 @@ describe("Prazo de atendimento — ninguém calcula nem grava por fora da regra 
     expect(comTexto(/lerAberturaDoChamado|MSG_ABERTURA_/)).toEqual([]);
   });
 
-  it("as horas que o contrato promete só passam por lib/atendimento (e pela página que as entrega ao formulário)", () => {
-    expect(comTexto(/comparecerHoras|resolverHoras/)).toEqual(["app/(dashboard)/contratos/[id]/editar/page.tsx", "lib/atendimento/formulario.ts", SERVIDOR, MOTOR]);
-    // a página só LÊ as linhas do contrato; a conta não está nela
-    expect(fonte("app/(dashboard)/contratos/[id]/editar/page.tsx")).not.toMatch(/getTime\(|somarHoras|\* 60/);
+  it("as horas que o contrato promete só passam por lib/atendimento (a ficha do contrato lê os campos e o texto de lá)", () => {
+    // Anotações 02/12: a edição e a visualização carregam o contrato por lib/contratos/ficha-server, que pede os
+    // campos da regra por CAMPOS_REGRA_ATENDIMENTO; a visualização mostra a regra por textoDaRegra
+    expect(comTexto(/comparecerHoras|resolverHoras/)).toEqual(["lib/atendimento/formulario.ts", SERVIDOR, MOTOR]);
+    expect(fonte("lib/contratos/ficha-server.ts")).toMatch(/prazosAtendimento: \{ select: CAMPOS_REGRA_ATENDIMENTO \}/);
+    // quem lê as linhas do contrato não faz conta nenhuma
+    for (const f of ["lib/contratos/ficha-server.ts", "app/(dashboard)/contratos/[id]/editar/page.tsx", "app/(dashboard)/contratos/[id]/page.tsx", "components/contratos/contrato-visualizacao.tsx"])
+      expect(fonte(f), f).not.toMatch(/getTime\(|somarHoras|\* 60/);
   });
 
   it("o horário comercial não está mais escrito no código: quem conta lê a jornada da empresa", () => {

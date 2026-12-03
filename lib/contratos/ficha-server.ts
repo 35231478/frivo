@@ -7,6 +7,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { temModulo } from "@/lib/modulos/servidor";
+import { CAMPOS_REGRA_ATENDIMENTO } from "@/lib/atendimento/prazo";
 import { hrefNovoPlanoDoContrato, type PlanoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 
 /** Os relacionamentos que a edição usa (a visualização soma os dela por cima) */
@@ -19,7 +20,7 @@ export const INCLUIR_CONTRATO = {
   reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
   historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { createdAt: "desc" } },
   recorrenciasLocais: true,
-  prazosAtendimento: { select: { prioridade: true, comparecerHoras: true, resolverHoras: true, soHorarioComercial: true } },
+  prazosAtendimento: { select: CAMPOS_REGRA_ATENDIMENTO },
   vendedor: { select: { id: true, nome: true } },
 } satisfies Prisma.ContratoInclude;
 
