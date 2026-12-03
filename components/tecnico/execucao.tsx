@@ -34,7 +34,7 @@ import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
 import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
-import { horariosDaConclusao, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import { horariosDaConclusao, linhasDoResumo, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
@@ -772,7 +772,7 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
               return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
             })()}
           </div>
-          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} />
+          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} linhas={linhasDoResumo(automatico)} />
           {!!automatico && resumo === automatico && <p className="text-xs text-ink-muted" data-resumo-automatico>O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou teclado.</p>}
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
           {pedeQuantidade && (

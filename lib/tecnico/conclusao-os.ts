@@ -62,6 +62,13 @@ export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicion
   return linhas.join("\n");
 }
 
+/** Quantas linhas o campo precisa para mostrar o resumo inteiro no celular (~34 letras por linha) e mais uma para
+ * completar, de 3 a 8 */
+export function linhasDoResumo(texto: string): number {
+  const n = texto.split("\n").reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 34)), 0);
+  return Math.min(8, Math.max(3, n + 1));
+}
+
 /** O resumo em números, numa linha: "7 atendidos · 1 não atendido · 1 serviço extra · 3 materiais · 4 fotos" */
 export function numerosDaConclusao(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "materiais" | "fotosServico" | "conclusao">): string[] {
   const fotos = x.equipamentos.reduce((s, e) => s + e.fotos.length, 0) + (x.fotosServico?.length ?? 0) + x.adicionais.reduce((s, a) => s + a.fotos.length, 0);
