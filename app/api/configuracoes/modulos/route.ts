@@ -5,7 +5,7 @@ import { MODULOS_COM_GATE, avisoDependencia, dependentesLigados } from "@/lib/mo
 import { definirModulo, estadoDosModulos, modulosDesligados } from "@/lib/modulos/servidor";
 
 /**
- * MÓDULOS DA EMPRESA — ligar e desligar (fase 1: só os dois do piloto).
+ * MÓDULOS DA EMPRESA — ligar e desligar (a Loja de Módulos, em Configurações › Conta › Módulos).
  *
  * A lista oferecida é `MODULOS_COM_GATE`: um módulo só aparece aqui quando as três camadas de
  * gate já valem para ele (menu, rota e API). Oferecer antes disso seria vender um interruptor
