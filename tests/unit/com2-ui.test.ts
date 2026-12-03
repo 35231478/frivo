@@ -118,6 +118,7 @@ describe("Configurações › Comissões (COM-2)", () => {
 
   it("'Comissão do técnico': o gatilho, os dias e os tipos de retorno; só salva com mudança; sem tipo, o aviso de desligado", async () => {
     await abrirConfig();
+    await clicar($("[data-alterar-config]"));
     expect(($("[data-salvar-config-comissao]") as HTMLButtonElement).disabled).toBe(true);
     expect($("[data-tipo-retorno='toCorr']")!.getAttribute("aria-pressed")).toBe("true");
     expect($("[data-retorno-desligado]")).toBeNull();
@@ -140,12 +141,14 @@ describe("Configurações › Comissões (COM-2)", () => {
 
   it("sem regra do Executor: o aviso de que a seção vale quando houver", async () => {
     await abrirConfig({ ...DADOS, regras: [DADOS.regras[0]] });
-    expect(texto($("[data-sem-regra-executor]"))).toBe("Vale quando houver uma regra com o papel Executor.");
+    await clicar($("[data-alterar-config]"));
+    expect(texto($("[data-sem-regra-executor]"))).toBe("Vale quando houver uma regra para o técnico que executou.");
     await abrirConfig();
   });
 
   it("teto mensal: a lista; criar (pessoa) manda o POST; o erro do servidor aparece; excluir manda o DELETE", async () => {
     await abrirConfig();
+    await clicar($("[data-alterar-config]"));
     expect(texto($("[data-teto='t1'] > span"))).toBe("Ajudante (cargo)");
     expect(texto($("[data-teto='t1']"))).toContain("R$ 900,00");
     respostas["POST /api/comissoes/tetos"] = { status: 409, corpo: { erro: "Já existe um teto para esta pessoa/cargo. Edite o que existe." } };
@@ -165,6 +168,7 @@ describe("Configurações › Comissões (COM-2)", () => {
 
   it("sem teto: o texto de que a comissão é paga inteira", async () => {
     await abrirConfig({ ...DADOS, tetos: [] });
+    await clicar($("[data-alterar-config]"));
     expect(texto($("[data-sem-tetos]"))).toBe("Sem teto: a comissão do mês é paga inteira.");
   });
 });
