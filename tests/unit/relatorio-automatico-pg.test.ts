@@ -95,7 +95,7 @@ describe.skipIf(!URL_PG)("Relatório ao cliente automático na conclusão da OS 
   }
   const aceite = (osId: string) => prisma.osAceite.findUnique({ where: { ordemServicoId: osId } });
   const statusDa = async (osId: string) => (await prisma.ordemServico.findUnique({ where: { id: osId }, select: { status: true } })).status;
-  const historico = async (osId: string, acao?: string) => (await prisma.osHistorico.findMany({ where: { ordemServicoId: osId, ...(acao && { acao }) }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] })).map((h: any) => `${h.acao} | ${h.detalhes ?? ""} | ${h.usuarioId}`);
+  const historico = async (osId: string, acao?: string): Promise<string[]> => (await prisma.osHistorico.findMany({ where: { ordemServicoId: osId, ...(acao && { acao }) }, orderBy: [{ criadoEm: "asc" }, { id: "asc" }] })).map((h: any) => `${h.acao} | ${h.detalhes ?? ""} | ${h.usuarioId}`);
   const opcao = (dados: Record<string, boolean>, empresaId = "e1") => prisma.configuracao.upsert({ where: { empresaId }, create: { empresaId, ...dados }, update: dados });
   const erro = async (r: Promise<{ status: number; json: any }>) => { const x = await r; return `${x.status} ${x.json?.erro ?? ""}`; };
 
