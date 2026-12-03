@@ -410,7 +410,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
     });
 
     it("módulo fora do piloto não se desliga por aqui (a migração é módulo a módulo)", async () => {
-      const r = await definir("financeiro", false);
+      const r = await definir("fiscal", false);
       expect(r.status).toBe(400);
       expect(r.json.erro).toContain("ainda não");
       expect(await linhas()).toHaveLength(0);

@@ -480,6 +480,11 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
   if (pedidoCompraId && !podeVincularPedido) throw new ErroNota("Vincular a nota a um pedido de compra precisa de Compras › gerenciar.", 403);
   // Quem lança já tem Financeiro › fluxo de caixa (a rota exige): o financeiro da tela é aceito
   const poderes: Poderes = { podePrecificar, podeFinanceiro: true };
+  // DEGRADAÇÃO GRACIOSA (Loja de Módulos): a empresa que desligou o Financeiro não tem contas a pagar.
+  // A nota segue o seu caminho — a mercadoria entra no estoque — e a parte do dinheiro simplesmente
+  // não acontece (nem conta, nem rascunho financeiro, nem o que o fornecedor "ensina" de categoria).
+  // Nada aqui recusa: lançar uma NF de compra não pode falhar por causa de um módulo opcional.
+  const temFinanceiroAqui = await temModulo(empresaId, "financeiro");
   return prisma.$transaction(async (tx) => {
     // Preço de venda na linha (no corpo ou no rascunho salvo) só por quem pode precificar — antes de tudo
     if (!podePrecificar) {
@@ -500,7 +505,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
       throw existe ? new ErroNota("Esta nota já foi lançada: o estoque e as contas não são lançados de novo.", 409) : new ErroNota("Nota não encontrada.", 404);
     }
     if (escolhas.length) await aplicarEscolhas(tx, empresaId, notaId, escolhas, poderes);
-    if (financeiro) {
+    if (financeiro && temFinanceiroAqui) {
       const atual = await tx.notaCompra.findFirstOrThrow({ where: { id: notaId }, select: { id: true, categoriaId: true, centroCustoId: true } });
       await salvarFinanceiro(tx, empresaId, atual, financeiro, poderes);
     }
@@ -519,14 +524,15 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     if (semProduto.length) throw new ErroNota(`Falta escolher o produto de ${semProduto.length === 1 ? "1 item" : `${semProduto.length} itens`}: ${semProduto.map((i) => i.descricaoFornecedor).join("; ")}.`);
     // Preço de venda definido na linha (quem lança sem poder precificar já foi barrado lá em cima)
     const comPreco = nota.itens.filter((i) => i.precoVenda != null || i.margemVenda != null);
-    const parcelas = parcelasParaLancar(nota);
+    // sem Financeiro, nem as parcelas são conferidas (um rascunho antigo inválido não trava a entrada)
+    const parcelas = temFinanceiroAqui ? parcelasParaLancar(nota) : [];
 
     // Pedido de compra (opcional): da empresa e sem conta a pagar lançada à mão (essa duplicaria a dívida).
     // Conta de OUTRA NF não trava: entrega parcial = uma NF (e uma dívida) por entrega.
     if (pedidoCompraId) {
       const pedido = await tx.pedidoCompraInterno.findFirst({ where: { id: pedidoCompraId, empresaId }, select: { id: true, numero: true, contasPagar: { where: { notaCompraId: null }, select: { numero: true }, take: 1 } } });
       if (!pedido) throw new ErroNota("Pedido de compra inválido.");
-      if (pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
+      if (temFinanceiroAqui && pedido.contasPagar.length) throw new ErroNota(`O pedido ${pedido.numero} já tem a conta a pagar ${pedido.contasPagar[0].numero}: lance a nota sem vincular o pedido, ou cancele aquela conta antes.`, 409);
     }
 
     // Pedido idêntico (mesmo fornecedor, todos os itens, mesmas quantidades): vincula sozinho — reversível.
@@ -534,7 +540,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const automatico = pedidoCompraId ? null : (await sugestoesDaNota(empresaId, notaId, tx))?.automatico ?? null;
     const pedidoDaNota = pedidoCompraId ?? automatico?.pedidoId ?? null;
     // a conta a pagar aponta para o pedido (o escolhido; o idêntico só se não tiver conta lançada à mão)
-    const pedidoDaConta = pedidoCompraId
+    const pedidoDaConta = !temFinanceiroAqui ? null : pedidoCompraId
       ?? (automatico && !(await tx.contaPagar.count({ where: { pedidoCompraId: automatico.pedidoId, notaCompraId: null } })) ? automatico.pedidoId : null);
 
     // Custo da compra anterior de cada produto (antes desta nota), para o aviso de custo
@@ -550,7 +556,9 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     const temEstoqueAqui = await temModulo(empresaId, "estoque");
     const entradas = [];
     const avisos: string[] = [];
-    if (!temEstoqueAqui) avisos.push("Módulo Estoque desligado: a nota virou conta a pagar, sem entrada no estoque.");
+    if (!temEstoqueAqui && temFinanceiroAqui) avisos.push("Módulo Estoque desligado: a nota virou conta a pagar, sem entrada no estoque.");
+    if (temEstoqueAqui && !temFinanceiroAqui) avisos.push("Módulo Financeiro desligado: a mercadoria entrou no estoque, sem conta a pagar.");
+    if (!temEstoqueAqui && !temFinanceiroAqui) avisos.push("Módulos Estoque e Financeiro desligados: a nota ficou registrada como lançada, sem entrada no estoque e sem conta a pagar.");
     const avisosCusto: AvisoCusto[] = [];
     const custoDoItem = new Map<string, number>();
     for (const it of nota.itens) {
@@ -621,7 +629,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     //    classificação, a forma de pagamento e o boleto do rascunho
     const ajustadas = nota.parcelas != null;
     // Uma sequência de números pelo contador da empresa, sob trava (nunca duplica)
-    const numeros = await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length);
+    const numeros = parcelas.length ? await reservarNumeros(tx, empresaId, "conta_pagar", parcelas.length) : [];
     const contas = [];
     for (const [i, p] of parcelas.entries()) {
       const valor = arred(p.valor);
@@ -646,7 +654,7 @@ export async function lancarNota({ empresaId, usuarioId, notaId, escolhas = [], 
     // 3b) Aprende com o fornecedor: a categoria e o centro de custo desta nota viram o padrão das próximas
     //     (escolher "nenhum" não apaga o que já foi aprendido)
     const aprender = { ...(nota.categoriaId && { categoriaPadraoId: nota.categoriaId }), ...(nota.centroCustoId && { centroCustoPadraoId: nota.centroCustoId }) };
-    if (Object.keys(aprender).length) await tx.fornecedor.update({ where: { id: nota.fornecedorId }, data: aprender });
+    if (temFinanceiroAqui && Object.keys(aprender).length) await tx.fornecedor.update({ where: { id: nota.fornecedorId }, data: aprender });
 
     // 4) Pedido de compra: vínculo POR ITEM (quantidade e custo real da NF nos itens, status Parcial/Concluída,
     //    histórico). O escolhido que não casa com nada fica só como o pedido da nota, como antes.

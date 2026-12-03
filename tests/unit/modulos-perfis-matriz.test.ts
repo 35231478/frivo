@@ -117,9 +117,10 @@ describe("matriz de Perfis: regras puras", () => {
   });
 
   it("módulo SEM gate nunca é escondido, nem com linha desligada no banco", () => {
-    // módulo ainda não migrado (o Financeiro, até o PR 7): a matriz não pode sumir com uma permissão que o sistema ainda confere
-    expect(permissaoDeModuloDesligado(new Set(["financeiro"]), "financeiro", "visualizar")).toBe(false);
-    expect(permissaoDeModuloDesligado(new Set(["financeiro"]), "financeiro", "fiscal")).toBe(false);
+    // módulo ainda não migrado (a NFS-e e o Custo de pessoal, até o PR 8): a matriz não pode sumir com uma permissão
+    // que o sistema ainda confere — nem com o Financeiro (que já tem gate) desligado junto
+    expect(permissaoDeModuloDesligado(new Set(["fiscal"]), "financeiro", "fiscal")).toBe(false);
+    expect(permissaoDeModuloDesligado(new Set(["financeiro", "fiscal", "folha"]), "financeiro", "folha")).toBe(false);
     // núcleo, nunca
     expect(permissaoDeModuloDesligado(new Set(["ordens"]), "ordens", "visualizar")).toBe(false);
   });

@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { acento } from "@/lib/ui/tokens";
 import { useRouter } from "next/navigation";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
 import { LinkRelatorioAtividade } from "@/components/os/link-relatorio-atividade";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
@@ -43,6 +45,9 @@ function duracao(min: number | null): string {
 
 export function OsRelatorios({ osId }: { osId: string }) {
   const router = useRouter();
+  // "Gerar Medição" mexe no financeiro: precisa de Financeiro › Medições (a rota exige) e do módulo ligado
+  const { pode } = usePermissoes();
+  const podeGerarMedicao = useModulos().tem("financeiro") && pode("financeiro", "medicoes");
   const [relatorios, setRelatorios] = useState<Relatorio[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -125,9 +130,11 @@ export function OsRelatorios({ osId }: { osId: string }) {
                 <FileBarChart className="w-4 h-4" /> Versão do cliente
               </Button>
             )}
-            <Button variant="success" onClick={gerarMedicao} loading={gerando}>
-              <DollarSign className="w-4 h-4" /> Gerar Medição
-            </Button>
+            {podeGerarMedicao && (
+              <Button variant="success" onClick={gerarMedicao} loading={gerando}>
+                <DollarSign className="w-4 h-4" /> Gerar Medição
+              </Button>
+            )}
           </div>
         </div>
         {!geral && <p className="text-xs text-ink-subtle mt-2">O link do cliente é gerado automaticamente quando a OS é concluída. A versão interna já pode ser aberta.</p>}

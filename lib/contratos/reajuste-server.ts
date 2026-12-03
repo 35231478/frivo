@@ -133,7 +133,11 @@ export async function decidirReajuste(empresaId: string, contratoId: string, a: 
   }).catch(duplicado);
 
   // As previsões que ainda são só previsão acompanham (da competência corrente em diante), com evento na linha do tempo
-  const sinc = await sincronizarPrevisoesDoContrato(contratoId, feito.antes, usuarioId);
+  // (o reajuste já está gravado: uma falha aqui não pode virar erro 500 para quem aplicou)
+  const sinc = await sincronizarPrevisoesDoContrato(contratoId, feito.antes, usuarioId).catch((e) => {
+    console.error("[reajuste] previsões não sincronizadas", contratoId, e);
+    return { atualizadas: 0, canceladas: 0 };
+  });
   return {
     situacao: "APLICADO" as const,
     valorAnterior: feito.s.valorAtual, valorNovo: feito.s.valorNovo, previsoesAtualizadas: sinc.atualizadas,

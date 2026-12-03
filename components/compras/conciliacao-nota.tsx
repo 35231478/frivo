@@ -15,6 +15,7 @@ import { formatarNcm } from "@/lib/compras/rotulos";
 import { PrecoVenda, type PrecoDefinido } from "@/components/estoque/preco-venda";
 import { corpoFinanceiro, FinanceiroNotaEditor, financeiroInicial, type FinanceiroNota, type FinanceiroUi } from "@/components/compras/financeiro-nota";
 import { SugestoesPedido, type SugestaoPedidoTela } from "@/components/compras/pedido-da-nota";
+import { useModulos } from "@/components/providers/modulos-provider";
 
 export interface FiscalProduto { ncm: string | null; cest: string | null; gtin: string | null; origemMercadoria: string | null; unidadeTributavel: string | null }
 export interface ProdutoConciliacao {
@@ -91,6 +92,8 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
   const [fatores, setFatores] = useState<Record<string, string>>(() => Object.fromEntries(itens.map((i) => [i.id, fatorInicial(i)])));
   const [precos, setPrecos] = useState<Record<string, PrecoTela>>(() => Object.fromEntries(itens.map((i) => [i.id, i.precoRascunho ?? null])));
   const [fin, setFin] = useState<FinanceiroUi>(() => financeiroInicial(financeiro));
+  // Módulo Financeiro desligado: a nota entra sem conta a pagar — o bloco do financeiro nem aparece
+  const temFinanceiro = useModulos().tem("financeiro");
   const [pedidoId, setPedidoId] = useState("");
   const [enviando, setEnviando] = useState<"salvar" | "lancar" | null>(null);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
@@ -132,7 +135,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
     const novoSemNome = itens.find((i) => { const e = escolhas[i.id]; return e?.modo === "novo" && e.nome.trim().length < 2; });
     if (novoSemNome) { setMsg({ tipo: "erro", texto: `Item ${novoSemNome.numeroItem}: dê um nome ao produto novo.` }); return; }
     let corpoFin: Record<string, unknown> | undefined;
-    if (podeLancar) {
+    if (podeLancar && temFinanceiro) {
       const f = corpoFinanceiro(fin, financeiro);
       if (!f.ok) { setMsg({ tipo: "erro", texto: f.erro }); return; }
       corpoFin = f.corpo;
@@ -190,7 +193,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
         </ul>
       </div>
 
-      <FinanceiroNotaEditor nota={financeiro} valor={fin} onChange={(v) => { setFin(v); setMsg(null); }} podeEditar={podeLancar} />
+      {temFinanceiro && <FinanceiroNotaEditor nota={financeiro} valor={fin} onChange={(v) => { setFin(v); setMsg(null); }} podeEditar={podeLancar} />}
 
       {(pedidos.length > 0 || sugestoes.length > 0) && (
         <div className="card p-4 space-y-3" data-pedido-compra>
@@ -219,7 +222,7 @@ export function ConciliacaoNota({ notaId, itens, pedidos, podeLancar, motivoSemL
       {msg && <p role={msg.tipo === "erro" ? "alert" : "status"} className={cn("text-sm font-medium", msg.tipo === "ok" ? "text-success-700" : "text-atrasado")}>{msg.texto}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2">
         {!podeLancar && motivoSemLancar && <p className="text-xs text-ink-muted sm:mr-auto" data-sem-lancar>{motivoSemLancar}</p>}
-        {podeLancar && <p className="text-xs text-ink-muted sm:mr-auto">Nada vai para o estoque nem para o financeiro antes de confirmar: até lá, é rascunho.</p>}
+        {podeLancar && <p className="text-xs text-ink-muted sm:mr-auto">{temFinanceiro ? "Nada vai para o estoque nem para o financeiro antes de confirmar: até lá, é rascunho." : "Nada vai para o estoque antes de confirmar: até lá, é rascunho."}</p>}
         <Button type="button" variant="secondary" onClick={() => enviar("salvar")} loading={enviando === "salvar"} disabled={!!enviando} data-salvar-rascunho>
           <Save className="w-4 h-4" /> Salvar rascunho
         </Button>

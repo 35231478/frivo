@@ -1,3 +1,4 @@
+import { temModulo } from "@/lib/modulos/servidor";
 import type { Metadata } from "next";
 import { obraDaOs } from "@/lib/projetos/os-server";
 import { noEscopo } from "@/lib/escopo/proprios-server";
@@ -158,5 +159,5 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
-    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role), materiaisAFaturar }} abaInicial={aba} />;
+    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar }} abaInicial={aba} />;
 }

@@ -46,10 +46,11 @@ export async function exigirCadastro(def: DefCadastro, acao: AcaoCadastro): Prom
   // Loja de Módulos: GRAVAR um cadastro que só existe para um módulo desligado (ex.: modelos de documento
   // com Documentos do colaborador desligado) é criar coisa nova nele → 403 com o módulo. Ler continua
   // (o histórico aparece), e cadastro que também serve ao núcleo (fornecedor: "Configurações › Gerenciar")
-  // nunca é barrado — basta UM requisito fora de módulo desligado.
+  // nunca é barrado para quem tem essa outra porta — basta UM requisito QUE A PESSOA TEM fora de módulo desligado.
   if (req?.length && acao !== "listar" && u.empresaId) {
     const desligados = await modulosDesligados(u.empresaId);
-    const barra = req.map(([m, a]) => (permissaoDeModuloDesligado(desligados, m, a) ? moduloDaPermissao(m, a) : null));
+    const minhas = req.filter(([m, a]) => pode(u.permissoes as Permissoes, m, a, u.role));
+    const barra = minhas.map(([m, a]) => (permissaoDeModuloDesligado(desligados, m, a) ? moduloDaPermissao(m, a) : null));
     if (barra.every(Boolean)) return { resposta: json({ erro: MSG_MODULO_DESLIGADO(barra[0]!), modulo: barra[0] }, 403) };
   }
   return { sessao: session };

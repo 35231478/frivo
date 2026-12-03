@@ -37,7 +37,8 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   const user = session!.user!;
   const podeFolha = pode(user.permissoes, "financeiro", "folha", user.role);
   // REEMBOLSO: os dados de pagamento (PIX/conta) são dado sensível — só Financeiro › Fluxo de caixa ou Custo de pessoal
-  const podePagamento = podeVerDadosPagamento(user.permissoes, user.role);
+  // (Loja de Módulos: com o Financeiro desligado — e com ele o Custo de pessoal — a seção não aparece)
+  const podePagamento = podeVerDadosPagamento(user.permissoes, user.role) && (await temModulo(empresaId, "financeiro"));
   // Documentos da ficha: ver e anexar pede a mesma permissão da ficha completa (já conferida
   // acima); EXCLUIR pede a permissão alta, a mesma de inativar/apagar o colaborador.
   const podeExcluirDocumento = pode(user.permissoes, "equipes", "excluir", user.role);

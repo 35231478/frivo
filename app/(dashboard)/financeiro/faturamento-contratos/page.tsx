@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { painelFaturamentoContratos } from "@/lib/faturamento/painel-contratos-server";
 import { FaturamentoContratosView } from "@/components/financeiro/faturamento-contratos-view";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Faturamento de contratos" };
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Faturamento de contratos" };
  */
 export default async function FaturamentoContratosPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
   // Por competência: só mês a mês (sem intervalo)
   const periodo = lerPeriodo({ mes: sp.mes });

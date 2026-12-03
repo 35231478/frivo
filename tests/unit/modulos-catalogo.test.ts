@@ -130,7 +130,7 @@ describe("A migração é módulo a módulo", () => {
     // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5); + Orçamentos e Contratos (PR 6)
     // (o Atendimento WhatsApp nasce com gate, padrão desligado)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "orcamentos", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "orcamentos", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
     ]);
   });
 

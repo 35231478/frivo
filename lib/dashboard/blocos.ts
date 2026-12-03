@@ -51,7 +51,7 @@ export const BLOCOS: BlocoDef[] = [
     visivel: (p, r) => pode(p, "contratos", "visualizar", r) || pode(p, "orcamentos", "visualizar", r),
   },
   {
-    id: "financeiro", titulo: "Financeiro",
+    id: "financeiro", titulo: "Financeiro", modulo: "financeiro",
     descricao: "Faturado e recebido no mês, a receber, vencidos e próximos 7 dias",
     visivel: (p, r) => pode(p, "financeiro", "visualizar", r) && pode(p, "financeiro", "contasReceber", r),
   },

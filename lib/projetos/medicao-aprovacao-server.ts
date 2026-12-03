@@ -25,6 +25,7 @@ import {
 import { ErroProjeto, MSG_PROJETO_INATIVO, enviarDocumento, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { MSG_MEDICAO_NAO_ENCONTRADA, fracaoExecutadaAte } from "@/lib/projetos/medicao-server";
 import { faturarMedicao } from "@/lib/projetos/medicao-financeiro-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { textoEnvioDiario, type DiaCliente } from "@/lib/projetos/diario";
 import { diarioDoCliente } from "@/lib/projetos/diario-server";
 import { assinarOpcoesDiario } from "@/lib/projetos/opcoes-link";
@@ -110,6 +111,7 @@ export async function aprovarNoEscritorio(empresaId: string, projetoId: string, 
   if (!podeAprovarMedicao(m.situacao)) throw new ErroProjeto(null, MSG_NAO_APROVA, 409);
   if (Number(m.valorBruto) <= 0) throw new ErroProjeto(null, MSG_NADA_MEDIDO);
   const doc = await enviarDocumento(empresaId, projetoId, { tipo: "OUTRO", descricao: `Aprovação da ${tituloMedicao(m.numero).toLowerCase()}` }, arquivo, quem);
+  const temFinanceiro = await temModulo(empresaId, "financeiro");
   return prisma.$transaction(async (tx) => {
     // Atômico: só aprova se ainda está como estava (dois cliques ou outra aba não aprovam duas vezes)
     const n = await tx.projetoMedicao.updateMany({
@@ -119,7 +121,10 @@ export async function aprovarNoEscritorio(empresaId: string, projetoId: string, 
     if (!n.count) throw new ErroProjeto(null, MSG_NAO_APROVA, 409);
     await evento(tx, empresaId, m.id, quem, "Marcou como aprovada", `Aprovada por ${d.nome}, com o documento ${arquivo.nome}.`);
     await registrar(tx, empresaId, projetoId, quem, "MEDICAO", `${tituloMedicao(m.numero)} aprovada (documento do cliente: ${arquivo.nome}).`);
-    // PR C: a aprovada vira conta a receber
+    // PR C: a aprovada vira conta a receber — com o módulo Financeiro ligado (escrita entrelaçada
+    // Projetos → Financeiro: desligado, a aprovação vale e a medição fica APROVADA; religado, o
+    // "Faturar" da medição gera as contas, sem retroativo automático)
+    if (!temFinanceiro) return { ok: true, documentoId: doc.id, contas: [] as string[] };
     const f = await faturarMedicao(tx, empresaId, m.id, quem, agora);
     return { ok: true, documentoId: doc.id, contas: f.contas.map((c) => c.numero) };
   });
@@ -153,6 +158,8 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
   if (!m || !m.projeto.ativo) throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 404);
   if (m.situacao !== "ENVIADA") throw new ErroProjeto(null, MSG_LINK_INDISPONIVEL, 409);
   if (m.projeto.medicaoAssinatura && !d.assinaturaUrl) throw new ErroProjeto("assinaturaUrl", "Assine no quadro.");
+  // a empresa vem do próprio registro (rota pública)
+  const temFinanceiro = await temModulo(m.empresaId, "financeiro");
   return prisma.$transaction(async (tx) => {
     const n = await tx.projetoMedicao.updateMany({
       where: { id: m.id, situacao: "ENVIADA" },
@@ -162,8 +169,8 @@ export async function aprovarPeloLink(token: string, d: { nome: string; document
     const quem = { usuarioId: null, usuarioNome: d.nome };
     await evento(tx, m.empresaId, m.id, quem, "Aprovou pelo link", [d.documento ? `Documento ${d.documento}` : null, d.assinaturaUrl ? "Com assinatura" : "Sem assinatura", d.ip ? `IP ${d.ip}` : null].filter(Boolean).join(". ") + ".");
     await tx.projetoHistorico.create({ data: { empresaId: m.empresaId, projetoId: m.projetoId, usuarioId: null, usuarioNome: d.nome, acao: "MEDICAO", detalhes: `${tituloMedicao(m.numero)} aprovada pelo cliente no link (${d.nome}).` } });
-    // PR C: a aprovada vira conta a receber
-    await faturarMedicao(tx, m.empresaId, m.id, quem, agora);
+    // PR C: a aprovada vira conta a receber — só com o Financeiro ligado (ver aprovarNoEscritorio)
+    if (temFinanceiro) await faturarMedicao(tx, m.empresaId, m.id, quem, agora);
     return { ok: true };
   });
 }

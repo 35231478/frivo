@@ -1,4 +1,4 @@
-import { empresasComModulo } from "@/lib/modulos/servidor";
+import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
@@ -431,6 +431,11 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
     include: { cliente: { select: { cpfCnpj: true, diaFaturamento: true } } },
   });
   if (!contrato) return 0;
+  // Escrita entrelaçada (Contrato → Financeiro): previsão NOVA só com o módulo Financeiro ligado — o
+  // contrato nasce e muda do mesmo jeito. Religado, o cron completa o horizonte (sem retroativo).
+  // (Ajustar e cancelar as previsões que já existem — sincronizar/encerrar — continua: é manter o
+  // dado antigo fiel ao contrato, nunca criar conta nova.)
+  if (!(await temModulo(contrato.empresaId, "financeiro"))) return 0;
   const valor = valorMensalDe(contrato);
   const passo = passoCobranca(contrato.periodicidade);
   if (valor <= 0) return 0;

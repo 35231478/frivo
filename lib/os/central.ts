@@ -23,6 +23,8 @@ export interface AtividadeCentral {
 }
 export interface OsCentralEntrada {
   status: string; statusManual: boolean;
+  /** Loja de Módulos: a empresa desligou o Financeiro — "Faturar" e "Cobrança vencida" não são passos a fazer */
+  semFinanceiro?: boolean;
   /** DATA PREVISTA (agenda): decide o status automático da OS sem atividade */
   previsaoConclusao: Date | string | null;
   /** PRAZO DE EXECUÇÃO: é por ele que a OS atrasa (sem ele, vale o dia previsto) */
@@ -156,10 +158,10 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
       chave: "devolucao-material", aba: "materiais", nivel: os.exigirPrestacaoMaterial ? "alerta" : "acao",
       texto: `Devolver a sobra de ${aDev} ${aDev > 1 ? "materiais" : "material"} ao estoque${os.exigirPrestacaoMaterial ? " — a OS não fatura sem isso" : ""}`,
     });
-    if (status.exibido === "CONCLUIDA") falta.push(pendenciaFaturar(os));
+    if (status.exibido === "CONCLUIDA" && !os.semFinanceiro) falta.push(pendenciaFaturar(os));
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });
-    if (pagamento === "VENCIDO") falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });
+    if (pagamento === "VENCIDO" && !os.semFinanceiro) falta.push({ chave: "cobranca-vencida", texto: "Cobrança vencida — acompanhar o recebimento", aba: "financeiro", nivel: "alerta" });
   }
 
   return {

@@ -1,3 +1,4 @@
+import { temModulo } from "@/lib/modulos/servidor";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -20,6 +21,8 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   if (!ficha) notFound();
   // Os valores do financeiro só saem do servidor para quem vê o financeiro (contas a receber ou faturas)
   const u = session!.user!;
-  const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)));
+  // Financeiro desligado (Loja de Módulos): o sinal de atraso continua (é o retrato das contas que existem), sem
+  // valores nem o atalho para as contas a receber (a tela do financeiro não abre)
+  const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro")));
   return <ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} />;
 }

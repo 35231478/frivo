@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { perdasNoPeriodo } from "@/lib/financeiro/perda-estorno-server";
 import { recebidoDaConta, saldoDaConta } from "@/lib/financeiro/parcelas";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +12,7 @@ import { Dica } from "@/components/ui/dica";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { anoBR, chaveDiaCivil, diaDoMesCivil, mesBR } from "@/lib/fuso";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Fluxo de caixa" };
 
@@ -24,7 +24,7 @@ export default async function FluxoCaixaPage({
   searchParams: Promise<{ mes?: string; ano?: string }>;
 }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "fluxoCaixa", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 
