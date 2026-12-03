@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { portalLogout } from "@/app/(portal)/portal/actions";
-import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, HardHat, MoreHorizontal, X } from "lucide-react";
+import { LayoutDashboard, Headset, Snowflake, FileText, Wallet, CalendarDays, LogOut, FileSignature, HardHat, MoreHorizontal, X, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { estadoMenu, lerPreferenciaMenu, preferenciaDoClique, LARGURA_MENU_AUTOMATICO, type PreferenciaMenu } from "@/lib/layout/menu-lateral";
 import { acento } from "@/lib/ui/tokens";
 import { CAMADA } from "@/lib/ui/camadas";
 
@@ -40,6 +41,12 @@ const ITENS: { href: string; label: string; curto?: string; icone: typeof Layout
 /** Na barra inferior do celular cabem 5: com mais itens, 4 ficam à vista e o resto vai para "Mais" */
 const NA_BARRA = 5;
 
+/**
+ * Recolher/expandir o menu lateral do portal: a MESMA regra do menu do painel (lib/layout/menu-lateral), lembrada no
+ * navegador. O portal não tem o usuário interno: a chave é uma só por navegador.
+ */
+export const CHAVE_MENU_PORTAL = "frivo:portal-menu-lateral";
+
 const iniciais = (nome: string) => nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
 
 /**
@@ -56,6 +63,24 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
   const noMais = itens.length <= NA_BARRA ? [] : itens.slice(NA_BARRA - 1);
   const [mais, setMais] = useState(false);
   useEffect(() => { setMais(false); }, [pathname]);
+  // Sem escolha feita: notebook estreito (< 1280 px) começa recolhido; o clique fixa e fica lembrado no navegador
+  const [preferencia, setPreferencia] = useState<PreferenciaMenu>(null);
+  const [largura, setLargura] = useState(LARGURA_MENU_AUTOMATICO);
+  const [montado, setMontado] = useState(false);
+  useEffect(() => {
+    try { setPreferencia(lerPreferenciaMenu(localStorage.getItem(CHAVE_MENU_PORTAL))); } catch { /* sem armazenamento */ }
+    setLargura(window.innerWidth);
+    setMontado(true);
+    const aoMudar = () => setLargura(window.innerWidth);
+    window.addEventListener("resize", aoMudar);
+    return () => window.removeEventListener("resize", aoMudar);
+  }, []);
+  const { recolhido } = estadoMenu({ preferencia, largura, hover: false });
+  const alternarMenu = () => {
+    const nova = preferenciaDoClique({ recolhido, expandidoPorHover: false });
+    setPreferencia(nova);
+    try { localStorage.setItem(CHAVE_MENU_PORTAL, nova); } catch { /* sem armazenamento */ }
+  };
   useEffect(() => {
     if (!mais) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMais(false); };
@@ -67,7 +92,7 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
     <div className="min-h-screen flex flex-col bg-surface-page" style={{ ["--portal-cor" as any]: cor }}>
       <header className="sticky top-0 z-30 bg-white border-b border-surface-border" data-portal-cabecalho>
         <div className="h-[3px]" style={{ backgroundColor: cor }} aria-hidden />
-        <div className="max-w-7xl mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="px-4 md:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {branding.logo && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -92,20 +117,31 @@ export function PortalShell({ contatoNome, clienteNome, branding, permissoes, pe
         </div>
       </header>
 
-      <div className="flex-1 w-full max-w-7xl mx-auto md:px-6 flex">
-        {/* Navegação lateral (computador) */}
-        <nav aria-label="Portal" className="hidden md:block w-52 shrink-0 py-6 pr-5" data-nav-lateral>
-          <ul className="sticky top-24 space-y-0.5">
-            {itens.map((i) => (
-              <li key={i.href}>
-                <Link href={i.href} aria-current={ativo(i.href) ? "page" : undefined}
-                  className={cn("flex items-center gap-2.5 h-10 px-3 rounded-lg text-sm transition-colors",
-                    ativo(i.href) ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-white")}>
-                  <i.icone className="w-4 h-4 shrink-0" aria-hidden />{i.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+      {/* Largura toda da tela (sem coluna central limitada): a tabela de equipamentos cabe em 1366 px sem rolar */}
+      <div className="flex-1 w-full md:px-6 flex">
+        {/* Navegação lateral (computador): recolhida, só os ícones (o nome no tooltip) */}
+        <nav aria-label="Portal" data-nav-lateral data-menu-portal={recolhido ? "recolhido" : "aberto"}
+          className={cn("hidden md:block shrink-0 py-4", montado && "transition-[width] duration-200 ease-in-out", recolhido ? "w-14 pr-3" : "w-52 pr-5")}>
+          <div className="sticky top-20">
+            <div className={cn("flex mb-1", recolhido ? "justify-center" : "justify-end")}>
+              <button type="button" onClick={alternarMenu} data-alternar-menu-portal
+                title={recolhido ? "Expandir menu" : "Recolher menu"} aria-label={recolhido ? "Expandir menu" : "Recolher menu"} aria-expanded={!recolhido}
+                className="p-1.5 rounded-lg text-ink-muted hover:bg-white hover:text-ink transition-colors">
+                {recolhido ? <PanelLeftOpen className="w-5 h-5" aria-hidden /> : <PanelLeftClose className="w-5 h-5" aria-hidden />}
+              </button>
+            </div>
+            <ul className="space-y-0.5">
+              {itens.map((i) => (
+                <li key={i.href}>
+                  <Link href={i.href} aria-current={ativo(i.href) ? "page" : undefined} title={recolhido ? i.label : undefined}
+                    className={cn("flex items-center gap-2.5 h-10 rounded-lg text-sm transition-colors", recolhido ? "justify-center px-0" : "px-3",
+                      ativo(i.href) ? "bg-acento-claro text-acento font-semibold" : "text-ink-muted hover:text-ink hover:bg-white")}>
+                    <i.icone className="w-4 h-4 shrink-0" aria-hidden /><span className={recolhido ? "sr-only" : "truncate"}>{i.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </nav>
 
         <main className="flex-1 min-w-0 px-4 md:px-0 py-6 pb-28 md:pb-12">{children}</main>

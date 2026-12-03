@@ -7,7 +7,7 @@
  *  - a navegação: lateral e barra inferior com até 5 itens; com mais, "Mais" abre o resto;
  *  - "Abrir chamado" do equipamento chega com o local e o equipamento já escolhidos.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { EquipamentoPortal } from "@/lib/portal/equipamentos";
@@ -131,6 +131,8 @@ describe("Equipamentos do portal", () => {
 });
 
 describe("navegação do portal", () => {
+  // tela de 1366 px: o menu lateral começa aberto (a regra do recolher está em portal-rodada2-a-ui)
+  beforeEach(() => { Object.defineProperty(window, "innerWidth", { configurable: true, value: 1366 }); });
   const BRANDING = { empresaNome: "Clima Fictício", logo: null, cor: "" };
   const TODAS = { verOS: true, abrirChamados: true, verEquipamentos: true, verDocumentos: true, verFinanceiro: true };
 
