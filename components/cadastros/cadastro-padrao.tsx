@@ -543,7 +543,7 @@ function CampoForm({ campo: c, valor, disabled, id, onChange }: {
       <label className="inline-flex items-center gap-2 py-2.5 text-sm text-ink cursor-pointer">
         <input id={id} type="checkbox" checked={valor === "true"} disabled={disabled} onChange={(e) => onChange(e.target.checked ? "true" : "false")}
           className="w-4 h-4 rounded border-surface-border accent-acento" data-campo-booleano={c.key} />
-        {valor === "true" ? "Sim" : "Não"}
+        {valor === "true" ? c.rotulosBooleano?.sim ?? "Sim" : c.rotulosBooleano?.nao ?? "Não"}
       </label>
     );
   }

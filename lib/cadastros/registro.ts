@@ -78,6 +78,8 @@ export interface CampoCadastro {
   caixa?: TipoTexto;
   /** Texto de ajuda discreto embaixo do campo */
   ajuda?: string;
+  /** Booleano: o que "Sim" e "Não" querem dizer, ao lado da caixa (vazio = "Sim"/"Não") */
+  rotulosBooleano?: { sim: string; nao: string };
   /** Como mostrar o valor gravado no formulário (ex.: CNAE 4321500 → 4321-5/00); o servidor normaliza de volta */
   formatar?: (v: string) => string;
   /** Ajuda que depende do que foi digitado (ex.: a descrição do código LC 116); null = a `ajuda` fixa */
@@ -368,7 +370,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "categoriaProdutoId", label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
         ajuda: "Agrupa os produtos e sugere o Uso do produto novo (Peças de reposição = Peça; o resto = Material). Quem decide a cobrança é o campo Uso.",
       },
-      { key: "controlaEstoque", label: "Controla estoque", tipo: "booleano", ajuda: "Desmarcado, o produto sai da tela Estoque e dos alertas (item sob encomenda, serviço embalado…). O histórico de movimentações fica." },
+      {
+        // Anotações 01/12 (F): o que a caixa faz, dito ao lado dela (e não só na ajuda)
+        key: "controlaEstoque", label: "Controla estoque", tipo: "booleano",
+        rotulosBooleano: { sim: "Sim: tem saldo, alerta de mínimo e entra nas contagens", nao: "Não: sem saldo, fora das contagens e dos alertas" },
+        ajuda: "Desmarque para item sob encomenda ou serviço embalado: ele sai da tela Estoque, dos alertas, da sugestão de compra e das contagens. O histórico de movimentações fica.",
+      },
       {
         // 1ª opção vazia: produto NOVO segue a categoria (Peças de reposição = Peça; o resto = Material) se ninguém escolher
         key: "uso", label: "Uso", tipo: "select", opcoes: [{ value: "", label: "Pela categoria (sugestão)" }, ...OPCOES_USO],

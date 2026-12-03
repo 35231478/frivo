@@ -11,6 +11,7 @@ import {
   type Fila, type ItemParaContar,
 } from "@/lib/estoque/contagem-fila";
 import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
+import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
 
 interface Dados { numero: string; local: string; categoria: string | null; situacao: string; recontagem: boolean; itens: ItemParaContar[] }
 interface ProdutoBusca { id: string; nome: string; codigo: number | null; gtin: string | null; unidade: string }
@@ -23,7 +24,8 @@ const gravar = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.s
  * Cada item vai para a fila do aparelho e sobe sozinho (sem sinal, espera); pode parar e continuar depois. Produto fora
  * da lista: "Incluir". Nunca mostra o saldo do sistema.
  */
-export function Contar({ contagemId, voltar }: { contagemId: string; voltar: string }) {
+/** `podeCancelar`: quem aprova contagem cancela daqui também, com o motivo (anotações 01/12, F) */
+export function Contar({ contagemId, voltar, podeCancelar = false }: { contagemId: string; voltar: string; podeCancelar?: boolean }) {
   const router = useRouter();
   const [dados, setDados] = useState<Dados | null>(null);
   const [fila, setFila] = useState<Fila>({});
@@ -168,6 +170,12 @@ export function Contar({ contagemId, voltar }: { contagemId: string; voltar: str
       </div>
 
       {!aberta && <p className="rounded-card bg-surface-alt px-3 py-2 text-sm text-ink-muted">Esta contagem não está mais aberta.</p>}
+
+      {aberta && podeCancelar && (
+        <div className="flex justify-end" data-cancelar-contar>
+          <CancelarContagem id={contagemId} numero={dados.numero} depois={voltar} compacto />
+        </div>
+      )}
 
       {aberta && atual && (
         <form onSubmit={salvar} className="card p-4 space-y-3 sticky top-0 z-10" data-item-atual={atual.produtoId}>

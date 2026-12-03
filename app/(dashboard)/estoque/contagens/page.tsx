@@ -10,6 +10,7 @@ import { listarContagens, pessoasQueContam } from "@/lib/estoque/contagem-server
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { NovaContagem } from "@/components/estoque/contagem/nova-contagem";
+import { CancelarContagem, ExcluirContagem } from "@/components/estoque/contagem/acoes-contagem";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Contagens de estoque" };
@@ -70,6 +71,13 @@ export default async function ContagensPage() {
             return (
               <li key={c.id} data-contagem={c.id}>
                 {href ? <Link href={href} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-alt touch-target">{corpo}</Link> : <div className="flex items-center gap-3 px-4 py-3">{corpo}</div>}
+                {/* Anotações 01/12 (F): quem aprova cancela (com motivo) a aberta/em conferência; a sem nada contado também se exclui */}
+                {gestor && (c.situacao === "ABERTA" || c.situacao === "CONFERENCIA") && (
+                  <div className="flex flex-wrap justify-end gap-2 px-4 pb-3 -mt-1" data-acoes-contagem>
+                    {c.contados === 0 && <ExcluirContagem id={c.id} numero={c.numero} />}
+                    <CancelarContagem id={c.id} numero={c.numero} compacto />
+                  </div>
+                )}
               </li>
             );
           })}

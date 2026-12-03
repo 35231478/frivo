@@ -144,16 +144,18 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     // Um antigo chegando atrasado (contado antes): fica o mais novo
     const atrasado = await contar(id, [{ produtoId: "p-tubo", quantidade: 99, contadoEm: t1 }]);
     expect(atrasado.json.gravados[0]).toMatchObject({ ignorado: true });
-    // Incluir: produto que não estava na lista (não controla estoque); inativo e de outra empresa, não
-    expect((await chamar("estoque/contagens/[id]/itens", "GET", { id }, undefined, "?q=fita")).json.produtos.map((p: any) => p.id)).toEqual(["p-fora"]);
+    // Incluir: produto que não estava na lista (cadastrado depois da abertura); inativo, de outra empresa e o que não
+    // controla estoque, não (anotações 01/12)
+    await prisma.produto.create({ data: { id: "p-novo", empresaId: "e1", codigo: 6, nome: "Fita isolante", unidade: "un" } });
+    expect((await chamar("estoque/contagens/[id]/itens", "GET", { id }, undefined, "?q=fita")).json.produtos.map((p: any) => p.id)).toEqual(["p-novo"]);
     expect((await chamar("estoque/contagens/[id]/itens", "GET", { id }, undefined, "?q=7891234567895")).json.produtos).toEqual([]); // já está na lista
-    expect((await contar(id, [{ produtoId: "p-fora", quantidade: 4 }])).status).toBe(200);
+    expect((await contar(id, [{ produtoId: "p-novo", quantidade: 4 }])).status).toBe(200);
     expect((await contar(id, [{ produtoId: "p-e2", quantidade: 1 }])).status).toBe(400);
     const itens = await prisma.contagemEstoqueItem.findMany({ where: { contagemId: id } });
     expect(itens).toHaveLength(4);
     const tubo = itens.find((i: any) => i.produtoId === "p-tubo");
     expect([Number(tubo.quantidade), Number(tubo.saldoSistema), Number(tubo.custoUnitario), tubo.contadoPorId]).toEqual([7.5, 8, 50, "u-conta"]);
-    expect(itens.find((i: any) => i.produtoId === "p-fora")).toMatchObject({ incluido: true });
+    expect(itens.find((i: any) => i.produtoId === "p-novo")).toMatchObject({ incluido: true });
     expect(await prisma.movimentacaoEstoque.count({ where: { refId: id } })).toBe(0); // contar não mexe no estoque
   });
 
@@ -232,5 +234,48 @@ describe.skipIf(!URL_PG)("Contagem de estoque (PostgreSQL real)", () => {
     expect(await prisma.contagemEstoque.findUnique({ where: { id } })).toMatchObject({ situacao: "CANCELADA", canceladoPorId: "u-gestor", cancelamentoMotivo: "Contagem errada" });
     expect((await contar(id, [{ produtoId: "p-tubo", quantidade: 2 }])).json.erro).toBe("A contagem foi cancelada.");
     expect(await saldo("p-tubo")).toBe(10);
+  });
+
+  it("anotações 01/12: excluir só a contagem sem nada contado; com item contado, 409 (cancelar); outra empresa e quem só conta, 404", async () => {
+    const vazia = await abrir();
+    contador();
+    expect((await chamar("estoque/contagens/[id]", "DELETE", { id: vazia })).status).toBe(404);
+    como("u-e2", permissoesTotais(), "e2", "ADMIN");
+    expect((await chamar("estoque/contagens/[id]", "DELETE", { id: vazia })).status).toBe(404);
+    gestor();
+    expect((await chamar("estoque/contagens/[id]", "DELETE", { id: vazia })).status).toBe(200);
+    expect(await prisma.contagemEstoque.findUnique({ where: { id: vazia } })).toBeNull();
+    expect(await prisma.contagemEstoqueItem.count({ where: { contagemId: vazia } })).toBe(0);
+
+    const contada = await abrir();
+    await contar(contada, [{ produtoId: "p-cap", quantidade: 6 }]);
+    gestor();
+    const r = await chamar("estoque/contagens/[id]", "DELETE", { id: contada });
+    expect(r.status).toBe(409);
+    expect(r.json.erro).toMatch(/Cancelar contagem/);
+    expect(await prisma.contagemEstoque.count({ where: { id: contada } })).toBe(1);
+  });
+
+  it("anotações 01/12: cancelar direto da lista (ainda ABERTA, nada contado) pede o motivo e é só de quem aprova", async () => {
+    const id = await abrir();
+    contador();
+    expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "Abri errado" })).status).not.toBe(200);
+    gestor();
+    expect((await chamar("estoque/contagens/[id]/cancelar", "POST", { id }, { motivo: "Abri errado" })).status).toBe(200);
+    expect(await prisma.contagemEstoque.findUnique({ where: { id } })).toMatchObject({ situacao: "CANCELADA", cancelamentoMotivo: "Abri errado" });
+    // Cancelada não se exclui (fica no histórico)
+    expect((await chamar("estoque/contagens/[id]", "DELETE", { id })).status).toBe(409);
+  });
+
+  it("anotações 01/12: produto que não controla estoque não aparece para incluir nem entra pela fila do celular", async () => {
+    const id = await abrir();
+    contador();
+    const busca = await chamar("estoque/contagens/[id]/itens", "GET", { id }, undefined, "?q=Fita");
+    expect(busca.status).toBe(200);
+    expect(busca.json.produtos).toEqual([]);
+    const r = await contar(id, [{ produtoId: "p-fora", quantidade: 3 }]);
+    expect(r.status).toBe(400);
+    expect(r.json.erro).toMatch(/não controla estoque/);
+    expect(await prisma.contagemEstoqueItem.count({ where: { contagemId: id, produtoId: "p-fora" } })).toBe(0);
   });
 });
