@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { validarPessoasEquipe } from "@/lib/equipe-veiculos";
+import { dadosMontador } from "@/lib/equipes/montador-dados";
 
 const equipeSchema = z.object({
   /** Equipe existente; ausente = nova (criada aqui). */
@@ -16,6 +17,13 @@ const equipeSchema = z.object({
   membroIds: z.array(z.string()).max(200).default([]),
 });
 const corpoSchema = z.object({ equipes: z.array(equipeSchema).max(100) });
+
+/** GET — o que a gaveta "Equipes" (tela de Colaboradores) mostra: equipes ativas e colaboradores ativos. Equipes › visualizar. */
+export async function GET() {
+  const guard = await exigirPermissao("equipes", "visualizar");
+  if (guard.erro) return guard.resposta;
+  return NextResponse.json(await dadosMontador(guard.session.user!.empresaId));
+}
 
 /**
  * Salva a composição montada no montador visual (arrasta e solta): nome, cor, líder e

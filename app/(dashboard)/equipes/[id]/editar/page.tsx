@@ -15,7 +15,7 @@ export default async function EditarEquipePage({ params }: { params: Promise<{ i
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   // Editar exige "gerenciar"; quem só visualiza vê as equipes no montador (somente leitura)
-  if (!pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role)) redirect("/equipes/montador");
+  if (!pode(session!.user!.permissoes, "equipes", "gerenciar", session!.user!.role)) redirect("/colaboradores?equipes=1");
 
   const equipe = await prisma.equipe.findFirst({
     where: { id, empresaId },
@@ -26,7 +26,7 @@ export default async function EditarEquipePage({ params }: { params: Promise<{ i
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader
-        title="Editar equipe" description={equipe.nome} backHref="/equipes"
+        title="Editar equipe" description={equipe.nome} backHref="/colaboradores?equipes=1"
         actions={<InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />}
       />
       {equipe.status !== "ATIVA" && (

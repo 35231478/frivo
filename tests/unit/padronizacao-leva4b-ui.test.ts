@@ -1012,7 +1012,7 @@ describe("formulário da equipe", () => {
     respostas["PUT /api/equipes/eqA"] = { status: 200, corpo: { id: "eqA" } };
     await clicar($("[data-salvar-equipe]"));
     expect(await toasts()).toEqual([["Equipe salva.", "sucesso"]]);
-    expect(nav.push).toHaveBeenCalledWith("/equipes");
+    expect(nav.push).toHaveBeenCalledWith("/colaboradores?equipes=1"); // anotações 01/12 (C): volta para a gaveta Equipes
   });
 
   it("equipe nova: o aviso é 'Equipe cadastrada.'", async () => {
@@ -1191,7 +1191,8 @@ describe("montador de equipes e app do colaborador", () => {
     expect($("[data-barra-montador]")).toBeNull();
     expect(txt($("[data-somente-leitura]"))).toBe("Somente leitura: requer a permissão Equipes › gerenciar.");
     expect(dica("Montar equipes")).toContain("Arraste os colaboradores");
-    expect(txt($("[data-montador] h1"))).toBe("Montar equipes");
+    // Anotações 01/12 (C): o montador é o conteúdo da gaveta "Equipes" (o título é o da gaveta, não um h1 de página)
+    expect($("[data-montador] h1")).toBeNull();
   });
 
   it("salvar a composição: aceito avisa com toast; recusado (403) mantém o que foi montado e diz por quê", async () => {

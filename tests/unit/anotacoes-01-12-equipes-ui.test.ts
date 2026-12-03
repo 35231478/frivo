@@ -1,0 +1,190 @@
+// @vitest-environment happy-dom
+/**
+ * Anotações 01/12 (Frivo) — PR C, equipes na tela de Colaboradores:
+ *  - "Equipes" saiu do menu (Colaboradores, Desempenho e App do colaborador continuam);
+ *  - Colaboradores tem o botão "Equipes", que abre a gaveta lateral com o montador (GET /api/equipes/montador);
+ *    ?equipes=1 (o endereço antigo do montador) abre direto e fechar limpa o endereço;
+ *  - mover pessoa entre equipes e definir o líder SEM arrastar ("Mover para…", coroa), e salvar a composição;
+ *  - teclado: as pessoas são alças focáveis do arrastar (KeyboardSensor) com instruções em português; o Esc de um
+ *    arrastar pelo teclado não fecha a gaveta (a gaveta ignora o Esc já tratado);
+ *  - quem só visualiza vê a gaveta sem mexer.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { montarPermissoes, type Permissoes } from "@/lib/permissoes";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30_000 });
+
+const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), busca: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: nav.push, refresh: nav.refresh, replace: nav.replace, back: () => {} }),
+  usePathname: () => "/colaboradores", useSearchParams: () => new URLSearchParams(nav.busca),
+  redirect: (url: string) => { throw new Error(`REDIRECT ${url}`); },
+}));
+
+const RAIZ = path.resolve(__dirname, "../..");
+const fonte = (rel: string) => readFileSync(path.join(RAIZ, rel), "utf8");
+
+const DADOS = {
+  equipes: [
+    { chave: "eqA", id: "eqA", nome: "Alfa", cor: "#0EA5E9", liderId: "t1", membros: ["t1", "t2"], veiculos: [] },
+    { chave: "eqB", id: "eqB", nome: "Beta", cor: "#22C55E", liderId: null, membros: [], veiculos: [] },
+  ],
+  colaboradores: [
+    { id: "t1", nome: "João Exemplo", funcao: "Técnico", ausente: null, foto: null },
+    { id: "t2", nome: "Bia Exemplo", funcao: "Técnica", ausente: null, foto: null },
+    { id: "t3", nome: "Caio Exemplo", funcao: "Ajudante", ausente: null, foto: null },
+  ],
+};
+
+let root: Root | null = null;
+let caixa: HTMLDivElement | null = null;
+const chamadas: { url: string; metodo: string; corpo: any }[] = [];
+beforeEach(() => {
+  chamadas.length = 0; nav.busca = ""; nav.replace.mockReset(); nav.refresh.mockReset();
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const metodo = init?.method ?? "GET";
+    chamadas.push({ url, metodo, corpo: init?.body ? JSON.parse(String(init.body)) : null });
+    const corpo = url === "/api/equipes/montador" && metodo === "GET" ? DADOS : url === "/api/equipes/montador" ? { criadas: {} } : {};
+    return new Response(JSON.stringify(corpo), { status: 200, headers: { "Content-Type": "application/json" } });
+  }));
+});
+afterEach(() => { act(() => root?.unmount()); caixa?.remove(); root = null; caixa = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+
+const esperar = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+const txt = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const $ = <T extends Element = HTMLElement>(sel: string, dentro: ParentNode = document) => dentro.querySelector(sel) as T | null;
+const $$ = (sel: string, dentro: ParentNode = document) => [...dentro.querySelectorAll(sel)] as HTMLElement[];
+const clicar = async (el: Element | null | undefined) => { expect(el, "elemento a clicar").toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const botao = (t: string, dentro: ParentNode = document) => [...dentro.querySelectorAll("button")].filter((b) => txt(b) === t).at(-1) ?? null;
+const membros = (eq: string) => $$(`[data-equipe="${eq}"] [data-membro]`).map((m) => m.getAttribute("data-membro"));
+const lider = (eq: string) => $(`[data-lider-zona="${eq}"] [data-membro]`)?.getAttribute("data-membro") ?? null;
+
+async function montar(el: ReactElement, permissoes: Permissoes) {
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { Avisos } = await import("@/components/ui/avisos");
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => { root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: [createElement("div", { key: "tela" }, el), createElement(Avisos, { key: "avisos" })] })); });
+  await esperar();
+}
+
+async function abrirColaboradores(permissoes = montarPermissoes({ equipes: ["visualizar", "gerenciar"] })) {
+  const { ColaboradoresListaClient } = await import("@/app/(dashboard)/colaboradores/colaboradores-lista-client");
+  const { SelecaoMassaProvider } = await import("@/components/acoes-massa/selecao");
+  const FILTROS = { q: "", status: "todos", funcoes: [], cargo: "", equipe: "", aviso: "", ordem: "nome", dir: "asc", pagina: 1, porPagina: 50 };
+  const RESUMO = { ativos: 0, inativos: 0, tecnicos: 0, semEquipe: 0, ausentes: 0, docVencido: 0, docVencendo: 0 };
+  await montar(createElement(SelecaoMassaProvider, { entidade: "colaboradores", idsPagina: [], total: 0, children: createElement(ColaboradoresListaClient, {
+    itens: [], total: 0, filtros: FILTROS as any, opcoes: { funcoes: [], cargos: [], equipes: [] }, resumo: RESUMO,
+  }) }), permissoes);
+}
+
+describe("menu", () => {
+  it("'Equipes' saiu do menu; as telas do grupo continuam (Colaboradores, Desempenho, App do colaborador)", () => {
+    const src = fonte("components/layout/sidebar.tsx");
+    expect(src).not.toMatch(/href: "\/equipes",/);
+    for (const href of ["/colaboradores", "/desempenho", "/equipes/app-colaborador", "/documentacao-equipe"]) expect(src).toContain(`href: "${href}"`);
+  });
+
+  it("o endereço antigo do montador abre Colaboradores com a gaveta; a ficha e a lista de equipes continuam existindo", async () => {
+    const { default: Montador } = await import("@/app/(dashboard)/equipes/montador/page");
+    expect(() => Montador()).toThrow("REDIRECT /colaboradores?equipes=1");
+    for (const f of ["app/(dashboard)/equipes/page.tsx", "app/(dashboard)/equipes/novo/page.tsx", "app/(dashboard)/equipes/[id]/editar/page.tsx", "app/(dashboard)/equipes/app-colaborador/page.tsx"]) {
+      expect(fonte(f).length, f).toBeGreaterThan(0);
+    }
+    expect(fonte("components/forms/equipe-form.tsx")).toContain('router.push("/colaboradores?equipes=1")');
+  });
+});
+
+describe("gaveta Equipes na tela de Colaboradores", () => {
+  it("o botão abre a gaveta com as equipes (carregadas ao abrir); fechar não deixa nada", async () => {
+    await abrirColaboradores();
+    expect($("[data-gaveta-equipes]")).toBeNull();
+    expect(chamadas.filter((c) => c.url === "/api/equipes/montador")).toHaveLength(0);
+    const abrir = $("[data-abrir-equipes]")!;
+    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    await clicar(abrir);
+    expect($("[data-gaveta-equipes]")).toBeTruthy();
+    expect(chamadas.filter((c) => c.url === "/api/equipes/montador" && c.metodo === "GET")).toHaveLength(1);
+    expect($$("[data-equipe]").map((e) => e.getAttribute("data-equipe-nome"))).toEqual(["Alfa", "Beta"]);
+    expect(lider("eqA")).toBe("t1");
+    expect(txt($("[data-rodape-equipes]"))).toContain("lista de equipes");
+    expect($<HTMLAnchorElement>("[data-lista-equipes]")!.getAttribute("href")).toBe("/equipes");
+    expect($<HTMLAnchorElement>('[data-ficha-equipe="eqA"]')!.getAttribute("href")).toBe("/equipes/eqA/editar");
+  });
+
+  it("?equipes=1 abre direto; fechar tira o parâmetro do endereço", async () => {
+    nav.busca = "equipes=1&q=ana";
+    await abrirColaboradores();
+    expect($("[data-gaveta-equipes]")).toBeTruthy();
+    await clicar($('[role="dialog"] button[aria-label="Fechar"]') ?? botao("Fechar"));
+    expect(nav.replace).toHaveBeenCalledWith("/colaboradores?q=ana", { scroll: false });
+  });
+
+  it("mover entre equipes e definir o líder sem arrastar; salvar manda a composição", async () => {
+    await abrirColaboradores();
+    await clicar($("[data-abrir-equipes]"));
+    // Bia: Alfa → Beta, como líder de Beta (a coroa do diálogo)
+    await clicar($('[data-equipe="eqA"] [data-mover-membro="t2"]'));
+    const dialogo = $('[data-escolher-equipe][data-modo="mover"]')!;
+    expect(txt(dialogo)).toContain("Mover Bia Exemplo para");
+    expect($$("[data-destino]", dialogo).map((b) => b.getAttribute("data-destino"))).toEqual(["eqB"]); // a própria equipe não aparece
+    await clicar($('[data-destino-lider="eqB"]', dialogo));
+    expect(membros("eqA")).toEqual(["t1"]);
+    expect(lider("eqB")).toBe("t2");
+    // Caio (sem equipe): "+" do quadro → Alfa
+    await clicar($('[data-colab-pool="t3"] button[aria-label="Adicionar Caio Exemplo a uma equipe"]'));
+    await clicar($('[data-escolher-equipe][data-modo="adicionar"] [data-destino="eqA"]'));
+    expect(membros("eqA")).toEqual(["t1", "t3"]);
+    // o líder também se move: João sai de Alfa (que fica sem líder)
+    await clicar($('[data-lider-zona="eqA"] [data-mover-membro="t1"]'));
+    await clicar($('[data-escolher-equipe] [data-destino="eqB"]'));
+    expect(lider("eqA")).toBeNull();
+    expect(membros("eqB")).toEqual(["t2", "t1"]);
+
+    await clicar(botao("Salvar composição"));
+    const post = chamadas.find((c) => c.metodo === "POST" && c.url === "/api/equipes/montador")!;
+    expect(post.corpo.equipes).toEqual([
+      { id: "eqA", chave: "eqA", nome: "Alfa", cor: "#0EA5E9", liderId: null, membroIds: ["t3"] },
+      { id: "eqB", chave: "eqB", nome: "Beta", cor: "#22C55E", liderId: "t2", membroIds: ["t2", "t1"] },
+    ]);
+    expect(nav.refresh).toHaveBeenCalled();
+  });
+
+  it("teclado: cada pessoa é uma alça focável do arrastar, com as instruções em português", async () => {
+    await abrirColaboradores();
+    await clicar($("[data-abrir-equipes]"));
+    const alca = $('[data-colab-pool="t3"] [role="button"][tabindex="0"]');
+    expect(alca, "alça do arrastar no quadro").toBeTruthy();
+    const instrucoes = document.getElementById(alca!.getAttribute("aria-describedby")!);
+    expect(txt(instrucoes)).toContain("aperte espaço ou enter");
+    expect($('[data-equipe="eqA"] [data-membro="t2"] [role="button"][tabindex="0"]')).toBeTruthy();
+    expect(fonte("components/equipes/montador-equipes.tsx")).toMatch(/useSensor\(KeyboardSensor\)/);
+  });
+
+  it("o Esc de um arrastar pelo teclado (já tratado) não fecha a gaveta; o Esc comum fecha", async () => {
+    const { Drawer } = await import("@/components/ui/drawer");
+    const fechar = vi.fn();
+    await montar(createElement(Drawer, { aberto: true, onFechar: fechar, titulo: "Equipes", children: createElement("button", null, "x") }), montarPermissoes({}));
+    const tratado = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    tratado.preventDefault();
+    await act(async () => { document.dispatchEvent(tratado); });
+    expect(fechar).not.toHaveBeenCalled();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    await esperar();
+    expect(fechar).toHaveBeenCalledTimes(1);
+  });
+
+  it("só visualizar: a gaveta abre, sem mover, sem salvar e sem ficha", async () => {
+    await abrirColaboradores(montarPermissoes({ equipes: ["visualizar"] }));
+    await clicar($("[data-abrir-equipes]"));
+    expect($("[data-somente-leitura]")).toBeTruthy();
+    expect($("[data-mover-membro]")).toBeNull();
+    expect($("[data-barra-montador]")).toBeNull();
+    expect($("[data-ficha-equipe]")).toBeNull();
+    expect($("[data-novo-colaborador]")).toBeNull();
+  });
+});

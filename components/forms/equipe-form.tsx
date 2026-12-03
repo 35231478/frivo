@@ -114,7 +114,7 @@ export function EquipeForm({ initialData }: { initialData?: any }) {
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
       if (!res.ok) { setErro(e.erro ?? "Não foi possível salvar a equipe."); return; }
       toast(isEditing ? "Equipe salva." : "Equipe cadastrada.");
-      router.push("/equipes");
+      router.push("/colaboradores?equipes=1");
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
