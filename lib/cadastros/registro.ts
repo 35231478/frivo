@@ -353,7 +353,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos", perguntarAoFechar: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
-    busca: ["nome", "descricao"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
+    busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Gás R410A" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
@@ -366,6 +366,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "fatorUso", label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
       { key: "valorPadrao", label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "estoqueMinimo", label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
+      // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
+      { key: "localEstoque", label: "Local no estoque", placeholder: "Ex.: Almoxarifado · prateleira B3", ajuda: "Onde o produto fica guardado. Só informativo: o saldo continua um só por produto." },
+      { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior (ex.: Field Control), para achar pela busca. O código do Frivo continua sendo o número gerado." },
       {
         key: "categoriaProdutoId", label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
         ajuda: "Agrupa os produtos e sugere o Uso do produto novo (Peças de reposição = Peça; o resto = Material). Quem decide a cobrança é o campo Uso.",
@@ -397,11 +400,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
       unidadeUso: textoOpcional(20), fatorUso: numero(),
       valorPadrao: numero(), estoqueMinimo: numero({ inteiro: true }), controlaEstoque: booleanoPadraoVerdadeiro,
+      localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
       categoriaProdutoId: textoOpcional(40),
       // "Orçamento E": vazio ao criar = o que a categoria sugere (especificos.ts); vazio ao editar = não muda
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
