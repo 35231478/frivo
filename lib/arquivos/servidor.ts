@@ -48,7 +48,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -59,8 +59,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.projetoDocumento.count({ where: { chaveArquivo: chave } }),
     // A foto do equipamento: a referência "arquivo:<chave>" dentro da lista de fotos
     prisma.equipamento.count({ where: { fotos: { has: fotoDaChave(chave) } } }),
+    // Anotações 02/12: a imagem anexada à anotação interna
+    prisma.anotacaoImagem.count({ where: { chaveArquivo: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */
