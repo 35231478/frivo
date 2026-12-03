@@ -126,8 +126,12 @@ describe("Dependência: Compras não vive sem Estoque", () => {
 
 describe("A migração é módulo a módulo", () => {
   it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
-    // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3); o Atendimento WhatsApp nasce com gate
-    expect([...MODULOS_COM_GATE].sort()).toEqual(["compras", "desempenho", "equipamentos", "estoque", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp"]);
+    // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3)
+    // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4)
+    // (o Atendimento WhatsApp nasce com gate, padrão desligado)
+    expect([...MODULOS_COM_GATE].sort()).toEqual([
+      "admissao", "compras", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+    ]);
   });
 
   it("Estoque entrou com a dependência já fechada: Compras cai junto e não liga sem ele", () => {

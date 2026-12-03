@@ -227,6 +227,43 @@ mesmo fechamento do mês. Com o módulo desligado:
   — os dois piores resultados. O que some são as telas, o extrato e o fechamento.
 - **O vendedor** do orçamento e do contrato (`VendedorTravado`): é dado da venda, fica.
 
+## PR 4 — Admissão digital, Documentos do colaborador e Documentação ao cliente
+
+Os três são da área **Equipe** e ligam-se por permissão própria, sem par do núcleo: "Admissão digital › Gerenciar",
+"Documentos › Criar / Gerenciar / Disciplinar" e "Documentos › Enviar" (este é da **Documentação ao cliente**).
+As APIs já passavam por `exigirPermissao` com esses pares (`guardaDoRh`, `guardaDeDocumentos`, `guardaDeEnvio`),
+então o 403 com o módulo vem sozinho, inclusive nas rotas da ficha (`/api/tecnicos/<id>/documentos-gerados`).
+
+**Dependência:** a Documentação depende de Documentos. Desligar Documentos desliga a Documentação em cascata
+(quem e quando registrados nas duas linhas); religar Documentos **não** religa a Documentação sozinha; ligar a
+Documentação com Documentos desligado é recusado.
+
+| Onde | O que acontece com o módulo desligado |
+| --- | --- |
+| `/admissoes`, `/documentacao-equipe`, `/documentacao-equipe/novo` | redireciona para `/sem-permissao?modulo=…` |
+| `/api/admissoes/*`, `/api/documentos-gerados/*`, `/api/documentacao/*` | 403 com `{ erro, modulo }` |
+| Configurações › Admissão e › Modelos de documento | o cartão some (regra da página de Configurações, PR 3) |
+| Cadastro de modelos de documento | **gravar** = 403 com o módulo; **listar** continua (regra nova e geral em `exigirCadastro`, abaixo) |
+| Ficha do colaborador (núcleo) | a aba **Admissão** some; o **Gerar documento** some, e com ele as ações sobre o que foi gerado (assinar, cancelar: a API é do módulo) |
+| Sino | "admissão assinada esperando o contador" some; volta ao religar |
+| Ficha do cliente › **Novo ▾** | "Envio de documentação da equipe" some (o filtro vale para todo item: a permissão diz de qual módulo é) |
+
+**Regra nova, geral, no cadastro genérico** (`lib/cadastros/rotas.ts`): gravar (criar, editar, inativar,
+reativar) um cadastro cujo requisito é **todo** de módulo desligado é criar coisa nova nele → 403 com o módulo.
+Basta **um** requisito fora de módulo desligado para passar: o fornecedor, por exemplo, também aceita
+"Configurações › Gerenciar" (núcleo) e nunca é barrado. Listar nunca é barrado (o histórico aparece).
+
+**O que continua, de propósito:**
+
+- **Links públicos que já saíram** (decisão de produto 2): o convite de admissão (`/admissao/<token>`) continua
+  abrindo até vencer, e o colaborador termina o que começou; o pacote de documentação ao cliente
+  (`/documentacao/<token>`) continua abrindo até vencer ou ser revogado. As rotas estão no catálogo, mas não
+  passam pelo gate: a empresa sai do próprio registro.
+- **O contrato assinado** continua na seção Documentos da ficha, com ou sem o módulo: é histórico da pessoa.
+- **O que já foi assinado** pelo Documentos continua na lista de anexos da ficha (virou anexo). O que aguardava
+  assinatura sai da tela enquanto o módulo estiver desligado e volta ao religar (assinar e cancelar são do módulo).
+- Nenhuma rotina automática destes módulos: não há cron a pular.
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;

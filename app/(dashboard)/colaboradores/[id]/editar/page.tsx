@@ -17,6 +17,7 @@ import { admissaoDoColaborador, configDaEmpresa } from "@/lib/admissao/admissao-
 import { documentosDoColaborador as documentosGeradosDoColaborador } from "@/lib/documentos/documentos-server";
 import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
 import { DadosPagamento } from "@/components/colaborador/dados-pagamento";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Editar colaborador" };
 
@@ -55,12 +56,15 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   } : undefined;
 
   // Admissão digital: dado sensível de pessoa, permissão própria ("Admissão digital › gerenciar")
-  const podeAdmissao = pode(user.permissoes, "admissao", "gerenciar", user.role);
-  const [admissao, cfgAdmissao, cargos, contratoLinha] = podeAdmissao
+  // Loja de Módulos: com a Admissão digital DESLIGADA a aba some (não se convida ninguém), mas o
+  // contrato que já foi assinado continua na seção Documentos — é histórico da pessoa.
+  const podeAdmissaoPerm = pode(user.permissoes, "admissao", "gerenciar", user.role);
+  const podeAdmissao = podeAdmissaoPerm && await temModulo(empresaId, "admissao");
+  const [admissao, cfgAdmissao, cargos, contratoLinha] = podeAdmissaoPerm
     ? await Promise.all([
-        admissaoDoColaborador(empresaId, colaborador.id),
-        configDaEmpresa(empresaId),
-        prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+        podeAdmissao ? admissaoDoColaborador(empresaId, colaborador.id) : null,
+        podeAdmissao ? configDaEmpresa(empresaId) : null,
+        podeAdmissao ? prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }) : [],
         // O contrato assinado aparece na MESMA seção Documentos. Só para quem tem a permissão da
         // admissão: é lá que esse papel nasce.
         prisma.admissao.findFirst({
@@ -72,7 +76,10 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
     : [null, null, [], null];
   // Documentos gerados por modelo: quem pode gerar vê o botão e o histórico; o disciplinar é
   // filtrado no servidor, não na tela.
-  const podeGerarDocumento = pode(user.permissoes, "documentos", "criar", user.role);
+  // Loja de Módulos: com Documentos do colaborador DESLIGADO some o "Gerar documento" e as ações
+  // sobre o que foi gerado (assinar, cancelar: a API delas é do módulo). O que já foi assinado
+  // continua na lista como qualquer anexo da ficha; o que aguardava assinatura volta ao religar.
+  const podeGerarDocumento = pode(user.permissoes, "documentos", "criar", user.role) && await temModulo(empresaId, "documentos");
   const podeDisciplinar = pode(user.permissoes, "documentos", "disciplinar", user.role);
   const [modelosDoc, emitidos] = podeGerarDocumento
     ? await Promise.all([

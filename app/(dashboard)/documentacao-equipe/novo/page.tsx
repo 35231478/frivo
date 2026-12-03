@@ -3,7 +3,7 @@ import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
@@ -23,7 +23,7 @@ const AJUDA = "Escolha o cliente: a tela sugere quem atende a ele. Marque os tip
  */
 export default async function NovoEnvioPage({ searchParams }: { searchParams?: Promise<Record<string, string | undefined>> }) {
   const sp = (await searchParams) ?? {};
-  const session = await auth();
+  const session = await exigirModuloNaPagina("documentacao-equipe"); // Loja de Módulos: desligado, redireciona e explica
   const user = session!.user!;
   if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");
   const empresaId = user.empresaId;
