@@ -99,6 +99,8 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
             <p className="text-base text-ink whitespace-pre-line break-words" data-problema-completo>{problema}</p>
           </section>
         )}
+        {/* Nada escrito pelo cliente nem pelo escritório: diz isso (o técnico não fica procurando) */}
+        {!problema && !detalhes.some((d) => d.rotulo === "Orientação do escritório") && <p className="text-base text-ink-muted" data-sem-detalhes>Sem descrição nem orientação do escritório.</p>}
         {config.exibirDadosCliente && c.endereco && <p className="text-base text-ink flex gap-2" data-endereco-topo><MapPin className="w-5 h-5 text-ink-subtle shrink-0 mt-0.5" aria-hidden /> {c.endereco}</p>}
         {detalhes.length > 0 && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-base">

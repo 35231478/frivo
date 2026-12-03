@@ -17,6 +17,7 @@ import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
 import { VistaOs } from "@/components/tecnico/execucao";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
 import { VistaDespesas } from "@/components/tecnico/despesas";
+import { VistaOQueLevar } from "@/components/tecnico/o-que-levar";
 import { PerfilTecnico } from "@/components/tecnico/perfil";
 import { DesempenhoTecnico } from "@/components/tecnico/desempenho";
 import { SeloNaoLidas, useNaoLidasChat, VistaChat } from "@/components/tecnico/chat";
@@ -62,7 +63,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   // D15: o voltar do Android fecha só a camada de cima, volta de vista e, no Meu dia, pede o segundo toque para sair
   useVoltarDoApp();
   const vista = useVista();
-  const ativa = vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "despesas" ? "perfil" : vista?.ver;
+  const ativa = vista?.ver === "os" || vista?.ver === "equipamento" ? "dia" : vista?.ver === "levar" ? (vista.dia ? "agenda" : "dia") : vista?.ver === "despesas" ? "perfil" : vista?.ver;
   // "Exigir localização ativa": sem GPS, o app fica travado (libera sozinho quando a posição volta)
   const loc = useLocalizacaoObrigatoria(config.exigirLocalizacao);
   const travadoLoc = config.exigirLocalizacao && loc.estado !== "ok";
@@ -178,6 +179,7 @@ function Conteudo({ vista, perfilInicial }: { vista: Vista; perfilInicial: Perfi
     case "os": return <VistaOs key={vista.a} atividadeId={vista.a} equipamentoId={vista.e} camera={vista.cam} incluir={vista.inc} fim={vista.fim} primeiro={vista.primeiro} />;
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
+    case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
     case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} />;
     default: return <MeuDia />;
   }
