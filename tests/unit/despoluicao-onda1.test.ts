@@ -61,8 +61,8 @@ describe("editor de perfis", () => {
     const texto = document.body.textContent ?? "";
     expect(EMOJI.test(texto)).toBe(false);
     for (const m of modulos) expect(texto).toContain(m.label);
-    // cada linha de módulo começa com um svg (o ícone) antes do rótulo
-    const linhas = [...document.body.querySelectorAll("div.flex.items-center.gap-2.min-w-\\[160px\\]")];
+    // cada linha de módulo da matriz tem um svg (o ícone) antes do rótulo
+    const linhas = [...document.body.querySelectorAll("[data-modulo-linha] th")];
     expect(linhas.length).toBe(modulos.length);
     for (const l of linhas) expect(l.querySelector("svg"), l.textContent ?? "").not.toBeNull();
     const resumo = document.body.querySelector("[data-resumo-visibilidade]")!;

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 /**
  * COM-1 — a marca "Ver só os próprios" no editor de perfil de acesso: aparece em Orçamentos e em OS com a explicação
- * de que LIMITA; o "Selecionar tudo" da seção não a liga (marcar tudo nunca restringe sem querer); dá para ligar à mão.
+ * de que LIMITA; marcar a linha inteira não a liga (marcar tudo nunca restringe sem querer); dá para ligar à mão.
+ * (A matriz de perfis trocou os alternadores por caixas: cada permissão é uma caixa com o rótulo "Módulo: Ação".)
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -21,7 +22,8 @@ async function abrir() {
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => { root!.render(createElement(EditorPerfil, { item, aberto: true, onFechar: () => {}, onSalvo: () => {} } as any)); });
 }
-const chave = (rotulo: string) => document.body.querySelector<HTMLButtonElement>(`[role='switch'][aria-label='${rotulo}']`);
+const chave = (rotulo: string) => document.body.querySelector<HTMLInputElement>(`input[type='checkbox'][aria-label='${rotulo}']`);
+const marcada = (rotulo: string) => String(chave(rotulo)!.checked);
 const clicar = async (el: Element | null) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); };
 
 describe("editor de perfil › Ver só os próprios", () => {
@@ -34,15 +36,14 @@ describe("editor de perfil › Ver só os próprios", () => {
     expect(rotulos[0].getAttribute("title")).toMatch(/^Limita: vê só os orçamentos em que é o vendedor/);
   });
 
-  it("'Selecionar tudo' liga o resto e deixa a marca DESLIGADA; ligar à mão funciona", async () => {
+  it("marcar a linha inteira liga o resto e deixa a marca DESLIGADA; ligar à mão funciona", async () => {
     await abrir();
-    // O "Selecionar tudo" da seção de Orçamentos
-    const botoes = [...document.body.querySelectorAll("button")].filter((b) => b.textContent === "Selecionar tudo");
-    for (const b of botoes) await clicar(b);
-    expect(chave("Orçamentos: Aprovar")!.getAttribute("aria-checked")).toBe("true");
-    expect(chave("Orçamentos: Ver só os próprios")!.getAttribute("aria-checked")).toBe("false");
-    expect(chave("Ordens de serviço: Ver só os próprios")!.getAttribute("aria-checked")).toBe("false");
+    await clicar(document.body.querySelector("[data-linha='orcamentos']"));
+    await clicar(document.body.querySelector("[data-linha='ordens']"));
+    expect(marcada("Orçamentos: Aprovar")).toBe("true");
+    expect(marcada("Orçamentos: Ver só os próprios")).toBe("false");
+    expect(marcada("Ordens de serviço: Ver só os próprios")).toBe("false");
     await clicar(chave("Orçamentos: Ver só os próprios"));
-    expect(chave("Orçamentos: Ver só os próprios")!.getAttribute("aria-checked")).toBe("true");
+    expect(marcada("Orçamentos: Ver só os próprios")).toBe("true");
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BarChart3, Calculator, CalendarDays, Check, ClipboardList, Eye, FileBadge, FileSignature, Building2, FileText, LayoutDashboard, MessageCircle, Package, QrCode, Settings, ShoppingCart, Thermometer, Trophy, Truck, UserPlus, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { BarChart3, Calculator, CalendarDays, Check, ChevronDown, ClipboardList, Eye, FileBadge, FileSignature, Building2, FileText, LayoutDashboard, MessageCircle, Package, QrCode, Search, Settings, ShoppingCart, Thermometer, Trophy, Truck, UserPlus, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,8 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { SECOES, ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo } from "@/lib/permissoes";
+import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, SECOES, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
+import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, type Estado } from "@/lib/perfis/matriz";
 import { corDado } from "@/lib/ui/tokens";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
@@ -19,40 +20,44 @@ const ICONES: Record<IconeModulo, LucideIcon> = {
 
 const TIPOS = ["ADMINISTRADOR", "SUPERVISOR", "FINANCEIRO", "TECNICO", "AUXILIAR", "PERSONALIZADO"];
 
-function MiniToggle({ checked, onChange, rotulo }: { checked: boolean; onChange: (v: boolean) => void; rotulo: string }) {
+// Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
+const COR_PADRAO = corDado.roxo;
+
+/** COM-1: "Ver só os próprios" LIMITA (ao contrário das outras marcas): fica de fora do marcar em massa */
+const DICA_SO_PROPRIOS = "Limita: vê só os orçamentos em que é o vendedor e as OS ligadas a eles (ou criadas pela pessoa).";
+
+const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 accent-primary-600 focus:ring-primary-500 cursor-pointer";
+
+/** Caixa de marcar com o estado "parcial" (linha/coluna com algumas marcadas). */
+function CaixaTres({ estado, onChange, rotulo, dados }: { estado: Estado; onChange: (v: boolean) => void; rotulo: string; dados?: Record<string, string> }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = estado === "algumas"; }, [estado]);
   return (
-    <button
-      type="button" role="switch" aria-checked={checked} aria-label={rotulo} onClick={() => onChange(!checked)}
-      className={cn("relative inline-flex h-[22px] w-[40px] shrink-0 rounded-full transition-colors", checked ? "bg-success-500" : "bg-surface-border")}
-    >
-      <span className={cn("inline-block h-[18px] w-[18px] rounded-full bg-white shadow transform transition-transform mt-[2px]", checked ? "translate-x-[20px]" : "translate-x-[2px]")} />
-    </button>
+    <input ref={ref} type="checkbox" className={CAIXA} checked={estado === "todas"} aria-label={rotulo}
+      aria-checked={estado === "algumas" ? "mixed" : estado === "todas"} onChange={() => onChange(estado !== "todas")} {...dados} />
   );
 }
 
 /**
- * Editor de perfil de acesso (CadastroPadrao › perfis-acesso): nome, tipo (carrega um modelo de
- * permissões), cor, descrição e a matriz de permissões. Grava pela rota genérica; as travas
- * contra autopromoção ficam no servidor (lib/cadastros/especificos.ts).
+ * Editor de perfil de acesso (CadastroPadrao › perfis-acesso): nome, tipo (carrega um modelo de permissões), cor,
+ * descrição e a MATRIZ de permissões — módulos nas linhas, Ver/Criar/Editar/Excluir nas colunas e as ações especiais
+ * recolhidas em cada módulo. A tela só mexe nas chaves que a pessoa marca (lib/perfis/matriz); grava pela rota
+ * genérica, e as travas contra autopromoção ficam no servidor (lib/cadastros/especificos.ts).
  */
-// Cor que um registro novo recebe (dado salvo no cadastro; o usuário troca no seletor)
-const COR_PADRAO = corDado.roxo;
-
-/** COM-1: "Ver só os próprios" LIMITA (ao contrário das outras marcas): fica de fora do "Selecionar tudo" */
-const DICA_SO_PROPRIOS = "Limita: vê só os orçamentos em que é o vendedor e as OS ligadas a eles (ou criadas pela pessoa).";
-
 export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastroProps) {
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState("PERSONALIZADO");
   const [cor, setCor] = useState<string>(COR_PADRAO);
   const [descricao, setDescricao] = useState("");
   const [permissoes, setPermissoes] = useState<Permissoes>(permissoesVazias());
+  const [busca, setBusca] = useState("");
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!aberto) return;
-    setErro("");
+    setErro(""); setBusca(""); setAbertos(new Set());
     setNome(item?.nome ?? ""); setTipo(item?.tipo ?? "PERSONALIZADO"); setCor(item?.cor ?? COR_PADRAO); setDescricao(item?.descricao ?? "");
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
   }, [aberto, item]);
@@ -61,16 +66,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     setTipo(novo);
     if (PRESETS[novo]) setPermissoes(JSON.parse(JSON.stringify(PRESETS[novo])));
   }
-  const setAcao = (modulo: string, acao: Acao, v: boolean) => setPermissoes((p) => ({ ...p, [modulo]: { ...p[modulo], [acao]: v } }));
-  function marcarSecao(secaoId: string, v: boolean) {
-    const secao = SECOES.find((s) => s.id === secaoId);
-    if (!secao) return;
-    setPermissoes((p) => {
-      const n = { ...p };
-      for (const m of secao.modulos) { n[m.id] = { ...n[m.id] }; for (const a of m.acoes) n[m.id][a] = v && !ehRestritiva(a); }
-      return n;
-    });
-  }
+  const alternarAberto = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   async function salvar() {
     if (!nome.trim()) { setErro("Nome do perfil é obrigatório."); return; }
@@ -81,8 +77,17 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     onSalvo(r.item);
   }
 
+  const grupos = filtrarMatriz(busca);
+  const naTela: ModuloDef[] = grupos.flatMap((g) => g.modulos.map((x) => x.modulo));
+  const buscando = busca.trim() !== "";
   // A regra do portão: módulo sem "visualizar" (Admissão digital, Documentos) aparece com qualquer ação
   const visiveis = SECOES.flatMap((s) => s.modulos).filter((m) => podeEntrarNoModulo(permissoes, m.id));
+  const resumo = resumoDoPerfil(permissoes);
+
+  const caixaAcao = (m: ModuloDef, acao: Acao, rotulo = ACOES_LABEL[acao]) => (
+    <input type="checkbox" className={CAIXA} checked={permissoes[m.id]?.[acao] === true} aria-label={`${m.label}: ${rotulo}`}
+      onChange={(e) => setPermissoes((p) => marcarAcao(p, m.id, acao, e.target.checked))} data-permissao={`${m.id}.${acao}`} />
+  );
 
   return (
     <Drawer
@@ -97,7 +102,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
         {item?.padraoSistema && <p className="text-xs text-ink-muted bg-surface-alt rounded-lg px-3 py-2">Perfil padrão do sistema: pode ser ajustado, mas não inativado.</p>}
         <FormGrid cols={3}>
-          <FormField label="Nome do perfil" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex: Supervisor de Manutenção" /></FormField>
+          <FormField label="Nome do perfil" required className="sm:col-span-2"><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Supervisor de manutenção" /></FormField>
           <FormField label="Cor">
             <div className="flex items-center gap-2">
               <input type="color" value={cor} onChange={(e) => setCor(e.target.value)} className="w-10 h-10 rounded border border-surface-border cursor-pointer" aria-label="Cor" />
@@ -106,7 +111,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           </FormField>
         </FormGrid>
         <FormGrid>
-          <FormField label="Tipo" hint="Trocar o tipo carrega um modelo de permissões">
+          <FormField label="Tipo" dica="Trocar o tipo carrega o modelo de permissões dele (dá para ajustar depois).">
             <Select value={tipo} onChange={(e) => aplicarPreset(e.target.value)}>
               {TIPOS.map((t) => <option key={t} value={t}>{TIPOS_PERFIL_LABEL[t]}</option>)}
             </Select>
@@ -114,45 +119,112 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
           <FormField label="Descrição"><Input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Resumo do perfil" /></FormField>
         </FormGrid>
 
-        <div className="space-y-4">
-          {SECOES.map((secao) => (
-            <div key={secao.id} className="border border-surface-border rounded-card overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2.5 bg-surface-alt border-b border-surface-border">
-                <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">{secao.label}</p>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => marcarSecao(secao.id, true)} className="text-xs font-medium text-primary-600 hover:text-primary-700">Selecionar tudo</button>
-                  <span className="text-ink-subtle">·</span>
-                  <button type="button" onClick={() => marcarSecao(secao.id, false)} className="text-xs font-medium text-ink-muted hover:text-ink">Desmarcar</button>
-                </div>
-              </div>
-              <div className="divide-y divide-surface-border">
-                {secao.modulos.map((m) => (
-                  <div key={m.id} className="flex items-start justify-between gap-4 px-4 py-3 flex-wrap">
-                    <div className="flex items-center gap-2 min-w-[160px]">
-                      {(() => { const Icone = ICONES[m.icone]; return <Icone className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />; })()}
-                      <span className="text-sm font-medium text-ink">{m.label}</span>
-                    </div>
-                    <div className="flex items-center gap-x-5 gap-y-2 flex-wrap justify-end">
-                      {m.acoes.map((acao) => (
-                        <label key={acao} className="flex items-center gap-1.5 cursor-pointer" title={ehRestritiva(acao) ? DICA_SO_PROPRIOS : undefined} data-acao-restritiva={ehRestritiva(acao) ? "" : undefined}>
-                          <MiniToggle checked={!!permissoes[m.id]?.[acao]} onChange={(v) => setAcao(m.id, acao, v)} rotulo={`${m.label}: ${ACOES_LABEL[acao]}`} />
-                          <span className="text-xs text-ink-muted">{ACOES_LABEL[acao]}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+        {/* Resumo do que o perfil pode */}
+        <div className="flex items-start gap-2 bg-surface-alt border border-surface-border rounded-lg px-3 py-2.5" data-resumo-visibilidade data-resumo-permissoes={resumo.permissoes}>
+          <Eye className="w-4 h-4 text-ink-subtle mt-0.5 shrink-0" aria-hidden />
+          <div className="text-sm text-ink-muted min-w-0">
+            <p><span className="text-ink tabular-nums">{resumo.permissoes}</span> {resumo.permissoes === 1 ? "permissão" : "permissões"} em <span className="text-ink tabular-nums">{resumo.modulos.length}</span> {resumo.modulos.length === 1 ? "módulo" : "módulos"}.</p>
+            <p>
+              Módulos visíveis com este perfil:{" "}
+              <span className="text-ink">{visiveis.length > 0 ? visiveis.map((m) => m.label).join(", ") : "apenas o Dashboard"}</span>.
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-start gap-2 bg-surface-alt border border-surface-border rounded-lg px-4 py-3" data-resumo-visibilidade>
-          <Eye className="w-4 h-4 text-ink-subtle mt-0.5 shrink-0" aria-hidden />
-          <p className="text-sm text-ink-muted">
-            Módulos visíveis com este perfil:{" "}
-            <span className="text-ink">{visiveis.length > 0 ? visiveis.map((m) => m.label).join(", ") : "apenas o Dashboard"}</span>.
-          </p>
+        {/* Matriz */}
+        <div className="space-y-2" data-matriz-permissoes>
+          <div className="relative">
+            <Search className="w-4 h-4 text-ink-subtle absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden />
+            <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar módulo ou permissão" aria-label="Pesquisar módulo ou permissão" className="pl-9" data-busca-permissao />
+          </div>
+          <div className="border border-surface-border rounded-card overflow-hidden">
+            <table className="w-full text-sm border-collapse table-fixed">
+              <colgroup>
+                <col />
+                {COLUNAS_MATRIZ.map((c) => <col key={c.acao} className="w-11 sm:w-16" />)}
+                <col className="w-10 sm:w-24" />
+              </colgroup>
+              <thead className="bg-surface-alt border-b border-surface-border">
+                <tr>
+                  <th scope="col" className="text-left px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Módulo</th>
+                  {COLUNAS_MATRIZ.map((c) => (
+                    <th key={c.acao} scope="col" className="px-1 py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+                      <span className="flex flex-col items-center gap-1">
+                        {c.rotulo}
+                        <CaixaTres estado={estadoColuna(permissoes, c.acao, naTela)} rotulo={`Marcar a coluna ${c.rotulo}${buscando ? " (nos módulos da busca)" : ""}`}
+                          onChange={(v) => setPermissoes((p) => marcarColuna(p, c.acao, naTela, v))} dados={{ "data-coluna": c.acao }} />
+                      </span>
+                    </th>
+                  ))}
+                  <th scope="col" className="px-1 py-2 text-[10px] font-semibold uppercase tracking-wide text-ink-muted"><span className="hidden sm:inline">Outras</span><span className="sr-only sm:hidden">Outras permissões</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {grupos.length === 0 && (
+                  <tr><td colSpan={COLUNAS_MATRIZ.length + 2} className="px-3 py-6 text-center text-sm text-ink-muted" data-busca-vazia>Nada encontrado para “{busca.trim()}”.</td></tr>
+                )}
+                {grupos.map((g) => (
+                  <Fragment key={g.secao.id}>
+                    <tr className="border-b border-surface-border bg-surface-page/60">
+                      <th colSpan={COLUNAS_MATRIZ.length + 2} scope="colgroup" className="text-left px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-subtle">{g.secao.label}</th>
+                    </tr>
+                    {g.modulos.map(({ modulo: m, abrir }) => {
+                      const Icone = ICONES[m.icone];
+                      const extras = especiais(m);
+                      const nExtras = extras.filter((a) => !ehRestritiva(a) && permissoes[m.id]?.[a] === true).length;
+                      const limitado = extras.some((a) => ehRestritiva(a) && permissoes[m.id]?.[a] === true);
+                      const expandido = abertos.has(m.id) || (buscando && abrir);
+                      return (
+                        <Fragment key={m.id}>
+                          <tr className="border-b border-surface-border last:border-b-0 hover:bg-surface-alt/40" data-modulo-linha={m.id}>
+                            <th scope="row" className="text-left px-3 py-2 font-normal">
+                              <span className="flex items-center gap-2 min-w-0">
+                                <CaixaTres estado={estadoLinha(permissoes, m)} rotulo={`Marcar tudo em ${m.label}`} onChange={(v) => setPermissoes((p) => marcarLinha(p, m, v))} dados={{ "data-linha": m.id }} />
+                                <Icone className="w-4 h-4 text-ink-subtle shrink-0 hidden sm:block" aria-hidden />
+                                <span className="text-ink truncate" title={m.label}>{m.label}</span>
+                                {limitado && <span className="text-[10px] text-atencao-texto bg-atencao-claro rounded px-1.5 py-0.5 shrink-0" title={DICA_SO_PROPRIOS} data-limitado>Só os próprios</span>}
+                              </span>
+                            </th>
+                            {COLUNAS_MATRIZ.map((c) => (
+                              <td key={c.acao} className="text-center px-1 py-2">
+                                {m.acoes.includes(c.acao) ? caixaAcao(m, c.acao) : <span className="text-ink-subtle" aria-label={`${m.label}: não se aplica`}>–</span>}
+                              </td>
+                            ))}
+                            <td className="text-center px-1 py-2">
+                              {extras.length > 0 && (
+                                <button type="button" onClick={() => alternarAberto(m.id)} aria-expanded={expandido} aria-controls={`especiais-${m.id}`}
+                                  aria-label={`${expandido ? "Recolher" : "Mostrar"} as outras permissões de ${m.label} (${nExtras} de ${extras.filter((a) => !ehRestritiva(a)).length} marcadas)`}
+                                  className={cn("inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-xs tabular-nums hover:bg-surface-alt", nExtras > 0 ? "text-primary-700" : "text-ink-muted")}
+                                  data-abrir-especiais={m.id}>
+                                  <span className="hidden sm:inline">{nExtras}/{extras.filter((a) => !ehRestritiva(a)).length}</span>
+                                  <ChevronDown className={cn("w-3.5 h-3.5 transition-transform", expandido && "rotate-180")} aria-hidden />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                          {extras.length > 0 && (
+                            <tr id={`especiais-${m.id}`} hidden={!expandido} className="border-b border-surface-border bg-surface-page/40" data-especiais={m.id}>
+                              <td colSpan={COLUNAS_MATRIZ.length + 2} className="px-3 py-2 sm:pl-12">
+                                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                                  {extras.map((a) => (
+                                    <label key={a} className="inline-flex items-center gap-2 text-xs text-ink cursor-pointer"
+                                      title={ehRestritiva(a) ? DICA_SO_PROPRIOS : undefined} data-acao-restritiva={ehRestritiva(a) ? "" : undefined}>
+                                      {caixaAcao(m, a)}
+                                      {ACOES_LABEL[a]}
+                                    </label>
+                                  ))}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </Drawer>
