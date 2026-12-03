@@ -270,10 +270,10 @@ describe("home de vendas: acesso (middleware real)", () => {
     }
   });
 
-  it("quem está logado vai da home direto para o painel", async () => {
+  it("quem está logado vai da home direto para a tela inicial (/inicio decide qual — anotações 02/12)", async () => {
     const nome = "authjs.session-token";
     const token = await encode({ secret: SEGREDO, salt: nome, token: { sub: "u1", id: "u1", role: "ADMIN", empresaId: "e1" } });
     const local = await destino("/", `${nome}=${token}`);
-    expect(local).toBe("http://localhost/dashboard");
+    expect(local).toBe("http://localhost/inicio");
   });
 });

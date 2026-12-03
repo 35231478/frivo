@@ -126,8 +126,8 @@ describe("de ponta a ponta: login → só a troca → trocou → sistema liberad
 
     for (const p of ["/dashboard", "/clientes", "/configuracoes?aba=conta", "/", "/login"]) {
       const r = await abrir(p, cookie);
-      // "/" e "/login" passam pelo /dashboard e de lá vão à troca
-      const fim = r.destino && new URL(r.destino).pathname === "/dashboard" ? await abrir("/dashboard", cookie) : r;
+      // "/" e "/login" passam pela tela inicial (/inicio) e de lá vão à troca
+      const fim = r.destino && new URL(r.destino).pathname === "/inicio" ? await abrir("/inicio", cookie) : r;
       expect(new URL(fim.destino!).pathname, p).toBe(ROTA_TROCAR_SENHA);
     }
     const api = await abrir("/api/clientes", cookie);

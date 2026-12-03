@@ -111,12 +111,12 @@ describe("a página /trocar-senha", () => {
     expect(html).toContain("Crie a sua senha, Beatriz");
   });
 
-  it("sem a troca pendente: volta ao trabalho (o técnico, ao app); sem sessão: login", async () => {
+  it("sem a troca pendente: volta ao trabalho (a tela inicial: /inicio decide, painel ou app); sem sessão: login", async () => {
     sessao.atual = { user: { id: "u2", role: "ADMIN", permissoes: {}, trocarSenha: false } };
-    expect(await destinoDe()).toBe("/dashboard");
+    expect(await destinoDe()).toBe("/inicio");
     const { PRESETS } = await import("@/lib/permissoes");
     sessao.atual = { user: { id: "uT", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1", trocarSenha: false } };
-    expect(await destinoDe()).toBe("/tecnico");
+    expect(await destinoDe()).toBe("/inicio");
     sessao.atual = null;
     expect(await destinoDe()).toBe("/login");
   });

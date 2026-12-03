@@ -14,6 +14,13 @@ interface Visao {
 }
 
 const PADRAO = "padrao";
+
+/** A resposta tem a forma esperada? (uma resposta torta — cache velho, outra rota — não pode quebrar o Perfil) */
+const ehVisao = (v: unknown): v is Visao => {
+  const x = v as Partial<Visao> | null;
+  return !!x && typeof x === "object" && (x.contexto === "escritorio" || x.contexto === "campo")
+    && !!x.valor && typeof x.valor === "object" && Array.isArray(x.opcoes) && !!x.padraoEmpresa?.rotulo;
+};
 const URL_PREF = `/api/preferencias/${CHAVE_PREFERENCIA_INICIO}`;
 
 /**
@@ -28,7 +35,10 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
 
   useEffect(() => {
     let vivo = true;
-    fetch(URL_PREF).then((r) => (r.ok ? r.json() : Promise.reject())).then((v: Visao) => { if (vivo) setVisao(v); }).catch(() => { if (vivo) setFalhou(true); });
+    fetch(URL_PREF).then((r) => (r.ok ? r.json() : Promise.reject())).then((v: unknown) => {
+      if (!vivo) return;
+      if (ehVisao(v)) setVisao(v); else setFalhou(true);
+    }).catch(() => { if (vivo) setFalhou(true); });
     return () => { vivo = false; };
   }, []);
 
@@ -50,8 +60,8 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
         body: JSON.stringify({ [visao.contexto]: id === PADRAO ? null : id }),
       });
       const j = await r.json().catch(() => null);
-      if (!r.ok) { toast(j?.erro ?? "Não foi possível salvar a tela inicial.", "erro"); return; }
-      setVisao(j as Visao);
+      if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial.", "erro"); return; }
+      setVisao(j);
       toast("Tela inicial salva. Vale na próxima vez que você entrar.");
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
