@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Image as ImageIcon, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Drawer } from "@/components/ui/drawer";
 import { cn } from "@/lib/utils";
 import {
@@ -22,6 +23,8 @@ const COR: Record<SituacaoFoto, string> = {
  * analisa de novo, baixa, reduz e prende; todos vão para a mesma importação, que se desfaz na lista de importações).
  * Parar no meio guarda o que já foi feito; enviar de novo a mesma planilha não duplica (as já importadas viram "repetido").
  */
+const DICA_COMO_ENTRA = "O sistema baixa cada imagem (até 5 MB), reduz para identificação e prende no equipamento desta empresa com a mesma chave (sem diferença de hífen, espaço ou maiúscula). No máximo 5 fotos por equipamento; as que ele já tem nunca saem."
+
 export function ImportarFotosEquipamentos({ rotulo = "Importar fotos", variante = "secondary" }: { rotulo?: string; variante?: "primary" | "secondary" }) {
   const [aberto, setAberto] = useState(false);
   const roteador = useRouter();
@@ -106,14 +109,11 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
   return (
     <div className="space-y-5" data-importacao-fotos>
       <section className="card-padded space-y-3">
-        <h2 className="card-title">1. Baixe o modelo</h2>
+        <h2 className="card-title">1. Baixe o modelo <Dica rotulo="Como as fotos entram" texto={DICA_COMO_ENTRA} /></h2>
         <p className="text-sm text-ink-muted">
           Uma linha por foto: <strong>numero_serie</strong> (ou <strong>patrimonio</strong>) do equipamento já cadastrado e <strong>url_foto</strong>, o link https da imagem pública.
         </p>
-        <p className="text-xs text-ink-muted">
-          O sistema baixa cada imagem (até 5 MB), reduz para identificação e prende no equipamento desta empresa com a mesma chave
-          (sem diferença de hífen, espaço ou maiúscula). Se ele já tem foto, a nova vira a capa e a antiga continua; no máximo 5 fotos por equipamento.
-        </p>
+        <p className="text-xs text-ink-muted">Se o equipamento já tem foto, a nova vira a capa e a antiga continua.</p>
         <div className="flex flex-wrap gap-2">
           <a href="/api/importacao/fotos-equipamentos/modelo?formato=xlsx" className="btn-secondary inline-flex items-center gap-1.5 text-sm" data-acao="baixar-modelo-fotos">
             <Download className="w-4 h-4" /> Modelo Excel (.xlsx)
@@ -203,7 +203,7 @@ function Assistente({ onConcluido }: { onConcluido: () => void }) {
           {etapa === "gravando" && (
             <Button type="button" variant="secondary" size="sm" onClick={() => { parar.current = true; }} data-acao="parar-fotos">Parar depois deste lote</Button>
           )}
-          {etapa === "feito" && feitas < total && <p className="text-xs text-ink-muted">Parou antes do fim. Envie a mesma planilha de novo para continuar: o que já entrou aparece como repetido e não é duplicado.</p>}
+          {etapa === "feito" && feitas < total && <p className="text-xs text-ink-muted">Parou antes do fim. Para continuar, envie a mesma planilha: nada é duplicado.</p>}
           {comErro.length > 0 && (
             <ul className="text-sm border border-surface-border rounded-lg divide-y divide-surface-border max-h-56 overflow-y-auto" data-erros-fotos>
               {comErro.map((r) => (
