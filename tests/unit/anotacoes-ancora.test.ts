@@ -9,7 +9,7 @@
  *  - o EXPORTAR em Markdown (e a decisão de o print não ir no texto).
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { ehDonoDoFrivo, PAPEL_DONO } from "@/lib/anotacoes/dono";
 import {
@@ -72,6 +72,16 @@ describe("As TRÊS CAMADAS da trava estão no lugar (trava de origem)", () => {
     expect(guarda).toContain("403");
     for (const rota of ["app/api/anotacoes/route.ts", "app/api/anotacoes/[id]/route.ts", "app/api/anotacoes/[id]/print/route.ts"]) {
       expect(ler(rota), rota).toContain("guardaDoDono()");
+    }
+    // Anotações 02/12: TODA rota debaixo de /api/anotacoes (as das imagens também) passa pela guarda, em cada método
+    const rotas = (readdirSync(path.join(path.resolve(__dirname, "../.."), "app/api/anotacoes"), { recursive: true }) as string[])
+      .filter((f) => f.endsWith("route.ts")).map((f) => path.join("app/api/anotacoes", f));
+    expect(rotas).toEqual(expect.arrayContaining([path.join("app/api/anotacoes/[id]/imagens/route.ts"), path.join("app/api/anotacoes/[id]/imagens/[imagemId]/route.ts")]));
+    for (const rota of rotas) {
+      const fonte = ler(rota);
+      const metodos = fonte.match(/export async function (GET|POST|PATCH|PUT|DELETE)\b/g) ?? [];
+      expect(metodos.length, rota).toBeGreaterThan(0);
+      expect(fonte.match(/await guardaDoDono\(\)/g)?.length, rota).toBe(metodos.length);
     }
     const pagina = ler("app/(dashboard)/anotacoes/page.tsx");
     expect(pagina).toContain("ehDonoDoFrivo(session.user)");
