@@ -7,6 +7,7 @@ import { FileText, ScrollText, FileSignature, ExternalLink, AlertTriangle } from
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
+import { modulosDoPortal } from "@/lib/portal/modulos-server";
 
 export const metadata: Metadata = { title: "Portal — Documentos" };
 export const dynamic = "force-dynamic";
@@ -17,6 +18,8 @@ export default async function PortalDocumentos() {
   const { user } = sessao;
   const agora = new Date();
   const em30 = new Date(agora.getTime() + 30 * 864e5);
+  // Loja de Módulos: a seção do módulo desligado some (Contratos leva as ARTs; PMOC, o plano e os laudos)
+  const modulos = await modulosDoPortal(user.empresaId);
 
   const [relatorios, contratos, planos] = await Promise.all([
     prisma.relatorioOs.findMany({
@@ -24,18 +27,18 @@ export default async function PortalDocumentos() {
       select: { id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true },
       orderBy: { criadoEm: "desc" }, take: 100,
     }),
-    prisma.contrato.findMany({
+    !modulos.contratos ? Promise.resolve([]) : prisma.contrato.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId },
       select: { id: true, numero: true, tipo: true, artNumero: true, dataInicio: true, dataFim: true, documento: true, responsavelTecnico: { select: { nome: true, crea: true } } },
       orderBy: { criadoEm: "desc" },
     }),
     // PMOC PR C (C1): os planos publicados dos locais do cliente (as OS do plano só com "Ver OS")
-    planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS") }, agora),
+    modulos.pmoc ? planosDoPortal(user.empresaId, user.clienteId, { verOS: exigePermissao(sessao, "verOS") }, agora) : Promise.resolve([]),
   ]);
 
   const arts = contratos.filter((c) => c.artNumero);
   // Decisão 4 do PR C: os laudos dos locais sem plano no portal
-  const locaisSemPlano = await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planos.map((p) => p.unidadeId), agora);
+  const locaisSemPlano = modulos.pmoc ? await laudosSemPlanoDoPortal(user.empresaId, user.clienteId, planos.map((p) => p.unidadeId), agora) : [];
 
   return (
     <div className="space-y-6">
@@ -47,7 +50,7 @@ export default async function PortalDocumentos() {
         return <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} vence em {dias} dia(s).</div>;
       })}
 
-      <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />
+      {modulos.pmoc && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
         {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo="Nenhum relatório disponível" /> : relatorios.map((r) => (
@@ -61,7 +64,7 @@ export default async function PortalDocumentos() {
         ))}
       </PortalSecao>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {modulos.contratos && <div className="grid gap-6 lg:grid-cols-2">
         <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
           {arts.length === 0 ? <PortalVazio compacto icone={ScrollText} titulo="Nenhuma ART disponível" /> : arts.map((c) => (
             <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
@@ -74,7 +77,7 @@ export default async function PortalDocumentos() {
               href={c.documento || undefined} externo direita={c.documento ? <ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden /> : undefined} />
           ))}
         </PortalSecao>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { acessoPortalSchema } from "@/lib/validations";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
@@ -24,6 +25,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
+  // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar
+  const semPortal = await exigirModuloNaApi(empresaId, "portal");
+  if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
@@ -77,6 +81,9 @@ export async function POST(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
+  // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar
+  const semPortal = await exigirModuloNaApi(empresaId, "portal");
+  if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });
@@ -115,6 +122,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
     return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, contatoId } = await params;
   const empresaId = session.user!.empresaId;
+  // Loja de Módulos: com o Portal do cliente desligado, os acessos ficam como estão (guardados) até religar
+  const semPortal = await exigirModuloNaApi(empresaId, "portal");
+  if (semPortal) return semPortal;
 
   const contato = await prisma.contatoCliente.findFirst({ where: { id: contatoId, clienteId: id, empresaId } });
   if (!contato) return NextResponse.json({ erro: "Contato não encontrado" }, { status: 404 });

@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { enviarEmail } from "@/lib/email";
+import { temModulo } from "@/lib/modulos/servidor";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
 
@@ -92,6 +93,8 @@ export async function enviarRecuperacaoPortal(email: string, baseUrl: string): P
   });
   let enviados = 0;
   for (const c of contatos) {
+    // Loja de Módulos: com o Portal desligado não há onde entrar — nada de link (a resposta pública segue a mesma)
+    if (!(await temModulo(c.empresaId, "portal"))) continue;
     const link = `${baseUrl.replace(/\/$/, "")}/portal/definir-senha?token=${encodeURIComponent(gerarTokenSenhaPortal({ id: c.id, senha: c.senha! }))}`;
     const r = await enviarEmail(c.empresaId, {
       tipo: "RECUPERACAO_SENHA", para: c.email!,

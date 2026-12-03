@@ -22,6 +22,7 @@ import { formatarCapacidade, modeloDistinto, nomeDoEquipamento, rotuloTipoEquipa
 import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { LABELS_STATUS_OS } from "@/lib/utils";
 import { proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
+import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
 
 export interface ContatoPortal { empresaId: string; clienteId: string }
 
@@ -51,16 +52,17 @@ function buscar(c: ContatoPortal, id?: string) {
 }
 
 /** Os dias ("AAAA-MM-DD") da manutenção prevista e não feita, por equipamento */
-async function pendentesPorEquipamento(c: ContatoPortal, ids: string[]): Promise<Map<string, string[]>> {
+async function pendentesPorEquipamento(c: ContatoPortal, ids: string[], temPmoc = true): Promise<Map<string, string[]>> {
   const mapa = new Map<string, string[]>();
   if (!ids.length) return mapa;
   const add = (eq: string, quando: Date | null) => { if (quando) mapa.set(eq, [...(mapa.get(eq) ?? []), chaveDiaBR(quando)]); };
   const osAberta = { clienteId: c.clienteId, empresaId: c.empresaId, status: { notIn: [...OS_ENCERRADA] } };
   const [execucoes, atividades, diretas] = await Promise.all([
-    prisma.pmocExecucao.findMany({
+    // Loja de Módulos: PMOC desligado = o cronograma do plano não conta como manutenção prevista (as OS, sim)
+    temPmoc ? prisma.pmocExecucao.findMany({
       where: { equipamentoId: { in: ids }, pmoc: planoDoCliente(c), OR: [{ ordemServicoId: null }, { ordemServico: osAberta }] },
       select: { equipamentoId: true, dataPrevista: true, ordemServicoId: true },
-    }),
+    }) : Promise.resolve([] as { equipamentoId: string; dataPrevista: Date | null; ordemServicoId: string | null }[]),
     prisma.atividadeEquipamento.findMany({
       where: { equipamentoId: { in: ids }, feito: false, atividade: { empresaId: c.empresaId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { not: null }, ordemServico: osAberta } },
       select: { equipamentoId: true, atividade: { select: { dataAgendada: true } } },
@@ -85,14 +87,16 @@ async function pendentesPorEquipamento(c: ContatoPortal, ids: string[]): Promise
 async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<EquipamentoPortal[]> {
   const ids = linhas.map((l) => l.id);
   if (!ids.length) return [];
+  // Loja de Módulos: sem PMOC, nem cronograma nem ocorrência do plano; sem QR Codes, nem o código da etiqueta
+  const mods = await mapaDeModulos(c.empresaId, ["pmoc", "qrcodes"]);
   const [ultimos, pendentes, ocorrencias, comFoto] = await Promise.all([
     ultimosAtendimentos(c.empresaId, ids, c.clienteId),
-    pendentesPorEquipamento(c, ids),
-    prisma.pmocOcorrencia.groupBy({
+    pendentesPorEquipamento(c, ids, mods.pmoc),
+    mods.pmoc ? prisma.pmocOcorrencia.groupBy({
       by: ["equipamentoId"],
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: { in: ids }, situacao: { in: OCORRENCIA_ABERTA }, pmoc: planoDoCliente(c) },
       _count: { _all: true },
-    }),
+    }) : Promise.resolve([] as { equipamentoId: string; _count: { _all: number } }[]),
     // A 1ª foto de cada um, só o começo do texto: basta para o leitor do #365 saber o formato (a referência "arquivo:"
     // cabe inteira; da data URL só o cabeçalho) sem trazer as imagens do banco
     prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}::int) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`,
@@ -117,7 +121,7 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
       localId: e.unidade.id,
       local: e.unidade.nome,
       setor: [...new Set(setor)].join(" · ") || null,
-      etiqueta: e.qrcode?.ativo ? e.qrcode.codigo : null,
+      etiqueta: mods.qrcodes && e.qrcode?.ativo ? e.qrcode.codigo : null,
       foto: fotoDoEquipamentoPortal(e.id, fotos.get(e.id), e.atualizadoEm),
       ultima,
       proxima: proximaPrevista(pend),
@@ -189,7 +193,7 @@ export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { ve
       orderBy: { criadoEm: "desc" },
       take: LIMITE_ATENDIMENTOS_PORTAL,
     }) : Promise.resolve(null),
-    op.verOcorrencias ? prisma.pmocOcorrencia.findMany({
+    op.verOcorrencias && (await temModulo(c.empresaId, "pmoc")) ? prisma.pmocOcorrencia.findMany({
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: id, pmoc: planoDoCliente(c) },
       select: { id: true, data: true, gravidade: true, descricao: true, situacao: true, resolvidaEm: true, resolucao: true },
       orderBy: [{ data: "desc" }, { criadoEm: "desc" }],

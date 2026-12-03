@@ -740,6 +740,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
       <Painel ativo={aba === "portal"} id="portal">
         <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: senha provisória, redefinição e revogação.">
+          {!temModulo("portal") ? (
+            // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
+            <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
+              Portal do cliente desligado em Configurações › Conta › Módulos. Os acessos ficam guardados.
+            </p>
+          ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
           <ToggleSwitch
             label="Portal ativo"
@@ -749,6 +755,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           />
           {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={() => setAba("geral")} onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
+          )}
         </FormSection>
       </Painel>
           </fieldset>

@@ -117,8 +117,9 @@ describe("matriz de Perfis: regras puras", () => {
   });
 
   it("módulo SEM gate nunca é escondido, nem com linha desligada no banco", () => {
-    // os que ainda não têm gate (App do colaborador, Mapa, Portal): uma linha desligada deles no banco não esconde
-    // nenhuma permissão — a matriz não pode sumir com uma permissão que o sistema ainda confere
+    // os que ainda não têm gate (App do colaborador, Mapa): uma linha desligada deles no banco não esconde
+    // nenhuma permissão — a matriz não pode sumir com uma permissão que o sistema ainda confere.
+    // O Portal (PR 10) tem gate, mas não reivindica permissão da equipe: desligado, também não esconde nada.
     const semGate = new Set(["app-tecnico", "mapa", "portal"]);
     for (const [m, a] of [["equipes", "visualizar"], ["clientes", "visualizar"], ["ordens", "editar"]] as const) {
       expect(permissaoDeModuloDesligado(semGate, m, a), `${m}.${a}`).toBe(false);
