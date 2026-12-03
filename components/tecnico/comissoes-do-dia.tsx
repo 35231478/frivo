@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, Percent } from "lucide-react";
+import { Percent } from "lucide-react";
+import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
 import { formatarMoeda } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
@@ -19,8 +20,8 @@ function guardar(t: TotaisGuardados & { ativo: boolean }) {
 }
 
 /**
- * COM-2B — "Minhas comissões" no Meu dia: o extrato da pessoa (Prevista · A receber · Paga) e, AO VIVO, o que ela
- * já garantiu no aparelho e ainda não subiu (equipamento feito e completo → "aguardando envio"). Só o dela: nunca
+ * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): a prevista da pessoa e, AO VIVO, o
+ * que ela já garantiu no aparelho e ainda não subiu (equipamento feito e completo → "+ R$ aguardando envio"). Só o dela: nunca
  * custo, margem ou o valor dos colegas. Sem sinal, mostra o último extrato guardado. Some quando a empresa não paga
  * comissão. Tocar abre o extrato no Perfil.
  */
@@ -60,27 +61,20 @@ export function ComissoesDoDia() {
   }, [motor, estado.versao]);
 
   if (!totais?.ativo) return null;
+  // Atalho da linha do Meu dia: a prevista (o que cresce ao longo do dia) e, ao vivo, o que ainda não subiu.
+  // A receber e Paga ficam no extrato do Perfil (um toque).
   return (
     <button type="button" onClick={() => irPara({ ver: "perfil", sec: "comissoes" })} data-comissoes-dia
-      className="w-full text-left rounded-card bg-white border border-surface-border p-3 space-y-2 active:bg-surface-alt">
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-sm font-bold text-ink"><Percent className="w-4 h-4 text-ink-muted" aria-hidden /> Minhas comissões</span>
-        <ChevronRight className="w-5 h-5 text-ink-subtle" aria-hidden />
-      </span>
-      <span className="grid grid-cols-3 gap-2 text-center">
-        {([["Prevista", totais.prevista, "prevista"], ["A receber", totais.liberada, "liberada"], ["Paga", totais.paga, "paga"]] as const).map(([rotulo, valor, chave]) => (
-          <span key={chave} className="rounded-lg bg-surface-page px-2 py-1.5" data-total-comissao={chave}>
-            <span className="block text-[11px] text-ink-muted">{rotulo}</span>
-            <span className="block text-sm font-semibold tabular-nums text-ink">{formatarMoeda(valor)}</span>
-          </span>
-        ))}
-      </span>
+      aria-label={`Minhas comissões: ${formatarMoeda(totais.prevista)} prevista${aguardando > 0 ? `, mais ${formatarMoeda(aguardando)} aguardando envio` : ""}. Atualizado às ${horaBR(new Date(totais.em))}`}
+      className={ATALHO_DIA}>
+      <Percent className={ICONE_ATALHO} aria-hidden />
+      <span>Comissões</span>
+      <span className="block text-xs font-medium text-ink-muted tabular-nums truncate max-w-full" data-total-comissao="prevista">{formatarMoeda(totais.prevista)}</span>
       {aguardando > 0 && (
-        <span key={aguardando} className="anim-comissao block rounded-lg bg-success-50 px-2 py-1.5 text-xs font-semibold text-success-800" data-aguardando-envio>
-          + {formatarMoeda(aguardando)} prevista (aguardando envio)
+        <span key={aguardando} className="anim-comissao absolute -top-2 right-1 rounded-full bg-success-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums" data-aguardando-envio>
+          + {formatarMoeda(aguardando)}
         </span>
       )}
-      <span className="block text-[11px] text-ink-subtle" data-comissoes-atualizado>Atualizado às {horaBR(new Date(totais.em))}</span>
     </button>
   );
 }

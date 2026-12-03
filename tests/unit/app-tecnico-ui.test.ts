@@ -238,10 +238,9 @@ describe("Meu dia", () => {
     await esperarAte(() => fetchFalso.mock.calls.filter(([u]) => String(u).startsWith("/api/tecnico/atividades/")).length === 3, "retratos baixados");
     await esperar();
     expect((await banco.retratos()).map((r) => r.atividadeId).sort()).toEqual(["aA", "aB", "aG"]);
-    // antes de chegar, tocar no cartão NÃO abre a OS: expande (a OS abre pelo "Cheguei" — tests/unit/meu-dia-chegada-ui)
+    // PR5: tocar no cartão abre a OS — antes de chegar, a PRÉVIA (só leitura; a execução abre pelo "Cheguei")
     await clicar(c.querySelector("[data-corpo-cartao]"));
-    expect(window.location.search).toBe("");
-    expect(c.querySelector("[data-detalhes-cartao]")!.textContent).toContain("Preventiva mensal");
+    expect(window.location.search).toBe("?ver=os&a=aA");
   });
 
   it("SEM SINAL: mostra o Meu dia guardado (com a hora) e o indicador diz Offline", async () => {

@@ -132,6 +132,8 @@ export type Vista =
   | { ver: "desempenho" }
   /** Minhas despesas de campo (e o lançamento) */
   | { ver: "despesas" }
+  /** O QUE LEVAR do dia, com o "separei" (sem `dia`: o do Meu dia; com `dia`, aquele dia da Agenda) */
+  | { ver: "levar"; dia?: string }
   /** CHAT-1: a conversa com o Escritório (uma só; cada mensagem leva a OS dela) — o push abre /tecnico?ver=chat */
   /** CHAT-2: `c` = a conversa aberta (sem ela: a lista curta, ou a principal quando só há ela) */
   | { ver: "chat"; c?: ChaveConversa }
@@ -150,6 +152,7 @@ export function lerVista(search: string): Vista {
   const qr = q.get("q");
   if (ver === "equipamento" && qr) return { ver: "equipamento", q: qr };
   if (ver === "perfil" && q.get("sec") === "comissoes") return { ver: "perfil", sec: "comissoes" };
+  if (ver === "levar") { const dia = q.get("dia"); return { ver: "levar", ...(dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) && { dia }) }; }
   // O endereço antigo (…&os=<osId>, de antes da conversa por pessoa) abre a mesma conversa
   if (ver === "chat" && q.get("c")) return { ver: "chat", c: lerChaveConversa(q.get("c")) };
   if (ver === "agenda" || ver === "chat" || ver === "perfil" || ver === "desempenho" || ver === "despesas") return { ver };
@@ -161,6 +164,7 @@ export function urlDaVista(v: Vista): string {
   if (v.ver === "os") return `/tecnico?ver=os&a=${encodeURIComponent(v.a)}${v.e ? `&e=${encodeURIComponent(v.e)}` : ""}${v.cam ? "&cam=1" : ""}${v.inc ? `&inc=${encodeURIComponent(v.inc)}` : ""}${v.fim ? "&fim=1" : ""}${v.primeiro ? "&primeiro=1" : ""}`;
   if (v.ver === "equipamento") return `/tecnico?ver=equipamento&q=${encodeURIComponent(v.q)}`;
   if (v.ver === "perfil" && v.sec) return `/tecnico?ver=perfil&sec=${v.sec}`;
+  if (v.ver === "levar") return `/tecnico?ver=levar${v.dia ? `&dia=${v.dia}` : ""}`;
   if (v.ver === "chat") return urlConversaApp(null, v.c);
   return `/tecnico?ver=${v.ver}`;
 }

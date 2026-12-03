@@ -6,11 +6,11 @@ import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Camera, Car, CheckCircle2, ChevronDown, ChevronRight, Clock, HardDrive, MapPin, MessageCircle, RefreshCw, Sun, WifiOff } from "lucide-react";
+import { CalendarDays, Camera, Car, CheckCircle2, ChevronRight, Clock, HardDrive, MapPin, MessageCircle, RefreshCw, Sun, WifiOff } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
-import { MarcaDeMateriais, OQueLevarDaOs, OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
+import { MarcaDeMateriais, OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -118,7 +118,6 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
   const agora = useAgora();
   const { status, aEnviar, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
   const { chegar, aCaminho: aCaminhoAgora, tocando } = useAcoesDeChegada(c, depoisDeChegar);
-  const [aberto, setAberto] = useState(false);
   // D1: pausada (do servidor ou tocada sem sinal neste aparelho) — o chip diz o motivo
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
   const st = pausa ? { rotulo: `Pausada — ${pausa.motivo}`, classe: "bg-atencao-claro text-atencao-texto" }
@@ -136,14 +135,14 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
   // Depois do toque: o registro de hoje (um só — o mais recente) e o WhatsApp com a mensagem pronta
   const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
   const whatsapp = useWhatsappAviso(guardado?.avisoCliente, registro?.evento ?? null);
-  const detalhesId = `detalhes-${c.atividadeId}`;
 
   return (
-    <article className={cn("bg-white rounded-card border shadow-card overflow-hidden", proxima ? "border-primary-300 ring-2 ring-primary-100" : "border-surface-border")}
+    <article className={cn("bg-white rounded-card shadow-card overflow-hidden", proxima ? "border-2 border-primary-600 ring-4 ring-primary-100" : "border border-surface-border")}
       data-cartao={c.atividadeId} data-estado={estado} data-proxima={proxima || undefined}>
-      <button type="button" data-corpo-cartao
-        onClick={() => (entra ? irPara({ ver: "os", a: c.atividadeId }) : setAberto((v) => !v))}
-        {...(!entra && { "aria-expanded": aberto, "aria-controls": detalhesId })}
+      {/* A próxima parada do dia, em destaque */}
+      {proxima && status === "AGENDADA" && <p className="bg-primary-600 text-white text-xs font-bold uppercase tracking-wide px-4 py-1.5" data-selo-proxima>Próxima parada</p>}
+      {/* O corpo abre a OS: antes do "Cheguei", a prévia (ler tudo, detalhes e o que levar); depois, a execução */}
+      <button type="button" data-corpo-cartao onClick={() => irPara({ ver: "os", a: c.atividadeId })}
         className="w-full text-left p-4 flex gap-3 active:bg-surface-alt touch-target">
         <div className="w-16 shrink-0 text-center">
           <div className={cn("text-xl font-bold leading-tight", concluida ? "text-ink-muted" : "text-ink")} data-hora>{c.hora ?? "—"}</div>
@@ -152,11 +151,9 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
           {concluida && <CheckCircle2 className="w-5 h-5 text-success-600 mx-auto mt-1" aria-hidden />}
         </div>
         <div className="min-w-0 flex-1">
-          {proxima && status === "AGENDADA" && <p className="text-[11px] font-bold uppercase tracking-wide text-primary-700 mb-0.5">Próxima</p>}
           <div className="flex items-start justify-between gap-2">
             <h3 className={cn("font-bold text-base leading-snug line-clamp-2 break-words min-w-0", concluida ? "text-ink-muted" : "text-ink")} data-cliente-cartao>{cliente || c.titulo}</h3>
-            {/* Seta para a direita = abre a OS; para baixo = só expande (ainda não chegou) */}
-            {entra ? <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" data-abre-os /> : <ChevronDown className={cn("w-5 h-5 text-ink-subtle shrink-0 transition-transform", aberto && "rotate-180")} data-expande />}
+            <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" data-abre-os aria-hidden />
           </div>
           <p className="text-sm text-ink-muted line-clamp-2 break-words" data-linha-os>
             {[c.osNumero, cliente ? c.titulo : null, verDados ? c.unidade : null].filter(Boolean).join(" · ")}
@@ -181,16 +178,6 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
           </div>
         </div>
       </button>
-
-      {!entra && aberto && (
-        <div id={detalhesId} className="border-t border-surface-border bg-surface-alt px-4 py-3 space-y-3" data-detalhes-cartao>
-          <DetalhesServico c={c} seVazio="Sem descrição nem orientação do escritório." />
-          <OQueLevarDaOs c={c} />
-          <p className="text-xs text-ink-muted" data-dica-cheguei>
-            {config.avisarCliente ? "“Cheguei” registra o horário, avisa o cliente e abre a OS." : "“Cheguei” registra o horário e abre a OS."}
-          </p>
-        </div>
-      )}
 
       {registro && (
         <div className="border-t border-surface-border px-3 py-2 flex items-center gap-2" data-registro-cartao>
@@ -382,16 +369,18 @@ export function MeuDia() {
       {/* Atividade esquecida em andamento: um toque abre a OS para concluir */}
       {d && <AvisosDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} andamento={d.andamento} />}
 
-      {/* Aponta a câmera para a etiqueta: abre o equipamento na OS de hoje, ou a ficha com o histórico */}
-      {d && d.tecnico && <BotaoQrEquipamento atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />}
-      {/* Despesa fora de OS (combustível, pedágio…): com a OS aberta, o botão de dentro dela já vincula */}
-      {d && d.tecnico && <BotaoLancarDespesa />}
-
-      {/* COM-2B: as comissões dele (o extrato e o que garantiu no aparelho e ainda não subiu) */}
-      {d && d.tecnico && <ComissoesDoDia />}
+      {/* Os atalhos do dia, numa linha (cada um some com a opção da empresa desligada):
+          QR (abre o equipamento na OS de hoje, ou a ficha) · despesa fora de OS · comissões (a prevista e o que não subiu) */}
+      {d && d.tecnico && (
+        <div className="flex gap-2 empty:hidden" data-atalhos-dia>
+          <BotaoQrEquipamento atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />
+          <BotaoLancarDespesa atalho />
+          <ComissoesDoDia />
+        </div>
+      )}
 
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
-      {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} />}
+      {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
       {d && d.anteriores.length > 0 && (
         <section className="space-y-2">
@@ -452,7 +441,7 @@ export function Agenda() {
       {d?.dias.map((g) => (
         <section key={g.dia} className="space-y-2">
           <h2 className="text-sm font-bold text-ink capitalize">{nomeDia(g.dia)} <span className="text-ink-muted font-medium">· {g.atividades.length}</span></h2>
-          <OQueLevarDoDia cartoes={g.atividades} fila={fila} titulo="O que levar neste dia" />
+          <OQueLevarDoDia cartoes={g.atividades} fila={fila} dia={g.dia} daAgenda titulo="O que levar neste dia" />
           {g.atividades.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} />)}
         </section>
       ))}

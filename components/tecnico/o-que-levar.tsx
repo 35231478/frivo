@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Package } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useTecnico } from "@/components/tecnico/contexto";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronDown, ChevronRight, Package } from "lucide-react";
+import { cn, formatarData } from "@/lib/utils";
+import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
+import { CHAVE_SEPARADO, limparSeparados, marcarSeparado, origensDosMateriais, separadosDoDia, textoSeparados, type SeparadoGuardado } from "@/lib/tecnico/separei";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { oQueLevarNoDia, quantidadeComUnidade, resumoDoQueLevar, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
@@ -24,37 +26,141 @@ function ListaDeMateriais({ itens }: { itens: MaterialPrevisto[] }) {
 
 const quantos = (n: number) => (n === 1 ? "1 material" : `${n} materiais`);
 
+/** Os separados do dia, como estão no aparelho (o "separei" não sai dele) */
+function useSeparado() {
+  const { motor, estado } = useTecnico();
+  const [g, setG] = useState<SeparadoGuardado | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void (motor?.banco.ler<SeparadoGuardado>(CHAVE_SEPARADO) ?? Promise.resolve(null)).then((x) => { if (vivo) setG(x ?? {}); }).catch(() => { if (vivo) setG({}); });
+    return () => { vivo = false; };
+  }, [motor, estado.versao]);
+  async function guardar(novo: SeparadoGuardado) {
+    setG(novo); // a marca aparece na hora; o banco do aparelho grava em seguida
+    await motor?.banco.gravar(CHAVE_SEPARADO, novo).catch(() => { /* banco fechado: vale só nesta tela */ });
+  }
+  return { g, guardar };
+}
+
 /**
- * "O QUE LEVAR" do dia: a soma dos materiais previstos das OS ainda por fazer, para carregar o veículo
- * uma vez. Fechado por padrão (uma linha com o resumo); abre com um toque. É previsão: nada é baixado
- * do estoque. Funciona sem sinal — usa a lista que já está no aparelho. Some com a opção da empresa
- * desligada (Equipes › App do colaborador) ou quando não há material previsto.
+ * "O QUE LEVAR" do dia, no Meu dia e na Agenda: um card que abre a tela do que levar (a soma dos materiais previstos
+ * das OS ainda por fazer, com o "separei"). Some com a opção da empresa desligada ou sem material previsto.
+ * `dia`: o dia da lista (a chave do "separei"); `daAgenda`: a tela abre naquele dia da Agenda.
  */
-export function OQueLevarDoDia({ cartoes, fila, titulo = "O que levar hoje" }: { cartoes: CartaoTela[]; fila: OperacaoFila[]; titulo?: string }) {
+export function OQueLevarDoDia({ cartoes, fila, dia, daAgenda, titulo = "O que levar hoje" }: {
+  cartoes: CartaoTela[]; fila: OperacaoFila[]; dia: string | null; daAgenda?: boolean; titulo?: string;
+}) {
   const { config } = useTecnico();
-  const [aberto, setAberto] = useState(false);
+  const { g } = useSeparado();
   if (!config.oQueLevar) return null;
   // A situação é a que o técnico vê: OS que ele já concluiu no aparelho (ainda a enviar) sai da conta
   const { itens, os } = oQueLevarNoDia(cartoes, (c) => situacaoDoCartao(c, fila).status);
   if (!itens.length) return null;
+  const separados = dia ? separadosDoDia(g, dia, itens).size : 0;
   return (
-    <section className="bg-white rounded-card border border-surface-border overflow-hidden" data-o-que-levar-dia data-materiais={itens.length} data-os={os}>
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} data-abrir-o-que-levar
-        className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-surface-alt touch-target">
-        <Package className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-bold text-ink">{titulo}</span>
-          <span className="block text-xs text-ink-muted" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)}</span>
-        </span>
-        <ChevronDown className={cn("w-5 h-5 text-ink-subtle shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden />
-      </button>
-      {aberto && (
-        <div className="border-t border-surface-border px-4 pb-3">
-          <ListaDeMateriais itens={itens} />
-          <p className="text-xs text-ink-muted pt-2" data-nota-previsao>Previsão pelo que foi lançado nas OS. O que for usado é registrado na OS.</p>
-        </div>
+    <button type="button" onClick={() => irPara({ ver: "levar", ...(daAgenda && dia && { dia }) })} data-abrir-o-que-levar
+      data-o-que-levar-dia data-materiais={itens.length} data-os={os} data-separados={`${separados}/${itens.length}`}
+      className="w-full bg-white rounded-card border border-surface-border flex items-center gap-3 px-4 py-3 text-left active:bg-surface-alt touch-target">
+      <Package className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-ink">{titulo}</span>
+        <span className="block text-xs text-ink-muted" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)} · {textoSeparados(separados, itens.length)}</span>
+      </span>
+      <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />
+    </button>
+  );
+}
+
+/** A lista do Meu dia / da Agenda guardada no aparelho */
+interface ListaGuardada { dados: { dia?: string | null; atividades?: CartaoTela[]; anteriores?: CartaoTela[]; dias?: { dia: string; atividades: CartaoTela[] }[] } | null }
+
+/**
+ * A TELA "O QUE LEVAR": a soma do dia, com o "separei" de cada material (só no aparelho) e de qual OS ele vem. Sem
+ * `dia`, é o do Meu dia; com `dia`, o da Agenda. Funciona sem sinal (lê as listas que já estão no aparelho).
+ */
+export function VistaOQueLevar({ dia }: { dia?: string }) {
+  const { motor, config, estado } = useTecnico();
+  const { g, guardar } = useSeparado();
+  const [lido, setLido] = useState<{ dia: string; cartoes: CartaoTela[]; fila: OperacaoFila[]; doMeuDia: boolean } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const banco = motor?.banco;
+    void Promise.all([banco?.ler<ListaGuardada>("meuDia") ?? null, banco?.ler<ListaGuardada>("agenda") ?? null, banco?.fila() ?? []]).then(([meuDia, agenda, fila]) => {
+      if (!vivo) return;
+      const hoje = meuDia?.dados?.dia ?? chaveDiaBR(new Date());
+      const alvo = dia ?? hoje;
+      const doMeuDia = alvo === hoje && !!meuDia?.dados;
+      const cartoes = doMeuDia
+        ? [...(meuDia!.dados!.anteriores ?? []), ...(meuDia!.dados!.atividades ?? [])]
+        : agenda?.dados?.dias?.find((x) => x.dia === alvo)?.atividades ?? [];
+      setLido({ dia: alvo, cartoes, fila, doMeuDia });
+    }).catch(() => { if (vivo) setLido({ dia: dia ?? chaveDiaBR(new Date()), cartoes: [], fila: [], doMeuDia: !dia }); });
+    return () => { vivo = false; };
+  }, [motor, estado.versao, dia]);
+
+  const voltar = dia && !lido?.doMeuDia ? { rotulo: "Agenda", v: { ver: "agenda" } as const } : { rotulo: "Meu dia", v: { ver: "dia" } as const };
+  const topo = (
+    <button type="button" onClick={() => irPara(voltar.v)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
+      <ArrowLeft className="w-4 h-4" aria-hidden /> {voltar.rotulo}
+    </button>
+  );
+  if (!lido || !g) return <div className="space-y-4" data-vista="levar">{topo}<div className="h-32 rounded-card bg-white border border-surface-border animate-pulse" /></div>;
+
+  const statusDe = (c: CartaoTela) => situacaoDoCartao(c, lido.fila).status;
+  const { itens, os } = config.oQueLevar ? oQueLevarNoDia(lido.cartoes, statusDe) : { itens: [], os: 0 };
+  const origens = origensDosMateriais(lido.cartoes, statusDe);
+  const separados = separadosDoDia(g, lido.dia, itens);
+  const hoje = chaveDiaBR(new Date());
+  const marcar = (chave: string, sim: boolean) => guardar(marcarSeparado(g, lido.dia, chave, sim, hoje));
+  return (
+    <div className="space-y-4" data-vista="levar" data-dia-levar={lido.dia}>
+      {topo}
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2"><Package className="w-6 h-6 text-primary-700" aria-hidden /> O que levar</h1>
+        <p className="text-sm text-ink-muted first-letter:uppercase" data-resumo-levar>
+          {lido.doMeuDia ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}{itens.length ? ` · ${resumoDoQueLevar(itens.length, os)}` : ""}
+        </p>
+      </header>
+      {!itens.length ? (
+        <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted" data-levar-vazio>
+          {config.oQueLevar ? "Nada previsto para levar neste dia." : "O “O que levar” está desligado na empresa."}
+        </p>
+      ) : (
+        <>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-ink" data-separados={`${separados.size}/${itens.length}`}>{textoSeparados(separados.size, itens.length)}</span>
+              {separados.size > 0 && (
+                <button type="button" onClick={() => guardar(limparSeparados(g, lido.dia))} data-desmarcar-separados className="text-sm font-semibold text-primary-700 px-2 touch-target">Desmarcar tudo</button>
+              )}
+            </div>
+            <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="Materiais separados" aria-valuemin={0} aria-valuemax={itens.length} aria-valuenow={separados.size}>
+              <div className="h-full bg-success-600 rounded-full transition-all" style={{ width: `${(separados.size / itens.length) * 100}%` }} />
+            </div>
+          </div>
+          <ul className="bg-white rounded-card border border-surface-border divide-y divide-surface-border" data-lista-materiais>
+            {itens.map((m) => {
+              const ok = separados.has(m.chave);
+              const de = origens.get(m.chave) ?? [];
+              return (
+                <li key={m.chave} data-material={m.descricao} data-separado={ok || undefined}>
+                  <label className="flex items-center gap-3 px-4 py-3 min-h-[56px] cursor-pointer active:bg-surface-alt">
+                    <input type="checkbox" checked={ok} onChange={(e) => void marcar(m.chave, e.target.checked)} data-separei={m.chave}
+                      className="w-6 h-6 shrink-0 rounded accent-success-600" aria-label={`Separei: ${m.descricao}`} />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn("block text-base break-words", ok ? "text-ink-muted line-through" : "text-ink")}>{m.descricao}</span>
+                      {de.length > 0 && <span className="block text-xs text-ink-muted" data-origem-material>{de.join(" · ")}</span>}
+                    </span>
+                    <span className={cn("text-base font-semibold tabular-nums whitespace-nowrap", ok ? "text-ink-muted" : "text-ink")} data-material-quantidade>{quantidadeComUnidade(m)}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-ink-muted" data-nota-previsao>Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.</p>
+        </>
       )}
-    </section>
+    </div>
   );
 }
 

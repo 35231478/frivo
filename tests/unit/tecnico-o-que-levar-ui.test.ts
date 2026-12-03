@@ -4,10 +4,11 @@
  * verdade (IndexedDB via fake-indexeddb), o motor de sincronização real e as vistas trocando pela URL.
  *
  *  O QUE LEVAR
- *  - no Meu dia: um bloco fechado com o resumo ("2 materiais para 2 OS"); um toque abre a soma do dia;
+ *  - no Meu dia: um card com o resumo ("2 materiais para 2 OS · 0 de 2 separados"); um toque abre a TELA do que levar
+ *    (PR5), com a soma do dia, de qual OS vem cada material e o "separei" (só no aparelho, por dia);
  *  - cada OS conta uma vez; OS concluída (no servidor ou no aparelho, ainda a enviar) sai da conta;
- *  - por OS: a marca no card, a lista ao abrir o card e, dentro da OS, recolhida;
- *  - na Agenda: um bloco por dia;
+ *  - por OS: a marca no card e, na prévia da OS (o card abre a OS), a lista daquela OS;
+ *  - na Agenda: um card por dia, que abre a tela daquele dia;
  *  - sem sinal: funciona com o que está no aparelho;
  *  - opção da empresa desligada: nada aparece, mesmo com a lista antiga guardada.
  *
@@ -134,16 +135,26 @@ const card = (id: string) => $(`[data-cartao="${id}"]`);
 const linhas = (raiz: Element | null) => [...(raiz?.querySelectorAll("[data-material]") ?? [])].map((l) => `${l.getAttribute("data-material")}|${texto(l.querySelector("[data-material-quantidade]"))}`);
 const acoes = (id: string) => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b));
 const blocoDoDia = () => $("[data-o-que-levar-dia]");
+const vista = () => $("[data-vista]")?.getAttribute("data-vista") ?? null;
+/** A tela "O que levar" (PR5): abre pelo card e espera a lista */
+async function abrirTelaLevar(bloco: Element | null = blocoDoDia()) {
+  await clicar(bloco);
+  await esperarAte(() => vista() === "levar" && !!$("[data-lista-materiais], [data-levar-vazio]"), "tela O que levar");
+  await esperar();
+}
+const separei = (material: string) => $<HTMLInputElement>(`[data-material="${material}"] [data-separei]`)!;
 
 async function abrirApp(config: Partial<ConfigApp> = {}, url = "/tecnico") {
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { MeuDia, Agenda } = await import("@/components/tecnico/meu-dia");
   const { VistaOs } = await import("@/components/tecnico/execucao");
+  const { VistaOQueLevar } = await import("@/components/tecnico/o-que-levar");
   const { Avisos } = await import("@/components/ui/avisos");
   function Vistas() {
     const v = useVista();
     if (!v) return null;
     if (v.ver === "os") return createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, camera: v.cam });
+    if (v.ver === "levar") return createElement(VistaOQueLevar, { key: v.dia ?? "hoje", dia: v.dia });
     return createElement(v.ver === "agenda" ? Agenda : MeuDia);
   }
   window.history.replaceState(null, "", url);
@@ -160,33 +171,60 @@ async function reabrir(config: Partial<ConfigApp> = {}, url = "/tecnico") {
 }
 
 describe("O que levar — Meu dia", () => {
-  it("um bloco FECHADO com o resumo do dia; um toque abre a soma — cada OS uma vez, concluída fora", async () => {
+  it("um CARD com o resumo do dia; um toque abre a TELA do que levar — cada OS uma vez, concluída fora", async () => {
     await abrirMeuDia();
     const bloco = blocoDoDia()!;
     expect(bloco).toBeTruthy();
-    expect(texto(bloco)).toBe("O que levar hoje2 materiais para 2 OS");
+    expect(texto(bloco)).toBe("O que levar hoje2 materiais para 2 OS · 0 de 2 separados");
     expect(bloco.getAttribute("data-materiais")).toBe("2");
     expect(bloco.getAttribute("data-os")).toBe("2");
-    expect($("[data-abrir-o-que-levar]")!.getAttribute("aria-expanded")).toBe("false");
-    expect(bloco.querySelector("[data-lista-materiais]")).toBeNull(); // fechado: a lista não polui o Meu dia
-    await clicar($("[data-abrir-o-que-levar]"));
-    expect($("[data-abrir-o-que-levar]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(bloco.className).toContain("touch-target");
+    expect(bloco.querySelector("[data-lista-materiais]")).toBeNull(); // a lista não polui o Meu dia
+    await abrirTelaLevar();
+    expect(window.location.search).toBe("?ver=levar");
     // Filtro: 2 (OS do hospital, UMA vez — ela tem duas atividades hoje) + 1 (escola) = 3. A fita da OS concluída não entra
-    expect(linhas(blocoDoDia())).toEqual(["Filtro G4|3 un", "Gás R410A|1,5 kg"]);
-    expect(texto($("[data-nota-previsao]"))).toBe("Previsão pelo que foi lançado nas OS. O que for usado é registrado na OS.");
-    await clicar($("[data-abrir-o-que-levar]"));
-    expect(blocoDoDia()!.querySelector("[data-lista-materiais]")).toBeNull();
+    expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|3 un", "Gás R410A|1,5 kg"]);
+    // de qual OS vem cada material (para carregar na ordem das paradas)
+    expect($$("[data-origem-material]").map((o) => texto(o))).toEqual(["OS-aA · OS-aB", "OS-aA"]);
+    expect(texto($("[data-resumo-levar]"))).toBe("Hoje · 2 materiais para 2 OS");
+    expect(texto($("[data-nota-previsao]"))).toBe("Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.");
+  });
+
+  it("SEPAREI: marca por material, fica no aparelho (sem gravar nada na OS), o Meu dia mostra o progresso; 'Desmarcar tudo'", async () => {
+    await abrirMeuDia();
+    await abrirTelaLevar();
+    expect(texto($("[data-separados]"))).toBe("0 de 2 separados");
+    await act(async () => { separei("Filtro G4").click(); });
+    await esperar();
+    expect(separei("Filtro G4").checked).toBe(true);
+    expect($("[data-material='Filtro G4']")!.hasAttribute("data-separado")).toBe(true);
+    expect(texto($("[data-separados]"))).toBe("1 de 2 separados");
+    // nada vai ao servidor nem à fila: é o checklist de quem carrega o veículo
+    expect((await banco.fila()).length).toBe(0);
+    expect(await banco.ler("levarSeparado")).toEqual({ [HOJE]: ["p:pFiltro|un"] });
+    // volta ao Meu dia: o card mostra o progresso; reabrir o app (sem sinal) mantém a marca
+    online = false;
+    await reabrir();
+    await esperarAte(() => !!blocoDoDia(), "card do dia");
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS · 1 de 2 separados");
+    await abrirTelaLevar();
+    await act(async () => { separei("Gás R410A").click(); });
+    await esperar();
+    expect(texto($("[data-separados]"))).toBe("Tudo separado");
+    await clicar($("[data-desmarcar-separados]"));
+    expect(texto($("[data-separados]"))).toBe("0 de 2 separados");
+    expect($("[data-desmarcar-separados]")).toBeNull();
   });
 
   it("o bloco vem ANTES dos cards (é o que se lê antes de sair) e não mostra valor nenhum", async () => {
     await abrirMeuDia();
     const ordem = $$("[data-o-que-levar-dia], [data-cartao]").map((e) => (e.hasAttribute("data-o-que-levar-dia") ? "bloco" : "card"));
     expect(ordem[0]).toBe("bloco");
-    await clicar($("[data-abrir-o-que-levar]"));
-    expect(texto(blocoDoDia())).not.toMatch(/R\$|valor|custo/i);
+    await abrirTelaLevar();
+    expect(texto($("[data-vista='levar']"))).not.toMatch(/R\$|valor|custo/i);
   });
 
-  it("POR OS: a marca no card (quantos materiais) e, ao abrir o card, a lista daquela OS", async () => {
+  it("POR OS: a marca no card (quantos materiais) e, na prévia da OS (o card abre a OS), a lista daquela OS", async () => {
     await abrirMeuDia();
     expect(card("aA")!.querySelector("[data-materiais-cartao]")?.textContent?.trim()).toBe("2 materiais");
     expect(card("aB")!.querySelector("[data-materiais-cartao]")?.textContent?.trim()).toBe("1 material");
@@ -194,13 +232,17 @@ describe("O que levar — Meu dia", () => {
     expect(card("aN")!.querySelector("[data-materiais-cartao]")).toBeNull(); // OS sem material previsto
     expect(card("aA")!.querySelector("[data-o-que-levar-os]")).toBeNull();
     await clicar(card("aA")!.querySelector("[data-corpo-cartao]"));
-    const daOs = card("aA")!.querySelector("[data-o-que-levar-os]")!;
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    const daOs = $("[data-o-que-levar-os]")!;
     expect(daOs.getAttribute("data-o-que-levar-os")).toBe("os-aA");
     expect(texto(daOs.querySelector("h4"))).toBe("O que levar");
     expect(linhas(daOs)).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
-    // Card sem material previsto: abre só com a descrição
+    // Card sem material previsto: a prévia abre sem a lista
+    await reabrir();
+    await esperarAte(() => !!card("aN"), "Meu dia");
     await clicar(card("aN")!.querySelector("[data-corpo-cartao]"));
-    expect(card("aN")!.querySelector("[data-o-que-levar-os]")).toBeNull();
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    expect($("[data-o-que-levar-os]")).toBeNull();
   });
 
   it("OS que o técnico já CONCLUIU no aparelho (sem sinal, ainda a enviar) sai da conta do dia", async () => {
@@ -208,9 +250,9 @@ describe("O que levar — Meu dia", () => {
     online = false;
     await act(async () => { await motor.registrar([{ tipo: "concluir", atividadeId: "aB", dados: {} } as any]); });
     await esperarAte(() => blocoDoDia()?.getAttribute("data-os") === "1", "a OS concluída no aparelho saiu da conta");
-    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 1 OS");
-    await clicar($("[data-abrir-o-que-levar]"));
-    expect(linhas(blocoDoDia())).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 1 OS · 0 de 2 separados");
+    await abrirTelaLevar();
+    expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
   });
 
   it("SEM SINAL: o que levar vem da lista guardada no aparelho", async () => {
@@ -218,18 +260,20 @@ describe("O que levar — Meu dia", () => {
     online = false;
     await abrirMeuDia();
     expect($("[data-origem='aparelho']")).toBeTruthy();
-    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS");
-    await clicar($("[data-abrir-o-que-levar]"));
-    expect(linhas(blocoDoDia())).toEqual(["Filtro G4|3 un", "Gás R410A|1,5 kg"]);
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS · 0 de 2 separados");
+    await abrirTelaLevar();
+    expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|3 un", "Gás R410A|1,5 kg"]);
   });
 
   it("OPÇÃO DA EMPRESA DESLIGADA: nada aparece — nem com a lista antiga (com materiais) ainda guardada no aparelho", async () => {
     await motor.baixarLista("meuDia", "/api/tecnico/meu-dia"); // lista baixada quando a opção estava ligada
+    await motor.prepararSemSinal(DO_DIA); // e as OS guardadas, para a prévia abrir sem sinal
     online = false;
     await abrirMeuDia({ oQueLevar: false });
     expect(blocoDoDia()).toBeNull();
     expect($$("[data-materiais-cartao]")).toEqual([]);
     await clicar(card("aA")!.querySelector("[data-corpo-cartao]"));
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
     expect($("[data-o-que-levar-os]")).toBeNull();
     expect(texto()).not.toMatch(/O que levar|Filtro G4/);
   });
@@ -250,14 +294,23 @@ describe("O que levar — Meu dia", () => {
 });
 
 describe("O que levar — Agenda e dentro da OS", () => {
-  it("AGENDA: um bloco por dia, com o que levar naquele dia", async () => {
+  it("AGENDA: um card por dia, que abre a tela daquele dia (com o 'separei' do dia, separado do de hoje)", async () => {
     await abrirApp({}, "/tecnico?ver=agenda");
     await esperarAte(() => $$("[data-cartao]").length === 2, "agenda");
     const blocos = $$("[data-o-que-levar-dia]");
-    expect(blocos.map((b) => texto(b))).toEqual(["O que levar neste dia2 materiais para 1 OS", "O que levar neste dia1 material para 1 OS"]);
-    await clicar(blocos[1].querySelector("[data-abrir-o-que-levar]"));
-    expect(linhas($$("[data-o-que-levar-dia]")[1])).toEqual(["Dreno|3 m"]);
-    expect(linhas($$("[data-o-que-levar-dia]")[0])).toEqual([]); // o outro dia continua fechado
+    expect(blocos.map((b) => texto(b))).toEqual(["O que levar neste dia2 materiais para 1 OS · 0 de 2 separados", "O que levar neste dia1 material para 1 OS · 0 de 1 separado"]);
+    await abrirTelaLevar(blocos[1]);
+    expect(window.location.search).toBe(`?ver=levar&dia=${AMANHA}`);
+    expect($("[data-vista='levar']")!.getAttribute("data-dia-levar")).toBe(AMANHA);
+    expect(linhas($("[data-lista-materiais]"))).toEqual(["Dreno|3 m"]);
+    await act(async () => { separei("Dreno").click(); });
+    await esperar();
+    expect(texto($("[data-separados]"))).toBe("Tudo separado");
+    expect(await banco.ler("levarSeparado")).toEqual({ [AMANHA]: ["d:dreno|m"] });
+    // o voltar leva à Agenda, onde o dia de amanhã mostra o separado e o de hoje não
+    await clicar($("[data-vista='levar'] button"));
+    await esperarAte(() => $$("[data-o-que-levar-dia]").length === 2, "agenda de novo");
+    expect($$("[data-o-que-levar-dia]").map((b) => b.getAttribute("data-separados"))).toEqual(["0/2", "1/1"]);
   });
 
   it("DENTRO DA OS: fora da tela da execução; em 'Detalhes' (um toque), os materiais daquela OS", async () => {
