@@ -43,6 +43,7 @@
   - excluir confirma, chama o DELETE e mostra o 409 como aviso;
   - na tela de contar, o cancelar aparece só com `podeCancelar`;
   - o rótulo de "Controla estoque" está no registro e o cadastro padrão o usa.
+- Suíte completa (Vitest, com Postgres): 883 arquivos e 11.516 testes, todos passando.
 - **Ajustado de propósito**: o teste "a fila do celular…" incluía "Fita aluminizada" (que não controla estoque) como produto fora da lista. Agora inclui um produto cadastrado depois da abertura, porque o produto que não controla estoque deixou de poder entrar.
 
 Prints: não foram gerados neste PR.
