@@ -17,6 +17,7 @@ import {
   Cpu, MapPin, IdCard, StickyNote, ListChecks,
 } from "lucide-react";
 import { diasAteDiaCivil } from "@/lib/fuso";
+import { ROTA_FOTO, srcsDasFotos } from "@/lib/arquivos/foto-equipamento-ref";
 import { status } from "@/lib/ui/tokens";
 
 interface Indicadores {
@@ -93,7 +94,8 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   const cliente = e.unidade?.cliente;
   const clienteNome = cliente ? (cliente.nomeFantasia ?? cliente.nome) : null;
   const titulo = e.nome ? e.nome : `${e.marca} ${e.modelo}`;
-  const fotos: string[] = e.fotos ?? [];
+  // Os dois formatos: data URL antiga vai direto; "arquivo:" vira a rota que confere a permissão
+  const fotos: string[] = srcsDasFotos(e.fotos, ROTA_FOTO.escritorio(e.id));
   const diasGarantia = diasRestantesGarantia(e.garantiaAte);
   const situacao = situacaoGarantia(e.garantiaAte);
 

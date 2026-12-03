@@ -19,11 +19,18 @@ async function lerArquivo(file: File): Promise<string> {
 }
 
 interface Props {
+  /** Os valores guardados (voltam iguais em onChange); a tela mostra cada um por `srcDe` */
   fotos: string[];
   onChange: (fotos: string[]) => void;
+  /**
+   * O endereço do <img> de cada valor (ex.: a foto do equipamento "arquivo:" vira a rota que a serve —
+   * lib/arquivos/foto-equipamento-ref). Sem ele, o valor já é o endereço (data URL).
+   */
+  srcDe?: (valor: string) => string | null;
 }
 
-export function GaleriaImagens({ fotos, onChange }: Props) {
+export function GaleriaImagens({ fotos, onChange, srcDe }: Props) {
+  const src = (v: string) => (srcDe ? srcDe(v) ?? undefined : v);
   const inputRef = useRef<HTMLInputElement>(null);
   const [atual, setAtual] = useState(0);
   const [erro, setErro] = useState("");
@@ -78,7 +85,7 @@ export function GaleriaImagens({ fotos, onChange }: Props) {
       <div className="relative bg-surface-alt border border-surface-border rounded-card overflow-hidden aspect-video flex items-center justify-center">
         {temFotos ? (
           <>
-            <img src={fotos[indice]} alt={`Imagem ${indice + 1}`} className="w-full h-full object-contain" />
+            <img src={src(fotos[indice])} alt={`Imagem ${indice + 1}`} className="w-full h-full object-contain" />
             {indice === 0 && (
               <span className="absolute top-2 left-2 inline-flex items-center gap-1 bg-success-500 text-white text-[11px] font-semibold px-2 py-0.5 rounded-full">
                 <Star className="w-3 h-3 fill-white" /> Principal
@@ -123,7 +130,7 @@ export function GaleriaImagens({ fotos, onChange }: Props) {
                 )}
                 title={i === 0 ? "Imagem principal" : "Definir como principal"}
               >
-                <img src={f} alt={`Miniatura ${i + 1}`} className="w-full h-full object-cover" />
+                <img src={src(f)} alt={`Miniatura ${i + 1}`} className="w-full h-full object-cover" />
               </button>
               <button type="button" onClick={() => remover(i)} className="absolute -top-1.5 -right-1.5 bg-white border border-surface-border text-ink-muted hover:text-atrasado rounded-full p-0.5 shadow opacity-0 group-hover:opacity-100 transition-opacity">
                 <X className="w-3 h-3" />

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao, gerarQrDataUrl } from "@/lib/portal-server";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
+import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
 import { Thermometer, MapPin, Plus, Lock } from "lucide-react";
 
 export const metadata: Metadata = { title: "Portal — Equipamentos" };
@@ -52,9 +53,10 @@ export default async function PortalEquipamentos() {
                   <p className="text-sm text-ink-muted">{e.marca} {e.modelo}</p>
                   {e.numeroSerie && <p className="text-xs text-ink-subtle">Série: {e.numeroSerie}</p>}
                   {e.localizacao && <p className="text-xs text-ink-subtle">Local: {e.localizacao}</p>}
-                  {e.fotos?.[0] && (
+                  {srcDaFoto(e.fotos?.[0], ROTA_FOTO.portal(e.id)) && (
+                    // Os dois formatos (lib/arquivos/foto-equipamento-ref): "arquivo:" vem pela rota do portal
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={e.fotos[0]} alt={e.modelo} className="mt-2 w-full h-24 object-cover rounded-lg border border-surface-border" />
+                    <img src={srcDaFoto(e.fotos[0], ROTA_FOTO.portal(e.id))!} alt={e.modelo} className="mt-2 w-full h-24 object-cover rounded-lg border border-surface-border" />
                   )}
                   {user.permissoes?.abrirChamados && (
                     <Link href="/portal/chamados/novo" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700">
