@@ -164,6 +164,21 @@ describe.skipIf(!URL_PG)("tela inicial (PostgreSQL real)", () => {
       como("admin2"); await config("PUT", { escritorio: "dashboard", campo: "meu-dia" });
       expect(await prisma.configuracao.count()).toBe(1);
     });
+
+    it("a tela geral de Configurações (que manda a configuração INTEIRA de volta) continua salvando e não mexe na tela inicial", async () => {
+      como("admin2");
+      await config("PUT", { escritorio: "ordens", campo: "agenda" });
+      const geral = await import("@/app/api/configuracoes/route");
+      const atual = await (await geral.GET()).json();
+      expect([atual.telaInicialEscritorio, atual.telaInicialCampo]).toEqual(["ordens", "agenda"]);
+      const req = new NextRequest("http://localhost/api/configuracoes", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...atual, telaInicialEscritorio: "dashboard", telaInicialCampo: "meu-dia" }),
+      });
+      const r = await geral.PUT(req);
+      expect(r.status).toBe(200);
+      expect(await config("GET")).toEqual({ status: 200, json: { escritorio: "ordens", campo: "agenda" } });
+    });
   });
 
   describe("GET/PUT /api/preferencias/inicio", () => {
