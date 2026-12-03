@@ -156,13 +156,19 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
   },
   {
-    id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial",
+    id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial", gateAtivo: true,
     descricao: "Proposta ao cliente, leads do site e a calculadora pública.",
-    rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos"], permissoes: [["orcamentos"]],
+    // "/orcamento/<token>" (a proposta que o cliente recebeu) e "/calculadora" ficam catalogadas, mas NÃO são
+    // barradas: a proposta já enviada continua aprovável, e o lead do site/calculadora é recebido e guardado
+    // (decisões de produto 2 e 3). O que o módulo off impede é criar e mexer na proposta pelo escritório.
+    rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos", "/configuracoes/orcamento", "/configuracoes/termos", "/api/termo-templates"],
+    // SÓ as ações da proposta. "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" são do RBAC de
+    // Orçamentos, mas a OS, a medição, o estoque e o contrato também as usam: ficam fora, valendo sempre.
+    permissoes: [["orcamentos", "visualizar"], ["orcamentos", "criar"], ["orcamentos", "editar"], ["orcamentos", "aprovar"], ["orcamentos", "excluir"], ["orcamentos", "verSoProprios"]],
   },
   {
-    id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial",
-    descricao: "Contrato de manutenção, reajuste e a rotina que gera as OS do mês.",
+    id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial", gateAtivo: true,
+    descricao: "Contrato de manutenção, reajuste e o faturamento mensal do contrato.",
     rotas: ["/contratos", "/api/contratos"], permissoes: [["contratos"]],
   },
   {

@@ -5,7 +5,7 @@ import { noEscopo } from "@/lib/escopo/proprios-server";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
 import { anexosDoDocumento, INCLUDE_DOCUMENTO_ORCAMENTO, SELECT_RELATORIO_CLIENTE_OS } from "@/lib/orcamentos/documento-server";
@@ -42,7 +42,7 @@ export default async function OrcamentoDetalhePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
   const empresaId = session!.user!.empresaId;

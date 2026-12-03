@@ -312,7 +312,9 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
   // a partir dali, sem despejar de uma vez o que deixou de acontecer: `competenciaDevida` olha o
   // mês corrente, então não há retroativo acumulado esperando para explodir no primeiro dia.
   const comFinanceiro = new Set(await empresasComModulo([...new Set(todos.map((c) => c.empresaId))], "financeiro"));
-  const contratos = todos.filter((c) => comFinanceiro.has(c.empresaId));
+  // Loja de Módulos: o faturamento é DO CONTRATO — com Contratos desligado a empresa também fica de fora (sem retroativo)
+  const comContratos = new Set(await empresasComModulo([...comFinanceiro], "contratos"));
+  const contratos = todos.filter((c) => comFinanceiro.has(c.empresaId) && comContratos.has(c.empresaId));
   const devidas = contratos
     .map((c) => ({ c, comp: competenciaDevida(c, hoje, c.cliente.diaFaturamento) }))
     .filter((x): x is { c: typeof x.c; comp: { ano: number; mes: number } } => !!x.comp);

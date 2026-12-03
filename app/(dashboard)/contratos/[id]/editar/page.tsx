@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { ContratoForm } from "@/components/forms/contrato-form";
@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Editar contrato" };
  */
 export default async function EditarContratoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session!.user!;
   if (!pode(u.permissoes, "contratos", "editar", u.role)) {
     redirect(pode(u.permissoes, "contratos", "visualizar", u.role) ? `/contratos/${id}` : "/sem-permissao");

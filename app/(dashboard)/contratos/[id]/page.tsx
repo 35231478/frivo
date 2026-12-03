@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { rotuloDaJornada } from "@/lib/atendimento/prazo";
@@ -34,7 +34,7 @@ const TOM_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "aten
 export default async function ContratoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
   const { id } = await params;
   const { aba } = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const u = session!.user!;
   const p = (m: string, a: Parameters<typeof pode>[2]) => pode(u.permissoes, m, a, u.role);
   const podeEditar = p("contratos", "editar");

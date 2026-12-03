@@ -1,3 +1,4 @@
+import { temModulo } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
@@ -65,7 +66,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   const equipamentoId = d.equipamentoId || null;
   if (equipamentoId && !(await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId, unidade: { clienteId: os.clienteId } }, select: { id: true } })))
     return erroNoCampo("equipamentoId", "Equipamento inválido para este cliente.");
-  const contratoId = d.contratoId || null;
+  // Loja de Módulos: com Contratos desligado o contrato escolhido é ignorado (o chamado vira OS do mesmo jeito)
+  const contratoId = (await temModulo(empresaId, "contratos")) ? d.contratoId || null : null;
   if (contratoId && !(await prisma.contrato.findFirst({ where: { id: contratoId, empresaId, clienteId: os.clienteId }, select: { id: true } })))
     return erroNoCampo("contratoId", "Contrato inválido para este cliente.");
   // Quem executa é obrigatório (equipe OU colaboradores); veículo puxado da equipe/colaborador ou escolhido

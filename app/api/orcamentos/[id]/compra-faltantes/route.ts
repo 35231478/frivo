@@ -46,7 +46,7 @@ export async function POST(_req: NextRequest, { params }: Params) {
   const u = session?.user;
   if (!u) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   if (!podeSolicitarCompraDoOrcamento(u)) return NextResponse.json({ erro: "Sem permissão para solicitar compra" }, { status: 403 });
-  for (const modulo of ["compras", "estoque"]) {
+  for (const modulo of ["orcamentos", "compras", "estoque"]) {
     const semModulo = await exigirModuloNaApi(u.empresaId, modulo);
     if (semModulo) return semModulo;
   }

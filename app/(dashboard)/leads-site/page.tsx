@@ -3,7 +3,7 @@ import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ConteudoUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -51,7 +51,7 @@ export default async function LeadsSitePage({
 }) {
   const sp = await searchParams;
   const { status = "todos" } = sp;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   if (!pode(session!.user!.permissoes, "orcamentos", "visualizar", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 

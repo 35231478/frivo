@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
 import { gerarOrcamentoDaOcorrencia } from "@/lib/pmoc-ocorrencias-gerar-server";
@@ -14,6 +14,9 @@ type Params = { params: Promise<{ id: string; ocorrenciaId: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("pmoc", "editar");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: gerar orçamento da ocorrência cria proposta — Orçamentos desligado = 403 com o módulo
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const user = guard.session.user!;
   if (!pode(user.permissoes as Permissoes, "orcamentos", "criar", user.role)) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
   const { id, ocorrenciaId } = await params;
