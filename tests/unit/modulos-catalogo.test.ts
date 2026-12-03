@@ -130,10 +130,10 @@ describe("A migração é módulo a módulo", () => {
   it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
     // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3)
     // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5); + Orçamentos e Contratos (PR 6)
-    // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8)
+    // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8); + Portal do cliente (PR 10)
     // (o Atendimento WhatsApp nasce com gate, padrão desligado)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "orcamentos", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
     ]);
   });
 
@@ -248,10 +248,14 @@ describe("O catálogo é coerente com o resto do sistema", () => {
   });
 
   it("módulo com gate declara rota E permissão — sem isso o gate não tem como agir", () => {
+    // A exceção única, de propósito: o Portal do cliente (PR 10) não reivindica permissão da EQUIPE — o contato tem as
+    // dele, e o gate age pelo layout protegido e pela guarda de cada rota de /api/portal (tests/unit/modulos-portal)
+    const SEM_PERMISSAO_DA_EQUIPE = ["portal"];
     for (const id of MODULOS_COM_GATE) {
       const m = moduloCatalogo(id)!;
       expect(m.rotas?.length, id).toBeGreaterThan(0);
-      expect(m.permissoes?.length, id).toBeGreaterThan(0);
+      if (SEM_PERMISSAO_DA_EQUIPE.includes(id)) expect(m.permissoes, id).toEqual([]);
+      else expect(m.permissoes?.length, id).toBeGreaterThan(0);
     }
   });
 

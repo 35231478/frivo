@@ -100,6 +100,8 @@ export async function lembrarCliente(
 
 /** O e-mail de compras é o login de um contato com acesso ao portal (e ao pedido de compra)? */
 async function temPortal(empresaId: string, clienteId: string, comprasEmail: string): Promise<boolean> {
+  // Loja de Módulos: com o Portal do cliente desligado, ninguém entra nele — o lembrete vai na versão "sem portal"
+  if (!(await temModulo(empresaId, "portal"))) return false;
   const c = await prisma.cliente.findFirst({
     where: { id: clienteId, empresaId },
     select: { portalAtivo: true, contatosCliente: { where: { email: { equals: comprasEmail, mode: "insensitive" } }, select: { email: true, ativo: true, senha: true, permissoes: true }, take: 10 } },

@@ -6,6 +6,7 @@ import { conferirBloqueio, ipDaRequisicao, registrarTentativa } from "@/lib/aces
 import { MSG_SEM_PERMISSAO_PEDIDO_PORTAL, podePedidoNoPortal } from "@/lib/pedido-cliente/lembretes";
 import { enviarPedidoPeloPortal } from "@/lib/pedido-cliente/portal-server";
 import { ids } from "@/lib/pedido-cliente/acesso";
+import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 
 /**
  * PC-2 — o comprador do cliente ANEXA o pedido de compra no portal (nº, data, valor, arquivo; um pedido cobre
@@ -16,6 +17,9 @@ export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
+  // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
+  const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
+  if (semModulo) return semModulo;
   const { empresaId, clienteId, id: contatoId } = sessao.user;
   const cliente = await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { comprasEmail: true } });
   if (!cliente || !podePedidoNoPortal(sessao.user, cliente.comprasEmail)) {

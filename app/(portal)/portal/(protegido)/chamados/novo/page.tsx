@@ -9,6 +9,7 @@ import { AceitesPendentes } from "@/components/portal/aceites-pendentes";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { gateDoChamado } from "@/lib/os/aceite";
 import { motivosUrgenciaDaEmpresa, prazosDoChamadoPortal, tiposProblemaDaEmpresa } from "@/lib/portal/chamado-urgencia-server";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Novo Chamado" };
 export const dynamic = "force-dynamic";
@@ -21,7 +22,8 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
 
   const [unidades, equipamentos, tipos, pendencias, obrigatorio, motivos] = await Promise.all([
     prisma.unidade.findMany({ where: { clienteId: user.clienteId, empresaId: user.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
+    // Loja de Módulos: Equipamentos desligado = o chamado abre sem escolher equipamento (o servidor também ignora)
+    !(await temModulo(user.empresaId, "equipamentos")) ? Promise.resolve([]) : prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
     tiposProblemaDaEmpresa(user.empresaId),
     pendenciasDoCliente(user.empresaId, user.clienteId),

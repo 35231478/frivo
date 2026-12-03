@@ -436,6 +436,45 @@ nenhum liga sem ele. As APIs (`/api/fiscal/*`, `/api/folha/*`) já passavam por 
 - **Concluir a atividade da obra** continua congelando o custo da mão de obra com o último custo gravado: nunca bloqueia.
 - **Fechar o mês do Desempenho** não escreve na folha (só gera conta a pagar, que é do Financeiro).
 
+## PR 10 — Portal do cliente
+
+O portal ganha `gateAtivo`. Ele não tem par de RBAC (o contato do cliente tem as permissões dele) e tem sessão
+própria (`lib/auth-portal`), então `exigirModuloNaPagina` e `useModulos` não servem lá: a empresa vem da sessão do
+contato, que a leu do cadastro do cliente. Tudo passa por `lib/portal/modulos-server.ts` (uma leitura só, o cache de
+`modulosDesligados`):
+
+- `modulosDoPortal(empresaId)`: o mapa dos módulos que o portal mostra (portal, Financeiro, Contratos, PMOC,
+  Equipamentos, QR Codes, Orçamentos);
+- `exigirPortalNaApi(empresaId, ...outros)`: a guarda de toda rota de `/api/portal` (403 com o módulo);
+- `permissoesComModulos(permissoes, modulos)`: as permissões **efetivas** do contato. A que depende de um módulo
+  desligado vale false enquanto ele estiver desligado; o cadastro do contato não muda.
+
+| Onde | Com o Portal desligado |
+| --- | --- |
+| Toda tela do portal (layout protegido) | a mensagem clara no lugar da tela, sem menu: "O portal do cliente não está disponível no momento" e que nada foi apagado |
+| Rotas de `/api/portal` (chamado, pedido de compra, senha, fotos, PMOC, obras) | 403 com o módulo; nada é gravado |
+| Ficha do cliente, aba Portal | a mensagem no lugar da chave e dos acessos; liberar, gerar senha e revogar respondem 403. Os acessos ficam guardados |
+| "Esqueci a senha" | o link não sai (a resposta pública é a mesma de sempre) |
+| Lembrete do pedido de compra (rotina) | vai na versão "sem portal" (o relatório de cada OS pelo link público, responder com o pedido) |
+| E-mail da recusa do pedido | vai igual, com o motivo, sem o botão do portal |
+
+| Onde | Com o módulo da seção desligado (portal ligado) |
+| --- | --- |
+| Financeiro | Faturas sai do menu e a página mostra "Esta seção não está disponível"; o início não mostra faturas, boletos nem medições a aprovar |
+| Equipamentos | sai do menu, a página mostra a seção indisponível, a foto dá 403; **o chamado com equipamento abre sem ele** (`if`, nunca recusa) |
+| PMOC | os documentos do plano dão 403; a seção de PMOC some de Documentos e do início; as ocorrências e as visitas previstas somem dos equipamentos |
+| Contratos | a seção de contratos some de Documentos e o aviso de vigência do início |
+| QR Codes | a etiqueta some do equipamento |
+| Orçamentos | o pedido de compra só lista as OS |
+
+**O que continua, de propósito:**
+- **Os links públicos por token** (relatório da OS, medição, orçamento, QR) não são o portal: continuam abrindo.
+- **O "definir senha" de um link já enviado** continua: o contato cria a senha e, ao entrar, vê a mensagem.
+- **Configurações › Portal** continua: a marca do portal também é a da página pública do QR.
+- **O sino dos chamados do portal** continua: os chamados antigos são histórico (e o QR usa o mesmo aviso).
+- **O QR "só para logados"** continua mandando ao login do portal; com o portal desligado, a empresa deve desmarcar
+  essa opção para o chamado pelo QR abrir sem login.
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;
