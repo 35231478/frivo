@@ -108,10 +108,11 @@ afterEach(() => { act(() => root?.unmount()); caixa?.remove(); vi.unstubAllGloba
 describe("QR Codes (lista)", () => {
   const GERENCIA = montarPermissoes({ qrcodes: ["visualizar", "gerenciar"] });
   const SO_VE = montarPermissoes({ qrcodes: ["visualizar"] });
+  // A linha da tela (lib/qrcodes/lista › LinhaQr)
   const LISTA = [
-    { id: "q1", codigo: "QR-101", ativo: true, criadoEm: "2026-11-10T12:00:00.000Z", equipamento: { id: "e1", nome: "LG S4-W12", local: "Matriz" } },
-    { id: "q2", codigo: "QR-102", ativo: true, criadoEm: "2026-11-11T12:00:00.000Z", equipamento: null },
-    { id: "q3", codigo: "QR-103", ativo: false, criadoEm: "2026-11-12T12:00:00.000Z", equipamento: null },
+    { id: "q1", codigo: "QR-101", status: "ativo" as const, ativo: true, criadoEm: "2026-11-10T12:00:00.000Z", equipamento: { id: "e1", nome: "LG S4-W12", local: "Matriz" }, inativacao: null, cancelamento: null },
+    { id: "q2", codigo: "QR-102", status: "ativo" as const, ativo: true, criadoEm: "2026-11-11T12:00:00.000Z", equipamento: null, inativacao: null, cancelamento: null },
+    { id: "q3", codigo: "QR-103", status: "inativo" as const, ativo: false, criadoEm: "2026-11-12T12:00:00.000Z", equipamento: null, inativacao: { em: null, por: null, motivo: null }, cancelamento: null },
   ];
   async function abrir(permissoes: Permissoes, lista = LISTA) {
     const { QrcodesClient } = await import("@/app/(dashboard)/qrcodes/qrcodes-client");
@@ -187,32 +188,45 @@ describe("QR Codes (lista)", () => {
     await abrir(GERENCIA);
     await clicar(naLinha("q1", "[data-desvincular-qr]"));
     await clicar($("[data-confirmar-nao]"));
+    // 02/12: o Inativar da linha abre o modal das ações em massa só com esta etiqueta
     await clicar(naLinha("q1", "[data-alternar-qr]"));
-    expect(txt(confirmacao())).toContain("Inativar a etiqueta QR-101?");
-    await clicar($("[data-confirmar-nao]"));
+    expect(txt($('[data-modal-massa="confirmar"] h3'))).toBe("Inativar 1 etiqueta");
+    await clicar(botao("Cancelar", $('[data-modal-massa="confirmar"]')!));
     expect(gravacoes()).toEqual([]);
     expect(await toasts()).toEqual([]);
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
-  it("inativar pede confirmação e grava { ativo: false }; reativar vai direto com { ativo: true }", async () => {
+  it("inativar (linha): o modal das ações em massa pede o MOTIVO e grava pelo endpoint único; reativar confirma e grava", async () => {
+    respostas["POST /api/acoes-massa"] = { status: 200, corpo: { resultados: [{ id: "q2", rotulo: "QR-102", ok: true }], resumo: { total: 1, feitas: 1, naoPuderam: 0 } } };
     await abrir(GERENCIA);
     await clicar(naLinha("q2", "[data-alternar-qr]"));
-    await clicar($("[data-confirmar-sim]"));
+    const confirmarMassa = () => $<HTMLButtonElement>('[data-acao="confirmar-massa"]')!;
+    expect(confirmarMassa().disabled).toBe(true); // sem motivo, não confirma
+    await act(async () => {
+      const t = $<HTMLTextAreaElement>("[data-motivo-massa]")!;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(t, "Etiqueta riscada");
+      t.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(confirmarMassa().disabled).toBe(false);
+    await clicar(confirmarMassa());
+    await clicar($('[data-acao="fechar-resultado"]'));
+    respostas["POST /api/acoes-massa"] = { status: 200, corpo: { resultados: [{ id: "q3", rotulo: "QR-103", ok: true }], resumo: { total: 1, feitas: 1, naoPuderam: 0 } } };
     await clicar(naLinha("q3", "[data-alternar-qr]"));
-    expect(confirmacao()).toBeNull();
-    expect(gravacoes()).toEqual([
-      { url: "/api/qrcodes/q2", metodo: "PATCH", corpo: { ativo: false } },
-      { url: "/api/qrcodes/q3", metodo: "PATCH", corpo: { ativo: true } },
+    expect($("[data-motivo-massa]")).toBeNull(); // reativar não pede motivo
+    await clicar($('[data-acao="confirmar-massa"]'));
+    expect(gravacoes().map((g) => ({ ...g, corpo: { ...g.corpo, lote: undefined } }))).toEqual([
+      { url: "/api/acoes-massa", metodo: "POST", corpo: { entidade: "qrcodes", acao: "inativar", ids: ["q2"], motivo: "Etiqueta riscada", lote: undefined } },
+      { url: "/api/acoes-massa", metodo: "POST", corpo: { entidade: "qrcodes", acao: "reativar", ids: ["q3"], lote: undefined } },
     ]);
-    expect(await toasts()).toEqual([["Etiqueta QR-102 inativada.", "sucesso"], ["Etiqueta QR-103 reativada.", "sucesso"]]);
+    expect(nav.refresh).toHaveBeenCalledTimes(1); // fechou o resultado do primeiro com mudança: a lista atualiza
   });
 
   it("o servidor recusa (403): a tela não muda — sem atualizar a lista, sem aviso de sucesso, com o motivo", async () => {
     respostas["PATCH /api/qrcodes/q1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
     await abrir(GERENCIA);
     const antes = $("[data-qrcodes]")!.innerHTML;
-    await clicar(naLinha("q1", "[data-alternar-qr]"));
+    await clicar(naLinha("q1", "[data-desvincular-qr]"));
     await clicar($("[data-confirmar-sim]"));
     expect(await toasts()).toEqual([["Sem permissão para esta ação", "erro"]]);
     expect(nav.refresh).not.toHaveBeenCalled();
@@ -271,17 +285,17 @@ describe("QR Codes (lista)", () => {
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("seleção para imprimir: o botão só liga com etiquetas marcadas e leva as escolhidas", async () => {
+  it("seleção para imprimir (a das ações em massa): a barra aparece com etiquetas marcadas e leva as escolhidas", async () => {
     await abrir(SO_VE);
-    const imprimir = $<HTMLButtonElement>("[data-imprimir-selecionados]")!;
-    expect(imprimir.disabled).toBe(true);
-    await clicar($('tr[data-qr="q1"] [data-selecionar-qr]'));
-    await clicar($('tr[data-qr="q3"] [data-selecionar-qr]'));
-    expect(txt(imprimir)).toBe("Imprimir (2)");
-    await clicar(imprimir);
+    expect($("[data-imprimir-selecionados]")).toBeNull(); // sem seleção, sem barra
+    await clicar($('tr[data-qr="q1"] [data-selecao-linha]'));
+    await clicar($('tr[data-qr="q3"] [data-selecao-linha]'));
+    const imprimir = () => $<HTMLButtonElement>("[data-barra-massa] [data-imprimir-selecionados]")!;
+    expect(txt(imprimir())).toBe("Imprimir (2)");
+    await clicar(imprimir());
     expect(nav.push).toHaveBeenCalledWith("/qrcodes/imprimir?ids=q1,q3");
-    await clicar($("[data-selecionar-todos]"));
-    expect(txt(imprimir)).toBe("Imprimir (3)");
+    await clicar($("[data-tabela-qrcodes] [data-selecao-pagina]"));
+    expect(txt(imprimir())).toBe("Imprimir (3)");
   });
 
   it("lista vazia: diz que não há QR Code (e não que a pesquisa não achou)", async () => {

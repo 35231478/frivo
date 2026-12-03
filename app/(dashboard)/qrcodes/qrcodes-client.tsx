@@ -74,20 +74,20 @@ function textoMotivo(x: QrItem): string | null {
 export function QrcodesClient({ lista, equipamentosLivres, proximoCodigo }: Props) {
   // Busca e filtros na URL (q, vinculo, status) e lembrados ao voltar (o mesmo das outras listas)
   const sp = useSearchParams();
-  const listagem = useListagemUrl({ chave: "qrcodes", qAtual: sp.get("q") ?? "" });
-  const [filtroVinculo, setFiltroVinculo] = useFiltroUrl("vinculo", listagem.navegar);
-  const [filtroStatus, setFiltroStatus] = useFiltroUrl("status", listagem.navegar);
+  const { busca, setBusca, navegar } = useListagemUrl({ chave: "qrcodes", qAtual: sp.get("q") ?? "" });
+  const [filtroVinculo, setFiltroVinculo] = useFiltroUrl("vinculo", navegar);
+  const [filtroStatus, setFiltroStatus] = useFiltroUrl("status", navegar);
   // O MESMO filtro do servidor ("selecionar todos do filtro" em lib/acoes-massa/server)
   const filtrada = useMemo(
-    () => filtrarQrcodes(lista, { vinculo: filtroVinculo, status: filtroStatus, q: listagem.busca }),
-    [lista, filtroVinculo, filtroStatus, listagem.busca],
+    () => filtrarQrcodes(lista, { vinculo: filtroVinculo, status: filtroStatus, q: busca }),
+    [lista, filtroVinculo, filtroStatus, busca],
   );
   const ids = useMemo(() => filtrada.map((x) => x.id), [filtrada]);
   return (
     <SelecaoMassaProvider entidade="qrcodes" idsPagina={ids} total={filtrada.length}>
       <ConteudoQrcodes
         lista={lista} filtrada={filtrada} equipamentosLivres={equipamentosLivres} proximoCodigo={proximoCodigo}
-        busca={listagem.busca} setBusca={listagem.setBusca}
+        busca={busca} setBusca={setBusca}
         filtroVinculo={filtroVinculo} setFiltroVinculo={setFiltroVinculo} filtroStatus={filtroStatus} setFiltroStatus={setFiltroStatus}
       />
     </SelecaoMassaProvider>
