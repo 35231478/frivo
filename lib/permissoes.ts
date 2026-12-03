@@ -153,12 +153,20 @@ export const MODULOS: ModuloDef[] = [
 const MODULOS_POR_ID = new Set(MODULOS.map((m) => m.id));
 
 /**
- * Módulos que já existiram e saíram do sistema. A chave pode continuar nos perfis gravados (nada é
- * apagado); aqui só fica registrado o porquê.
- *  - "licitacoes" (Licitações): só existia como permissão (no cadastro de perfis e no preset Financeiro) —
- *    nunca teve tela, rota de API, item de menu nem tabela. Saiu na leva 3.
+ * Só os módulos que EXISTEM no cadastro de perfis. Um perfil gravado há tempos pode trazer chave de módulo
+ * que saiu do sistema (o caso real está em docs/golive-acabamentos.md › e: um módulo que só existia como
+ * permissão, sem tela nem rota). Essa chave não concede nada a ninguém, mas não deve viajar no token nem ser
+ * regravada:
+ *   • no LOGIN (`permissoesDoUsuario`) ela fica de fora do token;
+ *   • ao SALVAR um perfil (cadastro de perfis) ela não é gravada de novo.
+ * O banco NÃO é varrido: o perfil antigo continua como está até alguém salvá-lo (nada de UPDATE em massa
+ * em dado de cliente). As AÇÕES de um módulo conhecido passam intactas — só a chave do módulo é filtrada.
  */
-export const MODULOS_REMOVIDOS = ["licitacoes"] as const;
+export function soModulosConhecidos(p: Permissoes): Permissoes {
+  const n: Permissoes = {};
+  for (const [modulo, acoes] of Object.entries(p ?? {})) if (MODULOS_POR_ID.has(modulo)) n[modulo] = acoes;
+  return n;
+}
 
 export function permissoesVazias(): Permissoes {
   const p: Permissoes = {};
@@ -237,7 +245,7 @@ export function permissoesDoUsuario(usuario: {
   if (!perfil || perfil.ativo === false || !perfil.permissoes || typeof perfil.permissoes !== "object") {
     return permissoesVazias();
   }
-  return perfil.permissoes as Permissoes;
+  return soModulosConhecidos(perfil.permissoes as Permissoes);
 }
 
 /**
@@ -253,8 +261,8 @@ export function permissoesExcedentes(
   const faltando: string[] = [];
   for (const [modulo, acoes] of Object.entries(alvo ?? {})) {
     if (modulo === "dashboard") continue;
-    // Módulo que não existe mais (ex.: "licitacoes", removido na leva 3) não concede nada: a chave fica nos
-    // perfis gravados (nada é apagado), mas não pode travar quem edita um perfil por uma permissão invisível
+    // Módulo que não existe mais não concede nada: a chave pode estar num perfil gravado antes (o banco não é
+    // varrido), mas não pode travar quem edita o perfil por uma permissão invisível (ver soModulosConhecidos)
     if (!MODULOS_POR_ID.has(modulo)) continue;
     for (const [acao, ligado] of Object.entries(acoes ?? {})) {
       if (ligado === true && base?.[modulo]?.[acao as Acao] !== true) faltando.push(`${modulo}.${acao}`);

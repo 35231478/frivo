@@ -175,5 +175,6 @@ módulo novo não exige mexer no banco. SQL aditivo e idempotente em
 - o **PMOC**: a dependência está registrada, o gate não (leva futura);
 - o **link público do QR**: fica aberto, como está dito acima;
 - a loja completa (cartões, categorias, busca);
-- `licitacoes` (rota fantasma) e `empresas.plano` (letra morta) — ficam para depois;
+- `empresas.plano` (letra morta) — fica parado: não é módulo. (`licitacoes` foi limpo do código; ver
+  `docs/golive-acabamentos.md` › e.)
 - middleware: continua sem ler banco.

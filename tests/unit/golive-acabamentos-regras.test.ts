@@ -14,7 +14,7 @@ import { LABELS_ETAPA, marcosCiclo, type EtapaCiclo } from "@/lib/orcamentos/cic
 import { resumoSatisfacao, satisfacaoPorCliente, mediaTexto, avaliacoesTexto, SEM_AVALIACAO } from "@/lib/clientes/satisfacao";
 import { escopoDoSino, ehNotaBaixa, NOTA_BAIXA_ACEITE } from "@/lib/alertas/sino";
 import {
-  MODULOS, MODULOS_REMOVIDOS, PRESETS, SECOES, moduloDaRota, montarPermissoes, permissoesExcedentes, permissoesTotais, portaoBarra,
+  MODULOS, PRESETS, SECOES, moduloDaRota, montarPermissoes, permissoesDoUsuario, permissoesExcedentes, permissoesTotais, portaoBarra, soModulosConhecidos,
 } from "@/lib/permissoes";
 import { gerarBreadcrumb, ehIdDeRegistro } from "@/components/layout/header";
 
@@ -174,7 +174,6 @@ describe("e) o módulo fantasma \"licitacoes\" saiu", () => {
     expect(moduloDaRota("/licitacoes")).toBeNull();
     expect(portaoBarra("/licitacoes", montarPermissoes({}), "OPERADOR")).toBe(false); // rota inexistente: 404 da casa
     expect(Object.keys(PRESETS.FINANCEIRO)).not.toContain("licitacoes");
-    expect(MODULOS_REMOVIDOS).toEqual(["licitacoes"]);
   });
 
   it("a chave antiga nos perfis gravados não trava quem edita um perfil (permissão invisível não conta)", () => {
@@ -183,6 +182,23 @@ describe("e) o módulo fantasma \"licitacoes\" saiu", () => {
     expect(permissoesExcedentes(gestor, perfilAntigo as any)).toEqual([]);
     // e um módulo que existe continua sendo conferido
     expect(permissoesExcedentes(gestor, { ...perfilAntigo, estoque: { visualizar: true } } as any)).toEqual(["estoque.visualizar"]);
+  });
+
+  it("soModulosConhecidos tira só a chave do módulo que não existe; as ações dos conhecidos passam intactas", () => {
+    const antigo = { ...montarPermissoes({ financeiro: ["visualizar"] }), licitacoes: { visualizar: true }, clientes: { visualizar: true, acaoNova: true } } as any;
+    const limpo = soModulosConhecidos(antigo);
+    expect(limpo.licitacoes).toBeUndefined();
+    expect(limpo.clientes).toEqual({ visualizar: true, acaoNova: true });
+    expect(limpo.financeiro).toEqual(antigo.financeiro);
+    expect(Object.keys(limpo).sort()).toEqual(MODULOS.map((m) => m.id).sort());
+    // e o login não leva a chave para o token
+    expect(permissoesDoUsuario({ role: "FINANCEIRO", perfilAcesso: { ativo: true, permissoes: antigo } }).licitacoes).toBeUndefined();
+  });
+
+  it("MODULOS_REMOVIDOS saiu: o filtro é pelo que EXISTE, não por uma lista de nomes", () => {
+    const fonte = readFileSync(path.resolve(__dirname, "../../lib/permissoes.ts"), "utf8");
+    expect(fonte).not.toContain("MODULOS_REMOVIDOS");
+    expect(fonte).not.toContain("licitacoes");
   });
 });
 
