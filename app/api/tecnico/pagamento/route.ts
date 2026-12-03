@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { configDaEmpresa, dadosDoColaborador } from "@/lib/reembolso/servidor";
 import { destinoDoColaborador, resumoDestino } from "@/lib/reembolso/pagamento";
@@ -8,6 +8,8 @@ import { destinoDoColaborador, resumoDestino } from "@/lib/reembolso/pagamento";
 export async function GET() {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const t = await tecnicoDaSessao(guard.session);
   if (!t) return NextResponse.json({ dados: null, resumo: null });
   const [c, cfg] = await Promise.all([dadosDoColaborador(guard.session.user.empresaId, t.id), configDaEmpresa(guard.session.user.empresaId)]);

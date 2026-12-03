@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { auth } from "@/lib/auth";
 import { mesPedido } from "@/lib/desempenho/api";
 import { desempenhoAtivo, fichaDoColaborador, fichaParaOColaborador } from "@/lib/desempenho/servidor";
@@ -13,6 +14,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const semApp = await exigirModuloNaApi(session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const semCache = { headers: { "Cache-Control": "private, no-store" } };
   const tecnico = await tecnicoDaSessao(session);
   // Módulo desligado (Loja de Módulos) responde como "não participa": o app esconde a aba, sem erro

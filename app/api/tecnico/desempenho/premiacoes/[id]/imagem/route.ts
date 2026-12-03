@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { exigirModuloNaApi } from "@/lib/permissoes-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { bytesDaImagem, imagemDaPremiacao } from "@/lib/desempenho/premiacoes-server";
@@ -12,6 +13,8 @@ import { temModulo } from "@/lib/modulos/servidor";
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const semApp = await exigirModuloNaApi(session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const negado = NextResponse.json({ erro: "Imagem não encontrada" }, { status: 404 });
   const tecnico = await tecnicoDaSessao(session);
   const { empresaId } = session.user;

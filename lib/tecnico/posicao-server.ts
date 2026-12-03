@@ -5,6 +5,10 @@
  * desligado por padrão. Desligado, `registrarPosicoes` não grava nada (mesmo que um app antigo ou
  * mal-intencionado envie) e `posicoesDoMapa` não devolve posição nenhuma.
  *
+ * LOJA DE MÓDULOS: com o Mapa da equipe desligado (ou o App do colaborador, de que ele depende) vale o mesmo que o
+ * rastreio desligado — nada é gravado e a resposta diz "rastreio desligado", para o app parar de capturar. Nunca 403:
+ * quem envia é o app, no meio do trabalho. A última posição que já estava guardada fica (não se apaga nada).
+ *
  * Só a ÚLTIMA leitura de cada técnico fica guardada (`tecnico_posicoes`, uma linha por técnico). O
  * lote pode trazer várias — a fila de quem ficou sem sinal, ou o app nativo no futuro: vale a mais
  * nova, e ela só entra se for mais nova que a que já está lá.
@@ -12,6 +16,7 @@
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { horarioDoToque } from "@/lib/tecnico/aviso-cliente";
 import { maisNova, type EnvioPosicoes, type OsNoMapa, type RespostaMapa, type TecnicoNoMapa } from "@/lib/tecnico/posicao";
 
@@ -32,7 +37,7 @@ export async function registrarPosicoes(
   envio: EnvioPosicoes, agora: Date = new Date(),
 ): Promise<ResultadoPosicao> {
   const config = await carregarConfigApp(ator.empresaId);
-  if (!config.rastrearLocalizacao) return { rastreio: false, gravada: false };
+  if (!config.rastrearLocalizacao || !(await temModulo(ator.empresaId, "mapa"))) return { rastreio: false, gravada: false };
 
   const leitura = maisNova(envio.posicoes);
   if (!leitura) return { rastreio: true, gravada: false };
@@ -95,7 +100,8 @@ async function osDosTecnicos(empresaId: string, tecnicoIds: string[], agora: Dat
 export async function posicoesDoMapa(empresaId: string, agora: Date = new Date()): Promise<RespostaMapa> {
   const geradoEm = agora.toISOString();
   const config = await carregarConfigApp(empresaId);
-  if (!config.rastrearLocalizacao) return { rastreio: false, tecnicos: [], geradoEm };
+  // Mapa desligado: a rota e a página já barram; aqui é a última linha (nenhuma posição sai)
+  if (!config.rastrearLocalizacao || !(await temModulo(empresaId, "mapa"))) return { rastreio: false, tecnicos: [], geradoEm };
 
   const tecnicos = await prisma.tecnico.findMany({
     where: { empresaId, ativo: true, tipoEquipe: "CAMPO" },

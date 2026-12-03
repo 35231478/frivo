@@ -119,7 +119,7 @@ const NUCLEO: ModuloCatalogo[] = [
 /* ───────── os desligáveis ───────── */
 
 const OPCIONAIS: ModuloCatalogo[] = [
-  // ── os desligáveis com gate nas 3 camadas (`gateAtivo`); App do colaborador e Mapa da equipe ainda sem
+  // ── os desligáveis, todos com gate nas 3 camadas (`gateAtivo`)
   {
     id: "veiculos", nome: "Frota", icone: "Truck", categoria: "campo", gateAtivo: true,
     descricao: "Veículos da empresa, com checklist de saída e retorno.",
@@ -260,17 +260,26 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["documentos", "enviar"]], dependeDe: ["documentos"],
   },
   {
-    id: "app-tecnico", nome: "App do colaborador", icone: "Smartphone", categoria: "campo",
+    id: "app-tecnico", nome: "App do colaborador", icone: "Smartphone", categoria: "campo", gateAtivo: true,
     descricao: "O celular do técnico em campo: Meu dia, execução guiada e fotos.",
+    aoDesligar: "Quem abre o app vê o aviso e o que ficou no celular ainda sobe; os acessos ficam guardados e as OS continuam no escritório.",
     // SEM par de RBAC, de propósito: o app usa as permissões da OS (núcleo), e "Configurações › Gerenciar"
     // é do núcleo — mapear um dos dois para cá faria o App desligado derrubar a OS ou a própria tela que
-    // religa o módulo. O gate deste módulo é pela ROTA (página e `exigirModuloNaApi`), nunca pela permissão.
-    rotas: ["/tecnico", "/equipes/app-colaborador", "/api/tecnico"], permissoes: [],
+    // religa o módulo. O gate deste módulo é pela ROTA: a página /tecnico mostra o aviso (e ainda sobe a fila do
+    // aparelho) e cada rota de /api/tecnico responde 403 com o módulo.
+    // "/equipes/app-colaborador" NÃO entra: a tela também guarda as Conversas e os setores (do núcleo e do WhatsApp);
+    // com o App desligado ela mostra o aviso no lugar das opções do app.
+    rotas: ["/tecnico", "/api/tecnico"], permissoes: [],
+    // NUNCA barradas: a fila do aparelho (concluir a OS não pode se perder), a fila do checklist do veículo (Frota) e
+    // a posição (responde "rastreio desligado" para o app parar de capturar, como faz quando a empresa desliga o rastreio).
+    foraDoGate: ["/api/tecnico/sync", "/api/tecnico/checklist-diario", "/api/tecnico/posicao"],
   },
   {
-    id: "mapa", nome: "Mapa da equipe", icone: "MapPinned", categoria: "campo",
+    id: "mapa", nome: "Mapa da equipe", icone: "MapPinned", categoria: "campo", gateAtivo: true,
     descricao: "Última posição dos técnicos no mapa, nos momentos-chave do atendimento.",
-    // SEM par de RBAC: "Equipes › Gerenciar" é do núcleo (cadastro de colaborador e equipe). Gate pela rota.
+    aoDesligar: "O celular para de enviar a localização e o mapa sai do menu; a última posição guardada fica até religar.",
+    // SEM par de RBAC: "Equipes › Gerenciar" é do núcleo (cadastro de colaborador e equipe). Gate pela rota; a
+    // posição que o app envia (/api/tecnico/posicao) responde "rastreio desligado" sem gravar (lib/tecnico/posicao-server).
     rotas: ["/mapa", "/api/mapa"], permissoes: [], dependeDe: ["app-tecnico"],
   },
   {
@@ -418,10 +427,10 @@ export function empresaTemModulo(desligados: ModulosDesligados | null | undefine
  * Desligar Estoque arrasta Compras — senão sobraria um pedido de compra que não consegue dar
  * entrada em lugar nenhum.
  *
- * Só entram na lista os módulos com `gateAtivo`: a dependência de um módulo ainda não gateado
- * (PMOC → Equipamentos) fica registrada no catálogo e vale na hora de LIGAR (`dependenciasFaltando`),
- * mas não é anunciada nem gravada agora — dizer "o PMOC vai junto" e o PMOC continuar inteiro no
- * menu seria mentir para quem está desligando. A travessia segue passando por ele, para o caso de
+ * Só entram na lista os módulos com `gateAtivo` (desde o PR 9, todos os opcionais; a regra fica para o módulo
+ * novo que entrar no catálogo antes do gate dele): a dependência de um módulo sem gate fica registrada e vale na
+ * hora de LIGAR (`dependenciasFaltando`), mas não é anunciada nem gravada — dizer "vai junto" e ele continuar
+ * inteiro no menu seria mentir para quem está desligando. A travessia segue passando por ele, para o caso de
  * alguém depender do dependente.
  */
 export function dependentesLigados(desligados: ModulosDesligados, id: string): string[] {

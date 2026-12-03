@@ -105,15 +105,14 @@ describe("Dependência: Compras não vive sem Estoque", () => {
     expect(dependenciasFaltando(new Set(), "compras")).toEqual([]);
   });
 
-  it("a cascata vale em cadeia (NFS-e e Custo de pessoal dependem do Financeiro) — e só ARRASTA quem já tem gate", () => {
+  it("a cascata vale em cadeia (NFS-e e Custo de pessoal dependem do Financeiro; o Mapa, do App)", () => {
     expect(moduloCatalogo("fiscal")!.dependeDe).toEqual(["financeiro"]);
     expect(dependenciasFaltando(desligados("financeiro"), "fiscal")).toEqual(["financeiro"]);
     // PR 8: os dois têm gate — desligar o Financeiro leva os dois
     expect(dependentesLigados(new Set(), "financeiro")).toEqual(["fiscal", "folha"]);
-    // a dependência de quem ainda não tem gate (Mapa → App do colaborador) vale na hora de LIGAR…
+    // PR 9: o Mapa também tem gate — não liga sem o App, e desligar o App leva o Mapa
     expect(dependenciasFaltando(desligados("app-tecnico"), "mapa")).toEqual(["app-tecnico"]);
-    // …mas não é anunciada nem gravada: quem não tem gate continua inteiro na tela, e dizer que ele "cai junto" seria mentir
-    expect(dependentesLigados(new Set(), "app-tecnico")).toEqual([]);
+    expect(dependentesLigados(new Set(), "app-tecnico")).toEqual(["mapa"]);
   });
 
   it("o aviso é escrito em português de gente, e diz que nada é apagado", () => {
@@ -127,13 +126,13 @@ describe("Dependência: Compras não vive sem Estoque", () => {
 /* ═════════ o gate só alcança o que já foi migrado ═════════ */
 
 describe("A migração é módulo a módulo", () => {
-  it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
+  it("todos os opcionais têm as 3 camadas de gate (a migração terminou no PR 9)", () => {
     // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3)
     // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5); + Orçamentos e Contratos (PR 6)
-    // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8); + Portal do cliente (PR 10)
+    // + Financeiro (PR 7); + NFS-e e Custo de pessoal (PR 8); + App do colaborador e Mapa da equipe (PR 9); + Portal do cliente (PR 10)
     // (o Atendimento WhatsApp nasce com gate, padrão desligado)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "app-tecnico", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "fiscal", "folha", "mapa", "orcamentos", "pmoc", "portal", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
     ]);
   });
 
@@ -250,7 +249,8 @@ describe("O catálogo é coerente com o resto do sistema", () => {
   it("módulo com gate declara rota E permissão — sem isso o gate não tem como agir", () => {
     // A exceção única, de propósito: o Portal do cliente (PR 10) não reivindica permissão da EQUIPE — o contato tem as
     // dele, e o gate age pelo layout protegido e pela guarda de cada rota de /api/portal (tests/unit/modulos-portal)
-    const SEM_PERMISSAO_DA_EQUIPE = ["portal"];
+    // O gate deles é pela rota: a permissão que usam é do núcleo (a OS, a equipe) ou do contato do cliente
+    const SEM_PERMISSAO_DA_EQUIPE = ["portal", "app-tecnico", "mapa"];
     for (const id of MODULOS_COM_GATE) {
       const m = moduloCatalogo(id)!;
       expect(m.rotas?.length, id).toBeGreaterThan(0);

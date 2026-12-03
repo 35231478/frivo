@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { meuDia } from "@/lib/tecnico/dia";
 import { MSG_SEM_TECNICO, tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
@@ -18,6 +18,8 @@ import { noticiaDoOutro, registrarNoticia, saidasDoDia } from "@/lib/tecnico/sai
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const tecnico = await tecnicoDaSessao(guard.session);
   if (!tecnico) return NextResponse.json({ tecnico: null, aviso: MSG_SEM_TECNICO, dia: null, atividades: [], anteriores: [] });
   const empresaId = guard.session.user.empresaId;

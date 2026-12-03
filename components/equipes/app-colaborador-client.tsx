@@ -18,7 +18,14 @@ import { paraEdicao, paraSalvar, type SetoresConfig } from "@/lib/chat/setores";
  * App do colaborador: 3 seções de toggles que governam o que o colaborador VÊ e PODE FAZER no app.
  * Por empresa (global). Salva na mesma Configuracao da empresa (/api/configuracoes).
  */
-export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais }: { inicial: ConfigApp; conversaInicial?: ConversaConfig; setoresIniciais?: SetoresConfig }) {
+/**
+ * `appLigado`/`mapaLigado` (Loja de Módulos): com o App do colaborador desligado, as opções do app dão lugar a um aviso
+ * e só as Conversas (do escritório e do WhatsApp) continuam; com o Mapa da equipe desligado, o rastreio fica travado.
+ * As opções salvas não mudam: religando, voltam como estavam.
+ */
+export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais, appLigado = true, mapaLigado = true }: {
+  inicial: ConfigApp; conversaInicial?: ConversaConfig; setoresIniciais?: SetoresConfig; appLigado?: boolean; mapaLigado?: boolean;
+}) {
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
   const [salvando, setSalvando] = useState(false);
@@ -77,6 +84,13 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
 
       {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-4 py-3" data-erro-app>{erro}</div>}
 
+      {!appLigado && (
+        <p className="bg-surface-alt border border-surface-border text-sm text-ink rounded-lg px-4 py-3" data-app-desligado-config>
+          O App do colaborador está desligado em Configurações › Conta › Módulos. As opções dele ficam guardadas.
+        </p>
+      )}
+
+      {appLigado && (<>
       {/* ========== Privacidade e comercial ========== */}
       <section className="bg-white rounded-card border border-surface-border p-6">
         <div className="flex items-center gap-2 mb-4">
@@ -197,9 +211,14 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
           <ToggleSwitch
             label="Rastrear localização dos técnicos"
             dica="Ligado: o app envia a posição do aparelho, com o app aberto, e ela aparece em Operações › Mapa. Desligado: nada é capturado."
-            checked={cfg.rastrearLocalizacao} onChange={set("rastrearLocalizacao")}
+            checked={cfg.rastrearLocalizacao} onChange={set("rastrearLocalizacao")} disabled={!mapaLigado}
           />
         </ToggleGroup>
+        {!mapaLigado && (
+          <p className="text-xs text-ink-muted mt-2" data-mapa-desligado-config>
+            O Mapa da equipe está desligado em Módulos: o app não envia a localização.
+          </p>
+        )}
         <p className="text-xs text-ink-muted mt-3" data-aviso-lgpd>
           Localização é dado pessoal (LGPD). Ligue só depois de informar os colaboradores e ter o consentimento deles.
           {cfg.rastrearLocalizacao ? " Com isto ligado, o app mostra ao técnico que a localização está sendo compartilhada." : ""}
@@ -234,13 +253,15 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         </ul>
       </section>
 
+      </>)}
+
       {/* ========== Conversas (CHAT-1.3) ========== */}
       <ConversaConfigSecao valor={conversa} onValor={setConversa} onErro={setErro}>
         <SetoresConfigSecao valor={setores} onValor={setSetores} onErro={setErro} />
       </ConversaConfigSecao>
 
       {/* ========== Dispositivo ========== */}
-      <section className="bg-white rounded-card border border-surface-border p-6">
+      {appLigado && <section className="bg-white rounded-card border border-surface-border p-6">
         <div className="flex items-center gap-2 mb-4">
           <MonitorSmartphone className="w-5 h-5 text-frivo-600" />
           <h2 className="text-lg font-semibold text-ink">Dispositivo</h2>
@@ -252,7 +273,7 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             checked={cfg.umDispositivo} onChange={set("umDispositivo")}
           />
         </ToggleGroup>
-      </section>
+      </section>}
 
       <div className="flex justify-end">
         <Button onClick={salvar} loading={salvando} disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24)} data-salvar>Salvar preferências</Button>

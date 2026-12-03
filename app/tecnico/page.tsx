@@ -8,6 +8,7 @@ import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
+import { AppDesligado } from "@/components/tecnico/app-desligado";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
@@ -25,6 +26,11 @@ export default async function TecnicoPage() {
   if (!session) redirect("/sessao-encerrada");
   const u = session.user;
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
+  // Loja de Módulos: App desligado = o aviso claro no lugar do app (nunca o "sem permissão", que trazia de volta para
+  // cá). O aviso ainda sobe o que ficou guardado no aparelho: a sincronização nunca é barrada.
+  if (!(await temModulo(u.empresaId, "app-tecnico"))) {
+    return <AppDesligado usuarioId={u.id} empresaNome={u.empresaNome ?? ""} />;
+  }
   const [db, colaborador, configApp, tecnico, conversa] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: u.id }, select: { avatar: true } }),
     // A foto do cadastro do colaborador (posta pelo escritório) vale quando ele ainda não escolheu a dele
@@ -37,6 +43,8 @@ export default async function TecnicoPage() {
   // Checklist de veículo obrigatório (o "porteiro"): só para quem faz checklist de veículo; o app decide o dia
   const porteiro = pode(u.permissoes, "veiculos", "checklist", u.role) ? await resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null;
   const qrcodes = await temModulo(u.empresaId, "qrcodes");
+  // Loja de Módulos: com o Mapa da equipe desligado o app nem pede o GPS (a posição também não seria gravada)
+  const comMapa = await temModulo(u.empresaId, "mapa");
   // Loja de Módulos: com o Desempenho desligado, a aba some do app (o participante continua cadastrado)
   const noDesempenho = !!tecnico && (await temModulo(u.empresaId, "desempenho")) && (await prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })) > 0;
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
@@ -46,7 +54,7 @@ export default async function TecnicoPage() {
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
       <PermissoesProvider role={u.role} permissoes={u.permissoes}>
         <AppTecnico
-          config={configApp}
+          config={comMapa ? configApp : { ...configApp, rastrearLocalizacao: false }}
           porteiro={porteiro}
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",

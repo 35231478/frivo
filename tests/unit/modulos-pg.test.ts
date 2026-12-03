@@ -437,10 +437,10 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       expect(await linhas()).toHaveLength(0);
     });
 
-    it("módulo fora do piloto não se desliga por aqui (a migração é módulo a módulo)", async () => {
-      const r = await definir("mapa", false);
+    it("id que não é módulo da Loja não se liga nem desliga por aqui (e nada é gravado)", async () => {
+      const r = await definir("modulo-inventado", false);
       expect(r.status).toBe(400);
-      expect(r.json.erro).toContain("ainda não");
+      expect(r.json.erro).toContain("não pode ser ligado ou desligado");
       expect(await linhas()).toHaveLength(0);
     });
 
