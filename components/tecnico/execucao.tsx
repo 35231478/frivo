@@ -13,6 +13,7 @@ import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipame
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
+import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
 import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
@@ -33,6 +34,7 @@ import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
 import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { horariosDaConclusao, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
@@ -273,6 +275,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
       {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
       <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
+      {/* Concluída: a próxima OS do dia, a um toque (a lista do Meu dia guardada no aparelho) */}
+      {!previa && x.atividade.status === "CONCLUIDA" && <ProximaParada atividadeId={atividadeId} />}
 
       {/* Antes de chegar: o que levar desta OS, aberto (é a hora de conferir o veículo) */}
       {previa && <OQueLevarDaOs c={c} className="rounded-card bg-white border border-surface-border px-4 py-3" />}
@@ -705,7 +709,10 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
   obra?: CartaoTela["obra"];
   onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
 }) {
-  const [resumo, setResumo] = useState("");
+  // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
+  const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
+  const [automatico] = useState(() => (x.conclusao.ok ? resumoAutomatico(base) : ""));
+  const [resumo, setResumo] = useState(automatico);
   const pedeQuantidade = !!obra && obra.quantidadePrevista != null && obra.quantidadePrevista > 0;
   const [quantidade, setQuantidade] = useState(() => (pedeQuantidade && obra?.quantidadeExecutada != null ? String(obra.quantidadeExecutada).replace(".", ",") : ""));
   const quantidadeObra = pedeQuantidade ? lerQuantidadeObra(quantidade) : null;
@@ -725,7 +732,7 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
   return (
-    <Modal aberto titulo="Concluir atividade" onFechar={onFechar}>
+    <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
       {!c.ok ? (
         <div className="space-y-3" data-pendencias>
           <p className="text-sm font-semibold text-atrasado-texto">Ainda não dá para concluir:</p>
@@ -757,8 +764,16 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="text-sm text-ink">{c.atendidos === 1 ? "1 equipamento atendido" : `${c.atendidos} equipamentos atendidos`}{c.naoAtendidos ? ` · ${c.naoAtendidos} não atendido${c.naoAtendidos > 1 ? "s" : ""}` : ""}{x.adicionais.length ? ` · ${x.adicionais.length} serviço${x.adicionais.length > 1 ? "s" : ""} extra` : ""}.</p>
-          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório (opcional)"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} />
+          {/* O resumo em números e os horários: nada a digitar */}
+          <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 space-y-1" data-resumo-conclusao>
+            <p className="text-sm font-semibold text-ink" data-numeros-conclusao>{numerosDaConclusao(base).join(" · ")}</p>
+            {!suspeito && tempo?.inicio && (() => {
+              const h = horariosDaConclusao(tempo.inicio, abertoEm);
+              return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
+            })()}
+          </div>
+          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} />
+          {!!automatico && resumo === automatico && <p className="text-xs text-ink-muted" data-resumo-automatico>O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou teclado.</p>}
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
           {pedeQuantidade && (
             <div className="space-y-1" data-quantidade-obra>
