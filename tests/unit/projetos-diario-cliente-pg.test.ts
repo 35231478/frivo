@@ -230,7 +230,8 @@ describe.skipIf(!URL_PG)("Projetos O-5, o diário no envio — o diário de obra
       expect([ok.status, ok.tipo]).toEqual([200, "image/png"]);
       expect((await pedir(anexo, `r=${token}&o=${encodeURIComponent(o)}`)).status).toBe(200);
       expect((await pedir(foto, `r=${token}`)).status).toBe(404);
-      expect((await pedir(foto, `r=${token}&o=${encodeURIComponent(o.slice(0, -1))}A`)).status).toBe(404);
+      // Adulterado: troca o último caractere por OUTRO (se a assinatura já termina em "A", trocar por "A" não adultera nada)
+      expect((await pedir(foto, `r=${token}&o=${encodeURIComponent(`${o.slice(0, -1)}${o.endsWith("A") ? "B" : "A"}`)}`)).status).toBe(404);
       expect((await pedir(foto, `r=tokeninexistenteaaaaaaaaaa&o=${encodeURIComponent(o)}`)).status).toBe(404);
       // Fora do período assinado (06/01)
       expect((await pedir(fotoDepois, `r=${token}&o=${encodeURIComponent(o)}`)).status).toBe(404);
