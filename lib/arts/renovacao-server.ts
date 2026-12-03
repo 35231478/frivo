@@ -1,0 +1,312 @@
+/**
+ * ARTs (anotações de 01/12, parte D3) — a renovação automática.
+ *
+ *  - O e-mail ao RT sai `artAvisoDias` antes do término (padrão 30) e o lembrete `artLembreteDias` antes (padrão 7),
+ *    um de cada por ART individual ou por item da múltipla — nunca repetido (`ArtEnvio.chave`). Só com a renovação
+ *    ligada na empresa. O RT é o da ART; senão, o do contrato; senão, o da empresa. Cópia ao escritório.
+ *  - O e-mail traz os dados para emitir a nova (`linhasRenovacao`), o contrato vigente anexo (se há arquivo) e o
+ *    link seguro, sem login, onde o RT manda a ART nova. O Frivo guarda, encerra a anterior e avisa o escritório.
+ *  - Contrato sem vigência confirmada (parado, vencido ou terminando antes da ART): o escritório é avisado ANTES e o
+ *    e-mail ao RT diz "aguardando renovação do contrato".
+ *  - WhatsApp: o mesmo texto pronto, com o link, pelo botão da tela (wa.me) — também fica no histórico.
+ */
+import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import { enviarEmail } from "@/lib/email";
+import { decodificarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
+import { camposDoArquivo, criarComArquivo, guardar, lerBytes } from "@/lib/arquivos/servidor";
+import { diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
+import { formatarCpfCnpj, formatarMoeda, LABELS_TIPO_EQUIPAMENTO, whatsappLink } from "@/lib/utils";
+import {
+  alvosDaArt, chaveEnvio, DIAS_DEPOIS_DO_TERMINO, etapaDevida, formatarTr, htmlRenovacao, objetoPadrao, textoDias, textoWhatsappRenovacao, totalTr,
+  VALIDADE_LINK_DIAS, type AlvoArt, type DadosRenovacao, type RenovacaoInput,
+} from "@/lib/arts/art";
+import { configArt, ErroArt, espelhar } from "@/lib/arts/art-server";
+
+const DIA_MS = 86_400_000;
+const brData = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10).split("-").reverse().join("/") : null);
+const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+const escapar = (s: string | null | undefined) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const baseUrl = () => (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
+export const linkDoToken = (token: string) => `${baseUrl()}/art/${token}`;
+
+function endereco(e: { logradouro?: string | null; endereco?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null }) {
+  const rua = [e.logradouro ?? e.endereco, e.numero].filter(Boolean).join(", ");
+  const cidade = [e.cidade, e.estado].filter(Boolean).join("/");
+  return [rua, e.complemento, e.bairro, cidade].filter((x) => x && String(x).trim()).join(" — ") || null;
+}
+
+const STATUS_PARADO = ["SUSPENSO", "ENCERRADO", "CANCELADO", "VENCIDO"];
+
+/** Tudo o que a renovação de um alvo precisa (dados do texto, RT, contrato anexo). null: alvo não existe nesta empresa */
+export async function carregarAlvo(empresaId: string, alvo: Pick<AlvoArt, "artId" | "itemId">, agora = new Date()) {
+  const art = await prisma.art.findFirst({
+    where: { id: alvo.artId, empresaId },
+    select: {
+      id: true, numero: true, tipo: true, inicio: true, termino: true, encerradaEm: true, clienteId: true,
+      cliente: { select: { nome: true, cpfCnpj: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+      responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } },
+      itens: {
+        where: alvo.itemId ? { id: alvo.itemId } : { encerradoEm: null },
+        select: {
+          id: true, contratante: true, inicio: true, termino: true, encerradoEm: true, unidadeId: true,
+          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
+          contrato: {
+            select: {
+              id: true, numero: true, status: true, dataInicio: true, dataFim: true, valorMensal: true, valorTotal: true, descricaoServicos: true,
+              responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } },
+              unidades: { select: { unidade: { select: { id: true, nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } } } },
+              anexos: { where: { categoria: "ASSINADO" }, orderBy: { criadoEm: "desc" }, take: 1, select: { nome: true, conteudo: true, tipo: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!art) return null;
+  const item = alvo.itemId ? art.itens[0] ?? null : null;
+  if (alvo.itemId && !item) return null;
+  const linhas = item ? [item] : art.itens;
+  const contrato = linhas.find((i) => i.contrato)?.contrato ?? null;
+  const locais = [...new Map([
+    ...linhas.filter((i) => i.unidade).map((i) => [i.unidade!.id, i.unidade!] as const),
+    ...(contrato?.unidades ?? []).map((u) => [u.unidade.id, u.unidade] as const),
+  ]).values()];
+  const local = locais.length === 1 ? locais[0] : null;
+
+  const empresa = await prisma.empresa.findUnique({
+    where: { id: empresaId },
+    select: { nome: true, nomeFantasia: true, email: true, responsavelTecnico: { select: { nome: true, email: true, whatsapp: true, celular: true } } },
+  });
+  const rt = art.responsavelTecnico ?? contrato?.responsavelTecnico ?? empresa?.responsavelTecnico ?? null;
+
+  const equips = locais.length
+    ? await prisma.equipamento.findMany({ where: { empresaId, unidadeId: { in: locais.map((l) => l.id) }, ativo: true }, select: { capacidade: true, tipo: true, tipoEquipamento: { select: { nome: true } } } })
+    : [];
+  const tr = totalTr(equips.map((e) => e.capacidade));
+  const sistemas = [...new Set(equips.map((e) => e.tipoEquipamento?.nome ?? LABELS_TIPO_EQUIPAMENTO[e.tipo] ?? e.tipo))];
+  const trTotal = equips.length && tr.tr > 0 ? `${formatarTr(tr.tr)}${tr.semCapacidade ? ` (${tr.semCapacidade} equipamento(s) sem capacidade cadastrada)` : ""}` : null;
+
+  const termino = item ? (item.termino ?? art.termino) : art.termino;
+  const inicio = item ? (item.inicio ?? art.inicio) : art.inicio;
+  // Contrato sem vigência confirmada: parado, vencido, ou terminando antes (ou no dia) do término da ART
+  const aguardandoContrato = !!contrato && (STATUS_PARADO.includes(contrato.status) || (contrato.dataFim != null && (
+    (diasAteDiaCivil(contrato.dataFim, agora) ?? 0) < 0 || (termino != null && contrato.dataFim.getTime() <= termino.getTime()))));
+  let valorPeriodo: string | null = null;
+  if (contrato?.valorTotal != null) valorPeriodo = formatarMoeda(Number(contrato.valorTotal));
+  else if (contrato?.valorMensal != null && contrato.dataFim) {
+    const meses = Math.max(1, Math.round((contrato.dataFim.getTime() - contrato.dataInicio.getTime()) / (30.44 * DIA_MS)));
+    valorPeriodo = `${formatarMoeda(Number(contrato.valorMensal) * meses)} (${meses} meses)`;
+  }
+
+  const base: Omit<DadosRenovacao, "link" | "validadeLink"> = {
+    empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "",
+    rtNome: rt?.nome ?? null,
+    origem: item && art.tipo === "MULTIPLA" ? "ITEM_MULTIPLA" : "INDIVIDUAL",
+    artNumero: art.numero, artInicio: brData(inicio), artTermino: brData(termino), dias: diasAteDiaCivil(termino, agora),
+    contratante: {
+      nome: item?.contratante || art.cliente.nome,
+      documento: art.cliente.cpfCnpj ? formatarCpfCnpj(art.cliente.cpfCnpj) : null,
+      endereco: endereco(art.cliente), cep: art.cliente.cep,
+    },
+    local: local ? { nome: local.nome, endereco: endereco(local), cep: local.cep } : null,
+    contrato: contrato ? {
+      numero: contrato.numero,
+      vigencia: `${brData(contrato.dataInicio)} a ${contrato.dataFim ? brData(contrato.dataFim) : "prazo indeterminado"}`,
+      valorMensal: contrato.valorMensal != null ? formatarMoeda(Number(contrato.valorMensal)) : null, valorPeriodo,
+    } : null,
+    aguardandoContrato, trTotal, sistemas,
+    objeto: contrato?.descricaoServicos?.trim()
+      ? `${contrato.descricaoServicos.trim()}${sistemas.length ? ` Sistemas: ${sistemas.join(", ")}${trTotal ? `, ${trTotal}` : ""}.` : ""}`
+      : objetoPadrao({ sistemas, trTotal, local: local?.nome ?? null, contrato: contrato?.numero ?? null }),
+  };
+  const anexo = contrato?.anexos[0];
+  return {
+    art, item, termino, dados: base, rt,
+    contratoAnexo: anexo ? { nome: anexo.nome, conteudo: anexo.conteudo, tipo: anexo.tipo } : null,
+  };
+}
+
+/** Um link novo de renovação (o token só vai no link; o banco guarda o hash). Vale VALIDADE_LINK_DIAS e ao menos 15 dias depois do término. */
+export async function criarLinkRenovacao(empresaId: string, alvo: Pick<AlvoArt, "artId" | "itemId">, termino: Date | null, agora = new Date()) {
+  const token = randomBytes(32).toString("base64url");
+  const expiraEm = new Date(Math.max(agora.getTime() + VALIDADE_LINK_DIAS * DIA_MS, (termino?.getTime() ?? 0) + 15 * DIA_MS));
+  await prisma.artRenovacao.create({ data: { empresaId, artId: alvo.artId, artItemId: alvo.itemId, tokenHash: hashToken(token), expiraEm } });
+  return { token, link: linkDoToken(token), expiraEm, validade: brData(expiraEm)! };
+}
+
+/** O WhatsApp pronto para a tela: cria o link, devolve o wa.me e registra no histórico */
+export async function whatsappDaRenovacao(empresaId: string, alvo: Pick<AlvoArt, "artId" | "itemId">, agora = new Date()) {
+  const c = await carregarAlvo(empresaId, alvo, agora);
+  if (!c || c.art.encerradaEm || c.item?.encerradoEm) throw new ErroArt("ART não encontrada (ou já encerrada).", 404);
+  const l = await criarLinkRenovacao(empresaId, alvo, c.termino, agora);
+  const texto = textoWhatsappRenovacao({ ...c.dados, link: l.link, validadeLink: l.validade });
+  const fone = c.rt?.whatsapp || c.rt?.celular || null;
+  await prisma.artEnvio.create({ data: { empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa: "LINK", canal: "WHATSAPP", para: fone ?? "(escolher o contato)", ok: true } });
+  return { url: fone ? whatsappLink(fone, texto) : `https://wa.me/?text=${encodeURIComponent(texto)}`, texto, temTelefone: !!fone, rtNome: c.rt?.nome ?? null };
+}
+
+type Resumo = { empresas: number; enviados: number; falhas: number; escritorio: number };
+
+/** Os e-mails devidos hoje de UMA empresa (só com a renovação ligada) */
+export async function processarRenovacoesDaEmpresa(empresaId: string, agora = new Date()): Promise<Resumo> {
+  const r: Resumo = { empresas: 1, enviados: 0, falhas: 0, escritorio: 0 };
+  const cfg = await configArt(empresaId);
+  if (!cfg.renovacaoAuto) return { ...r, empresas: 0 };
+  const limite = new Date(agora.getTime() + (cfg.avisoDias + 1) * DIA_MS);
+  const desde = new Date(agora.getTime() - (DIAS_DEPOIS_DO_TERMINO + 1) * DIA_MS);
+  const arts = await prisma.art.findMany({
+    where: { empresaId, encerradaEm: null, OR: [{ termino: { gte: desde, lte: limite } }, { tipo: "MULTIPLA" }] },
+    select: { id: true, tipo: true, termino: true, encerradaEm: true, itens: { where: { encerradoEm: null }, select: { id: true, termino: true, encerradoEm: true } } },
+  });
+  const empresaEmail = (await prisma.empresa.findUnique({ where: { id: empresaId }, select: { email: true } }))?.email ?? null;
+  const escritorio = cfg.emailEscritorio || empresaEmail;
+
+  for (const a of arts) {
+    for (const alvo of alvosDaArt(a)) {
+      const dias = diasAteDiaCivil(alvo.termino, agora);
+      const feitas = await prisma.artEnvio.findMany({ where: { empresaId, chave: { startsWith: chaveEnvio(alvo, "") } }, select: { etapa: true, ok: true, chave: true } });
+      const etapa = etapaDevida(dias, cfg, new Set(feitas.filter((f) => f.ok).map((f) => f.etapa)));
+      if (!etapa) continue;
+      const c = await carregarAlvo(empresaId, alvo, agora);
+      if (!c) continue;
+      const para = c.rt?.email?.trim() || null;
+      // RT sem e-mail: fica registrado UMA vez por etapa (a pendência e o WhatsApp da tela cobrem); com o e-mail cadastrado, sai no dia seguinte
+      const chaveSemEmail = `${chaveEnvio(alvo, etapa)}:SEM_EMAIL`;
+      if (!para && feitas.some((f) => f.chave === chaveSemEmail)) continue;
+      // O escritório primeiro, quando o contrato não tem a vigência confirmada (uma vez por alvo)
+      if (c.dados.aguardandoContrato && !feitas.some((f) => f.etapa === "ESCRITORIO_CONTRATO")) {
+        const ok = await avisarEscritorio(empresaId, alvo, escritorio, "Contrato aguardando renovação: confirme a vigência antes de renovar a ART",
+          c.dados, chaveEnvio(alvo, "ESCRITORIO_CONTRATO"), "ESCRITORIO_CONTRATO");
+        if (ok) r.escritorio++;
+      }
+      let ok = false, erro: string | null = null;
+      if (!para) erro = c.rt ? "O responsável técnico não tem e-mail cadastrado." : "Sem responsável técnico (na ART, no contrato e na empresa).";
+      else {
+        const l = await criarLinkRenovacao(empresaId, alvo, c.termino, agora);
+        const dados = { ...c.dados, link: l.link, validadeLink: l.validade };
+        const bytes = c.contratoAnexo ? await lerBytes({ conteudo: c.contratoAnexo.conteudo, tipo: c.contratoAnexo.tipo }) : null;
+        const res = await enviarEmail(empresaId, {
+          tipo: "ART_RENOVACAO", para, cc: escritorio && escritorio !== para ? [escritorio] : undefined, referenciaId: alvo.artId, referenciaTipo: "ART",
+          variaveis: {
+            rt_nome: escapar(c.rt?.nome), art_numero: escapar(c.art.numero), art_termino: dados.artTermino ?? "—", art_situacao: textoDias(dados.dias),
+            cliente_nome: escapar(dados.contratante.nome), dados_art: htmlRenovacao(dados), link_renovacao: l.link, validade_link: l.validade,
+          },
+          anexos: bytes?.length ? [{ nome: c.contratoAnexo!.nome, conteudo: bytes }] : undefined,
+        });
+        ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
+      }
+      // A chave só no envio que deu certo: a falha fica no histórico e é tentada de novo amanhã
+      await prisma.artEnvio.create({ data: {
+        empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para, cc: escritorio && escritorio !== para ? escritorio : null,
+        ok, erro, chave: ok ? chaveEnvio(alvo, etapa) : !para ? chaveSemEmail : null,
+      } });
+      if (ok) r.enviados++; else r.falhas++;
+    }
+  }
+  return r;
+}
+
+async function avisarEscritorio(empresaId: string, alvo: Pick<AlvoArt, "artId" | "itemId">, para: string | null, mensagem: string,
+  dados: Omit<DadosRenovacao, "link" | "validadeLink">, chave: string | null, etapa: string): Promise<boolean> {
+  let ok = false, erro: string | null = null;
+  if (!para) erro = "Sem e-mail do escritório (Configurações › ARTs ou o e-mail da empresa).";
+  else {
+    const res = await enviarEmail(empresaId, {
+      tipo: "ART_ESCRITORIO", para, referenciaId: alvo.artId, referenciaTipo: "ART",
+      variaveis: {
+        mensagem_escritorio: escapar(mensagem), art_numero: escapar(dados.artNumero), art_termino: dados.artTermino ?? "—",
+        cliente_nome: escapar(dados.contratante.nome), dados_art: htmlRenovacao({ ...dados, link: "", validadeLink: "" }),
+      },
+    });
+    ok = res.ok; erro = res.ok ? null : (res.erro ?? "Erro no envio.");
+  }
+  await prisma.artEnvio.create({ data: { empresaId, artId: alvo.artId, artItemId: alvo.itemId, etapa, canal: "EMAIL", para, ok, erro, chave: ok ? chave : null } });
+  return ok;
+}
+
+/** A rotina diária (cron): todas as empresas com a renovação ligada. Uma empresa com erro não para as outras. */
+export async function processarRenovacoesArt(agora = new Date()): Promise<Resumo & { erros: number }> {
+  const empresas = await prisma.configuracao.findMany({ where: { artRenovacaoAuto: true }, select: { empresaId: true } });
+  const total = { empresas: 0, enviados: 0, falhas: 0, escritorio: 0, erros: 0 };
+  for (const { empresaId } of empresas) {
+    try {
+      const r = await processarRenovacoesDaEmpresa(empresaId, agora);
+      total.empresas += r.empresas; total.enviados += r.enviados; total.falhas += r.falhas; total.escritorio += r.escritorio;
+    } catch (e) {
+      total.erros++;
+      console.error("[arts] renovação da empresa falhou", empresaId, e);
+    }
+  }
+  return total;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// O link público (o RT, sem login)
+
+/** O link vale? Devolve o registro (só o desta ART/item). Recusado: 404 (não existe), 410 (venceu ou já usado). */
+async function linkValido(token: string, agora = new Date()) {
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) throw new ErroArt("Link inválido.", 404);
+  const r = await prisma.artRenovacao.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, empresaId: true, artId: true, artItemId: true, expiraEm: true, usadoEm: true, novaArtId: true } });
+  if (!r) throw new ErroArt("Link inválido.", 404);
+  if (r.usadoEm) throw new ErroArt("Esta ART já foi renovada por este link. Obrigado!", 410);
+  if (r.expiraEm.getTime() < agora.getTime()) throw new ErroArt("Este link venceu. Peça um novo a quem enviou.", 410);
+  return r;
+}
+
+/** O que a página do link mostra: só a ART (ou o item) deste link */
+export async function abrirLinkRenovacao(token: string, agora = new Date()) {
+  const r = await linkValido(token, agora);
+  const c = await carregarAlvo(r.empresaId, { artId: r.artId, itemId: r.artItemId }, agora);
+  if (!c || c.art.encerradaEm || c.item?.encerradoEm) throw new ErroArt("Esta ART já foi renovada ou encerrada.", 410);
+  return { dados: { ...c.dados, link: "", validadeLink: brData(r.expiraEm)! } };
+}
+
+/**
+ * O RT mandou a ART nova: grava a ART (cliente, RT e itens da anterior), encerra a anterior (ou o item da múltipla),
+ * leva os PMOCs e os espelhos para a nova, marca o link como usado e avisa o escritório. Tudo ou nada.
+ */
+export async function receberRenovacao(token: string, d: RenovacaoInput, arquivo: ArquivoValidado, agora = new Date()): Promise<{ numero: string }> {
+  const r = await linkValido(token, agora);
+  const antiga = await prisma.art.findFirst({
+    where: { id: r.artId, empresaId: r.empresaId },
+    select: { id: true, clienteId: true, numero: true, tipo: true, responsavelTecnicoId: true, registroRt: true, encerradaEm: true,
+      itens: { where: r.artItemId ? { id: r.artItemId } : { encerradoEm: null }, select: { id: true, contratoId: true, unidadeId: true, contratante: true, encerradoEm: true } } },
+  });
+  if (!antiga || antiga.encerradaEm || (r.artItemId && (!antiga.itens.length || antiga.itens[0].encerradoEm))) throw new ErroArt("Esta ART já foi renovada ou encerrada.", 410);
+  const mesma = await prisma.art.findFirst({ where: { empresaId: r.empresaId, numero: d.numero }, select: { id: true } });
+  if (mesma) throw new ErroArt("Este número de ART já está cadastrado. Confira o número da ART nova.", 409);
+
+  const g = await guardar(r.empresaId, "art", decodificarDataUrl(arquivo.conteudo) ?? new Uint8Array(), arquivo.tipo);
+  const nova = await criarComArquivo([g.ok ? g : null], () => prisma.$transaction(async (tx) => {
+    // O link é usado uma vez só (corrida: quem marca primeiro leva)
+    const marcou = await tx.artRenovacao.updateMany({ where: { id: r.id, usadoEm: null }, data: { usadoEm: agora } });
+    if (!marcou.count) throw new ErroArt("Esta ART já foi renovada por este link. Obrigado!", 410);
+    const n = await tx.art.create({ data: {
+      empresaId: r.empresaId, clienteId: antiga.clienteId, numero: d.numero, tipo: "INDIVIDUAL", responsavelTecnicoId: antiga.responsavelTecnicoId,
+      registroRt: antiga.registroRt, inicio: diaCivilDeChave(d.inicio), termino: diaCivilDeChave(d.termino),
+      arquivoNome: arquivo.nome.slice(0, 200), arquivoTipo: arquivo.tipo, arquivoTamanho: arquivo.tamanho, ...camposDoArquivo(g, arquivo.conteudo),
+      observacao: `Renovação da ART ${antiga.numero}, recebida pelo link do responsável técnico.`,
+    }, select: { id: true, numero: true } });
+    for (const i of antiga.itens) {
+      await tx.artItem.create({ data: { empresaId: r.empresaId, artId: n.id, contratoId: i.contratoId, unidadeId: i.unidadeId, contratante: i.contratante } });
+      await tx.artItem.update({ where: { id: i.id }, data: { encerradoEm: agora, substituidoPorArtId: n.id } });
+    }
+    if (!r.artItemId) {
+      await tx.art.update({ where: { id: antiga.id }, data: { encerradaEm: agora, substituidaPorId: n.id } });
+      await tx.pmoc.updateMany({ where: { empresaId: r.empresaId, artId: antiga.id }, data: { artId: n.id } });
+    }
+    await tx.artRenovacao.update({ where: { id: r.id }, data: { novaArtId: n.id } });
+    await tx.artEnvio.create({ data: { empresaId: r.empresaId, artId: antiga.id, artItemId: r.artItemId, etapa: "RENOVADA", canal: "LINK", para: `ART nova ${n.numero}`, ok: true } });
+    await espelhar(tx, r.empresaId, n.id);
+    return n;
+  }));
+
+  // O escritório fica sabendo (fora da transação: e-mail não desfaz a renovação)
+  const cfg = await configArt(r.empresaId);
+  const empresaEmail = (await prisma.empresa.findUnique({ where: { id: r.empresaId }, select: { email: true } }))?.email ?? null;
+  const c = await carregarAlvo(r.empresaId, { artId: nova.id, itemId: null }, agora);
+  if (c) await avisarEscritorio(r.empresaId, { artId: antiga.id, itemId: r.artItemId }, cfg.emailEscritorio || empresaEmail,
+    `ART nova recebida: ${nova.numero} (substitui a ${antiga.numero})`, c.dados, null, "RENOVADA_ESCRITORIO");
+  return { numero: nova.numero };
+}

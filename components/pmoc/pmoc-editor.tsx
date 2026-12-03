@@ -1,11 +1,12 @@
 "use client";
 
+import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
-  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, Upload, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX,
+  ChevronLeft, Save, Loader2, AlertTriangle, CheckCircle2, FileText, Trash2, Send, Undo2, Plus, X, Info, History, ShieldAlert, ShieldX,
 } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { CampoExecutor, codificarExecutor, decodificarExecutor, useOpcoesExecutor } from "@/components/pmoc/pmoc-executor-campo";
@@ -35,9 +36,8 @@ import { PmocEnviar, type DestinoEnvio } from "@/components/pmoc/pmoc-envio";
 import { mesesDoRelatorio } from "@/lib/pmoc-relatorio-mensal";
 import { PmocHistorico } from "@/components/pmoc/pmoc-historico";
 import { PmocOcorrencias } from "@/components/pmoc/pmoc-ocorrencias";
-import { DESCRICAO_PADRAO_PMOC, TAMANHO_MAX_ART, TIPOS_ART, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
+import { DESCRICAO_PADRAO_PMOC, contarCobertos, errosPublicacao, hojeISO, pmocSchema, serializarPmoc, situacaoNoPlano, situacaoPmoc } from "@/lib/pmoc";
 import { avisoDoPlano, bloqueioEnvio, textoAviso, vigenciaEncerradaEm, type ConfigPmoc, type TipoAviso } from "@/lib/pmoc-avisos";
-import { reduzirImagem } from "@/lib/imagem-cliente";
 
 const serializar = (d: any) => serializarPmoc<PmocDados>(d);
 
@@ -51,6 +51,8 @@ export interface PmocDados {
   id: string; nome: string; descricao: string | null; clienteId: string; unidadeId: string; dataInicio: string; dataExpiracao: string;
   status: "RASCUNHO" | "PUBLICADO"; responsavelTecnicoId: string | null; rtNome: string | null; rtCrea: string | null;
   artNumero: string | null; artArquivoNome: string | null; artArquivoTipo: string | null; artArquivoTamanho: number | null; ativo: boolean;
+  /** Anotações 01/12 (D): a ART do cadastro único e o arquivo dela */
+  artId?: string | null; art?: { arquivoNome: string | null } | null;
   cliente: { id: string; nome: string; nomeFantasia: string | null };
   unidade: { id: string; nome: string; cidade: string | null; estado: string | null };
   equipamentos: { id: string; equipamento: EquipamentoPmoc }[];
@@ -67,7 +69,6 @@ const ABAS = [
 ] as const;
 // As abas que só existem com o plano salvo
 const SO_SALVO: Aba[] = ["equipamentos", "cronograma", "ocorrencias", "historico"];
-const MSG_ART_GRANDE = "Arquivo da ART acima de 3 MB.";
 /** Os campos do formulário da aba Identificação (o erro deles abre a aba) */
 const CAMPOS_IDENTIFICACAO = new Set(["nome", "clienteId", "unidadeId", "dataInicio", "dataExpiracao", "responsavelTecnicoId", "rtNome", "rtCrea", "artNumero", "artArquivo", "descricao", "executorPadrao", "contratoId"]);
 const RT_MANUAL = "Digitar manualmente";
@@ -96,9 +97,6 @@ const rotuloEquip = (e: EquipamentoPmoc) => e.nome || `${e.marca} ${e.modelo}`.t
 const tipoEquip = (e: EquipamentoPmoc) => rotuloTipoEquipamento(e);
 const capacidadeEquip = (e: EquipamentoPmoc) => formatarCapacidade(e.capacidade);
 const localEquip = (e: EquipamentoPmoc) => [e.setor, e.localizacao].filter(Boolean).join(" › ") || "—";
-function lerArquivo(file: File): Promise<string> {
-  return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = erro; r.readAsDataURL(file); });
-}
 
 export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, renovadoRecente, config, avisoCiente, destino, ocorrenciasPendentes, daObra }: {
   inicial?: PmocDados; abaInicial?: string; copiaRecente?: boolean; criadoRecente?: boolean; renovadoRecente?: boolean;
@@ -147,6 +145,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     rtNome: inicial?.rtNome ?? "",
     rtCrea: inicial?.rtCrea ?? "",
     artNumero: inicial?.artNumero ?? "",
+    artId: inicial?.artId ?? "",
     // PMOC B-1: "t:<id>" / "e:<id>" / "" (ninguém: a OS nasce sem técnico, como antes)
     executor: codificarExecutor({ tecnicoId: inicial?.tecnicoPadraoId, equipeId: inicial?.equipePadraoId }),
     contratoId: inicial?.contratoId ?? daObra?.contratoId ?? "",
@@ -154,7 +153,6 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
   // Projetos O-5 (PR D): os equipamentos da obra valem enquanto o cliente for o da obra
   const equipamentosDaObra = novo && daObra && form.clienteId === daObra.clienteId ? daObra.equipamentoIds : [];
-  const [artNova, setArtNova] = useState<{ dataUrl: string; nome: string } | null>(null);
   const [removerArt, setRemoverArt] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
   // Erro fica NA TELA (perto do formulário); o que deu certo vira toast, como no resto do painel
@@ -164,7 +162,6 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   const erros = useErrosDoFormulario({ abaDoCampo: (n) => (CAMPOS_IDENTIFICACAO.has(n) ? "identificacao" : null), abrirAba: (a) => setAba(a as Aba) });
   const { definirGeral, focar, validar } = erros;
   const setErro = (m: string) => { definirGeral(m || null); if (m) focar(); };
-  const erroArt = (m: string) => validar({ artArquivo: m });
   // Chegou de uma gravação da tela anterior (criar, copiar, renovar): o aviso é um toast
   useEffect(() => {
     const t = renovadoRecente ? "Renovação criada como Rascunho, com o cronograma. Anexe a nova ART, confira e publique."
@@ -181,7 +178,6 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // O RT deste plano entra na lista desde o começo (o que está gravado aparece mesmo antes de carregar)
   const [rts, setRts] = useState<OpcaoRt[]>(inicial?.responsavelTecnicoId
     ? [{ id: inicial.responsavelTecnicoId, nome: inicial.rtNome || "Responsável técnico", crea: inicial.rtCrea, ativo: true }] : []);
-  const inputArt = useRef<HTMLInputElement>(null);
   // Inativado continua na lista só enquanto estiver escolhido neste plano (o vínculo não desaparece)
   const opcoesRt = rts.filter((t) => t.ativo || t.id === form.responsavelTecnicoId).map((t) => ({ value: t.id, label: RESPONSAVEL_TECNICO.rotulo(t) }));
 
@@ -224,23 +220,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form.clienteId]);
 
-  async function escolherArt(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (!f) return;
-    if (!(TIPOS_ART as readonly string[]).includes(f.type)) { erroArt("A ART deve ser PDF, JPG ou PNG."); return; }
-    // Foto da ART (celular: 3 a 8 MB) é reduzida antes de enviar: continua legível e cabe no documento
-    if (f.type !== "application/pdf") {
-      try {
-        const { imagem } = await reduzirImagem(f, 2200, 0.85);
-        if (imagem.bytes > TAMANHO_MAX_ART) { erroArt(MSG_ART_GRANDE); return; }
-        setArtNova({ dataUrl: imagem.dataUrl, nome: f.name.replace(/\.[^.]+$/, "") + ".jpg" }); setRemoverArt(false); erros.limpar("artArquivo");
-        return;
-      } catch { /* não deu para reduzir: segue com o arquivo como veio */ }
-    }
-    if (f.size > TAMANHO_MAX_ART) { erroArt(MSG_ART_GRANDE); return; }
-    setArtNova({ dataUrl: await lerArquivo(f), nome: f.name }); setRemoverArt(false); erros.limpar("artArquivo");
-  }
+
 
   // Aviso de vencimento: calculado pela data; some quando alguém dá ciência (até a próxima fase)
   const [ciente, setCiente] = useState<TipoAviso | null>(avisoCiente ?? null);
@@ -273,7 +253,6 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     const body = {
       ...resto, status, responsavelTecnicoId: form.responsavelTecnicoId || null,
       tecnicoPadraoId: ex.tecnicoId, equipePadraoId: ex.equipeId, contratoId: form.contratoId || null,
-      ...(artNova ? { artArquivo: artNova.dataUrl, artArquivoNome: artNova.nome } : {}),
       ...(removerArt ? { removerArt: true } : {}),
     };
     // A mesma regra do servidor (pmocSchema), antes de enviar: cada erro no seu campo
@@ -303,7 +282,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
         router.push(`/pmoc/${d.id}?aba=equipamentos&criado=1`); return;
       }
       const antes = pmoc!;
-      setPmoc(serializar(d)); setArtNova(null); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
+      setPmoc(serializar(d)); setRemoverArt(false); setHistoricoVersao((v) => v + 1);
       const geradas = Number(d.osGeradas) || 0, atribuidas = Number(d.osAtribuidas) || 0;
       const sufixo = (geradas ? ` ${geradas === 1 ? "1 OS gerada" : `${geradas} OS geradas`} pelo cronograma.` : "")
         + (atribuidas ? ` ${atribuidas === 1 ? "1 OS sem técnico recebeu" : `${atribuidas} OS sem técnico receberam`} o executor do plano.` : "");
@@ -327,7 +306,9 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
     : pmoc.status === "RASCUNHO" ? (somenteLeitura ? null : "publicar")
     : situacaoPmoc(pmoc).status === "EXPIRADO" && pode("pmoc", "criar") ? "renovar"
     : "enviar";
-  const temArt = !removerArt && (artNova || pmoc?.artArquivoNome);
+  const temArt = !removerArt && !!pmoc?.artArquivoNome;
+  // Anotações 01/12 (D): com a ART do cadastro, o arquivo é o dela (o anexo antigo do plano só aparece sem ART do cadastro)
+  const arquivoDoCadastro = form.artId ? (pmoc?.artId === form.artId ? pmoc?.art?.arquivoNome ?? null : null) : null;
 
   return (
     <ErrosDoFormulario valor={erros}>
@@ -525,31 +506,36 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
               </FormField>
             </FormGrid>
             <FormGrid>
-              <FormField label="Número da ART" name="artNumero">
-                <Input aria-label="Número da ART" value={form.artNumero} onChange={(e) => set("artNumero", e.target.value)} placeholder="Ex: 28027230241234567" />
+              <FormField label="ART" name="artNumero" hint="Do cadastro de ARTs do cliente">
+                <CampoArt clienteId={form.clienteId || null} artId={form.artId || null} numeroLegado={inicial?.artId ? null : inicial?.artNumero ?? null}
+                  podeCadastrar={!somenteLeitura} onChange={(id, numero) => setForm((f) => ({ ...f, artId: id ?? "", artNumero: numero ?? "" }))} />
               </FormField>
-              <FormField label="Arquivo da ART" name="artArquivo" hint="PDF, JPG ou PNG até 3 MB. Entra no fim do documento do plano.">
-                <input ref={inputArt} type="file" accept="application/pdf,image/jpeg,image/png" className="hidden" onChange={escolherArt} aria-label="Arquivo da ART" />
+              {form.artId ? (
+                <FormField label="Arquivo da ART" name="artArquivo" hint="O do cadastro da ART. Entra no fim do documento do plano.">
+                  <div className="flex items-center gap-2 border border-surface-border rounded-lg px-3 py-2 text-sm" data-art-do-cadastro>
+                    <FileText className="w-4 h-4 text-primary-600 shrink-0" />
+                    {arquivoDoCadastro && pmoc
+                      ? <a href={`/api/pmocs/${pmoc.id}/art?inline=1`} target="_blank" rel="noreferrer" className="truncate flex-1 text-primary-600 hover:underline">{arquivoDoCadastro}</a>
+                      : <span className="truncate flex-1 text-ink-muted">{pmoc?.artId === form.artId ? "A ART do cadastro está sem arquivo" : "Vem do cadastro da ART ao salvar"}</span>}
+                  </div>
+                </FormField>
+              ) : (
+              <FormField label="Arquivo da ART" name="artArquivo" hint="O anexo antigo do plano. A ART nova vai no cadastro de ARTs.">
                 {temArt ? (
                   <div className="flex items-center gap-2 border border-surface-border rounded-lg px-3 py-2 text-sm" data-art-arquivo>
                     <FileText className="w-4 h-4 text-primary-600 shrink-0" />
-                    {artNova || !pmoc ? <span className="truncate flex-1">{artNova?.nome}</span> : (
-                      <a href={`/api/pmocs/${pmoc.id}/art?inline=1`} target="_blank" rel="noreferrer" className="truncate flex-1 text-primary-600 hover:underline">{pmoc.artArquivoNome}</a>
-                    )}
-                    {artNova && <span className="text-[10px] text-atencao-texto bg-atencao-claro px-1.5 py-0.5 rounded">a salvar</span>}
+                    <a href={`/api/pmocs/${pmoc!.id}/art?inline=1`} target="_blank" rel="noreferrer" className="truncate flex-1 text-primary-600 hover:underline">{pmoc!.artArquivoNome}</a>
                     {!somenteLeitura && (
-                      <button type="button" title="Excluir arquivo da ART" aria-label="Excluir arquivo da ART" onClick={() => { setArtNova(null); setRemoverArt(!!pmoc?.artArquivoNome); }} className="p-1 text-ink-muted hover:text-atrasado">
+                      <button type="button" title="Excluir arquivo da ART" aria-label="Excluir arquivo da ART" onClick={() => setRemoverArt(true)} className="p-1 text-ink-muted hover:text-atrasado">
                         <Trash2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
                 ) : (
-                  <button type="button" onClick={() => inputArt.current?.click()}
-                    className="w-full inline-flex items-center justify-center gap-2 border border-dashed border-surface-border rounded-lg px-3 py-2.5 text-sm text-ink-muted hover:bg-surface-alt">
-                    <Upload className="w-4 h-4" /> Enviar ART
-                  </button>
+                  <p className="text-sm text-ink-muted px-1 py-2" data-art-sem-cadastro>Escolha (ou cadastre) a ART do cliente acima: o arquivo fica no cadastro.</p>
                 )}
               </FormField>
+              )}
             </FormGrid>
           </FormSection>
 

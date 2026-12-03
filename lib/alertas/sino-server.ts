@@ -28,6 +28,7 @@ import { contarFilaDevolucao } from "@/lib/estoque/devolucao-server";
 import { contarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { contarOsPmocAtrasadas } from "@/lib/pmoc-cumprimento-server";
 import { contarAvisosLaudo, contarLocaisSemLaudo, SEM_LAUDOS, SEM_LOCAIS_SEM_LAUDO } from "@/lib/pmoc-laudos-server";
+import { contarAvisosArt, SEM_ARTS } from "@/lib/arts/art-server";
 import { contarOcorrenciasNovas, SEM_OCORRENCIAS_NOVAS } from "@/lib/pmoc-ocorrencias-auto-server";
 import { SEM_AVISOS_DE_ACEITE, avisosDeAceite } from "@/lib/os/aceite-server";
 import { contarAdmissoesAssinadas } from "@/lib/admissao/admissao-server";
@@ -238,6 +239,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
   const pmocAtrasadas = painel && e.pmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
   // Projetos (O-1, PR B): as obras atrasadas — só no painel, fora do número do sino, e só com o módulo ligado
+  // Anotações 01/12 (D): a ART (ou o item da múltipla) vencendo nos dias de aviso da empresa, e vencida (só o painel)
+  const arts = painel && e.arts ? await contarAvisosArt(empresaId, agora) : SEM_ARTS;
   const obrasAtrasadas = painel && e.projetos && empresaTemModulo(desligados, "projetos") ? await contarObrasAtrasadas(empresaId, agora) : { obras: 0, obraId: null };
   // Projetos (O-4, PR C): medição a emitir e aguardando aprovação — só no painel, fora do número do sino
   const medicoesObra = painel && e.medicoesObra && empresaTemModulo(desligados, "projetos") ? await contarMedicoesPendentes(empresaId, agora) : {};
@@ -256,6 +259,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...medicoesObra,
       ...custoObra,
       ...semLaudo,
+      ...arts,
     },
   };
 }

@@ -26,9 +26,17 @@ export const VARIAVEIS_DISPONIVEIS = [
   "quantidade_colaboradores",
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
+  "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
 ] as const;
 
 export const TEMPLATES_PADRAO: DefTemplate[] = [
+  // Anotações 01/12 (D3): a renovação da ART — ao responsável técnico, com os dados para emitir a nova e o link seguro
+  { tipo: "ART_RENOVACAO", nome: "Renovação da ART (ao responsável técnico)", assunto: "ART {{art_numero}} {{art_situacao}} — {{cliente_nome}}",
+    corpo: "<p>Olá <strong>{{rt_nome}}</strong>,</p><p>A ART <strong>{{art_numero}}</strong> {{art_situacao}} (término {{art_termino}}). Seguem os dados para emitir a nova:</p>{{dados_art}}<p>Quando a nova estiver emitida, envie o PDF, o número, o início e o término pelo botão abaixo (não precisa de login; o link vale até {{validade_link}}).</p><p style=\"color:#64748b;font-size:13px\">Se o contrato vigente estiver disponível, ele segue em anexo.</p>",
+    botaoLabel: "Enviar a ART nova", botaoVar: "link_renovacao" },
+  // Anotações 01/12 (D3): o aviso ao escritório (contrato sem vigência confirmada; ART nova recebida pelo link)
+  { tipo: "ART_ESCRITORIO", nome: "Aviso da ART ao escritório", assunto: "ART {{art_numero}} — {{cliente_nome}}: {{mensagem_escritorio}}",
+    corpo: "<p><strong>{{mensagem_escritorio}}</strong></p><p>ART <strong>{{art_numero}}</strong> (término {{art_termino}}) — {{cliente_nome}}.</p>{{dados_art}}" },
   { tipo: "BOLETO_EMITIDO", nome: "Boleto Emitido", assunto: "Boleto referente a {{descricao}} — Vencimento {{vencimento}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Seu boleto referente a <strong>{{descricao}}</strong> no valor de <strong>{{valor}}</strong> foi gerado e vence em <strong>{{vencimento}}</strong>.</p><p>Você pode baixá-lo pelo botão abaixo.</p>",
     botaoLabel: "Baixar boleto", botaoVar: "link_boleto" },

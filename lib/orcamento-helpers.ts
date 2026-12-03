@@ -107,7 +107,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
       condicaoPagamento: null, diaFaturamento: null, perfilFaturamento: null,
       exigePcAntesNf: false,
       // Responsável técnico e ART valem também no orçamento comum (bloco RT do documento)
-      responsavelTecnicoId: data.responsavelTecnicoId || null, artNumero: data.artNumero?.trim() || null,
+      responsavelTecnicoId: data.responsavelTecnicoId || null, artNumero: data.artNumero?.trim() || null, artId: data.artId || null,
       termoReferencia: null, visitasPorPeriodo: null, equipamentosCobertos: [],
       prazoEmergencial: null, prazoNormal: null, horarioAtendimento: null,
     };
@@ -128,6 +128,7 @@ export function montarCamposProposta(data: OrcamentoInput) {
     exigePcAntesNf: data.exigePcAntesNf ?? false,
     responsavelTecnicoId: data.responsavelTecnicoId || null,
     artNumero: data.artNumero?.trim() || null,
+    artId: data.artId || null,
     termoReferencia: data.termoReferencia ?? null,
     visitasPorPeriodo: data.visitasPorPeriodo ?? null,
     equipamentosCobertos: data.equipamentosCobertos ?? [],

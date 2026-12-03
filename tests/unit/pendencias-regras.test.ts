@@ -95,6 +95,8 @@ describe("catálogo do painel", () => {
       materiaisConferir: "materiaisConferir",
       // Notificações definidas pela gestão: colaborador sem notificações no celular (quem vê Equipes)
       semNotificacoes: "semNotificacoes",
+      // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
+      artsVencidas: "arts", artsVencendo: "arts",
     });
   });
 });

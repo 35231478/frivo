@@ -13,6 +13,8 @@ import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmo
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
 import { decodificarDataUrl } from "@/lib/anexos-server";
+import { lerBytes } from "@/lib/arquivos/servidor";
+import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { laudoAtual } from "@/lib/pmoc-laudos";
 import { diasAvisoLaudo } from "@/lib/pmoc-laudos-server";
 
@@ -88,7 +90,7 @@ export type ReferenciaDoPlano = { id: string; empresaId: string } | { tokenPubli
 
 const SELECT_DOCUMENTO = {
   id: true, empresaId: true, nome: true, descricao: true, status: true, ativo: true, dataInicio: true, dataExpiracao: true, clienteId: true, unidadeId: true,
-  rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true,
+  rtNome: true, rtCrea: true, artNumero: true, artArquivo: true, artArquivoNome: true, artId: true, contratoId: true,
   cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } },
   unidade: { select: { nome: true, logradouro: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true } },
   empresa: { select: { nome: true, nomeFantasia: true, cnpj: true, telefone: true, celular: true, email: true, site: true, endereco: true, cidade: true, estado: true, logo: true } },
@@ -173,12 +175,15 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     if (url && !linksOs[r.ordemServicoId]) linksOs[r.ordemServicoId] = url; // o mais recente
   }
 
-  const bytesArt = p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
+  // Anotações 01/12 (D): a ART do cadastro manda no arquivo; sem arquivo nela, o anexo antigo do plano
+  const doCadastro = p.artId ? await arquivoDaArtDoPlano(p.empresaId, p.artId, p.contratoId) : null;
+  const bytesArt = doCadastro ? await lerBytes(doCadastro) : p.artArquivo ? decodificarDataUrl(p.artArquivo) : null;
+  const nomeArt = doCadastro ? doCadastro.nome : p.artArquivoNome;
   return {
     pmocId: p.id, empresaId: p.empresaId, status: p.status, ativo: p.ativo,
     dados: {
       empresa: { nome: p.empresa.nomeFantasia ?? p.empresa.nome, cnpj: p.empresa.cnpj, telefone: p.empresa.telefone ?? p.empresa.celular, email: p.empresa.email, site: p.empresa.site, endereco: p.empresa.endereco, cidade: p.empresa.cidade, estado: p.empresa.estado, logo: p.empresa.logo },
-      pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: p.artArquivoNome },
+      pmoc: { nome: p.nome, descricao: p.descricao, status: p.status, ativo: p.ativo, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, artArquivoNome: nomeArt },
       cliente: p.cliente, unidade: p.unidade, equipamentos, estado: cron.estado,
       itens: cron.linhas.map((l) => ({
         id: l.id, tipoOsNome: l.tipoOs.nome, tipoEquipamentoNome: l.tipoEquipamento?.nome ?? null,
@@ -195,7 +200,7 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
         ...o, data: dataISO(o.data)!, criadoEm: o.criadoEm.toISOString(), resolvidaEm: dataISO(o.resolvidaEm), os: ordemServico?.numero ?? osCorretiva?.numero ?? null, osId: ordemServico?.id ?? osCorretiva?.id ?? null,
       })),
     },
-    art: bytesArt?.length ? { nome: p.artArquivoNome, bytes: bytesArt } : null,
+    art: bytesArt?.length ? { nome: nomeArt, bytes: bytesArt } : null,
   };
 }
 

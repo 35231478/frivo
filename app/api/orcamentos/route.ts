@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
@@ -112,8 +113,13 @@ export async function POST(req: NextRequest) {
   const trava = await verificarPrecoDeTabela({ user: session.user!, empresaId, clienteId: data.clienteId, itens: itensDoOrcamentoParaTrava(valores), motivo: data.motivoPrecoTabela });
   // Falta (ou é curto) o motivo: o erro mora no campo do motivo; sem a permissão, vai para a faixa
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true, ...(trava.veredito.status === 400 ? { campos: { motivoPrecoTabela: trava.veredito.erro } } : {}) }, { status: trava.veredito.status });
+  // Anotações 01/12 (D): a ART do cadastro do cliente; com ela, o número é o dela (espelho)
+  let artDoOrc: { id: string; numero: string } | null;
+  try { artDoOrc = await artDoCliente(prisma, empresaId, data.clienteId, data.artId); }
+  catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
+  const comArt = { ...data, artId: artDoOrc?.id ?? null, artNumero: artDoOrc ? artDoOrc.numero : data.artNumero };
   const proposta = montarCamposProposta(
-    data.responsavelTecnicoId === undefined ? { ...data, responsavelTecnicoId: padroes.responsavelTecnicoId } : data,
+    comArt.responsavelTecnicoId === undefined ? { ...comArt, responsavelTecnicoId: padroes.responsavelTecnicoId } : comArt,
   );
   const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
     ? await destinatarioSugerido(empresaId, data.clienteId, data.ordensServicoIds)

@@ -31,6 +31,8 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
     include: {
       responsavelTecnico: { select: { id: true, nome: true, crea: true } },
       unidades: { include: { unidade: true } },
+      // Anotações 01/12 (D): a ART do contrato é o item de ART aberto que aponta para ele
+      artItens: { where: { encerradoEm: null }, select: { artId: true }, take: 1 },
       anexos: { select: { id: true, nome: true, tipo: true, tamanho: true, categoria: true, criadoEm: true }, orderBy: { criadoEm: "desc" } },
       reajustes: { orderBy: { data: "desc" }, include: { usuario: { select: { nome: true } } } },
       historicoStatus: { include: { usuario: { select: { id: true, nome: true } } }, orderBy: { createdAt: "desc" } },

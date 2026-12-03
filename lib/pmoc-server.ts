@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { TIPOS_ART, TAMANHO_MAX_ART, type PmocInput } from "@/lib/pmoc";
 import { validarDataUrl } from "@/lib/anexos-server";
+import { ErroArt, artDoCliente } from "@/lib/arts/art-server";
 
 /** `campo`: o erro mora num campo do formulário (padrão de erro no campo: a rota responde `{ erro, campos }`) */
 export class ErroPmoc extends Error {
@@ -18,6 +19,8 @@ export const SELECT_PMOC = {
   id: true, nome: true, descricao: true, clienteId: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true,
   responsavelTecnicoId: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, artArquivoTipo: true,
   artArquivoTamanho: true, ativo: true, criadoEm: true, atualizadoEm: true,
+  // Anotações 01/12 (D): a ART do cadastro único (o arquivo vem dela)
+  artId: true, art: { select: { arquivoNome: true } },
   // PMOC B-1: quem executa as OS do cronograma e o contrato ligado
   tecnicoPadraoId: true, equipePadraoId: true, contratoId: true,
   contrato: { select: { id: true, numero: true } },
@@ -79,6 +82,22 @@ export function dadosArt(d: Pick<PmocInput, "artArquivo" | "artArquivoNome" | "r
   const r = validarDataUrl(d.artArquivo, d.artArquivoNome ?? "ART", { tipos: TIPOS_ART, tamanhoMax: TAMANHO_MAX_ART, mensagemTipo: "A ART deve ser PDF, JPG ou PNG." });
   if (!r.ok) throw new ErroPmoc(/muito grande/.test(r.erro) ? MSG_ART_GRANDE : r.erro, /muito grande/.test(r.erro) ? 413 : 400);
   return { artArquivo: r.arquivo.conteudo, artArquivoNome: (d.artArquivoNome ?? "ART").slice(0, 200), artArquivoTipo: r.arquivo.tipo, artArquivoTamanho: r.arquivo.tamanho };
+}
+
+/**
+ * Anotações 01/12 (D): a ART do cadastro (do mesmo cliente) manda no número do plano — `artNumero` vira o espelho
+ * dela. `artId` ausente no body = não mexe; vazio/null = sem ART do cadastro (fica o número digitado de antes).
+ */
+export async function artDoPmoc(empresaId: string, d: PmocInput): Promise<{ artId?: string | null }> {
+  if (d.artId === undefined) return {};
+  try {
+    const a = await artDoCliente(prisma, empresaId, d.clienteId, d.artId);
+    if (a) d.artNumero = a.numero;
+    return { artId: a?.id ?? null };
+  } catch (e) {
+    if (e instanceof ErroArt) throw new ErroPmoc(e.message, e.status, "artNumero");
+    throw e;
+  }
 }
 
 export const paraData = (iso: string) => new Date(`${iso}T00:00:00Z`);

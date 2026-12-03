@@ -61,6 +61,7 @@ beforeEach(() => {
   respostas = {
     "GET /api/clientes/c1/tabela-preco": { status: 200, corpo: null },
     "GET /api/orcamentos/destinatario?clienteId=c1": { status: 200, corpo: DESTINOS_C1 },
+    "GET /api/arts?escolher=1&clienteId=c1": { status: 200, corpo: [{ id: "art1", numero: "2620261234567", tipo: "INDIVIDUAL", termino: null, situacao: "SEM_TERMINO", dias: null, encerrada: false }] },
     "GET /api/orcamentos/destinatario?clienteId=c2": { status: 200, corpo: { unidades: [{ id: "un2", nome: "Loja", principal: true, cidade: null, estado: null }], contatos: [] } },
     "POST /api/orcamentos": { status: 201, corpo: { id: "o1" } },
   };
@@ -160,10 +161,12 @@ describe("construtor: padrões, destinatário e campos corporativos", () => {
     await clicar($("[data-norma='PMOC']"));
     await clicar($("[data-norma='PMOC']")); // marca e desmarca
     await escolher($("[data-rt-orcamento]"), "rt2");
-    await digitar($("[data-art-orcamento]"), " 2620261234567 ");
+    // Anotações 01/12: a ART vem do cadastro de ARTs do cliente (escolher devolve o id e o número)
+    expect(chamadas.some((c) => c.url === "/api/arts?escolher=1&clienteId=c1")).toBe(true);
+    await escolher($<HTMLSelectElement>("[data-art-orcamento] [data-select-art]"), "art1");
     await adicionarServico();
     const corpo = await salvar();
-    expect(corpo).toMatchObject({ normas: ["NBR_16401", "NBR_13971"], responsavelTecnicoId: "rt2", artNumero: "2620261234567" });
+    expect(corpo).toMatchObject({ normas: ["NBR_16401", "NBR_13971"], responsavelTecnicoId: "rt2", artId: "art1", artNumero: "2620261234567" });
     expect(corpo.naoIncluso.split("\n")).toHaveLength(2);
   });
 

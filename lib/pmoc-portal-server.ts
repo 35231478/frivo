@@ -47,7 +47,7 @@ export const ondePlanoDoPortal = (empresaId: string, clienteId: string, agora = 
 export async function planosDoPortal(empresaId: string, clienteId: string, op: { verOS: boolean }, agora = new Date()): Promise<PlanoPortal[]> {
   const planos = await prisma.pmoc.findMany({
     where: ondePlanoDoPortal(empresaId, clienteId, agora),
-    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true,
+    select: { id: true, nome: true, unidadeId: true, dataInicio: true, dataExpiracao: true, status: true, rtNome: true, rtCrea: true, artNumero: true, artArquivoNome: true, art: { select: { arquivoNome: true } },
       unidade: { select: { nome: true } } },
     orderBy: [{ dataExpiracao: "desc" }, { nome: "asc" }],
   });
@@ -100,7 +100,7 @@ export async function planosDoPortal(empresaId: string, clienteId: string, op: {
     }
     return {
       id: p.id, nome: p.nome, unidadeId: p.unidadeId, unidadeNome: p.unidade.nome, dataInicio: dataISO(p.dataInicio)!, dataExpiracao: dataISO(p.dataExpiracao)!, situacao,
-      rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!p.artArquivoNome,
+      rtNome: p.rtNome, rtCrea: p.rtCrea, artNumero: p.artNumero, temArt: !!(p.art?.arquivoNome || p.artArquivoNome),
       feitas, proximas,
       laudos: laudosParaTela(laudos.filter((l) => l.unidadeId === p.unidadeId), agora, diasAviso),
     };

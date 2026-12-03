@@ -40,6 +40,8 @@ export async function enviarEmail(empresaId: string, p: {
    * do que a empresa configurou — só evita que a resposta do cliente caia no remetente do sistema.
    */
   responderPara?: string | null;
+  /** Anotações 01/12 (D3): arquivos anexos (ex.: o contrato vigente no e-mail da renovação da ART) */
+  anexos?: { nome: string; conteudo: Uint8Array }[];
 }): Promise<ResultadoEmail> {
   const cfg = await carregarConfig(empresaId);
   if (!cfg?.completo) return { ok: false, erro: "E-mail não configurado ou inativo." };
@@ -78,7 +80,8 @@ export async function enviarEmail(empresaId: string, p: {
     const resend = new Resend(cfg.apiKeyDecrypted!);
     const from = cfg.nomeRemetente ? `${cfg.nomeRemetente} <${cfg.remetente}>` : cfg.remetente!;
     const replyTo = cfg.replyTo ?? (p.responderPara?.trim() || undefined);
-    const res = await resend.emails.send({ from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html } as any);
+    const attachments = p.anexos?.length ? p.anexos.map((a) => ({ filename: a.nome, content: Buffer.from(a.conteudo) })) : undefined;
+    const res = await resend.emails.send({ from, to: destinos.length === 1 ? destinos[0] : destinos, cc: p.cc?.length ? p.cc : undefined, replyTo, subject: assunto, html, attachments } as any);
     if ((res as any)?.error) { ok = false; erro = (res as any).error.message ?? "Erro no envio."; }
   } catch (e: any) { ok = false; erro = e?.message ?? "Erro no envio."; }
 

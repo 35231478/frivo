@@ -378,8 +378,9 @@ describe("PMOC: editor (Identificação e Equipamentos AVAC)", () => {
     await abrirEditor({ inicial: plano({ equipamentos: [{ id: "v1", equipamento: Q1 as any }] }) }, montarPermissoes({ pmoc: ["visualizar"] }));
     expect(($("fieldset") as HTMLFieldSetElement).disabled).toBe(true);
     for (const rotulo of ["Salvar", "Publicar", "Criar cópia", "Inativar"]) expect(botao(rotulo), rotulo).toBeUndefined();
-    // "Enviar ART" continua desenhado, mas dentro do bloco travado: o navegador não deixa clicar
-    expect(botao("Enviar ART")!.closest("fieldset")!.disabled).toBe(true);
+    // A ART (do cadastro de ARTs) continua desenhada, mas dentro do bloco travado; sem "Cadastrar ART"
+    expect($("[data-select-art]")!.closest("fieldset")!.disabled).toBe(true);
+    expect($("[data-cadastrar-art]")).toBeNull();
     expect($$("input[data-input-data]").every((i) => (i as HTMLInputElement).disabled)).toBe(true);
     await clicar($$("[role=tab]").find((b) => texto(b).startsWith("Equipamentos AVAC")));
     expect($$("[data-coberto]")).toHaveLength(1);
