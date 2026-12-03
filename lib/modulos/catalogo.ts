@@ -132,8 +132,10 @@ const OPCIONAIS: ModuloCatalogo[] = [
 
   // ── o resto do mapa: catalogado agora, gateado nas fases seguintes
   {
-    id: "pmoc", nome: "PMOC", icone: "FileBadge", categoria: "operacao",
+    id: "pmoc", nome: "PMOC", icone: "FileBadge", categoria: "operacao", gateAtivo: true,
     descricao: "Plano de manutenção exigido por lei, com cronograma e documento assinado.",
+    // O documento público ("/relatorio/pmoc/<token>") e o plano na página do QR NÃO são barrados: o link que já
+    // foi ao cliente continua abrindo (decisão de produto 2). As OS que o cronograma já gerou são da OS (núcleo).
     rotas: ["/pmoc", "/api/pmocs"], permissoes: [["pmoc"]], dependeDe: ["equipamentos"],
   },
   {

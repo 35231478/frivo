@@ -10,9 +10,14 @@
  *  - `previaDoPeriodo` / `trazerDoPeriodo`: o retroativo, só com a confirmação do escritório.
  *
  * Nada aqui pode derrubar quem chamou (app, OS): os ganchos usam `semDerrubar`.
+ *
+ * Loja de Módulos: com o PMOC DESLIGADO os dois ganchos não fazem nada (nem criam, nem mexem) — `if`, nunca
+ * erro: a OS e o checklist seguem normalmente. Religando, a próxima mudança de cada OS volta a sincronizar a
+ * dela; o que aconteceu no intervalo só entra pelo "trazer do período", com a confirmação do escritório.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { cobertoPeloPlano, dataISO, hojeISO } from "@/lib/pmoc";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
@@ -97,6 +102,7 @@ async function criarDaResposta(tx: Db, a: { empresaId: string; pmocId: string; r
  * (reenvio do app offline) não duplica — a ocorrência é única pela resposta.
  */
 export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null; canal?: CanalDoChecklist }): Promise<void> {
+  if (!(await temModulo(a.empresaId, "pmoc"))) return;
   const r = await prisma.checklistResposta.findUnique({
     where: { atividadeId_equipamentoId_itemId: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId } }, select: SELECT_RESPOSTA,
   });
@@ -182,6 +188,7 @@ async function criarDaOs(tx: Db, a: { empresaId: string; pmocId: string; os: Os;
  * (duas mudanças ao mesmo tempo não criam duas ocorrências).
  */
 export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string, usuarioId: string | null = null): Promise<void> {
+  if (!(await temModulo(empresaId, "pmoc"))) return;
   const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: SELECT_OS });
   if (!os || !geraOcorrencia(os)) return;
   // A OS gerada de uma ocorrência (ou do orçamento gerado de uma) não vira outra: o problema já está registrado nela

@@ -117,8 +117,8 @@ describe("matriz de Perfis: regras puras", () => {
   });
 
   it("módulo SEM gate nunca é escondido, nem com linha desligada no banco", () => {
-    // o PMOC ainda não foi migrado: a matriz não pode sumir com uma permissão que o sistema ainda confere
-    expect(permissaoDeModuloDesligado(new Set(["pmoc"]), "pmoc", "visualizar")).toBe(false);
+    // módulo ainda não migrado (o Financeiro, até o PR 7): a matriz não pode sumir com uma permissão que o sistema ainda confere
+    expect(permissaoDeModuloDesligado(new Set(["financeiro"]), "financeiro", "visualizar")).toBe(false);
     expect(permissaoDeModuloDesligado(new Set(["financeiro"]), "financeiro", "fiscal")).toBe(false);
     // núcleo, nunca
     expect(permissaoDeModuloDesligado(new Set(["ordens"]), "ordens", "visualizar")).toBe(false);

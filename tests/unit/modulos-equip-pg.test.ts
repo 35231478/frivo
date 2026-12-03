@@ -5,8 +5,8 @@
  *    empresa vizinha seguindo normal;
  *  - a CASCATA QR Codes ↔ Equipamentos pela tela: desligar Equipamentos arrasta QR Codes na mesma
  *    transação (com aviso antes), ligar QR Codes sem Equipamentos é recusado dizendo o que falta;
- *  - a dependência PMOC → Equipamentos: registrada no catálogo, mas o PMOC (sem gate) não é
- *    arrastado nem anunciado — e nenhuma linha dele é gravada;
+ *  - a dependência PMOC → Equipamentos (o PMOC ganhou gate no PR 5 da migração): arrastado e anunciado
+ *    junto com o QR, cada um com a sua linha e a auditoria;
  *  - a DEGRADAÇÃO GRACIOSA onde o núcleo encosta: a lista de equipamentos devolve VAZIO (não 403),
  *    concluir a atividade da OS não trava por falta de equipamento, e o cadastro em campo recusa
  *    com o motivo em vez de estourar;
@@ -216,29 +216,28 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Equipamentos + QR Codes (PostgreS
       expect(r.json.modulos.every((m: any) => m.ativo)).toBe(true);
     });
 
-    it("a prévia avisa, ANTES de desligar, que QR Codes cai junto — e não fala do PMOC", async () => {
+    it("a prévia avisa, ANTES de desligar, que PMOC e QR Codes caem juntos", async () => {
       const p = await previa("equipamentos", false);
-      expect(p.json.arrastados).toEqual(["qrcodes"]);
-      expect(p.json.aviso).toContain("QR Codes depende deste módulo");
+      expect([...p.json.arrastados].sort()).toEqual(["pmoc", "qrcodes"]);
+      expect(p.json.aviso).toContain("QR Codes");
+      expect(p.json.aviso).toContain("PMOC");
       expect(p.json.aviso).toContain("Nada é apagado");
-      expect(p.json.aviso).not.toContain("PMOC");
       // e nada foi desligado só por perguntar
       expect(await prisma.empresaModulo.count()).toBe(0);
     });
 
-    it("desligar Equipamentos arrasta QR Codes — as duas linhas, com auditoria, e nenhuma do PMOC", async () => {
+    it("desligar Equipamentos arrasta PMOC e QR Codes — as três linhas, com auditoria", async () => {
       const r = await definir("equipamentos", false);
       expect(r.status).toBe(200);
-      expect(r.json.arrastados).toEqual(["qrcodes"]);
+      expect([...r.json.arrastados].sort()).toEqual(["pmoc", "qrcodes"]);
       const estado = Object.fromEntries(r.json.modulos.map((m: any) => [m.id, m.ativo]));
-      expect(estado).toMatchObject({ equipamentos: false, qrcodes: false, estoque: true, veiculos: true });
+      expect(estado).toMatchObject({ equipamentos: false, pmoc: false, qrcodes: false, estoque: true, veiculos: true });
       const linhas = await prisma.empresaModulo.findMany({ orderBy: { modulo: "asc" }, select: { modulo: true, ativo: true, alteradoPorId: true } });
       expect(linhas).toMatchObject([
         { modulo: "equipamentos", ativo: false, alteradoPorId: "uAdmin" },
+        { modulo: "pmoc", ativo: false, alteradoPorId: "uAdmin" },
         { modulo: "qrcodes", ativo: false, alteradoPorId: "uAdmin" },
       ]);
-      // o PMOC depende de Equipamentos no catálogo, mas não tem gate: nada foi gravado para ele
-      expect(linhas.map((l: any) => l.modulo)).not.toContain("pmoc");
     });
 
     it("ligar QR Codes com Equipamentos desligado é recusado (409) dizendo o que falta", async () => {
