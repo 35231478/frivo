@@ -186,10 +186,11 @@ async function lerQr(valor: string) {
 
 /* ═════════════════════ QR no Meu dia ═════════════════════ */
 describe("Ler QR do equipamento (Meu dia)", () => {
-  it("o botão está no Meu dia, grande, com texto; some sem o módulo QR Codes", async () => {
+  it("o atalho está no Meu dia (linha QR · Despesa · Comissões), grande, com texto; some sem o módulo QR Codes", async () => {
     await abrirMeuDia();
-    const b = $("[data-ler-qr-dia]")!;
-    expect(texto(b)).toBe("Ler QR do equipamento");
+    const b = $("[data-atalhos-dia] [data-ler-qr-dia]")!;
+    expect(texto(b)).toBe("Ler QR");
+    expect(b.getAttribute("aria-label")).toBe("Ler QR do equipamento");
     expect(b.className).toContain("touch-target");
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirMeuDia({ qrcodes: false });

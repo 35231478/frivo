@@ -10,6 +10,7 @@ import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
+import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
 
 /** Para onde o QR lido leva, com as OS do dia guardadas no aparelho (funciona sem sinal). */
 export function useDestinoQr() {
@@ -49,9 +50,9 @@ export function BotaoQrEquipamento({ atividadeIds }: { atividadeIds: string[] })
   if (usuario.qrcodes === false) return null;
   return (
     <>
-      <button type="button" onClick={() => setAberto(true)} data-ler-qr-dia
-        className="w-full rounded-card border-2 border-primary-600 bg-white text-primary-700 py-3.5 text-base font-bold inline-flex items-center justify-center gap-2 active:bg-primary-50 touch-target">
-        <QrCode className="w-6 h-6" /> Ler QR do equipamento
+      {/* Atalho da linha do Meu dia */}
+      <button type="button" onClick={() => setAberto(true)} data-ler-qr-dia aria-label="Ler QR do equipamento" className={ATALHO_DIA}>
+        <QrCode className={ICONE_ATALHO} aria-hidden /> Ler QR
       </button>
       {aberto && <ScannerQR onFechar={() => setAberto(false)} onLer={ler} />}
     </>

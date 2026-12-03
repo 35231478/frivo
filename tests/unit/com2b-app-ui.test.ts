@@ -142,13 +142,13 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     expect(texto($("header [data-comissao-equip='eqA']"))).toBe("Sua comissão: R$ 15,00 · Prevista (aguardando envio)");
   });
 
-  it("o card do Meu dia: o último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
-    // com sinal, o card busca e guarda o extrato
+  it("o atalho do Meu dia (linha QR · Despesa · Comissões): a prevista do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
+    // com sinal, o atalho busca e guarda o extrato (A receber e Paga ficam no extrato do Perfil)
     await abrirApp("/tecnico");
-    await esperarAte(() => !!$("[data-comissoes-dia]"), "card");
-    expect(total("prevista")).toEqual(["Prevista", "R$ 30,00"]);
-    expect(total("liberada")).toEqual(["A receber", "R$ 105,00"]);
-    expect(total("paga")).toEqual(["Paga", "R$ 0,00"]);
+    await esperarAte(() => !!$("[data-atalhos-dia] [data-comissoes-dia]"), "atalho");
+    expect(texto($("[data-comissoes-dia]"))).toContain("Comissões");
+    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 30,00");
+    expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s30,00 prevista\. Atualizado às \d{2}:\d{2}$/);
     expect(JSON.parse(localStorage.getItem(CHAVE_TOTAIS)!)).toMatchObject({ ativo: true, prevista: 30, liberada: 105 });
     expect($("[data-aguardando-envio]")).toBeNull();
     // sem sinal: conclui o eqB e volta ao Meu dia — o card soma o aguardando envio
@@ -157,9 +157,10 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await esperarAte(() => !!$("[data-concluir-equipamento]"), "equipamento");
     await clicar($("[data-concluir-equipamento]"));
     await irPara("/tecnico");
-    await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando no card");
-    expect(texto($("[data-aguardando-envio]"))).toBe("+ R$ 12,50 prevista (aguardando envio)");
-    expect(total("prevista")).toEqual(["Prevista", "R$ 30,00"]); // o guardado, sem sinal
+    await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando no atalho");
+    expect(texto($("[data-aguardando-envio]"))).toBe("+ R$ 12,50");
+    expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/, mais R\$\s12,50 aguardando envio\./);
+    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 30,00"); // o guardado, sem sinal
     await clicar($("[data-comissoes-dia]"));
     expect(window.location.search).toBe("?ver=perfil&sec=comissoes"); // janeiro: o Perfil abre com a seção aberta
   });
@@ -168,9 +169,9 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     localStorage.setItem(CHAVE_TOTAIS, JSON.stringify({ ativo: true, prevista: 1, liberada: 2, paga: 3, em: new Date(MEIO_DIA - 60_000).toISOString() }));
     fetchFalso.mockClear();
     await abrirApp("/tecnico");
-    await esperarAte(() => !!$("[data-comissoes-dia]"), "card");
+    await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(false);
-    expect(total("paga")).toEqual(["Paga", "R$ 3,00"]);
+    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 1,00"); // o guardado
   });
 
   it("o servidor confirmou (retrato novo, com o equipamento feito lá): 'Prevista'", async () => {

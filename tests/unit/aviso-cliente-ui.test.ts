@@ -242,37 +242,35 @@ describe("card ANTES de chegar: só se lê", () => {
     expect(registro("A_CAMINHO")).toBeNull();
   });
 
-  it("tocar no corpo (ou na seta) NÃO abre a OS: expande para baixo e recolhe; os outros cards continuam na ordem", async () => {
+  it("PR5: a PRÓXIMA PARADA (a 1ª agendada que falta) em destaque, com o selo; as outras não", async () => {
     await abrirMeuDia();
-    expect(card()!.querySelector("[data-expande]")).not.toBeNull(); // seta para baixo, não para a direita
-    expect(card()!.querySelector("[data-abre-os]")).toBeNull();
-    expect(corpo()!.getAttribute("aria-expanded")).toBe("false");
-    expect($("[data-detalhes-cartao]")).toBeNull();
-
-    await clicar(corpo());
-    expect(window.location.search).toBe("");
-    expect(vista()).toBe("dia");
-    expect(corpo()!.getAttribute("aria-expanded")).toBe("true");
-    const detalhes = card()!.querySelector("[data-detalhes-cartao]")!;
-    expect(corpo()!.getAttribute("aria-controls")).toBe(detalhes.id);
-    // dentro do card, entre o corpo e as ações: empurra os de baixo, não cobre nada
-    expect([...card()!.children].map((x) => x.getAttribute("data-corpo-cartao") !== null ? "corpo" : x.getAttribute("data-detalhes-cartao") !== null ? "detalhes" : "acoes")).toEqual(["corpo", "detalhes", "acoes"]);
-    expect($$("[data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aC", "aA", "aB"]);
-    expect(enviadas).toEqual([]);
-
-    await clicar(corpo());
-    expect($("[data-detalhes-cartao]")).toBeNull();
-    expect(corpo()!.getAttribute("aria-expanded")).toBe("false");
+    expect($$("[data-cartao][data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
+    expect(texto(card()!.querySelector("[data-selo-proxima]"))).toBe("Próxima parada");
+    expect(card()!.className).toContain("border-primary-600");
+    expect(card("aB")!.querySelector("[data-selo-proxima]")).toBeNull();
+    expect(card("aC")!.querySelector("[data-selo-proxima]")).toBeNull();
   });
 
-  it("expandido: o que o cliente pediu ao abrir o chamado e a orientação do escritório, cada um com o seu título", async () => {
+  it("PR5: tocar no corpo (ou na seta) abre a PRÉVIA da OS — só leitura, nada gravado; a execução abre pelo 'Cheguei'", async () => {
+    await abrirMeuDia();
+    expect(card()!.querySelector("[data-abre-os]")).not.toBeNull(); // seta para a direita: abre
+    expect($$("[data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aC", "aA", "aB"]);
+    await clicar(corpo());
+    expect(window.location.search).toBe("?ver=os&a=aA");
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para começar o atendimento.");
+    expect(enviadas).toEqual([]);
+  });
+
+  it("na prévia, Detalhes: o que o cliente pediu ao abrir o chamado e a orientação do escritório", async () => {
     await abrirMeuDia();
     await clicar(corpo());
-    const d = card()!.querySelector("[data-detalhes-servico]")!;
-    expect([...d.querySelectorAll("h4")].map((h) => texto(h))).toEqual(["O que o cliente pediu", "Orientação do escritório"]);
-    expect(d.querySelector("[data-descricao]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    await abrirDetalhes();
+    const d = $("[data-detalhes-os]")!;
+    expect(texto(d.querySelector("h3"))).toBe("Problema relatado");
+    expect(d.querySelector("[data-problema-completo]")!.textContent).toBe(`${PEDIDO}\n\n${RODAPE}`);
     expect(d.querySelector("[data-orientacao]")!.textContent).toBe(ORIENTACAO);
-    expect(texto(card()!.querySelector("[data-dica-cheguei]"))).toBe("“Cheguei” registra o horário, avisa o cliente e abre a OS.");
   });
 
   it("OS aberta pelo escritório (não veio de chamado): 'Descrição do serviço'; sem nada escrito, o card diz que não há", async () => {
@@ -280,13 +278,18 @@ describe("card ANTES de chegar: só se lê", () => {
     try {
       await abrirMeuDia();
       await clicar(corpo());
-      expect([...card()!.querySelectorAll("[data-detalhes-servico] h4")].map((h) => texto(h))).toEqual(["Descrição do serviço"]);
-      expect(card()!.querySelector("[data-orientacao]")).toBeNull();
+      await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+      await abrirDetalhes();
+      expect(texto($("[data-detalhes-os] h3"))).toBe("O que fazer");
+      expect($("[data-detalhes-os] [data-orientacao]")).toBeNull();
       act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
       CARTOES.aA = { ...CARTOES.aA, descricao: "" };
+      window.history.replaceState(null, "", "/tecnico");
       await abrirMeuDia();
       await clicar(corpo());
-      expect(texto(card()!.querySelector("[data-sem-detalhes]"))).toBe("Sem descrição nem orientação do escritório.");
+      await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+      await abrirDetalhes();
+      expect(texto($("[data-detalhes-os] [data-sem-detalhes]"))).toBe("Sem descrição nem orientação do escritório.");
     } finally {
       CARTOES.aA = { hora: "13:00", cliente: "Hospital Santa Luzia", descricao: `${PEDIDO}\n\n${RODAPE}`, chamado: true, orientacao: ORIENTACAO };
     }
@@ -295,20 +298,29 @@ describe("card ANTES de chegar: só se lê", () => {
   it("'Exibir dados do cliente' DESLIGADO: o pedido e a orientação ficam; saem o nome de quem pediu, e-mail, telefone, cliente e endereço", async () => {
     const semDados = { ...CONFIG_APP_PADRAO, exibirDadosCliente: false, exibirContatosCliente: false };
     ajustarCartao = (c) => aplicarPrivacidade(c, semDados); // o servidor já manda sem a identidade
+    ajustar = (r) => ({ ...r, cartao: aplicarPrivacidade(r.cartao, semDados) }); // no retrato da OS também
     await abrirMeuDia(semDados);
-    await clicar(corpo());
-    expect(card()!.querySelector("[data-descricao]")!.textContent).toBe(PEDIDO);
-    expect(card()!.querySelector("[data-orientacao]")!.textContent).toBe(ORIENTACAO);
     for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista", "Como chegar"]) expect(texto(), dado).not.toContain(dado);
     expect(acoes()).toEqual(["Cheguei", "Avisar que estou a caminho"]);
+    // PR5: o card abre a prévia; em Detalhes, o pedido e a orientação ficam, sem a identidade
+    await clicar(corpo());
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    await abrirDetalhes();
+    expect($("[data-detalhes-os] [data-problema-completo]")!.textContent).toBe(PEDIDO);
+    expect($("[data-detalhes-os] [data-orientacao]")!.textContent).toBe(ORIENTACAO);
+    for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista"]) expect(texto(), dado).not.toContain(dado);
   });
 
   it("a chave foi desligada com a lista antiga ainda no aparelho: a tela tira a identidade de quem pediu mesmo assim", async () => {
     await guardarNoAparelho(); // guardado COM o rodapé do solicitante
     online = false;
     await abrirMeuDia({ ...CONFIG_APP_PADRAO, exibirDadosCliente: false });
+    expect(texto()).not.toContain("Marta");
+    // PR5: a prévia da OS (do retrato guardado, com o rodapé) também tira a identidade
     await clicar(corpo());
-    expect(card()!.querySelector("[data-descricao]")!.textContent).toBe(PEDIDO);
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    await abrirDetalhes();
+    expect($("[data-detalhes-os] [data-problema-completo]")!.textContent).toBe(PEDIDO);
     expect(texto()).not.toContain("Marta");
   });
 });
@@ -332,14 +344,13 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(texto(card()!.querySelector("[data-status]"))).toBe("Em deslocamento");
     expect(card()!.querySelector("[data-status]")!.className).toContain("bg-deslocamento-claro text-deslocamento-texto");
     expect(recados).toEqual(["Cliente avisado: técnico a caminho."]);
-    // ainda não chegou: o card não abre a OS (expande) e não tem Câmera
+    // ainda não chegou: o card não tem Câmera; só o card tocado mudou
     expect(window.location.search).toBe("");
-    await clicar(corpo());
-    expect(vista()).toBe("dia");
-    expect(card()!.querySelector("[data-detalhes-cartao]")).not.toBeNull();
     expect(card()!.querySelector("[data-camera-cartao]")).toBeNull();
-    // só o card tocado mudou
     expect(estado("aB")).toBe("em-andamento");
+    // PR5: tocar no corpo abre a PRÉVIA (só leitura): a execução continua esperando o "Cheguei"
+    await clicar(corpo());
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
   });
 
   it("tocar DUAS vezes seguidas manda UMA gravação só", async () => {
@@ -767,8 +778,6 @@ describe("respeita as permissões do app do colaborador", () => {
     await abrirMeuDia(semAviso);
     expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
     expect(texto()).not.toContain("a caminho");
-    await clicar(corpo());
-    expect(texto(card()!.querySelector("[data-dica-cheguei]"))).toBe("“Cheguei” registra o horário e abre a OS.");
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
     await abrirDetalhes();
