@@ -95,7 +95,7 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
     }),
     // A 1ª foto de cada um, só o começo do texto: basta para o leitor do #365 saber o formato (a referência "arquivo:"
     // cabe inteira; da data URL só o cabeçalho) sem trazer as imagens do banco
-    prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`,
+    prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}::int) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`,
   ]);
   const abertas = new Map(ocorrencias.map((o) => [o.equipamentoId, o._count._all]));
   const fotos = new Map(comFoto.map((r) => [r.id, r.inicio]));

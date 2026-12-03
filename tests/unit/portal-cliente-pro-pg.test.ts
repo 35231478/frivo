@@ -132,6 +132,14 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     expect(b).toMatchObject({ nome: "Cassete Auditório", modelo: "VX-48", etiqueta: "EQ-0042", proxima: "2027-03-20", situacao: "OCORRENCIA", ocorrenciasAbertas: 1, foto: null, ultima: null });
     // outra empresa: nada
     expect(await equipamentosDoPortal({ empresaId: "e2", clienteId: "c1" }, AGORA)).toEqual([]);
+    // a foto nova do #365 (referência fora do banco): o endereço pelo id da foto, lido pelo leitor
+    const ref = `arquivo:e1/equipamento-foto/2027/03/${"b".repeat(32)}.jpg`;
+    await prisma.equipamento.update({ where: { id: "eqB" }, data: { fotos: [ref] } });
+    try {
+      expect((await equipamentosDoPortal(C1, AGORA)).find((e) => e.id === "eqB")!.foto).toBe(`/api/portal/equipamentos/eqB/foto?f=${"b".repeat(32)}`);
+    } finally {
+      await prisma.equipamento.update({ where: { id: "eqB" }, data: { fotos: [] } });
+    }
   });
 
   it("feita a atividade do eqB, a próxima sai; a ocorrência resolvida deixa o equipamento em dia", async () => {

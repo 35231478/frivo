@@ -130,7 +130,7 @@ describe("o QR gerado na tela saiu do portal; a foto passa por um único ponto",
     expect(srv).toContain('from "@/lib/arquivos/foto-equipamento-ref"');
     expect(srv).toContain("srcDaFoto(inicio, ROTA_FOTO.portal(id))");
     // a lista nunca traz as imagens do banco: só o começo do texto, para saber o formato
-    expect(srv).toMatch(/left\(fotos\[1\], \$\{INICIO_FOTO\}\)/);
+    expect(srv).toContain("left(fotos[1], ${INICIO_FOTO}::int)");
     for (const f of ["components/portal/equipamentos-portal.tsx", "app/(portal)/portal/(protegido)/equipamentos/[id]/page.tsx"]) {
       expect(ler(f), f).toContain("<FotoEquipamento");
       expect(ler(f), f).not.toMatch(/<img/);
@@ -146,5 +146,4 @@ describe("o QR gerado na tela saiu do portal; a foto passa por um único ponto",
     expect(fotoDoEquipamentoPortal("eq1", "https://exemplo.test/foto.jpg", quando)).toBeNull();
     expect(fotoDoEquipamentoPortal("eq1", null, quando)).toBeNull();
   });
-});
 });
