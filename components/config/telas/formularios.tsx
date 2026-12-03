@@ -307,7 +307,7 @@ function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | nu
       <div className="grid gap-2 sm:grid-cols-2">
         <button type="button" onClick={() => onEscolher(null)} className={cartao} data-modelo-formulario="branco">
           <span className="flex items-center gap-2 text-sm font-medium text-ink"><FilePlus2 className="w-4 h-4 text-ink-muted" aria-hidden /> Em branco</span>
-          <span className="block text-xs text-ink-muted mt-0.5">Você escreve as perguntas</span>
+          <span className="block text-xs text-ink-muted mt-0.5">Sem perguntas prontas</span>
         </button>
         {MODELOS_FORMULARIO.map((m) => (
           <button key={m.id} type="button" onClick={() => onEscolher(m)} className={cartao} data-modelo-formulario={m.id}>

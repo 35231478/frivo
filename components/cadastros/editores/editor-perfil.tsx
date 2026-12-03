@@ -193,7 +193,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
                             <td className="text-center px-1 py-2">
                               {extras.length > 0 && (
                                 <button type="button" onClick={() => alternarAberto(m.id)} aria-expanded={expandido} aria-controls={`especiais-${m.id}`}
-                                  aria-label={`${expandido ? "Recolher" : "Mostrar"} as outras permissões de ${m.label} (${nExtras} de ${extras.filter((a) => !ehRestritiva(a)).length} marcadas)`}
+                                  aria-label={`${m.label}: outras permissões (${nExtras} de ${extras.filter((a) => !ehRestritiva(a)).length})`}
                                   className={cn("inline-flex items-center gap-0.5 rounded px-1.5 py-1 text-xs tabular-nums hover:bg-surface-alt", nExtras > 0 ? "text-primary-700" : "text-ink-muted")}
                                   data-abrir-especiais={m.id}>
                                   <span className="hidden sm:inline">{nExtras}/{extras.filter((a) => !ehRestritiva(a)).length}</span>
