@@ -234,9 +234,10 @@ describe("permissões das planilhas novas", () => {
 const VAZIO: Contagens = { dadosEmpresa: false, logo: false, tiposOs: 0, usuarios: 1, clientes: 0, unidades: 0, contatos: 0, equipamentos: 0, produtosEstoque: 0, produtosComSaldo: 0, colaboradores: 0, veiculos: 0, contratos: 0, pmocs: 0 };
 const CHEIO: Contagens = { dadosEmpresa: true, logo: true, tiposOs: 3, usuarios: 4, clientes: 10, unidades: 12, contatos: 8, equipamentos: 40, produtosEstoque: 20, produtosComSaldo: 15, colaboradores: 6, veiculos: 2, contratos: 0, pmocs: 1 };
 describe("implantação (etapas)", () => {
-  it("as 7 etapas na ordem; tudo vazio = 0% e a próxima é a 1ª", () => {
+  it("as 7 etapas na ordem (+ a opcional de fotos, que não conta); tudo vazio = 0% e a próxima é a 1ª", () => {
     const e = montarEtapas(VAZIO, () => true);
-    expect(e.map((x) => `${x.numero}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "4.estoque", "5.colaboradores", "6.veiculos", "7.contratos"]);
+    expect(e.map((x) => `${x.numero}.${x.id}`)).toEqual(["1.empresa", "2.clientes", "3.equipamentos", "4.fotosEquipamentos", "5.estoque", "6.colaboradores", "7.veiculos", "8.contratos"]);
+    expect(e.filter((x) => x.opcional).map((x) => x.id)).toEqual(["fotosEquipamentos"]);
     expect(progresso(e)).toMatchObject({ feitas: 0, total: 7, pct: 0, completa: false });
     expect(progresso(e).proxima?.id).toBe("empresa");
   });
@@ -256,7 +257,7 @@ describe("implantação (etapas)", () => {
     const so = montarEtapas(VAZIO, (m) => m !== "contratos").find((x) => x.id === "contratos")!;
     expect(so.itens.map((i) => i.rotulo)).toEqual(["Planos PMOC"]);
     expect(so.href).toBe("/pmoc");
-    expect(montarEtapas(VAZIO, (m) => m !== "veiculos").map((x) => x.numero)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(montarEtapas(VAZIO, (m) => m !== "veiculos").map((x) => x.numero)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
   it("destaque no painel: só quem configura a empresa e só abaixo de 100%; o cartão pede Configurações › Gerenciar", () => {
     const meio = progresso(montarEtapas(VAZIO, () => true));
@@ -369,7 +370,7 @@ describe("tela: Implantação", () => {
     await render(createElement(PainelImplantacao, etapasDe({ ...CHEIO, logo: false })));
     expect($("[data-implantacao-progresso]")!.dataset.implantacaoProgresso).toBe("85");
     expect($("[data-implantacao-progresso]")!.textContent).toMatch(/6 de 7 etapas.*85%.*Próxima etapa: Empresa e configurações/);
-    expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim"]);
+    expect($$("[data-etapa]").map((e) => `${e.dataset.etapa}:${e.dataset.etapaFeita}`)).toEqual(["empresa:nao", "clientes:sim", "equipamentos:sim", "fotosEquipamentos:nao", "estoque:sim", "colaboradores:sim", "veiculos:sim", "contratos:sim"]);
     expect($("[data-etapa='clientes']")!.textContent).toMatch(/Clientes10.*Unidades12.*Contatos8/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo']")!.textContent).toMatch(/Logofalta/);
     expect($("[data-etapa='empresa'] [data-item-etapa='Logo'] a")!.getAttribute("href")).toBe("/configuracoes?aba=conta&secao=empresa");

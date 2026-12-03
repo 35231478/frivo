@@ -5,6 +5,7 @@ import { ehEntidadeImportacao, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_EXP
 import { temRequisito } from "@/lib/importacao/servidor";
 import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { temModulo } from "@/lib/modulos/servidor";
+import { exigirPermissao } from "@/lib/permissoes-server";
 
 /** Planilha de um módulo que a empresa desligou: 403 com o motivo (permissão é do usuário, módulo é da empresa). */
 async function moduloDesligado(entidade: EntidadeImportacao, empresaId: string) {
@@ -61,3 +62,16 @@ export async function exigirExportacao(ctx: Ctx): Promise<
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export const anexo = (corpo: Uint8Array | string, tipo: string, nome: string) =>
   new NextResponse(corpo as BodyInit, { headers: { "Content-Type": tipo, "Content-Disposition": `attachment; filename="${nome}"`, "Cache-Control": "no-store" } });
+
+/**
+ * "Fotos dos equipamentos": quem pode importar é quem EDITA equipamentos (prender uma foto é editar o equipamento),
+ * com o módulo de equipamentos ligado. A empresa vem SEMPRE da sessão — nada da planilha decide empresa.
+ */
+export async function exigirImportarFotos() {
+  const guard = await exigirPermissao("equipamentos", "editar");
+  if (guard.erro) return { ok: false as const, resposta: guard.resposta };
+  const u = guard.session.user!;
+  if (!(await temModulo(u.empresaId, "equipamentos")))
+    return { ok: false as const, resposta: NextResponse.json({ erro: MSG_MODULO_DESLIGADO("equipamentos"), modulo: "equipamentos" }, { status: 403 }) };
+  return { ok: true as const, empresaId: u.empresaId as string, usuarioId: (u.id as string | undefined) ?? null };
+}
