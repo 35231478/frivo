@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ajusteDosMateriais, cobradoAParte, COBRANCA_PADRAO, diferencaDoMaterial, ehCobranca, LABEL_COBRANCA, pecasDosMateriais,
-  prepararServicosComMateriais, regraDeCobranca, resumoMateriais, trocarUso, valorDaLinha, type MaterialOrcamento,
+  prepararServicosComMateriais, regraDeCobranca, resumoMateriais, valorDaLinha, type MaterialOrcamento,
 } from "@/lib/orcamentos/materiais";
 import { prepararItemOs } from "@/lib/os/materiais";
 import { materiaisNoDocumento } from "@/lib/orcamentos/documento-opcoes";
@@ -88,14 +88,14 @@ describe("A_PARTE (cobrado à parte)", () => {
   });
 });
 
-describe("a troca Material ⇄ Peça continua valendo nos dois modos", () => {
+describe("item gravado como Peça (orçamentos antigos que trocaram o Uso) continua valendo nos dois modos", () => {
   it("INCLUSO: o Material trocado para Peça sai do ajuste e vira linha", () => {
-    const ms = [trocarUso(MATERIAIS[0]), MATERIAIS[1], MATERIAIS[2]];
+    const ms = [{ ...MATERIAIS[0], comportamento: "VENDA_A_PARTE" as const }, MATERIAIS[1], MATERIAIS[2]];
     expect(ajusteDosMateriais(ms, "INCLUSO")).toBe(0);
     expect(pecasDosMateriais(ms, "INCLUSO").map((p) => p.descricao)).toEqual(["tubo", "cap"]);
   });
   it("A_PARTE: a cobrança é a mesma (os dois vão à parte); muda o Uso do item (rótulo e custo)", () => {
-    const ms = [trocarUso(MATERIAIS[0]), MATERIAIS[1], MATERIAIS[2]];
+    const ms = [{ ...MATERIAIS[0], comportamento: "VENDA_A_PARTE" as const }, MATERIAIS[1], MATERIAIS[2]];
     expect(pecasDosMateriais(ms, "A_PARTE").map((p) => [p.descricao, p.valorTotal, p.ehMaterial])).toEqual([["tubo", 100, false], ["suporte", 60, true], ["cap", 80, false]]);
     expect(resumoMateriais(ms, "A_PARTE").custoPecas).toBe(105); // tubo (5 × 12) + cap (45)
   });

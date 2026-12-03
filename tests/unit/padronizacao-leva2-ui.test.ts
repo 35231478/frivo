@@ -496,7 +496,7 @@ describe("uso: 'Editando este item da OS'", () => {
     expect(rotulosDosCampos()).toEqual(["Descrição", "Quantidade", "Unit. base (R$)", "Motivo (se alterar preço de tabela)"]);
     expect(campo("Unit. base (R$)")!.value).toBe("800,00");
     const acao = $("[data-acao-secundaria]", painel()!)!;
-    expect(txt(acao)).toBe("Materiais e peças deste item");
+    expect(txt(acao)).toBe("Materiais deste item");
     await clicar(acao);
     // o painel fecha e o editor completo abre na linha, dizendo o que se edita
     expect(painel()).toBeNull();
@@ -520,7 +520,7 @@ describe("uso: 'Editando este item da OS'", () => {
     await clicar(botao("Cancelar", painel()!));
     await clicar(lapisDa("i1"));
     expect(rotulosDosCampos()).toEqual(["Descrição", "Quantidade"]);
-    expect(txt($("[data-acao-secundaria]", painel()!))).toBe("Materiais e peças deste item");
+    expect(txt($("[data-acao-secundaria]", painel()!))).toBe("Materiais deste item");
   });
 
   it("item novo: o formulário também diz que vale só nesta OS", async () => {

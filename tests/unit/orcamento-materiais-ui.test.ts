@@ -122,6 +122,10 @@ async function adicionar(busca: string, nome: string) {
 const linhasServico = () => $$("[aria-label='Serviços'] [data-item-linha]");
 const linhasProduto = () => $$("[aria-label='Produtos'] [data-item-linha]");
 const campo = (linha: Element, c: string) => linha.querySelector<HTMLInputElement>(`[data-campo='${c}']`)!;
+/** Anotações 01/12: o painel nasce recolhido; abre todos (como a pessoa clica em "Materiais (N)") */
+async function abrirMateriais() {
+  for (const b of $$("[data-abrir-materiais][aria-expanded='false']")) await clicar(b);
+}
 const materialQtd = (produtoId: string) => $(`[data-material='${produtoId}'] [data-qtd-material]`);
 async function salvar() {
   await digitar($("input[data-nome-orcamento]"), "Instalação UTI");
@@ -138,10 +142,23 @@ describe("materiais e peças no construtor", () => {
     const painel = $("[data-materiais-linha]")!;
     expect(painel).not.toBeNull();
     expect(painel.getAttribute("data-total-materiais")).toBe("4");
+    // Anotações 01/12: recolhido por padrão — só o resumo (quantos, ajuste, à parte); a planilha abre no clique
+    expect(painel.getAttribute("data-aberto")).toBe("false");
+    expect($("[data-material]")).toBeNull();
+    expect(txt(painel)).toMatch(/Materiais \(4\).*Ajuste no serviço: R\$\s?0,00.*Peças à parte: R\$\s?80,00/);
+    await abrirMateriais();
+    expect(painel.getAttribute("data-aberto")).toBe("true");
     expect($$("[data-material]").map((m) => [m.getAttribute("data-material"), m.getAttribute("data-comportamento-material")])).toEqual([["tubo", "INCLUSO_NO_SERVICO"], ["filtro", "INCLUSO_NO_SERVICO"], ["suporte", "INCLUSO_NO_SERVICO"], ["cap", "VENDA_A_PARTE"]]);
-    expect(txt($("[data-material='tubo']"))).toContain("Kit Kit instalação");
-    expect(txt($("[data-material='tubo']"))).toMatch(/custo R\$\s?36,00/); // 3 × 12 — só no painel interno
+    // A origem e o padrão foram para o ⓘ da quantidade (linhas estreitas, estilo planilha)
+    expect($("[data-material='tubo'] [data-qtd-padrao]")!.getAttribute("data-texto-padrao")).toBe("3 m");
+    expect(txt($("[data-material='tubo']"))).not.toContain("Kit instalação");
+    expect(txt($("[data-material='tubo'] [data-custo-material]"))).toMatch(/R\$\s?36,00/); // 3 × 12 — só no painel interno
     expect(txt($("[data-material='suporte']"))).toContain("sem custo");
+    // Sem troca Material ⇄ Peça; a peça da composição aparece marcada "em Produtos"
+    expect($("[data-trocar-uso]")).toBeNull();
+    expect(txt($("[data-material='cap']"))).toContain("Peça · em Produtos");
+    // Diferença zero não mostra "R$ 0,00"
+    expect(txt($("[data-material='filtro'] [data-diferenca]"))).toBe("—");
     // No padrão: linha vale a base (800); a peça já aparece como produto derivado (1 × 80)
     expect(campo(linhasServico()[0], "total").value).toBe("800,00");
     expect(linhasProduto().map((l) => [l.getAttribute("data-linha-derivada"), txt(l.querySelector("[data-peca-de]")), txt(l.querySelector("[data-campo='total']"))])).toEqual([["true", "Peça · Instalação split", "R$ 80,00"]]);
@@ -164,11 +181,11 @@ describe("materiais e peças no construtor", () => {
     // a orientação "Interno: o cliente vê só…" virou o ⓘ ao lado do título "Materiais e peças" (sem a linha inteira)
     expect(txt(painel)).not.toContain("Interno: o cliente vê só");
     const tituloMateriais = painel.querySelector("[data-abrir-materiais]")!;
-    const dicaMateriais = painel.querySelector("button[aria-label='Ajuda: Materiais e peças']")!;
+    const dicaMateriais = painel.querySelector("button[aria-label='Ajuda: Materiais']")!;
     expect(dicaMateriais).toBeTruthy();
     expect(tituloMateriais.nextElementSibling!.contains(dicaMateriais)).toBe(true); // logo ao lado do que explica
     expect(tituloMateriais.contains(dicaMateriais)).toBe(false); // botão dentro de botão, não
-    expect(document.getElementById(dicaMateriais.getAttribute("aria-describedby") ?? "")?.textContent ?? document.body.textContent).toContain("MATERIAL vai dentro do serviço: o cliente vê a lista, sem valor") // "Orçamento E": a lista aparece por padrão, sem valor;
+    expect(document.getElementById(dicaMateriais.getAttribute("aria-describedby") ?? "")?.textContent ?? document.body.textContent).toContain("O material vai dentro do serviço: o cliente vê a lista, sem valor") // "Orçamento E": a lista aparece por padrão, sem valor;
     const corpo = await salvar();
     expect(corpo.servicos).toHaveLength(1);
     expect(corpo.servicos[0]).toMatchObject({ catalogoId: "s1", valorUnitario: 800, valorTotal: 840, valorManual: false });
@@ -179,6 +196,7 @@ describe("materiais e peças no construtor", () => {
   it("valor manual na linha (badge + Recalcular); 'tirar' material da composição = não usado (abate 60); avulso entra integral; serviço sem composição ganha o painel sob demanda", async () => {
     await montarForm();
     await adicionar("Pesquisar serviço por nome ou código...", "Instalação split");
+    await abrirMateriais();
     await digitar(materialQtd("tubo"), "5");
     // Total digitado na mão
     await digitar(campo(linhasServico()[0], "total"), "1000");
@@ -193,16 +211,18 @@ describe("materiais e peças no construtor", () => {
     expect($("[data-material='suporte']")!.getAttribute("data-nao-usado")).toBe("true");
     expect($("[data-ajuste]")!.getAttribute("data-ajuste")).toBe("-20");
     expect(campo(linhasServico()[0], "total").value).toBe("780,00");
-    await clicar($("[data-material='suporte'] button[aria-label^='Voltar a usar']"));
+    // O "voltar ao padrão" (o único, desde as anotações 01/12) devolve o item
+    expect($("[data-material='suporte'] button[aria-label^='Tirar']")).toBeNull();
+    await clicar($("[data-material='suporte'] [data-voltar-padrao]"));
     expect($("[data-ajuste]")!.getAttribute("data-ajuste")).toBe("40");
     // Avulso (padrão 0): entra integral (1 × 15) e some de vez ao tirar
     await escolher($("[name='material-avulso']"), "fita");
     expect($("[data-materiais-linha]")!.getAttribute("data-total-materiais")).toBe("5");
-    expect(txt($("[data-material='fita']"))).toContain("Avulso");
+    expect($("[data-material='fita'] [data-qtd-padrao]")!.getAttribute("data-qtd-padrao")).toBe("0");
     expect($("[data-ajuste]")!.getAttribute("data-ajuste")).toBe("55");
     await clicar($("[data-material='fita'] button[aria-label^='Tirar']"));
     expect($("[data-materiais-linha]")!.getAttribute("data-total-materiais")).toBe("4");
-    // Serviço sem composição: nada é buscado; "+ Materiais e peças" abre o painel vazio
+    // Serviço sem composição: nada é buscado; "+ Materiais" abre o painel vazio
     await adicionar("Pesquisar serviço por nome ou código...", "Limpeza");
     expect(chamadas.filter((c) => c.url.includes("materiais-padrao?servicoId=")).map((c) => c.url)).toEqual(["/api/orcamentos/materiais-padrao?servicoId=s1&clienteId=c1"]);
     expect($$("[data-materiais-linha]")).toHaveLength(1);

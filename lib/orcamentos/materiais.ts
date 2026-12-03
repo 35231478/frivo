@@ -73,16 +73,14 @@ export const regraDeCobranca = (v: unknown): CobrancaMateriais => (ehCobranca(v)
 export const cobradoAParte = (m: Pick<MaterialOrcamento, "comportamento">, regra?: CobrancaMateriais | null) =>
   ehPeca(m) || regraDeCobranca(regra) === "A_PARTE";
 
-/**
- * "Orçamento E" — troca o Uso de um item SÓ neste orçamento (o cadastro do produto não muda): Material ↔ Peça.
- * Caso típico: gás refrigerante cobrado por kg (Material no cadastro, Peça neste orçamento). A Peça vai inteira em
- * linha própria (quantidade × venda) e deixa de ajustar o serviço; voltar a Material volta a ajustar pela diferença
- * do padrão. Nada mais muda (quantidade, venda, custo e origem ficam).
- */
-export function trocarUso<T extends Pick<MaterialOrcamento, "comportamento">>(m: T): T {
-  return { ...m, comportamento: ehPeca(m) ? "INCLUSO_NO_SERVICO" : "VENDA_A_PARTE" };
-}
 export const ehIncluso = (m: Pick<MaterialOrcamento, "comportamento">) => !ehPeca(m);
+
+/**
+ * Anotações 01/12 — o item da composição foi mudado (quantidade diferente do padrão, "não usado" inclusive, ou
+ * alterado à mão nos metros)? É quando aparece o "voltar ao padrão". Avulso (padrão 0) não tem padrão a voltar.
+ */
+export const materialMudado = (m: Pick<MaterialOrcamento, "quantidade" | "quantidadePadrao" | "alteradoMao">) =>
+  num(m.quantidadePadrao) > 0 && (!!m.alteradoMao || arred3(num(m.quantidade)) !== arred3(num(m.quantidadePadrao)));
 export const LABEL_ORIGEM: Record<OrigemMaterial, string> = { SOLTO: "Composição", KIT: "Kit", AVULSO: "Avulso" };
 
 /**

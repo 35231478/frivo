@@ -500,6 +500,28 @@ describe.skipIf(!URL_PG)("Ciclo do orçamento: link público, aceite/recusa, env
       h = await pagina((await criar({ status: "APROVADO", assinadoEm: new Date(), assinadoPor: "Juliana" })).tokenPublico);
       expect(h).not.toContain("data-abrir-aprovacao");
       expect(h).not.toContain("data-aviso-recusado");
+      expect(h).not.toContain("data-marca-cancelado");
+    });
+
+    it("anotações 01/12 — cancelado: faixa 'CANCELADO - NÃO VÁLIDO' no link e na impressão/PDF (em todas as páginas), sem aprovar", async () => {
+      deslogar();
+      cabecalhos.atual = { "user-agent": NAVEGADOR };
+      const c = await criar({ status: "CANCELADO" });
+      const h = await pagina(c.tokenPublico);
+      expect(h).toContain('data-marca-cancelado="tela"');
+      expect(h).toContain('data-marca-cancelado="impressao"');
+      expect(texto(h)).toContain("CANCELADO - NÃO VÁLIDO");
+      expect(h).not.toContain("data-abrir-aprovacao");
+      expect(h).not.toContain("data-abrir-recusa");
+      // A impressão (o "Gerar PDF"): a faixa e a marca d'água fixas (repetem em cada folha), cores forçadas na impressão
+      const { default: Imprimir } = await import("@/app/(publico)/orcamento/[token]/imprimir/page");
+      const imp = renderToStaticMarkup(await Imprimir({ params: Promise.resolve({ token: c.tokenPublico }) }));
+      expect(imp).toMatch(/<div data-faixa-cancelado="[^"]*" class="fixed /);
+      expect(imp).toMatch(/<div data-marca-dagua-cancelado="[^"]*" class="pointer-events-none fixed /);
+      expect(imp).toContain("print-color-adjust:exact");
+      // e o enviado não leva marca nenhuma
+      const e = await criar();
+      expect(await pagina(e.tokenPublico)).not.toContain("data-marca-cancelado");
     });
   });
 });

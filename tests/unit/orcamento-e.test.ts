@@ -10,7 +10,8 @@ import {
   comportamentoDoProduto, comportamentoDoUso, cobraSeparado, ehUso, LABEL_COMPORTAMENTO, LABEL_USO, OPCOES_USO,
   usoDoComportamento, usoSugeridoPelaCategoria, USO_PADRAO,
 } from "@/lib/estoque/categoria";
-import { ehIncluso, ehPeca, trocarUso } from "@/lib/orcamentos/materiais";
+import * as materiais from "@/lib/orcamentos/materiais";
+import { ehIncluso, ehPeca } from "@/lib/orcamentos/materiais";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { IMPORTACOES } from "@/lib/importacao/entidades";
 import { whereEstoque } from "@/lib/estoque/servidor";
@@ -60,19 +61,12 @@ describe("o Uso do produto manda; a categoria só sugere", () => {
   });
 });
 
-describe("trocar o Uso só neste orçamento", () => {
-  const gas = { id: "m1", produtoId: "gas", descricao: "Gás R410A", quantidade: 1.5, comportamento: "INCLUSO_NO_SERVICO" as const, valorVendaUnit: 120 };
-  it("Material ↔ Peça, sem mexer no resto do item; ida e volta devolve o original", () => {
-    const peca = trocarUso(gas);
-    expect(peca).toEqual({ ...gas, comportamento: "VENDA_A_PARTE" });
+describe("Anotações 01/12: o painel de materiais não troca mais Material ⇄ Peça", () => {
+  it("a troca saiu da regra (a Peça entra como produto, na lista de Produtos); o item gravado como Peça continua Peça", () => {
+    expect((materiais as Record<string, unknown>).trocarUso).toBeUndefined();
+    const peca = { comportamento: "VENDA_A_PARTE" as const };
     expect(ehPeca(peca)).toBe(true);
     expect(ehIncluso(peca)).toBe(false);
-    expect(trocarUso(peca)).toEqual(gas);
-  });
-  it("não altera o objeto recebido (o snapshot muda; o cadastro do produto não é tocado aqui)", () => {
-    const copia = { ...gas };
-    trocarUso(gas);
-    expect(gas).toEqual(copia);
   });
 });
 

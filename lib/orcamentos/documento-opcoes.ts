@@ -126,3 +126,7 @@ export function motivoOpcoesTravadas(status: string): string | null {
     ? "Orçamento cancelado: as opções do documento não mudam."
     : "Orçamento aprovado: o documento fica como o cliente aprovou.";
 }
+
+/** Anotações 01/12 — o documento do orçamento CANCELADO sai marcado (faixa em todas as páginas) e sem aprovar. */
+export const TEXTO_CANCELADO = "CANCELADO - NÃO VÁLIDO";
+export const documentoCancelado = (status: string | null | undefined) => status === "CANCELADO";

@@ -103,7 +103,9 @@ describe("Itens da OS sem orçamento", () => {
     expect(chamadas.some((c) => c.url === "/api/ordens/os1/orcamento/catalogo?servicoId=sInst")).toBe(true);
     const painel = $("[data-materiais-linha]")!;
     expect(painel.getAttribute("data-total-materiais")).toBe("3");
-    expect(txt($("[data-material='tubo']"))).toContain("Kit Kit instalação");
+    // a edição do item abre a planilha de materiais já expandida (a pessoa pediu "Materiais deste item")
+    expect(painel.getAttribute("data-aberto")).toBe("true");
+    expect($("[data-material='tubo'] [data-qtd-padrao]")!.getAttribute("data-texto-padrao")).toBe("3 un");
     expect($<HTMLInputElement>("[data-descricao-item]")!.value).toBe("Instalação split");
     expect($<HTMLInputElement>("[data-total-item-edicao]")!.value).toBe("800,00");
     await digitar($("[data-material='tubo'] [data-qtd-material]"), "5");
@@ -187,6 +189,9 @@ describe("Itens da OS sem orçamento", () => {
     const painel = linhas()[0].querySelector("[data-materiais-linha]")!;
     expect(painel.getAttribute("data-somente-leitura")).toBe("true");
     expect(painel.getAttribute("data-total-materiais")).toBe("3");
+    // Anotações 01/12: recolhido por padrão (só o resumo); abrir mostra a planilha, só leitura
+    expect(painel.getAttribute("data-aberto")).toBe("false");
+    await clicar(painel.querySelector("[data-abrir-materiais]"));
     expect(painel.querySelector("[data-qtd-material]")!.hasAttribute("disabled")).toBe(true);
     expect(painel.querySelector("select[name='material-avulso']")).toBeNull();
     expect(painel.querySelector("button[aria-label^='Tirar']")).toBeNull();

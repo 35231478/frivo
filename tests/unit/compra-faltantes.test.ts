@@ -73,7 +73,8 @@ describe("planoDaSolicitacao", () => {
 describe("textos e status", () => {
   it("observação de origem e status que aceitam", () => {
     expect(observacaoDeOrigem("ORC-12")).toBe("Gerado do orçamento ORC-12: itens sem estoque suficiente.");
-    expect(["RASCUNHO", "ENVIADO", "APROVADO", "CONVERTIDA"].map(orcamentoAceitaSolicitacao)).toEqual([true, true, true, true]);
-    expect(["CANCELADO", "REPROVADO"].map(orcamentoAceitaSolicitacao)).toEqual([false, false]);
+    // Anotações 01/12: só depois que o cliente aprova
+    expect(["APROVADO", "CONVERTIDA"].map(orcamentoAceitaSolicitacao)).toEqual([true, true]);
+    expect(["RASCUNHO", "ENVIADO", "CANCELADO", "REPROVADO"].map(orcamentoAceitaSolicitacao)).toEqual([false, false, false, false]);
   });
 });

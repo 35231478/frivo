@@ -118,6 +118,23 @@ export const descricaoDoCatalogo = (nome: string, descricao?: string | null) =>
   t(descricao) ? `${nome}${SEPARADOR_DESCRICAO_ITEM}${t(descricao)}` : nome;
 
 /**
+ * Anotações 01/12 — as mesmas partes para EDITAR (construtor do orçamento): nome no campo da linha e a descrição
+ * cadastrada na linha própria, embaixo. Sem aparar nada (o espaço digitado no fim não some no meio da digitação).
+ * Só para item do catálogo; o texto gravado continua um só ("Nome — descrição").
+ */
+export function partesEditaveisDoItem(descricao: string, nomeCatalogo?: string | null): { nome: string; detalhe: string | null } {
+  const nomeCat = t(nomeCatalogo);
+  if (nomeCat && descricao.startsWith(nomeCat + SEPARADOR_DESCRICAO_ITEM)) return { nome: nomeCat, detalhe: descricao.slice(nomeCat.length + SEPARADOR_DESCRICAO_ITEM.length) };
+  const i = descricao.indexOf(SEPARADOR_DESCRICAO_ITEM);
+  if (i > 0) return { nome: descricao.slice(0, i), detalhe: descricao.slice(i + SEPARADOR_DESCRICAO_ITEM.length) };
+  return { nome: descricao, detalhe: null };
+}
+
+/** Junta de volta o que se editou: descrição vazia (só espaços) tira a descrição do item. */
+export const juntarPartesDoItem = (nome: string, detalhe: string | null) =>
+  (detalhe != null && detalhe.trim() ? `${nome}${SEPARADOR_DESCRICAO_ITEM}${detalhe}` : nome);
+
+/**
  * Separa o nome do item (destaque) da descrição cadastrada (linha de baixo, discreta). Só separa o que
  * veio do catálogo: com o nome atual do serviço/produto, pelo prefixo "Nome — "; vinculado mas renomeado
  * depois, no 1º " — ". Item digitado à mão (sem vínculo) fica inteiro como nome — nada muda nele.

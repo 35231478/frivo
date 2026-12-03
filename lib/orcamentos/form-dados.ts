@@ -23,7 +23,8 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId }:
     prisma.produto.findMany({
       where: { empresaId, ativo: true },
       // A unidade de uso vai junto: os materiais do orçamento digitam e mostram nela (lib/estoque/unidade-uso)
-      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, unidadeUso: true, fatorUso: true, valorPadrao: true },
+      // `uso`: o painel de materiais do serviço só oferece Material no avulso (a Peça entra como produto)
+      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, unidadeUso: true, fatorUso: true, valorPadrao: true, uso: true },
       orderBy: { nome: "asc" },
     }),
     osId

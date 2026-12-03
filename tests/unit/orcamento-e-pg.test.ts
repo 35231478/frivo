@@ -100,9 +100,11 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
   it("materiais do serviço: o comportamento vem do Uso do produto (não da categoria)", async () => {
     // Gás: categoria Peças, Uso Material → incluso; Capacitor: categoria Materiais, Uso Peça → à parte
     const gas = (await padrao(`produtoId=${ids["Gás R410A"]}&clienteId=c1`)).json.material;
-    const cap = (await padrao(`produtoId=${ids["Capacitor 35uF"]}&clienteId=c1`)).json.material;
     expect(gas.comportamento).toBe("INCLUSO_NO_SERVICO");
-    expect(cap.comportamento).toBe("VENDA_A_PARTE");
+    // Anotações 01/12: Peça não entra como material avulso do serviço (entra como produto, na lista de Produtos)
+    const cap = await padrao(`produtoId=${ids["Capacitor 35uF"]}&clienteId=c1`);
+    expect(cap.status).toBe(400);
+    expect(cap.json.erro).toMatch(/lista de Produtos/);
     const servico = await prisma.servico.create({ data: { empresaId: "e1", codigo: "INST", nome: "Instalação split", valorPadrao: 800, materiais: { create: [
       { produtoId: ids["Gás R410A"], quantidade: 1, ordem: 0 }, { produtoId: ids["Capacitor 35uF"], quantidade: 1, ordem: 1 },
     ] } } });
@@ -111,7 +113,7 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
     expect(materiais.map((m: any) => [m.descricao, m.comportamento])).toEqual([["Gás R410A", "INCLUSO_NO_SERVICO"], ["Capacitor 35uF", "VENDA_A_PARTE"]]);
   });
 
-  it("orçamento: o gás (Material) trocado para Peça SÓ neste orçamento — snapshot como Peça, linha própria com valor; o cadastro não muda", async () => {
+  it("orçamento com o gás gravado como Peça só neste orçamento (orçamentos de antes das anotações 01/12) — snapshot como Peça, linha própria com valor; o cadastro não muda", async () => {
     await prisma.produto.update({ where: { id: ids["Gás R410A"] }, data: { valorPadrao: 120 } });
     await prisma.produto.update({ where: { id: ids["Capacitor 35uF"] }, data: { valorPadrao: 80 } });
     await prisma.movimentacaoEstoque.createMany({ data: [

@@ -1,3 +1,4 @@
+import { MarcaCancelado } from "@/components/orcamento/marca-cancelado";
 import { TimbreEmpresa } from "@/components/documento/timbre-empresa";
 import { EditarLinhaOrcamento } from "@/components/orcamento/editar-linha-orcamento";
 import { formatarCpfCnpj, formatarData, formatarMoeda, formatarTelefone, cn } from "@/lib/utils";
@@ -232,6 +233,7 @@ export function OrcamentoDocumento({ orcamento, empresa, cliente, anexos = [], v
 
   return (
     <div className="bg-white text-ink print:text-[12px]" data-documento-orcamento={versao}>
+      <MarcaCancelado status={orcamento.status} />
       {/* Timbre: logo, razão social, CNPJ/IE/IM, endereço e contatos — do cadastro da empresa */}
       <TimbreEmpresa empresa={empresa}>
         <div className="sm:text-right shrink-0" data-numero-orcamento>

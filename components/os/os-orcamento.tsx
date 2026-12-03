@@ -218,7 +218,7 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
         setItens((prev) => prev.map((x) => (x.id === id ? { ...x, ...d } : x)));
       },
       // O serviço com (ou que pode ter) materiais: o editor completo continua nesta tela
-      acaoSecundaria: () => ((i.tipo ?? "SERVICO") === "SERVICO" ? { rotulo: "Materiais e peças deste item", onClick: () => editar(i) } : null),
+      acaoSecundaria: () => ((i.tipo ?? "SERVICO") === "SERVICO" ? { rotulo: "Materiais deste item", onClick: () => editar(i) } : null),
     };
   };
 
@@ -369,9 +369,9 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
         </FormField>
       </FormGrid>
       {e.tipo === "SERVICO" && (e.materiais ? (
-        <MateriaisLinha item={e} clienteId={clienteId} catalogoProdutos={produtos} onChange={(p) => patch(p as Partial<Edicao>)} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regra} />
+        <MateriaisLinha item={e} clienteId={clienteId} catalogoProdutos={produtos} onChange={(p) => patch(p as Partial<Edicao>)} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regra} abertoInicial />
       ) : (
-        <button type="button" onClick={() => patch({ materiais: [] })} className="text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais e peças</button>
+        <button type="button" onClick={() => patch({ materiais: [] })} className="text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais</button>
       ))}
       {e.origemPreco === "contrato" && <p className="text-[11px] text-ok-texto" data-preco-tabela>{precoTravado ? "Preço da tabela do cliente (travado)." : "Preço da tabela do cliente."}</p>}
       {pedeMotivo && (
