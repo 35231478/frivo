@@ -1,0 +1,76 @@
+/**
+ * App do técnico (PR4) — a tela Concluir: resumo automático, resumo em números, horários e a próxima parada.
+ * Regras puras: lib/tecnico/conclusao-os.
+ */
+import { describe, expect, it } from "vitest";
+import { duracaoCurta, horariosDaConclusao, numerosDaConclusao, proximaParada, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+
+const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
+const MEDICAO = { id: "m1", texto: "Pressão de sucção", tipoResposta: "MEDICAO", unidade: "psi", ordem: 1, pedirFoto: false, pedirObservacao: false, ativo: true, grandeza: null, valorMin: 115, valorMax: 140 };
+const OKNA = { id: "i1", texto: "Dreno e bandeja", tipoResposta: "OK_ATENCAO_NA", unidade: null, ordem: 2, pedirFoto: false, pedirObservacao: false, ativo: true, grandeza: null, valorMin: null, valorMax: null };
+const resp = (r: object) => ({ status: null, observacao: null, valor: null, unidade: null, audio: false, audioId: null, ...r });
+const eq = (id: string, titulo: string, extra: object = {}) => ({
+  vinculoId: `v-${id}`, feito: true, observacao: null, itens: [MEDICAO, OKNA], respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: true,
+  equipamento: { id, titulo, descricao: "", fabricante: "", tag: null, numeroSerie: null, local: null, unidade: null, ativo: true, tipo: null },
+  ...extra,
+});
+const conclusao = (atendidos: number, naoAtendidos = 0) => ({ ok: true, semEquipamento: false, dispensa: null, pendencias: [], atendidos, naoAtendidos, mensagem: null });
+
+describe("resumo automático da OS", () => {
+  it("todos atendidos e nada fora do normal: uma linha só", () => {
+    const x: any = { equipamentos: [eq("a", "Split Sala 1"), eq("b", "Split Sala 2")], adicionais: [], materiais: [], conclusao: conclusao(2) };
+    expect(resumoAutomatico(x)).toBe("2 equipamentos atendidos.");
+  });
+
+  it("junta o que o escritório precisa saber: não atendido com o motivo, fora da faixa, Atenção, extras e materiais", () => {
+    const x: any = {
+      equipamentos: [
+        eq("a", "Split Sala 1", { respostas: { m1: resp({ valor: 95, unidade: "psi" }), i1: resp({ status: "ATENCAO", observacao: "bandeja com lodo" }) } }),
+        eq("b", "Split Sala 2", { respostas: { m1: resp({ valor: 120, unidade: "psi" }) } }),
+        eq("c", "Split Sala 3", { feito: false, observacao: "sala trancada" }),
+      ],
+      adicionais: [{ descricao: "Troca do capacitor", fotos: [] }],
+      materiais: [{ descricao: "Filtro G4", unidade: "un", quantidade: 2 }, { descricao: "Gás R410A", unidade: "kg", quantidade: 1.5 }],
+      conclusao: conclusao(2, 1),
+    };
+    expect(resumoAutomatico(x).split("\n")).toEqual([
+      "2 de 3 equipamentos atendidos.",
+      "Não atendido: Split Sala 3 — sala trancada.",
+      "Fora da faixa em Split Sala 1: Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
+      "Atenção em Split Sala 1: Dreno e bandeja: bandeja com lodo.",
+      "Serviço extra: Troca do capacitor.",
+      "Materiais: 2 un Filtro G4; 1,5 kg Gás R410A.",
+    ]);
+  });
+
+  it("serviço sem equipamento (dispensa): diz isso; sem nada registrado: vazio", () => {
+    expect(resumoAutomatico({ equipamentos: [], adicionais: [], materiais: [], conclusao: { ...conclusao(0), dispensa: { motivo: "TIPO" } } } as any)).toBe("Serviço sem equipamento.");
+    expect(resumoAutomatico({ equipamentos: [], adicionais: [], materiais: [], conclusao: conclusao(0) } as any)).toBe("");
+  });
+});
+
+describe("resumo em números e horários", () => {
+  it("números: atendidos sempre; o resto só quando há", () => {
+    const x: any = { equipamentos: [eq("a", "A", { fotos: [{}, {}] })], adicionais: [{ descricao: "x", fotos: [{}] }], materiais: [{}], fotosServico: [{}], conclusao: conclusao(1, 1) };
+    expect(numerosDaConclusao(x)).toEqual(["1 atendido", "1 não atendido", "1 serviço extra", "1 material", "4 fotos"]);
+    expect(numerosDaConclusao({ equipamentos: [], adicionais: [], conclusao: conclusao(3) } as any)).toEqual(["3 atendidos"]);
+  });
+
+  it("horários sem digitar: início gravado, término agora e a duração", () => {
+    // 13:00Z = 10:00 em Brasília
+    expect(horariosDaConclusao("2026-11-12T13:00:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"))).toEqual({ inicio: "10:00", termino: "12:28", duracao: "2h28" });
+    expect(horariosDaConclusao(null, Date.parse("2026-11-12T15:00:00.000Z"))).toEqual({ inicio: null, termino: "12:00", duracao: null });
+    expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
+  });
+});
+
+describe("próxima parada", () => {
+  const c = (atividadeId: string, status: string) => ({ atividadeId, status } as any);
+  it("a primeira do dia que não é esta e não está encerrada (na ordem da lista)", () => {
+    const lista = [c("a1", "CONCLUIDA"), c("a2", "EM_ANDAMENTO"), c("a3", "AGENDADA"), c("a4", "CANCELADA")];
+    expect(proximaParada(lista, "a2", (q) => q.status)?.atividadeId).toBe("a3");
+    expect(proximaParada(lista, "a3", (q) => q.status)?.atividadeId).toBe("a2");
+    // a situação do aparelho manda (concluída aqui, ainda a enviar)
+    expect(proximaParada(lista, "a2", (q) => (q.atividadeId === "a3" ? "CONCLUIDA" : q.status))).toBeNull();
+  });
+});
