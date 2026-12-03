@@ -140,7 +140,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-03-31_calendario_gave
 ```
 
 Depois de `2027-03-28_metros_de_linha.sql`. Antes do merge. O opcional (`docs/sql-opcional/atividades-pmoc-sem-horario.sql`)
-só se o responsável quiser, depois do de produção, olhando a prévia.
+só se o responsável quiser, depois do de produção, olhando a prévia. Aprovado pelo dono (03/12) **só para a empresa
+`cmpod9ukd0000txjc8guqpuuf`**: todo comando tem o filtro `empresa_id` (na OS e na visita), e a **PRÉVIA 1** diz quantas
+linhas o UPDATE atinge.
 
 ## Testes
 

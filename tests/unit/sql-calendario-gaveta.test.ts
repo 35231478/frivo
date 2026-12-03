@@ -15,6 +15,14 @@ const URL = process.env.PG_TESTE_URL;
 const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-31_calendario_gaveta.sql");
 const OPCIONAL = path.join(RAIZ, "docs/sql-opcional/atividades-pmoc-sem-horario.sql");
+// A única empresa que o SQL opcional pode tocar (aprovado pelo dono em 03/12); "e2" é a outra, que fica como está
+const ALVO = "cmpod9ukd0000txjc8guqpuuf";
+/** A PRÉVIA 1 do opcional (quantas linhas o UPDATE atinge), tirada do próprio arquivo */
+const previa = () => {
+  const fonte = fs.readFileSync(OPCIONAL, "utf8");
+  const ini = fonte.indexOf("-- PRÉVIA 1");
+  return sql(fonte.slice(ini, fonte.indexOf(";", ini) + 1)).split("|")[1];
+};
 const SCHEMA = `teste_sql_cal_gaveta_${process.pid}`;
 const PRISMA = `teste_sql_cal_gaveta_prisma_${process.pid}`;
 const T = "atividades_os";
@@ -38,24 +46,26 @@ describe.skipIf(!URL)("SQL de produção: a visita 'sem horário' (PostgreSQL re
       CREATE TABLE "empresas" ("id" TEXT PRIMARY KEY, "nome" TEXT NOT NULL);
       CREATE TABLE "ordens_servico" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "numero" TEXT NOT NULL, "status" TEXT NOT NULL);
       CREATE TABLE "pmoc_execucoes" ("id" TEXT PRIMARY KEY, "ordem_servico_id" TEXT);
-      CREATE TABLE "${T}" ("id" TEXT PRIMARY KEY, "ordem_servico_id" TEXT NOT NULL, "titulo" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'AGENDADA',
+      CREATE TABLE "${T}" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "ordem_servico_id" TEXT NOT NULL, "titulo" TEXT NOT NULL, "status" TEXT NOT NULL DEFAULT 'AGENDADA',
         "data_agendada" TIMESTAMP(3), "atualizado_em" TIMESTAMP(3) NOT NULL DEFAULT now());
-      INSERT INTO "empresas" VALUES ('e1', 'Clima Exemplo (fictícia)');
-      INSERT INTO "ordens_servico" VALUES ('o1', 'e1', 'OS-1', 'AGENDADA'), ('o2', 'e1', 'OS-2', 'AGENDADA'), ('o3', 'e1', 'OS-3', 'CONCLUIDA'), ('o4', 'e1', 'OS-4', 'AGENDADA');
-      INSERT INTO "pmoc_execucoes" VALUES ('x1', 'o1'), ('x2', 'o2'), ('x3', 'o3');
-      INSERT INTO "${T}" ("id", "ordem_servico_id", "titulo", "status", "data_agendada") VALUES
-        ('a1', 'o1', 'PMOC ao meio-dia', 'AGENDADA', '2026-11-25 15:00:00'),
-        ('a2', 'o2', 'PMOC remarcada às 09h', 'AGENDADA', '2026-11-25 12:00:00'),
-        ('a3', 'o3', 'PMOC concluída', 'CONCLUIDA', '2026-11-25 15:00:00'),
-        ('a4', 'o4', 'Manual ao meio-dia (não é do PMOC)', 'AGENDADA', '2026-11-25 15:00:00'),
-        ('a5', 'o1', 'PMOC cancelada', 'CANCELADA', '2026-11-26 15:00:00');
+      INSERT INTO "empresas" VALUES ('${ALVO}', 'Clima Exemplo (fictícia)'), ('e2', 'Outra (fictícia)');
+      INSERT INTO "ordens_servico" VALUES ('o1', '${ALVO}', 'OS-1', 'AGENDADA'), ('o2', '${ALVO}', 'OS-2', 'AGENDADA'), ('o3', '${ALVO}', 'OS-3', 'CONCLUIDA'), ('o4', '${ALVO}', 'OS-4', 'AGENDADA'),
+        ('o9', 'e2', 'OS-9', 'AGENDADA');
+      INSERT INTO "pmoc_execucoes" VALUES ('x1', 'o1'), ('x2', 'o2'), ('x3', 'o3'), ('x9', 'o9');
+      INSERT INTO "${T}" ("id", "empresa_id", "ordem_servico_id", "titulo", "status", "data_agendada") VALUES
+        ('a1', '${ALVO}', 'o1', 'PMOC ao meio-dia', 'AGENDADA', '2026-11-25 15:00:00'),
+        ('a2', '${ALVO}', 'o2', 'PMOC remarcada às 09h', 'AGENDADA', '2026-11-25 12:00:00'),
+        ('a3', '${ALVO}', 'o3', 'PMOC concluída', 'CONCLUIDA', '2026-11-25 15:00:00'),
+        ('a4', '${ALVO}', 'o4', 'Manual ao meio-dia (não é do PMOC)', 'AGENDADA', '2026-11-25 15:00:00'),
+        ('a5', '${ALVO}', 'o1', 'PMOC cancelada', 'CANCELADA', '2026-11-26 15:00:00'),
+        ('a9', 'e2', 'o9', 'PMOC ao meio-dia da OUTRA empresa', 'AGENDADA', '2026-11-25 15:00:00');
     `);
     psql(["-f", ARQUIVO]);
   }, 120_000);
   afterAll(() => { if (URL) execFileSync("psql", [URL, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`], { stdio: "pipe" }); });
 
   it("uma coluna nova, false em toda linha que já existia (sem UPDATE); idempotente (três vezes); o resto da tabela igual", () => {
-    expect(sql(`SELECT string_agg("id" || '=' || "sem_horario", ',' ORDER BY "id") FROM "${T}"`)).toBe("a1=false,a2=false,a3=false,a4=false,a5=false");
+    expect(sql(`SELECT string_agg("id" || '=' || "sem_horario", ',' ORDER BY "id") FROM "${T}"`)).toBe("a1=false,a2=false,a3=false,a4=false,a5=false,a9=false");
     const antes = [coluna(SCHEMA), estrutura(SCHEMA)];
     for (let i = 0; i < 3; i++) psql(["-f", ARQUIVO]);
     expect([coluna(SCHEMA), estrutura(SCHEMA)]).toEqual(antes);
@@ -83,10 +93,20 @@ describe.skipIf(!URL)("SQL de produção: a visita 'sem horário' (PostgreSQL re
     const texto = fs.readFileSync(OPCIONAL, "utf8");
     expect(texto.indexOf("PRÉVIA")).toBeLessThan(texto.indexOf("BEGIN;"));
     expect(texto.slice(0, texto.indexOf("BEGIN;")).split("\n").filter((l) => !l.trim().startsWith("--")).join("\n")).not.toMatch(/UPDATE |INSERT |DELETE /);
+    // A PRÉVIA 1 (o primeiro SELECT do arquivo) conta as linhas que o UPDATE vai atingir
+    expect(previa()).toBe("1");
     const saida = psql(["-f", OPCIONAL]);
     expect(saida).toContain("OS-1"); // a prévia listou a do PMOC ao meio-dia
+    expect(saida).not.toContain("OS-9"); // a da outra empresa nem aparece
     expect(sql(`SELECT string_agg("id", ',' ORDER BY "id") FROM "${T}" WHERE "sem_horario"`)).toBe("a1");
+    // Só a empresa aprovada: a visita da outra empresa, igual em tudo, fica como estava
+    expect(sql(`SELECT "sem_horario"::text FROM "${T}" WHERE "id" = 'a9'`)).toBe("false");
+    // Todo comando do arquivo (prévias e UPDATE) carrega o filtro, na OS e na visita
+    const comandos = texto.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n").split(";").map((c) => c.trim()).filter((c) => /^(SELECT|UPDATE)/.test(c));
+    expect(comandos.length).toBe(3);
+    for (const c of comandos) { expect(c).toContain(`o."empresa_id" = '${ALVO}'`); expect(c).toContain(`a."empresa_id" = '${ALVO}'`); }
     // de novo: a prévia não acha mais nada, e nada muda
+    expect(previa()).toBe("0");
     const segunda = psql(["-f", OPCIONAL]);
     expect(segunda).not.toContain("OS-1");
     expect(sql(`SELECT string_agg("id", ',' ORDER BY "id") FROM "${T}" WHERE "sem_horario"`)).toBe("a1");
