@@ -114,7 +114,7 @@ const OPERACIONAL: Secao[] = [
           { href: "/colaboradores", icone: HardHat, label: "Colaboradores" },
           // Admissão digital: dado sensível de pessoa, permissão própria (não é "ver equipes")
           { href: "/admissoes", icone: UserPlus, label: "Admissões", modulo: "admissao", acao: "gerenciar", somenteAcao: true },
-          { href: "/equipes", icone: UsersRound, label: "Equipes" },
+          // Anotações 01/12 (C): "Equipes" saiu do menu — as equipes abrem na gaveta da tela de Colaboradores
           // Documentos dos colaboradores saindo para o cliente: permissão própria ("Documentos › Enviar ao cliente")
           { href: "/documentacao-equipe", icone: FolderOutput, label: "Documentação da equipe", modulo: "documentos", acao: "enviar", somenteAcao: true },
           { href: "/desempenho", icone: Trophy, label: "Desempenho" },

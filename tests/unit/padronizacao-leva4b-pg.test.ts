@@ -529,4 +529,19 @@ describe.skipIf(!URL_PG)("Leva 4B: Veículos, Colaboradores e Equipes — o serv
       expect(await prisma.veiculoManutencao.findMany({ where: { veiculoId: "v1" }, select: { id: true } })).toEqual([{ id: "m1" }]);
     });
   });
+
+  it("anotações 01/12 (C): a gaveta Equipes lê só a empresa da sessão (equipes ativas, colaboradores ativos); precisa de Equipes › visualizar", async () => {
+    logar(SO_VE);
+    const r = await chamar("equipes/montador", "GET");
+    expect(r.status).toBe(200);
+    expect(r.json.equipes.map((e: any) => e.id)).toEqual(["eqA"]); // a inativa e a da outra empresa ficam fora
+    expect(r.json.equipes[0]).toMatchObject({ liderId: "t1", membros: ["t1"], veiculos: ["FRV1A01"] });
+    expect(r.json.colaboradores.map((c: any) => c.id).sort()).toEqual(["t1", "t2"]); // sem o inativo e sem a outra empresa
+    logar(SO_VE, "e2");
+    expect((await chamar("equipes/montador", "GET")).json.equipes.map((e: any) => e.id)).toEqual(["eq9"]);
+    logar(montarPermissoes({ veiculos: ["visualizar"] }));
+    expect((await chamar("equipes/montador", "GET")).status).toBe(403);
+    sessao.atual = null;
+    expect((await chamar("equipes/montador", "GET")).status).toBe(401);
+  });
 });

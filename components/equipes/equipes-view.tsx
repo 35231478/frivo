@@ -60,7 +60,7 @@ export function EquipesView({ aba, q, grupos, colaboradores, perfis, contagens, 
           <Dica texto="Grupos de equipe são os times que executam as OS. As outras abas listam os colaboradores de campo e os administrativos." rotulo="Equipes" lado="direita" />
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/equipes/montador" data-abrir-montador className="inline-flex items-center gap-2 border border-primary-300 text-primary-700 bg-primary-50 hover:bg-primary-100 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all">
+          <Link href="/colaboradores?equipes=1" data-abrir-montador className="inline-flex items-center gap-2 border border-primary-300 text-primary-700 bg-primary-50 hover:bg-primary-100 px-3 py-2.5 rounded-lg text-sm font-semibold transition-all">
             <LayoutDashboard className="w-4 h-4" /> Montar equipes
           </Link>
           {aba === "grupos" && podeGerenciar && (

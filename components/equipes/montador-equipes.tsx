@@ -5,11 +5,11 @@ import { paletaSelecao } from "@/lib/ui/tokens";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
-  type DragEndEvent, type DragStartEvent,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
+  type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent, type ScreenReaderInstructions,
 } from "@dnd-kit/core";
 import {
-  AlertTriangle, Check, ChevronLeft, Crown, GripVertical, Loader2, Plus, Search, Truck, UserX, Users, X, Lock, Pencil,
+  AlertTriangle, ArrowRightLeft, Check, Crown, GripVertical, Loader2, Plus, Search, Truck, UserX, Users, X, Lock, Pencil,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -29,16 +29,37 @@ const POOL = "pool";
 /** Assinatura da composição (para saber se há alterações não salvas). */
 const assinatura = (eqs: EquipeMontador[]) => JSON.stringify(eqs.map((e) => [e.chave, e.nome.trim(), e.cor, e.liderId, [...e.membros].sort()]));
 
+/** Rótulo do que está sendo arrastado/alvo, para o leitor de tela ("pool|t1", "eq|chave|t1", "eq|chave", "lider|chave") */
+function rotuloDnd(id: string | number | undefined, equipes: EquipeMontador[], porId: Map<string, ColabMontador>) {
+  if (id == null) return "";
+  const [tipo, a, b] = String(id).split("|");
+  if (tipo === "pool") return a ? porId.get(a)?.nome ?? "" : "a lista de colaboradores";
+  const eq = equipes.find((e) => e.chave === a)?.nome ?? "equipe";
+  if (tipo === "lider") return `líder da equipe ${eq}`;
+  return b ? porId.get(b)?.nome ?? "" : `equipe ${eq}`;
+}
+
+const INSTRUCOES: ScreenReaderInstructions = {
+  draggable: "Para arrastar, aperte espaço ou enter. Use as setas para levar até a equipe e aperte espaço ou enter para soltar; Esc cancela. Sem arrastar: use o botão Mover para.",
+};
+
+/** Mouse/toque: onde o ponteiro está; teclado (sem ponteiro): a caixa mais sobreposta */
+const colisao: CollisionDetection = (args) => (args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args));
+
 /**
- * Montador visual de equipes: pool de colaboradores à esquerda e as equipes como blocos.
- * - Arrastar do pool para uma equipe ADICIONA (a pessoa pode estar em mais de uma equipe);
- * - arrastar de uma equipe para outra MOVE; para o pool, TIRA da equipe;
+ * Montador visual de equipes — o conteúdo da gaveta "Equipes" da tela de Colaboradores (anotações 01/12, C):
+ * colaboradores à esquerda e as equipes como blocos.
+ * - Arrastar do quadro de colaboradores para uma equipe ADICIONA (a pessoa pode estar em mais de uma equipe);
+ * - arrastar de uma equipe para outra MOVE; para o quadro de colaboradores, TIRA da equipe;
  * - soltar na faixa "Líder" (ou clicar no ícone de coroa) define o líder.
- * No celular: segurar para arrastar, ou usar o botão "+" do colaborador.
- * Nada é gravado até "Salvar composição". Veículos não são alterados aqui.
+ * Teclado: espaço/enter pega, setas levam, espaço/enter solta (KeyboardSensor), e cada pessoa tem o botão "Mover para…"
+ * (ou "+" no quadro) — o mesmo resultado sem arrastar. No celular: segurar para arrastar, ou os mesmos botões.
+ * Nada é gravado até "Salvar composição". Veículos não são alterados aqui (ficam na ficha da equipe).
  */
-export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar }: {
+export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar, onAlterado }: {
   equipesIniciais: EquipeMontador[]; colaboradores: ColabMontador[]; podeGerenciar: boolean;
+  /** A gaveta pergunta antes de fechar com alteração não salva */
+  onAlterado?: (alterado: boolean) => void;
 }) {
   const router = useRouter();
   const [base, setBase] = useState(equipesIniciais);
@@ -50,12 +71,22 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [ok, setOk] = useState("");
-  const [adicionarDe, setAdicionarDe] = useState<string | null>(null);
+  // "+" do quadro (de = null: adicionar) ou "Mover para…" de uma equipe (de = a chave dela)
+  const [escolher, setEscolher] = useState<{ tecId: string; de: string | null } | null>(null);
   const [seq, setSeq] = useState(1);
 
   useEffect(() => { setBase(equipesIniciais); setEquipes(equipesIniciais); }, [equipesIniciais]);
   const porId = useMemo(() => new Map(colaboradores.map((c) => [c.id, c])), [colaboradores]);
   const alterado = assinatura(equipes) !== assinatura(base);
+  useEffect(() => { onAlterado?.(alterado); }, [alterado, onAlterado]);
+
+  // Arrastando pelo teclado, o Esc cancela o arrastar — e não fecha a gaveta (ela ignora o Esc já tratado)
+  useEffect(() => {
+    if (!arrastando) return;
+    const marcar = (e: KeyboardEvent) => { if (e.key === "Escape") e.preventDefault(); };
+    window.addEventListener("keydown", marcar, true);
+    return () => window.removeEventListener("keydown", marcar, true);
+  }, [arrastando]);
 
   // Aviso ao sair com alterações não salvas
   useEffect(() => {
@@ -75,7 +106,14 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), // segurar para arrastar no celular
+    useSensor(KeyboardSensor), // espaço/enter pega, setas levam, espaço/enter solta, Esc cancela
   );
+  const anuncios: Announcements = {
+    onDragStart: ({ active }) => `Pegou ${rotuloDnd(active.id, equipes, porId)}.`,
+    onDragOver: ({ active, over }) => (over ? `${rotuloDnd(active.id, equipes, porId)} sobre ${rotuloDnd(over.id, equipes, porId)}.` : `${rotuloDnd(active.id, equipes, porId)} fora de uma equipe.`),
+    onDragEnd: ({ active, over }) => (over ? `${rotuloDnd(active.id, equipes, porId)} solto em ${rotuloDnd(over.id, equipes, porId)}.` : `${rotuloDnd(active.id, equipes, porId)} solto fora: nada mudou.`),
+    onDragCancel: ({ active }) => `Cancelado: ${rotuloDnd(active.id, equipes, porId)} ficou onde estava.`,
+  };
 
   /* ───────── Operações sobre a composição ───────── */
   const mudar = (fn: (eqs: EquipeMontador[]) => EquipeMontador[]) => { setOk(""); setEquipes((eqs) => fn(eqs)); };
@@ -141,17 +179,14 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
   const arrastado = arrastando ? porId.get(arrastando.split("|").at(-1)!) : null;
 
   return (
-    <div className="space-y-4 pb-24" data-montador>
-      {/* Cabeçalho */}
+    <div className="space-y-4" data-montador>
+      {/* Resumo (o título é o da gaveta) */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div className="flex items-start gap-3">
-          <Link href="/equipes" title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
-          <div>
-            <h1 className="text-2xl font-bold text-ink tracking-tight flex items-center gap-1.5">Montar equipes
-              <Dica texto="Arraste os colaboradores para dentro das equipes. Solte na faixa do líder (a da coroa) para definir quem lidera." rotulo="Montar equipes" lado="direita" />
-            </h1>
-            {!podeGerenciar && <p className="text-sm text-ink-muted mt-0.5" data-somente-leitura>Somente leitura: requer a permissão Equipes › gerenciar.</p>}
-          </div>
+        <div>
+          <p className="text-sm text-ink-muted flex items-center gap-1.5">Montar equipes
+            <Dica texto="Arraste os colaboradores para dentro das equipes. Solte na faixa do líder (a da coroa) para definir quem lidera. Pelo teclado: espaço pega, setas levam, espaço solta; ou o botão Mover para." rotulo="Montar equipes" lado="direita" />
+          </p>
+          {!podeGerenciar && <p className="text-sm text-ink-muted mt-0.5" data-somente-leitura>Somente leitura: requer a permissão Equipes › gerenciar.</p>}
         </div>
         <div className="flex items-center gap-2 text-sm" data-resumo-montador>
           <span className="inline-flex items-center gap-1.5 rounded-lg border border-surface-border bg-white px-3 py-2"><Users className="w-4 h-4 text-primary-600" /><b className="tabular-nums">{equipes.length}</b> equipes</span>
@@ -161,8 +196,9 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
         </div>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={aoIniciar} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}>
-        <div className="grid gap-4 lg:grid-cols-[300px_1fr] items-start">
+      <DndContext sensors={sensors} collisionDetection={colisao} onDragStart={aoIniciar} onDragEnd={aoSoltar} onDragCancel={() => setArrastando(null)}
+        accessibility={{ announcements: anuncios, screenReaderInstructions: INSTRUCOES }}>
+        <div className="grid gap-4 md:grid-cols-[230px_1fr] items-start">
           {/* ── Pool ── */}
           <Pool>
             <div className="p-3 border-b border-surface-border space-y-2">
@@ -176,12 +212,12 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
                 <input type="checkbox" checked={soSemEquipe} onChange={(e) => setSoSemEquipe(e.target.checked)} className="accent-primary-600" aria-label="Só sem equipe" /> Só quem está sem equipe
               </label>
             </div>
-            <ul className="p-2 space-y-1.5 max-h-[60vh] lg:max-h-[calc(100vh-280px)] overflow-y-auto" data-pool>
+            <ul className="p-2 space-y-1.5 max-h-[50vh] md:max-h-[calc(100vh-300px)] overflow-y-auto" data-pool>
               {pool.length === 0 && <li className="text-xs text-ink-subtle text-center py-6">Ninguém aqui.</li>}
               {pool.map((c) => (
                 <CartaoColab key={c.id} id={`pool|${c.id}`} c={c} desabilitado={!podeGerenciar}
                   equipes={equipesDe.get(c.id) ?? []}
-                  onAdicionar={podeGerenciar ? () => setAdicionarDe(c.id) : undefined} />
+                  onAdicionar={podeGerenciar ? () => setEscolher({ tecId: c.id, de: null }) : undefined} />
               ))}
             </ul>
             {podeGerenciar && <p className="px-3 pb-3 text-[11px] text-ink-subtle">Solte aqui para tirar alguém de uma equipe.</p>}
@@ -196,20 +232,21 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
                 className="w-full bg-white border border-surface-border rounded-lg pl-8 pr-3 py-2 text-sm focus:outline-none focus:border-primary-500" />
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3 items-start" data-equipes>
+          <div className="grid gap-4 xl:grid-cols-2 items-start" data-equipes>
             {equipes.filter((e) => !buscaEquipe.trim() || !e.id || e.nome.toLowerCase().includes(buscaEquipe.trim().toLowerCase())).map((e) => (
               <CaixaEquipe key={e.chave} e={e} porId={porId} podeGerenciar={podeGerenciar}
                 onNome={(nome) => mudar((eqs) => eqs.map((x) => (x.chave === e.chave ? { ...x, nome } : x)))}
                 onCor={() => mudar((eqs) => eqs.map((x) => (x.chave === e.chave ? { ...x, cor: CORES[(CORES.indexOf(x.cor) + 1) % CORES.length] } : x)))}
                 onLider={(id) => adicionar(e.chave, id, true)}
                 onRemover={(id) => remover(e.chave, id)}
+                onMover={(id) => setEscolher({ tecId: id, de: e.chave })}
                 onDescartarNova={() => mudar((eqs) => eqs.filter((x) => x.chave !== e.chave))}
                 onInativada={() => { setEquipes((eqs) => eqs.filter((x) => x.chave !== e.chave)); setBase((eqs) => eqs.filter((x) => x.chave !== e.chave)); router.refresh(); }}
               />
             ))}
             {podeGerenciar && (
               <button type="button" onClick={novaEquipe} data-nova-equipe
-                className="min-h-[180px] rounded-card border-2 border-dashed border-surface-border hover:border-primary-400 text-ink-muted hover:text-primary-600 flex flex-col items-center justify-center gap-1.5 transition-colors">
+                className="min-h-[120px] rounded-card border-2 border-dashed border-surface-border hover:border-primary-400 text-ink-muted hover:text-primary-600 flex flex-col items-center justify-center gap-1.5 transition-colors">
                 <Plus className="w-6 h-6" /><span className="text-sm font-semibold">Nova equipe</span>
               </button>
             )}
@@ -226,31 +263,43 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
         </DragOverlay>
       </DndContext>
 
-      {/* Adicionar sem arrastar (celular / acessibilidade) */}
-      {adicionarDe && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={() => setAdicionarDe(null)}>
-          <div className="bg-white rounded-card shadow-2xl w-full max-w-sm p-4 space-y-3" onClick={(ev) => ev.stopPropagation()} data-escolher-equipe>
-            <p className="font-semibold text-ink">Adicionar {porId.get(adicionarDe)?.nome} em…</p>
+      {/* Adicionar / mover sem arrastar (teclado, celular, leitor de tela) */}
+      {escolher && (
+        <div role="dialog" aria-modal="true" aria-labelledby="escolher-equipe-titulo" className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/40 p-4"
+          onClick={() => setEscolher(null)} onKeyDown={(ev) => { if (ev.key === "Escape") { ev.stopPropagation(); setEscolher(null); } }}>
+          <div className="bg-white rounded-card shadow-2xl w-full max-w-sm p-4 space-y-3" onClick={(ev) => ev.stopPropagation()} data-escolher-equipe data-modo={escolher.de ? "mover" : "adicionar"}>
+            <p id="escolher-equipe-titulo" className="font-semibold text-ink">{escolher.de ? "Mover" : "Adicionar"} {porId.get(escolher.tecId)?.nome} para…</p>
             <div className="space-y-1.5 max-h-72 overflow-y-auto">
-              {equipes.map((e) => {
-                const ja = e.membros.includes(adicionarDe);
+              {equipes.filter((e) => e.chave !== escolher.de).map((e, i) => {
+                const ja = e.membros.includes(escolher.tecId);
+                const escolherEquipe = (comoLider: boolean) => {
+                  if (escolher.de) mover(escolher.de, e.chave, escolher.tecId, comoLider); else adicionar(e.chave, escolher.tecId, comoLider);
+                  setEscolher(null);
+                };
                 return (
-                  <button key={e.chave} type="button" disabled={ja} onClick={() => { adicionar(e.chave, adicionarDe); setAdicionarDe(null); }}
-                    className="w-full flex items-center gap-2 rounded-lg border border-surface-border px-3 py-2 text-sm text-left hover:border-primary-300 disabled:opacity-50">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: e.cor }} />{e.nome}{ja && <span className="ml-auto text-xs text-ink-subtle">já está</span>}
-                  </button>
+                  <div key={e.chave} className="flex items-center gap-1.5">
+                    <button type="button" disabled={ja && !escolher.de} autoFocus={i === 0} onClick={() => escolherEquipe(false)} data-destino={e.chave}
+                      className="flex-1 flex items-center gap-2 rounded-lg border border-surface-border px-3 py-2 text-sm text-left hover:border-primary-300 focus-visible:ring-2 focus-visible:ring-acento disabled:opacity-50">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: e.cor }} />{e.nome}{ja && <span className="ml-auto text-xs text-ink-subtle">já está</span>}
+                    </button>
+                    <button type="button" onClick={() => escolherEquipe(true)} title="Como líder" aria-label={`Como líder da equipe ${e.nome}`} data-destino-lider={e.chave}
+                      className="p-2 rounded-lg border border-surface-border text-ink-subtle hover:text-atencao-texto hover:border-atencao/40 focus-visible:ring-2 focus-visible:ring-acento">
+                      <Crown className="w-4 h-4" />
+                    </button>
+                  </div>
                 );
               })}
+              {escolher.de && equipes.length < 2 && <p className="text-xs text-ink-muted">Não há outra equipe. Crie uma em "Nova equipe".</p>}
             </div>
-            <button type="button" onClick={() => setAdicionarDe(null)} className="w-full text-sm text-ink-muted py-1.5">Cancelar</button>
+            <button type="button" onClick={() => setEscolher(null)} className="w-full text-sm text-ink-muted py-1.5">Cancelar</button>
           </div>
         </div>
       )}
 
       {/* Barra de salvar */}
       {podeGerenciar && (
-        <div className="fixed bottom-16 lg:bottom-4 inset-x-0 lg:left-auto lg:right-6 z-30 px-4 lg:px-0" data-barra-montador>
-          <div className="mx-auto lg:mx-0 max-w-xl flex items-center gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
+        <div className="sticky bottom-0 z-10 -mx-1 pt-2" data-barra-montador>
+          <div className="flex items-center gap-3 bg-white/95 backdrop-blur border border-surface-border rounded-card shadow-lg px-4 py-3">
             <span className={cn("text-xs flex-1", erro ? "text-atrasado" : ok ? "text-ok-texto" : alterado ? "text-atencao-texto" : "text-ink-muted")} data-status-montador>
               {erro ? <><AlertTriangle className="inline w-3.5 h-3.5" /> {erro}</> : ok ? <><Check className="inline w-3.5 h-3.5" /> {ok}</> : alterado ? "Há alterações não salvas." : "Nenhuma alteração."}
             </span>
@@ -271,7 +320,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar 
 function Pool({ children }: { children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: POOL });
   return (
-    <section ref={setNodeRef} className={cn("bg-white border rounded-card lg:sticky lg:top-20 transition-colors", isOver ? "border-primary-400 bg-primary-50/40" : "border-surface-border")}>
+    <section ref={setNodeRef} className={cn("bg-white border rounded-card md:sticky md:top-0 transition-colors", isOver ? "border-primary-400 bg-primary-50/40" : "border-surface-border")}>
       {children}
     </section>
   );
@@ -306,9 +355,9 @@ function CartaoColab({ id, c, equipes, desabilitado, onAdicionar }: {
   );
 }
 
-function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemover, onDescartarNova, onInativada }: {
+function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemover, onMover, onDescartarNova, onInativada }: {
   e: EquipeMontador; porId: Map<string, ColabMontador>; podeGerenciar: boolean;
-  onNome: (n: string) => void; onCor: () => void; onLider: (id: string) => void; onRemover: (id: string) => void;
+  onNome: (n: string) => void; onCor: () => void; onLider: (id: string) => void; onRemover: (id: string) => void; onMover: (id: string) => void;
   onDescartarNova: () => void; onInativada: () => void;
 }) {
   const caixa = useDroppable({ id: `eq|${e.chave}`, disabled: !podeGerenciar });
@@ -328,7 +377,10 @@ function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemove
         {podeGerenciar && !e.id && (
           <button type="button" onClick={onDescartarNova} title="Descartar equipe nova" className="p-1 rounded text-ink-subtle hover:text-atrasado"><X className="w-4 h-4" /></button>
         )}
-        {podeGerenciar && e.id && <Pencil className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />}
+        {podeGerenciar && e.id && (
+          <Link href={`/equipes/${e.id}/editar`} title="Ficha da equipe (veículos, observações)" aria-label={`Ficha da equipe ${e.nome}`} data-ficha-equipe={e.id}
+            className="p-1 rounded text-ink-subtle hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-acento"><Pencil className="w-3.5 h-3.5" /></Link>
+        )}
         {e.id && <InativarRegistro url={`/api/equipes/${e.id}`} modulo="equipes" acaoReativar="gerenciar" ativo nome={e.nome} entidade="equipe" feminino aoConcluir={onInativada} />}
       </header>
 
@@ -338,7 +390,7 @@ function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemove
           lider.isOver ? "border-atencao bg-atencao-claro" : liderC ? "border-atencao/20 bg-atencao-claro/50" : "border-surface-border")}>
         <Crown className="w-4 h-4 text-atencao-texto shrink-0" />
         {liderC
-          ? <ChipMembro chave={e.chave} c={liderC} lider podeGerenciar={podeGerenciar} onRemover={() => onRemover(liderC.id)} />
+          ? <ChipMembro chave={e.chave} c={liderC} lider podeGerenciar={podeGerenciar} onMover={() => onMover(liderC.id)} onRemover={() => onRemover(liderC.id)} />
           : <span className="text-xs text-ink-subtle">{podeGerenciar ? "Solte aqui o líder" : "Sem líder"}</span>}
       </div>
 
@@ -347,7 +399,7 @@ function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemove
         {membros.length === 0 && !liderC && <p className="text-xs text-ink-subtle w-full text-center py-3">{podeGerenciar ? "Arraste colaboradores para cá" : "Sem membros"}</p>}
         {membros.map((id) => {
           const c = porId.get(id);
-          return c ? <ChipMembro key={id} chave={e.chave} c={c} podeGerenciar={podeGerenciar} onLider={() => onLider(id)} onRemover={() => onRemover(id)} /> : null;
+          return c ? <ChipMembro key={id} chave={e.chave} c={c} podeGerenciar={podeGerenciar} onLider={() => onLider(id)} onMover={() => onMover(id)} onRemover={() => onRemover(id)} /> : null;
         })}
       </div>
 
@@ -360,8 +412,8 @@ function CaixaEquipe({ e, porId, podeGerenciar, onNome, onCor, onLider, onRemove
   );
 }
 
-function ChipMembro({ chave, c, lider, podeGerenciar, onLider, onRemover }: {
-  chave: string; c: ColabMontador; lider?: boolean; podeGerenciar: boolean; onLider?: () => void; onRemover: () => void;
+function ChipMembro({ chave, c, lider, podeGerenciar, onLider, onMover, onRemover }: {
+  chave: string; c: ColabMontador; lider?: boolean; podeGerenciar: boolean; onLider?: () => void; onMover: () => void; onRemover: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `eq|${chave}|${c.id}`, disabled: !podeGerenciar });
   return (
@@ -375,6 +427,10 @@ function ChipMembro({ chave, c, lider, podeGerenciar, onLider, onRemover }: {
       </span>
       {podeGerenciar && !lider && onLider && (
         <button type="button" onClick={onLider} title="Tornar líder" aria-label={`Tornar ${c.nome} líder`} className="p-0.5 rounded text-ink-subtle hover:text-atencao-texto"><Crown className="w-3.5 h-3.5" /></button>
+      )}
+      {podeGerenciar && (
+        <button type="button" onClick={onMover} title="Mover para outra equipe" aria-label={`Mover ${c.nome} para outra equipe`} data-mover-membro={c.id}
+          className="p-0.5 rounded text-ink-subtle hover:text-primary-600 focus-visible:ring-2 focus-visible:ring-acento"><ArrowRightLeft className="w-3.5 h-3.5" /></button>
       )}
       {podeGerenciar && (
         <button type="button" onClick={onRemover} title="Tirar da equipe" aria-label={`Tirar ${c.nome} da equipe`} className="p-0.5 rounded text-ink-subtle hover:text-atrasado"><X className="w-3.5 h-3.5" /></button>

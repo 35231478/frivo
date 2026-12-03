@@ -3,12 +3,13 @@
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BellOff,
   CheckCircle2, ChevronRight, Crown, FileWarning, FileX, HardHat, Loader2, Pencil, Phone, Plane, Plus,
-  SlidersHorizontal, UserX, Users, Wrench, X, Ban,
+  SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban,
 } from "lucide-react";
+import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -71,6 +72,17 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   const sugerir = useMemo(() => sugerirPorUrl("/api/listas/sugestoes?lista=colaboradores"), []);
   const [filtrosMobile, setFiltrosMobile] = useState(false);
   const [novoAberto, setNovoAberto] = useState(false);
+  // Anotações 01/12 (C): as equipes abrem aqui, numa gaveta (?equipes=1 abre direto: o endereço antigo do montador)
+  const sp = useSearchParams();
+  const caminho = usePathname();
+  const [equipesAberta, setEquipesAberta] = useState(sp?.get("equipes") === "1");
+  function fecharEquipes() {
+    setEquipesAberta(false);
+    if (sp?.get("equipes")) {
+      const q = new URLSearchParams(sp.toString()); q.delete("equipes");
+      roteador.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
+    }
+  }
 
   function ordenar(k: OrdemColaboradores) {
     const dir = f.ordem === k ? (f.dir === "asc" ? "desc" : "asc") : "asc";
@@ -100,6 +112,10 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
         </div>
         <div className="flex items-center gap-2">
           <AlternarVisao visao={visao} onTrocar={trocarVisao} />
+          <button type="button" onClick={() => setEquipesAberta(true)} data-abrir-equipes aria-haspopup="dialog" aria-expanded={equipesAberta}
+            className="inline-flex items-center gap-2 border border-surface-border bg-white text-ink hover:bg-surface-page px-3 py-2.5 rounded-lg text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acento">
+            <UsersRound className="w-4 h-4" aria-hidden /> <span className="hidden sm:inline">Equipes</span><span className="sr-only sm:hidden">Equipes</span>
+          </button>
           {podeGerenciar && <ImportarPlanilha entidade="colaboradores" />}
           {podeGerenciar && (
             <button onClick={() => setNovoAberto(true)} data-novo-colaborador
@@ -188,6 +204,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
 
       <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
 
+      <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} />
       {podeGerenciar && (
         <CadastroRapidoModal
           aberto={novoAberto} onFechar={() => setNovoAberto(false)} titulo="Novo colaborador"

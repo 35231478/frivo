@@ -101,7 +101,8 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
     const antes = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
       if (!noTopo(camada)) return;
-      if (e.key === "Escape") { e.stopPropagation(); void fecharPerguntando(); return; }
+      // Esc já tratado por algo de dentro (ex.: cancelar um arrastar pelo teclado no montador de equipes): não fecha
+      if (e.key === "Escape") { if (e.defaultPrevented) return; e.stopPropagation(); void fecharPerguntando(); return; }
       prenderFoco(e, painelRef.current);
     };
     document.addEventListener("keydown", onKey);
