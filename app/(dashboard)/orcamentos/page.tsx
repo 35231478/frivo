@@ -3,7 +3,7 @@ import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { CARDS_PERIODO_ORCAMENTOS, condCardPeriodoOrcamentos, condPeriodoCriacao, whereListaOrcamentos } from "@/lib/listas/filtros";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
@@ -39,7 +39,7 @@ export default async function OrcamentosPage({
 }) {
   const sp = await searchParams;
   const { busca = "", resposta = "", card = "" } = sp;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   const empresaId = session!.user!.empresaId;
   const massa = temAcaoMassa(session!.user!.permissoes, session!.user!.role, "orcamentos");
   // "Novo orçamento" só para quem pode criar — a mesma regra do POST /api/orcamentos

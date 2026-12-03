@@ -1,3 +1,4 @@
+import { empresasComModulo } from "@/lib/modulos/servidor";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { faturamentoDaOrigem, orcamentoJaFaturado, travarParaFaturar } from "@/lib/faturamento-os";
@@ -523,11 +524,16 @@ export async function gerarPrevisaoContratoContasReceber(contratoId: string, usu
  * com tudo até o fim e fica como está. Erro num contrato não para os outros.
  */
 export async function rolarHorizonteDePrevisoes(o: { empresaId?: string } = {}) {
-  const contratos = await prisma.contrato.findMany({
+  const todosContratos = await prisma.contrato.findMany({
     where: { ...(o.empresaId ? { empresaId: o.empresaId } : {}), status: "ATIVO", dataFim: null, valorMensal: { gt: 0 } },
-    select: { id: true },
+    select: { id: true, empresaId: true },
     orderBy: { criadoEm: "asc" },
   });
+  // Loja de Módulos: a previsão é do CONTRATO no FINANCEIRO — empresa com qualquer um dos dois desligado fica de
+  // fora da rodada. Religando, a rodada seguinte gera só o horizonte que falta (é idempotente), sem retroativo.
+  const empresas = [...new Set(todosContratos.map((c) => c.empresaId))];
+  const ligadas = new Set(await empresasComModulo(await empresasComModulo(empresas, "contratos"), "financeiro"));
+  const contratos = todosContratos.filter((c) => ligadas.has(c.empresaId));
   let previsoes = 0;
   let falhas = 0;
   for (const c of contratos) {

@@ -1,7 +1,7 @@
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { passoCobranca } from "@/lib/financeiro/contrato-previsao";
 import { whereContratos } from "@/lib/listas/filtros";
@@ -28,7 +28,7 @@ const SORT_MAP: Record<string, (dir: "asc" | "desc") => any> = {
 
 export default async function ContratosPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const empresaId = session!.user!.empresaId;
 
   // Vigência é dia civil: vence depois do último dia, no calendário de Brasília

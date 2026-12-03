@@ -1,3 +1,4 @@
+import { empresasComModulo } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enviarLembreteOrcamento } from "@/lib/email";
@@ -18,7 +19,11 @@ async function processar(): Promise<{ enviados: number; detalhes: Record<string,
   const agora = new Date();
   const det = { nao_respondido: 0, vencendo: 0, vencido: 0, aprovado_sem_os: 0 };
 
-  const configs = await prisma.emailConfig.findMany({ where: { ativo: true } });
+  const ativas = await prisma.emailConfig.findMany({ where: { ativo: true } });
+  // Loja de Módulos: os lembretes são das PROPOSTAS — empresa com Orçamentos desligado fica de fora. Religando,
+  // os lembretes seguem as regras de sempre (no máx. 1 por dia, até o limite), sem disparar os dias perdidos.
+  const comOrcamentos = new Set(await empresasComModulo(ativas.map((c) => c.empresaId), "orcamentos"));
+  const configs = ativas.filter((c) => comOrcamentos.has(c.empresaId));
 
   for (const cfg of configs) {
     const empresaId = cfg.empresaId;

@@ -378,7 +378,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
     emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
     contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber"),
-    podeVerContratos: pode("contratos", "visualizar"),
+    podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
   // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
   const podeNoModuloLigado = (m: string, a: Acao) => pode(m, a) && !permissaoDeModuloDesligado(new Set(desligados), m, a);

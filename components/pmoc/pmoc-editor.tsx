@@ -26,6 +26,7 @@ import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { PmocStatusSelo } from "@/components/pmoc/pmoc-status-selo";
 import { copiarPmoc } from "@/components/pmoc/pmoc-copiar-botao";
@@ -114,6 +115,7 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
+  const temContratos = useModulos().tem("contratos");
   const novo = !inicial;
   const textoProprio = !!config?.textoPadrao?.trim();
   const textoPadrao = config?.textoPadrao || DESCRICAO_PADRAO_PMOC;
@@ -196,11 +198,11 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
   // PMOC B-1: os contratos do cliente (o vínculo é opcional) e quem pode executar as OS
   const [contratos, setContratos] = useState<{ id: string; numero: string; status: string }[]>(inicial?.contrato ? [{ ...inicial.contrato, status: "" }] : []);
   useEffect(() => {
-    if (!form.clienteId) { setContratos([]); return; }
+    if (!form.clienteId || !temContratos) { setContratos([]); return; }
     fetch(`/api/contratos?clienteId=${form.clienteId}`).then((r) => (r.ok ? r.json() : [])).then((l) => {
       if (Array.isArray(l)) setContratos(l.map((c: { id: string; numero: string; status: string }) => ({ id: c.id, numero: c.numero, status: c.status })));
     }).catch(() => {});
-  }, [form.clienteId]);
+  }, [form.clienteId, temContratos]);
   const opcoesExecutor = useOpcoesExecutor(null, !somenteLeitura);
   const executorAtual = inicial?.tecnicoPadrao ? { valor: `t:${inicial.tecnicoPadrao.id}`, nome: inicial.tecnicoPadrao.nome }
     : inicial?.equipePadrao ? { valor: `e:${inicial.equipePadrao.id}`, nome: `Equipe ${inicial.equipePadrao.nome}` } : null;
@@ -547,13 +549,16 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
                 <CampoExecutor rotulo="Quem executa as OS do cronograma" valor={form.executor} onChange={(v) => set("executor", v)}
                   opcoes={opcoesExecutor} vazio="Ninguém (atribuir na OS)" disabled={somenteLeitura} atual={executorAtual} />
               </FormField>
-              <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
-                hint={form.clienteId ? "Opcional. A ficha do contrato mostra este plano." : "Selecione um cliente primeiro."}>
-                <Select aria-label="Contrato do cliente" value={form.contratoId} onChange={(e) => set("contratoId", e.target.value)} disabled={somenteLeitura || !form.clienteId}>
-                  <option value="">Sem contrato</option>
-                  {contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}{c.status && c.status !== "ATIVO" ? ` (${c.status.toLowerCase()})` : ""}</option>)}
-                </Select>
-              </FormField>
+              {/* Loja de Módulos: com Contratos desligado o campo some (o vínculo que o plano já tem fica guardado) */}
+              {temContratos && (
+                <FormField label="Contrato do cliente" name="contratoId" valor={form.contratoId}
+                  hint={form.clienteId ? "Opcional. A ficha do contrato mostra este plano." : "Selecione um cliente primeiro."}>
+                  <Select aria-label="Contrato do cliente" value={form.contratoId} onChange={(e) => set("contratoId", e.target.value)} disabled={somenteLeitura || !form.clienteId}>
+                    <option value="">Sem contrato</option>
+                    {contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}{c.status && c.status !== "ATIVO" ? ` (${c.status.toLowerCase()})` : ""}</option>)}
+                  </Select>
+                </FormField>
+              )}
             </FormGrid>
           </FormSection>
 

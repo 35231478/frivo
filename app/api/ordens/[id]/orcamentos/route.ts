@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
@@ -39,6 +39,9 @@ export async function GET(_: NextRequest, { params }: Params) {
 export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: ligar/desligar proposta na OS é mexer em Orçamentos (a lista ligada continua no GET: histórico)
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
@@ -71,6 +74,9 @@ export async function POST(req: NextRequest, { params }: Params) {
 export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: ligar/desligar proposta na OS é mexer em Orçamentos (a lista ligada continua no GET: histórico)
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;
