@@ -3,7 +3,7 @@
  * Regras puras: lib/tecnico/conclusao-os.
  */
 import { describe, expect, it } from "vitest";
-import { duracaoCurta, horariosDaConclusao, numerosDaConclusao, proximaParada, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import { duracaoCurta, horariosDaConclusao, linhasDoResumo, numerosDaConclusao, proximaParada, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
 
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
 const MEDICAO = { id: "m1", texto: "Pressão de sucção", tipoResposta: "MEDICAO", unidade: "psi", ordem: 1, pedirFoto: false, pedirObservacao: false, ativo: true, grandeza: null, valorMin: 115, valorMax: 140 };
@@ -61,6 +61,12 @@ describe("resumo em números e horários", () => {
     expect(horariosDaConclusao("2026-11-12T13:00:00.000Z", Date.parse("2026-11-12T15:28:00.000Z"))).toEqual({ inicio: "10:00", termino: "12:28", duracao: "2h28" });
     expect(horariosDaConclusao(null, Date.parse("2026-11-12T15:00:00.000Z"))).toEqual({ inicio: null, termino: "12:00", duracao: null });
     expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
+  });
+
+  it("o campo do resumo cresce para mostrar o texto inteiro (de 3 a 8 linhas)", () => {
+    expect(linhasDoResumo("")).toBe(3);
+    expect(linhasDoResumo("2 equipamentos atendidos.\n" + "x".repeat(100))).toBe(5);
+    expect(linhasDoResumo("x\n".repeat(20))).toBe(8);
   });
 });
 

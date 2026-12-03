@@ -129,6 +129,7 @@ describe("tela Concluir", () => {
     expect(texto($("[data-numeros-conclusao]"))).toBe("2 atendidos");
     expect(texto($("[data-horarios-conclusao]"))).toBe("Início 10:00 · Término 12:00 (agora) · 2h");
     expect(area().value).toBe(AUTOMATICO);
+    expect(Number(area().rows)).toBe(5); // o resumo inteiro à vista para conferir
     expect($("[data-resumo-automatico]")).toBeTruthy();
     expect($("[data-termino]")).toBeNull(); // tempo normal: nada a escolher
     await clicar($("[data-confirmar-conclusao]"));
