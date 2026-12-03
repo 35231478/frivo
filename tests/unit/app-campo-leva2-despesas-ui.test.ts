@@ -133,6 +133,8 @@ async function abrirApp(endereco = "/tecnico", config = CONFIG_APP_PADRAO) {
 }
 const fechar = () => { act(() => root.unmount()); caixa.remove(); document.body.innerHTML = ""; };
 const salvar = () => $<HTMLButtonElement>("[data-salvar-despesa]")!;
+/** Na OS, a despesa fica no menu "Mais ações" (⋯) do rodapé */
+const maisAcoes = async () => { if ($("[data-mais-acoes]") && !$("[data-menu-os]")) await clicar($("[data-mais-acoes]")); };
 
 describe("técnico: lançar despesa", () => {
   it("o botão está no Meu dia (sem OS) e na OS (desta OS); com a permissão desligada, some dos dois e de Minhas despesas", async () => {
@@ -140,6 +142,7 @@ describe("técnico: lançar despesa", () => {
     expect(texto($(`[data-lancar-despesa="${SEM_OS}"]`))).toBe("Lançar despesa");
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA");
+    await maisAcoes();
     expect(texto($('[data-lancar-despesa="aA"]'))).toBe("Lançar despesa desta OS");
     fechar();
     const desligada = { ...CONFIG_APP_PADRAO, lancarDespesas: false };
@@ -147,6 +150,7 @@ describe("técnico: lançar despesa", () => {
     expect($("[data-lancar-despesa]")).toBeNull();
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA", desligada);
+    await maisAcoes();
     expect($("[data-lancar-despesa]")).toBeNull();
     fechar();
     await abrirApp("/tecnico?ver=despesas", desligada);
@@ -212,6 +216,7 @@ describe("técnico: lançar despesa", () => {
   it("da OS: a fila leva a atividade (a despesa fica ligada à OS)", async () => {
     await abrirApp("/tecnico?ver=os&a=aA");
     online = false;
+    await maisAcoes();
     await clicar($('[data-lancar-despesa="aA"]'));
     expect(texto($("[role=dialog] h2, [data-modal-despesa]")?.closest("[role=dialog]") ?? document.body)).toContain("Despesa · OS-1");
     await clicar($('[data-categoria="ESTACIONAMENTO"]'));
@@ -430,6 +435,7 @@ describe("D7: técnico corrige ou exclui a despesa que o escritório não decidi
   it("a ainda no aparelho (não enviada): a correção vai na MESMA fila, atrás do lançamento (a da OS, pela atividade)", async () => {
     await abrirApp("/tecnico?ver=os&a=aA");
     online = false;
+    await maisAcoes();
     await clicar($('[data-lancar-despesa="aA"]'));
     await clicar($('[data-categoria="ESTACIONAMENTO"]'));
     await digitar($("[data-valor-despesa-campo]"), "18");

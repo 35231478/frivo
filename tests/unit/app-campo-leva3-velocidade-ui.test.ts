@@ -374,9 +374,12 @@ describe("medições e concluir com uma mão", () => {
     await valor(campo("iCor"), "6,8"); await enter(campo("iCor"));
     await clicar($("[data-concluir-equipamento]"));
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "voltou à OS");
-    await esperarAte(() => !!$("[data-concluir-atividade]"), "OS");
+    await esperarAte(() => !!$("[data-acao-principal]"), "OS");
     await esperar();
     expect($("[data-confirmar-conclusao]")).toBeNull();
+    // o botão principal leva ao equipamento que falta (concluir assim mesmo fica no "Mais ações")
+    expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("proximo");
+    expect($("[data-proximo-equipamento]")!.getAttribute("data-proximo-equipamento")).toBe("eqA");
   });
 });
 

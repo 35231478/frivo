@@ -142,8 +142,11 @@ describe("garantia visível", () => {
 });
 
 describe("comentários no app", () => {
+  /** Na OS, os comentários abrem pelo ícone do topo (folha sobre a OS) */
+  const abrirComentarios = async () => { await esperarAte(() => !!$("[data-topo-os]"), "topo da OS"); if (!$("[data-comentarios]")) await clicar($("[data-abrir-comentarios]")); };
   it("sem sinal: fica no aparelho (pendente), vai para a fila com o texto; o botão só vale com texto", async () => {
     await abrirApp("/tecnico?ver=os&a=aA");
+    await abrirComentarios();
     online = false;
     expect(($("[data-enviar-comentario]") as HTMLButtonElement).disabled).toBe(true);
     await digitar($("[data-novo-comentario]") as HTMLTextAreaElement, "  Ruído no ventilador.  ");
@@ -168,6 +171,11 @@ describe("comentários no app", () => {
     expect(texto($("[data-cartao-comentarios]"))).toBe("1 comentário novo");
     fechar();
     await abrirApp("/tecnico?ver=os&a=aA");
+    // o ícone do topo conta o novo (em destaque) antes de abrir
+    await esperarAte(() => $("[data-abrir-comentarios]")?.getAttribute("data-abrir-comentarios") === "1", "contador no topo");
+    expect(texto($("[data-contador-comentarios]"))).toBe("1");
+    expect($("[data-abrir-comentarios]")!.getAttribute("aria-label")).toBe("Comentários: 1 novo");
+    await abrirComentarios();
     await esperarAte(() => !!$("[data-comentarios-novos]"), "novo na OS");
     expect(texto($("[data-comentarios-novos]"))).toBe("1 novo");
     expect($("[data-comentario='ESCRITORIO']")!.hasAttribute("data-novo")).toBe(true);
@@ -180,6 +188,7 @@ describe("comentários no app", () => {
   it("mais de 4: mostra os últimos e 'Ver os N comentários'", async () => {
     comentariosServidor = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, clientId: null, texto: `Msg ${i}`, autor: "Ana", origem: "ESCRITORIO" as const, criadoEm: `2026-11-12T1${i}:00:00.000Z`, meu: false }));
     await abrirApp("/tecnico?ver=os&a=aA");
+    await abrirComentarios();
     expect($$("[data-comentario]").map((e) => texto(e.querySelector("p:last-child")))).toEqual(["Msg 2", "Msg 3", "Msg 4", "Msg 5"]);
     await clicar($("[data-ver-todos-comentarios]"));
     expect($$("[data-comentario]")).toHaveLength(6);

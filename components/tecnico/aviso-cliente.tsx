@@ -4,8 +4,9 @@ import { useAgora } from "@/lib/ui/use-agora";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "@/components/ui/avisos";
-import { useTecnico } from "@/components/tecnico/contexto";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { toqueLeve } from "@/lib/haptico";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
 import { EVENTOS_AVISO, avisoDoDia, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
@@ -55,6 +56,34 @@ export function useToqueAviso(atividadeId: string) {
   }, [motor, atividadeId, semSinal, config.avisarCliente]);
 
   return { tocar, tocando, semSinal };
+}
+
+const diaMes = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
+
+/**
+ * "A caminho" e "Cheguei" — os mesmos toques no card do Meu dia/Agenda e no rodapé da OS aberta antes de chegar.
+ * OS marcada para outro dia pergunta antes (um toque por engano avisaria o cliente). "Cheguei" registra a chegada
+ * e entra na OS: sem destino do QR, segue direto para o primeiro equipamento a fazer.
+ */
+export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
+  const agora = useAgora();
+  const { tocar, tocando } = useToqueAviso(c.atividadeId);
+  async function confirmarOutroDia(pergunta: string) {
+    if (!c.dia || c.dia === chaveDiaBR(agora)) return true;
+    return confirmar({ titulo: `OS agendada para ${diaMes(c.dia)}`, mensagem: pergunta, confirmarTexto: "Sim" });
+  }
+  async function chegar() {
+    if (!(await confirmarOutroDia("Registrar a chegada agora?"))) return;
+    toqueLeve();
+    // Entrar na OS é local: o toque fica no aparelho e a OS abre, com ou sem sinal
+    if (await tocar("CHEGOU")) irPara({ ver: "os", a: c.atividadeId, ...(depoisDeChegar?.e || depoisDeChegar?.inc ? depoisDeChegar : { primeiro: true }) });
+  }
+  async function aCaminho() {
+    if (!(await confirmarOutroDia("Avisar o cliente agora?"))) return;
+    toqueLeve();
+    await tocar("A_CAMINHO");
+  }
+  return { chegar, aCaminho, tocando };
 }
 
 /** O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). */

@@ -8,15 +8,13 @@ import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Camera, Car, CheckCircle2, ChevronDown, ChevronRight, Clock, HardDrive, MapPin, MessageCircle, RefreshCw, Sun, WifiOff } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
-import { confirmar } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { MarcaDeMateriais, OQueLevarDaOs, OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
-import { RegistroAviso, useAgora, useToqueAviso, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
+import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type EstadoCartao, type Guardado } from "@/lib/tecnico/chegada";
-import { toqueLeve } from "@/lib/haptico";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
@@ -119,7 +117,7 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
   const { config } = useTecnico();
   const agora = useAgora();
   const { status, aEnviar, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { tocar, tocando } = useToqueAviso(c.atividadeId);
+  const { chegar, aCaminho: aCaminhoAgora, tocando } = useAcoesDeChegada(c, depoisDeChegar);
   const [aberto, setAberto] = useState(false);
   // D1: pausada (do servidor ou tocada sem sinal neste aparelho) — o chip diz o motivo
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
@@ -139,24 +137,6 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
   const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
   const whatsapp = useWhatsappAviso(guardado?.avisoCliente, registro?.evento ?? null);
   const detalhesId = `detalhes-${c.atividadeId}`;
-
-  /** OS marcada para outro dia: um toque por engano avisaria o cliente — confirma antes */
-  async function confirmarOutroDia(pergunta: string) {
-    if (!c.dia || c.dia === chaveDiaBR(agora)) return true;
-    return confirmar({ titulo: `OS agendada para ${diaMes(c.dia)}`, mensagem: pergunta, confirmarTexto: "Sim" });
-  }
-  async function chegar() {
-    if (!(await confirmarOutroDia("Registrar a chegada agora?"))) return;
-    toqueLeve();
-    // Entrar na OS é local: o toque fica no aparelho e a OS abre, com ou sem sinal. Sem destino do QR, a OS
-    // segue direto para o primeiro equipamento a fazer (equipamento no centro)
-    if (await tocar("CHEGOU")) irPara({ ver: "os", a: c.atividadeId, ...(depoisDeChegar?.e || depoisDeChegar?.inc ? depoisDeChegar : { primeiro: true }) });
-  }
-  async function aCaminhoAgora() {
-    if (!(await confirmarOutroDia("Avisar o cliente agora?"))) return;
-    toqueLeve();
-    await tocar("A_CAMINHO");
-  }
 
   return (
     <article className={cn("bg-white rounded-card border shadow-card overflow-hidden", proxima ? "border-primary-300 ring-2 ring-primary-100" : "border-surface-border")}

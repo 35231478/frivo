@@ -260,18 +260,18 @@ describe("O que levar — Agenda e dentro da OS", () => {
     expect(linhas($$("[data-o-que-levar-dia]")[0])).toEqual([]); // o outro dia continua fechado
   });
 
-  it("DENTRO DA OS: recolhido (uma linha com a contagem); um toque mostra os materiais daquela OS", async () => {
+  it("DENTRO DA OS: fora da tela da execução; em 'Detalhes' (um toque), os materiais daquela OS", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
-    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-o-que-levar-os]"), "OS aberta");
-    const daOs = $("[data-o-que-levar-os]")!;
-    expect(texto(daOs)).toBe("O que levar · 1 material");
-    expect($("[data-abrir-o-que-levar-os]")!.getAttribute("aria-expanded")).toBe("false");
-    expect(linhas(daOs)).toEqual([]);
-    await clicar($("[data-abrir-o-que-levar-os]"));
-    expect(linhas($("[data-o-que-levar-os]"))).toEqual(["Filtro G4|1 un"]);
-    // Com a opção desligada, a OS abre sem o bloco
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-abrir-detalhes]"), "OS aberta");
+    expect($("[data-o-que-levar-os]")).toBeNull(); // não disputa com a execução
+    await clicar($("[data-abrir-detalhes]"));
+    const daOs = $("[data-detalhes-os] [data-o-que-levar-os]")!;
+    expect(texto(daOs.querySelector("h4"))).toBe("O que levar");
+    expect(linhas(daOs)).toEqual(["Filtro G4|1 un"]);
+    // Com a opção desligada, a OS abre sem o bloco (nem em Detalhes)
     await reabrir({ oQueLevar: false }, "/tecnico?ver=os&a=aB");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os", "OS aberta");
+    await clicar($("[data-abrir-detalhes]"));
     expect($("[data-o-que-levar-os]")).toBeNull();
   });
 });
@@ -341,15 +341,16 @@ describe("Como chegar — o botão de rota", () => {
     expect($$("[data-rota]")).toEqual([]);
   });
 
-  it("DENTRO DA OS: com endereço, 'Como chegar'; sem endereço no cadastro, o botão apagado com o aviso", async () => {
+  it("DENTRO DA OS: com endereço, 'Rota' no topo; sem endereço no cadastro, o botão apagado com o aviso", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("header [data-rota]"), "OS com rota");
-    expect(texto($("header [data-rota]"))).toBe("Como chegar");
+    expect(texto($("header [data-rota]"))).toBe("Rota");
     expect($("header [data-rota-sem-endereco]")).toBeNull();
     ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, endereco: "", rota: null } : c);
     await reabrir({}, "/tecnico?ver=os&a=aB");
     await esperarAte(() => !!$("header [data-rota-sem-endereco]"), "OS sem endereço");
-    expect(texto($("header [data-rota-sem-endereco]"))).toBe("Como chegarSem endereço no cadastro");
+    expect(texto($("header [data-rota-sem-endereco]"))).toBe("Sem endereço");
+    expect($("header [data-rota-sem-endereco]")!.getAttribute("aria-label")).toBe("Rota: sem endereço no cadastro");
     expect($("header [data-rota]")).toBeNull();
   });
 

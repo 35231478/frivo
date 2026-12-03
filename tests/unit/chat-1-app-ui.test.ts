@@ -535,7 +535,9 @@ describe("a etiqueta e a execução da OS", () => {
   it("D3: escrever na OS agendada (com o Cheguei) NÃO inicia a atividade: a mensagem não é serviço", async () => {
     statusDaA = "AGENDADA";
     await abrirVistas("/tecnico?ver=os&a=aA");
-    // agendada, com o "Cheguei" de hoje: a OS abre e o serviço não começou
+    // agendada, com o "Cheguei" de hoje: a OS abre e o serviço não começou (os comentários, pelo ícone do topo)
+    await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone");
+    await clicar($("[data-abrir-comentarios]"));
     await esperarAte(() => !!$("[data-novo-comentario]"), "campo");
     await digitar($("[data-novo-comentario]") as HTMLTextAreaElement, "Chego às 14h.");
     await clicar($("[data-enviar-comentario]"));
@@ -545,6 +547,8 @@ describe("a etiqueta e a execução da OS", () => {
 
   it("dentro da OS: 'Abrir no Chat' leva à conversa Escritório", async () => {
     await abrirVistas("/tecnico?ver=os&a=aA");
+    await esperarAte(() => !!$("[data-abrir-comentarios]"), "ícone");
+    await clicar($("[data-abrir-comentarios]"));
     await esperarAte(() => !!$("[data-abrir-chat]"), "link");
     expect(texto($("[data-abrir-chat]"))).toBe("Abrir no Chat");
     expect($("[data-abrir-chat]")!.className).toContain("touch-target");

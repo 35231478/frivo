@@ -137,6 +137,11 @@ async function esperarAte(cond: () => boolean, msg = "condição") {
 const $ = <T extends Element = HTMLElement>(sel: string) => caixa.querySelector(sel) as T | null;
 const $$ = (sel: string) => [...caixa.querySelectorAll(sel)] as HTMLElement[];
 const clicar = async (el: Element | null) => { expect(el).not.toBeNull(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+/** "Concluir atividade": o botão principal do rodapé ou, com equipamento ainda por fazer, o item do menu "Mais ações" */
+const concluirAtividade = async () => {
+  if (!$("[data-concluir-atividade]")) await clicar($("[data-mais-acoes]"));
+  await clicar($("[data-concluir-atividade]"));
+};
 async function digitar(el: Element | null, v: string) {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   await act(async () => { Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -534,7 +539,7 @@ describe("execução guiada", () => {
     expect(ad.dados).toMatchObject({ descricao: "Troca do controle remoto", equipamentoId: null, clientId: expect.any(String) });
     expect((ops[2] as any).dados.servicoClientId).toBe(ad.dados.clientId);
     // concluir: nenhum equipamento atendido → mostra o motivo, nada vai para a fila
-    await clicar($("[data-concluir-atividade]"));
+    await concluirAtividade();
     expect($("[data-pendencias]")!.textContent).toContain("vincule pelo menos 1 equipamento atendido");
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });
@@ -801,7 +806,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await clicar($("[data-tudo-ok]")); // atendido, mas faltam a medição e a foto pedida
     await clicar($("[data-vista=equipamento] button"));
     await esperarAte(() => !!$("[data-vista=os]"), "na OS");
-    await clicar($("[data-concluir-atividade]"));
+    await concluirAtividade();
     expect($("[data-pendencias]")!.textContent).toContain("Split Sala 1");
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
@@ -813,7 +818,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await esperarAte(() => !!$("[data-destino-concluir]"), "equipamento completo");
     await clicar($("[data-vista=equipamento] button"));
     await esperarAte(() => !!$("[data-vista=os]"), "na OS de novo");
-    await clicar($("[data-concluir-atividade]"));
+    await concluirAtividade(); // outro equipamento por fazer: o principal é "Próximo"; concluir fica no "Mais ações"
     expect($("[data-pendencias]")).toBeNull();
     await clicar($("[data-confirmar-conclusao]"));
     await esperar();
@@ -1009,7 +1014,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await digitar($("[data-modal-adicional] textarea"), "Reaperto do suporte");
     await clicar($("[data-salvar-adicional]"));
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional");
-    await clicar($("[data-concluir-atividade]"));
+    await concluirAtividade();
     expect($("[data-pendencias]")!.textContent).toContain("vincule pelo menos 1 equipamento atendido");
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
@@ -1027,7 +1032,9 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect(cab).not.toContain("Hospital Santa Luzia"); // nome do cliente oculto
     expect(cab).not.toContain("Av. Paulista"); // endereço oculto
     expect($("[data-descricao]")!.textContent).toBe("Preventiva mensal"); // o que fazer continua à vista
-    expect(cab).not.toContain("Como chegar");
+    expect($("header [data-rota], header [data-rota-sem-endereco]")).toBeNull(); // sem rota
+    await clicar($("[data-abrir-detalhes]"));
+    expect($("[data-detalhes-os]")!.textContent).not.toContain("Av. Paulista"); // nem em Detalhes
     expect(cab).toContain("Preventiva"); // ainda identifica a OS pelo título/nº
   });
 
@@ -1035,16 +1042,18 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     await abrirOs("aA", undefined, cfg({ exibirContatosCliente: false }));
     const cab = $("header")!.textContent!;
     expect(cab).not.toContain("Ligar");
-    expect(cab).toContain("Como chegar");
+    expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
     expect(cab).toContain("Hospital Santa Luzia");
   });
 
-  it("padrão (tudo ligado): nome, endereço, rota e Ligar aparecem", async () => {
+  it("padrão (tudo ligado): nome, rota e Ligar no topo; endereço em Detalhes", async () => {
     await abrirOs("aA");
     const cab = $("header")!.textContent!;
     expect(cab).toContain("Hospital Santa Luzia");
-    expect(cab).toContain("Como chegar");
+    expect($("header [data-rota]")!.textContent!.trim()).toBe("Rota");
     expect(cab).toContain("Ligar");
+    await clicar($("[data-abrir-detalhes]"));
+    expect($("[data-detalhes-os] [data-endereco-topo]")!.textContent).toContain("Av. Paulista");
   });
 
   it("Foto somente pela câmera: LIGADO força capture=environment; DESLIGADO libera a galeria", async () => {

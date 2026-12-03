@@ -228,6 +228,7 @@ describe("App do técnico — o selo de prazo", () => {
     const path = await import("node:path");
     const fonte = (rel: string) => readFileSync(path.resolve(__dirname, "../..", rel), "utf8");
     expect(fonte("components/tecnico/meu-dia.tsx")).toContain("<SeloPrazo prazo={c.prazo} status={status} agora={agora} />");
-    expect(fonte("components/tecnico/execucao.tsx")).toContain("<SeloPrazo prazo={c.prazo} status={x.atividade.status} agora={agora} />");
+    // o topo da OS fica na moldura da tela (components/tecnico/os-moldura.tsx)
+    expect(fonte("components/tecnico/os-moldura.tsx")).toContain("<SeloPrazo prazo={c.prazo} status={x.atividade.status} agora={agora} />");
   });
 });
