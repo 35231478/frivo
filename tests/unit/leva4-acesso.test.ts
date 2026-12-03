@@ -301,7 +301,8 @@ describe("usuários", () => {
     expect(r.status).toBe(201);
     expect(r.json).toMatchObject({ nome: "Nina Nova", email: "nina@x.com", role: "OPERADOR", perfilAcessoId: "p-tec", ativo: true });
     expect(r.json).not.toHaveProperty("senha");
-    expect(r.json.convite.enviadoPorEmail).toBe(false);
+    expect(r.json.convite.emailEnviado).toBe(false);
+    expect(r.json.acesso).toMatchObject({ situacao: "CONVITE_ENVIADO", podeConvidar: true });
     expect(r.json.convite.link).toMatch(/^http:\/\/localhost:3000\/definir-senha\?token=/);
     const gravado = linha("usuario", r.json.id);
     expect(gravado.senha).toMatch(/^\$2[aby]\$12\$/);
@@ -322,9 +323,10 @@ describe("usuários", () => {
   });
 
   it("convite: link adulterado ou expirado é recusado; usuário inativo também", async () => {
-    const { gerarTokenConvite, verificarTokenConvite } = await import("@/lib/usuarios/convite");
+    // O convite ASSINADO do modelo antigo (ainda na caixa de alguém) segue valendo até vencer
+    const { gerarTokenSenha, verificarTokenConvite } = await import("@/lib/usuarios/convite");
     const u = linha("usuario", "tec2");
-    const t = gerarTokenConvite(u as { id: string; senha: string });
+    const t = gerarTokenSenha(u as { id: string; senha: string }, "convite");
     expect((await verificarTokenConvite(t)).ok).toBe(true);
     const [corpo, assinatura] = t.split(".");
     const falso = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(corpo, "base64url").toString()), u: "admin" })).toString("base64url");
@@ -339,10 +341,11 @@ describe("usuários", () => {
     expect((await chamar(item, "PATCH", { ...U, id: "tec1" }, { email: "novo@x.com" })).json.erro).toBe("Campo não permitido: email.");
   });
 
-  it("com e-mail configurado o convite vai por e-mail e o link NÃO volta na resposta", async () => {
+  it("com e-mail configurado o convite vai por e-mail (e o link volta só para copiar/WhatsApp: a pessoa nunca entrou)", async () => {
     email.ok = true;
     const r = await chamar(col, "POST", U, { nome: "Nina Nova", email: "nina@x.com" });
-    expect(r.json.convite).toEqual({ enviadoPorEmail: true });
+    expect(r.json.convite).toMatchObject({ emailEnviado: true, link: expect.stringMatching(/definir-senha\?token=/) });
+    expect(r.json.acesso.convite).toMatchObject({ enviadoPor: "Ana Admin", emailEnviado: true });
     expect(email.enviados[0]).toMatchObject({ tipo: "CONVITE_USUARIO", para: "nina@x.com" });
     expect(email.enviados[0].variaveis.link_definir_senha).toMatch(/definir-senha\?token=/);
   });
@@ -410,22 +413,26 @@ describe("usuários", () => {
     });
   });
 
-  describe("reenviar convite", () => {
-    const convite = (id: string) => chamar(() => import("@/app/api/usuarios/[id]/convite/route"), "POST", { id });
+  describe("reenviar convite (o mesmo convite do Acesso ao app: /api/usuarios/[id]/acesso)", () => {
+    const convite = (id: string) => chamar(() => import("@/app/api/usuarios/[id]/acesso/route"), "POST", { id }, { acao: "convidar", canal: "email" });
     it("quem nunca entrou: devolve o link (sem e-mail configurado)", async () => {
-      expect((await convite("tec2")).json.link).toMatch(/definir-senha\?token=/);
+      const r = await convite("tec2");
+      expect(r.json.link).toMatch(/definir-senha\?token=/);
+      expect(r.json).toMatchObject({ situacao: "CONVITE_ENVIADO", emailEnviado: false });
     });
-    it("quem já usa o sistema: link NUNCA volta para quem pediu (só por e-mail)", async () => {
+    it("quem já usa o sistema: o link NUNCA volta para quem pediu — nem por e-mail (é o “Esqueci minha senha”)", async () => {
       const r = await convite("tec1");
       expect(r.status).toBe(409);
       expect(r.json.link).toBeUndefined();
       email.ok = true;
-      expect((await convite("tec1")).json).toEqual({ enviadoPorEmail: true });
+      expect((await convite("tec1")).status).toBe(409);
+      expect(email.enviados).toHaveLength(0);
     });
-    it("para si mesmo, para inativo e para quem tem mais acesso: recusado", async () => {
+    it("para si mesmo e para quem tem mais acesso: recusado; inativo que nunca entrou: o convite reativa", async () => {
       expect((await convite("admin")).status).toBe(400);
       linha("usuario", "tec2").ativo = false;
-      expect((await convite("tec2")).status).toBe(409);
+      expect((await convite("tec2")).status).toBe(200);
+      expect(linha("usuario", "tec2").ativo).toBe(true);
       logar("gerente", "OPERADOR", SUPERVISOR_CONFIG);
       expect((await convite("fin")).status).toBe(403);
     });

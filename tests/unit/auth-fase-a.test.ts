@@ -399,8 +399,9 @@ describe("link de nova senha", () => {
     const [corpo, assinatura] = token.split(".");
     const outro = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(corpo, "base64url").toString()), u: "u3" })).toString("base64url");
     expect((await definir("GET", `${outro}.${assinatura}`)).json.erro).toMatch(/Link inválido.*Esqueci minha senha/);
-    const { gerarTokenConvite, verificarTokenConvite } = await import("@/lib/usuarios/convite");
-    const convite = gerarTokenConvite(ana() as { id: string; senha: string });
+    // O convite ASSINADO do modelo antigo (ainda na caixa de alguém) segue com 72 h até vencer
+    const { gerarTokenSenha, verificarTokenConvite } = await import("@/lib/usuarios/convite");
+    const convite = gerarTokenSenha(ana() as { id: string; senha: string }, "convite");
     expect(await verificarTokenConvite(convite, Date.now() + 71 * HORA)).toMatchObject({ ok: true, finalidade: "convite" });
   });
 

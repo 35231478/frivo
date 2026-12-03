@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { permissoesDoUsuario, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
+import { REGRAS } from "@/lib/cadastros/especificos";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import {
+  SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, estadoDoConvite,
+} from "@/lib/acesso/convite-acesso";
+
+type Params = { params: Promise<{ id: string }> };
+
+/**
+ * Acesso de um usuário do escritório (Configurações › Usuários) — o MESMO convite do Acesso ao app do colaborador
+ * (lib/acesso/convite-acesso): GET mostra a situação (sem acesso, convite enviado, ativo, bloqueado…); POST
+ * { acao: "convidar", canal: "email" | "link" } (re)envia o link de uso único; { acao: "cancelar" } faz o link parar
+ * de valer. Mesma permissão da tela de Usuários e as MESMAS travas dela (bloqueioAtivo): o próprio usuário, quem tem
+ * mais acesso que o usuário atual. Bloquear/reativar continua sendo o Inativar/Reativar da lista.
+ * O link só volta para quem convida se a pessoa NUNCA entrou (senão ele poderia definir a senha de outra pessoa).
+ */
+async function carregar(id: string, eu: { id: string; empresaId: string; role: string; permissoes: unknown }) {
+  const u = await prisma.usuario.findFirst({
+    where: { id, empresaId: eu.empresaId },
+    select: { ...SELECT_LOGIN_CONVITE, perfilAcessoId: true, perfilAcesso: { select: { ativo: true, permissoes: true } } },
+  });
+  return u;
+}
+
+export async function GET(_: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const eu = guard.session.user!;
+  const { id } = await params;
+  const u = await carregar(id, eu);
+  if (!u) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+  return NextResponse.json({ email: u.email, temLogin: true, acessoAtivo: u.ativo, role: u.role, ...(await estadoDoConvite(u)) });
+}
+
+export async function POST(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const eu = guard.session.user!;
+  const { id } = await params;
+  if (id === eu.id) return NextResponse.json({ erro: "Para trocar a sua senha, use Meu perfil › Senha." }, { status: 400 });
+  const u = await carregar(id, eu);
+  if (!u) return NextResponse.json({ erro: "Usuário não encontrado" }, { status: 404 });
+  if (permissoesExcedentes(eu.permissoes as Permissoes, permissoesDoUsuario(u), eu.role).length > 0)
+    return NextResponse.json({ erro: "Este usuário tem acessos além dos do usuário atual; só um administrador pode enviar ou cancelar o convite." }, { status: 403 });
+
+  const body = await req.json().catch(() => ({}));
+  const ator = { id: eu.id, empresaId: eu.empresaId, role: eu.role, permissoes: eu.permissoes as Permissoes };
+  const trava = (ativo: boolean) => () => REGRAS.usuarios!.bloqueioAtivo!(u, ativo, ator);
+  const resposta = async (extra: Record<string, unknown> = {}) => {
+    const atual = (await carregar(id, eu))!;
+    return NextResponse.json({ email: atual.email, temLogin: true, acessoAtivo: atual.ativo, role: atual.role, ...(await estadoDoConvite(atual)), ...extra });
+  };
+
+  if (body?.acao === "cancelar") {
+    const r = await cancelarConviteLogin(u, { podeInativar: trava(false) });
+    return r.ok ? resposta() : NextResponse.json({ erro: r.erro }, { status: r.status });
+  }
+  if (body?.acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+  // Quem já entrou e foi inativado volta pelo "Reativar" da lista (com a senha dele), não por convite
+  const r = await convidarLogin(u, { enviadoPorId: eu.id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link", podeReativar: trava(true) });
+  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  const { ok: _ok, ...convite } = r;
+  return resposta(convite);
+}

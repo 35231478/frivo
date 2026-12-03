@@ -620,6 +620,9 @@ model Empresa {
   whatsappConversas WhatsappConversa[]
   whatsappMensagens WhatsappMensagem[]
 
+  /// Convite de acesso por e-mail (link de uso único)
+  convitesAcesso ConviteAcesso[]
+
   @@map("empresas")
 }
 
@@ -1090,6 +1093,9 @@ model Usuario {
   whatsappConversasAtendidas  WhatsappConversa[] @relation("WhatsappConversaAtendente")
   whatsappConversasEncerradas WhatsappConversa[] @relation("WhatsappConversaEncerradaPor")
   whatsappMensagensEnviadas   WhatsappMensagem[] @relation("WhatsappMensagemAutor")
+  /// Convite de acesso por e-mail (link de uso único): os deste login e os que este usuário enviou
+  convitesAcesso         ConviteAcesso[] @relation("ConviteAcessoUsuario")
+  convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
 
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
@@ -8399,4 +8405,32 @@ model WhatsappMensagem {
   @@index([empresaId, criadoEm])
   @@index([chaveArquivo])
   @@map("whatsapp_mensagens")
+}
+
+/// CONVITE DE ACESSO (Acesso ao app do colaborador, Configurações › Usuários): o link de uso único que o Frivo manda
+/// por e-mail (ou que o gestor copia / manda pelo WhatsApp) para a pessoa CRIAR a própria senha em /definir-senha.
+/// O token só existe no link: aqui fica o HASH (sha256). Vale até `expiraEm` (72 h) e morre no 1º uso, ao ser
+/// substituído por um convite mais novo, cancelado, ou quando o login é bloqueado / ganha senha por outro caminho
+/// (`encerradoEm` + `encerradoMotivo`: USADO | SUBSTITUIDO | CANCELADO | BLOQUEADO | SENHA_MANUAL | SENHA_DEFINIDA).
+/// Multiempresa: `empresaId` = empresa do login convidado; o link só vale para esse login (lib/acesso/convite-acesso).
+model ConviteAcesso {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  usuarioId       String    @map("usuario_id")
+  tokenHash       String    @unique @map("token_hash")
+  enviadoPorId    String?   @map("enviado_por_id")
+  /// true = o e-mail saiu; false = só o link (copiado / WhatsApp, ou o e-mail da empresa não está configurado)
+  emailEnviado    Boolean   @default(false) @map("email_enviado")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  expiraEm        DateTime  @map("expira_em")
+  encerradoEm     DateTime? @map("encerrado_em")
+  encerradoMotivo String?   @map("encerrado_motivo")
+
+  empresa    Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario    Usuario  @relation("ConviteAcessoUsuario", fields: [usuarioId], references: [id], onDelete: Cascade)
+  enviadoPor Usuario? @relation("ConviteAcessoEnviadoPor", fields: [enviadoPorId], references: [id])
+
+  @@index([usuarioId, criadoEm])
+  @@index([empresaId])
+  @@map("convites_acesso")
 }

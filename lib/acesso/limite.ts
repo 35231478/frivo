@@ -13,7 +13,8 @@ import { prisma } from "@/lib/prisma";
 const MIN = 60_000;
 
 export type TipoTentativa = "LOGIN" | "ESQUECI_SENHA" | "TROCA_SENHA" | "PORTAL_LOGIN" | "PORTAL_TROCA_SENHA" | "CHAMADO_PUBLICO"
-  | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA";
+  | "ADMISSAO_PUBLICA" | "ADMISSAO_CODIGO" | "DOCUMENTACAO_PUBLICA" | "PORTAL_PEDIDO_COMPRA" | "ART_PUBLICA"
+  | "DEFINIR_SENHA" | "CONVITE_ENVIO";
 type Alvo = "email" | "ip" | "usuario";
 
 export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Record<Alvo, number>> }> = {
@@ -36,6 +37,11 @@ export const LIMITES: Record<TipoTentativa, { janelaMs: number; max: Partial<Rec
   PORTAL_PEDIDO_COMPRA: { janelaMs: 60 * MIN, max: { usuario: 10, ip: 30 } },
   // Link da renovação da ART (o RT, sem login; anotações 01/12, D3): a mesma regra — só TOKEN RECUSADO conta.
   ART_PUBLICA: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  // Link de convite / nova senha (/definir-senha): só LINK RECUSADO conta (não existe, venceu, já usado). Quem tem o
+  // link bom cria a senha; varrer tokens no escuro, não.
+  DEFINIR_SENHA: { janelaMs: 60 * MIN, max: { ip: 20 } },
+  // Convite de acesso enviado (por login convidado): o reenvio normal sobra; não vira máquina de mandar e-mail.
+  CONVITE_ENVIO: { janelaMs: 60 * MIN, max: { usuario: 10 } },
 };
 const RETENCAO_MS = 24 * 60 * MIN;
 

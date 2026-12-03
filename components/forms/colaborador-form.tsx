@@ -23,6 +23,7 @@ import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { reduzirImagem } from "@/lib/imagem-cliente";
 import { FolhaColaborador } from "@/components/folha/folha-colaborador";
 import { AcessoAppColaborador } from "@/components/forms/acesso-app-colaborador";
+import type { EstadoAcesso } from "@/components/acesso/acesso-por-convite";
 import { AJUDA_DOCUMENTOS, DocumentosColaborador, type ContratoAssinado } from "@/components/colaborador/documentos-colaborador";
 import { resumoValidade } from "@/lib/colaborador/documentos";
 import type { DocumentoLinha } from "@/lib/colaborador/documentos-server";
@@ -65,7 +66,7 @@ const CAMPO_ABA: Record<string, Aba> = {
   competenciaIds: "competencias", especialidades: "competencias",
 };
 
-interface EstadoAcessoInicial { email: string | null; temLogin: boolean; acessoAtivo: boolean; role: string | null }
+type EstadoAcessoInicial = EstadoAcesso & { empresaNome?: string | null };
 
 /**
  * `podeFolha` (permissão "Financeiro › Custo de pessoal") mostra a aba "Dados financeiros / Folha".
@@ -549,7 +550,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
           <div className="p-5 sm:p-6 lg:p-8">
             <FormSection title="Acesso ao app">
               {isEditing && acessoInicial ? (
-                <AcessoAppColaborador tecnicoId={initialData.id} emailSalvo={acessoInicial.email} inicial={acessoInicial} />
+                <AcessoAppColaborador tecnicoId={initialData.id} nome={initialData.nome} emailSalvo={acessoInicial.email}
+                  telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} />
               ) : (
                 <p className="text-sm text-ink-muted">Salve o colaborador primeiro para liberar o acesso ao app.</p>
               )}

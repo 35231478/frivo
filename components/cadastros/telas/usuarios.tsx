@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AlertTriangle, Mail, ShieldCheck } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, KeyRound, ShieldCheck } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
-import { AvisoConvite, criarEditorUsuario, type ResultadoConvite } from "@/components/cadastros/editores/editor-usuario";
+import { ModalAcessoUsuario, criarEditorUsuario } from "@/components/cadastros/editores/editor-usuario";
+import { ROTULO_SITUACAO, type EstadoConvite } from "@/lib/acesso/convite-estado";
+import { StatusPill } from "@/components/ui/status-pill";
 import { formatarData } from "@/lib/utils";
 
 /**
@@ -14,26 +16,17 @@ import { formatarData } from "@/lib/utils";
  */
 export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioAtualId: string; emailsTecnicos?: string[] }) {
   const Editor = useMemo(() => criarEditorUsuario(usuarioAtualId), [usuarioAtualId]);
-  const [convite, setConvite] = useState<{ nome: string; r: ResultadoConvite } | null>(null);
-  const [erro, setErro] = useState("");
-
-  async function enviarConvite(id: string, nome: string) {
-    setErro("");
-    try {
-      const res = await fetch(`/api/usuarios/${id}/convite`, { method: "POST" });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível enviar o convite."); return; }
-      setConvite({ nome, r: d });
-    } catch { setErro("Erro de conexão."); }
-  }
+  // O acesso (convite) de quem a linha mostra: o mesmo componente do Acesso ao app do colaborador
+  const [acesso, setAcesso] = useState<{ id: string; nome: string; email: string; telefone?: string | null } | null>(null);
+  // Fechou o modal: a lista relê (a coluna mostra a situação do convite)
+  const recarregarLista = useRef<() => void>(() => {});
 
   return (
     <>
       <CadastroPadrao
         entidade="usuarios"
         Editor={Editor}
-        ajuda="Pessoas com acesso ao sistema e seus perfis. A senha é criada pela própria pessoa, a partir do convite. Sem perfil, o acesso é só à tela inicial; alterações valem no próximo acesso."
-        aviso={erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        ajuda="Pessoas com acesso ao sistema e seus perfis. A senha é criada pela própria pessoa, pelo link do convite (e-mail, link copiado ou WhatsApp). Sem perfil, o acesso é só à tela inicial; alterações valem no próximo acesso."
         celula={(col, u) => {
           if (col === "nome") return (
             <span className="block min-w-0">
@@ -64,20 +57,27 @@ export function UsuariosTela({ usuarioAtualId, emailsTecnicos = [] }: { usuarioA
               </span>
             );
           }
-          if (col === "ultimoAcesso") return u.ultimoAcesso ? formatarData(u.ultimoAcesso) : <span className="text-xs text-atencao-texto">Ainda não entrou</span>;
+          if (col === "ultimoAcesso") {
+            if (u.ultimoAcesso) return formatarData(u.ultimoAcesso);
+            const a = u.acesso as EstadoConvite | undefined;
+            if (a?.situacao === "CONVITE_ENVIADO") return <span className="flex flex-col items-start gap-0.5" data-situacao-acesso={a.situacao}><StatusPill tom="acento" tamanho="sm">{ROTULO_SITUACAO[a.situacao]}</StatusPill>{a.convite && <span className="text-[11px] text-ink-muted">expira {formatarData(a.convite.expiraEm, "dd/MM 'às' HH:mm")}</span>}</span>;
+            if (a?.situacao === "CONVITE_EXPIRADO") return <span data-situacao-acesso={a.situacao}><StatusPill tom="atencao" tamanho="sm">{ROTULO_SITUACAO[a.situacao]}</StatusPill></span>;
+            if (a?.situacao === "SEM_ACESSO") return <span data-situacao-acesso={a.situacao}><StatusPill tom="previsto" tamanho="sm">Convite cancelado</StatusPill></span>;
+            return <span className="text-xs text-atencao-texto">Ainda não entrou</span>;
+          }
           return undefined;
         }}
-        acoesLinha={(u) => u.ativo && u.id !== usuarioAtualId && (
+        acoesLinha={(u, recarregar) => u.id !== usuarioAtualId && (
           <button
-            type="button" title={`Enviar convite para ${u.nome}`} aria-label={`Enviar convite para ${u.nome}`}
+            type="button" title={`Acesso e convite de ${u.nome}`} aria-label={`Acesso e convite de ${u.nome}`} data-abrir-acesso
             className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded"
-            onClick={() => enviarConvite(u.id, u.nome)}
+            onClick={() => { recarregarLista.current = recarregar; setAcesso({ id: u.id, nome: u.nome, email: u.email, telefone: u.telefone }); }}
           >
-            <Mail className="w-4 h-4" />
+            <KeyRound className="w-4 h-4" />
           </button>
         )}
       />
-      <AvisoConvite convite={convite?.r ?? null} nome={convite?.nome ?? ""} onFechar={() => setConvite(null)} />
+      <ModalAcessoUsuario usuario={acesso} onFechar={() => { setAcesso(null); recarregarLista.current(); }} />
     </>
   );
 }

@@ -13,6 +13,9 @@ O vínculo colaborador ↔ login **já existe por e-mail** em todo o sistema (`t
 
 ## Ficha do colaborador › Acesso ao app
 
+> **Atualizado:** o caminho padrão agora é o **convite por e-mail** — o técnico cria a própria senha pelo link (uso
+> único, 72 h). A senha digitada pelo gestor continua, recolhida em "Avançado". Ver `docs/convite-acesso.md`.
+
 Aba nova (só para quem tem **Configurações › gerenciar** — gerir login é gestão de usuário):
 
 - **Toggle Acesso ao app** — liga/desliga. Desligar **inativa o login** (bloqueia a entrada) sem apagar

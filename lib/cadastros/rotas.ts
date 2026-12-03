@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
 import { auth } from "@/lib/auth";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { definirAtivoCadastro, statusHttp, verificarAtivoCadastro, type ContextoItem } from "@/lib/acoes-massa/regras";
@@ -56,7 +57,7 @@ const recusa = (r: { erro: string; campos?: Record<string, string>; status: numb
 /** Quem age, a partir da sessão (acessos atuais conferidos pelo Auth a cada requisição). */
 function atorDe(s: Sessao, req?: NextRequest): Ator {
   const u = s.user;
-  return { id: u.id, nome: u.name ?? "usuário", empresaId: u.empresaId, role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes, baseUrl: req?.nextUrl.origin };
+  return { id: u.id, nome: u.name ?? "usuário", empresaId: u.empresaId, role: u.role, permissoes: (u.permissoes ?? {}) as Permissoes, baseUrl: req ? urlBasePublica(req.nextUrl.origin) : undefined };
 }
 const ctxDe = (a: Ator): ContextoItem => ({ empresaId: a.empresaId, usuarioId: a.id, usuarioNome: a.nome, origem: "individual", role: a.role, permissoes: a.permissoes });
 

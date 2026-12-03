@@ -6,9 +6,18 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
 import { PAPEL_LOGIN_DO_APP } from "@/lib/colaborador/login-vinculado";
+import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
+import {
+  SELECT_LOGIN_CONVITE, cancelarConviteLogin, convidarLogin, encerrarConvitesAbertos, estadoDoConvite, type LoginConvite,
+} from "@/lib/acesso/convite-acesso";
 
 /**
  * Acesso ao app do colaborador (Equipes › Colaboradores › Acesso ao app).
+ *
+ * O caminho padrão é o CONVITE (POST { acao: "convidar" | "cancelar" }): o Frivo cria o login sem senha conhecida e
+ * manda um link de uso único (72 h) para o técnico criar a dele (lib/acesso/convite-acesso). O PUT segue para o que
+ * fica em "Avançado" (senha definida pelo gestor) e para bloquear/desbloquear.
  *
  * Liberar o acesso cria/liga um usuário de LOGIN com papel TECNICO, da mesma empresa, ligado ao
  * colaborador pelo e-mail (a mesma convenção do resto do sistema — sem coluna nova). Esse usuário cai
@@ -23,7 +32,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const MSG_LOGIN_DO_PAINEL = "Este e-mail é login de um usuário do painel, não do app: o acesso dele é gerido em Configurações › Usuários.";
 
-const SELECT_USUARIO = { id: true, email: true, ativo: true, role: true } as const;
+const SELECT_USUARIO = SELECT_LOGIN_CONVITE;
 
 /** Usuário de login ligado ao colaborador — por e-mail, sem diferença de maiúsculas, na empresa. */
 async function usuarioLigado(empresaId: string, email: string | null | undefined) {
@@ -35,8 +44,44 @@ async function usuarioLigado(empresaId: string, email: string | null | undefined
   });
 }
 
-function estado(email: string | null, usuario: { ativo: boolean; role: string } | null) {
-  return { email: email || null, temLogin: !!usuario, acessoAtivo: !!usuario?.ativo, role: usuario?.role ?? null };
+/** O que a tela mostra: o login (se há) e a situação do convite (sem acesso, convite enviado, ativo, bloqueado…) */
+async function estado(email: string | null, usuario: LoginConvite | null) {
+  return { email: email || null, temLogin: !!usuario, acessoAtivo: !!usuario?.ativo, role: usuario?.role ?? null, ...(await estadoDoConvite(usuario)) };
+}
+
+const MSG_SEM_PERFIL = "Nenhum perfil de Técnico encontrado. Crie um em Configurações › Perfis de acesso.";
+
+async function perfilTecnico(empresaId: string): Promise<string | null> {
+  const perfil = await prisma.perfilAcesso.findFirst({
+    where: { empresaId, tipo: "TECNICO" },
+    orderBy: [{ padraoSistema: "desc" }, { criadoEm: "asc" }],
+    select: { id: true },
+  });
+  return perfil?.id ?? null;
+}
+
+/** O que impede LIGAR o acesso (convite ou senha manual) — a resposta de erro, ou null. */
+async function recusaParaLigar(empresaId: string, tecnicoId: string, email: string, usuario: LoginConvite | null) {
+  // Ligar o acesso precisa de e-mail (é a identidade de login).
+  if (!email) {
+    return erroNoCampo("email", "Defina o e-mail do colaborador (Dados pessoais) antes de liberar o acesso ao app.");
+  }
+  // E-mail único por empresa: outro colaborador ativo com o mesmo e-mail deixaria o vínculo ambíguo.
+  const outro = await prisma.tecnico.findFirst({
+    where: { empresaId, ativo: true, id: { not: tecnicoId }, email: { equals: email, mode: "insensitive" } },
+    select: { id: true },
+  });
+  if (outro) return erroNoCampo("email", "Outro colaborador ativo já usa este e-mail. Use um e-mail único por colaborador.", 409);
+
+  // O login procura o e-mail em TODAS as empresas: o deste acesso não pode ser login de outro usuário do
+  // Frivo (o próprio login ligado, se já existe, não conflita consigo) — lib/acesso/email-unico
+  if (await emailDeLoginEmUso(email, usuario?.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+
+  // Não sequestra uma conta de PAINEL com o mesmo e-mail: isso é login de gestão, não do app.
+  if (usuario && usuario.role !== PAPEL_LOGIN_DO_APP) {
+    return erroNoCampo("email", "E-mail já usado por um usuário do painel: use outro para o acesso do técnico.", 409);
+  }
+  return null;
 }
 
 export async function GET(_: NextRequest, { params }: Params) {
@@ -46,7 +91,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const tecnico = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { email: true } });
   if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json(estado(tecnico.email, await usuarioLigado(empresaId, tecnico.email)));
+  return NextResponse.json(await estado(tecnico.email, await usuarioLigado(empresaId, tecnico.email)));
 }
 
 export async function PUT(req: NextRequest, { params }: Params) {
@@ -69,23 +114,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!acessoAtivo) {
     if (usuario && usuario.role !== PAPEL_LOGIN_DO_APP) return erroNoCampo("email", MSG_LOGIN_DO_PAINEL, 409);
     if (usuario?.ativo) await prisma.usuario.update({ where: { id: usuario.id, role: PAPEL_LOGIN_DO_APP }, data: { ativo: false } });
-    return NextResponse.json(estado(email, await usuarioLigado(empresaId, email)));
+    // Bloqueado: um convite que ainda estivesse valendo não abre mais
+    if (usuario) await encerrarConvitesAbertos(usuario.id, "BLOQUEADO");
+    return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
-  // Ligar o acesso precisa de e-mail (é a identidade de login).
-  if (!email) {
-    return erroNoCampo("email", "Defina o e-mail do colaborador (Dados pessoais) antes de liberar o acesso ao app.");
-  }
-  // E-mail único por empresa: outro colaborador ativo com o mesmo e-mail deixaria o vínculo ambíguo.
-  const outro = await prisma.tecnico.findFirst({
-    where: { empresaId, ativo: true, id: { not: tecnico.id }, email: { equals: email, mode: "insensitive" } },
-    select: { id: true },
-  });
-  if (outro) return erroNoCampo("email", "Outro colaborador ativo já usa este e-mail. Use um e-mail único por colaborador.", 409);
-
-  // O login procura o e-mail em TODAS as empresas: o deste acesso não pode ser login de outro usuário do
-  // Frivo (o próprio login ligado, se já existe, não conflita consigo) — lib/acesso/email-unico
-  if (await emailDeLoginEmUso(email, usuario?.id)) return erroNoCampo("email", MSG_EMAIL_LOGIN_EM_USO, 409);
+  const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario);
+  if (recusa) return recusa;
 
   if (senha) {
     const prob = problemaSenha(senha);
@@ -93,29 +128,67 @@ export async function PUT(req: NextRequest, { params }: Params) {
   }
 
   if (usuario) {
-    // Não sequestra uma conta de PAINEL com o mesmo e-mail: isso é login de gestão, não do app.
-    if (usuario.role !== "TECNICO") {
-      return erroNoCampo("email", "E-mail já usado por um usuário do painel: use outro para o acesso do técnico.", 409);
-    }
     await prisma.usuario.update({
       where: { id: usuario.id },
       // Senha redefinida pelo gestor: o técnico troca no próximo login (só reativar não muda nada)
       data: { ativo: true, ...(senha ? { senha: await bcrypt.hash(senha, 12), trocarSenha: true } : {}) },
     });
-    return NextResponse.json(estado(email, await usuarioLigado(empresaId, email)));
+    // Senha definida à mão (Avançado): o convite que estivesse valendo perde o sentido
+    if (senha) await encerrarConvitesAbertos(usuario.id, "SENHA_MANUAL");
+    return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
   }
 
   // Primeiro acesso: cria o login com senha inicial (obrigatória), papel TECNICO e o perfil de Técnico.
   if (!senha) return erroNoCampo("senha", "Defina uma senha inicial para liberar o acesso.");
-  const perfil = await prisma.perfilAcesso.findFirst({
-    where: { empresaId, tipo: "TECNICO" },
-    orderBy: [{ padraoSistema: "desc" }, { criadoEm: "asc" }],
-    select: { id: true },
-  });
-  if (!perfil) return NextResponse.json({ erro: "Nenhum perfil de Técnico encontrado. Crie um em Configurações › Perfis de acesso." }, { status: 400 });
+  const perfilId = await perfilTecnico(empresaId);
+  if (!perfilId) return NextResponse.json({ erro: MSG_SEM_PERFIL }, { status: 400 });
   await prisma.usuario.create({
     // Senha inicial definida pelo gestor: o técnico troca no 1º login
-    data: { empresaId, nome: tecnico.nome, email, role: "TECNICO", perfilAcessoId: perfil.id, ativo: true, senha: await bcrypt.hash(senha, 12), trocarSenha: true },
+    data: { empresaId, nome: tecnico.nome, email, role: "TECNICO", perfilAcessoId: perfilId, ativo: true, senha: await bcrypt.hash(senha, 12), trocarSenha: true },
   });
-  return NextResponse.json(estado(email, await usuarioLigado(empresaId, email)));
+  return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
+}
+
+/**
+ * Convite (o caminho padrão): { acao: "convidar", canal: "email" | "link" } cria o login (se ainda não há) sem senha
+ * conhecida e gera o link de uso único — "email" manda o e-mail; "link" só devolve o link (Copiar / WhatsApp).
+ * { acao: "cancelar" } faz o link parar de valer (e, se o técnico ainda não criou a senha, o login fica sem acesso).
+ */
+export async function POST(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("configuracoes", "gerenciar");
+  if (guard.erro) return guard.resposta;
+  const eu = guard.session.user!;
+  const empresaId = eu.empresaId;
+  const { id } = await params;
+
+  const tecnico = await prisma.tecnico.findFirst({ where: { id, empresaId }, select: { id: true, nome: true, email: true } });
+  if (!tecnico) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
+  const body = await req.json().catch(() => ({}));
+  const acao = body?.acao;
+  const email = (tecnico.email ?? "").trim();
+  let usuario = await usuarioLigado(empresaId, email);
+
+  if (acao === "cancelar") {
+    if (!usuario || usuario.role !== PAPEL_LOGIN_DO_APP) return NextResponse.json({ erro: "Não há convite para cancelar." }, { status: 409 });
+    const r = await cancelarConviteLogin(usuario);
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+    return NextResponse.json(await estado(email, await usuarioLigado(empresaId, email)));
+  }
+  if (acao !== "convidar") return NextResponse.json({ erro: "Ação inválida." }, { status: 400 });
+
+  const recusa = await recusaParaLigar(empresaId, tecnico.id, email, usuario);
+  if (recusa) return recusa;
+  if (!usuario) {
+    // Login novo SEM senha conhecida (aleatória, só o hash): quem cria a senha é o técnico, pelo link
+    const perfilId = await perfilTecnico(empresaId);
+    if (!perfilId) return NextResponse.json({ erro: MSG_SEM_PERFIL }, { status: 400 });
+    usuario = await prisma.usuario.create({
+      data: { empresaId, nome: tecnico.nome, email, role: PAPEL_LOGIN_DO_APP, perfilAcessoId: perfilId, ativo: true, senha: await senhaInicialAleatoria(), trocarSenha: false },
+      select: SELECT_USUARIO,
+    });
+  }
+  const r = await convidarLogin(usuario, { enviadoPorId: eu.id, baseUrl: urlBasePublica(req.nextUrl.origin), porEmail: body?.canal !== "link" });
+  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  const { ok: _ok, ...convite } = r;
+  return NextResponse.json({ ...(await estado(email, await usuarioLigado(empresaId, email))), ...convite });
 }

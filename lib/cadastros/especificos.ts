@@ -6,7 +6,9 @@ import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import { garantirModelosPadrao } from "@/lib/folha/server";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
-import { enviarConvite, senhaInicialAleatoria } from "@/lib/usuarios/convite";
+import { senhaInicialAleatoria } from "@/lib/usuarios/convite";
+import { criarConvite, estadoDoConvite } from "@/lib/acesso/convite-acesso";
+import { situacaoDoAcesso } from "@/lib/acesso/convite-estado";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
 import { CADASTROS, type EntidadeCadastro } from "@/lib/cadastros/registro";
 import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
@@ -187,6 +189,17 @@ async function conferirPerfil(perfilAcessoId: string | null | undefined, ator: A
 }
 
 const usuarios: RegrasCadastro = {
+  // A situação do acesso (convite enviado / expirado / ativo…) para a coluna da lista — uma consulta para a página
+  async enriquecer(itens) {
+    const convites = await prisma.conviteAcesso.findMany({
+      where: { usuarioId: { in: itens.map((i) => i.id) } },
+      select: { usuarioId: true, criadoEm: true, expiraEm: true, encerradoEm: true, encerradoMotivo: true, emailEnviado: true },
+    });
+    return itens.map((u) => {
+      const login = { ativo: u.ativo === true, ultimoAcesso: (u.ultimoAcesso as Date | null) ?? null };
+      return { ...u, acesso: situacaoDoAcesso(login, convites.filter((c) => c.usuarioId === u.id)) };
+    });
+  },
   async criar(dados, ator) {
     const d = dados as { nome: string; email: string; perfilAcessoId: string | null };
     // O login procura o e-mail em TODAS as empresas: único no Frivo inteiro (lib/acesso/email-unico)
@@ -197,8 +210,12 @@ const usuarios: RegrasCadastro = {
     const criado = await prisma.usuario.create({
       data: { empresaId: ator.empresaId, nome: d.nome, email: d.email, perfilAcessoId: d.perfilAcessoId, role: "OPERADOR", ativo: true, senha: await senhaInicialAleatoria() },
     });
-    const convite = await enviarConvite(criado.id, ator.baseUrl ?? "");
-    return { ok: true, item: { ...criado, convite } };
+    // O convite de acesso (lib/acesso/convite-acesso): e-mail com o link de uso único. A tela abre o painel de
+    // acesso já com o link na memória (Copiar / WhatsApp); a senha nunca aparece.
+    const r = await criarConvite({ usuario: criado, enviadoPorId: ator.id, baseUrl: ator.baseUrl ?? "", porEmail: true });
+    const { senha: _senha, ...semSenha } = criado;
+    const convite = r.ok ? { link: r.link, expiraEm: r.expiraEm, emailEnviado: r.emailEnviado, ...(r.erroEmail && { erroEmail: r.erroEmail }) } : null;
+    return { ok: true, item: { ...semSenha, convite, acesso: await estadoDoConvite(criado) } };
   },
   async editar(existente, dados, ator) {
     const d = dados as { nome?: string; perfilAcessoId?: string | null };
