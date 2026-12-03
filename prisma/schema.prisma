@@ -7103,6 +7103,8 @@ model AnotacaoInterna {
   empresa Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   usuario Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   print   AnotacaoPrint?
+  /// Anotações 02/12: as imagens anexadas pelo dono (botão ou Ctrl+V), além do print automático
+  imagens AnotacaoImagem[]
 
   @@index([empresaId, usuarioId, status])
   @@index([empresaId, usuarioId, tela])
@@ -7126,6 +7128,38 @@ model AnotacaoPrint {
   anotacao AnotacaoInterna @relation(fields: [anotacaoId], references: [id], onDelete: Cascade)
 
   @@map("anotacao_prints")
+}
+
+/// Anotações 02/12: IMAGEM ANEXADA à anotação interna (botão "Anexar imagem" ou Ctrl+V no balão), além do print
+/// automático. Até 4 por anotação. Reduzida no navegador (JPEG) e conferida pelos BYTES no servidor; gravada por
+/// lib/arquivos (armazenamento privado, tipo "anotacao"): com o armazenamento ligado, `conteudo` fica vazio e o
+/// arquivo mora fora do banco; desligado (ou falhou), o data URL reduzido fica aqui e a linha fica `arquivoPendente`.
+/// Servida por rota própria (/api/anotacoes/[id]/imagens/[imagemId]): a listagem só leva id/nome/tamanho.
+/// SQL: prisma/sql/2027-04-04_anotacao_imagens.sql
+model AnotacaoImagem {
+  id              String   @id @default(cuid())
+  anotacaoId      String   @map("anotacao_id")
+  /// A empresa da anotação (a chave do arquivo começa por ela; toda leitura confere)
+  empresaId       String   @map("empresa_id")
+  nome            String
+  /// MIME decidido pelos BYTES (image/jpeg | image/png | image/webp)
+  tipo            String
+  tamanho         Int
+  largura         Int?
+  altura          Int?
+  /// O arquivo no banco só quando o armazenamento falhou ou está desligado (arquivoPendente); senão, vazio
+  conteudo        String   @default("") @db.Text
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+
+  anotacao AnotacaoInterna @relation(fields: [anotacaoId], references: [id], onDelete: Cascade)
+
+  @@index([anotacaoId, criadoEm])
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("anotacao_imagens")
 }
 
 /// Implantação, leva 5: cada importação por planilha confirmada vira um LOTE (quem, quando, arquivo, contagens), com os

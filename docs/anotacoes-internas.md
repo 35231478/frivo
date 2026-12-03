@@ -94,6 +94,26 @@ O print congela a tela **com dado real de cliente dentro**. Ele fica no banco da
 alcança, e vem por rota própria (`/api/anotacoes/[id]/print`) — a listagem nunca o trafega. **O
 exportar em Markdown não leva o print**, de propósito: o texto circula, a imagem não.
 
+## Imagens anexadas (Anotações 02/12)
+
+Além do print automático, cada anotação leva **até 4 imagens** escolhidas pelo dono. Detalhes e decisões em
+[anotacoes-02-12-anotacoes-imagem.md](anotacoes-02-12-anotacoes-imagem.md).
+
+- **Como anexar**: no balão, o botão **"Anexar imagem"** ou **Ctrl+V** com uma imagem na área de transferência (texto
+  colado continua texto; se vier texto e figura juntos, como no Excel, o texto vence). As imagens sobem logo depois que
+  a anotação é salva. Numa anotação já salva: no cartão do pin (botão ou Ctrl+V com o cartão aberto) e na lista
+  `/anotacoes` (botão).
+- **Reduzida antes de enviar**: o navegador passa tudo para JPEG (lado maior até 1920 px, descendo até caber em
+  800 KB), com o `reduzirImagem` das outras fotos do sistema.
+- **Conferida no servidor**: tipo pelos **bytes** (PNG, JPEG ou WEBP), até **2 MB** (acima: 413), até 4 por anotação
+  (conferido de novo com a anotação travada).
+- **Guardada por `lib/arquivos`** (tipo `"anotacao"`, armazenamento privado). Sem o armazenamento ligado, o data URL
+  reduzido fica no banco, marcado pendente. Tirar a imagem apaga só a linha: o arquivo fica (Fase 1 de `lib/arquivos`).
+- **Ver**: miniatura no balão, no cartão do pin e na lista; ampliada no `Lightbox` do sistema, numa camada acima da
+  ferramenta (`anotacoesAmpliada`, z 90). Cada imagem vem por rota própria
+  (`/api/anotacoes/[id]/imagens/[imagemId]`), com a mesma guarda e as mesmas duas chaves (empresa + usuário); a
+  listagem leva só id e nome. O exportar em Markdown não leva imagem.
+
 ## Banco
 
 Duas tabelas, aditivas e idempotentes, que **nascem vazias**
@@ -102,6 +122,10 @@ Duas tabelas, aditivas e idempotentes, que **nascem vazias**
 - `anotacoes_internas` — a anotação, as quatro camadas da âncora e o status
   (`aberta` | `feita` | `descartada`, TEXT e não enum: a validação mora em `lib/anotacoes/regras.ts`);
 - `anotacao_prints` — o print, 1-1, em tabela **separada** para a listagem nunca arrastar base64.
+
+E uma terceira, das imagens anexadas (`prisma/sql/2027-04-04_anotacao_imagens.sql`, também aditiva e vazia):
+
+- `anotacao_imagens` — até 4 por anotação (cascade com ela), com os campos de arquivo de `lib/arquivos`.
 
 Como não existe nenhum `SUPER_ADMIN` até a promoção ser rodada, o estado do sistema depois do SQL é
 idêntico ao de antes.

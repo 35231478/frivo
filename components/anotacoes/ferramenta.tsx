@@ -7,10 +7,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Check, Loader2, MessageSquarePlus, Pin, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { ancorarElemento, pontoDoPin, reencontrar } from "@/lib/anotacoes/ancora";
-import { ROTULO_PRECISAO, TEXTO_MAX, telaDaRota, type Ancora, type Precisao } from "@/lib/anotacoes/regras";
+import { IMAGENS_MAX, MSG_IMAGENS_LIMITE, ROTULO_PRECISAO, TEXTO_MAX, telaDaRota, type Ancora, type Precisao } from "@/lib/anotacoes/regras";
+import { anexarNaAnotacao, enviarImagem, imagensDoColar, prepararImagem, urlDaImagem, type ImagemPronta } from "@/lib/anotacoes/imagem-cliente";
+import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
 import { chavePosicaoBotao, ehArraste, lerPosicao, limitarPosicao, posicaoArrastada, posicaoDoVoltar, type Ponto } from "@/lib/anotacoes/posicao-botao";
 
 /* Camadas (lib/ui/camadas): a ferramenta fica em 84…89 — acima da gaveta (60), do modal (70) e dos menus (80),
@@ -29,13 +31,23 @@ import { chavePosicaoBotao, ehArraste, lerPosicao, limitarPosicao, posicaoArrast
  *
  * DENTRO DO MODO o véu captura o clique de propósito: é o que permite "clicar no elemento" sem
  * navegar nem abrir o registro.
+ *
+ * IMAGENS ANEXADAS (Anotações 02/12): no balão, "Anexar imagem" ou Ctrl+V (só imagem — colar texto continua
+ * sendo texto) junta até 4 imagens, reduzidas aqui antes de enviar; elas sobem logo depois que a anotação é salva.
+ * No cartão do pin dá para anexar (botão ou Ctrl+V com o cartão em foco) e tirar. A miniatura amplia no visualizador
+ * de fotos do sistema, numa camada acima da ferramenta.
  */
 
 interface AnotacaoNaTela extends Ancora {
   id: string;
   texto: string;
   status: string;
+  /** as imagens anexadas (só id e nome: cada uma vem pela rota própria) */
+  imagens?: { id: string; nome: string }[];
 }
+
+/** Uma imagem do rascunho: já reduzida, esperando a anotação ser salva para subir */
+type ImagemDoRascunho = ImagemPronta & { chave: string };
 
 interface PinNaTela {
   anotacao: AnotacaoNaTela;
@@ -66,6 +78,10 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
   const [salvando, setSalvando] = useState(false);
   const [capturando, setCapturando] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [imagensRascunho, setImagensRascunho] = useState<ImagemDoRascunho[]>([]);
+  const [preparando, setPreparando] = useState(false);
+  const [anexandoEm, setAnexandoEm] = useState<string | null>(null);
+  const contadorImagem = useRef(0);
   const campoRef = useRef<HTMLTextAreaElement>(null);
 
   const tela = useMemo(() => telaDaRota(pathname ?? "/", params?.toString()), [pathname, params]);
@@ -134,7 +150,8 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
         setModo((m) => !m);
         return;
       }
-      if (e.key === "Escape") {
+      // Esc já usado por quem está por cima (a imagem ampliada fecha primeiro; o balão fica)
+      if (e.key === "Escape" && !e.defaultPrevented) {
         setRascunho((r) => (r ? null : r));
         setAberto(null);
       }
@@ -212,6 +229,7 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
       setCapturando(false);
     }
     setTexto("");
+    setImagensRascunho([]);
     setRascunho({ ancora, print, left: x, top: y });
     setTimeout(() => campoRef.current?.focus(), 30);
   }
@@ -234,15 +252,66 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(d.erro ?? "Não foi possível salvar a anotação.", "erro"); return; }
-      toast(d.avisoPrint ? "Anotação salva sem print." : "Anotação salva.");
+      // As imagens sobem depois: a anotação já está salva e nunca se perde por causa de uma imagem
+      let falhou: string | null = null;
+      let falhas = 0;
+      for (const img of imagensRascunho) {
+        const e = await enviarImagem(d.id, img);
+        if (!e.ok) { falhas++; falhou ??= e.erro; }
+      }
+      const base = d.avisoPrint ? "Anotação salva sem print" : "Anotação salva";
+      if (falhas) toast(`${base}, mas ${falhas === 1 ? "1 imagem não entrou" : `${falhas} imagens não entraram`}: ${falhou}`, "erro");
+      else toast(`${base}.`);
       setRascunho(null);
       setTexto("");
+      setImagensRascunho([]);
       await carregar();
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
     } finally {
       setSalvando(false);
     }
+  }
+
+  /* ── as imagens anexadas ── */
+  async function anexarNoRascunho(arquivos: File[]) {
+    const cabem = IMAGENS_MAX - imagensRascunho.length;
+    if (arquivos.length > cabem) toast(MSG_IMAGENS_LIMITE, "erro");
+    if (cabem <= 0) return;
+    setPreparando(true);
+    const novas: ImagemDoRascunho[] = [];
+    for (const f of arquivos.slice(0, cabem)) {
+      const p = await prepararImagem(f);
+      if (p.ok) novas.push({ dataUrl: p.dataUrl, largura: p.largura, altura: p.altura, nome: p.nome, chave: `rascunho-${++contadorImagem.current}` });
+      else toast(p.erro, "erro");
+    }
+    setImagensRascunho((atual) => [...atual, ...novas].slice(0, IMAGENS_MAX));
+    setPreparando(false);
+  }
+
+  /** Ctrl+V: só imagem vira anexo; texto (ou nada) segue o colar normal do campo */
+  function aoColar(e: React.ClipboardEvent, destino: (arquivos: File[]) => void) {
+    const imagens = imagensDoColar(e.clipboardData);
+    if (!imagens.length) return;
+    e.preventDefault();
+    destino(imagens);
+  }
+
+  async function anexarNoPin(a: AnotacaoNaTela, arquivos: File[]) {
+    setAnexandoEm(a.id);
+    const r = await anexarNaAnotacao(a.id, arquivos, IMAGENS_MAX - (a.imagens?.length ?? 0));
+    setAnexandoEm(null);
+    if (r.erro) toast(r.erro, "erro");
+    if (r.enviadas) toast(r.enviadas === 1 ? "Imagem anexada." : `${r.enviadas} imagens anexadas.`);
+    await carregar();
+  }
+
+  async function tirarImagem(anotacaoId: string, imagemId: string) {
+    const ok = await confirmar({ titulo: "Tirar a imagem?", mensagem: "A imagem sai desta anotação.", confirmarTexto: "Tirar", perigo: true });
+    if (!ok) return;
+    const r = await fetch(urlDaImagem(anotacaoId, imagemId), { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { toast("Não foi possível tirar a imagem.", "erro"); return; }
+    await carregar();
   }
 
   async function mudarStatus(id: string, status: string) {
@@ -325,7 +394,9 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
           {/* Os pins já ancorados nesta tela */}
           {pins.map((p) => (
             <div key={p.anotacao.id} {...CLASSE_FORA_DO_PRINT} className="fixed z-[86]"
-              style={{ left: p.left, top: p.top, transform: "translate(-50%, -100%)" }}>
+              style={{ left: p.left, top: p.top, transform: "translate(-50%, -100%)" }}
+              // Com o cartão aberto, Ctrl+V (foco no pin ou no cartão) anexa a imagem nesta anotação
+              onPaste={aberto === p.anotacao.id ? (e) => aoColar(e, (fs) => anexarNoPin(p.anotacao, fs)) : undefined}>
               <button
                 type="button"
                 onClick={() => setAberto((a) => (a === p.anotacao.id ? null : p.anotacao.id))}
@@ -342,12 +413,24 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
               </button>
 
               {aberto === p.anotacao.id && (
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 rounded-card border border-surface-border bg-white p-3 shadow-elevated text-left"
-                  data-anotacoes-cartao={p.anotacao.id}>
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-72 rounded-card border border-surface-border bg-white p-3 shadow-elevated text-left focus:outline-none"
+                  data-anotacoes-cartao={p.anotacao.id} tabIndex={-1}>
                   <p className="text-sm text-ink whitespace-pre-wrap">{p.anotacao.texto}</p>
                   {p.precisao !== "exata" && (
                     <p className="mt-1.5 text-[11px] text-atencao-texto">{ROTULO_PRECISAO[p.precisao]}</p>
                   )}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <MiniaturasAnotacao
+                      itens={(p.anotacao.imagens ?? []).map((i) => ({ id: i.id, nome: i.nome, src: urlDaImagem(p.anotacao.id, i.id) }))}
+                      onRemover={(imagemId) => tirarImagem(p.anotacao.id, imagemId)}
+                      camada="anotacoesAmpliada"
+                    />
+                    <BotaoAnexarImagem
+                      onArquivos={(fs) => anexarNoPin(p.anotacao, fs)}
+                      ocupado={anexandoEm === p.anotacao.id}
+                      desabilitado={(p.anotacao.imagens?.length ?? 0) >= IMAGENS_MAX}
+                    />
+                  </div>
                   <div className="mt-2.5 flex items-center gap-2">
                     {p.anotacao.status !== "feita" ? (
                       <Button type="button" size="sm" variant="success" onClick={() => mudarStatus(p.anotacao.id, "feita")} data-anotacoes-feita>
@@ -371,9 +454,10 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
           {rascunho && (
             <div {...CLASSE_FORA_DO_PRINT} data-anotacoes-balao
               className="fixed z-[89] w-80 rounded-card border border-surface-border bg-white p-3 shadow-elevated"
+              onPaste={(e) => aoColar(e, anexarNoRascunho)}
               style={{
                 left: Math.min(Math.max(12, rascunho.left - 160), Math.max(12, window.innerWidth - 332)),
-                top: Math.min(Math.max(12, rascunho.top + 12), Math.max(12, window.innerHeight - 220)),
+                top: Math.min(Math.max(12, rascunho.top + 12), Math.max(12, window.innerHeight - (imagensRascunho.length ? 290 : 240))),
               }}>
               <div className="flex items-start justify-between gap-2 mb-2">
                 <div className="min-w-0">
@@ -390,15 +474,30 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
                 ref={campoRef}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value.slice(0, TEXTO_MAX))}
-                placeholder="O que mudar aqui"
+                placeholder="O que mudar aqui (Ctrl+V cola uma imagem)"
                 rows={4}
                 data-anotacoes-texto
               />
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-ink-subtle" data-anotacoes-estado-print>
-                  {rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}
-                </span>
-                <Button type="button" size="sm" loading={salvando} disabled={!texto.trim()} onClick={salvar} data-anotacoes-salvar>
+              {imagensRascunho.length > 0 && (
+                <div className="mt-2">
+                  <MiniaturasAnotacao
+                    itens={imagensRascunho.map((i) => ({ id: i.chave, nome: i.nome, src: i.dataUrl }))}
+                    onRemover={(chave) => setImagensRascunho((l) => l.filter((i) => i.chave !== chave))}
+                    camada="anotacoesAmpliada"
+                  />
+                </div>
+              )}
+              <div className="mt-2 flex items-end justify-between gap-2">
+                <div className="min-w-0 flex flex-col items-start gap-1">
+                  <span className="text-[11px] text-ink-subtle" data-anotacoes-estado-print>
+                    {rascunho.print ? "Print do momento guardado" : "Sem print desta tela"}
+                  </span>
+                  <BotaoAnexarImagem
+                    onArquivos={anexarNoRascunho} ocupado={preparando}
+                    desabilitado={imagensRascunho.length >= IMAGENS_MAX}
+                  />
+                </div>
+                <Button type="button" size="sm" loading={salvando} disabled={!texto.trim() || preparando} onClick={salvar} data-anotacoes-salvar>
                   Salvar
                 </Button>
               </div>

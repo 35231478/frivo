@@ -32,6 +32,35 @@ export const LIMITE_LISTA = 500;
 /** Até onde o texto do elemento é guardado como identidade da âncora. */
 export const ROTULO_MAX = 80;
 
+/* ───────── as imagens anexadas (Anotações 02/12) ───────── */
+
+/** Quantas imagens cada anotação leva, além do print automático. */
+export const IMAGENS_MAX = 4;
+/** Teto de UMA imagem que o servidor aceita (já reduzida no navegador). Acima disto: 413. */
+export const IMAGEM_MAX_BYTES = 2 * 1024 * 1024;
+/** O alvo da redução no navegador: o 1º degrau que couber aqui vai (os prints de tela costumam ficar em 150–500 KB). */
+export const IMAGEM_ALVO_BYTES = 800 * 1024;
+/**
+ * Os degraus da redução no navegador (lado maior em px, qualidade do JPEG): o 1º é generoso porque a imagem anexada
+ * costuma ser print de tela, com texto que precisa continuar legível. Sempre vira JPEG (fundo branco na transparência).
+ */
+export const DEGRAUS_IMAGEM: readonly (readonly [lado: number, qualidade: number])[] = [[1920, 0.85], [1600, 0.8], [1280, 0.75], [1024, 0.7]];
+/** Os tipos aceitos pelo servidor, decididos pelos BYTES (o rótulo que o navegador manda não conta). */
+export const TIPOS_IMAGEM_ANOTACAO = ["image/jpeg", "image/png", "image/webp"] as const;
+
+export const MSG_IMAGEM_TIPO = "Envie uma imagem PNG, JPG ou WEBP.";
+export const MSG_IMAGEM_GRANDE = `A imagem passa de ${IMAGEM_MAX_BYTES / 1024 / 1024} MB mesmo reduzida. Recorte ou use outra.`;
+export const MSG_IMAGENS_LIMITE = `Cada anotação leva até ${IMAGENS_MAX} imagens.`;
+
+/** O nome com que a imagem fica guardada: o do arquivo (sem caminho), com a extensão do JPEG; colada sem nome vira "imagem-colada.jpg". */
+export function nomeDaImagem(nomeOriginal: string | null | undefined): string {
+  const base = (nomeOriginal ?? "").split(/[\\/]/).pop()!.replace(/\.[A-Za-z0-9]{1,5}$/, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f"<>]/g, "").trim().slice(0, 80);
+  // O navegador chama toda imagem colada de "image.png": não diz nada, vira um nome que diz
+  return `${!base || base.toLowerCase() === "image" ? "imagem-colada" : base}.jpg`;
+}
+
 /* ───────── a âncora (o dado que viaja entre o navegador e o banco) ───────── */
 
 /**

@@ -27,6 +27,8 @@ const SELECT_LISTA = {
   texto: true, status: true, criadoEm: true, atualizadoEm: true, resolvidoEm: true,
   // só o SINAL de que existe print: a listagem nunca arrasta base64 (a imagem vem por rota própria)
   print: { select: { largura: true, altura: true, printFx: true, printFy: true, bytes: true } },
+  // Anotações 02/12: as imagens anexadas — também só id/nome/tamanho; cada uma vem pela rota própria
+  imagens: { select: { id: true, nome: true, largura: true, altura: true }, orderBy: { criadoEm: "asc" } },
 } as const;
 
 export type AnotacaoDaLista = Awaited<ReturnType<typeof listarAnotacoes>>[number];
@@ -149,7 +151,7 @@ export async function atualizarAnotacao(
   return r.count ? { ok: true } : { ok: false, erro: "Anotação não encontrada." };
 }
 
-/** Exclui de vez (o print cai com ela, por cascade). Só a do próprio dono, na própria empresa. */
+/** Exclui de vez (o print e as imagens anexadas caem com ela, por cascade; o arquivo no armazenamento fica, regra da Fase 1 de lib/arquivos). Só a do próprio dono, na própria empresa. */
 export async function excluirAnotacao(quem: Quem, id: string): Promise<{ ok: boolean; erro?: string }> {
   const r = await prisma.anotacaoInterna.deleteMany({
     where: { id, empresaId: quem.empresaId, usuarioId: quem.usuarioId },

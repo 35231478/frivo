@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // PMOC PR C: o arquivo do laudo da qualidade do ar também conta como referência
-vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) } } })); // Projetos O-1: o documento da obra também referencia
+vi.mock("@/lib/prisma", () => ({ prisma: { osAnexo: { count: vi.fn(async () => 0) }, osComentarioFoto: { count: vi.fn(async () => 0) }, laudoQualidadeAr: { count: vi.fn(async () => 0) }, laudoQualidadeArHistorico: { count: vi.fn(async () => 0) }, projetoDocumento: { count: vi.fn(async () => 0) }, equipamento: { count: vi.fn(async () => 0) }, anotacaoImagem: { count: vi.fn(async () => 0) } } })); // Projetos O-1: o documento da obra também referencia; Anotações 02/12: a imagem anexada à anotação interna também
 
 import { chaveDaEmpresa, dataUrlDe, extensaoDoTipo, novaChave, sha256Hex } from "@/lib/arquivos/chave";
 import { armazenamento, armazenamentoLigado, definirArmazenamento } from "@/lib/arquivos/armazenamento";
@@ -118,6 +118,18 @@ describe("falha no meio: nem arquivo órfão nem linha sem arquivo", () => {
     expect(m.arquivos.has(g.chave)).toBe(true);
     expect(await apagarNuncaReferenciado(g.chave)).toBe(true);
     expect(m.arquivos.has(g.chave)).toBe(false);
+  });
+
+  it("Anotações 02/12: a imagem anexada à anotação interna é um tipo nosso, e a linha dela também segura o arquivo", async () => {
+    const m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const g = await guardar("emp_1", "anotacao", bytes(), "image/jpeg");
+    if (!g.ok) throw new Error("esperava ok");
+    expect(g.chave).toMatch(/^emp_1\/anotacao\/\d{4}\/\d{2}\/[0-9a-f]{32}\.jpg$/);
+    expect(chaveDaEmpresa(g.chave, "emp_1")).toBe(true);
+    expect(chaveDaEmpresa(g.chave, "emp_2")).toBe(false);
+    vi.mocked(prisma.anotacaoImagem.count).mockResolvedValueOnce(1);
+    expect(await apagarNuncaReferenciado(g.chave)).toBe(false);
+    expect(m.arquivos.has(g.chave)).toBe(true);
   });
 });
 

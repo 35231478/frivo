@@ -1,7 +1,7 @@
 "use client";
 
 import { registrarVoltar } from "@/components/ui/camadas";
-import { CAMADA } from "@/lib/ui/camadas";
+import { CAMADA, type Camada } from "@/lib/ui/camadas";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -22,8 +22,10 @@ export interface ItemLightbox {
  * Foto em tela cheia, com legenda, detalhes e "Baixar". Setas (botões e ← →) passam entre as fotos
  * do mesmo grupo; Esc ou clique fora fecha e devolve o foco a quem abriu. No celular ocupa a tela.
  */
-export function Lightbox({ itens, indice, onIndice, onFechar }: {
+export function Lightbox({ itens, indice, onIndice, onFechar, camada }: {
   itens: ItemLightbox[]; indice: number; onIndice: (i: number) => void; onFechar: () => void;
+  /** Outra camada (z-index) quando quem abre está acima do lightbox normal — ex.: a ferramenta de anotações */
+  camada?: Camada;
 }) {
   const fechar = useRef<HTMLButtonElement>(null);
   const item = itens[indice];
@@ -55,7 +57,7 @@ export function Lightbox({ itens, indice, onIndice, onFechar }: {
   if (!item || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className={cn("fixed inset-0 flex flex-col bg-ink/95", CAMADA.lightbox)} role="dialog" aria-modal="true" aria-label={`Foto: ${item.titulo}`} data-lightbox>
+    <div className={cn("fixed inset-0 flex flex-col bg-ink/95", camada ? CAMADA[camada] : CAMADA.lightbox)} role="dialog" aria-modal="true" aria-label={`Foto: ${item.titulo}`} data-lightbox>
       <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-5 sm:py-3 text-white shrink-0">
         <span className="text-sm tabular-nums text-white/80" aria-live="polite">{varios ? `${indice + 1} de ${itens.length}` : ""}</span>
         <div className="flex items-center gap-1">

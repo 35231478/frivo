@@ -39,6 +39,7 @@ export default async function AnotacoesPage() {
         status: a.status,
         criadoEm: a.criadoEm.toISOString(),
         temPrint: !!a.print,
+        imagens: a.imagens.map((i) => ({ id: i.id, nome: i.nome })),
       }))}
     />
   );

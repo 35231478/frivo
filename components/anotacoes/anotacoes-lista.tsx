@@ -10,8 +10,10 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { PLANILHA } from "@/lib/planilha";
 import {
-  ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
+  IMAGENS_MAX, ROTULO_STATUS, STATUS_ANOTACAO, exportarMarkdown, type StatusAnotacao,
 } from "@/lib/anotacoes/regras";
+import { anexarNaAnotacao, urlDaImagem } from "@/lib/anotacoes/imagem-cliente";
+import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
 
 /**
  * MINHAS ANOTAÇÕES — a lista, agrupada por TELA (é a chave normalizada: /ordens/:id?aba=materiais,
@@ -29,6 +31,8 @@ export interface AnotacaoLinha {
   status: string;
   criadoEm: string;
   temPrint: boolean;
+  /** Anotações 02/12: as imagens anexadas (só id e nome; cada uma vem pela rota própria) */
+  imagens?: { id: string; nome: string }[];
 }
 
 const AJUDA =
@@ -73,10 +77,30 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
     router.refresh();
   }
 
+  async function anexar(a: AnotacaoLinha, arquivos: File[]) {
+    setOcupado(a.id);
+    const r = await anexarNaAnotacao(a.id, arquivos, IMAGENS_MAX - (a.imagens?.length ?? 0));
+    setOcupado(null);
+    if (r.erro) toast(r.erro, "erro");
+    if (r.enviadas) toast(r.enviadas === 1 ? "Imagem anexada." : `${r.enviadas} imagens anexadas.`);
+    router.refresh();
+  }
+
+  async function tirarImagem(a: AnotacaoLinha, imagemId: string) {
+    const ok = await confirmar({ titulo: "Tirar a imagem?", mensagem: "A imagem sai desta anotação.", confirmarTexto: "Tirar", perigo: true });
+    if (!ok) return;
+    setOcupado(a.id);
+    const r = await fetch(urlDaImagem(a.id, imagemId), { method: "DELETE" }).catch(() => null);
+    setOcupado(null);
+    if (!r?.ok) { toast("Não foi possível tirar a imagem.", "erro"); return; }
+    toast("Imagem tirada.");
+    router.refresh();
+  }
+
   async function excluir(a: AnotacaoLinha) {
     const ok = await confirmar({
       titulo: "Excluir a anotação?",
-      mensagem: "O texto e o print saem do banco. Para só tirar da lista, marque como descartada.",
+      mensagem: "O texto, o print e as imagens saem do banco. Para só tirar da lista, marque como descartada.",
       confirmarTexto: "Excluir",
       perigo: true,
     });
@@ -180,6 +204,14 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
                       )}
                     </div>
                     <p className="text-sm text-ink whitespace-pre-wrap break-words">{a.texto}</p>
+                    {!!a.imagens?.length && (
+                      <div className="mt-2">
+                        <MiniaturasAnotacao
+                          itens={a.imagens.map((i) => ({ id: i.id, nome: i.nome, src: urlDaImagem(a.id, i.id) }))}
+                          onRemover={(imagemId) => tirarImagem(a, imagemId)}
+                        />
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-0.5 shrink-0">
                     <Link
@@ -191,6 +223,10 @@ export function AnotacoesLista({ anotacoes }: { anotacoes: AnotacaoLinha[] }) {
                     >
                       <ExternalLink className="w-4 h-4" aria-hidden />
                     </Link>
+                    <BotaoAnexarImagem
+                      compacto onArquivos={(fs) => anexar(a, fs)} ocupado={ocupado === a.id}
+                      desabilitado={(a.imagens?.length ?? 0) >= IMAGENS_MAX}
+                    />
                     {a.status !== "feita" ? (
                       <button type="button" onClick={() => mudar(a.id, "feita")} disabled={ocupado === a.id}
                         title="Marcar como feita" aria-label="Marcar como feita" data-marcar-feita
