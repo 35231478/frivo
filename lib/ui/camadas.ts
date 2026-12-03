@@ -7,6 +7,7 @@
  *   LIGHTBOX (foto em tela cheia)              75
  *   FLUTUANTE (menus e dicas em portal)        80  — o menu "Colunas", o ⋮ de ações e as dicas abrem por cima de tudo isso
  *   ANOTAÇÕES (ferramenta do dono do Frivo)    84 … 89 — o botão continua clicável com gaveta ou modal aberto
+ *   IMAGEM AMPLIADA DAS ANOTAÇÕES              90  — o lightbox aberto de dentro do balão/pin, por cima da ferramenta
  *   CONFIRMAÇÃO (confirmar() dos avisos)       95
  *   TOAST                                       100 — o aviso aparece por cima até da confirmação
  *
@@ -22,6 +23,7 @@ export const CAMADA = {
   anotacoesBotao: "z-[87]",
   anotacoesBarra: "z-[88]",
   anotacoesCaixa: "z-[89]",
+  anotacoesAmpliada: "z-[90]",
   confirmacao: "z-[95]",
   toast: "z-[100]",
 } as const;
