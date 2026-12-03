@@ -139,7 +139,10 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f prisma/sql/2027-03-30_arts.sql
   perfil.
 
 ### Opcional, depois — `docs/sql-opcional/arts-migrar-existentes.sql`
-- Começa com duas consultas de **prévia** (só leitura).
+- **Só a empresa aprovada pelo dono (03/12)**: todo comando tem `empresa_id = 'cmpod9ukd0000txjc8guqpuuf'`; as outras
+  empresas não são tocadas.
+- Começa com a **PRÉVIA 1** (só leitura): quantas linhas cada passo atinge (ARTs criadas a partir de contratos e de
+  PMOCs, arquivos levados, itens, PMOCs e orçamentos ligados). Depois, mais duas prévias por número.
 - Depois, numa transação:
   - cria as ARTs a partir dos números digitados em contratos e PMOCs;
   - liga os contratos (o item), os PMOCs e os orçamentos do **mesmo cliente**;

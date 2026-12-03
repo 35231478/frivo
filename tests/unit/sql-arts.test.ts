@@ -15,6 +15,8 @@ const RAIZ = path.resolve(__dirname, "../..");
 const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-03-30_arts.sql");
 const MIGRAR = path.join(RAIZ, "docs/sql-opcional/arts-migrar-existentes.sql");
 const SCHEMA = `teste_arts_sql_${process.pid}`;
+// A única empresa que o SQL opcional pode tocar (aprovado pelo dono em 03/12); "e2" é a outra, que fica como está
+const ALVO = "cmpod9ukd0000txjc8guqpuuf";
 const PRISMA = `teste_arts_sql_prisma_${process.pid}`;
 
 function psql(args: string[], schema = SCHEMA) {
@@ -52,8 +54,15 @@ const BASE = `
     ('p1', 'e1', 'c1', '2027-01-01', '2027-12-31', 't1', 'CREA-SP 1', 'SP-100', 'data:application/pdf;base64,JVBERi0=', 'art.pdf', 'application/pdf', 5),
     ('p2', 'e1', 'c2', '2026-05-01', '2027-04-30', NULL, 'CREA-SP 2', 'SP-200', NULL, NULL, NULL, NULL),
     ('p3', 'e1', 'c2', '2026-05-01', '2027-04-30', NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-  INSERT INTO "orcamentos" VALUES ('o1', 'e1', 'c1', 'SP-100'), ('o2', 'e1', 'c2', 'SP-100'), ('o3', 'e1', 'c2', ' SP-200');
-`;
+  INSERT INTO "orcamentos" VALUES ('o1', 'e1', 'c1', 'SP-100'), ('o2', 'e1', 'c2', 'SP-100'), ('o3', 'e1', 'c2', ' SP-200'), ('o9', 'e2', 'c9', 'SP-100');
+`.replaceAll("'e1'", `'${ALVO}'`);
+/** A PRÉVIA 1 do opcional (o SELECT com quantas linhas cada passo atinge), tirada do próprio arquivo */
+const previa = () => {
+  const fonte = fs.readFileSync(MIGRAR, "utf8");
+  const ini = fonte.indexOf("-- PRÉVIA 1");
+  const fim = fonte.indexOf("ORDER BY ordem;", ini) + "ORDER BY ordem;".length;
+  return sql(fonte.slice(ini, fim)).split("\n").map((l) => l.split("|")[1]).join(",");
+};
 const colunas = (schema: string, t: string) => sql(`SELECT column_name || ' ' || data_type || ' ' || udt_name || ' ' || is_nullable || ' ' || coalesce(column_default, '-') || ' ' || coalesce(numeric_precision::text, '-') || ' ' || coalesce(numeric_scale::text, '-') || ' ' || coalesce(datetime_precision::text, '-')
   FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${t}' ORDER BY column_name`).replaceAll(`${schema}.`, "");
 const indices = (schema: string, t: string) => sql(`SELECT replace(indexdef, '${schema}.', '') FROM pg_indexes WHERE schemaname = '${schema}' AND tablename = '${t}' ORDER BY indexname`);
@@ -107,14 +116,14 @@ describe.skipIf(!URL)("SQL de produção: ARTs — o cadastro único, os itens, 
 
   it("número único por empresa; token único; apagar a ART solta o PMOC/orçamento e leva itens, envios e links", () => {
     const art = (id: string, empresa: string, numero: string) => sql(`INSERT INTO "arts" ("id", "empresa_id", "cliente_id", "numero", "atualizado_em") VALUES ('${id}', '${empresa}', 'c1', '${numero}', now())`);
-    art("a1", "e1", "X-1");
-    expect(() => art("a2", "e1", "X-1")).toThrow(/arts_empresa_id_numero_key/);
+    art("a1", ALVO, "X-1");
+    expect(() => art("a2", ALVO, "X-1")).toThrow(/arts_empresa_id_numero_key/);
     art("a3", "e2", "X-1"); // outra empresa pode ter o mesmo número
-    sql(`INSERT INTO "art_itens" ("id", "empresa_id", "art_id", "contrato_id", "atualizado_em") VALUES ('i1', 'e1', 'a1', 'k4', now())`);
-    sql(`INSERT INTO "art_envios" ("id", "empresa_id", "art_id", "art_item_id", "chave", "etapa") VALUES ('v1', 'e1', 'a1', 'i1', 'item:i1|AVISO', 'AVISO')`);
-    expect(() => sql(`INSERT INTO "art_envios" ("id", "empresa_id", "art_id", "chave", "etapa") VALUES ('v2', 'e1', 'a1', 'item:i1|AVISO', 'AVISO')`)).toThrow(/art_envios_empresa_id_chave_key/);
-    sql(`INSERT INTO "art_renovacoes" ("id", "empresa_id", "art_id", "token_hash", "expira_em") VALUES ('r1', 'e1', 'a1', 'h1', now())`);
-    expect(() => sql(`INSERT INTO "art_renovacoes" ("id", "empresa_id", "art_id", "token_hash", "expira_em") VALUES ('r2', 'e1', 'a3', 'h1', now())`)).toThrow(/art_renovacoes_token_hash_key/);
+    sql(`INSERT INTO "art_itens" ("id", "empresa_id", "art_id", "contrato_id", "atualizado_em") VALUES ('i1', '${ALVO}', 'a1', 'k4', now())`);
+    sql(`INSERT INTO "art_envios" ("id", "empresa_id", "art_id", "art_item_id", "chave", "etapa") VALUES ('v1', '${ALVO}', 'a1', 'i1', 'item:i1|AVISO', 'AVISO')`);
+    expect(() => sql(`INSERT INTO "art_envios" ("id", "empresa_id", "art_id", "chave", "etapa") VALUES ('v2', '${ALVO}', 'a1', 'item:i1|AVISO', 'AVISO')`)).toThrow(/art_envios_empresa_id_chave_key/);
+    sql(`INSERT INTO "art_renovacoes" ("id", "empresa_id", "art_id", "token_hash", "expira_em") VALUES ('r1', '${ALVO}', 'a1', 'h1', now())`);
+    expect(() => sql(`INSERT INTO "art_renovacoes" ("id", "empresa_id", "art_id", "token_hash", "expira_em") VALUES ('r2', '${ALVO}', 'a3', 'h1', now())`)).toThrow(/art_renovacoes_token_hash_key/);
     sql(`UPDATE "pmocs" SET "art_id" = 'a1' WHERE "id" = 'p3'`);
     sql(`UPDATE "orcamentos" SET "art_id" = 'a1' WHERE "id" = 'o2'`);
     sql(`DELETE FROM "arts" WHERE "id" = 'a1'`);
@@ -144,8 +153,9 @@ describe.skipIf(!URL)("SQL de produção: ARTs — o cadastro único, os itens, 
   });
 
   describe("o SQL opcional: as ARTs digitadas vão para o cadastro", () => {
-    let primeira = "";
+    let primeira = "", antes = "";
     beforeAll(() => {
+      antes = previa();
       psql(["-f", MIGRAR]);
       primeira = fotografia();
       psql(["-f", MIGRAR]); // de novo: nada muda
@@ -155,26 +165,43 @@ describe.skipIf(!URL)("SQL de produção: ARTs — o cadastro único, os itens, 
       expect(fotografia()).toBe(primeira);
     });
 
+    it("a PRÉVIA 1 diz quantas linhas cada passo atinge — e bate com o que o arquivo fez; depois de rodar, tudo zero", () => {
+      // 1 ART do contrato (SP-100), 1 só do PMOC (SP-200), 1 arquivo levado, 2 itens (k1, k2), 2 PMOCs (p1, p2), 2 orçamentos (o1, o3)
+      expect(antes).toBe("1,1,1,2,2,2");
+      expect(previa()).toBe("0,0,0,0,0,0");
+    });
+
+    it("só a empresa aprovada: a outra (com o mesmo número digitado) não ganha ART, item nem vínculo", () => {
+      expect(sql(`SELECT count(*) FROM "arts" WHERE "empresa_id" <> '${ALVO}'`)).toBe("0");
+      expect(sql(`SELECT count(*) FROM "art_itens" WHERE "contrato_id" = 'k9'`)).toBe("0");
+      expect(sql(`SELECT coalesce("art_id", '-') FROM "orcamentos" WHERE "id" = 'o9'`)).toBe("-");
+      // Todo comando do arquivo (prévias e alterações) carrega o filtro
+      const fonte = fs.readFileSync(MIGRAR, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+      const comandos = fonte.split(";").map((c) => c.trim()).filter((c) => /^(WITH|SELECT|INSERT|UPDATE)/.test(c));
+      expect(comandos.length).toBe(9);
+      for (const c of comandos) expect(c, c.slice(0, 60)).toContain(`"empresa_id" = '${ALVO}'`);
+    });
+
     it("cada número vira UMA ART por empresa: do contrato mais recente (cliente, RT, término) ou, sem contrato, do PMOC (sem término, com o arquivo)", () => {
       const linha = (empresa: string, numero: string) => sql(`SELECT "cliente_id" || '|' || coalesce("responsavel_tecnico_id", '-') || '|' || coalesce("registro_rt", '-') || '|' || coalesce("inicio"::text, '-') || '|' || coalesce("termino"::text, '-') || '|' || coalesce("arquivo_nome", '-') || '|' || "arquivo_pendente" || '|' || "tipo" FROM "arts" WHERE "empresa_id" = '${empresa}' AND "numero" = '${numero}'`);
       // SP-100 na e1: o contrato que vence por último é o k2 (fim 2027-12-31) — cliente c1, sem RT; arquivo do PMOC p1 (mesmo cliente)
-      expect(linha("e1", "SP-100")).toBe("c1|-|-|2027-01-01|2027-12-31|art.pdf|true|INDIVIDUAL");
+      expect(linha(ALVO, "SP-100")).toBe("c1|-|-|2027-01-01|2027-12-31|art.pdf|true|INDIVIDUAL");
       // SP-200 só existe no PMOC p2: sem término (o plano não diz quando a ART vence), com o registro do RT do plano
-      expect(linha("e1", "SP-200")).toBe("c2|-|CREA-SP 2|2026-05-01|-|-|false|INDIVIDUAL");
-      // A outra empresa tem a sua (multiempresa: o mesmo número não se mistura)
-      expect(linha("e2", "SP-100")).toBe("c9|-|-|2026-03-01|2026-09-30|-|false|INDIVIDUAL");
-      expect(sql(`SELECT count(*) FROM "arts"`)).toBe("3");
-      expect(sql(`SELECT "conteudo" FROM "arts" WHERE "empresa_id" = 'e1' AND "numero" = 'SP-100'`)).toBe("data:application/pdf;base64,JVBERi0=");
+      expect(linha(ALVO, "SP-200")).toBe("c2|-|CREA-SP 2|2026-05-01|-|-|false|INDIVIDUAL");
+      // A outra empresa, com o mesmo número, fica sem ART (o opcional é só da empresa aprovada)
+      expect(linha("e2", "SP-100")).toBe("");
+      expect(sql(`SELECT count(*) FROM "arts"`)).toBe("2");
+      expect(sql(`SELECT "conteudo" FROM "arts" WHERE "empresa_id" = '${ALVO}' AND "numero" = 'SP-100'`)).toBe("data:application/pdf;base64,JVBERi0=");
     });
 
     it("os contratos do MESMO cliente ganham o item; o de outro cliente e o sem número ficam como estavam", () => {
       const itens = sql(`SELECT i."contrato_id" || '>' || a."empresa_id" || ':' || a."numero" FROM "art_itens" i JOIN "arts" a ON a."id" = i."art_id" ORDER BY i."contrato_id"`);
-      expect(itens.split("\n")).toEqual(["k1>e1:SP-100", "k2>e1:SP-100", "k9>e2:SP-100"]);
+      expect(itens.split("\n")).toEqual([`k1>${ALVO}:SP-100`, `k2>${ALVO}:SP-100`]);
     });
 
     it("PMOCs e orçamentos apontam para a ART do mesmo cliente com o mesmo número; nenhuma coluna antiga muda", () => {
       expect(sql(`SELECT "id" || '|' || coalesce((SELECT "numero" FROM "arts" WHERE "id" = p."art_id"), '-') FROM "pmocs" p ORDER BY "id"`).split("\n")).toEqual(["p1|SP-100", "p2|SP-200", "p3|-"]);
-      expect(sql(`SELECT "id" || '|' || coalesce((SELECT "numero" FROM "arts" WHERE "id" = o."art_id"), '-') FROM "orcamentos" o ORDER BY "id"`).split("\n")).toEqual(["o1|SP-100", "o2|-", "o3|SP-200"]);
+      expect(sql(`SELECT "id" || '|' || coalesce((SELECT "numero" FROM "arts" WHERE "id" = o."art_id"), '-') FROM "orcamentos" o ORDER BY "id"`).split("\n")).toEqual(["o1|SP-100", "o2|-", "o3|SP-200", "o9|-"]);
       expect(sql(`SELECT '[' || "art_numero" || ']|' || coalesce("art_vencimento"::date::text, '-') FROM "contratos" WHERE "id" = 'k1'`)).toBe("[ SP-100 ]|2026-12-20");
       expect(sql(`SELECT "art_arquivo_nome" || '|' || "art_numero" FROM "pmocs" WHERE "id" = 'p1'`)).toBe("art.pdf|SP-100");
     });
