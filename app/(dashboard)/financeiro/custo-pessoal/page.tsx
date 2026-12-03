@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Dica } from "@/components/ui/dica";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { partesBR } from "@/lib/fuso";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { agrupar, evolucao, folhaAtual } from "@/lib/folha/server";
@@ -27,7 +27,7 @@ const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e 
  * "Financeiro › visualizar", então a página confere a permissão específica.
  */
 export default async function CustoPessoalPage({ searchParams }: { searchParams?: Promise<{ q?: string }> }) {
-  const session = await auth();
+  const session = await exigirModuloNaPagina("folha");
   const user = session!.user!;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
   const empresaId = user.empresaId;

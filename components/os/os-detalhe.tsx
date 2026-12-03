@@ -118,7 +118,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
           <FileBarChart className="w-4 h-4" /> Gerar medição
         </Button>
       )}
-      {os.status === "CONCLUIDA" && temFinanceiro && pode("financeiro", "fiscal") && (
+      {os.status === "CONCLUIDA" && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal") && (
         <Button variant="outline" onClick={() => { setAbrirNfse(true); irPara("financeiro"); }} data-acao="emitir-nfse-os">
           <Send className="w-4 h-4" /> Emitir NFS-e
         </Button>

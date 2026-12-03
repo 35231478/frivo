@@ -15,6 +15,7 @@ import { abrirPdfBoleto } from "@/components/financeiro/conta-receber-acoes";
 import type { Detalhamento } from "@/lib/financeiro/retencoes";
 import { ORIGEM_RECEBIMENTO } from "@/lib/financeiro/perda-estorno";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
+import { useModulos } from "@/components/providers/modulos-provider";
 import type { FaturamentoOrigem } from "@/lib/faturamento/fatura";
 
 /** O que GET /api/contas-receber/[id] devolve (datas em texto). */
@@ -78,6 +79,8 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
   const [d, setD] = useState<DetalheConta | null>(null);
   const [erro, setErro] = useState("");
   const [baixando, setBaixando] = useState(false);
+  // NFS-e desligada: a nota continua listada (histórico), sem o atalho para a central de notas (que redireciona)
+  const temNfse = useModulos().tem("fiscal");
 
   useEffect(() => {
     if (!id) return;
@@ -282,10 +285,12 @@ export function ContaReceberDetalhes({ id, onFechar, versao = 0, onAbrirConta }:
                     {d.boleto.linhaDigitavel && <p className="w-full font-mono text-xs text-ink-muted break-all">{d.boleto.linhaDigitavel}</p>}
                   </div>
                 )}
-                {d.notas.map((n) => (
+                {d.notas.map((n) => temNfse ? (
                   <Link key={n.id} href={`/financeiro/notas-fiscais?q=${encodeURIComponent(n.numero ?? d.numero)}`} className="flex items-center justify-between gap-2 text-acento hover:underline" data-detalhe-nota={n.status}>
                     <span>NFS-e {n.numero ?? "(sem número)"} · {LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status}</span><ExternalLink className="w-3.5 h-3.5" aria-hidden />
                   </Link>
+                ) : (
+                  <p key={n.id} className="text-ink" data-detalhe-nota={n.status}>NFS-e {n.numero ?? "(sem número)"} · {LABEL_STATUS_NOTA[n.status as StatusNota] ?? n.status}</p>
                 ))}
               </div>
             </Secao>

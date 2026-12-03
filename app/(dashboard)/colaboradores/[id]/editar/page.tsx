@@ -16,7 +16,8 @@ import { admissaoDoColaborador, configDaEmpresa } from "@/lib/admissao/admissao-
 import { documentosDoColaborador as documentosGeradosDoColaborador } from "@/lib/documentos/documentos-server";
 import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
 import { DadosPagamento } from "@/components/colaborador/dados-pagamento";
-import { temModulo } from "@/lib/modulos/servidor";
+import { modulosDesligados, temModulo } from "@/lib/modulos/servidor";
+import { empresaTemModulo } from "@/lib/modulos/catalogo";
 
 export const metadata: Metadata = { title: "Editar colaborador" };
 
@@ -34,10 +35,12 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   if (!colaborador) notFound();
 
   const user = session!.user!;
-  const podeFolha = pode(user.permissoes, "financeiro", "folha", user.role);
-  // REEMBOLSO: os dados de pagamento (PIX/conta) são dado sensível — só Financeiro › Fluxo de caixa ou Custo de pessoal
-  // (Loja de Módulos: com o Financeiro desligado — e com ele o Custo de pessoal — a seção não aparece)
-  const podePagamento = podeVerDadosPagamento(user.permissoes, user.role) && (await temModulo(empresaId, "financeiro"));
+  // Loja de Módulos: Custo de pessoal desligado = a aba Folha some (a API dela responde 403 com o módulo)
+  const desligados = await modulosDesligados(empresaId);
+  const podeFolha = pode(user.permissoes, "financeiro", "folha", user.role) && empresaTemModulo(desligados, "folha");
+  // REEMBOLSO: os dados de pagamento (PIX/conta) são dado sensível — só Financeiro › Fluxo de caixa ou Custo de pessoal.
+  // Cada porta só vale com o módulo dela ligado, como a API (com o Financeiro desligado, nenhuma: a seção não aparece)
+  const podePagamento = podeVerDadosPagamento(user.permissoes, user.role, desligados);
   // Documentos da ficha: ver e anexar pede a mesma permissão da ficha completa (já conferida
   // acima); EXCLUIR pede a permissão alta, a mesma de inativar/apagar o colaborador.
   const podeExcluirDocumento = pode(user.permissoes, "equipes", "excluir", user.role);

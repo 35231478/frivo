@@ -80,6 +80,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temOrcamentos = empresaTemModulo(desligados, "orcamentos");
   const temFinanceiro = empresaTemModulo(desligados, "financeiro");
   const temContratos = empresaTemModulo(desligados, "contratos");
+  // NFS-e desligada: os avisos das notas (recusada, autorizada) somem; a nota que ainda chega fica na medição
+  const temFiscal = empresaTemModulo(desligados, "fiscal");
   // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
   const temPmoc = empresaTemModulo(desligados, "pmoc");
 
@@ -130,7 +132,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       select: { id: true }, orderBy: { nfVinculadaEm: "desc" }, take: 50,
     }),
     // NFS-e: autorizada/rejeitada que ninguém viu e nota parada há 30 min (Financeiro › Fiscal)
-    e.fiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
+    e.fiscal && temFiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
     // D7: faturamento automático de contrato que falhou 3× ou parou numa pendência (Financeiro › Medições)
     e.medicoes && temFinanceiro ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
