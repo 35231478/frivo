@@ -187,21 +187,25 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["desempenho"]],
   },
   {
-    id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe",
+    id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe", gateAtivo: true,
     descricao: "O novo colaborador preenche a ficha e assina pelo celular, por um link.",
-    rotas: ["/admissoes", "/admissao", "/api/admissoes"], permissoes: [["admissao", "gerenciar"]],
+    // "/admissao/<token>" (o link público) fica catalogado, mas NÃO é barrado: o link que já foi para o novo
+    // colaborador continua abrindo até vencer (decisão de produto). O que o módulo off impede é gerar convite novo.
+    rotas: ["/admissoes", "/admissao", "/api/admissoes", "/configuracoes/admissao", "/api/publico/admissao"],
+    permissoes: [["admissao", "gerenciar"]],
   },
   {
-    id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe",
+    id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe", gateAtivo: true,
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
     // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
-    rotas: ["/api/documentos-gerados"],
+    rotas: ["/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {
-    id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe",
+    id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe", gateAtivo: true,
     descricao: "O pacote de documentos da equipe que vai ao cliente por link, zip ou e-mail.",
-    rotas: ["/documentacao-equipe", "/documentacao", "/api/documentacao"],
+    // "/documentacao/<token>" (o pacote que o cliente recebeu) continua abrindo até vencer ou ser revogado.
+    rotas: ["/documentacao-equipe", "/documentacao", "/api/documentacao", "/api/publico/documentacao"],
     permissoes: [["documentos", "enviar"]], dependeDe: ["documentos"],
   },
   {
