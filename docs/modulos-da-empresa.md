@@ -264,6 +264,38 @@ Basta **um** requisito fora de módulo desligado para passar: o fornecedor, por 
   assinatura sai da tela enquanto o módulo estiver desligado e volta ao religar (assinar e cancelar são do módulo).
 - Nenhuma rotina automática destes módulos: não há cron a pular.
 
+## PR 5 — PMOC
+
+O PMOC depende de **Equipamentos**: desligar Equipamentos agora arrasta o PMOC junto com o QR (a prévia avisa os
+dois antes), e o PMOC não liga sem Equipamentos. O PMOC reivindica o RBAC "PMOC" inteiro; as rotas do plano
+(`/api/pmocs/*`) já passavam por `exigirPermissao("pmoc", …)`, então o 403 com o módulo vem sozinho.
+
+| Onde | O que acontece com o PMOC desligado |
+| --- | --- |
+| `/pmoc`, `/pmoc/<id>`, `/pmoc/novo` | redireciona para `/sem-permissao?modulo=pmoc` |
+| `/api/pmocs/*` | 403 com `{ erro, modulo }` |
+| `/api/listas/sugestoes` (o typeahead das listas) | passou a usar `exigirPermissao`: lista de módulo desligado = 403 com o módulo (vale para todos os módulos, não só o PMOC) |
+| **OS → ocorrência automática** (`sincronizarOcorrenciasDaOs`, `sincronizarOcorrenciaDaResposta`) | **`if`, nunca erro**: abrir, iniciar, responder "Atenção" e concluir a OS seguem normalmente; nenhuma ocorrência nasce nem muda |
+| Sino e painel de pendências | vencimento do plano, laudo, ocorrência nova e OS do PMOC atrasada somem; voltam ao religar |
+| Registro do aviso de vencimento no histórico do plano (depois do sino) | não registra; religando, registra o que estiver valendo |
+| Painel inicial | o bloco PMOC some (regra que já existia nos blocos) |
+| Resumo da OS | o nome do plano fica (é da OS); o link para o plano some |
+| Ficha do contrato, sugestão de PMOC da obra, laudos no endereço do cliente | já conferiam `temModulo("pmoc")`: passam a valer agora |
+
+**Sem retroativo:** religando, cada OS volta a sincronizar na próxima mudança dela; as OS do intervalo só entram
+pelo "Trazer do período" do plano, com a confirmação do escritório (que já existia).
+
+**O que continua, de propósito:**
+
+- **O documento público do plano** (`/relatorio/pmoc/<token>`) e o **relatório mensal** continuam abrindo
+  (decisão de produto 2): é o papel que já foi ao cliente.
+- **A página pública do QR** continua mostrando o plano do equipamento (é link público, e o plano não deixou de
+  existir).
+- **As OS que o cronograma já gerou** são OS (núcleo): continuam na agenda, no app e no relatório (com o RT do
+  plano no cabeçalho, que é histórico).
+- **Inativar um equipamento** continua tirando-o das OS futuras do plano: é coerência da OS, não cria nada no PMOC.
+- **O Portal do cliente** ainda mostra os planos: esconder as seções de módulo desligado no portal é o PR 10.
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;

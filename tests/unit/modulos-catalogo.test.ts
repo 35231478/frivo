@@ -127,10 +127,10 @@ describe("Dependência: Compras não vive sem Estoque", () => {
 describe("A migração é módulo a módulo", () => {
   it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
     // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3)
-    // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4)
+    // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5)
     // (o Atendimento WhatsApp nasce com gate, padrão desligado)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "compras", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
+      "admissao", "compras", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos", "whatsapp",
     ]);
   });
 
@@ -143,20 +143,18 @@ describe("A migração é módulo a módulo", () => {
   });
 
   it("Equipamentos arrasta QR Codes (o QR é do equipamento) e QR não liga sem Equipamentos", () => {
-    expect(dependentesLigados(new Set(), "equipamentos")).toEqual(["qrcodes"]);
+    expect(dependentesLigados(new Set(), "equipamentos")).toContain("qrcodes");
     expect(dependenciasFaltando(desligados("equipamentos"), "qrcodes")).toEqual(["equipamentos"]);
     expect(MODULOS_COM_GATE).toContain("equipamentos");
     expect(MODULOS_COM_GATE).toContain("qrcodes");
   });
 
-  it("a dependência PMOC → Equipamentos existe no catálogo, mas o PMOC não é arrastado (sem gate)", () => {
-    // Registrada: quando o PMOC virar ligável, a regra já recusa ligá-lo sem Equipamentos…
+  it("PMOC → Equipamentos (PR 5): desligar Equipamentos arrasta o PMOC, e o PMOC não liga sem Equipamentos", () => {
     expect(moduloCatalogo("pmoc")!.dependeDe).toEqual(["equipamentos"]);
     expect(dependenciasFaltando(desligados("equipamentos"), "pmoc")).toEqual(["equipamentos"]);
-    // …mas hoje ele não tem gate: anunciar "o PMOC vai junto" com o PMOC inteiro no menu seria mentir
-    expect(moduloCatalogo("pmoc")!.gateAtivo).toBeUndefined();
-    expect(dependentesLigados(new Set(), "equipamentos")).not.toContain("pmoc");
-    expect(avisoDependencia(dependentesLigados(new Set(), "equipamentos"))).not.toContain("PMOC");
+    expect(moduloCatalogo("pmoc")!.gateAtivo).toBe(true);
+    expect(dependentesLigados(new Set(), "equipamentos")).toContain("pmoc");
+    expect(avisoDependencia(dependentesLigados(new Set(), "equipamentos"))).toContain("PMOC");
   });
 
   it("a permissão de um módulo migrado leva ao módulo; a de um não migrado, a lugar nenhum", () => {
@@ -168,7 +166,7 @@ describe("A migração é módulo a módulo", () => {
     expect(moduloDaPermissao("qrcodes", "gerenciar")).toBe("qrcodes");
     // ainda não migrados: a API deles continua exatamente como sempre foi
     expect(moduloDaPermissao("financeiro", "fiscal")).toBeNull();
-    expect(moduloDaPermissao("pmoc")).toBeNull();
+    expect(moduloDaPermissao("pmoc")).toBe("pmoc");
     // núcleo nunca entra no gate
     expect(moduloDaPermissao("ordens")).toBeNull();
     expect(moduloDaPermissao("clientes", "criar")).toBeNull();
@@ -188,7 +186,7 @@ describe("A migração é módulo a módulo", () => {
     expect(moduloDaRotaModular("/qrcodes/imprimir")).toBe("qrcodes");
     // a rota do núcleo e a do módulo não migrado passam direto
     expect(moduloDaRotaModular("/ordens")).toBeNull();
-    expect(moduloDaRotaModular("/pmoc")).toBeNull();
+    expect(moduloDaRotaModular("/pmoc")).toBe("pmoc");
     expect(moduloDaRotaModular("/configuracoes")).toBeNull();
   });
 

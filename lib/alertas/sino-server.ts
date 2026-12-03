@@ -79,6 +79,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temEstoque = empresaTemModulo(desligados, "estoque");
   const temOrcamentos = empresaTemModulo(desligados, "orcamentos");
   const temFinanceiro = empresaTemModulo(desligados, "financeiro");
+  // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
+  const temPmoc = empresaTemModulo(desligados, "pmoc");
 
   const inicioHoje = hojeDiaCivil(agora); // recebimento é dia civil: hoje em Brasília
   const desde24h = new Date(agora.getTime() - 24 * 60 * 60 * 1000);
@@ -136,7 +138,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // E4.3: OS com sobra separada a devolver (ou cancelada com material reservado) — mesma permissão
     e.separacao && temEstoque ? contarFilaDevolucao(empresaId) : Promise.resolve(0),
     // PMOC perto de expirar (antecedência da empresa) e expirado, menos os que já tiveram ciência (PMOC › Visualizar)
-    e.pmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
+    e.pmoc && temPmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
     // ainda — as ressalvas à parte. Só para quem vê OS; o técnico, só das OS em que tem atividade
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
@@ -172,11 +174,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
     // PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido (o atual de cada local com plano em vigor)
-    e.pmoc ? contarAvisosLaudo(empresaId, agora) : Promise.resolve(SEM_LAUDOS),
+    e.pmoc && temPmoc ? contarAvisosLaudo(empresaId, agora) : Promise.resolve(SEM_LAUDOS),
     // Decisão 2 do PR C: local com plano vigente e nenhum laudo (só o painel: fora do número do sino)
-    e.pmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
+    e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
-    e.pmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
+    e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]);
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
@@ -237,7 +239,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...materiaisCampo,
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
-  const pmocAtrasadas = painel && e.pmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
+  const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
   // Projetos (O-1, PR B): as obras atrasadas — só no painel, fora do número do sino, e só com o módulo ligado
   // Anotações 01/12 (D): a ART (ou o item da múltipla) vencendo nos dias de aviso da empresa, e vencida (só o painel)
   const arts = painel && e.arts ? await contarAvisosArt(empresaId, agora) : SEM_ARTS;

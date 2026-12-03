@@ -12,6 +12,7 @@ import type { CentralOs } from "@/lib/os/central";
 import { Card, CardTitulo } from "@/components/ui/card";
 import { StatusPill, TOM_PRAZO } from "@/components/ui/status-pill";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { EditarNoContexto } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { prazoEfetivo } from "@/lib/os/prazo-execucao";
@@ -36,6 +37,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
   onAtualizado?: (parcial: any) => void;
 }) {
   const { pode } = usePermissoes();
+  const { tem: temModulo } = useModulos(); // PMOC desligado: o nome do plano fica (é da OS), o link não
   const historico: any[] = os.historico ?? [];
   const comPrazo = (os.atividades ?? []).filter((a: any) => a.prazo && a.status !== "CANCELADA");
 
@@ -80,7 +82,7 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
               {/* OS gerada pelo cronograma de um PMOC: atalho para o plano (só vira link para quem vê o módulo) */}
               {os.pmoc && (
                 <Info rotulo="PMOC">
-                  {pode("pmoc", "visualizar")
+                  {pode("pmoc", "visualizar") && temModulo("pmoc")
                     ? <Link href={`/pmoc/${os.pmoc.id}?aba=cronograma`} data-pmoc-da-os className="text-acento hover:underline">{os.pmoc.nome}</Link>
                     : <span data-pmoc-da-os>{os.pmoc.nome}</span>}
                 </Info>

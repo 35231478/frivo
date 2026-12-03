@@ -4,6 +4,7 @@ import { escopoDoSino } from "@/lib/alertas/sino";
 import { contarSino } from "@/lib/alertas/sino-server";
 import { reconciliarEmpresa } from "@/lib/nfse/webhook-server";
 import { registrarAvisosPmoc } from "@/lib/pmoc-avisos-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { conferirEsquecidasPeloSino } from "@/lib/push/eventos";
 import { pushLigado } from "@/lib/push/config";
@@ -29,7 +30,10 @@ export async function GET() {
 
   // PMOC: o aviso de vencimento é calculado pela data; aqui ele é REGISTRADO no histórico do plano,
   // uma vez por plano e data de expiração (idempotente), depois de responder
-  if (e.pmoc) after(() => registrarAvisosPmoc(empresaId).catch((erro) => console.error("[pmoc] avisos", (erro as Error)?.name)));
+  // (Loja de Módulos: com o PMOC desligado não registra nada; religando, registra o que estiver valendo — sem retroativo)
+  if (e.pmoc) after(async () => {
+    if (await temModulo(empresaId, "pmoc")) await registrarAvisosPmoc(empresaId).catch((erro) => console.error("[pmoc] avisos", (erro as Error)?.name));
+  });
 
   // PUSH: atividade esquecida em andamento com o app fechado — o sino (2 em 2 min) puxa a conferência da
   // empresa, no máximo 1 a cada 5 min e só com o push ligado; push_envios não deixa repetir o aviso
