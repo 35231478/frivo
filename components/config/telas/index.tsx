@@ -35,6 +35,7 @@ import { TelaModulos } from "./modulos";
 import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
 import { TelaTelaInicial } from "./tela-inicial";
+import { TelaWhatsapp } from "./whatsapp";
 
 /**
  * A tela COMPLETA de cada item de Configurações (as mesmas de antes, sem nada capado), pelo id
@@ -63,6 +64,7 @@ const TELAS: Record<string, () => ReactNode> = {
   empresa: () => <TelaEmpresa parte="empresa" />,
   preferencias: () => <TelaEmpresa parte="preferencias" />,
   "tela-inicial": () => <TelaTelaInicial />,
+  whatsapp: () => <TelaWhatsapp />,
   usuarios: () => <TelaUsuarios />,
   perfis: () => <TelaPerfis />,
   cargos: () => <TelaCargos />,

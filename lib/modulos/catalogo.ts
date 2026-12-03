@@ -53,6 +53,13 @@ export interface ModuloCatalogo {
    * faseamento existe para evitar.
    */
   gateAtivo?: boolean;
+  /**
+   * PADRÃO DESLIGADO: a exceção à regra "ausência = ligado". Módulo novo, VENDIDO à parte, que não pode aparecer
+   * sozinho para quem não contratou (o Atendimento WhatsApp). Sem linha na tabela ele está DESLIGADO; só liga com
+   * uma linha `ativo = true`. Se a leitura do banco falhar, continua desligado (nunca liga por engano). Para os
+   * outros módulos nada muda.
+   */
+  padraoDesligado?: boolean;
 }
 
 /* ───────── o núcleo: o Frivo sem isto não é o Frivo ───────── */
@@ -213,6 +220,15 @@ const OPCIONAIS: ModuloCatalogo[] = [
     descricao: "Cumprimento de prazos e os relatórios que saem para o cliente.",
     rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios"]],
   },
+
+  // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta
+  // (/api/webhooks/whatsapp) é rota pública e NÃO entra aqui: ele mesmo descarta o aviso de quem está com o módulo off.
+  {
+    id: "whatsapp", nome: "Atendimento pelo WhatsApp", icone: "MessageCircle", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    descricao: "O número de WhatsApp da empresa dentro do Frivo: as mensagens dos clientes caem na caixa de Solicitações.",
+    rotas: ["/atendimento", "/api/atendimento", "/configuracoes/whatsapp", "/api/configuracoes/whatsapp"],
+    permissoes: [["atendimento"]],
+  },
 ];
 
 export const MODULOS_CATALOGO: ModuloCatalogo[] = [...NUCLEO, ...OPCIONAIS];
@@ -222,6 +238,9 @@ export const MODULOS_NUCLEO: string[] = NUCLEO.map((m) => m.id);
 
 /** Ids que a empresa pode desligar. */
 export const MODULOS_OPCIONAIS: string[] = OPCIONAIS.map((m) => m.id);
+
+/** Os que nascem DESLIGADOS (sem linha na tabela = fora). */
+export const MODULOS_PADRAO_DESLIGADO: string[] = OPCIONAIS.filter((m) => m.padraoDesligado).map((m) => m.id);
 
 /** Os que já têm o gate das 3 camadas valendo (o piloto desta fase). */
 export const MODULOS_COM_GATE: string[] = MODULOS_CATALOGO.filter((m) => m.gateAtivo).map((m) => m.id);
@@ -277,6 +296,26 @@ export type ModulosDesligados = ReadonlySet<string>;
 export const TUDO_LIGADO: ModulosDesligados = new Set<string>();
 
 /**
+ * O estado de quem nunca mexeu em nada: só os módulos de PADRÃO DESLIGADO estão fora. É também a resposta quando a
+ * leitura do banco falha — os módulos de sempre continuam ligados, e o que nasce desligado nunca liga por engano.
+ */
+export const ESTADO_PADRAO: ModulosDesligados = new Set<string>(MODULOS_PADRAO_DESLIGADO);
+
+/**
+ * Os DESLIGADOS de uma empresa a partir das linhas da tabela: as linhas `ativo = false` e, dos módulos de padrão
+ * desligado, os que não têm linha `ativo = true`. Núcleo nunca entra.
+ */
+export function desligadosDasLinhas(linhas: readonly { modulo: string; ativo: boolean }[]): Set<string> {
+  const ligados = new Set(linhas.filter((l) => l.ativo).map((l) => l.modulo));
+  const fora = new Set(linhas.filter((l) => !l.ativo).map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
+  for (const m of MODULOS_PADRAO_DESLIGADO) if (!ligados.has(m)) fora.add(m);
+  return fora;
+}
+
+/** O módulo está ligado SEM linha na tabela? (todos, menos os de padrão desligado) */
+export const ligadoSemLinha = (id: string): boolean => !moduloCatalogo(id)?.padraoDesligado;
+
+/**
  * A pergunta que o sistema inteiro faz. Núcleo é sempre `true` — nem o banco derruba.
  * Módulo que não existe no catálogo também é `true`: id desconhecido não bloqueia ninguém
  * (um dado velho na tabela nunca pode esconder uma tela que existe).
@@ -285,8 +324,10 @@ export function empresaTemModulo(desligados: ModulosDesligados | null | undefine
   if (ehModuloNucleo(id)) return true;
   // Id que não está no catálogo (módulo renomeado, linha velha no banco) NUNCA bloqueia: um dado
   // esquecido na tabela não pode esconder uma tela que existe.
-  if (!moduloCatalogo(id)) return true;
-  if (!desligados) return true;
+  const def = moduloCatalogo(id);
+  if (!def) return true;
+  // Sem o estado lido: os de sempre ficam ligados; o de padrão desligado, não
+  if (!desligados) return !def.padraoDesligado;
   return !desligados.has(id);
 }
 

@@ -12,8 +12,8 @@
  */
 import { prisma } from "@/lib/prisma";
 import {
-  TUDO_LIGADO, dependentesLigados, ehModuloNucleo, empresaTemModulo, moduloCatalogo,
-  type ModulosDesligados,
+  ESTADO_PADRAO, MODULOS_PADRAO_DESLIGADO, dependentesLigados, desligadosDasLinhas, ehModuloNucleo, empresaTemModulo,
+  ligadoSemLinha, moduloCatalogo, type ModulosDesligados,
 } from "./catalogo";
 
 /** Vida do cache: curta de propósito — desligar um módulo tem de aparecer em segundos. */
@@ -28,9 +28,9 @@ export function esquecerModulos(empresaId?: string) {
 }
 
 /**
- * Os módulos DESLIGADOS da empresa. Conjunto vazio = tudo ligado, que é o estado de quem nunca
- * mexeu em nada (a tabela nasce vazia). Se a leitura falhar, responde "tudo ligado": um banco
- * instável nunca pode esconder o sistema de quem o contratou.
+ * Os módulos DESLIGADOS da empresa. Para quem nunca mexeu em nada (a tabela nasce vazia) são só os de PADRÃO
+ * DESLIGADO (o Atendimento WhatsApp); o resto está ligado. Se a leitura falhar, responde esse mesmo estado padrão: um
+ * banco instável nunca pode esconder o sistema de quem o contratou — nem ligar o que a empresa não contratou.
  */
 export async function modulosDesligados(empresaId: string): Promise<ModulosDesligados> {
   const agora = Date.now();
@@ -38,16 +38,17 @@ export async function modulosDesligados(empresaId: string): Promise<ModulosDesli
   if (guardado && agora - guardado.em < VIDA_MS) return guardado.desligados;
 
   try {
+    // As desligadas e, dos de padrão desligado, as linhas que os ligaram
     const linhas = await prisma.empresaModulo.findMany({
-      where: { empresaId, ativo: false },
-      select: { modulo: true },
+      where: { empresaId, OR: [{ ativo: false }, { modulo: { in: MODULOS_PADRAO_DESLIGADO } }] },
+      select: { modulo: true, ativo: true },
     });
     // Núcleo nunca entra: nem uma linha no banco desliga o que o Frivo precisa para existir
-    const desligados = new Set(linhas.map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
+    const desligados = desligadosDasLinhas(linhas);
     cache.set(empresaId, { em: agora, desligados });
     return desligados;
   } catch {
-    return TUDO_LIGADO;
+    return ESTADO_PADRAO;
   }
 }
 
@@ -132,8 +133,9 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
       descricao: def?.descricao ?? "",
       icone: def?.icone ?? "Package",
       dependeDe: def?.dependeDe ?? [],
-      // sem linha = ligado (a regra que faz este recurso não mudar nada para quem não mexeu)
-      ativo: linha ? linha.ativo : true,
+      // sem linha = ligado (a regra que faz este recurso não mudar nada para quem não mexeu) — menos o de padrão
+      // desligado, que só liga com a linha
+      ativo: linha ? linha.ativo : ligadoSemLinha(id),
       alteradoEm: linha?.alteradoEm ?? null,
       alteradoPor: linha?.alteradoPor?.nome ?? null,
     };
@@ -149,6 +151,15 @@ export async function estadoDosModulos(empresaId: string, ids: string[]) {
  */
 export async function empresasComModulo(empresaIds: string[], modulo: string): Promise<string[]> {
   if (ehModuloNucleo(modulo) || !empresaIds.length) return empresaIds;
+  if (!ligadoSemLinha(modulo)) {
+    // Padrão desligado: só quem ligou de propósito
+    const ligadas = await prisma.empresaModulo.findMany({
+      where: { empresaId: { in: empresaIds }, modulo, ativo: true },
+      select: { empresaId: true },
+    });
+    const dentro = new Set(ligadas.map((l) => l.empresaId));
+    return empresaIds.filter((id) => dentro.has(id));
+  }
   const linhas = await prisma.empresaModulo.findMany({
     where: { empresaId: { in: empresaIds }, modulo, ativo: false },
     select: { empresaId: true },

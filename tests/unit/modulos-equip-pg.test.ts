@@ -209,8 +209,9 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Equipamentos + QR Codes (PostgreS
     it("a tela passa a oferecer os cinco, na ordem do catálogo", async () => {
       const r = await ver();
       expect(r.status).toBe(200);
-      expect(r.json.modulos.map((m: any) => m.id)).toEqual(["veiculos", "compras", "equipamentos", "qrcodes", "estoque", "projetos"]); // Projetos O-1 entra por último
-      expect(r.json.modulos.every((m: any) => m.ativo)).toBe(true);
+      expect(r.json.modulos.map((m: any) => m.id)).toEqual(["veiculos", "compras", "equipamentos", "qrcodes", "estoque", "projetos", "whatsapp"]); // Projetos O-1; o Atendimento WhatsApp entra por último
+      // Todos ligados (ausência = ligado), menos o Atendimento WhatsApp, que nasce desligado
+      expect(r.json.modulos.filter((m: any) => !m.ativo).map((m: any) => m.id)).toEqual(["whatsapp"]);
     });
 
     it("a prévia avisa, ANTES de desligar, que QR Codes cai junto — e não fala do PMOC", async () => {

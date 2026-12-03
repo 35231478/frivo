@@ -11,7 +11,8 @@ import { createHash, randomBytes } from "node:crypto";
 /** Anotações 01/12 (D): "art" — o arquivo da ART (e do item da ART múltipla). PMOC PR C: "pmoc-laudo" — o arquivo do laudo da qualidade do ar; Projetos O-1: "projeto-doc" — o documento da obra */
 /** Fotos dos equipamentos: "equipamento-foto" (a foto reduzida para identificação; lib/arquivos/foto-equipamento) */
 /** Anotações 02/12: "anotacao" — a imagem anexada à anotação interna do dono */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao";
+/** Atendimento WhatsApp: "whatsapp" — a foto, o áudio, o vídeo ou o documento da conversa (recebido ou enviado) */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art" | "equipamento-foto" | "anotacao" | "whatsapp";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -19,6 +20,10 @@ const EXTENSOES: Record<string, string> = {
   "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
   "application/zip": "zip",
+  // Atendimento WhatsApp: áudio e vídeo da conversa, e o PowerPoint
+  "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/aac": "aac", "audio/amr": "amr", "audio/mp4": "m4a",
+  "video/mp4": "mp4", "video/3gpp": "3gp",
+  "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
 };
 
 /** A extensão pelo tipo (desconhecido → "bin"): só para quem olha o armazenamento; quem decide o tipo são os bytes */
@@ -43,7 +48,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art|equipamento-foto|anotacao|whatsapp)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */

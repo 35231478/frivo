@@ -65,8 +65,13 @@ describe("o portão do middleware: a regra estrutural", () => {
       expect(portaoBarra(`/${p}`, NADA, "OPERADOR"), `/${p} sem nada do módulo`).toBe(true);
     }
     expect(semVisualizarNoMapa, "/admissoes e /documentacao-equipe").toBe(2);
-    // os dois módulos sem "visualizar" são exatamente os das telas que se guardam sozinhas
-    expect(MODULOS.filter((m) => !m.acoes.includes("visualizar")).map((m) => m.id).sort()).toEqual(["admissao", "documentos"]);
+    // os módulos sem "visualizar" são exatamente os das telas que se guardam sozinhas — e o Atendimento WhatsApp
+    // (atender / ver todas / gerenciar), cuja tela /atendimento chega no PR seguinte, com o mesmo portão
+    expect(MODULOS.filter((m) => !m.acoes.includes("visualizar")).map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos"]);
+    for (const a of ["atender", "verTodas", "gerenciar"] as const) {
+      expect(portaoBarra("/atendimento", montarPermissoes({ atendimento: [a] }), "OPERADOR"), `/atendimento com só atendimento.${a}`).toBe(false);
+    }
+    expect(portaoBarra("/atendimento", NADA, "OPERADOR"), "/atendimento sem nada do módulo").toBe(true);
   });
 
   it("todo item do menu em que \"a ação basta sozinha\" deixa passar quem só tem a ação", () => {

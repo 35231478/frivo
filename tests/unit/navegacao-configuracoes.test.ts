@@ -74,7 +74,7 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
       // "Modelos de documento" entrou ao lado da Admissão digital: também é configuração de pessoas
       // (o texto dos papéis que a empresa entrega), atrás de "Documentos do colaborador › gerenciar"
       ["Acesso e pessoas", ["Usuários", "Perfis de acesso", "Cargos", "Admissão digital", "Modelos de documento"]],
-      ["Integrações", ["E-mail transacional", "Portal do cliente", "QR Code"]],
+      ["Integrações", ["E-mail transacional", "Portal do cliente", "QR Code", "WhatsApp"]],
       ["Manutenção de dados", ["Padronização de digitação"]],
     ]);
   });
@@ -131,9 +131,11 @@ describe("página /configuracoes: aba, gaveta e permissão conferida no servidor
     expect(el.props).toMatchObject({ abaInicial: null, secaoAberta: null, secaoNegada: null });
     expect(el.props.children).toBeNull();
     // O operador com TODAS as permissões vê tudo, menos o que é só do administrador (Exportar dados)
-    expect(el.props.visiveis).toEqual(ITENS_CONFIGURACOES.filter((i) => !i.soAdmin).map((i) => i.id));
+    // O WhatsApp fica de fora: o módulo dele nasce desligado (e é o estado padrão também sem banco)
+    const semModuloDesligado = ITENS_CONFIGURACOES.filter((i) => i.id !== "whatsapp");
+    expect(el.props.visiveis).toEqual(semModuloDesligado.filter((i) => !i.soAdmin).map((i) => i.id));
     logar(permissoesTotais(), "ADMIN");
-    expect((await pagina({})).props.visiveis).toEqual(ITENS_CONFIGURACOES.map((i) => i.id));
+    expect((await pagina({})).props.visiveis).toEqual(semModuloDesligado.map((i) => i.id));
   }, 60_000);
 
   it("?secao=… abre a tela daquele item na gaveta, na aba dele (refresh reabre)", async () => {

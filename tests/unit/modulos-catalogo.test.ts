@@ -10,9 +10,9 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  MODULOS_CATALOGO, MODULOS_COM_GATE, MODULOS_NUCLEO, MODULOS_OPCIONAIS, MSG_MODULO_DESLIGADO,
-  avisoDependencia, dependenciasFaltando, dependentesLigados, ehModuloNucleo, empresaTemModulo,
-  moduloCatalogo, moduloDaPermissao, moduloDaRotaModular, rotuloModulo,
+  ESTADO_PADRAO, MODULOS_CATALOGO, MODULOS_COM_GATE, MODULOS_NUCLEO, MODULOS_OPCIONAIS, MODULOS_PADRAO_DESLIGADO, MSG_MODULO_DESLIGADO,
+  avisoDependencia, dependenciasFaltando, dependentesLigados, desligadosDasLinhas, ehModuloNucleo, empresaTemModulo,
+  ligadoSemLinha, moduloCatalogo, moduloDaPermissao, moduloDaRotaModular, rotuloModulo,
 } from "@/lib/modulos/catalogo";
 import { MODULOS as MODULOS_RBAC } from "@/lib/permissoes";
 
@@ -50,6 +50,22 @@ describe("Ausência de linha = módulo ligado", () => {
     for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(new Set(), m.id), m.id).toBe(true);
     expect(empresaTemModulo(null, "veiculos")).toBe(true);
     expect(empresaTemModulo(undefined, "compras")).toBe(true);
+  });
+
+  it("a exceção: o Atendimento WhatsApp nasce DESLIGADO (vendido à parte) — sem linha, sem estado lido, fora", () => {
+    expect(MODULOS_PADRAO_DESLIGADO).toEqual(["whatsapp"]);
+    expect(empresaTemModulo(null, "whatsapp")).toBe(false);
+    expect(empresaTemModulo(undefined, "whatsapp")).toBe(false);
+    // o estado padrão (tabela vazia, ou o banco fora do ar) é ele fora e todo o resto dentro
+    expect([...ESTADO_PADRAO]).toEqual(["whatsapp"]);
+    for (const m of MODULOS_CATALOGO) expect(empresaTemModulo(ESTADO_PADRAO, m.id), m.id).toBe(m.id !== "whatsapp");
+    expect(desligadosDasLinhas([])).toEqual(new Set(["whatsapp"]));
+    // só uma linha ativo = true liga; a linha desligada mantém fora; os outros seguem a regra de sempre
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: true }])).toEqual(new Set());
+    expect(desligadosDasLinhas([{ modulo: "whatsapp", ativo: false }, { modulo: "veiculos", ativo: false }])).toEqual(new Set(["whatsapp", "veiculos"]));
+    expect(desligadosDasLinhas([{ modulo: "ordens", ativo: false }, { modulo: "whatsapp", ativo: true }])).toEqual(new Set());
+    expect(ligadoSemLinha("whatsapp")).toBe(false);
+    expect(ligadoSemLinha("veiculos")).toBe(true);
   });
 
   it("id desconhecido nunca bloqueia: dado velho na tabela não esconde tela que existe", () => {
@@ -110,7 +126,7 @@ describe("Dependência: Compras não vive sem Estoque", () => {
 
 describe("A migração é módulo a módulo", () => {
   it("nesta fase, Frota, Compras, Estoque, Equipamentos e QR Codes têm as 3 camadas de gate", () => {
-    expect([...MODULOS_COM_GATE].sort()).toEqual(["compras", "equipamentos", "estoque", "projetos", "qrcodes", "veiculos"]);
+    expect([...MODULOS_COM_GATE].sort()).toEqual(["compras", "equipamentos", "estoque", "projetos", "qrcodes", "veiculos", "whatsapp"]);
   });
 
   it("Estoque entrou com a dependência já fechada: Compras cai junto e não liga sem ele", () => {

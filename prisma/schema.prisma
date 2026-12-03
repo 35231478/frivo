@@ -615,6 +615,11 @@ model Empresa {
   /// Anotações 01/12 (D): o cadastro único das ARTs
   arts Art[]
 
+  /// Atendimento WhatsApp (Fase 1)
+  whatsappContas    WhatsappConta[]
+  whatsappConversas WhatsappConversa[]
+  whatsappMensagens WhatsappMensagem[]
+
   @@map("empresas")
 }
 
@@ -1080,6 +1085,12 @@ model Usuario {
 
   folhaLancamentosCriados FolhaLancamento[] @relation("FolhaLancamentoCriadoPor")
 
+  /// Atendimento WhatsApp (Fase 1)
+  whatsappContasCriadas       WhatsappConta[]    @relation("WhatsappContaCriadaPor")
+  whatsappConversasAtendidas  WhatsappConversa[] @relation("WhatsappConversaAtendente")
+  whatsappConversasEncerradas WhatsappConversa[] @relation("WhatsappConversaEncerradaPor")
+  whatsappMensagensEnviadas   WhatsappMensagem[] @relation("WhatsappMensagemAutor")
+
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -1392,6 +1403,9 @@ model Cliente {
   /// Anotações 01/12 (D): as ARTs do cliente (o cadastro único)
   arts Art[]
 
+  /// Atendimento WhatsApp (Fase 1)
+  whatsappConversas WhatsappConversa[]
+
   @@unique([cpfCnpj, empresaId])
   @@index([empresaId, ativo])
   @@index([empresaId, nome])
@@ -1439,6 +1453,7 @@ model ContatoCliente {
   orcamentosAc            Orcamento[]
   comunicacaoPreferencias ComunicacaoPreferencia[]
   aceitesConfirmados      OsAceite[]
+  whatsappConversas       WhatsappConversa[]
 
   @@index([clienteId])
   @@index([empresaId])
@@ -8235,4 +8250,153 @@ model IssMunicipio {
 
   @@unique([empresaId, chave])
   @@map("iss_municipios")
+}
+
+/// ATENDIMENTO WHATSAPP (Fase 1, PR 1) — o número de WhatsApp da EMPRESA, ligado direto à WhatsApp Cloud API da Meta
+/// (sem BSP). Cada empresa conecta o PRÓPRIO número; nada fica no código. Nesta fase é um número por empresa (a regra
+/// mora no código: lib/whatsapp/conta-server), mas a tabela já aceita mais.
+///
+/// SEGREDOS: o token de acesso e o segredo do app ficam CIFRADOS (lib/crypto, AES-256-GCM) e nunca voltam para a tela
+/// nem vão para log. O verify token do webhook fica só como HASH (sha256): ele aparece uma vez, quando é gerado.
+/// `chaveWebhook` é o identificador público da URL do webhook (`?c=…`): não é segredo, só diz de qual conta é o aviso
+/// (quem autentica é a assinatura X-Hub-Signature-256).
+///
+/// Dois modos de assinatura, os dois sem nada fixo no código:
+///  - com `appSecretCifrado`: o app da Meta é da própria empresa (configuração manual);
+///  - sem ele: o app é o do Frivo (META_APP_SECRET no ambiente) — o modo do Provedor de Tecnologia (Embedded Signup).
+model WhatsappConta {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  /// "Phone number ID" da Meta: é por ele que o aviso do webhook acha a conta (único no Frivo inteiro)
+  phoneNumberId    String    @unique @map("phone_number_id")
+  /// "WhatsApp Business Account ID"
+  wabaId           String    @map("waba_id")
+  /// O número como a Meta mostra (ex.: "+55 62 99999-0000") e o nome verificado — lidos no "Testar conexão"
+  numeroExibicao   String?   @map("numero_exibicao")
+  nomeVerificado   String?   @map("nome_verificado")
+  tokenCifrado     String    @map("token_cifrado") @db.Text
+  appSecretCifrado String?   @map("app_secret_cifrado") @db.Text
+  verifyTokenHash  String?   @map("verify_token_hash") @db.VarChar(64)
+  chaveWebhook     String    @unique @map("chave_webhook")
+  /// MANUAL (Configurações) | EMBEDDED_SIGNUP (botão "Conectar WhatsApp", quando o Frivo for Provedor de Tecnologia)
+  origem           String    @default("MANUAL")
+  /// false = desconectada pela empresa: não recebe nem envia; o histórico fica
+  ativo            Boolean   @default(true)
+  ultimoTesteEm    DateTime? @map("ultimo_teste_em")
+  ultimoTesteOk    Boolean?  @map("ultimo_teste_ok")
+  ultimoTesteErro  String?   @map("ultimo_teste_erro")
+  ultimoWebhookEm  DateTime? @map("ultimo_webhook_em")
+  /// Preferências do atendimento desta conta (alarmes, resposta automática fora do expediente…). Nasce vazio = padrões.
+  config           Json      @default("{}")
+  criadoPorId      String?   @map("criado_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa   Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario?           @relation("WhatsappContaCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  conversas WhatsappConversa[]
+  mensagens WhatsappMensagem[]
+
+  @@index([empresaId])
+  @@map("whatsapp_contas")
+}
+
+/// Uma conversa = um telefone (wa_id) com um número da empresa. É a MESMA conversa para sempre; o que abre e fecha é o
+/// atendimento (`situacao`). A conversa ABERTA é um item da caixa de Solicitações, canal "WhatsApp" (lib/solicitacoes).
+model WhatsappConversa {
+  id                 String    @id @default(cuid())
+  empresaId          String    @map("empresa_id")
+  contaId            String    @map("conta_id")
+  /// O telefone como a Meta manda (wa_id, só dígitos, com DDI: "5562999990000")
+  telefone           String
+  /// O nome do perfil do WhatsApp (o cliente escolhe; só para exibir)
+  nomePerfil         String?   @map("nome_perfil")
+  /// Cliente/contato identificados (pelo telefone ou escolhidos por quem atende)
+  clienteId          String?   @map("cliente_id")
+  contatoClienteId   String?   @map("contato_cliente_id")
+  /// ABERTA (na caixa) | ENCERRADA. Mensagem nova numa encerrada reabre.
+  situacao           String    @default("ABERTA")
+  /// Quando o atendimento atual começou (1ª mensagem, ou a que reabriu)
+  abertaEm           DateTime  @default(now()) @map("aberta_em")
+  encerradaEm        DateTime? @map("encerrada_em")
+  encerradaPorId     String?   @map("encerrada_por_id")
+  motivoEncerramento String?   @map("motivo_encerramento")
+  /// "Em atendimento por": só ele responde (sem resposta dupla)
+  atendenteId        String?   @map("atendente_id")
+  atendenteDesde     DateTime? @map("atendente_desde")
+  /// A última mensagem do CLIENTE: abre a janela de 24 h da Meta
+  ultimaEntradaEm    DateTime? @map("ultima_entrada_em")
+  ultimaSaidaEm      DateTime? @map("ultima_saida_em")
+  ultimaMensagemEm   DateTime? @map("ultima_mensagem_em")
+  /// Prévia curta da última mensagem (lista de conversas)
+  ultimaPrevia       String?   @map("ultima_previa")
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  empresa        Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conta          WhatsappConta      @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  cliente        Cliente?           @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  contatoCliente ContatoCliente?    @relation(fields: [contatoClienteId], references: [id], onDelete: SetNull)
+  atendente      Usuario?           @relation("WhatsappConversaAtendente", fields: [atendenteId], references: [id], onDelete: SetNull)
+  encerradaPor   Usuario?           @relation("WhatsappConversaEncerradaPor", fields: [encerradaPorId], references: [id], onDelete: SetNull)
+  mensagens      WhatsappMensagem[]
+
+  @@unique([contaId, telefone])
+  @@index([empresaId, situacao, ultimaMensagemEm])
+  @@index([empresaId, atendenteId])
+  @@index([clienteId])
+  @@map("whatsapp_conversas")
+}
+
+/// Uma mensagem, recebida (ENTRADA) ou enviada (SAIDA). Idempotente pelo id da Meta (`wamid`): o mesmo aviso chegando
+/// duas vezes grava uma vez só. A mídia segue lib/arquivos (Blob privado): `chaveArquivo` aponta para o arquivo; sem o
+/// armazenamento, o data URL (só até o limite) fica em `conteudo` e a linha fica `arquivoPendente`.
+model WhatsappMensagem {
+  id              String   @id @default(cuid())
+  empresaId       String   @map("empresa_id")
+  contaId         String   @map("conta_id")
+  conversaId      String   @map("conversa_id")
+  /// O id da mensagem na Meta ("wamid.…"). Nulo só na saída que falhou antes de chegar à Meta.
+  wamid           String?
+  /// ENTRADA | SAIDA
+  direcao         String
+  /// texto | imagem | audio | video | documento | figurinha | localizacao | contato | modelo | reacao | outro
+  tipo            String
+  /// O texto (ou a legenda da mídia)
+  texto           String?
+  /// A mensagem citada (resposta a outra), pelo wamid
+  respostaAWamid  String?  @map("resposta_a_wamid")
+  /// Mídia: o id na Meta (para baixar), o tipo, o nome e o tamanho
+  midiaIdMeta     String?  @map("midia_id_meta")
+  midiaMime       String?  @map("midia_mime")
+  midiaNome       String?  @map("midia_nome")
+  midiaTamanho    Int?     @map("midia_tamanho")
+  /// PENDENTE (ainda baixando) | OK | FALHOU — nulo quando não há mídia
+  midiaSituacao   String?  @map("midia_situacao")
+  conteudo        String   @default("")
+  chaveArquivo    String?  @map("chave_arquivo")
+  sha256          String?
+  arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  /// Entrada: RECEBIDA. Saída: ENVIANDO → ENVIADA → ENTREGUE → LIDA, ou FALHOU (com o motivo em `erro`)
+  status          String
+  erro            String?
+  /// O nome do modelo (template) aprovado, quando a saída foi um modelo
+  modeloNome      String?  @map("modelo_nome")
+  /// Quem da empresa enviou (saída); nulo = o sistema (resposta automática)
+  autorId         String?  @map("autor_id")
+  /// A hora da Meta (o "timestamp" do aviso); na saída, a hora do envio
+  enviadaEm       DateTime @map("enviada_em")
+  criadoEm        DateTime @default(now()) @map("criado_em")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  empresa  Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conta    WhatsappConta    @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  conversa WhatsappConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  autor    Usuario?         @relation("WhatsappMensagemAutor", fields: [autorId], references: [id], onDelete: SetNull)
+
+  @@unique([contaId, wamid])
+  @@index([conversaId, enviadaEm])
+  @@index([empresaId, criadoEm])
+  @@index([chaveArquivo])
+  @@map("whatsapp_mensagens")
 }
