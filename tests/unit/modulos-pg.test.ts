@@ -383,13 +383,13 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
       mod.esquecerModulos();
       const efetivo = await mod.modulosDesligados("e1");
-      expect([...efetivo].sort()).toEqual(["equipamentos", "pmoc", "qrcodes"]);
+      expect([...efetivo].sort()).toEqual(["equipamentos", "pmoc", "qrcodes", "whatsapp"]); // o WhatsApp nasce desligado
       expect(await mod.temModulo("e1", "pmoc")).toBe(false);
       expect(await mod.empresasComModulo(["e1", "e2"], "pmoc")).toEqual(["e2"]); // as rotinas pulam também
       const estado = await mod.estadoDosModulos("e1", ["equipamentos", "pmoc", "qrcodes", "estoque"]);
       expect(Object.fromEntries(estado.map((m) => [m.id, m.ativo]))).toEqual({ equipamentos: false, pmoc: false, qrcodes: false, estoque: true });
-      // a outra empresa não sente nada
-      expect([...(await mod.modulosDesligados("e2"))]).toEqual([]);
+      // a outra empresa não sente nada (só o padrão: o WhatsApp nasce desligado)
+      expect([...(await mod.modulosDesligados("e2"))]).toEqual(["whatsapp"]);
       // ligar o PMOC sem a base continua recusado
       expect((await mod.definirModulo("e1", "pmoc", true, "uAdmin")).ok).toBe(false);
       // religar a base: o PMOC volta (nunca teve linha); nada foi gravado para ele
