@@ -35,7 +35,7 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
     return (
       <section className="rounded-card bg-white border border-surface-border p-3 flex items-center gap-3" data-proxima-parada="nenhuma">
         <CalendarCheck2 className="w-6 h-6 text-success-600 shrink-0" aria-hidden />
-        <p className="flex-1 min-w-0 text-sm text-ink"><span className="font-semibold">Nenhuma outra OS hoje.</span> Bom trabalho!</p>
+        <p className="flex-1 min-w-0 text-sm text-ink"><span className="font-semibold">Nenhuma outra OS hoje.</span></p>
         <button type="button" onClick={() => irPara({ ver: "dia" })} className="text-sm font-semibold text-primary-700 px-2 touch-target">Meu dia</button>
       </section>
     );
