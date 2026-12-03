@@ -28,6 +28,7 @@ const FOTO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQg
 vi.mock("@/components/tecnico/captura", async () => {
   const { createElement: ce } = await import("react");
   return {
+    BotaoDitar: () => null, // o Ditar (voz) tem o próprio teste: tecnico-ditado-ui
     BotaoFoto: ({ onFoto, rotulo }: { onFoto: (d: string) => void; rotulo?: string }) => ce("button", { type: "button", "data-foto-falsa": "", onClick: () => onFoto(FOTO) }, rotulo ?? "Tirar foto"),
     Miniatura: ({ src, onRemover }: { src: string; onRemover?: () => void }) => ce("div", { "data-miniatura": "" }, ce("img", { src }), onRemover && ce("button", { type: "button", "data-remover-foto": "", onClick: onRemover }, "x")),
   };

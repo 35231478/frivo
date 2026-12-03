@@ -19,6 +19,7 @@ const lerArq = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 vi.mock("@/components/tecnico/captura", async () => {
   const { createElement: h } = await import("react");
   return {
+    BotaoDitar: () => null, // o Ditar (voz) tem o próprio teste: tecnico-ditado-ui
     BotaoFoto: (p: { onFoto: (d: string) => void; rotulo?: string }) => h("button", { type: "button", "data-botao-foto": "", onClick: () => p.onFoto("data:image/jpeg;base64,Zm90bw==") }, p.rotulo),
     Miniatura: (p: { alt: string; onRemover?: () => void }) => h("button", { type: "button", "data-miniatura": p.alt, onClick: p.onRemover }, p.alt),
   };

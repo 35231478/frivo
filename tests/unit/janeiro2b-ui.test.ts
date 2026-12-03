@@ -20,6 +20,7 @@ vi.mock("@/components/tecnico/contexto", () => ({
 vi.mock("@/components/tecnico/captura", async () => {
   const { createElement: h } = await import("react");
   return {
+    BotaoDitar: () => null, // o Ditar (voz) tem o próprio teste: tecnico-ditado-ui
     BotaoFoto: (p: { rotulo?: string }) => h("button", { type: "button", "data-botao-foto": "" }, p.rotulo),
     Miniatura: (p: { alt: string }) => h("span", { "data-miniatura": p.alt }, p.alt),
     ObservacaoVoz: () => null,
