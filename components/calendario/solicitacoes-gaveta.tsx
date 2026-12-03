@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Inbox, X, Check, MapPin, Phone, CalendarClock, Wrench, Loader2, ExternalLink, AlertTriangle, Image as ImageIcon, QrCode, Headset } from "lucide-react";
+import { Inbox, X, Check, MapPin, Phone, CalendarClock, Wrench, Loader2, ExternalLink, AlertTriangle, Image as ImageIcon, QrCode, Headset, MessageCircle, UserRound } from "lucide-react";
 import { cn, formatarData, LABELS_PRIORIDADE } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { OsInativarBotao } from "@/components/os/os-inativar";
@@ -19,6 +19,14 @@ interface Solicitacao {
   contato: string | null; fotos: number;
 }
 
+/** Atendimento WhatsApp (PR 2): a conversa aberta do WhatsApp, item da mesma caixa (GET /api/atendimento/caixa) */
+interface ConversaCaixa {
+  id: string; titulo: string; telefone: string; cliente: string | null; previa: string | null; ultimaMensagemEm: string | null;
+  abertaEm: string; atendenteNome: string | null; minha: boolean; naoLida: boolean; aguardandoResposta: boolean;
+}
+
+type ItemDaCaixa = { tipo: "os"; quando: string; s: Solicitacao } | { tipo: "whatsapp"; quando: string; c: ConversaCaixa };
+
 /**
  * Gaveta lateral de Solicitações (triagem rápida dos chamados de clientes) na tela de Calendário.
  * - Fonte: OS de origem PORTAL_CLIENTE em AGUARDANDO_ATENDIMENTO (portal do cliente e QR Code).
@@ -28,17 +36,21 @@ interface Solicitacao {
  * - O VIGIA: a cada minuto, só com a aba visível, confere o contador; chegou chamado NOVO e a pessoa
  *   está ociosa (sem filtro, sem diálogo, sem arrasto, sem mexer há ~20s), o painel abre sozinho — sem
  *   roubar o foco. A regra é pura (lib/solicitacoes-vigia.ts); abrir a gaveta marca tudo como visto.
+ * - Atendimento WhatsApp (PR 2): com o módulo ligado, quem atende vê na MESMA caixa as conversas abertas do WhatsApp
+ *   (canal "WhatsApp"), na ordem de chegada junto dos chamados; "Abrir conversa" leva à tela de Atendimento.
  */
-export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: number; children: React.ReactNode }) {
+export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, children }: { totalInicial: number; canalWhatsapp?: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const { pode } = usePermissoes();
   const podeAceitar = pode("ordens", "editar");
   const podeRecusar = pode("ordens", "excluir");
-  const permitido = podeAceitar || podeRecusar;
+  const veOs = podeAceitar || podeRecusar;
+  const permitido = veOs || canalWhatsapp;
 
   const [aberta, setAberta] = useState(false);
   const [total, setTotal] = useState(totalInicial);
   const [lista, setLista] = useState<Solicitacao[] | null>(null);
+  const [conversas, setConversas] = useState<ConversaCaixa[] | null>(null);
   const [erro, setErro] = useState("");
 
   useEffect(() => { setTotal(totalInicial); }, [totalInicial]);
@@ -46,14 +58,28 @@ export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: n
   const carregar = useCallback(async () => {
     setErro("");
     try {
-      const res = await fetch("/api/solicitacoes", { cache: "no-store" });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !Array.isArray(data)) { setErro(data?.erro ?? "Não foi possível carregar as solicitações."); return; }
-      setLista(data); setTotal(data.length);
+      const ler = async (url: string) => {
+        const res = await fetch(url, { cache: "no-store" });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !Array.isArray(data)) throw new Error(data?.erro ?? "Não foi possível carregar as solicitações.");
+        return data;
+      };
+      const [os, wa] = await Promise.all([
+        veOs ? ler("/api/solicitacoes") as Promise<Solicitacao[]> : Promise.resolve([] as Solicitacao[]),
+        canalWhatsapp ? ler("/api/atendimento/caixa") as Promise<ConversaCaixa[]> : Promise.resolve([] as ConversaCaixa[]),
+      ]);
+      setLista(os); setConversas(wa); setTotal(os.length + wa.length);
       // Ver a gaveta é ver os chamados: o mais recente da lista vira o "último visto" do vigia
-      gravarUltimoVisto(maisRecente(...data.map((s: Solicitacao) => s.criadoEm)));
-    } catch { setErro("Erro de conexão."); }
-  }, []);
+      gravarUltimoVisto(maisRecente(...os.map((s) => s.criadoEm), ...wa.map((c) => c.abertaEm)));
+    } catch (e) { setErro(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Erro de conexão."); }
+  }, [veOs, canalWhatsapp]);
+
+  // Os dois canais numa fila só, na ordem de chegada (o chamado pela criação; a conversa pela abertura)
+  const itens: ItemDaCaixa[] | null = lista === null || conversas === null ? null : [
+    ...lista.map((s) => ({ tipo: "os" as const, quando: s.criadoEm, s })),
+    ...conversas.map((c) => ({ tipo: "whatsapp" as const, quando: c.abertaEm, c })),
+  ].sort((a, b) => new Date(a.quando).getTime() - new Date(b.quando).getTime());
+  const canais = canalWhatsapp ? (veOs ? "portal, QR Code e WhatsApp" : "WhatsApp") : "portal do cliente e QR Code";
 
   useEffect(() => { if (aberta) carregar(); }, [aberta, carregar]);
 
@@ -76,6 +102,56 @@ export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: n
     setTotal((t) => Math.max(0, t - 1));
     router.refresh();
   }
+
+  // O cartão do chamado (portal / QR): Aceitar e Recusar, como sempre
+  const cartaoOs = (s: Solicitacao) => (
+    <article key={s.id} data-solicitacao={s.id} className="bg-white border border-surface-border rounded-card p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-primary-600">{s.numero}</span>
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-acento-claro text-acento-hover px-1.5 py-0.5 rounded">
+          {s.canal === "QR Code" ? <QrCode className="w-3 h-3" /> : <Headset className="w-3 h-3" />} {s.canal}
+        </span>
+      </div>
+      <p className="mt-1 font-semibold text-ink leading-snug">{s.cliente}</p>
+      <p className="mt-1 text-sm text-ink whitespace-pre-line line-clamp-4">{s.descricao}</p>
+
+      <dl className="mt-2 space-y-1 text-xs text-ink-muted">
+        <div className="flex items-start gap-1.5">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-px" />
+          <span>Enviada em {formatarData(s.criadoEm, "dd/MM/yyyy 'às' HH:mm")}</span>
+        </div>
+        {s.endereco && <div className="flex items-start gap-1.5"><MapPin className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.endereco}</span></div>}
+        {s.equipamento && <div className="flex items-start gap-1.5"><Wrench className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.equipamento}</span></div>}
+        {s.contato && <div className="flex items-start gap-1.5"><Phone className="w-3.5 h-3.5 shrink-0 mt-px" /> <span className="break-all">{s.contato}</span></div>}
+        {s.urgenciaCliente && (
+          <div className="flex items-start gap-1.5 text-ink" data-urgencia-cliente>
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-atencao" />
+            <span>Urgência informada pelo cliente: <span className="font-medium">{s.urgenciaCliente}</span></span>
+          </div>
+        )}
+        <div className="flex items-center gap-2 pt-0.5">
+          <span className="font-medium">Prioridade: {LABELS_PRIORIDADE[s.prioridade] ?? s.prioridade}</span>
+          {s.fotos > 0 && <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> {s.fotos} foto{s.fotos === 1 ? "" : "s"}</span>}
+        </div>
+      </dl>
+
+      <div className="mt-3 flex items-center gap-2">
+        {podeAceitar && (
+          <Link
+            href={`/ordens/nova?solicitacao=${s.id}`}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold"
+          >
+            <Check className="w-4 h-4" /> Aceitar
+          </Link>
+        )}
+        <OsInativarBotao
+          osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar"
+          className="flex-1 justify-center py-2"
+          onAlterado={() => removida(s.id)}
+        />
+      </div>
+    </article>
+  );
 
   if (!permitido) return <>{children}</>;
 
@@ -142,7 +218,7 @@ export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: n
                 <div className="min-w-0">
                   <h2 className="font-semibold text-ink leading-tight">Solicitações</h2>
                   <p className="text-xs text-ink-muted" data-gaveta-total>
-                    {total} pendente{total === 1 ? "" : "s"} · portal do cliente e QR Code
+                    {total} pendente{total === 1 ? "" : "s"} · {canais}
                   </p>
                 </div>
               </div>
@@ -157,70 +233,28 @@ export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: n
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {erro}
                 </div>
               )}
-              {lista === null && !erro && (
+              {itens === null && !erro && (
                 <p className="flex items-center justify-center gap-2 text-sm text-ink-muted py-10"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
               )}
-              {lista?.length === 0 && (
+              {itens?.length === 0 && (
                 <div className="text-center py-12 px-4">
                   <Check className="w-8 h-8 mx-auto text-ok" />
                   <p className="mt-2 text-sm font-medium text-ink">Nenhuma solicitação pendente</p>
-                  <p className="text-xs text-ink-muted">Os chamados que os clientes abrirem pelo portal ou QR Code aparecem aqui.</p>
+                  <p className="text-xs text-ink-muted">O que os clientes mandarem pelo {canais} aparece aqui.</p>
                 </div>
               )}
-              {lista?.map((s) => (
-                <article key={s.id} data-solicitacao={s.id} className="bg-white border border-surface-border rounded-card p-3 shadow-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-semibold text-primary-600">{s.numero}</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-acento-claro text-acento-hover px-1.5 py-0.5 rounded">
-                      {s.canal === "QR Code" ? <QrCode className="w-3 h-3" /> : <Headset className="w-3 h-3" />} {s.canal}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-semibold text-ink leading-snug">{s.cliente}</p>
-                  <p className="mt-1 text-sm text-ink whitespace-pre-line line-clamp-4">{s.descricao}</p>
-
-                  <dl className="mt-2 space-y-1 text-xs text-ink-muted">
-                    <div className="flex items-start gap-1.5">
-                      <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-px" />
-                      <span>Enviada em {formatarData(s.criadoEm, "dd/MM/yyyy 'às' HH:mm")}</span>
-                    </div>
-                    {s.endereco && <div className="flex items-start gap-1.5"><MapPin className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.endereco}</span></div>}
-                    {s.equipamento && <div className="flex items-start gap-1.5"><Wrench className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.equipamento}</span></div>}
-                    {s.contato && <div className="flex items-start gap-1.5"><Phone className="w-3.5 h-3.5 shrink-0 mt-px" /> <span className="break-all">{s.contato}</span></div>}
-                    {s.urgenciaCliente && (
-                      <div className="flex items-start gap-1.5 text-ink" data-urgencia-cliente>
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-atencao" />
-                        <span>Urgência informada pelo cliente: <span className="font-medium">{s.urgenciaCliente}</span></span>
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <span className="font-medium">Prioridade: {LABELS_PRIORIDADE[s.prioridade] ?? s.prioridade}</span>
-                      {s.fotos > 0 && <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> {s.fotos} foto{s.fotos === 1 ? "" : "s"}</span>}
-                    </div>
-                  </dl>
-
-                  <div className="mt-3 flex items-center gap-2">
-                    {podeAceitar && (
-                      <Link
-                        href={`/ordens/nova?solicitacao=${s.id}`}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold"
-                      >
-                        <Check className="w-4 h-4" /> Aceitar
-                      </Link>
-                    )}
-                    <OsInativarBotao
-                      osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar"
-                      className="flex-1 justify-center py-2"
-                      onAlterado={() => removida(s.id)}
-                    />
-                  </div>
-                </article>
-              ))}
+              {itens?.map((item) => item.tipo === "whatsapp" ? <CartaoWhatsapp key={`wa:${item.c.id}`} c={item.c} /> : cartaoOs(item.s))}
             </div>
 
             <footer className="p-3 border-t border-surface-border">
-              <Link href={URL_SOLICITACOES} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-surface-border text-sm font-medium text-ink hover:bg-surface-alt">
+              {veOs && <Link href={URL_SOLICITACOES} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-surface-border text-sm font-medium text-ink hover:bg-surface-alt">
                 <ExternalLink className="w-4 h-4" /> Abrir solicitações (tela completa)
-              </Link>
+              </Link>}
+              {canalWhatsapp && (
+                <Link href="/atendimento" data-abrir-atendimento className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-surface-border text-sm font-medium text-ink hover:bg-surface-alt">
+                  <MessageCircle className="w-4 h-4" /> Abrir o Atendimento (WhatsApp)
+                </Link>
+              )}
             </footer>
           </aside>
         </>
@@ -238,5 +272,41 @@ function ContadorBolha({ total }: { total: number }) {
         {total}
       </span>
     </span>
+  );
+}
+
+/** A conversa aberta do WhatsApp na caixa: quem é, a última mensagem, quem está atendendo, e o atalho para a conversa */
+function CartaoWhatsapp({ c }: { c: ConversaCaixa }) {
+  return (
+    <article data-solicitacao-whatsapp={c.id} className="bg-white border border-surface-border rounded-card p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+          {c.naoLida && <span className="w-2 h-2 rounded-full bg-primary-600" aria-label="Não lida" data-nao-lida />}
+          {(c.cliente ?? c.titulo) !== c.telefone && c.telefone}
+        </span>
+        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-ok-claro text-ok-texto px-1.5 py-0.5 rounded">
+          <MessageCircle className="w-3 h-3" /> WhatsApp
+        </span>
+      </div>
+      <p className="mt-1 font-semibold text-ink leading-snug">{c.cliente ?? c.titulo}</p>
+      {c.cliente && c.titulo !== c.telefone && <p className="text-xs text-ink-muted">{c.titulo}</p>}
+      {c.previa && <p className="mt-1 text-sm text-ink line-clamp-3">{c.previa}</p>}
+      <dl className="mt-2 space-y-1 text-xs text-ink-muted">
+        <div className="flex items-start gap-1.5">
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 mt-px" />
+          <span>Chegou em {formatarData(c.abertaEm, "dd/MM/yyyy 'às' HH:mm")}</span>
+        </div>
+        <div className="flex items-start gap-1.5" data-dono>
+          <UserRound className="w-3.5 h-3.5 shrink-0 mt-px" />
+          <span>{c.atendenteNome ? (c.minha ? "Em atendimento: é sua" : `Em atendimento por ${c.atendenteNome}`) : "Sem dono: ninguém respondeu ainda"}</span>
+        </div>
+      </dl>
+      <div className="mt-3">
+        <Link href={`/atendimento?c=${encodeURIComponent(c.id)}`} data-abrir-conversa
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+          <MessageCircle className="w-4 h-4" /> Abrir conversa
+        </Link>
+      </div>
+    </article>
   );
 }

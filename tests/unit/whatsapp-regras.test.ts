@@ -168,9 +168,9 @@ describe("A leitura do aviso da Meta", () => {
 
   it("prévia: texto, mídia com legenda ou nome, e o vazio", () => {
     expect(previa("texto", "  Bom   dia\n tudo bem? ")).toBe("Bom dia tudo bem?");
-    expect(previa("imagem", "Defeito")).toBe("📷 Foto: Defeito");
-    expect(previa("documento", null, "nota.pdf")).toBe("📄 Documento: nota.pdf");
-    expect(previa("audio", null)).toBe("🎤 Áudio");
+    expect(previa("imagem", "Defeito")).toBe("Foto: Defeito");
+    expect(previa("documento", null, "nota.pdf")).toBe("Documento: nota.pdf");
+    expect(previa("audio", null)).toBe("Áudio");
     expect(previa("texto", "")).toBe("(sem texto)");
     expect(previa("texto", "x".repeat(500))).toHaveLength(140);
   });

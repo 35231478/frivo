@@ -620,6 +620,7 @@ model Empresa {
   whatsappContas    WhatsappConta[]
   whatsappConversas WhatsappConversa[]
   whatsappMensagens WhatsappMensagem[]
+  whatsappLeituras  WhatsappLeitura[]
 
   /// Convite de acesso por e-mail (link de uso único)
   convitesAcesso ConviteAcesso[]
@@ -1094,6 +1095,7 @@ model Usuario {
   whatsappConversasAtendidas  WhatsappConversa[] @relation("WhatsappConversaAtendente")
   whatsappConversasEncerradas WhatsappConversa[] @relation("WhatsappConversaEncerradaPor")
   whatsappMensagensEnviadas   WhatsappMensagem[] @relation("WhatsappMensagemAutor")
+  whatsappLeituras            WhatsappLeitura[]
   /// Convite de acesso por e-mail (link de uso único): os deste login e os que este usuário enviou
   convitesAcesso         ConviteAcesso[] @relation("ConviteAcessoUsuario")
   convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
@@ -8397,6 +8399,7 @@ model WhatsappConversa {
   atendente      Usuario?           @relation("WhatsappConversaAtendente", fields: [atendenteId], references: [id], onDelete: SetNull)
   encerradaPor   Usuario?           @relation("WhatsappConversaEncerradaPor", fields: [encerradaPorId], references: [id], onDelete: SetNull)
   mensagens      WhatsappMensagem[]
+  leituras       WhatsappLeitura[]
 
   @@unique([contaId, telefone])
   @@index([empresaId, situacao, ultimaMensagemEm])
@@ -8484,4 +8487,24 @@ model ConviteAcesso {
   @@index([usuarioId, criadoEm])
   @@index([empresaId])
   @@map("convites_acesso")
+}
+
+/// ATENDIMENTO WHATSAPP (PR 2) — até onde CADA pessoa leu cada conversa: lido/não lido é por pessoa (o dono vê tudo,
+/// e o que ele leu não some da lista de quem atende). Não lida = o cliente escreveu depois de `lidaAte`.
+model WhatsappLeitura {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  conversaId   String   @map("conversa_id")
+  usuarioId    String   @map("usuario_id")
+  lidaAte      DateTime @map("lida_ate")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa  Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversa WhatsappConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  usuario  Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([conversaId, usuarioId])
+  @@index([usuarioId])
+  @@index([empresaId])
+  @@map("whatsapp_leituras")
 }
