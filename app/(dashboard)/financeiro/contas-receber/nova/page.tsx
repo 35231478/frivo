@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { PageHeader } from "@/components/ui/page-header";
 import { CobrancaForm } from "@/components/financeiro/cobranca-form";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Nova cobrança" };
 
@@ -12,7 +12,7 @@ const AJUDA = "Cobrança avulsa: o que não nasce de fatura de OS, orçamento ou
 
 /** Criar cobrança é mexer em dinheiro: Financeiro › contas a receber (a mesma permissão da rota). */
 export default async function NovaCobrancaPage() {
-  const u = (await auth())!.user!;
+  const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");
 
   return (

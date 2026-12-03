@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
 import { ContaPagarForm } from "@/components/financeiro/conta-pagar-form";
 import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Editar conta a pagar" };
 
@@ -15,7 +15,7 @@ const AJUDA = "Dá para corrigir dados, classificação e boleto enquanto a cont
 
 export default async function EditarContaPagarPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const u = (await auth())!.user!;
+  const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   // Editar conta é mexer em dinheiro: Financeiro › fluxo de caixa (a mesma permissão da rota)
   if (!pode(u.permissoes, "financeiro", "fluxoCaixa", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;

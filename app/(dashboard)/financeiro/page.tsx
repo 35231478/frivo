@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { formatarMoeda, cn } from "@/lib/utils";
@@ -10,6 +9,7 @@ import { GraficoEntradasSaidas } from "@/components/financeiro/grafico-entradas-
 import {
   Wallet, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Receipt, Upload, CalendarClock,
 } from "lucide-react";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Dashboard financeiro" };
 
@@ -19,7 +19,7 @@ const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um :
 const AJUDA = "O mês corrente em números: o que entrou, o que saiu e o que ainda está em aberto. Cada card leva para a lista que o explica, com os mesmos filtros. O fechamento do caixa, dia a dia, fica em Fluxo de caixa.";
 
 export default async function FinanceiroDashboardPage() {
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "visualizar", session!.user!.role)) redirect("/sem-permissao");
   const r = await resumoFinanceiro(session!.user!.empresaId);
 

@@ -351,4 +351,39 @@ describe.skipIf(!URL_PG)("Projetos O-4, PR C — a medição aprovada no contas 
     expect((await carregarPlanilha("e1", obra, "CONTRATO")).medido).toBeNull();
     expect((await carregarPlanilha("e1", obra, "CUSTO")).medido).toBeNull();
   });
+  /* ───────── Loja de Módulos (PR 7): o Financeiro desligado ───────── */
+
+  it("Financeiro desligado: aprovar a medição (escritório e link) vale e NÃO cria conta; faturar, retenção e plano = 403; religado, o Faturar gera as contas (sem retroativo automático)", async () => {
+    const { desligar, religarTudo } = await import("../util/modulos-pg");
+    const m1 = await nova("2027-01-01", "2027-01-31");
+    await chamar("enviar", "POST", { id: obra, medicaoId: m1, corpo: { canal: "LINK" } });
+    const tok = (await prisma.projetoMedicao.findUnique({ where: { id: m1 }, select: { tokenPublico: true } })).tokenPublico;
+    await desligar(prisma, "e1", "financeiro");
+    try {
+      // o cliente pelo link (rota pública: a empresa vem da medição): a aprovação vale, sem conta a receber
+      expect((await chamar("linkAprovar", "POST", { token: tok, corpo: { nome: "Marta Lins (fictícia)" } })).status).toBe(200);
+      expect(await situacaoDe(m1)).toBe("APROVADA");
+      expect(await contasDe(m1)).toEqual([]);
+      // escritório: idem (APROVADA, contas vazias)
+      const m2 = await nova("2027-02-01", "2027-02-28");
+      const r = await aprovar(m2);
+      expect(r.contas).toEqual([]);
+      expect(await situacaoDe(m2)).toBe("APROVADA");
+      expect(await contasDe(m2)).toEqual([]);
+      // o que só existe para gerar conta a receber: 403 com o módulo, e nada muda
+      const f = await chamar("faturar", "POST", { id: obra, medicaoId: m1 });
+      expect(f).toMatchObject({ status: 403, json: { modulo: "financeiro" } });
+      expect((await chamar("retencao", "POST", { id: obra, corpo: { vencimento: "2027-03-10" } })).json).toMatchObject({ modulo: "financeiro" });
+      expect((await chamar("plano", "PUT", { id: obra, corpo: { plano: "MISTO", faturamento: "SERVICO", linhas: [] } })).json).toMatchObject({ modulo: "financeiro" });
+      expect((await chamar("plano", "GET", { id: obra })).status).toBe(200); // ler o plano continua
+      expect(await prisma.contaReceber.count({ where: { projetoMedicaoId: { not: null } } })).toBe(0);
+    } finally {
+      await religarTudo(prisma);
+    }
+    // religado: nada nasceu sozinho; o Faturar da aprovada gera as contas
+    expect(await contasDe(m1)).toEqual([]);
+    expect((await chamar("faturar", "POST", { id: obra, medicaoId: m1 })).status).toBe(200);
+    expect((await contasDe(m1)).map((c: any) => Number(c.valor))).toEqual([31221.75]);
+    expect(await situacaoDe(m1)).toBe("FATURADA");
+  });
 });

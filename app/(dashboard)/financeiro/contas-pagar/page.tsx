@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -9,6 +8,7 @@ import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { hojeDiaCivil } from "@/lib/fuso";
 import { ContasPagarView, type ResumoPagar } from "@/components/financeiro/contas-pagar-view";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Contas a pagar" };
 
@@ -18,7 +18,7 @@ export default async function ContasPagarPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "visualizar", session!.user!.role)) redirect("/sem-permissao");
   const u = session!.user!;
   const empresaId = u.empresaId;

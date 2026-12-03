@@ -113,7 +113,7 @@ describe("A migração é módulo a módulo", () => {
     // + Desempenho e Relatórios gerenciais (migração dos restantes, PR 3)
     // + Admissão digital, Documentos do colaborador e Documentação ao cliente (PR 4); + PMOC (PR 5); + Orçamentos e Contratos (PR 6)
     expect([...MODULOS_COM_GATE].sort()).toEqual([
-      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "orcamentos", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos",
+      "admissao", "compras", "contratos", "desempenho", "documentacao-equipe", "documentos", "equipamentos", "estoque", "financeiro", "orcamentos", "pmoc", "projetos", "qrcodes", "relatorios", "veiculos",
     ]);
   });
 

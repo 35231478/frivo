@@ -106,7 +106,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
-    e.boletos
+    e.boletos && temFinanceiro
       ? prisma.contaReceber.count({ where: { empresaId, boletoStatus: "PAGO", dataRecebimento: { gte: inicioHoje } } })
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
@@ -132,7 +132,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // NFS-e: autorizada/rejeitada que ninguém viu e nota parada há 30 min (Financeiro › Fiscal)
     e.fiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
     // D7: faturamento automático de contrato que falhou 3× ou parou numa pendência (Financeiro › Medições)
-    e.medicoes ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
+    e.medicoes && temFinanceiro ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
     e.reajustes && temContratos ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
     // E4.1: OS viva com material ainda não separado (fila "A separar") — só para quem tem Estoque › Separar material
@@ -156,7 +156,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
-    e.despesasCampo ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
+    e.despesasCampo && temFinanceiro ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só
     e.osSemTecnico
       ? Promise.all([prisma.ordemServico.count({ where: whereSemTecnico }), prisma.ordemServico.findFirst({ where: whereSemTecnico, orderBy: { criadoEm: "asc" }, select: { id: true } })])

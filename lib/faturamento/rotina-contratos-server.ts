@@ -325,11 +325,16 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
       })
     : { count: 0 };
 
-  const abertas = await prisma.faturamentoContratoExecucao.findMany({
+  const todasAbertas = await prisma.faturamentoContratoExecucao.findMany({
     where: { ...filtroEmpresa, situacao: { in: [...ABERTAS] }, OR: [{ proximaTentativa: null }, { proximaTentativa: { lte: agora } }] },
-    select: { id: true },
+    select: { id: true, empresaId: true },
     orderBy: { criadoEm: "asc" },
   });
+  // A execução que já estava aberta ao desligar (aprovar, emitir nota, boleto, e-mail) também PAUSA:
+  // fica onde está e segue do ponto em que parou quando os dois módulos voltarem.
+  const empresasAbertas = [...new Set(todasAbertas.map((e) => e.empresaId))];
+  const abertasLigadas = new Set(await empresasComModulo(await empresasComModulo(empresasAbertas, "financeiro"), "contratos"));
+  const abertas = todasAbertas.filter((e) => abertasLigadas.has(e.empresaId));
   const resumo: ResumoRotina = { contratos: contratos.length, novas: criadas.count, processadas: 0, falhas: 0, ocupadas: 0 };
   for (const e of abertas) {
     const r = await processarExecucao(e.id, agora).catch((err) => { console.error("[faturamento-contratos]", e.id, (err as Error)?.message); return "falhou" as const; });

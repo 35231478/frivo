@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { CabecalhoEmpresa } from "@/components/relatorio/cabecalho-relatorio";
 import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Recibo", robots: { index: false, follow: false } };
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Recibo", robots: { index: false, fol
  * Fica fora do layout do painel para imprimir limpo (A4); "Imprimir / salvar em PDF" gera o arquivo.
  */
 export default async function ReciboPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, session] = await Promise.all([params, auth()]);
+  const [{ id }, session] = await Promise.all([params, exigirModuloNaPagina("financeiro")]);
   const u = session?.user;
   if (!u) redirect(`/login?callbackUrl=/financeiro/contas-receber/${id}/recibo`);
   if (!pode(u.permissoes, "financeiro", "contasReceber", u.role)) redirect("/sem-permissao");

@@ -11,6 +11,7 @@
  *    status na regra + cancelamento das contas FUTURAS que ainda estão em aberto (as pagas e as
  *    passadas ficam como estão).
  */
+import { empresasComModulo } from "@/lib/modulos/servidor";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { partesBR } from "@/lib/fuso";
@@ -111,11 +112,15 @@ export async function gerarContasDaRecorrencia(
 
 /** Horizonte rolante: todas as regras ativas sem término ganham os meses que faltam. */
 export async function rolarHorizonteDeRecorrentes(o: { empresaId?: string } = {}) {
-  const regras = await prisma.contaPagarRecorrencia.findMany({
+  const todas = await prisma.contaPagarRecorrencia.findMany({
     where: { ...(o.empresaId ? { empresaId: o.empresaId } : {}), situacao: "ATIVA" },
-    select: { id: true },
+    select: { id: true, empresaId: true },
     orderBy: { criadoEm: "asc" },
   });
+  // Loja de Módulos: empresa com o Financeiro desligado fica de fora da rodada. Religando, a regra
+  // ganha os meses do horizonte a partir dali (a geração olha de hoje em diante: sem retroativo).
+  const ligadas = new Set(await empresasComModulo([...new Set(todas.map((r) => r.empresaId))], "financeiro"));
+  const regras = todas.filter((r) => ligadas.has(r.empresaId));
   let contas = 0;
   let falhas = 0;
   for (const r of regras) {

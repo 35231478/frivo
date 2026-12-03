@@ -10,6 +10,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { pode } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { EVENTO_SINO } from "@/lib/ui/sino";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
@@ -145,8 +147,11 @@ export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, str
 
 export function Header({ session, avatarUrl }: HeaderProps) {
   const usuario = session.user;
-  // Atalhos do sino seguem o RBAC: cada item só aparece para quem pode abrir o destino (T1)
-  const podeVer = (modulo: string, acao?: string) => pode(usuario.permissoes, modulo, (acao as never) ?? "visualizar", usuario.role);
+  // Atalhos do sino seguem o RBAC: cada item só aparece para quem pode abrir o destino (T1) — e com o
+  // módulo dele ligado (Loja de Módulos: "Boletos pagos hoje" não aparece com o Financeiro desligado)
+  const { desligados } = useModulos();
+  const podeVer = (modulo: string, acao?: string) => pode(usuario.permissoes, modulo, (acao as never) ?? "visualizar", usuario.role)
+    && !permissaoDeModuloDesligado(new Set(desligados), modulo, acao ?? "visualizar");
   const pathname = usePathname();
   const nomesTrilha = useNomesDaTrilha();
   // o Map é o mesmo objeto: o tamanho entra na dependência para redesenhar quando um nome chega
