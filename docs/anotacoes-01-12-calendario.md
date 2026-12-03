@@ -160,7 +160,13 @@ só se o responsável quiser, depois do de produção, olhando a prévia.
   (404 outra empresa, 403 sem permissão, 400 data inválida, atividade de outra OS).
 - `sql-calendario-gaveta` (PostgreSQL real): o SQL de produção três vezes por cima de linhas, aditivo, igual ao Prisma; o
   opcional com a prévia antes, marcando só a visita aberta do PMOC ao meio-dia, idempotente.
-- Atualizados de propósito: `padronizacao-leva5-ui` (os dois testes da "Data prevista": agora "Dia agendado" + "Hora
-  agendada" e o Prazo, com o comentário do porquê).
+- Suíte completa (Vitest, com Postgres): 886 arquivos e 11.560 testes. O único arquivo que falhou (`fuso-pg`) é o
+  ajustado abaixo, e passa depois do ajuste.
+- Atualizados de propósito:
+  - `padronizacao-leva5-ui`: os dois testes da "Data prevista" agora conferem "Dia agendado" + "Hora agendada" e o
+    Prazo, com o comentário do porquê.
+  - `fuso-pg`: o teste arrastava as visitas de uma OS e, depois, a própria OS sem visita, esperando a previsão "só de
+    dia". Com a previsão acompanhando as visitas, ele agora confere que ela foi para a última visita (22h de Brasília)
+    e testa o "só de dia" numa OS sem visita, que é o caso em que a gaveta ainda move a previsão.
 
 Prints: não foram gerados neste PR.
