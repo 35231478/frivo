@@ -10,28 +10,41 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
 import {
-  LABEL_SITUACAO_EQUIP, TOM_SITUACAO_EQUIP, agruparPorLocal, contarSituacoes, filtrarEquipamentosPortal, opcoesFiltrosPortal,
+  LABEL_SITUACAO_EQUIP, TOM_SITUACAO_EQUIP, abreviarRotulo, agruparPorLocal, contarSituacoes, filtrarEquipamentosPortal,
+  marcaEscondidaPorPadrao, opcoesFiltrosPortal, temProgramacao,
   type EquipamentoPortal, type SituacaoEquipPortal,
 } from "@/lib/portal/equipamentos";
 
 const TELA = "portal-equipamentos";
 const href = (e: EquipamentoPortal) => `/portal/equipamentos/${e.id}`;
 
-const COLUNAS: ColunaPro[] = [
-  { id: "foto", titulo: "Foto", semTitulo: true, fixa: true, largura: 52 },
-  { id: "nome", titulo: "Equipamento", obrigatoria: true, minimo: 170 },
-  { id: "local", titulo: "Local / setor", largura: 150, minimo: 110 },
-  { id: "tipo", titulo: "Tipo", largura: 120, minimo: 90 },
-  { id: "marca", titulo: "Marca", largura: 95, minimo: 80 },
-  { id: "capacidade", titulo: "Capacidade", largura: 105, minimo: 90 },
-  // Na tela de 1366 px a tabela inteira cabe sem rolar: a série começa escondida (o contato liga no menu "Colunas";
-  // ela vale na busca e aparece no detalhe)
-  { id: "serie", titulo: "Nº de série", largura: 120, minimo: 90, oculta: true },
-  { id: "ultima", titulo: "Última manutenção", cabecalho: <span title="Última manutenção">Última</span>, largura: 100, minimo: 90 },
-  { id: "proxima", titulo: "Próxima prevista", cabecalho: <span title="Próxima manutenção prevista">Próxima</span>, largura: 100, minimo: 90 },
-  // A situação fica sempre à vista (presa à direita se a tabela rolar)
-  { id: "situacao", titulo: "Situação", largura: 150, minimo: 120, grudada: true },
-];
+/**
+ * As colunas da tela (rodada 2): o Equipamento é a elástica e quebra em até 2 linhas; Local e Tipo vêm abreviados com
+ * critério (o texto inteiro no tooltip) e também quebram em 2 linhas; a Marca começa escondida quando a maioria não
+ * tem marca; sem nenhuma programação no cliente, Situação e Próxima saem (só "Sem programação" em todos não ajuda).
+ * Na tela de 1366 px a tabela cabe inteira, sem rolar na horizontal.
+ */
+export function colunasEquipamentosPortal(o: { marcaOculta: boolean; programacao: boolean }): ColunaPro[] {
+  return [
+    { id: "foto", titulo: "Foto", semTitulo: true, fixa: true, largura: 52 },
+    { id: "nome", titulo: "Equipamento", obrigatoria: true, minimo: 200 },
+    { id: "local", titulo: "Local / setor", largura: 170, minimo: 110 },
+    { id: "tipo", titulo: "Tipo", largura: 130, minimo: 90 },
+    { id: "marca", titulo: "Marca", largura: 100, minimo: 80, oculta: o.marcaOculta },
+    { id: "capacidade", titulo: "Capacidade", largura: 105, minimo: 90 },
+    // A série começa escondida (o contato liga no menu "Colunas"; ela vale na busca e aparece no detalhe)
+    { id: "serie", titulo: "Nº de série", largura: 120, minimo: 90, oculta: true },
+    { id: "ultima", titulo: "Última manutenção", cabecalho: <span title="Última manutenção">Última</span>, largura: 100, minimo: 90 },
+    ...(o.programacao ? [
+      { id: "proxima", titulo: "Próxima prevista", cabecalho: <span title="Próxima manutenção prevista">Próxima</span>, largura: 100, minimo: 90 },
+      // A situação fica sempre à vista (presa à direita se a tabela rolar)
+      { id: "situacao", titulo: "Situação", largura: 150, minimo: 120, grudada: true },
+    ] satisfies ColunaPro[] : []),
+  ];
+}
+
+/** Texto em até 2 linhas, sem cortar no meio da palavra */
+const DUAS_LINHAS = "line-clamp-2 break-words [overflow-wrap:anywhere]";
 
 const ICONE_SITUACAO: Record<SituacaoEquipPortal, { icone: typeof CheckCircle2; cor: string }> = {
   ATRASADA: { icone: CalendarClock, cor: "text-atrasado" },
@@ -40,7 +53,9 @@ const ICONE_SITUACAO: Record<SituacaoEquipPortal, { icone: typeof CheckCircle2; 
   SEM_PROGRAMACAO: { icone: CircleDashed, cor: "text-ink-subtle" },
 };
 
+/** A pílula da situação. "Sem programação" não vira pílula (não ajuda o cliente): a tela mostra a última manutenção */
 export function Situacao({ e, tamanho = "md" }: { e: Pick<EquipamentoPortal, "situacao">; tamanho?: "sm" | "md" }) {
+  if (e.situacao === "SEM_PROGRAMACAO") return null;
   return <StatusPill tom={TOM_SITUACAO_EQUIP[e.situacao]} tamanho={tamanho} data-situacao-equipamento={e.situacao}>{LABEL_SITUACAO_EQUIP[e.situacao]}</StatusPill>;
 }
 
@@ -51,16 +66,19 @@ function Proxima({ e }: { e: EquipamentoPortal }) {
 }
 
 function linha(e: EquipamentoPortal): LinhaPro {
+  const local = abreviarRotulo(e.local);
+  const tipo = abreviarRotulo(e.tipo, 18);
   return {
     id: e.id,
     href: href(e),
     atributos: { "data-equipamento-portal": e.id },
-    titulos: { nome: e.nome, local: [e.local, e.setor].filter(Boolean).join(" · ") },
+    // O texto inteiro no tooltip (o que aparece pode estar abreviado ou quebrado em 2 linhas)
+    titulos: { nome: e.nome, local: [e.local, e.setor].filter(Boolean).join(" · "), tipo: e.tipo, marca: e.marca ?? undefined },
     celulas: {
       foto: <FotoEquipamento src={e.foto} nome={e.nome} />,
       nome: (
         <div className="min-w-0">
-          <Link href={href(e)} className="block font-medium text-ink hover:text-acento truncate" data-nome-equipamento>{e.nome}</Link>
+          <Link href={href(e)} className={cn("font-medium text-ink hover:text-acento leading-snug", DUAS_LINHAS)} data-nome-equipamento>{e.nome}</Link>
           {(e.modelo || e.tag || e.etiqueta) && (
             <p className="text-xs text-ink-muted truncate">{[e.modelo && `Modelo ${e.modelo}`, e.tag && `TAG ${e.tag}`, e.etiqueta && `Etiqueta ${e.etiqueta}`].filter(Boolean).join(" · ")}</p>
           )}
@@ -68,17 +86,17 @@ function linha(e: EquipamentoPortal): LinhaPro {
       ),
       local: (
         <div className="min-w-0">
-          <p className="truncate">{e.local}</p>
+          <p className={cn("leading-snug", DUAS_LINHAS)} data-local-equipamento>{local}</p>
           {e.setor && <p className="text-xs text-ink-muted truncate">{e.setor}</p>}
         </div>
       ),
-      tipo: <span className="truncate block">{e.tipo}</span>,
-      marca: e.marca ?? <span className="text-ink-muted">—</span>,
+      tipo: <span className={cn("leading-snug", DUAS_LINHAS)} data-tipo-equipamento>{tipo}</span>,
+      marca: e.marca ? <span className={cn("leading-snug", DUAS_LINHAS)}>{e.marca}</span> : <span className="text-ink-muted">—</span>,
       capacidade: e.capacidade ? <span className="tabular-nums">{e.capacidade}</span> : <span className="text-ink-muted">—</span>,
       serie: e.numeroSerie ? <span className="font-mono text-xs">{e.numeroSerie}</span> : <span className="text-ink-muted">—</span>,
       ultima: e.ultima ? <span className="tabular-nums">{diaBR(e.ultima)}</span> : <span className="text-ink-muted">—</span>,
       proxima: <Proxima e={e} />,
-      situacao: <Situacao e={e} />,
+      situacao: e.situacao === "SEM_PROGRAMACAO" ? <span className="text-ink-muted" title="Sem manutenção prevista">—</span> : <Situacao e={e} />,
     },
   };
 }
@@ -96,7 +114,8 @@ function Cartoes({ itens }: { itens: EquipamentoPortal[] }) {
               <p className="text-xs text-ink-muted truncate">{[e.setor ?? e.local, e.tipo].filter(Boolean).join(" · ")}</p>
               <div className="mt-1 flex items-center gap-2 flex-wrap">
                 <Situacao e={e} tamanho="sm" />
-                {e.proxima && <span className="text-[11px] text-ink-muted">Próxima <Proxima e={e} /></span>}
+                {e.proxima ? <span className="text-[11px] text-ink-muted">Próxima <Proxima e={e} /></span>
+                  : <span className="text-[11px] text-ink-muted" data-ultima-cartao>Última manutenção {e.ultima ? diaBR(e.ultima) : "—"}</span>}
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
@@ -107,10 +126,10 @@ function Cartoes({ itens }: { itens: EquipamentoPortal[] }) {
   );
 }
 
-function Tabela({ itens, barra }: { itens: EquipamentoPortal[]; barra?: React.ReactNode }) {
+function Tabela({ itens, barra, colunas }: { itens: EquipamentoPortal[]; barra?: React.ReactNode; colunas: ColunaPro[] }) {
   return (
     <TabelaPro
-      tela={TELA} preferencia="navegador" colunas={COLUNAS} linhas={itens.map(linha)} barra={barra}
+      tela={TELA} preferencia="navegador" colunas={colunas} linhas={itens.map(linha)} barra={barra}
       cartoes={<Cartoes itens={itens} />} atributos={{ "data-tabela-equipamentos-portal": true }}
     />
   );
@@ -125,6 +144,11 @@ export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos
 
   const opcoes = useMemo(() => opcoesFiltrosPortal(equipamentos), [equipamentos]);
   const contagem = useMemo(() => contarSituacoes(equipamentos), [equipamentos]);
+  const programacao = useMemo(() => temProgramacao(equipamentos), [equipamentos]);
+  const colunas = useMemo(
+    () => colunasEquipamentosPortal({ marcaOculta: marcaEscondidaPorPadrao(equipamentos), programacao }),
+    [equipamentos, programacao],
+  );
   const filtrados = useMemo(() => filtrarEquipamentosPortal(equipamentos, { busca, local, tipo, situacao }), [equipamentos, busca, local, tipo, situacao]);
   const grupos = useMemo(() => (porLocal ? agruparPorLocal(filtrados) : null), [porLocal, filtrados]);
   const filtrando = !!(busca || local || tipo || situacao);
@@ -144,7 +168,8 @@ export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos
     <div className="space-y-4" data-equipamentos-portal>
       {/* Resumo por situação (clicar filtra; clicar de novo solta) */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-resumo-situacao>
-        {(["ATRASADA", "OCORRENCIA", "EM_DIA", "SEM_PROGRAMACAO"] as const).filter((s) => contagem[s] > 0).map((s) => (
+        {/* "Sem programação" não entra no resumo (não ajuda o cliente); sem programação nenhuma, não há resumo */}
+        {programacao && (["ATRASADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0).map((s) => (
           <ChipResumo key={s} id={s} ativo={situacao === s} onClick={() => setSituacao(situacao === s ? "" : s)}
             icone={ICONE_SITUACAO[s].icone} cor={ICONE_SITUACAO[s].cor} rotulo={LABEL_SITUACAO_EQUIP[s]} valor={contagem[s]} />
         ))}
@@ -176,12 +201,12 @@ export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos
                 <h2 className="px-4 py-2.5 bg-surface-page border-b border-surface-border text-xs font-semibold text-ink-muted uppercase tracking-wider">
                   {g.local} <span className="font-normal normal-case tracking-normal">· {g.itens.length}</span>
                 </h2>
-                <Tabela itens={g.itens} />
+                <Tabela itens={g.itens} colunas={colunas} />
               </section>
             ))}
           </div>
         ) : (
-          <Tabela itens={filtrados} barra={contador} />
+          <Tabela itens={filtrados} barra={contador} colunas={colunas} />
         )}
         {filtrando && filtrados.length > 0 && (
           <div className="px-4 py-2 border-t border-surface-border text-xs text-ink-muted flex items-center justify-between">

@@ -110,3 +110,53 @@ export function contarSituacoes(lista: readonly EquipamentoPortal[]): Record<Sit
   for (const e of lista) r[e.situacao] += 1;
   return r;
 }
+
+/* ── Rodada 2 (A): a tabela cabe em 1366 px sem cortar texto pela metade ── */
+
+/** O que a importação gravou no lugar da marca quando não havia marca: vale como "sem marca" */
+const MARCA_VAZIA = /^(n[aã]o\s+informad[ao]|n\/?i|sem\s+marca|desconhecid[ao]|-+|—|\.+)$/i;
+
+/** A marca de verdade, ou null ("Não informada", "N/I", "-" e afins viram null: a tela mostra "—") */
+export function marcaInformada(marca: string | null | undefined): string | null {
+  const m = (marca ?? "").trim();
+  return m && !MARCA_VAZIA.test(m) ? m : null;
+}
+
+/** A coluna Marca começa escondida quando a MAIORIA dos equipamentos não tem marca (o contato liga no menu "Colunas") */
+export const marcaEscondidaPorPadrao = (lista: readonly Pick<EquipamentoPortal, "marca">[]) =>
+  lista.length > 0 && lista.filter((e) => !e.marca).length * 2 > lista.length;
+
+/**
+ * O cliente tem programação (plano/PMOC, agenda ou OS aberta) em algum equipamento? Sem nenhuma, "Situação" e
+ * "Próxima" não dizem nada (seria "Sem programação" em todos): a tela mostra só a última manutenção.
+ */
+export const temProgramacao = (lista: readonly Pick<EquipamentoPortal, "proxima" | "ocorrenciasAbertas">[]) =>
+  lista.some((e) => !!e.proxima || e.ocorrenciasAbertas > 0);
+
+/** Palavras longas de nomes de local e tipo, com a abreviação de uso comum */
+const ABREVIACOES: [RegExp, string][] = [
+  [/\bInstituto\b/gi, "Inst."], [/\bDepartamento\b/gi, "Depto."], [/\bSecretaria\b/gi, "Secr."], [/\bCoordena[cç][aã]o\b/gi, "Coord."],
+  [/\bSuperintend[eê]ncia\b/gi, "Superint."], [/\bDiretoria\b/gi, "Dir."], [/\bGer[eê]ncia\b/gi, "Ger."], [/\bDelegacia\b/gi, "Deleg."],
+  [/\bLaborat[oó]rio\b/gi, "Lab."], [/\bAdministra[cç][aã]o\b/gi, "Adm."], [/\bAdministrativ[ao]\b/gi, "Adm."], [/\bCentral\b/gi, "Centr."],
+  [/\bUnidade\b/gi, "Un."], [/\bAvenida\b/gi, "Av."], [/\bRodovia\b/gi, "Rod."], [/\bEdif[ií]cio\b/gi, "Ed."], [/\bPavimento\b/gi, "Pav."],
+  [/\bCondicionado\b/gi, "Cond."], [/\bRefrigera[cç][aã]o\b/gi, "Refrig."], [/\bClimatiza[cç][aã]o\b/gi, "Climat."],
+];
+
+/**
+ * O rótulo curto de local e tipo (o inteiro vai no tooltip). Só abrevia o que passa do `limite`, nesta ordem, parando
+ * quando cabe: 1) tira o complemento entre parênteses ("Split Hi-Wall (parede)" → "Split Hi-Wall"); 2) abrevia as
+ * palavras longas de uso comum ("Instituto" → "Inst."). O que ainda passar quebra em até 2 linhas na tela — nunca
+ * corta no meio da palavra.
+ */
+export function abreviarRotulo(texto: string, limite = 24): string {
+  let t = texto.replace(/\s+/g, " ").trim();
+  if (t.length <= limite) return t;
+  const semParenteses = t.replace(/\s*\([^)]*\)/g, "").trim();
+  if (semParenteses) t = semParenteses;
+  if (t.length <= limite) return t;
+  for (const [re, curto] of ABREVIACOES) {
+    t = t.replace(re, curto);
+    if (t.length <= limite) break;
+  }
+  return t;
+}

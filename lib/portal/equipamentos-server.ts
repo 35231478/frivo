@@ -21,7 +21,7 @@ import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
 import { formatarCapacidade, modeloDistinto, nomeDoEquipamento, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
 import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
 import { LABELS_STATUS_OS } from "@/lib/utils";
-import { proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
+import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
 
 export interface ContatoPortal { empresaId: string; clienteId: string }
 
@@ -109,7 +109,7 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
       id: e.id,
       nome: nomeDoEquipamento(e),
       modelo: modeloDistinto(e),
-      marca: (e.marca ?? "").trim() || null,
+      marca: marcaInformada(e.marca),
       tipo: rotuloTipoEquipamento(e),
       capacidade: formatarCapacidade(e.capacidade),
       numeroSerie: (e.numeroSerie ?? "").trim() || null,
