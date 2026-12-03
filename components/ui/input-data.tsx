@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { CalendarDays } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState, type KeyboardEvent as KeyboardEventReact } from "react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { cn, MESES_PT } from "@/lib/utils";
+import { chaveDiaBR } from "@/lib/fuso";
 import { useCampo } from "@/components/ui/campo-contexto";
 
 /** ISO (aaaa-mm-dd) → "dd/mm/aaaa" */
@@ -32,8 +33,13 @@ export function mascararData(digitado: string): string {
  * (o <input type="date"> nativo mostra mm/dd/yyyy num navegador em inglês). Continua com o
  * calendário do aparelho no botão ao lado. Trabalha com ISO (aaaa-mm-dd) para fora, igual ao
  * input nativo — troca direta. Com `name`, um campo oculto leva o ISO em formulários GET.
+ *
+ * Com `referencia` ou `destaque` (o prazo da gaveta do calendário), o botão abre o calendário DA CASA
+ * em vez do nativo: o nativo não deixa escolher o mês em que abre nem marcar um dia. Abre no mês da
+ * data do campo ou, vazio, no da `referencia` (o dia da visita); o `destaque` aparece marcado e
+ * anunciado ("dia da visita"). Sem essas props, nada muda: o calendário do aparelho, como sempre.
  */
-export function InputData({ value, defaultValue, onChange, name, id, className, placeholder = "dd/mm/aaaa", title, disabled, "aria-label": ariaLabel }: {
+export function InputData({ value, defaultValue, onChange, name, id, className, placeholder = "dd/mm/aaaa", title, disabled, "aria-label": ariaLabel, referencia, destaque, rotuloDestaque = "dia da visita" }: {
   value?: string;
   defaultValue?: string;
   onChange?: (iso: string) => void;
@@ -44,11 +50,22 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
   title?: string;
   disabled?: boolean;
   "aria-label"?: string;
+  /** "AAAA-MM-DD": o mês em que o calendário abre quando o campo está vazio (ex.: o dia da visita) */
+  referencia?: string;
+  /** "AAAA-MM-DD": o dia marcado no calendário (ex.: o dia da visita) */
+  destaque?: string;
+  /** Como o dia marcado é anunciado (padrão "dia da visita") */
+  rotuloDestaque?: string;
 }) {
   const controlado = value !== undefined;
   const [texto, setTexto] = useState(isoParaBr(controlado ? value : defaultValue));
   const [iso, setIso] = useState((controlado ? value : defaultValue) ?? "");
   const nativo = useRef<HTMLInputElement>(null);
+  const texto$ = useRef<HTMLInputElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
+  // O calendário da casa (com mês de abertura e dia marcado) só quando quem usa pede
+  const daCasa = !!(referencia || destaque);
+  const [aberto, setAberto] = useState(false);
 
   // Valor vindo de fora (ex.: reset do formulário) prevalece
   useEffect(() => {
@@ -69,7 +86,7 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
   return (
     <div className={cn("relative", className)}>
       <input
-        id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
+        ref={texto$} id={id} type="text" inputMode="numeric" autoComplete="off" placeholder={placeholder} title={title} disabled={disabled}
         aria-label={ariaLabel} aria-invalid={invalida || undefined} aria-describedby={campo?.descricaoId} data-input-data value={texto}
         onChange={(e) => {
           const t = mascararData(e.target.value);
@@ -83,20 +100,145 @@ export function InputData({ value, defaultValue, onChange, name, id, className, 
         )}
       />
       <button
-        type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario
-        onClick={() => { const el = nativo.current; if (!el) return; try { el.showPicker(); } catch { el.click(); } }}
+        ref={botao} type="button" disabled={disabled} aria-label="Abrir calendário" data-abrir-calendario
+        aria-haspopup={daCasa ? "dialog" : undefined} aria-expanded={daCasa ? aberto : undefined}
+        onClick={() => {
+          if (daCasa) { setAberto((a) => !a); return; }
+          const el = nativo.current; if (!el) return; try { el.showPicker(); } catch { el.click(); }
+        }}
         className="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded text-ink-subtle hover:text-primary-600 disabled:opacity-50"
       >
         <CalendarDays className="w-4 h-4" />
       </button>
-      {/* Calendário do aparelho (invisível): escolheu, vira dd/mm/aaaa no campo */}
-      <input
-        ref={nativo} type="date" tabIndex={-1} aria-hidden value={iso}
-        onChange={(e) => { setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
-        className="absolute right-0 bottom-0 w-0 h-0 opacity-0 pointer-events-none"
-      />
+      {daCasa ? (
+        aberto && !disabled && (
+          <CalendarioDoMes
+            valor={iso} referencia={referencia} destaque={destaque} rotuloDestaque={rotuloDestaque} rotulo={ariaLabel}
+            ignorar={botao}
+            onEscolher={(dia) => { setTexto(isoParaBr(dia)); aplicar(dia); setAberto(false); texto$.current?.focus(); }}
+            onFechar={(devolverFoco) => { setAberto(false); if (devolverFoco) botao.current?.focus(); }}
+          />
+        )
+      ) : (
+        /* Calendário do aparelho (invisível): escolheu, vira dd/mm/aaaa no campo */
+        <input
+          ref={nativo} type="date" tabIndex={-1} aria-hidden value={iso}
+          onChange={(e) => { setTexto(isoParaBr(e.target.value)); aplicar(e.target.value); }}
+          className="absolute right-0 bottom-0 w-0 h-0 opacity-0 pointer-events-none"
+        />
+      )}
       {name && <input type="hidden" name={name} value={iso} />}
     </div>
   );
 }
 (InputData as unknown as { campoDeFormulario: boolean }).campoDeFormulario = true;
+
+/* ───────── o calendário da casa: um mês, com o dia marcado ───────── */
+
+const SEMANA_CURTA = ["D", "S", "T", "Q", "Q", "S", "S"];
+const SEMANA_LONGA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const partesIso = (iso: string | null | undefined) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
+  return m ? { ano: Number(m[1]), mes: Number(m[2]) - 1, dia: Number(m[3]) } : null;
+};
+const isoDe = (ano: number, mes: number, dia: number) => new Date(Date.UTC(ano, mes, dia)).toISOString().slice(0, 10);
+const somar = (iso: string, dias: number) => { const p = partesIso(iso)!; return isoDe(p.ano, p.mes, p.dia + dias); };
+const nomeDoMes = (ano: number, mes: number) => `${MESES_PT[mes]} de ${ano}`;
+const porExtenso = (iso: string) => { const p = partesIso(iso)!; return `${p.dia} de ${MESES_PT[p.mes].toLowerCase()} de ${p.ano}`; };
+
+/**
+ * Um mês em grade (domingo a sábado, seis semanas), num balão sob o campo. Acessível: diálogo com nome,
+ * grade de botões (setas andam pelos dias, virando o mês; Enter escolhe), o dia marcado com
+ * `aria-current` e o nome dele no rótulo, Esc fecha e devolve o foco ao botão. Clique fora fecha.
+ */
+function CalendarioDoMes({ valor, referencia, destaque, rotuloDestaque, rotulo, ignorar, onEscolher, onFechar }: {
+  valor: string; referencia?: string; destaque?: string; rotuloDestaque: string; rotulo?: string;
+  /** O botão que abre: o clique nele não conta como "fora" (ele mesmo fecha) */
+  ignorar: React.RefObject<HTMLButtonElement | null>;
+  onEscolher: (iso: string) => void;
+  onFechar: (devolverFoco: boolean) => void;
+}) {
+  const hoje = chaveDiaBR(new Date());
+  // Abre no mês do valor; vazio, no da referência (o dia da visita); sem nada, no de hoje
+  const inicio = [valor, referencia, destaque, hoje].find((v) => partesIso(v)) ?? hoje;
+  const [foco, setFoco] = useState(inicio);
+  const p = partesIso(foco)!;
+  const caixa = useRef<HTMLDivElement>(null);
+  const fechar = useRef(onFechar);
+  fechar.current = onFechar;
+
+  // Esc fecha SÓ o calendário (a gaveta em volta fica): escuta na captura, antes da gaveta
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); fechar.current(true); } };
+    const fora = (e: MouseEvent) => {
+      const alvo = e.target as Node;
+      if (caixa.current?.contains(alvo) || ignorar.current?.contains(alvo)) return;
+      fechar.current(false);
+    };
+    document.addEventListener("keydown", tecla, true);
+    document.addEventListener("mousedown", fora, true);
+    return () => { document.removeEventListener("keydown", tecla, true); document.removeEventListener("mousedown", fora, true); };
+  }, [ignorar]);
+
+  // O dia em foco recebe o foco do teclado (ao abrir e ao andar com as setas)
+  useEffect(() => { caixa.current?.querySelector<HTMLButtonElement>(`[data-dia-calendario="${foco}"]`)?.focus(); }, [foco]);
+
+  const primeiro = new Date(Date.UTC(p.ano, p.mes, 1)).getUTCDay();
+  const dias = Array.from({ length: 42 }, (_, i) => isoDe(p.ano, p.mes, 1 - primeiro + i));
+  const mudarMes = (n: number) => { const alvo = new Date(Date.UTC(p.ano, p.mes + n, 1)); const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate(); setFoco(isoDe(alvo.getUTCFullYear(), alvo.getUTCMonth(), Math.min(p.dia, ultimo))); };
+  const andar = (e: KeyboardEventReact<HTMLDivElement>) => {
+    const passos: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key in passos) { e.preventDefault(); setFoco(somar(foco, passos[e.key])); }
+    else if (e.key === "PageUp" || e.key === "PageDown") { e.preventDefault(); mudarMes(e.key === "PageUp" ? -1 : 1); }
+  };
+  const titulo = nomeDoMes(p.ano, p.mes);
+
+  return (
+    <div
+      ref={caixa} role="dialog" aria-label={rotulo ? `Escolher a data: ${rotulo}` : "Escolher a data"} data-calendario-popover
+      className="absolute right-0 top-full mt-1 z-50 w-72 rounded-lg border border-surface-border bg-white shadow-elevated p-3"
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <button type="button" onClick={() => mudarMes(-1)} aria-label="Mês anterior" data-mes-anterior className="p-1 rounded text-ink-muted hover:bg-surface-alt"><ChevronLeft className="w-4 h-4" aria-hidden /></button>
+        <span className="text-sm font-semibold text-ink" aria-live="polite" data-mes-calendario>{titulo}</span>
+        <button type="button" onClick={() => mudarMes(1)} aria-label="Próximo mês" data-mes-seguinte className="p-1 rounded text-ink-muted hover:bg-surface-alt"><ChevronRight className="w-4 h-4" aria-hidden /></button>
+      </div>
+      <div role="grid" aria-label={titulo} onKeyDown={andar}>
+        <div role="row" className="grid grid-cols-7 mb-1">
+          {SEMANA_CURTA.map((d, i) => <span key={i} role="columnheader" aria-label={SEMANA_LONGA[i]} className="text-center text-[11px] font-medium text-ink-subtle">{d}</span>)}
+        </div>
+        {Array.from({ length: 6 }, (_, semana) => (
+          <div key={semana} role="row" className="grid grid-cols-7 gap-0.5">
+            {dias.slice(semana * 7, semana * 7 + 7).map((dia) => {
+              const doMes = partesIso(dia)!.mes === p.mes;
+              const escolhido = dia === valor, marcado = dia === destaque;
+              return (
+                <span key={dia} role="gridcell" aria-selected={escolhido}>
+                  <button
+                    type="button" tabIndex={dia === foco ? 0 : -1} data-dia-calendario={dia}
+                    data-dia-destaque={marcado || undefined} aria-current={marcado ? "date" : undefined}
+                    aria-label={`${porExtenso(dia)}${marcado ? `, ${rotuloDestaque}` : ""}${dia === hoje ? ", hoje" : ""}`}
+                    onClick={() => onEscolher(dia)}
+                    className={cn(
+                      "w-full h-8 rounded-md text-sm tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-acento",
+                      escolhido ? "bg-acento text-white font-semibold" : marcado ? "bg-acento-claro text-acento-hover font-semibold ring-1 ring-acento" : "hover:bg-surface-alt",
+                      !escolhido && !marcado && (doMes ? "text-ink" : "text-ink-subtle"),
+                      dia === hoje && !escolhido && "underline underline-offset-2",
+                    )}
+                  >
+                    {partesIso(dia)!.dia}
+                  </button>
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      {destaque && (
+        <p className="mt-2 flex items-center gap-1.5 text-[11px] text-ink-muted" data-legenda-destaque>
+          <span className="w-2.5 h-2.5 rounded-sm bg-acento-claro ring-1 ring-acento" aria-hidden /> {rotuloDestaque.replace(/^./, (c) => c.toUpperCase())}
+        </p>
+      )}
+    </div>
+  );
+}

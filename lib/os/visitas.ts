@@ -63,6 +63,23 @@ export interface VisitaAtual {
   equipamentos: EquipamentoDaVisita[];
 }
 
+/**
+ * A DATA PREVISTA que acompanha as visitas: "a OS termina quando a última visita termina" — o instante
+ * da ÚLTIMA atividade não cancelada com data. null = nenhuma visita com data (a previsão fica como está).
+ * Uma regra só para o planejamento das visitas (lib/os/visitas-server) e para o reagendar do calendário
+ * (PATCH /api/ordens/[id] com a atividade): antes o reagendar mexia só na visita e as duas datas se
+ * separavam (o atraso, o status e as listas liam uma previsão velha).
+ */
+export function ultimaVisita(atividades: readonly { status: string; dataAgendada: Date | string | null }[]): Date | null {
+  let ultima: number | null = null;
+  for (const a of atividades) {
+    if (a.status === "CANCELADA" || !a.dataAgendada) continue;
+    const t = new Date(a.dataAgendada).getTime();
+    if (Number.isFinite(t) && (ultima === null || t > ultima)) ultima = t;
+  }
+  return ultima === null ? null : new Date(ultima);
+}
+
 /** A visita que o planejamento ainda pode mexer: agendada, sem nada feito e sem registro de execução */
 export const visitaPendente = (v: VisitaAtual) => v.status === "AGENDADA" && !v.executada && !v.equipamentos.some((e) => e.feito);
 

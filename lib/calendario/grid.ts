@@ -31,13 +31,21 @@ export function gridCalendario({ ano, mes, view, dia }: { ano: number; mes: numb
 
 /**
  * Em que dia (chave "AAAA-MM-DD") e a que hora um card aparece: atividade agendada = dia e hora de
- * Brasília; previsão só de dia = o próprio dia, sem hora inventada ("00:00").
+ * Brasília; previsão só de dia = o próprio dia, sem hora inventada ("00:00"). A visita "sem horário"
+ * (`semHorario`: o meio-dia que o cronograma do PMOC e a obra gravam só para ter um instante) fica no
+ * dia dela, também sem hora — nunca "12:00".
  */
-export function posicaoNoCalendario(data: Date | string, deAtividade: boolean): { chave: string; hora: string | null } {
+export function posicaoNoCalendario(data: Date | string, deAtividade: boolean, semHorario = false): { chave: string; hora: string | null } {
   const d = new Date(data);
   if (!deAtividade && ehDiaCivil(d)) return { chave: chaveDiaCivil(d), hora: null };
-  return { chave: chaveDiaBR(d), hora: horaBR(d) };
+  return { chave: chaveDiaBR(d), hora: semHorario ? null : horaBR(d) };
 }
+
+/** O que a tela escreve no lugar da hora quando não há hora marcada (visita "sem horário", OS só pelo dia) */
+export const ROTULO_SEM_HORARIO = "sem horário";
+
+/** A hora para mostrar: "08:30" ou "sem horário" — o cartão, a lista do dia e o balão usam esta, uma só */
+export const textoDaHora = (hora: string | null | undefined) => hora || ROTULO_SEM_HORARIO;
 
 /* ───────── navegação: as setas andam no período que está na tela ───────── */
 

@@ -24,6 +24,7 @@ import { deLocalBR } from "@/lib/fuso";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
+import { ROTULO_SEM_HORARIO, textoDaHora } from "@/lib/calendario/grid";
 
 export interface CardOs {
   /** Chave única do card (OS + dia): uma OS com visitas em dias diferentes gera um card por dia. */
@@ -41,6 +42,7 @@ export interface CardOs {
   unidadeId: string | null;
   unidade: string | null;
   tipoOs: string | null;
+  /** "HH:mm" de Brasília; null = sem hora marcada (visita "sem horário", OS só pelo dia): a tela escreve "sem horário" */
   hora: string | null;
   dataFmt: string;
   tecnicoNome: string | null;
@@ -109,6 +111,8 @@ const gruposDoDia = (cards: CardOs[]) => { const tem = new Set(cards.map(grupoDo
 const badgeStatus = (s: string) => `badge-status-${s.toLowerCase()}`;
 const badgePrioridade = (p: string) => `badge-prioridade-${p.toLowerCase()}`;
 const bloqueada = (c: CardOs) => FINALIZADAS.includes(c.status);
+/** A ordem do dia: pela hora; sem horário vai para depois dos que têm hora */
+const pelaHora = (a: CardOs, b: CardOs) => (a.hora || "99").localeCompare(b.hora || "99");
 
 function diaPorExtenso(dateKey: string) {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -189,7 +193,7 @@ export function CalendarioGrid({
     setEventos((prev) => {
       const origem = (prev[fromDay] ?? []).filter((c) => c.chave !== card.chave);
       const movido = { ...card, chave: `${card.id}:${destino}`, dataFmt: dataCurta(destino), hora: hora ?? card.hora };
-      const alvo = [...(prev[destino] ?? []).filter((c) => c.chave !== movido.chave), movido].sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99"));
+      const alvo = [...(prev[destino] ?? []).filter((c) => c.chave !== movido.chave), movido].sort(pelaHora);
       return { ...prev, [fromDay]: origem, [destino]: alvo };
     });
   }
@@ -228,7 +232,7 @@ export function CalendarioGrid({
       // Reverte
       setEventos((prev) => {
         const alvo = (prev[destino] ?? []).filter((c) => c.chave !== `${card.id}:${destino}`);
-        const origem = [...(prev[fromDay] ?? []), card].sort((a, b) => (a.hora ?? "99").localeCompare(b.hora ?? "99"));
+        const origem = [...(prev[fromDay] ?? []), card].sort(pelaHora);
         return { ...prev, [destino]: alvo, [fromDay]: origem };
       });
       toast(err.message ?? "Não foi possível reagendar a OS.", "erro");
@@ -289,7 +293,7 @@ export function CalendarioGrid({
         <GavetaOsCalendario
           card={gavetaCard}
           onFechar={() => setGavetaCard(null)}
-          onReagendado={(v) => moverNaTela(gavetaCard, diaDoCartao(gavetaCard), v.data, v.hora)}
+          onReagendado={(v) => moverNaTela(gavetaCard, diaDoCartao(gavetaCard), v.data, v.hora || undefined)}
         />
       )}
 
@@ -551,7 +555,8 @@ function CardVisual({ card, className }: { card: CardOs; className?: string }) {
     <div className={cn("flex items-stretch rounded-md overflow-hidden transition-colors", ESTILO_CARTAO, className)} data-cartao-os={grupoDoCard(card)}>
       <BarraStatus card={card} />
       <div className="flex items-center gap-1.5 flex-1 min-w-0 pl-1.5 pr-1.5 py-1">
-        <span className={cn("text-[11px] font-semibold tabular-nums shrink-0", estilo(card).hora)} data-hora-card>{card.hora ?? "--:--"}</span>
+        {/* A hora em destaque; sem hora marcada, "sem horário" (nunca o meio-dia do gerador nem "--:--") */}
+        <span className={cn("text-xs font-semibold tabular-nums shrink-0", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-card data-sem-horario={card.hora ? undefined : ""}>{textoDaHora(card.hora)}</span>
         <span className="text-[11px] text-ink truncate flex-1 min-w-0" data-cliente-card>{card.clienteCurto}</span>
         {/* Projetos (O-1, PR B): a OS de obra ganha o selo com o número da obra */}
         {card.obra && <span className="text-[10px] font-semibold px-1 rounded bg-surface-alt text-ink-muted shrink-0" title={card.obra} data-selo-obra-cal>{card.obra.split(" ")[0]}</span>}
@@ -641,7 +646,7 @@ function Tooltip({ card, rect }: { card: CardOs; rect: DOMRect }) {
           {card.unidade && (
             <div className="flex items-start gap-1.5"><MapPin className="w-3.5 h-3.5 mt-px shrink-0 text-ink-subtle" /><span>{card.unidade}</span></div>
           )}
-          <div className="flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 shrink-0 text-ink-subtle" /><span>{card.dataFmt}{card.hora ? ` às ${card.hora}` : ""}</span></div>
+          <div className="flex items-center gap-1.5"><CalendarClock className="w-3.5 h-3.5 shrink-0 text-ink-subtle" /><span data-quando-tooltip>{card.dataFmt}{card.hora ? ` às ${card.hora}` : ` · ${ROTULO_SEM_HORARIO}`}</span></div>
           {card.tipoOs && (
             <div className="flex items-center gap-1.5"><Wrench className="w-3.5 h-3.5 shrink-0 text-ink-subtle" /><span>{card.tipoOs}</span></div>
           )}
@@ -699,7 +704,7 @@ function ModalDia({
             >
               <BarraStatus card={card} />
               <span className="flex items-center gap-2.5 flex-1 min-w-0 px-3 py-2.5">
-                <span className={cn("text-xs font-semibold tabular-nums shrink-0 w-10", estilo(card).hora)}>{card.hora ?? "--:--"}</span>
+                <span className={cn("text-xs font-semibold tabular-nums shrink-0 w-12 leading-tight", estilo(card).hora, !card.hora && "text-[10px] font-medium italic")} data-hora-lista>{textoDaHora(card.hora)}</span>
                 <span className="flex-1 min-w-0">
                   <span className="text-sm font-medium text-ink truncate flex items-center gap-1.5">
                     <span className="truncate">{card.clienteCurto}</span>

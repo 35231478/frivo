@@ -22,6 +22,7 @@ import { lerPrazoDigitado } from "@/lib/os/prazo-execucao";
 import { travaIniciarOs } from "@/lib/pedido-cliente/server";
 import { diaCivilUTC, ehDiaCivil, instanteBR, partesBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { ultimaVisita } from "@/lib/os/visitas";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -53,6 +54,8 @@ export async function GET(_: NextRequest, { params }: Params) {
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true } } }, orderBy: { criadoEm: "asc" } },
           veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
           respostas: { include: { campo: true } },
+          // A gaveta do calendário lista os equipamentos da OS (só leitura; o lote de cada visita é editado na central)
+          equipamentos: { select: { equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
         },
         orderBy: { criadoEm: "asc" },
       },
@@ -82,8 +85,12 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json({ ...os, itensOrcamento, trava: await travaDasLinhasDaOs(id) });
 }
 
-// Reagendamento rápido: o arrastar do calendário manda só o dia; a gaveta "Editar OS" aberta do
-// calendário manda dia E hora da visita. Sem `hora`, o horário de Brasília que já estava é mantido.
+// Reagendamento rápido: o arrastar do calendário manda só o dia; a gaveta "Editar OS" manda dia E hora
+// (da visita, com `atividadeId`; da OS sem visita, a data prevista). Sem `hora`, o horário de Brasília
+// que já estava é mantido — e a visita "sem horário" continua sem horário (o meio-dia do gerador não
+// vira hora). Com `hora`, a visita passa a ter hora marcada (semHorario = false).
+// Com a visita, a data prevista da OS acompanha as visitas (lib/os/visitas › ultimaVisita): antes só a
+// visita mudava e as duas datas se separavam.
 // Body: { data: "YYYY-MM-DD", hora?: "HH:mm", atividadeId?: string }
 export async function PATCH(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "editar");
@@ -131,7 +138,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (atividadeId) {
     const ativ = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId: id } });
     if (!ativ) return NextResponse.json({ erro: "Atividade não encontrada." }, { status: 404 });
-    await prisma.atividadeOs.update({ where: { id: atividadeId }, data: { dataAgendada: desloca(ativ.dataAgendada) } });
+    await prisma.atividadeOs.update({
+      where: { id: atividadeId },
+      data: { dataAgendada: desloca(ativ.dataAgendada), ...(horaNova ? { semHorario: false } : {}) },
+    });
+    // A data prevista acompanha as visitas (a última não cancelada); OS sem visita com data fica como está
+    const visitas = await prisma.atividadeOs.findMany({ where: { ordemServicoId: id }, select: { status: true, dataAgendada: true } });
+    const prevista = ultimaVisita(visitas);
+    if (prevista && prevista.getTime() !== os.previsaoConclusao?.getTime())
+      await prisma.ordemServico.update({ where: { id }, data: { previsaoConclusao: prevista } });
     // Arrastou no calendário: os técnicos da atividade recebem o push "OS reagendada"
     agendarPush(() => notificarReagendamento(empresaId, atividadeId, ativ.dataAgendada));
   } else {

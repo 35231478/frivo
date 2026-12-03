@@ -9,7 +9,7 @@ import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/
 import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { agendarPush, notificarReagendamento } from "@/lib/push/eventos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, horaBR } from "@/lib/fuso";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
@@ -91,6 +91,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (tipoOsId !== undefined) data.tipoOsId = tipoOsId || null;
   if (veiculoId !== undefined) data.veiculoId = veiculoId;
   if (dataAgendada !== undefined) data.dataAgendada = dataAgendada ? new Date(dataAgendada) : null;
+  // A hora mudou (não só o dia): a visita passa a ter hora marcada — deixa de ser "sem horário". Mudar só o
+  // dia mantém o meio-dia do gerador, e a visita continua sem horário (a gaveta do calendário faz o mesmo).
+  if (data.dataAgendada && !Number.isNaN(data.dataAgendada.getTime()) && existente.semHorario && (!existente.dataAgendada || horaBR(data.dataAgendada) !== horaBR(existente.dataAgendada)))
+    data.semHorario = false;
   if (duracaoMin !== undefined) data.duracaoMin = duracaoMin;
   if (prazo !== undefined) data.prazo = prazo ? new Date(prazo) : null;
   if (observacao !== undefined) data.observacao = observacao;

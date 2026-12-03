@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { cn, formatarDataHora } from "@/lib/utils";
+import { cn, formatarData, formatarDataHora } from "@/lib/utils";
 import { AtividadeEquipamentos } from "@/components/os/atividade-equipamentos";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, corpoExecucao, temExecutor, useOpcoesExecucao, valorExecucaoDaAtividade, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { MSG_SEM_EXECUTOR_TELA, atividadeSemExecutor } from "@/lib/atividade-equipe";
@@ -300,7 +300,10 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                   <div className="flex items-center flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted mt-0.5">
                     <TecnicosAtividade a={a} />
                     {a.veiculo && <span className="flex items-center gap-1 shrink-0" data-veiculo-atividade><Car className="w-3 h-3" />{a.veiculo.placa}</span>}
-                    {a.dataAgendada && <span className="whitespace-nowrap">{formatarDataHora(a.dataAgendada)}</span>}
+                    {a.dataAgendada && (
+                      // Anotações 01/12 (E): a visita só com o dia (cronograma do PMOC, obra) não mostra o meio-dia gravado
+                      <span className="whitespace-nowrap" data-agendada-atividade>{a.semHorario ? `${formatarData(a.dataAgendada)} · sem horário` : formatarDataHora(a.dataAgendada)}</span>
+                    )}
                     {a.duracaoMin && <span className="whitespace-nowrap">{a.duracaoMin} min</span>}
                   </div>
                   <EspecialidadesAtividade a={a} />

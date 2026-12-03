@@ -69,16 +69,19 @@ describe.skipIf(!URL_PG)("fuso de Brasília no servidor (PostgreSQL real)", () =
     // A das 22h de Brasília (01h UTC do dia seguinte) vai para o dia escolhido às 22h — não para o anterior
     expect((await chamar("ordens/[id]", "PATCH", { id: "os1" }, { data: "2026-11-03", atividadeId: "a2" })).status).toBe(200);
     expect((await prisma.atividadeOs.findUnique({ where: { id: "a2" } })).dataAgendada.toISOString()).toBe("2026-11-04T01:00:00.000Z");
-    // Sem atividade: move a previsão (dia civil)
-    expect((await chamar("ordens/[id]", "PATCH", { id: "os1" }, { data: "2026-11-05" })).status).toBe(200);
-    expect((await prisma.ordemServico.findUnique({ where: { id: "os1" } })).previsaoConclusao.toISOString()).toBe("2026-11-05T00:00:00.000Z");
+    // Anotações 01/12 (E): a data prevista da OS acompanha a última visita (antes só a visita andava e as duas se separavam)
+    expect((await prisma.ordemServico.findUnique({ where: { id: "os1" } })).previsaoConclusao.toISOString()).toBe("2026-11-04T01:00:00.000Z");
+    // OS sem visita: move a previsão (dia civil continua dia civil)
+    await prisma.ordemServico.create({ data: { id: "os-dia", empresaId: "e1", numero: "OS-90", clienteId: "c2", criadoPorId: "u1", descricao: "Orçamento no local", status: "AGENDADA", previsaoConclusao: H("2026-10-30T00:00:00Z") } });
+    expect((await chamar("ordens/[id]", "PATCH", { id: "os-dia" }, { data: "2026-11-05" })).status).toBe(200);
+    expect((await prisma.ordemServico.findUnique({ where: { id: "os-dia" } })).previsaoConclusao.toISOString()).toBe("2026-11-05T00:00:00.000Z");
   });
 
   it("calendário: a visita das 22h de Brasília fica no dia certo e às 22:00", async () => {
     const { gridCalendario, posicaoNoCalendario } = await import("@/lib/calendario/grid");
     const a2 = await prisma.atividadeOs.findUnique({ where: { id: "a2" } });
     expect(posicaoNoCalendario(a2.dataAgendada, true)).toEqual({ chave: "2026-11-03", hora: "22:00" });
-    const os = await prisma.ordemServico.findUnique({ where: { id: "os1" } });
+    const os = await prisma.ordemServico.findUnique({ where: { id: "os-dia" } });
     expect(posicaoNoCalendario(os.previsaoConclusao, false)).toEqual({ chave: "2026-11-05", hora: null });
     const g = gridCalendario({ ano: 2026, mes: 11, view: "mensal", dia: 1 });
     expect(g.dias).toHaveLength(42);
