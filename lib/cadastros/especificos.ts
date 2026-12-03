@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { erroDosMetrosDoKit } from "@/lib/orcamentos/metros-linha";
 import { erroUnidadeUso, type ProdutoComUso } from "@/lib/estoque/unidade-uso";
-import { permissoesDoUsuario, permissoesExcedentes, type Permissoes } from "@/lib/permissoes";
+import { permissoesDoUsuario, permissoesExcedentes, soModulosConhecidos, type Permissoes } from "@/lib/permissoes";
 import { REGIME_LABEL, type Regime } from "@/lib/folha/calculo";
 import { garantirModelosPadrao } from "@/lib/folha/server";
 import { ErroRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
@@ -65,11 +65,16 @@ const excede = (ator: { permissoes: Permissoes; role?: string }, alvo: unknown) 
   permissoesExcedentes(ator.permissoes, (alvo ?? {}) as Permissoes, ator.role).length > 0;
 
 /* ───────────────────────── Perfis de acesso ───────────────────────── */
+/** Ao gravar, a chave de módulo que não existe mais (ex.: "licitacoes") não é regravada — o banco não é varrido. */
+const semModuloFantasma = (dados: Record<string, unknown>) =>
+  dados.permissoes && typeof dados.permissoes === "object"
+    ? { ...dados, permissoes: soModulosConhecidos(dados.permissoes as Permissoes) }
+    : dados;
 const perfis: RegrasCadastro = {
   async criar(dados, ator) {
     // Ninguém cria perfil com acessos que ele mesmo não tem (autopromoção)
     if (excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
-    const item = await prisma.perfilAcesso.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true, padraoSistema: false } });
+    const item = await prisma.perfilAcesso.create({ data: { ...(semModuloFantasma(dados) as any), empresaId: ator.empresaId, ativo: true, padraoSistema: false } });
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {
@@ -79,7 +84,7 @@ const perfis: RegrasCadastro = {
       if (excede(ator, existente.permissoes)) return falha(403, "Este perfil tem acessos além dos do usuário atual; só um administrador pode alterá-lo.");
       if (dados.permissoes !== undefined && excede(ator, dados.permissoes)) return falha(403, "Não é possível conceder acessos além dos do próprio usuário.");
     }
-    const item = await prisma.perfilAcesso.update({ where: { id: existente.id }, data: dados as any });
+    const item = await prisma.perfilAcesso.update({ where: { id: existente.id }, data: semModuloFantasma(dados) as any });
     return { ok: true, item };
   },
   async bloqueioAtivo(p, ativo, ator) {

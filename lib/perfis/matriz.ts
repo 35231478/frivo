@@ -7,8 +7,8 @@
  *  - marcar a linha ou a coluna liga/desliga só as ações que o módulo TEM; as que restringem ("Ver só os próprios")
  *    ficam desligadas no marcar e no desmarcar em massa (acesso total nunca nasce limitado — a regra do antigo
  *    "Selecionar tudo"); ligar uma delas é sempre à mão;
- *  - toda mudança copia o objeto e mexe só nas chaves pedidas: chaves que o editor não mostra (módulos removidos,
- *    como "licitacoes") passam intactas.
+ *  - toda mudança copia o objeto e mexe só nas chaves pedidas: chaves que o editor não mostra passam intactas
+ *    (quem filtra módulo que não existe mais é o servidor, ao gravar — `soModulosConhecidos`).
  */
 import { ACOES_LABEL, SECOES, ehRestritiva, type Acao, type ModuloDef, type Permissoes } from "@/lib/permissoes";
 

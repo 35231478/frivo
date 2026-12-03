@@ -47,8 +47,13 @@ Levantamento: existia **só** em `lib/permissoes.ts` — no cadastro de perfis (
 Gerenciar), no mapa do portão de rotas e ligado no preset Financeiro. Nenhuma tela, rota de API, item de menu,
 tabela ou SQL. Removido do código. **Dados:** a chave continua nos perfis já gravados (`perfis_acesso.permissoes`,
 JSON) — nada foi apagado. Para que essa chave invisível não trave quem edita um perfil ("não é possível
-conceder acessos além dos seus"), a conta de excedentes passou a ignorar módulos que não existem mais
-(`MODULOS_REMOVIDOS` registra o porquê).
+conceder acessos além dos seus"), a conta de excedentes passou a ignorar módulos que não existem mais.
+
+**Limpeza final (Loja de Módulos, PR 1):** a lista `MODULOS_REMOVIDOS` saiu. No lugar dela,
+`soModulosConhecidos` (`lib/permissoes.ts`) filtra pelo que **existe** no cadastro de perfis: no login a
+chave antiga não entra no token, e ao salvar um perfil ela não é regravada. O banco **não** é varrido —
+nenhum `UPDATE` em `perfis_acesso`: o perfil que ninguém salvar continua guardando a chave, inofensiva,
+até a próxima vez que for salvo (`tests/unit/licitacoes-limpeza-pg.test.ts`).
 
 ## f) Trilha do topo
 
