@@ -2,17 +2,19 @@
 
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, ClipboardList, Ruler } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardList, MoreHorizontal, Package, Ruler, UserX } from "lucide-react";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
-import { LEGENDA_MAX } from "@/lib/os/galeria";
 import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
-import { BotaoFoto, Miniatura, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
+import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
+import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
+import { ACIMA_DA_BARRA, ITEM_MENU_OS } from "@/components/tecnico/os-moldura";
+import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara } from "@/components/tecnico/contexto";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
@@ -24,7 +26,6 @@ import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grande
 import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
 import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
 
-export const srcFoto = (f: { id: string | null; local?: string }) => f.local ?? `/api/fotos-atendimento/${f.id}`;
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
 
 /** Número digitado no celular ("12,5", "-3", "1.234,5") → número; vazio → null; inválido → NaN. */
@@ -55,9 +56,10 @@ interface Props {
 }
 
 /**
- * UM equipamento, guiado e no "dedão": fotos ANTES → TUDO OK (marca OK o que está sem resposta) →
- * ajusta o que não está OK (Atenção pede foto + observação, que pode ser falada) → medições (número +
- * unidade, sem avaliar) → fotos DEPOIS → "Concluir equipamento" leva ao próximo. Tudo grava no aparelho.
+ * UM equipamento, em etapas e no "dedão": Antes (fotos) › Checklist e medições ("Tudo normal" marca OK o que está
+ * sem resposta; Atenção pede foto + observação, que pode ser falada; medição é número + unidade, e fora da faixa
+ * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
+ * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
 export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Props) {
   const atividadeId = x.atividade.id;
@@ -67,6 +69,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
   const [naoAtendido, setNaoAtendido] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [materiais, setMateriais] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
 
   const ativos = e.itens.filter((i) => i.ativo);
@@ -77,6 +81,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   const legendar = (f: FotoTela, legenda: string) =>
     void registrar([{ tipo: "fotoLegenda", atividadeId: x.atividade.id, dados: { ...(f.clientId ? { clientId: f.clientId } : { id: f.id! }), legenda } }]).then(() => toast(legenda ? "Legenda salva." : "Legenda do sistema de volta."));
   const fotosDe = (itemId: string | null, momento: "ANTES" | "DEPOIS" | null) => e.fotos.filter((f) => f.itemId === itemId && (itemId ? true : f.momento === momento));
+  // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo)
+  const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, respondidos: feitos, completo: e.completo };
+  const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro));
+  const feitasEtapas = etapasFeitas(quadro);
+  const seguinteEtapa = proximaEtapa(etapa);
+  const irParaEtapa = (et: EtapaEquipamento) => { setEtapa(et); topo.current?.scrollIntoView?.({ behavior: "smooth" }); };
+  const materiaisDoEquip = (x.materiais ?? []).filter((m) => m.equipamentoId === equipamentoId).length;
   const faltando = useMemo(() => new Set([...e.faltas.semResposta, ...e.faltas.semFoto, ...e.faltas.semObservacao]), [e.faltas]);
   const posicao = x.equipamentos.findIndex((q) => q.equipamento.id === equipamentoId);
   const total = x.equipamentos.length;
@@ -100,8 +111,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   }, [e.faltas, e.itens]);
   const irAoItem = (alvo: string | null) => {
     if (!alvo) return;
-    document.querySelector(alvo === "formulario" ? "[data-form-equipamento]" : `[data-item="${alvo}"]`)
-      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setEtapa("checklist");
+    window.setTimeout(() => document.querySelector(alvo === "formulario" ? "[data-form-equipamento]" : `[data-item="${alvo}"]`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
   };
 
   /** Operação deste equipamento (a forma de cada tipo é conferida pelo servidor e pelo estado local). */
@@ -137,7 +149,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
     const campo = [...document.querySelectorAll<HTMLInputElement>("input[data-campo-medicao]:not(:disabled)")].find((c) => !c.value.trim());
     campo?.closest("[data-medicao]")?.scrollIntoView?.({ block: "center", behavior: "smooth" });
   }, 50);
-  // TUDO OK com fotos PEDIDAS faltando: a câmera já abre nelas (são obrigatórias para concluir); o X fecha
+  // "Tudo normal" com fotos PEDIDAS faltando: a câmera já abre nelas (são obrigatórias para concluir); o X fecha
   const [sequencia, setSequencia] = useState<PassoFoto[] | null>(null);
   async function tudoOk() {
     await registrar([op({ tipo: "tudoOk" })]);
@@ -165,6 +177,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
     const e = ultimo.current;
     if (!e.completo) {
       setMostrarFaltas(true);
+      setEtapa("checklist"); // tudo o que pode faltar (respostas, fotos e observações pedidas, formulário) está no checklist
       topo.current?.scrollIntoView({ behavior: "smooth" });
       return;
     }
@@ -178,7 +191,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
     <div className="space-y-4 pb-32" data-vista="equipamento" data-equipamento={equipamentoId}>
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
-      {/* Uma linha só para voltar, a posição e as setas: a tela fica curta e o TUDO OK sobe para o dedão */}
+      {/* Uma linha só para voltar, a posição e as setas: a tela fica curta e o "Tudo normal" sobe para o dedão */}
       <div ref={topo} className="flex items-center justify-between gap-2 -mt-1">
         <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
           <ArrowLeft className="w-4 h-4" /> Equipamentos da OS
@@ -210,7 +223,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
             <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${totalItens ? (feitos / totalItens) * 100 : 0}%` }} />
           </div>
           <span className="text-xs font-semibold text-ink-muted" data-progresso>{feitos} de {totalItens}</span>
-          {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o TUDO OK sob o dedão) */}
+          {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o "Tudo normal" sob o dedão) */}
           <Dica rotulo="Progresso" texto="Itens do checklist e medições respondidos. Fotos e observações pedidas contam à parte." lado="direita" />
         </div>
         {/* COM-2B: completou o relatório → a comissão dele aparece na hora (o servidor confirma no envio) */}
@@ -244,92 +257,143 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
         </div>
       )}
 
-      <Secao titulo="Fotos ANTES" Icone={Camera} contagem={fotosDe(null, "ANTES").length} chave="antes"
-        acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }) }]} />}>
-        <Fotos fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
-      </Secao>
+      {/* As etapas: Antes › Checklist e medições › Depois — o visto mostra o que já foi feito */}
+      <div role="tablist" aria-label="Etapas do equipamento" className="grid grid-cols-[auto_1fr_auto] gap-1 rounded-card bg-surface-linha p-1" data-etapas-equipamento>
+        {ETAPAS_EQUIPAMENTO.map((et) => {
+          const sel = et.id === etapa;
+          return (
+            <button key={et.id} type="button" role="tab" id={`etapa-${et.id}`} aria-selected={sel} aria-controls={`painel-etapa-${et.id}`} tabIndex={sel ? 0 : -1}
+              onClick={() => setEtapa(et.id)} data-etapa={et.id} data-feita={feitasEtapas[et.id] || undefined}
+              className={cn("min-w-0 min-h-[48px] rounded-lg px-3 inline-flex items-center justify-center gap-1.5 text-sm font-semibold touch-target",
+                sel ? "bg-white text-ink shadow-sm" : "text-ink-muted active:bg-white/60")}>
+              {feitasEtapas[et.id] && <CheckCircle2 className="w-4 h-4 shrink-0 text-success-600" aria-label="feita" />}
+              <span className="truncate">{et.rotulo}</span>
+            </button>
+          );
+        })}
+      </div>
 
-      {ativos.length > 0 && !so && (
-        <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
-          aria-label={semResposta ? `TUDO OK: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
-          className="w-full rounded-card bg-success-600 text-white py-5 text-lg font-extrabold tracking-wide shadow-card active:bg-success-700 disabled:bg-success-200 disabled:text-success-700 inline-flex items-center justify-center gap-2 touch-target">
-          <CheckCheck className="w-6 h-6" /> {semResposta ? "TUDO OK" : "Tudo respondido"}
+      <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
+        <Secao titulo="Fotos ANTES" Icone={Camera} contagem={fotosDe(null, "ANTES").length} chave="antes"
+          acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }) }]} />}>
+          <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+        </Secao>
+      </div>
+
+      <div role="tabpanel" id="painel-etapa-checklist" aria-labelledby="etapa-checklist" hidden={etapa !== "checklist"} className="space-y-4" data-painel-etapa="checklist">
+        {ativos.length > 0 && !so && (
+          <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
+            aria-label={semResposta ? `Tudo normal: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
+            className="w-full rounded-card bg-success-600 text-white py-5 text-lg font-extrabold tracking-wide shadow-card active:bg-success-700 disabled:bg-success-200 disabled:text-success-700 inline-flex items-center justify-center gap-2 touch-target">
+            <CheckCheck className="w-6 h-6" /> {semResposta ? "Tudo normal" : "Tudo respondido"}
+          </button>
+        )}
+        <Secao titulo="Checklist" Icone={ClipboardList}>
+          {!e.itens.length && <p className="text-sm text-ink-muted">Este tipo de equipamento ainda não tem checklist. Registre as fotos e a observação.</p>}
+          <ol className="space-y-3">
+            {e.itens.map((it) => (
+              <li key={it.id} data-item={it.id} className={cn("rounded-card border p-3 space-y-2 bg-white", mostrarFaltas && faltando.has(it.texto) ? "border-atrasado ring-2 ring-atrasado/20" : "border-surface-border", !it.ativo && "opacity-70")}>
+                {it.tipoResposta === "MEDICAO"
+                  ? <ItemMedicao item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)}
+                  // Fora da faixa vira "Atenção" com a foto a um toque (sem foto ainda; depois, a foto aparece na linha do item)
+                  acaoFoto={!so && !fotosDe(it.id, null).length ? <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} /> : null}
+                    onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} audio={srcAudio(e.respostas[it.id])} />
+                  : <ItemChips item={it} r={e.respostas[it.id]} so={so} onStatus={(s) => tocarStatus(it, s)} onEditarAtencao={() => setAtencao(it)} />}
+                {(it.pedirFoto || e.respostas[it.id]?.status === "ATENCAO" || fotosDe(it.id, null).length > 0) && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FotosDoEquipamento fotos={fotosDe(it.id, null)} onRemover={so ? undefined : tirarFoto} />
+                    {/* Y9: depois de anexar, o rótulo confirma — o técnico não reabre "ver o que falta" à toa */}
+                    {!so && <BotaoCamera rotulo={fotosDe(it.id, null).length ? `Foto registrada (${fotosDe(it.id, null).length})` : it.pedirFoto ? "Foto (pedida)" : "Foto"} titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} />}
+                  </div>
+                )}
+                {it.pedirObservacao && e.respostas[it.id]?.status !== "ATENCAO" && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
+                  <ObservacaoVoz rotulo={(e.respostas[it.id]?.observacao ?? "").trim() || srcAudio(e.respostas[it.id]) ? "Observação registrada" : "Observação (pedida)"} valor={e.respostas[it.id]?.observacao ?? ""} desabilitado={so}
+                    onSalvar={(t) => responder(it.id, { observacao: t })}
+                    audio={srcAudio(e.respostas[it.id])} onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} />
+                )}
+              </li>
+            ))}
+          </ol>
+        </Secao>
+
+        {e.formulario && (
+          <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`} Icone={ClipboardList}>
+            <div className="space-y-3" data-form-equipamento>
+              {e.formulario.campos.map((c) => (
+                <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={so}
+                  onSalvar={(v) => registrar([op({ tipo: "formulario", dados: { formularioId: e.formulario!.id, campoId: c.id, ...v } })])} />
+              ))}
+            </div>
+          </Secao>
+        )}
+      </div>
+
+      <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
+        <Secao titulo="Fotos DEPOIS" Icone={Camera} contagem={fotosDe(null, "DEPOIS").length} chave="depois"
+          acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }]} />}>
+          <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+        </Secao>
+        <Secao titulo="Observação do equipamento" Icone={ClipboardList}>
+          <ObservacaoVoz rotulo="O que encontrou / fez (opcional)" valor={e.observacao ?? ""} desabilitado={so}
+            onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: { observacao: t } })])} />
+        </Secao>
+      </div>
+
+      {/* Etapa seguinte, no fim da etapa (o principal, embaixo, é sempre concluir) */}
+      {seguinteEtapa && (
+        <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
+          className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
+          Continuar: {ETAPAS_EQUIPAMENTO.find((x) => x.id === seguinteEtapa)!.curto} <ArrowRight className="w-5 h-5" />
         </button>
       )}
 
-      <Secao titulo="Checklist" Icone={ClipboardList}>
-        {!e.itens.length && <p className="text-sm text-ink-muted">Este tipo de equipamento ainda não tem checklist. Registre as fotos e a observação.</p>}
-        <ol className="space-y-3">
-          {e.itens.map((it) => (
-            <li key={it.id} data-item={it.id} className={cn("rounded-card border p-3 space-y-2 bg-white", mostrarFaltas && faltando.has(it.texto) ? "border-atrasado ring-2 ring-atrasado/20" : "border-surface-border", !it.ativo && "opacity-70")}>
-              {it.tipoResposta === "MEDICAO"
-                ? <ItemMedicao item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)}
-                  onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} audio={srcAudio(e.respostas[it.id])} />
-                : <ItemChips item={it} r={e.respostas[it.id]} so={so} onStatus={(s) => tocarStatus(it, s)} onEditarAtencao={() => setAtencao(it)} />}
-              {(it.pedirFoto || e.respostas[it.id]?.status === "ATENCAO" || fotosDe(it.id, null).length > 0) && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Fotos fotos={fotosDe(it.id, null)} onRemover={so ? undefined : tirarFoto} />
-                  {/* Y9: depois de anexar, o rótulo confirma — o técnico não reabre "ver o que falta" à toa */}
-                  {!so && <BotaoCamera rotulo={fotosDe(it.id, null).length ? `Foto registrada (${fotosDe(it.id, null).length})` : it.pedirFoto ? "Foto (pedida)" : "Foto"} titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} />}
-                </div>
-              )}
-              {it.pedirObservacao && e.respostas[it.id]?.status !== "ATENCAO" && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
-                <ObservacaoVoz rotulo={(e.respostas[it.id]?.observacao ?? "").trim() || srcAudio(e.respostas[it.id]) ? "Observação registrada" : "Observação (pedida)"} valor={e.respostas[it.id]?.observacao ?? ""} desabilitado={so}
-                  onSalvar={(t) => responder(it.id, { observacao: t })}
-                  audio={srcAudio(e.respostas[it.id])} onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} />
-              )}
-            </li>
-          ))}
-        </ol>
-      </Secao>
-
-      {e.formulario && (
-        <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`} Icone={ClipboardList}>
-          <div className="space-y-3" data-form-equipamento>
-            {e.formulario.campos.map((c) => (
-              <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={so}
-                onSalvar={(v) => registrar([op({ tipo: "formulario", dados: { formularioId: e.formulario!.id, campoId: c.id, ...v } })])} />
-            ))}
-          </div>
-        </Secao>
-      )}
-
-      <Secao titulo="Observação do equipamento" Icone={ClipboardList}>
-        <ObservacaoVoz rotulo="O que encontrou / fez (opcional)" valor={e.observacao ?? ""} desabilitado={so}
-          onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: { observacao: t } })])} />
-      </Secao>
-
-      <Secao titulo="Fotos DEPOIS" Icone={Camera} contagem={fotosDe(null, "DEPOIS").length} chave="depois"
-        acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }]} />}>
-        <Fotos fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
-      </Secao>
-
-      <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
-
-      {!so && (
-        <div className="text-center">
-          <button type="button" onClick={() => setNaoAtendido(true)} className="text-sm font-semibold text-ink-muted underline underline-offset-2 py-2 touch-target">
-            {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
+      {/* Rodapé: ⋯ (materiais deste equipamento e não atendido) + concluir e ir ao próximo */}
+      <div className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={ACIMA_DA_BARRA} data-rodape-equipamento>
+        <div className="max-w-2xl mx-auto px-4 py-2 flex items-stretch gap-2">
+          <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" data-mais-acoes-equipamento
+            className="shrink-0 w-14 rounded-card border border-surface-border bg-white text-ink inline-flex items-center justify-center touch-target">
+            <MoreHorizontal className="w-6 h-6" aria-hidden />
           </button>
-        </div>
-      )}
-
-      {!so && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-4 pb-2 pt-2 bg-surface-page/95 backdrop-blur border-t border-surface-border">
-          <button type="button" onClick={concluirEquipamento} data-concluir-equipamento
-            className={cn("w-full rounded-card py-4 text-base font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target", e.completo ? "bg-primary-600 text-white active:bg-primary-700" : "bg-white text-ink border border-surface-border")}>
-            {e.completo
-              ? (
-                <span className="flex flex-col items-center leading-tight">
-                  <span className="inline-flex items-center gap-2">{prox ? "Concluir e ir ao próximo" : "Concluir equipamento"} <ArrowRight className="w-5 h-5" /></span>
-                  <span className="text-xs font-medium opacity-90 max-w-full truncate" data-destino-concluir>
-                    {prox ? `${prox.equipamento.titulo} · equipamento ${proxPosicao} de ${total}` : "Volta para a OS para concluir a atividade"}
+          {so ? (
+            <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId })} className="flex-1 rounded-card bg-white text-ink border border-surface-border py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
+              <ArrowLeft className="w-5 h-5" /> Equipamentos da OS
+            </button>
+          ) : (
+            <button type="button" onClick={concluirEquipamento} data-concluir-equipamento
+              className={cn("flex-1 min-w-0 rounded-card py-3 min-h-[56px] text-base font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target", e.completo ? "bg-primary-600 text-white active:bg-primary-700" : "bg-white text-ink border border-surface-border")}>
+              {e.completo
+                ? (
+                  <span className="flex flex-col items-center leading-tight min-w-0">
+                    <span className="inline-flex items-center gap-2">{prox ? "Concluir e ir para o próximo" : "Concluir equipamento"} <ArrowRight className="w-5 h-5" /></span>
+                    <span className="text-xs font-medium opacity-90 max-w-full truncate" data-destino-concluir>
+                      {prox ? `${prox.equipamento.titulo} · equipamento ${proxPosicao} de ${total}` : "Volta para a OS para concluir a atividade"}
+                    </span>
                   </span>
-                </span>
-              )
-              : <span data-faltam={pendencias.length}>{pendencias.length === 1 ? "Falta 1 — ver o que falta" : `Faltam ${pendencias.length} — ver o que falta`}</span>}
-          </button>
+                )
+                : <span data-faltam={pendencias.length}>{pendencias.length === 1 ? "Falta 1 — ver o que falta" : `Faltam ${pendencias.length} — ver o que falta`}</span>}
+            </button>
+          )}
         </div>
+      </div>
+
+      {menu && (
+        <Modal aberto folha titulo="Mais ações" onFechar={() => setMenu(false)}>
+          <div className="space-y-2" data-menu-equipamento>
+            <button type="button" onClick={() => { setMenu(false); setMateriais(true); }} data-abrir-materiais-equipamento className={ITEM_MENU_OS}>
+              <Package className="w-5 h-5 text-ink-muted" aria-hidden /> Materiais deste equipamento{materiaisDoEquip ? ` (${materiaisDoEquip})` : ""}
+            </button>
+            {!so && (
+              <button type="button" onClick={() => { setMenu(false); setNaoAtendido(true); }} data-nao-atendido className={ITEM_MENU_OS}>
+                <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
+              </button>
+            )}
+          </div>
+        </Modal>
+      )}
+      {materiais && (
+        <Modal aberto folha titulo={`Materiais — ${e.equipamento.titulo}`} onFechar={() => setMateriais(false)}>
+          <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
+        </Modal>
       )}
 
       {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
@@ -378,43 +442,6 @@ function Secao({ titulo, Icone, children, contagem, chave, acao }: {
   );
 }
 
-function Fotos({ fotos, onRemover, onLegenda }: { fotos: FotoTela[]; onRemover?: (f: FotoTela) => void;
-  /** D4: legenda opcional (fotos antes/depois); ausente = sem legenda (fotos de item) */
-  onLegenda?: (f: FotoTela, legenda: string) => void }) {
-  const [editando, setEditando] = useState<FotoTela | null>(null);
-  const [texto, setTexto] = useState("");
-  if (!fotos.length) return null;
-  return (
-    <div className="flex flex-wrap gap-3 py-1">
-      {fotos.map((f, i) => (
-        <div key={f.clientId ?? f.id ?? i} className="w-20 space-y-1" data-foto-equip>
-          <Miniatura src={srcFoto(f)} alt={`foto ${i + 1}`} pendente={f.pendente} onRemover={onRemover ? () => onRemover(f) : undefined} />
-          {onLegenda && (
-            <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(f); }} data-legenda-foto-equip
-              className={cn("w-full min-h-[44px] text-left text-xs leading-tight line-clamp-3 break-words", f.legenda ? "text-ink" : "text-primary-700 font-semibold")}>
-              {f.legenda || "+ Legenda"}
-            </button>
-          )}
-        </div>
-      ))}
-      {editando && onLegenda && (
-        <Modal aberto titulo="Legenda da foto" onFechar={() => setEditando(null)}>
-          <div className="space-y-3" data-modal-legenda-foto>
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" autoFocus data-legenda-foto-input
-              placeholder="Ex.: serpentina antes da limpeza" className="w-full rounded-lg border border-surface-border px-3 py-3 text-base" />
-            <p className="text-xs text-ink-muted">Opcional. Vazia, vale a do sistema (“Antes do serviço” / “Depois do serviço”).</p>
-            <div className="flex gap-2">
-              <button type="button" className="btn-primary flex-1 touch-target" data-legenda-foto-salvar
-                onClick={() => { const f = editando; setEditando(null); if ((texto.trim() || null) !== (f.legenda ?? null)) onLegenda(f, texto.trim()); }}>Salvar</button>
-              <button type="button" className="btn-secondary flex-1 touch-target" onClick={() => setEditando(null)}>Cancelar</button>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
   item: ItemTela; r?: RespostaTela; so: boolean; onStatus: (s: StatusItem) => void; onEditarAtencao: () => void;
 }) {
@@ -457,8 +484,9 @@ function irParaProximaMedicao(atual: HTMLInputElement) {
   prox.scrollIntoView?.({ block: "center", behavior: "smooth" });
 }
 
-function ItemMedicao({ item, r, so, onResponder, audio, onAudio }: {
+function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
   item: ItemTela; r?: RespostaTela; so: boolean; onResponder: (d: Record<string, unknown>) => void; audio?: string | null; onAudio?: (a: string | null) => void;
+  /** Fora da faixa: o botão da foto do item, dentro do aviso de Atenção */ acaoFoto?: React.ReactNode;
 }) {
   const [texto, setTexto] = useState(mostrarNumero(r?.valor ?? null));
   const [erro, setErro] = useState<string | null>(null);
@@ -487,7 +515,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio }: {
           <span className="text-xs text-ink-muted text-right">{GRANDEZA[a].nome.replace("Temperatura de ", "")} − {GRANDEZA[b].nome.replace("Temperatura de ", "")}</span>
         </div>
         {faixa && <p className="text-xs text-ink-muted" data-faixa>Esperado: {textoFaixa(faixa, unidade)}</p>}
-        {aviso && <AvisoFaixa aviso={aviso} obs={obs} so={so} aberto={abrirObs} onAbrir={() => setAbrirObs(true)} />}
+        {aviso && <AvisoFaixa aviso={aviso} obs={obs} so={so} aberto={abrirObs} onAbrir={() => setAbrirObs(true)} acaoFoto={acaoFoto} />}
         {aviso && abrirObs && !item.pedirObservacao && (
           <ObservacaoVoz rotulo="Observação" valor={r?.observacao ?? ""} desabilitado={so} autoFocus onSalvar={(t) => onResponder({ observacao: t })} audio={audio} onAudio={onAudio} />
         )}
@@ -524,7 +552,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio }: {
       </div>
       {erro && <p className="text-xs text-atrasado">{erro}</p>}
       {faixa && !aviso && <p className="text-xs text-ink-muted" data-faixa>Esperado: {textoFaixa(faixa, unidade)}</p>}
-      {aviso && <AvisoFaixa aviso={aviso} obs={obs} so={so} aberto={abrirObs || !!obs || item.pedirObservacao} onAbrir={() => setAbrirObs(true)} />}
+      {aviso && <AvisoFaixa aviso={aviso} obs={obs} so={so} aberto={abrirObs || !!obs || item.pedirObservacao} onAbrir={() => setAbrirObs(true)} acaoFoto={acaoFoto} />}
       {/* Observação opcional em 1 toque ao lado do alerta (o item que já pede observação mostra o campo dele) */}
       {aviso && (abrirObs || !!obs) && !item.pedirObservacao && (
         <ObservacaoVoz rotulo="Observação" valor={r?.observacao ?? ""} desabilitado={so} autoFocus={abrirObs && !obs} onSalvar={(t) => onResponder({ observacao: t })} audio={audio} onAudio={onAudio} />
@@ -533,14 +561,25 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio }: {
   );
 }
 
-/** Fora da faixa: só alerta (não bloqueia, não exige observação). A observação fica a 1 toque. */
-function AvisoFaixa({ aviso, obs, so, aberto, onAbrir }: { aviso: string; obs: string; so: boolean; aberto: boolean; onAbrir: () => void }) {
+/**
+ * Fora da faixa: vira "Atenção" na tela, com a foto e a observação a um toque. Não bloqueia nem exige nada (o
+ * relatório já marca a medição fora da faixa); o técnico mostra o problema sem digitar.
+ */
+function AvisoFaixa({ aviso, obs, so, aberto, onAbrir, acaoFoto }: { aviso: string; obs: string; so: boolean; aberto: boolean; onAbrir: () => void; acaoFoto?: React.ReactNode }) {
+  const observar = !so && !aberto && !obs;
   return (
-    <div className="flex items-center gap-2 rounded-card bg-atencao-claro px-3 py-2" data-fora-da-faixa role="status">
-      <AlertTriangle className="w-5 h-5 shrink-0 text-atencao-texto" />
-      <span className="flex-1 text-sm font-semibold text-atencao-texto" data-aviso-faixa>{aviso}</span>
-      {!so && !aberto && !obs && (
-        <button type="button" onClick={onAbrir} data-observar-faixa className="shrink-0 rounded-card border-2 border-atencao-texto/40 bg-white px-3 text-sm font-bold text-atencao-texto touch-target">Observação</button>
+    <div className="rounded-card bg-atencao-claro px-3 py-2 space-y-2" data-fora-da-faixa role="status">
+      <p className="flex items-start gap-2 text-sm text-atencao-texto">
+        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden />
+        <span><span className="font-bold">Atenção</span> · <span className="font-semibold" data-aviso-faixa>{aviso}</span></span>
+      </p>
+      {!so && (acaoFoto || observar) && (
+        <div className="flex flex-wrap items-center gap-2" data-acoes-atencao-faixa>
+          {acaoFoto}
+          {observar && (
+            <button type="button" onClick={onAbrir} data-observar-faixa className="shrink-0 rounded-card border-2 border-atencao-texto/40 bg-white px-3 text-sm font-bold text-atencao-texto touch-target">Observação</button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -561,7 +600,7 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
         <div className="space-y-2">
           <p className="text-sm font-semibold text-ink">Foto do problema <span className="text-atrasado">*</span></p>
           <div className="flex flex-wrap gap-2">
-            {fotos.map((f, i) => <Miniatura key={f.clientId ?? f.id ?? i} src={srcFoto(f)} alt={`foto ${i + 1}`} pendente={f.pendente} onRemover={() => onRemoverFoto(f)} />)}
+            {fotos.map((f, i) => <MiniaturaFotoEquip key={f.clientId ?? f.id ?? i} f={f} i={i} onRemover={() => onRemoverFoto(f)} />)}
           </div>
           <BotaoFoto grande rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
         </div>

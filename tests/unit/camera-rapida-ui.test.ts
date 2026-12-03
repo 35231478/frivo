@@ -484,12 +484,12 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
 
 /* ═════════════════════════ 6. tudo OK num toque ═════════════════════════ */
 describe("'TUDO OK' por equipamento, junto das fotos", () => {
-  it("na conferência, o equipamento organizado tem 'TUDO OK' (o mesmo do checklist) e 'Abrir' para a exceção", async () => {
+  it("na conferência, o equipamento organizado tem 'Tudo normal' (o mesmo do checklist) e 'Abrir' para a exceção", async () => {
     cena = (w, h) => imagemQr(QR_A, w, h);
     await abrirCamera(); await disparar(2); await pronto();
     await esperarAte(() => organizadas().length === 1, "grupo organizado");
     const ok = organizadas()[0].querySelector<HTMLButtonElement>("[data-tudo-ok-rapido]")!;
-    expect(texto(ok)).toBe("TUDO OK");
+    expect(texto(ok)).toBe("Tudo normal");
     expect(ok.className).toContain("touch-target");
     await clicar(ok);
     await esperarAte(async () => (await gravadas("tudoOk")).length === 1, "tudo OK gravado");

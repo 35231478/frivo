@@ -711,7 +711,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     // incompleto: o rodapé conta (3 itens sem resposta) em vez de só "ver o que falta"
     expect(rodape().textContent).toBe("Faltam 3 — ver o que falta");
     await completar();
-    expect(rodape().textContent).toContain("Concluir e ir ao próximo");
+    expect(rodape().textContent).toContain("Concluir e ir para o próximo");
     expect($("[data-destino-concluir]")!.textContent).toBe("Split Sala 2 · equipamento 2 de 2");
     await clicar(rodape());
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "foi para o próximo");
