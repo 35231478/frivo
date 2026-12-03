@@ -6,10 +6,9 @@ import { estadoDosModulos } from "@/lib/modulos/servidor";
 import { ModulosClient } from "@/components/config/modulos-client";
 
 /**
- * Configurações › Conta › Módulos — o que esta empresa usa.
+ * Configurações › Conta › Módulos — a Loja de Módulos: o que esta empresa usa, em cartões por área.
  *
- * Fase 1 (piloto): só os módulos cujo gate já vale nas três camadas (menu, rota e API). A loja
- * completa, com todos os módulos do catálogo, vem no PR seguinte.
+ * Só os módulos cujo gate já vale nas três camadas (menu, rota e API) — `MODULOS_COM_GATE`.
  */
 export async function TelaModulos() {
   const session = await auth();
