@@ -264,10 +264,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
           return (
             <button key={et.id} type="button" role="tab" id={`etapa-${et.id}`} aria-selected={sel} aria-controls={`painel-etapa-${et.id}`} tabIndex={sel ? 0 : -1}
               onClick={() => setEtapa(et.id)} data-etapa={et.id} data-feita={feitasEtapas[et.id] || undefined}
-              className={cn("min-w-0 min-h-[48px] rounded-lg px-3 inline-flex items-center justify-center gap-1.5 text-sm font-semibold touch-target",
+              className={cn("min-w-0 min-h-[48px] rounded-lg px-2.5 py-1 inline-flex items-center justify-center gap-1.5 text-sm font-semibold leading-tight text-center touch-target",
                 sel ? "bg-white text-ink shadow-sm" : "text-ink-muted active:bg-white/60")}>
               {feitasEtapas[et.id] && <CheckCircle2 className="w-4 h-4 shrink-0 text-success-600" aria-label="feita" />}
-              <span className="truncate">{et.rotulo}</span>
+              <span>{et.rotulo}</span>
             </button>
           );
         })}
