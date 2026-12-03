@@ -8,6 +8,8 @@ import {
 } from "@/lib/cadastros/registro";
 import { criarCadastro, editarCadastro, impactoCadastro, listarCadastro, listarCadastroPaginado, obterBruto, obterCadastro, sugestoesCadastro } from "@/lib/cadastros/servidor";
 import { paramsDe, pediuPaginacao } from "@/lib/listagem";
+import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 
 /**
  * Handlers HTTP dos cadastros padronizados. Os mesmos atendem:
@@ -40,6 +42,15 @@ export async function exigirCadastro(def: DefCadastro, acao: AcaoCadastro): Prom
   const u = session.user;
   if (req && !req.some(([m, a]) => pode(u.permissoes as Permissoes, m, a, u.role)))
     return { resposta: json({ erro: "Sem permissão para esta ação" }, 403) };
+  // Loja de Módulos: GRAVAR um cadastro que só existe para um módulo desligado (ex.: modelos de documento
+  // com Documentos do colaborador desligado) é criar coisa nova nele → 403 com o módulo. Ler continua
+  // (o histórico aparece), e cadastro que também serve ao núcleo (fornecedor: "Configurações › Gerenciar")
+  // nunca é barrado — basta UM requisito fora de módulo desligado.
+  if (req?.length && acao !== "listar" && u.empresaId) {
+    const desligados = await modulosDesligados(u.empresaId);
+    const barra = req.map(([m, a]) => (permissaoDeModuloDesligado(desligados, m, a) ? moduloDaPermissao(m, a) : null));
+    if (barra.every(Boolean)) return { resposta: json({ erro: MSG_MODULO_DESLIGADO(barra[0]!), modulo: barra[0] }, 403) };
+  }
   return { sessao: session };
 }
 

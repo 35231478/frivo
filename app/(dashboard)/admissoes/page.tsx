@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, Send, UserPlus } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
@@ -46,7 +46,7 @@ function progressoCurto(a: AdmissaoDoRh): string {
  */
 export default async function AdmissoesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("admissao"); // Loja de Módulos: desligado, redireciona e explica
   const user = session!.user!;
   // A página se guarda sozinha: o módulo não tem a ação "visualizar", então o portão do middleware
   // não se aplica aqui (lib/permissoes.ts › moduloDaRota). Quem não gerencia admissão não entra.
