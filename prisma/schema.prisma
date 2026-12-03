@@ -551,6 +551,7 @@ model Empresa {
   modelosEncargos         ModeloEncargos[]
   folhaSnapshots          FolhaSnapshot[]
   folhaLancamentos        FolhaLancamento[]
+  issMunicipios           IssMunicipio[]
   veiculos                Veiculo[]
   equipes                 Equipe[]
   checklistTemplates      ChecklistTemplate[]
@@ -7965,4 +7966,38 @@ model ProjetoCapituloPadrao {
 
   @@index([empresaId, ordem])
   @@map("projeto_capitulos_padrao")
+}
+
+/// ISS por município (anotações 01/12, B): a regra fiscal da cidade onde o serviço é PRESTADO, por empresa, no modelo
+/// do Conta Azul. A NFS-e e as retenções do faturamento usam a regra da cidade do local de prestação (local da OS →
+/// local do orçamento → local único do contrato → cidade do cliente); sem a cidade na tabela, vale o cadastro do
+/// serviço (o padrão, como sempre foi). Regras puras em lib/fiscal/iss-municipio.ts.
+model IssMunicipio {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  /// "SP", "MG"…
+  uf           String
+  /// Como a pessoa escreveu ("São José dos Campos")
+  cidade       String
+  /// "UF|nome normalizado" (sem acento, minúsculo): a mesma cidade não entra duas vezes na empresa
+  chave        String
+  /// Código IBGE (7 dígitos), quando achado — só para mostrar/conferir
+  codigoIbge   String?  @map("codigo_ibge")
+  /// Alíquota de ISS da cidade; vazio = a do serviço (ou a da empresa)
+  aliquotaISS  Decimal? @map("aliquota_iss") @db.Decimal(5, 2)
+  issRetido    Boolean  @default(false) @map("iss_retido")
+  /// Retenções federais nesta cidade (a alíquota continua a do cadastro do serviço: é federal)
+  retIr        Boolean  @default(false) @map("ret_ir")
+  retPis       Boolean  @default(false) @map("ret_pis")
+  retCofins    Boolean  @default(false) @map("ret_cofins")
+  retCsll      Boolean  @default(false) @map("ret_csll")
+  retInss      Boolean  @default(false) @map("ret_inss")
+  observacao   String?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, chave])
+  @@map("iss_municipios")
 }

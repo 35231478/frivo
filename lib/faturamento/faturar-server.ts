@@ -90,7 +90,7 @@ async function criarFatura(o: Origem): Promise<ResultadoFaturar> {
     if (!fatura.linhas.length || fatura.valorLiquido <= 0) return { tipo: "vazio" as const, erro: "Nada a faturar nesta parte." };
     const descricao = (ehParcial ? `Parcial ${rotuloParcial(percentual).replace(/^parcial /, "")} — ${o.descricao}` : o.descricao).slice(0, 300);
     // Retenções herdadas dos serviços, sobre o valor desta fatura (parcial: proporcional, pela mesma regra)
-    const ret = await retencoesHerdadas(o.empresaId, { valorTotal: fatura.valorTotal, valorLiquido: fatura.valorLiquido, linhas: fatura.linhas });
+    const ret = await retencoesHerdadas(o.empresaId, { valorTotal: fatura.valorTotal, valorLiquido: fatura.valorLiquido, linhas: fatura.linhas }, { clienteId: o.clienteId });
 
     // Número pelo contador da empresa, sob trava (a mesma de toda medição/fatura)
     const numero = await proximoNumero(tx, o.empresaId, "medicao");

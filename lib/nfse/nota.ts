@@ -190,6 +190,8 @@ export interface GrupoNota {
   /** Assinatura fiscal (o que precisa ser igual para ir na mesma nota) */
   chave: string;
   rotulo: string;
+  /** ISS por município: "Cidade/UF" da regra que valeu (null = a do cadastro do serviço) */
+  municipio?: string | null;
   codigoLc116: string;
   codigoTributacao: string;
   aliquota: number;
@@ -240,11 +242,14 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
     if (item.tipo !== "SERVICO" || item.emNota || !(item.valorTotal > 0) || !item.servico) return;
     if (pendenciasServicoNfse(item.servico, o.aliquotaPadrao).length) return;
     const { valor: _v, discriminacao: _d, ...base } = servicoPlugNotas(item.servico, { valor: 0, aliquotaPadrao: o.aliquotaPadrao, cnaeEmpresa: o.cnaeEmpresa });
-    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido]);
+    // ISS por município: itens de cidades diferentes com regra própria saem em notas separadas (uma por local)
+    const municipio = item.servico.municipioIss ?? null;
+    // (sem regra de cidade a chave é a de sempre: as notas já gravadas guardam a chave do grupo)
+    const chave = JSON.stringify([base.codigoTributacao, base.codigo, base.cnae ?? null, base.iss.tipoTributacao, base.iss.exigibilidade, Number(base.iss.aliquota), base.iss.retido, ...(municipio ? [municipio] : [])]);
     let g = grupos.get(chave);
     if (!g) {
       g = {
-        chave, rotulo: "", codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
+        chave, rotulo: "", municipio, codigoLc116: base.codigo, codigoTributacao: base.codigoTributacao, aliquota: Number(base.iss.aliquota), retido: base.iss.retido,
         itens: [], valorServicos: 0, valorDesconto: 0, servico: base, discriminacao: "",
       };
       grupos.set(chave, g);
@@ -259,7 +264,8 @@ export function agruparNotas(itens: readonly ItemEmissao[], desconto: number, o:
   for (const g of lista) {
     const lc = g.codigoTributacao !== g.codigoLc116 ? ` (LC 116 ${g.codigoLc116})` : "";
     const iss = (porCodigo.get(g.codigoTributacao) ?? 0) > 1 ? ` · ISS ${String(g.aliquota).replace(".", ",")}%${g.retido ? " retido" : ""}` : "";
-    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}`;
+    const cidade = g.municipio ? ` · ISS de ${g.municipio}` : "";
+    g.rotulo = `Código ${g.codigoTributacao}${lc}${iss}${cidade}`;
     g.discriminacao = discriminacaoPadrao(g, ctx);
   }
   return lista;

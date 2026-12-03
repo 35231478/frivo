@@ -106,6 +106,11 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
           <CampoCadastroForm {...props("nfseTributacao")} />
           <CampoCadastroForm {...props("aliquotaISS")} campo={aliquota} />
         </div>
+        {/* Anotações 01/12 (B): o que está aqui é o PADRÃO; a cidade do local de prestação com regra própria vale por cima */}
+        <p className="text-xs text-ink-muted flex items-center gap-1" data-padrao-municipio>
+          Valores padrão do serviço.
+          <Dica rotulo="ISS por município" lado="direita" texto="A alíquota de ISS e as retenções daqui são o padrão. Onde a cidade do local de prestação tem regra própria (Dados fiscais › ISS por município), vale a da cidade." />
+        </p>
       </Bloco>
 
       <Bloco titulo="Retenções na fonte">

@@ -250,7 +250,9 @@ describe("a leva não tocou no cálculo, na emissão nem nos vínculos", () => {
     // pagar por pessoa (o CSV ganha "Comissão" e "Total" só quando há comissão). Folha, importação e NFS-e intocadas.
     // pj4 (F21): o CSV da planilha (lib/folha/planilha › gerarCsv) passou a proteger a célula contra fórmula — só a
     // saída do CSV, o cálculo e a leitura da planilha ficam como estão.
-    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts"];
+    // Anotações 01/12 (B): ISS por município — a emissão usa a regra da cidade do local de prestação (itensDe) e separa
+    // as notas por cidade com regra própria (agruparNotas); sem cidade na tabela, a nota é a mesma de antes.
+    const mudouDeProposito = ["lib/desempenho/fechamento.ts", "lib/desempenho/fechamento-server.ts", "lib/folha/planilha.ts", "lib/nfse/emissao-server.ts", "lib/nfse/nota.ts"];
     expect(mudados.filter((arq) => !mudouDeProposito.includes(arq))).toEqual([]);
   });
 
