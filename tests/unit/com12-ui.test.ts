@@ -77,12 +77,11 @@ const opcoesDe = (sel: string) => $$<HTMLOptionElement>(`${sel} option`).map((o)
 describe("Configurações › Comissões: regra sobre contrato", () => {
   it("a lista mostra as regras de contrato com o % e a janela, e o fixo em reais", async () => {
     await abrir();
-    expect($$("[data-regra]").map((l) => texto(l.querySelector("p")))).toEqual([
-      "Todos · Todos os serviços · 2% da venda",
-      "Todos · Todos os contratos · 5% das mensalidades nos 3 primeiros meses",
-      "Ana (pessoa) · Contratos de Locação · R$ 250,00 no fechamento",
+    expect($$("[data-regra] [data-frase]").map((l) => texto(l))).toEqual([
+      "2% sobre serviços recebidos, para o vendedor",
+      "5% das mensalidades de contratos, nos 3 primeiros meses, para o vendedor",
+      "R$ 250,00 por contrato fechado (contratos de Locação), para Ana, como vendedor",
     ]);
-    expect(texto($("[data-regra='r3']"))).toContain("Valor fixo no fechamento: R$ 250,00");
   });
 
   it("Sobre: Contratos — só as bases do contrato, papel no Vendedor, tipo de contrato e janela de meses (com o texto); o POST leva tudo", async () => {
@@ -94,7 +93,7 @@ describe("Configurações › Comissões: regra sobre contrato", () => {
     await escolher($("[data-campo-sobre]"), "CONTRATOS");
     expect(opcoesDe("[data-campo-base]").map((o) => o[0])).toEqual(["PERC_MENSALIDADE", "FIXO_CONTRATO"]);
     expect(($("[data-campo-base]") as HTMLSelectElement).value).toBe("PERC_MENSALIDADE");
-    expect(opcoesDe("[data-campo-papel]")).toEqual([["VENDEDOR", "Vendedor", false], ["EXECUTOR", "Executor", true], ["RESPONSAVEL", "Responsável (em breve)", true]]);
+    expect(opcoesDe("[data-campo-papel]")).toEqual([["VENDEDOR", "Vendedor", false], ["EXECUTOR", "Técnico que executou", true], ["RESPONSAVEL", "Responsável (em breve)", true]]);
     expect(opcoesDe("[data-campo-tipo-contrato]").map((o) => o[1])).toEqual(["Todos os contratos", "Manutenção Preventiva", "Manutenção Corretiva", "Manutenção Completa", "Instalação", "Locação", "Assistência Técnica"]);
     expect(($("[data-campo-meses]") as HTMLInputElement).value).toBe("3");
     expect(texto($("[data-form-regra]"))).toContain("A comissão vale nos 3 primeiros meses.");
@@ -148,6 +147,8 @@ describe("Configurações › Comissões: regra sobre contrato", () => {
 
   it("'Renovação também gera': ligar habilita o Salvar e o PUT manda a chave", async () => {
     await abrir();
+    expect(texto($("[data-linha-pagamento='Contratos']"))).toContain("Só o fechamento gera");
+    await clicar($("[data-alterar-config]"));
     const salvar = $<HTMLButtonElement>("[data-salvar-config-comissao]")!;
     expect(salvar.disabled).toBe(true);
     expect(texto($("[data-config-contrato]"))).toContain("Renovação também gera");

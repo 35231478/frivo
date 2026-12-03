@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ROTULO_STATUS, STATUS_ITEM, respondido, textoFaltas, type FaltasEquipamento, type RespostaItem, type StatusItem } from "@/lib/execucao/pendencias";
 import { InputData } from "@/components/ui/input-data";
+import { ATENCAO, avisoDoNumero, configNumero, opcoesDaEscolha, respostasSimNao, textoEsperado } from "@/lib/formularios/perguntas";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 
 /* ───────── Tipos (o JSON de GET .../execucao) ───────── */
@@ -48,7 +49,6 @@ const COR_STATUS: Record<StatusItem, string> = {
   ATENCAO: "bg-atencao border-atencao text-white",
   NAO_SE_APLICA: "bg-ink-muted border-ink-subtle text-white",
 };
-const opcoesCampo = (o: unknown): string[] => Array.isArray(o) ? o.map(String) : o && Array.isArray((o as { opcoes?: unknown[] }).opcoes) ? (o as { opcoes: unknown[] }).opcoes.map(String) : [];
 
 /** Situação do equipamento na atividade (o chip do cabeçalho do cartão). */
 export function situacaoEquipamento(e: EquipamentoTela): { rotulo: string; classe: string; chave: string } {
@@ -276,21 +276,21 @@ export function CampoFormulario({ campo: c, valor, somenteLeitura, onSalvar }: {
       </label>
       {c.tipo === "TEXTO_CURTO" && <Input defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
       {c.tipo === "TEXTO_LONGO" && <Textarea rows={2} defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
-      {c.tipo === "NUMERO" && <Input type="number" defaultValue={v} disabled={somenteLeitura} onBlur={(e) => aoSair(e.target.value)} aria-label={c.label} />}
+      {c.tipo === "NUMERO" && <CampoNumero campo={c} valor={v} somenteLeitura={somenteLeitura} onSair={aoSair} />}
       {c.tipo === "DATA" && <InputData defaultValue={v} disabled={somenteLeitura} onChange={(v) => aoSair(v)} aria-label={c.label} />}
       {c.tipo === "ASSINATURA" && <Input defaultValue={v} disabled={somenteLeitura} placeholder="Nome de quem assina" aria-label={c.label}
         onBlur={(e) => { if (e.target.value !== v) onSalvar({ resposta: e.target.value, arquivoUrl: e.target.value }); }} />}
       {c.tipo === "SIM_NAO" && (
         <div className="flex gap-2">
-          {["Sim", "Não"].map((op) => (
-            <button key={op} type="button" disabled={somenteLeitura} aria-pressed={v === op} onClick={() => onSalvar({ resposta: op })}
-              className={cn("px-4 py-2 rounded-lg text-sm font-medium border", v === op ? "bg-primary-600 border-primary-600 text-white" : "bg-white border-surface-border text-ink-muted")}>{op}</button>
+          {respostasSimNao(c).map((op) => (
+            <button key={op} type="button" disabled={somenteLeitura} aria-pressed={v === op} onClick={() => onSalvar({ resposta: op })} data-resposta-sim-nao={op}
+              className={cn("px-4 py-2 rounded-lg text-sm font-medium border", v === op ? (op === ATENCAO ? "bg-atencao border-atencao text-white" : "bg-primary-600 border-primary-600 text-white") : "bg-white border-surface-border text-ink-muted")}>{op}</button>
           ))}
         </div>
       )}
       {c.tipo === "MULTIPLA_ESCOLHA" && (
         <Select defaultValue={v} disabled={somenteLeitura} onChange={(e) => onSalvar({ resposta: e.target.value })} placeholder="Selecione" aria-label={c.label}>
-          {opcoesCampo(c.opcoes).map((op) => <option key={op} value={op}>{op}</option>)}
+          {opcoesDaEscolha(c.opcoes).map((op) => <option key={op} value={op}>{op}</option>)}
         </Select>
       )}
       {c.tipo === "FOTO" && (
@@ -366,6 +366,30 @@ function MedicaoItem({ it, r, somenteLeitura, onMedir }: {
       </div>
       {erro && <p className="text-[11px] text-atrasado">{erro}</p>}
       {rodape}
+    </div>
+  );
+}
+
+/**
+ * Número do formulário: a unidade ao lado, a faixa esperada embaixo e, fora dela, o aviso (só alerta, como nas
+ * medições do checklist; não bloqueia).
+ */
+function CampoNumero({ campo: c, valor, somenteLeitura, onSair }: { campo: CampoTela; valor: string; somenteLeitura: boolean; onSair: (v: string) => void }) {
+  const [atual, setAtual] = useState(valor);
+  const { unidade } = configNumero(c.opcoes);
+  const esperado = textoEsperado(c.opcoes);
+  const aviso = avisoDoNumero(c.opcoes, atual);
+  return (
+    <div className="space-y-1" data-numero-form>
+      <div className="flex items-center gap-2">
+        <Input type="number" inputMode="decimal" defaultValue={valor} disabled={somenteLeitura} onChange={(e) => setAtual(e.target.value)} onBlur={(e) => onSair(e.target.value)} aria-label={c.label} className="max-w-[10rem]" />
+        {unidade && <span className="text-sm text-ink-muted" data-unidade-form>{unidade}</span>}
+      </div>
+      {aviso ? (
+        <p className="text-xs text-atencao-texto inline-flex items-center gap-1" data-aviso-faixa-form><AlertTriangle className="w-3.5 h-3.5" aria-hidden /> {aviso}</p>
+      ) : esperado ? (
+        <p className="text-xs text-ink-muted" data-esperado-form>{esperado}</p>
+      ) : null}
     </div>
   );
 }

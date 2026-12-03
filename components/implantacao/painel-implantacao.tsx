@@ -3,30 +3,57 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Download, Minus } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Download, Minus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
-import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { ImportacoesLotes } from "@/components/implantacao/importacoes-lotes";
+import { hrefSecaoConfig, itemConfig } from "@/lib/navegacao/configuracoes";
 import { familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
-import type { Etapa, EtapaId, Progresso } from "@/lib/implantacao/etapas";
+import type { LoteLista } from "@/lib/importacao/lotes";
+import type { Etapa, EtapaId, ItemEtapa, Progresso } from "@/lib/implantacao/etapas";
 
 const titulo = (e: EntidadeImportacao) => IMPORTACOES[e].plural[0].toUpperCase() + IMPORTACOES[e].plural.slice(1);
+const temValor = (it: ItemEtapa) => (typeof it.valor === "boolean" ? it.valor : it.valor > 0);
+const valorDoItem = (it: ItemEtapa) => it.texto ?? (typeof it.valor === "boolean" ? (it.valor ? "ok" : "falta") : it.valor.toLocaleString("pt-BR"));
+/** O link da ação principal com cara de botão (o da próxima etapa em destaque) */
+const botaoLink = (destaque: boolean) => cn("inline-flex items-center justify-center gap-2 rounded-lg font-semibold px-4 py-2.5 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2",
+  destaque ? "bg-acento text-white hover:bg-acento-hover" : "bg-white text-ink border border-surface-border hover:bg-surface-page");
+const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/** A situação da etapa numa linha: o que falta (se falta) ou as contagens. */
+function situacao(e: Etapa): string {
+  if (e.dispensada) return "Não se aplica / fazer depois";
+  const contagens = e.itens.filter((it) => !it.texto);
+  const faltam = contagens.filter((it) => !temValor(it));
+  if (!e.feita && faltam.length > 0 && faltam.length < contagens.length) return `Falta: ${faltam.map((it) => minuscula(it.rotulo)).join(", ")}`;
+  if (!e.feita) return e.descricao;
+  return contagens.filter(temValor).map((it) => (typeof it.valor === "number" ? `${it.valor.toLocaleString("pt-BR")} ${minuscula(it.rotulo)}` : it.rotulo)).join(" · ");
+}
+
+type Acao =
+  | { tipo: "importar"; entidade: EntidadeImportacao; rotulo: string }
+  | { tipo: "secao"; secao: string; rotulo: string }
+  | { tipo: "lista"; href: string };
 
 /**
- * Implantação: o passo a passo com o que já existe no cadastro (contado no servidor). Cada etapa traz os
- * atalhos de importação e o modelo da planilha — só os que a pessoa pode usar e cujo módulo está ligado.
- * Importar algo recarrega a tela (as contagens andam sozinhas). Etapa ainda não feita pode ser marcada
- * "Não se aplica / fazer depois" (conta como concluída) e reaberta depois.
+ * Implantação: o passo a passo, uma linha por etapa — a situação contada no servidor e UMA ação principal (importar a
+ * planilha, abrir a configuração que falta ou a lista). O detalhe (o que já existe, as outras planilhas, os modelos,
+ * "Não se aplica / fazer depois" e as importações com o desfazer) fica ao abrir a etapa; a próxima já vem aberta.
+ * Só aparecem planilhas que a pessoa pode importar e cujo módulo está ligado. Importar algo recarrega a tela.
+ * Etapa nova: uma definição em lib/implantacao/etapas (esta tela não muda).
  */
-export function PainelImplantacao({ etapas, progresso }: { etapas: Etapa[]; progresso: Progresso }) {
+export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[]; progresso: Progresso; lotes?: LoteLista[] }) {
   const { pode } = usePermissoes();
   const modulos = useModulos();
   const roteador = useRouter();
   const podeMarcar = pode("configuracoes", "gerenciar");
   const [salvando, setSalvando] = useState<EtapaId | null>(null);
   const [erro, setErro] = useState("");
+  const [abertas, setAbertas] = useState<Set<string>>(() => new Set(progresso.proxima ? [progresso.proxima.id] : []));
+  const alternar = (id: string) => setAbertas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
   async function marcar(etapa: EtapaId, dispensada: boolean) {
     setSalvando(etapa); setErro("");
     try {
@@ -42,6 +69,9 @@ export function PainelImplantacao({ etapas, progresso }: { etapas: Etapa[]; prog
   const nDepois = etapas.filter((e) => e.dispensada).length;
   const podeImportar = (e: EntidadeImportacao) =>
     (!PERMISSOES_IMPORTACAO[e].criar || PERMISSOES_IMPORTACAO[e].criar!.some(([m, a]) => pode(m, a))) && (!MODULO_DA_IMPORTACAO[e] || modulos.tem(MODULO_DA_IMPORTACAO[e]!));
+  // As importações de entidades sem etapa na tela (ex.: módulo desligado depois) continuam acessíveis no fim
+  const daTela = new Set(etapas.flatMap((e) => e.importacoes as string[]));
+  const outrosLotes = (lotes ?? []).filter((l) => !daTela.has(l.entidade));
 
   return (
     <div className="space-y-4" data-implantacao>
@@ -53,99 +83,128 @@ export function PainelImplantacao({ etapas, progresso }: { etapas: Etapa[]; prog
           </p>
           <p className="text-sm font-bold tabular-nums text-primary-700">{progresso.pct}%</p>
         </div>
-        <div className="h-2 rounded-full bg-surface-alt overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso.pct} aria-label="Progresso da implantação">
+        <div className="h-1.5 rounded-full bg-surface-alt overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progresso.pct} aria-label="Progresso da implantação">
           <div className={cn("h-full rounded-full transition-all", progresso.completa ? "bg-success-600" : "bg-primary-500")} style={{ width: `${progresso.pct}%` }} />
         </div>
         <p className="text-xs text-ink-muted">
           {progresso.completa
-            ? "Tudo no lugar. Esta tela continua aqui para novas importações; o destaque no painel saiu."
-            : <>Siga a ordem: cada planilha se apoia na anterior. Próxima etapa: <strong>{progresso.proxima?.titulo}</strong>.</>}
+            ? "Tudo no lugar; o destaque no painel saiu. As planilhas continuam aqui."
+            : <>Próxima etapa: <strong className="text-ink">{progresso.proxima?.titulo}</strong></>}
         </p>
         {erro && <p className="text-xs text-atrasado" role="alert">{erro}</p>}
       </section>
 
-      <ol className="space-y-3">
+      <ol className="bg-white rounded-card border border-surface-border shadow-card divide-y divide-surface-border overflow-hidden" data-lista-etapas>
         {etapas.map((e) => {
           const principais = e.importacoes.filter((x, i) => i === 0 || !familiaDe(e.importacoes[0]).includes(x));
           const botoes = principais.filter(podeImportar);
           const modelos = e.importacoes.filter(podeImportar);
+          const rotuloImportar = (x: EntidadeImportacao) => (botoes.length > 1 || principais.length > 1 ? `Importar ${IMPORTACOES[x].plural}` : "Importar planilha");
+          const proxima = progresso.proxima?.id === e.id;
+          const aberta = abertas.has(e.id);
+          // A ação principal (só na etapa que falta): a 1ª planilha; sem planilha, o que falta configurar; senão a lista
+          const faltaSecao = e.itens.find((it) => it.secao && !temValor(it));
+          const acao: Acao | null = e.feita || e.dispensada ? null
+            : botoes[0] ? { tipo: "importar", entidade: botoes[0], rotulo: rotuloImportar(botoes[0]) }
+            : faltaSecao?.secao ? { tipo: "secao", secao: faltaSecao.secao, rotulo: `Abrir ${minuscula(itemConfig(faltaSecao.secao)?.label ?? faltaSecao.rotulo)}` }
+            : e.href ? { tipo: "lista", href: e.href } : null;
+          const outrosBotoes = acao?.tipo === "importar" ? botoes.slice(1) : botoes;
+          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade));
           return (
-            <li key={e.id} className={cn("bg-white rounded-card border shadow-card p-4 space-y-3", e.feita ? "border-surface-border" : progresso.proxima?.id === e.id ? "border-primary-300" : "border-surface-border")}
+            <li key={e.id} className={cn(proxima && "bg-primary-50/30")}
               data-etapa={e.id} data-etapa-feita={e.feita ? "sim" : e.dispensada ? "depois" : "nao"}>
-              <div className="flex items-start gap-3">
-                <span className={cn("w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0",
-                  e.feita ? "bg-success-50 text-success-700 border border-success-200" : "bg-surface-alt text-ink-muted border border-surface-border")} aria-hidden>
+              {/* Uma ação só: no desktop à direita da etapa; no celular, quebra para baixo do título */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 px-4 py-3">
+                <span className={cn("order-1 w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0",
+                  e.feita ? "bg-success-50 text-success-700 border border-success-200"
+                    : proxima ? "bg-acento text-white" : "bg-surface-alt text-ink-muted border border-surface-border")} aria-hidden>
                   {e.feita ? <Check className="w-4 h-4" /> : e.dispensada ? <Minus className="w-4 h-4" /> : e.numero}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold text-ink">{e.titulo}<span className="sr-only">{e.feita ? " (feita)" : e.dispensada ? " (não se aplica / para depois)" : " (a fazer)"}</span></h3>
-                  <p className="text-xs text-ink-muted">{e.descricao}</p>
-                  {e.dispensada && <p className="text-xs text-ink-muted mt-1" data-etapa-depois>Marcada como <strong>não se aplica / fazer depois</strong>: conta como concluída.</p>}
-                </div>
-                {!e.feita && podeMarcar && (
-                  <button type="button" onClick={() => marcar(e.id, !e.dispensada)} disabled={salvando === e.id}
-                    className="shrink-0 text-xs font-medium text-ink-muted hover:text-ink underline-offset-2 hover:underline disabled:opacity-50"
-                    data-acao={e.dispensada ? "reabrir-etapa" : "dispensar-etapa"}>
-                    {e.dispensada ? "Reabrir" : "Não se aplica / fazer depois"}
-                  </button>
+                <button type="button" onClick={() => alternar(e.id)} aria-expanded={aberta} aria-controls={`etapa-${e.id}`}
+                  className="order-2 min-w-0 flex-1 text-left group" data-abrir-etapa={e.id}>
+                  <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">
+                    {e.titulo}<span className="sr-only">{e.feita ? " (feita)" : e.dispensada ? " (não se aplica / para depois)" : " (a fazer)"}</span>
+                  </span>
+                  <span className="block text-xs text-ink-muted truncate" data-situacao-etapa>{situacao(e)}</span>
+                </button>
+                {acao && (
+                  <span className="order-4 basis-full pl-10 sm:order-3 sm:basis-auto sm:pl-0 shrink-0" data-acao-principal={acao.tipo}>
+                    {acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
+                      : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
+                      : <Link href={acao.href} data-abrir-lista={e.id} className={botaoLink(proxima)}>Abrir a lista</Link>}
+                  </span>
                 )}
+                <button type="button" onClick={() => alternar(e.id)} aria-label={`${aberta ? "Recolher" : "Abrir"} ${e.titulo}`} tabIndex={-1}
+                  className="order-3 sm:order-4 p-1 rounded text-ink-subtle hover:text-ink shrink-0">
+                  <ChevronDown className={cn("w-4 h-4 transition-transform", aberta && "rotate-180")} aria-hidden />
+                </button>
               </div>
 
-              <ul className="flex flex-wrap gap-2 pl-10">
-                {e.itens.map((it) => {
-                  const ok = typeof it.valor === "boolean" ? it.valor : it.valor > 0;
-                  const conteudo = (
-                    <>
-                      <span className={cn("w-1.5 h-1.5 rounded-full", ok ? "bg-success-600" : "bg-ink-subtle")} aria-hidden />
-                      {it.rotulo}
-                      <strong className="tabular-nums">{it.texto ?? (typeof it.valor === "boolean" ? (it.valor ? "ok" : "falta") : it.valor.toLocaleString("pt-BR"))}</strong>
-                    </>
-                  );
-                  const cls = "inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-surface-alt/40 px-2.5 py-1 text-xs text-ink";
-                  return (
-                    <li key={it.rotulo} data-item-etapa={it.rotulo}>
-                      {it.secao ? (
-                        // Item que leva à tela onde se resolve: tem cara de botão (borda e texto de link, seta,
-                        // realce no passar do mouse e foco visível) — o item só informativo fica como etiqueta
-                        <Link href={hrefSecaoConfig(it.secao)} scroll={false} title={`Abrir ${it.rotulo} em Configurações`} data-item-clicavel
-                          className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-surface px-2.5 py-1 text-xs text-primary-700 shadow-sm transition-colors hover:border-primary-400 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1">
-                          {conteudo}<ChevronRight className="w-3.5 h-3.5 -mr-1" aria-hidden />
-                        </Link>
-                      ) : <span className={cls}>{conteudo}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {(botoes.length > 0 || modelos.length > 0 || e.href || e.nota) && (
-                <div className="pl-10 space-y-2">
-                  {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
+              <div id={`etapa-${e.id}`} hidden={!aberta} className="px-4 pb-4 pl-14 space-y-3" data-detalhe-etapa={e.id}>
+                {e.dispensada && <p className="text-xs text-ink-muted" data-etapa-depois>Marcada como <strong>não se aplica / fazer depois</strong>: conta como concluída.</p>}
+                <ul className="flex flex-wrap gap-2">
+                  {e.itens.map((it) => {
+                    const ok = temValor(it);
+                    const conteudo = (
+                      <>
+                        <span className={cn("w-1.5 h-1.5 rounded-full", ok ? "bg-success-600" : "bg-ink-subtle")} aria-hidden />
+                        {it.rotulo}
+                        <strong className="tabular-nums">{valorDoItem(it)}</strong>
+                      </>
+                    );
+                    return (
+                      <li key={it.rotulo} data-item-etapa={it.rotulo}>
+                        {it.secao ? (
+                          <Link href={hrefSecaoConfig(it.secao)} scroll={false} title={`Abrir ${it.rotulo} em Configurações`} data-item-clicavel
+                            className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-surface px-2.5 py-1 text-xs text-primary-700 transition-colors hover:border-primary-400 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1">
+                            {conteudo}<ChevronRight className="w-3.5 h-3.5 -mr-1" aria-hidden />
+                          </Link>
+                        ) : <span className="inline-flex items-center gap-1.5 rounded-full border border-surface-border bg-surface-alt/40 px-2.5 py-1 text-xs text-ink">{conteudo}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
+                {(outrosBotoes.length > 0 || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
-                    {botoes.map((x) => (
-                      <ImportarPlanilha key={x} entidade={x} rotulo={botoes.length > 1 || principais.length > 1 ? `Importar ${IMPORTACOES[x].plural}` : "Importar planilha"} />
-                    ))}
-                    {e.href && (
+                    {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} />)}
+                    {e.href && acao?.tipo !== "lista" && (
                       <Link href={e.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline px-1" data-abrir-lista={e.id}>
                         Abrir a lista <ChevronRight className="w-4 h-4" aria-hidden />
                       </Link>
                     )}
                   </div>
-                  {modelos.length > 0 && (
-                    <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span>Modelo:</span>
-                      {modelos.map((x) => (
-                        <a key={x} href={`/api/importacao/${x}/modelo?formato=xlsx`} className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={x}>
-                          <Download className="w-3.5 h-3.5" aria-hidden /> {titulo(x)}
-                        </a>
-                      ))}
-                    </p>
-                  )}
-                </div>
-              )}
+                )}
+                {modelos.length > 0 && (
+                  <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>Modelo:</span>
+                    {modelos.map((x) => (
+                      <a key={x} href={`/api/importacao/${x}/modelo?formato=xlsx`} className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={x}>
+                        <Download className="w-3.5 h-3.5" aria-hidden /> {titulo(x)}
+                      </a>
+                    ))}
+                  </p>
+                )}
+                {lotesDaEtapa.length > 0 && <ImportacoesLotes lotes={lotesDaEtapa} compacto />}
+                {!e.feita && podeMarcar && (
+                  <button type="button" onClick={() => marcar(e.id, !e.dispensada)} disabled={salvando === e.id}
+                    className="text-xs font-medium text-ink-muted hover:text-ink underline-offset-2 hover:underline disabled:opacity-50"
+                    data-acao={e.dispensada ? "reabrir-etapa" : "dispensar-etapa"}>
+                    {e.dispensada ? "Reabrir a etapa" : "Não se aplica / fazer depois"}
+                  </button>
+                )}
+              </div>
             </li>
           );
         })}
       </ol>
+
+      {outrosLotes.length > 0 && (
+        <details className="card-padded" data-outros-lotes>
+          <summary className="text-sm font-medium text-ink cursor-pointer">Outras importações ({outrosLotes.length})</summary>
+          <div className="pt-3"><ImportacoesLotes lotes={outrosLotes} compacto /></div>
+        </details>
+      )}
     </div>
   );
 }

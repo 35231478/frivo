@@ -140,7 +140,7 @@ describe("Formulários", () => {
     expect($<HTMLFieldSetElement>("[data-form-formulario] fieldset", g)!.disabled).toBe(true);
     expect(($("[data-nome-formulario]", g) as HTMLInputElement).value).toBe("Checklist de instalação");
     expect($("[data-salvar-formulario]", g)).toBeNull();
-    expect($("[data-adicionar-campo]", g)).toBeNull();
+    expect($("[data-paleta-perguntas]", g)).toBeNull();
     expect(botao("Fechar", g)).not.toBeNull();
     expect(gravacoes()).toEqual([]);
   });
@@ -154,12 +154,16 @@ describe("Formulários", () => {
     await clicar($("[data-novo-formulario]"));
     const g = gaveta()!;
     expect(txt(g.querySelector("h2, h3"))).toBe("Novo formulário");
+    // primeiro escolhe por onde começar: em branco (os modelos prontos estão ao lado)
+    expect($$("[data-modelo-formulario]", g).map((b) => b.getAttribute("data-modelo-formulario"))).toEqual(["branco", "preventiva", "corretiva", "higienizacao", "instalacao"]);
+    await clicar($("[data-modelo-formulario='branco']", g));
     // sem nome: fica na gaveta com o aviso, nada é enviado
     await clicar($("[data-salvar-formulario]", g));
     expect(txt($("[data-erro-formulario]", g))).toBe("Informe o nome do formulário.");
     expect(gravacoes()).toEqual([]);
     await digitar($("[data-nome-formulario]", g), "Aceite do cliente");
-    await digitar($("[data-campo-formulario] input", g), "Cliente presente");
+    await clicar($("[data-adicionar-pergunta='TEXTO_CURTO']", g)); // uma pergunta com um clique
+    await digitar($("[data-campo-formulario] [data-texto-pergunta]", g), "Cliente presente");
     respostas["POST /api/formularios"] = { status: 201, corpo: { id: "f3", nome: "Aceite do cliente", descricao: "", tipoOsId: null, tipoOs: null, campos: [{ id: "c9", label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } };
     await clicar($("[data-salvar-formulario]", g));
     expect(gravacoes()).toEqual([{ url: "/api/formularios", metodo: "POST", corpo: { nome: "Aceite do cliente", descricao: "", tipoOsId: null, campos: [{ label: "Cliente presente", tipo: "TEXTO_CURTO", obrigatorio: false, ordem: 1 }] } }]);

@@ -596,7 +596,7 @@ function renderValor(c: any) {
   }
   if (c.tipo === "SIM_NAO") {
     const sim = c.resposta === "Sim" || c.resposta === "true";
-    return <span className={cn("inline-flex items-center gap-1", sim ? "text-ok-texto" : "text-ink")}>{sim && <CircleCheck className="w-3.5 h-3.5" />}{c.resposta || "—"}</span>;
+    return <span className={cn("inline-flex items-center gap-1", sim ? "text-ok-texto" : c.resposta === "Atenção" ? "text-atencao-texto" : "text-ink")}>{sim && <CircleCheck className="w-3.5 h-3.5" />}{c.resposta || "—"}</span>;
   }
   return <span>{c.resposta || "—"}</span>;
 }

@@ -420,7 +420,7 @@ function Checklist({ grupos }: { grupos: GrupoChecklist[] }) {
             {g.itens.map((it, j) => (
               <div key={j} className="flex justify-between gap-3 py-0.5 border-b border-dashed border-surface-border/80">
                 <dt className="text-ink-muted">{it.label}</dt>
-                <dd className={cn("font-medium text-right whitespace-pre-wrap", it.tipo === "SIM_NAO" && (it.valor === "Sim" ? "text-success-700" : "text-atrasado"))}>{it.valor}</dd>
+                <dd className={cn("font-medium text-right whitespace-pre-wrap", it.tipo === "SIM_NAO" && (it.valor === "Sim" ? "text-success-700" : it.valor === "Atenção" ? "text-atencao-texto" : "text-atrasado"))}>{it.valor}</dd>
               </div>
             ))}
           </dl>

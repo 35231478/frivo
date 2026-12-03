@@ -57,7 +57,6 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         itens: [
           { id: "tipos-os", href: "/configuracoes/tipos-os", icone: ListChecks, label: "Tipos de OS", dica: "Tipos de serviço executados pela empresa" },
           { id: "formularios", href: "/configuracoes/formularios", icone: FileSpreadsheet, label: "Formulários", dica: "Checklists e formulários preenchidos nas atividades" },
-          { id: "termos", href: "/configuracoes/termos", icone: ScrollText, label: "Termos de referência", dica: "Modelos de termo usados nas propostas de contrato" },
           { id: "motivos-pausa", href: "/configuracoes/motivos-pausa", icone: PauseCircle, label: "Motivos de pausa", dica: "O que o técnico escolhe ao pausar uma atividade no app (impedimento ou intervalo)" },
           { id: "prazos", href: "/configuracoes/prazos", icone: Clock, label: "Etapas com prazo", dica: "Modelos de etapas (compra de peça, aprovação…) com responsável e prazo, para usar nas OS" },
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê" },
@@ -70,6 +69,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "orcamento", href: "/configuracoes/orcamento", icone: FileSignature, label: "Orçamentos e propostas", dica: "Validade, garantias, materiais, não incluso e normas do orçamento novo" },
           // COM-1: valores de pagamento — "Desempenho › Gerenciar", como o bônus e o fechamento do mês
           { id: "comissoes", href: "/configuracoes", modulo: "desempenho", acao: "gerenciar", icone: Percent, label: "Comissões", dica: "Regras de comissão do vendedor, quando fica devida e a base de cálculo" },
+          // Termos de referência: só o "Carregar de um template" da PROPOSTA DE CONTRATO usa (o orçamento novo não cria mais
+          // proposta; as antigas ainda abrem e editam). Fica em Comercial, ao lado do orçamento, até a proposta ser redefinida.
+          { id: "termos", href: "/configuracoes/termos", icone: ScrollText, label: "Termos de referência", dica: "Textos prontos do termo das propostas de contrato" },
         ],
       },
       {

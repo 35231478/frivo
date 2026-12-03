@@ -67,7 +67,7 @@ describe("abas e cartões", () => {
     const replaceState = vi.spyOn(window.history, "replaceState");
     await montar({});
     expect($$("[role='tab']").map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([["Operacionais", "true"], ["Financeiras", "false"], ["Conta", "false"]]);
-    expect(cartoes()).toEqual(["tipos-os", "formularios", "termos", "prazos", "impressao-os", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
+    expect(cartoes()).toEqual(["tipos-os", "formularios", "prazos", "impressao-os", "termos", "tipos-equipamento", "servicos", "produtos", "tabelas-preco"]);
     await clicar($("[data-aba-config='financeiras']"));
     expect(cartoes()).toEqual(["categorias-financeiras", "centros-custo", "banco-inter"]);
     expect(replaceState).toHaveBeenLastCalledWith(null, "", "/configuracoes?aba=financeiras");

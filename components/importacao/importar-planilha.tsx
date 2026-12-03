@@ -31,10 +31,12 @@ const STATUS: Record<StatusLinha, { rotulo: string; cls: string }> = {
   erro: { rotulo: "Erro", cls: "bg-atrasado-claro text-atrasado-texto border-atrasado/20" },
 };
 
-export function ImportarPlanilha({ entidade, onConcluido, className, rotulo }: {
+export function ImportarPlanilha({ entidade, onConcluido, className, rotulo, variante = "secondary" }: {
   entidade: EntidadeImportacao; onConcluido?: () => void; className?: string;
   /** Texto do botão quando há mais de um na mesma tela (ex.: Implantação); padrão "Importar planilha" */
   rotulo?: string;
+  /** Estilo do botão: "primary" quando é a ação principal da tela (ex.: a próxima etapa da Implantação) */
+  variante?: "primary" | "secondary";
 }) {
   const [aberto, setAberto] = useState(false);
   const { pode } = usePermissoes();
@@ -49,7 +51,7 @@ export function ImportarPlanilha({ entidade, onConcluido, className, rotulo }: {
   const [atual, setAtual] = useState<EntidadeImportacao>(entidade);
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setAberto(true)} className={cn("shrink-0", className)} data-acao="importar-planilha" data-importar={entidade}>
+      <Button type="button" variant={variante} onClick={() => setAberto(true)} className={cn("shrink-0", className)} data-acao="importar-planilha" data-importar={entidade}>
         <FileUp className="w-4 h-4" /> {rotulo ?? <><span className="sm:hidden">Importar</span><span className="hidden sm:inline">Importar planilha</span></>}
       </Button>
       <Drawer aberto={aberto} onFechar={() => setAberto(false)} titulo={familia.length > 1 ? "Importar por planilha" : `Importar ${IMPORTACOES[entidade].plural} por planilha`}>

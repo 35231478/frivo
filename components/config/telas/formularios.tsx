@@ -19,37 +19,32 @@ import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/co
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { formatarData } from "@/lib/utils";
+import { ConstrutorPerguntas, comChave, type PerguntaTela } from "@/components/config/formularios/construtor";
+import { MODELOS_FORMULARIO, type ModeloFormulario } from "@/lib/formularios/modelos";
+import { duplicarPergunta, problemaDaPergunta } from "@/lib/formularios/perguntas";
 import {
-  Plus, Pencil, Check, Trash2, ArrowUp,
+  Plus, Pencil, Check, Copy, FilePlus2,
   ListChecks, Link2, History, Loader2, ExternalLink, Boxes, Wrench, AlertTriangle,
 } from "lucide-react";
 
-const TIPOS_CAMPO = [
-  { value: "TEXTO_CURTO", label: "Texto curto" },
-  { value: "TEXTO_LONGO", label: "Texto longo" },
-  { value: "NUMERO", label: "Número" },
-  { value: "SIM_NAO", label: "Sim / Não" },
-  { value: "MULTIPLA_ESCOLHA", label: "Múltipla escolha" },
-  { value: "DATA", label: "Data" },
-  { value: "FOTO", label: "Foto obrigatória" },
-  { value: "ASSINATURA", label: "Assinatura" },
-];
-
-const AJUDA = "Formulários (checklists) respondidos pelo técnico na atividade da OS. O vínculo com o equipamento fica em Tipos de equipamento. Inativar tira o formulário das próximas OS; as respostas já dadas continuam no histórico. O inativado volta pela aba Inativos.";
+const AJUDA = "Perguntas que o técnico responde no celular, por equipamento. Qual formulário vale para cada tipo de equipamento e de OS fica em Tipos de equipamento. Inativar tira o formulário das próximas OS; as respostas já dadas continuam no histórico.";
 
 const COLUNAS: ColunaPro[] = [
   { id: "nome", titulo: "Nome", obrigatoria: true, minimo: 160 },
   { id: "tipoOs", titulo: "Tipo de OS", largura: 220 },
-  { id: "campos", titulo: "Campos", largura: 90, alinhar: "direita" },
-  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 84, alinhar: "direita" },
+  { id: "campos", titulo: "Perguntas", largura: 96, alinhar: "direita" },
+  { id: "acoes", titulo: "Ações", semTitulo: true, fixa: true, largura: 116, alinhar: "direita" },
 ];
 
-interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: any }
+interface Campo { id?: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes?: unknown }
 interface Formulario { id: string; nome: string; descricao?: string; tipoOsId?: string | null; campos: Campo[]; tipoOs?: { id: string; nome: string; cor: string } | null }
 interface TipoOs { id: string; nome: string; cor: string; descricao?: string | null; ativo?: boolean }
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
-const CAMPO_VAZIO = (ordem: number): Campo => ({ label: "", tipo: "TEXTO_CURTO", obrigatorio: false, ordem });
+/** A escolha grava só as opções preenchidas; o resto do `opcoes` vai como veio (campo não mexido não muda) */
+const opcoesParaGravar = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && Array.isArray(c.opcoes)
+  ? (c.opcoes as unknown[]).map((o) => String(o).trim()).filter(Boolean)
+  : c.opcoes);
 
 /**
  * Configurações › Formulários: os modelos de formulário (checklist) das atividades da OS, no padrão de
@@ -64,7 +59,9 @@ export function TelaFormularios() {
   const [editando, setEditando] = useState<string | "novo" | null>(null);
   const [abaForm, setAbaForm] = useState<"campos" | "vinculos" | "historico">("campos");
   const [form, setForm] = useState({ nome: "", descricao: "", tipoOsId: "" });
-  const [campos, setCampos] = useState<Campo[]>([]);
+  const [campos, setCampos] = useState<PerguntaTela[]>([]);
+  /** Novo formulário: primeiro escolhe por onde começar (em branco ou um modelo pronto) */
+  const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
@@ -79,40 +76,51 @@ export function TelaFormularios() {
 
   function abrirNovo() {
     setForm({ nome: "", descricao: "", tipoOsId: "" });
-    setCampos([CAMPO_VAZIO(1)]);
+    setCampos([]);
     setEditando("novo");
+    setEscolhendoModelo(true);
     setAbaForm("campos");
     setErro("");
+  }
+
+  function usarModelo(m: ModeloFormulario | null) {
+    setForm((f) => ({ ...f, nome: m?.nome ?? "" }));
+    setCampos((m?.campos ?? []).map((c) => comChave(duplicarPergunta(c))));
+    setEscolhendoModelo(false);
   }
 
   function abrir(f: Formulario) {
     setForm({ nome: f.nome, descricao: f.descricao ?? "", tipoOsId: f.tipoOsId ?? "" });
-    setCampos(f.campos.length > 0 ? f.campos : [CAMPO_VAZIO(1)]);
+    setCampos(f.campos.map(comChave)); // o campo vem inteiro (id e opcoes como estão): sem mexer, volta igual
     setEditando(f.id);
+    setEscolhendoModelo(false);
     setAbaForm("campos");
     setErro("");
   }
 
-  const addCampo = () => setCampos((p) => [...p, CAMPO_VAZIO(p.length + 1)]);
-  const removeCampo = (idx: number) => setCampos((p) => p.filter((_, i) => i !== idx).map((c, i) => ({ ...c, ordem: i + 1 })));
-  const updateCampo = (idx: number, field: string, value: any) => setCampos((p) => p.map((c, i) => (i === idx ? { ...c, [field]: value } : c)));
-  const subirCampo = (idx: number) => setCampos((p) => {
-    if (idx === 0) return p;
-    const n = [...p]; [n[idx - 1], n[idx]] = [n[idx], n[idx - 1]];
-    return n.map((c, i) => ({ ...c, ordem: i + 1 }));
-  });
+  /** Duplicar o formulário: abre um NOVO com tudo copiado (perguntas sem id); só existe depois do Salvar */
+  function duplicarFormulario(f: Formulario) {
+    setForm({ nome: `${f.nome} (cópia)`, descricao: f.descricao ?? "", tipoOsId: f.tipoOsId ?? "" });
+    setCampos(f.campos.map((c) => comChave(duplicarPergunta(c))));
+    setEditando("novo");
+    setEscolhendoModelo(false);
+    setAbaForm("campos");
+    setErro("");
+  }
 
   async function salvar() {
     if (!form.nome.trim()) { setErro("Informe o nome do formulário."); return; }
     const camposValidos = campos.filter((c) => c.label.trim());
-    if (camposValidos.length === 0) { setErro("Adicione pelo menos um campo."); return; }
+    if (camposValidos.length === 0) { setErro("Adicione pelo menos uma pergunta."); return; }
+    const problema = camposValidos.map((c) => [c, problemaDaPergunta(c)] as const).find(([, p]) => p);
+    if (problema) { setErro(`“${problema[0].label.trim()}”: ${problema[1]}`); return; }
 
     setSalvando(true); setErro("");
     const payload = {
       ...form,
       tipoOsId: form.tipoOsId || null,
       // id dos campos existentes: o servidor atualiza no lugar (removido vira inativo, não é apagado)
-      campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: c.opcoes })),
+      campos: camposValidos.map((c, i) => ({ id: c.id, label: c.label, tipo: c.tipo, obrigatorio: c.obrigatorio, ordem: i + 1, opcoes: opcoesParaGravar(c) })),
     };
 
     try {
@@ -142,6 +150,12 @@ export function TelaFormularios() {
         className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
         {podeGerenciar ? <Pencil className="w-4 h-4" aria-hidden /> : <ListChecks className="w-4 h-4" aria-hidden />}
       </button>
+      {podeGerenciar && aba !== "inativos" && (
+        <button type="button" onClick={() => duplicarFormulario(f)} aria-label={`Duplicar ${f.nome}`} title="Duplicar" data-duplicar-formulario={f.id}
+          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded transition-colors">
+          <Copy className="w-4 h-4" aria-hidden />
+        </button>
+      )}
       {/* Inativar e reativar: o botão padrão dos cadastros (impacto: em quantas combinações é usado) */}
       <InativarRegistro url={`/api/formularios/${f.id}`} modulo="configuracoes" acaoReativar="gerenciar" permitido={podeGerenciar}
         ativo={aba !== "inativos"} nome={f.nome} entidade="formulário" comMotivo={false}
@@ -196,7 +210,7 @@ export function TelaFormularios() {
                       <p className="text-sm font-medium text-ink break-words">{f.nome}</p>
                       <dl className="mt-1.5 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-xs">
                         <dt className="text-ink-subtle">Tipo de OS</dt><dd className="min-w-0">{chipTipo(f)}</dd>
-                        <dt className="text-ink-subtle">Campos</dt><dd className="text-ink tabular-nums">{f.campos.length}</dd>
+                        <dt className="text-ink-subtle">Perguntas</dt><dd className="text-ink tabular-nums">{f.campos.length}</dd>
                       </dl>
                     </div>
                     <div className="shrink-0">{acoes(f)}</div>
@@ -222,14 +236,17 @@ export function TelaFormularios() {
         aberto={!!editando}
         onFechar={() => setEditando(null)}
         titulo={tituloGaveta}
+        largura="w-full sm:w-[88vw] lg:w-[80vw] lg:max-w-[1120px]"
         abas={editando && editando !== "novo" ? [
-          { id: "campos", label: "Campos", icone: ListChecks },
+          { id: "campos", label: "Perguntas", icone: ListChecks },
           { id: "vinculos", label: "Vínculos", icone: Link2 },
           { id: "historico", label: "Histórico", icone: History },
         ] : undefined}
         abaAtiva={abaForm}
         onAbaChange={(id) => setAbaForm(id as "campos" | "vinculos" | "historico")}
-        rodape={abaForm === "campos" && podeGerenciar ? (
+        rodape={escolhendoModelo ? (
+          <Button type="button" variant="secondary" onClick={() => setEditando(null)}>Cancelar</Button>
+        ) : abaForm === "campos" && podeGerenciar ? (
           <>
             <Button type="button" variant="secondary" onClick={() => setEditando(null)}>Cancelar</Button>
             <Button type="button" loading={salvando} onClick={salvar} data-salvar-formulario><Check className="w-4 h-4" aria-hidden /> Salvar</Button>
@@ -242,6 +259,8 @@ export function TelaFormularios() {
           <FormularioVinculos formId={editando} />
         ) : abaForm === "historico" && editando && editando !== "novo" ? (
           <FormularioHistorico formId={editando} />
+        ) : escolhendoModelo ? (
+          <EscolhaDeModelo onEscolher={usarModelo} />
         ) : (
           <div className="space-y-4" data-form-formulario>
             {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-formulario>{erro}</div>}
@@ -268,44 +287,36 @@ export function TelaFormularios() {
                 </FormField>
               </FormGrid>
               <FormField label="Descrição">
-                <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} rows={2} />
+                <Textarea value={form.descricao} onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))} rows={1} placeholder="Opcional" className="min-h-[42px]" />
               </FormField>
-
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-ink-muted uppercase flex items-center gap-1">Campos do formulário
-                  <Dica texto="A ordem daqui é a ordem em que o técnico responde. Campo removido sai das próximas OS e continua nas respostas antigas." rotulo="Campos do formulário" />
-                </p>
-                {campos.map((c, i) => (
-                  <div key={i} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white border border-surface-border rounded-lg p-2" data-campo-formulario>
-                    <span className="text-xs text-ink-muted w-4 shrink-0 tabular-nums">{i + 1}</span>
-                    <Input value={c.label} onChange={(e) => updateCampo(i, "label", e.target.value)} placeholder="Nome do campo" aria-label={`Nome do campo ${i + 1}`} className="flex-1 min-w-[9rem] text-sm h-8" />
-                    <select value={c.tipo} onChange={(e) => updateCampo(i, "tipo", e.target.value)} aria-label={`Tipo do campo ${i + 1}`}
-                      className="border border-surface-border rounded px-2 py-1 text-xs bg-white w-36 disabled:bg-surface-alt">
-                      {TIPOS_CAMPO.map((t) => (<option key={t.value} value={t.value}>{t.label}</option>))}
-                    </select>
-                    <label className="flex items-center gap-1 text-xs text-ink-muted whitespace-nowrap">
-                      <input type="checkbox" checked={c.obrigatorio} onChange={(e) => updateCampo(i, "obrigatorio", e.target.checked)} className="accent-frivo-600" />
-                      Obrigatório
-                    </label>
-                    {podeGerenciar && (
-                      <span className="inline-flex items-center ml-auto sm:ml-0">
-                        <button type="button" onClick={() => subirCampo(i)} disabled={i === 0} aria-label={`Subir o campo ${i + 1}`} title="Subir" className="p-1 text-ink-muted hover:text-ink disabled:opacity-30"><ArrowUp className="w-3.5 h-3.5" aria-hidden /></button>
-                        <button type="button" onClick={() => removeCampo(i)} aria-label={`Excluir o campo ${i + 1}`} title="Excluir" className="p-1 text-ink-muted hover:text-atrasado"><Trash2 className="w-3.5 h-3.5" aria-hidden /></button>
-                      </span>
-                    )}
-                  </div>
-                ))}
-                {podeGerenciar && (
-                  <Button type="button" variant="ghost" onClick={addCampo} className="text-xs h-7 px-2.5" data-adicionar-campo>
-                    <Plus className="w-3 h-3" aria-hidden /> Adicionar campo
-                  </Button>
-                )}
-              </div>
             </fieldset>
+            <ConstrutorPerguntas perguntas={campos} onChange={setCampos} somenteLeitura={somenteLeitura} nomeFormulario={form.nome} />
           </div>
         )}
       </Drawer>
     </TelaCadastroApoio>
+  );
+}
+
+/** Novo formulário: em branco ou um dos modelos prontos de climatização (só preenche; o dono revisa e salva) */
+function EscolhaDeModelo({ onEscolher }: { onEscolher: (m: ModeloFormulario | null) => void }) {
+  const cartao = "text-left rounded-lg border border-surface-border bg-white p-3 hover:border-acento focus-visible:border-acento transition-colors";
+  return (
+    <div className="space-y-3" data-modelos-formulario>
+      <p className="text-sm text-ink-muted">Como começar?</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" onClick={() => onEscolher(null)} className={cartao} data-modelo-formulario="branco">
+          <span className="flex items-center gap-2 text-sm font-medium text-ink"><FilePlus2 className="w-4 h-4 text-ink-muted" aria-hidden /> Em branco</span>
+          <span className="block text-xs text-ink-muted mt-0.5">Sem perguntas prontas</span>
+        </button>
+        {MODELOS_FORMULARIO.map((m) => (
+          <button key={m.id} type="button" onClick={() => onEscolher(m)} className={cartao} data-modelo-formulario={m.id}>
+            <span className="flex items-center gap-2 text-sm font-medium text-ink"><ListChecks className="w-4 h-4 text-ink-muted" aria-hidden /> {m.nome}</span>
+            <span className="block text-xs text-ink-muted mt-0.5">{m.descricao} · {m.campos.length} perguntas</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -115,16 +115,19 @@ describe("Configurações › Comissões", () => {
     await montar(createElement(ComissoesClient, { inicial: dados }));
   };
 
-  it("as regras em linhas (descrição + resumo), o exemplo da precedência e a regra desativada marcada", async () => {
+  it("as regras em linguagem natural; a precedência fica na dica do título; a regra desativada marcada", async () => {
     await abrir();
-    expect($$("[data-regra]").map((l) => texto(l.querySelector("p")))).toEqual([
-      "Todos · Todos os serviços · 2% da venda", "Vendedores (cargo) · Instalação (categoria) · 5% da venda", "Todos · Peças · R$ 10,00 por item",
+    expect($$("[data-regra] [data-frase]").map((l) => texto(l))).toEqual([
+      "2% sobre serviços recebidos, para o vendedor",
+      "5% sobre serviços da categoria Instalação recebidos, para o cargo Vendedores, como vendedor",
+      "R$ 10,00 por item de peças recebidas, para o vendedor",
     ]);
     expect(texto($("[data-regra='r3']"))).toContain("Desativada");
-    expect($$("[data-ordem-precedencia] li").map((l) => texto(l))).toEqual([
-      "1. Pessoa + um serviço", "2. Cargo + um serviço", "3. Pessoa + categoria", "4. Cargo + categoria", "5. Pessoa + todos os serviços (o fixo)", "6. Cargo + todos os serviços",
-    ]);
-    expect(texto($("[data-exemplo-precedencia]"))).toContain("Ana tem 7% fixo");
+    // A ordem de precedência e o exemplo saíram da tela: estão na dica (ⓘ) do título "Regras"
+    expect($("[data-ordem-precedencia]")).toBeNull();
+    const dica = $$("[role='tooltip']").map((t) => texto(t)).join(" | ");
+    expect(dica).toContain("1. Pessoa + um serviço");
+    expect(dica).toContain("Ana tem 7% fixo");
   });
 
   it("empresa sem regra: o aviso de que nada de comissão aparece", async () => {
@@ -137,7 +140,7 @@ describe("Configurações › Comissões", () => {
     await clicar($("[data-nova-regra]"));
     expect($("[data-campo-cargo]")).toBeNull();
     const papeis = $$<HTMLOptionElement>("[data-campo-papel] option").map((o) => [o.textContent, o.disabled]);
-    expect(papeis).toEqual([["Vendedor", false], ["Executor", false], ["Responsável (em breve)", true]]);
+    expect(papeis).toEqual([["Vendedor", false], ["Técnico que executou", false], ["Responsável (em breve)", true]]);
     await escolher($("[data-campo-quem]"), "CARGO");
     await escolher($("[data-campo-cargo]"), "cg");
     await escolher($("[data-campo-sobre]"), "SERVICO");
@@ -157,6 +160,7 @@ describe("Configurações › Comissões", () => {
     await clicar($("[data-regra='r1'] [data-alternar-regra]"));
     expect(chamadas.find((c) => c.metodo === "PATCH")).toMatchObject({ url: "/api/comissoes/regras/r1", corpo: { ativo: false, quemTipo: "TODOS", valor: 2 } });
     expect(chamadas.some((c) => c.metodo === "GET" && c.url === "/api/comissoes")).toBe(true);
+    await clicar($("[data-alterar-config]")); // o pagamento abre na gaveta
     const salvar = $<HTMLButtonElement>("[data-salvar-config-comissao]")!;
     expect(salvar.disabled).toBe(true);
     await escolher($("[data-comissao-quando]"), "CONCLUSAO_OS");
@@ -168,6 +172,8 @@ describe("Configurações › Comissões", () => {
 
   it("COM-1.1 — vencimento do pagamento: padrão 5º dia útil; trocar para dia fixo; dia fora do limite trava o Salvar", async () => {
     await abrir();
+    expect(texto($("[data-linha-pagamento='Vencimento']"))).toContain("5º dia útil do mês seguinte"); // o resumo na tela
+    await clicar($("[data-alterar-config]"));
     expect(texto($("[data-vencimento-resumo]"))).toBe("5º dia útil do mês seguinte (padrão).");
     expect($<HTMLSelectElement>("[data-vencimento-tipo]")!.value).toBe("DIA_UTIL");
     expect($<HTMLInputElement>("[data-vencimento-dia]")!.value).toBe("5");

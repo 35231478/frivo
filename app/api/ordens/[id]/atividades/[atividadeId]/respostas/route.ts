@@ -3,6 +3,7 @@ import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { valorSimNao } from "@/lib/formularios/perguntas";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const resp = respostasDb.find((r) => r.campoId === campo.id);
     const valor = resp?.resposta ?? "—";
     if (campo.tipo === "SIM_NAO") {
-      return `${campo.label}: ${valor === "true" || valor === "Sim" ? "Sim" : "Não"}`;
+      return `${campo.label}: ${valorSimNao(valor)}`;
     }
     if (campo.tipo === "FOTO") {
       return `${campo.label}: ${resp?.arquivoUrl ? "Foto anexada" : "Sem foto"}`;
