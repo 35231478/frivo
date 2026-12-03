@@ -160,8 +160,11 @@ async function abrirOs(config?: any, equipamentoId?: string) {
   await esperarAte(() => !!$("[data-vista]"), "OS carregada");
   await esperar();
 }
+/** PR2: "Cadastrar novo" fica dentro do "Da lista" */
+const abrirDaLista = () => clicar($("[data-abrir-lista-unidade]"));
 async function abrirCadastro(config?: any) {
   await abrirOs(config);
+  await abrirDaLista();
   await clicar($("[data-cadastrar-equipamento]"));
   expect(modal()).toBeTruthy();
 }
@@ -169,13 +172,15 @@ const salvar = () => clicar($("[data-salvar-equipamento]"));
 
 /* ═════════════════════════ onde aparece ═════════════════════════ */
 describe("'Cadastrar novo equipamento' no passo de vincular", () => {
-  it("com a permissão ligada: aparece junto de 'Ler QR Code' e 'Da lista', com alvo de toque de 44 px", async () => {
+  it("com a permissão ligada: fica dentro de 'Da lista' (ao lado de 'Ler QR Code'), com alvo de toque de 44 px", async () => {
     await abrirOs();
-    const b = $("[data-cadastrar-equipamento]")!;
-    expect(texto(b)).toContain("Cadastrar novo equipamento");
-    expect(b.className).toContain("touch-target");
     expect(texto()).toContain("Ler QR Code");
     expect(texto()).toContain("Da lista");
+    expect($("[data-cadastrar-equipamento]")).toBeNull(); // na tela da OS, só QR e Da lista
+    await abrirDaLista();
+    const b = $("[data-lista-unidade] [data-cadastrar-equipamento]")!;
+    expect(texto(b)).toContain("Cadastrar novo equipamento");
+    expect(b.className).toContain("touch-target");
   });
 
   it("permissão DESLIGADA em Equipes › App do colaborador: o botão nem aparece (nem na lista da unidade)", async () => {
@@ -199,8 +204,9 @@ describe("'Cadastrar novo equipamento' no passo de vincular", () => {
   it("OS sem unidade definida (cliente com mais de um endereço): explica, em vez de oferecer o cadastro", async () => {
     ajustar = (r) => ({ ...r, cadastro: { ...CADASTRO, unidadeId: null } });
     await abrirOs();
+    await abrirDaLista();
     expect($("[data-cadastrar-equipamento]")).toBeNull();
-    expect(texto($("[data-cadastro-sem-unidade]"))).toBe(MSG_SEM_UNIDADE);
+    expect(texto($("[data-lista-unidade] [data-cadastro-sem-unidade]"))).toBe(MSG_SEM_UNIDADE);
   });
 
   it("atividade concluída (só leitura): não aparece", async () => {
@@ -346,6 +352,7 @@ describe("SEM SINAL", () => {
 
   it("série igual à de um cadastro que está NA FILA (feito agora há pouco, sem sinal): avisa também", async () => {
     await cadastrarOffline();
+    await abrirDaLista();
     await clicar($("[data-cadastrar-equipamento]"));
     await digitar($("[data-serie]"), "lg24k8891x");
     await esperarAte(() => !!$('[data-serie-origem="fila"]'), "aviso da fila");

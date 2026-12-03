@@ -39,6 +39,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
+import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 
 /** Situação do equipamento (chip da lista). */
 export function situacao(e: EquipamentoTela) {
@@ -130,6 +132,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
   const [fotoServico, setFotoServico] = useState(false);
+  // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
+  const [aba, setAba] = useAbaOs(atividadeId);
+  const [busca, setBusca] = useState("");
   // Câmera rápida: fotos em rajada que o app organiza pelo QR; as sem equipamento esperam a conferência
   const { guarda: guardaRapida, sessao: rapida } = useRapida(atividadeId);
   const [cameraAberta, setCameraAberta] = useState(false);
@@ -202,35 +207,24 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     else toast("QR enviado: o escritório confere o equipamento ao sincronizar.", "info");
   }
 
-  return (
-    <div className="space-y-4 pb-32" data-vista={previa ? "os-antes-de-chegar" : "os"}>
-      <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa} />
-      <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} />
-
-      {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
-      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
-      {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
-      <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
-
-      {/* Antes de chegar: o que levar desta OS, aberto (é a hora de conferir o veículo) */}
-      {previa && <OQueLevarDaOs c={c} className="rounded-card bg-white border border-surface-border px-4 py-3" />}
-
-      <section className="space-y-2">
-        <div className="space-y-1.5">
-          <div className="flex items-end justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">Equipamentos</h2>
-            {x.equipamentos.length > 0 && <span className="text-base font-semibold text-ink tabular-nums" data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
-          </div>
+  // A busca (OS grandes) filtra a lista; a prévia não tem busca
+  const visiveis = previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca));
+  const progresso = (
+    <>
           {x.equipamentos.length > 0 && (
             <div className="h-2 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
               aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
               <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
             </div>
           )}
-        </div>
+    </>
+  );
+  const listaEquipamentos = (
+    <>
         {!x.equipamentos.length && <p className="rounded-card bg-white border border-surface-border p-4 text-base text-ink-muted">Nenhum equipamento nesta OS.</p>}
+        {busca.trim() && !visiveis.length && <p className="rounded-card bg-white border border-surface-border p-4 text-base text-ink-muted" data-busca-vazia>Nenhum equipamento encontrado.</p>}
         <ul className="space-y-2">
-          {x.equipamentos.map((e) => {
+          {visiveis.map((e) => {
             const s = situacao(e);
             // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
             const com = comissoes.get(e.equipamento.id);
@@ -267,50 +261,89 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             );
           })}
         </ul>
-        {/* Campos-ponte do app: "Ler QR Code" é do módulo QR Codes; "Da lista", do Equipamentos */}
-        {!so && (temQr || temEquipamentos) && (
-          <div className={cn("grid gap-2", temQr && temEquipamentos ? "grid-cols-2" : "grid-cols-1")}>
-            {temQr && <button type="button" onClick={() => setScan(true)} className="rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"><QrCode className="w-5 h-5" /> Ler QR Code</button>}
-            {temEquipamentos && <button type="button" onClick={() => setLista(true)} className="rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"><ListPlus className="w-5 h-5" /> Da lista</button>}
+    </>
+  );
+
+  return (
+    <div className="space-y-4 pb-32" data-vista={previa ? "os-antes-de-chegar" : "os"}>
+      <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa} />
+      <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} />
+
+      {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
+      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
+      {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
+      <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
+
+      {/* Antes de chegar: o que levar desta OS, aberto (é a hora de conferir o veículo) */}
+      {previa && <OQueLevarDaOs c={c} className="rounded-card bg-white border border-surface-border px-4 py-3" />}
+
+      {previa ? (
+        // Antes de chegar: só a lista, para ler (as abas e o que se grava abrem com o "Cheguei")
+        <section className="space-y-2">
+          <div className="flex items-end justify-between gap-2">
+            <h2 className="text-lg font-bold text-ink">Equipamentos</h2>
+            {x.equipamentos.length > 0 && <span className="text-base font-semibold text-ink tabular-nums" data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
           </div>
-        )}
-        {/* Não está na unidade (nem pelo QR, nem na lista): cadastra em campo, já vinculado a esta OS */}
-        {podeCadastrar && (r.cadastro!.unidadeId ? (
-          <button type="button" onClick={() => setCadastro(true)} data-cadastrar-equipamento
-            className="w-full rounded-card border-2 border-dashed border-primary-300 text-primary-700 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-            <Plus className="w-5 h-5" /> Cadastrar novo equipamento
-          </button>
-        ) : <p className="text-xs text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>)}
-      </section>
-
-      {!previa && (
+          {progresso}
+          {listaEquipamentos}
+        </section>
+      ) : (
         <>
-          <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+          <AbasOs ativa={aba} onTrocar={setAba} contadores={contadoresDaOs({
+            completos: andamentoEq.completos, equipamentos: x.equipamentos.length, materiais: x.materiais?.length ?? 0,
+            fotos: x.fotosServico?.length ?? 0, extras: x.adicionais.length,
+          })} />
 
-          <FotosServico x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />
-
-          <section className="space-y-2" data-adicionais>
-            <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-acento" /> Serviço extra pedido na visita</h2>
-            {x.adicionais.map((a, i) => {
-              const eq = a.equipamentoId ? (x.equipamentos.find((e) => e.equipamento.id === a.equipamentoId)?.equipamento ?? r.equipamentosUnidade.find((u) => u.id === a.equipamentoId)) : null;
-              return (
-                <button key={a.clientId ?? a.id ?? i} type="button" disabled={so} onClick={() => setAdicional(a)} data-adicional data-avaliado={adicionalAvaliado(a) || undefined}
-                  className="w-full text-left rounded-card border-2 border-acento/20 bg-acento-claro p-3 space-y-1 disabled:opacity-90 touch-target">
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wide text-acento-hover">Adicional</span>
-                    <span className="text-xs font-semibold rounded-full bg-white text-acento-hover px-2 py-0.5">{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
-                  </span>
-                  <span className="block text-sm font-semibold text-ink">{a.descricao}</span>
-                  <span className="block text-xs text-ink-muted">{[eq?.titulo, a.fotos.length ? `${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "Sem equipamento"}</span>
-                </button>
-              );
-            })}
-            {!so && (
-              <button type="button" onClick={() => setAdicional("novo")} data-novo-adicional className="w-full rounded-card border-2 border-dashed border-acento/40 text-acento-hover py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-                <Plus className="w-5 h-5" /> Adicionar serviço extra
-              </button>
+          <PainelOs id="equipamentos" ativa={aba}>
+            {progresso}
+            {x.equipamentos.length >= MIN_BUSCA_EQUIPAMENTOS && <BuscaEquipamentos valor={busca} onMudar={setBusca} />}
+            {listaEquipamentos}
+            {/* Campos-ponte do app: "Ler QR Code" é do módulo QR Codes; "Da lista" (com o "Cadastrar novo" dentro), do Equipamentos */}
+            {!so && (temQr || temEquipamentos || podeCadastrar) && (
+              <div className="grid grid-cols-2 gap-2">
+                {temQr && <button type="button" onClick={() => setScan(true)} className={cn("rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target", !temEquipamentos && !podeCadastrar && "col-span-2")}><QrCode className="w-5 h-5" /> Ler QR Code</button>}
+                {temEquipamentos
+                  ? <button type="button" onClick={() => setLista(true)} data-abrir-lista-unidade className={cn("rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target", !temQr && "col-span-2")}><ListPlus className="w-5 h-5" /> Da lista</button>
+                  // Sem o módulo de equipamentos não há lista: o cadastro em campo fica ao lado do QR
+                  : podeCadastrar && <BotaoCadastrar r={r} onCadastrar={() => setCadastro(true)} className={cn(!temQr && "col-span-2")} />}
+              </div>
             )}
-          </section>
+          </PainelOs>
+
+          <PainelOs id="materiais" ativa={aba}>
+            {/* "Usei o previsto": os materiais da OS que ainda não foram lançados, num toque */}
+            {!so && <UseiOPrevisto x={x} previstos={c.materiais} registrar={registrar} />}
+            <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+          </PainelOs>
+
+          <PainelOs id="fotos" ativa={aba}>
+            <FotosServico x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />
+          </PainelOs>
+
+          <PainelOs id="extras" ativa={aba}>
+            <section className="space-y-2" data-adicionais>
+              <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-acento" /> Serviço extra pedido na visita</h2>
+              {x.adicionais.map((a, i) => {
+                const eq = a.equipamentoId ? (x.equipamentos.find((e) => e.equipamento.id === a.equipamentoId)?.equipamento ?? r.equipamentosUnidade.find((u) => u.id === a.equipamentoId)) : null;
+                return (
+                  <button key={a.clientId ?? a.id ?? i} type="button" disabled={so} onClick={() => setAdicional(a)} data-adicional data-avaliado={adicionalAvaliado(a) || undefined}
+                    className="w-full text-left rounded-card border-2 border-acento/20 bg-acento-claro p-3 space-y-1 disabled:opacity-90 touch-target">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wide text-acento-hover">Adicional</span>
+                      <span className="text-xs font-semibold rounded-full bg-white text-acento-hover px-2 py-0.5">{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
+                    </span>
+                    <span className="block text-sm font-semibold text-ink">{a.descricao}</span>
+                    <span className="block text-xs text-ink-muted">{[eq?.titulo, a.fotos.length ? `${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "Sem equipamento"}</span>
+                  </button>
+                );
+              })}
+              {!so && (
+                <button type="button" onClick={() => setAdicional("novo")} data-novo-adicional className="w-full rounded-card border-2 border-dashed border-acento/40 text-acento-hover py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
+                  <Plus className="w-5 h-5" /> Adicionar serviço extra
+                </button>
+              )}
+            </section>
+          </PainelOs>
         </>
       )}
 
@@ -329,7 +362,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { setConferindo(false); setCameraAberta(true); }} />}
       {scan && <ScannerQR onFechar={() => setScan(false)} onLer={lerQr} />}
       {lista && <ListaUnidade r={r} x={x} onFechar={() => setLista(false)} onVincular={async (ids) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids }]); }}
-        onCadastrar={podeCadastrar && r.cadastro!.unidadeId ? () => { setLista(false); setCadastro(true); } : undefined} />}
+        onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
       {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar} />}
       {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
       {adicional && <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicional} onFechar={() => setAdicional(null)} registrar={registrar} />}
@@ -547,13 +580,24 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
         <button type="button" disabled={!marcados.size} onClick={() => onVincular([...marcados])} className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold disabled:opacity-40 touch-target">
           Vincular {marcados.size || ""}
         </button>
-        {onCadastrar && (
-          <button type="button" onClick={onCadastrar} data-cadastrar-da-lista className="w-full py-3 text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-2 touch-target">
-            <Plus className="w-5 h-5" /> Não está na lista? Cadastrar novo
-          </button>
-        )}
+        {/* Não está na unidade (nem pelo QR, nem na lista): cadastra em campo, já vinculado a esta OS */}
+        {onCadastrar && <BotaoCadastrar r={r} onCadastrar={onCadastrar} />}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * "Cadastrar novo equipamento" (permissão de Equipes › App do colaborador). Fica dentro do "Da lista"; OS sem unidade
+ * definida (cliente com mais de um endereço) explica em vez de oferecer.
+ */
+function BotaoCadastrar({ r, onCadastrar, className }: { r: RetratoAtividade; onCadastrar: () => void; className?: string }) {
+  if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", className)} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
+  return (
+    <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
+      className={cn("w-full rounded-card border-2 border-dashed border-primary-300 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
+      <Plus className="w-5 h-5" /> Cadastrar novo equipamento
+    </button>
   );
 }
 

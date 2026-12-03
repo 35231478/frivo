@@ -437,7 +437,7 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     expect(dito("CHEGOU")).toBe("Cheguei · avisado às 12:00");
     expect(registro("A_CAMINHO")).toBeNull(); // não tocou: não aparece
     const bloco = $("[data-aviso-cliente]")!;
-    const equipamentos = [...document.querySelectorAll("h2")].find((h) => texto(h) === "Equipamentos")!;
+    const equipamentos = $("[data-abas-os] [data-aba='equipamentos']")!; // PR2: a aba "Equipamentos"
     expect(bloco.compareDocumentPosition(equipamentos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // a descrição segue à mão, no cabeçalho da OS; a orientação, em "Detalhes" (aberto a partir do cabeçalho)
     expect($("header [data-descricao]")!.textContent).toContain(PEDIDO);
