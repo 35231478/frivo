@@ -29,7 +29,7 @@ export function PortalEsqueciSenhaForm() {
   }
 
   const voltar = (
-    <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600 hover:text-primary-700">
+    <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline">
       <ArrowLeft className="w-4 h-4" /> Voltar para a entrada
     </Link>
   );
@@ -37,7 +37,7 @@ export function PortalEsqueciSenhaForm() {
   if (mensagem) return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-bold text-ink">Verifique o seu e-mail</h2>
+        <h2 className="text-lg font-semibold text-ink">Verifique o seu e-mail</h2>
         <p className="text-sm text-ink-muted mt-1">Pedido recebido para <strong>{email.trim()}</strong>.</p>
       </div>
       <p role="status" className="bg-ok-claro border border-ok/20 text-ok-texto text-sm rounded-lg px-3 py-2.5 flex items-start gap-2">
@@ -52,7 +52,7 @@ export function PortalEsqueciSenhaForm() {
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={enviar} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-xl font-bold text-ink">Esqueci minha senha</h2>
+        <h2 className="text-lg font-semibold text-ink">Esqueci minha senha</h2>
         <p className="text-sm text-ink-muted mt-1">Informe o e-mail de acesso ao portal. O link para criar uma nova senha é enviado por e-mail.</p>
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
@@ -60,7 +60,7 @@ export function PortalEsqueciSenhaForm() {
         <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="seu@email.com" disabled={enviando}
           className="min-h-[44px] disabled:opacity-50" />
       </FormField>
-      <button type="submit" disabled={enviando} className="w-full inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-lg py-2.5 disabled:opacity-60">
+      <button type="submit" disabled={enviando} className="btn-primary w-full min-h-[44px]">
         {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Enviar link
       </button>
       <div className="text-center">{voltar}</div>

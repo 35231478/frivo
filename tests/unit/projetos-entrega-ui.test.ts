@@ -76,7 +76,7 @@ const PROJETO = (extra: Partial<Projeto> = {}): Projeto => ({
   etapas: [], documentos: [], historico: [], ...extra,
 });
 const EQUIP = (id: string, extra: Partial<EntregaTela["equipamentos"][number]> = {}): EntregaTela["equipamentos"][number] => ({
-  id, tipo: "Split (fictício)", marca: "Marca Polar (fictícia)", modelo: "HW-12", capacidade: "12.000 BTU/h", numeroSerie: `SN-${id}`, patrimonio: `TAG-${id}`, setor: "Bloco B",
+  id, nome: `Split sala ${id} (fictício)`, fabricante: "Marca Polar (fictícia) HW-12", tipo: "Split (fictício)", marca: "Marca Polar (fictícia)", modelo: "HW-12", capacidade: "12.000 BTU/h", numeroSerie: `SN-${id}`, patrimonio: `TAG-${id}`, setor: "Bloco B",
   localizacao: "Sala 1", garantiaAte: null, startup: { estado: "SEM", texto: "Sem start-up", osNumero: null, data: null }, ...extra,
 });
 const ENTREGA = (extra: Partial<EntregaTela> = {}): EntregaTela => ({

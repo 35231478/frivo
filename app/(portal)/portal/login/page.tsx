@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { FrivoLogo } from "@/components/layout/frivo-logo";
+import { PortalEntrada } from "@/components/portal/portal-entrada";
 import { PortalLoginForm } from "@/components/portal/portal-login-form";
 import { getPortalSession } from "@/lib/auth-portal";
 import { destinoDoPortal, destinoSeguroDoPortal } from "@/lib/portal/senha-provisoria";
@@ -16,19 +16,10 @@ export default async function PortalLoginPage({ searchParams }: { searchParams: 
   if (sessao?.user) redirect(destinoDoPortal(sessao.user, voltarPara));
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-surface-page">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-6">
-          <FrivoLogo size="lg" variant="dark" />
-          <p className="text-ink-muted text-sm mt-3">Portal do cliente</p>
-        </div>
-        <div className="bg-white rounded-card shadow-card p-6 md:p-8 border border-surface-border">
-          <h1 className="text-lg font-bold text-ink mb-1">Acesse sua conta</h1>
-          <p className="text-sm text-ink-muted mb-5">Use o e-mail e a senha fornecidos pela empresa.</p>
-          <PortalLoginForm destino={voltarPara} />
-        </div>
-        <p className="text-center text-xs text-ink-muted mt-6">Acompanhe suas ordens de serviço, documentos e financeiro.</p>
-      </div>
-    </div>
+    <PortalEntrada rodape="Chamados, equipamentos, documentos e faturas em um só lugar.">
+      <h1 className="text-lg font-semibold text-ink">Entrar</h1>
+      <p className="text-sm text-ink-muted mt-1 mb-6">Use o e-mail e a senha fornecidos pela empresa.</p>
+      <PortalLoginForm destino={voltarPara} />
+    </PortalEntrada>
   );
 }

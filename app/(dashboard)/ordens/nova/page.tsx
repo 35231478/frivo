@@ -27,6 +27,7 @@ import { InputDataHora } from "@/components/ui/input-data-hora";
 import { chaveDiaCivil, paraLocalBR } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
+import { nomeComFabricante } from "@/lib/equipamento-descricao";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
@@ -35,10 +36,7 @@ type ContratoItem = { id: string; numero: string };
 type EquipItem = { id: string; nome?: string | null; marca: string; modelo: string; unidadeId?: string; unidade?: { id: string; nome: string } | null };
 type Solicitacao = { id: string; numero: string; cliente: string; pendente: boolean; equipamentoCliente: string | null; equipamentoRotulo: string | null };
 
-const rotuloEquip = (e: EquipItem) => {
-  const base = `${e.marca} ${e.modelo}`.trim();
-  return e.nome ? `${e.nome} — ${base}` : base;
-};
+const rotuloEquip = (e: EquipItem) => nomeComFabricante(e);
 const opcaoEquip = (e: EquipItem): OpcaoCadastro => ({ value: e.id, label: rotuloEquip(e), descricao: e.unidade?.nome });
 
 /** Princípio 7: a regra de vínculo dos equipamentos fica no ⓘ da seção */

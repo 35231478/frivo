@@ -43,13 +43,13 @@ export function PortalLoginForm({ destino = null }: { destino?: string | null })
       </FormField>
       <button
         type="submit" disabled={pending}
-        className="w-full inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold px-4 py-3 rounded-lg transition-all disabled:opacity-60"
+        className="btn-primary w-full min-h-[44px]"
       >
-        <LogIn className="w-4 h-4" /> {pending ? "Entrando…" : "Entrar"}
+        <LogIn className="w-4 h-4" aria-hidden /> {pending ? "Entrando…" : "Entrar"}
       </button>
       {/* Y13: o cliente travado fora do horário comercial tem saída sozinho */}
       <p className="text-center">
-        <Link href="/portal/esqueci-senha" className="text-sm text-primary-600 hover:underline" data-esqueci-senha>
+        <Link href="/portal/esqueci-senha" className="text-sm text-acento hover:underline" data-esqueci-senha>
           Esqueci minha senha
         </Link>
       </p>

@@ -50,11 +50,11 @@ function equipamentos(d: Desenho, t: TermoEntrega) {
   const u = d.util;
   d.tabela(
     [
-      { titulo: "Tipo", largura: 64 }, { titulo: "Marca e modelo", largura: u - 64 - 52 - 62 - 50 - 72 - 58 - 68 }, { titulo: "Capacidade", largura: 52 },
+      { titulo: "Equipamento", largura: u - 70 - 52 - 62 - 50 - 72 - 58 - 68 }, { titulo: "Marca e modelo", largura: 70 }, { titulo: "Capacidade", largura: 52 },
       { titulo: "Nº de série", largura: 62 }, { titulo: "TAG", largura: 50 }, { titulo: "Ambiente", largura: 72 }, { titulo: "Garantia até", largura: 58 },
       { titulo: "Start-up", largura: 68 },
     ],
-    t.equipamentos.map((e) => [e.tipo ?? "—", `${e.marca} ${e.modelo}`, e.capacidade ?? "—", e.numeroSerie ?? "—", e.tag ?? "—", e.ambiente ?? "—", dataBR(e.garantiaAte), e.startup]),
+    t.equipamentos.map((e) => [e.nome, e.fabricante || "—", e.capacidade ?? "—", e.numeroSerie ?? "—", e.tag ?? "—", e.ambiente ?? "—", dataBR(e.garantiaAte), e.startup]),
     { tamanho: 7.5 },
   );
 }

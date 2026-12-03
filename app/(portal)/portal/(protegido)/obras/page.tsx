@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { HardHat } from "lucide-react";
+import { ChevronRight, HardHat } from "lucide-react";
+import { PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { StatusPill } from "@/components/ui/status-pill";
 import { requirePortalSession } from "@/lib/portal-server";
 import { obrasDoPortal } from "@/lib/projetos/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
@@ -16,25 +18,31 @@ export default async function PortalObras() {
   if (!obras) return <SemAcesso />;
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><HardHat className="w-6 h-6 text-primary-600" aria-hidden /> Obras</h1>
+      <PortalTitulo titulo="Obras" descricao="Situação, avanço e prazo de cada obra." />
       {!obras.length ? (
-        <div className="bg-white rounded-card border border-surface-border p-6 text-center text-ink-muted text-sm" data-obras-vazio>Nenhuma obra.</div>
+        <div className="bg-white rounded-card border border-surface-border shadow-card" data-obras-vazio>
+          <PortalVazio icone={HardHat} titulo="Nenhuma obra" texto="As obras em andamento e as entregues aparecem aqui." />
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2" data-obras-portal>
-          {obras.map((o) => (
-            <li key={o.id}>
-              <Link href={`/portal/obras/${o.id}`} className="block bg-white rounded-card border border-surface-border p-4 hover:border-acento transition-colors space-y-2" data-obra-portal={o.id}>
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold text-ink min-w-0 break-words"><span className="text-ink-muted tabular-nums">{o.numero}</span> {o.titulo}</p>
-                  <span className="text-xs font-medium rounded-full px-2 py-0.5 bg-surface-alt text-ink shrink-0">{o.situacao}</span>
-                </div>
-                {o.local && <p className="text-xs text-ink-muted">{o.local}</p>}
-                <BarraAvanco percentual={o.avanco} esperado={o.avancoEsperado} />
-                <p className={o.atrasada ? "text-xs text-atrasado-texto" : "text-xs text-ink-muted"} data-prazo-obra>{o.prazo}</p>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <PortalSecao titulo="Obras" apoio={obras.length} corpo="lista">
+          <ul className="divide-y divide-surface-linha" data-obras-portal>
+            {obras.map((o) => (
+              <li key={o.id}>
+                <Link href={`/portal/obras/${o.id}`} className="grid gap-3 px-5 py-4 hover:bg-surface-page transition-colors md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-center" data-obra-portal={o.id}>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink break-words"><span className="font-mono text-xs text-ink-muted mr-1.5">{o.numero}</span>{o.titulo}</p>
+                    <p className={o.atrasada ? "text-xs text-atrasado-texto mt-0.5" : "text-xs text-ink-muted mt-0.5"} data-prazo-obra>{[o.local, o.prazo].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <BarraAvanco percentual={o.avanco} esperado={o.avancoEsperado} />
+                  <span className="flex items-center gap-2 md:justify-end">
+                    <StatusPill tom={o.atrasada ? "atrasado" : "previsto"} tamanho="sm">{o.situacao}</StatusPill>
+                    <ChevronRight className="hidden md:block w-4 h-4 text-ink-subtle" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </PortalSecao>
       )}
     </div>
   );

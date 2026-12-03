@@ -4,6 +4,7 @@
  * nunca de outro cliente).
  */
 import { prisma } from "@/lib/prisma";
+import { nomeComFabricante } from "@/lib/equipamento-descricao";
 
 export async function equipamentosDoCliente(empresaId: string, clienteId: string, ids: string[]) {
   const unicos = [...new Set(ids)];
@@ -21,5 +22,5 @@ export async function equipamentosDoCliente(empresaId: string, clienteId: string
   return { validos, erro };
 }
 
-export const nomeEquipamento = (e: { nome: string | null; marca: string; modelo: string }) =>
-  `${e.nome ? `${e.nome} — ` : ""}${e.marca} ${e.modelo}`.trim();
+/** O nome com o fabricante (o modelo só quando não repete o nome) */
+export const nomeEquipamento = (e: { nome: string | null; marca: string; modelo: string }) => nomeComFabricante(e);

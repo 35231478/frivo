@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
+import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, separarDescricao } from "@/lib/solicitacoes";
 
 /** Solicitações pendentes dos clientes (chamados do portal/QR ainda não aceitos nem recusados). */
@@ -16,7 +17,7 @@ export async function GET() {
       id: true, numero: true, chamadoNumero: true, prioridade: true, descricao: true, criadoEm: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true } },
-      equipamento: { select: { id: true, nome: true, marca: true, modelo: true } },
+      equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
       contatoOrigem: { select: { nome: true, email: true, telefone: true, whatsapp: true } },
       _count: { select: { anexos: true } },
     },
@@ -37,7 +38,7 @@ export async function GET() {
       endereco: s.unidade
         ? [s.unidade.nome, [s.unidade.logradouro, s.unidade.numero].filter(Boolean).join(", "), s.unidade.bairro, s.unidade.cidade].filter(Boolean).join(" — ")
         : null,
-      equipamento: s.equipamento ? (s.equipamento.nome ?? `${s.equipamento.marca} ${s.equipamento.modelo}`.trim()) : null,
+      equipamento: s.equipamento ? nomeDoEquipamento(s.equipamento) : null,
       contato: c ? [c.nome, c.telefone ?? c.whatsapp, c.email].filter(Boolean).join(" · ") : contatoQr,
       fotos: s._count.anexos,
     };

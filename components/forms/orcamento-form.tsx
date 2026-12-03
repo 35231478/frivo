@@ -35,6 +35,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
 import { NOTA_ART_APOS_APROVACAO } from "@/lib/orcamentos/proposta";
+import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
 } from "@/components/orcamento/campos-corporativos";
@@ -353,7 +354,7 @@ export function OrcamentoForm({
         setEquipamentos(
           (Array.isArray(d) ? d : []).map((e) => ({
             id: e.id,
-            rotulo: [e.marca, e.modelo, e.numeroSerie ? `(${e.numeroSerie})` : "", e.unidade?.nome ? `— ${e.unidade.nome}` : ""].filter(Boolean).join(" "),
+            rotulo: rotuloEquipamentoCoberto(e),
           })),
         );
       })

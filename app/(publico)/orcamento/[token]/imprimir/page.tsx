@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoDocumento } from "@/components/orcamento/orcamento-documento";
@@ -30,8 +31,8 @@ export default async function ImprimirOrcamentoPage({
   const equipamentos = proposta && orcamento.equipamentosCobertos.length
     ? (await prisma.equipamento.findMany({
         where: { id: { in: orcamento.equipamentosCobertos }, empresaId: orcamento.empresaId },
-        select: { id: true, marca: true, modelo: true, numeroSerie: true, unidade: { select: { nome: true } } },
-      })).map((e) => ({ id: e.id, rotulo: [e.marca, e.modelo, e.numeroSerie ? `(${e.numeroSerie})` : "", e.unidade?.nome ? `— ${e.unidade.nome}` : ""].filter(Boolean).join(" ") }))
+        select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true } } },
+      })).map((e) => ({ id: e.id, rotulo: rotuloEquipamentoCoberto(e) }))
     : [];
 
   return (

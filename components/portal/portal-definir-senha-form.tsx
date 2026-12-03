@@ -39,16 +39,16 @@ export function PortalDefinirSenhaForm() {
       <p role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2.5">
         Link inválido. Peça um novo em “Esqueci minha senha”, na tela de entrada do portal.
       </p>
-      <Link href="/portal/esqueci-senha" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600"><ArrowLeft className="w-4 h-4" /> Pedir um novo link</Link>
+      <Link href="/portal/esqueci-senha" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline"><ArrowLeft className="w-4 h-4" /> Pedir um novo link</Link>
     </div>
   );
 
   if (ok) return (
     <div className="space-y-4 text-center">
       <CheckCircle2 className="w-10 h-10 text-success-600 mx-auto" />
-      <h2 className="text-xl font-bold text-ink">Senha criada.</h2>
+      <h2 className="text-lg font-semibold text-ink">Senha criada.</h2>
       <p className="text-sm text-ink-muted">A nova senha já vale. Redirecionando para a entrada…</p>
-      <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-600">Ir agora</Link>
+      <Link href="/portal/login" className="inline-flex items-center gap-1.5 text-sm font-semibold text-acento hover:underline">Ir agora</Link>
     </div>
   );
 
@@ -56,7 +56,7 @@ export function PortalDefinirSenhaForm() {
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="space-y-5" noValidate>
       <div>
-        <h2 className="text-xl font-bold text-ink">Criar nova senha</h2>
+        <h2 className="text-lg font-semibold text-ink">Criar nova senha</h2>
         <p className="text-sm text-ink-muted mt-1">Escolha a senha de acesso ao portal.</p>
       </div>
       <ResumoDeErros className="py-2.5 px-3" />
@@ -73,7 +73,7 @@ export function PortalDefinirSenhaForm() {
           </li>
         ))}
       </ul>
-      <button type="submit" disabled={salvando} className="w-full inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-lg py-2.5 disabled:opacity-60">
+      <button type="submit" disabled={salvando} className="btn-primary w-full min-h-[44px]">
         {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Salvar nova senha
       </button>
     </form>

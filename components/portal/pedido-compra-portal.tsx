@@ -107,9 +107,9 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
         </p>
       ))}
 
-      <section className="bg-white rounded-card border border-surface-border overflow-hidden" aria-labelledby="titulo-aguardando">
-        <div className="px-4 py-3 border-b border-surface-border">
-          <h2 id="titulo-aguardando" className="text-sm font-bold text-ink">Aguardando pedido de compra</h2>
+      <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-aguardando">
+        <div className="px-5 py-3.5 border-b border-surface-linha">
+          <h2 id="titulo-aguardando" className="text-sm font-semibold text-ink">Aguardando pedido de compra</h2>
           <p className="text-xs text-ink-muted mt-0.5">Serviços prestados que aguardam o pedido de compra para faturamento. Um pedido pode cobrir mais de um.</p>
         </div>
         {itens.length === 0 ? (
@@ -154,9 +154,9 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
       </section>
 
       {livres.length > 0 && (
-        <form onSubmit={enviar} className="bg-white rounded-card border border-surface-border p-4 space-y-4" noValidate data-form-pedido-compra>
+        <form onSubmit={enviar} className="bg-white rounded-card border border-surface-border shadow-card p-5 space-y-4" noValidate data-form-pedido-compra>
           <div>
-            <h2 className="text-sm font-bold text-ink">Enviar o pedido de compra</h2>
+            <h2 className="text-sm font-semibold text-ink">Enviar o pedido de compra</h2>
             <p className="text-xs text-ink-muted mt-0.5" data-resumo-escolhidos>
               {escolhidos.length
                 ? `Cobre ${escolhidos.map(rotuloItem).join(", ")} · total ${reais(total)}`
@@ -192,15 +192,15 @@ export function PedidoCompraPortal({ itens, enviados }: { itens: ItemPortal[]; e
             <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={1000} className="input-base mt-1" data-pc-observacao />
           </label>
           {erro && <p role="alert" className="text-sm text-atrasado-texto bg-atrasado-claro rounded-lg px-3 py-2" data-erro-pc>{erro}</p>}
-          <button type="submit" disabled={enviando} className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto bg-primary-500 hover:bg-primary-600 disabled:opacity-60 text-white px-4 rounded-lg text-sm font-semibold" data-enviar-pc>
+          <button type="submit" disabled={enviando} className="btn-primary min-h-[44px] w-full sm:w-auto" data-enviar-pc>
             <Send className="w-4 h-4" aria-hidden /> {enviando ? "Enviando…" : "Enviar pedido de compra"}
           </button>
         </form>
       )}
 
       {enviados.length > 0 && (
-        <section className="bg-white rounded-card border border-surface-border overflow-hidden" aria-labelledby="titulo-enviados">
-          <h2 id="titulo-enviados" className="px-4 py-3 border-b border-surface-border text-sm font-bold text-ink">Pedidos de compra enviados</h2>
+        <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" aria-labelledby="titulo-enviados">
+          <h2 id="titulo-enviados" className="px-5 py-3.5 border-b border-surface-linha text-sm font-semibold text-ink">Pedidos de compra enviados</h2>
           <ul className="divide-y divide-surface-border">
             {enviados.map((p) => {
               const situacao = ehSituacaoPedido(p.situacao) ? p.situacao : "CONFERIR";

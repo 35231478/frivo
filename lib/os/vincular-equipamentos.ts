@@ -1,4 +1,5 @@
 import { comparaNatural } from "@/lib/utils";
+import { nomeComFabricante } from "@/lib/equipamento-descricao";
 
 /** Equipamento como chega de `/api/equipamentos?resumo=1` (o que a gaveta da Nova OS precisa). */
 export interface EquipamentoResumo {
@@ -17,7 +18,8 @@ export interface EquipamentoResumo {
   tipoEquipamento?: { id: string; nome: string } | null;
 }
 
-export const rotuloEquipamento = (e: EquipamentoResumo) => `${e.nome ? `${e.nome} — ` : ""}${e.marca} ${e.modelo}`.trim();
+/** O nome com o fabricante ao lado (o modelo só quando não repete o nome — lib/equipamento-descricao) */
+export const rotuloEquipamento = (e: EquipamentoResumo) => nomeComFabricante(e);
 
 /** Linha de apoio: tipo · capacidade/potência · ambiente · TAG · local. */
 export function detalheEquipamento(e: EquipamentoResumo, comLocal: boolean): string {

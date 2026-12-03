@@ -9,19 +9,20 @@ import { prisma } from "@/lib/prisma";
  * Considera: OS concluída aberta para o equipamento (dataConclusao) e o
  * equipamento marcado como atendido numa atividade (AtividadeEquipamento.feitoEm).
  */
-export async function ultimosAtendimentos(empresaId: string, ids: string[]): Promise<Map<string, Date>> {
+/** `clienteId`: só os atendimentos DESTE cliente (o portal não conta o que o equipamento teve noutro cliente). */
+export async function ultimosAtendimentos(empresaId: string, ids: string[], clienteId?: string): Promise<Map<string, Date>> {
   const mapa = new Map<string, Date>();
   if (ids.length === 0) return mapa;
 
   const [porOs, porAtividade] = await Promise.all([
     prisma.ordemServico.groupBy({
       by: ["equipamentoId"],
-      where: { empresaId, equipamentoId: { in: ids }, status: "CONCLUIDA", dataConclusao: { not: null } },
+      where: { empresaId, equipamentoId: { in: ids }, status: "CONCLUIDA", dataConclusao: { not: null }, ...(clienteId ? { clienteId } : {}) },
       _max: { dataConclusao: true },
     }),
     prisma.atividadeEquipamento.groupBy({
       by: ["equipamentoId"],
-      where: { equipamentoId: { in: ids }, feito: true, feitoEm: { not: null }, atividade: { empresaId } },
+      where: { equipamentoId: { in: ids }, feito: true, feitoEm: { not: null }, atividade: { empresaId, ...(clienteId ? { ordemServico: { clienteId } } : {}) } },
       _max: { feitoEm: true },
     }),
   ]);

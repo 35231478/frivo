@@ -1,3 +1,5 @@
+import { fabricanteDistinto } from "@/lib/equipamento-descricao";
+
 /**
  * Como o equipamento aparece nas telas de QR Codes. Marca e modelo sozinhos não bastam: um prédio tem
  * dezenas de "LG S4-W12", e na hora de vincular a etiqueta é preciso saber QUAL — por isso o apelido
@@ -9,8 +11,8 @@ type EquipamentoDoQr = {
 };
 const junta = (partes: (string | null | undefined)[]) => partes.map((p) => (p ?? "").trim()).filter(Boolean).join(" · ");
 
-/** "Split UTI 1 · Daikin FTXS35" (sem apelido: só marca e modelo) */
-export const nomeEquipamentoQr = (e: EquipamentoDoQr) => junta([e.nome, `${e.marca} ${e.modelo}`]);
+/** "Split UTI 1 · Daikin FTXS35" (sem apelido: só marca e modelo; o modelo que repete o nome não aparece) */
+export const nomeEquipamentoQr = (e: EquipamentoDoQr) => junta([e.nome, fabricanteDistinto(e)]) || "Equipamento";
 
 /** Onde está, na lista: "Matriz · UTI" (unidade e ambiente; o que houver) */
 export const localEquipamentoQr = (e: EquipamentoDoQr) => junta([e.unidade?.nome, e.localizacao]) || null;

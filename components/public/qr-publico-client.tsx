@@ -11,7 +11,7 @@ type Dados = {
   logo: string | null;
   boasVindas: string;
   cor: string;
-  equipamento: { nome: string; tipo: string; marca: string; modelo: string; numeroSerie: string | null } | null;
+  equipamento: { nome: string; tipo: string; marca: string; modelo: string | null; numeroSerie: string | null } | null;
   localizacao: { unidade: string | null; local: string | null } | null;
   historico: { id: string; numero: string; data: string; tipo: string; tecnico: string | null; status: { label: string; cor: string } }[];
   historicoOculto: boolean;
@@ -62,7 +62,7 @@ export function QrPublicoClient({ dados }: { dados: Dados }) {
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <Info termo="Tipo" valor={dados.equipamento.tipo} />
               <Info termo="Marca" valor={dados.equipamento.marca} />
-              <Info termo="Modelo" valor={dados.equipamento.modelo} />
+              {dados.equipamento.modelo && <Info termo="Modelo" valor={dados.equipamento.modelo} />}
               {dados.equipamento.numeroSerie && <Info termo="Nº de série" valor={dados.equipamento.numeroSerie} />}
             </dl>
           </section>

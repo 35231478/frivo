@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { corDado } from "@/lib/ui/tokens";
+import { acento } from "@/lib/ui/tokens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,7 +10,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Check, Upload, X } from "lucide-react";
 
 export function PortalConfigClient() {
-  const [cor, setCor] = useState<string>(corDado.azul);
+  const [cor, setCor] = useState<string>(acento.DEFAULT);
   const [boasVindas, setBoasVindas] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [aceiteObrigatorio, setAceiteObrigatorio] = useState(false);
