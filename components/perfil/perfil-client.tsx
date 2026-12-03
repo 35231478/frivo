@@ -375,7 +375,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             {ativa === "comissoes" && comissoes && <MinhasComissoes />}
 
             {ativa === "preferencias" && telaInicial && (
-              <Bloco titulo="Tela inicial" descricao="O que abre primeiro quando você entra no Frivo." data-bloco="tela-inicial">
+              <Bloco titulo="Tela inicial" descricao="O que abre primeiro ao entrar no Frivo." data-bloco="tela-inicial">
                 <PreferenciaTelaInicial />
               </Bloco>
             )}

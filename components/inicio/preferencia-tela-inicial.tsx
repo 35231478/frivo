@@ -62,7 +62,7 @@ export function PreferenciaTelaInicial({ grande = false }: { grande?: boolean })
       const j = await r.json().catch(() => null);
       if (!r.ok || !ehVisao(j)) { toast(j?.erro ?? "Não foi possível salvar a tela inicial.", "erro"); return; }
       setVisao(j);
-      toast("Tela inicial salva. Vale na próxima vez que você entrar.");
+      toast("Tela inicial salva. Vale a partir da próxima entrada.");
     } catch {
       toast("Sem conexão. Tente de novo.", "erro");
     } finally { setSalvando(false); }
