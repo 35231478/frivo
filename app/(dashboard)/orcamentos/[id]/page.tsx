@@ -1,3 +1,4 @@
+import { temModulo } from "@/lib/modulos/servidor";
 import { NomeNaTrilha } from "@/components/layout/nome-na-trilha";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import { precosDaTabelaDoCliente } from "@/lib/precos/trava-tabela-server";
@@ -93,7 +94,8 @@ export default async function OrcamentoDetalhePage({
     : primeiraVinculada ? { id: primeiraVinculada.id, numero: primeiraVinculada.numero, gerada: false } : null;
   const ehProposta = orcamento.tipo === "PROPOSTA_CONTRATO";
   // Faturar: quem fatura medições; já faturado (direto ou pela OS gerada) → mostra a fatura
-  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role);
+  // Faturar gera medição e conta: só com o módulo Financeiro ligado (desligado, o histórico de faturas continua)
+  const podeFaturar = pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro"));
   const podeTrocarVendedor = pode(u.permissoes, "orcamentos", "trocarVendedor", u.role);
   // P5: total, faturado, saldo e as faturas (parciais ou não) do orçamento — para quem fatura ou vê o financeiro
   const faturamento = orcamento.tipo === "COMUM" && (podeFaturar || pode(u.permissoes, "financeiro", "visualizar", u.role))

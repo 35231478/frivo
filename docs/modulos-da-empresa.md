@@ -129,7 +129,8 @@ passa por ali. São as duas faces da mesma regra.
 
 `empresasComModulo(ids, modulo)` é o filtro dos crons: a rotina pula a empresa que desligou o
 módulo e volta a rodar do ponto em que está quando religar — **sem gerar retroativo** do que não
-aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro).
+aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro). Um módulo com a base desligada conta como
+desligado (`cadeiaDoModulo`): a rotina do PMOC pula a empresa que desligou Equipamentos.
 
 ## Onde se liga e desliga
 
@@ -341,6 +342,66 @@ o `contratoId` sem conferir a empresa; agora contrato de outra empresa é 400 (o
 - **O pedido de compra do cliente** (núcleo) continua ligando o PO às propostas que ele cobre.
 - **A comissão da aprovação** segue a regra do PR 3 (o cálculo continua, invisível).
 - **O Portal** ainda mostra o contrato e o alerta de vencimento: esconder as seções é o PR 10.
+
+## PR 7 — Financeiro
+
+O módulo mais entrelaçado: OS, relatório, nota de compra, Desempenho, contrato e obra escrevem no financeiro.
+**Desligado, nenhum deles falha** — a parte do dinheiro simplesmente não acontece (`if` no servidor, nunca 403).
+
+**O que o módulo reivindica:** ver, medições, contas a receber, fluxo de caixa, perdas e **antecipar reembolso**
+(gera conta a pagar). "Emitir NFS-e" e "Custo de pessoal" são os módulos NFS-e e Custo de pessoal (PR 8): até
+lá, as telas deles (que moram em `/financeiro`) somem do menu junto, pela rota, e as APIs seguem.
+
+**Fornecedores fica fora do gate** (`foraDoGate` no catálogo): mora em `/financeiro/fornecedores`, mas é de quem
+compra também (Compras, Estoque, OS). Com o Financeiro desligado, gravar fornecedor pede Configurações › Gerenciar.
+
+**As escritas entrelaçadas (Financeiro desligado):**
+
+| Onde | O que acontece |
+|---|---|
+| Concluir a OS (escritório e app) | nada muda: concluir nunca escreveu no financeiro (teste prova) |
+| Aprovar o relatório pelo link | aprova (assinatura gravada); a medição do relatório de medição completa **não** nasce. Religado, sai pelo "Gerar medição" da OS. Uma falha do financeiro nunca derruba a aprovação (já gravada) |
+| Lançar a NF de compra | a mercadoria entra no estoque, **sem conta a pagar**; quem só gerencia o estoque lança (a permissão do financeiro não é pedida). O rascunho financeiro da tela é ignorado, não recusado |
+| Fechar o mês do Desempenho | fecha (folha, comissões pagas); a conta a pagar de cada pessoa não nasce. Religar não cria as dos meses fechados |
+| Contrato: criar, editar, reajuste | o contrato muda; previsão **nova** não nasce. Ajustar e cancelar a previsão que já existe continua (manter o dado antigo fiel ao contrato) |
+| Medição da obra: aprovar (escritório e link) | aprova; não fatura. Religado, o "Faturar" da medição gera as contas |
+| Medição da obra: faturar, liberar retenção, plano de recebimento | 403 com o módulo (só existem para gerar conta a receber) |
+
+**Rotinas (sem retroativo):** contas a pagar recorrentes e o faturamento automático do contrato pulam a empresa —
+inclusive a execução que **já estava aberta** (aprovar, nota, boleto, e-mail), que pausa onde está e segue do
+mesmo ponto ao religar. As recorrentes geram de hoje em diante. A nota autorizada (aviso do PlugNotas ou
+reconciliação) também não empurra a execução para o boleto: com Financeiro ou Contratos desligado ela fica onde
+está, e o "Tentar de novo" responde 403 com o módulo.
+
+**Telas:** todas as de `/financeiro` (e o recibo) redirecionam, menos Fornecedores. Na OS somem Faturar, Gerar
+medição (cabeçalho, aba Financeiro e aba Relatórios), Faturar materiais, Emitir NFS-e, as despesas de campo e os
+passos "Faturar a OS" e "Cobrança vencida"; as medições e as contas da OS continuam na aba (histórico). No
+orçamento, some o Faturar (as faturas antigas continuam). Somem
+também o bloco Financeiro do Painel, os avisos do sino (boletos pagos, faturamento, despesas a decidir), os
+"Dados de pagamento" da ficha do colaborador e o financeiro da nota de compra. Na obra, o plano de recebimento
+fica só para leitura e somem Faturar e Liberar retenção. Na ficha do cliente, o sinal de atraso continua (retrato
+das contas que existem), sem valores nem atalho.
+
+**Regra geral corrigida:** o cadastro e as ações em massa só deixavam passar quando ALGUMA porta aceita estava fora
+de módulo desligado — mesmo que a pessoa não tivesse essa porta. Agora contam só as portas **que a pessoa tem**.
+E as ações em massa de fornecedor aceitam as mesmas portas do cadastro (antes, só fluxo de caixa).
+
+**O que continua, de propósito:**
+- **A medição que já foi ao cliente** continua sendo aprovada pelo link (decisão 2), e a cobrança dela nasce: é o
+  fim de um documento do próprio Financeiro que já estava no ar; religado, está tudo coerente.
+- **O webhook do banco (boleto pago)** continua registrando o recebimento: o dinheiro entrou de verdade.
+- **O pedido de compra do cliente** continua anotando o PO nas faturas que ele cobre (núcleo).
+- **Cancelar a OS que está numa medição viva** continua barrado (como hoje): religue o Financeiro para cancelar a
+  medição antes.
+- **O Portal** ainda mostra a aba financeira: esconder as seções é o PR 10.
+
+**Dependência efetiva (vale para todo módulo):** a empresa que desligou a base ANTES de o dependente ganhar gate
+(Equipamentos antes do PMOC; o Financeiro antes da NFS-e e do Custo de pessoal) não tem a linha do dependente — a
+cascata só grava quem tinha gate na hora. Agora `modulosDesligados` devolve o conjunto **efetivo**
+(`comDependencias`): o dependente com gate cai junto, em cascata, e `empresasComModulo` olha a cadeia inteira
+(`cadeiaDoModulo`). A Loja mostra o estado real. Religar a base traz de volta quem nunca teve linha; desligar a base
+de novo grava a linha de quem estava fora só por tabela (a cascata conta as linhas, não o efetivo). Sem SQL, sem
+backfill: nenhuma linha existente muda.
 
 ## O que ficou de fora (de propósito)
 

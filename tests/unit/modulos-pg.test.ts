@@ -375,6 +375,34 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       expect([...(await mod.modulosDesligados("e1"))]).toEqual(["veiculos"]);
       expect(await mod.temModulo("e1", "ordens")).toBe(true);
     });
+
+    it("a base desligada ANTES de o dependente ter gate (sem a linha dele) desliga o dependente também — e religar a base o traz de volta", async () => {
+      // o estado de quem desligou Equipamentos quando o PMOC ainda não tinha gate: só a linha da base
+      await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
+      mod.esquecerModulos();
+      const efetivo = await mod.modulosDesligados("e1");
+      expect([...efetivo].sort()).toEqual(["equipamentos", "pmoc", "qrcodes"]);
+      expect(await mod.temModulo("e1", "pmoc")).toBe(false);
+      expect(await mod.empresasComModulo(["e1", "e2"], "pmoc")).toEqual(["e2"]); // as rotinas pulam também
+      const estado = await mod.estadoDosModulos("e1", ["equipamentos", "pmoc", "qrcodes", "estoque"]);
+      expect(Object.fromEntries(estado.map((m) => [m.id, m.ativo]))).toEqual({ equipamentos: false, pmoc: false, qrcodes: false, estoque: true });
+      // a outra empresa não sente nada
+      expect([...(await mod.modulosDesligados("e2"))]).toEqual([]);
+      // ligar o PMOC sem a base continua recusado
+      expect((await mod.definirModulo("e1", "pmoc", true, "uAdmin")).ok).toBe(false);
+      // religar a base: o PMOC volta (nunca teve linha); nada foi gravado para ele
+      expect((await mod.definirModulo("e1", "equipamentos", true, "uAdmin")).ok).toBe(true);
+      expect(await mod.temModulo("e1", "pmoc")).toBe(true);
+      expect((await linhas()).map((l: any) => l.modulo)).toEqual(["equipamentos"]);
+    });
+
+    it("desligar a base de novo grava a linha do dependente que só estava desligado por tabela (a cascata conta as linhas)", async () => {
+      await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "equipamentos", ativo: false } });
+      mod.esquecerModulos();
+      const r = await mod.definirModulo("e1", "equipamentos", false, "uAdmin");
+      expect(r.arrastados!.sort()).toEqual(["pmoc", "qrcodes"]);
+      expect((await linhas()).filter((l: any) => !l.ativo).map((l: any) => l.modulo)).toEqual(["equipamentos", "pmoc", "qrcodes"]);
+    });
   });
 
   /* ═════════ o controle em Configurações ═════════ */
@@ -407,7 +435,7 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
     });
 
     it("módulo fora do piloto não se desliga por aqui (a migração é módulo a módulo)", async () => {
-      const r = await definir("financeiro", false);
+      const r = await definir("fiscal", false);
       expect(r.status).toBe(400);
       expect(r.json.erro).toContain("ainda não");
       expect(await linhas()).toHaveLength(0);

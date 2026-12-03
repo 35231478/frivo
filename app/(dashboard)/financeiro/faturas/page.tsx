@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 // As faturas avulsas aparecem na lista de medições/faturas
-export default function FaturasPage() {
+export default async function FaturasPage() {
+  await exigirModuloNaPagina("financeiro");
   redirect("/financeiro/medicoes");
 }

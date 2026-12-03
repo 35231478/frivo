@@ -53,6 +53,12 @@ export interface ModuloCatalogo {
    * faseamento existe para evitar.
    */
   gateAtivo?: boolean;
+  /**
+   * Prefixos DENTRO de `rotas` que não são do módulo: o cadastro compartilhado que só mora ali por
+   * endereço (ex.: Fornecedores fica em /financeiro, mas Compras e Estoque também compram dele).
+   * Não somem do menu nem redirecionam com o módulo desligado.
+   */
+  foraDoGate?: string[];
 }
 
 /* ───────── o núcleo: o Frivo sem isto não é o Frivo ───────── */
@@ -165,10 +171,15 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/contratos", "/api/contratos"], permissoes: [["contratos"]],
   },
   {
-    id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro",
+    id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro", gateAtivo: true,
     descricao: "Contas a receber e a pagar, medições, fluxo de caixa e tesouraria.",
-    rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos"],
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"]],
+    // Desligado: OS, relatório, nota de compra, fechamento do Desempenho, contrato e obra seguem —
+    // a parte do dinheiro deles simplesmente não acontece (if no servidor, nunca 403). Ver docs.
+    rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos", "/api/despesas-campo"],
+    // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
+    foraDoGate: ["/financeiro/fornecedores"],
+    // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"]],
   },
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro",
@@ -296,6 +307,7 @@ export function moduloDaRotaModular(pathname: string): string | null {
   let melhor: { base: string; id: string } | null = null;
   for (const m of MODULOS_CATALOGO) {
     if (!m.gateAtivo || m.nucleo) continue;
+    if (m.foraDoGate?.some((b) => pathname === b || pathname.startsWith(b + "/"))) continue;
     for (const base of m.rotas ?? []) {
       if ((pathname === base || pathname.startsWith(base + "/")) && (!melhor || base.length > melhor.base.length)) {
         melhor = { base, id: m.id };
@@ -367,6 +379,34 @@ export function dependenciasFaltando(desligados: ModulosDesligados, id: string):
   };
   visitar(id);
   return faltando;
+}
+
+/**
+ * O conjunto EFETIVO de desligados: além das linhas gravadas, todo módulo com gate cuja dependência
+ * está desligada (em cascata). A cascata do "desligar" já grava essas linhas — isto cobre a empresa que
+ * desligou a base ANTES de o dependente ganhar gate (desligou Equipamentos antes do PMOC ter gate,
+ * o Financeiro antes da NFS-e): sem isto, o PMOC continuaria inteiro com Equipamentos desligado.
+ */
+export function comDependencias(desligados: Iterable<string>): Set<string> {
+  const fora = new Set(desligados);
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const m of MODULOS_CATALOGO) {
+      if (m.nucleo || !m.gateAtivo || fora.has(m.id)) continue;
+      if ((m.dependeDe ?? []).some((d) => fora.has(d))) { fora.add(m.id); mudou = true; }
+    }
+  }
+  return fora;
+}
+
+/** O módulo e tudo de que ele depende (em cascata): se qualquer um estiver desligado, ele está. */
+export function cadeiaDoModulo(id: string): string[] {
+  const cadeia = [id];
+  for (let i = 0; i < cadeia.length; i++) {
+    for (const d of moduloCatalogo(cadeia[i])?.dependeDe ?? []) if (!cadeia.includes(d)) cadeia.push(d);
+  }
+  return cadeia;
 }
 
 /** A frase que a tela mostra ao desligar algo que arrasta outros. */

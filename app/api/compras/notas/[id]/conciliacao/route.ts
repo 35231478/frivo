@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
+import { temModulo } from "@/lib/modulos/servidor";
 import { conciliar, ErroNota } from "@/lib/compras/notas";
 import { conciliacaoSchema, mensagemZod } from "@/lib/compras/validacao";
 
@@ -20,9 +21,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const parsed = conciliacaoSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: mensagemZod(parsed.error) }, { status: 400 });
   const permissoes = user.permissoes as Permissoes;
+  // Financeiro desligado: o rascunho financeiro (categoria, parcelas) não é gravado nem barra o resto
+  const financeiro = (await temModulo(user.empresaId, "financeiro")) ? parsed.data.financeiro : undefined;
   try {
     return NextResponse.json(await conciliar({
-      empresaId: user.empresaId, notaId: id, escolhas: parsed.data.itens, financeiro: parsed.data.financeiro,
+      empresaId: user.empresaId, notaId: id, escolhas: parsed.data.itens, financeiro,
       podePrecificar: pode(permissoes, "configuracoes", "gerenciar", user.role),
       podeFinanceiro: pode(permissoes, "financeiro", "fluxoCaixa", user.role),
     }));

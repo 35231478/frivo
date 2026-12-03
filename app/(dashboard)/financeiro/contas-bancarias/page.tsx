@@ -4,11 +4,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { ContasBancariasTela } from "@/components/cadastros/telas/contas-bancarias";
 import { Building2, ArrowRight } from "lucide-react";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Contas bancárias" };
 
 /** Cadastro padronizado (lib/cadastros): permissões em registro.ts (ler: quem vê o financeiro; gravar: fluxo de caixa ou Configurações › gerenciar). */
-export default function ContasBancariasPage() {
+export default async function ContasBancariasPage() {
+  await exigirModuloNaPagina("financeiro");
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <PageHeader title="Contas bancárias" description="Onde a empresa recebe e paga" backHref="/financeiro" />

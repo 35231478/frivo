@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { MedicaoForm } from "@/components/medicao/medicao-form";
 import { obrasQueMedemPorCliente } from "@/lib/projetos/medicao-antiga-server";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Nova medição" };
 
@@ -15,7 +15,7 @@ export default async function NovaMedicaoPage({
   searchParams: Promise<{ clienteId?: string }>;
 }) {
   const { clienteId } = await searchParams;
-  const u = (await auth())!.user!;
+  const u = (await exigirModuloNaPagina("financeiro"))!.user!;
   // Criar medição é faturar: Financeiro › medições (a mesma permissão da lista e da rota)
   if (!pode(u.permissoes, "financeiro", "medicoes", u.role)) redirect("/sem-permissao");
   const empresaId = u.empresaId;

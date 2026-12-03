@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Barcode, FileText, Repeat, ShoppingCart, Upload } from "lucide-react";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { cn, formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { statusVisualPagar } from "@/lib/financeiro-status";
@@ -16,6 +15,7 @@ import { ContaPagarAcoes } from "@/components/financeiro/conta-pagar-acoes";
 import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { CopiarCodigo } from "@/components/financeiro/copiar-codigo";
 import { rotuloCompetencia, textoFrequencia } from "@/lib/financeiro/conta-pagar-recorrencia";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Conta a pagar" };
 
@@ -25,7 +25,7 @@ const diaBr = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Detalhe da conta a pagar: dados, classificação (categoria e centro de custo), boleto para pagar e pagamentos. */
 export default async function ContaPagarPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, session] = await Promise.all([params, auth()]);
+  const [{ id }, session] = await Promise.all([params, exigirModuloNaPagina("financeiro")]);
   const empresaId = session!.user!.empresaId;
   const conta = await prisma.contaPagar.findFirst({
     where: { id, empresaId },
