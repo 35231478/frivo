@@ -603,6 +603,9 @@ const produtos: DefImportacao = {
     { chave: "valor_padrao", titulo: "valor_padrao", ajuda: "Valor em R$ (ex.: 1.250,00)", exemplo: "890,00", apelidos: ["valor", "preco", "preco_padrao"] },
     { chave: "estoque_minimo", titulo: "estoque_minimo", ajuda: "Estoque mínimo (número inteiro)", exemplo: "5", apelidos: ["estoque", "minimo"] },
     { chave: "uso", titulo: "uso", ajuda: "Material (consumo do serviço; a cobrança segue Configurações › Orçamento) ou Peça (vendida à parte). Vazio: produto novo vira Material; o que já existe não muda.", exemplo: "Material", opcoes: OPCOES_USO_PRODUTO.map((o) => o.rotulo), apelidos: ["tipo_uso", "uso_produto", "classificacao"] },
+    // ANOTAÇÕES 02/12 (Estoque): texto livre; vazio = não muda o que já está no cadastro
+    { chave: "local_estoque", titulo: "local_estoque", ajuda: "Onde o produto fica guardado (ex.: Almoxarifado · prateleira B3). Vazio = não muda.", exemplo: "Almoxarifado · prateleira B3", apelidos: ["local", "local_no_estoque", "localizacao", "localizacao_estoque", "endereco_estoque"] },
+    { chave: "codigo_origem", titulo: "codigo_origem", ajuda: "O código do produto no sistema anterior (ex.: o Cód. Field), só para consulta e busca. Não é o código do Frivo. Vazio = não muda.", exemplo: "004512", apelidos: ["cod_origem", "cod_field", "codigo_field", "codigo_externo", "cod_externo", "codigo_sistema_anterior", "codigo_antigo", "cod_antigo"] },
     COLUNA_ID,
   ],
   // O código do produto é sempre do sistema: informado e inexistente = erro (não inventa número)
@@ -611,7 +614,8 @@ const produtos: DefImportacao = {
   }],
   exportar: (p) => ({
     codigo: txt(p.codigo), nome: txt(p.nome), descricao: txt(p.descricao), unidade: rotuloDe(UNIDADES_PRODUTO, p.unidade),
-    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso), id_sistema: txt(p.id),
+    valor_padrao: num(p.valorPadrao, 2), estoque_minimo: num(p.estoqueMinimo), uso: rotuloDe(OPCOES_USO_PRODUTO, p.uso),
+    local_estoque: txt(p.localEstoque), codigo_origem: txt(p.codigoOrigem), id_sistema: txt(p.id),
   }),
   validar(v, ctx) {
     const erros: string[] = [];
@@ -628,6 +632,7 @@ const produtos: DefImportacao = {
     if (uso.erro) erros.push(uso.erro);
     return validarPeloCadastro(CADASTROS.produtos, {
       nome: rotulo || undefined, descricao: texto(v.descricao), unidade: un.valor, valorPadrao: valor, estoqueMinimo: estoque, uso: uso.valor,
+      localEstoque: texto(v.local_estoque), codigoOrigem: texto(v.codigo_origem),
     }, erros, rotulo, chavesItem(id, cod.codigo, rotulo), ctx);
   },
 };

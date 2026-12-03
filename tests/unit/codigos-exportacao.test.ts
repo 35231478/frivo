@@ -211,8 +211,9 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
   it("valores no formato da importação (e voltam iguais)", () => {
     const [cab, gas, filtro] = linhasExportacao(IMPORTACOES.produtos, REG.produtos as any);
     const v = Object.fromEntries(cab.map((c, i) => [c, gas[i]]));
-    expect(v).toEqual({ codigo: "1", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", uso: "Material", id_sistema: ID_P });
-    expect(filtro).toEqual(["2", "Filtro", "", "Unidade (un)", "", "", "Peça", ID_Q]);
+    // local_estoque e codigo_origem (Anotações 02/12): vazios neste cadastro
+    expect(v).toEqual({ codigo: "1", nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "Quilograma (kg)", valor_padrao: "1250,50", estoque_minimo: "2", uso: "Material", local_estoque: "", codigo_origem: "", id_sistema: ID_P });
+    expect(filtro).toEqual(["2", "Filtro", "", "Unidade (un)", "", "", "Peça", "", "", ID_Q]);
     const a = analisar([cab, gas], IMPORTACOES.produtos, ctx({ [`id:${ID_P}`]: ID_P, "cod:1": ID_P }));
     expect(a.linhas[0].dados).toMatchObject({ nome: "Gás R410A", descricao: "Cilindro; 11 kg", unidade: "kg", valorPadrao: 1250.5, estoqueMinimo: 2, uso: "MATERIAL" });
     const [, s] = linhasExportacao(IMPORTACOES.servicos, REG.servicos as any);
@@ -228,8 +229,8 @@ describe("exportação = mesmas colunas, lidas de volta (round-trip)", () => {
   it("cada valor vai na coluna do seu título (a ordem é a das colunas, não a do exportar; faltou = vazio)", () => {
     const def = { ...IMPORTACOES.produtos, exportar: () => ({ id_sistema: "X1", nome: "Gás", codigo: "7" }) };
     const [cab, l] = linhasExportacao(def, [{}]);
-    expect(cab).toEqual(["codigo", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "uso", "id_sistema"]);
-    expect(l).toEqual(["7", "Gás", "", "", "", "", "", "X1"]);
+    expect(cab).toEqual(["codigo", "nome", "descricao", "unidade", "valor_padrao", "estoque_minimo", "uso", "local_estoque", "codigo_origem", "id_sistema"]);
+    expect(l).toEqual(["7", "Gás", "", "", "", "", "", "", "", "X1"]);
   });
 
   it("instruções: a planilha exportada explica o id_sistema; o modelo, a linha de exemplo; nada é apagado", () => {

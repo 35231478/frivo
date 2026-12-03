@@ -64,6 +64,8 @@ export interface ColunaPro {
   id: string;
   /** Texto do cabeçalho (e do menu "Colunas") */
   titulo: string;
+  /** O que a coluna é, quando o título curto não diz tudo (dica ao passar o mouse no cabeçalho e no menu "Colunas") */
+  dica?: string;
   /** Conteúdo do cabeçalho no lugar do título (ex.: o checkbox de selecionar a página); o título vai para o leitor de tela */
   cabecalho?: ReactNode;
   /** Cabeçalho visualmente vazio (coluna de ações): o título fica só para o leitor de tela */
@@ -404,7 +406,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                         onClick={() => alternar(c)} data-coluna-opcao={c.id}
                         className={cn("flex-1 min-w-0 flex items-center justify-between gap-2 pl-1 pr-3 py-2 text-sm text-left hover:bg-surface-alt disabled:cursor-default disabled:hover:bg-transparent",
                           visivel ? "text-ink" : "text-ink-muted")}
-                        title={travada ? "Esta coluna não pode ser escondida" : undefined}
+                        title={travada ? "Esta coluna não pode ser escondida" : c.dica}
                       >
                         <span className="truncate">{c.titulo}</span>
                         <span className={cn("w-4 h-4 rounded border flex items-center justify-center shrink-0",
@@ -444,7 +446,7 @@ export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, qu
                     <th
                       key={c.id} scope="col" data-coluna={c.id}
                       className={cn(PLANILHA.th, al, "relative whitespace-nowrap overflow-hidden", c.semTitulo && "py-0.5", c.grudada && GRUDADA_TH, classePresa(c, PRESA_TH))}
-                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined}
+                      style={estiloPresa(c)} data-presa={presas?.has(c.id) ? "" : undefined} title={c.dica}
                       aria-sort={ativa ? (ordenacao!.dir === "asc" ? "ascending" : "descending") : undefined}
                     >
                       {c.cabecalho !== undefined ? (

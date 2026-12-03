@@ -2039,6 +2039,12 @@ model Produto {
   unidadeUso         String?    @map("unidade_uso")
   /// Quanto vale 1 unidade de uso na unidade de estoque (tubo de cobre 1/4: 1 m = 0,123 kg)
   fatorUso           Decimal?   @map("fator_uso") @db.Decimal(14, 6)
+  /// ANOTAÇÕES 02/12 (Estoque): o código do produto no sistema ANTERIOR (ex.: o "Cód. Field" do Field Control), texto
+  /// livre, só para consulta e busca. Não é chave de nada: o código do Frivo continua sendo `codigo`.
+  codigoOrigem       String?    @map("codigo_origem")
+  /// ANOTAÇÕES 02/12 (Estoque): onde o produto fica guardado (ex.: "Almoxarifado · prateleira B3"), texto livre. Não é
+  /// estoque por local (isso seria o `local_id` do razão, futuro): o saldo continua um só por produto.
+  localEstoque       String?    @map("local_estoque")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 

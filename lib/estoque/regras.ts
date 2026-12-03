@@ -92,6 +92,32 @@ export function avisoSaldo(saldo: number, unidade = "") {
   return saldo < 0 ? `Atenção: o saldo ficou negativo (${formatarQtd(saldo)}${unidade ? ` ${unidade}` : ""}). O lançamento foi feito; confira as entradas.` : null;
 }
 
+/* ───────── Custo médio (ANOTAÇÕES 02/12) ───────── */
+/** Uma ENTRADA do razão que tem custo, na ordem em que entrou: quantidade (> 0), custo por unidade e o saldo logo depois. */
+export interface EntradaComCusto { quantidade: number; custoUnitario: number; saldoApos: number }
+
+/**
+ * CUSTO MÉDIO PONDERADO MÓVEL (o do estoque nas empresas e no ERP), por unidade do produto, a partir das ENTRADAS com
+ * custo (compra pela NF, entrada manual com custo, planilha de estoque com custo), na ordem do razão:
+ *  - a cada entrada com custo, o custo médio passa a ser a média entre o que JÁ estava no estoque (o saldo de antes,
+ *    pelo custo médio de antes) e o que entrou (pelo custo da entrada):
+ *        novo = (saldo antes × médio antes + quantidade × custo) ÷ (saldo antes + quantidade);
+ *  - saída, reserva, devolução, ajuste e inventário NÃO mudam o custo médio (saem/voltam pelo próprio médio);
+ *  - saldo de antes zero ou negativo: o médio recomeça no custo da entrada (não há o que ponderar);
+ *  - o que estava no estoque antes da PRIMEIRA entrada com custo não tem custo conhecido: não entra na média;
+ *  - nenhuma entrada com custo: null (a tela mostra "—").
+ * O saldo de antes vem do próprio razão (saldo depois − quantidade). Arredondado a 4 casas (a do custo unitário).
+ */
+export function custoMedioMovel(entradas: readonly EntradaComCusto[]): number | null {
+  let medio: number | null = null;
+  for (const e of entradas) {
+    if (!(e.quantidade > 0) || !(e.custoUnitario >= 0) || !Number.isFinite(e.custoUnitario)) continue;
+    const antes: number = medio == null ? 0 : Math.max(0, arred(e.saldoApos - e.quantidade));
+    medio = (antes * (medio ?? 0) + e.quantidade * e.custoUnitario) / (antes + e.quantidade);
+  }
+  return medio == null ? null : Math.round(medio * 10_000) / 10_000;
+}
+
 /** Origem da operação quando é lançamento MANUAL (tela): a saída avulsa (perda/uso) não é de OS, é ajuste manual */
 export const origemManual = (op: Operacao): OrigemMov | undefined => (op === "SAIDA" ? "AJUSTE" : undefined);
 
