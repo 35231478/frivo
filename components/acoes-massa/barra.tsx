@@ -50,7 +50,9 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
 } = {}) {
   const sel = useSelecaoMassa();
   const { permissoes, role, pode } = usePermissoes();
-  const temQr = useModulos().tem("qrcodes");
+  const modulos = useModulos();
+  const temQr = modulos.tem("qrcodes");
+  const desligados = useMemo(() => new Set(modulos.desligados), [modulos.desligados]);
   const router = useRouter();
   const def = ENTIDADE[sel.entidade];
   const [montado, setMontado] = useState(false);
@@ -63,7 +65,8 @@ export function BarraAcoesMassa({ aoConcluir, extra, previa, pedido, onPedidoFec
 
   // Campo-ponte: "Gerar QR" só existe para quem usa o módulo QR Codes
   const acoes = (Object.keys(def.acoes) as AcaoItem[])
-    .filter((a) => podeAcao(permissoes, role, sel.entidade, a))
+    // módulo desligado: a ação some como o servidor recusaria (ex.: "Aplicar dados fiscais" sem a NFS-e)
+    .filter((a) => podeAcao(permissoes, role, sel.entidade, a, desligados))
     .filter((a) => a !== "gerar-qr" || temQr);
   const exportar = podeExportar(permissoes, role, sel.entidade);
   const n = sel.selecionados.size;

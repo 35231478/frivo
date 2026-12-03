@@ -367,6 +367,50 @@ describe.skipIf(!URL_PG)("Contrato recorrente PR3-B — NFS-e e boleto automáti
     expect(["AGUARDANDO"]).toContain((await execucao(c.id)).situacao);
   });
 
+  it("Loja de Módulos: NFS-e desligada → a rotina não emite (pendência que diz o que fazer); a NF à mão leva ao boleto; religada, a rodada emite", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    const desligarNfse = async () => { await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "fiscal", ativo: false } }); esquecerModulos(); };
+    const religar = async () => { await prisma.empresaModulo.deleteMany({}); esquecerModulos(); };
+    try {
+      em("2026-11-10T11:23:00.000Z");
+      const f = await criar();
+      const g = await criar();
+      await desligarNfse();
+      const antes = pn.envios;
+      await rodar();
+      for (const ct of [f, g]) {
+        const ex = await execucao(ct.id);
+        expect([ex.etapa, ex.situacao]).toEqual(["NFSE", "PENDENCIA"]);
+        expect(ex.erro).toContain("O módulo NFS-e está desligado");
+        expect(await notasDo(ct.id)).toHaveLength(0);
+      }
+      expect(pn.envios).toBe(antes); // nem chegou ao PlugNotas
+      // no dia seguinte, ainda desligado: nada sai, nada quebra
+      em("2026-11-11T11:23:00.000Z");
+      await rodar();
+      expect(pn.envios).toBe(antes);
+      // f: a NF registrada à mão → a rodada segue para o boleto e conclui (a cobrança não depende da NFS-e do Frivo)
+      const exF = await execucao(f.id);
+      expect((await chamar("medicoes/[id]/acao", "POST", { id: exF.medicaoId }, { acao: "REGISTRAR_NF", nfNumero: "777" })).status).toBe(200);
+      em("2026-11-12T11:23:00.000Z");
+      await rodar();
+      const fimF = await execucao(f.id);
+      expect([fimF.etapa, fimF.situacao]).toEqual(["CONCLUIDA", "CONCLUIDA"]);
+      expect((await contasDo(f.id))[0].boletoStatus).toBe("EMITIDO");
+      expect(await notasDo(f.id)).toHaveLength(0);
+      // g: religada, a rodada seguinte emite sozinha (sem retroativo: uma nota, a da medição que esperava)
+      await religar();
+      em("2026-11-13T11:23:00.000Z");
+      await rodar();
+      const exG = await execucao(g.id);
+      expect([exG.etapa, exG.situacao, exG.erro]).toEqual(["NFSE", "AGUARDANDO", null]);
+      expect(await notasDo(g.id)).toHaveLength(1);
+      expect(pn.envios).toBe(antes + 1);
+    } finally {
+      await religar();
+    }
+  });
+
   it("boleto sozinho: espera a NF feita à mão; emite para a conta liberada; a que já tem boleto fica de fora; aviso + rodada + rota ao mesmo tempo → um boleto", async () => {
     em("2026-11-10T11:23:00.000Z");
     const d = await criar({ emitirNfseAuto: false });

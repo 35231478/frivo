@@ -3,6 +3,7 @@ import { z } from "zod";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { osJaFaturada } from "@/lib/faturamento-os";
 import { emitirNotas, ErroEmissao, listarNotas, previaEmissao } from "@/lib/nfse/emissao-server";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
@@ -39,7 +40,9 @@ export async function GET(req: NextRequest) {
     const existe = await prisma.medicao.count({ where: { id: medicaoId!, empresaId } });
     if (!existe) return NextResponse.json({ erro: "Medição não encontrada" }, { status: 404 });
   }
-  const podeEmitir = pode(user.permissoes as Permissoes, "financeiro", "fiscal", user.role);
+  // Loja de Módulos: com a NFS-e desligada, a lista (histórico) continua e o "Emitir NFS-e" some — a emissão
+  // automática da tela (?nfse=emitir, depois do Faturar) também não abre
+  const podeEmitir = pode(user.permissoes as Permissoes, "financeiro", "fiscal", user.role) && (await temModulo(empresaId, "fiscal"));
   try {
     const notas = await listarNotas(empresaId, osId ? { ordemServicoId: osId } : { medicaoId: medicaoId! });
     // Quem cuida do fiscal viu o resultado das notas: sai do sino

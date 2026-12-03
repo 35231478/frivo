@@ -189,14 +189,18 @@ const OPCIONAIS: ModuloCatalogo[] = [
     permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"]],
   },
   {
-    id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro",
+    id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
     descricao: "Emissão da nota fiscal de serviço, com certificado e dados do emitente.",
+    // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
+    // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
     rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
     permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
   },
   {
-    id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro",
+    id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro", gateAtivo: true,
     descricao: "Salários, encargos e benefícios da equipe.",
+    // Desligado: as telas e a aba Folha do colaborador somem; o custo da obra já congelado fica, e a atividade
+    // concluída continua congelando com o último custo gravado (nunca bloqueia concluir).
     rotas: ["/financeiro/custo-pessoal", "/api/folha"],
     permissoes: [["financeiro", "folha"]], dependeDe: ["financeiro"],
   },

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { prisma } from "@/lib/prisma";
 import { MSG_PROJETO_NAO_ENCONTRADO } from "@/lib/projetos/servidor";
 import { capitulosPadrao, catalogo, custosAtuais, listarComposicoes, mediasPorFuncao, podeVerOrigemMaoDeObra } from "@/lib/projetos/custo-server";
@@ -19,7 +20,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!(await prisma.projeto.count({ where: { id, empresaId } }))) return NextResponse.json({ erro: MSG_PROJETO_NAO_ENCONTRADO }, { status: 404 });
   const ids = req.nextUrl.searchParams.get("custos");
   if (ids !== null) return NextResponse.json({ custos: await custosAtuais(empresaId, ids.split(",").filter(Boolean).slice(0, 200)) }, { headers: SEM_CACHE });
-  const origem = podeVerOrigemMaoDeObra(guard.session.user);
+  // A média por função continua (o último custo gravado); quantas pessoas formam cada média é do Custo de pessoal
+  const origem = podeVerOrigemMaoDeObra(guard.session.user) && (await temModulo(empresaId, "folha"));
   const [funcoes, produtos, composicoes, padrao] = await Promise.all([mediasPorFuncao(empresaId, origem), catalogo(empresaId), listarComposicoes(empresaId), capitulosPadrao(empresaId)]);
   return NextResponse.json({ funcoes, podeVerOrigem: origem, catalogo: produtos, composicoes, capitulosPadrao: padrao }, { headers: SEM_CACHE });
 }

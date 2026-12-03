@@ -43,6 +43,7 @@ import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
@@ -378,7 +379,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
   const aprovacaoAutomaticaVal = !!watch("aprovacaoAutomatica");
   const reembolsaDespesasVal = !!watch("reembolsaDespesas");
   // PR3-B: NFS-e e boleto automáticos pedem também a permissão de emitir cada um à mão
-  const podeNfseAuto = podeAutomatizar && podePerm("financeiro", "fiscal");
+  // Loja de Módulos: NFS-e desligada = a chave fica travada (o valor salvo não muda; a rotina espera a NF à mão)
+  const temNfse = useModulos().tem("fiscal");
+  const podeNfseAuto = podeAutomatizar && temNfse && podePerm("financeiro", "fiscal");
   const podeBoletoAuto = podeAutomatizar && podePerm("financeiro", "contasReceber");
   const emitirNfseAutoVal = !!watch("emitirNfseAuto");
   const emitirBoletoAutoVal = !!watch("emitirBoletoAuto");
@@ -703,7 +706,12 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
               onChange={(v) => setValue("emitirBoletoAuto", v, { shouldDirty: true })}
               disabled={!podeBoletoAuto || !faturamentoAutomaticoVal}
             />
-            {podeAutomatizar && (!podeNfseAuto || !podeBoletoAuto) && (
+            {podeAutomatizar && !temNfse && (
+              <p className="py-2 text-xs text-ink-muted" data-nfse-desligada>
+                O módulo NFS-e está desligado: a cobrança espera a NF registrada à mão na medição.
+              </p>
+            )}
+            {podeAutomatizar && temNfse && (!podeNfseAuto || !podeBoletoAuto) && (
               <p className="py-2 text-xs text-ink-muted" data-automacao-sem-permissao-etapa>
                 {!podeNfseAuto && !podeBoletoAuto ? "A NFS-e e o boleto automáticos pedem as permissões Financeiro › Fiscal e Contas a receber." : !podeNfseAuto ? "A NFS-e automática pede a permissão Financeiro › Fiscal." : "O boleto automático pede a permissão Financeiro › Contas a receber."}
               </p>

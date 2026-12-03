@@ -381,9 +381,8 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
     const { definirModulo } = await import("@/lib/modulos/servidor");
     await definirModulo("e1", "financeiro", false, "uAdmin");
     expect(await prisma.empresaModulo.findUnique({ where: { empresaId_modulo: { empresaId: "e1", modulo: "financeiro" } } })).toMatchObject({ ativo: false, alteradoPorId: "uAdmin" });
-    // NFS-e e Custo de pessoal dependem do Financeiro, mas ainda não têm o gate (PR 8): a cascata só leva módulo com gate.
-    // Até lá, as telas deles (que moram em /financeiro) somem do menu junto, pela rota.
-    expect((await prisma.empresaModulo.findMany({ where: { empresaId: "e1", ativo: false } })).map((m: any) => m.modulo).sort()).toEqual(["financeiro"]);
+    // NFS-e e Custo de pessoal dependem do Financeiro e têm gate (PR 8): a cascata leva os dois, com a mesma auditoria
+    expect((await prisma.empresaModulo.findMany({ where: { empresaId: "e1", ativo: false } })).map((m: any) => m.modulo).sort()).toEqual(["financeiro", "fiscal", "folha"]);
     expect(await contar(prisma, TABELAS)).toEqual(antes);
     await definirModulo("e1", "financeiro", true, "uAdmin");
     expect(await contar(prisma, TABELAS)).toEqual(antes);

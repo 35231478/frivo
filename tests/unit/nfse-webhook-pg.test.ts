@@ -306,6 +306,31 @@ describe.skipIf(!URL_PG)("NFS-e: aviso automático do PlugNotas, reconciliação
       expect(pn.chamadas).toEqual([]);
     });
 
+    it("Loja de Módulos: com a NFS-e desligada, a nota que já estava na prefeitura continua chegando (fato externo) — e a cobrança libera", async () => {
+      const segredo = segredoDe((await gerarUrl()).json.url);
+      const n = await notaProcessando();
+      const { esquecerModulos } = await import("@/lib/modulos/servidor");
+      await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "fiscal", ativo: false } });
+      esquecerModulos();
+      try {
+        situar("pn0001", { situacao: "CONCLUIDO", numeroNfse: "4321", codigoVerificacao: "AB-12" });
+        expect((await aviso(segredo, { id: "pn0001" })).json.consultadas).toBe(1);
+        expect((await nota(n.id)).status).toBe("CONCLUIDO");
+        const med = await prisma.medicao.findUnique({ where: { id: "m1" } });
+        expect([med.status, med.nfNumero]).toEqual(["NF_EMITIDA", "4321"]);
+        expect((await prisma.contaReceber.findUnique({ where: { id: "cr1" } })).status).toBe("A_RECEBER");
+        // mas emitir outra pela tela não: 403 com o módulo, e a lista diz que não dá para emitir
+        expect(await emitir()).toMatchObject({ status: 403, json: { modulo: "fiscal" } });
+        const lista = await listar();
+        expect(lista.status).toBe(200);
+        expect(lista.json.podeEmitir).toBe(false);
+        expect(lista.json.notas).toHaveLength(1); // o histórico continua
+      } finally {
+        await prisma.empresaModulo.deleteMany({});
+        esquecerModulos();
+      }
+    });
+
     it("pelo nosso idIntegracao e com o segredo no cabeçalho Authorization", async () => {
       const segredo = segredoDe((await gerarUrl()).json.url);
       const n = await notaProcessando();

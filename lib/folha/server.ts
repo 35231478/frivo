@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { temModulo } from "@/lib/modulos/servidor";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import {
   MODELOS_PADRAO, calcularCusto, competenciaAnterior, type CustoColaborador, type DadosFolha, type ItemEncargo, type Regime,
@@ -20,6 +21,8 @@ export interface ModeloResumo { id: string; nome: string; regime: Regime; padrao
 export async function garantirModelosPadrao(empresaId: string) {
   const existe = await prisma.modeloEncargos.count({ where: { empresaId } });
   if (existe > 0) return;
+  // Loja de Módulos: com o Custo de pessoal desligado, LISTAR não cria nada (nascem ao religar, na primeira tela)
+  if (!(await temModulo(empresaId, "folha"))) return;
   await prisma.modeloEncargos.createMany({
     data: MODELOS_PADRAO.map((m) => ({ empresaId, nome: m.nome, regime: m.regime, padrao: true, itens: m.itens as any })),
     skipDuplicates: true,
