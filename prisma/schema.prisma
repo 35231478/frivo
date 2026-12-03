@@ -691,6 +691,12 @@ model Configuracao {
   /// Cópia (cc) dos e-mails da renovação e destino dos avisos ao escritório; vazio = o e-mail da empresa
   artEmailEscritorio String? @map("art_email_escritorio")
 
+  /// Anotações 02/12 (TELA INICIAL): o que abre primeiro ao entrar, por empresa (catálogo em lib/inicio/tela-inicial).
+  /// Escritório: "calendario" (padrão), "dashboard", "pendencias", "ordens", "estoque", "financeiro".
+  /// App de campo (modo técnico): "meu-dia" (padrão) ou "agenda". Quem não pode ver a escolhida cai na tela de sempre.
+  telaInicialEscritorio String @default("calendario") @map("tela_inicial_escritorio")
+  telaInicialCampo      String @default("meu-dia") @map("tela_inicial_campo")
+
   // Regras de cadastro
   clienteExigirUnidade   Boolean @default(false) @map("cliente_exigir_unidade")
   clienteExigirDocumento Boolean @default(true) @map("cliente_exigir_documento")

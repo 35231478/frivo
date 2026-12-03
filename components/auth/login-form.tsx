@@ -9,16 +9,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { loginSchema, type LoginInput } from "@/lib/validations";
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { MSG_SESSAO_EXPIRADA } from "@/lib/acesso/sem-sessao";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 
 const CHAVE_LEMBRAR = "frivo:manter-conectado";
 
-/** Só caminho LOCAL ("/..." e não "//..."): callbackUrl=https://evil não leva ninguém para fora (S7). */
+/** Só caminho LOCAL ("/..." e não "//..."): callbackUrl=https://evil não leva ninguém para fora (S7). Sem destino: a
+ * tela inicial da pessoa (/inicio, lib/inicio). */
 export function destinoPosLogin(callbackUrl: string | null | undefined): string {
   const v = callbackUrl ?? "";
-  return v.startsWith("/") && !v.startsWith("//") ? v : "/dashboard";
+  return v.startsWith("/") && !v.startsWith("//") ? v : ROTA_INICIO;
 }
 
 /** Erro do login: senha errada (genérico, não diz se o e-mail existe) ou bloqueio por excesso de tentativas. */

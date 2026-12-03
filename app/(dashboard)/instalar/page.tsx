@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/page-header";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { Smartphone, Share, MoreVertical, PlusSquare } from "lucide-react";
 
 export const metadata: Metadata = { title: "Instalar o app" };
@@ -7,7 +8,7 @@ export const metadata: Metadata = { title: "Instalar o app" };
 export default function InstalarPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <PageHeader title="Instalar o Frivo no celular" description="Use o Frivo como um app, direto na tela inicial" backHref="/dashboard" />
+      <PageHeader title="Instalar o Frivo no celular" description="Use o Frivo como um app, direto na tela inicial" backHref={ROTA_INICIO} />
 
       <div className="card-padded flex items-center gap-4">
         <div className="p-3 bg-primary-50 rounded-xl shrink-0">

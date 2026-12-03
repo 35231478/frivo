@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "next-auth";
 import { pode } from "@/lib/permissoes";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { EVENTO_SINO } from "@/lib/ui/sino";
 import type { ContagemSino } from "@/lib/alertas/sino-server";
 import { avisoDoItem, escopoDoItem, itemPendencia, type IdPendencia } from "@/lib/alertas/pendencias";
@@ -235,7 +236,7 @@ export function Header({ session, avatarUrl }: HeaderProps) {
       {/* Breadcrumb */}
       <nav className="hidden sm:flex items-center gap-1.5 text-sm min-w-0">
         {/* O nome da empresa não quebra em duas linhas (em ~1200 px virava "Clima / Total") */}
-        <Link href="/dashboard" className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
+        <Link href={ROTA_INICIO} className="text-ink-muted hover:text-primary-600 transition-colors whitespace-nowrap truncate max-w-[14rem] shrink-0" data-trilha-empresa>
           {usuario.empresaNome}
         </Link>
         {breadcrumb.map((item, idx) => {

@@ -2,7 +2,7 @@
   "name": "Frivo",
   "short_name": "Frivo",
   "description": "Sistema de Gestão para Climatização e Refrigeração",
-  "start_url": "/dashboard",
+  "start_url": "/inicio",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F7F8FA",

@@ -35,6 +35,7 @@ export default async function PerfilPage({ searchParams }: { searchParams: Promi
         cargo: ROLE_LABELS[u.role] ?? u.role,
       }}
       notificacoes={pushLigado()}
+      telaInicial
       abaNaUrl
       abaPedida={(await searchParams).aba ?? null}
     />
