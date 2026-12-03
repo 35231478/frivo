@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Download, FileBadge, FileText, ScrollText } from "lucide-react";
+import { CalendarClock, CheckCircle2, Download, FileText, ScrollText } from "lucide-react";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { LinhaLaudo } from "@/components/pmoc/laudos-qualidade-ar";
 import { dataBR } from "@/lib/pmoc";
@@ -6,7 +6,7 @@ import { registroRt } from "@/lib/pmoc-rt-relatorio";
 import { LABEL_SITUACAO_PORTAL, type LocalComLaudos, type PlanoPortal, type SituacaoPlanoPortal } from "@/lib/pmoc-portal-server";
 
 const TOM: Record<SituacaoPlanoPortal, TomStatus> = { VIGENTE: "ok", A_INICIAR: "previsto", ENCERRADO: "atrasado" };
-const botao = "inline-flex items-center gap-1.5 rounded-lg border border-surface-border px-3 py-2 text-sm font-medium text-primary-700 hover:bg-surface-alt touch-target";
+const botao = "btn-secondary touch-target";
 
 /**
  * PMOC PR C (C1) — os planos PMOC do cliente no portal (Documentos): um cartão por plano publicado, com a vigência, o
@@ -14,18 +14,19 @@ const botao = "inline-flex items-center gap-1.5 rounded-lg border border-surface
  */
 export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPortal[]; locaisSemPlano?: LocalComLaudos[] }) {
   return (
-    <section className="bg-white rounded-card border border-surface-border overflow-hidden" data-pmoc-portal>
-      <div className="px-4 py-3 border-b border-surface-border flex items-center gap-2">
-        <FileBadge className="w-4 h-4 text-primary-600" aria-hidden /> <span className="text-sm font-bold text-ink">PMOC</span>
+    <section className="bg-white rounded-card border border-surface-border shadow-card overflow-hidden" data-pmoc-portal>
+      {/* O mesmo cabeçalho de seção das telas do portal (components/portal/portal-ui › PortalSecao) */}
+      <div className="px-5 py-3.5 border-b border-surface-linha">
+        <h2 className="text-sm font-semibold text-ink">PMOC</h2>
       </div>
       {planos.length === 0 ? (
         <p className="px-4 py-6 text-sm text-ink-muted text-center" data-pmoc-vazio>Nenhum plano de manutenção (PMOC) publicado para os seus locais.</p>
       ) : (
-        <div className="divide-y divide-surface-border">{planos.map((p) => <CartaoPlano key={p.id} p={p} />)}</div>
+        <div className="divide-y divide-surface-linha">{planos.map((p) => <CartaoPlano key={p.id} p={p} />)}</div>
       )}
       {/* Decisão 4: o laudo do local aparece mesmo sem plano */}
       {locaisSemPlano.map((l) => (
-        <div key={l.unidadeId} className="px-4 py-4 border-t border-surface-border" data-laudos-local-portal={l.unidadeId}>
+        <div key={l.unidadeId} className="px-5 py-4 border-t border-surface-linha" data-laudos-local-portal={l.unidadeId}>
           <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-0.5">Laudos da qualidade do ar · {l.unidadeNome}</h3>
           <ul className="divide-y divide-surface-border">
             {l.laudos.map((x) => <LinhaLaudo key={x.id} l={x} urlArquivo={`/api/portal/laudos/${encodeURIComponent(x.id)}/arquivo?inline=1`} />)}
@@ -39,7 +40,7 @@ export function PmocDoPortal({ planos, locaisSemPlano = [] }: { planos: PlanoPor
 function CartaoPlano({ p }: { p: PlanoPortal }) {
   const registro = registroRt(p.rtCrea);
   return (
-    <article className="px-4 py-4 space-y-4" data-plano-portal={p.id}>
+    <article className="px-5 py-5 space-y-4" data-plano-portal={p.id}>
       <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -73,7 +74,7 @@ function CartaoPlano({ p }: { p: PlanoPortal }) {
                 {p.feitas.map((o) => (
                   <li key={o.id} className="text-sm text-ink flex flex-wrap items-center gap-x-2" data-os-feita={o.numero}>
                     <span>{o.numero}{o.data && <> · {dataBR(o.data)}</>}</span>
-                    {o.relatorio && <a href={`/relatorio/os/${o.relatorio}`} target="_blank" rel="noopener noreferrer" className="text-primary-700 font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
+                    {o.relatorio && <a href={`/relatorio/os/${o.relatorio}`} target="_blank" rel="noopener noreferrer" className="text-acento font-medium hover:underline inline-flex items-center gap-1"><FileText className="w-3.5 h-3.5" aria-hidden /> Relatório</a>}
                   </li>
                 ))}
               </ul>

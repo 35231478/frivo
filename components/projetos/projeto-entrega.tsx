@@ -119,7 +119,7 @@ export function ProjetoEntrega({ projeto, opcoes, podeEditar }: { projeto: Proje
           <ul className="divide-y divide-surface-border">
             {dados.equipamentos.map((e) => (
               <li key={e.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm" data-startup-equipamento={e.id}>
-                <span className="min-w-0 break-words text-ink">{[e.tipo, `${e.marca} ${e.modelo}`, e.patrimonio && `TAG ${e.patrimonio}`, e.localizacao].filter(Boolean).join(" · ")}</span>
+                <span className="min-w-0 break-words text-ink">{[e.nome, e.fabricante, e.patrimonio && `TAG ${e.patrimonio}`, e.localizacao].filter(Boolean).join(" · ")}</span>
                 <StatusPill tom={TOM_STARTUP[e.startup.estado]} data-startup={e.startup.estado}>{e.startup.texto}</StatusPill>
               </li>
             ))}
@@ -207,7 +207,7 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
         <table className="w-full text-sm" data-tabela-equipamentos-obra>
           <thead>
             <tr className="text-left text-xs text-ink-muted border-b border-surface-border">
-              <th className="py-1.5 pr-2 font-medium">Tipo</th><th className="py-1.5 pr-2 font-medium">Marca e modelo</th><th className="py-1.5 pr-2 font-medium">Capacidade</th>
+              <th className="py-1.5 pr-2 font-medium">Equipamento</th><th className="py-1.5 pr-2 font-medium">Marca e modelo</th><th className="py-1.5 pr-2 font-medium">Capacidade</th>
               <th className="py-1.5 pr-2 font-medium">Nº de série</th><th className="py-1.5 pr-2 font-medium">TAG</th><th className="py-1.5 pr-2 font-medium">Setor</th>
               <th className="py-1.5 pr-2 font-medium">Ambiente</th><th className="py-1.5 font-medium">Garantia até</th>
             </tr>
@@ -215,7 +215,7 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
           <tbody>
             {equipamentos.map((e) => (
               <tr key={e.id} className="border-b border-surface-border/60 last:border-0" data-equipamento-obra={e.id}>
-                <td className="py-1.5 pr-2">{v(e.tipo)}</td><td className="py-1.5 pr-2"><Link href={`/equipamentos/${e.id}`} className="text-acento hover:underline">{e.marca} {e.modelo}</Link></td>
+                <td className="py-1.5 pr-2"><Link href={`/equipamentos/${e.id}`} className="text-acento hover:underline">{e.nome}</Link></td><td className="py-1.5 pr-2">{v(e.fabricante)}</td>
                 <td className="py-1.5 pr-2">{v(e.capacidade)}</td><td className="py-1.5 pr-2">{v(e.numeroSerie)}</td><td className="py-1.5 pr-2">{v(e.patrimonio)}</td>
                 <td className="py-1.5 pr-2">{v(e.setor)}</td><td className="py-1.5 pr-2">{v(e.localizacao)}</td><td className="py-1.5 tabular-nums">{dataBR(e.garantiaAte)}</td>
               </tr>
@@ -226,8 +226,8 @@ function ListaEquipamentos({ equipamentos }: { equipamentos: EntregaTela["equipa
       <ul className="md:hidden space-y-2" data-cartoes-equipamentos-obra>
         {equipamentos.map((e) => (
           <li key={e.id} className="rounded-lg border border-surface-border px-3 py-2 text-sm space-y-0.5">
-            <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline">{e.marca} {e.modelo}</Link>
-            <p className="text-xs text-ink-muted break-words">{[e.tipo, e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`, e.setor, e.localizacao].filter(Boolean).join(" · ")}</p>
+            <Link href={`/equipamentos/${e.id}`} className="font-medium text-acento hover:underline">{e.nome}</Link>
+            <p className="text-xs text-ink-muted break-words">{[e.fabricante, e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`, e.setor, e.localizacao].filter(Boolean).join(" · ")}</p>
             {e.garantiaAte && <p className="text-xs text-ink-muted">Garantia até {dataBR(e.garantiaAte)}</p>}
           </li>
         ))}
@@ -294,7 +294,7 @@ export function CadastroLote({ projetoId, dados, onFechar, onSalvo }: { projetoI
               <label key={e.id} className="flex items-start gap-2 text-sm min-h-[44px] md:min-h-0 py-1">
                 <input type="checkbox" className="mt-1" checked={vincular.has(e.id)} data-vincular={e.id}
                   onChange={(ev) => setVincular((s) => { const n = new Set(s); if (ev.target.checked) n.add(e.id); else n.delete(e.id); return n; })} />
-                <span className="min-w-0 break-words">{[e.tipo, `${e.marca} ${e.modelo}`, e.numeroSerie && `série ${e.numeroSerie}`, e.localizacao].filter(Boolean).join(" · ")} <span className="text-xs text-ink-muted">({e.osNumero}, já cadastrado)</span></span>
+                <span className="min-w-0 break-words">{[e.nome, e.fabricante, e.numeroSerie && `série ${e.numeroSerie}`, e.localizacao].filter(Boolean).join(" · ")} <span className="text-xs text-ink-muted">({e.osNumero}, já cadastrado)</span></span>
               </label>
             ))}
           </fieldset>
@@ -404,7 +404,7 @@ function StartupModal({ projetoId, opcoes, equipamentos, onFechar, onGerada }: {
                 <label key={e.id} className="flex items-start gap-2 text-sm min-h-[44px] md:min-h-0 py-1">
                   <input type="checkbox" className="mt-1" checked={ids.has(e.id)} data-equipamento-startup={e.id}
                     onChange={(ev) => { erros.limpar("equipamentoIds"); setIds((s) => { const n = new Set(s); if (ev.target.checked) n.add(e.id); else n.delete(e.id); return n; }); }} />
-                  <span className="min-w-0 break-words">{[e.tipo, `${e.marca} ${e.modelo}`, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ")} <span className="text-xs text-ink-muted">{e.startup.texto}</span></span>
+                  <span className="min-w-0 break-words">{[e.nome, e.fabricante, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ")} <span className="text-xs text-ink-muted">{e.startup.texto}</span></span>
                 </label>
               ))}
             </div>

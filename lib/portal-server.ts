@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import { getPortalSession, type PortalSession } from "@/lib/auth-portal";
 import { ROTA_TROCA_PORTAL } from "@/lib/portal/senha-provisoria";
-import { neutro } from "@/lib/ui/tokens";
+import { acento, neutro } from "@/lib/ui/tokens";
 
 /** Garante uma sessão de portal; sem sessão, o login; com a troca de senha pendente, a tela de troca. */
 export async function requirePortalSession(): Promise<PortalSession> {
@@ -37,7 +37,8 @@ export async function getPortalBranding(empresaId: string) {
   return {
     empresaNome: empresa?.nomeFantasia ?? empresa?.nome ?? "Frivo",
     logo: config?.portalLogo || empresa?.logo || null,
-    cor: config?.portalCorPrimaria || "#0EA5E9",
+    // Sem cor configurada, o petróleo do Frivo (o filete do topo do portal e do QR)
+    cor: config?.portalCorPrimaria || acento.DEFAULT,
     boasVindas: config?.portalBoasVindas || null,
   };
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { modeloDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { acento, corDado, status } from "@/lib/ui/tokens";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -149,10 +150,11 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
     cor: branding.cor,
     equipamento: cfg.mostrarDadosEquipamento
       ? {
-          nome: `${equip.marca} ${equip.modelo}`,
+          // O NOME do equipamento (sem nome: tipo + marca + capacidade); o modelo só quando não repete o nome
+          nome: nomeDoEquipamento(equip),
           tipo: LABELS_TIPO_EQUIPAMENTO[equip.tipo as keyof typeof LABELS_TIPO_EQUIPAMENTO] ?? equip.tipo,
           marca: equip.marca,
-          modelo: equip.modelo,
+          modelo: modeloDistinto(equip),
           numeroSerie: equip.numeroSerie ?? null,
         }
       : null,

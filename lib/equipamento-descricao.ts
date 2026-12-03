@@ -48,3 +48,67 @@ export function ambienteEquipamento(e: { localizacao?: string | null; ambiente?:
   // Sem ambiente cadastrado: mostra a unidade, deixando claro que a sala não foi informada
   return { principal: reserva?.trim() || null, complemento: reserva?.trim() ? "ambiente não informado" : null, informado: false };
 }
+
+/* ───────── O NOME do equipamento (um jeito só, em todo o sistema) ───────── */
+
+type EquipamentoNomeavel = {
+  nome?: string | null; marca?: string | null; modelo?: string | null; capacidade?: string | null;
+  tipo?: string | null; tipoEquipamento?: { nome: string } | null; tipoLabel?: string | null;
+};
+const limpo = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim();
+/** Comparação sem acento, caixa, espaço e pontuação ("Split  Recepção" = "split-recepcao") */
+const chaveTexto = (v: string | null | undefined) => limpo(v).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * O MODELO só quando é um código de fabricante de verdade: some quando está vazio ou repete o nome ou a marca (a
+ * importação que copiou o nome para o modelo mostrava "Marca Nome do equipamento").
+ */
+export function modeloDistinto(e: Pick<EquipamentoNomeavel, "nome" | "marca" | "modelo">): string | null {
+  const modelo = limpo(e.modelo);
+  if (!modelo) return null;
+  const k = chaveTexto(modelo);
+  if (k === chaveTexto(e.nome) || k === chaveTexto(e.marca)) return null;
+  return modelo;
+}
+
+/**
+ * Como o equipamento se chama em toda tela (portal, chamados, orçamento, termo de obra): o NOME cadastrado; sem nome,
+ * tipo + marca + capacidade ("Split Hi-Wall Frescor — 18.000 BTU/h"). Nunca "marca + modelo" como nome.
+ */
+export function nomeDoEquipamento(e: EquipamentoNomeavel): string {
+  const nome = limpo(e.nome);
+  if (nome) return nome;
+  const temTipo = !!(e.tipoLabel || e.tipoEquipamento?.nome || e.tipo);
+  const tipo = temTipo ? rotuloTipoEquipamento({ tipo: e.tipo ?? "", tipoEquipamento: e.tipoEquipamento, tipoLabel: e.tipoLabel }) : null;
+  const base = [tipo, limpo(e.marca)].filter(Boolean).join(" ");
+  const cap = formatarCapacidade(e.capacidade);
+  const texto = [base, cap].filter(Boolean).join(" — ");
+  // Sem tipo, sem marca e sem capacidade, o modelo é o que resta para identificar
+  return texto || limpo(e.modelo) || "Equipamento";
+}
+
+/** Marca + o modelo só quando ele é um código diferente do nome ("Frescor FS-12i"; modelo repetido: só "Frescor") */
+export function fabricanteDistinto(e: Pick<EquipamentoNomeavel, "nome" | "marca" | "modelo">): string {
+  return [limpo(e.marca), modeloDistinto(e)].filter(Boolean).join(" ");
+}
+
+/**
+ * O nome com o fabricante ao lado, para os seletores do escritório: "Split recepção — Frescor FS-12i". O que o nome
+ * já diz não se repete (sem nome, o nome já traz a marca: só o modelo distinto entra).
+ */
+export function nomeComFabricante(e: EquipamentoNomeavel): string {
+  // Sem nome e sem o tipo (o seletor não carregou): a marca e o modelo identificam, como sempre identificaram
+  if (!limpo(e.nome) && !(e.tipoLabel || e.tipoEquipamento?.nome || e.tipo)) {
+    return [fabricanteDistinto(e), formatarCapacidade(e.capacidade)].filter(Boolean).join(" — ") || limpo(e.modelo) || "Equipamento";
+  }
+  const nome = nomeDoEquipamento(e);
+  const extra = limpo(e.nome) ? fabricanteDistinto(e) : (modeloDistinto(e) ?? "");
+  if (!extra || chaveTexto(nome).includes(chaveTexto(extra))) return nome;
+  return `${nome} — ${extra}`;
+}
+
+/** Na proposta de contrato (equipamentos cobertos): "Split recepção (série SN-123) — Matriz" */
+export function rotuloEquipamentoCoberto(e: EquipamentoNomeavel & { numeroSerie?: string | null; unidade?: { nome: string } | null }): string {
+  const serie = limpo(e.numeroSerie);
+  return [nomeDoEquipamento(e), serie ? `(série ${serie})` : "", e.unidade?.nome ? `— ${e.unidade.nome}` : ""].filter(Boolean).join(" ");
+}

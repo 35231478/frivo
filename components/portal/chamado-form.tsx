@@ -14,16 +14,18 @@ interface Unidade { id: string; nome: string }
 interface Equip { id: string; nome: string; unidadeId: string }
 interface Foto { nome: string; tipo: string; tamanho: number; conteudo: string }
 
-export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoesPendentes = 0 }: {
+export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoesPendentes = 0, inicial }: {
   unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: string[];
+  /** Aberto a partir do equipamento: o local e o equipamento já escolhidos */
+  inicial?: { unidadeId: string; equipamentoId: string };
   /** A empresa pede a confirmação dos serviços antes de um novo chamado e há N pendentes (0 = livre) */
   confirmacoesPendentes?: number;
 }) {
   const router = useRouter();
   // Saída de emergência: existe sempre — climatização parada não espera a confirmação de um serviço antigo
   const [emergencia, setEmergencia] = useState(false);
-  const [unidadeId, setUnidadeId] = useState("");
-  const [equipamentoId, setEquipamentoId] = useState("");
+  const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? "");
+  const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
   const [tipoProblema, setTipoProblema] = useState("");
   const [descricao, setDescricao] = useState("");
   const [urgencia, setUrgencia] = useState("NORMAL");

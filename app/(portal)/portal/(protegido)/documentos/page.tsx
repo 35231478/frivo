@@ -4,6 +4,7 @@ import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
 import { FileText, ScrollText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
+import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 
@@ -38,58 +39,42 @@ export default async function PortalDocumentos() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><FileText className="w-6 h-6 text-primary-600" /> Documentos</h1>
+      <PortalTitulo titulo="Documentos" descricao="PMOC, relatórios, ARTs e contratos." />
 
       {/* Alertas de vencimento */}
       {contratos.filter((c) => c.dataFim && c.dataFim >= agora && c.dataFim <= em30).map((c) => {
         const dias = Math.ceil(((c.dataFim as Date).getTime() - agora.getTime()) / 864e5);
-        return <div key={c.id} className="bg-atencao-claro border border-atencao/20 text-atencao-texto text-sm rounded-lg px-3 py-2 flex items-center gap-2"><AlertTriangle className="w-4 h-4" /> Contrato {c.numero} vence em {dias} dia(s).</div>;
+        return <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} vence em {dias} dia(s).</div>;
       })}
 
       <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />
 
-      <Secao titulo="PMOC e Relatórios" icone={FileText}>
-        {relatorios.length === 0 ? <Vazio /> : relatorios.map((r) => (
-          <Linha
-            key={r.id}
+      <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
+        {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo="Nenhum relatório disponível" /> : relatorios.map((r) => (
+          <PortalLinha
+            key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo
             // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
             principal={r.tipo === "MEDICAO" ? `Fatura de ${nomeMes(r.mesReferencia)}/${r.anoReferencia}` : `${r.numero} · ${LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo}`}
-            sec={r.tipo === "MEDICAO" ? `${r.numero} · ${formatarData(r.criadoEm)}` : `${nomeMes(r.mesReferencia)}/${r.anoReferencia} · ${formatarData(r.criadoEm)}`}
-            href={`/relatorio/os/${r.tokenPublico}`}
+            apoio={r.tipo === "MEDICAO" ? `${r.numero} · ${formatarData(r.criadoEm)}` : `${nomeMes(r.mesReferencia)}/${r.anoReferencia} · ${formatarData(r.criadoEm)}`}
+            direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
           />
         ))}
-      </Secao>
+      </PortalSecao>
 
-      <Secao titulo="ARTs" icone={ScrollText}>
-        {arts.length === 0 ? <Vazio /> : arts.map((c) => (
-          <Linha key={c.id} principal={`ART ${c.artNumero}`} sec={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
-        ))}
-      </Secao>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
+          {arts.length === 0 ? <PortalVazio compacto icone={ScrollText} titulo="Nenhuma ART disponível" /> : arts.map((c) => (
+            <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
+          ))}
+        </PortalSecao>
 
-      <Secao titulo="Contratos" icone={FileSignature}>
-        {contratos.length === 0 ? <Vazio /> : contratos.map((c) => (
-          <Linha key={c.id} principal={`Contrato ${c.numero}`} sec={`Vigência: ${formatarData(c.dataInicio)} → ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`} href={c.documento || undefined} />
-        ))}
-      </Secao>
+        <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
+          {contratos.length === 0 ? <PortalVazio compacto icone={FileSignature} titulo="Nenhum contrato disponível" /> : contratos.map((c) => (
+            <PortalLinha key={c.id} principal={`Contrato ${c.numero}`} apoio={`Vigência ${formatarData(c.dataInicio)} a ${c.dataFim ? formatarData(c.dataFim) : "indeterminado"}`}
+              href={c.documento || undefined} externo direita={c.documento ? <ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden /> : undefined} />
+          ))}
+        </PortalSecao>
+      </div>
     </div>
   );
 }
-
-function Secao({ titulo, icone: Icone, children }: { titulo: string; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
-  return (
-    <div className="bg-white rounded-card border border-surface-border overflow-hidden">
-      <div className="px-4 py-3 border-b border-surface-border flex items-center gap-2"><Icone className="w-4 h-4 text-primary-600" /> <span className="text-sm font-bold text-ink">{titulo}</span></div>
-      <div className="divide-y divide-surface-border">{children}</div>
-    </div>
-  );
-}
-function Linha({ principal, sec, href }: { principal: string; sec: string; href?: string }) {
-  const body = (
-    <div className="flex items-center justify-between px-4 py-3 hover:bg-surface-alt/50 transition-colors">
-      <div className="min-w-0"><p className="text-sm font-medium text-ink truncate">{principal}</p><p className="text-xs text-ink-muted">{sec}</p></div>
-      {href && <ExternalLink className="w-4 h-4 text-primary-600 shrink-0" />}
-    </div>
-  );
-  return href ? <a href={href} target="_blank" rel="noopener">{body}</a> : body;
-}
-function Vazio() { return <p className="px-4 py-6 text-sm text-ink-subtle text-center">Nenhum documento disponível.</p>; }

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download, FileText } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, Download, FileText } from "lucide-react";
+import { PortalSecao } from "@/components/portal/portal-ui";
 import { requirePortalSession } from "@/lib/portal-server";
 import { obraDoPortal } from "@/lib/projetos/portal-server";
 import { reais } from "@/lib/projetos/planilha";
@@ -29,9 +30,8 @@ export default async function PortalObra({ params }: { params: Promise<{ id: str
   const secoes = (
     <>
       {o.proximas.length > 0 && (
-        <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-3" data-proximas-os>
-          <h2 className="text-base font-semibold text-ink">Próximas ordens de serviço</h2>
-          <ul className="text-sm divide-y divide-surface-border/60">
+        <PortalSecao titulo="Próximas ordens de serviço" data-proximas-os>
+          <ul className="text-sm divide-y divide-surface-linha -my-2">
             {o.proximas.map((x) => (
               <li key={x.numero} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0"><span className="font-medium">{x.numero}</span>{x.etapa && <span className="text-ink-muted"> · {x.etapa}</span>}</span>
@@ -39,12 +39,11 @@ export default async function PortalObra({ params }: { params: Promise<{ id: str
               </li>
             ))}
           </ul>
-        </section>
+        </PortalSecao>
       )}
       {o.medicoes && o.medicoes.length > 0 && (
-        <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-3" data-medicoes-portal>
-          <h2 className="text-base font-semibold text-ink">Medições</h2>
-          <ul className="text-sm divide-y divide-surface-border/60">
+        <PortalSecao titulo="Medições" data-medicoes-portal>
+          <ul className="text-sm divide-y divide-surface-linha -my-2">
             {o.medicoes.map((m) => (
               <li key={m.titulo} className="py-2 flex flex-wrap items-center justify-between gap-2" data-medicao-portal>
                 <span className="min-w-0">
@@ -60,34 +59,31 @@ export default async function PortalObra({ params }: { params: Promise<{ id: str
               </li>
             ))}
           </ul>
-        </section>
+        </PortalSecao>
       )}
       {o.documentos && o.documentos.length > 0 && (
-        <section className="bg-white rounded-card shadow-card p-4 md:p-6 space-y-3" data-documentos-portal>
-          <h2 className="text-base font-semibold text-ink">Documentos</h2>
-          <ul className="text-sm divide-y divide-surface-border/60">
+        <PortalSecao titulo="Documentos" data-documentos-portal>
+          <ul className="text-sm divide-y divide-surface-linha -my-2">
             {o.documentos.map((d) => (
               <li key={d.id} className="py-2 flex items-center justify-between gap-2">
                 <span className="min-w-0 flex items-start gap-2">
                   <FileText className="w-4 h-4 mt-0.5 text-ink-muted shrink-0" aria-hidden />
                   <span className="min-w-0"><span className="text-ink break-words">{d.nome}</span><span className="block text-xs text-ink-muted">{d.tipo} · {tamanho(d.tamanho)} · {dataBR(d.data)}</span></span>
                 </span>
-                <a href={d.href} className="p-2 rounded-md text-ink-muted hover:text-primary-600 hover:bg-surface-alt shrink-0" aria-label={`Baixar ${d.arquivo}`} data-baixar-documento-portal><Download className="w-4 h-4" aria-hidden /></a>
+                <a href={d.href} className="p-2 rounded-md text-ink-muted hover:text-acento hover:bg-surface-page shrink-0" aria-label={`Baixar ${d.arquivo}`} data-baixar-documento-portal><Download className="w-4 h-4" aria-hidden /></a>
               </li>
             ))}
           </ul>
-        </section>
+        </PortalSecao>
       )}
     </>
   );
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* O título da obra é o do relatório (o mesmo corpo do link público): aqui só a volta e o PDF, no padrão do portal */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <Link href="/portal/obras" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"><ArrowLeft className="w-4 h-4" aria-hidden /> Obras</Link>
-        <a href={o.relatorioPdf} target="_blank" rel="noopener noreferrer" data-relatorio-portal
-          className="inline-flex items-center gap-1.5 text-sm border border-surface-border rounded-lg px-3 py-2 bg-white text-ink hover:bg-surface-alt font-medium">
-          <Download className="w-4 h-4" aria-hidden /> Relatório da obra
-        </a>
+        <Link href="/portal/obras" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-acento" data-portal-voltar><ChevronLeft className="w-4 h-4" aria-hidden /> Obras</Link>
+        <a href={o.relatorioPdf} target="_blank" rel="noopener noreferrer" data-relatorio-portal className="btn-secondary"><Download className="w-4 h-4" aria-hidden /> Relatório da obra</a>
       </div>
       <RelatorioObraCorpo r={o.relatorio} depoisDoResumo={secoes} />
     </div>

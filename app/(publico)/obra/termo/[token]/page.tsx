@@ -74,9 +74,9 @@ export default async function TermoObraPublicoPage({ params }: { params: Promise
                 <ul className="divide-y divide-surface-border/60 text-sm">
                   {t.equipamentos.map((e, i) => (
                     <li key={i} className="py-2 space-y-0.5">
-                      <p className="text-ink font-medium">{[e.tipo, `${e.marca} ${e.modelo}`].filter(Boolean).join(" · ")}</p>
+                      <p className="text-ink font-medium" data-equipamento-termo-nome>{e.nome}</p>
                       <p className="text-xs text-ink-muted break-words">
-                        {[e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.tag && `TAG ${e.tag}`, e.ambiente, e.garantiaAte && `garantia até ${dataBR(e.garantiaAte)}`, `start-up: ${e.startup.charAt(0).toLowerCase()}${e.startup.slice(1)}`].filter(Boolean).join(" · ")}
+                        {[e.fabricante, e.capacidade, e.numeroSerie && `série ${e.numeroSerie}`, e.tag && `TAG ${e.tag}`, e.ambiente, e.garantiaAte && `garantia até ${dataBR(e.garantiaAte)}`, `start-up: ${e.startup.charAt(0).toLowerCase()}${e.startup.slice(1)}`].filter(Boolean).join(" · ")}
                       </p>
                     </li>
                   ))}

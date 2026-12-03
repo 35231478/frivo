@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession } from "@/lib/portal-server";
 import { ChamadoForm } from "@/components/portal/chamado-form";
-import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
-import { ChevronLeft } from "lucide-react";
+import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { PortalTitulo } from "@/components/portal/portal-ui";
 import { AceitesPendentes } from "@/components/portal/aceites-pendentes";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { gateDoChamado } from "@/lib/os/aceite";
@@ -13,29 +12,35 @@ import { gateDoChamado } from "@/lib/os/aceite";
 export const metadata: Metadata = { title: "Portal — Novo Chamado" };
 export const dynamic = "force-dynamic";
 
-export default async function NovoChamadoPage() {
+export default async function NovoChamadoPage({ searchParams }: { searchParams: Promise<{ equipamento?: string }> }) {
   const { user } = await requirePortalSession();
+  // "Abrir chamado" do equipamento: chega com ele escolhido (só vale se for um equipamento ativo do cliente)
+  const { equipamento: equipamentoPedido } = await searchParams;
   if (!user.permissoes?.abrirChamados) redirect("/portal/chamados");
 
   const [unidades, equipamentos, tipos, pendencias, obrigatorio] = await Promise.all([
     prisma.unidade.findMany({ where: { clienteId: user.clienteId, empresaId: user.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
-    prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, marca: true, modelo: true, tipo: true, localizacao: true, unidadeId: true }, orderBy: { marca: "asc" } }),
+    prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
     prisma.tipoProblema.findMany({ where: { empresaId: user.empresaId, ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } }),
     pendenciasDoCliente(user.empresaId, user.clienteId),
     aceiteObrigatorioNoPortal(user.empresaId),
   ]);
   // Padrão: só mostra (não bloqueia). Com a opção da empresa: pede a confirmação — a emergência passa sempre
+  const escolhido = equipamentoPedido ? equipamentos.find((e) => e.id === equipamentoPedido && unidades.some((u) => u.id === e.unidadeId)) ?? null : null;
   const bloqueado = gateDoChamado({ obrigatorio, pendentes: pendencias.length }) === "BLOQUEADO";
 
   return (
-    <div className="space-y-5 max-w-2xl">
-      <Link href="/portal/chamados" className="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-primary-600"><ChevronLeft className="w-4 h-4" /> Voltar</Link>
-      <h1 className="text-2xl font-bold text-ink">Abrir novo chamado</h1>
+    <div className="space-y-6 max-w-3xl">
+      <PortalTitulo
+        voltar={escolhido ? { href: `/portal/equipamentos/${escolhido.id}`, rotulo: nomeDoEquipamento(escolhido) } : { href: "/portal/chamados", rotulo: "Chamados" }}
+        titulo="Abrir chamado" descricao="Descreva o problema. O andamento aparece em Chamados."
+      />
       <AceitesPendentes pendencias={pendencias} obrigatorio={bloqueado} />
       <ChamadoForm
         confirmacoesPendentes={bloqueado ? pendencias.length : 0}
         unidades={unidades}
-        equipamentos={equipamentos.map((e) => ({ id: e.id, unidadeId: e.unidadeId, nome: `${LABELS_TIPO_EQUIPAMENTO[e.tipo] ?? e.tipo} — ${e.marca} ${e.modelo}${e.localizacao ? ` (${e.localizacao})` : ""}` }))}
+        equipamentos={equipamentos.map((e) => { const onde = [e.setor, e.localizacao].filter(Boolean).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
+        inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : undefined}
         tiposProblema={tipos.map((t) => t.nome)}
       />
     </div>

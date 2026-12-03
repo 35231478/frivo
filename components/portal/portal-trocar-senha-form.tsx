@@ -48,7 +48,7 @@ export function PortalTrocarSenhaForm({ nome, email }: { nome: string; email: st
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="space-y-5" data-portal-trocar-senha noValidate>
       <div>
-        <h1 className="text-lg font-bold text-ink">Crie a sua senha, {nome.split(" ")[0]}</h1>
+        <h1 className="text-lg font-semibold text-ink">Crie a sua senha, {nome.split(" ")[0]}</h1>
         <p className="text-sm text-ink-muted mt-1">A senha de <strong>{email}</strong> foi gerada pela empresa. Troque-a para continuar.</p>
       </div>
       {erros.temErros && <div data-erro-troca><ResumoDeErros className="py-2.5 px-3" /></div>}
@@ -67,7 +67,7 @@ export function PortalTrocarSenhaForm({ nome, email }: { nome: string; email: st
       <FormField label="Confirme a nova senha" name="confirmar">
         <Input type={mostrar ? "text" : "password"} value={confirmar} onChange={(e) => setConfirmar(e.target.value)} autoComplete="new-password" className={cls} data-senha-confirmar />
       </FormField>
-      <button type="submit" disabled={salvando} className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-lg py-2.5 disabled:opacity-60" data-salvar-senha>
+      <button type="submit" disabled={salvando} className="btn-primary w-full min-h-[44px]" data-salvar-senha>
         {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Salvar e continuar
       </button>
       <button type="button" onClick={() => void portalLogout()} className="w-full min-h-[44px] text-sm font-semibold text-ink-muted hover:text-ink" data-sair>

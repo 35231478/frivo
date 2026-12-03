@@ -129,6 +129,11 @@ export interface TabelaProProps {
   className?: string;
   /** Atributos extras do <table> (data-* que os testes de cada tela já usam) */
   atributos?: Record<string, string | boolean | undefined>;
+  /**
+   * Onde a preferência (larguras, colunas, ordem) fica: "usuario" (padrão: a rota do usuário do painel + o navegador) ou
+   * "navegador" (só o localStorage — fora do painel, como o portal do cliente, que não tem o usuário interno).
+   */
+  preferencia?: "usuario" | "navegador";
 }
 
 const ALINHAR = { esquerda: "text-left", direita: "text-right", centro: "text-center" } as const;
@@ -144,7 +149,7 @@ export const chaveLocalTabela = (chave: string, usuarioId?: string | null) => (u
  * quando ele não tem nada e o navegador tem, a do navegador sobe (quem já ajustou não perde).
  * Cada mudança grava nos dois: no navegador na hora e no servidor depois de uma pausa curta.
  */
-export function usePreferenciaTabela(tela: string, colunas: ColunaPro[]) {
+export function usePreferenciaTabela(tela: string, colunas: ColunaPro[], noServidor = true) {
   const chave = chaveTabela(tela);
   const { usuarioId } = usePermissoes();
   const local = chaveLocalTabela(chave, usuarioId);
@@ -157,8 +162,9 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[]) {
     try { localStorage.setItem(local, JSON.stringify(p)); } catch { /* navegador sem storage: segue sem reserva */ }
   }, [local]);
   const enviar = useCallback((p: PreferenciaTabela) => {
+    if (!noServidor) return;
     fetch(`/api/preferencias/${chave}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) }).catch(() => {});
-  }, [chave]);
+  }, [chave, noServidor]);
 
   useEffect(() => {
     let doNavegador: PreferenciaTabela | null = null;
@@ -166,6 +172,7 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[]) {
       const raw = localStorage.getItem(local);
       if (raw) { doNavegador = ajustarPreferencia(lerPreferenciaTabela(JSON.parse(raw)), colunasRef.current); setPref(doNavegador); }
     } catch { /* JSON torto ou sem storage: ignora */ }
+    if (!noServidor) return;
     let vivo = true;
     fetch(`/api/preferencias/${chave}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
@@ -180,7 +187,7 @@ export function usePreferenciaTabela(tela: string, colunas: ColunaPro[]) {
       })
       .catch(() => {});
     return () => { vivo = false; };
-  }, [chave, local, gravarLocal, enviar]);
+  }, [chave, local, gravarLocal, enviar, noServidor]);
 
   const gravar = useCallback((p: PreferenciaTabela) => {
     setPref(p); gravarLocal(p);
@@ -207,8 +214,8 @@ export function abrirRegistro(href: string, destino: "mesma-aba" | "nova-aba", r
   if (roteador) roteador.push(href); else window.location.assign(href);
 }
 
-export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos }: TabelaProProps) {
-  const { pref, gravar } = usePreferenciaTabela(tela, colunas);
+export function TabelaPro({ tela, colunas, linhas, ordenacao, cartoes, barra, quebra = "md", className, atributos, preferencia = "usuario" }: TabelaProProps) {
+  const { pref, gravar } = usePreferenciaTabela(tela, colunas, preferencia === "usuario");
   const roteador = useRoteadorSeguro();
   // Linhas marcadas (seleção em massa ou seleção simples da lista em volta): ganham o realce permanente
   const selecionados = useLinhasSelecionadas();

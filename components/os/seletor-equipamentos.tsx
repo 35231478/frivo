@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { nomeComFabricante } from "@/lib/equipamento-descricao";
 
 export interface EquipLista {
   id: string; nome?: string | null; marca: string; modelo: string; localizacao?: string | null; patrimonio?: string | null; ativo?: boolean;
   unidadeId?: string; unidade?: { id: string; nome: string } | null; tipoEquipamento?: { id: string; nome: string } | null;
 }
 
-export const rotuloEquipLista = (e: EquipLista) => `${e.nome ? `${e.nome} — ` : ""}${e.marca} ${e.modelo}`.trim();
+export const rotuloEquipLista = (e: EquipLista) => nomeComFabricante(e);
 
 /**
  * Lista de equipamentos ATIVOS da unidade (ou, sem unidade, do cliente) com busca e marcação — a

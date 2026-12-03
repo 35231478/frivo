@@ -1,0 +1,221 @@
+/**
+ * Portal do cliente — os equipamentos do cliente, lado do servidor. Toda consulta filtra pela EMPRESA e pelo CLIENTE da
+ * sessão (o equipamento do local inativo, o inativo e o de outro cliente não aparecem; o atendimento de outro cliente no
+ * mesmo equipamento também não).
+ *
+ * O que vem de onde:
+ *  - última manutenção: a OS concluída do equipamento ou o equipamento marcado como atendido numa atividade
+ *    (lib/equipamento-indicadores, a mesma regra da lista do escritório), só deste cliente;
+ *  - próxima prevista: o que está previsto e ainda não foi feito — a execução do PMOC publicado, a atividade agendada que
+ *    tem o equipamento e a OS aberta para ele;
+ *  - ocorrências: as do PMOC publicado do cliente (o mesmo plano que o portal já mostra em Documentos).
+ *
+ * Quem vê o quê (decidido na página com as permissões do contato): a lista e a situação pedem "Ver equipamentos"; o
+ * histórico de atendimentos pede "Ver histórico de OS" (ou "Abrir chamados"); as ocorrências, "Ver documentos".
+ */
+import { prisma } from "@/lib/prisma";
+import { formatoDaFoto, ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
+import { chaveDiaBR } from "@/lib/fuso";
+import { dataISO, hojeISO } from "@/lib/pmoc";
+import { ultimosAtendimentos } from "@/lib/equipamento-indicadores";
+import { formatarCapacidade, modeloDistinto, nomeDoEquipamento, rotuloTipoEquipamento } from "@/lib/equipamento-descricao";
+import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type SituacaoOcorrencia } from "@/lib/pmoc-ocorrencias";
+import { LABELS_STATUS_OS } from "@/lib/utils";
+import { proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
+
+export interface ContatoPortal { empresaId: string; clienteId: string }
+
+/** Situações da ocorrência que deixam o equipamento "com ocorrência aberta" */
+const OCORRENCIA_ABERTA = ["ABERTA", "EM_ANDAMENTO"];
+/** OS que ainda vai acontecer (a concluída e a cancelada não contam como manutenção prevista) */
+const OS_ENCERRADA = ["CONCLUIDA", "CANCELADA"] as const;
+
+/** O plano do PMOC que o portal mostra (publicado e ativo, do cliente) — o mesmo critério de Documentos */
+const planoDoCliente = (c: ContatoPortal) => ({ empresaId: c.empresaId, clienteId: c.clienteId, ativo: true, status: "PUBLICADO" as const });
+
+const SELECT_EQUIP = {
+  id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, patrimonio: true, setor: true, localizacao: true,
+  fluido: true, tensao: true, anoFabricacao: true, dataInstalacao: true, garantiaAte: true, atualizadoEm: true,
+  unidade: { select: { id: true, nome: true } },
+  tipoEquipamento: { select: { nome: true } },
+  qrcode: { select: { codigo: true, ativo: true } },
+} as const;
+
+type Linha = Awaited<ReturnType<typeof buscar>>[number];
+function buscar(c: ContatoPortal, id?: string) {
+  return prisma.equipamento.findMany({
+    where: { empresaId: c.empresaId, ativo: true, ...(id ? { id } : {}), unidade: { empresaId: c.empresaId, clienteId: c.clienteId, ativo: true } },
+    select: SELECT_EQUIP,
+    orderBy: [{ nome: "asc" }, { id: "asc" }],
+  });
+}
+
+/** Os dias ("AAAA-MM-DD") da manutenção prevista e não feita, por equipamento */
+async function pendentesPorEquipamento(c: ContatoPortal, ids: string[]): Promise<Map<string, string[]>> {
+  const mapa = new Map<string, string[]>();
+  if (!ids.length) return mapa;
+  const add = (eq: string, quando: Date | null) => { if (quando) mapa.set(eq, [...(mapa.get(eq) ?? []), chaveDiaBR(quando)]); };
+  const osAberta = { clienteId: c.clienteId, empresaId: c.empresaId, status: { notIn: [...OS_ENCERRADA] } };
+  const [execucoes, atividades, diretas] = await Promise.all([
+    prisma.pmocExecucao.findMany({
+      where: { equipamentoId: { in: ids }, pmoc: planoDoCliente(c), OR: [{ ordemServicoId: null }, { ordemServico: osAberta }] },
+      select: { equipamentoId: true, dataPrevista: true, ordemServicoId: true },
+    }),
+    prisma.atividadeEquipamento.findMany({
+      where: { equipamentoId: { in: ids }, feito: false, atividade: { empresaId: c.empresaId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { not: null }, ordemServico: osAberta } },
+      select: { equipamentoId: true, atividade: { select: { dataAgendada: true } } },
+    }),
+    prisma.ordemServico.findMany({
+      where: { ...osAberta, equipamentoId: { in: ids }, previsaoConclusao: { not: null }, atividades: { none: {} } },
+      select: { equipamentoId: true, previsaoConclusao: true },
+    }),
+  ]);
+  // A execução do PMOC cuja OS já atendeu o equipamento não está mais pendente
+  const osDasExecucoes = [...new Set(execucoes.map((x) => x.ordemServicoId).filter((x): x is string => !!x))];
+  const feitos = new Set(osDasExecucoes.length ? (await prisma.atividadeEquipamento.findMany({
+    where: { feito: true, equipamentoId: { in: ids }, atividade: { ordemServicoId: { in: osDasExecucoes } } },
+    select: { equipamentoId: true, atividade: { select: { ordemServicoId: true } } },
+  })).map((f) => `${f.atividade.ordemServicoId}:${f.equipamentoId}`) : []);
+  for (const x of execucoes) if (!(x.ordemServicoId && feitos.has(`${x.ordemServicoId}:${x.equipamentoId}`))) add(x.equipamentoId, x.dataPrevista);
+  for (const a of atividades) add(a.equipamentoId, a.atividade.dataAgendada);
+  for (const o of diretas) if (o.equipamentoId) add(o.equipamentoId, o.previsaoConclusao);
+  return mapa;
+}
+
+async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<EquipamentoPortal[]> {
+  const ids = linhas.map((l) => l.id);
+  if (!ids.length) return [];
+  const [ultimos, pendentes, ocorrencias, comFoto] = await Promise.all([
+    ultimosAtendimentos(c.empresaId, ids, c.clienteId),
+    pendentesPorEquipamento(c, ids),
+    prisma.pmocOcorrencia.groupBy({
+      by: ["equipamentoId"],
+      where: { empresaId: c.empresaId, ativo: true, equipamentoId: { in: ids }, situacao: { in: OCORRENCIA_ABERTA }, pmoc: planoDoCliente(c) },
+      _count: { _all: true },
+    }),
+    // A 1ª foto de cada um, só o começo do texto: basta para o leitor do #365 saber o formato (a referência "arquivo:"
+    // cabe inteira; da data URL só o cabeçalho) sem trazer as imagens do banco
+    prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`,
+  ]);
+  const abertas = new Map(ocorrencias.map((o) => [o.equipamentoId, o._count._all]));
+  const fotos = new Map(comFoto.map((r) => [r.id, r.inicio]));
+  const hoje = hojeISO(agora);
+  return linhas.map((e) => {
+    const ultima = ultimos.get(e.id) ? chaveDiaBR(ultimos.get(e.id)!) : null;
+    const pend = pendentes.get(e.id) ?? [];
+    const nAbertas = abertas.get(e.id) ?? 0;
+    const setor = [e.setor, e.localizacao].map((v) => (v ?? "").trim()).filter(Boolean);
+    return {
+      id: e.id,
+      nome: nomeDoEquipamento(e),
+      modelo: modeloDistinto(e),
+      marca: (e.marca ?? "").trim() || null,
+      tipo: rotuloTipoEquipamento(e),
+      capacidade: formatarCapacidade(e.capacidade),
+      numeroSerie: (e.numeroSerie ?? "").trim() || null,
+      tag: (e.patrimonio ?? "").trim() || null,
+      localId: e.unidade.id,
+      local: e.unidade.nome,
+      setor: [...new Set(setor)].join(" · ") || null,
+      etiqueta: e.qrcode?.ativo ? e.qrcode.codigo : null,
+      foto: fotoDoEquipamentoPortal(e.id, fotos.get(e.id), e.atualizadoEm),
+      ultima,
+      proxima: proximaPrevista(pend),
+      ocorrenciasAbertas: nAbertas,
+      situacao: situacaoDoEquipamento({ pendentes: pend, ultima, ocorrenciasAbertas: nAbertas }, hoje),
+    };
+  });
+}
+
+/** O endereço da miniatura no portal (?v= troca quando o equipamento muda, para o navegador não mostrar a antiga) */
+/** Quanto do texto da 1ª foto a lista lê: a referência "arquivo:<chave>" inteira (< 120) e o cabeçalho da data URL */
+const INICIO_FOTO = 200;
+
+/**
+ * O endereço da miniatura no portal, pelo LEITOR DA FOTO do #365 (lib/arquivos/foto-equipamento-ref) e pela rota do
+ * portal dele (ROTA_FOTO.portal, que confere a permissão e lê os dois formatos):
+ *  - "arquivo:" → `srcDaFoto` (`…/foto?f=<id da foto>`, cache longo: cada foto tem chave nova);
+ *  - data URL antiga → a mesma rota pela posição (`?i=0`), com `&v=` da última alteração do equipamento. A data URL
+ *    NÃO vai inteira para a página: numa lista de dezenas de equipamentos, seriam megabytes no HTML;
+ *  - inválida ou sem foto → null (o marcador "sem foto").
+ */
+export function fotoDoEquipamentoPortal(id: string, inicio: string | null | undefined, atualizadoEm: Date): string | null {
+  const formato = formatoDaFoto(inicio);
+  if (formato === "arquivo") return srcDaFoto(inicio, ROTA_FOTO.portal(id));
+  if (formato === "data-url") return `${ROTA_FOTO.portal(id)}?i=0&v=${atualizadoEm.getTime()}`;
+  return null;
+}
+
+/** A lista do portal: todos os equipamentos ativos dos locais ativos do cliente */
+export async function equipamentosDoPortal(c: ContatoPortal, agora = new Date()): Promise<EquipamentoPortal[]> {
+  return montar(c, await buscar(c), agora);
+}
+
+export interface AtendimentoPortal {
+  id: string; numero: string; data: string | null; servico: string; status: string; statusCodigo: string;
+  /** Token do relatório do cliente (null: ainda sem relatório) */
+  relatorio: string | null;
+}
+export interface OcorrenciaPortal {
+  id: string; data: string; gravidade: string; descricao: string; situacao: string; aberta: boolean; resolvidaEm: string | null; resolucao: string | null;
+}
+export interface DetalheEquipamentoPortal {
+  equipamento: EquipamentoPortal & { fluido: string | null; tensao: string | null; anoFabricacao: string | null; instalacao: string | null; garantiaAte: string | null };
+  /** null: o contato não vê o histórico de OS */
+  atendimentos: AtendimentoPortal[] | null;
+  /** null: o contato não vê os documentos do PMOC */
+  ocorrencias: OcorrenciaPortal[] | null;
+}
+
+export const LIMITE_ATENDIMENTOS_PORTAL = 50;
+
+/** O equipamento no portal (null: não é do cliente, está inativo ou num local inativo) */
+export async function equipamentoDoPortal(c: ContatoPortal, id: string, op: { verAtendimentos: boolean; verOcorrencias: boolean }, agora = new Date()): Promise<DetalheEquipamentoPortal | null> {
+  const linhas = await buscar(c, id);
+  if (!linhas.length) return null;
+  const [base] = await montar(c, linhas, agora);
+  const e = linhas[0];
+  const [oss, ocorrencias] = await Promise.all([
+    op.verAtendimentos ? prisma.ordemServico.findMany({
+      where: {
+        empresaId: c.empresaId, clienteId: c.clienteId, status: { not: "CANCELADA" },
+        OR: [{ equipamentoId: id }, { atividades: { some: { equipamentos: { some: { equipamentoId: id } } } } }],
+      },
+      select: {
+        id: true, numero: true, chamadoNumero: true, status: true, descricao: true, criadoEm: true, previsaoConclusao: true, dataConclusao: true,
+        atividades: { where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" }, take: 1, select: { tipoOs: { select: { nome: true } } } },
+        relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
+      },
+      orderBy: { criadoEm: "desc" },
+      take: LIMITE_ATENDIMENTOS_PORTAL,
+    }) : Promise.resolve(null),
+    op.verOcorrencias ? prisma.pmocOcorrencia.findMany({
+      where: { empresaId: c.empresaId, ativo: true, equipamentoId: id, pmoc: planoDoCliente(c) },
+      select: { id: true, data: true, gravidade: true, descricao: true, situacao: true, resolvidaEm: true, resolucao: true },
+      orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
+      take: 50,
+    }) : Promise.resolve(null),
+  ]);
+  const quando = (o: { status: string; dataConclusao: Date | null; previsaoConclusao: Date | null; criadoEm: Date }) =>
+    o.status === "CONCLUIDA" && o.dataConclusao ? o.dataConclusao : o.previsaoConclusao ?? o.criadoEm;
+  return {
+    equipamento: {
+      ...base,
+      fluido: (e.fluido ?? "").trim() || null, tensao: (e.tensao ?? "").trim() || null, anoFabricacao: (e.anoFabricacao ?? "").trim() || null,
+      instalacao: dataISO(e.dataInstalacao), garantiaAte: dataISO(e.garantiaAte),
+    },
+    atendimentos: oss ? oss
+      .map((o) => ({
+        id: o.id, numero: o.chamadoNumero ?? o.numero, data: chaveDiaBR(quando(o)),
+        servico: o.atividades[0]?.tipoOs?.nome ?? o.descricao.split("\n")[0].slice(0, 120),
+        status: LABELS_STATUS_OS[o.status] ?? o.status, statusCodigo: o.status,
+        relatorio: o.relatorios[0]?.tokenPublico ?? null,
+      }))
+      .sort((a, b) => (b.data ?? "").localeCompare(a.data ?? "")) : null,
+    ocorrencias: ocorrencias ? ocorrencias.map((o) => ({
+      id: o.id, data: dataISO(o.data)!, gravidade: LABELS_GRAVIDADE[o.gravidade as GravidadeOcorrencia] ?? o.gravidade,
+      descricao: o.descricao, situacao: LABELS_SITUACAO[o.situacao as SituacaoOcorrencia] ?? o.situacao, aberta: OCORRENCIA_ABERTA.includes(o.situacao),
+      resolvidaEm: dataISO(o.resolvidaEm), resolucao: (o.resolucao ?? "").trim() || null,
+    })) : null,
+  };
+}

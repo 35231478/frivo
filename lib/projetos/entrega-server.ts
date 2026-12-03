@@ -26,6 +26,7 @@ import {
   textoTrilhaPendencia, tokenTermoValido, validarLinhas, type AcaoPendencia, type CanalTermo, type PendenciaInput, type RegistroStartup, type Startup,
 } from "@/lib/projetos/entrega";
 import { ErroLinhas } from "@/lib/projetos/medicao-server";
+import { fabricanteDistinto, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import {
   aplicarGarantiaDaObra, enviarDocumento, ErroProjeto, gravarGarantiaTx, MSG_PROJETO_INATIVO, MSG_PROJETO_NAO_ENCONTRADO, mudarSituacaoTx, registrar,
   type Autor, type QuemFez,
@@ -71,7 +72,7 @@ function conferirSituacao(situacao: string) {
 /* ───────── a aba Entrega ───────── */
 
 const SELECT_EQUIP = {
-  id: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, patrimonio: true, setor: true, localizacao: true, garantiaInicio: true, garantiaAte: true, ativo: true,
+  id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, numeroSerie: true, patrimonio: true, setor: true, localizacao: true, garantiaInicio: true, garantiaAte: true, ativo: true,
   tipoEquipamento: { select: { nome: true } },
 } as const;
 
@@ -110,8 +111,9 @@ async function equipamentosDoCampo(empresaId: string, p: { id: string; clienteId
   return [...vistos.values()];
 }
 
-const equipamentoTela = (e: { id: string; marca: string; modelo: string; capacidade: string | null; numeroSerie: string | null; patrimonio: string | null; setor: string | null; localizacao: string | null; garantiaAte: Date | null; tipoEquipamento: { nome: string } | null }) => ({
-  id: e.id, tipo: e.tipoEquipamento?.nome ?? null, marca: e.marca, modelo: e.modelo, capacidade: e.capacidade, numeroSerie: e.numeroSerie, patrimonio: e.patrimonio,
+const equipamentoTela = (e: { id: string; nome: string | null; tipo: string; marca: string; modelo: string; capacidade: string | null; numeroSerie: string | null; patrimonio: string | null; setor: string | null; localizacao: string | null; garantiaAte: Date | null; tipoEquipamento: { nome: string } | null }) => ({
+  // O NOME do equipamento (sem nome: tipo + marca + capacidade) e o fabricante sem repetir o nome no modelo
+  id: e.id, nome: nomeDoEquipamento(e), fabricante: fabricanteDistinto(e), tipo: e.tipoEquipamento?.nome ?? null, marca: e.marca, modelo: e.modelo, capacidade: e.capacidade, numeroSerie: e.numeroSerie, patrimonio: e.patrimonio,
   setor: e.setor, localizacao: e.localizacao, garantiaAte: dataISO(e.garantiaAte),
 });
 
@@ -549,6 +551,7 @@ export async function carregarTermo(ref: ReferenciaTermo, agora = new Date()) {
     },
     garantia: garantia ? { meses: p.garantiaMeses!, ate: garantia.ate, prevista: !entrega } : null,
     equipamentos: equipamentos.map((x) => ({
+      nome: nomeDoEquipamento(x), fabricante: fabricanteDistinto(x),
       tipo: x.tipoEquipamento?.nome ?? null, marca: x.marca, modelo: x.modelo, capacidade: x.capacidade, numeroSerie: x.numeroSerie, tag: x.patrimonio,
       ambiente: [x.setor, x.localizacao].filter(Boolean).join(" · ") || null,
       garantiaAte: dataISO(x.garantiaAte) ?? (garantia && !x.garantiaInicio ? garantia.ate : null),

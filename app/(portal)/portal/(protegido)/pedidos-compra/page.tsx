@@ -3,7 +3,7 @@ import { requirePortalSession } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PedidoCompraPortal } from "@/components/portal/pedido-compra-portal";
 import { acessoPedidoNoPortal, pedidosEnviadosPeloPortal, pendentesDoCliente } from "@/lib/pedido-cliente/portal-server";
-import { FileSignature } from "lucide-react";
+import { PortalTitulo } from "@/components/portal/portal-ui";
 
 export const metadata: Metadata = { title: "Portal — Pedido de compra" };
 export const dynamic = "force-dynamic";
@@ -20,10 +20,7 @@ export default async function PortalPedidosCompra() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><FileSignature className="w-6 h-6 text-primary-600" aria-hidden /> Pedido de compra</h1>
-        <p className="text-sm text-ink-muted mt-1">Anexe aqui o pedido de compra dos serviços já prestados. Assim que a equipe confere, o faturamento segue.</p>
-      </div>
+      <PortalTitulo titulo="Pedido de compra" descricao="Anexe o pedido de compra dos serviços prestados. Após a conferência, o faturamento segue." />
       <PedidoCompraPortal
         itens={itens.map((i) => ({ ...i, concluidoEm: i.concluidoEm?.toISOString() ?? null, ultimoLembrete: undefined }))}
         enviados={enviados.map((p) => ({ id: p.id, numero: p.numero, data: p.data.toISOString(), valor: p.valor, situacao: p.situacao, motivoRecusa: p.motivoRecusa, enviadoEm: p.enviadoEm.toISOString(), itens: p.itens, chaves: p.chaves, anexoNome: p.anexoNome }))}

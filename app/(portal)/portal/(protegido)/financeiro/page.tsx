@@ -6,7 +6,9 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
 import { BoletoAcoes } from "@/components/portal/boleto-acoes";
 import { cn, formatarData, formatarMoeda, nomeMes } from "@/lib/utils";
-import { Wallet, CheckCircle2 } from "lucide-react";
+import { Wallet, CheckCircle2, Receipt } from "lucide-react";
+import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
+import { StatusPill } from "@/components/ui/status-pill";
 import { diaCivilPassou } from "@/lib/fuso";
 
 export const metadata: Metadata = { title: "Portal — Financeiro" };
@@ -41,25 +43,32 @@ export default async function PortalFinanceiro() {
   // O cliente vê o que falta pagar (a parte já paga de uma conta não aparece de novo)
   const boletos = boletosBrutos.map((b) => ({ ...b, valor: saldoDaConta(b) }));
 
+  const totalAberto = boletos.reduce((t, b) => t + Number(b.valor), 0);
+  const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento)).length;
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ink flex items-center gap-2"><Wallet className="w-6 h-6 text-primary-600" /> Faturas</h1>
+      <PortalTitulo
+        titulo="Faturas"
+        descricao={verBoletos && verValores && boletos.length
+          ? <>Em aberto: <span className="font-semibold text-ink tabular-nums" data-total-aberto>{formatarMoeda(totalAberto)}</span>{vencidos > 0 && <> · <span className="text-atrasado-texto font-medium">{vencidos} {vencidos === 1 ? "vencido" : "vencidos"}</span></>}</>
+          : "Aprovação de faturas, boletos e pagamentos."}
+      />
 
       {/* Faturas pendentes de aprovação (rótulo leigo — C1: "medição" é jargão interno) */}
-      <section>
-        <h2 className="text-sm font-bold text-ink-muted uppercase tracking-wider mb-2">Faturas aguardando sua aprovação</h2>
+      <PortalSecao titulo="Aguardando aprovação" apoio={medicoes.length || undefined} corpo="lista" data-faturas-aprovacao>
         {medicoes.length === 0 ? (
-          <div className="bg-white rounded-card border border-surface-border p-6 text-center text-ink-muted text-sm">Nenhuma fatura aguardando aprovação.</div>
+          <PortalVazio compacto icone={CheckCircle2} titulo="Nenhuma fatura aguardando aprovação" />
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-surface-linha">
             {medicoes.map((m) => (
-              <div key={m.id} className="bg-white rounded-card border border-surface-border p-4">
-                <div className="flex items-center justify-between gap-3 mb-3">
-                  <div>
+              <div key={m.id} className="px-5 py-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink" data-fatura-rotulo>{m.mes ? `Fatura de ${nomeMes(m.mes)}/${m.ano}` : "Fatura"}</p>
                     <p className="font-mono text-xs text-ink-muted">{m.numero}</p>
                   </div>
-                  {verValores && <p className="text-lg font-bold text-success-700">{formatarMoeda(Number(m.valorLiquido))}</p>}
+                  {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(Number(m.valorLiquido))}</p>}
                 </div>
                 {podeAprovar ? (
                   <AprovacaoMedicao token={m.tokenPublico} />
@@ -70,56 +79,49 @@ export default async function PortalFinanceiro() {
             ))}
           </div>
         )}
-      </section>
+      </PortalSecao>
 
       {/* Boletos */}
       {verBoletos && (
-        <section>
-          <h2 className="text-sm font-bold text-ink-muted uppercase tracking-wider mb-2">Boletos em aberto</h2>
+        <PortalSecao titulo="Boletos em aberto" apoio={boletos.length || undefined} corpo="lista" data-boletos-portal>
           {boletos.length === 0 ? (
-            <div className="bg-white rounded-card border border-surface-border p-6 text-center text-ink-muted text-sm">Nenhum boleto em aberto.</div>
+            <PortalVazio compacto icone={Wallet} titulo="Nenhum boleto em aberto" />
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-surface-linha">
               {boletos.map((b) => {
                 const vencido = diaCivilPassou(b.dataVencimento); // vencido só depois do dia (Brasília)
                 return (
-                  <div key={b.id} className="bg-white rounded-card border border-surface-border p-4 flex items-center justify-between gap-3 flex-wrap">
-                    <div className="min-w-0">
+                  <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
+                    <div className="min-w-0 space-y-1">
                       <p className="text-sm font-medium text-ink truncate">{b.descricao}</p>
-                      <p className="text-xs text-ink-muted">
-                        Venc.: {formatarData(b.dataVencimento)}
-                        {vencido && <span className="ml-2 text-[10px] font-bold bg-atrasado-claro text-atrasado-texto px-1.5 py-0.5 rounded">VENCIDO</span>}
+                      <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
+                        <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
+                        {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
                       </p>
-                      <div className="mt-1"><BoletoAcoes boletoUrl={b.medicao?.boletoUrl} codigoBarras={b.medicao?.boletoCodigoBarras} /></div>
+                      <BoletoAcoes boletoUrl={b.medicao?.boletoUrl} codigoBarras={b.medicao?.boletoCodigoBarras} />
                     </div>
-                    {verValores && <p className={cn("font-bold", vencido ? "text-atrasado" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
+                    {verValores && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
                   </div>
                 );
               })}
             </div>
           )}
-        </section>
+        </PortalSecao>
       )}
 
       {/* Histórico de pagamentos */}
-      <section>
-        <h2 className="text-sm font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico de pagamentos</h2>
+      <PortalSecao titulo="Pagamentos" apoio={pagos.length ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
         {pagos.length === 0 ? (
-          <div className="bg-white rounded-card border border-surface-border p-6 text-center text-ink-muted text-sm">Nenhum pagamento registrado.</div>
+          <PortalVazio compacto icone={Receipt} titulo="Nenhum pagamento registrado" />
         ) : (
-          <div className="space-y-2">
+          <div>
             {pagos.map((p) => (
-              <div key={p.id} className="bg-white rounded-card border border-surface-border p-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0">
-                  <CheckCircle2 className="w-4 h-4 text-success-600 shrink-0" />
-                  <div className="min-w-0"><p className="text-sm text-ink truncate">{p.descricao}</p><p className="text-xs text-ink-muted">Pago em {formatarData(p.dataRecebimento)}</p></div>
-                </div>
-                {verValores && <p className="text-sm font-semibold text-ink">{formatarMoeda(Number(p.valor))}</p>}
-              </div>
+              <PortalLinha key={p.id} principal={p.descricao} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
+                direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(Number(p.valor))}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
             ))}
           </div>
         )}
-      </section>
+      </PortalSecao>
     </div>
   );
 }
