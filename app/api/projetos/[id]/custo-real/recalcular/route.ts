@@ -16,6 +16,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (!podeRecalcularMaoDeObra(u)) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   const semModulo = await exigirModuloNaApi(u.empresaId, "projetos");
   if (semModulo) return semModulo;
+  // Recalcular puxa o custo de hoje do Custo de pessoal: com ele desligado, a mão de obra congelada fica como está
+  const semFolha = await exigirModuloNaApi(u.empresaId, "folha");
+  if (semFolha) return semFolha;
   const { id } = await params;
   return tratar(async () => NextResponse.json(await recalcularMaoDeObra(u.empresaId, id, quemDa(guard.session))));
 }

@@ -1,4 +1,5 @@
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 /**
  * Ações em massa — definição PURA (tela e servidor): quais ações cada lista oferece e qual
@@ -210,9 +211,13 @@ export function requisitosExportar(entidade: Entidade): Requisito[][] {
   return [[[ENTIDADE[entidade].modulo, "visualizar"]], [["relatorios", "exportar"]]];
 }
 
-export function podeAcao(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade, acao: AcaoItem) {
+/**
+ * `desligados` (os módulos desligados da empresa): a mesma regra do servidor — basta UMA porta aceita que a
+ * pessoa TEM fora de módulo desligado (ex.: "Aplicar dados fiscais" some com a NFS-e desligada).
+ */
+export function podeAcao(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade, acao: AcaoItem, desligados?: ModulosDesligados | null) {
   const def = ENTIDADE[entidade].acoes[acao];
-  return !!def && def.permissao.some(([m, a]) => pode(permissoes, m, a, role))
+  return !!def && def.permissao.some(([m, a]) => pode(permissoes, m, a, role) && !permissaoDeModuloDesligado(desligados, m, a))
     && (def.exigeTambem ?? []).every(([m, a]) => pode(permissoes, m, a, role));
 }
 

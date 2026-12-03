@@ -15,8 +15,8 @@ const ler = (arq: string) => readFileSync(path.resolve(__dirname, "../..", arq),
 describe("o que o Financeiro reivindica", () => {
   it("as ações do dinheiro (antecipar reembolso inclusive); NFS-e e folha são os módulos deles", () => {
     for (const a of ["visualizar", "medicoes", "contasReceber", "fluxoCaixa", "perdas", "anteciparReembolso"]) expect(moduloDaPermissao("financeiro", a), a).toBe("financeiro");
-    expect(moduloDaPermissao("financeiro", "fiscal")).toBeNull();
-    expect(moduloDaPermissao("financeiro", "folha")).toBeNull();
+    expect(moduloDaPermissao("financeiro", "fiscal")).toBe("fiscal");
+    expect(moduloDaPermissao("financeiro", "folha")).toBe("folha");
     expect(moduloCatalogo("financeiro")!.gateAtivo).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe("as telas perguntam ao módulo (um jeito só: useModulos / temModulo)",
     ["components/layout/header.tsx", "permissaoDeModuloDesligado(new Set(desligados)"],
     ["app/(dashboard)/estoque/notas/[id]/page.tsx", 'temModulo(u.empresaId, "financeiro")'],
     ["app/(dashboard)/clientes/[id]/page.tsx", 'temModulo(u.empresaId, "financeiro")'],
-    ["app/(dashboard)/colaboradores/[id]/editar/page.tsx", 'temModulo(empresaId, "financeiro")'],
+    ["app/(dashboard)/colaboradores/[id]/editar/page.tsx", "podeVerDadosPagamento(user.permissoes, user.role, desligados)"],
     ["app/(dashboard)/ordens/[id]/page.tsx", 'temModulo(empresaId, "financeiro")'],
   ])("%s", (arq, trecho) => {
     expect(ler(arq)).toContain(trecho);

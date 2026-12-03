@@ -16,6 +16,7 @@ import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { numeroDigitado, type ErrosDeCampo } from "@/lib/forms/erros";
 import { formatarMoeda } from "@/lib/utils";
 import {
@@ -270,7 +271,9 @@ function Resumo({ projeto, os, irPara, resultado, medicoes, custoReal, comparaca
   const pend = pendenciasDaObra(projeto);
   const { pode } = usePermissoes();
   // Recalcular o custo da mão de obra: Projetos › Editar e Ver custo e margem e Financeiro › Custo de pessoal (o servidor confere de novo)
-  const podeRecalcular = projeto.ativo && pode("projetos", "editar") && pode("projetos", "verCusto") && pode("financeiro", "folha");
+  // (Loja de Módulos: com o Custo de pessoal desligado, o botão some — a mão de obra congelada fica como está)
+  const temFolha = useModulos().tem("folha");
+  const podeRecalcular = projeto.ativo && temFolha && pode("projetos", "editar") && pode("projetos", "verCusto") && pode("financeiro", "folha");
   const motivoVisivel = (projeto.situacao === "PAUSADO" || projeto.situacao === "CANCELADO") && projeto.situacaoMotivo;
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-resumo>

@@ -37,14 +37,16 @@ const $$ = (sel: string) => [...caixa.querySelectorAll(sel)];
 const painel = (id: string) => $(`[data-painel-contrato="${id}"]`)!;
 const visivel = (id: string) => !painel(id).hasAttribute("hidden");
 
-async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any) {
+async function montar(permissoes: Permissoes = permissoesTotais(), initialData?: any, planosManutencao?: any, desligados: string[] = []) {
   const { ContratoForm } = await import("@/components/forms/contrato-form");
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { ModulosProvider } = await import("@/components/providers/modulos-provider");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: createElement(ContratoForm, { initialData, planosManutencao }) }));
+    const form = createElement(ContratoForm, { initialData, planosManutencao });
+    root.render(createElement(ModulosProvider, { desligados, children: createElement(PermissoesProvider, { role: "OPERADOR", permissoes, children: form }) }));
   });
   await flush();
 }
@@ -457,6 +459,21 @@ describe("PR3-A: cobrança a cada N meses e faturamento automático", () => {
     expect(sw("Aprovar sem esperar o cliente").getAttribute("aria-checked")).toBe("false");
     corpo = await salvar();
     expect([corpo.faturamentoAutomatico, corpo.aprovacaoAutomatica]).toEqual([false, false]);
+  });
+
+  it("Loja de Módulos: NFS-e desligada — a chave da NFS-e automática trava (o valor salvo não muda) e diz o porquê; o boleto segue", async () => {
+    nav.sp = new URLSearchParams();
+    rotas["PUT /api/contratos/ct1"] = { id: "ct1" };
+    chamadas.length = 0;
+    await montar(permissoesTotais(), editarCt({ faturamentoAutomatico: true, emitirNfseAuto: true, emitirBoletoAuto: true }), undefined, ["fiscal"]);
+    expect([sw("Emitir a NFS-e sozinha").disabled, sw("Emitir e enviar o boleto sozinho").disabled]).toEqual([true, false]);
+    expect(sw("Emitir a NFS-e sozinha").getAttribute("aria-checked")).toBe("true");
+    expect($("[data-nfse-desligada]")!.textContent).toContain("O módulo NFS-e está desligado");
+    expect($("[data-automacao-sem-permissao-etapa]")).toBeNull();
+    const corpo = await salvar();
+    expect([corpo.emitirNfseAuto, corpo.emitirBoletoAuto]).toEqual([true, true]);
+    await act(async () => root.unmount());
+    caixa.remove();
   });
 
   it("PR3-B: NFS-e e boleto automáticos — cada um pede a sua permissão; ligam com o automático; desligar o automático desliga os dois; sem serviço avisa", async () => {

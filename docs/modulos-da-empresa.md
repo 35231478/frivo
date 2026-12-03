@@ -403,6 +403,39 @@ cascata só grava quem tinha gate na hora. Agora `modulosDesligados` devolve o c
 de novo grava a linha de quem estava fora só por tabela (a cascata conta as linhas, não o efetivo). Sem SQL, sem
 backfill: nenhuma linha existente muda.
 
+## PR 8 — NFS-e e Custo de pessoal
+
+Os dois ganham `gateAtivo` e dependem do Financeiro: desligar o Financeiro agora leva os dois (com quem e quando), e
+nenhum liga sem ele. As APIs (`/api/fiscal/*`, `/api/folha/*`) já passavam por `exigirPermissao("financeiro",
+"fiscal" | "folha")`, então o 403 com o módulo vem sozinho; o cadastro dos modelos de encargos também (escrita).
+
+| Onde | Com a NFS-e desligada |
+| --- | --- |
+| Central de notas e Dados fiscais (`/financeiro/notas-fiscais`, `/financeiro/fiscal`) | redirecionam; o item some da gaveta de Configurações |
+| Emitir NFS-e (medição, fatura, OS) | o botão some; a lista das notas (histórico) continua; o `?nfse=emitir` do Faturar não abre nada |
+| **Rotina do contrato, etapa NFS-e** | **não emite** (`if` no servidor): vira pendência dizendo para registrar a NF à mão. Com a NF registrada, a rodada segue para o boleto. Religada, a rodada seguinte emite sozinha |
+| Contrato | a chave "Emitir a NFS-e sozinha" trava, com o porquê; o valor salvo não muda |
+| Sino | os avisos das notas somem |
+| Conta a receber | a nota continua listada, sem o atalho para a central |
+| Ações em massa | "Aplicar dados fiscais" some (e a rota responde 403 com o módulo) |
+
+| Onde | Com o Custo de pessoal desligado |
+| --- | --- |
+| Custo de pessoal, encargos, importar, folha do colaborador | redirecionam |
+| Ficha do colaborador | a aba Folha some (novo e editar) |
+| Dados de pagamento | cada porta só vale com o módulo dela: quem só tem a folha deixa de ver (como a API) |
+| Modelos de encargos | listar não cria os padrões; nascem ao religar |
+| Obra | "Recalcular a mão de obra" some (403 com o módulo); a média por função continua (o último custo gravado), sem a origem |
+
+**O que continua, de propósito:**
+- **O aviso do PlugNotas e a reconciliação** continuam trazendo a resposta da nota que já estava na prefeitura: é
+  fato externo (como o boleto pago no PR 7). A autorizada libera a cobrança; a recusada fica registrada.
+- **Os dados fiscais do serviço** (código, ISS, retenções) continuam no cadastro: são do serviço, e as retenções
+  valem para o líquido do Financeiro mesmo com a nota emitida fora do Frivo.
+- **O PDF da nota antiga** continua para quem vê medições ou contas a receber.
+- **Concluir a atividade da obra** continua congelando o custo da mão de obra com o último custo gravado: nunca bloqueia.
+- **Fechar o mês do Desempenho** não escreve na folha (só gera conta a pagar, que é do Financeiro).
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;

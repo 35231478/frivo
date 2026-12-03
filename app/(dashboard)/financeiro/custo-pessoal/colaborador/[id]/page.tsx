@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,7 +23,7 @@ const AJUDA = "Remuneração, adicionais, horas extras, benefícios e descontos 
  */
 export default async function FolhaDoColaboradorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("folha");
   const user = session!.user!;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 

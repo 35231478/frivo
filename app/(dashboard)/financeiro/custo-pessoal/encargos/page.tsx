@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Dica } from "@/components/ui/dica";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { PageHeader } from "@/components/ui/page-header";
 import { ModelosEncargosTela } from "@/components/cadastros/telas/modelos-encargos";
 import { Info } from "lucide-react";
@@ -10,7 +10,7 @@ import { Info } from "lucide-react";
 export const metadata: Metadata = { title: "Modelos de encargos" };
 
 export default async function ModelosEncargosPage() {
-  const session = await auth();
+  const session = await exigirModuloNaPagina("folha");
   const user = session!.user!;
   if (!pode(user.permissoes, "financeiro", "folha", user.role)) redirect("/sem-permissao");
 

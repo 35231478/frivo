@@ -157,6 +157,12 @@ async function etapaNfse(ex: Execucao): Promise<boolean> {
 
   const notas = await prisma.notaFiscal.findMany({ where: { medicaoId: m.id }, select: { status: true, motivo: true }, orderBy: { criadoEm: "desc" } });
   if (notas.some((n) => statusVivo(n.status) && n.status !== "CONCLUIDO")) { await aguardar(ex); return false; }
+  // Loja de Módulos: NFS-e desligada não emite nota nova (a que já está na prefeitura, acima, a rotina espera).
+  // A cobrança segue quando alguém registra a NF à mão na medição — ou religa o módulo e usa "Tentar de novo".
+  if (!(await temModulo(ct.empresaId, "fiscal"))) {
+    await pendencia(ex, `O módulo NFS-e está desligado: a nota da medição ${m.numero} não sai pelo Frivo. Registre a NF à mão na medição (ou religue o módulo e use "Tentar de novo").`);
+    return false;
+  }
   const recusada = notas.find((n) => n.status === "REJEITADO" || n.status === "INTERROMPIDO");
   // Não aceita: não insiste sozinha (sairia recusada de novo); emite outra no "Tentar de novo", depois de corrigir
   if (recusada && ex.situacao !== "PENDENTE") {
