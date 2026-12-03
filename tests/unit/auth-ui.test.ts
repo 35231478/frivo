@@ -193,7 +193,22 @@ describe("definir senha pelo link de recuperação", () => {
     await digitar(confirmar, "Nova-senha9");
     await enviar();
     expect(chamadas.at(-1)).toEqual({ url: "/api/publico/definir-senha", metodo: "POST", corpo: { token: "abc.def", senha: "Nova-senha9", confirmar: "Nova-senha9" } });
-    expect(nav.push).toEqual(["/login?senha=definida&email=ana%40x.com"]);
+    // Já entra com a senha que acabou de criar e vai para a tela inicial (o técnico, ao “Meu dia”)
+    expect(auth.chamadas.at(-1)).toEqual(["credentials", { email: "ana@x.com", senha: "Nova-senha9", lembrar: "false", redirect: false }]);
+    expect(nav.push).toEqual(["/inicio"]);
+  });
+
+  it("se o login automático não passar, vai para o login com o aviso de senha definida", async () => {
+    nav.sp = new URLSearchParams("token=abc.def");
+    auth.resultado = { error: "CredentialsSignin", code: "bloqueado-7" };
+    rotas["GET /api/publico/definir-senha"] = { json: { nome: "Nina Nova", email: "nina@x.com", finalidade: "convite" } };
+    rotas["POST /api/publico/definir-senha"] = { json: { ok: true, email: "nina@x.com" } };
+    await montar(form);
+    const [senha, confirmar] = [...caixa.querySelectorAll<HTMLInputElement>('input[autocomplete="new-password"]')];
+    await digitar(senha, "Nina-senha-7");
+    await digitar(confirmar, "Nina-senha-7");
+    await enviar();
+    expect(nav.push).toEqual(["/login?senha=definida&email=nina%40x.com"]);
   });
 
   it("link vencido: mostra o erro e “Pedir um novo link”", async () => {

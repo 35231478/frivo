@@ -141,8 +141,9 @@ describe("F05 os painéis que gravam sozinhos não armam o aviso", () => {
     (window as any).happyDOM?.setURL("http://localhost:3000/colaboradores/t1/editar");
     const [{ ProtegerSaida }, { AcessoAppColaborador }] = await Promise.all([import("@/components/ui/proteger-saida"), import("@/components/forms/acesso-app-colaborador")]);
     await montar(createElement(ProtegerSaida, null, createElement("div", null,
-      createElement(AcessoAppColaborador, { tecnicoId: "t1", emailSalvo: "joao@clima.test", inicial: { temLogin: false, acessoAtivo: true, role: null } }),
+      createElement(AcessoAppColaborador, { tecnicoId: "t1", nome: "João", emailSalvo: "joao@clima.test", inicial: { email: "joao@clima.test", temLogin: false, acessoAtivo: false, role: null, situacao: "SEM_ACESSO", convite: null, podeConvidar: true } }),
       createElement("a", { href: "/colaboradores", "data-sair": "" }, "Voltar"))));
+    await clicar($("[data-acesso-avancado]"));
     await digitar($("[data-acesso-senha]"), "Senha#2026");
     await clicar($("[data-sair]"));
     expect(perguntouSair()).toBe(false);

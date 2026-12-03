@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { SENHA_MINIMA, problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
@@ -48,6 +50,10 @@ export function DefinirSenhaForm() {
       const r = await fetch("/api/publico/definir-senha", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, senha, confirmar }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { erros.erroDaApi(d, "Não foi possível definir a senha."); return; }
+      // Já entra com a senha que acabou de criar: /inicio leva cada um à sua tela (o técnico ao "Meu dia").
+      // Se o login não passar (ex.: limite de tentativas), vai para a tela de login com o aviso de sempre.
+      const entrou = await signIn("credentials", { email: d.email ?? "", senha, lembrar: "false", redirect: false }).catch(() => null);
+      if (entrou && !entrou.error) { router.push(ROTA_INICIO); router.refresh(); return; }
       router.push(`/login?senha=definida&email=${encodeURIComponent(d.email ?? "")}`);
     } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvando(false); }
   }

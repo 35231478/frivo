@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { estadoDoConvite } from "@/lib/acesso/convite-acesso";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
@@ -44,9 +45,14 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
   const podeAcesso = pode(user.permissoes, "configuracoes", "gerenciar", user.role);
   const loginEmail = (colaborador.email ?? "").trim();
   const loginUsuario = podeAcesso && loginEmail
-    ? await prisma.usuario.findFirst({ where: { empresaId, email: { equals: loginEmail, mode: "insensitive" } }, select: { ativo: true, role: true } })
+    ? await prisma.usuario.findFirst({ where: { empresaId, email: { equals: loginEmail, mode: "insensitive" } }, select: { id: true, ativo: true, role: true, ultimoAcesso: true } })
     : null;
-  const acessoInicial = { email: colaborador.email ?? null, temLogin: !!loginUsuario, acessoAtivo: !!loginUsuario?.ativo, role: loginUsuario?.role ?? null };
+  // A situação do convite (sem acesso, convite enviado — quando, por quem, expira em —, ativo, bloqueado)
+  const acessoInicial = podeAcesso ? {
+    email: colaborador.email ?? null, temLogin: !!loginUsuario, acessoAtivo: !!loginUsuario?.ativo, role: loginUsuario?.role ?? null,
+    empresaNome: user.empresaNome ?? null,
+    ...(await estadoDoConvite(loginUsuario)),
+  } : undefined;
 
   // Admissão digital: dado sensível de pessoa, permissão própria ("Admissão digital › gerenciar")
   const podeAdmissao = pode(user.permissoes, "admissao", "gerenciar", user.role);

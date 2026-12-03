@@ -146,29 +146,28 @@ describe("ficha do colaborador", () => {
 });
 
 describe("acesso ao app", () => {
-  const props = (temLogin = false) => ({ tecnicoId: "t1", emailSalvo: "carlos@polar.ficticio", inicial: { temLogin, acessoAtivo: false, role: null } });
+  const props = () => ({ tecnicoId: "t1", nome: "Carlos Fictício", emailSalvo: "carlos@polar.ficticio",
+    inicial: { email: "carlos@polar.ficticio", temLogin: false, acessoAtivo: false, role: null, situacao: "SEM_ACESSO", convite: null, podeConvidar: true } });
 
-  it("ligar sem a senha inicial: a senha fica marcada, com foco; digitar tira o erro", async () => {
+  it("Avançado › senha manual vazia: a senha fica marcada, com foco; digitar tira o erro", async () => {
     const { AcessoAppColaborador } = await import("@/components/forms/acesso-app-colaborador");
-    await montar(createElement(AcessoAppColaborador, props()));
-    await clicar($("[data-acesso-app] [role='switch']"));
-    await clicar($("[data-acesso-salvar]"));
+    await montar(createElement(AcessoAppColaborador, props() as any));
+    await clicar($("[data-acesso-avancado]"));
+    await clicar($("[data-acesso-definir-senha]"));
     expect(gravacoes()).toEqual([]);
     const senha = $("[data-acesso-senha]")!;
     expect(senha.getAttribute("aria-invalid")).toBe("true");
-    expect(mensagemDe(senha)).toBe("Defina uma senha inicial para liberar o acesso.");
+    expect(mensagemDe(senha)).toBe("Digite a senha.");
     expect(document.activeElement).toBe(senha);
     await digitar(senha, "Polar2027!");
     expect(senha.getAttribute("aria-invalid")).toBeNull();
   });
 
-  it("e-mail de login em uso (servidor): cai no e-mail de login, não só numa faixa", async () => {
+  it("e-mail de login em uso (servidor, ao enviar o convite): cai no e-mail de login, não só numa faixa", async () => {
     const { AcessoAppColaborador } = await import("@/components/forms/acesso-app-colaborador");
-    await montar(createElement(AcessoAppColaborador, props()));
-    respostas["PUT /api/tecnicos/t1/acesso"] = { status: 409, corpo: { erro: "E-mail já usado.", campos: { email: "E-mail já usado." } } };
-    await clicar($("[data-acesso-app] [role='switch']"));
-    await digitar($("[data-acesso-senha]"), "Polar2027!");
-    await clicar($("[data-acesso-salvar]"));
+    await montar(createElement(AcessoAppColaborador, props() as any));
+    respostas["POST /api/tecnicos/t1/acesso"] = { status: 409, corpo: { erro: "E-mail já usado.", campos: { email: "E-mail já usado." } } };
+    await clicar($("[data-acesso-convidar]"));
     expect(gravacoes()).toHaveLength(1);
     const email = $("[data-acesso-email]")!;
     expect(email.getAttribute("aria-invalid")).toBe("true");
@@ -176,3 +175,4 @@ describe("acesso ao app", () => {
     expect(txt($("[data-resumo-erros]"))).toBe("E-mail já usado.");
   });
 });
+

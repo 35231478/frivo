@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Mail, ShieldCheck } from "lucide-react";
+import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { AcessoPorConvite, type EstadoAcesso, type LinkNaMemoria } from "@/components/acesso/acesso-por-convite";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
@@ -11,27 +12,36 @@ import { Modal } from "@/components/ui/modal";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 
-export interface ResultadoConvite { enviadoPorEmail: boolean; link?: string; erroEmail?: string }
-
-/** Mostra o resultado do convite: enviado por e-mail, ou o LINK para repassar (nunca uma senha). */
-export function AvisoConvite({ convite, nome, onFechar }: { convite: ResultadoConvite | null; nome: string; onFechar: () => void }) {
-  const [copiado, setCopiado] = useState(false);
+/**
+ * O acesso de um usuário num modal: o MESMO componente do Acesso ao app do colaborador (components/acesso) — enviar
+ * convite, reenviar, copiar link, WhatsApp, cancelar. Bloquear aqui é o Inativar da lista (com as travas de lá).
+ * Abre logo depois de criar o usuário (com o link recém-gerado na memória) e pelo botão da linha.
+ */
+export function ModalAcessoUsuario({ usuario, inicial = null, linkInicial = null, empresaNome, onFechar }: {
+  usuario: { id: string; nome: string; email: string; telefone?: string | null } | null;
+  inicial?: EstadoAcesso | null;
+  linkInicial?: LinkNaMemoria | null;
+  empresaNome?: string | null;
+  onFechar: () => void;
+}) {
+  const [estado, setEstado] = useState<EstadoAcesso | null>(inicial);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    setEstado(inicial); setErro("");
+    if (!usuario || inicial) return;
+    let vivo = true;
+    fetch(`/api/usuarios/${usuario.id}/acesso`)
+      .then(async (r) => { const d = await r.json().catch(() => ({})); if (!vivo) return; if (r.ok) setEstado(d); else setErro(d.erro ?? "Não foi possível carregar o acesso."); })
+      .catch(() => vivo && setErro("Erro de conexão."));
+    return () => { vivo = false; };
+  }, [usuario?.id, inicial]);
   return (
-    <Modal aberto={!!convite} onFechar={onFechar} titulo="Convite de acesso" tamanho="sm">
-      {convite?.enviadoPorEmail ? (
-        <p className="text-sm text-ink flex items-start gap-2"><Mail className="w-4 h-4 mt-0.5 text-ok-texto shrink-0" /> Enviamos para {nome} um e-mail com o link para definir a senha. O link vale por 72 horas e só pode ser usado uma vez.</p>
-      ) : convite ? (
-        <div className="space-y-3" data-convite-link>
-          <p className="text-sm text-ink">Não deu para enviar o e-mail{convite.erroEmail ? ` (${convite.erroEmail.replace(/\.$/, "")})` : ""}. Repasse este link para {nome} definir a própria senha — ele vale por 72 horas e só pode ser usado uma vez:</p>
-          <div className="flex gap-2">
-            <Input readOnly value={convite.link ?? ""} className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Link do convite" />
-            <Button type="button" variant="secondary" onClick={async () => { await navigator.clipboard?.writeText(convite.link ?? ""); setCopiado(true); }}>
-              <Copy className="w-4 h-4" /> {copiado ? "Copiado" : "Copiar"}
-            </Button>
-          </div>
-          <p className="text-xs text-ink-muted">Nenhuma senha é mostrada nem enviada: quem recebe o link é que escolhe a senha.</p>
-        </div>
-      ) : null}
+    <Modal aberto={!!usuario} onFechar={onFechar} titulo={usuario ? `Acesso de ${usuario.nome}` : "Acesso"} tamanho="md">
+      {erro ? <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>
+        : !estado || !usuario ? <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>
+        : <AcessoPorConvite endpoint={`/api/usuarios/${usuario.id}/acesso`} nome={usuario.nome} email={usuario.email}
+            telefone={usuario.telefone} empresaNome={empresaNome} inicial={estado} linkInicial={linkInicial} ondeEmail="o cadastro do usuário"
+            dicaEmail="O e-mail é o login: não muda depois de criado." />}
     </Modal>
   );
 }
@@ -50,7 +60,7 @@ export function criarEditorUsuario(usuarioAtualId: string) {
     // ERRO NO CAMPO: o e-mail de login já usado (ou inválido) fica no campo do e-mail, com foco nele
     const erros = useErrosDoFormulario();
     const [salvando, setSalvando] = useState(false);
-    const [convite, setConvite] = useState<ResultadoConvite | null>(null);
+    const [convite, setConvite] = useState<{ estado: EstadoAcesso; link: LinkNaMemoria | null } | null>(null);
     const [salvo, setSalvo] = useState<any>(null);
 
     useEffect(() => {
@@ -73,7 +83,12 @@ export function criarEditorUsuario(usuarioAtualId: string) {
       const r = await salvarCadastro("usuarios", item?.id ?? null, corpo);
       setSalvando(false);
       if (!r.ok) { erros.erroDaApi(r); return; }
-      if (!item && r.item.convite) { setSalvo(r.item); setConvite(r.item.convite); return; }
+      // Criou: abre o acesso já com o convite que saiu (o link fica na memória para copiar / WhatsApp)
+      if (!item && r.item.acesso) {
+        setSalvo(r.item);
+        setConvite({ estado: { email: r.item.email, temLogin: true, acessoAtivo: true, role: r.item.role, ...r.item.acesso }, link: r.item.convite ?? null });
+        return;
+      }
       onSalvo(r.item);
     }
 
@@ -107,7 +122,8 @@ export function criarEditorUsuario(usuarioAtualId: string) {
           </div>
           </ErrosDoFormulario>
         </Drawer>
-        <AvisoConvite convite={convite} nome={nome} onFechar={() => { setConvite(null); onSalvo(salvo); }} />
+        <ModalAcessoUsuario usuario={convite && salvo ? { id: salvo.id, nome: salvo.nome, email: salvo.email, telefone: salvo.telefone } : null}
+          inicial={convite?.estado ?? null} linkInicial={convite?.link ?? null} onFechar={() => { setConvite(null); onSalvo(salvo); }} />
       </>
     );
   };

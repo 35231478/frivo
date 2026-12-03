@@ -1,25 +1,24 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { enviarEmail } from "@/lib/email";
+import { conferirConvite, ehTokenDeConvite, encerrarConvitesAbertos, usarConvite } from "@/lib/acesso/convite-acesso";
 import { impressaoDaSenha } from "@/lib/acesso/impressao-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
+import { VALIDADE_CONVITE_HORAS } from "@/lib/acesso/convite-estado";
 
 /**
- * Convite para o usuário DEFINIR a própria senha — sem coluna nova no banco e sem senha em texto.
+ * Links para a pessoa DEFINIR a própria senha em /definir-senha — dois tipos, a mesma tela:
  *
- * O link leva um token assinado (HMAC-SHA256 com o segredo do Auth) com: id do usuário, validade
- * e uma "impressão" da senha atual (hash do hash). Assim o link:
- *  - expira (VALIDADE_HORAS);
- *  - é de USO ÚNICO: depois que a senha é definida a impressão muda e o link morre;
- *  - não serve para usuário inativo nem de outra empresa;
- *  - não pode ser forjado sem o segredo do servidor.
- * O usuário novo nasce com uma senha aleatória que ninguém conhece (não entra até definir a dele).
+ *  - CONVITE de acesso (Acesso ao app do colaborador, Configurações › Usuários): token aleatório guardado só como
+ *    hash na tabela convites_acesso — com quem enviou, quando, validade, cancelar (lib/acesso/convite-acesso).
+ *  - "Esqueci minha senha" (finalidade "recuperacao"): token ASSINADO (HMAC-SHA256 com o segredo do Auth), sem
+ *    tabela, com id do usuário, validade e a "impressão" da senha atual (uso único: definiu a senha, o link morre).
+ *    Vale VALIDADE_RECUPERACAO_MIN.
  *
- * O mesmo link serve para "Esqueci minha senha" (finalidade "recuperacao", marca `p: "r"`): vale
- * VALIDADE_RECUPERACAO_MIN e as mensagens de erro mandam pedir outro link na tela de login.
+ * Os convites assinados do modelo antigo (sem a marca de recuperação) que já estavam na caixa de alguém seguem
+ * valendo até vencer (72 h); o Frivo não gera mais convites assim.
  */
-export const VALIDADE_HORAS = 72;
+export const VALIDADE_HORAS = VALIDADE_CONVITE_HORAS;
 export const VALIDADE_RECUPERACAO_MIN = 60;
 export { SENHA_MINIMA } from "@/lib/acesso/senha";
 
@@ -46,27 +45,33 @@ export function gerarTokenSenha(u: { id: string; senha: string }, finalidade: Fi
   return `${corpo}.${assinar(corpo)}`;
 }
 
-export const gerarTokenConvite = (u: { id: string; senha: string }, agora = Date.now()) => gerarTokenSenha(u, "convite", agora);
-
-export type ErroConvite = "invalido" | "expirado" | "usado";
+export type ErroConvite = "invalido" | "expirado" | "usado" | "substituido";
 export const MENSAGEM_ERRO_CONVITE: Record<ErroConvite, string> = {
   invalido: "Link inválido. Peça um novo convite ao administrador.",
   expirado: "Este link expirou. Peça um novo convite ao administrador.",
-  usado: "Este link já foi usado. Se esqueceu a senha, peça um novo convite ao administrador.",
+  usado: "Este link já foi usado. Se esqueceu a senha, use “Esqueci minha senha” na tela de login.",
+  substituido: "Este convite foi substituído por um mais novo. Use o link do convite mais recente ou peça outro ao administrador.",
 };
 export const MENSAGEM_ERRO_RECUPERACAO: Record<ErroConvite, string> = {
   invalido: "Link inválido. Peça um novo em “Esqueci minha senha”, na tela de login.",
   expirado: `Este link expirou (vale ${VALIDADE_RECUPERACAO_MIN} minutos). Peça um novo em “Esqueci minha senha”, na tela de login.`,
   usado: "Este link já foi usado. Se precisar, peça um novo em “Esqueci minha senha”, na tela de login.",
+  substituido: "Este link foi substituído por um mais novo. Use o do e-mail mais recente.",
 };
 export const mensagemErroLink = (erro: ErroConvite, finalidade: FinalidadeLink) =>
   (finalidade === "recuperacao" ? MENSAGEM_ERRO_RECUPERACAO : MENSAGEM_ERRO_CONVITE)[erro];
 
 /** Confere assinatura, validade, uso único e se o usuário segue ativo. */
-export async function verificarTokenConvite(token: string, agora = Date.now()): Promise<
+type Verificacao =
   | { ok: true; finalidade: FinalidadeLink; usuario: { id: string; nome: string; email: string; empresaId: string } }
-  | { ok: false; finalidade: FinalidadeLink; erro: ErroConvite }
-> {
+  | { ok: false; finalidade: FinalidadeLink; erro: ErroConvite };
+
+export async function verificarTokenConvite(token: string, agora = Date.now()): Promise<Verificacao> {
+  // Convite de acesso (token aleatório, conferido pelo hash na tabela)
+  if (ehTokenDeConvite(String(token ?? ""))) {
+    const c = await conferirConvite(token, agora);
+    return c.ok ? { ok: true, finalidade: "convite", usuario: c.usuario } : { ok: false, finalidade: "convite", erro: c.erro };
+  }
   const [corpo, assinatura] = String(token ?? "").split(".");
   let dados: { u?: string; e?: number; f?: string; p?: string } = {};
   try { dados = JSON.parse(Buffer.from(corpo ?? "", "base64url").toString("utf8")); } catch { /* inválido abaixo */ }
@@ -89,26 +94,17 @@ export async function verificarTokenConvite(token: string, agora = Date.now()): 
  * Define a senha pelo link (convite ou recuperação). Com isso o link deixa de valer, as sessões
  * abertas com a senha antiga caem (lib/sessao-ativa) e o bloqueio de login do e-mail é zerado.
  */
-export async function definirSenhaPorConvite(token: string, senha: string) {
+export async function definirSenhaPorConvite(token: string, senha: string): Promise<Verificacao> {
+  if (ehTokenDeConvite(String(token ?? ""))) {
+    const c = await usarConvite(token, senha);
+    return c.ok ? { ok: true, finalidade: "convite", usuario: c.usuario } : { ok: false, finalidade: "convite", erro: c.erro };
+  }
   const v = await verificarTokenConvite(token);
   if (!v.ok) return v;
   // A própria pessoa definiu a senha (convite ou "Esqueci minha senha"): nada a trocar depois
   await prisma.usuario.update({ where: { id: v.usuario.id }, data: { senha: await bcrypt.hash(senha, 12), trocarSenha: false } });
   await limparTentativas("LOGIN", { email: v.usuario.email });
+  // Criou a senha por outro caminho: um convite que ainda estivesse valendo não serve mais
+  await encerrarConvitesAbertos(v.usuario.id, "SENHA_DEFINIDA").catch((e) => console.error("[acesso] convites não encerrados", e));
   return v;
-}
-
-/**
- * Gera o convite e tenta mandar por e-mail (modelo "CONVITE_USUARIO", editável em Configurações ›
- * E-mail). Sem e-mail configurado, devolve o LINK para quem convidou repassar — nunca uma senha.
- */
-export async function enviarConvite(usuarioId: string, baseUrl: string): Promise<{ enviadoPorEmail: boolean; link?: string; erroEmail?: string }> {
-  const u = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { id: true, nome: true, email: true, senha: true, empresaId: true } });
-  const link = `${baseUrl.replace(/\/$/, "")}/definir-senha?token=${encodeURIComponent(gerarTokenConvite(u))}`;
-  const r = await enviarEmail(u.empresaId, {
-    tipo: "CONVITE_USUARIO", para: u.email,
-    variaveis: { usuario_nome: u.nome, link_definir_senha: link, validade_convite: `${VALIDADE_HORAS} horas` },
-    referenciaId: u.id, referenciaTipo: "USUARIO",
-  }).catch((e: unknown) => ({ ok: false, erro: e instanceof Error ? e.message : "Erro no envio." }));
-  return r.ok ? { enviadoPorEmail: true } : { enviadoPorEmail: false, link, erroEmail: r.erro };
 }
