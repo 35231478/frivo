@@ -70,6 +70,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   pmocCronogramas: "cronograma de PMOC", pmocExecucoes: "execuções de PMOC", pmocOcorrencias: "ocorrências de PMOC",
   // PMOC PR C: o laudo da qualidade do ar do local
   laudosQualidadeAr: "laudos da qualidade do ar",
+  // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer
+  whatsappConversas: "conversas do WhatsApp",
   desempenhoPenalidades: "penalidades de desempenho", contasPagar: "contas a pagar", recorrenciasPagar: "despesas recorrentes",
   notasCompra: "notas de compra", deParas: "vínculos com fornecedor", pedidosCompra: "pedidos de compra",
   orcamentoItens: "itens de orçamento", medicaoItens: "itens de medição", tabelaItens: "tabelas de preço", contratosPadrao: "contratos",
