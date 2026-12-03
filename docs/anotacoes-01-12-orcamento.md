@@ -5,6 +5,8 @@ Nove anotações do dono na tela do orçamento, num PR (o primeiro da leva A–F
 🟢 **Sem SQL de deploy.** Nenhuma tabela, coluna ou índice muda; `prisma/schema.prisma` não mudou.
 
 📄 **SQL opcional, separado** (mexe em dado, quem decide rodar é o dono): `docs/sql-opcional/orcamento-mostrar-materiais-ligado.sql`
+— aprovado pelo dono (03/12) **só para a empresa `cmpod9ukd0000txjc8guqpuuf`**: todo comando tem o filtro
+`empresa_id`, e a **PRÉVIA 1** diz quantas linhas o UPDATE atinge (teste: `tests/unit/sql-opcional-orcamento-materiais.test.ts`).
 liga o padrão "Mostrar materiais ao cliente" das empresas que já existiam (ver Decisões, item 7). Tem prévia só de
 leitura no topo e é idempotente.
 

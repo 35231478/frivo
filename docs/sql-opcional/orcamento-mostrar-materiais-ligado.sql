@@ -15,15 +15,26 @@
 -- quiser desligado continua podendo desligar na mesma tela. Idempotente: rodar de novo não acha mais nada.
 --
 -- Alternativa sem SQL: o dono liga em Configurações › Orçamentos (um clique por empresa).
+--
+-- SÓ UMA EMPRESA: aprovado pelo dono (03/12) apenas para a empresa de id 'cmpod9ukd0000txjc8guqpuuf'. Todo comando
+-- abaixo (prévias e alteração) tem o filtro "empresa_id = 'cmpod9ukd0000txjc8guqpuuf'"; as outras empresas não são
+-- tocadas. Rode primeiro a PRÉVIA 1 (quantas linhas o UPDATE atinge) e confira antes do BEGIN.
 -- ─────────────────────────────────────────────────────────────────────────────────────────────
 
--- PRÉVIA (só leitura): as empresas que hoje nascem com o botão desligado
+-- PRÉVIA 1 (só leitura): quantas linhas o UPDATE atinge, só na empresa aprovada (1 = vai ligar, 0 = já está ligado)
+SELECT 'configuracoes: "Mostrar materiais ao cliente" ligado por padrão (UPDATE)' AS passo, count(*) AS linhas
+FROM "configuracoes" c
+WHERE c."empresa_id" = 'cmpod9ukd0000txjc8guqpuuf'
+  AND c."orcamento_mostrar_materiais" = false;
+
+-- PRÉVIA 2 (só leitura): a empresa e o padrão de hoje
 SELECT e."nome" AS empresa, c."orcamento_mostrar_materiais" AS padrao_hoje
 FROM "configuracoes" c
 JOIN "empresas" e ON e."id" = c."empresa_id"
-WHERE c."orcamento_mostrar_materiais" = false
-ORDER BY e."nome";
+WHERE c."empresa_id" = 'cmpod9ukd0000txjc8guqpuuf';
 
 BEGIN;
-UPDATE "configuracoes" SET "orcamento_mostrar_materiais" = true WHERE "orcamento_mostrar_materiais" = false;
+UPDATE "configuracoes" SET "orcamento_mostrar_materiais" = true
+WHERE "empresa_id" = 'cmpod9ukd0000txjc8guqpuuf'
+  AND "orcamento_mostrar_materiais" = false;
 COMMIT;
