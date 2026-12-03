@@ -15,5 +15,5 @@ export default async function ContarPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const c = await prisma.contagemEstoque.findFirst({ where: { id, empresaId: u.empresaId, responsavelId: u.id }, select: { id: true } });
   if (!c) notFound();
-  return <Contar contagemId={c.id} voltar="/estoque/contagens" />;
+  return <Contar contagemId={c.id} voltar="/estoque/contagens" podeCancelar={pode(u.permissoes, "estoque", "aprovarContagem", u.role)} />;
 }

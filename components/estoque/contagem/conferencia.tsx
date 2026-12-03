@@ -3,14 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import { cn, formatarData, formatarMoeda } from "@/lib/utils";
 import { formatarDelta, formatarQtd } from "@/lib/estoque/regras";
 import { ROTULO_SITUACAO_CONTAGEM, type SituacaoContagem } from "@/lib/estoque/contagem";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { Input } from "@/components/ui/input";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { CancelarContagem } from "@/components/estoque/contagem/acoes-contagem";
 
 interface Diferenca {
   id: string; nome: string; codigo: number | null; unidade: string; quantidade: number | null; saldoSistema: number | null;
@@ -34,9 +33,6 @@ export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemCont
   const router = useRouter();
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [enviando, setEnviando] = useState(false);
-  const [cancelando, setCancelando] = useState(false);
-  const [motivo, setMotivo] = useState("");
-  const [erroMotivo, setErroMotivo] = useState("");
   const r = dados.resumo;
   const emConferencia = dados.situacao === "CONFERENCIA";
   const pendentes = dados.diferencas.filter((d) => d.situacao === "PENDENTE");
@@ -55,19 +51,7 @@ export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemCont
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEnviando(false); }
   }
 
-  async function cancelar(e: React.FormEvent) {
-    e.preventDefault();
-    if (motivo.trim().length < 3) { setErroMotivo("Informe o motivo."); return; }
-    setEnviando(true);
-    try {
-      const res = await fetch(`/api/estoque/contagens/${dados.id}/cancelar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo }) });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroMotivo(j.erro ?? "Não foi possível cancelar."); return; }
-      toast("Contagem cancelada.");
-      setCancelando(false);
-      router.refresh();
-    } catch { setErroMotivo("Sem conexão. Tente de novo."); } finally { setEnviando(false); }
-  }
+
 
   const sel = [...marcados];
   return (
@@ -144,23 +128,13 @@ export function Conferencia({ dados, souQuemConta }: { dados: Dados; souQuemCont
 
       {(emConferencia || dados.situacao === "ABERTA") && (
         <div className="fixed bottom-0 inset-x-0 md:static bg-white md:bg-transparent border-t md:border-0 border-surface-border p-3 md:p-0 flex flex-wrap gap-2 justify-end" data-acoes>
-          {dados.situacao !== "APROVADA" && <Button type="button" variant="secondary" onClick={() => { setMotivo(""); setErroMotivo(""); setCancelando(true); }} data-cancelar><X className="w-4 h-4" /> Cancelar contagem</Button>}
+          {dados.situacao !== "APROVADA" && <CancelarContagem id={dados.id} numero={dados.numero} />}
           {emConferencia && sel.length > 0 && <Button type="button" variant="secondary" disabled={enviando} onClick={() => decidir({ recontar: sel }, `Pedir recontagem de ${sel.length} ${sel.length === 1 ? "item" : "itens"}?`)} data-recontar><RotateCcw className="w-4 h-4" /> Recontar ({sel.length})</Button>}
           {emConferencia && sel.length > 0 && sel.every((s) => pendentes.some((p) => p.id === s)) && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: sel }, `Aprovar ${sel.length} ${sel.length === 1 ? "diferença" : "diferenças"}? Vira ajuste no estoque.`)} data-aprovar-marcados><Check className="w-4 h-4" /> Aprovar ({sel.length})</Button>}
           {emConferencia && sel.length === 0 && <Button type="button" disabled={enviando} onClick={() => decidir({ aprovar: "todos" }, pendentes.length ? `Aprovar ${pendentes.length} ${pendentes.length === 1 ? "diferença" : "diferenças"}? Viram ajuste no estoque.` : "Aprovar a contagem? Não há diferença a lançar.")} data-aprovar-tudo><Check className="w-4 h-4" /> Aprovar tudo</Button>}
         </div>
       )}
 
-      <Modal aberto={cancelando} onFechar={() => setCancelando(false)} titulo="Cancelar contagem" tamanho="sm">
-        <form onSubmit={cancelar} className="space-y-3" noValidate>
-          <Input value={motivo} onChange={(e) => { setMotivo(e.target.value); setErroMotivo(""); }} placeholder="Motivo" maxLength={500} aria-label="Motivo" error={!!erroMotivo} />
-          {erroMotivo && <p role="alert" className="text-sm text-atrasado">{erroMotivo}</p>}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setCancelando(false)}>Voltar</Button>
-            <Button type="submit" loading={enviando} variant="danger">Cancelar contagem</Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   );
 }

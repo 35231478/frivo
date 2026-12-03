@@ -147,7 +147,8 @@ export async function buscarParaIncluir(ator: AtorContagem, id: string, q: strin
   const cod = /^\d{1,9}$/.test(t) ? Number(t) : null;
   const ps = await prisma.produto.findMany({
     where: {
-      empresaId: ator.empresaId, ativo: true,
+      // Anotações 01/12 (F): produto que não controla estoque não entra na contagem (nem incluído por quem conta)
+      empresaId: ator.empresaId, ativo: true, controlaEstoque: true,
       OR: [{ nome: { contains: t, mode: "insensitive" } }, { gtin: t }, ...(cod != null ? [{ codigo: cod }] : [])],
       NOT: { contagemItens: { some: { contagemId: id } } },
     },
@@ -174,8 +175,9 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
       const quando = horaDaContagem(l.contadoEm, c.criadoEm, agora);
       let item = await tx.contagemEstoqueItem.findUnique({ where: { contagemId_produtoId: { contagemId: id, produtoId: l.produtoId } } });
       if (!item) {
-        const p = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: ator.empresaId, ativo: true }, select: { id: true } });
+        const p = await tx.produto.findFirst({ where: { id: l.produtoId, empresaId: ator.empresaId, ativo: true }, select: { id: true, controlaEstoque: true } });
         if (!p) throw new ErroContagem("Produto inválido.", 400);
+        if (!p.controlaEstoque) throw new ErroContagem("Este produto não controla estoque: não entra na contagem.", 400);
         item = await tx.contagemEstoqueItem.create({ data: { empresaId: ator.empresaId, contagemId: id, produtoId: p.id, incluido: true } });
       }
       if (item.situacao === "APROVADO") { gravados.push({ produtoId: l.produtoId, quantidade: Number(item.quantidade), ignorado: true }); continue; }
@@ -315,6 +317,24 @@ export async function cancelarContagem(ator: AtorContagem, id: string, motivo: s
     const c = await contagemDaEmpresa(tx, ator.empresaId, id);
     if (c.situacao === "APROVADA" || c.situacao === "CANCELADA") throw new ErroContagem("A contagem já foi encerrada.", 409);
     await tx.contagemEstoque.update({ where: { id }, data: { situacao: "CANCELADA", canceladaEm: agora, canceladoPorId: ator.usuarioId, cancelamentoMotivo: motivo.trim() } });
+    return { ok: true };
+  });
+}
+
+/**
+ * Anotações 01/12 (F): excluir a contagem que ninguém começou — nenhum item contado (nem aprovado). A que já tem
+ * contagem não se exclui: cancela-se, com o motivo, e fica no histórico. Quem aprova contagem.
+ */
+export async function excluirContagem(ator: AtorContagem, id: string) {
+  if (!podeAprovarContagem(ator)) throw new ErroContagem("Contagem não encontrada.", 404);
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contagem-estoque-item:${id}`}))`;
+    const c = await contagemDaEmpresa(tx, ator.empresaId, id);
+    if (c.situacao === "APROVADA") throw new ErroContagem("A contagem já foi aprovada.", 409);
+    if (c.situacao === "CANCELADA") throw new ErroContagem("A contagem foi cancelada: ela fica no histórico, com o motivo.", 409);
+    const contados = await tx.contagemEstoqueItem.count({ where: { contagemId: id, OR: [{ quantidade: { not: null } }, { situacao: "APROVADO" }] } });
+    if (contados) throw new ErroContagem("Esta contagem já tem itens contados: use \"Cancelar contagem\", com o motivo.", 409);
+    await tx.contagemEstoque.delete({ where: { id } });
     return { ok: true };
   });
 }
