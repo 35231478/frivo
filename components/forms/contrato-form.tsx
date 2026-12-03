@@ -20,42 +20,31 @@ import { FormField, FormSection, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, IndicadorErroAba, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
+import { PilulaStatusContrato, type HistoricoStatusItem } from "@/components/contratos/status-contrato";
+import { HistoricoReajustes, HistoricoStatusContrato, ProximoReajuste, type ReajusteItem } from "@/components/contratos/historico-contrato";
 import { ContratoDocumentos } from "@/components/forms/contrato-documentos";
 import {
-  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO, COR_STATUS_CONTRATO, STATUS_CONTRATO_FORM,
+  LABELS_PERIODICIDADE, LABELS_TIPO_CONTRATO, LABELS_STATUS_CONTRATO, STATUS_CONTRATO_FORM,
   LABELS_AJUSTE_FIM_SEMANA, LABELS_TIPO_VENCIMENTO, LABELS_INDICE_REAJUSTE, LABELS_MES,
-  formatarMoeda, formatarData, formatarDataHora, cn,
+  formatarMoeda, cn,
 } from "@/lib/utils";
 import type { Contrato, Tecnico, Unidade } from "@prisma/client";
 import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, BellRing, Settings2,
   Paperclip, Repeat, StickyNote, Building2, FileCheck, Wand2, DollarSign,
-  Plus, CalendarDays, ChevronDown, CheckCircle2, PauseCircle, RefreshCw, XCircle, History, User, Trash2, SlidersHorizontal, Timer,
-  Loader2, CalendarClock,
+  Plus, CalendarDays, ChevronDown, History, Trash2, SlidersHorizontal, Timer,
+  CalendarClock,
 } from "lucide-react";
-import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, partesBR } from "@/lib/fuso";
-import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil } from "@/lib/fuso";
 import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentacao";
-import { SomenteLeitura } from "@/components/config/permissao-config";
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
-import { proximoAniversario, sugestaoReajuste, textoCompetencia, valorReajustado, percentualDe } from "@/lib/contratos/reajuste";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
-
-// Opções de mudança de status oferecidas no cabeçalho (ícone, cor e descrição).
-const STATUS_OPCOES: { valor: string; label: string; descricao: string; icone: any; cor: string }[] = [
-  { valor: "ATIVO", label: "Ativo", descricao: "Contrato vigente e em execução", icone: CheckCircle2, cor: "text-success-600" },
-  { valor: "SUSPENSO", label: "Suspenso", descricao: "Pausado temporariamente", icone: PauseCircle, cor: "text-atencao-texto" },
-  { valor: "EM_RENOVACAO", label: "Em renovação", descricao: "Em processo de renovação", icone: RefreshCw, cor: "text-acento" },
-  { valor: "ENCERRADO", label: "Encerrado", descricao: "Encerrado naturalmente ao fim da vigência", icone: FileCheck, cor: "text-ink-muted" },
-  { valor: "CANCELADO", label: "Cancelado", descricao: "Cancelado antes do prazo", icone: XCircle, cor: "text-atrasado" },
-];
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -76,11 +65,6 @@ function toDateInput(date: Date | null | undefined) {
 type ClienteItem = { id: string; nome: string; nomeFantasia?: string | null };
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
-type ReajusteItem = {
-  id: string; data: string | Date; indice: string; percentual: any; valorAnterior: any; valorNovo: any;
-  anoReferencia?: number | null; situacao?: string; motivo?: string | null; usuario?: { nome: string } | null;
-};
-type HistoricoStatusItem = { id: string; statusAnterior: string; statusNovo: string; motivo: string | null; createdAt: string | Date; usuario?: { id: string; nome: string } | null };
 
 interface ContratoComRelacoes extends Contrato {
   unidades?: Array<{ unidade: Unidade }>;
@@ -94,7 +78,6 @@ interface ContratoComRelacoes extends Contrato {
 
 interface ContratoFormProps {
   initialData?: ContratoComRelacoes;
-  somenteLeitura?: boolean;
   /** COM-1.2: o vendedor do contrato (travado, com o "Trocar" para quem pode), mostrado no cabeçalho */
   vendedor?: React.ReactNode;
   /**
@@ -142,10 +125,10 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
 const CAMPOS_MAIS_OPCOES = ["tipo", "ajusteFinsDeSemana", "nfseReferencia"];
 
 /**
- * `somenteLeitura`: quem tem "Contratos › visualizar" mas não "Contratos › editar" abre a ficha,
- * lê tudo e não encontra caminho nenhum que o servidor fosse recusar (o PUT exige editar).
+ * Anotações 02/12 — o formulário é só de quem EDITA (ou cria): quem só tem "Contratos › visualizar" abre a
+ * visualização (/contratos/[id]); a página de editar manda para lá. A troca de status é ação da visualização.
  */
-export function ContratoForm({ initialData, somenteLeitura = false, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
+export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(JORNADA_PADRAO), vendedor, planosManutencao, regraMateriaisEmpresa = "INCLUSO" }: ContratoFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isEditing = !!initialData;
@@ -170,14 +153,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   }, [clienteIdSelecionado]);
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
-  // Gerenciamento de status (cabeçalho + histórico)
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [statusAlvo, setStatusAlvo] = useState<string | null>(null);
-  const [motivoStatus, setMotivoStatus] = useState("");
-  // O que a troca faria agora (saída de Ativo: OS agendadas e previsões canceladas), antes de confirmar
-  const [impactoStatus, setImpactoStatus] = useState<{ avisos: string[] } | "carregando" | null>(null);
-  const [salvandoStatus, setSalvandoStatus] = useState(false);
-  const [historicoStatus, setHistoricoStatus] = useState<HistoricoStatusItem[]>(initialData?.historicoStatus ?? []);
+  const historicoStatus: HistoricoStatusItem[] = initialData?.historicoStatus ?? [];
 
   // 1º local coberto = endereço do cadastro do cliente (sugerido ao abrir; removível; nunca duplica)
   // Prazo de atendimento prometido ao cliente (por prioridade do chamado)
@@ -375,33 +351,6 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
     } catch {} finally { setGerandoNumero(false); }
   }
 
-  function abrirConfirmacaoStatus(status: string) {
-    setStatusMenuOpen(false);
-    setMotivoStatus("");
-    setStatusAlvo(status);
-    setImpactoStatus("carregando");
-    fetch(`/api/contratos/${initialData!.id}/impacto?status=${encodeURIComponent(status)}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); setImpactoStatus(r.ok && d ? { avisos: d.avisos ?? [] } : { avisos: [] }); })
-      .catch(() => setImpactoStatus({ avisos: [] }));
-  }
-
-  async function confirmarStatus() {
-    if (!statusAlvo || !isEditing) return;
-    setSalvandoStatus(true);
-    try {
-      const res = await fetch(`/api/contratos/${initialData!.id}/status`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: statusAlvo, motivo: motivoStatus || undefined }),
-      });
-      if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao alterar status."); setStatusAlvo(null); return; }
-      const data = await res.json();
-      setValue("status", statusAlvo as any);
-      if (data.historico) setHistoricoStatus((prev) => [data.historico, ...prev]);
-      toast(`Status alterado para “${LABELS_STATUS_CONTRATO[statusAlvo] ?? statusAlvo}”.`);
-      setStatusAlvo(null);
-    } catch { erros.definirGeral("Erro de conexão."); erros.focar(); } finally { setSalvandoStatus(false); }
-  }
-
   // Meses COBRADOS na vigência (CO4): fim no aniversário do início conta até o mês anterior
   // (01/01 → 01/01 do ano seguinte = 12 meses); qualquer dia depois disso inclui o mês do fim.
   const mesesVigencia = (() => {
@@ -486,12 +435,16 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         return;
       }
       const saved = await res.json().catch(() => ({}));
+      // Anotações 02/12: "Salvar" volta para a VISUALIZAÇÃO do contrato (o criado também); "Salvar e continuar"
+      // segue no formulário (o criado abre na edição dele)
+      const id = isEditing ? initialData!.id : saved?.id;
       if (continuar) {
         toast(isEditing ? "Contrato salvo." : "Contrato criado.");
-        if (!isEditing && saved?.id) { router.push(`/contratos/${saved.id}/editar`); router.refresh(); }
+        if (!isEditing && id) { router.push(`/contratos/${id}/editar`); router.refresh(); }
         else router.refresh();
       } else {
-        router.push("/contratos"); router.refresh();
+        toast(isEditing ? "Contrato salvo." : "Contrato criado.");
+        router.push(id ? `/contratos/${id}` : "/contratos"); router.refresh();
       }
     } catch { erros.definirGeral("Erro de conexão. Tente novamente."); erros.focar(); }
   }
@@ -519,17 +472,13 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
     <AtalhoDocumentacao clienteId={initialData?.clienteId} contratoId={statusVal === "ATIVO" ? initialData?.id : null} compact={compact} />
   );
 
-  const BotoesAcao = ({ compact = false }: { compact?: boolean }) => somenteLeitura ? (
-    <div className="flex items-center gap-3 flex-wrap">
-      {atalhoDocumentacao(compact)}
-      <SomenteLeitura permissao="Contratos › editar" />
-      <Link href="/contratos" className={cn("btn-secondary", compact && "px-3 py-1.5 text-xs")} data-voltar-contratos>Voltar</Link>
-    </div>
-  ) : (
+  // Cancelar volta para a visualização do contrato (o novo, para a lista)
+  const voltarHref = isEditing ? `/contratos/${initialData!.id}` : "/contratos";
+  const BotoesAcao = ({ compact = false }: { compact?: boolean }) => (
     <div className="flex items-center gap-2 flex-wrap">
       {atalhoDocumentacao(compact)}
       {/* Link (não router.push): o aviso de sair sem salvar (components/ui/proteger-saida) só pergunta nos links */}
-      <Link href="/contratos" className={cn("btn-secondary", compact && "px-3 py-1.5 text-xs")} data-cancelar-contrato>Cancelar</Link>
+      <Link href={voltarHref} className={cn("btn-secondary", compact && "px-3 py-1.5 text-xs")} data-cancelar-contrato>Cancelar</Link>
       <Button type="button" variant="outline" size={compact ? "sm" : "md"} loading={isSubmitting} onClick={salvarEContinuar}>
         <span className={compact ? "hidden lg:inline" : ""}>Salvar e continuar</span>
         <span className={compact ? "lg:hidden" : "hidden"}>Continuar</span>
@@ -540,104 +489,26 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
     </div>
   );
 
-  // PR4 (D8): o próximo reajuste (ou o que está esperando decisão), pelas mesmas regras da lista "Reajustes"
-  const proximoReajuste = (() => {
-    const pct = percentualDe({ reajusteIndice: reajusteIndiceVal ?? null, reajustePercentual: reajustePercentualVal });
-    if (!dataInicioVal || pct == null || !valorMensalNum) return null;
-    const p = partesBR();
-    const hoje = { ano: p.ano, mes: p.mes + 1, dia: p.dia };
-    const c = {
-      status: statusVal ?? "ATIVO", dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteAtivo: true, reajusteIndice: "PERCENTUAL_FIXO",
-      reajustePercentual: pct, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null,
-    };
-    const decididos = (initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number");
-    const s = isEditing ? sugestaoReajuste(c, decididos, hoje) : null;
-    if (s && s.situacao !== "EM_BREVE") {
-      return (
-        <p className="text-sm text-atencao-texto" data-proximo-reajuste="pendente">
-          Aniversário de {textoCompetencia(s.aniversario)}: {formatarMoeda(s.valorAtual)} → {formatarMoeda(s.valorNovo)}.{" "}
-          <Link href="/contratos/reajustes" className="font-medium text-acento hover:underline">Decidir em Contratos › Reajustes</Link>
-        </p>
-      );
-    }
-    const prox = proximoAniversario(c, hoje); // sempre depois de hoje: nunca um ano já decidido
-    return (
-      <p className="text-sm text-ink-muted" data-proximo-reajuste="futuro">
-        Próximo reajuste: {textoCompetencia(prox)} · {formatarMoeda(valorMensalNum)} → {formatarMoeda(valorReajustado(valorMensalNum, pct))}
-      </p>
-    );
-  })();
+  // PR4 (D8): o próximo reajuste (ou o que está esperando decisão) — o mesmo da visualização
+  const proximoReajuste = (
+    <ProximoReajuste
+      c={{ status: statusVal, dataInicio: dataInicioVal, valorMensal: valorMensalNum, reajusteIndice: reajusteIndiceVal, reajustePercentual: reajustePercentualVal, reajusteMesAniversario: reajusteMesVal ? Number(reajusteMesVal) : null, reajusteAdiadoAte: initialData?.reajusteAdiadoAte ?? null }}
+      decididos={(initialData?.reajustes ?? []).map((r) => r.anoReferencia).filter((a): a is number => typeof a === "number")}
+      comSugestao={isEditing}
+    />
+  );
 
   return (
     <ErrosDoFormulario valor={erros}>
     <form ref={erros.ref} onSubmit={salvar} className="min-h-full -m-6 bg-surface-page p-4 sm:p-6" noValidate>
-      {/* Modal de confirmação de mudança de status */}
-      {statusAlvo && (
-        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={() => !salvandoStatus && setStatusAlvo(null)}>
-          <div className="bg-white rounded-card shadow-card-hover w-full max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-ink">Mudar status para “{LABELS_STATUS_CONTRATO[statusAlvo] ?? statusAlvo}”?</h3>
-            <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === statusAlvo)?.descricao}</p>
-            {impactoStatus === "carregando"
-              ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
-              : <AvisosImpacto avisos={impactoStatus?.avisos} />}
-            <div>
-              <label className="text-xs font-semibold text-ink">Motivo (opcional)</label>
-              <Textarea value={motivoStatus} onChange={(e) => setMotivoStatus(e.target.value)} rows={3} placeholder="Ex: distrato solicitado pelo cliente, pausa por inadimplência…" />
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="secondary" onClick={() => setStatusAlvo(null)} disabled={salvandoStatus}>Cancelar</Button>
-              <Button type="button" variant="primary" loading={salvandoStatus} disabled={impactoStatus === "carregando"} onClick={confirmarStatus}>Confirmar</Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="max-w-7xl mx-auto space-y-5">
         {/* Cabeçalho fixo */}
         <div className="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-surface-page/90 backdrop-blur border-b border-surface-border">
           <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-3 flex-wrap min-w-0">
               <h1 className="text-xl font-bold text-ink truncate">{titulo}</h1>
-              {isEditing && !somenteLeitura ? (
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setStatusMenuOpen((o) => !o)}
-                    title="Mudar status do contrato"
-                    className={cn("inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full transition-opacity hover:opacity-80", COR_STATUS_CONTRATO[statusVal] ?? "bg-surface-linha text-ink-muted")}
-                  >
-                    {LABELS_STATUS_CONTRATO[statusVal] ?? statusVal} <ChevronDown className="w-3 h-3" />
-                  </button>
-                  {statusMenuOpen && (
-                    <>
-                      <div className="fixed inset-0 z-40" onClick={() => setStatusMenuOpen(false)} />
-                      <div className="absolute left-0 mt-2 z-50 w-72 bg-white border border-surface-border rounded-card shadow-card-hover p-1.5">
-                        {/* Cancelar tem permissão própria (Contratos › Excluir): sem ela, a opção não aparece */}
-                        {STATUS_OPCOES.filter((o) => o.valor !== "CANCELADO" || podePerm("contratos", "excluir")).map((o) => {
-                          const atual = o.valor === statusVal;
-                          return (
-                            <button
-                              key={o.valor} type="button" disabled={atual}
-                              onClick={() => abrirConfirmacaoStatus(o.valor)}
-                              className={cn("w-full flex items-start gap-2.5 p-2 rounded-lg text-left transition-colors", atual ? "opacity-50 cursor-default" : "hover:bg-surface-alt")}
-                            >
-                              <o.icone className={cn("w-4 h-4 mt-0.5 shrink-0", o.cor)} />
-                              <span className="min-w-0">
-                                <span className="block text-sm font-medium text-ink">{o.label}{atual && " (atual)"}</span>
-                                <span className="block text-xs text-ink-muted">{o.descricao}</span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", COR_STATUS_CONTRATO[statusVal] ?? "bg-surface-linha text-ink-muted")}>
-                  {LABELS_STATUS_CONTRATO[statusVal] ?? statusVal}
-                </span>
-              )}
+              {/* O status muda pela visualização do contrato (ação, como o inativar do cliente); aqui é informação */}
+              <PilulaStatusContrato status={statusVal} />
               <span className={cn("text-xs font-medium px-2 py-0.5 rounded-full", bv.cls)}>{bv.txt}</span>
               {vendedor}
             </div>
@@ -669,7 +540,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
             })}
           </nav>
 
-          <fieldset disabled={somenteLeitura} className="min-w-0 p-5 sm:p-6 lg:p-8">
+          <div className="min-w-0 p-5 sm:p-6 lg:p-8">
 
       {/* ABA 1 — Contrato */}
       <Painel ativo={aba === "contrato"} id="contrato">
@@ -711,12 +582,10 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
             </FormField>
           </FormGrid>
           <FormGrid cols={3}>
-            <FormField label="Status" required name="status" hint={isEditing ? "Altere pelo botão de status no cabeçalho" : undefined}>
+            <FormField label="Status" required name="status" hint={isEditing ? "Mude o status na visualização do contrato" : undefined}>
               {isEditing ? (
                 <div className="flex h-10 items-center">
-                  <span className={cn("inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full", COR_STATUS_CONTRATO[statusVal] ?? "bg-surface-linha text-ink-muted")}>
-                    {LABELS_STATUS_CONTRATO[statusVal] ?? statusVal}
-                  </span>
+                  <PilulaStatusContrato status={statusVal} />
                 </div>
               ) : (
                 <Select {...register("status")}>
@@ -897,7 +766,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
                   <label key={modo ?? "antes"} data-modo-materiais={modo ?? "antes"}
                     className={cn("flex flex-col gap-1 p-3 min-h-[44px] border rounded-lg cursor-pointer transition-colors", ativo ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-acento/40")}>
                     <span className="flex items-center gap-2 text-sm font-medium text-ink">
-                      <input type="radio" name="materiaisCampo" checked={ativo} disabled={somenteLeitura}
+                      <input type="radio" name="materiaisCampo" checked={ativo}
                         onChange={() => { tocouMateriais.current = true; setValue("materiaisCampo", modo, { shouldDirty: true }); }} className="accent-primary-600" />
                       {modo ? ROTULO_MODO[modo] : ROTULO_SEM_MODO}
                     </span>
@@ -1155,37 +1024,7 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
               )}
             </div>
           )}
-          {isEditing && !!initialData?.reajustes?.length && (
-            <div className="overflow-x-auto mt-3" data-historico-reajustes>
-              <p className="text-xs font-bold text-ink-muted uppercase tracking-wider mb-2">Histórico de reajustes</p>
-              <table className={PLANILHA.tabela}>
-                <thead>
-                  <tr className={PLANILHA.cabecalho}>
-                    <th className={cn(PLANILHA.th, "text-left")}>Data</th>
-                    <th className={cn(PLANILHA.th, "text-left")}>Aniversário</th>
-                    <th className={cn(PLANILHA.th, "text-left")}>Decisão</th>
-                    <th className={cn(PLANILHA.th, "text-right")}>%</th>
-                    <th className={cn(PLANILHA.th, "text-right")}>De (R$)</th>
-                    <th className={cn(PLANILHA.th, "text-right")}>Para (R$)</th>
-                    <th className={cn(PLANILHA.th, "text-left")}>Por</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {initialData!.reajustes!.map((r) => (
-                    <tr key={r.id} className={PLANILHA.linha} data-reajuste-historico={r.situacao ?? "APLICADO"}>
-                      <td className={PLANILHA.td}>{formatarData(r.data)}</td>
-                      <td className={PLANILHA.td}>{r.anoReferencia ?? "—"}</td>
-                      <td className={PLANILHA.td} title={r.motivo ?? undefined}>{r.situacao === "DISPENSADO" ? `Dispensado${r.motivo ? ` · ${r.motivo}` : ""}` : `Aplicado${r.indice && r.indice !== "PERCENTUAL_FIXO" ? ` · ${LABELS_INDICE_REAJUSTE[r.indice] ?? r.indice}` : ""}`}</td>
-                      <td className={cn(PLANILHA.td, PLANILHA.numero)}>{Number(r.percentual).toLocaleString("pt-BR", { maximumFractionDigits: 3 })}%</td>
-                      <td className={cn(PLANILHA.td, PLANILHA.numero, "text-ink-muted")}>{valorSemMoeda(Number(r.valorAnterior))}</td>
-                      <td className={cn(PLANILHA.td, PLANILHA.numero, "font-medium text-ink")}>{valorSemMoeda(Number(r.valorNovo))}</td>
-                      <td className={PLANILHA.td}>{r.usuario?.nome ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
         </FormSection>
 
         <FormSection title="Alertas de vencimento" icon={<BellRing className="w-3.5 h-3.5" />}>
@@ -1233,37 +1072,11 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
         </FormSection>
 
         <FormSection title="Histórico de status" icon={<History className="w-3.5 h-3.5" />}>
-          {!isEditing || historicoStatus.length === 0 ? (
-            <p className="text-sm text-ink-muted py-1">Nenhuma mudança de status registrada.</p>
-          ) : (
-            <div className="space-y-2">
-              {historicoStatus.map((h) => (
-                <div key={h.id} className="border border-surface-border rounded-lg p-3">
-                  <div className="flex items-center gap-2 flex-wrap text-sm">
-                    {h.statusAnterior === h.statusNovo ? (
-                      // COM-1.2: a troca de vendedor fica neste histórico com o status igual antes e depois
-                      <span className="text-xs font-semibold text-ink" data-historico-vendedor>Vendedor trocado</span>
-                    ) : (<>
-                      <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_CONTRATO[h.statusAnterior] ?? "bg-surface-linha text-ink-muted")}>
-                        {LABELS_STATUS_CONTRATO[h.statusAnterior] ?? h.statusAnterior}
-                      </span>
-                      <span className="text-ink-subtle">→</span>
-                      <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full", COR_STATUS_CONTRATO[h.statusNovo] ?? "bg-surface-linha text-ink-muted")}>
-                        {LABELS_STATUS_CONTRATO[h.statusNovo] ?? h.statusNovo}
-                      </span>
-                    </>)}
-                    <span className="ml-auto text-xs text-ink-muted">{formatarDataHora(h.createdAt)}</span>
-                  </div>
-                  {h.motivo && <p className="text-sm text-ink mt-1.5">{h.motivo}</p>}
-                  <p className="text-xs text-ink-subtle mt-1 flex items-center gap-1"><User className="w-3 h-3" /> {h.usuario?.nome ?? "—"}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <HistoricoStatusContrato historico={isEditing ? historicoStatus : []} />
         </FormSection>
       </Painel>
 
-          </fieldset>{/* fim do conteúdo */}
+          </div>{/* fim do conteúdo */}
 
           <div className="flex items-center justify-end gap-3 px-5 sm:px-6 lg:px-8 py-4 bg-surface-alt/40 border-t border-surface-border">
             <BotoesAcao />

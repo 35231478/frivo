@@ -28,6 +28,16 @@ export interface RegraAtendimento {
   soHorarioComercial: boolean;
 }
 
+/** Os campos da regra que a ficha do contrato lê (visualização e edição carregam igual) */
+export const CAMPOS_REGRA_ATENDIMENTO = { prioridade: true, comparecerHoras: true, resolverHoras: true, soHorarioComercial: true } as const;
+
+/** A regra como texto, para ler: "comparecer em 24 h · resolver em 72 h" (+ o horário comercial, quando só conta nele) */
+export function textoDaRegra(r: RegraAtendimento, horarioComercial: string): string {
+  const h = (n: number | null) => (n == null ? null : `${n} h`);
+  const partes = [h(r.comparecerHoras) && `comparecer em ${h(r.comparecerHoras)}`, h(r.resolverHoras) && `resolver em ${h(r.resolverHoras)}`].filter(Boolean).join(" · ");
+  return r.soHorarioComercial ? `${partes} (horário comercial: ${horarioComercial})` : partes;
+}
+
 export const HORAS_MAX = 24 * 365;
 export const MSG_REGRA_VAZIA = "Informe ao menos um prazo: comparecer ou resolver.";
 export const MSG_RESOLVER_ANTES = "O prazo para resolver não pode ser menor que o de comparecer.";

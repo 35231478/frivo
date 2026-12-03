@@ -159,6 +159,12 @@ export interface DefCadastro {
    * Só tabela de preço, produto e serviço — as outras gavetas fecham como sempre.
    */
   perguntarAoFechar?: boolean;
+  /**
+   * Anotações 02/12 (clique = ver, botão = editar): o clique na linha abre a VISUALIZAÇÃO (gaveta só leitura, com
+   * "Editar" só para quem pode editar); o lápis da linha segue indo direto à edição. Ligado em produtos e
+   * fornecedores; os outros cadastros abrem a edição no clique, como antes (dá para ligar aqui, um a um).
+   */
+  visualizarAoAbrir?: boolean;
   /** Entra nas ações em massa (lib/acoes-massa/acoes.ts) */
   massa?: boolean;
   /** Filtros da lista por vínculo (ex.: produtos por categoria), na URL e no "selecionar todos do filtro" */
@@ -351,6 +357,7 @@ const emailOpcional = z.preprocess((v) => (vazio(v) ? null : typeof v === "strin
 export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   produtos: {
     entidade: "produtos", modelo: "produto", massa: true, singular: "produto", plural: "produtos", perguntarAoFechar: true,
+    visualizarAoAbrir: true,
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/produtos",
     // Código: número gerado pelo sistema ao criar (não é campo do formulário); a busca acha por ele
     busca: ["nome", "descricao", "codigoOrigem"], buscaNumero: ["codigo"], detalheSugestao: "codigo",
@@ -611,6 +618,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
   },
   fornecedores: {
     entidade: "fornecedores", modelo: "fornecedor", massa: true, singular: "fornecedor", plural: "fornecedores",
+    visualizarAoAbrir: true,
     // Ver: quem usa o financeiro (a conta a pagar escolhe o fornecedor) ou Compras / quem edita o pedido de
     // compra na OS/orçamento (o PC vai ao fornecedor); gravar: quem lança contas a pagar ou gerencia as configurações
     modulo: "financeiro",

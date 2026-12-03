@@ -107,7 +107,7 @@ export function ClienteContratos({ clienteId }: { clienteId: string }) {
                     </p>
                   )}
                 </div>
-                <Link href={`/contratos/${c.id}/editar`} className="shrink-0">
+                <Link href={`/contratos/${c.id}`} className="shrink-0">
                   <Button type="button" variant="secondary" className="text-xs h-8 px-3">
                     <ExternalLink className="w-3.5 h-3.5" /> Ver contrato
                   </Button>
