@@ -127,6 +127,9 @@ existe. Nenhum SQL opcional.
   `/inicio`), `troca-senha-ui` (a página sem troca pendente), `sessao-loop` (o login de quem está logado e a página
   `/inicio` sem sessão → `/sessao-encerrada`, como o layout), `navegacao-configuracoes` (o cartão novo "Tela inicial"),
   `tecnico-trocar-senha` (a leitura da tela inicial em Meus dados fica fora da conta das chamadas da senha).
-- Rodados: os 4 arquivos novos (40 testes) e os 109 arquivos que tocam o que mudou (middleware, login, modo técnico,
-  perfil, configurações, preferências, header, rodapé, manifesto), mais os de padrão/ratchet. Resultado no relatório
-  da entrega; `orcamento-materiais-ui` falha igual no commit de base (não tem relação com esta leva).
+- Rodados (com Postgres): os 4 arquivos novos (40 testes, todos passando) e os 117 arquivos que tocam o que mudou
+  (middleware, login, modo técnico, perfil, configurações, preferências, header, rodapé, manifesto, `lib/inicio`) mais
+  os de padrão/ratchet (`despoluicao-*`, `design-system`, `portao-rbac`, `leva-seguranca`): 2.465 de 2.467 passando.
+  As 2 falhas: `orcamento-materiais-ui` (falha igual no commit de base, sem relação com esta leva) e o "fluxo inteiro"
+  de `tecnico-trocar-senha` só na rodada com a máquina cheia (bcrypt + esperas curtas); sozinho, passou 3 de 3.
+- `npm run typecheck`: sem erros. `scripts/checar-sql-schema.sh origin/master`: OK.
