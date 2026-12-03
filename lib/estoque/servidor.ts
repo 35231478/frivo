@@ -14,6 +14,7 @@ import { janela, lerOrdem, lerPaginacao, ordemPrisma, paginaValida, um, type Map
 import { lerPeriodo, type Periodo } from "@/lib/periodo";
 import { arred, avisoSaldo, calcularMovimento, situacaoEstoque, type Operacao, type OrigemMov, type Situacao, type TipoMov } from "@/lib/estoque/regras";
 import { ehUso, USO_PADRAO, type Uso } from "@/lib/estoque/categoria";
+import { custosMedios } from "@/lib/estoque/custo";
 
 /** Regra de negócio recusada (vira 400 na API). */
 export class ErroEstoque extends Error {}
@@ -115,6 +116,11 @@ export const ORDEM_ESTOQUE: MapaOrdem = {
   saldo: (d) => ({ saldo: d }),
   minimo: (d) => ({ estoqueMinimo: { sort: d, nulls: "last" } }),
   unidade: (d) => ({ unidade: d }),
+  // ANOTAÇÕES 02/12: uma informação por coluna (código, categoria, local, código de origem); vazios por último
+  codigo: (d) => ({ codigo: { sort: d, nulls: "last" } }),
+  categoria: (d) => ({ categoriaProduto: { nome: d } }),
+  local: (d) => ({ localEstoque: { sort: d, nulls: "last" } }),
+  origem: (d) => ({ codigoOrigem: { sort: d, nulls: "last" } }),
 };
 export const ORDEM_PADRAO_ESTOQUE = { nome: "asc" };
 /** Os filtros da lista: uma situação cada (a de "Em estoque" não filtra — é o resto da lista). */
@@ -126,27 +132,63 @@ export interface LinhaEstoque {
   saldo: number; estoqueMinimo: number | null; situacao: Situacao;
   /** "Orçamento E": Material (vai dentro do serviço) ou Peça (vendida à parte) */
   uso: Uso;
+  /** ANOTAÇÕES 02/12: o código do produto no Frivo (sequencial da empresa) */
+  codigo: number | null;
+  /** O código no sistema anterior (ex.: Field), texto livre */
+  codigoOrigem: string | null;
+  /** Onde fica guardado (ex.: "Almoxarifado · prateleira B3"), texto livre */
+  localEstoque: string | null;
+  categoria: string | null;
+  /**
+   * Custo médio ponderado móvel por unidade (lib/estoque/regras › custoMedioMovel); null = nenhuma entrada com custo.
+   * SÓ existe na linha de quem pode ver custo (listarEstoque com `comCusto`): para os outros a chave nem vem.
+   */
+  custoMedio?: number | null;
 }
 
-/** A tela Estoque é dos produtos que CONTROLAM estoque (ativos; inativos sob pedido). */
+/**
+ * A tela Estoque é dos produtos que CONTROLAM estoque (ativos; inativos sob pedido). A busca acha pelo nome, pela
+ * descrição, pelo código de origem (ex.: o código do Field), pelo local e, quando é só número, pelo código do Frivo.
+ */
 export function whereEstoque(empresaId: string, f: { busca?: string; inativos?: string; uso?: string }): Prisma.ProdutoWhereInput {
   const q = (f.busca ?? "").trim().slice(0, 100);
+  const codigo = /^\d{1,9}$/.test(q) ? Number(q) : null;
   return {
     empresaId, controlaEstoque: true,
     ...(f.inativos === "1" ? {} : { ativo: true }),
     // Filtro por Uso: só os dois valores do tipo (qualquer outra coisa na URL = sem filtro)
     ...(ehUso(f.uso) && { uso: f.uso }),
-    ...(q && { OR: [{ nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } }] }),
+    ...(q && {
+      OR: [
+        { nome: { contains: q, mode: "insensitive" } }, { descricao: { contains: q, mode: "insensitive" } },
+        { codigoOrigem: { contains: q, mode: "insensitive" } }, { localEstoque: { contains: q, mode: "insensitive" } },
+        ...(codigo != null ? [{ codigo }] : []),
+      ],
+    }),
   };
 }
 
-const linha = (p: { id: string; nome: string; descricao: string | null; unidade: string; ativo: boolean; controlaEstoque: boolean; saldo: unknown; estoqueMinimo: number | null; uso: string }): LinhaEstoque => {
+const linha = (p: {
+  id: string; nome: string; descricao: string | null; unidade: string; ativo: boolean; controlaEstoque: boolean; saldo: unknown; estoqueMinimo: number | null; uso: string;
+  codigo?: number | null; codigoOrigem?: string | null; localEstoque?: string | null; categoriaProduto?: { nome: string } | null;
+}): LinhaEstoque => {
   const saldo = arred(Number(p.saldo));
-  return { id: p.id, nome: p.nome, descricao: p.descricao, unidade: p.unidade, ativo: p.ativo, controlaEstoque: p.controlaEstoque, saldo, estoqueMinimo: p.estoqueMinimo, situacao: situacaoEstoque(saldo, p.estoqueMinimo), uso: ehUso(p.uso) ? p.uso : USO_PADRAO };
+  return {
+    id: p.id, nome: p.nome, descricao: p.descricao, unidade: p.unidade, ativo: p.ativo, controlaEstoque: p.controlaEstoque, saldo, estoqueMinimo: p.estoqueMinimo,
+    situacao: situacaoEstoque(saldo, p.estoqueMinimo), uso: ehUso(p.uso) ? p.uso : USO_PADRAO,
+    codigo: p.codigo ?? null, codigoOrigem: p.codigoOrigem ?? null, localEstoque: p.localEstoque ?? null, categoria: p.categoriaProduto?.nome ?? null,
+  };
 };
-const SELECT_LINHA = { id: true, nome: true, descricao: true, unidade: true, ativo: true, controlaEstoque: true, saldo: true, estoqueMinimo: true, uso: true } as const;
+const SELECT_LINHA = {
+  id: true, nome: true, descricao: true, unidade: true, ativo: true, controlaEstoque: true, saldo: true, estoqueMinimo: true, uso: true,
+  codigo: true, codigoOrigem: true, localEstoque: true, categoriaProduto: { select: { nome: true } },
+} as const;
 
-export async function listarEstoque(empresaId: string, sp: ParamsUrl) {
+/**
+ * A lista da tela Estoque (paginada). `comCusto` (quem pode ver custo — lib/estoque/custo-acesso ›
+ * usuarioVeCustoDeCompra) acrescenta o custo médio de cada linha, calculado em lote para a página inteira.
+ */
+export async function listarEstoque(empresaId: string, sp: ParamsUrl, opcoes: { comCusto?: boolean } = {}) {
   const busca = um(sp.busca), inativos = um(sp.inativos), sit = um(sp.situacao), uso = um(sp.uso);
   const situacao = (Object.prototype.hasOwnProperty.call(FILTROS_SITUACAO, sit) ? sit : "") as FiltroSituacao | "";
   const where = whereEstoque(empresaId, { busca, inativos, uso });
@@ -167,6 +209,10 @@ export async function listarEstoque(empresaId: string, sp: ParamsUrl) {
     total = await prisma.produto.count({ where });
     pagina = paginaValida(pedida, porPagina, total);
     itens = total ? (await prisma.produto.findMany({ where, select: SELECT_LINHA, orderBy, ...janela(pagina, porPagina) })).map(linha) : [];
+  }
+  if (opcoes.comCusto && itens.length) {
+    const medios = await custosMedios(empresaId, itens.map((i) => i.id));
+    itens = itens.map((i) => ({ ...i, custoMedio: medios.get(i.id) ?? null }));
   }
   return { itens, total, pagina, porPagina, busca, situacao, inativos: inativos === "1" };
 }

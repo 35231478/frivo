@@ -5,12 +5,15 @@ import { BuscaUrl, FiltroCheckUrl, FiltroSelectUrl, useListaUrl } from "@/compon
 import { BarraPeriodo, type PeriodoTela } from "@/components/listagem/periodo-cards";
 import { CampoBusca, type Opcao } from "@/components/listagem/listagem-ui";
 
-/** A barra enxuta da tela Estoque (padrão da casa): busca por produto + "Mais filtros" (situação, uso, inativos). */
+/**
+ * A barra enxuta da tela Estoque (padrão da casa): busca por produto + "Mais filtros" (situação, uso, inativos). A busca
+ * acha pelo nome, descrição, código (número), código de origem e local (lib/estoque/servidor › whereEstoque).
+ */
 export function BarraEstoque({ situacoes, usos }: { situacoes: Opcao[]; usos: Opcao[] }) {
   const { navegar } = useListaUrl();
   return (
     <BarraFiltros
-      busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produto" rotulo="Pesquisar produtos no estoque" />}
+      busca={<BuscaUrl lista="estoque" placeholder="Pesquisar produto, código ou local" rotulo="Pesquisar produtos no estoque (nome, código, código de origem ou local)" />}
       paramBusca="busca" navegar={navegar}
       filtros={[
         { id: "situacao", label: "Situação", params: ["situacao"], render: () => <FiltroSelectUrl param="situacao" vazio="Todas as situações" opcoes={situacoes} rotulo="Situação" className="w-full" /> },
