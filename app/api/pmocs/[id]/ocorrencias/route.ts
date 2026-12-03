@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { temModulo } from "@/lib/modulos/servidor";
 import { ocorrenciaSchema } from "@/lib/pmoc-ocorrencias";
 import { criarOcorrencia, ocorrenciasDoPlano, responder } from "@/lib/pmoc-ocorrencias-server";
 
@@ -20,7 +21,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (!dados) return NextResponse.json({ erro: "PMOC não encontrado" }, { status: 404 });
   // Item 3: gerar o orçamento pede também "Orçamentos › Criar"; a OS corretiva, "OS › Criar"
   const permissoes = user.permissoes as Permissoes;
-  const gerar = { orcamento: edita && pode(permissoes, "orcamentos", "criar", user.role), os: edita && pode(permissoes, "ordens", "criar", user.role) };
+  const gerar = { orcamento: edita && pode(permissoes, "orcamentos", "criar", user.role) && (await temModulo(user.empresaId, "orcamentos")), os: edita && pode(permissoes, "ordens", "criar", user.role) };
   return NextResponse.json({ ...dados, gerar });
 }
 

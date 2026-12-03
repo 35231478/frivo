@@ -20,6 +20,8 @@ export interface BlocoDef {
   visivel: (p: Permissoes | undefined, role?: string) => boolean;
   /** Módulo da empresa a que o bloco pertence: desligado, o bloco some do dashboard (que é núcleo). */
   modulo?: string;
+  /** Bloco de mais de um módulo: some só quando TODOS estão desligados (o Comercial: Orçamentos e Contratos) */
+  algumModulo?: string[];
 }
 
 export const BLOCOS: BlocoDef[] = [
@@ -45,7 +47,7 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "comercial", titulo: "Comercial",
-    descricao: "Contratos ativos e vencendo, orçamentos em aberto",
+    descricao: "Contratos ativos e vencendo, orçamentos em aberto", algumModulo: ["orcamentos", "contratos"],
     visivel: (p, r) => pode(p, "contratos", "visualizar", r) || pode(p, "orcamentos", "visualizar", r),
   },
   {
@@ -88,7 +90,9 @@ const IDS = new Set<string>(BLOCOS.map((b) => b.id));
  * (omitido = tudo ligado) — o bloco de um módulo desligado some do dashboard, como some do menu.
  */
 export function blocosPermitidos(p: Permissoes | undefined, role?: string, desligados?: ModulosDesligados): BlocoDef[] {
-  return BLOCOS.filter((b) => b.visivel(p, role) && (!b.modulo || !desligados || empresaTemModulo(desligados, b.modulo)));
+  return BLOCOS.filter((b) => b.visivel(p, role)
+    && (!b.modulo || !desligados || empresaTemModulo(desligados, b.modulo))
+    && (!b.algumModulo || !desligados || b.algumModulo.some((m) => empresaTemModulo(desligados, m))));
 }
 
 /** Preferência do usuário (por dispositivo, em cookie): ordem e blocos ocultos. */

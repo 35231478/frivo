@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { pode } from "@/lib/permissoes";
 import { trocarVendedorSchema } from "@/lib/comissoes/regras";
 import { trocarVendedorDoContrato } from "@/lib/comissoes/contrato-server";
@@ -12,6 +12,9 @@ import { trocarVendedorDoContrato } from "@/lib/comissoes/contrato-server";
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("orcamentos", "trocarVendedor");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: "Trocar vendedor" é permissão compartilhada (não é do módulo Orçamentos); o contrato é que precisa estar ligado
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "contratos");
+  if (semModulo) return semModulo;
   const u0 = guard.session.user!;
   if (!pode(u0.permissoes, "contratos", "visualizar", u0.role)) return NextResponse.json({ erro: "Sem permissão para ver contratos." }, { status: 403 });
   const { id } = await params;

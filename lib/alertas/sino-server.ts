@@ -79,6 +79,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temEstoque = empresaTemModulo(desligados, "estoque");
   const temOrcamentos = empresaTemModulo(desligados, "orcamentos");
   const temFinanceiro = empresaTemModulo(desligados, "financeiro");
+  const temContratos = empresaTemModulo(desligados, "contratos");
   // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
   const temPmoc = empresaTemModulo(desligados, "pmoc");
 
@@ -110,12 +111,13 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
     // (o mais recente vai no link quando é um só: abrir o orçamento é o que dá a resposta por vista)
-    e.orcamentos
+    e.orcamentos && temOrcamentos
       ? Promise.all([prisma.orcamento.count({ where: whereRespondidos }), prisma.orcamento.findFirst({ where: whereRespondidos, orderBy: { atualizadoEm: "desc" }, select: { id: true } })])
       : Promise.resolve([0, null] as const),
     // Novos leads do site (calculadora de BTU) nas últimas 24h — o sino não deixa o lead passar
     // despercebido (um só: o orçamento dele; mais: /leads-site?status=novos). Mesma permissão de ver orçamentos.
-    e.orcamentos
+    // (Loja de Módulos: com Orçamentos desligado o lead continua sendo GUARDADO — decisão 3 —, só não avisa)
+    e.orcamentos && temOrcamentos
       ? Promise.all([
         prisma.orcamento.count({ where: whereLeads }),
         prisma.orcamento.findFirst({ where: whereLeads, orderBy: { criadoEm: "desc" }, select: { id: true } }),
@@ -132,7 +134,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // D7: faturamento automático de contrato que falhou 3× ou parou numa pendência (Financeiro › Medições)
     e.medicoes ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
-    e.reajustes ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
+    e.reajustes && temContratos ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
     // E4.1: OS viva com material ainda não separado (fila "A separar") — só para quem tem Estoque › Separar material
     e.separacao && temEstoque ? contarFilaSeparacao(empresaId) : Promise.resolve(0),
     // E4.3: OS com sobra separada a devolver (ou cancelada com material reservado) — mesma permissão

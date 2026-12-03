@@ -13,6 +13,7 @@ import { formatarDiaCivil, textoPrazo } from "@/lib/os/prazos";
 import { ROTULO_PAGAMENTO, type CentralOs } from "@/lib/os/central";
 import { estadoDoAceite, rotuloDoAceite, temRessalva, textoDoAceite } from "@/lib/os/aceite";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { motivoDaTrava, situacaoDaOs } from "@/lib/edicao-contexto";
@@ -41,6 +42,7 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
   onAtualizado: (os: any) => void;
 }) {
   const { pode } = usePermissoes();
+  const { tem: temModulo } = useModulos();
   const podeEditar = pode("ordens", "editar");
   const [editando, setEditando] = useState(false);
   // Registro fechado (assinada, faturada ou com nota): a mesma trava das linhas da OS
@@ -90,12 +92,18 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
                   <FileBarChart className="w-3 h-3" /> Chamado do portal
                 </StatusPill>
               )}
-              {os.orcamentoOrigem && (
+              {/* Loja de Módulos: com Orçamentos desligado a origem fica (é da OS), sem o link */}
+              {os.orcamentoOrigem && (temModulo("orcamentos") ? (
                 <Link href={`/orcamentos/${os.orcamentoOrigem.id}`} data-orcamento-origem={os.orcamentoOrigem.id}
                   className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2.5 py-0.5 text-xs font-semibold text-acento hover:underline">
                   <FileSignature className="w-3 h-3" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}
                 </Link>
-              )}
+              ) : (
+                <span data-orcamento-origem={os.orcamentoOrigem.id}
+                  className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2.5 py-0.5 text-xs font-semibold text-acento">
+                  <FileSignature className="w-3 h-3" aria-hidden="true" /> Do orçamento {os.orcamentoOrigem.codigo}
+                </span>
+              ))}
             </div>
             <p className="text-sm text-ink mt-1.5 flex items-center gap-1.5 flex-wrap">
               <Building2 className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />

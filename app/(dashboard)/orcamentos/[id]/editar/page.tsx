@@ -3,7 +3,7 @@ import { metrosDoMaterialParaTela, metrosParaTela } from "@/lib/orcamentos/metro
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
@@ -18,7 +18,7 @@ export default async function EditarOrcamentoPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
   const empresaId = session!.user!.empresaId;

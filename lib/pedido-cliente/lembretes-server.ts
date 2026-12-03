@@ -18,6 +18,7 @@
  * já gravou (rodou de novo, ou duas ao mesmo tempo), nada sai. Se o envio falha, as chaves gravadas são apagadas
  * e a próxima rodada tenta de novo.
  */
+import { temModulo } from "@/lib/modulos/servidor";
 import { linkDoPortal } from "@/lib/portal/senha-provisoria";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +41,10 @@ export async function lembrarCliente(
   empresa: { ativo: boolean; regua: number[] },
   agora: Date = new Date(), enviar: Enviar = enviarEmail,
 ): Promise<"enviado" | "nada" | "ja-enviado" | "erro"> {
-  const pendentes = (await pendentesDoCliente(cliente.empresaId, cliente.id, agora)).filter((i) => !i.emConferencia);
+  // Loja de Módulos: com Orçamentos desligado, a proposta aprovada sai do lembrete (a OS continua); religando, volta
+  // na régua de sempre — a etapa que passou no intervalo não é disparada de uma vez
+  const comOrcamentos = await temModulo(cliente.empresaId, "orcamentos");
+  const pendentes = (await pendentesDoCliente(cliente.empresaId, cliente.id, agora)).filter((i) => !i.emConferencia && (comOrcamentos || i.tipo !== "orcamento"));
   const itens: ItemLembrete[] = pendentes.map((i) => ({ tipo: i.tipo, id: i.id, numero: i.numero, diasEsperando: i.diasEsperando, concluidoEm: i.concluidoEm, valor: i.valor, documento: i.documento }));
   const candidatas = itens.flatMap((i) => empresa.regua.concat(0).map((e) => chaveLembrete(i.tipo, i.id, e)));
   const enviadas = new Set(candidatas.length

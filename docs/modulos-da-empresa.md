@@ -296,6 +296,52 @@ pelo "Trazer do período" do plano, com a confirmação do escritório (que já 
 - **Inativar um equipamento** continua tirando-o das OS futuras do plano: é coerência da OS, não cria nada no PMOC.
 - **O Portal do cliente** ainda mostra os planos: esconder as seções de módulo desligado no portal é o PR 10.
 
+## PR 6 — Orçamentos e leads, e Contratos
+
+**O que cada um reivindica:** Contratos, o RBAC inteiro. Orçamentos, **só as ações da proposta** (ver, criar,
+editar, aprovar, excluir, ver só os próprios). "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" moram no
+RBAC de Orçamentos, mas a OS, a medição, o estoque e o contrato também usam: ficam fora do módulo e continuam na
+matriz de Perfis com ele desligado. Trocar o vendedor do **contrato** depende de Contratos, não de Orçamentos.
+
+| Onde | O que acontece com o módulo desligado |
+| --- | --- |
+| `/orcamentos/*`, `/leads-site`, `/contratos/*` (inclusive reajustes e relatório) | redireciona para `/sem-permissao?modulo=…` |
+| `/api/orcamentos/*`, `/api/contratos/*` | 403 com `{ erro, modulo }` |
+| Gerar OS, gerar contrato, faturar e comprar faltantes **a partir da proposta** | 403 com o módulo (essas rotas usam a permissão do outro lado, então o gate é explícito) |
+| Ligar/desligar proposta na OS | 403 com o módulo; a lista do que já está ligado continua (histórico) |
+| Gerar orçamento da ocorrência do PMOC | 403 com o módulo, e o botão nem aparece |
+| **Ações em massa** (cancelar orçamentos, suspender contratos…) | 403 com o módulo — **regra nova e geral**: vale para todo módulo cujo requisito da ação é todo de módulo desligado |
+| Configurações › Orçamentos e propostas, › Termos de referência | o cartão some |
+| Sino | lead novo e resposta do cliente (Orçamentos), reajuste pendente (Contratos) somem |
+| Painel inicial | o bloco Comercial some só com **os dois** desligados (`algumModulo`) |
+| Assistente (IA) | ferramenta de módulo desligado nem é oferecida — **regra nova e geral** (`podeUsar` olha o módulo) |
+| Nova OS, editor do PMOC | o seletor de contrato some |
+| Ficha da OS | a origem "Do orçamento X" fica sem o link; ligar e criar proposta somem |
+| Ficha do cliente | o sinal de contratos some; o "Novo ▾" já filtrava (PR 4) |
+
+**OS (núcleo) — `if`, nunca erro** (`lib/os/contrato-da-os-server.ts`): com Contratos desligado, o contrato que
+chega no formulário de criar/editar a OS ou de aceitar o chamado é **ignorado**; a OS nasce e muda normalmente, e
+o vínculo que ela já tinha fica. **Achado de multiempresa, corrigido de passagem:** criar e editar a OS gravavam
+o `contratoId` sem conferir a empresa; agora contrato de outra empresa é 400 (o aceite do chamado já conferia).
+
+**Rotinas (sem retroativo):**
+- lembretes por e-mail das propostas (`/api/email/processar-lembretes`): empresa com Orçamentos desligado fica de
+  fora; religando, seguem as regras de sempre (no máximo 1 por dia, até o limite);
+- previsão do contrato no financeiro (`rolarHorizonteDePrevisoes`) e faturamento automático do contrato: empresa
+  com Contratos **ou** Financeiro desligado fica de fora; religando, a rodada gera só o horizonte que falta;
+- lembrete do pedido de compra do cliente: com Orçamentos desligado, a proposta aprovada sai do e-mail (a OS fica).
+
+**O que continua, de propósito:**
+- **A proposta que já foi ao cliente** abre, é aprovada ou recusada pelo link (decisão 2). O e-mail e o push de
+  "o cliente respondeu" continuam indo ao responsável; o sino não avisa enquanto o módulo estiver desligado.
+- **O lead do site e da calculadora é recebido e guardado** (decisão 3): o cliente e a proposta rascunho nascem
+  como sempre; só o aviso no sino fica para quando religar.
+- **`GET /api/contratos`** segue respondendo para quem cria OS, PMOC ou medição (é leitura, e as telas que
+  escolhem contrato escondem o seletor). A lista de OS continua filtrando por contrato (histórico).
+- **O pedido de compra do cliente** (núcleo) continua ligando o PO às propostas que ele cobre.
+- **A comissão da aprovação** segue a regra do PR 3 (o cálculo continua, invisível).
+- **O Portal** ainda mostra o contrato e o alerta de vencimento: esconder as seções é o PR 10.
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;

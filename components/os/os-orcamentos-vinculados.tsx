@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Calculator, ExternalLink, Link2, X, Trash2 } from "lucide-react";
 import { formatarData, formatarMoeda, cn, LABELS_STATUS_ORCAMENTO, CLASSE_STATUS_ORCAMENTO } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { OsNovoOrcamento } from "@/components/os/os-novo-orcamento";
 
 interface OrcamentoVinculado {
@@ -43,7 +44,10 @@ interface OsOrcamentosVinculadosProps {
 export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: iniciais }: OsOrcamentosVinculadosProps) {
   const router = useRouter();
   const { pode } = usePermissoes();
-  const podeVincular = pode("ordens", "editar");
+  // Loja de Módulos: com Orçamentos desligado, as propostas já ligadas continuam na lista (histórico); ligar,
+  // desligar e criar nova somem (a API também recusa com o módulo)
+  const temOrcamentos = useModulos().tem("orcamentos");
+  const podeVincular = pode("ordens", "editar") && temOrcamentos;
   const [vinculados, setVinculados] = useState(iniciais);
   // Depois de vincular/criar, o router.refresh() traz a lista do servidor: a tela acompanha
   useEffect(() => { setVinculados(iniciais); }, [iniciais]);
@@ -120,7 +124,7 @@ export function OsOrcamentosVinculados({ osId, clienteId, numeroOs, vinculados: 
             </Button>
           )}
           {/* Construtor do comercial numa gaveta, sem sair da OS (orçamento já nasce vinculado) */}
-          {pode("orcamentos", "criar") && (
+          {pode("orcamentos", "criar") && temOrcamentos && (
             <OsNovoOrcamento
               osId={osId} numeroOs={numeroOs ?? "OS"}
               onCriado={(orc) => {
