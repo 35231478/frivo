@@ -93,7 +93,10 @@ const NUCLEO: ModuloCatalogo[] = [
   {
     id: "relatorio-os", nome: "Relatório da OS", icone: "FileText", categoria: "operacao", nucleo: true,
     descricao: "O documento que prova o serviço feito e vai ao cliente.",
-    rotas: ["/relatorio"], permissoes: [["relatorios"]],
+    // O relatório da OS é conferido pelas permissões da OS (`ordens`), nunca por "relatorios": esta
+    // permissão é dos Relatórios gerenciais (opcional). Declará-la aqui fazia dois módulos disputarem o
+    // mesmo par do RBAC.
+    rotas: ["/relatorio"], permissoes: [],
   },
   {
     id: "configuracoes", nome: "Configurações", icone: "Settings", categoria: "operacao", nucleo: true,
@@ -191,7 +194,8 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe",
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
-    rotas: ["/api/documentos-gerados", "/api/termo-templates"],
+    // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
+    rotas: ["/api/documentos-gerados"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {
@@ -203,12 +207,16 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "app-tecnico", nome: "App do colaborador", icone: "Smartphone", categoria: "campo",
     descricao: "O celular do técnico em campo: Meu dia, execução guiada e fotos.",
-    rotas: ["/tecnico", "/equipes/app-colaborador", "/api/tecnico"], permissoes: [["configuracoes", "gerenciar"]],
+    // SEM par de RBAC, de propósito: o app usa as permissões da OS (núcleo), e "Configurações › Gerenciar"
+    // é do núcleo — mapear um dos dois para cá faria o App desligado derrubar a OS ou a própria tela que
+    // religa o módulo. O gate deste módulo é pela ROTA (página e `exigirModuloNaApi`), nunca pela permissão.
+    rotas: ["/tecnico", "/equipes/app-colaborador", "/api/tecnico"], permissoes: [],
   },
   {
     id: "mapa", nome: "Mapa da equipe", icone: "MapPinned", categoria: "campo",
     descricao: "Última posição dos técnicos no mapa, nos momentos-chave do atendimento.",
-    rotas: ["/mapa", "/api/mapa"], permissoes: [["equipes", "gerenciar"]], dependeDe: ["app-tecnico"],
+    // SEM par de RBAC: "Equipes › Gerenciar" é do núcleo (cadastro de colaborador e equipe). Gate pela rota.
+    rotas: ["/mapa", "/api/mapa"], permissoes: [], dependeDe: ["app-tecnico"],
   },
   {
     id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao",
@@ -269,6 +277,16 @@ export function moduloDaPermissao(modulo: string, acao: string = "visualizar"): 
     }
   }
   return null;
+}
+
+/**
+ * Esta permissão do RBAC pertence a um módulo que a empresa DESLIGOU? É a pergunta da matriz de Perfis:
+ * a caixa some da tela (a empresa não tem onde usá-la), mas o valor fica guardado no perfil — religando,
+ * a caixa volta marcada como estava. Mesma ponte de `moduloDaPermissao`: um lugar só decide.
+ */
+export function permissaoDeModuloDesligado(desligados: ModulosDesligados | null | undefined, modulo: string, acao: string): boolean {
+  const id = moduloDaPermissao(modulo, acao);
+  return !!id && !empresaTemModulo(desligados, id);
 }
 
 /** O módulo (com gate) dono de uma rota — prefixo mais longo vence. `null` = rota sem gate. */

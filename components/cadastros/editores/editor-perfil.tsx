@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Calculator, CalendarDays, Check, ChevronDown, ClipboardList, Eye, FileBadge, FileSignature, Building2, FileText, LayoutDashboard, MessageCircle, Package, QrCode, Search, Settings, ShoppingCart, Thermometer, Trophy, Truck, UserPlus, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,10 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
-import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, SECOES, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
-import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, type Estado } from "@/lib/perfis/matriz";
+import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
+import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, guardadasEmModuloDesligado, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, secoesVisiveis, type Estado } from "@/lib/perfis/matriz";
+import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { corDado } from "@/lib/ui/tokens";
 
 /** Ícone de cada módulo (lib/permissoes.ts guarda só o nome: é um arquivo puro, sem a biblioteca). */
@@ -77,12 +79,22 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     onSalvo(r.item);
   }
 
-  const grupos = filtrarMatriz(busca);
+  // Loja de Módulos: a permissão de um módulo que a EMPRESA desligou sai da matriz (não há onde usá-la),
+  // mas fica guardada no perfil — marcar linha/coluna só mexe no que está na tela, e salvar copia o resto.
+  const { desligados } = useModulos();
+  const oculta = useMemo(() => {
+    const conjunto = new Set(desligados);
+    return (modulo: string, acao: Acao) => permissaoDeModuloDesligado(conjunto, modulo, acao);
+  }, [desligados]);
+  const secoes = useMemo(() => secoesVisiveis(oculta), [oculta]);
+  const guardadas = guardadasEmModuloDesligado(permissoes, oculta);
+
+  const grupos = filtrarMatriz(busca, secoes);
   const naTela: ModuloDef[] = grupos.flatMap((g) => g.modulos.map((x) => x.modulo));
   const buscando = busca.trim() !== "";
   // A regra do portão: módulo sem "visualizar" (Admissão digital, Documentos) aparece com qualquer ação
-  const visiveis = SECOES.flatMap((s) => s.modulos).filter((m) => podeEntrarNoModulo(permissoes, m.id));
-  const resumo = resumoDoPerfil(permissoes);
+  const visiveis = secoes.flatMap((s) => s.modulos).filter((m) => podeEntrarNoModulo(permissoes, m.id));
+  const resumo = resumoDoPerfil(permissoes, secoes);
 
   const caixaAcao = (m: ModuloDef, acao: Acao, rotulo = ACOES_LABEL[acao]) => (
     <input type="checkbox" className={CAIXA} checked={permissoes[m.id]?.[acao] === true} aria-label={`${m.label}: ${rotulo}`}
@@ -128,6 +140,11 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
               Módulos visíveis com este perfil:{" "}
               <span className="text-ink">{visiveis.length > 0 ? visiveis.map((m) => m.label).join(", ") : "apenas o Dashboard"}</span>.
             </p>
+            {guardadas > 0 && (
+              <p className="text-xs mt-1" data-guardadas-modulo-desligado={guardadas}>
+                {guardadas === 1 ? "1 permissão fica guardada" : `${guardadas} permissões ficam guardadas`} em módulos que a empresa desligou. Religando o módulo, ela{guardadas === 1 ? "" : "s"} volta{guardadas === 1 ? "" : "m"} como estava{guardadas === 1 ? "" : "m"}.
+              </p>
+            )}
           </div>
         </div>
 
