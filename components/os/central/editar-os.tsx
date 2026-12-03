@@ -1,23 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
+import { Dica } from "@/components/ui/dica";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
-import { InputData } from "@/components/ui/input-data";
+import { InputData, isoParaBr } from "@/components/ui/input-data";
 import { InputHora } from "@/components/ui/input-hora";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { toast } from "@/components/ui/avisos";
 import { camposAlterados } from "@/lib/edicao-contexto";
-import { chaveDiaCivil } from "@/lib/fuso";
+import { chaveDiaCivil, ehDiaCivil, horaBR } from "@/lib/fuso";
+import { osEncerrada } from "@/lib/os/prazo-execucao";
+import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 
-/** Os campos PRÓPRIOS da OS (o resto da central edita o que é de cada aba). */
-const CAMPOS = ["responsavelId", "previsaoConclusao", "prazoExecucao", "prioridade", "descricao", "observacoes"] as const;
+/** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
+const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes"] as const;
 type Campo = (typeof CAMPOS)[number];
 
 /**
@@ -26,35 +30,73 @@ type Campo = (typeof CAMPOS)[number];
  * hora, o dia dela em Brasília. (Cortar o texto de um Date dava "Fri Nov 20" e o campo abria vazio.)
  */
 const soData = (v: Date | string | null | undefined) => (v ? chaveDiaCivil(v) : "");
+/** A hora de Brasília da data prevista ("" quando ela é só o dia) */
+const soHora = (v: Date | string | null | undefined) => (v && !ehDiaCivil(v) ? horaBR(v) : "");
 
 /**
- * A VISITA que trouxe a OS ao calendário: a atividade agendada daquele cartão. Quando vem, a gaveta
- * ganha "Agendamento desta visita" (dia e hora) e salva pelo mesmo PATCH que o arrastar usa.
- * Técnico e equipe não entram aqui — têm lugar próprio (o painel de Atividades da OS).
+ * A VISITA que trouxe a OS ao calendário: a atividade agendada daquele cartão. Quando vem, o Dia e a
+ * Hora da gaveta são os DELA e salvam pelo mesmo PATCH que o arrastar usa. Técnico e equipe não
+ * entram aqui — têm lugar próprio (o painel de Atividades da OS); a gaveta só os mostra.
  */
 export interface VisitaDaGaveta {
   atividadeId: string;
   /** "AAAA-MM-DD" */
   data: string;
-  /** "HH:mm" (vazio quando a visita não tem hora) */
+  /** "HH:mm" (vazio quando a visita está "sem horário") */
   hora: string;
 }
 
-const dataBR = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${y}`; };
+/* Explicações de cada campo (vão para o ⓘ: o texto longo não fica solto na gaveta) */
+const DICA_RESPONSAVEL = "Quem responde pela OS no escritório. O cadastro de usuários fica em Configurações › Usuários (criar um dá acesso ao sistema). Técnico e equipe da visita se mudam no painel de Atividades da OS.";
+const DICA_DIA_VISITA = "O dia desta visita no calendário. Mudar aqui é o mesmo que arrastar o cartão; a data prevista da OS acompanha a última visita.";
+const DICA_DIA_OS = "O dia em que a OS está na agenda enquanto não tem visita agendada (a antiga \"Data prevista\"). Com visitas, ele acompanha a última visita.";
+const DICA_HORA = "O horário combinado com o cliente. Vazio = sem horário (a OS gerada pelo plano de manutenção ou pela obra só tem o dia). A sugestão só vale depois de clicar nela e salvar.";
+const DICA_PRAZO = "Até que dia a OS precisa estar concluída. Depois dele, a OS é sinalizada como atrasada. Vazio: vale o dia agendado. A sugestão vem da média das OS deste tipo já concluídas.";
+const DICA_AGENDA_PELAS_VISITAS = "Esta OS tem visitas agendadas: o dia dela acompanha a última visita. Mude pela visita (no calendário ou no painel de Atividades da OS).";
+const DICA_AGENDA_ENCERRADA = "OS concluída ou cancelada não é reagendada.";
+const DICA_TIPO = "O tipo de serviço da visita (ou das atividades da OS). Muda no painel de Atividades da OS.";
+
+const diaMes = (iso: string) => isoParaBr(iso).slice(0, 5);
+const nomeEquipamento = (e: { nome?: string | null; marca?: string | null; modelo?: string | null; patrimonio?: string | null }) =>
+  [e.patrimonio, e.nome || `${e.marca ?? ""} ${e.modelo ?? ""}`.trim()].filter(Boolean).join(" · ") || "Equipamento sem nome";
+
+interface Sugestoes { hora: { hora: string; motivo: string } | null; prazo: { dias: number; motivo: string } | null }
+const SEM_SUGESTAO: Sugestoes = { hora: null, prazo: null };
+/** A resposta de GET /api/ordens/[id]/sugestao, conferida (qualquer outra coisa = sem sugestão) */
+function lerSugestoes(d: unknown): Sugestoes {
+  const o = (d && typeof d === "object" ? d : {}) as Record<string, any>;
+  const hora = o.hora && typeof o.hora.hora === "string" && /^\d{2}:\d{2}$/.test(o.hora.hora) ? { hora: o.hora.hora as string, motivo: String(o.hora.motivo ?? "") } : null;
+  const prazo = o.prazo && Number.isInteger(o.prazo.dias) && o.prazo.dias >= 0 ? { dias: o.prazo.dias as number, motivo: String(o.prazo.motivo ?? "") } : null;
+  return { hora, prazo };
+}
+
+/** Rótulo de um bloco só de leitura (com o ⓘ, quando há o que explicar) */
+function Rotulo({ texto, dica }: { texto: string; dica?: string }) {
+  return (
+    <div className="flex items-center gap-1">
+      <p className="text-xs font-medium text-ink-muted">{texto}</p>
+      {dica && <Dica texto={dica} rotulo={texto} lado="direita" />}
+    </div>
+  );
+}
 
 /**
- * Gaveta "Editar OS": os campos da própria OS (responsável, data prevista, prazo, prioridade, descrição e
- * observações) — até a Leva 5 o botão Editar do cabeçalho levava a uma rota que só voltava para cá,
- * e não havia tela nenhuma para esses campos.
+ * Gaveta "Editar OS" — a mesma no botão Editar da central e no clique do cartão do calendário. A ordem
+ * é a de quem agenda (anotações de 01/12): cliente e local, equipamentos, responsável e equipe, dia,
+ * hora, prazo, tipo e observações; prioridade e descrição ficam em "Mais detalhes", no fim.
  *
- * Manda só o que mudou, para o mesmo PUT /api/ordens/[id] que o resto da central usa (Ordens ›
- * editar; o servidor recusa quem não tem). Registro fechado (OS assinada, faturada ou com nota) não
- * abre: o cabeçalho mostra o cadeado com o motivo, e o servidor recusa de qualquer jeito.
+ *   • Cliente/local, equipamentos, equipe e tipo são LEITURA aqui (cada um tem o seu lugar de editar).
+ *   • DIA e HORA: com `visita`, os da visita (PATCH com a atividade, o do arrastar); sem visita, a agenda
+ *     da própria OS — a antiga "Data prevista", que era um segundo campo de dia e saiu (a coluna ficou):
+ *     o mesmo PATCH, sem a atividade. OS com visitas agendadas não muda o dia por aqui (ele segue a última
+ *     visita), nem a OS concluída/cancelada.
+ *   • SUGESTÕES (nunca gravadas sozinhas): "Usar 08:30" ao lado da hora, quando a visita está sem horário,
+ *     e "Usar dd/mm" ao lado do prazo — preenchem o campo; quem grava é o Salvar.
+ *   • O calendário do prazo abre no mês do dia agendado, com esse dia marcado.
  *
- * A MESMA gaveta abre do calendário (clique no cartão), com três coisas a mais, todas opcionais:
- *   • `visita`         — o agendamento daquela atividade (dia e hora), salvo pelo PATCH do arrastar;
- *   • `somenteLeitura` — quem não tem "ordens › editar", ou um registro fechado, vê tudo e não muda
- *                        nada (os campos ficam travados e o Salvar some; o motivo fica no alto);
+ * Os campos da OS vão só se mudaram, para o mesmo PUT /api/ordens/[id] (Ordens › editar). Registro
+ * fechado (OS assinada, faturada ou com nota) não abre na central; do calendário, abre em leitura.
+ *   • `somenteLeitura` — quem não tem "ordens › editar", ou um registro fechado, vê tudo e não muda nada;
  *   • `rodapeExtra`    — um lugar no rodapé para "Abrir a OS" (o resto da central é lá).
  */
 export function EditarOs({
@@ -74,70 +116,101 @@ export function EditarOs({
 }) {
   const [usuarios, setUsuarios] = useState<{ id: string; nome: string }[]>([]);
   const [salvando, setSalvando] = useState(false);
-  // ERRO NO CAMPO: cada erro no campo dele (dia/hora da visita, descrição); a faixa no alto da gaveta é o resumo
+  // ERRO NO CAMPO: cada erro no campo dele (dia/hora, descrição); a faixa no alto da gaveta é o resumo
   const erros = useErrosDoFormulario();
   const inicial = (): Record<Campo, string> => ({
     responsavelId: os.responsavelId ?? "",
-    previsaoConclusao: soData(os.previsaoConclusao),
     prazoExecucao: soData(os.prazoExecucao),
     prioridade: os.prioridade ?? "NORMAL",
     descricao: os.descricao ?? "",
     observacoes: os.observacoes ?? "",
   });
+  const agendaInicial = () => (visita ? { dia: visita.data, hora: visita.hora } : { dia: soData(os.previsaoConclusao), hora: soHora(os.previsaoConclusao) });
   const [form, setForm] = useState<Record<Campo, string>>(inicial);
   const upd = (c: Campo, v: string) => setForm((f) => ({ ...f, [c]: v }));
-  const [visitaData, setVisitaData] = useState(visita?.data ?? "");
-  const [visitaHora, setVisitaHora] = useState(visita?.hora ?? "");
+  const [dia, setDia] = useState(() => agendaInicial().dia);
+  const [hora, setHora] = useState(() => agendaInicial().hora);
+  const [sugestoes, setSugestoes] = useState<Sugestoes>(SEM_SUGESTAO);
   const travado = somenteLeitura || salvando;
+
+  const atividades: any[] = Array.isArray(os.atividades) ? os.atividades : [];
+  const daVisita = visita ? atividades.find((a) => a.id === visita.atividadeId) : undefined;
+  // O dia da OS sem visita segue as visitas quando há alguma agendada: não se muda por aqui
+  const temVisitaAgendada = atividades.some((a) => a.status !== "CANCELADA" && a.dataAgendada);
+  const motivoAgendaFixa = osEncerrada(os.status ?? "") ? DICA_AGENDA_ENCERRADA : !visita && temVisitaAgendada ? DICA_AGENDA_PELAS_VISITAS : null;
+  const agendaTravada = travado || !!motivoAgendaFixa;
+  const atividadeDaVisita = visita?.atividadeId;
 
   // Reabrir a gaveta começa do que está gravado (descarta o rascunho de uma edição cancelada)
   useEffect(() => {
-    if (aberto) { setForm(inicial()); setVisitaData(visita?.data ?? ""); setVisitaHora(visita?.hora ?? ""); erros.limparTudo(); }
+    if (aberto) { setForm(inicial()); const a = agendaInicial(); setDia(a.dia); setHora(a.hora); erros.limparTudo(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto, os, visita?.atividadeId]);
+  }, [aberto, os, atividadeDaVisita]);
   useEffect(() => {
     if (!aberto || somenteLeitura || usuarios.length) return;
     fetch("/api/usuarios", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((l) => setUsuarios(Array.isArray(l) ? l : [])).catch(() => {});
   }, [aberto, somenteLeitura, usuarios.length]);
+  // As sugestões (horário e prazo) para o dia que está no campo — só leitura no servidor; nada é gravado
+  useEffect(() => {
+    if (!aberto || somenteLeitura || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) { setSugestoes(SEM_SUGESTAO); return; }
+    let vivo = true;
+    const q = new URLSearchParams({ data: dia, ...(atividadeDaVisita ? { atividadeId: atividadeDaVisita } : {}) });
+    fetch(`/api/ordens/${os.id}/sugestao?${q}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => { if (vivo) setSugestoes(lerSugestoes(d)); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [aberto, somenteLeitura, dia, os.id, atividadeDaVisita]);
 
-  const visitaMudou = !!visita && (visitaData !== visita.data || visitaHora !== visita.hora);
+  const ini = agendaInicial();
+  const agendaMudou = dia !== ini.dia || hora !== ini.hora;
+  const prazoSugerido = sugestoes.prazo && dia ? somarDiasIso(dia, sugestoes.prazo.dias) : null;
+  const mostrarSugestaoHora = !!visita && !hora && !agendaTravada && !!sugestoes.hora;
+  const mostrarSugestaoPrazo = !travado && !!prazoSugerido && prazoSugerido !== form.prazoExecucao;
 
   // Em leitura não há botão Salvar (e o servidor recusa de qualquer jeito): salvar() só roda editando.
   async function salvar() {
     const faltando: ErrosDeCampo = {};
-    if (visitaMudou && !visitaData) faltando.visitaData = "Informe o dia da visita.";
-    else if (visitaMudou && !visitaHora) faltando.visitaHora = MSG_HORA_INVALIDA;
+    if (agendaMudou && !dia && visita) faltando.visitaData = "Informe o dia da visita.";
+    // A hora só é exigida quando já havia uma: a visita "sem horário" continua sem, se ninguém escolher
+    else if (agendaMudou && dia && !hora && ini.hora) faltando.visitaHora = MSG_HORA_INVALIDA;
     if (!form.descricao.trim()) faltando.descricao = "Descreva o serviço da OS.";
     if (!erros.validar(faltando)) return;
     const alterados = camposAlterados(inicial(), form, CAMPOS);
-    if (!alterados.length && !visitaMudou) { onFechar(); return; }
+    // OS sem visita com o dia apagado: a OS sai da agenda (o PATCH só move, não apaga)
+    const limparAgenda = !visita && agendaMudou && !dia;
+    const reagendar = agendaMudou && !!dia;
+    if (!alterados.length && !limparAgenda && !reagendar) { onFechar(); return; }
     setSalvando(true);
     try {
       let atualizada = os;
-      if (alterados.length) {
-        const corpo = Object.fromEntries(alterados.map((c) => [c, form[c as Campo] || null]));
+      if (alterados.length || limparAgenda) {
+        const corpo: Record<string, unknown> = Object.fromEntries(alterados.map((c) => [c, form[c as Campo] || null]));
+        if (limparAgenda) corpo.previsaoConclusao = null;
         const res = await fetch(`/api/ordens/${os.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
         const d = await res.json().catch(() => null);
         // Recusado (sem permissão, registro fechado): a gaveta fica aberta com o que foi digitado
         if (!res.ok) { erros.erroDaApi(d, "Não foi possível salvar a OS."); return; }
         atualizada = d;
       }
-      if (visita && visitaMudou) {
-        // O MESMO caminho do arrastar no calendário (PATCH): dia + hora da atividade
+      const salvouCampos = alterados.length > 0 || limparAgenda;
+      if (reagendar) {
+        // O MESMO caminho do arrastar no calendário (PATCH): o dia, a hora (se houver) e, com visita, a atividade
         const res = await fetch(`/api/ordens/${os.id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ data: visitaData, hora: visitaHora, atividadeId: visita.atividadeId }),
+          body: JSON.stringify({ data: dia, ...(hora ? { hora } : {}), ...(visita ? { atividadeId: visita.atividadeId } : {}) }),
         });
         const d = await res.json().catch(() => null);
         if (!res.ok) {
-          const motivo = (d && typeof d.erro === "string" && d.erro) || "Não foi possível reagendar a visita.";
-          // O erro vai para o campo da visita (dia/hora) quando o servidor diz qual; senão, para a faixa
-          erros.erroDaApi({ ...(d ?? {}), erro: alterados.length ? `Os campos da OS foram salvos, mas a visita não: ${motivo}` : motivo }, motivo);
-          if (alterados.length) onAtualizado(atualizada);
+          const motivo = (d && typeof d.erro === "string" && d.erro) || (visita ? "Não foi possível reagendar a visita." : "Não foi possível reagendar a OS.");
+          // O erro vai para o campo (dia/hora) quando o servidor diz qual; senão, para a faixa
+          erros.erroDaApi({ ...(d ?? {}), erro: salvouCampos ? `Os campos da OS foram salvos, mas o dia não: ${motivo}` : motivo }, motivo);
+          if (salvouCampos) onAtualizado(atualizada);
           return;
         }
-        onReagendado?.({ atividadeId: visita.atividadeId, data: visitaData, hora: visitaHora });
-        toast(alterados.length ? `OS salva e visita reagendada para ${dataBR(visitaData)} às ${visitaHora}.` : `Visita reagendada para ${dataBR(visitaData)} às ${visitaHora}.`);
+        if (visita) onReagendado?.({ atividadeId: visita.atividadeId, data: dia, hora });
+        const quando = `${isoParaBr(dia)}${hora ? ` às ${hora}` : " (sem horário)"}`;
+        toast(salvouCampos
+          ? `OS salva e ${visita ? "visita reagendada" : "reagendada"} para ${quando}.`
+          : `${visita ? "Visita" : "OS"} reagendada para ${quando}.`);
       } else {
         toast("OS salva.");
       }
@@ -145,6 +218,20 @@ export function EditarOs({
       onFechar();
     } catch { erros.definirGeral("Sem conexão. Tente de novo."); erros.focar(); } finally { setSalvando(false); }
   }
+
+  /* ── o que a gaveta só mostra ── */
+  const cliente = os.cliente as { id: string; nome: string; nomeFantasia?: string | null } | undefined;
+  const unidade = os.unidade as { nome: string; cidade?: string | null; estado?: string | null } | null | undefined;
+  const vinculos: any[] = visita ? (daVisita?.equipamentos ?? []) : atividades.flatMap((a) => a.equipamentos ?? []);
+  const equipamentos: any[] = [...new Map(
+    [os.equipamento, ...vinculos.map((v) => v?.equipamento)].filter((e) => e && e.id).map((e) => [e.id, e]),
+  ).values()];
+  const quemExecuta: string[] = daVisita
+    ? [...new Set([daVisita.tecnico?.nome, ...(daVisita.tecnicosEquipe ?? []).map((t: any) => t?.tecnico?.nome)].filter(Boolean) as string[])]
+    : [];
+  const tipos: string[] = visita
+    ? [daVisita?.tipoOs?.nome].filter(Boolean)
+    : [...new Set(atividades.filter((a) => a.status !== "CANCELADA").map((a) => a.tipoOs?.nome).filter(Boolean) as string[])];
 
   return (
     <ErrosDoFormulario valor={erros}>
@@ -173,45 +260,108 @@ export function EditarOs({
         {/* A faixa no alto da gaveta é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
         {erros.temErros && <div data-erro-os><ResumoDeErros /></div>}
 
-        {visita && (
-          <fieldset className="rounded-lg border border-surface-border bg-surface-alt/40 p-3 space-y-3" data-visita-gaveta>
-            <legend className="px-1 text-xs font-semibold text-ink-muted uppercase tracking-wider">Agendamento desta visita</legend>
-            <FormGrid>
-              <FormField label="Dia da visita" name="visitaData" valor={visitaData} dica="O dia desta atividade no calendário. Mudar aqui é o mesmo que arrastar o cartão.">
-                <InputData aria-label="Dia da visita" value={visitaData} onChange={setVisitaData} disabled={travado} />
-              </FormField>
-              <FormField label="Hora da visita" name="visitaHora" valor={visitaHora} dica="O horário combinado com o cliente. Técnico e equipe se mudam no painel de Atividades da OS.">
-                <InputHora aria-label="Hora da visita" value={visitaHora} onChange={setVisitaHora} disabled={travado} />
-              </FormField>
-            </FormGrid>
-          </fieldset>
-        )}
+        {/* 1. Cliente e local */}
+        <div className="text-sm" data-cliente-os>
+          <Rotulo texto="Cliente e local" />
+          {cliente ? (
+            <p className="text-ink">
+              <Link href={`/clientes/${cliente.id}`} className="font-medium text-acento hover:text-acento-hover" data-link-cliente-os>{cliente.nomeFantasia || cliente.nome}</Link>
+              {unidade && <span className="text-ink-muted"> · {unidade.nome}{unidade.cidade ? ` — ${unidade.cidade}${unidade.estado ? `/${unidade.estado}` : ""}` : ""}</span>}
+            </p>
+          ) : <p className="text-ink-muted">—</p>}
+        </div>
 
-        <FormGrid>
-          <FormField label="Responsável" dica="Quem responde pela OS no escritório. O cadastro de usuários fica em Configurações › Usuários (criar um dá acesso ao sistema).">
+        {/* 2. Equipamentos (o lote da visita; sem visita, os da OS) */}
+        <div className="text-sm" data-equipamentos-os>
+          <Rotulo texto="Equipamentos" />
+          {equipamentos.length ? (
+            <ul className="mt-1 flex flex-wrap gap-1.5">
+              {equipamentos.map((e) => (
+                <li key={e.id}>
+                  <Link href={`/equipamentos/${e.id}`} className="inline-block text-xs px-2 py-0.5 rounded-full bg-surface-alt border border-surface-border text-ink hover:border-acento" data-equipamento-os>{nomeEquipamento(e)}</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-ink-muted">Nenhum equipamento vinculado.</p>}
+        </div>
+
+        {/* 3. Responsável (edita) e quem executa a visita (só mostra: muda no painel de Atividades) */}
+        <div className="space-y-1.5">
+          <FormField label="Responsável" dica={DICA_RESPONSAVEL}>
             <Select value={form.responsavelId} onChange={(e) => upd("responsavelId", e.target.value)} placeholder="Sem responsável" disabled={travado} data-responsavel-os>
               {[...usuarios, ...(os.responsavel && !usuarios.some((u) => u.id === os.responsavelId) ? [{ id: os.responsavelId, nome: os.responsavel.nome }] : [])]
                 .map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
             </Select>
           </FormField>
-          <FormField label="Data prevista" name="previsaoConclusao" valor={form.previsaoConclusao} dica="O dia em que o serviço está marcado, quando a OS ainda não tem atividade agendada. É a agenda, não o prazo.">
-            <InputData aria-label="Data prevista" value={form.previsaoConclusao} onChange={(v) => upd("previsaoConclusao", v)} disabled={travado} />
+          {daVisita && (
+            <p className="text-xs text-ink-muted" data-equipe-visita>
+              Na visita: {quemExecuta.length ? quemExecuta.join(", ") : "sem técnico definido"}{daVisita.equipe?.nome ? ` · Equipe ${daVisita.equipe.nome}` : ""}
+            </p>
+          )}
+        </div>
+
+        {/* 4 e 5. Dia e hora: os da visita (com ela) ou a agenda da OS */}
+        <fieldset className="rounded-lg border border-surface-border bg-surface-alt/40 p-3" data-visita-gaveta={visita ? "" : undefined} data-agenda-os>
+          <legend className="px-1 text-xs font-semibold text-ink-muted uppercase tracking-wider">{visita ? "Agendamento desta visita" : "Agendamento da OS"}</legend>
+          <FormGrid>
+            <div data-dia-os>
+              <FormField label={visita ? "Dia da visita" : "Dia agendado"} name="visitaData" valor={dia} dica={motivoAgendaFixa ?? (visita ? DICA_DIA_VISITA : DICA_DIA_OS)}>
+                <InputData aria-label={visita ? "Dia da visita" : "Dia agendado"} value={dia} onChange={setDia} disabled={agendaTravada} />
+              </FormField>
+            </div>
+            <div data-hora-os>
+              <FormField label={visita ? "Hora da visita" : "Hora agendada"} name="visitaHora" valor={hora} dica={DICA_HORA}>
+                <InputHora aria-label={visita ? "Hora da visita" : "Hora agendada"} value={hora} onChange={setHora} disabled={agendaTravada} placeholder="sem horário" />
+              </FormField>
+              {mostrarSugestaoHora && (
+                <button type="button" onClick={() => setHora(sugestoes.hora!.hora)} title={sugestoes.hora!.motivo} data-sugestao-hora
+                  className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
+                  Usar {sugestoes.hora!.hora} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.hora!.motivo})</span>
+                </button>
+              )}
+            </div>
+          </FormGrid>
+        </fieldset>
+
+        {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
+        <div data-prazo-os>
+          <FormField label="Prazo para finalizar" name="prazoExecucao" valor={form.prazoExecucao} dica={DICA_PRAZO}>
+            <InputData
+              aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado}
+              referencia={dia || undefined} destaque={dia || undefined} rotuloDestaque={visita ? "dia da visita" : "dia agendado"}
+            />
           </FormField>
-          <FormField label="Prazo para finalizar" name="prazoExecucao" valor={form.prazoExecucao} dica="Até que dia a OS precisa estar concluída. Depois dele, a OS é sinalizada como atrasada. Vazio: vale a data prevista.">
-            <InputData aria-label="Prazo para finalizar" value={form.prazoExecucao} onChange={(v) => upd("prazoExecucao", v)} disabled={travado} />
-          </FormField>
-        </FormGrid>
-        <FormField label="Prioridade">
-          <Select value={form.prioridade} onChange={(e) => upd("prioridade", e.target.value)} className="sm:max-w-xs" disabled={travado} data-prioridade-os>
-            {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-        </FormField>
-        <FormField label="Descrição" required={!somenteLeitura} name="descricao">
-          <Textarea value={form.descricao} onChange={(e) => upd("descricao", e.target.value)} rows={3} disabled={travado} data-descricao-os />
-        </FormField>
+          {mostrarSugestaoPrazo && (
+            <button type="button" onClick={() => upd("prazoExecucao", prazoSugerido!)} title={sugestoes.prazo!.motivo} data-sugestao-prazo
+              className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
+              Usar {diaMes(prazoSugerido!)} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.prazo!.motivo})</span>
+            </button>
+          )}
+        </div>
+
+        {/* 7. Tipo (só mostra) */}
+        <div className="text-sm" data-tipo-os>
+          <Rotulo texto="Tipo de serviço" dica={DICA_TIPO} />
+          <p className={tipos.length ? "text-ink" : "text-ink-muted"}>{tipos.length ? tipos.join(", ") : "Sem tipo definido"}</p>
+        </div>
+
+        {/* 8. Observações */}
         <FormField label="Observações">
           <Textarea value={form.observacoes} onChange={(e) => upd("observacoes", e.target.value)} rows={2} disabled={travado} data-observacoes-os />
         </FormField>
+
+        {/* O resto, para nada se perder */}
+        <fieldset className="space-y-3 pt-3 border-t border-surface-border" data-mais-detalhes-os>
+          <legend className="text-xs font-semibold text-ink-muted uppercase tracking-wider">Mais detalhes</legend>
+          <FormField label="Prioridade">
+            <Select value={form.prioridade} onChange={(e) => upd("prioridade", e.target.value)} className="sm:max-w-xs" disabled={travado} data-prioridade-os>
+              {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </Select>
+          </FormField>
+          <FormField label="Descrição" required={!somenteLeitura} name="descricao">
+            <Textarea value={form.descricao} onChange={(e) => upd("descricao", e.target.value)} rows={3} disabled={travado} data-descricao-os />
+          </FormField>
+        </fieldset>
       </div>
     </Drawer>
     </ErrosDoFormulario>

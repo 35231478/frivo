@@ -58,8 +58,8 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
           respostas: { include: { campo: true } },
-          // equipamentoId: o cabeçalho conta equipamento DISTINTO (igual ao card e ao relatório)
-          equipamentos: { select: { feito: true, equipamentoId: true } },
+          // equipamentoId: o cabeçalho conta equipamento DISTINTO (igual ao card e ao relatório); o nome vai para a gaveta "Editar OS"
+          equipamentos: { select: { feito: true, equipamentoId: true, equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } } } },
           // Os toques "A caminho"/"Cheguei" de HOJE: o painel deriva "Em deslocamento" deles (lib/os/estado-atividade)
           avisosCliente: { where: { dia: hojeDiaCivil() }, select: { evento: true, registradoEm: true } },
           // D1: as pausas (a aberta vira "Pausada — motivo — há X h"; todas descontam do tempo de execução)

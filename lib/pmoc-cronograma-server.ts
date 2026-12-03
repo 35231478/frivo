@@ -188,7 +188,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
           descricao: descricaoDaOs(titulo, c.nome, nova.periodo), previsaoConclusao: nova.data,
           prazoExecucao: prazoPadrao(nova.data, c.tipoOsPrazo.get(tipoOsId)),
           atividades: { create: {
-            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: nova.data, ...executor,
+            // O meio-dia de Brasília é só para ter um instante: a visita nasce "sem horário" (a tela não mostra "12:00")
+            empresaId: c.empresaId, tipoOsId, titulo, status: "AGENDADA", dataAgendada: nova.data, semHorario: true, ...executor,
             equipamentos: { create: nova.equipamentoIds.map((equipamentoId) => ({ equipamentoId })) },
           } },
           historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pelo cronograma do PMOC", detalhes: `Plano ${c.nome}, competência ${nova.periodo}: ${nova.equipamentoIds.length} equipamento(s).${semExecutor}` } },
@@ -213,7 +214,8 @@ export async function executarCronograma(pmocId: string, ator: AtorCronograma, m
 
     // 3. OS cuja data o cronograma mudou
     for (const m of plano.mover) {
-      await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: m.para } });
+      // O novo dia vem ao meio-dia do gerador: a hora que havia não acompanha, então a visita volta a ser "sem horário"
+      await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: m.para, semHorario: true } });
       // a data prevista muda; o prazo próprio (se houver) anda junto, os mesmos dias
       const antes = await tx.ordemServico.findUnique({ where: { id: m.osId }, select: { prazoExecucao: true } });
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: m.para, ...(antes?.prazoExecucao ? { prazoExecucao: deslocarPrazo(antes.prazoExecucao, m.de, m.para) } : {}) } });

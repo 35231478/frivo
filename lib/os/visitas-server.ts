@@ -18,7 +18,7 @@ import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import { estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import {
   MINIMO_PARA_PLANEJAR, POR_DIA_SUGERIDO, diaUtil, incluirDia, moverEquipamentos, moverVisita, numerarVisitas, ordemDoEquipamento, pendentesEmOrdem,
-  planejarVisitas, progressoDasVisitas, resumoDoPlano, sobras, tirarDia, visitaPendente,
+  planejarVisitas, progressoDasVisitas, resumoDoPlano, sobras, tirarDia, ultimaVisita, visitaPendente,
   type EstadoVisitasTela, type ExecutorDoPlano, type PedidoVisitas, type PlanoDeVisitas, type Resultado, type VisitaAtual, type VisitaTela,
 } from "@/lib/os/visitas";
 
@@ -30,7 +30,7 @@ export class ErroVisitas extends Error {
 }
 
 const SELECT_ATIVIDADE = {
-  id: true, titulo: true, status: true, dataAgendada: true, duracaoMin: true, observacao: true, tipoOsId: true, planoVisitasId: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, tipoOsId: true, planoVisitasId: true,
   tecnicoId: true, equipeId: true, veiculoId: true,
   tecnico: { select: { id: true, nome: true } },
   equipe: { select: { id: true, nome: true } },
@@ -232,7 +232,10 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
   // O modelo das visitas novas: a atividade dividida ou, com o plano feito, a última visita pendente
   const pendentes = pendentesEmOrdem(c.visitas.map(paraRegra));
   const modelo = c.origem ?? porId.get(pendentes.at(-1)?.id ?? "") ?? c.visitas.at(-1)!;
-  const horaModelo = horaDe(c.origem ?? porId.get(pendentes[0]?.id ?? "") ?? modelo);
+  const fonteDaHora = c.origem ?? porId.get(pendentes[0]?.id ?? "") ?? modelo;
+  const horaModelo = horaDe(fonteDaHora);
+  // A visita nova herda a hora do modelo; modelo "sem horário" (ou sem data: as 8h são só um instante) = a nova também
+  const semHorarioModelo = !fonteDaHora?.dataAgendada || fonteDaHora.semHorario;
 
   if (plano.remover.length) await tx.atividadeOs.deleteMany({ where: { id: { in: plano.remover }, ordemServicoId: c.os.id, status: "AGENDADA" } });
 
@@ -244,7 +247,7 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
     if (!atual) {
       const nova = await tx.atividadeOs.create({
         data: {
-          empresaId: o.empresaId, ordemServicoId: c.os.id, planoVisitasId: o.planoId, status: "AGENDADA", dataAgendada,
+          empresaId: o.empresaId, ordemServicoId: c.os.id, planoVisitasId: o.planoId, status: "AGENDADA", dataAgendada, semHorario: semHorarioModelo,
           titulo: modelo.titulo, tipoOsId: modelo.tipoOsId, duracaoMin: modelo.duracaoMin, observacao: modelo.observacao,
           tecnicoId: modelo.tecnicoId, equipeId: modelo.equipeId, veiculoId: modelo.veiculoId,
           tecnicosEquipe: { create: modelo.tecnicosEquipe.map((t) => ({ tecnicoId: t.tecnicoId })) },
@@ -272,11 +275,14 @@ async function aplicar(tx: Prisma.TransactionClient, c: Contexto, plano: PlanoDe
     }
   }
 
-  // A OS termina quando a última visita termina: a previsão de conclusão acompanha (nunca encurta)
-  const fixas = c.visitas.filter((a) => a.status !== "CANCELADA" && !mexidas.includes(a.id) && a.dataAgendada).map((a) => a.dataAgendada!.getTime());
-  const ultima = Math.max(...fixas, ...plano.visitas.map((v) => instante(v.dia, horaModelo).getTime()));
-  if (Number.isFinite(ultima) && (!c.os.previsaoConclusao || c.os.previsaoConclusao.getTime() < ultima))
-    await tx.ordemServico.update({ where: { id: c.os.id }, data: { previsaoConclusao: new Date(ultima) } });
+  // A OS termina quando a última visita termina (lib/os/visitas › ultimaVisita, a mesma regra do reagendar do
+  // calendário): a previsão de conclusão acompanha. Aqui nunca encurta — o plano mexe só nas visitas pendentes.
+  const ultima = ultimaVisita([
+    ...c.visitas.filter((a) => !mexidas.includes(a.id)),
+    ...plano.visitas.map((v) => ({ status: "AGENDADA", dataAgendada: instante(v.dia, horaModelo) })),
+  ]);
+  if (ultima && (!c.os.previsaoConclusao || c.os.previsaoConclusao.getTime() < ultima.getTime()))
+    await tx.ordemServico.update({ where: { id: c.os.id }, data: { previsaoConclusao: ultima } });
 
   const resumo = resumoDoPlano(plano);
   return { visitas: resumo.visitas, criadas, removidas: plano.remover.length, de: resumo.de, ate: resumo.ate, equipamentos: resumo.equipamentos };

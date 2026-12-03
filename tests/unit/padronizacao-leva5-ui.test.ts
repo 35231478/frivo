@@ -157,15 +157,19 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     expect(gravacoes()).toEqual([]);
   });
 
-  it("Data prevista e Prazo para finalizar são DOIS campos: cada um com a sua dica, e mudar o prazo manda só o prazo", async () => {
+  // Anotações de 01/12 (calendário): o campo "Data prevista" era um segundo jeito de mexer no dia da OS e saiu da
+  // gaveta (a coluna ficou). O dia da OS sem visita é o "Dia agendado" (com a hora), salvo pelo PATCH do reagendar;
+  // o prazo continua um campo à parte, cada um com a sua dica.
+  it("Dia agendado e Prazo para finalizar são DOIS campos: cada um com a sua dica, e mudar o prazo manda só o prazo", async () => {
     respostas["PUT /api/ordens/os1"] = { status: 200, corpo: { ...osBase(), prazoExecucao: "2026-12-20T00:00:00.000Z" } };
     await abrirOs(osBase({ previsaoConclusao: "2026-12-10T00:00:00.000Z", prazoExecucao: "2026-12-15T00:00:00.000Z" }));
     await clicar($("[data-editar-os-abrir]"));
-    const prevista = $<HTMLInputElement>("[data-editar-os] input[aria-label='Data prevista']")!;
+    const dia = $<HTMLInputElement>("[data-editar-os] input[aria-label='Dia agendado']")!;
     const prazo = $<HTMLInputElement>("[data-editar-os] input[aria-label='Prazo para finalizar']")!;
-    expect([prevista.value, prazo.value]).toEqual(["10/12/2026", "15/12/2026"]);
+    expect([dia.value, prazo.value]).toEqual(["10/12/2026", "15/12/2026"]);
+    expect($("[data-editar-os] input[aria-label='Data prevista']"), "o segundo campo de dia saiu").toBeNull();
     expect($("[data-editar-os]")!.textContent).not.toContain("Previsão de conclusão"); // o rótulo que misturava os dois saiu
-    expect($('[data-editar-os] [data-dica][aria-label="Ajuda: Data prevista"]')).toBeTruthy();
+    expect($('[data-editar-os] [data-dica][aria-label="Ajuda: Dia agendado"]')).toBeTruthy();
     expect($('[data-editar-os] [data-dica][aria-label="Ajuda: Prazo para finalizar"]')).toBeTruthy();
 
     await digitar(prazo, "20122026");
@@ -173,11 +177,12 @@ describe("Leva 5 — o botão Editar da OS: era morto, agora abre a gaveta", () 
     expect(gravacoes()).toEqual([{ url: "/api/ordens/os1", metodo: "PUT", corpo: { prazoExecucao: "2026-12-20" } }]);
   });
 
-  it("as datas chegam do servidor como Date: os dois campos abrem PREENCHIDOS (abriam vazios) — com hora, vale o dia de Brasília; e salvar sem mexer não manda nada", async () => {
-    // 20/11 às 22h de Brasília já é dia 21 em UTC: o campo mostra 20/11
+  it("as datas chegam do servidor como Date: os campos abrem PREENCHIDOS (abriam vazios) — com hora, vale o dia e a hora de Brasília; e salvar sem mexer não manda nada", async () => {
+    // 20/11 às 22h de Brasília já é dia 21 em UTC: o campo mostra 20/11, e a hora 22:00
     await abrirOs(osBase({ previsaoConclusao: new Date("2026-11-21T01:00:00.000Z"), prazoExecucao: new Date("2026-11-25T00:00:00.000Z") }));
     await clicar($("[data-editar-os-abrir]"));
-    expect($<HTMLInputElement>("[data-editar-os] input[aria-label='Data prevista']")!.value).toBe("20/11/2026");
+    expect($<HTMLInputElement>("[data-editar-os] input[aria-label='Dia agendado']")!.value).toBe("20/11/2026");
+    expect($<HTMLInputElement>("[data-editar-os] input[aria-label='Hora agendada']")!.value).toBe("22:00");
     expect($<HTMLInputElement>("[data-editar-os] input[aria-label='Prazo para finalizar']")!.value).toBe("25/11/2026");
     await clicar($("[data-salvar-os]"));
     expect(gravacoes()).toEqual([]);

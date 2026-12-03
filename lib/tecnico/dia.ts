@@ -16,7 +16,7 @@ import { whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { prazoDefinido } from "@/lib/os/prazo-execucao";
 
 const SELECT_CARTAO = {
-  id: true, titulo: true, status: true, dataAgendada: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, duracaoMin: true, observacao: true, planoVisitasId: true, prazo: true, iniciadaEm: true,
   tipoOs: { select: { nome: true, cor: true } },
   ordemServico: {
     select: {
@@ -108,7 +108,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     : { logradouro: c.endereco, numero: c.numero, bairro: c.bairro, cidade: c.cidade, estado: c.estado, cep: c.cep };
   return {
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: a.status, prioridade: os.prioridade,
-    dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada), duracaoMin: a.duracaoMin,
+    dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
     endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
     chamado: os.origem === "PORTAL_CLIENTE", orientacao: juntarTextos(a.observacao, os.observacoes),

@@ -88,6 +88,8 @@ export default async function CalendarioPage({
           select: {
             id: true,
             dataAgendada: true,
+            // A visita "sem horário" (o meio-dia do cronograma do PMOC/da obra): o cartão diz "sem horário", não "12:00"
+            semHorario: true,
             planoVisitasId: true,
             tipoOs: { select: { id: true, nome: true } },
             tecnico: { select: { id: true, nome: true, avatar: true } },
@@ -157,8 +159,8 @@ export default async function CalendarioPage({
         unidadeId: os.unidade?.id ?? null,
         unidade: os.unidade?.nome ?? null,
         tipoOs: ativ?.tipoOs?.nome ?? null,
-        // Hora de Brasília; previsão só de dia (sem hora) não inventa "00:00"
-        hora: posicaoNoCalendario(posData, !!ativ).hora,
+        // Hora de Brasília; previsão só de dia (sem hora) não inventa "00:00", e a visita "sem horário" não vira "12:00"
+        hora: posicaoNoCalendario(posData, !!ativ, ativ?.semHorario).hora,
         dataFmt: formatarData(posData, "dd/MM/yyyy"),
         tecnicoNome: ativ?.tecnico?.nome ?? null,
         tecnicoAvatar: ativ?.tecnico?.avatar ?? null,

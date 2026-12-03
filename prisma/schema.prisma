@@ -2419,6 +2419,11 @@ model AtividadeOs {
   titulo         String
   status         StatusAtividade @default(AGENDADA)
   dataAgendada   DateTime?       @map("data_agendada")
+  /// SEM HORÁRIO: a visita tem só o DIA. Os geradores (cronograma do PMOC, OS da obra, visitas novas
+  /// copiadas de uma sem horário) gravam o meio-dia de Brasília só para ter um instante; com isto
+  /// ligado, a tela mostra "sem horário" em vez de "12:00". Quem escolhe uma hora (gaveta do
+  /// calendário, painel de Atividades) desliga. Nunca se grava hora inventada (lib/calendario/grid.ts).
+  semHorario     Boolean         @default(false) @map("sem_horario")
   /// Prazo próprio da atividade (DIA civil, sem hora): atrasa quando o dia de hoje em Brasília
   /// passa dele com a atividade ainda aberta (lib/os/prazos.ts).
   prazo          DateTime?       @map("prazo") @db.Date

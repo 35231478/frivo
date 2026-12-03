@@ -35,9 +35,12 @@ export function linkRota(e: EnderecoLocal | null | undefined): string | null {
   return `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(destino)}`;
 }
 
-/** Hora marcada ("08:30") ou null quando a atividade só tem o dia (meia-noite = sem horário). */
-export function horaMarcada(d: Date | string | null | undefined): string | null {
-  if (!d) return null;
+/**
+ * Hora marcada ("08:30") ou null quando a atividade só tem o dia: meia-noite = sem horário, e a visita
+ * marcada `semHorario` (o meio-dia que o cronograma do PMOC e a obra gravam só para ter um instante).
+ */
+export function horaMarcada(d: Date | string | null | undefined, semHorario = false): string | null {
+  if (!d || semHorario) return null;
   const h = horaBR(new Date(d));
   return h === "00:00" ? null : h;
 }

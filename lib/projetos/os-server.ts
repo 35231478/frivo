@@ -29,7 +29,7 @@ type Db = Tx | typeof prisma;
 export interface AtorObra extends QuemFez { empresaId: string; podeCancelarOs: boolean }
 
 const travar = (tx: Tx, projetoId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`projeto-os:${projetoId}`}))`;
-/** O dia "AAAA-MM-DD" ao meio-dia de Brasília (a hora das OS geradas, como no PMOC) */
+/** O dia "AAAA-MM-DD" ao meio-dia de Brasília (a hora das OS geradas, como no PMOC): só um instante — a atividade vai "sem horário" */
 const meioDia = (dia: string) => { const [a, m, d] = dia.split("-").map(Number); return instanteBR(a, m - 1, d, 12, 0); };
 
 /* ───────── leitura do estado ───────── */
@@ -102,7 +102,7 @@ async function criarOs(tx: Tx, o: Obra, novas: OsPlanejada[], ator: AtorObra): P
         empresaId: ator.empresaId, numero: numeros[i], clienteId: o.clienteId, unidadeId: o.unidadeId, criadoPorId: ator.usuarioId,
         status: "AGENDADA", origem: "MANUAL", prioridade: "NORMAL", descricao: descricaoDaOs(e.nome, o),
         previsaoConclusao: quando, prazoExecucao: paraData(n.prazo),
-        atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: quando, ...executor } },
+        atividades: { create: { empresaId: ator.empresaId, tipoOsId: e.tipoOsId, titulo: tipos.get(e.tipoOsId ?? "") ?? e.nome, status: "AGENDADA", dataAgendada: quando, semHorario: true, ...executor } },
         historico: { create: { usuarioId: ator.usuarioId, acao: "OS gerada pela obra", detalhes: `${o.numero} ${o.titulo}, etapa ${e.nome}: ${dataBR(n.dia)}${n.prazo !== n.dia ? ` (prazo ${dataBR(n.prazo)})` : ""}.${semExecutor}` } },
       },
       select: { id: true, numero: true },
@@ -167,7 +167,7 @@ export async function reagendar(projetoId: string, ator: AtorObra, d: { confirma
     if (plano.cancelar.length && !d.motivo) throw new ErroProjeto("motivo", "Informe o motivo.", 400);
     for (const m of plano.mover) {
       const para = meioDia(m.para);
-      if (m.atividadeId) await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: para } });
+      if (m.atividadeId) await tx.atividadeOs.update({ where: { id: m.atividadeId }, data: { dataAgendada: para, semHorario: true } });
       await tx.ordemServico.update({ where: { id: m.osId }, data: { previsaoConclusao: para, prazoExecucao: paraData(m.prazo) } });
       await tx.projetoOs.update({ where: { id: m.vinculoId }, data: { dataPrevista: para } });
       await tx.osHistorico.create({ data: { ordemServicoId: m.osId, usuarioId: ator.usuarioId, acao: "OS reagendada pela obra", detalhes: `${o.numero}: de ${dataBR(m.de)} para ${dataBR(m.para)}.` } });
