@@ -12,6 +12,7 @@ import { preencherCitacoes } from "@/lib/chat/regras";
 import { Citacao } from "@/components/chat/citacao";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import { BotaoDitar } from "@/components/tecnico/captura";
 
 const VISIVEIS = 4;
 export const DICA_COMENTARIOS = "Conversa interna com o escritório sobre esta OS. O cliente não vê. Sem sinal, o comentário fica no aparelho e sobe sozinho.";
@@ -140,6 +141,7 @@ export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; 
           <Send className="w-6 h-6" />
         </button>
       </div>
+      <BotaoDitar valor={texto} onChange={(t) => setTexto(t.slice(0, TEXTO_MAX))} rotulo="comentário" />
     </section>
   );
 }

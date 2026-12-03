@@ -22,6 +22,7 @@ import { itemGeraAlerta, primeiroObrigatorioFaltando, type RespostaDoItem } from
 import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type ResumoPorteiro, type SituacaoDiario } from "@/lib/checklist-diario/regras";
 import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
+import { BotaoDitar } from "@/components/tecnico/captura";
 
 export interface EstadoPorteiro {
   /** O porteiro aparece agora (o resto do app fica atrás dele) */
@@ -174,6 +175,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
           <span className="text-sm font-medium text-ink">Observação (opcional)</span>
           <Textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2} maxLength={2000} placeholder="Algo mais sobre o veículo" data-porteiro-observacao />
         </label>
+        <BotaoDitar valor={observacao} onChange={(t) => setObservacao(t.slice(0, 2000))} rotulo="observação do veículo" />
         <Button type="button" className="w-full justify-center" size="lg" loading={salvando && !naoVou} onClick={enviar} data-porteiro-enviar>{corrigir ? "Salvar correção" : "Enviar checklist"}</Button>
       </div>
 
@@ -193,6 +195,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-porteiro-nao-vou-caixa>
           <p className="text-sm text-ink">Sem o veículo hoje? O app libera e o gestor fica sabendo.</p>
           <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={MAX_MOTIVO} placeholder="Motivo (opcional): carona, serviço a pé, veículo na oficina…" data-porteiro-motivo />
+          <BotaoDitar valor={motivo} onChange={(t) => setMotivo(t.slice(0, MAX_MOTIVO))} rotulo="motivo" />
           <div className="flex flex-wrap gap-2 justify-end">
             <Button type="button" variant="ghost" onClick={() => setNaoVou(false)}>Voltar</Button>
             <Button type="button" variant="secondary" loading={salvando && naoVou} onClick={naoVouUsar} data-porteiro-confirmar-nao-vou>Confirmar: não vou usar</Button>

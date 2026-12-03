@@ -20,7 +20,7 @@ const NOTIFS: { key: string; label: string; desc: string }[] = [
   { key: "notifConfirmacaoPagamento", label: "Confirmação de pagamento", desc: "Confirma ao cliente o recebimento do pagamento." },
   { key: "notifCobrancaVencida", label: "Cobrança vencida", desc: "Lembrete automático de cobrança em atraso." },
   { key: "notifOsAberta", label: "OS aberta", desc: "Confirma ao cliente a abertura da OS." },
-  { key: "notifOsConcluida", label: "OS concluída", desc: "Avisa o cliente da conclusão da OS." },
+  { key: "notifOsConcluida", label: "OS concluída", desc: "Quando a OS conclui, envia ao cliente o link do relatório (e da confirmação do serviço, se ele ainda não confirmou no local)." },
   { key: "notifOrcamentoEnviado", label: "Orçamento enviado", desc: "Envia o orçamento por e-mail." },
   { key: "notifContratoAssinatura", label: "Contrato para assinatura", desc: "Envia a proposta de contrato por e-mail." },
 ];

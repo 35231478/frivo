@@ -23,7 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { agendarPush, notificarAceite } from "@/lib/push/eventos";
 import { NOTA_BAIXA_ACEITE } from "@/lib/alertas/sino";
 import { whatsappLink } from "@/lib/utils";
-import { emailConfigAtiva, enviarEmail } from "@/lib/email";
+import { baseUrl, emailConfigAtiva, enviarEmail } from "@/lib/email";
 import { destinatariosDaOs, whatsappParaAviso } from "@/lib/execucao/aviso-cliente";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
@@ -193,6 +193,65 @@ export async function pedirAceite(ator: { empresaId: string; usuarioId: string; 
     data: { ordemServicoId: os.id, usuarioId: ator.usuarioId, acao: ACAO_PEDIDO, detalhes: [textoDoCanal(canal), para].filter(Boolean).join(": ").slice(0, 500) },
   });
   return { publicUrl, mensagem, canal, whatsappUrl, emailEnviado, emailPara, erroEmail };
+}
+
+/* ───────── o relatório ao cliente, automático na conclusão ───────── */
+
+export const TEMPLATE_CONCLUIDA = "OS_CONCLUIDA";
+export const ACAO_RELATORIO_AUTOMATICO = "Relatório enviado ao cliente (automático)";
+export const ACAO_RELATORIO_AUTOMATICO_FALHOU = "Relatório automático ao cliente não enviado";
+
+export type ResultadoRelatorioAutomatico = { enviado: true; para: string; confirmacaoPendente: boolean } | { enviado: false; motivo: string };
+
+/**
+ * App do técnico (PR6) — RELATÓRIO AO CLIENTE AUTOMÁTICO: quando a OS conclui, o cliente recebe por e-mail o link do
+ * relatório, sem ninguém tocar em "Enviar". É a opção "OS concluída" das notificações de e-mail da empresa
+ * (Configurações › E-mail), que nasce DESLIGADA; com ela desligada, nada sai (como hoje).
+ *  - o e-mail é o "OS concluída" (modelo editável em Configurações › E-mail), com o link da página pública do aceite,
+ *    que mostra o relatório da OS (versão do cliente) e, se o cliente ainda não confirmou, a confirmação no fim;
+ *  - por isso o texto não pede a confirmação: no app, o técnico conclui e colhe a assinatura logo depois (as duas
+ *    operações sobem juntas), e o cliente que assinou no local não pode receber um "confirme o serviço";
+ *  - com a confirmação ainda pendente na hora do envio, conta como um pedido enviado por e-mail (o escritório vê);
+ *  - quem recebe: os mesmos destinatários dos e-mails de OS (o contato do chamado e os de Ordens), respeitando o
+ *    "Recebe e-mails de OS" do cadastro do cliente;
+ *  - a trilha da OS registra o envio (ou a falha). Nunca trava a conclusão: quem chama ignora erro.
+ */
+export async function relatorioAutomaticoAoCliente(osId: string, empresaId: string, usuarioId: string | null, agora: Date = new Date()): Promise<ResultadoRelatorioAutomatico> {
+  const cfg = await prisma.emailConfig.findUnique({ where: { empresaId }, select: { notifOsConcluida: true } });
+  if (!cfg?.notifOsConcluida) return { enviado: false, motivo: "opção desligada" };
+  const os = await prisma.ordemServico.findFirst({ where: { id: osId, empresaId }, select: { ...SELECT_OS_PEDIDO, criadoPorId: true } });
+  if (!os || os.status !== "CONCLUIDA") return { enviado: false, motivo: "OS não concluída" };
+  const site = baseUrl();
+  const dest = await destinatariosDaOs(os);
+  const motivo = "motivo" in dest ? dest.motivo : !(await emailConfigAtiva(empresaId)) ? "e-mail da empresa não configurado" : !site ? "endereço do sistema não configurado" : null;
+  const trilha = (acao: string, detalhes: string) =>
+    prisma.osHistorico.create({ data: { ordemServicoId: os.id, usuarioId: usuarioId ?? os.criadoPorId, acao, detalhes: detalhes.slice(0, 500) } });
+  if (motivo || "motivo" in dest) {
+    await trilha(ACAO_RELATORIO_AUTOMATICO_FALHOU, motivo ?? "sem destinatário");
+    return { enviado: false, motivo: motivo ?? "sem destinatário" };
+  }
+  await garantirAceite(os.id, empresaId);
+  const aceite = (await aceiteDaOs(os.id, empresaId))!;
+  const confirmacaoPendente = aceite.situacao !== "CONFIRMADO";
+  let envio: { ok: boolean; erro?: string };
+  try {
+    envio = await enviarEmail(empresaId, {
+      tipo: TEMPLATE_CONCLUIDA, para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
+      variaveis: { cliente_nome: limpo(os.cliente.nomeFantasia) || os.cliente.nome, numero_os: os.numero, link_documento: `${site}${caminhoPublicoAceite(aceite.token)}` },
+    });
+  } catch (e) {
+    console.error("[relatório automático] falha ao enviar o e-mail", e);
+    envio = { ok: false, erro: "erro inesperado" };
+  }
+  if (!envio.ok) {
+    await trilha(ACAO_RELATORIO_AUTOMATICO_FALHOU, `falha no envio: ${envio.erro ?? "sem detalhe"}`);
+    return { enviado: false, motivo: `falha no envio: ${envio.erro ?? "sem detalhe"}` };
+  }
+  if (confirmacaoPendente) {
+    await prisma.osAceite.updateMany({ where: { ordemServicoId: os.id, empresaId, situacao: "PENDENTE" }, data: { enviadoEm: agora, enviadoCanal: "EMAIL", enviadoPara: dest.para.slice(0, 200), envios: { increment: 1 } } });
+  }
+  await trilha(ACAO_RELATORIO_AUTOMATICO, `Por e-mail: ${[dest.para, ...dest.cc].join(", ")}`);
+  return { enviado: true, para: dest.para, confirmacaoPendente };
 }
 
 /* ───────── remoto: a confirmação pelo link ───────── */
