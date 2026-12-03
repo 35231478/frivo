@@ -261,6 +261,32 @@ describe.skipIf(!URL_PG)("Loja de Módulos — Financeiro (PostgreSQL real)", ()
       await religarTudo(prisma);
       expect((await rodarFaturamentoContratos()).processadas).toBeGreaterThanOrEqual(1);
     });
+
+    it("NFS-e → Financeiro: a nota autorizada (aviso do PlugNotas / reconciliação) não empurra a execução para o boleto com o módulo desligado", async () => {
+      const { avancarPelaMedicao } = await import("@/lib/faturamento/rotina-contratos-server");
+      await contrato("ctN", "e1", "c1");
+      const m = await prisma.medicao.create({ data: {
+        empresaId: "e1", clienteId: "c1", numero: `MED-${++seq}`, status: "APROVADA", valorTotal: 500, valorLiquido: 500, mes: 10, ano: 2026, tokenPublico: `med-${randomUUID()}`,
+      } });
+      const exec = await prisma.faturamentoContratoExecucao.create({ data: {
+        empresaId: "e1", contratoId: "ctN", refAno: 2026, refMes: 10, medicaoId: m.id, etapa: "NFSE", situacao: "AGUARDANDO",
+      } });
+      const antes = await prisma.faturamentoContratoExecucao.findUnique({ where: { id: exec.id } });
+      // Financeiro desligado, e depois só Contratos: a execução PAUSA (nem posse, nem tentativa, nem e-mail)
+      for (const mod of ["financeiro", "contratos"]) {
+        await religarTudo(prisma);
+        await desligar(prisma, "e1", mod);
+        expect(await avancarPelaMedicao(m.id), mod).toBeNull();
+        expect(await prisma.faturamentoContratoExecucao.findUnique({ where: { id: exec.id } }), mod).toEqual(antes);
+        // "Tentar de novo" na tela: o módulo desligado responde (o Financeiro pela rota, Contratos pelo gate da rota)
+        const r = await chamarRota("faturamento-contratos/[id]/tentar", "POST", {}, { id: exec.id });
+        expect(r, mod).toMatchObject({ status: 403, json: { modulo: mod } });
+        expect(await prisma.faturamentoContratoExecucao.findUnique({ where: { id: exec.id } }), mod).toEqual(antes);
+      }
+      // religado: a mesma chamada processa (a execução sai de onde estava)
+      await religarTudo(prisma);
+      expect(await avancarPelaMedicao(m.id)).not.toBeNull();
+    });
   });
 
   describe("decisão: a medição que JÁ foi ao cliente continua sendo aprovada pelo link", () => {

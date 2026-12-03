@@ -129,7 +129,8 @@ passa por ali. São as duas faces da mesma regra.
 
 `empresasComModulo(ids, modulo)` é o filtro dos crons: a rotina pula a empresa que desligou o
 módulo e volta a rodar do ponto em que está quando religar — **sem gerar retroativo** do que não
-aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro).
+aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro). Um módulo com a base desligada conta como
+desligado (`cadeiaDoModulo`): a rotina do PMOC pula a empresa que desligou Equipamentos.
 
 ## Onde se liga e desliga
 
@@ -368,7 +369,9 @@ compra também (Compras, Estoque, OS). Com o Financeiro desligado, gravar fornec
 
 **Rotinas (sem retroativo):** contas a pagar recorrentes e o faturamento automático do contrato pulam a empresa —
 inclusive a execução que **já estava aberta** (aprovar, nota, boleto, e-mail), que pausa onde está e segue do
-mesmo ponto ao religar. As recorrentes geram de hoje em diante.
+mesmo ponto ao religar. As recorrentes geram de hoje em diante. A nota autorizada (aviso do PlugNotas ou
+reconciliação) também não empurra a execução para o boleto: com Financeiro ou Contratos desligado ela fica onde
+está, e o "Tentar de novo" responde 403 com o módulo.
 
 **Telas:** todas as de `/financeiro` (e o recibo) redirecionam, menos Fornecedores. Na OS somem Faturar, Gerar
 medição (cabeçalho, aba Financeiro e aba Relatórios), Faturar materiais, Emitir NFS-e, as despesas de campo e os
@@ -391,6 +394,14 @@ E as ações em massa de fornecedor aceitam as mesmas portas do cadastro (antes,
 - **Cancelar a OS que está numa medição viva** continua barrado (como hoje): religue o Financeiro para cancelar a
   medição antes.
 - **O Portal** ainda mostra a aba financeira: esconder as seções é o PR 10.
+
+**Dependência efetiva (vale para todo módulo):** a empresa que desligou a base ANTES de o dependente ganhar gate
+(Equipamentos antes do PMOC; o Financeiro antes da NFS-e e do Custo de pessoal) não tem a linha do dependente — a
+cascata só grava quem tinha gate na hora. Agora `modulosDesligados` devolve o conjunto **efetivo**
+(`comDependencias`): o dependente com gate cai junto, em cascata, e `empresasComModulo` olha a cadeia inteira
+(`cadeiaDoModulo`). A Loja mostra o estado real. Religar a base traz de volta quem nunca teve linha; desligar a base
+de novo grava a linha de quem estava fora só por tabela (a cascata conta as linhas, não o efetivo). Sem SQL, sem
+backfill: nenhuma linha existente muda.
 
 ## O que ficou de fora (de propósito)
 

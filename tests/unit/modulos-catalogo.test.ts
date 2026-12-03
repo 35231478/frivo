@@ -330,3 +330,25 @@ describe("O catálogo é coerente com o resto do sistema", () => {
     expect(rotuloModulo("inexistente")).toBe("inexistente"); // nunca quebra
   });
 });
+
+describe("dependência efetiva (a base desligada antes de o dependente ter gate)", () => {
+  it("comDependencias: o dependente com gate cai junto, em cascata; núcleo e sem gate nunca entram", async () => {
+    const { comDependencias, MODULOS_CATALOGO } = await import("@/lib/modulos/catalogo");
+    expect([...comDependencias(["equipamentos"])].sort()).toEqual(["equipamentos", "pmoc", "qrcodes"]);
+    expect([...comDependencias(["estoque"])].sort()).toEqual(["compras", "estoque"]);
+    expect([...comDependencias([])]).toEqual([]);
+    for (const id of comDependencias(MODULOS_CATALOGO.filter((m) => m.gateAtivo).map((m) => m.id))) {
+      const m = MODULOS_CATALOGO.find((x) => x.id === id)!;
+      expect(m.nucleo, id).toBeFalsy();
+      expect(m.gateAtivo, id).toBe(true);
+    }
+  });
+
+  it("cadeiaDoModulo: o módulo e as bases dele (é o filtro das rotinas)", async () => {
+    const { cadeiaDoModulo } = await import("@/lib/modulos/catalogo");
+    expect(cadeiaDoModulo("pmoc")).toEqual(["pmoc", "equipamentos"]);
+    expect(cadeiaDoModulo("compras")).toEqual(["compras", "estoque"]);
+    expect(cadeiaDoModulo("veiculos")).toEqual(["veiculos"]);
+  });
+});
+

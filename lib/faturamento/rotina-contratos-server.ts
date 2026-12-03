@@ -23,7 +23,7 @@ import { emitirNotas, ErroEmissao, previaEmissao } from "@/lib/nfse/emissao-serv
 import { statusVivo } from "@/lib/nfse/nota";
 import { emitirBoletoDaConta, ErroBoleto, motivoSemBoleto } from "@/lib/financeiro/boleto-server";
 import { cobrancasDaMedicao } from "@/lib/financeiro/parcelas-server";
-import { empresasComModulo } from "@/lib/modulos/servidor";
+import { empresasComModulo, temModulo } from "@/lib/modulos/servidor";
 
 const ABERTAS = ["PENDENTE", "AGUARDANDO", "PENDENCIA"] as const;
 const execucaoCompleta = { contrato: { include: { cliente: true } }, medicao: { select: { id: true, numero: true, status: true } } } as const;
@@ -254,9 +254,18 @@ async function etapaBoleto(ex: Execucao): Promise<boolean> {
 export async function avancarPelaMedicao(medicaoId: string, agora = new Date()) {
   const ex = await prisma.faturamentoContratoExecucao.findFirst({
     where: { medicaoId, etapa: { in: ["NFSE", "BOLETO"] }, situacao: { in: [...ABERTAS] } },
-    select: { id: true },
+    select: { id: true, empresaId: true },
   });
-  return ex ? processarExecucao(ex.id, agora) : null;
+  if (!ex) return null;
+  // Loja de Módulos: com Financeiro ou Contratos desligado, a execução aberta PAUSA (fica como está; a nota
+  // continua registrada) e segue na rodada depois de religar — o aviso da nota nunca vira boleto escondido.
+  if (!(await rotinaLigada(ex.empresaId))) return null;
+  return processarExecucao(ex.id, agora);
+}
+
+/** A rotina de faturamento de contratos só anda com os dois módulos ligados (a mesma regra da rodada do dia) */
+async function rotinaLigada(empresaId: string) {
+  return (await temModulo(empresaId, "financeiro")) && (await temModulo(empresaId, "contratos"));
 }
 
 /**
@@ -346,6 +355,7 @@ export async function rodarFaturamentoContratos(o: { agora?: Date; empresaId?: s
 
 /** "Tentar de novo": zera as tentativas e processa agora. null = não é desta empresa ou não está num estado que retenta */
 export async function retentarExecucao(empresaId: string, id: string, agora = new Date()) {
+  if (!(await rotinaLigada(empresaId))) return null;
   const r = await prisma.faturamentoContratoExecucao.updateMany({
     where: { id, empresaId, situacao: { in: ["FALHA", "PENDENCIA", "PENDENTE", "AGUARDANDO"] } },
     data: { situacao: "PENDENTE", tentativas: 0, erro: null, proximaTentativa: null },
