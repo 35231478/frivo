@@ -8,6 +8,7 @@ import { PortalTitulo } from "@/components/portal/portal-ui";
 import { AceitesPendentes } from "@/components/portal/aceites-pendentes";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { gateDoChamado } from "@/lib/os/aceite";
+import { motivosUrgenciaDaEmpresa, prazosDoChamadoPortal, tiposProblemaDaEmpresa } from "@/lib/portal/chamado-urgencia-server";
 
 export const metadata: Metadata = { title: "Portal — Novo Chamado" };
 export const dynamic = "force-dynamic";
@@ -18,13 +19,17 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
   const { equipamento: equipamentoPedido } = await searchParams;
   if (!user.permissoes?.abrirChamados) redirect("/portal/chamados");
 
-  const [unidades, equipamentos, tipos, pendencias, obrigatorio] = await Promise.all([
+  const [unidades, equipamentos, tipos, pendencias, obrigatorio, motivos] = await Promise.all([
     prisma.unidade.findMany({ where: { clienteId: user.clienteId, empresaId: user.empresaId, ativo: true }, select: { id: true, nome: true }, orderBy: { nome: "asc" } }),
     prisma.equipamento.findMany({ where: { empresaId: user.empresaId, ativo: true, unidade: { clienteId: user.clienteId } }, select: { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } } }, orderBy: [{ nome: "asc" }, { marca: "asc" }] }),
-    prisma.tipoProblema.findMany({ where: { empresaId: user.empresaId, ativo: true }, select: { nome: true }, orderBy: { nome: "asc" } }),
+    // Rodada 2 (B+C): os tipos na ordem da empresa (a lista padrão nasce na 1ª leitura de quem não tem nenhum) e os motivos
+    tiposProblemaDaEmpresa(user.empresaId),
     pendenciasDoCliente(user.empresaId, user.clienteId),
     aceiteObrigatorioNoPortal(user.empresaId),
+    motivosUrgenciaDaEmpresa(user.empresaId),
   ]);
+  // O prazo do contrato que vale em cada local (só quando o contrato do local é um só)
+  const prazos = await prazosDoChamadoPortal(user.empresaId, user.clienteId, unidades.map((u) => u.id));
   // Padrão: só mostra (não bloqueia). Com a opção da empresa: pede a confirmação — a emergência passa sempre
   const escolhido = equipamentoPedido ? equipamentos.find((e) => e.id === equipamentoPedido && unidades.some((u) => u.id === e.unidadeId)) ?? null : null;
   const bloqueado = gateDoChamado({ obrigatorio, pendentes: pendencias.length }) === "BLOQUEADO";
@@ -41,7 +46,9 @@ export default async function NovoChamadoPage({ searchParams }: { searchParams: 
         unidades={unidades}
         equipamentos={equipamentos.map((e) => { const onde = [e.setor, e.localizacao].filter(Boolean).join(" · "); return { id: e.id, unidadeId: e.unidadeId, nome: `${nomeDoEquipamento(e)}${onde ? ` (${onde})` : ""}` }; })}
         inicial={escolhido ? { unidadeId: escolhido.unidadeId, equipamentoId: escolhido.id } : undefined}
-        tiposProblema={tipos.map((t) => t.nome)}
+        tiposProblema={tipos}
+        motivos={motivos}
+        prazos={prazos}
       />
     </div>
   );

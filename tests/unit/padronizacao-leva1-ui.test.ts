@@ -674,7 +674,7 @@ describe("Tipos de OS no padrão", () => {
 });
 
 describe("Tipos de problema (portal) no padrão", () => {
-  const P1 = { id: "p1", nome: "Ar não gela", ativo: true }, P2 = { id: "p2", nome: "Vazamento", ativo: true };
+  const P1 = { id: "p1", nome: "Ar não gela", ativo: true }, P2 = { id: "p2", nome: "Vazamento", ativo: true, urgenciaSugerida: "URGENTE", tipoOsId: "to1", tipoOs: { id: "to1", nome: "Corretiva", cor: "#f97316" }, ordem: 2 };
   async function abrir(permissoes?: Permissoes) {
     respostas["GET /api/cadastros/tipos-problema"] = pagina([P1, P2], { ativos: 2, inativos: 0, todos: 2 });
     const { TiposProblemaTela } = await import("@/components/cadastros/telas/tipos-problema");
@@ -685,6 +685,8 @@ describe("Tipos de problema (portal) no padrão", () => {
     await abrir();
     expect($("[data-cadastro='tipos-problema']")).not.toBeNull();
     expect(linhas().map((l) => txt(l.querySelector("td")))).toEqual(["Ar não gela", "Vazamento"]);
+    // Rodada 2 (B): a urgência pelo rótulo e o tipo de OS sugerido pelo NOME (a relação vem inteira do servidor)
+    expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(1, 3).map(txt))).toEqual([["—", "—"], ["Urgente", "Corretiva"]]);
     expect($$("[role='tab']").map(txt)).toEqual(["Ativos (2)", "Inativos (0)", "Todos (2)"]);
     expect(dica("Sobre tipos de problema")).toContain("As opções que o cliente escolhe ao abrir um chamado pelo portal");
     expect(txt($("[data-acao='novo-cadastro']"))).toBe("Novo tipo de problema");
@@ -704,7 +706,7 @@ describe("Tipos de problema (portal) no padrão", () => {
     await digitar(painel()!.querySelector("input"), "Ruído");
     respostas["POST /api/cadastros/tipos-problema"] = { status: 201, corpo: { id: "p9", nome: "Ruído", ativo: true } };
     await clicar(botao("Salvar"));
-    expect(chamadas.find((c) => c.metodo === "POST")).toEqual({ url: "/api/cadastros/tipos-problema", metodo: "POST", corpo: { nome: "Ruído" } });
+    expect(chamadas.find((c) => c.metodo === "POST")).toEqual({ url: "/api/cadastros/tipos-problema", metodo: "POST", corpo: { nome: "Ruído", urgenciaSugerida: "", tipoOsId: "", ordem: "" } }); // Rodada 2: os campos novos vão vazios (o servidor: sem sugestão, ordem 0)
     await clicar($("table button[aria-label='Editar Vazamento']"));
     await digitar(painel()!.querySelector("input"), "Vazamento de água");
     respostas["PATCH /api/cadastros/tipos-problema/p2"] = { status: 200, corpo: { ...P2, nome: "Vazamento de água" } };

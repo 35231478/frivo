@@ -14,10 +14,8 @@ import { criarComArquivo, prepararAnexos } from "@/lib/arquivos/servidor";
 import { ACAO_EMERGENCIA, MSG_GATE, gateDoChamado, rotuloDaOs } from "@/lib/os/aceite";
 import { aceiteObrigatorioNoPortal, pendenciasDoCliente } from "@/lib/os/aceite-server";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { PRIORIDADE_DA_URGENCIA, pedeMotivo } from "@/lib/portal/chamado-urgencia";
 
-const MAP_URGENCIA: Record<string, "NORMAL" | "ALTA" | "CRITICO"> = {
-  NORMAL: "NORMAL", URGENTE: "ALTA", CRITICO: "CRITICO",
-};
 
 export async function POST(req: NextRequest) {
   const sessao = await getPortalSession({ comTroca: true });
@@ -80,7 +78,17 @@ export async function POST(req: NextRequest) {
   }) ?? await prisma.usuario.findFirst({ where: { empresaId, ativo: true }, select: { id: true } });
   if (!gestor) return NextResponse.json({ erro: "Empresa sem usuário responsável" }, { status: 400 });
 
-  const descricao = (d.tipoProblema ? `[${d.tipoProblema}] ` : "") + d.descricao;
+  // Rodada 2 (B+C): o tipo do problema é o do cadastro da empresa (ativo); o motivo da urgência, da lista da empresa e da
+  // urgência escolhida. Nada disso trava: o que não confere é ignorado (o chamado abre do mesmo jeito)
+  const tipo = d.tipoProblemaId
+    ? await prisma.tipoProblema.findFirst({ where: { id: d.tipoProblemaId, empresaId, ativo: true }, select: { id: true, nome: true } })
+    : null;
+  const nomeTipo = tipo?.nome ?? (d.tipoProblemaId ? null : d.tipoProblema) ?? null;
+  const motivo = pedeMotivo(d.urgencia) && d.motivoUrgenciaId
+    ? await prisma.motivoUrgencia.findFirst({ where: { id: d.motivoUrgenciaId, empresaId, nivel: d.urgencia, ativo: true }, select: { nome: true } })
+    : null;
+
+  const descricao = (nomeTipo ? `[${nomeTipo}] ` : "") + d.descricao;
 
   // OS e chamado numerados pelo contador da empresa (sob trava, na mesma transação do INSERT):
   // nunca "total + 1", que repetia número depois de uma exclusão
@@ -104,7 +112,10 @@ export async function POST(req: NextRequest) {
       // É daqui que o prazo de atendimento do contrato conta (os limites são fixados no aceite,
       // quando a equipe define o contrato e a prioridade — lib/atendimento/prazo-server.ts)
       chamadoAbertoEm: new Date(),
-      prioridade: MAP_URGENCIA[d.urgencia] ?? "NORMAL",
+      prioridade: PRIORIDADE_DA_URGENCIA[d.urgencia] ?? "NORMAL",
+      tipoProblemaId: tipo?.id ?? null,
+      urgenciaCliente: d.urgencia,
+      motivoUrgenciaCliente: motivo?.nome ?? null,
       descricao,
       anexos: fotos.length > 0 ? { create: anexos.linhas } : undefined,
     },

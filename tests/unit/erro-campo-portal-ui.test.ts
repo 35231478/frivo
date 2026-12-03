@@ -150,7 +150,7 @@ describe("portal: senhas", () => {
 describe("portal: novo chamado", () => {
   const montarChamado = async () => {
     const { ChamadoForm } = await import("@/components/portal/chamado-form");
-    await montar(createElement(ChamadoForm, { unidades: [{ id: "u1", nome: "Matriz" }], equipamentos: [], tiposProblema: ["Não gela"] }));
+    await montar(createElement(ChamadoForm, { unidades: [{ id: "u1", nome: "Matriz" }], equipamentos: [], tiposProblema: [{ id: "tp1", nome: "Não gela", urgenciaSugerida: null }] }));
   };
 
   it("descrição curta: no campo, com foco; corrigiu, some", async () => {

@@ -4,6 +4,7 @@ import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SOLICITACAO_PENDENTE, separarDescricao } from "@/lib/solicitacoes";
+import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
 
 /** Solicitações pendentes dos clientes (chamados do portal/QR ainda não aceitos nem recusados). */
 export async function GET() {
@@ -15,6 +16,7 @@ export async function GET() {
     where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(guard.session.user)), // COM-1: escopo
     select: {
       id: true, numero: true, chamadoNumero: true, prioridade: true, descricao: true, criadoEm: true,
+      urgenciaCliente: true, motivoUrgenciaCliente: true,
       cliente: { select: { id: true, nome: true, nomeFantasia: true } },
       unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true } },
       equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
@@ -32,6 +34,8 @@ export async function GET() {
       numero: s.chamadoNumero ?? s.numero,
       canal: viaQr ? "QR Code" : "Portal do cliente",
       prioridade: s.prioridade,
+      // Rodada 2 (C): a urgência que o CLIENTE informou, com o motivo ("Urgente — Equipamento parado"); null nos antigos
+      urgenciaCliente: textoUrgenciaCliente(s.urgenciaCliente, s.motivoUrgenciaCliente),
       descricao: texto,
       criadoEm: s.criadoEm,
       cliente: s.cliente.nomeFantasia ?? s.cliente.nome,

@@ -4,7 +4,10 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
-import { Siren, Upload, X, Send } from "lucide-react";
+import { Siren, Upload, X, Send, Clock } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { URGENCIAS, URGENCIA_INFO, pedeMotivo, type UrgenciaCliente } from "@/lib/portal/chamado-urgencia";
+import type { MotivoUrgenciaPortal, PrazoDoLocal, TipoProblemaPortal } from "@/lib/portal/chamado-urgencia-server";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,8 +17,12 @@ interface Unidade { id: string; nome: string }
 interface Equip { id: string; nome: string; unidadeId: string }
 interface Foto { nome: string; tipo: string; tamanho: number; conteudo: string }
 
-export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoesPendentes = 0, inicial }: {
-  unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: string[];
+export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [], prazos = {}, confirmacoesPendentes = 0, inicial }: {
+  unidades: Unidade[]; equipamentos: Equip[]; tiposProblema: TipoProblemaPortal[];
+  /** Rodada 2 (C): os motivos de Urgente e Crítico (um toque) */
+  motivos?: MotivoUrgenciaPortal[];
+  /** Rodada 2 (C): o prazo do contrato por local ("" = sem local), quando o contrato do local é um só */
+  prazos?: Record<string, PrazoDoLocal>;
   /** Aberto a partir do equipamento: o local e o equipamento já escolhidos */
   inicial?: { unidadeId: string; equipamentoId: string };
   /** A empresa pede a confirmação dos serviços antes de um novo chamado e há N pendentes (0 = livre) */
@@ -26,9 +33,12 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoe
   const [emergencia, setEmergencia] = useState(false);
   const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? "");
   const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
-  const [tipoProblema, setTipoProblema] = useState("");
+  const [tipoProblemaId, setTipoProblemaId] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [urgencia, setUrgencia] = useState("NORMAL");
+  const [urgencia, setUrgencia] = useState<UrgenciaCliente>("NORMAL");
+  // A urgência escolhida pelo cliente vence a sugerida pelo tipo (trocar o tipo depois não desfaz a escolha)
+  const [urgenciaEscolhida, setUrgenciaEscolhida] = useState(false);
+  const [motivoId, setMotivoId] = useState("");
   const [fotos, setFotos] = useState<Foto[]>([]);
   // ERRO NO CAMPO: descrição curta, foto ilegível, unidade/equipamento recusados pelo servidor: cada um no seu campo
   const erros = useErrosDoFormulario();
@@ -38,6 +48,21 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoe
     () => (unidadeId ? equipamentos.filter((e) => e.unidadeId === unidadeId) : equipamentos),
     [unidadeId, equipamentos],
   );
+
+  const motivosDaUrgencia = motivos.filter((m) => m.nivel === urgencia);
+  const doLocal = prazos[unidadeId] ?? prazos[""];
+  const prazo = doLocal?.prazos[urgencia] ? { contrato: doLocal.contrato, texto: doLocal.prazos[urgencia]! } : null;
+
+  function escolherTipo(id: string) {
+    setTipoProblemaId(id);
+    // A urgência sugerida pelo tipo entra marcada enquanto o cliente não escolheu a dele
+    const sugerida = tiposProblema.find((t) => t.id === id)?.urgenciaSugerida;
+    if (sugerida && !urgenciaEscolhida) { setUrgencia(sugerida); setMotivoId(""); }
+  }
+  function escolherUrgencia(u: UrgenciaCliente) {
+    setUrgencia(u); setUrgenciaEscolhida(true);
+    if (!motivos.some((m) => m.id === motivoId && m.nivel === u)) setMotivoId("");
+  }
 
   async function addFotos(files: FileList | null) {
     if (!files) return;
@@ -63,7 +88,10 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoe
       const res = await fetch("/api/portal/chamados", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, tipoProblema: tipoProblema || null, descricao: descricao.trim(), urgencia, fotos, ...(emergencia ? { emergencia: true } : {}) }),
+        body: JSON.stringify({
+          unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, tipoProblemaId: tipoProblemaId || null, descricao: descricao.trim(), urgencia,
+          ...(pedeMotivo(urgencia) && motivoId ? { motivoUrgenciaId: motivoId } : {}), fotos, ...(emergencia ? { emergencia: true } : {}),
+        }),
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao abrir chamado."); return; }
       const data = await res.json();
@@ -119,21 +147,51 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, confirmacoe
         </FormField>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="Tipo do problema" name="tipoProblema">
-          <Select value={tipoProblema} onChange={(e) => setTipoProblema(e.target.value)} className="min-h-[44px]">
-            <option value="">Selecione</option>
-            {tiposProblema.map((t) => <option key={t} value={t}>{t}</option>)}
-          </Select>
-        </FormField>
-        <FormField label="Urgência" name="urgencia">
-          <Select value={urgencia} onChange={(e) => setUrgencia(e.target.value)} className="min-h-[44px]">
-            <option value="NORMAL">Normal</option>
-            <option value="URGENTE">Urgente</option>
-            <option value="CRITICO">Crítico</option>
-          </Select>
-        </FormField>
-      </div>
+      <FormField label="Tipo do problema" name="tipoProblemaId">
+        <Select value={tipoProblemaId} onChange={(e) => escolherTipo(e.target.value)} className="min-h-[44px] sm:max-w-md" data-tipo-problema>
+          <option value="">Selecione</option>
+          {tiposProblema.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+        </Select>
+      </FormField>
+
+      {/* Urgência com critério (rodada 2): três opções com a definição à vista; Urgente e Crítico pedem um motivo
+          (um toque, não trava) e mostram o prazo do contrato, quando ele promete */}
+      <fieldset className="space-y-2" data-urgencia>
+        <legend className="text-sm font-medium text-ink mb-1">Urgência</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="Urgência">
+          {URGENCIAS.map((u) => (
+            <label key={u} data-urgencia-opcao={u}
+              className={cn("flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition-colors min-h-[44px]",
+                urgencia === u ? (u === "NORMAL" ? "border-acento bg-acento-claro" : u === "URGENTE" ? "border-atencao bg-atencao-claro" : "border-atrasado bg-atrasado-claro") : "border-surface-border hover:bg-surface-page")}>
+              <input type="radio" name="urgencia" value={u} checked={urgencia === u} onChange={() => escolherUrgencia(u)} className="mt-0.5 accent-acento" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-ink">{URGENCIA_INFO[u].rotulo}</span>
+                <span className="block text-xs text-ink-muted" data-urgencia-definicao>{URGENCIA_INFO[u].definicao}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {pedeMotivo(urgencia) && motivosDaUrgencia.length > 0 && (
+          <div data-motivos-urgencia>
+            <p className="text-xs text-ink-muted mb-1.5">Motivo (opcional, ajuda a equipe a priorizar)</p>
+            <div className="flex flex-wrap gap-2">
+              {motivosDaUrgencia.map((m) => (
+                <button key={m.id} type="button" onClick={() => setMotivoId(motivoId === m.id ? "" : m.id)} aria-pressed={motivoId === m.id} data-motivo-urgencia={m.id}
+                  className={cn("min-h-[40px] px-3 rounded-full border text-sm transition-colors",
+                    motivoId === m.id ? "border-acento bg-acento text-white font-medium" : "border-surface-border bg-white text-ink hover:bg-surface-page")}>
+                  {m.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {prazo && (
+          <p className="flex items-start gap-1.5 text-xs text-ink-muted" data-prazo-contrato>
+            <Clock className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
+            <span>Prazo do contrato {prazo.contrato} para {URGENCIA_INFO[urgencia].rotulo.toLowerCase()}: {prazo.texto}.</span>
+          </p>
+        )}
+      </fieldset>
 
       <FormField label="Descrição do problema" name="descricao" required>
         <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Descreva o que está acontecendo…" />

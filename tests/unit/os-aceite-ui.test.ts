@@ -544,7 +544,7 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
   }
   async function formulario(confirmacoesPendentes?: number) {
     const { ChamadoForm } = await import("@/components/portal/chamado-form");
-    await montar(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: ["Não gela"], ...(confirmacoesPendentes === undefined ? {} : { confirmacoesPendentes }) }));
+    await montar(createElement(ChamadoForm, { unidades: [], equipamentos: [], tiposProblema: [{ id: "tp1", nome: "Não gela", urgenciaSugerida: null }], ...(confirmacoesPendentes === undefined ? {} : { confirmacoesPendentes }) }));
   }
 
   it("PENDÊNCIAS em destaque: quantas são, qual OS, de quando e o que foi feito — com o botão de confirmar ao lado de cada uma", async () => {
@@ -570,7 +570,7 @@ describe("Portal do cliente: pendências e o novo chamado", () => {
     await digitar("form textarea", "Split da recepção pingando água");
     await clicar($("form button[type='submit']"));
     expect(pedidos).toHaveLength(1);
-    expect(pedidos[0].corpo).toEqual({ unidadeId: null, equipamentoId: null, tipoProblema: null, descricao: "Split da recepção pingando água", urgencia: "NORMAL", fotos: [] });
+    expect(pedidos[0].corpo).toEqual({ unidadeId: null, equipamentoId: null, tipoProblemaId: null, descricao: "Split da recepção pingando água", urgencia: "NORMAL", fotos: [] });
     expect(navegacao.push).toHaveBeenCalledWith("/portal/chamados/novo1");
     await formulario(0);
     expect($("[data-chamado-bloqueado]")).toBeNull();

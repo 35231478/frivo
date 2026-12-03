@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { instanteBR } from "@/lib/fuso";
+import { reclassificacao } from "@/lib/portal/chamado-urgencia";
+import { LABELS_PRIORIDADE } from "@/lib/utils";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -39,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   const os = await prisma.ordemServico.findFirst({
     where: { id, empresaId },
-    select: { id: true, status: true, origem: true, clienteId: true, equipamentoId: true, chamadoNumero: true, numero: true },
+    select: { id: true, status: true, origem: true, clienteId: true, equipamentoId: true, chamadoNumero: true, numero: true, urgenciaCliente: true, motivoUrgenciaCliente: true },
   });
   if (!os || os.origem !== "PORTAL_CLIENTE") return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
@@ -112,6 +114,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         detalhes: `AGUARDANDO_ATENDIMENTO → AGENDADA — atendimento em ${String(di).padStart(2, "0")}/${String(mo).padStart(2, "0")}/${y} às ${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}`,
       },
     });
+    // Rodada 2 (C): quem aceita pode reclassificar a urgência do cliente — fica no histórico, com quem mudou
+    const mudou = reclassificacao({ urgenciaCliente: os.urgenciaCliente, motivo: os.motivoUrgenciaCliente, prioridadeFinal: d.prioridade, rotuloPrioridade: (p) => LABELS_PRIORIDADE[p] ?? p });
+    if (mudou) await tx.osHistorico.create({ data: { ordemServicoId: id, usuarioId: session.user!.id, acao: "Urgência reclassificada", detalhes: mudou } });
     return true;
   });
   if (!atualizado) return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
