@@ -42,8 +42,9 @@ export function emModoTecnico(u: UsuarioModo | null | undefined): boolean {
   return !!u.tecnicoId && ehTecnicoPuro(u.role, u.permissoes);
 }
 
-/** Rotas de tela que o técnico puro usa fora do app (o resto do sistema leva para "Meu dia"). */
-const LIBERADAS = ["/tecnico", "/veiculos/checklist", "/estoque/contagens", "/sem-permissao", "/offline", "/instalar", "/sessao-encerrada"];
+/** Rotas de tela que o técnico puro usa fora do app (o resto do sistema leva para "Meu dia"). "/inicio" decide a
+ * tela inicial (Meu dia ou Agenda, lib/inicio) e já leva ao app. */
+const LIBERADAS = ["/tecnico", "/inicio", "/veiculos/checklist", "/estoque/contagens", "/sem-permissao", "/offline", "/instalar", "/sessao-encerrada"];
 
 const dentro = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 

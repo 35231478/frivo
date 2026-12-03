@@ -99,7 +99,8 @@ async function abrir(nav: Navegador, caminho: string) {
       res = await sessaoEncerrada(pedido());
       nav.receber(res);
       destino = res.headers.get("location");
-    } else if (!destino && ["/dashboard", "/tecnico"].includes(url.pathname)) {
+    } else if (!destino && ["/dashboard", "/tecnico", "/inicio"].includes(url.pathname)) {
+      // /inicio (a tela inicial, anotações 02/12) faz o mesmo que o layout: sem sessão no servidor → /sessao-encerrada
       const s = await handlers.GET(new NextRequest(new URL("/api/auth/session", BASE), { headers: { cookie: nav.cookie() } }));
       if (!(await s.json())) destino = new URL("/sessao-encerrada", BASE).href;
     }
@@ -199,9 +200,10 @@ describe("o ciclo: técnico com o nonce velho (entrou em outro aparelho)", () =>
       expect(doCookie(res, nome), nome).toMatch(/Max-Age=0/i);
       expect(doCookie(res, nome), nome).toMatch(/;\s*Secure/i);
     }
-    // sem o ?sessao=encerrada, o login de quem está logado leva ao trabalho, como sempre (e não apaga nada)
+    // sem o ?sessao=encerrada, o login de quem está logado leva ao trabalho, como sempre (e não apaga nada): a tela
+    // inicial (/inicio decide — anotações 02/12)
     const normal = await middleware(new NextRequest(`${BASE}/login`, { headers: { cookie: `${COOKIE}=${token}` } }), {});
-    expect(normal.headers.get("location")).toBe(`${BASE}/tecnico`);
+    expect(normal.headers.get("location")).toBe(`${BASE}/inicio`);
     expect(doCookie(normal, COOKIE)).toBe("");
   });
 
@@ -223,7 +225,7 @@ describe("administrador e escritório: dois aparelhos não derrubam", () => {
       expect(r.final).toBe("/dashboard");
       expect(nav.temSessao()).toBe(true);
     }
-    // e o login, logado, ainda leva ao painel (só o ?sessao=encerrada segura o login)
-    expect((await abrir(notebook, "/login")).passos).toEqual(["/login", "/dashboard"]);
+    // e o login, logado, ainda leva ao trabalho — a tela inicial (só o ?sessao=encerrada segura o login)
+    expect((await abrir(notebook, "/login")).passos).toEqual(["/login", "/inicio"]);
   });
 });

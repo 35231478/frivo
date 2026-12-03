@@ -2,7 +2,7 @@ import { PauseCircle, Receipt } from "lucide-react";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ScrollText, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
-  Hash, CaseSensitive, UserPlus, Blocks, Rocket, DatabaseBackup, Percent,
+  Hash, CaseSensitive, UserPlus, Blocks, Rocket, DatabaseBackup, Percent, House,
 } from "lucide-react";
 import { moduloDaRota, pode, podeEntrarNoModulo, type Acao, type Permissoes } from "@/lib/permissoes";
 
@@ -130,6 +130,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "implantacao", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: Rocket, label: "Implantação", dica: "Passo a passo para começar: o que já está cadastrado e as planilhas de importação" },
           { id: "empresa", href: "/configuracoes", icone: Building2, label: "Dados da empresa", dica: "Razão social, CNPJ, endereço e logo" },
           { id: "preferencias", href: "/configuracoes", icone: Cog, label: "Preferências", dica: "Regras de cadastro, OS, notificações e ISS" },
+          // Anotações 02/12: o que abre primeiro ao entrar (escritório e app de campo), lib/inicio. Mexe na empresa toda:
+          // "Configurações › Gerenciar", como os Módulos
+          { id: "tela-inicial", href: "/configuracoes", modulo: "configuracoes", acao: "gerenciar", icone: House, label: "Tela inicial", dica: "O que abre primeiro ao entrar: no escritório e no app de campo" },
           { id: "numeracao", href: "/configuracoes/numeracao", icone: Hash, label: "Numeração de documentos", dica: "Próximo número de orçamento, OS, contrato, fatura, pedido e contas" },
           // Loja de Módulos: a EMPRESA liga e desliga o que usa (acima do RBAC do usuário).
           // Mexer exige "Configurações › Gerenciar" — a mesma de quem cuida dos perfis de acesso.

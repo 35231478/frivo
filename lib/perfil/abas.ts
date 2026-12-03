@@ -9,14 +9,14 @@ export interface DefAbaPerfil { id: AbaPerfil; label: string }
 
 /**
  * Dados e Segurança sempre; Comissões só quando a empresa usa comissão (COM-1: o extrato da própria pessoa);
- * Preferências só quando há o que preferir (hoje: as notificações deste aparelho).
+ * Preferências só quando há o que preferir (a tela inicial, no painel — lib/inicio — e as notificações deste aparelho).
  */
-export function abasDoPerfil(o: { notificacoes: boolean; comissoes?: boolean }): DefAbaPerfil[] {
+export function abasDoPerfil(o: { notificacoes: boolean; comissoes?: boolean; telaInicial?: boolean }): DefAbaPerfil[] {
   return [
     { id: "dados", label: "Dados" },
     { id: "seguranca", label: "Segurança" },
     ...(o.comissoes ? [{ id: "comissoes" as const, label: "Comissões" }] : []),
-    ...(o.notificacoes ? [{ id: "preferencias" as const, label: "Preferências" }] : []),
+    ...(o.notificacoes || o.telaInicial ? [{ id: "preferencias" as const, label: "Preferências" }] : []),
   ];
 }
 

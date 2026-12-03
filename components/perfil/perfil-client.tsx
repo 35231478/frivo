@@ -18,6 +18,7 @@ import { problemaSenha } from "@/lib/acesso/senha";
 import { RequisitosSenha } from "@/components/auth/requisitos-senha";
 import { Camera, MonitorSmartphone } from "lucide-react";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
+import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { abaInicialDoPerfil, abasDoPerfil, alteracoesDoPerfil, linhaDaConta, type AbaPerfil } from "@/lib/perfil/abas";
 
@@ -81,7 +82,7 @@ function Bloco({ titulo, descricao, children, rodape, ...dados }: {
  * Preferências (as notificações deste aparelho; só existe quando o push está ligado). As regras moram em
  * lib/perfil/abas.
  */
-export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, abaNaUrl = false, abaPedida, semComissoes = false }: {
+export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, notificacoes = false, telaInicial = false, abaNaUrl = false, abaPedida, semComissoes = false }: {
   initial: Initial;
   /** Foto nova salva (o app do técnico atualiza o topo na hora) */
   onAvatar?: (avatar: string) => void;
@@ -92,6 +93,8 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   emailSomenteLeitura?: boolean;
   /** Aba "Preferências" (push com o app fechado): só no painel, e só com o push ligado no servidor */
   notificacoes?: boolean;
+  /** Painel: a escolha da tela inicial (lib/inicio) na aba Preferências. No app de campo ela fica em "Meus dados". */
+  telaInicial?: boolean;
   /** Painel: a aba acompanha a URL (?aba=), para o refresh e os links voltarem na mesma aba */
   abaNaUrl?: boolean;
   abaPedida?: string | null;
@@ -102,7 +105,7 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
   const { update } = useSession();
   // COM-1: a aba "Comissões" só aparece quando a empresa usa comissão (o servidor diz; nada de comissão sem regra)
   const [comissoes, setComissoes] = useState(false);
-  const abas = abasDoPerfil({ notificacoes, comissoes });
+  const abas = abasDoPerfil({ notificacoes, comissoes, telaInicial });
   const [aba, setAba] = useState<AbaPerfil>(() => abaInicialDoPerfil(abaPedida, abas));
   // ERRO NO CAMPO: cada recusa no campo dela; a da foto (não é campo) na faixa. Cada aba valida só o que é dela.
   const erros = useErrosDoFormulario();
@@ -370,6 +373,12 @@ export function PerfilClient({ initial, onAvatar, emailSomenteLeitura = false, n
             )}
 
             {ativa === "comissoes" && comissoes && <MinhasComissoes />}
+
+            {ativa === "preferencias" && telaInicial && (
+              <Bloco titulo="Tela inicial" descricao="O que abre primeiro ao entrar no Frivo." data-bloco="tela-inicial">
+                <PreferenciaTelaInicial />
+              </Bloco>
+            )}
 
             {ativa === "preferencias" && notificacoes && (
               <Bloco titulo="Notificações" descricao="Avisos deste aparelho, mesmo com o Frivo fechado." data-bloco="notificacoes">

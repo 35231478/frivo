@@ -3,21 +3,26 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CHAVE_PREFERENCIA, lerPreferenciaTabela, preferenciaTabelaSchema } from "@/lib/preferencias";
+import { CHAVE_PREFERENCIA_INICIO, alteracaoPreferenciaInicioSchema } from "@/lib/inicio/tela-inicial";
+import { gravarPreferenciaInicio, visaoPreferenciaInicio } from "@/lib/inicio/servidor";
 
 /**
- * Preferência pessoal de tela (larguras/colunas das tabelas). SÓ a do próprio usuário da sessão:
- * a chave da linha é (usuarioId da sessão, chave da URL); não existe jeito de ler ou gravar a de outro.
- * Não tem permissão de módulo: qualquer usuário logado guarda as suas.
+ * Preferência pessoal. SÓ a do próprio usuário da sessão: a chave da linha é (usuarioId da sessão, chave da URL);
+ * não existe jeito de ler ou gravar a de outro. Não tem permissão de módulo: qualquer usuário logado guarda as suas.
+ * Chaves aceitas (cada uma com o seu formato, validado aqui):
+ *  - "tabela:<tela>": larguras/colunas das tabelas (lib/preferencias);
+ *  - "inicio": a tela inicial (lib/inicio) — só tela do catálogo que a pessoa pode ver; null = o padrão da empresa.
  */
 type Params = { params: Promise<{ chave: string }> };
 
-const chaveValida = (chave: string) => CHAVE_PREFERENCIA.test(chave);
+const chaveValida = (chave: string) => CHAVE_PREFERENCIA.test(chave) || chave === CHAVE_PREFERENCIA_INICIO;
 
 export async function GET(_: NextRequest, { params }: Params) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const { chave } = await params;
   if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  if (chave === CHAVE_PREFERENCIA_INICIO) return NextResponse.json(await visaoPreferenciaInicio(session.user));
 
   const pref = await prisma.preferenciaUsuario.findUnique({ where: { usuarioId_chave: { usuarioId: session.user!.id, chave } }, select: { valor: true } });
   return NextResponse.json({ chave, valor: pref ? lerPreferenciaTabela(pref.valor) : null });
@@ -28,8 +33,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const { chave } = await params;
   if (!chaveValida(chave)) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  const corpo = await req.json().catch(() => null);
 
-  const parsed = preferenciaTabelaSchema.safeParse(await req.json().catch(() => null));
+  if (chave === CHAVE_PREFERENCIA_INICIO) {
+    const alt = alteracaoPreferenciaInicioSchema.safeParse(corpo);
+    if (!alt.success) return erroDeValidacao(alt.error, alt.error.issues[0]?.message ?? "Dados inválidos");
+    const r = await gravarPreferenciaInicio(session.user, alt.data);
+    if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
+    return NextResponse.json(await visaoPreferenciaInicio(session.user, r.valor));
+  }
+
+  const parsed = preferenciaTabelaSchema.safeParse(corpo);
   if (!parsed.success) return erroDeValidacao(parsed.error);
 
   const usuarioId = session.user!.id;

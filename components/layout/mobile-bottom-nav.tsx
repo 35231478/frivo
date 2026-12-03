@@ -4,10 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { LayoutDashboard, ClipboardList, CalendarDays, Users, Menu } from "lucide-react";
+import { House, ClipboardList, CalendarDays, Users, Menu } from "lucide-react";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 
+// "Início" é a tela inicial da pessoa (/inicio decide: calendário, painel…, lib/inicio). Não acende sozinho: quem
+// acende é a aba da tela em que ela caiu (no Calendário, "Agenda")
 const ITENS = [
-  { href: "/dashboard", icone: LayoutDashboard, label: "Início", modulo: "dashboard" },
+  { href: ROTA_INICIO, icone: House, label: "Início", modulo: "dashboard" },
   { href: "/ordens", icone: ClipboardList, label: "OS", modulo: "ordens" },
   { href: "/calendario", icone: CalendarDays, label: "Agenda", modulo: "calendario" },
   { href: "/clientes", icone: Users, label: "Clientes", modulo: "clientes" },

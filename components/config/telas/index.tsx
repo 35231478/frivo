@@ -34,6 +34,7 @@ import { TelaPadronizacao } from "./padronizacao";
 import { TelaModulos } from "./modulos";
 import { TelaImplantacao } from "./implantacao";
 import { TelaExportarDados } from "./exportar-dados";
+import { TelaTelaInicial } from "./tela-inicial";
 
 /**
  * A tela COMPLETA de cada item de Configurações (as mesmas de antes, sem nada capado), pelo id
@@ -61,6 +62,7 @@ const TELAS: Record<string, () => ReactNode> = {
   "dados-fiscais": () => <TelaDadosFiscais />,
   empresa: () => <TelaEmpresa parte="empresa" />,
   preferencias: () => <TelaEmpresa parte="preferencias" />,
+  "tela-inicial": () => <TelaTelaInicial />,
   usuarios: () => <TelaUsuarios />,
   perfis: () => <TelaPerfis />,
   cargos: () => <TelaCargos />,

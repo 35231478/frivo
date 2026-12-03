@@ -233,9 +233,10 @@ describe.skipIf(!URL_PG)("Leva 3 — acessos internos (PostgreSQL real)", () => 
   it("S7: destinoPosLogin só aceita caminho local", async () => {
     const { destinoPosLogin } = await import("@/components/auth/login-form");
     expect(destinoPosLogin("/ordens/123")).toBe("/ordens/123");
-    expect(destinoPosLogin("https://evil.example/phish")).toBe("/dashboard");
-    expect(destinoPosLogin("//evil.example")).toBe("/dashboard");
-    expect(destinoPosLogin(null)).toBe("/dashboard");
+    // Sem destino local: a tela inicial da pessoa (/inicio — anotações 02/12)
+    expect(destinoPosLogin("https://evil.example/phish")).toBe("/inicio");
+    expect(destinoPosLogin("//evil.example")).toBe("/inicio");
+    expect(destinoPosLogin(null)).toBe("/inicio");
   });
 
   // ═══════════════ S9 — troca de e-mail de login ═══════════════

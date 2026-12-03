@@ -4,7 +4,8 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { authConfig } from "@/auth.config";
 import { destinoSemPermissao, portaoBarra } from "@/lib/permissoes";
 import { apagarCookiesDaSessao, loginAposEncerrar, semCookieDaSessao } from "@/lib/acesso/cookie-sessao";
-import { ROTA_TECNICO, destinoModoTecnico, emModoTecnico } from "@/lib/tecnico/modo";
+import { destinoModoTecnico, emModoTecnico } from "@/lib/tecnico/modo";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 import { MSG_SESSAO_EXPIRADA_API, semSessao } from "@/lib/acesso/sem-sessao";
 import { MENSAGEM_TROCA_PENDENTE, decisaoDaTroca, trocaPendente } from "@/lib/acesso/troca-obrigatoria";
 
@@ -74,9 +75,10 @@ const portao = auth(function middleware(req: NextRequest & { auth: any }) {
   }
 
   // Quem já está logado não vê o login nem a home de vendas: vai direto para o trabalho (o login aberto
-  // por /sessao-encerrada nem chega aqui: ver o export abaixo)
+  // por /sessao-encerrada nem chega aqui: ver o export abaixo). A tela inicial (empresa + preferência da
+  // pessoa) é decidida no servidor, em /inicio (lib/inicio) — o Edge não lê o banco.
   if (req.auth && (pathname === "/login" || pathname === "/")) {
-    return NextResponse.redirect(new URL(emModoTecnico(req.auth.user) ? ROTA_TECNICO : "/dashboard", req.url));
+    return NextResponse.redirect(new URL(ROTA_INICIO, req.url));
   }
 
   // Troca de senha no 1º acesso: com a senha definida por outra pessoa e ainda não trocada, só a tela

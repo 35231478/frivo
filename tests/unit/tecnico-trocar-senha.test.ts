@@ -100,6 +100,8 @@ describe("app do técnico › Perfil › Meus dados › Segurança (o único lug
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
       if (String(url).startsWith("/api/push/")) return new Response(JSON.stringify({ ligado: false, chave: null }), { status: 200, headers: { "content-type": "application/json" } });
       if (String(url).startsWith("/api/perfil/comissoes")) return new Response(JSON.stringify({ ativo: false }), { status: 200, headers: { "content-type": "application/json" } });
+      // Idem a "Tela inicial" de Meus dados (anotações 02/12), que lê a preferência ao abrir (testes em tela-inicial-ui)
+      if (String(url).startsWith("/api/preferencias/inicio")) return new Response(JSON.stringify({ erro: "fora deste teste" }), { status: 404, headers: { "content-type": "application/json" } });
       chamadas.push({ url, init }); return responder();
     }));
   });

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lock, LayoutDashboard, PowerOff } from "lucide-react";
+import { Lock, House, PowerOff } from "lucide-react";
 import { moduloCatalogo } from "@/lib/modulos/catalogo";
 import { auth } from "@/lib/auth";
 import { portaoBarra, rotaInternaSegura } from "@/lib/permissoes";
 import { LiberarAcesso } from "@/components/acesso/liberar-acesso";
+import { ROTA_INICIO } from "@/lib/inicio/rota";
 
 export const metadata: Metadata = { title: "Sem permissão" };
 
@@ -51,10 +52,11 @@ export default async function SemPermissaoPage({ searchParams }: { searchParams:
       )}
       <div className="flex flex-wrap items-center justify-center gap-2 mt-6">
         <Link
-          href="/dashboard"
+          href={ROTA_INICIO}
+          data-ir-inicio
           className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition-colors"
         >
-          <LayoutDashboard className="w-4 h-4" aria-hidden /> Voltar ao Dashboard
+          <House className="w-4 h-4" aria-hidden /> Ir para o início
         </Link>
         {def && (
           <Link

@@ -68,7 +68,7 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
       // "Implantação" (levas 3 e 4 da implantação) abre o grupo: o passo a passo de quem está começando,
       // atrás da mesma permissão dos Módulos (Configurações › Gerenciar)
       // "Exportar dados" (backup portátil) fecha o grupo: só o administrador vê (soAdmin; a rota confere o papel no banco)
-      ["Empresa", ["Implantação", "Dados da empresa", "Preferências", "Numeração de documentos", "Módulos", "Exportar dados"]],
+      ["Empresa", ["Implantação", "Dados da empresa", "Preferências", "Tela inicial", "Numeração de documentos", "Módulos", "Exportar dados"]],
       // "Admissão digital" entrou aqui na leva da admissão: é configuração de pessoas (contrato,
       // documentos pedidos e orientações do link), atrás da permissão "Admissão digital › gerenciar"
       // "Modelos de documento" entrou ao lado da Admissão digital: também é configuração de pessoas

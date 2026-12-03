@@ -163,6 +163,8 @@ export async function PUT(req: NextRequest) {
     mostrarEspecialidadesTecnico: _espTec,
     // Anotações 01/12 (D) — renovação da ART: rota própria (/api/arts/config); a tela geral não sobrescreve
     artRenovacaoAuto: _artAuto, artAvisoDias: _artAviso, artLembreteDias: _artLembrete, artEmailEscritorio: _artEmail,
+    // Anotações 02/12 — tela inicial da empresa: rota própria (/api/configuracoes/tela-inicial); a tela geral não sobrescreve
+    telaInicialEscritorio: _inicioEscritorio, telaInicialCampo: _inicioCampo,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

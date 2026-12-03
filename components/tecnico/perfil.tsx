@@ -14,6 +14,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { PreferenciaRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
+import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { horaBR } from "@/lib/fuso";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
@@ -198,6 +199,11 @@ export function PerfilTecnico({ perfilInicial, abrirComissoes = false }: {
             <PerfilClient initial={{ ...perfilInicial, avatar }} onAvatar={definirAvatar} emailSomenteLeitura semComissoes />
             {/* Preferência do aparelho (não é ação do dia a dia): fica aqui, fora da frente do Perfil */}
             <PreferenciaRota />
+            {/* Tela inicial do app (Meu dia ou Agenda; lib/inicio): da conta, não do aparelho — grava no servidor */}
+            <div className="border-t border-surface-border px-2 pt-4 pb-2 space-y-2" data-tela-inicial-app>
+              <h3 className="text-sm font-semibold text-ink">Tela inicial</h3>
+              <PreferenciaTelaInicial grande />
+            </div>
           </div>
         )}
       </section>

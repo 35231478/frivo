@@ -104,7 +104,8 @@ describe("login", () => {
     await digitar($('input[autocomplete="current-password"]'), "Senha-antiga1");
     await enviar();
     expect(auth.chamadas).toEqual([["credentials", { email: "ana@x.com", senha: "Senha-antiga1", lembrar: "true", redirect: false }]]);
-    expect(nav.push).toEqual(["/dashboard"]);
+    // Sem callbackUrl: a tela inicial da pessoa (/inicio decide — anotações 02/12)
+    expect(nav.push).toEqual(["/inicio"]);
     expect(localStorage.getItem("frivo:manter-conectado")).toBe("1");
   });
 
