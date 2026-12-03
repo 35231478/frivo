@@ -236,7 +236,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                   {(r.papel === "EXECUTOR" || !r.ativo) && (
                     <p className="text-xs text-ink-muted">
                       {r.papel === "EXECUTOR" && (
-                        <span data-divisao-regra>· {ROTULO_DIVISAO[r.divisao ?? "IGUAL"]}{r.divisao === "POR_CARGO" && r.divisaoCargos
+                        <span data-divisao-regra>Divisão: {ROTULO_DIVISAO[r.divisao ?? "IGUAL"].toLowerCase()}{r.divisao === "POR_CARGO" && r.divisaoCargos
                           ? ` (${Object.entries(r.divisaoCargos).map(([c, v]) => `${nomeDoCargo(c)} ${String(v).replace(".", ",")}%`).join(" · ")})` : ""}</span>
                       )}
                       {!r.ativo && <span className="ml-1 font-semibold">· Desativada</span>}

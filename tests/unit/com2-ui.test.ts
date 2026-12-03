@@ -76,8 +76,8 @@ const abrirConfig = async (dados: any = DADOS) => {
 describe("Configurações › Comissões (COM-2)", () => {
   it("a linha da regra do Executor mostra a divisão (com o % de cada cargo); a do vendedor, não", async () => {
     await abrirConfig();
-    expect(texto($("[data-regra='rE'] [data-divisao-regra]"))).toBe("· % por cargo (Técnico 60% · Ajudante 40%)");
-    expect(texto($("[data-regra='rX'] [data-divisao-regra]"))).toBe("· Para quem executou");
+    expect(texto($("[data-regra='rE'] [data-divisao-regra]"))).toBe("Divisão: % por cargo (Técnico 60% · Ajudante 40%)");
+    expect(texto($("[data-regra='rX'] [data-divisao-regra]"))).toBe("Divisão: para quem executou");
     expect($("[data-regra='rV'] [data-divisao-regra]")).toBeNull();
   });
 

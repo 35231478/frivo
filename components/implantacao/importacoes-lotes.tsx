@@ -6,6 +6,7 @@ import { Undo2 } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { toast } from "@/components/ui/avisos";
 import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { CADASTROS_DO_LOTE, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
@@ -16,6 +17,7 @@ const nomePlanilha = (e: string) => {
   return p[0].toUpperCase() + p.slice(1);
 };
 const nomeCadastro = (e: string, n: number) => (n === 1 ? CADASTROS_DO_LOTE[e]?.singular : CADASTROS_DO_LOTE[e]?.plural) ?? e;
+const DICA_LOTES = "Cada planilha importada vira um lote. Desfazer apaga só o que o lote criou e ainda não foi usado; o que ele só atualizou nunca é desfeito.";
 const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pela importação");
 
 /**
@@ -23,7 +25,11 @@ const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pel
  * "Ver / desfazer" abre a prévia — o que será APAGADO (criado pelo lote, sem uso), o que FICA (com o motivo),
  * o que o lote só ATUALIZOU (nunca é desfeito, só listado) — e só então confirma.
  */
-export function ImportacoesLotes({ lotes }: { lotes: LoteLista[] }) {
+export function ImportacoesLotes({ lotes, compacto = false }: {
+  lotes: LoteLista[];
+  /** Dentro de uma etapa da Implantação: sem cartão nem explicação (vai na dica), e nada quando não há lote */
+  compacto?: boolean;
+}) {
   const roteador = useRouter();
   const [aberto, setAberto] = useState<LoteLista | null>(null);
   const [previa, setPrevia] = useState<PreviaDesfazer | null>(null);
@@ -63,14 +69,21 @@ export function ImportacoesLotes({ lotes }: { lotes: LoteLista[] }) {
     }
   }
 
+  if (compacto && lotes.length === 0) return null;
   return (
-    <section className="card-padded space-y-3" data-lotes={lotes.length}>
-      <div>
-        <h2 className="text-sm font-semibold text-ink">Importações</h2>
-        <p className="text-xs text-ink-muted">
-          Cada planilha importada vira um lote. Desfazer apaga só o que o lote <strong>criou</strong> e ainda não foi usado; o que ele só atualizou nunca é desfeito.
-        </p>
-      </div>
+    <section className={cn(compacto ? "space-y-1" : "card-padded space-y-3")} data-lotes={lotes.length}>
+      {compacto ? (
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-ink-muted flex items-center gap-1">
+          Importações <Dica rotulo="Importações" texto={DICA_LOTES} />
+        </h4>
+      ) : (
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Importações</h2>
+          <p className="text-xs text-ink-muted">
+            Cada planilha importada vira um lote. Desfazer apaga só o que o lote <strong>criou</strong> e ainda não foi usado; o que ele só atualizou nunca é desfeito.
+          </p>
+        </div>
+      )}
       {lotes.length === 0 ? (
         <p className="text-sm text-ink-muted" data-lotes-vazio>Nenhuma importação ainda.</p>
       ) : (
