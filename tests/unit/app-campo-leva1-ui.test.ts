@@ -293,6 +293,11 @@ async function abrirEquipamento() {
   await act(async () => { await motor.baixarLista("catalogo", "/api/tecnico/catalogo"); });
   const { irPara } = await import("@/components/tecnico/contexto");
   await act(async () => { irPara({ ver: "os", a: "aA", e: "eqA" }); });
+  await esperarAte(() => !!$("[data-mais-acoes-equipamento]"), "equipamento aberto");
+  // PR3: os materiais do equipamento ficam no ⋯ do equipamento
+  expect(secaoEquip()).toBeNull();
+  await clicar($("[data-mais-acoes-equipamento]"));
+  await clicar($("[data-abrir-materiais-equipamento]"));
   await esperarAte(() => !!secaoEquip(), "seção de materiais do equipamento");
 }
 async function lancar(busca: string, qtd?: string) {

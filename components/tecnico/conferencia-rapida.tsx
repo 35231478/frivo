@@ -8,7 +8,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { useRapida } from "@/components/tecnico/camera-rapida";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
-import { srcFoto } from "@/components/tecnico/equipamento";
+import { srcFoto } from "@/components/tecnico/fotos-equipamento";
 import {
   MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo, resumoMomentos,
   type Destino, type GrupoRapido, type GrupoSalvo, type Identidade,
@@ -34,7 +34,7 @@ function FotoGuardada({ guarda, id, alt, className }: { guarda: GuardaRapida; id
  *    etiquetar um novo pelo cadastro em campo, marcar como geral da OS, ou descartar). O app NUNCA
  *    escolhe por ele.
  * Gravar um grupo = as gravações de sempre (vincular + foto antes/depois), na fila do aparelho.
- * Em cada equipamento pronto, "TUDO OK" fecha o checklist num toque; a exceção se escreve na tela do
+ * Em cada equipamento pronto, "Tudo normal" fecha o checklist num toque; a exceção se escreve na tela do
  * equipamento (o fluxo de Atenção, com foto e observação).
  */
 export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
@@ -204,7 +204,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                       {temChecklist && (
                         <button type="button" disabled={!semResposta} onClick={() => registrar([{ tipo: "tudoOk", atividadeId, equipamentoId: eq.equipamento.id }])} data-tudo-ok-rapido
                           className="rounded-card bg-success-600 text-white py-3 text-sm font-extrabold inline-flex items-center justify-center gap-1.5 touch-target disabled:bg-success-200 disabled:text-success-700">
-                          <CheckCheck className="w-4 h-4" /> {semResposta ? "TUDO OK" : "Checklist OK"}
+                          <CheckCheck className="w-4 h-4" /> {semResposta ? "Tudo normal" : "Checklist OK"}
                         </button>
                       )}
                       <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: atividadeId, e: eq.equipamento.id }); }} data-abrir-equipamento
