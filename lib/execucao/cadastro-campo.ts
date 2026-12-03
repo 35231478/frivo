@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { PREFIXO_TIPO_CUSTOM, opcoesTipoEquipamento } from "@/lib/cadastros/tipos-equipamento";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
-import { validarFotos } from "@/lib/anexos-server";
+import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
+import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -132,11 +133,12 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   const tipo = await resolverTipoEquipamento(empresaId, custom ? "OUTRO" : d.tipo, custom);
   if ("erro" in tipo) return erro(400, tipo.erro);
 
-  const fotos = validarFotos(d.fotos);
+  // A mesma gravação do escritório: reduzida no servidor e guardada fora do banco (sem armazenamento, no banco)
+  const fotos = await prepararFotosEquipamento(empresaId, d.fotos);
   if (!fotos.ok) return erro(400, fotos.erro);
 
   const numeroSerie = limpo(d.numeroSerie);
-  const vinculo = await prisma.$transaction(async (tx) => {
+  const vinculo = await criarComArquivo(fotos.guardados, () => prisma.$transaction(async (tx) => {
     await tx.equipamento.create({
       data: {
         id: d.id, empresaId, unidadeId, tipo: tipo.tipo as never, tipoEquipamentoId: tipo.tipoEquipamentoId,
@@ -147,7 +149,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
       },
     });
     return tx.atividadeEquipamento.create({ data: { atividadeId, equipamentoId: d.id }, select: { id: true } });
-  });
+  }));
 
   // QR: a etiqueta que já estava no equipamento, ou um número novo do contador da empresa.
   // Falha aqui não desfaz o cadastro (o escritório gera o QR pela ficha).

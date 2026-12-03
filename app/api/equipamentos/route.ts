@@ -1,10 +1,11 @@
+import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
+import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { validarFotos } from "@/lib/anexos-server";
 import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentoSchema } from "@/lib/validations";
@@ -92,16 +93,17 @@ export async function POST(req: NextRequest) {
   });
   if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
 
-  // Fotos: tipo decidido pelos BYTES (HTML/SVG disfarçado é recusado); grava o data URL normalizado
-  const fotosValidadas = validarFotos(parsed.data.fotos);
-  if (!fotosValidadas.ok) return NextResponse.json({ erro: fotosValidadas.erro }, { status: 400 });
 
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
   const tipoResolvido = await resolverTipoEquipamento(empresaId, resto.tipo, tipoCustomId);
   if ("erro" in tipoResolvido) return NextResponse.json({ erro: tipoResolvido.erro }, { status: 400 });
-  const equipamento = await prisma.equipamento.create({
+  // Fotos: tipo pelos BYTES (HTML/SVG disfarçado é recusado); as novas são reduzidas e guardadas fora do banco
+  // (lib/arquivos/foto-equipamento-gravar); as que o equipamento já tinha ficam como estão, nos dois formatos
+  const fotosValidadas = await prepararFotosEquipamento(empresaId, parsed.data.fotos, []);
+  if (!fotosValidadas.ok) return NextResponse.json({ erro: fotosValidadas.erro }, { status: 400 });
+  const equipamento = await criarComArquivo(fotosValidadas.guardados, () => prisma.equipamento.create({
     data: {
       ...resto,
       fotos: fotosValidadas.fotos,
@@ -113,7 +115,7 @@ export async function POST(req: NextRequest) {
       garantiaInicio: garantiaInicio ? new Date(garantiaInicio) : null,
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },
-  });
+  }));
 
   // Cadastro pela foto da etiqueta pede o QR já na criação (mesma geração da aba "QR Code").
   // Com o módulo QR Codes desligado o equipamento nasce sem etiqueta — e nasce assim mesmo:

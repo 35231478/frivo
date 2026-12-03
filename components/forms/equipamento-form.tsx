@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { GaleriaImagens } from "@/components/ui/galeria-imagens";
+import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
 import { aliviarFotos } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada } from "@/components/equipamentos/aviso-serie-duplicada";
 import { Bloco, Opcionais } from "@/components/ui/bloco-cadastro";
@@ -98,7 +99,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
   const [erroGlobal, setErroGlobal] = useState("");
   const [salvando, setSalvando] = useState(false);
 
+  // Os valores como estão no banco (data URL antiga ou "arquivo:"): voltam iguais ao salvar; a tela mostra por srcFoto
   const [fotos, setFotos] = useState<string[]>(initialData?.fotos ?? []);
+  const srcFoto = (v: string) => srcDaFoto(v, ROTA_FOTO.escritorio(initialData?.id ?? "novo"));
   const [clienteId, setClienteId] = useState<string>(initialData?.unidade?.clienteId ?? "");
   const [clientes, setClientes] = useState<{ id: string; nome: string; nomeFantasia?: string | null }[]>([]);
   const [carregandoClientes, setCarregandoClientes] = useState(true);
@@ -492,7 +495,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
         </Bloco>
 
         <Bloco numero={4} titulo="Fotos e outros detalhes" descricao="A primeira foto é a capa: use a do equipamento inteiro, não a da etiqueta." opcional>
-          <GaleriaImagens fotos={fotos} onChange={setFotos} />
+          <GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} />
           <details className="group/det">
             <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
               <ChevronDown className="w-4 h-4 transition-transform group-open/det:rotate-180" /> Instalação, garantia e observações
@@ -533,9 +536,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
           <Link href={isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos"} title="Voltar" className="p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt">
             <ChevronLeft className="w-5 h-5" />
           </Link>
-          {fotos[0]
+          {fotos[0] && srcFoto(fotos[0])
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={fotos[0]} alt="" className="w-12 h-12 rounded-lg object-cover border border-surface-border shrink-0" />
+            ? <img src={srcFoto(fotos[0])!} alt="" className="w-12 h-12 rounded-lg object-cover border border-surface-border shrink-0" />
             : form.tipo ? <TipoIcone tipo={tipoVisual} tamanho="lg" className="w-12 h-12" /> : (
               <div className="w-12 h-12 rounded-lg bg-surface-alt border border-surface-border flex items-center justify-center shrink-0"><Thermometer className="w-6 h-6 text-ink-subtle" /></div>
             )}
@@ -582,7 +585,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
           {/* ABA 1 — Identificação */}
           {aba === "identificacao" && (
             <div className="space-y-5">
-              <GaleriaImagens fotos={fotos} onChange={setFotos} />
+              <GaleriaImagens fotos={fotos} onChange={setFotos} srcDe={srcFoto} />
               <FormGrid>
                 <FormField label="Nome do equipamento" dica="Apelido ou identificação interna. Opcional.">
                   <Input value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex: Split Sala de Reuniões" />

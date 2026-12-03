@@ -11,12 +11,14 @@ import { toast } from "@/components/ui/avisos";
 import { IMPORTACOES, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import { CADASTROS_DO_LOTE, resumoContagens, ROTULO_SITUACAO, situacaoDoLote } from "@/lib/importacao/lotes-regras";
 import type { ItemDesfazer, LoteLista, PreviaDesfazer } from "@/lib/importacao/lotes";
+import { ENTIDADE_FOTOS, NOME_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 
 const nomePlanilha = (e: string) => {
-  const p = IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
+  const p = e === ENTIDADE_FOTOS ? NOME_FOTOS.plural : IMPORTACOES[e as EntidadeImportacao]?.plural ?? e;
   return p[0].toUpperCase() + p.slice(1);
 };
-const nomeCadastro = (e: string, n: number) => (n === 1 ? CADASTROS_DO_LOTE[e]?.singular : CADASTROS_DO_LOTE[e]?.plural) ?? e;
+const nomeCadastro = (e: string, n: number) =>
+  (e === ENTIDADE_FOTOS ? (n === 1 ? "foto" : "fotos") : n === 1 ? CADASTROS_DO_LOTE[e]?.singular : CADASTROS_DO_LOTE[e]?.plural) ?? e;
 const DICA_LOTES = "Cada planilha importada vira um lote. Desfazer apaga só o que o lote criou e ainda não foi usado; o que ele só atualizou nunca é desfeito.";
 const linhaDe = (i: ItemDesfazer) => (i.linha ? `linha ${i.linha}` : "criado pela importação");
 
@@ -59,7 +61,8 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
       const r = await fetch(`/api/importacao/lotes/${aberto.id}/desfazer`, { method: "POST" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.erro || "Não foi possível desfazer. Tente de novo.");
-      toast(j.apagados ? `${j.apagados} ${j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}` : "Nada foi apagado");
+      const fotos = aberto.entidade === ENTIDADE_FOTOS;
+      toast(j.apagados ? `${j.apagados} ${fotos ? (j.apagados === 1 ? "foto tirada" : "fotos tiradas") : j.apagados === 1 ? "registro apagado" : "registros apagados"}${j.ficam?.length ? ` · ${j.ficam.length} ficaram` : ""}` : "Nada foi apagado");
       setAberto(null); setPrevia(null);
       roteador.refresh();
     } catch (e) {
@@ -117,7 +120,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
         </ul>
       )}
 
-      <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${IMPORTACOES[aberto.entidade as EntidadeImportacao]?.plural ?? aberto.entidade}` : ""} tamanho="lg">
+      <Modal aberto={!!aberto} onFechar={fechar} titulo={aberto ? `Importação de ${nomePlanilha(aberto.entidade).toLowerCase()}` : ""} tamanho="lg">
         {aberto && (
           <div className="space-y-4" data-previa-lote={aberto.id}>
             <p className="text-xs text-ink-muted">{aberto.arquivo} · {formatarDataHora(aberto.criadoEm)} · {aberto.quem ?? "usuário removido"}</p>
@@ -125,7 +128,7 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
             {previa && (
               <>
                 {previa.nota && <p className="text-sm text-ink bg-surface-alt/60 border border-surface-border rounded-lg p-3" data-previa-nota>{previa.nota}</p>}
-                <Grupo titulo="Será apagado" vazio="Nada para apagar." itens={previa.apagar} data="apagar" destaque />
+                <Grupo titulo={aberto.entidade === ENTIDADE_FOTOS ? "Sai do equipamento" : "Será apagado"} vazio="Nada para apagar." itens={previa.apagar} data="apagar" destaque />
                 {previa.ficam.length > 0 && (
                   <Grupo titulo="Fica (com o motivo)" itens={previa.ficam} data="ficam"
                     detalhe={(i) => (i as ItemDesfazer & { motivos: string[] }).motivos.join("; ")} />
@@ -143,7 +146,9 @@ export function ImportacoesLotes({ lotes, compacto = false }: {
               <Button variant="secondary" onClick={fechar} disabled={desfazendo}>{previa?.apagar.length ? "Cancelar" : "Fechar"}</Button>
               {previa && previa.apagar.length > 0 && (
                 <Button variant="danger" onClick={desfazer} loading={desfazendo} data-acao="confirmar-desfazer">
-                  Apagar {previa.apagar.length} {previa.apagar.length === 1 ? "registro" : "registros"}
+                  {aberto.entidade === ENTIDADE_FOTOS
+                    ? `Tirar ${previa.apagar.length} ${previa.apagar.length === 1 ? "foto" : "fotos"}`
+                    : `Apagar ${previa.apagar.length} ${previa.apagar.length === 1 ? "registro" : "registros"}`}
                 </Button>
               )}
             </div>

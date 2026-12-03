@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { decodificarDataUrl, respostaAnexo } from "@/lib/anexos-server";
 import { armazenamento } from "@/lib/arquivos/armazenamento";
 import { chaveDaEmpresa, dataUrlDe, novaChave, sha256Hex, type TipoArquivo } from "@/lib/arquivos/chave";
+import { fotoDaChave } from "@/lib/arquivos/foto-equipamento-ref";
 
 /** Validade do endereço assinado: poucos minutos */
 export const VALIDADE_ENDERECO_MS = 5 * 60_000;
@@ -47,7 +48,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -56,8 +57,10 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.laudoQualidadeArHistorico.count({ where: { chaveArquivo: chave } }),
     // Projetos O-1: o documento da obra (o substituído continua guardado na própria linha)
     prisma.projetoDocumento.count({ where: { chaveArquivo: chave } }),
+    // A foto do equipamento: a referência "arquivo:<chave>" dentro da lista de fotos
+    prisma.equipamento.count({ where: { fotos: { has: fotoDaChave(chave) } } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */

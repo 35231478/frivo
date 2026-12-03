@@ -10,7 +10,9 @@
  *  - "Não se aplica / fazer depois": a etapa marcada conta como concluída (e pode ser reaberta); feita de
  *    verdade continua sendo o que o cadastro mostra;
  *  - 100% = todas as etapas que aparecem concluídas (feitas ou marcadas). Até lá, o painel (dashboard) mostra o destaque; depois,
- *    a Implantação fica só em Configurações.
+ *    a Implantação fica só em Configurações;
+ *  - etapa OPCIONAL (ex.: "Fotos dos equipamentos"): aparece no passo a passo, com a contagem e a planilha, mas não
+ *    entra no progresso nem vira a "próxima etapa" — acrescentá-la não tira dos 100% a empresa que já concluiu.
  */
 import type { EntidadeImportacao } from "@/lib/importacao/entidades";
 import { LABEL_COBRANCA, regraDeCobranca, type CobrancaMateriais } from "@/lib/orcamentos/materiais";
@@ -25,6 +27,8 @@ export interface Contagens {
   unidades: number;
   contatos: number;
   equipamentos: number;
+  /** Equipamentos ativos com pelo menos uma foto (etapa opcional "Fotos dos equipamentos") */
+  equipamentosComFoto?: number;
   /** Produtos ativos que controlam estoque */
   produtosEstoque: number;
   /** Desses, os que já têm alguma movimentação (saldo lançado) */
@@ -64,6 +68,10 @@ export interface Etapa {
   href?: string;
   /** Um aviso da etapa, acima dos botões (ex.: como os contratos entram pela planilha) */
   nota?: string;
+  /** Não entra no progresso nem vira a "próxima etapa" */
+  opcional: boolean;
+  /** A etapa importa a planilha "Fotos dos equipamentos" (assistente próprio: baixa as fotos dos links) */
+  planilhaFotos: boolean;
 }
 
 /**
@@ -83,6 +91,8 @@ interface DefinicaoEtapa {
   importacoes?: readonly EntidadeImportacao[];
   href?: string | ((temModulo: (m: string) => boolean) => string);
   nota?: string;
+  opcional?: boolean;
+  planilhaFotos?: boolean;
 }
 
 const DEFINICOES = [
@@ -108,6 +118,15 @@ const DEFINICOES = [
     id: "equipamentos", titulo: "Equipamentos", descricao: "O parque de cada cliente, na unidade certa.", modulos: ["equipamentos"],
     feita: (c) => c.equipamentos > 0, itens: (c) => [{ rotulo: "Equipamentos", valor: c.equipamentos }],
     importacoes: ["equipamentos"], href: "/equipamentos",
+  },
+  {
+    // Opcional: quem vem do Field Control (ou de outro sistema) com a foto de cada equipamento num link
+    id: "fotosEquipamentos", titulo: "Fotos dos equipamentos", descricao: "Opcional: a foto de cada equipamento, por uma planilha com o nº de série e o link da foto.",
+    modulos: ["equipamentos"], opcional: true, planilhaFotos: true,
+    feita: (c) => (c.equipamentosComFoto ?? 0) > 0,
+    itens: (c) => [{ rotulo: "Equipamentos com foto", valor: c.equipamentosComFoto ?? 0 }, { rotulo: "Equipamentos", valor: c.equipamentos }],
+    href: "/equipamentos",
+    nota: "A foto se prende ao equipamento com o mesmo nº de série (ou patrimônio). Se ele já tem foto, a nova vira a capa e a antiga continua. Desfazer a importação tira só as fotos que ela pôs.",
   },
   {
     id: "estoque", titulo: "Estoque inicial", descricao: "Os produtos e o saldo contado de cada um (custo opcional).", modulos: ["estoque"],
@@ -165,6 +184,7 @@ export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, di
         importacoes: [...(d.importacoes ?? [])],
         ...(d.href ? { href: typeof d.href === "function" ? d.href(temModulo) : d.href } : {}),
         ...(d.nota ? { nota: d.nota } : {}),
+        opcional: !!d.opcional, planilhaFotos: !!d.planilhaFotos,
       };
     });
 }
@@ -172,7 +192,9 @@ export function montarEtapas(c: Contagens, temModulo: (m: string) => boolean, di
 export interface Progresso { feitas: number; total: number; pct: number; completa: boolean; proxima: Etapa | null }
 
 /** Quanto falta: % arredondado para baixo (99,9% não vira 100% antes da hora). */
-export function progresso(etapas: Etapa[]): Progresso {
+export function progresso(todas: Etapa[]): Progresso {
+  // As opcionais não contam (nem para o %, nem para a próxima etapa)
+  const etapas = todas.filter((e) => !e.opcional);
   const feitas = etapas.filter(concluida).length;
   const total = etapas.length;
   return {

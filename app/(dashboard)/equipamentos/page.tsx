@@ -1,4 +1,5 @@
 import { SelecaoMassaProvider } from "@/components/acoes-massa/selecao";
+import { ROTA_FOTO, srcDaFoto } from "@/lib/arquivos/foto-equipamento-ref";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import type { Metadata } from "next";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
@@ -67,14 +68,21 @@ export default async function EquipamentosPage({
     ultimos = await ultimosAtendimentos(empresaId, linhas.map((l) => l.id));
   }
 
-  // Quais itens da página têm foto (sem trafegar as imagens, que são base64)
-  const comFoto = new Set(
+  // A capa de cada item da página, sem trafegar as imagens: a referência "arquivo:" (curta) ou o md5 da data URL antiga.
+  // Vai no endereço da miniatura: muda a capa (inclusive pela importação de fotos), muda o endereço e o cache.
+  const capas = new Map(
     linhas.length
-      ? (await prisma.$queryRaw<{ id: string }[]>`
-          SELECT id FROM equipamentos WHERE id = ANY(${linhas.map((l) => l.id)}) AND cardinality(fotos) > 0
-        `).map((r) => r.id)
+      ? (await prisma.$queryRaw<{ id: string; capa: string }[]>`
+          SELECT id, CASE WHEN fotos[1] LIKE 'arquivo:%' THEN fotos[1] ELSE md5(fotos[1]) END AS capa
+          FROM equipamentos WHERE id = ANY(${linhas.map((l) => l.id)}) AND cardinality(fotos) > 0
+        `).map((r) => [r.id, r.capa] as const)
       : [],
   );
+  const miniatura = (id: string) => {
+    const capa = capas.get(id);
+    if (!capa) return null;
+    return srcDaFoto(capa, ROTA_FOTO.escritorio(id)) ?? `${ROTA_FOTO.escritorio(id)}?i=0&v=${capa}`;
+  };
 
   // ── Opções dos filtros ──
   const escopoLocal = {
@@ -132,8 +140,8 @@ export default async function EquipamentosPage({
     garantiaAte: e.garantiaAte?.toISOString() ?? null,
     ativo: e.ativo,
     qrcodeId: e.qrcode?.id ?? null,
-    // Miniatura servida sob demanda (?v= invalida o cache quando o equipamento muda)
-    foto: comFoto.has(e.id) ? `/api/equipamentos/${e.id}/foto?v=${e.atualizadoEm.getTime()}` : null,
+    // Miniatura servida sob demanda, nos dois formatos (o endereço muda quando a capa muda)
+    foto: miniatura(e.id),
     clienteId: e.unidade.cliente.id,
     cliente: e.unidade.cliente.nomeFantasia ?? e.unidade.cliente.nome,
     unidadeId: e.unidade.id,

@@ -1,3 +1,5 @@
+import { prepararFotosEquipamento } from "@/lib/arquivos/foto-equipamento-gravar";
+import { criarComArquivo } from "@/lib/arquivos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { retirarEquipamentoDasFuturas, textoRetirada } from "@/lib/pmoc-futuras-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
@@ -5,7 +7,6 @@ import { exigirPermissao } from "@/lib/permissoes-server";
 import { definirAtivoEquipamento } from "@/lib/acoes-massa/regras";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
-import { validarFotos } from "@/lib/anexos-server";
 import { dadosParciais, equipamentoContextoSchema, equipamentoSchema } from "@/lib/validations";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 
@@ -49,16 +50,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const unidade = await prisma.unidade.findFirst({ where: { id: parsed.data.unidadeId, empresaId } });
   if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
 
-  // Fotos: tipo decidido pelos BYTES (HTML/SVG disfarçado é recusado); grava o data URL normalizado
-  const fotosValidadas = validarFotos(parsed.data.fotos);
-  if (!fotosValidadas.ok) return NextResponse.json({ erro: fotosValidadas.erro }, { status: 400 });
 
   const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
   const tipoResolvido = await resolverTipoEquipamento(empresaId, resto.tipo, tipoCustomId, existente.tipoEquipamentoId);
   if ("erro" in tipoResolvido) return NextResponse.json({ erro: tipoResolvido.erro }, { status: 400 });
-  const atualizado = await prisma.equipamento.update({
+  // Fotos: tipo pelos BYTES (HTML/SVG disfarçado é recusado); as novas são reduzidas e guardadas fora do banco
+  // (lib/arquivos/foto-equipamento-gravar); as que o equipamento já tinha ficam como estão, nos dois formatos
+  const fotosValidadas = await prepararFotosEquipamento(empresaId, parsed.data.fotos, existente.fotos);
+  if (!fotosValidadas.ok) return NextResponse.json({ erro: fotosValidadas.erro }, { status: 400 });
+  const atualizado = await criarComArquivo(fotosValidadas.guardados, () => prisma.equipamento.update({
     where: { id },
     data: {
       ...resto,
@@ -70,7 +72,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       garantiaInicio: garantiaInicio ? new Date(garantiaInicio) : null,
       garantiaAte: garantiaAte ? new Date(garantiaAte) : null,
     },
-  });
+  }));
   // PMOC B-1: levado para a unidade de OUTRO cliente: sai sozinho das OS futuras dos planos do cliente antigo
   let pmoc: string | null = null;
   const clienteAntes = (await prisma.unidade.findUnique({ where: { id: existente.unidadeId }, select: { clienteId: true } }))?.clienteId;

@@ -9,6 +9,8 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { ImportacoesLotes } from "@/components/implantacao/importacoes-lotes";
+import { ImportarFotosEquipamentos } from "@/components/implantacao/importar-fotos-equipamentos";
+import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
 import { hrefSecaoConfig, itemConfig } from "@/lib/navegacao/configuracoes";
 import { familiaDe, IMPORTACOES, MODULO_DA_IMPORTACAO, PERMISSOES_IMPORTACAO, type EntidadeImportacao } from "@/lib/importacao/entidades";
 import type { LoteLista } from "@/lib/importacao/lotes";
@@ -25,6 +27,7 @@ const minuscula = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 /** A situação da etapa numa linha: o que falta (se falta) ou as contagens. */
 function situacao(e: Etapa): string {
   if (e.dispensada) return "Não se aplica / fazer depois";
+  if (e.opcional && !e.feita) return e.descricao;
   const contagens = e.itens.filter((it) => !it.texto);
   const faltam = contagens.filter((it) => !temValor(it));
   if (!e.feita && faltam.length > 0 && faltam.length < contagens.length) return `Falta: ${faltam.map((it) => minuscula(it.rotulo)).join(", ")}`;
@@ -34,6 +37,7 @@ function situacao(e: Etapa): string {
 
 type Acao =
   | { tipo: "importar"; entidade: EntidadeImportacao; rotulo: string }
+  | { tipo: "fotos" }
   | { tipo: "secao"; secao: string; rotulo: string }
   | { tipo: "lista"; href: string };
 
@@ -70,7 +74,9 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
   const podeImportar = (e: EntidadeImportacao) =>
     (!PERMISSOES_IMPORTACAO[e].criar || PERMISSOES_IMPORTACAO[e].criar!.some(([m, a]) => pode(m, a))) && (!MODULO_DA_IMPORTACAO[e] || modulos.tem(MODULO_DA_IMPORTACAO[e]!));
   // As importações de entidades sem etapa na tela (ex.: módulo desligado depois) continuam acessíveis no fim
-  const daTela = new Set(etapas.flatMap((e) => e.importacoes as string[]));
+  const daTela = new Set(etapas.flatMap((e) => [...(e.importacoes as string[]), ...(e.planilhaFotos ? [ENTIDADE_FOTOS] : [])]));
+  // "Fotos dos equipamentos": prender foto é editar o equipamento (o servidor confere de novo)
+  const podeFotos = pode("equipamentos", "editar") && modulos.tem("equipamentos");
   const outrosLotes = (lotes ?? []).filter((l) => !daTela.has(l.entidade));
 
   return (
@@ -104,12 +110,14 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
           const aberta = abertas.has(e.id);
           // A ação principal (só na etapa que falta): a 1ª planilha; sem planilha, o que falta configurar; senão a lista
           const faltaSecao = e.itens.find((it) => it.secao && !temValor(it));
+          const fotos = e.planilhaFotos && podeFotos;
           const acao: Acao | null = e.feita || e.dispensada ? null
+            : fotos ? { tipo: "fotos" }
             : botoes[0] ? { tipo: "importar", entidade: botoes[0], rotulo: rotuloImportar(botoes[0]) }
             : faltaSecao?.secao ? { tipo: "secao", secao: faltaSecao.secao, rotulo: `Abrir ${minuscula(itemConfig(faltaSecao.secao)?.label ?? faltaSecao.rotulo)}` }
             : e.href ? { tipo: "lista", href: e.href } : null;
           const outrosBotoes = acao?.tipo === "importar" ? botoes.slice(1) : botoes;
-          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade));
+          const lotesDaEtapa = (lotes ?? []).filter((l) => (e.importacoes as string[]).includes(l.entidade) || (e.planilhaFotos && l.entidade === ENTIDADE_FOTOS));
           return (
             <li key={e.id} className={cn(proxima && "bg-primary-50/30")}
               data-etapa={e.id} data-etapa-feita={e.feita ? "sim" : e.dispensada ? "depois" : "nao"}>
@@ -123,13 +131,16 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                 <button type="button" onClick={() => alternar(e.id)} aria-expanded={aberta} aria-controls={`etapa-${e.id}`}
                   className="order-2 min-w-0 flex-1 text-left group" data-abrir-etapa={e.id}>
                   <span className="block text-sm font-semibold text-ink group-hover:text-primary-700">
-                    {e.titulo}<span className="sr-only">{e.feita ? " (feita)" : e.dispensada ? " (não se aplica / para depois)" : " (a fazer)"}</span>
+                    {e.titulo}
+                    {e.opcional && <span className="ml-2 rounded-full border border-surface-border bg-surface-alt px-2 py-0.5 text-[11px] font-medium text-ink-muted align-middle" data-etapa-opcional>Opcional</span>}
+                    <span className="sr-only">{e.feita ? " (feita)" : e.dispensada ? " (não se aplica / para depois)" : e.opcional ? " (opcional: não conta no progresso)" : " (a fazer)"}</span>
                   </span>
                   <span className="block text-xs text-ink-muted truncate" data-situacao-etapa>{situacao(e)}</span>
                 </button>
                 {acao && (
                   <span className="order-4 basis-full pl-10 sm:order-3 sm:basis-auto sm:pl-0 shrink-0" data-acao-principal={acao.tipo}>
-                    {acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
+                    {acao.tipo === "fotos" ? <ImportarFotosEquipamentos rotulo="Importar fotos" />
+                      : acao.tipo === "importar" ? <ImportarPlanilha entidade={acao.entidade} rotulo={acao.rotulo} variante={proxima ? "primary" : "secondary"} />
                       : acao.tipo === "secao" ? <Link href={hrefSecaoConfig(acao.secao)} scroll={false} className={botaoLink(proxima)}>{acao.rotulo}</Link>
                       : <Link href={acao.href} data-abrir-lista={e.id} className={botaoLink(proxima)}>Abrir a lista</Link>}
                   </span>
@@ -165,15 +176,24 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   })}
                 </ul>
                 {e.nota && <p className="text-xs text-ink-muted" data-etapa-nota>{e.nota}</p>}
-                {(outrosBotoes.length > 0 || (e.href && acao?.tipo !== "lista")) && (
+                {(outrosBotoes.length > 0 || (fotos && acao?.tipo !== "fotos") || (e.href && acao?.tipo !== "lista")) && (
                   <div className="flex flex-wrap items-center gap-2">
                     {outrosBotoes.map((x) => <ImportarPlanilha key={x} entidade={x} rotulo={rotuloImportar(x)} />)}
+                    {fotos && acao?.tipo !== "fotos" && <ImportarFotosEquipamentos rotulo="Importar mais fotos" />}
                     {e.href && acao?.tipo !== "lista" && (
                       <Link href={e.href} className="inline-flex items-center gap-1 text-sm font-medium text-primary-700 hover:underline px-1" data-abrir-lista={e.id}>
                         Abrir a lista <ChevronRight className="w-4 h-4" aria-hidden />
                       </Link>
                     )}
                   </div>
+                )}
+                {fotos && (
+                  <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>Modelo:</span>
+                    <a href="/api/importacao/fotos-equipamentos/modelo?formato=xlsx" className="inline-flex items-center gap-1 font-medium text-primary-700 hover:underline" data-modelo={ENTIDADE_FOTOS}>
+                      <Download className="w-3.5 h-3.5" aria-hidden /> Fotos dos equipamentos
+                    </a>
+                  </p>
                 )}
                 {modelos.length > 0 && (
                   <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -186,7 +206,7 @@ export function PainelImplantacao({ etapas, progresso, lotes }: { etapas: Etapa[
                   </p>
                 )}
                 {lotesDaEtapa.length > 0 && <ImportacoesLotes lotes={lotesDaEtapa} compacto />}
-                {!e.feita && podeMarcar && (
+                {!e.feita && !e.opcional && podeMarcar && (
                   <button type="button" onClick={() => marcar(e.id, !e.dispensada)} disabled={salvando === e.id}
                     className="text-xs font-medium text-ink-muted hover:text-ink underline-offset-2 hover:underline disabled:opacity-50"
                     data-acao={e.dispensada ? "reabrir-etapa" : "dispensar-etapa"}>

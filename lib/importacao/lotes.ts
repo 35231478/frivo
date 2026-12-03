@@ -11,6 +11,8 @@ import type { Acao } from "@/lib/permissoes";
 import {
   CADASTROS_DO_LOTE, motivoVinculo, ordemDeApagar, podeDesfazerCadastro, pontoFixo, semPermissao, TOLERANCIA_ALTERADO_MS,
 } from "@/lib/importacao/lotes-regras";
+import { ENTIDADE_FOTOS } from "@/lib/importacao/fotos-equipamentos-regras";
+import { desfazerLoteFotos, previaDesfazerFotos } from "@/lib/importacao/fotos-equipamentos-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type Delegate = {
@@ -120,6 +122,8 @@ async function rotulos(entidade: string, ids: string[], empresaId: string, db: D
 export async function previaDesfazer(loteId: string, ctx: Ctx, db: Db = prisma): Promise<PreviaDesfazer | null> {
   const lote = await db.importacaoLote.findFirst({ where: { id: loteId, empresaId: ctx.empresaId }, include: { itens: true } });
   if (!lote) return null;
+  // "Fotos dos equipamentos": o lote não criou cadastros, pôs fotos — o desfazer tira só essas fotos
+  if (lote.entidade === ENTIDADE_FOTOS) return previaDesfazerFotos(loteId, ctx, db);
   const porEntidade = new Map<string, string[]>();
   for (const it of lote.itens) porEntidade.set(it.entidade, [...(porEntidade.get(it.entidade) ?? []), it.registroId]);
   const nomes = new Map<string, string>();
@@ -177,8 +181,9 @@ const tabelaDo = (entidade: string) => Prisma.dmmf.datamodel.models.find((m) => 
  *  3. apaga filhos antes dos pais. O que o lote só atualizou nunca é tocado.
  */
 export async function desfazerLote(loteId: string, ctx: Ctx & { usuarioId: string | null }): Promise<ResultadoDesfazer | null> {
-  const existe = await prisma.importacaoLote.findFirst({ where: { id: loteId, empresaId: ctx.empresaId }, select: { id: true } });
+  const existe = await prisma.importacaoLote.findFirst({ where: { id: loteId, empresaId: ctx.empresaId }, select: { id: true, entidade: true } });
   if (!existe) return null;
+  if (existe.entidade === ENTIDADE_FOTOS) return desfazerLoteFotos(loteId, ctx);
   const usuarioId = ctx.usuarioId && (await prisma.usuario.count({ where: { id: ctx.usuarioId } })) ? ctx.usuarioId : null;
   return prisma.$transaction(async (tx) => {
     const pendentes = await tx.importacaoLoteItem.findMany({ where: { loteId, empresaId: ctx.empresaId, acao: "CRIADO", desfeitoEm: null }, select: { entidade: true, registroId: true } });

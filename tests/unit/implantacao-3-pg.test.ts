@@ -460,13 +460,13 @@ describe.skipIf(!URL_PG)("Implantação, levas 3 e 4 (PostgreSQL real)", () => {
     const c = await contarImplantacao("e1");
     expect(c).toMatchObject({ dadosEmpresa: false, logo: false, tiposOs: 0, usuarios: 1, clientes: 0, equipamentos: 0, produtosEstoque: 4, produtosComSaldo: 0, colaboradores: 3, veiculos: 1, contratos: 0, pmocs: 0 });
     const a = await carregarImplantacao("e1");
-    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "estoque", "colaboradores", "veiculos", "contratos"]);
+    expect(a.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "estoque", "colaboradores", "veiculos", "contratos"]);
     expect(a.progresso).toMatchObject({ feitas: 2, total: 7, pct: 28, completa: false });
     expect(a.progresso.proxima?.id).toBe("empresa");
     // Frota e Estoque desligados: as etapas somem e a conta muda
     await prisma.empresaModulo.createMany({ data: [{ empresaId: "e1", modulo: "veiculos", ativo: false }, { empresaId: "e1", modulo: "estoque", ativo: false }] }); esquecerModulos();
     const b = await carregarImplantacao("e1");
-    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "colaboradores", "contratos"]);
+    expect(b.etapas.map((e) => e.id)).toEqual(["empresa", "clientes", "equipamentos", "fotosEquipamentos", "colaboradores", "contratos"]);
     expect(b.progresso).toMatchObject({ feitas: 1, total: 5, pct: 20 });
     // A outra empresa não entra na conta
     expect((await contarImplantacao("e2")).colaboradores).toBe(1);
