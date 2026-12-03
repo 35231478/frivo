@@ -24,6 +24,7 @@ import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
+import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
 
@@ -172,12 +173,11 @@ export interface RelatorioRef { numero: string; observacao: string | null; assin
 const ehImagem = (url: string | null) => !!url && /^data:image\//.test(url);
 const ehFoto = (r: Resposta) => !!r.arquivoUrl && (r.campo.tipo === "FOTO" || (r.campo.tipo !== "ASSINATURA" && ehImagem(r.arquivoUrl)));
 const ehAssinatura = (r: Resposta) => r.campo.tipo === "ASSINATURA" && !!r.arquivoUrl;
-const SIM = ["sim", "true", "1", "yes"];
 
-/** Valor da resposta para leitura humana: Sim/Não, data dd/mm/aaaa, lista "a, b". */
+/** Valor da resposta para leitura humana: Sim/Não/Atenção, data dd/mm/aaaa, lista "a, b". */
 export function valorResposta(tipo: string, resposta: string | null): string {
   const v = (resposta ?? "").trim();
-  if (tipo === "SIM_NAO") return SIM.includes(v.toLowerCase()) ? "Sim" : "Não";
+  if (tipo === "SIM_NAO") return valorSimNao(v);
   if (tipo === "DATA") { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v); if (m) return `${m[3]}/${m[2]}/${m[1]}`; }
   if (tipo === "MULTIPLA_ESCOLHA" && v.startsWith("[")) { try { const a = JSON.parse(v); if (Array.isArray(a)) return a.join(", "); } catch { /* texto */ } }
   return v;

@@ -1,4 +1,5 @@
-import { CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { ATENCAO, valorSimNao } from "@/lib/formularios/perguntas";
 import { formatarDataHora } from "@/lib/utils";
 import { acento } from "@/lib/ui/tokens";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
@@ -20,9 +21,6 @@ export interface AtividadeSecao {
 }
 
 function ehImagem(url: string | null): boolean { return !!url && /^data:image\//.test(url); }
-function ehSim(v: string | null): boolean {
-  return ["sim", "true", "1", "yes"].includes((v ?? "").trim().toLowerCase());
-}
 function duracaoTxt(min?: number | null): string {
   if (!min) return "—";
   if (min < 60) return `${min} min`;
@@ -63,9 +61,11 @@ export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSeca
               <div key={i}>
                 <p className="text-sm font-semibold text-ink">{r.campo.label}</p>
                 {r.campo.tipo === "SIM_NAO" ? (
-                  <p className="text-sm inline-flex items-center gap-1.5">{ehSim(r.resposta)
+                  <p className="text-sm inline-flex items-center gap-1.5">{valorSimNao(r.resposta) === "Sim"
                     ? <><CheckCircle2 className="w-4 h-4 text-ok-texto" aria-hidden /> Sim</>
-                    : <><XCircle className="w-4 h-4 text-atrasado-texto" aria-hidden /> Não</>}</p>
+                    : valorSimNao(r.resposta) === ATENCAO
+                      ? <><AlertTriangle className="w-4 h-4 text-atencao-texto" aria-hidden /> {ATENCAO}</>
+                      : <><XCircle className="w-4 h-4 text-atrasado-texto" aria-hidden /> Não</>}</p>
                 ) : (
                   <p className="text-sm text-ink-muted whitespace-pre-wrap">{r.resposta}</p>
                 )}
