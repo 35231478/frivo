@@ -1,6 +1,6 @@
 # Conectar um número de WhatsApp ao Frivo (número de teste da Meta)
 
-Passo a passo para ligar o **Atendimento WhatsApp** de uma empresa à **WhatsApp Cloud API** da Meta, direto e sem
+Passo a passo para ligar o **Atendimento pelo WhatsApp** de uma empresa à **WhatsApp Cloud API** da Meta, direto e sem
 BSP. O exemplo usa o **número de teste** que a Meta dá de graça a todo app novo. Com um número real, o caminho é o
 mesmo (veja "Número real" no fim).
 
@@ -12,7 +12,7 @@ mesmo (veja "Número real" no fim).
 
 - Uma conta no Facebook com acesso a um **portfólio empresarial** (Gerenciador de Negócios) da empresa.
 - Um celular com WhatsApp para receber o teste. Pode ser o seu.
-- No Frivo, um usuário com **Configurações › Gerenciar** (para ligar o módulo) e **Atendimento WhatsApp › Gerenciar**
+- No Frivo, um usuário com **Configurações › Gerenciar** (para ligar o módulo) e **Atendimento pelo WhatsApp › Gerenciar**
   (para configurar). O administrador tem as duas.
 
 ## 1. Criar o app na Meta
@@ -47,10 +47,10 @@ que o Frivo confere a assinatura `X-Hub-Signature-256` de cada aviso: aviso sem 
 
 ## 4. Ligar e configurar no Frivo
 
-1. **Configurações › Conta › Empresa › Módulos**: ligue **Atendimento WhatsApp**. Ele nasce desligado para todas as
+1. **Configurações › Conta › Empresa › Módulos**: ligue **Atendimento pelo WhatsApp**. Ele nasce desligado para todas as
    empresas.
 2. **Configurações › Conta › Acesso e pessoas › Perfis de acesso**: dê ao perfil de quem vai atender as permissões de
-   **Atendimento WhatsApp**:
+   **Atendimento pelo WhatsApp**:
    - **Atender**: vê as conversas sem dono e as suas, assume e responde;
    - **Ver todas as conversas**: vê as de todo mundo;
    - **Gerenciar**: configura o número e os modelos.

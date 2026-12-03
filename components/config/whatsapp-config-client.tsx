@@ -17,7 +17,7 @@ const COMO_OBTER =
 
 /**
  * Configurações › WhatsApp — o número de WhatsApp da empresa, configurado à mão (Fase 1). Só abre com o módulo
- * Atendimento WhatsApp ligado e para quem tem "Atendimento WhatsApp › Gerenciar" (o servidor confere de novo).
+ * Atendimento WhatsApp ligado e para quem tem "Atendimento pelo WhatsApp › Gerenciar" (o servidor confere de novo).
  * Segredos nunca voltam: o token aparece só como "…1234"; o verify token aparece UMA vez, quando é gerado.
  */
 export function WhatsappConfigClient() {

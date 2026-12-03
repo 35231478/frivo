@@ -4,7 +4,7 @@
  *  - MÓDULO: nasce desligado para todas as empresas (nem o administrador entra); ligado numa, a outra segue sem;
  *  - CONFIGURAÇÃO: token e segredo do app CIFRADOS no banco; nenhum segredo volta em resposta nenhuma; o verify token
  *    aparece UMA vez (no banco só o hash); número de outra empresa = 409; "Testar conexão" passo a passo;
- *  - RBAC: só "Atendimento WhatsApp › Gerenciar" configura (quem só atende, não);
+ *  - RBAC: só "Atendimento pelo WhatsApp › Gerenciar" configura (quem só atende, não);
  *  - WEBHOOK: a verificação (GET) só com o verify token certo; o aviso (POST) só com a assinatura certa do corpo cru;
  *    IDEMPOTENTE pelo id da mensagem; status só avançam; conversa encerrada reabre;
  *  - MULTIEMPRESA: o app de uma empresa não grava na outra, nem conhecendo o número dela; o app do Frivo só alcança as
@@ -187,7 +187,7 @@ describe.skipIf(!URL_PG)("Atendimento WhatsApp — fundação (PostgreSQL real, 
       expect(await prisma.empresaModulo.count()).toBe(0);
       const r = await config("GET");
       expect(r.status).toBe(403);
-      expect(r.json).toMatchObject({ modulo: "whatsapp", erro: expect.stringMatching(/Atendimento WhatsApp está desligado/) });
+      expect(r.json).toMatchObject({ modulo: "whatsapp", erro: expect.stringMatching(/Atendimento pelo WhatsApp está desligado/) });
       expect((await config("PUT", { phoneNumberId: P1, wabaId: W1, token: T1, appSecret: S1 })).status).toBe(403);
       expect(await prisma.whatsappConta.count()).toBe(0);
     });

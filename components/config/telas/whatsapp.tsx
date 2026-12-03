@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { WhatsappConfigClient } from "@/components/config/whatsapp-config-client";
 
-/** Configurações › Conta › Integrações › WhatsApp (módulo Atendimento WhatsApp) */
+/** Configurações › Conta › Integrações › WhatsApp (módulo Atendimento pelo WhatsApp) */
 export function TelaWhatsapp() {
   return (
     <div className="max-w-3xl mx-auto">

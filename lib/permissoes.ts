@@ -115,7 +115,7 @@ export const SECOES: SecaoDef[] = [
       //  - gerenciar: o número de WhatsApp da empresa (Configurações), os modelos, transferir e tirar o dono.
       // Sem "visualizar": entra quem tem qualquer uma (podeEntrarNoModulo). Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
-      { id: "atendimento", label: "Atendimento WhatsApp", icone: "MessageCircle", acoes: ["atender", "verTodas", "gerenciar"] },
+      { id: "atendimento", label: "Atendimento pelo WhatsApp", icone: "MessageCircle", acoes: ["atender", "verTodas", "gerenciar"] },
     ],
   },
   {

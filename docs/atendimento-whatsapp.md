@@ -24,12 +24,12 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 
 ## O que o PR 1 entrega
 
-- **Módulo "Atendimento WhatsApp"** (`whatsapp`) no catálogo, com `padraoDesligado`:
+- **Módulo "Atendimento pelo WhatsApp"** (`whatsapp`) no catálogo, com `padraoDesligado`:
   - sem linha em `empresa_modulos`, está **desligado**;
   - se a leitura do banco falhar, também fica desligado;
   - liga em Configurações › Módulos;
   - para os outros módulos, a regra continua "ausência = ligado".
-- **RBAC "Atendimento WhatsApp"**: **Atender**, **Ver todas as conversas** e **Gerenciar**.
+- **RBAC "Atendimento pelo WhatsApp"**: **Atender**, **Ver todas as conversas** e **Gerenciar**.
   - Sem "visualizar": entra quem tem qualquer uma delas.
   - Nenhum perfil existente ganha essas ações (sem `UPDATE` em `perfis`).
 - **Configurações › Conta › Integrações › WhatsApp** (só com o módulo ligado e "Gerenciar"):

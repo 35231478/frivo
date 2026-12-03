@@ -224,7 +224,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta
   // (/api/webhooks/whatsapp) é rota pública e NÃO entra aqui: ele mesmo descarta o aviso de quem está com o módulo off.
   {
-    id: "whatsapp", nome: "Atendimento WhatsApp", icone: "MessageCircle", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
+    id: "whatsapp", nome: "Atendimento pelo WhatsApp", icone: "MessageCircle", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
     descricao: "O número de WhatsApp da empresa dentro do Frivo: as mensagens dos clientes caem na caixa de Solicitações.",
     rotas: ["/atendimento", "/api/atendimento", "/configuracoes/whatsapp", "/api/configuracoes/whatsapp"],
     permissoes: [["atendimento"]],

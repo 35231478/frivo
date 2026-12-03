@@ -9,7 +9,7 @@ import { appDoFrivoConfigurado, contaDaEmpresa, contaParaTela } from "@/lib/what
 
 /**
  * Configurações › WhatsApp — o número da empresa na WhatsApp Cloud API (configuração manual).
- * Só "Atendimento WhatsApp › Gerenciar" (o administrador tem sempre), e só com o módulo ligado (exigirPermissao).
+ * Só "Atendimento pelo WhatsApp › Gerenciar" (o administrador tem sempre), e só com o módulo ligado (exigirPermissao).
  *
  *  - GET: a conta SEM segredos (token só "…1234"), a URL do webhook e se o app do Frivo está disponível.
  *  - PUT: cria ou atualiza. Token e segredo do app são CIFRADOS e só mudam quando vêm preenchidos. O verify token é
