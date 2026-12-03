@@ -28,12 +28,12 @@ export default async function NovaMedicaoPage({
     }),
     prisma.servico.findMany({
       where: { empresaId, ativo: true },
-      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true },
+      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, tabelaExclusivaId: true },
       orderBy: { nome: "asc" },
     }),
     prisma.produto.findMany({
       where: { empresaId, ativo: true },
-      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true },
+      select: { id: true, codigo: true, nome: true, descricao: true, unidade: true, valorPadrao: true, codigoOrigem: true, tabelaExclusivaId: true },
       orderBy: { nome: "asc" },
     }),
   ]);

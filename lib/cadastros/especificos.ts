@@ -447,14 +447,24 @@ async function validarCategoriaProduto(categoriaId: unknown, empresaId: string, 
   try { await validarRefEmpresa("categoriaProduto", categoriaId, empresaId, "Categoria de produto", { novoAtivo: true, manter: [atual] }); return null; }
   catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
 }
-const INCLUIR_PRODUTO = { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } } };
+const INCLUIR_PRODUTO = { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } };
+
+/**
+ * Anotações 03/12 — "Disponível para" (serviço e produto): a tabela de preço precisa ser da empresa; escolha NOVA precisa
+ * estar ativa (manter a atual, mesmo inativa, é aceito). Vazio = todos os clientes.
+ */
+async function validarTabelaExclusiva(tabelaId: unknown, empresaId: string, atual?: string | null) {
+  if (typeof tabelaId !== "string" || !tabelaId) return null;
+  try { await validarRefEmpresa("tabelaPreco", tabelaId, empresaId, "Tabela de preço (Disponível para)", { novoAtivo: true, manter: [atual] }); return null; }
+  catch (e) { if (e instanceof ErroRefEmpresa) return e.message; throw e; }
+}
 
 const produtos: RegrasCadastro = {
   async criar(dados, ator) {
     const erroUso = erroUnidadeUso(dados as ProdutoComUso);
     if (erroUso) return falha(400, erroUso, dados.unidadeUso ? "fatorUso" : "unidadeUso");
-    const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId);
-    if (erro) return falha(400, erro);
+    const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId) ?? await validarTabelaExclusiva(dados.tabelaExclusivaId, ator.empresaId);
+    if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
     // "Orçamento E": sem Uso escolhido, vale o que a categoria sugere (Peças de reposição = Peça); sem categoria, Material
     if (!dados.uso) {
       const cat = typeof dados.categoriaProdutoId === "string" && dados.categoriaProdutoId
@@ -471,8 +481,9 @@ const produtos: RegrasCadastro = {
     const depois = { unidade: dados.unidade ?? existente.unidade, unidadeUso: "unidadeUso" in dados ? dados.unidadeUso : existente.unidadeUso, fatorUso: "fatorUso" in dados ? dados.fatorUso : existente.fatorUso } as ProdutoComUso;
     const erroUso = erroUnidadeUso(depois);
     if (erroUso) return falha(400, erroUso, depois.unidadeUso ? "fatorUso" : "unidadeUso");
-    const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId, existente.categoriaProdutoId as string | null);
-    if (erro) return falha(400, erro);
+    const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId, existente.categoriaProdutoId as string | null)
+      ?? await validarTabelaExclusiva(dados.tabelaExclusivaId, ator.empresaId, existente.tabelaExclusivaId as string | null);
+    if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
     // (a rota do item relê o produto com a categoria depois de gravar)
     const item = await prisma.produto.update({ where: { id: existente.id }, data: dados as any });
     return { ok: true, item };
@@ -488,6 +499,8 @@ const servicos: RegrasCadastro = {
     const { materiais, ...d } = dados as { materiais: LinhaMaterial[] } & Record<string, unknown>;
     const ret = motivoRetencaoServicoInvalida(d as RetencoesDoServico);
     if (ret) return falha(400, ret);
+    const erroTabela = await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId);
+    if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     const n = normalizarCodigoServico(d.codigo);
     if (n.erro) return falha(400, n.erro, "codigo");
     if (n.codigo) { const dup = await servicoComCodigo(ator.empresaId, n.codigo); if (dup) return falha(409, msgCodigoServico(n.codigo, dup), "codigo"); }
@@ -509,6 +522,8 @@ const servicos: RegrasCadastro = {
     // "Reter" exige alíquota, olhando o que fica gravado (o que veio + o que já estava)
     const ret = motivoRetencaoServicoInvalida({ ...existente, ...data } as RetencoesDoServico);
     if (ret) return falha(400, ret);
+    const erroTabela = await validarTabelaExclusiva(data.tabelaExclusivaId, ator.empresaId, existente.tabelaExclusivaId as string | null);
+    if (erroTabela) return falha(400, erroTabela, "tabelaExclusivaId");
     if ("codigo" in data) {
       const n = normalizarCodigoServico(data.codigo);
       if (n.erro) return falha(400, n.erro, "codigo");

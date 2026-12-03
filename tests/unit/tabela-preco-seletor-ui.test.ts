@@ -3,10 +3,9 @@
  * Seletor de itens do orçamento × tabela de preços do cliente (componente real, num DOM de verdade):
  *  - cliente SEM tabela: a busca mostra o catálogo padrão inteiro (serviços E produtos) com o preço padrão,
  *    sem cadeado e sem nenhum item/preço de tabela de outro cliente;
- *  - cliente COM tabela: só os itens da tabela dele, com o preço da tabela; o cadeado abre o catálogo
- *    todo (o que está fora vem com o preço padrão e marcado “Fora da tabela”);
- *  - trocar o cliente: o seletor passa a respeitar a tabela (ou a falta dela) do novo cliente, e o cadeado
- *    volta a fechar;
+ *  - cliente COM tabela (anotações 03/12): primeiro os itens da tabela dele, com o preço da tabela, e depois
+ *    o catálogo geral com o preço padrão, em dois grupos com cabeçalho — sem cadeado ("um jeito só");
+ *  - trocar o cliente: o seletor passa a respeitar a tabela (ou a falta dela) do novo cliente;
  *  - tabela inativa: catálogo padrão + aviso.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -108,8 +107,9 @@ async function opcoes(grupo: "servico" | "produto") {
       return `${nome} → ${sp(b.querySelector("span.font-mono.shrink-0")!.textContent!)}`;
     });
   const vazio = lista.querySelector("p.italic")?.textContent ?? null;
+  const grupos = [...lista.querySelectorAll("[data-grupo-busca]")].map((g) => g.textContent);
   await act(async () => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-  return { itens, vazio, placeholder: campo!.placeholder };
+  return { itens, vazio, grupos, placeholder: campo!.placeholder };
 }
 const cadeados = () => $$("button").filter((b) => /Mostrar todos os serviços|Mostrar só da tabela/.test(b.textContent ?? ""));
 /** O campo de cliente: no orçamento é o SelectCadastroRapido (botão que abre a lista); na medição, um <select> */
@@ -145,37 +145,33 @@ describe("seletor de itens × tabela de preços do cliente", () => {
     expect(p.itens).toEqual(["Capacitor → R$ 50,00", "Gás R410 → R$ 300,00"]); // 50, não os 45 do Hospital
   });
 
-  it("cliente COM tabela: só a tabela dele com o preço dela; o cadeado abre o catálogo todo (fora da tabela = preço padrão)", async () => {
+  it("cliente COM tabela: primeiro a tabela dele com o preço dela, depois o catálogo geral com o preço padrão (sem cadeado)", async () => {
     await montar({ clienteIdInicial: "c-hosp" });
     expect(document.body.textContent).toContain("Tabela: Hospital 2026");
-    expect(cadeados().map((b) => b.textContent)).toEqual(["Mostrar todos os serviços", "Mostrar todos os serviços"]);
-    let s = await opcoes("servico");
-    expect([s.placeholder, s.itens]).toEqual(["Pesquisar na tabela do cliente...", ["Limpeza de split → R$ 420,00"]]);
-    let p = await opcoes("produto");
-    expect(p.itens).toEqual(["Capacitor → R$ 45,00"]);
-    // Cadeado dos serviços: abre o catálogo todo; a instalação vem com o preço padrão
-    await clicar(cadeados()[0]);
-    expect(cadeados()[0].textContent).toBe("Mostrar só da tabela");
-    s = await opcoes("servico");
+    expect(cadeados()).toHaveLength(0);
+    const s = await opcoes("servico");
     expect([s.placeholder, s.itens]).toEqual([SERV, ["Limpeza de split → R$ 420,00", "Instalação → R$ 900,00"]]);
-    p = await opcoes("produto");
-    expect(p.itens).toEqual(["Capacitor → R$ 45,00"]); // o cadeado é por grupo
+    expect(s.grupos).toEqual(["Tabela “Hospital 2026”", "Catálogo geral"]);
+    const p = await opcoes("produto");
+    expect(p.itens).toEqual(["Capacitor → R$ 45,00", "Gás R410 → R$ 300,00"]);
+    expect(p.grupos).toEqual(["Tabela “Hospital 2026”", "Catálogo geral"]);
   });
 
-  it("trocar o cliente: com tabela → sem tabela volta ao catálogo padrão (e o cadeado some); sem → com restringe de novo com o cadeado fechado", async () => {
+  it("trocar o cliente: com tabela → sem tabela volta ao catálogo padrão (sem grupos); sem → com volta a tabela primeiro", async () => {
     await montar({ clienteIdInicial: "c-hosp" });
-    await clicar(cadeados()[0]); // abriu o catálogo para o Hospital
     await trocarCliente("c-sem");
     expect(chamadas.filter((c) => c.includes("tabela-preco")).at(-1)).toBe("GET /api/clientes/c-sem/tabela-preco");
     expect(document.body.textContent).not.toContain("Tabela:");
-    expect(cadeados()).toHaveLength(0);
-    expect((await opcoes("servico")).itens).toEqual(["Limpeza de split → R$ 500,00", "Instalação → R$ 900,00"]);
+    const s = await opcoes("servico");
+    expect(s.itens).toEqual(["Limpeza de split → R$ 500,00", "Instalação → R$ 900,00"]);
+    expect(s.grupos).toEqual([]);
     expect((await opcoes("produto")).itens).toEqual(["Capacitor → R$ 50,00", "Gás R410 → R$ 300,00"]);
-    // De volta ao Hospital: a tabela dele, com o cadeado FECHADO (não herda o "mostrar todos" de antes)
+    // De volta ao Hospital: a tabela dele primeiro, com o preço dela
     await trocarCliente("c-hosp");
     expect(document.body.textContent).toContain("Tabela: Hospital 2026");
-    expect(cadeados().map((b) => b.textContent)).toEqual(["Mostrar todos os serviços", "Mostrar todos os serviços"]);
-    expect((await opcoes("servico")).itens).toEqual(["Limpeza de split → R$ 420,00"]);
+    const s2 = await opcoes("servico");
+    expect(s2.itens).toEqual(["Limpeza de split → R$ 420,00", "Instalação → R$ 900,00"]);
+    expect(s2.grupos).toEqual(["Tabela “Hospital 2026”", "Catálogo geral"]);
   });
 
   it("cliente com tabela INATIVA: catálogo padrão com o preço padrão + aviso de qual tabela estava ligada", async () => {
@@ -188,10 +184,10 @@ describe("seletor de itens × tabela de preços do cliente", () => {
     await trocarCliente("c-hosp");
     expect($("[data-aviso-tabela-inativa]")).toBeNull();
     expect(document.body.textContent).toContain("Tabela: Hospital 2026");
-    expect((await opcoes("servico")).itens).toEqual(["Limpeza de split → R$ 420,00"]);
+    expect((await opcoes("servico")).itens).toEqual(["Limpeza de split → R$ 420,00", "Instalação → R$ 900,00"]);
   });
 
-  it("fatura (medição) usa o mesmo seletor: sem tabela = catálogo padrão; inativa = catálogo + aviso; com tabela = só a dela", async () => {
+  it("fatura (medição) usa o mesmo seletor: sem tabela = catálogo padrão; inativa = catálogo + aviso; com tabela = a dela primeiro", async () => {
     await montar({}, "medicao");
     expect(document.body.textContent).not.toContain("Tabela:");
     expect(cadeados()).toHaveLength(0);
@@ -203,7 +199,7 @@ describe("seletor de itens × tabela de preços do cliente", () => {
     await trocarCliente("c-hosp");
     expect($("[data-aviso-tabela-inativa]")).toBeNull();
     expect(document.body.textContent).toContain("Tabela: Hospital 2026");
-    expect((await opcoes("produto")).itens).toEqual(["Capacitor → R$ 45,00"]);
+    expect((await opcoes("produto")).itens).toEqual(["Capacitor → R$ 45,00", "Gás R410 → R$ 300,00"]);
     // E de volta para quem não tem tabela: a tabela do Hospital não fica presa na fatura
     await trocarCliente("c-sem");
     expect(document.body.textContent).not.toContain("Tabela:");

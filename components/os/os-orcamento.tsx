@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, FormGrid } from "@/components/ui/form-field";
@@ -9,6 +9,9 @@ import { CampoNumero } from "@/components/orcamento/itens-tabela";
 import { EditarNoContexto, FaixaDaEdicao, type EdicaoDoSelecionado } from "@/components/ui/select-cadastro-rapido";
 import { motivoDaLinhaDaOs, motivoDaTrava, numeroDoCampo, numeroParaCampo, rotuloDaEdicao, type SituacaoDoRegistro } from "@/lib/edicao-contexto";
 import { MateriaisLinha } from "@/components/orcamento/materiais-linha";
+import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
+import { filtroDoCliente } from "@/lib/precos/catalogo-cliente";
+import { partesItemDocumento } from "@/lib/orcamentos/proposta";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { valorDaLinha, type CobrancaMateriais, type MaterialOrcamento } from "@/lib/orcamentos/materiais";
 import { unitarioParaEdicao } from "@/lib/os/materiais";
@@ -86,18 +89,16 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const produtos = useCadastro<ItemCadastro>("produtos");
-  // A tabela de preço do cliente (a mesma rota do orçamento): o item que está nela tem o preço travado ao editar
-  const [tabela, setTabela] = useState<Record<string, { valorFinal: number }> | null>(null);
-  useEffect(() => {
-    if (!clienteId) return;
-    let vivo = true;
-    fetch(`/api/clientes/${clienteId}/tabela-preco`).then((r) => (r.ok ? r.json() : null)).then((d) => { if (vivo) setTabela(d?.itens ?? null); }).catch(() => {});
-    return () => { vivo = false; };
-  }, [clienteId]);
+  // A tabela de preço do cliente (a mesma do orçamento, hooks/use-tabela-preco-cliente): o item que está nela tem o
+  // preço travado ao editar; e (Anotações 03/12) os seletores oferecem só o que o cliente pode ver — sem tabela, o
+  // catálogo geral; com tabela, os dela primeiro; exclusivo de outra tabela, nunca (lib/precos/catalogo-cliente)
+  const { tabela: tabelaCliente, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
+  const tabela = tabelaCliente?.itens ?? null;
   const naTabela = (i: { servicoId?: string | null; produtoId?: string | null }) => {
     const id = i.servicoId ?? i.produtoId;
     return !!(id && tabela?.[id]);
   };
+  const doCliente = useMemo(() => filtroDoCliente(tabelaDoClienteId, tabela), [tabelaDoClienteId, tabela]);
 
   const total = itens.reduce((acc, i) => acc + num(i.valorTotal), 0);
   const totalExecutado = itens.filter((i) => i.executado).reduce((acc, i) => acc + num(i.valorTotal), 0);
@@ -255,7 +256,9 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
               <div className="px-3 py-2 text-sm sm:flex sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
                   {(i.tipo ?? "SERVICO") === "PRODUTO" ? <Package className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden /> : <Wrench className="w-3.5 h-3.5 text-ink-subtle shrink-0" aria-hidden />}
-                  <span className="text-ink truncate">{i.descricao}</span>
+                  {/* Anotações 03/12: o nome do item; a descrição útil fica no título, sem o "Cód. Field: … · categoria" da
+                      importação que vinha junto do orçamento (lib/orcamentos/proposta › partesItemDocumento) */}
+                  <TextoDoItemOs item={i} />
                   {derivada && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-acento-claro text-acento" data-peca-de={nomeDoServico.get(i.material?.osItemId ?? "") ?? ""}>Peça · {nomeDoServico.get(i.material?.osItemId ?? "") ?? "serviço"}</span>}
                   {doOrcamento && <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">Do orçamento</span>}
                   {i.materialCampoId && <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded", i.conferirCampo ? "bg-atencao-claro text-atencao-texto" : "bg-surface-alt text-ink-muted")} data-item-campo={i.conferirCampo ? "conferir" : "conferido"}>{ETIQUETA_CAMPO}{i.conferirCampo ? " · a conferir" : ""}</span>}
@@ -288,9 +291,9 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
               </div>
               {/* Snapshot do item que veio do orçamento: à vista, sem edição */}
               {doOrcamento && !!i.materiais?.length && (
-                <div className="px-3 pb-2"><MateriaisLinha item={{ id: i.id, descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: unitarioParaEdicao(i), valorTotal: num(i.valorTotal), valorManual: !!i.valorManual, ...(i.metrosPadrao != null && { metrosLinha: num(i.metrosLinha), metrosPadrao: num(i.metrosPadrao), valorMetroAdicional: num(i.valorMetroAdicional) }), materiais: i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit) })) }} clienteId={clienteId} catalogoProdutos={produtos.itens} onChange={() => {}} somenteLeitura verCusto={verCusto} regra={regraMateriais} /></div>
+                <div className="px-3 pb-2"><MateriaisLinha item={{ id: i.id, descricao: i.descricao, quantidade: num(i.quantidade), valorUnitario: unitarioParaEdicao(i), valorTotal: num(i.valorTotal), valorManual: !!i.valorManual, ...(i.metrosPadrao != null && { metrosLinha: num(i.metrosLinha), metrosPadrao: num(i.metrosPadrao), valorMetroAdicional: num(i.valorMetroAdicional) }), materiais: i.materiais.map((m) => ({ ...m, quantidade: num(m.quantidade), quantidadePadrao: num(m.quantidadePadrao), valorVendaUnit: num(m.valorVendaUnit), custoUnit: m.custoUnit == null ? null : num(m.custoUnit) })) }} clienteId={clienteId} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={produtos.itens} onChange={() => {}} somenteLeitura verCusto={verCusto} regra={regraMateriais} /></div>
               )}
-              {emEdicao && edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => setEdicao(null)} salvando={salvando} clienteId={clienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
+              {emEdicao && edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => setEdicao(null)} salvando={salvando} clienteId={clienteId} tabelaDoClienteId={tabelaDoClienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
             </div>
           );
         })}
@@ -301,18 +304,18 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-4 space-y-3" data-novo-item>
           {!edicao && modo === "servico" && (
             <FormField label="Serviço do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Serviço com composição entra com os materiais e peças.">
-              <SeletorCadastro entidade="servicos" valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="servicos" filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ servicoId: v })} nome="servicoId" placeholder={salvando ? "Carregando…" : "Escolha o serviço…"} semCriar disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "produto" && (
             <FormField label="Produto do catálogo" dica="Preço da tabela do cliente, se ele tiver uma (senão o valor padrão). Entra como item de produto, cobrado à parte.">
-              <SeletorCadastro entidade="produtos" itens={produtos.itens} valor="" onChange={(v) => v && void doCatalogo({ produtoId: v })} nome="produtoId" placeholder={salvando ? "Carregando…" : "Escolha o produto…"} semCriar disabled={salvando} />
+              <SeletorCadastro entidade="produtos" itens={produtos.itens} filtrar={doCliente} valor="" onChange={(v) => v && void doCatalogo({ produtoId: v })} nome="produtoId" placeholder={salvando ? "Carregando…" : "Escolha o produto…"} semCriar disabled={salvando} />
             </FormField>
           )}
           {!edicao && modo === "livre" && (
             <Button type="button" variant="secondary" size="sm" onClick={() => setEdicao({ tipo: "SERVICO", servicoId: null, produtoId: null, descricao: "", quantidade: 1, valorUnitario: 0, valorManual: false })} data-acao="linha-livre">Linha livre</Button>
           )}
-          {edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => { setEdicao(null); setModo(null); }} salvando={salvando} clienteId={clienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
+          {edicao && <FormItem edicao={edicao} setEdicao={setEdicao} total={totalEdicao} salvar={salvar} cancelar={() => { setEdicao(null); setModo(null); }} salvando={salvando} clienteId={clienteId} tabelaDoClienteId={tabelaDoClienteId} produtos={produtos.itens} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regraMateriais} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />}
           {!edicao && <div className="flex justify-end"><Button type="button" variant="secondary" size="sm" onClick={() => setModo(null)}><X className="w-4 h-4" /> Fechar</Button></div>}
         </div>
       )}
@@ -334,9 +337,9 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
   );
 }
 
-function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, clienteId, produtos, buscarAvulso, verCusto, regra, podeAlterarPrecoTabela = false }: {
+function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, clienteId, tabelaDoClienteId, produtos, buscarAvulso, verCusto, regra, podeAlterarPrecoTabela = false }: {
   edicao: Edicao; setEdicao: (f: (e: Edicao | null) => Edicao | null) => void; total: number; salvar: () => void; cancelar: () => void; salvando: boolean;
-  clienteId: string | null; produtos: ItemCadastro[]; buscarAvulso: (produtoId: string) => Promise<{ material?: MaterialOrcamento; erro?: string }>;
+  clienteId: string | null; tabelaDoClienteId: string | null; produtos: ItemCadastro[]; buscarAvulso: (produtoId: string) => Promise<{ material?: MaterialOrcamento; erro?: string }>;
   verCusto: boolean;
   /** "Orçamento E2": regra de cobrança dos materiais da OS */
   regra?: CobrancaMateriais | null;
@@ -369,7 +372,7 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
         </FormField>
       </FormGrid>
       {e.tipo === "SERVICO" && (e.materiais ? (
-        <MateriaisLinha item={e} clienteId={clienteId} catalogoProdutos={produtos} onChange={(p) => patch(p as Partial<Edicao>)} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regra} abertoInicial />
+        <MateriaisLinha item={e} clienteId={clienteId} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={produtos} onChange={(p) => patch(p as Partial<Edicao>)} buscarAvulso={buscarAvulso} verCusto={verCusto} regra={regra} abertoInicial />
       ) : (
         <button type="button" onClick={() => patch({ materiais: [] })} className="text-[11px] font-medium text-primary-600 hover:text-primary-700" data-adicionar-materiais>+ Materiais</button>
       ))}
@@ -385,4 +388,10 @@ function FormItem({ edicao: e, setEdicao, total, salvar, cancelar, salvando, cli
       </div>
     </div>
   );
+}
+
+/** O texto da linha do item da OS: o nome; a descrição (sem a marca da importação) fica no título, ao passar o mouse */
+function TextoDoItemOs({ item }: { item: { descricao: string; servicoId?: string | null; produtoId?: string | null } }) {
+  const { nome, detalhe } = partesItemDocumento(item.descricao, { vinculado: !!(item.servicoId || item.produtoId) });
+  return <span className="text-ink truncate" title={detalhe ? `${nome} — ${detalhe}` : undefined} data-nome-item-os>{nome}</span>;
 }

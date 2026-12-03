@@ -81,13 +81,18 @@ export function valoresDoItem(def: DefCadastro, item: ItemCadastro): Record<stri
  * formulário simples; os de editor próprio continuam no cadastro completo.
  */
 export function SeletorCadastro({
-  entidade, valor, onChange, itens: itensProp, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar,
+  entidade, valor, onChange, itens: itensProp, filtrar, placeholder, vazio, className, disabled, id, nome, semCriar, editavel, aoEditar,
 }: {
   entidade: EntidadeCadastro;
   valor: string | null | undefined;
   onChange: (valor: string, item: ItemCadastro | null) => void;
   /** Lista já carregada (ativos e inativos); sem ela, o seletor busca sozinho */
   itens?: ItemCadastro[];
+  /**
+   * Restringe/ordena o que se oferece (ex.: Anotações 03/12, o catálogo que o cliente pode ver —
+   * lib/precos/catalogo-cliente). Recebe o valor atual para mantê-lo (editar um registro antigo nunca esvazia o campo).
+   */
+  filtrar?: (itens: ItemCadastro[], valorAtual: string | null | undefined) => ItemCadastro[];
   /** Primeira opção vazia ("Selecione…"); `vazio` = texto da opção "nenhum" (ex.: "Sem categoria") */
   placeholder?: string;
   vazio?: string;
@@ -116,7 +121,7 @@ export function SeletorCadastro({
   );
   const carregando = !itensProp && proprio.carregando;
   // Carregando: sem opções (senão o valor atual piscaria como "(cadastro removido)" antes da lista chegar)
-  const opcoes = useMemo(() => (carregando ? [] : opcoesCadastro(itens, [valor], def.chave, { feminino: def.feminino })), [carregando, itens, valor, def]);
+  const opcoes = useMemo(() => (carregando ? [] : opcoesCadastro(filtrar ? filtrar(itens, valor) : itens, [valor], def.chave, { feminino: def.feminino })), [carregando, itens, filtrar, valor, def]);
   const textoVazio = vazio ?? placeholder ?? "Selecione…";
 
   // "+ Novo …": só com a permissão de criar e para cadastros de formulário simples (sem editor próprio)

@@ -3,6 +3,7 @@ import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
+import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { orcamentoSchema } from "@/lib/validations";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
 import { nomeDoOrcamento } from "@/lib/orcamentos/nome-server";
@@ -126,6 +127,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   const data = parsed.data;
 
+  // Anotações 03/12: o que o orçamento JÁ tinha continua aceito (editar um antigo não trava por um item que já estava)
+  const [servicosGravados, produtosGravados] = await Promise.all([
+    prisma.orcamentoServico.findMany({ where: { orcamentoId: id }, select: { servicoId: true } }),
+    prisma.orcamentoProduto.findMany({ where: { orcamentoId: id }, select: { produtoId: true } }),
+  ]);
   // Cliente, responsável técnico e itens do catálogo precisam ser da mesma empresa
   try {
     await Promise.all([
@@ -135,6 +141,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       validarRefsEmpresa("produto", data.produtos.map((p) => p.catalogoId), empresaId, "Produto do catálogo"),
       validarDestinatario(empresaId, data.clienteId, data.unidadeId, data.contatoClienteId),
       validarMateriaisDoOrcamento(empresaId, data.servicos),
+      // Item NOVO exclusivo da tabela de preço de outro cliente não entra (lib/precos/catalogo-cliente)
+      conferirCatalogoDoCliente(empresaId, data.clienteId,
+        { servicoIds: data.servicos.map((s) => s.catalogoId), produtoIds: data.produtos.map((p) => p.catalogoId) },
+        { servicoIds: servicosGravados.map((s) => s.servicoId), produtoIds: produtosGravados.map((p) => p.produtoId) }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 

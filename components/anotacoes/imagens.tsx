@@ -81,14 +81,16 @@ export function BotaoAnexarImagem({ onArquivos, desabilitado, ocupado, compacto,
       />
       <button
         type="button" onClick={() => entrada.current?.click()} disabled={desabilitado || ocupado} data-anotacoes-anexar
-        title="Anexar imagem (ou cole com Ctrl+V)" aria-label="Anexar imagem"
+        title="Anexar imagem: arquivo do computador, foto do celular (ou cole com Ctrl+V)" aria-label="Anexar imagem"
         className={cn(
-          "inline-flex items-center gap-1 rounded text-ink-muted hover:text-ink disabled:opacity-50",
-          compacto ? "p-1.5 hover:bg-surface-page" : "text-[11px] font-medium",
+          compacto
+            ? "inline-flex items-center rounded p-1.5 text-ink-muted hover:text-ink hover:bg-surface-page disabled:opacity-50"
+            // Anotações 03/12: botão de verdade (borda, cor de ação), não um link cinza — o dono não achava
+            : "inline-flex items-center gap-1.5 rounded-md border border-primary-200 bg-primary-50 px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40 disabled:opacity-50",
           className,
         )}
       >
-        <ImagePlus className={compacto ? "w-4 h-4" : "w-3.5 h-3.5"} aria-hidden />
+        <ImagePlus className="w-4 h-4" aria-hidden />
         {!compacto && (ocupado ? "Anexando…" : "Anexar imagem")}
       </button>
     </>

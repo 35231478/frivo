@@ -7,6 +7,7 @@ import { itensDoOrcamentoParaTrava, verificarPrecoDeTabela } from "@/lib/precos/
 import { textoDaTrilha } from "@/lib/precos/trava-tabela";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
+import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { orcamentoSchema } from "@/lib/validations";
 import { camposCondicoes, montarValoresOrcamento, montarCamposProposta } from "@/lib/orcamento-helpers";
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
       validarDestinatario(empresaId, data.clienteId, data.unidadeId, data.contatoClienteId),
       // E3.3: materiais das linhas de serviço (regra pura + produtos da empresa)
       validarMateriaisDoOrcamento(empresaId, data.servicos),
+      // Anotações 03/12: item exclusivo da tabela de preço de outro cliente não entra (lib/precos/catalogo-cliente)
+      conferirCatalogoDoCliente(empresaId, data.clienteId, { servicoIds: data.servicos.map((s) => s.catalogoId), produtoIds: data.produtos.map((p) => p.catalogoId) }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
 

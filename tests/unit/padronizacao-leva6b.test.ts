@@ -106,9 +106,10 @@ describe("as sugestões de item na tela", () => {
     const src = ler(FORM);
     expect(src).toContain('import { SugestoesItens, useSugestoesItens, type ItemSugerido } from "@/components/orcamento/sugestoes-itens";');
     expect(src).toContain("const sugestoesItens = useSugestoesItens(clienteId, inicial?.id);");
-    // uma faixa para serviços e outra para produtos
-    expect(src).toContain('tipo="SERVICO" itens={sugestoesItens}');
-    expect(src).toContain('tipo="PRODUTO" itens={sugestoesItens}');
+    // uma faixa para serviços e outra para produtos — sem os exclusivos da tabela de outro cliente (anotações 03/12)
+    expect(src).toContain("return sugestoesItens.filter(");
+    expect(src).toContain('tipo="SERVICO" itens={sugestoesDisponiveis}');
+    expect(src).toContain('tipo="PRODUTO" itens={sugestoesDisponiveis}');
     // a linha entra com o último preço praticado e segue editável
     expect(src).toMatch(/valorUnitario: s\.valorUnitario, valorTotal: s\.valorUnitario/);
   });

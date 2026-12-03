@@ -10,7 +10,8 @@ import { BuscaSelect } from "@/components/ui/busca-select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { PageHeader } from "@/components/ui/page-header";
-import { ItensTabela, type ItemTabela, type CatalogoItem, type TabelaPrecoCliente } from "@/components/orcamento/itens-tabela";
+import { ItensTabela, type ItemTabela, type CatalogoItem } from "@/components/orcamento/itens-tabela";
+import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
 import { LABELS_TIPO_MEDICAO, MESES_PT, formatarMoeda } from "@/lib/utils";
 import { AlertCircle } from "lucide-react";
 import { itensComPrecoDeTabelaAlterado, marcarItensDaTabela, MOTIVO_MIN } from "@/lib/precos/trava-tabela";
@@ -95,11 +96,11 @@ export function MedicaoForm({
   );
 
   const [contratos, setContratos] = useState<ContratoOpt[]>([]);
-  const [tabelaPreco, setTabelaPreco] = useState<TabelaPrecoCliente | null>(null);
+  // A tabela de preço do cliente (hooks/use-tabela-preco-cliente): o preço dos itens dela e o que a busca oferece
+  // (Anotações 03/12: sem tabela, só o catálogo geral; com tabela, os dela primeiro; exclusivo de outra, nunca)
+  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
   // Preço da tabela do cliente: travado, como no orçamento; "Alterar preço de tabela" libera (lib/precos/trava-tabela)
   const podeAlterarPrecoTabela = usePermissoes().pode("orcamentos", "alterarPrecoTabela");
-  /** O cliente está ligado a uma tabela inativa: valem os preços padrão do catálogo, e a tela avisa */
-  const [tabelaInativa, setTabelaInativa] = useState<{ id: string; nome: string } | null>(null);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   // Como no orçamento: ao abrir uma medição salva (ou trocar de cliente), os itens da tabela do cliente ficam
@@ -114,20 +115,11 @@ export function MedicaoForm({
   const pedirMotivo = precosDeTabelaAlterados.length > 0 || servidorPediuMotivo;
 
   useEffect(() => {
-    if (!clienteId) {
-      setContratos([]);
-      setTabelaPreco(null);
-      setTabelaInativa(null);
-      return;
-    }
+    if (!clienteId) { setContratos([]); return; }
     fetch(`/api/contratos?clienteId=${clienteId}`)
       .then((r) => r.json())
       .then((data) => setContratos(Array.isArray(data) ? data : []))
       .catch(() => setContratos([]));
-    fetch(`/api/clientes/${clienteId}/tabela-preco`)
-      .then((r) => r.json())
-      .then((d) => { setTabelaPreco(d && d.itens ? d : null); setTabelaInativa(d?.vinculadaInativa ?? null); })
-      .catch(() => { setTabelaPreco(null); setTabelaInativa(null); });
   }, [clienteId]);
 
   const valorTotal = useMemo(() => {
@@ -280,11 +272,11 @@ export function MedicaoForm({
       </div>
 
       <div className="card-padded">
-        <ItensTabela titulo="Serviços" labelAdicionar="Pesquisar serviço por nome ou código..." catalogo={catalogoServicos} itens={servicos} onChange={setServicos} tabela={tabelaPreco} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />
+        <ItensTabela titulo="Serviços" labelAdicionar="Pesquisar serviço por nome ou código..." catalogo={catalogoServicos} itens={servicos} onChange={setServicos} tabela={tabelaPreco} tabelaDoClienteId={tabelaDoClienteId} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />
       </div>
 
       <div className="card-padded">
-        <ItensTabela titulo="Produtos" labelAdicionar="Pesquisar produto por nome ou código..." catalogo={catalogoProdutos} itens={produtos} onChange={setProdutos} tabela={tabelaPreco} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />
+        <ItensTabela titulo="Produtos" labelAdicionar="Pesquisar produto por nome ou código..." catalogo={catalogoProdutos} itens={produtos} onChange={setProdutos} tabela={tabelaPreco} tabelaDoClienteId={tabelaDoClienteId} podeAlterarPrecoTabela={podeAlterarPrecoTabela} />
       </div>
 
       {pedirMotivo && <MotivoPrecoTabela alterados={precosDeTabelaAlterados} valor={motivoPrecoTabela} onChange={setMotivoPrecoTabela} />}

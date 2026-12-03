@@ -1987,6 +1987,10 @@ model Servico {
   valorPadrao Decimal? @map("valor_padrao") @db.Decimal(10, 2)
   /// COM-1 — categoria do serviço (texto livre, ex.: "Instalação"): usada nas regras de comissão "Sobre: categoria"
   categoria   String?
+  /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para". Nulo = TODOS os clientes (catálogo geral). Preenchido = só os
+  /// clientes ligados a ESTA tabela de preço: nos seletores de item (orçamento, OS, contrato, medição) ele não aparece
+  /// para cliente sem tabela nem para cliente de outra tabela. Regra pura em lib/precos/catalogo-cliente.
+  tabelaExclusivaId String? @map("tabela_exclusiva_id")
 
   // Campos fiscais (preenchidos pelo usuário, sem padrão). NFS-e (lib/nfse/servico.ts):
   //   codigoLc116 = servico.codigo ("NN.NN"); codigoMunicipal = servico.codigoTributacao (vazio = o LC 116);
@@ -2022,6 +2026,7 @@ model Servico {
   criadoEm DateTime @default(now()) @map("criado_em")
 
   empresa         Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tabelaExclusiva TabelaPreco?       @relation("ServicoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
   comissaoRegras  ComissaoRegra[]
   orcamentoItens  OrcamentoServico[]
   medicaoItens    MedicaoItem[]
@@ -2034,6 +2039,7 @@ model Servico {
   materiais         ServicoMaterial[]
 
   @@unique([empresaId, codigo])
+  @@index([tabelaExclusivaId])
   @@map("servicos")
 }
 
@@ -2088,6 +2094,9 @@ model Produto {
   /// ANOTAÇÕES 02/12 (Estoque): onde o produto fica guardado (ex.: "Almoxarifado · prateleira B3"), texto livre. Não é
   /// estoque por local (isso seria o `local_id` do razão, futuro): o saldo continua um só por produto.
   localEstoque       String?    @map("local_estoque")
+  /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para" — nulo = todos os clientes; preenchido = só os clientes desta
+  /// tabela de preço (o mesmo do serviço; regra em lib/precos/catalogo-cliente)
+  tabelaExclusivaId  String?    @map("tabela_exclusiva_id")
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
@@ -2100,6 +2109,7 @@ model Produto {
   notaItens          NotaCompraItem[]
   deParas            DeParaProdutoFornecedor[]
   categoriaProduto   CategoriaProduto?         @relation(fields: [categoriaProdutoId], references: [id], onDelete: SetNull)
+  tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
   servicoMateriais   ServicoMaterial[]
   orcamentoMateriais OrcamentoMaterial[]
@@ -2110,6 +2120,7 @@ model Produto {
 
   @@unique([empresaId, codigo])
   @@index([categoriaProdutoId])
+  @@index([tabelaExclusivaId])
   @@map("produtos")
   /// O-2: os itens da planilha de custo das obras que puxaram este produto
   projetoItens       ProjetoItem[] @relation("ProjetoItemProduto")
@@ -4841,6 +4852,9 @@ model TabelaPreco {
   itens     TabelaPrecoItem[]
   clientes  Cliente[]
   reajustes TabelaPrecoReajuste[]
+  /// ANOTAÇÕES 03/12: os serviços e produtos "Disponível para: só esta tabela"
+  servicosExclusivos Servico[] @relation("ServicoTabelaExclusiva")
+  produtosExclusivos Produto[] @relation("ProdutoTabelaExclusiva")
 
   @@map("tabelas_preco")
 }

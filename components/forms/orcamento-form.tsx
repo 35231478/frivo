@@ -11,7 +11,9 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { lerErroDaApi, type ErrosDeCampo } from "@/lib/forms/erros";
 import { Dica } from "@/components/ui/dica";
 import { PageHeader } from "@/components/ui/page-header";
-import { ItensTabela, type ItemTabela, type CatalogoItem, type TabelaPrecoCliente, type CadastroCatalogo } from "@/components/orcamento/itens-tabela";
+import { ItensTabela, type ItemTabela, type CatalogoItem, type CadastroCatalogo } from "@/components/orcamento/itens-tabela";
+import { useTabelaPrecoCliente } from "@/hooks/use-tabela-preco-cliente";
+import { itemDisponivelParaCliente } from "@/lib/precos/catalogo-cliente";
 import { SugestoesItens, useSugestoesItens, type ItemSugerido } from "@/components/orcamento/sugestoes-itens";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
@@ -314,21 +316,10 @@ export function OrcamentoForm({
   // ERRO NO CAMPO: cada erro no campo dele (cliente, linhas da tabela, valor mensal, motivo); a faixa é o resumo
   const erros = useErrosDoFormulario();
   const [salvando, setSalvando] = useState(false);
-  const [tabelaPreco, setTabelaPreco] = useState<TabelaPrecoCliente | null>(null);
-  /** O cliente está ligado a uma tabela inativa: valem os preços padrão do catálogo, e a tela avisa */
-  const [tabelaInativa, setTabelaInativa] = useState<{ id: string; nome: string } | null>(null);
-
-  // A tabela de preços do cliente (ou nenhuma = catálogo padrão). Trocar o cliente busca de novo: a tabela
-  // (ou a ausência dela) é sempre a do cliente escolhido agora
-  useEffect(() => {
-    if (!clienteId) { setTabelaPreco(null); setTabelaInativa(null); return; }
-    let ativo = true;
-    fetch(`/api/clientes/${clienteId}/tabela-preco`)
-      .then((r) => r.json())
-      .then((d) => { if (ativo) { setTabelaPreco(d && d.itens ? d : null); setTabelaInativa(d?.vinculadaInativa ?? null); } })
-      .catch(() => { if (ativo) { setTabelaPreco(null); setTabelaInativa(null); } });
-    return () => { ativo = false; };
-  }, [clienteId]);
+  // A tabela de preços do cliente (ou nenhuma = catálogo geral). Trocar o cliente busca de novo: a tabela
+  // (ou a ausência dela) é sempre a do cliente escolhido agora. `tabelaInativa`: ligada mas inativa (valem os preços
+  // padrão, e a tela avisa). `tabelaDoClienteId`: decide o que a busca oferece (lib/precos/catalogo-cliente)
+  const { tabela: tabelaPreco, inativa: tabelaInativa, tabelaId: tabelaDoClienteId } = useTabelaPrecoCliente(clienteId);
 
   // Unidades e contatos do cliente para o "Para:"; trocar de cliente solta o que era do anterior
   const clienteAnterior = useRef(clienteId);
@@ -367,6 +358,11 @@ export function OrcamentoForm({
   // Princípio 9: o histórico deste cliente sugere itens (com o último preço praticado); quem decide
   // é quem clica — a linha entra editável como qualquer outra.
   const sugestoesItens = useSugestoesItens(clienteId, inicial?.id);
+  // Anotações 03/12: o histórico não sugere item exclusivo da tabela de outro cliente (lib/precos/catalogo-cliente)
+  const sugestoesDisponiveis = useMemo(() => {
+    const exclusiva = new Map([...catalogoServicos, ...catalogoProdutos].map((c) => [c.id, c.tabelaExclusivaId ?? null]));
+    return sugestoesItens.filter((s) => !s.catalogoId || itemDisponivelParaCliente({ tabelaExclusivaId: exclusiva.get(s.catalogoId) }, tabelaDoClienteId));
+  }, [sugestoesItens, catalogoServicos, catalogoProdutos, tabelaDoClienteId]);
   const jaNaLista = (lista: ItemTabela[]) => (s: ItemSugerido) =>
     lista.some((it) => (s.catalogoId ? it.catalogoId === s.catalogoId : it.descricao.trim().toLowerCase() === s.descricao.trim().toLowerCase()));
   const linhaDaSugestao = (s: ItemSugerido): ItemTabela => {
@@ -764,7 +760,7 @@ export function OrcamentoForm({
 
       <div className="card-padded">
         <SugestoesItens
-          tipo="SERVICO" itens={sugestoesItens} jaNaLista={jaNaLista(servicos)}
+          tipo="SERVICO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(servicos)}
           onUsar={(s) => setServicos((prev) => [...prev, linhaDaSugestao(s)])}
         />
         <ItensTabela
@@ -776,13 +772,14 @@ export function OrcamentoForm({
           itens={servicos}
           onChange={setServicos}
           tabela={tabelaPreco}
+          tabelaDoClienteId={tabelaDoClienteId}
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           cadastro={cadastroServico}
           totalEditavel
           regraMateriais={regraMateriais}
           onAdicionadoDoCatalogo={(it, c) => void materializarServico(it, c)}
           extraLinha={(it) => (it.materiais ? (
-            <MateriaisLinha item={it} clienteId={clienteId || null} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
+            <MateriaisLinha item={it} clienteId={clienteId || null} tabelaDoClienteId={tabelaDoClienteId} catalogoProdutos={catalogoProdutos as any} verCusto={verCusto} situacao={situacao?.produtos} regra={regraMateriais} mostrarFalta={false}
               onChange={(patch) => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, ...patch } : s)))} />
           ) : (
             <button type="button" onClick={() => setServicos((prev) => prev.map((s) => (s.id === it.id ? { ...s, materiais: [] } : s)))}
@@ -793,7 +790,7 @@ export function OrcamentoForm({
 
       <div className="card-padded">
         <SugestoesItens
-          tipo="PRODUTO" itens={sugestoesItens} jaNaLista={jaNaLista(produtos)}
+          tipo="PRODUTO" itens={sugestoesDisponiveis} jaNaLista={jaNaLista(produtos)}
           onUsar={(s) => setProdutos((prev) => [...prev, linhaDaSugestao(s)])}
         />
         <ItensTabela
@@ -805,6 +802,7 @@ export function OrcamentoForm({
           itens={[...produtos, ...pecasDerivadas]}
           onChange={(itens) => setProdutos(itens.filter((i) => !i.derivada))}
           tabela={tabelaPreco}
+          tabelaDoClienteId={tabelaDoClienteId}
           podeAlterarPrecoTabela={podeAlterarPrecoTabela}
           cadastro={cadastroProduto}
           totalEditavel

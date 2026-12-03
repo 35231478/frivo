@@ -253,8 +253,8 @@ export async function linhasCadastro(entidade: EntidadeCadastro, ids: string[], 
   // Campo estruturado (ex.: materiais padrão do serviço) não cabe numa célula: fica fora da planilha
   const campos = def.campos.filter((c) => c.tipo !== "estruturado");
   const fmt = (v: unknown) => (v == null ? "" : typeof v === "object" ? String(Number(v)).replace(".", ",") : String(v));
-  // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id
+  // Campo de vínculo (tipo "cadastro"): sai o NOME do registro ligado, não o id (vazio = o texto do vazio, ex.: "Todos os clientes")
   const valor = (c: (typeof campos)[number], r: Record<string, unknown>) =>
-    c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? "") : fmt(r[c.key]);
+    c.tipo === "cadastro" && c.relacao ? String((r[c.relacao] as { nome?: string } | null)?.nome ?? c.vazio ?? "") : fmt(r[c.key]);
   return [[...campos.map((c) => c.label), "Situação"], ...rs.map((r) => [...campos.map((c) => valor(c, r)), r.ativo ? "Ativo" : "Inativo"])];
 }

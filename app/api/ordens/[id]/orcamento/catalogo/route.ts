@@ -5,6 +5,8 @@ import { catalogoParaItemOs } from "@/lib/os/materiais-server";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosMateriais } from "@/lib/orcamentos/estoque-margem";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { conferirCatalogoDoCliente } from "@/lib/precos/catalogo-cliente-server";
+import { respostaRefEmpresa } from "@/lib/ref-empresa";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +25,9 @@ export async function GET(req: NextRequest, { params }: Params) {
   const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { clienteId: true } });
   if (!os) return NextResponse.json({ erro: "OS não encontrada" }, { status: 404 });
   const sp = req.nextUrl.searchParams;
+  // Anotações 03/12: item exclusivo da tabela de preço de outro cliente não entra na OS (lib/precos/catalogo-cliente)
+  try { await conferirCatalogoDoCliente(empresaId, os.clienteId, { servicoIds: [sp.get("servicoId")], produtoIds: [sp.get("produtoId")] }); }
+  catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
   const r = await catalogoParaItemOs(empresaId, os.clienteId, { servicoId: sp.get("servicoId"), produtoId: sp.get("produtoId") });
   if (!r) return NextResponse.json({ erro: "Item do catálogo não encontrado" }, { status: 404 });
   // Custo na OS: sem permissão de ver custo, os materiais vêm sem `custoUnit` (o salvar busca o custo no servidor)

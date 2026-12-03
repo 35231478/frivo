@@ -70,6 +70,8 @@ export interface CampoCadastro {
   /** tipo "cadastro": o outro cadastro de onde vem a escolha (grava o id) e o nome da relação no registro (para mostrar/exportar o nome) */
   cadastro?: EntidadeCadastro;
   relacao?: string;
+  /** tipo "cadastro": o texto da opção vazia, no formulário e na visualização (padrão: "Sem <cadastro>") */
+  vazio?: string;
   obrigatorio?: boolean;
   placeholder?: string;
   /** Agrupa no formulário (ex.: "Dados fiscais") */
@@ -371,6 +373,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Opcional. Ex.: tubo de cobre estocado em kg e usado em metro. No kit, no serviço, no orçamento e na OS digita-se em metro; o estoque guarda e baixa em kg.",
       },
       { key: "fatorUso", label: "1 unidade de uso vale (na unidade do estoque)", tipo: "numero", placeholder: "Ex.: 0,123", ajuda: "Ex.: 1 m de tubo de cobre 1/4 = 0,123 kg." },
+      // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
+      {
+        key: "tabelaExclusivaId", label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+      },
       { key: "valorPadrao", label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
       { key: "estoqueMinimo", label: "Estoque mínimo", tipo: "inteiro", placeholder: "0" },
       // ANOTAÇÕES 02/12 (Estoque): texto livre, colunas da lista do Estoque (e da planilha de produtos)
@@ -400,8 +407,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" }, { key: "estoqueMinimo", label: "Est. mín.", ordenar: "estoqueMinimo" },
     ],
     // A categoria vem junto (nome + comportamento) para a lista, a planilha e o orçamento (E3.3)
-    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } } },
-    filtros: [{ param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" }],
+    incluir: { categoriaProduto: { select: { id: true, nome: true, comportamento: true, ativo: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } },
+    filtros: [
+      { param: "categoria", campo: "categoriaProdutoId", rotulo: "Categoria", opcoesDe: "categorias-produto", semValor: "Sem categoria" },
+      { param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" },
+    ],
     ...schemas({
       nome, descricao: textoOpcional(), unidade,
       // Os dois juntos ou nenhum, fator > 0, unidade diferente da de estoque: conferido em especificos.ts (erroUnidadeUso)
@@ -410,9 +420,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       localEstoque: textoOpcional(120), codigoOrigem: textoOpcional(60),
       // Vínculo por id (da empresa e ativa — regra em especificos.ts); vazio = sem categoria
       categoriaProdutoId: textoOpcional(40),
+      // Anotações 03/12: tabela de preço da empresa (regra em especificos.ts); vazio = todos os clientes
+      tabelaExclusivaId: textoOpcional(40),
       // "Orçamento E": vazio ao criar = o que a categoria sugere (especificos.ts); vazio ao editar = não muda
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, tabelaExclusivaId: null }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
@@ -423,6 +435,11 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigo", label: "Código", placeholder: "Vazio = gerado pelo nome (ex.: MANU01)" },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
       { key: "unidade", label: "Unidade", tipo: "select", opcoes: UNIDADES_SERVICO },
+      // Anotações 03/12: "Disponível para" — vazio = todos os clientes; uma tabela = só os clientes dela (lib/precos/catalogo-cliente)
+      {
+        key: "tabelaExclusivaId", label: "Disponível para", tipo: "cadastro", cadastro: "tabelas-preco", relacao: "tabelaExclusiva", vazio: "Todos os clientes",
+        ajuda: "“Todos os clientes” = catálogo geral. Escolha uma tabela de preço para o item ser exclusivo dela: nos orçamentos, OS, contratos e medições ele só aparece para os clientes ligados a essa tabela (e nunca para cliente sem tabela).",
+      },
       { key: "valorPadrao", label: "Valor padrão (R$)", tipo: "moeda", placeholder: "0,00" },
       // COM-1: categoria livre (ex.: "Instalação") — as regras de comissão podem valer para uma categoria inteira
       { key: "categoria", label: "Categoria", placeholder: "Ex.: Instalação, Manutenção", ajuda: "Agrupa serviços parecidos. As regras de comissão podem valer para uma categoria inteira." },
@@ -440,13 +457,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigoLc116", label: "LC 116", ordenar: "codigoLc116" }, { key: "valorPadrao", label: "Valor padrão", formato: "moeda", ordenar: "valorPadrao" },
     ],
     // A lista só conta as linhas da composição; a composição inteira (com o kit "aberto") vem no registro único
-    incluir: { _count: { select: { materiais: true } } },
+    incluir: { _count: { select: { materiais: true } }, tabelaExclusiva: { select: { id: true, nome: true, ativo: true } } },
+    filtros: [{ param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" }],
     incluirItem: {
       materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } } },
     },
     ...schemas({
       // Código: normalizado e conferido (único na empresa) pela regra do cadastro (especificos.ts)
       nome, codigo: textoOpcional(40), descricao: textoOpcional(), unidade, valorPadrao: numero(), categoria: textoOpcional(60), materiais: materiaisSchema,
+      tabelaExclusivaId: textoOpcional(40),
       codigoMunicipal: textoOpcional(50), codigoLc116: lc116,
       aliquotaISS: aliquotaIss, aliquotaPIS: aliquota("PIS"), aliquotaCOFINS: aliquota("COFINS"), aliquotaCSLL: aliquota("CSLL"),
       aliquotaIR: aliquota("IR"), aliquotaINSS: aliquota("INSS"),
@@ -454,7 +473,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       observacaoFiscal: textoOpcional(),
       nfseTributacao, issRetido: booleano, cnae, discriminacaoPadrao: textoOpcional(),
     }, {
-      codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], codigoMunicipal: null, codigoLc116: null,
+      codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,
       nfseTributacao: null, cnae: null, discriminacaoPadrao: null,
     }),

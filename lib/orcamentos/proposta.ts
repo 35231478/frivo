@@ -113,9 +113,28 @@ export const valorSemMoeda = (v: number) =>
 /** Separador que o construtor põe entre o nome do catálogo e a descrição cadastrada: "Nome — descrição" */
 export const SEPARADOR_DESCRICAO_ITEM = " — ";
 
+/**
+ * ANOTAÇÕES 03/12 ("tirar o código dos produtos, fica muito amontoado"): a importação do sistema anterior gravou na
+ * DESCRIÇÃO do produto o código de origem e a categoria ("Cód. Field: PRD-DIV-090 · Peças de reposição e Materiais…").
+ * Isso não é descrição: na linha do item (orçamento novo/editar/ver, documento e PDF) essa linha sai. O código continua
+ * no cadastro e na busca (que procura na descrição e no código de origem). Só sai a linha que é EXATAMENTE essa marca
+ * ("Cód. <sistema>: <código>", com ou sem " · <categoria>"); o resto da descrição fica.
+ */
+const MARCA_IMPORTACAO = /^\s*C[óo]d(?:igo|\.)?\s+[^\s:·—][^:·—\n]{0,40}:\s*[^\s·—]+(?:\s*·\s*[^\n]*)?\s*$/i;
+export function semMarcaDeImportacao(detalhe: string | null | undefined): string | null {
+  if (detalhe == null) return null;
+  const linhas = detalhe.split("\n");
+  const restantes = linhas.filter((l) => !MARCA_IMPORTACAO.test(l));
+  if (restantes.length === linhas.length) return detalhe; // sem marca: intocado (inclusive o espaço que se digita)
+  const limpo = restantes.join("\n").trim();
+  return limpo ? limpo : null;
+}
+
 /** O texto do item como o construtor grava ao escolher do catálogo (o documento separa de volta) */
-export const descricaoDoCatalogo = (nome: string, descricao?: string | null) =>
-  t(descricao) ? `${nome}${SEPARADOR_DESCRICAO_ITEM}${t(descricao)}` : nome;
+export const descricaoDoCatalogo = (nome: string, descricao?: string | null) => {
+  const d = t(semMarcaDeImportacao(descricao));
+  return d ? `${nome}${SEPARADOR_DESCRICAO_ITEM}${d}` : nome;
+};
 
 /**
  * Anotações 01/12 — as mesmas partes para EDITAR (construtor do orçamento): nome no campo da linha e a descrição
@@ -124,9 +143,10 @@ export const descricaoDoCatalogo = (nome: string, descricao?: string | null) =>
  */
 export function partesEditaveisDoItem(descricao: string, nomeCatalogo?: string | null): { nome: string; detalhe: string | null } {
   const nomeCat = t(nomeCatalogo);
-  if (nomeCat && descricao.startsWith(nomeCat + SEPARADOR_DESCRICAO_ITEM)) return { nome: nomeCat, detalhe: descricao.slice(nomeCat.length + SEPARADOR_DESCRICAO_ITEM.length) };
+  // Anotações 03/12: a marca da importação ("Cód. Field: … · categoria") não aparece na linha (ver semMarcaDeImportacao)
+  if (nomeCat && descricao.startsWith(nomeCat + SEPARADOR_DESCRICAO_ITEM)) return { nome: nomeCat, detalhe: semMarcaDeImportacao(descricao.slice(nomeCat.length + SEPARADOR_DESCRICAO_ITEM.length)) };
   const i = descricao.indexOf(SEPARADOR_DESCRICAO_ITEM);
-  if (i > 0) return { nome: descricao.slice(0, i), detalhe: descricao.slice(i + SEPARADOR_DESCRICAO_ITEM.length) };
+  if (i > 0) return { nome: descricao.slice(0, i), detalhe: semMarcaDeImportacao(descricao.slice(i + SEPARADOR_DESCRICAO_ITEM.length)) };
   return { nome: descricao, detalhe: null };
 }
 
@@ -144,12 +164,13 @@ export function partesItemDocumento(
 ): { nome: string; detalhe: string | null } {
   const texto = t(descricao);
   const nomeCat = t(catalogo.nome);
+  // Anotações 03/12: a marca da importação ("Cód. Field: … · categoria") não vai para o documento (semMarcaDeImportacao)
   if (nomeCat && texto.startsWith(nomeCat + SEPARADOR_DESCRICAO_ITEM)) {
-    return { nome: nomeCat, detalhe: t(texto.slice(nomeCat.length + SEPARADOR_DESCRICAO_ITEM.length)) };
+    return { nome: nomeCat, detalhe: t(semMarcaDeImportacao(texto.slice(nomeCat.length + SEPARADOR_DESCRICAO_ITEM.length))) || null };
   }
   // (o texto já vem aparado: o separador nunca está no início nem sobra descrição vazia depois dele)
   const i = catalogo.vinculado ? texto.indexOf(SEPARADOR_DESCRICAO_ITEM) : -1;
-  if (i > 0) return { nome: texto.slice(0, i).trim(), detalhe: t(texto.slice(i + SEPARADOR_DESCRICAO_ITEM.length)) };
+  if (i > 0) return { nome: texto.slice(0, i).trim(), detalhe: t(semMarcaDeImportacao(texto.slice(i + SEPARADOR_DESCRICAO_ITEM.length))) || null };
   return { nome: texto, detalhe: null };
 }
 
