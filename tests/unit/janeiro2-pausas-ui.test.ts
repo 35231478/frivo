@@ -172,13 +172,17 @@ describe("app: pausada", () => {
 });
 
 describe("telas: onde a pausa aparece", () => {
-  it("app: a faixa na OS e no equipamento; o botão Pausar na OS; pausada, o Concluir some e a 'esquecida' não aparece", () => {
+  it("app: a faixa na OS e no equipamento; o botão Pausar na OS (menu 'Mais ações'); pausada, o principal é 'Retomar' (sem Concluir) e a 'esquecida' não aparece", () => {
+    // A moldura da OS (topo, faixa única, rodapé e menu) e as regras do botão e da faixa
+    const mo = lerArq("components/tecnico/os-moldura.tsx");
+    expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");
+    expect(mo).toContain("{podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
+    expect(mo).toContain('const st = x.pausa && x.atividade.status === "EM_ANDAMENTO" ? { rotulo: "Pausada"');
     const ex = lerArq("components/tecnico/execucao.tsx");
-    expect(ex).toContain("<FaixaPausa x={x} registrar={registrar} />");
-    expect(ex).toContain("{!so && <BotaoPausar r={r} x={x} registrar={registrar} />}");
-    expect(ex).toContain("{!so && !x.pausa && (");
-    expect(ex).toContain("{!x.pausa && <FaixaAndamento s={andamento} />}");
-    expect(ex).toContain('const st = x.pausa && x.atividade.status === "EM_ANDAMENTO" ? { rotulo: "Pausada"');
+    expect(ex).toContain("const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== \"concluir\" ? abrirConcluir : null;");
+    const regras = lerArq("lib/tecnico/acao-os.ts");
+    expect(regras).toContain('if (e.pausada) return { tipo: "retomar" };');
+    expect(regras).toContain("if (e.esquecida && !e.pausada && !e.encerrada) return \"esquecida\";");
     expect(lerArq("components/tecnico/equipamento.tsx")).toContain("<FaixaPausa x={x} registrar={registrar} />");
     expect(lerArq("components/tecnico/meu-dia.tsx")).toContain("pausaDoCartao(c.atividadeId, c.pausa, fila)");
   });

@@ -32,10 +32,27 @@ function useMinuto() {
   return agora;
 }
 
-/** A faixa da atividade pausada: motivo, há quanto tempo, Retomar (e, impedimento, encerrar como não concluída) */
-export function FaixaPausa({ x, registrar }: { x: ExecucaoTela; registrar: Registrar }) {
-  const agora = useMinuto();
+/** Retomar a atividade pausada (a faixa do equipamento e o botão principal da OS usam o mesmo). */
+export function useRetomar(x: ExecucaoTela, registrar: Registrar) {
   const [gravando, setGravando] = useState(false);
+  async function retomar() {
+    if (!x.pausa) return;
+    setGravando(true);
+    try { await registrar([{ tipo: "retomar", atividadeId: x.atividade.id, dados: { pausaClientId: x.pausa.clientId } }]); toast("Atividade retomada."); }
+    finally { setGravando(false); }
+  }
+  return { retomar, gravando };
+}
+
+/**
+ * A faixa da atividade pausada: motivo, há quanto tempo, Retomar (e, impedimento, encerrar como não concluída).
+ * Na OS o "Retomar" é o botão principal do rodapé (`semRetomar`); no equipamento ele fica na faixa.
+ */
+export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; registrar: Registrar; semRetomar?: boolean }) {
+  const agora = useMinuto();
+  const { retomar, gravando: retomando } = useRetomar(x, registrar);
+  const [encerrando, setEncerrando] = useState(false);
+  const gravando = retomando || encerrando;
   if (x.naoConcluida) {
     return (
       <p className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-3 text-sm text-atencao-texto" data-visita-nao-concluida>
@@ -46,18 +63,13 @@ export function FaixaPausa({ x, registrar }: { x: ExecucaoTela; registrar: Regis
   const p = x.pausa;
   if (!p) return null;
   const atividadeId = x.atividade.id;
-  async function retomar() {
-    setGravando(true);
-    try { await registrar([{ tipo: "retomar", atividadeId, dados: { pausaClientId: p!.clientId } }]); toast("Atividade retomada."); }
-    finally { setGravando(false); }
-  }
   async function encerrar() {
     if (!(await confirmar({ titulo: "Encerrar a visita como não concluída?", mensagem: `“${p!.motivo}”: o escritório vai reagendar a visita.`, perigo: true, confirmarTexto: "Encerrar visita" }))) return;
-    setGravando(true);
+    setEncerrando(true);
     try {
       await registrar([{ tipo: "naoConcluida", atividadeId, dados: { pausaClientId: p!.clientId } }]);
       toast(semSinal() ? "Visita encerrada no aparelho: sobe quando houver sinal." : "Visita encerrada como não concluída. O escritório vai reagendar.");
-    } finally { setGravando(false); }
+    } finally { setEncerrando(false); }
   }
   return (
     <section className="rounded-card border-2 border-atencao bg-atencao-claro p-4 space-y-3" data-pausada={p.impedimento ? "impedimento" : "intervalo"} aria-live="polite">
@@ -67,10 +79,12 @@ export function FaixaPausa({ x, registrar }: { x: ExecucaoTela; registrar: Regis
       </p>
       {p.observacao && <p className="text-sm text-ink break-words" data-observacao-pausa>{p.observacao}</p>}
       {p.impedimento && <p className="text-xs text-ink-muted">O escritório foi avisado.{p.pendente ? " (sobe quando houver sinal)" : ""}</p>}
-      <button type="button" onClick={retomar} disabled={gravando} data-retomar
-        className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
-        <PlayCircle className="w-5 h-5" aria-hidden /> Retomar
-      </button>
+      {!semRetomar && (
+        <button type="button" onClick={retomar} disabled={gravando} data-retomar
+          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
+          <PlayCircle className="w-5 h-5" aria-hidden /> Retomar
+        </button>
+      )}
       {p.impedimento && (
         <button type="button" onClick={encerrar} disabled={gravando} data-encerrar-nao-concluida
           className="w-full rounded-card border border-atrasado/30 bg-white text-atrasado-texto py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
@@ -81,17 +95,23 @@ export function FaixaPausa({ x, registrar }: { x: ExecucaoTela; registrar: Regis
   );
 }
 
-/** O botão "Pausar atividade" (atividade em andamento, sem pausa aberta) e o modal do motivo */
-export function BotaoPausar({ r, x, registrar }: { r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar }) {
+/** Dá para pausar: em andamento, sem pausa aberta e sem só-leitura. */
+export const podePausar = (x: Pick<ExecucaoTela, "atividade" | "pausa" | "bloqueada">) => x.atividade.status === "EM_ANDAMENTO" && !x.pausa && !x.bloqueada;
+
+/**
+ * "Pausar atividade" (impedimento ou intervalo) e o modal do motivo. Na OS é um item do menu "Mais ações"
+ * (`className` e `aoFechar`: o menu fecha junto quando o modal fecha).
+ */
+export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; className?: string; aoFechar?: () => void }) {
   const [aberto, setAberto] = useState(false);
-  if (x.atividade.status !== "EM_ANDAMENTO" || x.pausa || x.bloqueada) return null;
+  if (!podePausar(x)) return null;
   return (
     <>
       <button type="button" onClick={() => setAberto(true)} data-pausar
-        className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-        <PauseCircle className="w-5 h-5 text-atencao-texto" aria-hidden /> Pausar atividade (impedimento ou intervalo)
+        className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
+        <PauseCircle className="w-5 h-5 text-atencao-texto" aria-hidden /> Pausar atividade
       </button>
-      {aberto && <ModalPausar r={r} x={x} registrar={registrar} onFechar={() => setAberto(false)} />}
+      {aberto && <ModalPausar r={r} x={x} registrar={registrar} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>
   );
 }

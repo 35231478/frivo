@@ -160,7 +160,7 @@ export function VistaDespesas() {
 }
 
 /** O botão que abre o lançamento (no Meu dia e na OS); some com a permissão desligada. */
-export function BotaoLancarDespesa({ atividadeId, osNumero, className }: { atividadeId?: string; osNumero?: string; className?: string }) {
+export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void }) {
   const { config } = useTecnico();
   const [aberto, setAberto] = useState(false);
   if (!config.lancarDespesas) return null;
@@ -170,7 +170,7 @@ export function BotaoLancarDespesa({ atividadeId, osNumero, className }: { ativi
         className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
         <Receipt className="w-5 h-5" /> {atividadeId ? "Lançar despesa desta OS" : "Lançar despesa"}
       </button>
-      {aberto && <ModalDespesa atividadeId={atividadeId} osNumero={osNumero} onFechar={() => setAberto(false)} />}
+      {aberto && <ModalDespesa atividadeId={atividadeId} osNumero={osNumero} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>
   );
 }

@@ -1,34 +1,27 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import {
-  AlertCircle,
-  ArrowLeft, Camera, CheckCircle2, ChevronRight, CircleDashed, ClipboardCheck, HardDrive, ListPlus, Loader2, MapPin, MessageCircle, Pencil, Phone, Plus, QrCode, Search, Sparkles, Trash2, WifiOff,
-} from "lucide-react";
-import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
+import { ArrowLeft, CheckCircle2, ChevronRight, CircleDashed, HardDrive, ListPlus, Loader2, Pencil, Plus, QrCode, Search, Sparkles, Trash2, WifiOff, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
 import { irPara, useAtividade, useTecnico } from "@/components/tecnico/contexto";
-import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
-import { ChegadaNaOs, useAgora } from "@/components/tecnico/aviso-cliente";
+import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
 import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
-import { ComentariosDaOs } from "@/components/tecnico/comentarios";
-import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
-import { srcFoto, TelaEquipamento } from "@/components/tecnico/equipamento";
-import { CartaoAtividade, ROTULO_STATUS_ATIVIDADE, SeloPrazo } from "@/components/tecnico/meu-dia";
-import { guardadoDoRetrato, podeEntrar } from "@/lib/tecnico/chegada";
+import { TelaEquipamento } from "@/components/tecnico/equipamento";
+import { podeEntrar } from "@/lib/tecnico/chegada";
+import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAvaliado, equipamentoDoQr, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { textoFaltas } from "@/lib/execucao/pendencias";
@@ -37,14 +30,15 @@ import { osEncerrada } from "@/lib/os/prazo-execucao";
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
-import { FaixaAndamento, inicioLocal } from "@/components/tecnico/andamento";
-import { BotaoPausar, FaixaPausa } from "@/components/tecnico/pausa";
-import { descricaoParaApp } from "@/lib/tecnico/cartao";
-import { andamentoEquipamentos, contarAndamento, detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { inicioLocal } from "@/components/tecnico/andamento";
+import { podePausar, useRetomar } from "@/components/tecnico/pausa";
+import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
-import { LABELS_PRIORIDADE, formatarMoeda } from "@/lib/utils";
+import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
+import { acaoPrincipalDaOs, faixaDaOs, type AcaoOs } from "@/lib/tecnico/acao-os";
+import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 
 /** Situação do equipamento (chip da lista). */
 export function situacao(e: EquipamentoTela) {
@@ -89,16 +83,10 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
       </div>
     );
   }
-  // A porta da OS é o "Cheguei" do card: agendada e sem chegada hoje, a execução não abre — por
-  // nenhum caminho (link direto, atalho da câmera, voltar do navegador). Em andamento entra direto.
+  // A porta da EXECUÇÃO é o "Cheguei": agendada e sem chegada hoje, a OS abre só para leitura (por qualquer
+  // caminho: link direto, atalho da câmera, QR, voltar do navegador) e o botão principal é "A caminho"/"Cheguei".
   if (!podeEntrar(tela.atividade.status, tela.avisos)) {
-    return (
-      <div className="space-y-4" data-vista="os-antes-de-chegar">
-        <Voltar />
-        <p className="text-sm text-ink-muted" data-trava-chegada>Toque em “Cheguei” para abrir a OS.</p>
-        <CartaoAtividade c={retrato.cartao} fila={fila} guardado={guardadoDoRetrato(retrato, Number.MAX_SAFE_INTEGER)} depoisDeChegar={{ e: equipamentoId, inc: incluir }} />
-      </div>
-    );
+    return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} previa depoisDeChegar={{ e: equipamentoId, inc: incluir }} />;
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
@@ -114,14 +102,23 @@ function Voltar() {
   );
 }
 
-function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r: RetratoAtividade; x: ExecucaoTela; fila: OperacaoFila[]; aEnviar: number; registrar: (ops: NovaOperacao[]) => Promise<void>; camera?: boolean; incluir?: string | null; fim?: boolean }) {
+/**
+ * A OS: topo enxuto, UMA faixa de aviso, o corpo (equipamentos, materiais, fotos, extras) e UM botão principal no
+ * rodapé, que muda conforme o momento (lib/tecnico/acao-os). `previa`: aberta antes do "Cheguei" de hoje — dá para
+ * ler tudo, mas a execução só libera com o "Cheguei" (o botão principal).
+ */
+function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa = false, depoisDeChegar }: {
+  r: RetratoAtividade; x: ExecucaoTela; fila: OperacaoFila[]; aEnviar: number; registrar: (ops: NovaOperacao[]) => Promise<void>; camera?: boolean; incluir?: string | null; fim?: boolean;
+  previa?: boolean; /** Veio do QR/link de equipamento antes de chegar: depois do "Cheguei", abre nele */ depoisDeChegar?: { e?: string | null; inc?: string | null };
+}) {
   // COM-2B: o valor de cada equipamento feito e completo (só o dele; a conta veio do servidor no retrato)
   const comissoes = useMemo(() => comissoesDaTela(x.equipamentos, r.comissao), [x.equipamentos, r.comissao]);
   const c = r.cartao;
   const atividadeId = x.atividade.id;
   const { motor, config } = useTecnico();
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
-  const so = x.bloqueada;
+  // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
+  const so = x.bloqueada || previa;
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
   const [cadastro, setCadastro] = useState(false);
@@ -133,12 +130,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
   const [fotoServico, setFotoServico] = useState(false);
-  const [aviso, setAviso] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
   // Câmera rápida: fotos em rajada que o app organiza pelo QR; as sem equipamento esperam a conferência
   const { guarda: guardaRapida, sessao: rapida } = useRapida(atividadeId);
   const [cameraAberta, setCameraAberta] = useState(false);
   const [conferindo, setConferindo] = useState(false);
   const aConferir = rapida.fotos.length;
+  // "A caminho" / "Cheguei" (antes de chegar) e "Retomar" (pausada): os mesmos toques do card e da faixa
+  const chegada = useAcoesDeChegada(c, depoisDeChegar);
+  const { retomar, gravando: retomando } = useRetomar(x, registrar);
   // Atalho do Meu dia (…&cam=1): abre direto na câmera e tira o atalho do endereço (voltar não reabre)
   useEffect(() => {
     if (!camera || so) return;
@@ -153,27 +152,42 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
     if (!so && x.conclusao.ok && !x.conclusao.naoAtendidos && !aConferir) setConcluir(true);
   }, [fim]); // eslint-disable-line react-hooks/exhaustive-deps
   // Atividade encerrada e nada a conferir: não sobra nada da câmera rápida no aparelho
-  useEffect(() => { if (so && !aConferir && rapida.salvos.length) void guardaRapida?.limpar(atividadeId); }, [so, aConferir, rapida.salvos.length, guardaRapida, atividadeId]);
+  useEffect(() => { if (x.bloqueada && !aConferir && rapida.salvos.length) void guardaRapida?.limpar(atividadeId); }, [x.bloqueada, aConferir, rapida.salvos.length, guardaRapida, atividadeId]);
   async function fecharCamera() {
     setCameraAberta(false);
     const s = await guardaRapida?.sessao(atividadeId);
     if (s && (s.fotos.length || s.salvos.length)) setConferindo(true);
   }
-  // D1: pausada, o selo do topo diz "Pausada" (o motivo e o tempo estão na faixa logo abaixo)
-  const st = x.pausa && x.atividade.status === "EM_ANDAMENTO" ? { rotulo: "Pausada", classe: "bg-atencao-claro text-atencao-texto" }
-    : ROTULO_STATUS_ATIVIDADE[x.atividade.status] ?? { rotulo: x.atividade.status, classe: "bg-surface-linha text-ink" };
-  const atendidos = x.equipamentos.filter((e) => e.feito).length;
   // D14: começados × completos (o começado não é "atendido" enquanto falta algo)
   const andamentoEq = contarAndamento(x.equipamentos);
-  // Topo: o que fazer, contato e rota (1 toque); o dado de escritório vai para "Detalhes"
-  const problema = descricaoParaApp(c.descricao, config);
-  const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente);
-  const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
-  const whats = config.exibirContatosCliente ? linkWhatsapp(r.whatsapp) : null;
-  const detalhes = detalhesDaOs(c, { titulo: x.atividade.titulo !== x.atividade.tipoOs?.nome ? x.atividade.titulo : null, verDados: config.exibirDadosCliente });
   // Atividade esquecida em andamento (no aparelho, sem sinal também)
   const inicio = inicioLocal(c.iniciadaEm, fila, atividadeId);
   const andamento = situacaoAndamento({ status: x.atividade.status, inicio, agora, limiteHoras: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras, jornada: r.andamento?.jornada });
+
+  // UM botão principal e UMA faixa, conforme o momento
+  const proximo = so ? null : proximoEquipamento(x, null);
+  const acao = acaoPrincipalDaOs({
+    previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
+    encerrada: x.bloqueada, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
+  });
+  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar });
+  function abrirConcluir() {
+    // Foto sem equipamento não fica para trás: concluir espera a conferência
+    if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
+    setConcluir(true);
+  }
+  function aoAcao(tipo: AcaoOs["tipo"]) {
+    if (tipo === "a-caminho") void chegada.aCaminho();
+    else if (tipo === "cheguei") void chegada.chegar();
+    else if (tipo === "retomar") void retomar();
+    else if (tipo === "conferir") setConferindo(true);
+    else if (tipo === "proximo" && proximo) irPara({ ver: "os", a: atividadeId, e: proximo });
+    else if (tipo === "concluir") abrirConcluir();
+  }
+  // "Mais ações": concluir (quando o principal é outro), pausar e a despesa desta OS
+  const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
+  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas;
+  const nomeProximo = proximo ? x.equipamentos.find((q) => q.equipamento.id === proximo)?.equipamento.titulo ?? null : null;
 
   async function lerQr(valor: string) {
     setScan(false);
@@ -181,134 +195,74 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
     // Sem sinal, o QR é resolvido no aparelho (lista da unidade); o servidor confere de novo ao sincronizar
     if (!u && !navigator.onLine) {
       const saida = podeCadastrar && r.cadastro?.unidadeId ? "vincule pela lista ou cadastre o equipamento." : "vincule pela lista.";
-      setAviso({ tipo: "erro", texto: `QR não é de um equipamento desta unidade (ou o cadastro é novo): ${saida}` }); return;
+      toast(`QR não é de um equipamento desta unidade (ou o cadastro é novo): ${saida}`, "erro"); return;
     }
     await registrar([{ tipo: "scan", atividadeId, valor }]);
-    if (u) { setAviso({ tipo: "ok", texto: `${u.titulo}: vinculado e marcado como atendido.` }); irPara({ ver: "os", a: atividadeId, e: u.id }); }
-    else setAviso({ tipo: "ok", texto: "QR enviado: o escritório confere o equipamento ao sincronizar." });
+    if (u) { toast(`${u.titulo}: vinculado e marcado como atendido.`); irPara({ ver: "os", a: atividadeId, e: u.id }); }
+    else toast("QR enviado: o escritório confere o equipamento ao sincronizar.", "info");
   }
 
   return (
-    <div className="space-y-4 pb-32" data-vista="os">
-      <Voltar />
-      {/* Atividade esquecida em andamento: o aviso fica no topo até concluir */}
-      {/* D1: pausada, o aviso de "esquecida" não vale (o relógio está parado); a faixa da pausa manda */}
-      {!x.pausa && <FaixaAndamento s={andamento} />}
-      <FaixaPausa x={x} registrar={registrar} />
-      <header className="bg-white rounded-card border border-surface-border overflow-hidden" data-topo-os>
-        <div className="p-4 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-ink-muted">{c.osNumero}{x.atividade.tipoOs ? ` · ${x.atividade.tipoOs.nome}` : ""}</p>
-            <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5", st.classe)} data-status={x.atividade.status}>{st.rotulo}</span>
-          </div>
-          {/* "Exibir dados do cliente" desligado: esconde nome e endereço do cliente (privacidade) */}
-          <h1 className="text-xl font-bold text-ink leading-tight">{(config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero}</h1>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <SeloPrazo prazo={c.prazo} status={x.atividade.status} agora={agora} />
-            {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="text-xs font-semibold rounded-full px-2 py-0.5 bg-atrasado-claro text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
-          </div>
-          {/* O QUE FAZER: o problema relatado (ou a descrição do serviço) — sempre; sem dados do cliente, sai só quem pediu */}
-          {problema && (
-            <div className="rounded-lg bg-surface-alt p-3" data-problema>
-              <h2 className="text-[11px] font-bold uppercase tracking-wide text-ink-muted">{c.chamado ? "Problema relatado" : "O que fazer"}</h2>
-              <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{problema}</p>
-            </div>
-          )}
-          <p className="text-sm text-ink inline-flex items-center gap-1.5" data-resumo-equipamentos><HardDrive className="w-4 h-4 text-ink-subtle" /> {resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)}</p>
-          {config.exibirDadosCliente && c.endereco && <p className="text-sm text-ink flex gap-1.5" data-endereco-topo><MapPin className="w-4 h-4 text-ink-subtle shrink-0 mt-0.5" /> {c.endereco}</p>}
-        </div>
-        {/* Contato e rota: um toque cada (rota depende do endereço do cliente; ligar e WhatsApp, dos contatos) */}
-        {(rotaVisivel || tel || whats) && (
-          <div className="grid grid-flow-col auto-cols-fr border-t border-surface-border divide-x divide-surface-border" data-acoes-topo>
-            {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} className="py-4 text-base" /> : <RotaSemEndereco />)}
-            {tel && <a href={tel} data-ligar className="inline-flex items-center justify-center gap-2 py-4 text-base font-semibold text-ink active:bg-surface-alt touch-target"><Phone className="w-5 h-5" /> Ligar</a>}
-            {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className="inline-flex items-center justify-center gap-2 py-4 text-base font-semibold text-ink active:bg-surface-alt touch-target"><MessageCircle className="w-5 h-5" /> WhatsApp</a>}
-          </div>
-        )}
-        {/* Dado de escritório e materiais previstos: recolhido */}
-        {(detalhes.length > 0 || (config.oQueLevar && (c.materiais?.length ?? 0) > 0)) && (
-          <details className="border-t border-surface-border group" data-detalhes-os>
-            <summary className="list-none cursor-pointer px-4 py-3 text-sm font-semibold text-primary-700 inline-flex items-center gap-1.5 w-full touch-target">
-              <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" /> Detalhes
-            </summary>
-            <div className="px-4 pb-4 space-y-3">
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
-                {detalhes.map((d) => (
-                  <div key={d.rotulo} className="contents" data-detalhe={d.rotulo}>
-                    <dt className="text-ink-muted">{d.rotulo}</dt>
-                    <dd className="text-ink whitespace-pre-line break-words" {...(d.rotulo === "Orientação do escritório" && { "data-orientacao": "" })}>{d.valor}</dd>
-                  </div>
-                ))}
-              </dl>
-              <OQueLevarDaOs c={c} recolhido className="bg-surface-alt rounded-lg px-2.5" />
-            </div>
-          </details>
-        )}
-      </header>
-      {!so && <BotaoPausar r={r} x={x} registrar={registrar} />}
+    <div className="space-y-4 pb-32" data-vista={previa ? "os-antes-de-chegar" : "os"}>
+      <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa} />
+      <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} />
 
-      <ChegadaNaOs r={r} x={x} />
-
-      <ComentariosDaOs x={x} registrar={registrar} />
-
-      {!so && (
-        <section className="space-y-2" data-camera-rapida-atalho>
-          <button type="button" onClick={() => setCameraAberta(true)} data-abrir-camera-rapida
-            className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold shadow-card inline-flex items-center justify-center gap-2 touch-target">
-            <Camera className="w-6 h-6" /> Câmera rápida
-          </button>
-          <p className="text-xs text-ink-muted inline-flex items-center gap-1">Fotos com a etiqueta QR <Dica rotulo="Câmera rápida" texto="Fotografe com a etiqueta QR junto: o app põe cada foto no equipamento certo. As fotos sem etiqueta ficam para conferir no fim." /></p>
-        </section>
-      )}
-      {aConferir > 0 && (
-        <button type="button" onClick={() => setConferindo(true)} data-conferir-fotos
-          className="w-full text-left rounded-card bg-atencao-claro border border-atencao/20 px-3 py-3 text-sm text-atencao-texto font-semibold inline-flex items-center justify-between gap-2 touch-target">
-          <span>{aConferir === 1 ? "1 foto a identificar" : `${aConferir} fotos a identificar`} — toque para conferir</span> <ChevronRight className="w-5 h-5 shrink-0" />
-        </button>
-      )}
-
-      {aEnviar > 0 && <p className="rounded-card bg-atencao-claro border border-atencao/20 px-3 py-2 text-sm text-atencao-texto" data-a-enviar>{aEnviar === 1 ? "1 gravação" : `${aEnviar} gravações`} desta OS no aparelho — sobe sozinho quando houver sinal.</p>}
-      {so && (() => {
-        const f = faixaSomenteLeitura(x.atividade.status, aEnviar);
-        return <p className={cn("rounded-card border px-3 py-2 text-sm inline-flex items-center gap-2 w-full", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/20 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>
-          {f.tom === "ok" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />} {f.texto}</p>;
-      })()}
       {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
       <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
       {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
       <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
-      {aviso && <p role="status" className={cn("rounded-card px-3 py-2 text-sm", aviso.tipo === "ok" ? "bg-success-50 text-success-800" : "bg-atrasado-claro text-atrasado-texto")}>{aviso.texto}</p>}
+
+      {/* Antes de chegar: o que levar desta OS, aberto (é a hora de conferir o veículo) */}
+      {previa && <OQueLevarDaOs c={c} className="rounded-card bg-white border border-surface-border px-4 py-3" />}
 
       <section className="space-y-2">
-        <div className="flex items-end justify-between">
-          <h2 className="text-base font-bold text-ink">Equipamentos</h2>
-          <span className="text-sm text-ink-muted" data-atendidos>{andamentoEquipamentos(andamentoEq.comecados, andamentoEq.completos)} (de {x.equipamentos.length})</span>
+        <div className="space-y-1.5">
+          <div className="flex items-end justify-between gap-2">
+            <h2 className="text-lg font-bold text-ink">Equipamentos</h2>
+            {x.equipamentos.length > 0 && <span className="text-base font-semibold text-ink tabular-nums" data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
+          </div>
+          {x.equipamentos.length > 0 && (
+            <div className="h-2 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
+              aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
+              <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
+            </div>
+          )}
         </div>
-        {!x.equipamentos.length && <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted">Nenhum equipamento nesta OS ainda. Escaneie o QR do equipamento ou escolha na lista da unidade.</p>}
+        {!x.equipamentos.length && <p className="rounded-card bg-white border border-surface-border p-4 text-base text-ink-muted">Nenhum equipamento nesta OS.</p>}
         <ul className="space-y-2">
           {x.equipamentos.map((e) => {
             const s = situacao(e);
             // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
             const com = comissoes.get(e.equipamento.id);
+            const corpo = (
+              <>
+                {s.chave === "completo" ? <CheckCircle2 className="w-7 h-7 text-success-600 shrink-0" /> : s.chave === "nao-iniciado" ? <CircleDashed className="w-7 h-7 text-ink-subtle shrink-0" /> : <HardDrive className="w-7 h-7 text-ink-muted shrink-0" />}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-base font-semibold text-ink truncate">{e.equipamento.titulo}</span>
+                  <span className="block text-sm text-ink-muted truncate">{[e.equipamento.tipo?.nome, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local].filter(Boolean).join(" · ")}</span>
+                  <SeloGarantia fim={e.equipamento.garantiaAte} className="mt-1" />
+                  {com && (
+                    <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao}
+                      className="anim-comissao mt-1 inline-flex items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800">
+                      {formatarMoeda(com.valor)} · {ROTULO_SITUACAO_APP[com.situacao]}
+                    </span>
+                  )}
+                </span>
+                <span className={cn("text-sm font-semibold rounded-full px-2.5 py-0.5 shrink-0", s.classe)}>{s.rotulo}</span>
+              </>
+            );
             return (
               <li key={e.equipamento.id}>
-                <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave}
-                  className="w-full text-left bg-white rounded-card border border-surface-border p-3 flex items-center gap-3 active:bg-surface-alt">
-                  {s.chave === "completo" ? <CheckCircle2 className="w-6 h-6 text-success-600 shrink-0" /> : s.chave === "nao-iniciado" ? <CircleDashed className="w-6 h-6 text-ink-subtle shrink-0" /> : <HardDrive className="w-6 h-6 text-ink-muted shrink-0" />}
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-ink truncate">{e.equipamento.titulo}</span>
-                    <span className="block text-xs text-ink-muted truncate">{[e.equipamento.tipo?.nome, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local].filter(Boolean).join(" · ")}</span>
-                    <SeloGarantia fim={e.equipamento.garantiaAte} className="mt-1" />
-                    {com && (
-                      <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao}
-                        className="anim-comissao mt-1 inline-flex items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-xs font-semibold text-success-800">
-                        {formatarMoeda(com.valor)} · {ROTULO_SITUACAO_APP[com.situacao]}
-                      </span>
-                    )}
-                  </span>
-                  <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5 shrink-0", s.classe)}>{s.rotulo}</span>
-                  <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />
-                </button>
+                {previa ? (
+                  // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
+                  <div className="w-full bg-white rounded-card border border-surface-border p-3 flex items-center gap-3" data-equip-previa={e.equipamento.id}>{corpo}</div>
+                ) : (
+                  <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave}
+                    className="w-full text-left bg-white rounded-card border border-surface-border p-3 min-h-[64px] flex items-center gap-3 active:bg-surface-alt">
+                    {corpo}
+                    <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />
+                  </button>
+                )}
               </li>
             );
           })}
@@ -316,8 +270,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
         {/* Campos-ponte do app: "Ler QR Code" é do módulo QR Codes; "Da lista", do Equipamentos */}
         {!so && (temQr || temEquipamentos) && (
           <div className={cn("grid gap-2", temQr && temEquipamentos ? "grid-cols-2" : "grid-cols-1")}>
-            {temQr && <button type="button" onClick={() => setScan(true)} className="rounded-card border border-primary-200 bg-primary-50 text-primary-700 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target"><QrCode className="w-5 h-5" /> Ler QR Code</button>}
-            {temEquipamentos && <button type="button" onClick={() => setLista(true)} className="rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target"><ListPlus className="w-5 h-5" /> Da lista</button>}
+            {temQr && <button type="button" onClick={() => setScan(true)} className="rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"><QrCode className="w-5 h-5" /> Ler QR Code</button>}
+            {temEquipamentos && <button type="button" onClick={() => setLista(true)} className="rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"><ListPlus className="w-5 h-5" /> Da lista</button>}
           </div>
         )}
         {/* Não está na unidade (nem pelo QR, nem na lista): cadastra em campo, já vinculado a esta OS */}
@@ -329,48 +283,42 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim }: { r:
         ) : <p className="text-xs text-ink-muted" data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>)}
       </section>
 
-      <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+      {!previa && (
+        <>
+          <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
 
-      <BotaoLancarDespesa atividadeId={atividadeId} osNumero={x.os.numero} />
+          <FotosServico x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />
 
-      <FotosServico x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />
-
-      <section className="space-y-2" data-adicionais>
-        <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-acento" /> Serviço extra pedido na visita</h2>
-        {x.adicionais.map((a, i) => {
-          const eq = a.equipamentoId ? (x.equipamentos.find((e) => e.equipamento.id === a.equipamentoId)?.equipamento ?? r.equipamentosUnidade.find((u) => u.id === a.equipamentoId)) : null;
-          return (
-            <button key={a.clientId ?? a.id ?? i} type="button" disabled={so} onClick={() => setAdicional(a)} data-adicional data-avaliado={adicionalAvaliado(a) || undefined}
-              className="w-full text-left rounded-card border-2 border-acento/20 bg-acento-claro p-3 space-y-1 disabled:opacity-90 touch-target">
-              <span className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-acento-hover">Adicional</span>
-                <span className="text-xs font-semibold rounded-full bg-white text-acento-hover px-2 py-0.5">{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
-              </span>
-              <span className="block text-sm font-semibold text-ink">{a.descricao}</span>
-              <span className="block text-xs text-ink-muted">{[eq?.titulo, a.fotos.length ? `${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "Sem equipamento"}</span>
-            </button>
-          );
-        })}
-        {!so && (
-          <button type="button" onClick={() => setAdicional("novo")} data-novo-adicional className="w-full rounded-card border-2 border-dashed border-acento/40 text-acento-hover py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-            <Plus className="w-5 h-5" /> Adicionar serviço extra
-          </button>
-        )}
-      </section>
-
-      {/* Pausada: a ação é "Retomar" (na faixa do topo); concluir volta depois de retomar */}
-      {!so && !x.pausa && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 px-4 pb-2 pt-2 bg-surface-page/95 backdrop-blur border-t border-surface-border">
-          <button type="button" data-concluir-atividade onClick={() => {
-            // Foto sem equipamento não fica para trás: concluir espera a conferência
-            if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
-            setConcluir(true);
-          }}
-            className={cn("w-full rounded-card py-4 text-base font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target", x.conclusao.ok ? "bg-success-600 text-white" : "bg-white text-ink border border-surface-border")}>
-            <ClipboardCheck className="w-5 h-5" /> Concluir atividade
-          </button>
-        </div>
+          <section className="space-y-2" data-adicionais>
+            <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-acento" /> Serviço extra pedido na visita</h2>
+            {x.adicionais.map((a, i) => {
+              const eq = a.equipamentoId ? (x.equipamentos.find((e) => e.equipamento.id === a.equipamentoId)?.equipamento ?? r.equipamentosUnidade.find((u) => u.id === a.equipamentoId)) : null;
+              return (
+                <button key={a.clientId ?? a.id ?? i} type="button" disabled={so} onClick={() => setAdicional(a)} data-adicional data-avaliado={adicionalAvaliado(a) || undefined}
+                  className="w-full text-left rounded-card border-2 border-acento/20 bg-acento-claro p-3 space-y-1 disabled:opacity-90 touch-target">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wide text-acento-hover">Adicional</span>
+                    <span className="text-xs font-semibold rounded-full bg-white text-acento-hover px-2 py-0.5">{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
+                  </span>
+                  <span className="block text-sm font-semibold text-ink">{a.descricao}</span>
+                  <span className="block text-xs text-ink-muted">{[eq?.titulo, a.fotos.length ? `${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}` : null].filter(Boolean).join(" · ") || "Sem equipamento"}</span>
+                </button>
+              );
+            })}
+            {!so && (
+              <button type="button" onClick={() => setAdicional("novo")} data-novo-adicional className="w-full rounded-card border-2 border-dashed border-acento/40 text-acento-hover py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
+                <Plus className="w-5 h-5" /> Adicionar serviço extra
+              </button>
+            )}
+          </section>
+        </>
       )}
+
+      {/* Câmera rápida: flutuante, à mão em qualquer ponto da OS (fotos com a etiqueta QR vão para o equipamento certo) */}
+      {!so && <BotaoCameraRapida onClick={() => setCameraAberta(true)} />}
+
+      <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximoTitulo={nomeProximo} onAcao={aoAcao}
+        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null} />
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} />}
       {cameraAberta && (

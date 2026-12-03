@@ -145,7 +145,8 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     expect(m).toContain("{c.equipamentos > 0 && (");
   });
   it("OS e equipamento: a faixa de só leitura vem do status (cancelada ≠ concluída)", () => {
-    for (const f of ["components/tecnico/execucao.tsx", "components/tecnico/equipamento.tsx"]) {
+    // Na OS, a faixa (uma só) fica na moldura da tela (components/tecnico/os-moldura.tsx)
+    for (const f of ["components/tecnico/os-moldura.tsx", "components/tecnico/equipamento.tsx"]) {
       const t = ler(f);
       expect(t).toContain("faixaSomenteLeitura(x.atividade.status");
       expect(t).not.toContain("Atividade concluída: só leitura.");

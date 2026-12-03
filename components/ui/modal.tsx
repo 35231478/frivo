@@ -13,9 +13,14 @@ interface ModalProps {
   titulo: string;
   children: React.ReactNode;
   tamanho?: "sm" | "md" | "lg";
+  /**
+   * No celular, o painel sobe da base da tela (folha), ao alcance do polegar; a partir de 640 px fica centrado
+   * como sempre. Usado no app do técnico (menu "Mais ações", "Detalhes" e comentários da OS).
+   */
+  folha?: boolean;
 }
 
-export function Modal({ aberto, onFechar, titulo, children, tamanho = "md" }: ModalProps) {
+export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folha = false }: ModalProps) {
   const painelRef = useRef<HTMLDivElement>(null);
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
@@ -45,10 +50,12 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md" }: Mo
   return (
     // text-left/whitespace-normal: o modal é renderizado no lugar do botão (ex.: célula "Ações" alinhada à
     // direita e sem quebra de linha) e não pode herdar esse alinhamento
-    <div className={cn("fixed inset-0 flex items-center justify-center p-4 text-left whitespace-normal", CAMADA.modal)} role="dialog" aria-modal="true" data-modal>
+    <div className={cn("fixed inset-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-center sm:p-4" : "items-center p-4", CAMADA.modal)}
+      role="dialog" aria-modal="true" data-modal {...(folha && { "data-folha": "" })}>
       <div className="absolute inset-0 bg-ink/40" onClick={onFechar} />
       <div ref={painelRef} className={cn(
-        "relative bg-white rounded-card border border-surface-border shadow-elevated w-full max-h-[90vh] overflow-y-auto",
+        "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto",
+        folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
         tamanho === "sm" ? "max-w-md" : tamanho === "lg" ? "max-w-2xl" : "max-w-lg",
       )}>
         {/* z-10: o cabeçalho fixo fica ACIMA do conteúdo que rola (miniatura, seletor e outros elementos

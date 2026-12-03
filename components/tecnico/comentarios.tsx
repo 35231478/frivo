@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MessageCircle, MessageSquare, Send } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
+import { Modal } from "@/components/ui/modal";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveVisto, novosComentarios, ordenarComentarios, ROTULO_PAPEL, TEXTO_MAX, type ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -13,12 +14,56 @@ import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/li
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 const VISIVEIS = 4;
+export const DICA_COMENTARIOS = "Conversa interna com o escritório sobre esta OS. O cliente não vê. Sem sinal, o comentário fica no aparelho e sobe sozinho.";
+
+/**
+ * O contador do ícone de comentários no topo da OS: os novos (do escritório, depois do "visto" deste aparelho) e o
+ * total. `releitura` muda quando a folha fecha (abrir a conversa marca como visto).
+ */
+export function useContagemComentarios(x: ExecucaoTela, releitura: unknown): { novos: number; total: number } {
+  const { motor } = useTecnico();
+  const osId = x.os.id;
+  const [visto, setVisto] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!motor) return;
+    let vivo = true;
+    void motor.banco.ler<string>(chaveVisto(osId)).then((v) => { if (vivo) setVisto(v ?? null); });
+    return () => { vivo = false; };
+  }, [motor, osId, releitura]);
+  const lista = x.comentarios ?? [];
+  return { novos: visto === undefined ? 0 : novosComentarios(lista, visto), total: lista.length };
+}
+
+/** O ícone de comentários do topo da OS: o contador e a conversa numa folha (sem sair da OS). */
+export function BotaoComentarios({ x, registrar, className }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; className?: string }) {
+  const [aberto, setAberto] = useState(false);
+  const { novos, total } = useContagemComentarios(x, aberto);
+  const n = novos || total;
+  const rotulo = novos ? `Comentários: ${novos === 1 ? "1 novo" : `${novos} novos`}` : total ? `Comentários (${total})` : "Comentários";
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)} aria-label={rotulo} title={rotulo} data-abrir-comentarios={novos}
+        className={cn("relative inline-flex items-center justify-center rounded-full text-ink active:bg-surface-alt touch-target", className)}>
+        <MessageSquare className="w-6 h-6" aria-hidden />
+        {n > 0 && (
+          <span className={cn("absolute top-0.5 right-0.5 min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold leading-5 text-center", novos ? "bg-acento text-white" : "bg-surface-linha text-ink")}
+            data-contador-comentarios={n}>{n > 99 ? "99+" : n}</span>
+        )}
+      </button>
+      {aberto && (
+        <Modal aberto folha titulo="Comentários" onFechar={() => setAberto(false)}>
+          <ComentariosDaOs x={x} registrar={registrar} semTitulo />
+        </Modal>
+      )}
+    </>
+  );
+}
 
 /**
  * Comentários da OS: a conversa interna com o escritório (o cliente nunca vê). Grava no aparelho (sem sinal também);
  * as respostas do escritório chegam no retrato. Abrir a OS marca como visto neste aparelho.
  */
-export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+export function ComentariosDaOs({ x, registrar, semTitulo }: { x: ExecucaoTela; registrar: (ops: NovaOperacao[]) => Promise<void>; /** Dentro da folha "Comentários" o título já está no topo */ semTitulo?: boolean }) {
   const { motor, usuario } = useTecnico();
   // CHAT-1.3: o nome da conversa (Configurações); sem ele, "escritório" como sempre
   const conversa = usuario.conversa ?? IDENTIDADE_PADRAO;
@@ -57,10 +102,10 @@ export function ComentariosDaOs({ x, registrar }: { x: ExecucaoTela; registrar: 
 
   return (
     <section className="space-y-2" data-comentarios id="comentarios">
-      <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">
+      <h2 className={cn("text-base font-bold text-ink inline-flex items-center gap-1.5", semTitulo && "sr-only")}>
         <MessageSquare className="w-4 h-4 text-ink-muted" /> Comentários
         {novos > 0 && <span className="text-xs font-semibold rounded-full bg-acento text-white px-2 py-0.5" data-comentarios-novos={novos}>{novos === 1 ? "1 novo" : `${novos} novos`}</span>}
-        <Dica rotulo="Comentários" texto="Conversa interna com o escritório sobre esta OS. O cliente não vê. Sem sinal, o comentário fica no aparelho e sobe sozinho." />
+        {!semTitulo && <Dica rotulo="Comentários" texto={DICA_COMENTARIOS} />}
       </h2>
       {/* CHAT-1: a conversa com o Escritório (todas as OS; aqui ficam só as desta) */}
       <button type="button" onClick={() => irPara({ ver: "chat", c: "principal" })} data-abrir-chat

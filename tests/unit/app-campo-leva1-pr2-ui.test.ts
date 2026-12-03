@@ -141,6 +141,8 @@ async function abrirApp(endereco = "/tecnico", config: Record<string, unknown> =
   await esperar();
 }
 const abrirOs = async (config: Record<string, unknown> = {}) => { await abrirApp("/tecnico?ver=os&a=aA", config); await esperarAte(() => !!$("[data-topo-os]"), "topo da OS"); };
+/** "Detalhes" (a folha aberta pelo topo da OS) */
+const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($("[data-abrir-detalhes]")); };
 
 /* ═════════════════════ atividade esquecida ═════════════════════ */
 describe("aviso de atividade esquecida em andamento", () => {
@@ -255,24 +257,36 @@ describe("concluir com tempo suspeito", () => {
 
 /* ═════════════════════ o topo da OS ═════════════════════ */
 describe("topo da OS: o que fazer", () => {
-  it("problema relatado, equipamentos, endereço; ligar, WhatsApp e rota em 1 toque; prioridade alta em destaque", async () => {
+  it("problema relatado; ligar, WhatsApp, rota e Detalhes em 1 toque; prioridade alta em destaque; o progresso dos equipamentos; endereço em Detalhes", async () => {
     await abrirOs();
     const t = $("[data-topo-os]")!;
     expect(texto(t.querySelector("[data-problema] h2"))).toBe("Problema relatado");
     expect(texto(t.querySelector("[data-problema] p"))).toBe("Ar da recepção pingando no balcão.");
-    expect(texto(t.querySelector("[data-resumo-equipamentos]"))).toBe("1 equipamento · 1 começado · 1 completo"); // D14 (janeiro 2): começados × completos
-    expect(texto(t.querySelector("[data-endereco-topo]"))).toBe("Av. Paulista, 1000 — São Paulo/SP");
     expect(t.querySelector("[data-ligar]")!.getAttribute("href")).toBe("tel:1133330000");
     expect(t.querySelector("[data-whatsapp-topo]")!.getAttribute("href")).toBe("https://wa.me/5511966665555");
     expect(t.querySelector("[data-rota]")).toBeTruthy();
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar", "WhatsApp", "Detalhes"]);
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
-    // O dado de escritório NÃO está no topo; está em "Detalhes"
-    const fora = texto(t).replace(texto(t.querySelector("[data-detalhes-os]")), "");
-    expect(fora).not.toContain("Ana Escritório");
-    expect(fora).not.toContain("Levar bomba de dreno");
+    // D14 (janeiro 2): começados × completos — "1 de 1" com a barra; o resumo inteiro no rótulo acessível
+    const prog = $("[data-resumo-equipamentos]")!;
+    expect(prog.getAttribute("aria-label")).toBe("1 equipamento · 1 começado · 1 completo");
+    expect(texto($("[data-atendidos]"))).toBe("1 de 1");
+    // O dado de escritório e o endereço NÃO estão no topo; estão em "Detalhes"
+    expect(texto(t)).not.toContain("Ana Escritório");
+    expect(texto(t)).not.toContain("Levar bomba de dreno");
+    expect(t.querySelector("[data-endereco-topo]")).toBeNull();
+    await abrirDetalhes();
+    expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000 — São Paulo/SP");
+    expect(texto($("[data-detalhes-os] [data-problema-completo]"))).toBe("Ar da recepção pingando no balcão.");
+  });
+  it("tocar no problema relatado abre 'Detalhes' com o texto inteiro", async () => {
+    await abrirOs();
+    await clicar($("[data-problema]"));
+    expect($("[data-detalhes-os]")).not.toBeNull();
   });
   it("'Detalhes': quem abriu, como chegou, orientação do escritório", async () => {
     await abrirOs();
+    await abrirDetalhes();
     const pares = Object.fromEntries($$("[data-detalhes-os] [data-detalhe]").map((e) => [texto(e.querySelector("dt")), texto(e.querySelector("dd"))]));
     expect(pares).toMatchObject({ "Aberta por": "Ana Escritório", Origem: "Chamado do cliente", "Orientação do escritório": "Levar bomba de dreno.", Horário: "09:00 · 60 min", Prioridade: "Urgente" });
   });
@@ -284,8 +298,9 @@ describe("topo da OS: o que fazer", () => {
     expect(t.querySelector("[data-ligar]")).toBeNull();
     expect(t.querySelector("[data-whatsapp-topo]")).toBeNull();
     expect(t.querySelector("[data-rota]")).toBeNull();
-    expect(t.querySelector("[data-endereco-topo]")).toBeNull();
-    expect(texto(t.querySelector("[data-detalhes-os]"))).not.toContain("Matriz");
+    await abrirDetalhes();
+    expect($("[data-endereco-topo]")).toBeNull();
+    expect(texto($("[data-detalhes-os]"))).not.toContain("Matriz");
   });
   it("retrato guardado de ANTES de a empresa esconder os contatos: a tela não mostra ligar nem WhatsApp mesmo assim", async () => {
     contatos = true; // o retrato (antigo) ainda traz telefone e WhatsApp

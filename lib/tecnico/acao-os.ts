@@ -1,0 +1,82 @@
+/**
+ * A TELA DA OS no app do técnico: qual é a AÇÃO PRINCIPAL do rodapé e qual FAIXA de aviso aparece.
+ * Um botão só e uma faixa só, conforme o momento — regras puras (a tela só desenha o resultado).
+ *
+ * Botão principal (na ordem do dia de trabalho):
+ *   antes de chegar ........ "A caminho" (com o aviso ao cliente ligado e sem toque hoje) → "Cheguei"
+ *   pausada ................ "Retomar"
+ *   fotos sem equipamento .. "Conferir N fotos" (concluir espera a conferência)
+ *   equipamento a fazer .... "Próximo equipamento"
+ *   nada a fazer ........... "Concluir"
+ * Atividade encerrada (concluída/cancelada) ou visita encerrada como não concluída: sem botão.
+ *
+ * Faixa (só uma, pela prioridade): visita não concluída > esquecida em andamento > pausa > somente leitura >
+ * gravações a enviar. Antes de chegar, a faixa diz o que libera a execução (ou que falta o pedido do cliente).
+ */
+
+export type AcaoOs =
+  | { tipo: "a-caminho" }
+  | { tipo: "cheguei" }
+  | { tipo: "aguardando-pedido" }
+  | { tipo: "retomar" }
+  | { tipo: "conferir"; fotos: number }
+  | { tipo: "proximo"; equipamentoId: string }
+  | { tipo: "concluir"; pronto: boolean }
+  | { tipo: "nenhuma" };
+
+export interface EntradaAcaoOs {
+  /** A OS foi aberta antes do "Cheguei" de hoje (só leitura até chegar) */
+  previa: boolean;
+  /** Antes de chegar: já tocou "A caminho" hoje */
+  aCaminho: boolean;
+  /** "Avisar o cliente" ligado na empresa (sem ele, o "A caminho" não existe) */
+  avisarCliente: boolean;
+  /** O cliente exige o pedido dele antes da execução e o escritório ainda não informou */
+  aguardandoPedido: boolean;
+  /** Atividade concluída ou cancelada (só leitura) */
+  encerrada: boolean;
+  /** Visita encerrada como não concluída (o escritório reagenda) */
+  naoConcluida: boolean;
+  pausada: boolean;
+  /** Fotos da câmera rápida ainda sem equipamento */
+  aConferir: number;
+  /** O próximo equipamento a fazer (lib/tecnico/offline/estado › proximoEquipamento) */
+  proximoEquipamento: string | null;
+  /** A conclusão já passa na trava (todos os atendidos completos) */
+  podeConcluir: boolean;
+}
+
+export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
+  if (e.encerrada || e.naoConcluida) return { tipo: "nenhuma" };
+  if (e.previa) {
+    if (e.aguardandoPedido) return { tipo: "aguardando-pedido" };
+    return e.avisarCliente && !e.aCaminho ? { tipo: "a-caminho" } : { tipo: "cheguei" };
+  }
+  if (e.pausada) return { tipo: "retomar" };
+  if (e.aConferir > 0) return { tipo: "conferir", fotos: e.aConferir };
+  if (e.proximoEquipamento) return { tipo: "proximo", equipamentoId: e.proximoEquipamento };
+  return { tipo: "concluir", pronto: e.podeConcluir };
+}
+
+export type FaixaOs = "nao-concluida" | "antes-de-chegar" | "aguardando-pedido" | "esquecida" | "pausa" | "somente-leitura" | "a-enviar" | null;
+
+export function faixaDaOs(e: {
+  previa: boolean; aguardandoPedido: boolean; naoConcluida: boolean; pausada: boolean;
+  /** Em andamento há mais do que devia (passou do limite, fim do expediente ou outro dia) */
+  esquecida: boolean; encerrada: boolean; aEnviar: number;
+}): FaixaOs {
+  if (e.naoConcluida) return "nao-concluida";
+  if (e.previa) return e.aguardandoPedido ? "aguardando-pedido" : "antes-de-chegar";
+  // Pausada, o relógio está parado: "esquecida" não vale (D1)
+  if (e.esquecida && !e.pausada && !e.encerrada) return "esquecida";
+  if (e.pausada) return "pausa";
+  if (e.encerrada) return "somente-leitura"; // o texto já diz se há gravação a enviar
+  if (e.aEnviar > 0) return "a-enviar";
+  return null;
+}
+
+/** Quantas fotos esperam a conferência, no rótulo do botão. */
+export const rotuloConferir = (n: number) => (n === 1 ? "Conferir 1 foto" : `Conferir ${n} fotos`);
+
+/** "1 gravação desta OS no aparelho" — a faixa de envio pendente. */
+export const textoAEnviar = (n: number) => `${n === 1 ? "1 gravação" : `${n} gravações`} desta OS no aparelho`;

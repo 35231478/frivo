@@ -201,14 +201,14 @@ const organizadas = () => $$("[data-grupo-estado='salvo']");
 
 /* ═════════════════════════ 1. o atalho e a rajada ═════════════════════════ */
 describe("atalho grande e câmera em rajada", () => {
-  it("na OS: 'Câmera rápida' em destaque, acima dos equipamentos, com alvo de 44 px", async () => {
+  it("na OS: 'Câmera rápida' flutuante (sempre à mão, acima do rodapé), com alvo de 64 px", async () => {
     await abrirOs();
     const b = $("[data-abrir-camera-rapida]")!;
     expect(texto(b)).toBe("Câmera rápida");
+    expect(b.getAttribute("aria-label")).toBe("Câmera rápida");
     expect(b.className).toContain("touch-target");
-    expect(b.className).toContain("w-full");
-    const equipamentos = [...document.querySelectorAll("h2")].find((h) => texto(h) === "Equipamentos")!;
-    expect(b.compareDocumentPosition(equipamentos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(b.closest(".fixed")).toBeTruthy();
+    expect(b.className).toContain("w-16");
   });
 
   it("atividade concluída (só leitura): sem o atalho", async () => {
@@ -470,8 +470,11 @@ describe("sem etiqueta legível: a identificar — o técnico resolve, o app nã
     await fotografarSemQr(2);
     await clicar($("[data-fechar-conferencia]"));
     expect(conferencia()).toBeNull();
-    expect(texto($("[data-conferir-fotos]"))).toBe("2 fotos a identificar — toque para conferir");
+    // o botão principal vira "Conferir": concluir (no "Mais ações") também leva à conferência
+    expect(texto($("[data-conferir-fotos]"))).toBe("Conferir 2 fotos");
+    expect($("[data-conferir-fotos]")!.getAttribute("data-acao-principal")).toBe("conferir");
     expect($("[data-conferir-fotos]")!.className).toContain("touch-target");
+    await clicar($("[data-mais-acoes]"));
     await clicar($("[data-concluir-atividade]"));
     expect(conferencia()).toBeTruthy();
     expect($("[data-confirmar-conclusao]")).toBeNull(); // o concluir não abriu
@@ -527,7 +530,7 @@ describe("OFFLINE total", () => {
     banco.fechar();
     await ligarMotor(); // reabriu: outro motor, o MESMO aparelho
     await abrirOs();
-    expect(texto($("[data-conferir-fotos]"))).toBe("3 fotos a identificar — toque para conferir");
+    expect(texto($("[data-conferir-fotos]"))).toBe("Conferir 3 fotos");
     expect((await guardadas()).map((f) => [f.id, f.momento])).toEqual(antes.map((f) => [f.id, f.momento]));
     for (const f of antes) expect(await guarda().imagem(f.id)).toMatch(/^data:image\/jpeg/);
     await clicar($("[data-conferir-fotos]"));

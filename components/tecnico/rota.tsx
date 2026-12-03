@@ -51,7 +51,7 @@ function useAppsDeRota() {
  * É sempre um link de verdade (Google Maps por padrão): sem JavaScript ou sem armazenamento, funciona.
  * Sem chave de API e sem custo: é a URL universal de mapas, e quem abre é o app do aparelho.
  */
-export function BotaoRota({ rota, className }: { rota: string; className?: string }) {
+export function BotaoRota({ rota, className, vertical }: { rota: string; className?: string; /** Ícone em cima e "Rota" embaixo (topo da OS) */ vertical?: boolean }) {
   const [lembrado, gravar] = usePreferenciaRota();
   const apps = useAppsDeRota();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -62,9 +62,9 @@ export function BotaoRota({ rota, className }: { rota: string; className?: strin
       <a
         href={preferido ? linkDoApp(rota, preferido) : rota} target="_blank" rel="noopener noreferrer" data-rota data-app-rota={preferido ?? undefined}
         onClick={(e) => { if (!preferido) { e.preventDefault(); setEscolhendo(true); } }}
-        className={cn("flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-primary-700 active:bg-primary-50 touch-target", className)}
+        className={cn("flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-primary-700 active:bg-primary-50 touch-target", vertical && ACAO_VERTICAL, className)}
       >
-        <Navigation className="w-4 h-4" /> Como chegar
+        {vertical ? <><Navigation className="w-6 h-6" aria-hidden /> Rota</> : <><Navigation className="w-4 h-4" /> Como chegar</>}
       </a>
       {escolhendo && (
         <Modal aberto titulo="Abrir a rota com" onFechar={() => setEscolhendo(false)}>
@@ -88,7 +88,14 @@ export function BotaoRota({ rota, className }: { rota: string; className?: strin
  * "Como chegar" quando a OS não tem para onde ir: a unidade e o cliente estão sem endereço (e sem
  * coordenadas) no cadastro. O botão fica no lugar, apagado, e diz o porquê — em vez de sumir.
  */
-export function RotaSemEndereco({ className }: { className?: string }) {
+export function RotaSemEndereco({ className, vertical }: { className?: string; vertical?: boolean }) {
+  if (vertical) {
+    return (
+      <button type="button" disabled data-rota-sem-endereco aria-label="Rota: sem endereço no cadastro" className={cn(ACAO_VERTICAL, "text-ink-subtle", className)}>
+        <Navigation className="w-6 h-6" aria-hidden /> <span data-aviso-sem-endereco>Sem endereço</span>
+      </button>
+    );
+  }
   return (
     <button type="button" disabled data-rota-sem-endereco
       className={cn("flex-1 inline-flex flex-col items-center justify-center gap-0.5 py-2 text-sm font-semibold text-ink-subtle touch-target", className)}>
@@ -97,6 +104,9 @@ export function RotaSemEndereco({ className }: { className?: string }) {
     </button>
   );
 }
+
+/** Ação do topo da OS: ícone grande em cima, rótulo curto embaixo (Rota, Ligar, WhatsApp, Detalhes). */
+export const ACAO_VERTICAL = "flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] rounded-lg text-xs font-semibold text-ink active:bg-surface-alt";
 
 /**
  * Preferência do aparelho: o app de rota lembrado (ou voltar a perguntar). Não é ação do dia a dia —

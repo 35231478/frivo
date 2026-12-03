@@ -172,9 +172,17 @@ const dito = (evento: EventoAviso) => registro(evento)?.getAttribute("aria-label
 /** Os botões e links da barra do card, na ordem */
 const acoes = (id = "aA") => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b));
 const vista = () => $("[data-vista]")?.getAttribute("data-vista") ?? null;
+/** Na OS, o registro da chegada de hoje fica em "Detalhes" (a folha abre e acompanha ao vivo) */
+const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($("[data-abrir-detalhes]")); };
+/** OS aberta antes de chegar: o toque do evento no rodapé (o botão principal e o "Cheguei" ao lado) */
+const botaoRodape = (evento: EventoAviso) => $<HTMLButtonElement>(`[data-rodape-os] button[data-aviso="${evento}"]`);
+/** Os botões do rodapé da OS, na ordem (sem o ⋯ "Mais ações") */
+const acoesRodape = () => [...document.querySelectorAll("[data-rodape-os] button:not([data-mais-acoes])")].map((b) => texto(b));
 const avisosEnviados = () => enviadas.filter((o) => o.tipo === "avisoCliente");
 const naFila = async () => (await banco.fila()).filter((o) => o.tipo === "avisoCliente" && o.estado !== "enviada");
 const toasts = () => [...ditos];
+/** Os botões principais da execução (depois do "Cheguei"): o serviço, nunca mais "A caminho"/"Cheguei" */
+const EXECUCAO = ["proximo", "concluir", "conferir", "retomar"];
 
 /** O app: as vistas trocam pela URL (Meu dia · Agenda · OS), com os avisos e confirmações da casa */
 async function abrirApp(config?: any, url = "/tecnico") {
@@ -411,15 +419,18 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     await esperarAte(() => vista() === "os", "entrou na OS");
     // App-campo 3 (PR C): o "Cheguei" pede à OS que siga para o 1º equipamento a fazer (a OS decide; aqui o roteador do teste só abre a OS)
     expect(window.location.search).toBe("?ver=os&a=aA&primeiro=1");
+    await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     expect(enviadas.map((o) => [o.tipo, o.dados?.evento])).toEqual([["avisoCliente", "CHEGOU"]]); // nenhum "iniciar", nenhum "A caminho"
     expect($("[data-status]")!.getAttribute("data-status")).toBe("AGENDADA");
     expect(recados).toEqual(["Cliente avisado: técnico no local."]);
   });
 
-  it("dentro da OS não há mais botão de 'A caminho' / 'Cheguei': só o registro, acima dos equipamentos", async () => {
+  it("dentro da OS não há mais botão de 'A caminho' / 'Cheguei': só o registro, em 'Detalhes' (acima dos equipamentos)", async () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     expect($$("button[data-aviso]")).toEqual([]);
     expect(texto()).not.toContain("A caminho");
@@ -428,7 +439,7 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     const bloco = $("[data-aviso-cliente]")!;
     const equipamentos = [...document.querySelectorAll("h2")].find((h) => texto(h) === "Equipamentos")!;
     expect(bloco.compareDocumentPosition(equipamentos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // a descrição e a orientação seguem à mão, no cabeçalho da OS
+    // a descrição segue à mão, no cabeçalho da OS; a orientação, em "Detalhes" (aberto a partir do cabeçalho)
     expect($("header [data-descricao]")!.textContent).toContain(PEDIDO);
     expect($("header [data-orientacao]")!.textContent).toBe(ORIENTACAO);
   });
@@ -439,7 +450,9 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "a caminho confirmado");
     passar(25 * MIN);
     await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os" && registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
+    await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
     expect(dito("CHEGOU")).toBe("Cheguei · avisado às 12:25");
     expect(recados).toEqual(["Cliente avisado: técnico a caminho.", "Cliente avisado: técnico no local."]);
@@ -449,6 +462,8 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
   it("de volta ao Meu dia: o card diz 'No local', abre a OS pelo corpo, ganha a Câmera e não pede 'Cheguei' de novo", async () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     await voltarAoMeuDia();
     expect(estado()).toBe("chegou");
@@ -494,6 +509,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS sem sinal");
+    await abrirDetalhes();
     expect(avisosEnviados()).toHaveLength(0);
     const [op] = await naFila();
     expect(op).toMatchObject({ tipo: "avisoCliente", atividadeId: "aA", em: new Date(MEIO_DIA).toISOString(), dados: { evento: "CHEGOU" }, estado: "pendente" });
@@ -501,9 +517,9 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · aviso a enviar");
     expect(toasts()).toEqual(["Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo."]);
     expect(texto($("[data-a-enviar]"))).toContain("1 gravação desta OS no aparelho");
-    // a execução está aberta de verdade: dá para trabalhar
+    // a execução está aberta de verdade: dá para trabalhar (o botão principal já é o do serviço)
     expect($("[data-abrir-camera-rapida]")).not.toBeNull();
-    expect($("[data-concluir-atividade]")).not.toBeNull();
+    expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
   });
 
   it("o sinal volta 1 min depois: o cliente é avisado da chegada, com o horário do toque", async () => {
@@ -512,6 +528,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     passar(MIN);
     await voltarOSinal();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "avisado");
@@ -526,6 +543,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     passar(40 * MIN);
     expect(vista()).toBe("os");
     await voltarOSinal();
@@ -555,6 +573,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     passar(10 * MIN);
     await reabrir(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os");
+    await abrirDetalhes();
     expect(dito("CHEGOU")).toBe("Cheguei · 12:00 · sem aviso (sem sinal)");
   });
 
@@ -562,6 +581,8 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
     await guardarNoAparelho(); // lista de antes da chegada
     await abrirMeuDia();
     await clicar(botao("CHEGOU"));
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "chegada confirmada");
     expect(await banco.fila()).toEqual([]); // subiu e o retrato novo já chegou: nada na fila
     online = false;
@@ -573,16 +594,29 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
 });
 
 /* ═════════════════════════ a trava ═════════════════════════ */
-describe("a OS só abre depois do 'Cheguei' — por nenhum outro caminho", () => {
-  it("link direto para a OS antes de chegar: a execução NÃO abre; aparece o card com o 'Cheguei', que abre", async () => {
+describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho (antes, a OS só se lê)", () => {
+  it("link direto para a OS antes de chegar: a OS abre só para leitura; o rodapé tem 'A caminho' (principal) e 'Cheguei', que abre a execução", async () => {
     await abrirApp(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
-    expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para abrir a OS.");
+    expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para começar o atendimento.");
     for (const daExecucao of ["[data-abrir-camera-rapida]", "[data-concluir-atividade]", "[data-equip-linha]", "[data-novo-adicional]"]) expect($(daExecucao), daExecucao).toBeNull();
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
-    await clicar(botao("CHEGOU"));
+    expect($("[data-equip-previa]")).not.toBeNull(); // a lista de equipamentos se lê
+    expect($("[data-acoes-topo] [data-rota]")).not.toBeNull(); // a rota, no topo
+    expect(acoesRodape()).toEqual(["Cheguei", "A caminho"]);
+    expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("a-caminho");
+    await clicar(botaoRodape("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
-    expect($("[data-concluir-atividade]")).not.toBeNull();
+    expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));
+  });
+
+  it("'A caminho' pelo rodapé da OS: avisa o cliente e o principal vira 'Cheguei'", async () => {
+    await abrirApp(undefined, "/tecnico?ver=os&a=aA");
+    await clicar(botaoRodape("A_CAMINHO"));
+    await esperarAte(() => $("[data-acao-principal]")?.getAttribute("data-acao-principal") === "cheguei", "principal: Cheguei");
+    expect(vista()).toBe("os-antes-de-chegar");
+    expect(acoesRodape()).toEqual(["Cheguei"]);
+    await esperarAte(() => avisosEnviados().length === 1, "a caminho enviado");
+    expect(avisosEnviados()[0].dados).toEqual({ evento: "A_CAMINHO" });
   });
 
   it("atalho da câmera e link de equipamento antes de chegar: também não abrem", async () => {
@@ -597,7 +631,7 @@ describe("a OS só abre depois do 'Cheguei' — por nenhum outro caminho", () =>
     servidor.avisos.aA = { A_CAMINHO: { em: new Date(MEIO_DIA - 5 * MIN).toISOString(), status: "ENVIADO" } };
     await abrirApp(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei"]);
+    expect(acoesRodape()).toEqual(["Cheguei"]);
   });
 
   it("OS já EM ANDAMENTO (o técnico chegou antes): entra direto pelo card e pelo link, com Câmera e sem 'Cheguei'", async () => {
@@ -693,7 +727,9 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     expect(link()!.className).toContain("touch-target");
     expect(link()!.getAttribute("aria-label")).toBe("Avisar pelo WhatsApp");
     await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os" && !!link(), "na OS");
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
+    await esperarAte(() => !!link(), "na OS");
     expect(mensagem()).toBe("Clima Total: nosso técnico chegou ao local.");
     expect(texto(link())).toBe("Avisar pelo WhatsApp (chegada)");
     expect(link()!.className).toContain("touch-target");
@@ -705,7 +741,9 @@ describe("WhatsApp: sem integração de envio, um toque abre a conversa com a me
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
     expect(link()).toBeNull();
     await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os" && registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
+    await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
     expect(link()).toBeNull();
     expect(document.body.innerHTML).not.toContain("96666");
   });
@@ -733,6 +771,7 @@ describe("respeita as permissões do app do colaborador", () => {
     expect(texto(card()!.querySelector("[data-dica-cheguei]"))).toBe("“Cheguei” registra o horário e abre a OS.");
     await clicar(botao("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
     expect(toasts()).toEqual([]);
     expect(dito("CHEGOU")).toBe("Cheguei · registrado às 12:00");
     await voltarOSinal();
@@ -751,7 +790,9 @@ describe("respeita as permissões do app do colaborador", () => {
     await esperarAte(() => registro("A_CAMINHO")?.dataset.avisoFeito === "ENVIADO", "avisado");
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
     await clicar(botao("CHEGOU"));
-    await esperarAte(() => vista() === "os" && registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
+    await esperarAte(() => vista() === "os", "entrou na OS");
+    await abrirDetalhes();
+    await esperarAte(() => registro("CHEGOU")?.dataset.avisoFeito === "ENVIADO", "na OS");
     for (const dado of ["Hospital Santa Luzia", "Av. Paulista", "Marta"]) expect(texto(), dado).not.toContain(dado);
     expect(document.body.innerHTML).not.toMatch(/@|wa\.me/);
     expect(recados.join(" ")).not.toMatch(/@|Hospital/);
