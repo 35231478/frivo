@@ -12,7 +12,7 @@ import { secoesVisiveis as secoesVisiveisConfig } from "@/lib/navegacao/configur
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import {
+import { Stamp,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
@@ -89,6 +89,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/equipamentos", icone: Thermometer, label: "Todos os equipamentos" },
           { href: "/qrcodes", icone: QrCode, label: "QR Codes" },
           { href: "/pmoc", icone: FileBadge, label: "PMOC" },
+          // Anotações 01/12 (D): o cadastro único das ARTs (por cliente), com o vencimento e a renovação
+          { href: "/arts", icone: Stamp, label: "ARTs", modulo: "clientes", acao: "visualizar" },
         ],
       },
       {

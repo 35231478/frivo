@@ -293,33 +293,27 @@ describe("PMOC › ART e texto técnico", () => {
   }
   const arquivo = (nome: string, tipo: string, tamanho = 1000) => new File([new Uint8Array(tamanho)], nome, { type: tipo });
 
-  it("o limite é 3 MB e a tela diz que o arquivo entra no documento; PDF maior é recusado sem sair do navegador", async () => {
+  // Anotações 01/12 (ARTs): o plano não recebe mais o arquivo da ART — ele fica no cadastro de ARTs do cliente (um
+  // jeito só). O anexo antigo do plano continua aparecendo e pode ser excluído.
+  it("a ART vem do cadastro: o plano não tem upload; o número digitado antes aparece como 'digitado, sem cadastro'", async () => {
     await abrirEditor();
-    expect(texto()).toContain("PDF, JPG ou PNG até 3 MB. Entra no fim do documento do plano.");
-    await escolher(arquivo("ART.pdf", "application/pdf", 3 * 1024 * 1024 + 1));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Arquivo da ART acima de 3 MB.");
-    expect($("[data-art-arquivo]")).toBeNull();
-    await escolher(arquivo("ART.pdf", "application/pdf"));
-    expect(texto($("[data-art-arquivo]"))).toBe("ART.pdfa salvar");
-    expect(reducao.fn).not.toHaveBeenCalled(); // PDF vai como é
-    await escolher(arquivo("art.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
-    expect(texto($("[data-erro-pmoc]"))).toBe("A ART deve ser PDF, JPG ou PNG.");
+    expect($("input[aria-label='Arquivo da ART']")).toBeNull();
+    expect(texto($("[data-select-art] option[value='__legado__']"))).toBe("123 (digitado, sem cadastro)");
+    expect($("[data-art-sem-cadastro]")).toBeTruthy();
   });
 
-  it("FOTO da ART é reduzida antes de enviar (cabe no pedido e no documento) e vai como JPG; o que é salvo é a foto reduzida", async () => {
-    respostas[`PUT ${URL_P}`] = { status: 200, corpo: { ...plano({ status: "RASCUNHO" }), artArquivoNome: "ART assinada.jpg" } };
-    await abrirEditor({ inicial: plano({ status: "RASCUNHO" }) }); // rascunho: salva sem as exigências da publicação
-    const foto = arquivo("ART assinada.png", "image/png", 6 * 1024 * 1024); // foto de celular, 6 MB
-    await escolher(foto);
-    expect(reducao.fn).toHaveBeenCalledWith(foto, 2200, 0.85);
-    expect(texto($("[data-art-arquivo]"))).toBe("ART assinada.jpga salvar");
+  it("anexo antigo do plano: aparece, Excluir manda removerArt ao salvar; com ART do cadastro, o arquivo mostrado é o do cadastro", async () => {
+    respostas[`PUT ${URL_P}`] = { status: 200, corpo: plano({ status: "RASCUNHO" }) };
+    await abrirEditor({ inicial: plano({ status: "RASCUNHO", artArquivoNome: "ART antiga.pdf", artArquivoTipo: "application/pdf", artArquivoTamanho: 1000 }) });
+    expect(texto($("[data-art-arquivo]"))).toContain("ART antiga.pdf");
+    await clicar($("button[aria-label='Excluir arquivo da ART']"));
+    expect($("[data-art-arquivo]")).toBeNull();
     await clicar(botao("Salvar"));
-    expect(pedidos.find((p) => p.metodo === "PUT")!.corpo).toMatchObject({ artArquivo: "data:image/jpeg;base64,UkVEVVpJREE=", artArquivoNome: "ART assinada.jpg" });
-    // foto que, mesmo reduzida, passa do limite
-    reducao.fn = vi.fn(async () => ({ imagem: { dataUrl: "data:image/jpeg;base64,AAAA", bytes: 3 * 1024 * 1024 + 1 } }));
-    await abrirEditor();
-    await escolher(arquivo("enorme.jpg", "image/jpeg", 9 * 1024 * 1024));
-    expect(texto($("[data-erro-pmoc]"))).toBe("Arquivo da ART acima de 3 MB.");
+    const put = pedidos.find((p) => p.metodo === "PUT")!.corpo;
+    expect(put).toMatchObject({ removerArt: true });
+    expect(put).not.toHaveProperty("artArquivo");
+    await abrirEditor({ inicial: plano({ artId: "a1", art: { arquivoNome: "ART do cadastro.pdf" } }) });
+    expect(texto($("[data-art-do-cadastro]"))).toContain("ART do cadastro.pdf");
     expect($("[data-art-arquivo]")).toBeNull();
   });
 

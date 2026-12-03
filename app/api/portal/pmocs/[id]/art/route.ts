@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { respostaAnexo } from "@/lib/anexos-server";
+import { respostaDoArquivo } from "@/lib/arquivos/servidor";
+import { arquivoDaArtDoPlano } from "@/lib/arts/art-server";
 import { ondePlanoDoPortal } from "@/lib/pmoc-portal-server";
 import { guardaPortalDocumentos } from "@/lib/pmoc-portal-rotas";
 
@@ -9,7 +11,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const g = await guardaPortalDocumentos();
   if (g.resposta) return g.resposta;
   const { id } = await params;
-  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date()) }, select: { artArquivo: true, artArquivoNome: true } });
+  const p = await prisma.pmoc.findFirst({ where: { id, ...ondePlanoDoPortal(g.empresaId, g.clienteId, new Date()) }, select: { artId: true, contratoId: true, artArquivo: true, artArquivoNome: true } });
+  // Anotações 01/12 (D): a ART do cadastro manda; sem arquivo nela, o anexo antigo do plano
+  const doCadastro = p?.artId ? await arquivoDaArtDoPlano(g.empresaId, p.artId, p.contratoId) : null;
+  if (doCadastro) return respostaDoArquivo(g.empresaId, doCadastro, req.nextUrl.searchParams.get("inline") === "1");
   if (!p?.artArquivo) return NextResponse.json({ erro: "Este plano não tem o arquivo da ART." }, { status: 404 });
   return respostaAnexo({ nome: p.artArquivoNome ?? "ART", conteudo: p.artArquivo }, req.nextUrl.searchParams.get("inline") === "1");
 }

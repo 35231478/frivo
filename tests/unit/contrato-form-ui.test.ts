@@ -171,7 +171,8 @@ describe("5 abas com os campos certos", () => {
     expect(painel("escopo").textContent).toContain("Locais cobertos");
     await aba("rt");
     const rt = painel("rt").textContent!;
-    for (const c of ["Responsável técnico", "Número ART", "Vencimento da ART", "PDF/relatório da OS", "Contrato assinado e anexos"]) expect(rt).toContain(c);
+    // Anotações 01/12 (D): a ART vem do cadastro (o vencimento é o dela): um campo só, sem número/vencimento digitados
+    for (const c of ["Responsável técnico", "Do cadastro de ARTs do cliente", "PDF/relatório da OS", "Contrato assinado e anexos"]) expect(rt).toContain(c);
     await aba("gestao");
     const g = painel("gestao").textContent!;
     for (const c of ["Reajuste anual", "Alertas de vencimento", "Renovação automática", "Observações", "Histórico de status"]) expect(g).toContain(c);

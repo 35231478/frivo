@@ -25,6 +25,8 @@ export interface PropostaState {
   exigePcAntesNf: boolean;
   responsavelTecnicoId: string;
   artNumero: string;
+  /** Anotações 01/12 (D): a ART do cadastro único (o campo mora no bloco "Responsável técnico" do formulário) */
+  artId: string;
   termoReferencia: string;
   visitasPorPeriodo: string;
   equipamentosCobertos: string[];
@@ -36,7 +38,7 @@ export interface PropostaState {
 export const PROPOSTA_VAZIA: PropostaState = {
   valorMensal: "", frequenciaContrato: "MENSAL", diaExecucao: "", dataInicioContrato: "",
   vigenciaMeses: "12", condicaoPagamento: "", diaFaturamento: "", perfilFaturamento: "",
-  exigePcAntesNf: false, responsavelTecnicoId: "", artNumero: "", termoReferencia: "",
+  exigePcAntesNf: false, responsavelTecnicoId: "", artNumero: "", artId: "", termoReferencia: "",
   visitasPorPeriodo: "", equipamentosCobertos: [], prazoEmergencial: "", prazoNormal: "",
   horarioAtendimento: "",
 };
@@ -127,9 +129,6 @@ export function PropostaCampos({ proposta, onChange, tecnicos, termoTemplates, e
                   <option key={t.id} value={t.id}>{t.nome}{t.crea ? ` — CREA ${t.crea}` : ""}</option>
                 ))}
               </Select>
-            </FormField>
-            <FormField label="Número da ART">
-              <Input value={proposta.artNumero} onChange={(e) => onChange({ artNumero: e.target.value })} placeholder="Ex.: 1234567" />
             </FormField>
           </FormGrid>
           <label className="flex items-center gap-2 text-sm text-ink cursor-pointer mt-2">

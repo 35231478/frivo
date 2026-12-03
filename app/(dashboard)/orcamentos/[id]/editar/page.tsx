@@ -112,6 +112,7 @@ export default async function EditarOrcamentoPage({
       exigePcAntesNf: orcamento.exigePcAntesNf,
       responsavelTecnicoId: orcamento.responsavelTecnicoId,
       artNumero: orcamento.artNumero,
+      artId: orcamento.artId,
       termoReferencia: orcamento.termoReferencia,
       visitasPorPeriodo: orcamento.visitasPorPeriodo,
       equipamentosCobertos: orcamento.equipamentosCobertos,

@@ -8,8 +8,8 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 
-/** PMOC PR C: "pmoc-laudo" — o arquivo do laudo da qualidade do ar; Projetos O-1: "projeto-doc" — o documento da obra */
-export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc";
+/** Anotações 01/12 (D): "art" — o arquivo da ART (e do item da ART múltipla). PMOC PR C: "pmoc-laudo" — o arquivo do laudo da qualidade do ar; Projetos O-1: "projeto-doc" — o documento da obra */
+export type TipoArquivo = "chat" | "chat-miniatura" | "os-anexo" | "pmoc-laudo" | "projeto-doc" | "art";
 
 const EXTENSOES: Record<string, string> = {
   "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif",
@@ -41,7 +41,7 @@ export function novaChave(empresaId: string, tipo: TipoArquivo, mime: string, ag
 export function chaveDaEmpresa(chave: string | null | undefined, empresaId: string): boolean {
   if (!chave || !ID_SEGURO.test(empresaId)) return false;
   if (chave.includes("..") || chave.includes("//") || chave.includes("\\") || /[\s?#%]/.test(chave)) return false;
-  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
+  return /^[A-Za-z0-9_-]+\/(chat|chat-miniatura|os-anexo|pmoc-laudo|projeto-doc|art)\/\d{4}\/\d{2}\/[0-9a-f]{32}\.[a-z0-9]{1,5}$/.test(chave) && chave.startsWith(`${empresaId}/`);
 }
 
 /** sha256 em hexadecimal */

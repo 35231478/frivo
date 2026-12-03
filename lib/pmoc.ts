@@ -154,6 +154,8 @@ export const pmocSchema = z.object({
   rtNome: texto(150),
   rtCrea: texto(50),
   artNumero: texto(60),
+  /** Anotações 01/12 (D): a ART do cadastro único (undefined = mantém; o arquivo vem dela) */
+  artId: z.string().optional().nullable(),
   // Arquivo da ART: data URL para trocar; `removerArt: true` para tirar; ausente = mantém
   artArquivo: z.string().optional().nullable(),
   artArquivoNome: z.string().max(200).optional().nullable(),

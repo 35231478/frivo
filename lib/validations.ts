@@ -317,6 +317,8 @@ export const contratoSchema = z.object({
 
   // Responsabilidade técnica
   artVencimento: z.string().optional().nullable(),
+  /** Anotações 01/12 (D): a ART do cadastro único (undefined = não mexe; null = tira o contrato da ART) */
+  artId: z.string().optional().nullable(),
   exibirRTPDF: z.boolean().default(false),
 
   // Reajuste
@@ -657,6 +659,8 @@ export const orcamentoSchema = z.object({
   exigePcAntesNf: z.boolean().default(false),
   responsavelTecnicoId: z.string().optional().nullable(),
   artNumero: z.string().optional().nullable(),
+  /** Anotações 01/12 (D): a ART do cadastro único (undefined = mantém) */
+  artId: z.string().optional().nullable(),
   termoReferencia: z.string().optional().nullable(),
   visitasPorPeriodo: intOpcional(1, 999),
   equipamentosCobertos: z.array(z.string()).default([]),

@@ -5,6 +5,7 @@ import { proximoNumero } from "@/lib/numeracao-server";
 import { regrasDaProposta } from "@/lib/atendimento/prazo";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { definirArtDoContrato } from "@/lib/arts/art-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -75,6 +76,11 @@ export async function POST(_req: NextRequest, { params }: Params) {
         unidades: unidadeIds.length ? { create: unidadeIds.map((unidadeId) => ({ unidadeId })) } : undefined,
       },
     });
+
+    // Anotações 01/12 (D): a ART do cadastro escolhida na proposta passa a cobrir o contrato (o item; o número vira espelho)
+    if (orcamento.artId && (await tx.art.findFirst({ where: { id: orcamento.artId, empresaId, clienteId: orcamento.clienteId }, select: { id: true } }))) {
+      await definirArtDoContrato(tx, empresaId, novo.id, orcamento.clienteId, orcamento.artId);
+    }
 
     // O prazo de atendimento que a proposta prometeu vira o padrão do contrato (editável lá)
     await salvarRegrasDoContrato(tx, empresaId, novo.id, regrasDaProposta(orcamento));

@@ -1,3 +1,4 @@
+import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -58,7 +59,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, existente, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, status: _statusIgnorado, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, status: _statusIgnorado, ...resto } = parsed.data;
   // O status NÃO muda por aqui: o formulário só o mostra, e a troca passa por PATCH …/status (com as
   // regras e o histórico dela). Antes, o padrão "ATIVO" do schema reativava um contrato suspenso ou
   // encerrado a cada edição que não mandasse o campo.
@@ -77,6 +78,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
       validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true, manter: [existente.servicoId] }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
+  try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
+  catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
 
   const atualizado = await prisma.$transaction(async (tx) => {
     await tx.contratoUnidade.deleteMany({ where: { contratoId: id } });
@@ -104,6 +108,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
       include: { unidades: true },
     });
+    // A ART do contrato pelo item da ART (undefined: a tela não mandou, nada muda)
+    if (artId !== undefined) await definirArtDoContrato(tx, empresaId, id, c.clienteId, artId);
     return c;
   });
 

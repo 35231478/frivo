@@ -17,6 +17,7 @@ import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-c
 import { CLIENTE, CONTATO, PRODUTO, SERVICO, UNIDADE } from "@/components/cadastro-rapido/definicoes";
 import { OsVinculadas } from "@/components/orcamento/os-vinculadas";
 import { TotaisBloco, type DescontoGrupoState } from "@/components/orcamento/totais-bloco";
+import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
@@ -73,6 +74,7 @@ interface PropostaInicial {
   exigePcAntesNf?: boolean | null;
   responsavelTecnicoId?: string | null;
   artNumero?: string | null;
+  artId?: string | null;
   termoReferencia?: string | null;
   visitasPorPeriodo?: number | null;
   equipamentosCobertos?: string[];
@@ -183,6 +185,7 @@ function propostaInicialToState(p?: PropostaInicial): PropostaState {
     exigePcAntesNf: p.exigePcAntesNf ?? false,
     responsavelTecnicoId: p.responsavelTecnicoId ?? "",
     artNumero: p.artNumero ?? "",
+    artId: p.artId ?? "",
     termoReferencia: p.termoReferencia ?? "",
     visitasPorPeriodo: toInput(p.visitasPorPeriodo),
     equipamentosCobertos: p.equipamentosCobertos ?? [],
@@ -260,6 +263,13 @@ export function OrcamentoForm({
 
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
+  // Anotações 01/12 (D): trocou o cliente — a ART escolhida era do outro (o efeito fica depois do estado da proposta)
+  const clienteDaArt = useRef(clienteId);
+  useEffect(() => {
+    if (clienteDaArt.current === clienteId) return;
+    clienteDaArt.current = clienteId;
+    setProposta((p) => (p.artId ? { ...p, artId: "", artNumero: "" } : p));
+  }, [clienteId]);
   const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
   const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? "");
@@ -539,6 +549,7 @@ export function OrcamentoForm({
       // Responsável técnico (nome/CREA no documento) e ART — nos dois tipos
       responsavelTecnicoId: proposta.responsavelTecnicoId || null,
       artNumero: proposta.artNumero?.trim() || null,
+      artId: proposta.artId || null,
       clienteId,
       tipo,
       descricao: descricao?.trim() || null,
@@ -568,6 +579,7 @@ export function OrcamentoForm({
         exigePcAntesNf: proposta.exigePcAntesNf,
         responsavelTecnicoId: proposta.responsavelTecnicoId || null,
         artNumero: proposta.artNumero?.trim() || null,
+        artId: proposta.artId || null,
         termoReferencia: proposta.termoReferencia || null,
         visitasPorPeriodo: proposta.visitasPorPeriodo || null,
         equipamentosCobertos: proposta.equipamentosCobertos,
@@ -837,8 +849,11 @@ export function OrcamentoForm({
                   {tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nome}{t.crea ? ` — CREA ${t.crea}` : ""}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Nº da ART" dica={`Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>
-                <Input value={proposta.artNumero} onChange={(e) => patchProposta({ artNumero: e.target.value })} maxLength={60} placeholder="Opcional" data-art-orcamento />
+              <FormField label="ART" dica={`Do cadastro de ARTs do cliente. Em branco, o documento exibe “${NOTA_ART_APOS_APROVACAO}”.`}>
+                <div data-art-orcamento>
+                  <CampoArt clienteId={clienteId || null} artId={proposta.artId || null} numeroLegado={proposta.artNumero}
+                    onChange={(id, numero) => patchProposta({ artId: id ?? "", artNumero: numero ?? "" })} />
+                </div>
               </FormField>
             </FormGrid>
             <FormField label="Normas atendidas" dica="Marque apenas as normas aplicáveis. Sem nenhuma marcada, o bloco não é exibido.">

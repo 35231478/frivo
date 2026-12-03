@@ -87,10 +87,12 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
 
   it("passo 2: as duas tabelas são IDÊNTICAS às que o Prisma espera — colunas, tipos, padrões, índices e chaves", () => {
     psql(["-f", B1]); // as colunas do B-1 (executor e contrato), na ordem em que vão para produção
+    // Anotações 01/12 (D): "pmocs.art_id" (coluna, índice e chave) vem de um arquivo POSTERIOR (2027-03-30_arts.sql)
+    const semArt = (texto: string) => texto.split("\n").filter((l) => !l.startsWith("art_id ") && !/pmocs_art_id_(idx|fkey)/.test(l)).join("\n");
     for (const t of TABELAS) {
-      expect(colunas(SCHEMA, t), t).toBe(colunas(PRISMA, t));
-      expect(indices(SCHEMA, t), t).toBe(indices(PRISMA, t));
-      expect(chaves(SCHEMA, t), t).toBe(chaves(PRISMA, t));
+      expect(colunas(SCHEMA, t), t).toBe(semArt(colunas(PRISMA, t)));
+      expect(indices(SCHEMA, t), t).toBe(semArt(indices(PRISMA, t)));
+      expect(chaves(SCHEMA, t), t).toBe(semArt(chaves(PRISMA, t)));
     }
     expect(colunas(SCHEMA, "pmocs").split("\n")).toHaveLength(25); // 21 da Etapa 1 + "token_publico" (Etapa 3) + 3 do B-1
     expect(colunas(SCHEMA, "pmoc_equipamentos").split("\n")).toHaveLength(4);
@@ -145,7 +147,8 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
     psql(["-f", ETAPA_3], JUNTO);
     psql(["-f", B1], JUNTO);
     expect(valoresEnum(JUNTO)).toBe("RASCUNHO,PUBLICADO");
-    for (const t of TABELAS) expect(colunas(JUNTO, t), t).toBe(colunas(PRISMA, t));
+    const semArtId = (texto: string) => texto.split("\n").filter((l) => !l.startsWith("art_id ")).join("\n"); // 2027-03-30_arts.sql, posterior
+    for (const t of TABELAS) expect(colunas(JUNTO, t), t).toBe(semArtId(colunas(PRISMA, t)));
   });
 
   it("é só aditivo: um tipo e duas tabelas novas; nenhuma tabela existente é alterada; sem DROP/DELETE/UPDATE/TRUNCATE/ALTER COLUMN", () => {
@@ -174,6 +177,7 @@ describe.skipIf(!URL)("SQL de produção: PMOC — Etapa 1, em dois passos (Post
     // Do lado das tabelas existentes só há a relação inversa (lista), que não vira coluna
     const inversas = [...schema.matchAll(/^\s+(pmocs\w*)\s+(Pmoc(?:Equipamento)?)\[\](?:\s+@relation\("\w+"\))?$/gm)].map((m) => m[1]);
     // + B-1: o contrato ("pmocs"), o técnico padrão e a equipe padrão (as colunas ficam em "pmocs")
-    expect(inversas.sort()).toEqual(["pmocs", "pmocs", "pmocs", "pmocs", "pmocs", "pmocsCriados", "pmocsPadrao", "pmocsResponsavel", "pmocsTecnicoPadrao"]);
+    // + anotações 01/12 (D): a ART do cadastro ("pmocs" em Art; a coluna "art_id" fica em "pmocs")
+    expect(inversas.sort()).toEqual(["pmocs", "pmocs", "pmocs", "pmocs", "pmocs", "pmocs", "pmocsCriados", "pmocsPadrao", "pmocsResponsavel", "pmocsTecnicoPadrao"]);
   });
 });

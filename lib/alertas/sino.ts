@@ -70,6 +70,8 @@ export interface EscopoDoSino {
   medicoesObra: boolean;
   /** Projetos (O-3, PR C): os avisos de custo da obra — quem vê o custo da obra (Projetos › Ver custo e margem; o técnico nunca); só no painel */
   custoObra: boolean;
+  /** Anotações 01/12 (D): ART (individual, ou item da múltipla) vencendo e vencida — quem vê Clientes; só no painel */
+  arts: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -106,5 +108,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     projetos: daEmpresa && p("projetos", "visualizar"),
     medicoesObra: daEmpresa && p("projetos", "medicoes"),
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
+    arts: daEmpresa && p("clientes", "visualizar"),
   };
 }

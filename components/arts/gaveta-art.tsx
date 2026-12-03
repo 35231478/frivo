@@ -1,0 +1,241 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { FileText, Loader2, MessageCircle, Pencil, Plus, Trash2 } from "lucide-react";
+import { Drawer } from "@/components/ui/drawer";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
+import { Select } from "@/components/ui/select";
+import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
+import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type SituacaoArt, type TipoArt } from "@/lib/arts/art";
+import type { ArtDetalhe, ItemArtTela } from "@/lib/arts/art-server";
+
+export const TOM_SITUACAO_ART: Record<SituacaoArt, TomStatus> = { VIGENTE: "ok", VENCENDO: "atencao", VENCIDA: "atrasado", ENCERRADA: "previsto", SEM_TERMINO: "previsto" };
+export const dataBr = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+const ROTULO_ETAPA: Record<string, string> = {
+  AVISO: "Aviso ao RT", LEMBRETE: "Lembrete ao RT", ESCRITORIO_CONTRATO: "Aviso ao escritório (contrato)", LINK: "Link de renovação",
+  RENOVADA: "Renovada pelo link", RENOVADA_ESCRITORIO: "Aviso ao escritório (ART nova)",
+};
+
+type RascunhoItem = { id?: string; contratoId: string; unidadeId: string; contratante: string; inicio: string; termino: string; arquivoNome?: string | null };
+const ITEM_VAZIO: RascunhoItem = { contratoId: "", unidadeId: "", contratante: "", inicio: "", termino: "" };
+
+/**
+ * Anotações 01/12 (D): a ART aberta numa gaveta — os dados e o arquivo, os itens (locais/contratos; na múltipla, com
+ * contratante, vigência e PDF próprios), o "Enviar pelo WhatsApp" de cada vencimento, onde é usada e o histórico.
+ */
+const MSG_ENCERRAR = "Ela deixa de valer e sai dos avisos de vencimento. Contratos, PMOCs e orçamentos continuam mostrando o número.";
+
+export function GavetaArt({ artId, onFechar, onAlterada, clientes, rts, podeEditar, podeExcluir }: {
+  artId: string | null; onFechar: () => void; onAlterada: () => void; clientes: OpcaoSimples[]; rts: RtOpcao[]; podeEditar: boolean; podeExcluir: boolean;
+}) {
+  const [art, setArt] = useState<ArtDetalhe | null>(null);
+  const [erro, setErro] = useState("");
+  const [editando, setEditando] = useState(false);
+  const [item, setItem] = useState<RascunhoItem | null>(null);
+  const [arquivoItem, setArquivoItem] = useState<File | null>(null);
+  const [errosItem, setErrosItem] = useState<Record<string, string>>({});
+  const [ocupado, setOcupado] = useState(false);
+
+  const carregar = useCallback(async () => {
+    if (!artId) return;
+    setErro("");
+    const r = await fetch(`/api/arts/${artId}`).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível abrir a ART."); return; }
+    setArt(d);
+  }, [artId]);
+  useEffect(() => { setArt(null); setEditando(false); setItem(null); if (artId) void carregar(); }, [artId, carregar]);
+
+  const recarregar = async () => { await carregar(); onAlterada(); };
+  const multipla = art?.tipo === "MULTIPLA";
+
+  async function whatsapp(itemId: string | null) {
+    const janela = window.open("about:blank", "_blank");
+    const r = await fetch(`/api/arts/${artId}/whatsapp`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId }) }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    if (!r?.ok) { janela?.close(); toast(d?.erro ?? "Não foi possível montar a mensagem.", "erro"); return; }
+    if (janela) janela.location.href = d.url; else window.location.href = d.url;
+    if (!d.temTelefone) toast("O RT não tem WhatsApp cadastrado: escolha o contato na conversa.", "info");
+    await carregar();
+  }
+
+  async function salvarItem() {
+    if (!item) return;
+    setOcupado(true); setErrosItem({});
+    const f = new FormData();
+    for (const k of ["contratoId", "unidadeId", "contratante", "inicio", "termino"] as const) f.set(k, item[k]);
+    if (arquivoItem) f.set("arquivo", arquivoItem);
+    const r = await fetch(item.id ? `/api/arts/${artId}/itens/${item.id}` : `/api/arts/${artId}/itens`, { method: item.id ? "PUT" : "POST", body: f }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    setOcupado(false);
+    if (!r?.ok) { setErrosItem({ geral: d?.erro ?? "Não foi possível salvar.", ...(d?.campos ?? {}) }); return; }
+    setItem(null); setArquivoItem(null);
+    toast(item.id ? "Item salvo." : "Item incluído.");
+    await recarregar();
+  }
+
+  async function tirarItem(i: ItemArtTela) {
+    if (!(await confirmar({ titulo: "Tirar este item da ART?", mensagem: "Ele fica no histórico como encerrado. O contrato deixa de apontar para esta ART.", confirmarTexto: "Tirar", perigo: true }))) return;
+    const r = await fetch(`/api/arts/${artId}/itens/${i.id}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível tirar.", "erro"); return; }
+    await recarregar();
+  }
+
+  async function encerrar() {
+    if (!(await confirmar({ titulo: `Encerrar a ART ${art!.numero}?`, mensagem: MSG_ENCERRAR, confirmarTexto: "Encerrar", perigo: true }))) return;
+    const f = new FormData(); f.set("acao", "encerrar");
+    const r = await fetch(`/api/arts/${artId}`, { method: "PUT", body: f }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível encerrar.", "erro"); return; }
+    toast("ART encerrada.");
+    await recarregar();
+  }
+
+  async function excluir() {
+    if (!(await confirmar({ titulo: `Excluir a ART ${art!.numero}?`, mensagem: "Só a ART que ninguém usa pode ser excluída.", confirmarTexto: "Excluir", perigo: true }))) return;
+    const r = await fetch(`/api/arts/${artId}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) { toast((await r?.json().catch(() => null))?.erro ?? "Não foi possível excluir.", "erro"); return; }
+    toast("ART excluída.");
+    onAlterada(); onFechar();
+  }
+
+  const abertos = art?.itens.filter((i) => !i.encerrado) ?? [];
+  const encerrados = art?.itens.filter((i) => i.encerrado) ?? [];
+
+  return (
+    <Drawer aberto={!!artId} onFechar={onFechar} titulo={art ? `ART ${art.numero}` : "ART"} largura="w-full sm:w-[640px]">
+      <div className="space-y-5" data-gaveta-art>
+        {erro && <p role="alert" className="text-sm text-atrasado-texto">{erro}</p>}
+        {!art && !erro && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</p>}
+        {art && editando && (
+          <FormArt clientes={clientes} rts={rts}
+            inicial={{ id: art.id, clienteId: art.clienteId, numero: art.numero, tipo: art.tipo as TipoArt, responsavelTecnicoId: art.responsavelTecnicoId ?? "", registroRt: art.registroRt ?? "",
+              inicio: art.inicio ?? "", termino: art.termino ?? "", valor: art.valor != null ? String(art.valor).replace(".", ",") : "", observacao: art.observacao ?? "", arquivoNome: art.arquivoNome }}
+            onSalvo={async () => { setEditando(false); toast("ART salva."); await recarregar(); }} onCancelar={() => setEditando(false)} />
+        )}
+        {art && !editando && (
+          <>
+            <section className="space-y-2" data-dados-art>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill tom={TOM_SITUACAO_ART[art.situacao]} data-situacao-art={art.situacao}>{ROTULO_SITUACAO_ART[art.situacao]}</StatusPill>
+                <span className="text-xs text-ink-muted">{ROTULO_TIPO_ART[art.tipo as TipoArt]} · {art.clienteNome}</span>
+                {podeEditar && !art.encerrada && <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditando(true)} data-editar-art><Pencil className="h-3.5 w-3.5" /> Editar</Button>}
+              </div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                <dt className="text-ink-muted">Responsável técnico</dt><dd>{art.rtNome ?? "O do contrato ou o da empresa"}{art.registroRt ? ` · ${art.registroRt}` : ""}</dd>
+                <dt className="text-ink-muted">Vigência</dt><dd>{dataBr(art.inicio)} a {dataBr(art.termino)}{art.situacao === "VENCENDO" || art.situacao === "VENCIDA" ? ` (${textoDias(art.dias)})` : ""}</dd>
+                {art.valor != null && (<><dt className="text-ink-muted">Valor</dt><dd>{art.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</dd></>)}
+                <dt className="text-ink-muted">Arquivo</dt>
+                <dd>{art.arquivoNome
+                  ? <a href={`/api/arts/${art.id}/arquivo?inline=1`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-acento underline" data-arquivo-art><FileText className="h-3.5 w-3.5" />{art.arquivoNome}</a>
+                  : "Sem arquivo"}</dd>
+                {art.substituidaPor && (<><dt className="text-ink-muted">Renovada por</dt><dd>ART {art.substituidaPor.numero}</dd></>)}
+                {art.observacao && (<><dt className="text-ink-muted">Observação</dt><dd>{art.observacao}</dd></>)}
+              </dl>
+              {podeEditar && !art.encerrada && !multipla && (
+                <Button size="sm" variant="outline" onClick={() => whatsapp(null)} data-whatsapp-art><MessageCircle className="h-3.5 w-3.5" /> Enviar pelo WhatsApp</Button>
+              )}
+            </section>
+
+            <section className="space-y-2" data-itens-art>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-ink">{multipla ? "Itens da ART múltipla" : "Locais e contratos cobertos"}</h3>
+                {podeEditar && !art.encerrada && !item && (
+                  <Button size="sm" variant="secondary" className="ml-auto" onClick={() => { setErrosItem({}); setItem({ ...ITEM_VAZIO }); }} data-incluir-item-art><Plus className="h-3.5 w-3.5" /> Incluir</Button>
+                )}
+              </div>
+              {!abertos.length && !item && <p className="text-xs text-ink-muted">Nenhum local ou contrato ligado ainda.</p>}
+              <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
+                {abertos.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-item-art={i.id}>
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{[i.contratoNumero ? `Contrato ${i.contratoNumero}` : null, i.unidadeNome, i.contratante].filter(Boolean).join(" · ")}</span>
+                      {multipla && <span className="block text-xs text-ink-muted">{dataBr(i.inicio ?? art.inicio)} a {dataBr(i.termino ?? art.termino)} · {textoDias(i.dias)}{i.arquivoNome ? "" : " · sem PDF"}</span>}
+                    </span>
+                    {multipla && <StatusPill tom={TOM_SITUACAO_ART[i.situacao]} tamanho="sm">{ROTULO_SITUACAO_ART[i.situacao]}</StatusPill>}
+                    {multipla && i.arquivoNome && <a href={`/api/arts/${art.id}/arquivo?item=${i.id}&inline=1`} target="_blank" rel="noreferrer" aria-label={`PDF do item: ${i.arquivoNome}`} className="text-acento"><FileText className="h-4 w-4" /></a>}
+                    {podeEditar && multipla && <button type="button" onClick={() => whatsapp(i.id)} aria-label="Enviar a renovação deste item pelo WhatsApp" className="rounded p-1 text-ink-muted hover:text-ink" data-whatsapp-item={i.id}><MessageCircle className="h-4 w-4" /></button>}
+                    {podeEditar && <button type="button" onClick={() => { setErrosItem({}); setItem({ id: i.id, contratoId: i.contratoId ?? "", unidadeId: i.unidadeId ?? "", contratante: i.contratante ?? "", inicio: i.inicio ?? "", termino: i.termino ?? "", arquivoNome: i.arquivoNome }); }}
+                      aria-label="Editar item" className="rounded p-1 text-ink-muted hover:text-ink"><Pencil className="h-4 w-4" /></button>}
+                    {podeEditar && <button type="button" onClick={() => tirarItem(i)} aria-label="Tirar item" className="rounded p-1 text-ink-muted hover:text-atrasado-texto" data-tirar-item={i.id}><Trash2 className="h-4 w-4" /></button>}
+                  </li>
+                ))}
+              </ul>
+              {item && (
+                <div className="space-y-2 rounded-lg border border-surface-border bg-surface-alt/50 p-3" data-form-item-art>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-sm font-medium">Contrato
+                      <Select value={item.contratoId} onChange={(e) => setItem({ ...item, contratoId: e.target.value })} placeholder="Nenhum" data-campo-contrato-item>
+                        {art.opcoes.contratos.map((c) => <option key={c.id} value={c.id}>{c.numero}</option>)}
+                      </Select>
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm font-medium">Local
+                      <Select value={item.unidadeId} onChange={(e) => setItem({ ...item, unidadeId: e.target.value })} placeholder="Nenhum" data-campo-local-item>
+                        {art.opcoes.unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                      </Select>
+                    </label>
+                    {multipla && (
+                      <>
+                        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">Contratante
+                          <Input value={item.contratante} onChange={(e) => setItem({ ...item, contratante: e.target.value })} maxLength={150} placeholder={`Vazio = ${art.clienteNome}`} data-campo-contratante-item />
+                        </label>
+                        <label className="flex flex-col gap-1 text-sm font-medium">Início
+                          <InputData value={item.inicio} onChange={(x) => setItem({ ...item, inicio: x })} aria-label="Início do item" />
+                        </label>
+                        <label className="flex flex-col gap-1 text-sm font-medium">Término
+                          <InputData value={item.termino} onChange={(x) => setItem({ ...item, termino: x })} aria-label="Término do item" />
+                        </label>
+                        <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">{item.arquivoNome ? `PDF do item (atual: ${item.arquivoNome})` : "PDF do item"}
+                          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivoItem(e.target.files?.[0] ?? null)} className="text-sm" data-campo-arquivo-item />
+                        </label>
+                      </>
+                    )}
+                  </div>
+                  {Object.entries(errosItem).length > 0 && <p role="alert" className="text-xs text-atrasado-texto" data-erro-item-art>{errosItem.geral ?? Object.values(errosItem)[0]}</p>}
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => { setItem(null); setArquivoItem(null); }} disabled={ocupado}>Cancelar</Button>
+                    <Button size="sm" onClick={salvarItem} loading={ocupado} data-salvar-item-art>{item.id ? "Salvar" : "Incluir"}</Button>
+                  </div>
+                </div>
+              )}
+              {encerrados.length > 0 && <p className="text-xs text-ink-muted">{encerrados.length} item(ns) encerrado(s) ou renovado(s).</p>}
+            </section>
+
+            {(art.pmocs.length > 0 || art.orcamentos.length > 0 || art.anteriores.length > 0) && (
+              <section className="space-y-1 text-sm" data-uso-art>
+                <h3 className="text-sm font-semibold text-ink">Onde é usada</h3>
+                {art.pmocs.map((p) => <Link key={p.id} href={`/pmoc/${p.id}`} className="block text-acento underline">PMOC {p.nome}</Link>)}
+                {art.orcamentos.map((o) => <Link key={o.id} href={`/orcamentos/${o.id}`} className="block text-acento underline">Orçamento {o.numero}</Link>)}
+                {art.anteriores.map((a) => <p key={a.id} className="text-ink-muted">Renova a ART {a.numero} (término {dataBr(a.termino)})</p>)}
+              </section>
+            )}
+
+            <section className="space-y-1" data-envios-art>
+              <h3 className="text-sm font-semibold text-ink">Histórico de envios</h3>
+              {!art.envios.length && <p className="text-xs text-ink-muted">Nada enviado ainda.</p>}
+              <ul className="space-y-1 text-xs">
+                {art.envios.map((e) => (
+                  <li key={e.id} data-envio-art={e.etapa} className={e.ok ? "text-ink" : "text-atrasado-texto"}>
+                    {new Date(e.criadoEm).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · {ROTULO_ETAPA[e.etapa] ?? e.etapa} · {e.canal === "WHATSAPP" ? "WhatsApp" : e.canal === "LINK" ? "pelo link" : "e-mail"}
+                    {e.para ? ` · ${e.para}` : ""}{e.cc ? ` (cc ${e.cc})` : ""}{!e.ok && e.erro ? ` — ${e.erro}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {(podeEditar || podeExcluir) && !art.encerrada && (
+              <div className="flex justify-end gap-2 border-t border-surface-border pt-3">
+                {podeExcluir && <Button size="sm" variant="ghost" onClick={excluir} data-excluir-art>Excluir</Button>}
+                {podeEditar && <Button size="sm" variant="secondary" onClick={encerrar} data-encerrar-art>Encerrar ART</Button>}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Drawer>
+  );
+}

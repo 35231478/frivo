@@ -66,7 +66,7 @@ const NUCLEO: ModuloCatalogo[] = [
   {
     id: "clientes", nome: "Clientes", icone: "Users", categoria: "operacao", nucleo: true,
     descricao: "A carteira de clientes, unidades e contatos — tudo no sistema se pendura nela.",
-    rotas: ["/clientes"], permissoes: [["clientes"]],
+    rotas: ["/clientes", "/arts"], permissoes: [["clientes"]],
   },
   {
     id: "ordens", nome: "Ordens de serviço", icone: "ClipboardList", categoria: "operacao", nucleo: true,

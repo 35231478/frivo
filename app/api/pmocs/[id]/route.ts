@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, contarCobertos, errosPublicacao, pmocSchema, pendenciasPublicacao } from "@/lib/pmoc";
 import { conflitosVigentes, mensagemConflito, outrosPlanosNoLocal } from "@/lib/pmoc-vigente-server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
-import { ErroPmoc, SELECT_PMOC, dadosArt, mudancaDaArt, paraData, dadosB1, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
+import { ErroPmoc, SELECT_PMOC, artDoPmoc, dadosArt, mudancaDaArt, paraData, dadosB1, respostaErroPmoc, validarVinculos } from "@/lib/pmoc-server";
 import { validarExecutorDoPlano } from "@/lib/pmoc-executor-server";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { atorDoCronograma, gerarAoSalvar } from "@/lib/pmoc-cronograma-rotas";
@@ -38,6 +38,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   const d = parsed.data;
   if (d.clienteId !== existente.clienteId && existente._count.equipamentos > 0)
     return NextResponse.json({ erro: "Para trocar o cliente, exclua antes os equipamentos deste PMOC (eles pertencem ao cliente atual)." }, { status: 409 });
+  // Anotações 01/12 (D): a ART do cadastro preenche o número ANTES da conferência de publicação
+  let artDoCadastro: { artId?: string | null };
+  try { artDoCadastro = await artDoPmoc(empresaId, d); } catch (e) { if (e instanceof ErroPmoc) return respostaErroPmoc(e); throw e; }
   if (d.status === "PUBLICADO") {
     // Só conta o equipamento que o plano cobre: ativo e do mesmo cliente (lib/pmoc › cobertoPeloPlano)
     const cobertos = contarCobertos(existente.equipamentos.map((v) => v.equipamento), existente.clienteId);
@@ -57,7 +60,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
         nome: d.nome, descricao: d.descricao || null, clienteId: d.clienteId, unidadeId: d.unidadeId, status: d.status,
         dataInicio: paraData(d.dataInicio), dataExpiracao: paraData(d.dataExpiracao),
         responsavelTecnicoId: d.responsavelTecnicoId, rtNome: d.rtNome, rtCrea: d.rtCrea, artNumero: d.artNumero,
-        ...dadosArt(d), ...dadosB1(d),
+        ...artDoCadastro, ...dadosArt(d), ...dadosB1(d),
       },
     });
     // Etapa 3: o histórico do plano guarda a publicação e as mudanças no arquivo da ART

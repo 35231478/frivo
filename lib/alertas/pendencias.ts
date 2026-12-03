@@ -21,7 +21,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -63,6 +63,9 @@ export interface DadosPendencias {
     osObraSemMaterial?: number; osObraSemMaterialObraId?: string | null;
     notasSemObra?: number; notaSemObraId?: string | null;
     obrasCustoAcima?: number; obraCustoAcimaId?: string | null;
+    /** Anotações 01/12 (D2): ART individual ou ITEM de ART múltipla vencendo (nos dias de aviso da empresa) e vencida; o mais urgente de cada */
+    artsVencendo?: number; artsVencidas?: number;
+    artVencendo?: AvisoDaArt | null; artVencida?: AvisoDaArt | null;
   };
 }
 
@@ -71,6 +74,12 @@ export interface AvisoDoLaudo { clienteId: string; clienteNome: string; unidadeI
 /** O toque leva à ficha do cliente, aba Endereços, com os laudos daquele local abertos */
 export const hrefDoLaudo = (a: AvisoDoLaudo | null | undefined) => (a ? `/clientes/${a.clienteId}?aba=enderecos&laudos=${encodeURIComponent(a.unidadeId)}` : "/pmoc");
 const localDoLaudo = (n: number, a: AvisoDoLaudo | null | undefined) => (n === 1 && a ? `${a.clienteNome} · ${a.unidadeNome}` : null);
+
+/** A ART mais urgente (o mesmo de lib/arts/art-server › AvisoArt, sem depender do servidor) */
+export interface AvisoDaArt { artId: string; itemId: string | null; clienteNome: string; numero: string; dias: number }
+/** O toque leva às ARTs: uma só, aberta na gaveta (com o botão do WhatsApp); várias, a lista */
+const hrefDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `/arts?art=${encodeURIComponent(a.artId)}` : "/arts");
+const detalheDaArt = (n: number, a: AvisoDaArt | null | undefined) => (n === 1 && a ? `ART ${a.numero} · ${a.clienteNome}` : null);
 
 export interface ItemPendencia {
   id: IdPendencia;
@@ -162,6 +171,16 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "Obras atrasadas", tom: "atrasado", icone: "obra", escopo: "projetos",
     valor: (d) => d.foraDoNumero?.obrasAtrasadas ?? 0,
     href: (d) => umOuLista(d.foraDoNumero?.obrasAtrasadas ?? 0, d.foraDoNumero?.obraAtrasadaId ?? null, (id) => `/projetos/${id}`, "/projetos?atrasadas=1"),
+  },
+  artsVencidas: {
+    area: "operacao", rotulo: "ART vencida", tom: "atrasado", icone: "art", escopo: "arts",
+    valor: (d) => d.foraDoNumero?.artsVencidas ?? 0, href: (d) => hrefDaArt(d.foraDoNumero?.artsVencidas ?? 0, d.foraDoNumero?.artVencida),
+    detalhe: (d) => detalheDaArt(d.foraDoNumero?.artsVencidas ?? 0, d.foraDoNumero?.artVencida),
+  },
+  artsVencendo: {
+    area: "operacao", rotulo: "ART vencendo", tom: "atencao", icone: "art", escopo: "arts",
+    valor: (d) => d.foraDoNumero?.artsVencendo ?? 0, href: (d) => hrefDaArt(d.foraDoNumero?.artsVencendo ?? 0, d.foraDoNumero?.artVencendo),
+    detalhe: (d) => detalheDaArt(d.foraDoNumero?.artsVencendo ?? 0, d.foraDoNumero?.artVencendo),
   },
   laudosVencidos: {
     area: "operacao", rotulo: "Laudo da qualidade do ar vencido", tom: "atrasado", icone: "pmoc", escopo: "pmoc",

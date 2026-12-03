@@ -1,0 +1,109 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
+import { Select } from "@/components/ui/select";
+import { ROTULO_TIPO_ART, TIPOS_ART, type TipoArt } from "@/lib/arts/art";
+
+export interface OpcaoSimples { id: string; nome: string }
+export interface RtOpcao extends OpcaoSimples { crea: string | null }
+
+export interface ValoresArt {
+  id?: string; clienteId: string; numero: string; tipo: TipoArt; responsavelTecnicoId: string; registroRt: string;
+  inicio: string; termino: string; valor: string; observacao: string; arquivoNome?: string | null;
+}
+export const ART_VAZIA: ValoresArt = { clienteId: "", numero: "", tipo: "INDIVIDUAL", responsavelTecnicoId: "", registroRt: "", inicio: "", termino: "", valor: "", observacao: "" };
+
+const Campo = ({ rotulo, erro, children, className = "" }: { rotulo: string; erro?: string; children: React.ReactNode; className?: string }) => (
+  <label className={`flex flex-col gap-1 text-sm font-medium text-ink ${className}`}>
+    {rotulo}
+    {children}
+    {erro && <span role="alert" className="text-xs font-normal text-atrasado-texto">{erro}</span>}
+  </label>
+);
+
+/**
+ * Anotações 01/12 (D): o formulário da ART (cadastrar e alterar). Grava por multipart (os campos e, opcional, o
+ * arquivo). O cliente só se escolhe ao cadastrar (ou fixo, vindo de um cliente/contrato).
+ */
+export function FormArt({ inicial, clientes, rts, clienteFixo, onSalvo, onCancelar }: {
+  inicial: ValoresArt; clientes: OpcaoSimples[]; rts: RtOpcao[]; clienteFixo?: boolean;
+  onSalvo: (id: string) => void; onCancelar: () => void;
+}) {
+  const [v, setV] = useState<ValoresArt>(inicial);
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const mudar = <K extends keyof ValoresArt>(k: K, x: ValoresArt[K]) => setV((a) => ({ ...a, [k]: x }));
+
+  function escolherRt(id: string) {
+    const rt = rts.find((r) => r.id === id);
+    setV((a) => ({ ...a, responsavelTecnicoId: id, registroRt: a.registroRt || rt?.crea || "" }));
+  }
+
+  async function salvar() {
+    setOcupado(true); setErro(""); setErros({});
+    const f = new FormData();
+    for (const k of ["clienteId", "numero", "tipo", "responsavelTecnicoId", "registroRt", "inicio", "termino", "valor", "observacao"] as const) f.set(k, v[k]);
+    if (arquivo) f.set("arquivo", arquivo);
+    const r = await fetch(v.id ? `/api/arts/${v.id}` : "/api/arts", { method: v.id ? "PUT" : "POST", body: f }).catch(() => null);
+    const d = await r?.json().catch(() => null);
+    setOcupado(false);
+    if (!r?.ok) { setErro(d?.erro ?? "Não foi possível salvar."); setErros(d?.campos ?? {}); return; }
+    onSalvo(v.id ?? d.id);
+  }
+
+  return (
+    <div className="space-y-3" data-form-art>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {!clienteFixo && (
+          <Campo rotulo="Cliente" erro={erros.clienteId} className="sm:col-span-2">
+            <Select value={v.clienteId} onChange={(e) => mudar("clienteId", e.target.value)} placeholder="Escolha o cliente" data-campo-cliente-art>
+              {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </Select>
+          </Campo>
+        )}
+        <Campo rotulo="Número da ART" erro={erros.numero}>
+          <Input value={v.numero} onChange={(e) => mudar("numero", e.target.value)} maxLength={60} placeholder="Ex.: SP20270012345" data-campo-numero-art />
+        </Campo>
+        <Campo rotulo="Tipo" erro={erros.tipo}>
+          <Select value={v.tipo} onChange={(e) => mudar("tipo", e.target.value as TipoArt)} data-campo-tipo-art>
+            {TIPOS_ART.map((t) => <option key={t} value={t}>{ROTULO_TIPO_ART[t]}</option>)}
+          </Select>
+        </Campo>
+        <Campo rotulo="Responsável técnico" erro={erros.responsavelTecnicoId}>
+          <Select value={v.responsavelTecnicoId} onChange={(e) => escolherRt(e.target.value)} placeholder="O do contrato ou o da empresa" data-campo-rt-art>
+            {rts.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+          </Select>
+        </Campo>
+        <Campo rotulo="Registro do RT (CREA/CFT)" erro={erros.registroRt}>
+          <Input value={v.registroRt} onChange={(e) => mudar("registroRt", e.target.value)} maxLength={60} placeholder="Ex.: CREA-SP 5061234567" data-campo-registro-art />
+        </Campo>
+        <Campo rotulo={v.tipo === "MULTIPLA" ? "Início (padrão dos itens)" : "Início"} erro={erros.inicio}>
+          <InputData value={v.inicio} onChange={(x) => mudar("inicio", x)} aria-label="Início da ART" />
+        </Campo>
+        <Campo rotulo={v.tipo === "MULTIPLA" ? "Término (padrão dos itens)" : "Término"} erro={erros.termino}>
+          <InputData value={v.termino} onChange={(x) => mudar("termino", x)} aria-label="Término da ART" />
+        </Campo>
+        <Campo rotulo="Valor (R$)" erro={erros.valor}>
+          <Input value={v.valor} onChange={(e) => mudar("valor", e.target.value)} inputMode="decimal" placeholder="Opcional" data-campo-valor-art />
+        </Campo>
+        <Campo rotulo={v.arquivoNome ? `Arquivo (atual: ${v.arquivoNome})` : "Arquivo da ART (PDF)"} erro={erros.arquivo}>
+          <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+            className="text-sm file:mr-2 file:rounded file:border-0 file:bg-surface-alt file:px-2 file:py-1" data-campo-arquivo-art />
+        </Campo>
+        <Campo rotulo="Observação" erro={erros.observacao} className="sm:col-span-2">
+          <Input value={v.observacao} onChange={(e) => mudar("observacao", e.target.value)} maxLength={500} placeholder="Opcional" />
+        </Campo>
+      </div>
+      {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-art>{erro}</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancelar} disabled={ocupado}>Cancelar</Button>
+        <Button size="sm" onClick={salvar} loading={ocupado} data-salvar-art>{v.id ? "Salvar" : "Cadastrar ART"}</Button>
+      </div>
+    </div>
+  );
+}

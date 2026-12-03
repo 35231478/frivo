@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { chaveDiaCivil, diaCivilDeChave, diasAteDiaCivil, partesBR } from "@/lib/fuso";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
+import { CampoArt } from "@/components/arts/campo-art";
 import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro } from "@/components/cadastros/seletor-cadastro";
 import { PreviaCobrancaContrato } from "@/components/contratos/previa-cobranca";
@@ -88,6 +89,7 @@ interface ContratoComRelacoes extends Contrato {
   reajustes?: ReajusteItem[];
   historicoStatus?: HistoricoStatusItem[];
   prazosAtendimento?: RegraAtendimento[];
+  artItens?: { artId: string }[];
 }
 
 interface ContratoFormProps {
@@ -132,7 +134,7 @@ const CAMPO_ABA: Record<string, AbaContrato> = {
   valorMensal: "contrato", valorTotal: "contrato", dataInicio: "contrato", dataFim: "contrato",
   diaFaturamento: "contrato", servicoId: "contrato", diasAposVencimento: "contrato", diaFixoMes: "contrato", ajusteFinsDeSemana: "contrato",
   descricaoServicos: "escopo", unidadeIds: "escopo", prazosAtendimento: "escopo",
-  artNumero: "rt", artVencimento: "rt", responsavelTecnicoId: "rt",
+  artNumero: "rt", artVencimento: "rt", artId: "rt", responsavelTecnicoId: "rt",
   reajusteIndice: "gestao", reajustePercentual: "gestao", reajusteMesAniversario: "gestao", reajusteNotificarDias: "gestao",
   alertaDias: "gestao", renovacaoMeses: "gestao", notificarClienteDias: "gestao", observacoes: "gestao",
 };
@@ -159,6 +161,13 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [responsaveis, setResponsaveis] = useState<ResponsavelItem[]>([]);
   const [clienteIdSelecionado, setClienteIdSelecionado] = useState(initialData?.clienteId ?? clienteIdParam);
+  // Anotações 01/12 (D): a ART vem do cadastro único (o número digitado antes fica como "sem cadastro" até escolher)
+  const [artSel, setArtSel] = useState<{ id: string | null; numero: string | null }>({ id: initialData?.artItens?.[0]?.artId ?? null, numero: initialData?.artNumero ?? null });
+  // Trocou o cliente: a ART escolhida era do outro cliente
+  const clienteDaArt = useRef(clienteIdSelecionado);
+  useEffect(() => {
+    if (clienteDaArt.current !== clienteIdSelecionado) { clienteDaArt.current = clienteIdSelecionado; setArtSel({ id: null, numero: null }); }
+  }, [clienteIdSelecionado]);
   const [gerandoNumero, setGerandoNumero] = useState(false);
 
   // Gerenciamento de status (cabeçalho + histórico)
@@ -458,6 +467,9 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
       prazosAtendimento: prazos.data,
       // Fallback: vencimento da ART = fim da vigência, se não informado
       artVencimento: data.artVencimento || data.dataFim || undefined,
+      // A ART do cadastro: o servidor liga o contrato a ela e copia o número/vencimento (espelho)
+      artId: artSel.id,
+      artNumero: artSel.id ? artSel.numero ?? undefined : data.artNumero,
     };
     try {
       const url = isEditing ? `/api/contratos/${initialData!.id}` : "/api/contratos";
@@ -1081,13 +1093,9 @@ export function ContratoForm({ initialData, somenteLeitura = false, horarioComer
                 )}
               />
             </FormField>
-            <FormField label="Número ART" hint="Anotação de Responsabilidade Técnica" name="artNumero">
-              <Input {...register("artNumero")} placeholder="Ex: ART-2024-005678" />
-            </FormField>
-          </FormGrid>
-          <FormGrid>
-            <FormField label="Vencimento da ART" hint="Se vazio, assume o fim da vigência do contrato" name="artVencimento" formato="data">
-              <Controller name="artVencimento" control={control} render={({ field }) => <InputData value={(field.value as string) ?? ""} onChange={field.onChange} aria-label="Vencimento da ART" />} />
+            <FormField label="ART" hint="Do cadastro de ARTs do cliente (o vencimento vem dela)" name="artId">
+              <CampoArt clienteId={clienteIdSelecionado || null} artId={artSel.id} numeroLegado={initialData?.artNumero ?? null}
+                onChange={(id, numero) => setArtSel({ id, numero })} />
             </FormField>
           </FormGrid>
           <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">

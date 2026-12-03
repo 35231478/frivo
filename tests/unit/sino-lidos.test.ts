@@ -81,6 +81,8 @@ describe("os avisos do número", () => {
       materiaisConferir: "materiaisConferir",
       // colaborador sem notificações no celular: só no painel, fora do número (é um estado, não a tarefa do dia)
       semNotificacoes: null, pmocOsAtrasadas: null,
+      // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
+      artsVencidas: null, artsVencendo: null,
     });
   });
 });

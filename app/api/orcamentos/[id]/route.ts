@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { erroDeValidacao } from "@/lib/forms/erros-server";
+import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
+import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { orcamentoSchema } from "@/lib/validations";
@@ -170,11 +171,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   });
   // Falta (ou é curto) o motivo: o erro mora no campo do motivo; sem a permissão, vai para a faixa
   if (!trava.veredito.ok) return NextResponse.json({ erro: trava.veredito.erro, precoTabela: true, ...(trava.veredito.status === 400 ? { campos: { motivoPrecoTabela: trava.veredito.erro } } : {}) }, { status: trava.veredito.status });
+  // Anotações 01/12 (D): a ART do cadastro do cliente (não veio: mantém a do orçamento, se o cliente é o mesmo);
+  // com ART, o número é o dela (espelho)
+  const artIdEfetivo = data.artId !== undefined ? data.artId : existente.clienteId === data.clienteId ? existente.artId : null;
+  let artDoOrc: { id: string; numero: string } | null;
+  try { artDoOrc = await artDoCliente(prisma, empresaId, data.clienteId, artIdEfetivo); }
+  catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
   // RT/ART que não vieram: mantém os do orçamento (como garantias, normas e destinatário)
   const proposta = montarCamposProposta({
     ...data,
     responsavelTecnicoId: data.responsavelTecnicoId === undefined ? existente.responsavelTecnicoId : data.responsavelTecnicoId,
-    artNumero: data.artNumero === undefined ? existente.artNumero : data.artNumero,
+    artId: artDoOrc?.id ?? null,
+    artNumero: artDoOrc ? artDoOrc.numero : data.artNumero === undefined ? existente.artNumero : data.artNumero,
   });
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
   const nome = await nomeDoOrcamento(empresaId, data);

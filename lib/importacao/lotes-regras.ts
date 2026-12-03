@@ -95,6 +95,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   execucoes: "execuções do PMOC", historico: "histórico", ocorrencias: "ocorrências do PMOC", avisos: "avisos enviados",
   // COM-1.2: o contrato com comissão (do vendedor) não é apagado pelo desfazer
   comissoes: "comissões",
+  // ARTs (anotações 01/12): o cliente com ART, o RT da ART, o contrato e o local de um item de ART Múltipla
+  arts: "ARTs", artsRt: "ARTs (responsável técnico)", artItens: "itens de ART Múltipla",
   // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
   pagamentoEventos: "trilha dos dados de pagamento",
   // ESTOQUE-CONTAGEM: o produto que já entrou numa contagem de estoque não é apagado pelo desfazer

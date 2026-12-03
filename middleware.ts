@@ -27,6 +27,7 @@ const rotasPublicas = [
   "/api/cron/faturar-contratos", // cron do faturamento automático dos contratos (valida CRON_SECRET internamente)
   "/api/cron/lembretes-pedido", // cron dos lembretes do pedido do cliente (valida CRON_SECRET internamente)
   "/api/cron/push",  // agendador externo das notificações push (valida CRON_SECRET internamente)
+  "/api/cron/arts",  // cron da renovação da ART (valida CRON_SECRET internamente)
   "/portal",          // inclui /portal/login
   "/api/portal-auth",
   "/api/portal/",
@@ -36,6 +37,7 @@ const rotasPublicas = [
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",
   "/api/publico/",
+  "/art/",           // link da renovação da ART que o RT abre (a barra final não libera "/arts", do escritório)
   "/admissao/",      // link da admissão digital (a barra final não libera "/admissoes", do RH)
   "/documentacao/",  // link da documentação da equipe, que o cliente abre (não libera "/documentacao-equipe", da empresa)
   "/qr/",

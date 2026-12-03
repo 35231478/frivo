@@ -1,3 +1,4 @@
+import { artDoCliente, definirArtDoContrato, ErroArt } from "@/lib/arts/art-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest) {
   // PR3-A/B: a automação do faturamento fatura sem ninguém olhar — pede Financeiro › Medições (+ Fiscal / Contas a receber)
   const faltaAutomacao = faltaPermissaoAutomacao(parsed.data, {}, session.user!);
   if (faltaAutomacao) return NextResponse.json({ erro: faltaAutomacao }, { status: 403 });
-  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, ...resto } = parsed.data;
+  const { unidadeIds, recorrenciasLocais: _recorrenciaAntiga, prazosAtendimento, dataInicio, dataFim, valorMensal, valorTotal, responsavelTecnicoId, tipoOsRecorrenciaId, tecnicoRecorrenciaId, artVencimento, artId, ...resto } = parsed.data;
   // A recorrência de OS por local NÃO é mais gravada (anotação do dono, 30/11: a OS periódica vem do plano de
   // manutenção). O campo ainda é aceito (tela aberta antes da atualização) e ignorado; as linhas antigas ficam como estão.
   void _recorrenciaAntiga;
@@ -63,6 +64,9 @@ export async function POST(req: NextRequest) {
       validarRefEmpresa("servico", resto.servicoId, empresaId, "Serviço padrão", { novoAtivo: true }),
     ]);
   } catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
+  // Anotações 01/12 (D): a ART escolhida tem de ser do cadastro deste cliente
+  try { await artDoCliente(prisma, empresaId, resto.clienteId, artId); }
+  catch (e) { if (e instanceof ErroArt) return erroNoCampo("artId", e.message, e.status); throw e; }
 
   const contrato = await prisma.contrato.create({
     data: {
@@ -89,6 +93,8 @@ export async function POST(req: NextRequest) {
 
   // Prazo de atendimento prometido, por prioridade do chamado
   if (prazosAtendimento?.length) await salvarRegrasDoContrato(prisma, empresaId, contrato.id, prazosAtendimento);
+  // A ART do contrato: o item da ART que aponta para ele (e o espelho do número/vencimento)
+  if (artId) await definirArtDoContrato(prisma, empresaId, contrato.id, contrato.clienteId, artId);
 
   // Gera a previsão de contas a receber (idempotente).
   // CO2: só contrato ATIVO movimenta financeiro/recorrência
