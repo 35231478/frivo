@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { empresaUsaComissao, extratoDoUsuario } from "@/lib/comissoes/servidor";
+import { temModulo } from "@/lib/modulos/servidor";
 
 /**
  * COM-1 — "Minhas comissões": o extrato da PRÓPRIA pessoa (prevista, liberada, paga) por orçamento/OS. Qualquer
@@ -10,7 +11,9 @@ export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   const { empresaId, id } = session.user;
-  if (!(await empresaUsaComissao(empresaId))) return NextResponse.json({ ativo: false, vendas: [], totais: { prevista: 0, liberada: 0, paga: 0 } });
+  // Comissões andam com o Desempenho (Loja de Módulos): desligado, o perfil e o app não mostram a aba —
+  // o "não" é a mesma resposta de quem não usa comissão, nunca 403 (o Perfil é do núcleo)
+  if (!(await temModulo(empresaId, "desempenho")) || !(await empresaUsaComissao(empresaId))) return NextResponse.json({ ativo: false, vendas: [], totais: { prevista: 0, liberada: 0, paga: 0 } });
   // `?so=ativo`: só saber se a aba aparece (sem recalcular nada)
   if (req.nextUrl.searchParams.get("so") === "ativo") return NextResponse.json({ ativo: true });
   return NextResponse.json({ ativo: true, ...(await extratoDoUsuario(empresaId, id)) });

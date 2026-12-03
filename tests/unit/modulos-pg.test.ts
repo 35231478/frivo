@@ -388,8 +388,9 @@ describe.skipIf(!URL_PG)("Loja de Módulos — entitlement por empresa (PostgreS
       const antes = await ver();
       expect(antes.status).toBe(200);
       // a tela oferece os módulos COM GATE, na ordem do catálogo (a lista cresce a cada leva)
-      expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(
-        [["veiculos", true], ["compras", true], ["equipamentos", true], ["qrcodes", true], ["estoque", true], ["projetos", true]]); // Projetos O-1: o sexto
+      const { MODULOS_COM_GATE } = await import("@/lib/modulos/catalogo");
+      expect(antes.json.modulos.map((m: any) => [m.id, m.ativo])).toEqual(MODULOS_COM_GATE.map((id) => [id, true]));
+      expect(MODULOS_COM_GATE.slice(0, 2)).toEqual(["veiculos", "compras"]); // o piloto abre a lista
 
       const r = await definir("veiculos", false);
       expect(r.status).toBe(200);

@@ -197,6 +197,36 @@ Antes de qualquer módulo novo ganhar gate, quatro coisas foram acertadas. **Nad
 O ajudante dos testes com PostgreSQL real das próximas levas mora em `tests/util/modulos-pg.ts`
 (schema descartável, sessão, rota de verdade, desligar/religar, contar para o "desligar não apaga").
 
+## PR 3 — Relatórios gerenciais e Desempenho (com as Comissões)
+
+**Relatórios gerenciais** é o relatório de **cumprimento de prazos** (`/ordens/cumprimento`) e o PDF dele para o
+cliente. O módulo reivindica só "Relatórios › Ver": "Relatórios › Exportar" é também o **exportar das listas**
+(ações em massa, do núcleo) e não pode cair junto. Por isso o PDF do cumprimento é barrado pela **rota**
+(`exigirModuloNaApi(…, "relatorios")`), e o exportar das listas continua funcionando com o módulo desligado.
+
+**Desempenho** leva as **Comissões** junto (decisão de produto): a mesma permissão ("Desempenho › Gerenciar") e o
+mesmo fechamento do mês. Com o módulo desligado:
+
+| Onde | O que acontece |
+| --- | --- |
+| `/desempenho/*` (painel, configuração, fechamento, revisão, premiações, ficha) | redireciona para `/sem-permissao?modulo=desempenho` |
+| `/api/desempenho/*`, `/api/comissoes/*` | 403 com `{ erro, modulo }` (pelo par de RBAC, automático) |
+| Configurações › Comissões | o cartão some (a permissão própria do item é de módulo desligado — regra nova, geral, da página de Configurações) |
+| Modo TV público (`/relatorio/desempenho/<token>`) | **pausa**: continua no ar, sem ranking nem prêmio, com a explicação; religando, volta sozinho na próxima atualização (`lib/desempenho/tv-modulo-server.ts`) |
+| App do técnico | a aba Desempenho some (`/api/tecnico/desempenho` responde "não participa"); a comissão some do retrato da atividade |
+| Meu perfil / app › Comissões | `/api/perfil/comissoes` responde "não usa" — nunca 403, o Perfil é do núcleo |
+
+**O que continua, de propósito:**
+
+- **Justificar o atraso da OS** (núcleo): pede "Desempenho › Revisar" pelo RBAC, mas não passa pelo gate do
+  módulo — a justificativa também pausa o SLA no relatório do cliente, então é fato da OS. Enquanto o módulo
+  estiver desligado, a caixa "Desempenho › Revisar" some da matriz de Perfis; quem já tem continua justificando.
+- **O cálculo das comissões** (`sincronizarComissoes`, `sincronizarExecutor`, `sincronizarContratos`): continua
+  rodando, invisível. A comissão é conta derivada de um fato (a venda aprovada, a OS executada), como o material
+  consumido na OS. Parar a conta faria, ao religar, ou faltar comissão devida ou despejar um retroativo de uma vez
+  — os dois piores resultados. O que some são as telas, o extrato e o fechamento.
+- **O vendedor** do orçamento e do contrato (`VendedorTravado`): é dado da venda, fica.
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;

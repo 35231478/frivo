@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { ITENS_CONFIGURACOES, ehAbaConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
-import { empresaTemModulo, moduloDaRotaModular } from "@/lib/modulos/catalogo";
+import { empresaTemModulo, moduloDaRotaModular, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 import { modulosDesligados } from "@/lib/modulos/servidor";
 import { PainelConfiguracoes } from "@/components/config/painel-configuracoes";
 import { TelaConfig, temTelaConfig } from "@/components/config/telas";
@@ -24,12 +24,15 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
   // pertence a um módulo desligado não aparece — mesma regra do menu, que já some pelo provider.
   const empresaId = session?.user?.empresaId as string | undefined;
   const desligados = empresaId ? await modulosDesligados(empresaId) : null;
-  const moduloLigado = (href: string) => {
-    const m = moduloDaRotaModular(href.split("#")[0]);
-    return !m || !desligados || empresaTemModulo(desligados, m);
+  // Duas portas para o mesmo "não": a rota antiga do item é de um módulo desligado, ou a PERMISSÃO própria
+  // do item é (ex.: Comissões → "Desempenho › Gerenciar", Dados fiscais → "Financeiro › Fiscal").
+  const moduloLigado = (i: (typeof ITENS_CONFIGURACOES)[number]) => {
+    const m = moduloDaRotaModular(i.href.split("#")[0]);
+    if (m && desligados && !empresaTemModulo(desligados, m)) return false;
+    return !i.modulo || !permissaoDeModuloDesligado(desligados, i.modulo, i.acao ?? "visualizar");
   };
   const visiveis = ITENS_CONFIGURACOES
-    .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i.href))
+    .filter((i) => podeVerItemConfig(i, permissoes, role) && moduloLigado(i))
     .map((i) => i.id);
   // A página se guarda sozinha (o middleware não exige "Configurações › Visualizar" aqui, para quem
   // tem só a permissão de um item — fiscal, admissão, modelos — chegar ao item dele): sem nenhum
