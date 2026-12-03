@@ -14,7 +14,8 @@ import { prepararDefinirCategoria } from "@/lib/acoes-massa/categoria-produtos";
 
 /**
  * Ações em massa — endpoint ÚNICO (a tela não faz uma chamada por registro).
- * - acao "inativar" | "reativar" | "gerar-qr" | "aplicar-fiscal": até 500 ids por requisição; a tela divide seleções
+ * - acao "inativar" | "reativar" | "gerar-qr" | "aplicar-fiscal" | "cancelar" (só etiqueta QR, irreversível, com motivo
+ *   obrigatório): até 500 ids por requisição; a tela divide seleções
  *   maiores em partes (barra de progresso). Cada id passa pela MESMA regra e permissão da ação
  *   individual; id de outra empresa = "não encontrado". Nunca falha o lote inteiro em silêncio:
  *   devolve o resultado de cada id ("X feitas · Y não puderam, com o motivo").
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest) {
     registrar({ ...quem, entidade, acao, total: ids.length, recusado: "sem_permissao", lote });
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
   }
+  // Motivo obrigatório (ex.: inativar/cancelar etiqueta QR): sem ele, nenhum registro é tocado
+  if (def.motivoObrigatorio && !motivo) return NextResponse.json({ erro: "Informe o motivo." }, { status: 400 });
   // Formulário da ação: validado uma vez (o que é inválido não chega a nenhum registro)
   let dados: Record<string, unknown> | undefined;
   if (def.formulario) {

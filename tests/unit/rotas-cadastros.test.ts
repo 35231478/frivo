@@ -86,7 +86,6 @@ const RESTRITAS: Caso[] = [
   ["DELETE unidade", r.unidade, "DELETE"],
   ["POST qrcodes (gerar lote)", r.qrcodes, "POST"],
   ["PATCH qrcode", r.qrcode, "PATCH"],
-  ["DELETE qrcode", r.qrcode, "DELETE"],
   ["POST tabelas-preco", r.tabelas, "POST"],
   ["PUT tabela-preco", r.tabela, "PUT"],
   ["DELETE tabela-preco", r.tabela, "DELETE"],

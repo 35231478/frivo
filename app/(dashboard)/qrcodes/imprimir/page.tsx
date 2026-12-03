@@ -3,6 +3,7 @@ import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { gerarQrDataUrl } from "@/lib/portal-server";
+import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { ImprimirClient } from "./imprimir-client";
 
 export const metadata: Metadata = { title: "Imprimir QR Codes" };
@@ -26,7 +27,7 @@ export default async function ImprimirQrPage({ searchParams }: { searchParams: P
   const [empresa, qrcodes] = await Promise.all([
     prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, celular: true, email: true, site: true, logo: true } }),
     prisma.qrcode.findMany({
-      where: { id: { in: ids }, empresaId },
+      where: { id: { in: ids }, empresaId, ...WHERE_QR_NAO_CANCELADO }, // etiqueta cancelada não se imprime
       include: { equipamento: { select: { marca: true, modelo: true, localizacao: true, unidade: { select: { nome: true } } } } },
     }),
   ]);

@@ -129,8 +129,8 @@ describe("13. as tabelas novas são a TabelaPro", () => {
 /* ───────── 14 ───────── */
 describe("14. os filtros vão para a URL", () => {
   const QR = [
-    { id: "q1", codigo: "QR-1", ativo: true, criadoEm: "2026-11-01T12:00:00.000Z", equipamento: { id: "eq1", nome: "Split Recepção", local: null } },
-    { id: "q2", codigo: "QR-2", ativo: false, criadoEm: "2026-11-02T12:00:00.000Z", equipamento: null },
+    { id: "q1", codigo: "QR-1", status: "ativo" as const, ativo: true, criadoEm: "2026-11-01T12:00:00.000Z", equipamento: { id: "eq1", nome: "Split Recepção", local: null }, inativacao: null, cancelamento: null },
+    { id: "q2", codigo: "QR-2", status: "inativo" as const, ativo: false, criadoEm: "2026-11-02T12:00:00.000Z", equipamento: null, inativacao: null, cancelamento: null },
   ];
   it("QR Codes: escolher o vínculo vai para a URL; a URL com status filtra ao abrir", async () => {
     nav.pathname = "/qrcodes";

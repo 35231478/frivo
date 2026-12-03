@@ -10,6 +10,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 import { agendarPush, notificarMensagem } from "@/lib/push/eventos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
 import { CACHE_MINIATURA_SEGUNDOS, camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
@@ -185,7 +186,7 @@ export async function idsEquipamentosDaOs(empresaId: string, osId: string): Prom
 async function qrDaFoto(empresaId: string, valor: string, clienteDaOs: string): Promise<QrDaFoto | null> {
   const { token, codigo } = lerValorQr(valor);
   const q = await prisma.qrcode.findFirst({
-    where: { empresaId, OR: [{ tokenPublico: token }, { codigo }] },
+    where: { empresaId, ...WHERE_QR_NAO_CANCELADO, OR: [{ tokenPublico: token }, { codigo }] }, // cancelada não vale
     select: { equipamento: { select: { id: true, empresaId: true, ativo: true, unidade: { select: { clienteId: true } } } } },
   });
   const e = q?.equipamento;

@@ -18,3 +18,19 @@ export function gerarLoteQrCodes(empresaId: string, quantidade: number) {
     return codigos;
   });
 }
+
+/**
+ * Etiqueta que VALE (pode ser lida e vinculada): ativa e não cancelada. Use em toda consulta que lê ou oferece
+ * etiqueta (leitor do app, página pública, lista de "livres" para vincular). Cancelada também fica inativa, mas o
+ * filtro diz as duas coisas de propósito: o cancelamento é a trava definitiva, a inativação é reversível.
+ */
+export const WHERE_QR_VALIDO = { ativo: true, canceladoEm: null } as const;
+/** Etiqueta que não foi cancelada (inativa ainda pode ser vinculada e reativada; cancelada nunca mais) */
+export const WHERE_QR_NAO_CANCELADO = { canceladoEm: null } as const;
+
+/** A etiqueta vale para leitura/vínculo? (ativa e não cancelada) */
+export const qrUtilizavel = (q: { ativo: boolean; canceladoEm?: Date | null } | null | undefined) => !!q && q.ativo && !q.canceladoEm;
+
+/** Recusa padrão de qualquer caminho que tente usar uma etiqueta cancelada */
+export const MSG_QR_CANCELADO = (codigo: string) =>
+  `A etiqueta ${codigo} foi cancelada (perdida ou danificada) e não vale mais. Gere uma etiqueta nova para o equipamento.`;

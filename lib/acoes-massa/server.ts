@@ -21,6 +21,8 @@ import {
   inativarVeiculo, reativarColaborador, reativarContrato, reativarOrcamento, reativarVeiculo, suspenderContrato,
   type ContextoItem, type ResultadoItem,
 } from "@/lib/acoes-massa/regras";
+import { cancelarQrcode, inativarQrcode, reativarQrcode } from "@/lib/qrcodes/regras";
+import { filtrarQrcodes, lerFiltroQr, paraLinhaQr, SELECT_LINHA_QR } from "@/lib/qrcodes/lista";
 
 /** Executor de cada ação (as mesmas funções das rotas individuais). */
 export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, ctx: ContextoItem) => Promise<ResultadoItem>>>> = {
@@ -49,6 +51,7 @@ export const EXECUTORES: Record<Entidade, Partial<Record<AcaoItem, (id: string, 
   "centros-custo": cadastro("centros-custo"),
   "categorias-produto": cadastro("categorias-produto"),
   "kits-material": cadastro("kits-material"),
+  qrcodes: { inativar: inativarQrcode, reativar: reativarQrcode, cancelar: cancelarQrcode },
 };
 
 /** Cadastros padronizados: a mesma regra única de ativar/inativar da rota /api/cadastros. */
@@ -89,6 +92,9 @@ export async function rotulos(entidade: Entidade, ids: string[], empresaId: stri
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
     case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
       pares = await rotulosCadastro(entidade, ids, empresaId);
+      break;
+    case "qrcodes":
+      pares = (await prisma.qrcode.findMany({ where, select: { id: true, codigo: true } })).map((r) => [r.id, r.codigo]);
       break;
   }
   return new Map(pares);
@@ -143,6 +149,12 @@ export async function idsDoFiltro(entidade: Entidade, filtro: string, empresaId:
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
     case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
       return idsCadastro(entidade, sp, empresaId, MAX_SELECAO);
+    case "qrcodes": {
+      // A tela filtra a lista inteira no cliente: aqui, o MESMO filtro (lib/qrcodes/lista) sobre as mesmas linhas
+      const linhas = (await prisma.qrcode.findMany({ where: { empresaId }, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);
+      const ids = filtrarQrcodes(linhas, lerFiltroQr(sp)).map((l) => l.id);
+      return { ids: ids.slice(0, MAX_SELECAO), total: ids.length };
+    }
   }
 }
 
@@ -222,6 +234,16 @@ export async function linhasExportacao(entidade: Entidade, ids: string[], empres
     case "produtos": case "servicos": case "cargos": case "categorias-financeiras": case "perfis-acesso": case "modelos-encargos":
     case "tipos-equipamento": case "tabelas-preco": case "termos-referencia": case "modelos-prazo": case "fornecedores": case "centros-custo": case "categorias-produto": case "kits-material":
       return linhasCadastro(entidade, ids, empresaId);
+    case "qrcodes": {
+      const rs = (await prisma.qrcode.findMany({ where, select: SELECT_LINHA_QR, orderBy: { criadoEm: "desc" } })).map(paraLinhaQr);
+      const situacao = { ativo: "Ativa", inativo: "Inativa", cancelado: "Cancelada" } as const;
+      return [["Código", "Equipamento", "Local", "Situação", "Motivo", "Quem", "Quando", "Criada em"],
+        ...rs.map((r) => {
+          const ev = r.cancelamento ?? r.inativacao;
+          return [r.codigo, r.equipamento?.nome ?? r.cancelamento?.equipamento ?? "", r.equipamento?.local ?? "", situacao[r.status],
+            ev?.motivo ?? "", ev?.por ?? "", ev?.em ? formatarData(ev.em) : "", formatarData(r.criadoEm)];
+        })];
+    }
   }
 }
 

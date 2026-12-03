@@ -3,7 +3,7 @@ import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { prisma } from "@/lib/prisma";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { z } from "zod";
-import { gerarLoteQrCodes } from "@/lib/qrcode-server";
+import { gerarLoteQrCodes, WHERE_QR_NAO_CANCELADO } from "@/lib/qrcode-server";
 
 const gerarSchema = z.object({
   quantidade: z.number().int().min(1).max(100),
@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
   const vinculado = searchParams.get("vinculado"); // "true" | "false" | null
   const ativo = searchParams.get("ativo"); // "true" | "false" | null
 
-  const where: any = { empresaId };
+  // Etiqueta CANCELADA nunca aparece aqui (nem como "livre" para vincular: é desta lista que a ficha do equipamento
+  // tira as etiquetas que oferece). Canceladas só na tela de QR Codes, no filtro "Canceladas".
+  const where: any = { empresaId, ...WHERE_QR_NAO_CANCELADO };
   if (vinculado === "true") where.equipamentoId = { not: null };
   if (vinculado === "false") where.equipamentoId = null;
   if (ativo === "true") where.ativo = true;

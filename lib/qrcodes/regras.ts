@@ -1,0 +1,88 @@
+import { prisma } from "@/lib/prisma";
+import { falha, ok, type ContextoItem, type ResultadoItem } from "@/lib/acoes-massa/regras";
+import { MSG_QR_CANCELADO } from "@/lib/qrcode-server";
+import { nomeEquipamentoQr } from "@/lib/qrcode-rotulos";
+
+/**
+ * Regras da etiqueta QR POR REGISTRO — as MESMAS para a ação em massa (/api/acoes-massa, entidade "qrcodes") e para
+ * as rotas de uma etiqueta só (PATCH /api/qrcodes/[id]). Não conferem permissão (quem chama confere) e toda busca é
+ * presa ao empresaId do contexto: id de outra empresa = "não encontrado".
+ *
+ *  - Inativar (reversível): exige motivo; grava quem/quando/por quê. O vínculo com o equipamento fica.
+ *  - Reativar: volta a valer e limpa a inativação. Cancelada NÃO volta.
+ *  - Cancelar (IRREVERSÍVEL, etiqueta perdida/danificada): exige motivo; inativa, SOLTA o equipamento (ele pode
+ *    receber etiqueta nova) e guarda de qual equipamento era. Cancelar de novo = "já estava cancelada".
+ *  - Vincular/desvincular: cancelada recusa.
+ *
+ * As gravações usam `updateMany` com a condição do estado lido (ex.: canceladoEm null): dois pedidos ao mesmo tempo
+ * não "descancelam" nem cancelam duas vezes.
+ */
+
+const NAO_ENCONTRADO = falha("nao_encontrado", "Não encontrado (ou de outra empresa)");
+export const MSG_MOTIVO_OBRIGATORIO = "Informe o motivo.";
+const motivoDe = (ctx: ContextoItem) => (ctx.motivo ?? "").trim().slice(0, 500);
+
+export async function inativarQrcode(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { ativo: true, canceladoEm: true } });
+  if (!q) return NAO_ENCONTRADO;
+  if (q.canceladoEm) return ok("Já estava cancelada (nada muda)");
+  if (!q.ativo) return ok("Já estava inativa");
+  const motivo = motivoDe(ctx);
+  if (!motivo) return falha("invalido", MSG_MOTIVO_OBRIGATORIO);
+  const { count } = await prisma.qrcode.updateMany({
+    where: { id, empresaId: ctx.empresaId, ativo: true, canceladoEm: null },
+    data: { ativo: false, inativadoEm: new Date(), inativadoPorId: ctx.usuarioId, inativadoPorNome: ctx.usuarioNome, inativacaoMotivo: motivo },
+  });
+  return count ? ok() : ok("Já estava inativa");
+}
+
+export async function reativarQrcode(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { codigo: true, ativo: true, canceladoEm: true } });
+  if (!q) return NAO_ENCONTRADO;
+  if (q.canceladoEm) return falha("bloqueado", `${MSG_QR_CANCELADO(q.codigo)} Cancelamento não se desfaz.`);
+  if (q.ativo) return ok("Já estava ativa");
+  await prisma.qrcode.updateMany({
+    where: { id, empresaId: ctx.empresaId, canceladoEm: null },
+    data: { ativo: true, inativadoEm: null, inativadoPorId: null, inativadoPorNome: null, inativacaoMotivo: null },
+  });
+  return ok();
+}
+
+export async function cancelarQrcode(id: string, ctx: ContextoItem): Promise<ResultadoItem> {
+  const q = await prisma.qrcode.findFirst({
+    where: { id, empresaId: ctx.empresaId },
+    select: { canceladoEm: true, equipamentoId: true, equipamento: { select: { nome: true, marca: true, modelo: true } } },
+  });
+  if (!q) return NAO_ENCONTRADO;
+  if (q.canceladoEm) return ok("Já estava cancelada");
+  const motivo = motivoDe(ctx);
+  if (!motivo) return falha("invalido", MSG_MOTIVO_OBRIGATORIO);
+  const nomeEquip = q.equipamento ? nomeEquipamentoQr(q.equipamento) : null;
+  const { count } = await prisma.qrcode.updateMany({
+    where: { id, empresaId: ctx.empresaId, canceladoEm: null },
+    data: {
+      ativo: false, equipamentoId: null,
+      canceladoEm: new Date(), canceladoPorId: ctx.usuarioId, canceladoPorNome: ctx.usuarioNome, cancelamentoMotivo: motivo,
+      canceladoEquipamentoId: q.equipamentoId, canceladoEquipamentoNome: nomeEquip,
+    },
+  });
+  if (!count) return ok("Já estava cancelada");
+  return ok(nomeEquip ? `${nomeEquip} ficou sem etiqueta` : undefined);
+}
+
+/**
+ * Vincula a etiqueta ao equipamento (ou solta, com `equipamentoId` null). Equipamento de outra empresa = inválido;
+ * equipamento que já tem outra etiqueta = recusa. Cancelada nunca é vinculada (nem "desvinculada": não tem vínculo).
+ */
+export async function vincularQrcode(id: string, equipamentoId: string | null, ctx: ContextoItem): Promise<ResultadoItem> {
+  const q = await prisma.qrcode.findFirst({ where: { id, empresaId: ctx.empresaId }, select: { codigo: true, canceladoEm: true } });
+  if (!q) return NAO_ENCONTRADO;
+  if (q.canceladoEm) return falha("bloqueado", MSG_QR_CANCELADO(q.codigo));
+  if (equipamentoId) {
+    const equip = await prisma.equipamento.findFirst({ where: { id: equipamentoId, empresaId: ctx.empresaId }, select: { qrcode: { select: { id: true } } } });
+    if (!equip) return falha("invalido", "Equipamento inválido");
+    if (equip.qrcode && equip.qrcode.id !== id) return falha("invalido", "Este equipamento já possui um QR Code vinculado.");
+  }
+  await prisma.qrcode.updateMany({ where: { id, empresaId: ctx.empresaId, canceladoEm: null }, data: { equipamentoId } });
+  return ok();
+}

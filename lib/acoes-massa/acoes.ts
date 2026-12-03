@@ -5,8 +5,13 @@ import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
  * permissão cada uma exige. A permissão é a MESMA da ação individual (RBAC do C4); o servidor
  * confere de novo, por item, em /api/acoes-massa.
  *
- * Só ações reversíveis e seguras: inativar/reativar (soft-delete), exportar, gerar QR e aplicar
+ * Ações reversíveis e seguras: inativar/reativar (soft-delete), exportar, gerar QR e aplicar
  * dados fiscais nos serviços (só os campos preenchidos). Exclusão definitiva em massa não existe de propósito.
+ *
+ * A ÚNICA exceção irreversível é "cancelar" etiqueta QR (anotações de 02/12): etiqueta perdida/danificada precisa
+ * morrer de vez para o equipamento receber outra — e nada é apagado (a etiqueta fica no banco, cancelada, com
+ * motivo, quem, quando e de qual equipamento era). Ação irreversível leva `irreversivel` (a tela sempre pede a
+ * confirmação reforçada, mesmo para um item só) e `motivoObrigatorio`.
  */
 
 export const ENTIDADES = [
@@ -14,10 +19,12 @@ export const ENTIDADES = [
   // Cadastros padronizados (lib/cadastros/registro.ts)
   "produtos", "servicos", "cargos", "categorias-financeiras", "perfis-acesso", "modelos-encargos",
   "tipos-equipamento", "tabelas-preco", "termos-referencia", "modelos-prazo", "fornecedores", "centros-custo", "categorias-produto", "kits-material",
+  // Etiquetas QR (lib/qrcodes/regras.ts)
+  "qrcodes",
 ] as const;
 export type Entidade = (typeof ENTIDADES)[number];
 
-export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria"] as const;
+export const ACOES_ITEM = ["inativar", "reativar", "gerar-qr", "aplicar-fiscal", "definir-categoria", "cancelar"] as const;
 export type AcaoItem = (typeof ACOES_ITEM)[number];
 
 /** Por requisição: acima disso o servidor recusa (evita timeout). A tela manda em partes menores. */
@@ -42,6 +49,10 @@ export interface DefAcao {
   perigo?: boolean;
   /** Pede motivo (só onde ele é gravado: histórico da OS/contrato, observações de veículo/colaborador) */
   comMotivo?: boolean;
+  /** O motivo é obrigatório (a tela não confirma sem ele e o servidor recusa o lote com 400) */
+  motivoObrigatorio?: boolean;
+  /** Não se desfaz: a tela sempre pede a confirmação reforçada (digitar a quantidade), mesmo para um item */
+  irreversivel?: boolean;
   /** Exige TAMBÉM todas estas (além de uma de `permissao`) */
   exigeTambem?: Requisito[];
   /** Formulário no modal antes de confirmar (os valores vão junto com o lote) */
@@ -154,6 +165,26 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   "centros-custo": acoesCadastro("centro de custo", "centros de custo"),
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
   "kits-material": acoesCadastro("kit de material", "kits de material"),
+  // QR Codes: as três com "QR Codes › gerenciar" (a mesma permissão das ações da linha e das rotas /api/qrcodes)
+  qrcodes: {
+    modulo: "qrcodes", singular: "etiqueta", plural: "etiquetas",
+    acoes: {
+      inativar: {
+        rotulo: "Inativar", feito: "inativadas", permissao: [["qrcodes", "gerenciar"]], perigo: true, comMotivo: true, motivoObrigatorio: true,
+        resultado: ["inativada", "inativadas"],
+        impacto: "A leitura das etiquetas deixa de abrir a página do equipamento (e o app do técnico não as reconhece). O vínculo fica e dá para reativar depois.",
+      },
+      reativar: {
+        rotulo: "Reativar", feito: "reativadas", permissao: [["qrcodes", "gerenciar"]], resultado: ["reativada", "reativadas"],
+        impacto: "As etiquetas inativas voltam a valer. Etiqueta cancelada não volta (aparece no resultado com o motivo).",
+      },
+      cancelar: {
+        rotulo: "Cancelar etiqueta", feito: "canceladas", permissao: [["qrcodes", "gerenciar"]], perigo: true, irreversivel: true,
+        comMotivo: true, motivoObrigatorio: true, resultado: ["cancelada", "canceladas"],
+        impacto: "Para etiqueta perdida ou danificada. A etiqueta morre de vez: não abre mais nada, não é lida pelo app, não pode ser vinculada nem reativada. O equipamento dela fica SEM etiqueta e pode receber uma nova. Fica guardado quem cancelou, quando, o motivo e de qual equipamento era.",
+      },
+    },
+  },
 };
 
 /** Ações em massa de um cadastro padronizado: inativar/reativar com a permissão do registro. */
