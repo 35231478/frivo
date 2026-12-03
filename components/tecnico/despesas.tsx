@@ -9,7 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
@@ -279,6 +279,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
           <Input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={DESCRICAO_MAX} aria-label="Descrição da despesa" data-descricao-despesa
             className="rounded-card py-3 text-base min-h-[44px]" />
         </FormField>
+        <BotaoDitar valor={descricao} onChange={(t) => setDescricao(t.slice(0, DESCRICAO_MAX))} rotulo="descrição da despesa" />
         <div className="space-y-2">
           {foto ? <Miniatura src={foto} alt="foto do cupom" pendente onRemover={() => setFoto(null)} />
             : corrigir ? (

@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
-import { gerarRelatoriosDaOs } from "@/lib/relatorio-server";
-import { garantirAceite } from "@/lib/os/aceite-server";
+import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGravado } from "@/lib/os/status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 
@@ -62,11 +61,6 @@ async function recalcularStatusOs(osId: string, empresaId: string, usuarioId?: s
   await prisma.osHistorico.create({
     data: { ordemServicoId: osId, usuarioId: usuarioId ?? os.criadoPorId, acao: "Status automático", detalhes: `${os.status} → ${alvo}` },
   });
-  if (alvo === "CONCLUIDA") {
-    try { await gerarRelatoriosDaOs(osId, empresaId); }
-    catch (e) { console.error("Falha ao gerar relatórios automáticos da OS", e); }
-    try { await garantirAceite(osId, empresaId); }
-    catch (e) { console.error("Falha ao abrir o aceite do cliente da OS", e); }
-  }
+  if (alvo === "CONCLUIDA") await aoConcluirOs(osId, empresaId, usuarioId ?? null);
   return alvo;
 }

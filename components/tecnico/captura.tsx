@@ -116,6 +116,79 @@ function blobParaDataUrl(b: Blob): Promise<string> {
   return new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => falha(r.error); r.readAsDataURL(b); });
 }
 
+/**
+ * O DITADO (voz → texto), um jeito só para todo campo de texto do app: o reconhecimento do aparelho em pt-BR,
+ * somando o que foi falado ao que já estava escrito. Sem sinal (o reconhecimento do navegador precisa de internet)
+ * ou sem suporte, `pode` é falso e o botão não aparece: o campo segue no teclado.
+ */
+export function useDitado({ texto, aoMudar, aoFim, desabilitado, semSinal = "Sem sinal para ditar: digite." }: {
+  texto: string; aoMudar: (t: string) => void; aoFim?: (t: string) => void; desabilitado?: boolean;
+  /** O aviso quando o sinal cai no meio do ditado (o campo com gravação oferece o áudio) */ semSinal?: string;
+}) {
+  const [ouvindo, setOuvindo] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [online, setOnline] = useState(true);
+  const rec = useRef<Reconhecedor | null>(null);
+  useEffect(() => {
+    const atualizar = () => setOnline(navigator.onLine !== false);
+    atualizar();
+    window.addEventListener("online", atualizar); window.addEventListener("offline", atualizar);
+    return () => { window.removeEventListener("online", atualizar); window.removeEventListener("offline", atualizar); rec.current?.stop(); };
+  }, []);
+  const Ctor = ctorReconhecedor();
+  const pode = !!Ctor && online && !desabilitado;
+
+  function iniciar() {
+    if (!Ctor) return;
+    setAviso(null);
+    const r = new Ctor();
+    r.lang = "pt-BR"; r.interimResults = true; r.continuous = false;
+    const antes = texto.trim();
+    let ultimo = texto;
+    r.onresult = (e: any) => {
+      let falado = "";
+      for (let i = 0; i < e.results.length; i++) falado += e.results[i][0].transcript;
+      ultimo = [antes, falado.trim()].filter(Boolean).join(" ");
+      aoMudar(ultimo);
+    };
+    r.onerror = (e: any) => {
+      setAviso(e?.error === "network" ? semSinal : e?.error === "not-allowed" ? "Libere o microfone para ditar." : "Não entendi. Tente de novo ou digite.");
+    };
+    r.onend = () => { setOuvindo(false); rec.current = null; aoFim?.(ultimo); };
+    rec.current = r;
+    setOuvindo(true);
+    r.start();
+  }
+  const alternar = () => (ouvindo ? rec.current?.stop() : iniciar());
+  return { pode, ouvindo, alternar, aviso, setAviso, online, suportado: !!Ctor };
+}
+
+/** O botão "Ditar" (microfone), igual em todo o app; tocar de novo para de ouvir */
+function BotaoMicrofone({ ouvindo, alternar, compacto, rotulo }: { ouvindo: boolean; alternar: () => void; compacto?: boolean; rotulo?: string }) {
+  return (
+    <button type="button" onClick={alternar} data-ditar aria-label={ouvindo ? "Parar de ouvir" : rotulo ? `Ditar: ${rotulo}` : "Ditar"} aria-pressed={ouvindo}
+      className={cn("inline-flex items-center gap-1.5 rounded-full text-sm font-semibold touch-target shrink-0", compacto ? "px-3 py-1.5" : "px-4 py-2",
+        ouvindo ? "bg-atrasado text-white animate-pulse" : "bg-primary-50 text-primary-700 border border-primary-200")}>
+      <Mic className="w-4 h-4" aria-hidden /> {ouvindo ? "Ouvindo… toque para parar" : "Ditar"}
+    </button>
+  );
+}
+
+/**
+ * PR6 (voz nos campos de texto): o "Ditar" para um campo que já existe (comentário, pausa, despesa, porteiro…).
+ * O campo continua dono do texto; o ditado só escreve nele. Sem sinal ou sem suporte, nada aparece.
+ */
+export function BotaoDitar({ valor, onChange, desabilitado, rotulo }: { valor: string; onChange: (t: string) => void; desabilitado?: boolean; rotulo?: string }) {
+  const d = useDitado({ texto: valor, aoMudar: onChange, desabilitado });
+  if (!d.pode && !d.ouvindo) return null;
+  return (
+    <span className="inline-flex flex-col items-start gap-1" data-ditar-campo>
+      <BotaoMicrofone ouvindo={d.ouvindo} alternar={d.alternar} compacto rotulo={rotulo} />
+      {d.aviso && <span className="text-xs text-atencao-texto" role="status">{d.aviso}</span>}
+    </span>
+  );
+}
+
 export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2 }: {
   valor: string; onSalvar: (texto: string) => void;
   /** A cada letra (para habilitar um botão sem esperar sair do campo) */
@@ -126,49 +199,17 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   /** Altura do campo, em linhas (o resumo automático da conclusão aparece inteiro para conferir) */ linhas?: number;
 }) {
   const [texto, setTexto] = useState(valor);
-  const [ouvindo, setOuvindo] = useState(false);
   const [gravando, setGravando] = useState(0); // segundos (0 = parado)
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [online, setOnline] = useState(true);
-  const rec = useRef<Reconhecedor | null>(null);
   const gravador = useRef<{ parar: () => void } | null>(null);
-  const base = useRef(valor);
 
-  useEffect(() => { setTexto(valor); base.current = valor; }, [valor]);
-  useEffect(() => {
-    const atualizar = () => setOnline(navigator.onLine !== false);
-    atualizar();
-    window.addEventListener("online", atualizar); window.addEventListener("offline", atualizar);
-    return () => { window.removeEventListener("online", atualizar); window.removeEventListener("offline", atualizar); rec.current?.stop(); gravador.current?.parar(); };
-  }, []);
+  useEffect(() => { setTexto(valor); }, [valor]);
+  useEffect(() => () => { gravador.current?.parar(); }, []);
 
   const salvar = (t: string) => { if (t.trim() !== (valor ?? "").trim()) onSalvar(t.trim()); };
-  const Reconhecedor = ctorReconhecedor();
-  const ditar = Reconhecedor && online && !desabilitado;
   const gravar = onAudio && podeGravar() && !desabilitado;
-
-  function iniciarDitado() {
-    if (!Reconhecedor) return;
-    setAviso(null);
-    const r = new Reconhecedor();
-    r.lang = "pt-BR"; r.interimResults = true; r.continuous = false;
-    const antes = texto.trim();
-    let ultimo = texto;
-    r.onresult = (e: any) => {
-      let falado = "";
-      for (let i = 0; i < e.results.length; i++) falado += e.results[i][0].transcript;
-      ultimo = [antes, falado.trim()].filter(Boolean).join(" ");
-      setTexto(ultimo);
-      aoDigitar?.(ultimo);
-    };
-    r.onerror = (e: any) => {
-      setAviso(e?.error === "network" ? "Sem sinal para ditar: grave um áudio ou digite." : e?.error === "not-allowed" ? "Libere o microfone para ditar." : "Não entendi. Tente de novo ou digite.");
-    };
-    r.onend = () => { setOuvindo(false); rec.current = null; salvar(ultimo); };
-    rec.current = r;
-    setOuvindo(true);
-    r.start();
-  }
+  const voz = useDitado({ texto, aoMudar: (t) => { setTexto(t); aoDigitar?.(t); }, aoFim: salvar, desabilitado,
+    semSinal: gravar ? "Sem sinal para ditar: grave um áudio ou digite." : undefined });
+  const { pode: ditar, ouvindo, online, aviso, setAviso } = voz;
 
   async function iniciarGravacao() {
     setAviso(null);
@@ -205,12 +246,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
         onChange={(e) => { setTexto(e.target.value); aoDigitar?.(e.target.value); }} onBlur={(e) => salvar(e.target.value)} aria-label={rotulo}
         className="w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt" />
       <div className="flex flex-wrap items-center gap-2">
-        {ditar && (
-          <button type="button" onClick={() => (ouvindo ? rec.current?.stop() : iniciarDitado())} data-ditar
-            className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold touch-target", ouvindo ? "bg-atrasado text-white animate-pulse" : "bg-primary-50 text-primary-700 border border-primary-200")}>
-            <Mic className="w-4 h-4" /> {ouvindo ? "Ouvindo… toque para parar" : "Ditar"}
-          </button>
-        )}
+        {(ditar || ouvindo) && <BotaoMicrofone ouvindo={ouvindo} alternar={voz.alternar} />}
         {gravar && !audio && (
           <button type="button" onClick={() => (gravando ? gravador.current?.parar() : iniciarGravacao())} data-gravar
             className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold touch-target", gravando ? "bg-atrasado text-white" : "bg-white text-ink border border-surface-border")}>

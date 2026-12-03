@@ -10,7 +10,8 @@ import { diasAteDiaCivil } from "@/lib/fuso";
 
 export interface ResultadoEmail { ok: boolean; erro?: string; para?: string; cc?: string[] }
 
-function baseUrl(): string {
+/** O endereço do sistema (links nos e-mails que saem sem um pedido do navegador, ex.: o relatório automático) */
+export function baseUrl(): string {
   return (process.env.NEXTAUTH_URL || process.env.APP_URL || "").replace(/\/$/, "");
 }
 
@@ -317,20 +318,6 @@ export async function enviarLembreteOrcamento(orcamentoId: string, tipo: TipoLem
   return enviarEmail(o.empresaId, {
     tipo: TIPO_TPL_ORC[tipo], para: dest.para, cc: dest.cc, referenciaId: o.id, referenciaTipo: "Orcamento",
     variaveis: { cliente_nome: o.cliente.nomeFantasia ?? o.cliente.nome, numero_orcamento: o.codigo, valor: formatarMoeda(Number(o.totalGeral)), dias_para_vencer: String(Math.max(0, dias)), data_aprovacao: o.assinadoEm ? formatarData(o.assinadoEm) : "", link_orcamento: `${baseUrl()}/orcamento/${o.tokenPublico}` },
-  });
-}
-
-export async function enviarOS(ordemServicoId: string, tipo: "aberta" | "concluida"): Promise<ResultadoEmail> {
-  const os = await prisma.ordemServico.findUnique({ where: { id: ordemServicoId }, include: { cliente: true } });
-  if (!os) return { ok: false, erro: "OS não encontrada." };
-  const cfg = await prisma.emailConfig.findUnique({ where: { empresaId: os.empresaId } });
-  const toggle = tipo === "concluida" ? cfg?.notifOsConcluida : cfg?.notifOsAberta;
-  if (!toggle || !os.cliente.emailReceberOs) return { ok: false, erro: "Notificação desativada." };
-  const dest = montarDestinatarios(await getEmailsComunicacao(os.cliente.id, TipoComunicacao.ORDENS), os.cliente);
-  if (!dest) return { ok: false, erro: "Destinatário sem e-mail." };
-  return enviarEmail(os.empresaId, {
-    tipo: tipo === "concluida" ? "OS_CONCLUIDA" : "OS_CONCLUIDA", para: dest.para, cc: dest.cc, referenciaId: os.id, referenciaTipo: "OrdemServico",
-    variaveis: { cliente_nome: os.cliente.nomeFantasia ?? os.cliente.nome, numero_os: os.numero, link_documento: "" },
   });
 }
 

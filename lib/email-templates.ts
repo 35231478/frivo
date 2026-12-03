@@ -94,8 +94,8 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "ORCAMENTO_APROVADO_SEM_OS", nome: "Orçamento Aprovado — OS Pendente", assunto: "Orçamento aprovado! Quando podemos agendar o serviço?",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Obrigado por aprovar o orçamento <strong>{{numero_orcamento}}</strong>! Vamos agendar a execução? Responda este e-mail com a melhor data para você.</p>" },
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
-    corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. Agradecemos a preferência e ficamos à disposição.</p>",
-    botaoLabel: "Ver detalhes", botaoVar: "link_documento" },
+    corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p><p>Agradecemos a preferência e ficamos à disposição.</p>",
+    botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
   // Aceite do cliente: o link para ler o relatório da OS e confirmar o recebimento do serviço
   { tipo: "OS_CONFIRMACAO", nome: "Confirmação do serviço (aceite do cliente)", assunto: "Confirme o serviço da OS {{numero_os}} — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Concluímos o serviço da ordem de serviço <strong>{{numero_os}}</strong>.</p><p>Veja o relatório do que foi feito e confirme o recebimento pelo botão abaixo. A confirmação leva menos de um minuto.</p>",
