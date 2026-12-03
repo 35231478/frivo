@@ -104,7 +104,7 @@ describe.skipIf(!URL)("SQL de 'Disponível para' (deploy e opcional) — Postgre
 
     it("chaves estrangeiras: só tabela que existe; apagar a tabela devolve o item ao geral (SET NULL)", () => {
       expect(() => sql(`UPDATE servicos SET tabela_exclusiva_id = 'naoexiste' WHERE id = 's5'`)).toThrow();
-      expect(sql(`SELECT string_agg(conrelid::regclass::text || ':' || confdeltype::text, ',' ORDER BY conname) FROM pg_constraint WHERE conname IN ('servicos_tabela_exclusiva_id_fkey', 'produtos_tabela_exclusiva_id_fkey')`))
+      expect(sql(`SELECT string_agg(conrelid::regclass::text || ':' || confdeltype::text, ',' ORDER BY conname) FROM pg_constraint WHERE conname IN ('servicos_tabela_exclusiva_id_fkey', 'produtos_tabela_exclusiva_id_fkey') AND connamespace = '${SCHEMA}'::regnamespace`))
         .toBe("produtos:n,servicos:n");
     });
 
