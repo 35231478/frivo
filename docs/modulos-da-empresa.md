@@ -1,4 +1,4 @@
-# Módulos da empresa (a "Loja de Módulos") — fase 1
+# Módulos da empresa (a "Loja de Módulos")
 
 O que a **empresa** usa do Frivo. É uma terceira camada de acesso, **acima** do perfil de acesso
 do usuário:
@@ -37,12 +37,23 @@ continua sendo letra morta e não foi tocada.
 - `permissoes` → a ponte com o RBAC: é assim que `exigirPermissao("veiculos", …)` sabe que aquela
   rota de API pertence à Frota;
 - `dependeDe` → Compras depende de Estoque, QR Codes e PMOC dependem de Equipamentos, NFS-e e
-  Custo de pessoal dependem do Financeiro;
+  Custo de pessoal dependem do Financeiro, a Documentação ao cliente depende dos Documentos do
+  colaborador e o Mapa da equipe depende do App do colaborador;
+- `aoDesligar` → uma frase dizendo o que **continua** ao desligar (a confirmação da Loja mostra);
 - `gateAtivo` → **a migração é módulo a módulo**. Só o módulo marcado assim tem o gate valendo nas
-  três camadas. Os outros 24 estão catalogados e seguem exatamente como sempre foram.
+  três camadas. Os outros estão catalogados e seguem exatamente como sempre foram.
 
-Hoje `gateAtivo` existe em **Frota**, **Compras**, **Estoque**, **Equipamentos**, **QR Codes** e **Projetos / obras**
-(este nasce já com o gate: `docs/projetos-o1.md`).
+Hoje `gateAtivo` existe em 19 módulos — todos os desligáveis, menos o **App do colaborador** e o **Mapa da
+equipe** (PR 9, depois dos PRs abertos do App do técnico). O **Atendimento pelo WhatsApp** é o único de **padrão
+desligado** (`padraoDesligado`): sem linha na tabela ele está desligado, e só liga com uma linha `ativo = true`.
+
+| Área | Módulos com gate |
+| --- | --- |
+| Operação | Compras, Equipamentos, QR Codes, PMOC, Estoque, Projetos / obras, Portal do cliente, Relatórios gerenciais |
+| Comercial | Orçamentos e leads, Contratos, Atendimento pelo WhatsApp (padrão desligado) |
+| Financeiro | Financeiro, NFS-e, Custo de pessoal |
+| Equipe | Desempenho (com as Comissões), Admissão digital, Documentos do colaborador, Documentação ao cliente |
+| Campo | Frota |
 
 ## Como o gate age, camada por camada
 
@@ -138,9 +149,8 @@ desligado (`cadeiaDoModulo`): a rotina do PMOC pula a empresa que desligou Equip
 quem mexe em perfis de acesso — ligar módulo é configurar a empresa, não é permissão nova).
 
 A tela oferece **só os módulos com `gateAtivo`**, de propósito: oferecer um interruptor antes de o
-gate valer nas três camadas seria apagar a luz de um cômodo e deixar a do outro acesa. Hoje são
-Frota, Compras, Estoque, Equipamentos e QR Codes. A loja completa (todos os módulos, por categoria,
-com cartões) vem depois.
+gate valer nas três camadas seria apagar a luz de um cômodo e deixar a do outro acesa. Os cartões
+vêm por área (a `categoria` do catálogo) — ver "PR 11", abaixo.
 
 Com o Estoque na tela, a **cascata Compras→Estoque ficou alcançável pelo clique**: desligar o
 Estoque pergunta antes e diz que Compras cai junto; ligar Compras sem Estoque é recusado dizendo
@@ -475,12 +485,30 @@ contato, que a leu do cadastro do cliente. Tudo passa por `lib/portal/modulos-se
 - **O QR "só para logados"** continua mandando ao login do portal; com o portal desligado, a empresa deve desmarcar
   essa opção para o chamado pelo QR abrir sem login.
 
+## PR 11 — o acabamento da Loja
+
+A tela de **Configurações › Conta › Módulos** (`components/config/modulos-client.tsx`) virou a Loja:
+
+- **cartões por área** (Operação, Comercial, Financeiro, Equipe, Campo — a `categoria` do catálogo; só agrupa);
+- cada cartão diz **do que depende** ("Depende de Estoque") e **o que leva junto** ao desligar ("Desligar leva
+  junto: NFS-e e Custo de pessoal");
+- desligado com a dependência desligada, o **"Ligar" trava** e diz o que ligar antes (o servidor já recusava com
+  409; agora a tela nem oferece);
+- a **confirmação de desligar** diz o que acontece (some do menu, as telas param), **o que continua** (o
+  `aoDesligar` do catálogo — ex.: no Financeiro, "concluir a OS, aprovar o relatório e lançar a NF de compra
+  continuam") e o que cai junto, com "Nada é apagado" uma vez só;
+- **religar não religa quem caiu junto** (como sempre foi no servidor), e o aviso agora diz quais continuam
+  desligados.
+
+A **matriz de Perfis** já escondia as permissões de módulo desligado desde o PR 2 (`secoesVisiveis`), com a conta
+das que ficam guardadas no perfil.
+
 ## O que ficou de fora (de propósito)
 
-- os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;
-- o **PMOC**: a dependência está registrada, o gate não (leva futura);
-- o **link público do QR**: fica aberto, como está dito acima;
-- a loja completa (cartões, categorias, busca);
-- `empresas.plano` (letra morta) — fica parado: não é módulo. (`licitacoes` foi limpo do código; ver
-  `docs/golive-acabamentos.md` › e.)
+- o **App do colaborador** e o **Mapa da equipe**: o gate entra no PR 9, depois dos PRs abertos do App do
+  técnico (a sincronização do app, `/api/tecnico/sync`, nunca será barrada);
+- os **links públicos por token** (QR, relatório, medição, proposta, convite de admissão): ficam abertos;
+- **cobrança**: não há preço, plano nem checkout nesta fase; `empresas.plano` continua letra morta (não é módulo);
+- `licitacoes`: limpo do código no PR 1 (ver `docs/golive-acabamentos.md` › e.);
+- busca na Loja: com 19 cartões em 5 áreas, não fez falta;
 - middleware: continua sem ler banco.

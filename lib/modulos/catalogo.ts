@@ -25,7 +25,7 @@
  *     material), então Compras não fica ligado com Estoque desligado.
  */
 
-/** Categoria só para agrupar na futura loja — não tem efeito nenhum sobre acesso. */
+/** A área do cartão na Loja de Módulos (Configurações › Conta › Módulos) — não tem efeito nenhum sobre acesso. */
 export type CategoriaModulo = "operacao" | "comercial" | "financeiro" | "equipe" | "campo";
 
 export interface ModuloCatalogo {
@@ -34,6 +34,11 @@ export interface ModuloCatalogo {
   nome: string;
   /** Uma linha, em português de gente, dizendo o que a empresa perde ao desligar. */
   descricao: string;
+  /**
+   * O que CONTINUA ao desligar (a tela da Loja mostra na confirmação): a pergunta de quem vai clicar é
+   * "o que eu perco?" — e a resposta honesta inclui o que não se perde. Uma frase, sem jargão.
+   */
+  aoDesligar?: string;
   /** Nome do ícone lucide-react (este arquivo não importa a biblioteca). */
   icone: string;
   categoria: CategoriaModulo;
@@ -114,16 +119,18 @@ const NUCLEO: ModuloCatalogo[] = [
 /* ───────── os desligáveis ───────── */
 
 const OPCIONAIS: ModuloCatalogo[] = [
-  // ── piloto desta fase: as 3 camadas de gate já valem para estes dois
+  // ── os desligáveis com gate nas 3 camadas (`gateAtivo`); App do colaborador e Mapa da equipe ainda sem
   {
     id: "veiculos", nome: "Frota", icone: "Truck", categoria: "campo", gateAtivo: true,
     descricao: "Veículos da empresa, com checklist de saída e retorno.",
+    aoDesligar: "Os veículos e os checklists ficam guardados; a OS, a equipe e o colaborador param de mostrar o veículo.",
     rotas: ["/veiculos", "/configuracoes/checklists-veiculo", "/api/veiculos", "/api/checklists", "/api/checklist-templates", "/api/checklist-respostas"],
     permissoes: [["veiculos"]],
   },
   {
     id: "compras", nome: "Compras", icone: "ShoppingCart", categoria: "operacao", gateAtivo: true,
     descricao: "Pedidos de compra ao fornecedor e a entrada do material comprado.",
+    aoDesligar: "Os pedidos antigos continuam na OS; criar, enviar e cancelar pedido de compra param.",
     rotas: ["/compras", "/api/compras", "/api/pedidos-compra"],
     permissoes: [["compras"]], dependeDe: ["estoque"],
   },
@@ -131,12 +138,14 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "equipamentos", nome: "Equipamentos", icone: "Thermometer", categoria: "operacao", gateAtivo: true,
     descricao: "O parque de equipamentos do cliente, com histórico e garantia.",
+    aoDesligar: "A OS continua abrindo e concluindo sem equipamento; o cadastro fica guardado.",
     rotas: ["/equipamentos", "/configuracoes/tipos-equipamento", "/api/equipamentos", "/api/tipos-equipamento"],
     permissoes: [["equipamentos"]],
   },
   {
     id: "qrcodes", nome: "QR Codes", icone: "QrCode", categoria: "operacao", gateAtivo: true,
     descricao: "Etiqueta com QR no equipamento: o cliente aponta a câmera e abre um chamado.",
+    aoDesligar: "As etiquetas já coladas continuam abrindo a página pública; gerar e ler QR param.",
     // "/qr" e "/api/qr" (o link público da etiqueta) ficam catalogados, mas NÃO são gateados:
     // a etiqueta já colada no equipamento continua abrindo para o cliente — desligar não apaga.
     rotas: ["/qrcodes", "/configuracoes/qr-code", "/api/qrcodes", "/qr", "/api/qr"],
@@ -147,6 +156,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "pmoc", nome: "PMOC", icone: "FileBadge", categoria: "operacao", gateAtivo: true,
     descricao: "Plano de manutenção exigido por lei, com cronograma e documento assinado.",
+    aoDesligar: "As OS que o plano já gerou continuam na agenda e o documento público do plano continua abrindo; o cronograma para de gerar OS.",
     // O documento público ("/relatorio/pmoc/<token>") e o plano na página do QR NÃO são barrados: o link que já
     // foi ao cliente continua abrindo (decisão de produto 2). As OS que o cronograma já gerou são da OS (núcleo).
     rotas: ["/pmoc", "/api/pmocs"], permissoes: [["pmoc"]], dependeDe: ["equipamentos"],
@@ -154,16 +164,19 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "estoque", nome: "Estoque", icone: "Package", categoria: "operacao", gateAtivo: true,
     descricao: "Saldo de material, separação para a OS e devolução do que sobrou.",
+    aoDesligar: "A OS continua registrando o material consumido e concluindo; param a separação, a reserva e o extrato do estoque.",
     rotas: ["/estoque", "/api/estoque"], permissoes: [["estoque"]],
   },
   {
     id: "projetos", nome: "Projetos / obras", icone: "Building2", categoria: "operacao", gateAtivo: true,
     descricao: "A obra com etapas, OS geradas no calendário, avanço físico e documentos.",
+    aoDesligar: "As obras e o que foi lançado nelas ficam guardados e voltam ao religar.",
     rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
   },
   {
     id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial", gateAtivo: true,
     descricao: "Proposta ao cliente, leads do site e a calculadora pública.",
+    aoDesligar: "As propostas já enviadas continuam abrindo pelo link, e o lead do site continua chegando e fica guardado.",
     // "/orcamento/<token>" (a proposta que o cliente recebeu) e "/calculadora" ficam catalogadas, mas NÃO são
     // barradas: a proposta já enviada continua aprovável, e o lead do site/calculadora é recebido e guardado
     // (decisões de produto 2 e 3). O que o módulo off impede é criar e mexer na proposta pelo escritório.
@@ -175,11 +188,13 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial", gateAtivo: true,
     descricao: "Contrato de manutenção, reajuste e o faturamento mensal do contrato.",
+    aoDesligar: "As OS dos contratos continuam; o faturamento automático dos contratos para e volta sem retroativo.",
     rotas: ["/contratos", "/api/contratos"], permissoes: [["contratos"]],
   },
   {
     id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro", gateAtivo: true,
     descricao: "Contas a receber e a pagar, medições, fluxo de caixa e tesouraria.",
+    aoDesligar: "Concluir a OS, aprovar o relatório e lançar a NF de compra continuam; só não nasce conta a pagar nem a receber.",
     // Desligado: OS, relatório, nota de compra, fechamento do Desempenho, contrato e obra seguem —
     // a parte do dinheiro deles simplesmente não acontece (if no servidor, nunca 403). Ver docs.
     rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos", "/api/despesas-campo"],
@@ -191,6 +206,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
     descricao: "Emissão da nota fiscal de serviço, com certificado e dados do emitente.",
+    aoDesligar: "A nota que já está na prefeitura continua chegando; a cobrança do contrato espera a NF registrada à mão.",
     // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
     // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
     rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
@@ -199,6 +215,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro", gateAtivo: true,
     descricao: "Salários, encargos e benefícios da equipe.",
+    aoDesligar: "A obra continua com o último custo de mão de obra gravado; as telas do custo de pessoal saem.",
     // Desligado: as telas e a aba Folha do colaborador somem; o custo da obra já congelado fica, e a atividade
     // concluída continua congelando com o último custo gravado (nunca bloqueia concluir).
     rotas: ["/financeiro/custo-pessoal", "/api/folha"],
@@ -207,6 +224,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "desempenho", nome: "Desempenho", icone: "Trophy", categoria: "equipe", gateAtivo: true,
     descricao: "Escore do colaborador, ranking, premiação, comissões e o fechamento do mês.",
+    aoDesligar: "O modo TV pausa e as comissões continuam sendo calculadas, sem aparecer; tudo volta ao religar.",
     // Comissões vão junto (decisão de produto): mesma permissão ("Desempenho › Gerenciar") e o mesmo
     // fechamento do mês. "/relatorio/desempenho" é o modo TV público — catalogado, mas NÃO redireciona:
     // a TV mostra "pausado" (a tela continua pendurada na parede da empresa).
@@ -219,6 +237,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe", gateAtivo: true,
     descricao: "O novo colaborador preenche a ficha e assina pelo celular, por um link.",
+    aoDesligar: "Os convites já enviados continuam abrindo, e o contrato assinado continua na ficha do colaborador.",
     // "/admissao/<token>" (o link público) fica catalogado, mas NÃO é barrado: o link que já foi para o novo
     // colaborador continua abrindo até vencer (decisão de produto). O que o módulo off impede é gerar convite novo.
     rotas: ["/admissoes", "/admissao", "/api/admissoes", "/configuracoes/admissao", "/api/publico/admissao"],
@@ -227,6 +246,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe", gateAtivo: true,
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
+    aoDesligar: "O que já foi assinado continua nos anexos da ficha do colaborador; gerar documento novo para.",
     // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
     rotas: ["/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
@@ -234,6 +254,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe", gateAtivo: true,
     descricao: "O pacote de documentos da equipe que vai ao cliente por link, zip ou e-mail.",
+    aoDesligar: "Os envios já feitos ficam guardados; o envio de documentação da equipe sai da ficha do cliente.",
     // "/documentacao/<token>" (o pacote que o cliente recebeu) continua abrindo até vencer ou ser revogado.
     rotas: ["/documentacao-equipe", "/documentacao", "/api/documentacao", "/api/publico/documentacao"],
     permissoes: [["documentos", "enviar"]], dependeDe: ["documentos"],
@@ -255,6 +276,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao", gateAtivo: true,
     descricao: "A área do cliente: abrir chamado, acompanhar a OS e aprovar o serviço.",
+    aoDesligar: "Os clientes veem um aviso no lugar do portal; os links públicos (relatório, orçamento, QR) continuam abrindo.",
     // SEM par de RBAC (o contato do cliente tem as permissões DELE). O portal tem sessão própria: o gate é o layout
     // protegido (mensagem clara) e cada rota de /api/portal (403 com o módulo) — ver lib/portal/modulos-server.
     // Os links públicos por token (/relatorio/os, /medicao, /orcamento, /qr…) NÃO são o portal: continuam abrindo.
@@ -263,6 +285,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao", gateAtivo: true,
     descricao: "O relatório de cumprimento de prazos, na tela e em PDF para o cliente.",
+    aoDesligar: "O relatório de cumprimento de prazos sai do menu; as OS não mudam.",
     // Só "Ver": "Relatórios › Exportar" é também o EXPORTAR DAS LISTAS (ações em massa), que é do núcleo e
     // não pode cair com este módulo. O PDF do cumprimento é barrado pela rota (`exigirModuloNaApi`).
     rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
@@ -273,6 +296,7 @@ const OPCIONAIS: ModuloCatalogo[] = [
   {
     id: "whatsapp", nome: "Atendimento pelo WhatsApp", icone: "MessageCircle", categoria: "comercial", gateAtivo: true, padraoDesligado: true,
     descricao: "O número de WhatsApp da empresa dentro do Frivo: as mensagens dos clientes caem na caixa de Solicitações.",
+    aoDesligar: "As conversas já recebidas ficam guardadas; as mensagens novas param de chegar ao Frivo até religar.",
     rotas: ["/atendimento", "/api/atendimento", "/configuracoes/whatsapp", "/api/configuracoes/whatsapp"],
     permissoes: [["atendimento"]],
   },
@@ -289,7 +313,7 @@ export const MODULOS_OPCIONAIS: string[] = OPCIONAIS.map((m) => m.id);
 /** Os que nascem DESLIGADOS (sem linha na tabela = fora). */
 export const MODULOS_PADRAO_DESLIGADO: string[] = OPCIONAIS.filter((m) => m.padraoDesligado).map((m) => m.id);
 
-/** Os que já têm o gate das 3 camadas valendo (o piloto desta fase). */
+/** Os que já têm o gate das 3 camadas valendo: os que a Loja oferece. */
 export const MODULOS_COM_GATE: string[] = MODULOS_CATALOGO.filter((m) => m.gateAtivo).map((m) => m.id);
 
 export const moduloCatalogo = (id: string): ModuloCatalogo | null => MODULOS_CATALOGO.find((m) => m.id === id) ?? null;

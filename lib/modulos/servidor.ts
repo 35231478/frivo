@@ -120,13 +120,13 @@ export async function definirModulo(
   return { ok: true, arrastados };
 }
 
-/** O estado atual de todos os módulos pedidos, com a auditoria — para a tela de Configurações. */
 /** Só as linhas gravadas como desligadas (sem a cascata do efetivo e sem o cache). */
 async function linhasDesligadas(empresaId: string): Promise<Set<string>> {
   const linhas = await prisma.empresaModulo.findMany({ where: { empresaId, ativo: false }, select: { modulo: true } });
   return new Set(linhas.map((l) => l.modulo).filter((m) => !ehModuloNucleo(m)));
 }
 
+/** O estado atual de todos os módulos pedidos, com a auditoria — para a tela de Configurações. */
 export async function estadoDosModulos(empresaId: string, ids: string[]) {
   const efetivo = await modulosDesligados(empresaId);
   const linhas = await prisma.empresaModulo.findMany({
