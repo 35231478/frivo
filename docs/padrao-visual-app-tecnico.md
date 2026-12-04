@@ -105,6 +105,70 @@ gritadas.
 - Não muda: a faixa de aviso da OS (só perdeu os ícones de enfeite), o rodapé com a ação principal, o
   comportamento offline e a fila de envio.
 
+## Equipamento (PR D)
+
+- **Topo** sem cartão:
+  - o nome em até 2 linhas, sem travessão;
+  - embaixo, a TAG em negrito, o ambiente, o tipo e o QR, cada um no seu espaço (sem "·");
+  - a garantia e "No aparelho, sem envio" em texto colorido;
+  - a barra de progresso (é estado) e a comissão em texto ("Comissão R$ 15,00 Prevista"), sem pílula.
+- **Etapas** (Antes, Checklist e medições, Depois): abas sublinhadas, como as da OS. A etapa feita ganha o ponto
+  verde (com o nome acessível "feita"), sem o ícone de visto.
+- **Seções**: "Fotos antes", "Fotos depois", "Checklist" e "Observação do equipamento" em texto, sem ícone de
+  enfeite e sem caixa alta; a contagem de fotos em texto, sem pílula.
+- **Checklist**: uma caixa, um item por linha. Com "ver o que falta" aberto, o item que falta ganha o fundo do
+  estado "atrasada". A medição fica sem o ícone de régua. Sem checklist: "Sem checklist para este tipo".
+- **Fora da faixa**: "Atenção" e a faixa esperada em texto, sem ícone de enfeite e sem "·"; a foto e a
+  observação continuam a um toque.
+- **Rodapé**:
+  - incompleto: "Faltam 3" e, embaixo, "Ver o que falta" (sem travessão);
+  - completo: o próximo equipamento e "2 de 3" lado a lado, ou "Último equipamento".
+- Não muda:
+  - o "Tudo normal";
+  - os botões OK, Atenção e N/A (botão pode ter ícone);
+  - a lista do que falta (é aviso de bloqueio, a frase fica);
+  - a câmera em sequência;
+  - o offline e a fila de envio;
+  - a comissão ao vivo.
+
+## Despesas (PR D)
+
+- Uma caixa, uma linha por despesa:
+  - a categoria e o valor;
+  - embaixo, a data, a OS (em negrito), como pagou e a descrição, cada um no seu espaço (sem "·");
+  - o estado com o ponto e o rótulo (`PontoEstado`):
+
+  | Situação | Tom | Rótulo |
+  |---|---|---|
+  | Pendente / no aparelho | andamento (âmbar) | Aguardando aprovação / No aparelho |
+  | Aprovada, Reembolsada | concluída (verde) | Aprovada / Reembolsada |
+  | Recusada, envio recusado | atrasada (vermelho) | Recusada / Não enviada |
+
+- "Correção no aparelho" é um rótulo ao lado do estado. O motivo da recusa e os erros de envio continuam como
+  frase (são erro).
+- Corrigir e Excluir numa barra só, dividida (`BARRA_DIVIDIDA`), com toque de 44 px.
+
+## Chat (PR D)
+
+- **Lista de conversas**: as não lidas em número negrito na cor do acento, sem pílula; a linha inteira é o toque,
+  sem a seta. A barra inferior continua com o selo.
+- **Aviso sem sinal**: a frase fica (é bloqueio); o ícone de enfeite sai.
+- Não muda (decisão pendente): os balões, a etiqueta da OS ("OS-4402 · Hospital…") e o seletor de OS são o
+  mesmo componente da tela Conversas do escritório (`components/chat/`). Tirar o "·" ali muda a web também.
+
+## Trava do checklist do veículo (PR D)
+
+- **Topo** sem cartão e sem a frase "Antes de começar o dia…":
+  - o rótulo "Checklist do veículo";
+  - a placa (mono, negrito) e o modelo lado a lado;
+  - a data ("Sexta, 04/12").
+- **Grupos** (Pneus, Motor…): o nome como rótulo, sem caixa alta e sem a faixa cinza. Isso vale só no app
+  (`ItensChecklist grupoApp`); a tela do escritório fica como está.
+- Continuam como estão, sem decisão ainda:
+  - "Hoje não vou usar o veículo";
+  - a correção do checklist de hoje (D13), com as frases dela;
+  - a troca do "não vou usar".
+
 ## Onde está
 
 - Regras puras: `lib/tecnico/linha-os.ts`
@@ -119,13 +183,10 @@ gritadas.
 - Ícone de ação: `ACAO_ICONE` em `components/tecnico/rota.tsx`
 - Barra de atalhos: `BARRA_ATALHOS` / `ATALHO_DIA` em `components/tecnico/atalho-dia.ts`
 - Grade e tipografia: `components/tecnico/grade.tsx`
+- Barra de ações dividida: `BARRA_DIVIDIDA` em `components/tecnico/grade.tsx` (topo da OS, "Ler QR / Da lista",
+  Corrigir / Excluir da despesa)
+- Equipamento: `components/tecnico/equipamento.tsx`; Despesas: `components/tecnico/despesas.tsx`; Chat:
+  `components/tecnico/chat.tsx`; Trava: `components/tecnico/porteiro.tsx`
 
-## Próximas telas (PRs seguintes, não agora)
-
-- Equipamento e execução (checklist e fotos)
-- Chat
-- Despesas
-- Trava do checklist do veículo
-
-Cada uma entra com prints antes/depois em 390 px e 768 px. Se usar a barra lateral, registra a exceção em
-`docs/design-system.md` e no teste de design.
+Nova tela no app: segue as regras acima e entra com prints antes/depois em 390 px. Se usar a barra lateral,
+registra a exceção em `docs/design-system.md` e no teste de design.

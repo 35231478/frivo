@@ -132,6 +132,10 @@ describe("Meu encarregado no app", () => {
     const enc = $("[data-conversa='encarregado']")!;
     expect([texto(enc.querySelector("[data-conversa-nome]")), texto(enc.querySelector("[data-conversa-detalhe]")), texto(enc.querySelector("[data-nao-lidas]"))]).toEqual(["Meu encarregado", "Bruna Líder", "1"]);
     expect(enc.querySelector("[data-avatar-conversa]")!.getAttribute("data-avatar-conversa")).toBe("encarregado");
+    // PR D: as não lidas em número negrito, sem pílula; a linha inteira é o toque, sem a seta
+    expect(enc.querySelector("[data-nao-lidas]")!.className).not.toMatch(/rounded-full|\bbg-/);
+    expect(enc.querySelector("[data-nao-lidas]")!.getAttribute("aria-label")).toBe("1 mensagem não lida");
+    expect(enc.querySelector(":scope > svg")).toBeNull();
     expect(texto(document.body).toLowerCase()).not.toMatch(/\bvocê\b/);
     // da próxima vez, a lista guardada abre primeiro (e a baixada atualiza as não lidas)
     fechar(); pedidos = [];

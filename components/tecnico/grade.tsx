@@ -28,6 +28,11 @@ export const LEGENDA = "text-xs text-ink-muted";
 export const TITULO_GRUPO = "px-1 text-sm font-semibold text-ink-muted";
 /** Nome de cliente, endereço e descrição de equipamento: no máximo 2 linhas, com reticências */
 export const DUAS_LINHAS = "line-clamp-2 break-words";
+/**
+ * Ações lado a lado numa caixa só, divididas por um fio (topo da OS, "Ler QR / Da lista", Corrigir / Excluir da
+ * despesa): uma definição para todas; cada botão dentro dá a própria altura de toque (mínimo 44 px)
+ */
+export const BARRA_DIVIDIDA = "flex bg-white rounded-card border border-surface-border overflow-hidden [&>*~*]:border-l [&>*~*]:border-surface-border [&>*]:rounded-none";
 
 type PropsLinha = {
   Icone: LucideIcon; rotulo: string;

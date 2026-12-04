@@ -300,9 +300,10 @@ describe("SEM SINAL", () => {
     // abrindo a tela dele: checklist do tipo e o aviso de que ainda está no aparelho
     act(() => root.unmount()); document.body.innerHTML = "";
     await abrirOs(undefined, op.dados.id);
-    expect(texto()).toContain("Split Hi-Wall — 12.000 BTU/h");
+    // PR D: o título sem travessão (o mesmo da lista da OS)
+    expect(texto($("[data-titulo-equipamento]"))).toBe("Split Hi-Wall, 12.000 BTU/h");
     expect(texto()).toContain("Limpeza dos filtros");
-    expect(texto($("[data-equipamento-no-aparelho]"))).toBe("No aparelho: sobe sozinho quando houver sinal.");
+    expect(texto($("[data-equipamento-no-aparelho]"))).toBe("No aparelho, sem envio");
   });
 
   it("fechar e abrir o app sem sinal: o cadastro continua na fila; quando o sinal volta, sobe sozinho", async () => {

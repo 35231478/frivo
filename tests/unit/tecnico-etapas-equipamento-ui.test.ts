@@ -155,7 +155,8 @@ describe("etapas do equipamento", () => {
     await abrir();
     expect(etapa()).toBe("antes");
     const principal = $("[data-concluir-equipamento]")!;
-    expect(texto(principal)).toBe("Faltam 3 — ver o que falta");
+    expect(texto(principal)).toBe("Faltam 3 Ver o que falta");
+    expect(texto(principal)).not.toMatch(/[—·]/);
     await clicar(principal);
     expect(etapa()).toBe("checklist");
     expect($$("[data-faltas] [data-pendencia]").length).toBe(3);
@@ -184,7 +185,9 @@ describe("medição fora da faixa vira 'Atenção' com foto", () => {
     const campo = $<HTMLInputElement>("[data-item=m1] input[data-campo-medicao]")!;
     await digitar(campo, "90"); await sair(campo);
     const aviso = $("[data-item=m1] [data-fora-da-faixa]")!;
-    expect(texto(aviso)).toContain("Atenção · Abaixo do esperado (115–140 psi)");
+    expect(texto(aviso)).toContain("Atenção Abaixo do esperado (115–140 psi)");
+    expect(texto(aviso)).not.toContain("·");
+    expect(aviso.querySelector(":scope > p svg")).toBeNull(); // o estado em texto, sem ícone de enfeite (o botão da foto tem o dele)
     expect($("[data-item=m1] [data-acoes-atencao-faixa] [data-observar-faixa]")).toBeTruthy();
     await foto($("[data-item=m1] [data-acoes-atencao-faixa] input[data-foto-input]"));
     const fotos = (await fila()).filter((o: any) => o.tipo === "foto").map((o: any) => o.dados.itemId);
@@ -222,5 +225,47 @@ describe("⋯ do equipamento", () => {
     await clicar([...document.querySelectorAll("[role=dialog] button")].find((b) => texto(b) === "Marcar como não atendido"));
     expect((await fila()).filter((o: any) => o.tipo === "equipamento").map((o: any) => o.dados)).toEqual([{ feito: false }]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "seguiu para o próximo");
+  });
+});
+
+describe("PR D: o equipamento no padrão do app (docs/padrao-visual-app-tecnico.md)", () => {
+  it("topo sem cartão: nome, ambiente e tipo cada um no seu espaço, sem '·' nem ícone de enfeite", async () => {
+    await abrir();
+    const topo = $("[data-topo-equipamento]")!;
+    expect(topo.className).not.toMatch(/rounded-card|\bborder\b|bg-white/);
+    expect(Array.from($("[data-ident-equip]")!.children).map((s) => texto(s))).toEqual(["Sala", "Split"]);
+    expect(texto(topo)).not.toMatch(/[·—]/);
+    expect(topo.querySelector("h1 svg, [data-ident-equip] svg")).toBeNull();
+  });
+
+  it("etapas sublinhadas; a feita ganha o ponto (sem ícone), com o nome acessível 'feita'", async () => {
+    fotosEqA = [{ id: "f1", clientId: null, itemId: null, momento: "ANTES", legenda: null }];
+    await abrir();
+    const abas = $("[data-etapas-equipamento]")!;
+    expect(abas.className).toContain("border-b");
+    expect(abas.className).not.toContain("bg-surface-linha");
+    const feita = $("[data-etapa='antes'] [data-etapa-feita]")!;
+    expect(feita.getAttribute("aria-label")).toBe("feita");
+    expect(feita.className).toContain("bg-success-600");
+    expect(abas.querySelector("svg")).toBeNull();
+    expect($("[data-etapa='checklist']")!.className).toContain("border-primary-600"); // a aberta
+    // a seção: título em texto, sem caixa alta e sem ícone; a contagem em texto, sem pílula
+    const secao = $("[data-secao='antes'] h2")!;
+    expect(texto(secao)).toBe("Fotos antes 1");
+    expect(secao.querySelector("svg")).toBeNull();
+    expect($("[data-secao='antes'] [data-contagem-fotos]")!.className).not.toMatch(/rounded-full|\bbg-/);
+  });
+
+  it("checklist numa caixa só, um item por linha; o que falta ganha o fundo do estado; a medição sem ícone", async () => {
+    await abrir();
+    await clicar($("[data-etapa='checklist']"));
+    const lista = $("[data-lista-checklist]")!;
+    expect(lista.className).toContain("divide-y");
+    expect($$("[data-lista-checklist] > li").length).toBe(3);
+    for (const li of $$("[data-lista-checklist] > li")) expect(li.className).not.toMatch(/rounded-card|\bborder\b/);
+    expect($("[data-item=m1] [data-medicao] > p svg")).toBeNull();
+    await clicar($("[data-concluir-equipamento]"));
+    expect($$("[data-falta-item]").map((li) => li.getAttribute("data-item"))).toEqual(["i1", "i2", "m1"]);
+    for (const li of $$("[data-falta-item]")) expect(li.className).toContain("bg-atrasado-claro");
   });
 });

@@ -13,8 +13,10 @@ const FOTO_MAXIMA = 3 * 1024 * 1024;
  * Os itens de um checklist de veículo, agrupados por categoria — o MESMO bloco para preencher, ver o
  * detalhe e corrigir depois. `somenteLeitura` mostra as respostas sem campo nenhum.
  */
-export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLeitura, reduzirFoto }: {
+export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLeitura, reduzirFoto, grupoApp }: {
   itens: ItemDoModelo[];
+  /** App do técnico: o nome do grupo como rótulo (sem caixa alta nem faixa) */
+  grupoApp?: boolean;
   respostas: Record<string, RespostaDoItem | undefined>;
   onResposta?: (itemId: string, r: RespostaDoItem) => void;
   onErro?: (mensagem: string) => void;
@@ -46,8 +48,10 @@ export function ItensChecklist({ itens, respostas, onResposta, onErro, somenteLe
       {!somenteLeitura && <input ref={fotoRef} type="file" accept="image/*" capture="environment" onChange={aoEscolherFoto} className="hidden" aria-label="Foto do item" />}
       {porCategoria(itens).map(([categoria, lista]) => (
         <div key={categoria} className="bg-white rounded-card border border-surface-border overflow-hidden" data-categoria={categoria}>
-          <div className="px-4 py-2.5 bg-surface-alt border-b border-surface-border">
-            <p className="text-xs font-bold text-ink-muted uppercase tracking-wider">{categoria}</p>
+          {/* App do técnico (`grupoApp`): o nome do grupo como rótulo, sem caixa alta gritada nem faixa cinza
+              (docs/padrao-visual-app-tecnico.md); no escritório, como sempre */}
+          <div className={grupoApp ? "px-4 pt-3" : "px-4 py-2.5 bg-surface-alt border-b border-surface-border"}>
+            <p className={grupoApp ? "text-sm font-semibold text-ink-muted" : "text-xs font-bold text-ink-muted uppercase tracking-wider"} data-grupo-checklist>{categoria}</p>
           </div>
           <div className="divide-y divide-surface-border">
             {lista.map((it) => {

@@ -733,11 +733,15 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect($("[data-posicao-equipamento]")!.textContent).toBe("Equipamento 1 de 2");
     expect($<HTMLButtonElement>("[data-nav-equipamento=anterior]")!.disabled).toBe(true);
     expect($("[data-nav-equipamento=proximo]")!.className).toContain("touch-target");
-    // incompleto: o rodapé conta (3 itens sem resposta) em vez de só "ver o que falta"
-    expect(rodape().textContent).toBe("Faltam 3 — ver o que falta");
+    // incompleto: o rodapé conta (3 itens sem resposta) e, embaixo, a ação — sem travessão (PR D)
+    expect(rodape().textContent).toBe("Faltam 3 Ver o que falta");
+    expect(Array.from(rodape().querySelectorAll("[data-faltam] > span")).map((s) => s.textContent)).toEqual(["Faltam 3", "Ver o que falta"]);
+    expect(rodape().textContent).not.toMatch(/[—·]/);
     await completar();
     expect(rodape().textContent).toContain("Concluir e ir para o próximo");
-    expect($("[data-destino-concluir]")!.textContent).toBe("Split Sala 2 · equipamento 2 de 2");
+    // para onde vai: o nome e a posição lado a lado, sem "·"
+    expect(Array.from($("[data-destino-concluir]")!.children).map((s) => s.textContent)).toEqual(["Split Sala 2", "2 de 2"]);
+    expect($("[data-destino-concluir]")!.textContent).not.toMatch(/[—·]/);
     await clicar(rodape());
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "foi para o próximo");
     expect($("[data-posicao-equipamento]")!.textContent).toBe("Equipamento 2 de 2");
@@ -745,7 +749,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     // último: concluir volta para a OS (onde se conclui a atividade)
     await completar();
     expect(rodape().textContent).toContain("Concluir equipamento");
-    expect($("[data-destino-concluir]")!.textContent).toBe("Volta para a OS para concluir a atividade");
+    expect($("[data-destino-concluir]")!.textContent).toBe("Último equipamento");
     // as setas pulam sem concluir nem gravar nada
     const antes = (await fila()).length;
     await clicar($("[data-nav-equipamento=anterior]"));

@@ -11,6 +11,7 @@ import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { BARRA_DIVIDIDA } from "@/components/tecnico/grade";
 import { ACAO_VERTICAL, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ChegadaNaOs } from "@/components/tecnico/aviso-cliente";
@@ -35,8 +36,8 @@ type Registrar = (ops: NovaOperacao[]) => Promise<void>;
 const ESTADO_DO_STATUS: Record<string, EstadoCartao> = { AGENDADA: "antes", EM_ANDAMENTO: "em-andamento", CONCLUIDA: "concluida", CANCELADA: "cancelada" };
 /** Rótulo de seção ("O que fazer", "Endereço"): sem maiúsculas gritadas (docs/padrao-visual-app-tecnico.md) */
 const ROTULO_SECAO = "text-sm font-semibold text-ink-muted";
-/** A barra de ações do topo da OS: uma caixa dividida, cada ação com toque de 56 px */
-const BARRA_ACOES_OS = "flex bg-white rounded-card border border-surface-border overflow-hidden [&>*~*]:border-l [&>*~*]:border-surface-border [&>*]:rounded-none";
+/** A barra de ações do topo da OS: a barra dividida (grade.tsx), cada ação com toque de 56 px */
+const BARRA_ACOES_OS = BARRA_DIVIDIDA;
 
 /** A posição do rodapé fixo: logo acima da barra de navegação do app (a altura dela é medida na casca). */
 export const ACIMA_DA_BARRA = { bottom: "var(--tec-barra, calc(4rem + env(safe-area-inset-bottom)))" } as const;
