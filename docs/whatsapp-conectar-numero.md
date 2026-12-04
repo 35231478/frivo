@@ -100,9 +100,30 @@ que o Frivo confere a assinatura `X-Hub-Signature-256` de cada aviso: aviso sem 
 - No Frivo, troque Phone number ID e WABA ID e salve. O token pode ser o mesmo, se o usuário do sistema tiver a WABA.
   Teste de novo.
 
+## Botão "Conectar WhatsApp" (Embedded Signup)
+
+Quando o Frivo for **Provedor de Tecnologia** na Meta, cada empresa conecta o próprio número sozinha, sem copiar token:
+
+1. Em Configurações › WhatsApp, clique em **Conectar WhatsApp**.
+2. Entre com a conta da empresa no Facebook, escolha (ou crie) a conta do WhatsApp Business e o número.
+3. Pronto: o Frivo guarda o token **cifrado**, liga os avisos e lê o número. Se informar o **PIN** de 6 números antes,
+   o número também é registrado na Cloud API.
+
+O botão só aparece com estas variáveis no ambiente do Frivo (veja `.env.example`):
+
+- `META_APP_ID`: o id do app do Frivo na Meta;
+- `META_ES_CONFIG_ID`: o id da configuração do Embedded Signup (Login do Facebook para Empresas › Configurações);
+- `META_APP_SECRET`: o segredo do app (fica só no servidor; confere os avisos e troca o código pelo token);
+- `WHATSAPP_VERIFY_TOKEN`: o verify token do webhook do app do Frivo.
+
+No app do Frivo na Meta, o webhook é a URL **sem** `?c=` (`https://<domínio>/api/webhooks/whatsapp`), com o campo
+**messages** assinado. Sem essas variáveis, nada muda: cada empresa configura o número à mão, como nos passos acima.
+
 ## Para quem mantém o Frivo
 
 - O webhook é `/api/webhooks/whatsapp`. A URL de cada empresa leva `?c=<chave>`. A URL **sem** `c` é a do app do Frivo
   (Embedded Signup) e usa `META_APP_SECRET` e `WHATSAPP_VERIFY_TOKEN` do ambiente (veja `.env.example`).
 - A versão da Graph API é `WHATSAPP_GRAPH_VERSION`, com padrão `v24.0`.
-- Os testes simulam a Meta inteira: `tests/unit/whatsapp-pg.test.ts` e `tests/unit/whatsapp-regras.test.ts`.
+- Os testes simulam a Meta inteira: `tests/unit/whatsapp-pg.test.ts` e `tests/unit/whatsapp-regras.test.ts`; o
+  Embedded Signup, os alarmes, a resposta automática e os modelos, em `tests/unit/whatsapp-pr5-pg.test.ts` e
+  `tests/unit/whatsapp-pr5-regras.test.ts`.

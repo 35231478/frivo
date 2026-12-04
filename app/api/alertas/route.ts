@@ -6,7 +6,7 @@ import { reconciliarEmpresa } from "@/lib/nfse/webhook-server";
 import { registrarAvisosPmoc } from "@/lib/pmoc-avisos-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
-import { conferirEsquecidasPeloSino } from "@/lib/push/eventos";
+import { conferirAlarmesWhatsappPeloSino, conferirEsquecidasPeloSino } from "@/lib/push/eventos";
 import { pushLigado } from "@/lib/push/config";
 import { prisma } from "@/lib/prisma";
 import { CHAVE_SINO_LIDOS, avisosLidos, lerLidos, numeroDoSino, totalDoSino } from "@/lib/alertas/lidos";
@@ -37,7 +37,11 @@ export async function GET() {
 
   // PUSH: atividade esquecida em andamento com o app fechado — o sino (2 em 2 min) puxa a conferência da
   // empresa, no máximo 1 a cada 5 min e só com o push ligado; push_envios não deixa repetir o aviso
-  if (pushLigado()) conferirEsquecidasPeloSino(empresaId);
+  // O mesmo para os alarmes do WhatsApp (PR 5): conversa sem resposta ou sem OS além do tempo da empresa
+  if (pushLigado()) {
+    conferirEsquecidasPeloSino(empresaId);
+    conferirAlarmesWhatsappPeloSino(empresaId);
+  }
 
   // A contagem é a mesma do painel de pendências (lib/alertas/sino-server); as contas do dia ficam só no painel
   // O que a pessoa já leu hoje (lib/alertas/lidos) vem junto, em paralelo: o número do sino é só o não lido

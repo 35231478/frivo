@@ -16,7 +16,7 @@ import { ligadoComRegra, regraPara, type RegrasApp } from "@/lib/push/regras-app
 
 export type TipoPush =
   | "OS_NOVA" | "OS_REAGENDADA" | "OS_CANCELADA" | "ATIVIDADE_ESQUECIDA" | "OS_COMENTARIO" | "ACEITE"
-  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "TESTE";
+  | "DESPESA" | "SOLICITACAO_PORTAL" | "ORCAMENTO_RESPOSTA" | "ESTOQUE_NEGATIVO" | "PEDIDO_CLIENTE" | "IMPEDIMENTO" | "WHATSAPP_ALARME" | "TESTE";
 
 export interface QuemRecebe {
   permissoes: Permissoes | null | undefined;
@@ -54,6 +54,7 @@ export const TIPOS_PUSH: DefTipo[] = [
   { id: "OS_COMENTARIO", rotulo: "Mensagem nova no chat", dica: "Mensagem nova no chat: no app, a escrita para o técnico; no escritório, a de uma conversa ligada a esta pessoa.", podeReceber: (q) => tecnico(q) || veOrdens(q) || veConversas(q) },
   { id: "ACEITE", rotulo: "Ressalva, comentário ou nota baixa no aceite", dica: "O cliente confirmou o serviço com ressalva, comentário ou nota de 1 ou 2 estrelas. O técnico recebe só o da OS dele.", podeReceber: (q) => tecnico(q) || veOrdens(q) },
   { id: "DESPESA", rotulo: "Despesas de campo", dica: "Despesa enviada (escritório, para aprovar) e aprovada ou recusada (quem enviou).", podeReceber: (q) => tecnico(q) || p(q, "financeiro", "fluxoCaixa") },
+  { id: "WHATSAPP_ALARME", rotulo: "Conversa do WhatsApp em alarme", dica: "Cliente sem resposta, ou conversa sem OS, além do tempo da empresa (contado só no horário comercial). Vai para quem atende a conversa; sem dono, para quem atende o WhatsApp.", podeReceber: (q) => escritorio(q) && p(q, "atendimento", "atender") },
   { id: "SOLICITACAO_PORTAL", rotulo: "Chamado novo do portal", dica: "O cliente abriu um chamado pelo Portal do Cliente.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
   { id: "ORCAMENTO_RESPOSTA", rotulo: "Orçamento aprovado ou recusado", dica: "O cliente respondeu um orçamento pelo link.", podeReceber: (q) => escritorio(q) && p(q, "orcamentos", "visualizar") },
   { id: "PEDIDO_CLIENTE", rotulo: "Pedido do cliente recebido pelo portal", dica: "O comprador do cliente anexou o pedido de compra no portal. Confira e confirme (ou recuse) para liberar o faturamento.", podeReceber: (q) => escritorio(q) && veOrdens(q) },
@@ -234,6 +235,16 @@ export function msgDespesa(a: { situacao: SituacaoDespesa; descricao?: string | 
 
 export function msgSolicitacaoPortal(a: { osId: string; osNumero: string; cliente?: string | null; descricao?: string | null }): MensagemPush {
   return { titulo: `Chamado novo do portal: ${a.osNumero}`, corpo: juntar(a.cliente, curto(a.descricao, 100)), url: urlOs(a.osId), tag: `os-${a.osId}`, acao: "Abrir" };
+}
+
+/** ATENDIMENTO WHATSAPP (PR 5): a conversa passou do tempo da empresa sem resposta, ou sem virar OS */
+export function msgAlarmeWhatsapp(a: { conversaId: string; tipo: "SEM_RESPOSTA" | "SEM_OS"; titulo: string; minutos: number }): MensagemPush {
+  const tempo = a.minutos < 60 ? `${a.minutos} min` : a.minutos % 60 ? `${Math.floor(a.minutos / 60)} h ${a.minutos % 60} min` : `${a.minutos / 60} h`;
+  return {
+    titulo: a.tipo === "SEM_RESPOSTA" ? `WhatsApp sem resposta: ${a.titulo}` : `WhatsApp sem OS: ${a.titulo}`,
+    corpo: a.tipo === "SEM_RESPOSTA" ? `O cliente espera resposta há mais de ${tempo} do horário comercial.` : `A conversa está aberta há mais de ${tempo} do horário comercial sem OS nem orçamento.`,
+    url: `/atendimento?c=${encodeURIComponent(a.conversaId)}`, tag: `whatsapp-${a.conversaId}`, acao: "Abrir",
+  };
 }
 
 export function msgRespostaOrcamento(a: { id: string; codigo: string; cliente?: string | null; aprovado: boolean }): MensagemPush {

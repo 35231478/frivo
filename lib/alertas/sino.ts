@@ -72,6 +72,9 @@ export interface EscopoDoSino {
   custoObra: boolean;
   /** Anotações 01/12 (D): ART (individual, ou item da múltipla) vencendo e vencida — quem vê Clientes; só no painel */
   arts: boolean;
+  /** Atendimento WhatsApp (PR 5): conversa sem resposta e sem OS além do tempo da empresa — quem atende ou vê todas
+   * (cada um conta só as conversas que vê na tela de Atendimento); entra no número */
+  whatsapp: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -109,5 +112,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     medicoesObra: daEmpresa && p("projetos", "medicoes"),
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
     arts: daEmpresa && p("clientes", "visualizar"),
+    whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
   };
 }

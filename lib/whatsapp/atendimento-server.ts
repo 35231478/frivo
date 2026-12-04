@@ -18,6 +18,8 @@ import {
 import { enviarNaConversa, type Conteudo, type ResultadoEnvio } from "./enviar-server";
 import { janela, MSG_JANELA_FECHADA } from "./janela";
 import { formatarTelefone } from "./telefone";
+import { alarmesAbertos, idsEmAlarme } from "./alarmes-server";
+import type { TipoAlarme } from "./alarmes";
 
 export const LIMITE_LISTA = 200;
 export const LIMITE_MENSAGENS = 150;
@@ -56,6 +58,8 @@ export interface ItemLista {
   aguardandoResposta: boolean;
   naoLida: boolean;
   abertaEm: string;
+  /** PR 5: os alarmes da conversa agora (sem resposta, sem OS), contados só no horário comercial */
+  alarmes: { tipo: TipoAlarme; desde: string }[];
 }
 
 function paraItem(c: LinhaLista): ItemLista {
@@ -68,6 +72,7 @@ function paraItem(c: LinhaLista): ItemLista {
     aguardandoResposta: !!c.ultimaEntradaEm && (!c.ultimaSaidaEm || c.ultimaEntradaEm > c.ultimaSaidaEm),
     naoLida: naoLida(c.ultimaEntradaEm, c.leituras[0]?.lidaAte ?? null),
     abertaEm: c.abertaEm.toISOString(),
+    alarmes: [],
   };
 }
 
@@ -89,19 +94,20 @@ async function idsNaoLidas(empresaId: string, p: PapelAtendimento, limite = LIMI
   return linhas.map((l) => l.id);
 }
 
-export interface Contagens { abertas: number; naoLidas: number; minhas: number; semDono: number }
+export interface Contagens { abertas: number; naoLidas: number; minhas: number; semDono: number; alarmes: number }
 
 export async function contagens(empresaId: string, p: PapelAtendimento): Promise<Contagens> {
   const vis = filtroDeVisibilidade(p);
-  if (!vis) return { abertas: 0, naoLidas: 0, minhas: 0, semDono: 0 };
+  if (!vis) return { abertas: 0, naoLidas: 0, minhas: 0, semDono: 0, alarmes: 0 };
   const base = { empresaId, ...vis };
-  const [abertas, minhas, semDono, naoLidasRows] = await Promise.all([
+  const [abertas, minhas, semDono, naoLidasRows, emAlarme] = await Promise.all([
     prisma.whatsappConversa.count({ where: { ...base, ...filtroDaLista("abertas", p.usuarioId) } }),
     prisma.whatsappConversa.count({ where: { empresaId, ...filtroDaLista("minhas", p.usuarioId) } }),
     prisma.whatsappConversa.count({ where: { empresaId, ...filtroDaLista("semDono", p.usuarioId) } }),
     idsNaoLidas(empresaId, p, 1000),
+    idsEmAlarme(empresaId, p),
   ]);
-  return { abertas, minhas, semDono, naoLidas: naoLidasRows.length };
+  return { abertas, minhas, semDono, naoLidas: naoLidasRows.length, alarmes: emAlarme.length };
 }
 
 export async function listarConversas(empresaId: string, p: PapelAtendimento, op: { filtro: Filtro; busca?: string | null }): Promise<ItemLista[]> {
@@ -111,13 +117,20 @@ export async function listarConversas(empresaId: string, p: PapelAtendimento, op
   const and: Record<string, unknown>[] = [vis, filtroDaLista(op.filtro, p.usuarioId)];
   if (busca) and.push(busca);
   if (op.filtro === "naoLidas") and.push({ id: { in: await idsNaoLidas(empresaId, p) } });
+  // Os alarmes (PR 5): a etiqueta de cada conversa e o filtro "Em alarme" (só as abertas, só no horário comercial)
+  const alarmes = op.filtro === "encerradas" ? [] : await alarmesAbertos(empresaId, new Date(), p);
+  if (op.filtro === "alarmes") and.push({ id: { in: [...new Set(alarmes.map((a) => a.conversaId))] } });
   const linhas = await prisma.whatsappConversa.findMany({
     where: { empresaId, AND: and },
     select: selectLista(p.usuarioId),
     orderBy: [{ ultimaMensagemEm: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
     take: LIMITE_LISTA,
   });
-  return (linhas as LinhaLista[]).map(paraItem);
+  const porConversa = new Map<string, ItemLista["alarmes"]>();
+  for (const a of alarmes) porConversa.set(a.conversaId, [...(porConversa.get(a.conversaId) ?? []), { tipo: a.tipo, desde: a.desde.toISOString() }]);
+  // Sempre na mesma ordem na tela: "Sem resposta" antes de "Sem OS"
+  const ordem = (t: TipoAlarme) => (t === "SEM_RESPOSTA" ? 0 : 1);
+  return (linhas as LinhaLista[]).map((c) => ({ ...paraItem(c), alarmes: (porConversa.get(c.id) ?? []).sort((x, y) => ordem(x.tipo) - ordem(y.tipo)) }));
 }
 
 /* ───────── a conversa aberta ───────── */

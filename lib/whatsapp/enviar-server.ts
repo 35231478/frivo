@@ -6,6 +6,8 @@
  *    só modelo aprovado. A regra é conferida aqui, no servidor, antes de chamar a Meta.
  *  - A mensagem nasce ENVIANDO (antes de chamar a Meta) e vira ENVIADA com o wamid, ou FALHOU com o motivo — nada some.
  *  - A mídia enviada também fica guardada no Blob privado da empresa (o histórico mostra o que foi mandado).
+ *  - A mensagem do SISTEMA (sem autor: a resposta automática) não conta como resposta: não mexe na última saída, que
+ *    é o "respondeu?" da lista e dos alarmes (PR 5).
  */
 import { prisma } from "@/lib/prisma";
 import { guardar, camposDoArquivo, criarComArquivo } from "@/lib/arquivos/servidor";
@@ -108,7 +110,7 @@ export async function enviarNaConversa(p: PedidoEnvio): Promise<ResultadoEnvio> 
     await prisma.whatsappMensagem.update({ where: { id: criada.id }, data: { wamid, status: "ENVIADA" } });
     await prisma.$executeRaw`
       UPDATE "whatsapp_conversas" SET
-        "ultima_saida_em"    = GREATEST(COALESCE("ultima_saida_em", ${agora}), ${agora}),
+        "ultima_saida_em"    = CASE WHEN ${p.autorId === null} THEN "ultima_saida_em" ELSE GREATEST(COALESCE("ultima_saida_em", ${agora}), ${agora}) END,
         "ultima_previa"      = CASE WHEN "ultima_mensagem_em" IS NULL OR "ultima_mensagem_em" <= ${agora} THEN ${previa(tipo, texto, nomeArquivo)} ELSE "ultima_previa" END,
         "ultima_mensagem_em" = GREATEST(COALESCE("ultima_mensagem_em", ${agora}), ${agora}),
         "atualizado_em"      = NOW()

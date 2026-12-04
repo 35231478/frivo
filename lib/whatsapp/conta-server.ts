@@ -29,6 +29,18 @@ export function segredoDoAppDa(conta: Pick<WhatsappConta, "appSecretCifrado"> | 
 /** O Frivo tem o próprio app da Meta configurado (o modo do Provedor de Tecnologia)? */
 export const appDoFrivoConfigurado = () => !!process.env.META_APP_SECRET;
 
+/**
+ * O Embedded Signup (botão "Conectar WhatsApp") está disponível? Só quando o Frivo é Provedor de Tecnologia na Meta e
+ * o ambiente tem o app (META_APP_ID + META_APP_SECRET) e a configuração do Embedded Signup (META_ES_CONFIG_ID). O id do
+ * app e o da configuração são públicos (vão para o navegador); o segredo nunca sai do servidor.
+ */
+export function embeddedSignup(): { appId: string; configId: string } | null {
+  const appId = process.env.META_APP_ID?.trim();
+  const configId = process.env.META_ES_CONFIG_ID?.trim();
+  if (!appId || !configId || !appDoFrivoConfigurado() || !/^\d{5,30}$/.test(appId) || !/^\d{5,30}$/.test(configId)) return null;
+  return { appId, configId };
+}
+
 /** A URL do webhook desta conta (a que a empresa cola no app da Meta) */
 export function urlDoWebhook(base: string, chaveWebhook: string) {
   return `${base.replace(/\/$/, "")}/api/webhooks/whatsapp?c=${encodeURIComponent(chaveWebhook)}`;

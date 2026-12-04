@@ -5,13 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { criptografar } from "@/lib/crypto";
 import { hashVerifyToken, novaChaveWebhook, novoVerifyToken } from "@/lib/whatsapp/assinatura";
-import { appDoFrivoConfigurado, contaDaEmpresa, contaParaTela } from "@/lib/whatsapp/conta-server";
+import { appDoFrivoConfigurado, contaDaEmpresa, contaParaTela, embeddedSignup } from "@/lib/whatsapp/conta-server";
 
 /**
  * Configurações › WhatsApp — o número da empresa na WhatsApp Cloud API (configuração manual).
  * Só "Atendimento pelo WhatsApp › Gerenciar" (o administrador tem sempre), e só com o módulo ligado (exigirPermissao).
  *
- *  - GET: a conta SEM segredos (token só "…1234"), a URL do webhook e se o app do Frivo está disponível.
+ *  - GET: a conta SEM segredos (token só "…1234"), a URL do webhook, se o app do Frivo está disponível e, com ele, os
+ *    ids públicos do Embedded Signup (o botão "Conectar WhatsApp", PR 5; null = o botão não aparece).
  *  - PUT: cria ou atualiza. Token e segredo do app são CIFRADOS e só mudam quando vêm preenchidos. O verify token é
  *    gerado aqui e volta UMA vez (no banco, só o hash), na criação ou quando pedem um novo.
  *  - DELETE: desconecta (para de receber e enviar). Nada é apagado; salvar de novo reconecta.
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("atendimento", "gerenciar");
   if (guard.erro) return guard.resposta;
   const conta = await contaDaEmpresa(guard.session.user.empresaId);
-  return NextResponse.json({ conta: contaParaTela(conta, base(req)), appDoFrivo: appDoFrivoConfigurado() });
+  return NextResponse.json({ conta: contaParaTela(conta, base(req)), appDoFrivo: appDoFrivoConfigurado(), embeddedSignup: embeddedSignup() });
 }
 
 export async function PUT(req: NextRequest) {

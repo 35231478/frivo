@@ -9,6 +9,7 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { erroDaResposta } from "@/components/config/permissao-config";
 import { formatarDataHora } from "@/lib/utils";
 import type { ContaTela } from "@/lib/whatsapp/conta-server";
+import { ConectarWhatsapp } from "@/components/config/whatsapp-conectar";
 
 type Passo = { passo: string; ok: boolean; detalhe?: string };
 
@@ -24,6 +25,8 @@ export function WhatsappConfigClient() {
   const [carregando, setCarregando] = useState(true);
   const [conta, setConta] = useState<ContaTela | null>(null);
   const [appDoFrivo, setAppDoFrivo] = useState(false);
+  /** PR 5: os ids públicos do Embedded Signup (null = o botão "Conectar WhatsApp" não aparece) */
+  const [es, setEs] = useState<{ appId: string; configId: string } | null>(null);
 
   const [phoneNumberId, setPhoneNumberId] = useState("");
   const [wabaId, setWabaId] = useState("");
@@ -48,6 +51,7 @@ export function WhatsappConfigClient() {
   useEffect(() => {
     fetch("/api/configuracoes/whatsapp").then((r) => r.json()).then((d) => {
       setAppDoFrivo(!!d.appDoFrivo);
+      setEs(d.embeddedSignup ?? null);
       aplicar(d.conta ?? null);
       if (!d.conta) setUsarAppDoFrivo(false);
     }).catch(() => setMsg("Não foi possível carregar.")).finally(() => setCarregando(false));
@@ -133,6 +137,13 @@ export function WhatsappConfigClient() {
         </div>
       </div>
 
+      {es && (
+        <ConectarWhatsapp appId={es.appId} configId={es.configId} aoConectar={(c, avisos) => {
+          aplicar(c); setPassos(null); setMsg(avisos.join(" "));
+          toast(avisos.length ? "Número conectado, com pendências: veja o aviso." : "WhatsApp conectado.");
+        }} />
+      )}
+
       <FormGrid>
         <FormField label="Phone number ID" error={erros.phoneNumberId} dica={COMO_OBTER}>
           <Input value={phoneNumberId} onChange={(e) => setPhoneNumberId(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="Ex.: 106540352242922" data-campo="phoneNumberId" />
@@ -184,7 +195,8 @@ export function WhatsappConfigClient() {
         <Button type="button" loading={salvando} onClick={() => salvar(false)} data-salvar-whatsapp>{conta && !conectada ? "Salvar e reconectar" : "Salvar"}</Button>
       </div>
 
-      {conta && (
+      {/* Pelo botão "Conectar WhatsApp", os avisos chegam pelo webhook do app do Frivo: nada a colar na Meta */}
+      {conta && conta.origem !== "EMBEDDED_SIGNUP" && (
         <div className="bg-surface-alt border border-surface-border rounded-lg p-4 text-sm space-y-3" data-webhook-whatsapp>
           <p className="font-semibold text-ink">Webhook (cole no app da Meta: WhatsApp › Configuração)</p>
           <div className="space-y-1">

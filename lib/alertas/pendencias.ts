@@ -21,7 +21,7 @@ import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -43,6 +43,9 @@ export interface DadosPendencias {
   estoqueNegativoCampo: number;
   /** PJ4.2 (item 17): material de campo esperando a conferência do escritório (e a OS, se for uma só) */
   materiaisConferir?: number; materialConferirOsId?: string | null;
+  /** Atendimento WhatsApp (PR 5): conversas sem resposta e sem OS além do tempo da empresa (e a mais recente de cada) */
+  whatsappSemResposta?: number; whatsappSemRespostaId?: string | null;
+  whatsappSemOs?: number; whatsappSemOsId?: string | null;
   /** PC-2: pedidos de compra do portal esperando a conferência */
   pedidosConferir?: number; pedidoConferirOsId?: string | null; pedidoConferirOrcamentoId?: string | null;
   foraDoNumero?: {
@@ -97,6 +100,9 @@ export const ROTULO_AREA: Record<AreaPendencia, string> = {
 };
 
 const hrefOs = (id: string | null) => (id ? `/ordens/${id}` : "/ordens");
+/** Atendimento WhatsApp: uma conversa só abre ela; várias, a tela de Atendimento no filtro "Em alarme" */
+export const URL_ALARMES_WHATSAPP = "/atendimento?filtro=alarmes";
+const hrefConversa = (valor: number, id: string | null | undefined) => umOuLista(valor, id ?? null, (c) => `/atendimento?c=${encodeURIComponent(c)}`, URL_ALARMES_WHATSAPP);
 /** Um registro só e o id dele: abre o registro; senão, a lista filtrada */
 const umOuLista = (valor: number, id: string | null, registro: (id: string) => string, lista: string) =>
   valor === 1 && id ? registro(id) : lista;
@@ -122,6 +128,16 @@ export const PENDENCIAS = {
     area: "operacao", rotulo: "OS sem técnico", tom: "atencao", icone: "semTecnico", escopo: "osSemTecnico",
     valor: (d) => d.osSemTecnico,
     href: (d) => umOuLista(d.osSemTecnico, d.osSemTecnicoId, (id) => `/ordens/${id}`, `/ordens?tecnico=${FILTRO_SEM_TECNICO}&periodo=todos`),
+  },
+  whatsappSemResposta: {
+    // PR 5: o cliente espera resposta além do tempo da empresa (contado só no horário comercial)
+    area: "operacao", rotulo: "WhatsApp sem resposta", tom: "atrasado", icone: "whatsapp", escopo: "whatsapp",
+    valor: (d) => d.whatsappSemResposta ?? 0, href: (d) => hrefConversa(d.whatsappSemResposta ?? 0, d.whatsappSemRespostaId),
+  },
+  whatsappSemOs: {
+    // PR 5: a conversa está aberta além do tempo da empresa sem OS nem orçamento ligados
+    area: "operacao", rotulo: "WhatsApp sem OS", tom: "atencao", icone: "whatsapp", escopo: "whatsapp",
+    valor: (d) => d.whatsappSemOs ?? 0, href: (d) => hrefConversa(d.whatsappSemOs ?? 0, d.whatsappSemOsId),
   },
   osAtrasadas: {
     area: "operacao", rotulo: "OS atrasadas", tom: "atrasado", icone: "atrasada", escopo: "prazos",
