@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Crown, UserPlus, Users, X } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, ChevronDown, Crown, Loader2, Plus, Search, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
-import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
+import { CadastroRapidoModal, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { TECNICO } from "@/components/cadastro-rapido/definicoes";
 import { toast } from "@/components/ui/avisos";
 
@@ -42,8 +42,9 @@ export function corpoTecnicos(v: ValorTecnicos) {
 }
 
 /**
- * Técnicos da atividade: escolher uma EQUIPE (preenche os membros, com o líder como
- * responsável) e/ou adicionar técnicos um a um — com o cadastro rápido (#9/#10).
+ * Técnicos da atividade num CAMPO SÓ de busca: digitar acha equipes (pelo nome ou por um integrante) e
+ * colaboradores. Escolher uma EQUIPE preenche os membros, com o líder como responsável; escolher um
+ * colaborador o adiciona. O cadastro rápido (#9/#10) fica no rodapé da lista.
  * Respeita a competência: com tipo de OS, só entra quem tem competência nele.
  */
 export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, carregando, onTecnicoCriado, onCompetencia }: {
@@ -100,20 +101,27 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
     ? [...new Set([equipeSel.liderId, ...equipeSel.membroIds].filter(Boolean) as string[])].filter((m) => porId.has(m) && !temCompetencia(m) && !valor.tecnicoIds.includes(m))
     : [];
   const semCompetencia = valor.tecnicoIds.filter((id) => !temCompetencia(id));
-  const opcoesAdicionar = tecnicos.filter((t) => !valor.tecnicoIds.includes(t.id) && temCompetencia(t.id)).map((t) => ({ value: t.id, label: t.nome }));
   // Quem não aparece por falta de competência no tipo de OS (para não parecer que "não há técnicos")
   const ocultosCompetencia = tipoOsId ? tecnicos.filter((t) => !temCompetencia(t.id) && !valor.tecnicoIds.includes(t.id)).length : 0;
 
   return (
     <div className="space-y-2.5" data-seletor-tecnicos>
-      {(equipes.length > 0 || equipeInativada) && (
-        <SeletorEquipe
-          equipes={equipes} nomeDe={(id) => porId.get(id)?.nome} valor={valor.equipeId} inativada={equipeInativada}
-          placeholder={equipeInativada ? "Equipe inativada (mantida nesta atividade)" : valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Escolher uma equipe…"}
-          semEquipe={valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Nenhuma equipe"}
-          onChange={usarEquipe}
-        />
-      )}
+      <BuscaQuemExecuta
+        equipes={equipes} nomeDe={(id) => porId.get(id)?.nome} valor={valor} inativada={equipeInativada} carregando={carregando}
+        colaboradores={tecnicos.filter((t) => !valor.tecnicoIds.includes(t.id) && temCompetencia(t.id))}
+        // Lista vazia porque todos os aptos já estão na atividade: não é "nenhum cadastrado"
+        textoVazio={valor.tecnicoIds.length && tecnicos.some((t) => valor.tecnicoIds.includes(t.id))
+          ? (tipoOsId ? "Todos os colaboradores com competência neste tipo de OS já estão na atividade" : "Todos os colaboradores já estão na atividade")
+          : `Nenhum técnico cadastrado${tipoOsId ? " com competência neste tipo de OS" : ""}`}
+        onEquipe={usarEquipe} onColaborador={adicionar}
+        contexto={tipoOsId ? "com competência neste tipo de OS" : undefined}
+        criar={async (v) => {
+          // Já habilita no tipo de OS da atividade (senão o filtro de competência o esconderia)
+          const t = await TECNICO.criar(v, tipoOsId || undefined);
+          onTecnicoCriado?.({ id: t.id, nome: t.nome, competencias: tipoOsId ? [{ id: tipoOsId }] : [] });
+          return { value: t.id, label: t.nome };
+        }}
+      />
 
       {valor.tecnicoIds.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" data-tecnicos-escolhidos>
@@ -136,21 +144,6 @@ export function SeletorTecnicos({ tecnicos, equipes, tipoOsId, valor, onChange, 
           })}
         </ul>
       )}
-
-      <SelectCadastroRapido
-        value="" onChange={adicionar} opcoes={opcoesAdicionar} icone={<UserPlus className="w-4 h-4" />}
-        // Lista vazia porque todos os aptos já estão na atividade: não é "nenhum cadastrado"
-        textoVazio={valor.tecnicoIds.length && tecnicos.some((t) => valor.tecnicoIds.includes(t.id)) ? (tipoOsId ? "Todos os colaboradores com competência neste tipo de OS já estão na atividade" : "Todos os colaboradores já estão na atividade") : undefined}
-        entidade={TECNICO.entidade} contexto={tipoOsId ? "com competência neste tipo de OS" : undefined}
-        placeholder={valor.tecnicoIds.length ? "Adicionar outro colaborador…" : equipes.length ? "…ou escolha colaboradores" : "Selecione o colaborador"}
-        carregando={carregando} campos={TECNICO.campos} campoBusca="nome" permissao={TECNICO.permissao} linkCadastroCompleto={TECNICO.link}
-        criar={async (v) => {
-          // Já habilita no tipo de OS da atividade (senão o filtro de competência o esconderia)
-          const t = await TECNICO.criar(v, tipoOsId || undefined);
-          onTecnicoCriado?.({ id: t.id, nome: t.nome, competencias: tipoOsId ? [{ id: tipoOsId }] : [] });
-          return { value: t.id, label: t.nome };
-        }}
-      />
 
       <p className="text-[11px] text-ink-subtle">
         {valor.tecnicoIds.length > 1
@@ -197,39 +190,63 @@ export function integrantesDaEquipe(e: EquipeOpcao, nomeDe: (id: string) => stri
     .map((id) => nomeDe(id)).filter((n): n is string => !!n);
 }
 
+const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+type OpcaoQuem =
+  | { tipo: "sem-equipe"; id: ""; nome: string }
+  | { tipo: "equipe"; id: string; nome: string; integrantes: string[]; cor: string | null }
+  | { tipo: "colaborador"; id: string; nome: string };
+
 /**
- * Escolha da equipe: cada opção mostra o nome e, discretos embaixo (menor, cinza), os integrantes —
- * para escolher sem precisar lembrar quem está em cada equipe. Lista acessível (listbox): setas,
- * Home/End, Enter/Espaço escolhem, Esc fecha e devolve o foco ao botão.
+ * QUEM EXECUTA num campo só: o botão abre a lista com a BUSCA já focada; digitar filtra as equipes (pelo nome
+ * ou por um integrante) e os colaboradores. Cada equipe mostra, discretos embaixo, os integrantes. Teclado:
+ * setas andam, Enter escolhe, Esc fecha e devolve o foco ao botão. "Novo colaborador" no rodapé (cadastro
+ * rápido, com o texto digitado como nome). Sem equipe nem colaborador para oferecer: o aviso com "Cadastrar agora".
  */
-function SeletorEquipe({ equipes, nomeDe, valor, placeholder, semEquipe, onChange, inativada }: {
-  /** A equipe escolhida foi inativada: o texto do botão avisa (ela não está entre as opções) */
-  inativada?: boolean;
+function BuscaQuemExecuta({ equipes, colaboradores, nomeDe, valor, inativada, carregando, textoVazio, onEquipe, onColaborador, contexto, criar }: {
   equipes: EquipeOpcao[];
+  /** Os colaboradores que ainda podem entrar (aptos no tipo de OS e fora da atividade) */
+  colaboradores: TecnicoOpcao[];
   nomeDe: (id: string) => string | undefined;
-  valor: string | null;
-  /** Texto do botão sem equipe escolhida. */
-  placeholder: string;
-  /** Rótulo da opção que tira a equipe. */
-  semEquipe: string;
-  onChange: (id: string) => void;
+  valor: ValorTecnicos;
+  /** A equipe escolhida foi inativada: o botão avisa (ela não está entre as opções) */
+  inativada?: boolean;
+  carregando?: boolean;
+  textoVazio: string;
+  onEquipe: (id: string) => void;
+  onColaborador: (id: string) => void;
+  contexto?: string;
+  criar: (v: Record<string, string>) => Promise<{ value: string; label: string }>;
 }) {
+  const podeCriar = usePodeCriar(TECNICO.permissao);
   const [aberto, setAberto] = useState(false);
+  const [busca, setBusca] = useState("");
   const [ativo, setAtivo] = useState(0);
+  const [cadastro, setCadastro] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const botaoRef = useRef<HTMLButtonElement>(null);
+  const buscaRef = useRef<HTMLInputElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
   const idLista = useId();
-  // Índice 0 = "sem equipe"; 1..n = equipes
-  const opcoes = useMemo(() => [{ id: "", nome: semEquipe, integrantes: [] as string[], cor: null as string | null },
-    ...equipes.map((e) => ({ id: e.id, nome: e.nome, integrantes: integrantesDaEquipe(e, nomeDe), cor: e.cor }))], [equipes, nomeDe, semEquipe]);
-  const sel = opcoes.find((o) => o.id && o.id === valor) ?? null;
+
+  const equipeSel = equipes.find((e) => e.id === valor.equipeId) ?? null;
+  const todas = useMemo<OpcaoQuem[]>(() => [
+    ...(valor.equipeId ? [{ tipo: "sem-equipe" as const, id: "" as const, nome: valor.tecnicoIds.length ? "Sem equipe (colaboradores avulsos)" : "Nenhuma equipe" }] : []),
+    ...equipes.map((e) => ({ tipo: "equipe" as const, id: e.id, nome: e.nome, integrantes: integrantesDaEquipe(e, nomeDe), cor: e.cor })),
+    ...colaboradores.map((t) => ({ tipo: "colaborador" as const, id: t.id, nome: t.nome })),
+  ], [equipes, colaboradores, nomeDe, valor.equipeId, valor.tecnicoIds.length]);
+  const opcoes = useMemo(() => {
+    const q = semAcento(busca.trim());
+    if (!q) return todas;
+    return todas.filter((o) => o.tipo !== "sem-equipe" && semAcento(`${o.nome} ${o.tipo === "equipe" ? o.integrantes.join(" ") : ""}`).includes(q));
+  }, [todas, busca]);
 
   useEffect(() => {
     if (!aberto) return;
     function fora(e: MouseEvent) { if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false); }
     document.addEventListener("mousedown", fora);
-    listaRef.current?.focus();
+    buscaRef.current?.focus();
+    listaRef.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
     return () => document.removeEventListener("mousedown", fora);
   }, [aberto]);
   useEffect(() => {
@@ -237,77 +254,145 @@ function SeletorEquipe({ equipes, nomeDe, valor, placeholder, semEquipe, onChang
   }, [aberto, ativo]);
 
   function abrir() {
-    setAtivo(Math.max(0, opcoes.findIndex((o) => o.id === (valor ?? ""))));
+    setBusca("");
+    setAtivo(Math.max(0, todas.findIndex((o) => o.tipo === "equipe" && o.id === valor.equipeId)));
     setAberto(true);
   }
-  function escolher(i: number) {
-    onChange(opcoes[i].id);
-    setAberto(false);
-    botaoRef.current?.focus();
+  function fechar(foco = true) { setAberto(false); setBusca(""); if (foco) botaoRef.current?.focus(); }
+  function escolher(o: OpcaoQuem | undefined) {
+    if (!o) return;
+    if (o.tipo === "colaborador") onColaborador(o.id); else onEquipe(o.id);
+    fechar();
   }
   function teclas(e: React.KeyboardEvent) {
     const ultimo = opcoes.length - 1;
     if (e.key === "ArrowDown") { e.preventDefault(); setAtivo((i) => Math.min(ultimo, i + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAtivo((i) => Math.max(0, i - 1)); }
-    else if (e.key === "Home") { e.preventDefault(); setAtivo(0); }
-    else if (e.key === "End") { e.preventDefault(); setAtivo(ultimo); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); escolher(ativo); }
-    else if (e.key === "Escape" || e.key === "Tab") { setAberto(false); if (e.key === "Escape") { e.preventDefault(); botaoRef.current?.focus(); } }
+    else if (e.key === "Enter") { e.preventDefault(); escolher(opcoes[ativo]); }
+    else if (e.key === "Escape") { e.preventDefault(); fechar(); }
+    else if (e.key === "Tab") fechar(false);
   }
 
+  if (!carregando && !inativada && todas.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-surface-border bg-surface-page px-3 py-2.5 text-sm flex items-center justify-between gap-3 flex-wrap" data-seletor-equipe>
+        <span className="text-ink-muted" data-vazio-seletor>{textoVazio}</span>
+        {podeCriar && (
+          <button type="button" onClick={() => setCadastro("")} className="inline-flex items-center gap-1 font-semibold text-primary-600 hover:text-primary-700">
+            <Plus className="w-4 h-4" /> Cadastrar agora
+          </button>
+        )}
+        <ModalNovoColaborador nome={cadastro} contexto={contexto} criar={criar} onFechar={() => setCadastro(null)} onCriado={onColaborador} />
+      </div>
+    );
+  }
+
+  const nIntegrantes = equipeSel ? integrantesDaEquipe(equipeSel, nomeDe).length : 0;
+  const placeholder = valor.tecnicoIds.length ? "Adicionar colaborador ou trocar a equipe…" : "Pesquisar equipe ou colaborador…";
+  let grupoAnterior = "";
   return (
-    <div ref={ref} className="relative" data-seletor-equipe>
+    <div ref={ref} className="relative" data-seletor-equipe data-busca-executor>
+      {/* Fechado: o botão mostra a escolha. Aberto: no MESMO lugar, a caixa de pesquisa (um campo só) */}
       <button
-        ref={botaoRef} type="button" aria-label="Usar equipe" aria-haspopup="listbox" aria-expanded={aberto} aria-controls={aberto ? idLista : undefined}
-        onClick={() => (aberto ? setAberto(false) : abrir())}
+        ref={botaoRef} type="button" aria-label="Quem executa: pesquisar equipe ou colaborador" aria-haspopup="listbox" aria-expanded={aberto}
+        hidden={aberto}
+        onClick={() => (aberto ? fechar(false) : abrir())}
         onKeyDown={(e) => { if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !aberto) { e.preventDefault(); abrir(); } }}
         className={cn("w-full flex items-center justify-between gap-2 bg-white border rounded-lg px-3 py-2.5 text-sm text-left transition-all",
           "focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10",
-          sel ? "border-primary-300 bg-primary-50/40" : "border-surface-border")}
+          equipeSel ? "border-primary-300 bg-primary-50/40" : "border-surface-campo", aberto && "hidden")}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <Users className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden="true" />
-          {sel ? (
+          {equipeSel ? <Users className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden="true" /> : <Search className="w-4 h-4 shrink-0 text-ink-subtle" aria-hidden="true" />}
+          {equipeSel ? (
             <span className="truncate text-ink" data-equipe-escolhida>
-              {sel.nome}<span className="text-ink-muted"> · {sel.integrantes.length} {sel.integrantes.length === 1 ? "integrante" : "integrantes"}</span>
+              {equipeSel.nome}<span className="text-ink-muted"> · {nIntegrantes} {nIntegrantes === 1 ? "integrante" : "integrantes"}</span>
             </span>
-          ) : <span className={cn("truncate", inativada ? "text-atencao-texto" : "text-ink-subtle")} data-equipe-inativada={inativada || undefined}>{placeholder}</span>}
+          ) : inativada
+            ? <span className="truncate text-atencao-texto" data-equipe-inativada>Equipe inativada (mantida nesta atividade)</span>
+            : <span className="truncate text-ink-subtle">{placeholder}</span>}
         </span>
-        <ChevronDown className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />
+        {carregando ? <Loader2 className="w-4 h-4 text-ink-subtle animate-spin shrink-0" aria-hidden="true" /> : <ChevronDown className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden="true" />}
       </button>
 
       {aberto && (
-        <ul
-          ref={listaRef} id={idLista} role="listbox" aria-label="Equipes" tabIndex={-1}
-          aria-activedescendant={`${idLista}-${ativo}`} onKeyDown={teclas}
-          className="absolute z-40 left-0 right-0 top-full mt-1 max-h-72 overflow-y-auto bg-white border border-surface-border rounded-lg shadow-card-hover py-1 focus:outline-none"
-        >
-          {opcoes.map((o, i) => {
-            const escolhida = (valor ?? "") === o.id;
-            return (
-              <li
-                key={o.id || "sem-equipe"} id={`${idLista}-${i}`} role="option" aria-selected={escolhida} data-indice={i}
-                data-opcao-equipe={o.id || "sem-equipe"}
-                onMouseEnter={() => setAtivo(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(i)}
-                className={cn("flex items-start gap-2 px-3 py-2 cursor-pointer text-sm",
-                  i === ativo && "bg-primary-50", escolhida ? "text-primary-700 font-medium" : "text-ink")}
-              >
-                {o.cor ? <span className="w-2 h-2 mt-1.5 rounded-full shrink-0" style={{ backgroundColor: o.cor }} aria-hidden="true" />
-                  : <span className="w-2 shrink-0" aria-hidden="true" />}
-                <span className="flex-1 min-w-0">
-                  <span className="block truncate">{o.nome}</span>
-                  {o.integrantes.length > 0 && (
-                    <span className="block truncate text-xs font-normal text-ink-muted" data-integrantes title={o.integrantes.join(", ")}>
-                      {o.integrantes.join(", ")}
-                    </span>
-                  )}
-                </span>
-                {escolhida && <Check className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" aria-hidden="true" />
+          <input
+            ref={buscaRef} value={busca} onChange={(e) => { setBusca(e.target.value); setAtivo(0); }} onKeyDown={teclas}
+            role="combobox" aria-expanded aria-controls={idLista} aria-autocomplete="list"
+            aria-activedescendant={opcoes[ativo] ? `${idLista}-${ativo}` : undefined}
+            aria-label="Pesquisar equipe ou colaborador" placeholder="Pesquisar equipe ou colaborador…" data-busca-quem-executa
+            className="w-full bg-white border border-primary-500 ring-4 ring-primary-500/10 rounded-lg pl-9 pr-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none"
+          />
+        </div>
       )}
+      {aberto && (
+        <div className="absolute z-40 left-0 right-0 top-full mt-1 bg-white border border-surface-border rounded-lg shadow-card-hover overflow-hidden">
+          <ul ref={listaRef} id={idLista} role="listbox" aria-label="Equipes e colaboradores" className="max-h-72 overflow-y-auto py-1">
+            {opcoes.length === 0 && <li role="presentation" className="px-3 py-3 text-xs text-ink-subtle italic">Nenhuma equipe ou colaborador para “{busca.trim()}”.</li>}
+            {opcoes.map((o, i) => {
+              const escolhida = o.tipo === "equipe" ? o.id === valor.equipeId : false;
+              const grupo = o.tipo === "colaborador" ? "Colaboradores" : o.tipo === "equipe" ? "Equipes" : "";
+              const cabecalho = grupo && grupo !== grupoAnterior ? grupo : "";
+              grupoAnterior = grupo || grupoAnterior;
+              return (
+                <Fragment key={`${o.tipo}-${o.id}`}>
+                  {cabecalho && <li role="presentation" className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-subtle" data-grupo-quem-executa>{cabecalho}</li>}
+                  <li
+                    id={`${idLista}-${i}`} role="option" aria-selected={escolhida} data-indice={i}
+                    {...(o.tipo === "colaborador" ? { "data-opcao-colaborador": o.id } : { "data-opcao-equipe": o.id || "sem-equipe" })}
+                    onMouseEnter={() => setAtivo(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(o)}
+                    className={cn("flex items-start gap-2 px-3 py-2 cursor-pointer text-sm",
+                      i === ativo && "bg-primary-50", escolhida ? "text-primary-700 font-medium" : o.tipo === "sem-equipe" ? "text-ink-muted" : "text-ink")}
+                  >
+                    {o.tipo === "colaborador" ? <AvatarTecnico nome={o.nome} size={20} />
+                      : o.tipo === "equipe" && o.cor ? <span className="w-2 h-2 mt-1.5 rounded-full shrink-0" style={{ backgroundColor: o.cor }} aria-hidden="true" />
+                      : <span className="w-2 shrink-0" aria-hidden="true" />}
+                    <span className="flex-1 min-w-0">
+                      <span className="block truncate">{o.nome}</span>
+                      {o.tipo === "equipe" && o.integrantes.length > 0 && (
+                        <span className="block truncate text-xs font-normal text-ink-muted" data-integrantes title={o.integrantes.join(", ")}>
+                          {o.integrantes.join(", ")}
+                        </span>
+                      )}
+                    </span>
+                    {escolhida && <Check className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />}
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ul>
+          {podeCriar && (
+            <button
+              type="button" onClick={() => { const nome = busca.trim(); fechar(false); setCadastro(nome); }} data-novo-colaborador
+              className="w-full flex items-center gap-2 px-3 py-2.5 text-sm font-semibold text-primary-600 hover:bg-primary-50 border-t border-surface-border bg-surface-page"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              {busca.trim() && opcoes.length === 0 ? `Cadastrar “${busca.trim()}”` : "Novo colaborador"}
+            </button>
+          )}
+        </div>
+      )}
+      <ModalNovoColaborador nome={cadastro} contexto={contexto} criar={criar} onFechar={() => setCadastro(null)} onCriado={onColaborador} />
     </div>
+  );
+}
+
+/** O cadastro rápido de colaborador (o mesmo mini-cadastro dos outros seletores), já com o nome digitado. */
+function ModalNovoColaborador({ nome, contexto, criar, onFechar, onCriado }: {
+  /** null = fechado; texto = aberto com esse nome */
+  nome: string | null;
+  contexto?: string;
+  criar: (v: Record<string, string>) => Promise<{ value: string; label: string }>;
+  onFechar: () => void;
+  onCriado: (id: string) => void;
+}) {
+  return (
+    <CadastroRapidoModal
+      aberto={nome !== null} onFechar={onFechar} titulo="Novo técnico" contexto={contexto}
+      campos={TECNICO.campos} criar={criar} linkCadastroCompleto={TECNICO.link} valoresIniciais={nome ? { nome } : {}}
+      onCriado={(o) => { onFechar(); onCriado(o.value); }}
+    />
   );
 }

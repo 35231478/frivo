@@ -149,13 +149,13 @@ describe("Nova OS: competência e tipo de OS sem sair do formulário", () => {
     await clicar(botaoTipo());
     await clicar($$("button").find((b) => b.textContent?.trim() === nome));
   };
+  // Quem executa é um campo só (equipes e colaboradores na mesma busca): os colaboradores oferecidos
   const colaboradores = async () => {
-    const sel = $("[data-seletor-tecnicos]")!;
-    const combo = [...sel.querySelectorAll("button")].find((b) => /Selecione o colaborador|Adicionar outro/.test(b.textContent ?? ""));
-    if (!combo) return [] as string[];
-    await clicar(combo);
-    const nomes = [...sel.querySelectorAll("div.absolute button")].map((b) => b.textContent?.trim() ?? "");
-    await clicar(combo);
+    const botao = $("[data-busca-executor] > button");
+    if (!botao) return [] as string[];
+    await clicar(botao);
+    const nomes = $$("[data-opcao-colaborador] span.block").map((b) => b.textContent?.trim() ?? "");
+    await clicar(botao);
     return nomes;
   };
 

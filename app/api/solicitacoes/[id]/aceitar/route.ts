@@ -26,6 +26,8 @@ const schema = z.object({
   equipeId: z.string().optional().nullable(),
   veiculoId: z.string().optional().nullable(),
   observacoes: z.string().optional().nullable(),
+  // Portal rodada 2 (D): o tipo de OS do atendimento (o aceite na gaveta já vem com o sugerido pelo tipo do problema)
+  tipoOsId: z.string().max(40).optional().nullable(),
 });
 
 /**
@@ -70,6 +72,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const contratoId = (await temModulo(empresaId, "contratos")) ? d.contratoId || null : null;
   if (contratoId && !(await prisma.contrato.findFirst({ where: { id: contratoId, empresaId, clienteId: os.clienteId }, select: { id: true } })))
     return erroNoCampo("contratoId", "Contrato inválido para este cliente.");
+  const tipoOsId = d.tipoOsId || null;
+  if (tipoOsId && !(await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId, ativo: true }, select: { id: true } })))
+    return erroNoCampo("tipoOsId", "Tipo de OS inválido.");
   // Quem executa é obrigatório (equipe OU colaboradores); veículo puxado da equipe/colaborador ou escolhido
   const corpo = parsed.data as any;
   const def = lerDefinicao(corpo);
@@ -100,7 +105,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (r.count === 0) return false;
     const atividade = await tx.atividadeOs.create({
       data: {
-        empresaId, ordemServicoId: id, tecnicoId: tecnicos.responsavel, veiculoId, dataAgendada: quando, status: "AGENDADA",
+        empresaId, ordemServicoId: id, tecnicoId: tecnicos.responsavel, veiculoId, dataAgendada: quando, status: "AGENDADA", tipoOsId,
         titulo: `Atendimento do chamado ${os.chamadoNumero ?? os.numero}`,
       },
     });
