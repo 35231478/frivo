@@ -138,6 +138,9 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const faturamento = faturamentoOs && !faturamentoOs.outra ? { total: faturamentoOs.total, faturado: faturamentoOs.faturado, saldo: faturamentoOs.saldo, faturas: faturamentoOs.faturas } : null;
   // E4.2: a amarra da empresa (a central mostra "não conclui sem isso" quando ligada)
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osExigirPrestacaoMaterial: true, orcamentoCobrancaMateriais: true } });
+  // A empresa paga comissão de técnico? (a central lembra que a OS sem serviço lançado não gera comissão)
+  const comissaoExecutor = (await temModulo(empresaId, "desempenho"))
+    && (await prisma.comissaoRegra.count({ where: { empresaId, ativo: true, papel: "EXECUTOR" } })) > 0;
 
   // PMOC (Etapa 2): a OS foi gerada pelo cronograma de um plano? Leitura à parte e tolerante: se as
   // tabelas do cronograma ainda não existirem no banco, a OS abre normalmente, só sem o atalho.
@@ -158,7 +161,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Atendimento WhatsApp (PR 4): as conversas ligadas à OS (o atalho no cabeçalho; só para quem vê a conversa)
   const conversasWhatsapp = await conversasDaOs(u, empresaId, os.id).catch(() => []);
-  return <OsDetalhe verCusto={verCusto} os={{ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false,
+  return <OsDetalhe verCusto={verCusto} os={{ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),

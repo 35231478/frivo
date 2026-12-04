@@ -6,6 +6,7 @@ import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { cartaoDaAtividade } from "@/lib/tecnico/dia";
+import { statusNoApp } from "@/lib/tecnico/somente-leitura";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
@@ -47,6 +48,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const execucao = await carregarExecucao(empresaId, cartao.osId, atividadeId);
   if (!execucao) return NextResponse.json({ erro: "Atividade não encontrada" }, { status: 404 });
   const { clienteId, unidadeId } = execucao.os;
+  // OS cancelada no escritório: o app mostra a atividade como cancelada (só leitura) e sem nada que fale com o cliente
+  const osCancelada = execucao.os.status === "CANCELADA";
   const daUnidade = await prisma.equipamento.findMany({
     where: { empresaId, ativo: true, ...(unidadeId ? { unidadeId } : { unidade: { clienteId } }) },
     orderBy: [{ localizacao: "asc" }, { nome: "asc" }],
@@ -59,7 +62,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   const cadastro = await cadastroParaRetrato(empresaId, config.cadastrarEquipamento, { clienteId, unidadeId }, daUnidade);
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
   // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
-  const [avisoCliente, avisos] = await Promise.all([avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
+  const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
   // Aceite do cliente na conclusão da OS: só vai para quem pode colher (OS › Editar)
   const { permissoes, role } = guard.session.user;
   const aceite = pode(permissoes as Permissoes, "ordens", "editar", role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
@@ -86,7 +89,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Atividade esquecida em andamento (limite, jornada, última gravação) e o WhatsApp do topo da OS (1 toque)
   // D5: o separado desta OS por produto (o app soma ao saldo do catálogo para avisar "vai ficar negativo")
   const [materiais, andamento, whatsapp, comentarios, separado] = await Promise.all([
-    materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), whatsappDoCliente(empresaId, config, cartao.osId),
+    materiaisDaAtividade(empresaId, atividadeId, guard.session.user.id), andamentoParaRetrato(empresaId, atividadeId), osCancelada ? null : whatsappDoCliente(empresaId, config, cartao.osId),
     // Comentários da OS (conversa interna com o escritório; o cliente nunca vê)
     // (a citação de outra conversa só aparece se o técnico pode ver a original)
     // CHAT-2: na OS, a mensagem do encarregado só para o técnico dono, os líderes dele e o admin
@@ -104,6 +107,7 @@ export async function GET(_: NextRequest, { params }: Params) {
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
       ...execucao,
+      atividade: { ...execucao.atividade, status: statusNoApp(execucao.atividade.status, execucao.os.status) },
       equipamentos: execucao.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição

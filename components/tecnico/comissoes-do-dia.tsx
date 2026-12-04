@@ -7,7 +7,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
-import { CHAVE_TOTAIS, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
+import { CHAVE_TOTAIS, aReceber, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
 
 export const INTERVALO_EXTRATO_MS = 5 * 60_000;
 
@@ -20,8 +20,9 @@ function guardar(t: TotaisGuardados & { ativo: boolean }) {
 }
 
 /**
- * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): a prevista da pessoa e, AO VIVO, o
- * que ela já garantiu no aparelho e ainda não subiu (equipamento feito e completo → "+ R$ aguardando envio"). Só o dela: nunca
+ * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): o que a pessoa tem A RECEBER (prevista +
+ * liberada ainda não paga: `aReceber`) e, AO VIVO, o que ela já garantiu no aparelho e ainda não subiu (equipamento
+ * feito e completo → "+ R$ aguardando envio"). A paga fica no extrato do Perfil. Só o dela: nunca
  * custo, margem ou o valor dos colegas. Sem sinal, mostra o último extrato guardado. Some quando a empresa não paga
  * comissão. Tocar abre o extrato no Perfil.
  */
@@ -61,15 +62,16 @@ export function ComissoesDoDia() {
   }, [motor, estado.versao]);
 
   if (!totais?.ativo) return null;
-  // Atalho da linha do Meu dia: a prevista (o que cresce ao longo do dia) e, ao vivo, o que ainda não subiu.
-  // A receber e Paga ficam no extrato do Perfil (um toque).
+  // Atalho da linha do Meu dia: o que tem a receber e, ao vivo, o que ainda não subiu. A paga fica no extrato do Perfil.
+  const valor = aReceber(totais);
   return (
     <button type="button" onClick={() => irPara({ ver: "perfil", sec: "comissoes" })} data-comissoes-dia
-      aria-label={`Minhas comissões: ${formatarMoeda(totais.prevista)} prevista${aguardando > 0 ? `, mais ${formatarMoeda(aguardando)} aguardando envio` : ""}. Atualizado às ${horaBR(new Date(totais.em))}`}
+      aria-label={`Minhas comissões: ${formatarMoeda(valor)} a receber${aguardando > 0 ? `, mais ${formatarMoeda(aguardando)} aguardando envio` : ""}. Atualizado às ${horaBR(new Date(totais.em))}`}
       className={ATALHO_DIA}>
       <Percent className={ICONE_ATALHO} aria-hidden />
       <span>Comissões</span>
-      <span className="block text-xs font-medium text-ink-muted tabular-nums truncate max-w-full" data-total-comissao="prevista">{formatarMoeda(totais.prevista)}</span>
+      <span className="block text-xs font-medium text-ink-muted tabular-nums truncate max-w-full" data-total-comissao="a-receber">{formatarMoeda(valor)}</span>
+      <span className="block text-[11px] leading-none text-ink-muted" aria-hidden>a receber</span>
       {aguardando > 0 && (
         <span key={aguardando} className="anim-comissao absolute -top-2 right-1 rounded-full bg-success-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums" data-aguardando-envio>
           + {formatarMoeda(aguardando)}

@@ -175,7 +175,8 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     const ex = await srv.extratoDoUsuario("e1", "uCarlos", agora);
     const linha = ex.vendas.find((v) => v.chave === `os:${osA}`)!;
     expect(linha).toMatchObject({ tipo: "OS", orcamentoId: null, codigo: expect.stringMatching(/^OS-/), cliente: "Hospital Fictício", prevista: 5, liberada: 0, paga: 0 });
-    expect(linha.itens).toEqual([{ descricao: "Limpeza de split — Split 1 LG S4", regra: "Todos · Todos os serviços · 10% da venda", valor: 5 }]);
+    // serviço — equipamento, pelo nome (como em todo o sistema; marca e modelo não entram na linha)
+    expect(linha.itens).toEqual([{ descricao: "Limpeza de split — Split 1", regra: "Todos · Todos os serviços · 10% da venda", valor: 5 }]);
     expect(JSON.stringify(ex)).not.toMatch(/baseValor|custo|Ana Ajudante/);
   });
 
@@ -275,6 +276,19 @@ describe.skipIf(!URL_PG)("COM-2A — comissão do técnico (PostgreSQL real)", (
     const r3 = await sincronizar([osOrc]);
     expect(r3.criadas).toBe(2);
     expect(r3.revisoes).toBe(0);
+  });
+
+  it("os papéis da pessoa ('Minhas comissões' vazio fala do que ela faz): a regra de Executor para todos vale para o técnico; a de outra empresa não", async () => {
+    expect(await srv.papeisDoUsuario("e1", "uCarlos")).toEqual({ vendedor: false, executor: true });
+    // regra de Vendedor só para a gestora: o técnico continua só executor; a gestora vira os dois
+    await prisma.comissaoRegra.create({ data: { id: "rVendAdm", empresaId: "e1", quemTipo: "PESSOA", usuarioId: "uAdm", papel: "VENDEDOR", sobreTipo: "TODOS_SERVICOS", base: "PERC_VENDA", valor: 5 } });
+    try {
+      expect(await srv.papeisDoUsuario("e1", "uCarlos")).toEqual({ vendedor: false, executor: true });
+      expect(await srv.papeisDoUsuario("e1", "uAdm")).toEqual({ vendedor: true, executor: true });
+      expect(await srv.papeisDoUsuario("e2", "uB")).toEqual({ vendedor: false, executor: true }); // a regra da e2 (rOutra)
+    } finally {
+      await prisma.comissaoRegra.delete({ where: { id: "rVendAdm" } });
+    }
   });
 
   it("outra empresa: a conta dela não vê nada desta (e a desta não vê a dela)", async () => {

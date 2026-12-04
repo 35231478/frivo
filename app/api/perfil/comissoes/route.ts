@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { empresaUsaComissao, extratoDoUsuario } from "@/lib/comissoes/servidor";
+import { empresaUsaComissao, extratoDoUsuario, papeisDoUsuario } from "@/lib/comissoes/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
 
 /**
@@ -16,5 +16,8 @@ export async function GET(req: NextRequest) {
   if (!(await temModulo(empresaId, "desempenho")) || !(await empresaUsaComissao(empresaId))) return NextResponse.json({ ativo: false, vendas: [], totais: { prevista: 0, liberada: 0, paga: 0 } });
   // `?so=ativo`: só saber se a aba aparece (sem recalcular nada)
   if (req.nextUrl.searchParams.get("so") === "ativo") return NextResponse.json({ ativo: true });
-  return NextResponse.json({ ativo: true, ...(await extratoDoUsuario(empresaId, id)) });
+  const extrato = await extratoDoUsuario(empresaId, id);
+  // Extrato vazio: os papéis dela (o texto "ela nasce quando…" fala do que ela faz: vender, executar ou os dois)
+  const papeis = extrato.vendas.length ? null : await papeisDoUsuario(empresaId, id);
+  return NextResponse.json({ ativo: true, ...extrato, papeis });
 }
