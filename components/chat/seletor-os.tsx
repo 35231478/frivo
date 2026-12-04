@@ -44,7 +44,8 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
             title={o.emAndamento ? ROTULO_EM_ANDAMENTO : undefined} data-os-opcao={o.osId} data-em-andamento={o.emAndamento || undefined}
             aria-label={`${o.numero}${o.cliente ? ` · ${o.cliente}` : ""}${o.emAndamento ? ` (${ROTULO_EM_ANDAMENTO.toLowerCase()})` : ""}`}>
             {o.emAndamento && <span className="inline-block w-1.5 h-1.5 rounded-full bg-acento mr-1 align-middle" aria-hidden />}
-            {o.numero}{o.cliente ? ` · ${o.cliente}` : ""}
+            {/* Número e cliente, cada um no seu espaço (sem "·"); o leitor de tela continua ouvindo o rótulo acima */}
+            {o.numero}{o.cliente && <>{" "}<span className="font-normal">{o.cliente}</span></>}
           </button>
         ))}
         <button type="button" role="radio" aria-checked={valor === null} onClick={() => onValor(null, null)} className={chip(valor === null)} data-os-opcao="sem-os">

@@ -137,7 +137,7 @@ describe("os setores no app", () => {
     expect(pedidos).toEqual(["GET /api/tecnico/conversas?c=setor%3AsFin"]);
     expect(texto($("[data-chat-titulo]"))).toBe("Financeiro");
     expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para Financeiro");
-    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Ana Souza · Financeiro");
+    expect(texto($$("[data-mensagem]")[0].querySelector("[data-autor]"))).toBe("Ana Souza Financeiro");
     await escrever("Obrigado.");
     expect(await naFila()).toMatchObject([{ texto: "Obrigado.", canal: "SETOR", setorId: "sFin" }]);
     fechar();

@@ -62,7 +62,9 @@ export interface CitacaoTela {
 
 /** Como o comentário aparece no app e no escritório (sem nada além de quem, quando e o texto). */
 /** CHAT-2: depois do nome no balão, na conversa do encarregado: o líder escreveu ou o técnico escreveu para ele */
-export const ROTULO_PAPEL = { encarregado: " · encarregado", tecnico: " · para o encarregado" } as const;
+export const NOME_PAPEL = { encarregado: "encarregado", tecnico: "para o encarregado" } as const;
+/** O mesmo papel na lista de comentários da OS, que ainda separa as partes com "·" */
+export const ROTULO_PAPEL = { encarregado: ` · ${NOME_PAPEL.encarregado}`, tecnico: ` · ${NOME_PAPEL.tecnico}` } as const;
 
 export interface ComentarioTela {
   id: string | null; clientId: string | null; texto: string; autor: string; origem: OrigemComentario; criadoEm: string;

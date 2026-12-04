@@ -109,7 +109,9 @@ describe("a conversa (o mesmo componente no escritório e no app)", () => {
     await conversa();
     expect($$("[data-dia]").map(txt)).toEqual(["20/11/2026", "Hoje"]);
     expect($$("[data-mensagem]").map((m) => m.hasAttribute("data-minha"))).toEqual([false, false, true, true]);
-    expect(txt($("[data-mensagem='a'] [data-autor]"))).toBe("Carlos Oliveira · Visita técnica");
+    // Web e app são o mesmo balão: o nome e, em cinza, a atividade, sem "·"
+    expect(txt($("[data-mensagem='a'] [data-autor]"))).toBe("Carlos Oliveira Visita técnica");
+    expect(txt($("[data-mensagem='a'] [data-autor] span"))).toBe("Visita técnica");
     expect($("[data-mensagem='c'] [data-estado-icone]")!.getAttribute("data-estado-icone")).toBe("lida");
     expect($("[data-mensagem='c'] [data-estado-icone]")!.getAttribute("title")).toMatch(/^Lida por Carlos Oliveira às \d{2}:\d{2}$/);
     expect($("[data-mensagem='d'] [data-estado-icone]")!.getAttribute("data-estado-icone")).toBe("enviada");
@@ -370,7 +372,7 @@ describe("a tela Conversas por PESSOA (o desenho aprovado)", () => {
     await tela("uC");
     expect(nav.replace).not.toHaveBeenCalled();
     expect($$("[data-etiqueta-os]").map((e) => [e.getAttribute("data-etiqueta-os"), txt(e)])).toEqual([
-      ["os1", "OS-2026-0314 · Bom Preço"], ["sem-os", "Sem OS"], ["os2", "OS-2026-0315 · Padaria Sol"],
+      ["os1", "OS-2026-0314 Bom Preço"], ["sem-os", "Sem OS"], ["os2", "OS-2026-0315 Padaria Sol"],
     ]);
     expect(txt($("[data-mensagem='d'] [data-para]"))).toBe("para Carlos ·");
     expect(txt($("[data-titulo-conversa]"))).toBe("Carlos Oliveira");

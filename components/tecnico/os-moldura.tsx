@@ -41,6 +41,11 @@ const BARRA_ACOES_OS = BARRA_DIVIDIDA;
 
 /** A posição do rodapé fixo: logo acima da barra de navegação do app (a altura dela é medida na casca). */
 export const ACIMA_DA_BARRA = { bottom: "var(--tec-barra, calc(4rem + env(safe-area-inset-bottom)))" } as const;
+/**
+ * O rodapé fixo da OS e do equipamento sobre a barra em cápsula: o FUNDO desce até a borda da tela (por trás da cápsula,
+ * sem a faixa por onde a lista apareceria cortada) e os BOTÕES ficam logo acima da barra, como em ACIMA_DA_BARRA.
+ */
+export const RODAPE_SOBRE_A_BARRA = { bottom: 0, paddingBottom: ACIMA_DA_BARRA.bottom } as const;
 
 /* ═════════════════════════ topo ═════════════════════════ */
 
@@ -190,7 +195,7 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
   if (acao.tipo === "nenhuma" && !menu) return null;
   const fechar = () => setMaisAberto(false);
   return (
-    <div className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={ACIMA_DA_BARRA} data-rodape-os>
+    <div className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
         {menu && (
           <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" data-mais-acoes

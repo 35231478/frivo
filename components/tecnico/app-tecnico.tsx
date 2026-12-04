@@ -71,6 +71,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const porteiro = usePorteiro(resumoPorteiro);
   const travadoPorteiro = !travadoLoc && !!resumoPorteiro && (porteiro.aberto || porteiro.carregando);
   const nav = usuario.desempenho ? [NAV[0], NAV[1], NAV[2], NAV_DESEMPENHO, NAV[3]] : NAV;
+  // Onde a bolha da barra fica (-1: nenhuma aba ativa, a bolha não aparece)
+  const iAtiva = nav.findIndex((n) => n.ver === ativa);
+  const cinco = nav.length === 5;
   // O contador do Chat acompanha em tempo real em qualquer vista (o mesmo laço de novidades que a conversa assina)
   const naoLidas = useNaoLidasChat();
   // O topo e a barra inferior como estão desenhados (no iPhone instalado o topo ganha a área do relógio, e a barra a do
@@ -149,19 +152,31 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             )}
       </main>
       {/* No porteiro, a navegação some: a única tela é o checklist do veículo */}
-      {!semBarra && <nav ref={barra} className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-surface-border safe-bottom" aria-label="Navegação do técnico" data-barra-app>
-        <div className={cn("grid max-w-2xl mx-auto", nav.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
-          {nav.map(({ ver, rotulo, Icone }) => (
-            // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
-            <button key={ver} type="button" onClick={() => { toqueLeve(); irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
-              className={cn("flex flex-col items-center justify-center gap-0.5 py-2.5 touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
-              <span className="relative inline-flex">
-                <Icone className="w-6 h-6" />
-                {ver === "chat" && <SeloNaoLidas n={naoLidas} className="absolute -top-1.5 left-4" />}
-              </span>
-              <span className="text-xs font-semibold truncate max-w-full">{rotulo}</span>
-            </button>
-          ))}
+      {/* A barra de baixo em cápsula flutuante de vidro (docs/padrao-visual-app-tecnico.md, "Barra de baixo (PR E)"):
+          o envoltório só dá as margens (lados, rodapé e a área do gesto de início) e deixa o toque passar; a cápsula
+          desfoca o que rola por trás. A bolha atrás do item ativo é uma só e desliza de um item para o outro.
+          `--tec-barra` mede o envoltório inteiro: as barras de ação e a câmera da OS ficam acima, com folga. */}
+      {!semBarra && <nav ref={barra} className="fixed bottom-0 inset-x-0 z-30 barra-app" aria-label="Navegação do técnico" data-barra-app>
+        <div className="barra-app-capsula max-w-md mx-auto" data-capsula-barra>
+          {/* Com cinco itens (Desempenho), a borda interna é menor e o rótulo um pouco mais junto: "Desempenho" cabe em 360 px */}
+          <div className={cn("relative grid", cinco ? "grid-cols-5 p-1" : "grid-cols-4 p-1.5")}>
+            {iAtiva >= 0 && (
+              <span aria-hidden="true" data-bolha-barra={ativa} className={cn("barra-app-bolha absolute rounded-full", cinco ? "inset-y-1 left-1" : "inset-y-1.5 left-1.5")}
+                style={{ width: `calc((100% - ${cinco ? "0.5rem" : "0.75rem"}) / ${nav.length})`, transform: `translateX(${iAtiva * 100}%)` }} />
+            )}
+            {nav.map(({ ver, rotulo, Icone }) => (
+              // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
+              <button key={ver} type="button" onClick={() => { toqueLeve(); irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
+                className={cn("barra-app-item relative flex flex-col items-center justify-center gap-0.5 min-w-0 min-h-[52px] px-0.5 py-1.5 rounded-full touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
+                <span className="relative inline-flex">
+                  <Icone className="w-6 h-6" aria-hidden />
+                  {/* Não lidas: a pílula no canto do ícone, como no WhatsApp (o anel separa do vidro) */}
+                  {ver === "chat" && <SeloNaoLidas n={naoLidas} className="absolute -top-1.5 left-3.5 ring-2 ring-white" />}
+                </span>
+                <span className={cn("leading-tight font-semibold whitespace-nowrap", cinco ? "text-[10.5px] tracking-tight" : "text-[11px]")} data-rotulo-nav>{rotulo}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </nav>}
     </div>

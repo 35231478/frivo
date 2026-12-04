@@ -276,7 +276,7 @@ describe("responder no escritório: a OS herdada e o envio", () => {
     expect(marcada()).toEqual(["sem-os"]);
     await clicar($("[data-mensagem='d'] [data-responder]"));
     expect(marcada()).toEqual(["os9"]);
-    expect(txt($("[data-os-opcao='os9']"))).toBe("OS-2026-0290 · Escola Estadual");
+    expect(txt($("[data-os-opcao='os9']"))).toBe("OS-2026-0290 Escola Estadual");
     await digitar($("[data-texto-mensagem]"), "Que bom.");
     await clicar($("[data-enviar-mensagem]"));
     const post = chamadas.filter((c) => c.metodo === "POST").at(-1)!;
