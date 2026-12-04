@@ -39,6 +39,9 @@ export interface ResultadoAviso {
   status: number;
   /** Ids das mensagens com mídia a baixar (a rota agenda o download depois da resposta) */
   midiasPendentes: string[];
+  /** PR 5: as conversas que receberam mensagem nova (uma vez cada, com a hora da última): a rota confere a resposta
+   * automática fora do expediente depois da resposta */
+  recebidas: { conversaId: string; recebidaEm: Date }[];
 }
 
 const ehUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -73,7 +76,7 @@ async function conversaDe(conta: WhatsappConta, telefone: string, nomePerfil: st
   }
 }
 
-async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promise<{ id: string; midia: boolean } | null> {
+async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promise<{ id: string; conversaId: string; midia: boolean } | null> {
   const conversa = await conversaDe(conta, m.de, m.nomePerfil);
   let criada: { id: string };
   try {
@@ -112,7 +115,7 @@ async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promis
       },
     });
   }
-  return { id: criada.id, midia: !!m.midia };
+  return { id: criada.id, conversaId: conversa.id, midia: !!m.midia };
 }
 
 async function gravarStatus(conta: WhatsappConta, s: StatusRecebido): Promise<boolean> {
@@ -133,7 +136,7 @@ async function gravarStatus(conta: WhatsappConta, s: StatusRecebido): Promise<bo
  * Erro de banco sobe (a rota responde 500 e a Meta reenvia: é idempotente).
  */
 export async function gravarAviso(aviso: AvisoLido, caminho: Caminho, agora: Date = new Date()): Promise<ResultadoAviso> {
-  const r: ResultadoAviso = { gravadas: 0, repetidas: 0, ignoradas: 0, status: 0, midiasPendentes: [] };
+  const r: ResultadoAviso = { gravadas: 0, repetidas: 0, ignoradas: 0, status: 0, midiasPendentes: [], recebidas: [] };
   const ids = [...new Set([...aviso.mensagens, ...aviso.status].map((x) => x.phoneNumberId))];
   if (!ids.length) return r;
   const contas = await prisma.whatsappConta.findMany({ where: { phoneNumberId: { in: ids } } });
@@ -149,6 +152,9 @@ export async function gravarAviso(aviso: AvisoLido, caminho: Caminho, agora: Dat
     if (!g) { r.repetidas++; continue; }
     r.gravadas++;
     if (g.midia) r.midiasPendentes.push(g.id);
+    const ja = r.recebidas.find((x) => x.conversaId === g.conversaId);
+    if (!ja) r.recebidas.push({ conversaId: g.conversaId, recebidaEm: m.enviadaEm });
+    else if (m.enviadaEm > ja.recebidaEm) ja.recebidaEm = m.enviadaEm;
   }
   for (const s of aviso.status) {
     const conta = porNumero.get(s.phoneNumberId);

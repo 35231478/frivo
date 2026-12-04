@@ -135,7 +135,8 @@ export function lerJornada(json: unknown): Jornada {
   return lido.success ? jornadaDe(lido.data) : JORNADA_PADRAO;
 }
 
-const horaFalada = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m / 60}h`);
+/** 480 → "8h", 510 → "8h30" (a hora dita como uma pessoa diria) */
+export const horaFalada = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m / 60}h`);
 /** "segunda a sexta, das 8h às 18h" · "segunda a sexta, das 8h às 18h; sábado, das 8h às 12h" */
 export function rotuloDaJornada(jornada: Jornada): string {
   const ordem = [1, 2, 3, 4, 5, 6, 0]; // a semana começa na segunda
@@ -159,7 +160,7 @@ const MIN = 60_000;
 const temExpediente = (jornada: Jornada) => jornada.some((e) => !!e && e.fim > e.inicio);
 
 /** O início do próximo expediente a partir de `d` (o próprio `d` se já estiver dentro de um). */
-function inicioDoExpediente(d: Date, jornada: Jornada): Date {
+export function inicioDoExpediente(d: Date, jornada: Jornada): Date {
   let p = partesBR(d);
   for (let i = 0; i < 8; i++) {
     const e = jornada[p.diaSemana];

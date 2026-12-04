@@ -19,8 +19,8 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 | **1 — Fundação** (#370, no master) | Tabelas, módulo desligado por padrão, RBAC, Configurações › WhatsApp, cliente da Cloud API, webhook (assinatura, verify token, idempotência, mídia no Blob), envio na janela de 24 h | `2027-04-05_whatsapp_atendimento.sql` |
 | **2 — Tela de Atendimento e caixa** (#393, no master) | 3 colunas (conversas, conversa, ficha), resposta e anexo, aviso da janela, "em atendimento por", lido/não lido; a conversa aberta na caixa de Solicitações | `2027-04-06_whatsapp_leituras.sql` |
 | **3 — Cliente** (#395, no master) | Identificação pelo telefone, escolha entre vários cadastros, cadastro rápido ou vínculo, painel direito | nenhum |
-| **4 — Conversa → OS** | Abrir OS (Solicitação de origem `WHATSAPP`, mídia anexada), vincular a uma OS, criar orçamento, a conversa na OS e no cliente | `2027-04-07_whatsapp_os.sql` |
-| 5 — Alarmes, modelos e Embedded Signup | Pendências e push no horário comercial, resposta automática fora do expediente, modelos, botão "Conectar WhatsApp" | modelos |
+| **4 — Conversa → OS** (#396, no master) | Abrir OS (Solicitação de origem `WHATSAPP`, mídia anexada), vincular a uma OS, criar orçamento, a conversa na OS e no cliente | `2027-04-07_whatsapp_os.sql` |
+| **5 — Alarmes, modelos e Embedded Signup** | Alarmes no horário comercial (Pendências, sino e celular), resposta automática fora do expediente, modelos (cadastro e envio), botão "Conectar WhatsApp" preparado | `2027-04-08_whatsapp_modelos.sql` |
 
 ## O que o PR 1 entrega
 
@@ -114,6 +114,34 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   Atendimento, "Conversas do WhatsApp"). A lista de OS e o cabeçalho mostram a origem WhatsApp.
 - Rota nova: `GET` e `POST /api/atendimento/conversas/[id]/os` (`?opcoes=1` para os formulários).
 
+## O que o PR 5 entrega
+
+- **Alarmes** (Configurações › WhatsApp › Alarmes), contados **só no horário comercial da empresa** (Configurações ›
+  Horário comercial):
+  - **Sem resposta**: o cliente escreveu por último e ninguém respondeu em X minutos (padrão 30);
+  - **Sem OS**: a conversa aberta há X minutos sem OS nem orçamento ligado (padrão 120).
+  - Mensagem fora do expediente começa a contar na abertura do dia seguinte: na jornada padrão, a de sexta às 20h vira
+    alarme na segunda às 8h30.
+  - A conversa em alarme aparece nas **Pendências** (área Operação: "WhatsApp sem resposta" e "WhatsApp sem OS"), no
+    **sino** e no filtro **"Em alarme"** da tela de Atendimento, com a pílula "Sem resposta desde 14:05".
+  - **Aviso no celular** (push "Conversa do WhatsApp em alarme") para o dono da conversa; sem dono, para quem atende.
+- **Resposta automática fora do expediente** (Configurações › WhatsApp › Fora do expediente): opcional, nasce desligada,
+  com o texto da empresa (vazio = "Recebemos sua mensagem. Nosso atendimento retorna a partir das 8h.", com a hora em
+  que o expediente da empresa abre). Sai **uma vez por conversa por período** fora do expediente e fica na conversa
+  como "Resposta automática".
+- **Modelos de mensagem** (Configurações › WhatsApp › Modelos): cadastro (nome, idioma, categoria e corpo com {{1}},
+  {{2}}… como foram aprovados na Meta), ativar/desativar e excluir. Na conversa, o botão **Enviar modelo** pede as
+  variáveis, mostra o texto pronto e envia — é o único jeito de escrever com a janela de 24 h fechada. Nenhum modelo
+  vem pronto: os modelos reais entram na Fase 2.
+- **Embedded Signup preparado**: o botão **Conectar WhatsApp** (self-service) aparece em Configurações › WhatsApp
+  quando o Frivo for Provedor de Tecnologia na Meta e o ambiente tiver `META_APP_ID`, `META_ES_CONFIG_ID` e
+  `META_APP_SECRET`. Sem eles, nada muda: a configuração manual continua sendo o caminho.
+- Rotas novas:
+  - `GET/PUT /api/configuracoes/whatsapp/preferencias`;
+  - `GET/POST /api/configuracoes/whatsapp/modelos` e `PUT/DELETE /api/configuracoes/whatsapp/modelos/[id]`;
+  - `POST /api/configuracoes/whatsapp/conectar` (o fim do Embedded Signup);
+  - `GET /api/atendimento/modelos`; `POST /api/atendimento/conversas/[id]/mensagens` aceita `{ modeloId, variaveis }`.
+
 ## Decisões de produto
 
 1. **Uma caixa só**, confirmada pelo dono. A conversa aberta do WhatsApp é um item da caixa de Solicitações, ao lado
@@ -206,6 +234,44 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 
     Depois de aceita, a OS do WhatsApp é uma OS agendada como outra qualquer para o técnico.
 
+### PR 5
+
+35. **Alarmes e resposta automática sem SQL.** Ficam na coluna `config` (JSON) de `whatsapp_contas`, que veio no
+    PR 1 já pensada para isso. Conta sem nada gravado usa os padrões. O único SQL do PR é a tabela nova dos modelos.
+36. **Padrões: 30 minutos sem resposta e 120 minutos sem OS**, de 5 a 3.000 minutos. Deixar o campo vazio desliga
+    aquele alarme. Uma gravação torta nunca desliga um alarme sem querer: volta ao padrão.
+37. **O horário comercial é o da empresa** (o mesmo dos prazos de atendimento); sem configuração, segunda a sexta das
+    8h às 18h. Feriados não entram na conta, como nos prazos.
+38. **"Sem resposta" conta da última mensagem do cliente**, e só uma pessoa da empresa tira o alarme. A resposta
+    automática não conta como resposta.
+39. **"Sem OS" se resolve com OS ou orçamento ligado neste atendimento** (abrir, vincular ou criar orçamento, do PR 4),
+    ou com o encerramento da conversa (engano, dúvida resolvida). Uma OS ligada num atendimento antigo da mesma
+    conversa não resolve o de agora.
+40. **Quem vê os alarmes vê as conversas**: quem atende, as sem dono e as suas; quem vê todas, todas. Nas Pendências e
+    no sino, os alarmes ficam na área Operação, antes de "OS atrasadas". O lido do sino volta a contar quando entra
+    uma conversa nova em alarme. "Em alarme" é um filtro da tela, e o chip só aparece quando há alguma.
+41. **Aviso no celular: o responsável é o dono da conversa.** Sem dono, a fila é de todos que atendem, e todos recebem.
+    Sai uma vez por alarme (a chave leva a mensagem que começou a contar). Como no aviso de atividade esquecida, quem
+    dispara a conferência é o sino de qualquer pessoa da empresa com o Frivo aberto, no máximo a cada 5 minutos; não há
+    agendador. O tipo só aparece nas preferências de notificação de quem tem o módulo ligado.
+42. **A resposta automática nasce desligada.** O texto do dono é o sugerido, com a hora em que o expediente da empresa
+    abre (8h na jornada padrão; 7h30 numa empresa que abre às 7h30).
+43. **Uma vez por conversa por período fora do expediente.** De sexta às 18h até segunda às 8h é um período só.
+    Também não sai se alguém da equipe já respondeu a conversa naquele período: quem está de plantão já está
+    conversando. Sai pelo envio único, sem autor, depois de o webhook responder à Meta.
+44. **Modelos: só cadastro e envio.** A empresa cria e aprova o modelo na Meta e copia aqui como foi aprovado. O Frivo
+    não cria, não aprova e não sincroniza modelos com a Meta nesta fase, e só o corpo tem variáveis (sem cabeçalho nem
+    botões). Um modelo por número, nome e idioma. Cadastrar é de quem gerencia; enviar é de quem pode responder a
+    conversa. Excluir um modelo não mexe nas mensagens que já saíram (elas guardam o nome e o texto).
+45. **O modelo também sai com a janela aberta** (o botão fica ao lado do anexo), para avisos padronizados.
+46. **Embedded Signup só preparado.** Depende de o Frivo ser Provedor de Tecnologia na Meta, por isso o botão fica
+    escondido até o ambiente ter as três variáveis. Foi testado com a Meta simulada, não com a Meta real. Detalhes:
+    - o número conectado pelo botão **substitui** o da empresa (um número por empresa nesta fase);
+    - os avisos chegam pelo webhook do app do Frivo (a URL sem `?c=`), então o quadro "Webhook" some para essa conta;
+    - o PIN de 6 números é opcional e registra o número na Cloud API;
+    - se ligar os avisos ou registrar falhar, a conta fica salva e a tela mostra o aviso ("Testar conexão" refaz).
+47. **App do técnico e Portal não foram tocados.**
+
 ## Arquivos
 
 - `lib/whatsapp/`:
@@ -230,4 +296,12 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   - `app/api/atendimento/conversas/[id]/os/route.ts`;
   - `components/atendimento/painel-os.tsx` e `components/clientes/conversas-whatsapp.tsx`;
   - `prisma/sql/2027-04-07_whatsapp_os.sql`.
+- PR 5:
+  - `lib/whatsapp/preferencias.ts`, `alarmes.ts`, `modelos.ts` e `embedded-signup.ts` (regras puras);
+  - `lib/whatsapp/alarmes-server.ts`, `resposta-automatica-server.ts`, `modelos-server.ts` e `embedded-signup-server.ts`;
+  - o sino e as Pendências: `lib/alertas/` (`sino`, `sino-server`, `pendencias`, `lidos`); o push: `lib/push/tipos.ts` e `eventos.ts`;
+  - `app/api/configuracoes/whatsapp/` (`preferencias`, `modelos`, `conectar`) e `app/api/atendimento/modelos/route.ts`;
+  - `components/config/whatsapp-preferencias.tsx`, `whatsapp-modelos.tsx` e `whatsapp-conectar.tsx`;
+  - `components/atendimento/enviar-modelo.tsx`;
+  - `prisma/sql/2027-04-08_whatsapp_modelos.sql`.
 - O passo a passo para conectar um número está em `docs/whatsapp-conectar-numero.md`.

@@ -344,6 +344,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATRASADO" icone={AlertTriangle} cor="text-atrasado" label="Etapas com prazo vencidas" valor={alertas?.prazosVencidos ?? 0} {...toque("prazosVencidos")} />}
                   {podeVer("ordens") && <AlertaItem href="/ordens/etapas?status=ATIVO" icone={Clock} cor="text-atencao" label="Etapas vencendo hoje" valor={alertas?.etapasVencendoHoje ?? 0} {...toque("etapasVencendoHoje")} />}
                   {podeVer("compras") && <AlertaItem href="/compras/pedidos?abertos=1" icone={ShoppingCart} cor="text-atencao" label="Compras pendentes" valor={alertas?.pedidosPendentes ?? 0} {...toque("pedidosPendentes")} />}
+                  {doPainel("whatsappSemResposta")}
+                  {doPainel("whatsappSemOs")}
                   {podeVer("ordens") && <AlertaItem href={URL_SOLICITACOES} icone={Headset} cor="text-acento" label="Solicitações de clientes" valor={alertas?.chamadosPortal ?? 0} {...toque("chamadosPortal")} />}
                   {doPainel("osSemTecnico")}
                   {doPainel("osAtrasadas", true)}

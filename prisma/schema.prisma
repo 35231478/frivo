@@ -628,6 +628,7 @@ model Empresa {
   convitesAcesso ConviteAcesso[]
 
   whatsappVinculos      WhatsappVinculo[]
+  whatsappModelos       WhatsappModelo[]
   @@map("empresas")
 }
 
@@ -1104,6 +1105,7 @@ model Usuario {
   convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
 
   whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
+  whatsappModelosCriados   WhatsappModelo[]   @relation("WhatsappModeloCriadoPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -8361,6 +8363,7 @@ model WhatsappConta {
   criadoPor Usuario?           @relation("WhatsappContaCriadaPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
   conversas WhatsappConversa[]
   mensagens WhatsappMensagem[]
+  modelos   WhatsappModelo[]
 
   @@index([empresaId])
   @@map("whatsapp_contas")
@@ -8541,4 +8544,34 @@ model WhatsappLeitura {
   @@index([usuarioId])
   @@index([empresaId])
   @@map("whatsapp_leituras")
+}
+
+/// PR 5: os MODELOS (templates) de mensagem da conta. São cadastrados aqui como foram APROVADOS na Meta (a aprovação é
+/// lá, no Gerenciador do WhatsApp): o nome, o idioma e o corpo com {{1}}, {{2}}… Fora da janela de 24 h, só um modelo
+/// pode sair. Nenhum modelo vem pronto: cada empresa cadastra os seus (os modelos reais entram na Fase 2).
+model WhatsappModelo {
+  id           String   @id @default(cuid())
+  empresaId    String   @map("empresa_id")
+  contaId      String   @map("conta_id")
+  /// O nome do modelo na Meta, como foi aprovado (minúsculas, números e _)
+  nome         String
+  /// O idioma do modelo aprovado (ex.: pt_BR)
+  idioma       String   @default("pt_BR")
+  /// UTILITY | MARKETING | AUTHENTICATION (para ler; quem decide é a Meta, na aprovação)
+  categoria    String   @default("UTILITY")
+  /// O corpo como foi aprovado, com as variáveis {{1}}, {{2}}…: a tela preenche, e a conversa guarda o texto que saiu
+  corpo        String   @db.Text
+  /// false = arquivado: some da lista de envio; o histórico das conversas fica
+  ativo        Boolean  @default(true)
+  criadoPorId  String?  @map("criado_por_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  empresa   Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conta     WhatsappConta @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  criadoPor Usuario?      @relation("WhatsappModeloCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([contaId, nome, idioma])
+  @@index([empresaId])
+  @@map("whatsapp_modelos")
 }

@@ -44,6 +44,8 @@ import { whereListaPagar, whereListaReceber, whereOrcamentos } from "@/lib/lista
 import { lerPeriodo } from "@/lib/periodo";
 import { contarPedidosAtrasados, resumoAguardandoEmpresa, usaPedidoCliente } from "@/lib/pedido-cliente/server";
 import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
+import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
+import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 
 export interface EntradaSino {
   empresaId: string;
@@ -185,6 +187,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]);
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
+  // Atendimento WhatsApp (PR 5): os alarmes das conversas que esta pessoa vê na tela de Atendimento (módulo ligado)
+  const whatsapp = e.whatsapp && empresaTemModulo(desligados, "whatsapp")
+    ? await contarAlarmesWhatsapp(empresaId, papelNoAtendimento({ id: usuarioId, permissoes: quem?.permissoes ?? null, role: quem?.role }), agora)
+    : SEM_ALARMES_WHATSAPP;
 
   const verOrdens = e.prazos, verCompras = e.comprasPendentes;
   const prazos = {
@@ -241,6 +247,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirOsId: pedidosConferir.pedidoConferirOsId,
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
     ...materiaisCampo,
+    ...whatsapp,
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
   const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };

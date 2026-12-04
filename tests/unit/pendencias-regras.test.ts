@@ -83,6 +83,8 @@ describe("catálogo do painel", () => {
 
   it("cada item tem o seu grupo do escopo do sino (a segunda trava da tela usa o mesmo)", () => {
     expect(Object.fromEntries((Object.keys(PENDENCIAS) as (keyof typeof PENDENCIAS)[]).map((id) => [id, escopoDoItem(id)]))).toEqual({
+      // WhatsApp PR 5: os alarmes das conversas, para quem atende ou vê todas
+      whatsappSemResposta: "whatsapp", whatsappSemOs: "whatsapp",
       osSemTecnico: "osSemTecnico", osAtrasadas: "prazos", atividadesEsquecidas: "atividadesEsquecidas", impedimentosAbertos: "impedimentos", visitasNaoConcluidas: "impedimentos", comentariosCampo: "comentariosCampo",
       pmocsVencendo: "pmoc", pmocOsAtrasadas: "pmoc", ocorrenciasNovas: "pmoc", obrasAtrasadas: "projetos", medicoesAEmitir: "medicoesObra", medicoesAguardando: "medicoesObra",
       // Projetos O-3 (PR C): os avisos de custo da obra, para quem vê o custo

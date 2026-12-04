@@ -71,6 +71,38 @@ export async function inscreverAppNaWaba(c: Credenciais): Promise<void> {
   await chamar(c.token, "POST", `${encodeURIComponent(c.wabaId)}/subscribed_apps`);
 }
 
+/* ───────── Embedded Signup (o botão "Conectar WhatsApp", PR 5) ───────── */
+
+/**
+ * Troca o `code` do Embedded Signup pelo token da empresa (business integration system user token). O segredo do app
+ * vai no CORPO do POST, nunca na URL; nada disso vai para log.
+ */
+export async function trocarCodigoPorToken(appId: string, appSecret: string, code: string): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(urlGraph("oauth/access_token"), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: appId, client_secret: appSecret, code }).toString(),
+      signal: AbortSignal.timeout(PRAZO_MS),
+      cache: "no-store",
+    });
+  } catch {
+    throw new ErroMeta("Não foi possível falar com a Meta agora. Tente de novo em instantes.", null, 0);
+  }
+  const json: any = await res.json().catch(() => null);
+  if (!res.ok || json?.error || typeof json?.access_token !== "string" || !json.access_token) {
+    const e = json?.error ?? {};
+    throw new ErroMeta(motivoDoErro(e.code, typeof e.message === "string" ? e.message : "A Meta não devolveu o token."), Number(e.code) || null, res.status);
+  }
+  return json.access_token as string;
+}
+
+/** Registra o número na Cloud API com o PIN de 6 dígitos da verificação em duas etapas (número novo na Cloud API) */
+export async function registrarNumero(c: Credenciais, pin: string): Promise<void> {
+  await chamar(c.token, "POST", `${encodeURIComponent(c.phoneNumberId)}/register`, { messaging_product: "whatsapp", pin });
+}
+
 /* ───────── envio ───────── */
 
 const destino = (para: string) => ({ messaging_product: "whatsapp", recipient_type: "individual", to: para });

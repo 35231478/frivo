@@ -20,13 +20,14 @@ import { enviarPush, quemSao, usuariosComAparelho, usuariosDosTecnicos } from "@
 import { pode } from "@/lib/permissoes";
 import {
   aceiteMereceAviso, msgAceite, msgComentario, msgDespesa, msgEsquecida, msgEstoqueNegativo, msgImpedimento, msgOsCancelada, msgOsNova,
-  msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgSolicitacaoPortal, urlAppAtividade, urlOs,
+  msgAlarmeWhatsapp, msgOsReagendada, msgPedidoRecebido, msgRespostaOrcamento, msgSolicitacaoPortal, urlAppAtividade, urlOs,
   type MensagemPush, type QuemRecebe, type SituacaoDespesa,
 } from "@/lib/push/tipos";
 import { chaveDiaBR, ehDiaCivil } from "@/lib/fuso";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { encarregadosDoTecnico, tecnicoDoLogin } from "@/lib/chat/encarregado-servidor";
 import { NOME_ENCARREGADO } from "@/lib/chat/canais";
+import { alarmesAbertos } from "@/lib/whatsapp/alarmes-server";
 
 /**
  * Roda o envio depois da resposta (Next `after`); fora de uma requisição (rotina, teste), roda já.
@@ -132,6 +133,40 @@ export function conferirEsquecidasPeloSino(empresaId: string, agora = Date.now()
   if (agora - ultima < INTERVALO_ESQUECIDAS_MS) return false;
   ultimaConferencia.set(empresaId, agora);
   agendarPush(() => verificarEsquecidas(empresaId));
+  return true;
+}
+
+/* ───────── Atendimento WhatsApp (PR 5): conversa em alarme (o sino confere; a chave não repete) ───────── */
+
+/** Máximo de avisos por conferência (o resto vai na próxima; as Pendências mostram todos) */
+export const MAX_AVISOS_WHATSAPP = 50;
+
+/**
+ * Confere os alarmes do WhatsApp da empresa e avisa: o DONO da conversa; sem dono, quem atende (o envio filtra pela
+ * permissão Atendimento › Atender e pela preferência de cada um). Um aviso por alarme: a chave leva o instante de onde
+ * ele conta (a mensagem do cliente, ou a abertura do atendimento) — a mesma situação não avisa de novo.
+ */
+export async function verificarAlarmesWhatsapp(empresaId: string, agora: Date = new Date()) {
+  const alarmes = (await alarmesAbertos(empresaId, agora)).slice(0, MAX_AVISOS_WHATSAPP);
+  if (!alarmes.length) return 0;
+  const fila = alarmes.some((a) => !a.atendenteId) ? await usuariosComAparelho(empresaId) : [];
+  for (const a of alarmes) {
+    await enviarPush({
+      empresaId, tipo: "WHATSAPP_ALARME", alcance: "escritorio", usuarios: a.atendenteId ? [a.atendenteId] : fila,
+      chave: `whatsapp-${a.tipo === "SEM_RESPOSTA" ? "sem-resposta" : "sem-os"}:${a.conversaId}:${a.desde.toISOString()}`,
+      mensagem: msgAlarmeWhatsapp({ conversaId: a.conversaId, tipo: a.tipo, titulo: a.titulo, minutos: a.minutos }),
+    });
+  }
+  return alarmes.length;
+}
+
+/** Como as esquecidas: o sino de qualquer pessoa da empresa dispara a conferência, no máximo uma a cada 5 min */
+const ultimaConferenciaWhatsapp = new Map<string, number>();
+export function conferirAlarmesWhatsappPeloSino(empresaId: string, agora = Date.now()): boolean {
+  const ultima = ultimaConferenciaWhatsapp.get(empresaId) ?? 0;
+  if (agora - ultima < INTERVALO_ESQUECIDAS_MS) return false;
+  ultimaConferenciaWhatsapp.set(empresaId, agora);
+  agendarPush(() => verificarAlarmesWhatsapp(empresaId));
   return true;
 }
 

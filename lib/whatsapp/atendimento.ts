@@ -100,14 +100,14 @@ export function naoLida(ultimaEntradaEm: Date | string | null, lidaAte: Date | s
 
 /* ───────── a lista ───────── */
 
-export const FILTROS = ["abertas", "naoLidas", "minhas", "semDono", "encerradas"] as const;
+export const FILTROS = ["abertas", "naoLidas", "minhas", "semDono", "alarmes", "encerradas"] as const;
 export type Filtro = (typeof FILTROS)[number];
 export const ROTULO_FILTRO: Record<Filtro, string> = {
-  abertas: "Abertas", naoLidas: "Não lidas", minhas: "Minhas", semDono: "Sem dono", encerradas: "Encerradas",
+  abertas: "Abertas", naoLidas: "Não lidas", minhas: "Minhas", semDono: "Sem dono", alarmes: "Em alarme", encerradas: "Encerradas",
 };
 export const ehFiltro = (f: unknown): f is Filtro => typeof f === "string" && (FILTROS as readonly string[]).includes(f);
 
-/** O pedaço do `where` de cada filtro (o "não lidas" filtra depois, com as leituras da pessoa) */
+/** O pedaço do `where` de cada filtro ("não lidas" e "em alarme" filtram depois: as leituras da pessoa, o horário comercial) */
 export function filtroDaLista(f: Filtro, usuarioId: string): Record<string, unknown> {
   switch (f) {
     case "encerradas": return { situacao: "ENCERRADA" };

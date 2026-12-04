@@ -15,10 +15,12 @@ import { ItemMenu, MenuAcoes } from "@/components/ui/menu-acoes";
 import { toast } from "@/components/ui/avisos";
 import { cn, formatarData } from "@/lib/utils";
 import { FILTROS, ROTULO_FILTRO, horaCurta, type Acao, type Filtro } from "@/lib/whatsapp/atendimento";
+import { textoDoAlarme } from "@/lib/whatsapp/alarmes";
 import { textoJanela, AVISO_JANELA_MS } from "@/lib/whatsapp/janela";
 import type { Contagens, DetalheConversa, ItemLista, MensagemTela } from "@/lib/whatsapp/atendimento-server";
 import { PainelDoCliente } from "./painel-cliente";
 import { PainelOsDaConversa } from "./painel-os";
+import { EnviarModeloModal } from "./enviar-modelo";
 
 const LISTA_MS = 15_000;
 const CONVERSA_MS = 5_000;
@@ -41,9 +43,9 @@ const visivel = () => typeof document === "undefined" || document.visibilityStat
  * No celular, uma coluna por vez (a lista; tocar abre; voltar); o painel do contato abre por cima.
  * Atualiza sozinha enquanto a aba está visível. A conversa aberta fica no endereço (?c=), para a caixa e o push.
  */
-export function AtendimentoTela({ conversaInicial }: { conversaInicial: string | null }) {
+export function AtendimentoTela({ conversaInicial, filtroInicial = "abertas" }: { conversaInicial: string | null; filtroInicial?: Filtro }) {
   const router = useRouter();
-  const [filtro, setFiltro] = useState<Filtro>("abertas");
+  const [filtro, setFiltro] = useState<Filtro>(filtroInicial);
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<ItemLista[] | null>(null);
   const [contagens, setContagens] = useState<Contagens | null>(null);
@@ -134,6 +136,8 @@ export function AtendimentoTela({ conversaInicial }: { conversaInicial: string |
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filtro das conversas">
             {FILTROS.map((f) => {
               const n = contagens && f !== "encerradas" ? contagens[f as keyof Contagens] : null;
+              // "Em alarme" (PR 5) só aparece quando há conversa em alarme (ou quando é o filtro escolhido)
+              if (f === "alarmes" && !n && filtro !== "alarmes") return null;
               return (
                 <button key={f} type="button" role="tab" aria-selected={filtro === f} onClick={() => setFiltro(f)} data-filtro={f}
                   className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border",
@@ -171,8 +175,19 @@ export function AtendimentoTela({ conversaInicial }: { conversaInicial: string |
                     </span>
                     <span className="mt-0.5 flex items-center gap-1.5 text-[11px]">
                       <DonoEtiqueta c={c} />
-                      {c.aguardandoResposta && c.situacao === "ABERTA" && <span className="text-atencao-texto font-semibold" data-aguardando>aguardando resposta</span>}
+                      {c.aguardandoResposta && c.situacao === "ABERTA" && !c.alarmes.some((x) => x.tipo === "SEM_RESPOSTA") && <span className="text-atencao-texto font-semibold" data-aguardando>aguardando resposta</span>}
                     </span>
+                    {c.alarmes.length > 0 && (
+                      <span className="mt-1 flex flex-wrap gap-1">
+                        {c.alarmes.map((x) => (
+                          <span key={x.tipo} data-alarme={x.tipo}
+                            className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
+                              x.tipo === "SEM_RESPOSTA" ? "bg-atrasado-claro text-atrasado-texto" : "bg-atencao-claro text-atencao-texto")}>
+                            <Clock className="w-3 h-3" aria-hidden />{textoDoAlarme({ tipo: x.tipo, desde: new Date(x.desde) }, (d) => horaCurta(d))}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -236,7 +251,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [modal, setModal] = useState<"transferir" | "encerrar" | null>(null);
+  const [modal, setModal] = useState<"transferir" | "encerrar" | "modelo" | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const arquivo = useRef<HTMLInputElement>(null);
   const ultimaId = d.mensagens[d.mensagens.length - 1]?.id;
@@ -347,10 +362,18 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
       {/* Responder */}
       <footer className="border-t border-surface-border bg-white p-2">
         {bloqueio || !d.janela.aberta ? (
-          <p className="flex items-start gap-2 px-2 py-2 text-sm text-ink-muted" data-sem-resposta>
-            <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
-            <span>{bloqueio ?? "Fora da janela de 24 h, só um modelo aprovado pela Meta pode ser enviado."}</span>
-          </p>
+          <div className="flex flex-wrap items-center gap-2 px-2 py-1">
+            <p className="flex flex-1 min-w-[12rem] items-start gap-2 py-1 text-sm text-ink-muted" data-sem-resposta>
+              <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden />
+              <span>{bloqueio ?? "Fora da janela de 24 h, só um modelo aprovado pela Meta pode ser enviado."}</span>
+            </p>
+            {/* PR 5: com a janela fechada, o modelo é o único jeito de escrever */}
+            {!bloqueio && (
+              <Button size="sm" variant="outline" onClick={() => setModal("modelo")} data-abrir-modelo>
+                <FileText className="w-4 h-4" aria-hidden /> Enviar modelo
+              </Button>
+            )}
+          </div>
         ) : (
           <>
             {!c.atendenteId && <p className="px-2 pb-1 text-xs text-ink-muted" data-dica-assumir>Responder assume a conversa.</p>}
@@ -361,6 +384,10 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
               <button type="button" onClick={() => arquivo.current?.click()} disabled={!podeEscrever || enviando} aria-label="Anexar arquivo" title="Anexar (até 4 MB)"
                 className="p-2.5 rounded-lg text-ink-muted hover:bg-surface-alt disabled:opacity-50 touch-target" data-anexar>
                 <Paperclip className="w-5 h-5" />
+              </button>
+              <button type="button" onClick={() => setModal("modelo")} disabled={!podeEscrever || enviando} aria-label="Enviar modelo" title="Enviar modelo"
+                className="p-2.5 -ml-2 rounded-lg text-ink-muted hover:bg-surface-alt disabled:opacity-50 touch-target" data-abrir-modelo>
+                <FileText className="w-5 h-5" />
               </button>
               <Textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={1} placeholder="Escreva a resposta" data-campo-resposta
                 className="flex-1 min-h-[2.75rem] max-h-40 resize-none" disabled={!podeEscrever}
@@ -375,6 +402,7 @@ function Conversa({ d, aoVoltar, aoMudar, aoMarcarNaoLida, aoAbrirPainel }: {
 
       <TransferirModal aberto={modal === "transferir"} onFechar={() => setModal(null)} atualId={c.atendenteId}
         aoConfirmar={async (para, motivo) => { if (await acao("transferir", { paraUsuarioId: para, motivo })) { setModal(null); toast("Conversa transferida."); } }} />
+      <EnviarModeloModal aberto={modal === "modelo"} onFechar={() => setModal(null)} conversaId={c.id} aoEnviar={aoMudar} />
       <EncerrarModal aberto={modal === "encerrar"} onFechar={() => setModal(null)}
         aoConfirmar={async (motivo) => { if (await acao("encerrar", { motivo })) { setModal(null); toast("Conversa encerrada."); } }} />
     </>
@@ -404,6 +432,8 @@ function Balao({ m, anterior }: { m: MensagemTela; anterior?: MensagemTela }) {
         <div className={cn("max-w-[85%] sm:max-w-[70%] rounded-2xl px-3 py-2 shadow-sm text-sm",
           minha ? "bg-primary-50 text-ink rounded-br-md" : "bg-white text-ink rounded-bl-md border border-surface-border")}>
           {minha && m.autor && <p className="text-[11px] font-semibold text-primary-700 mb-0.5">{m.autor}</p>}
+          {/* PR 5: a saída sem autor é do sistema (a resposta automática fora do expediente) */}
+          {minha && !m.autor && !m.modeloNome && <p className="text-[11px] font-semibold text-ink-muted mb-0.5" data-resposta-automatica>Resposta automática</p>}
           {m.modeloNome && <p className="text-[11px] text-ink-subtle mb-0.5">Modelo: {m.modeloNome}</p>}
           {m.midia && <Midia m={m} />}
           {m.texto && <p className="whitespace-pre-wrap break-words">{m.texto}</p>}

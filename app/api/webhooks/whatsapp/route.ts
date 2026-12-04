@@ -4,6 +4,7 @@ import { assinaturaValida, textoConfere, verifyTokenConfere } from "@/lib/whatsa
 import { lerAviso } from "@/lib/whatsapp/aviso";
 import { segredoDoAppDa } from "@/lib/whatsapp/conta-server";
 import { baixarMidiaDaMensagem, gravarAviso, type Caminho } from "@/lib/whatsapp/receber-server";
+import { responderForaDoExpediente } from "@/lib/whatsapp/resposta-automatica-server";
 
 /**
  * ATENDIMENTO WHATSAPP — o webhook da WhatsApp Cloud API (rota pública: /api/webhooks está liberado no middleware).
@@ -69,6 +70,10 @@ export async function POST(req: NextRequest) {
   // A mídia baixa depois da resposta: a Meta recebe o 200 na hora
   if (resultado.midiasPendentes.length) {
     after(async () => { for (const id of resultado.midiasPendentes) await baixarMidiaDaMensagem(id); });
+  }
+  // PR 5: a resposta automática fora do expediente (se a empresa ligou), também depois da resposta; uma conversa por vez
+  if (resultado.recebidas.length) {
+    after(async () => { for (const r of resultado.recebidas) await responderForaDoExpediente(r.conversaId, r.recebidaEm); });
   }
   return NextResponse.json({ ok: true });
 }

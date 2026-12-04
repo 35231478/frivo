@@ -4,6 +4,8 @@ import { exigirAtendimento } from "@/lib/whatsapp/rota-atendimento";
 import { responder } from "@/lib/whatsapp/atendimento-server";
 import { LIMITE_TEXTO, type Conteudo } from "@/lib/whatsapp/enviar-server";
 import { LIMITE_ANEXO_TELA_BYTES } from "@/lib/whatsapp/midia";
+import { envioModeloSchema } from "@/lib/whatsapp/modelos";
+import { conteudoDoModelo } from "@/lib/whatsapp/modelos-server";
 
 const STATUS: Record<string, number> = { NAO_ENCONTRADA: 404, DESCONECTADA: 409, JANELA_FECHADA: 409, INVALIDO: 400, META: 502 };
 
@@ -13,8 +15,9 @@ const texto = z.object({
 });
 
 /**
- * Responder pela tela de Atendimento: texto (JSON) ou um anexo (multipart: "arquivo", "legenda"). Passa pelas regras de
- * quem responde (dono / sem dono → vira dono) e pelo envio único (janela de 24 h conferida no servidor).
+ * Responder pela tela de Atendimento: texto (JSON), um MODELO (JSON { modeloId, variaveis }: o único que sai com a
+ * janela de 24 h fechada) ou um anexo (multipart: "arquivo", "legenda"). Passa pelas regras de quem responde (dono / sem
+ * dono → vira dono) e pelo envio único (janela de 24 h conferida no servidor).
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const g = await exigirAtendimento();
@@ -34,10 +37,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     conteudo = { tipo: "midia", bytes: new Uint8Array(await arquivo.arrayBuffer()), mime: arquivo.type, nome: arquivo.name, legenda };
     respostaAWamid = (String(form?.get("respostaAWamid") ?? "") || null)?.slice(0, 200) ?? null;
   } else {
-    const corpo = texto.safeParse(await req.json().catch(() => null));
-    if (!corpo.success) return NextResponse.json({ erro: "Escreva a mensagem." }, { status: 400 });
-    conteudo = { tipo: "texto", texto: corpo.data.texto };
-    respostaAWamid = corpo.data.respostaAWamid ?? null;
+    const json = await req.json().catch(() => null);
+    if (json && typeof json === "object" && "modeloId" in json) {
+      const pedido = envioModeloSchema.safeParse(json);
+      if (!pedido.success) return NextResponse.json({ erro: "Escolha o modelo." }, { status: 400 });
+      const m = await conteudoDoModelo(g.empresaId, pedido.data.modeloId, pedido.data.variaveis);
+      if (!m.ok) return NextResponse.json({ erro: m.erro }, { status: m.status });
+      conteudo = m.conteudo;
+    } else {
+      const corpo = texto.safeParse(json);
+      if (!corpo.success) return NextResponse.json({ erro: "Escreva a mensagem." }, { status: 400 });
+      conteudo = { tipo: "texto", texto: corpo.data.texto };
+      respostaAWamid = corpo.data.respostaAWamid ?? null;
+    }
   }
 
   const r = await responder(g.empresaId, g.papel, id, conteudo, g.nome, respostaAWamid);
