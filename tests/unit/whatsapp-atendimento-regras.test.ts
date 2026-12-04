@@ -92,10 +92,14 @@ describe("A lista", () => {
     expect(filtroDaLista("naoLidas", "eu")).toEqual({ situacao: "ABERTA" });
   });
 
-  it("a busca: nome sempre; telefone só com 4 dígitos ou mais", () => {
+  it("a busca: nome do perfil e cliente vinculado sempre; telefone só com 4 dígitos ou mais", () => {
+    const nome = (t: string) => [
+      { nomePerfil: { contains: t, mode: "insensitive" } },
+      { cliente: { OR: [{ nome: { contains: t, mode: "insensitive" } }, { nomeFantasia: { contains: t, mode: "insensitive" } }] } },
+    ];
     expect(filtroDaBusca("  ")).toBeNull();
-    expect(filtroDaBusca("Ana 12")).toEqual({ OR: [{ nomePerfil: { contains: "Ana 12", mode: "insensitive" } }] });
-    expect(filtroDaBusca("(62) 9999")).toEqual({ OR: [{ nomePerfil: { contains: "(62) 9999", mode: "insensitive" } }, { telefone: { contains: "629999" } }] });
+    expect(filtroDaBusca("Ana 12")).toEqual({ OR: nome("Ana 12") });
+    expect(filtroDaBusca("(62) 9999")).toEqual({ OR: [...nome("(62) 9999"), { telefone: { contains: "629999" } }] });
   });
 
   it("título: o nome do perfil, ou o telefone", () => {

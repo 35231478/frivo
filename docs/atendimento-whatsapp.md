@@ -17,8 +17,8 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 | PR | O quê | SQL |
 |---|---|---|
 | **1 — Fundação** (#370, no master) | Tabelas, módulo desligado por padrão, RBAC, Configurações › WhatsApp, cliente da Cloud API, webhook (assinatura, verify token, idempotência, mídia no Blob), envio na janela de 24 h | `2027-04-05_whatsapp_atendimento.sql` |
-| **2 — Tela de Atendimento e caixa** | 3 colunas (conversas, conversa, ficha), resposta e anexo, aviso da janela, "em atendimento por", lido/não lido; a conversa aberta na caixa de Solicitações | `2027-04-06_whatsapp_leituras.sql` |
-| 3 — Cliente | Identificação pelo telefone, escolha entre vários cadastros, cadastro rápido ou vínculo, painel direito | — |
+| **2 — Tela de Atendimento e caixa** (#393, no master) | 3 colunas (conversas, conversa, ficha), resposta e anexo, aviso da janela, "em atendimento por", lido/não lido; a conversa aberta na caixa de Solicitações | `2027-04-06_whatsapp_leituras.sql` |
+| **3 — Cliente** | Identificação pelo telefone, escolha entre vários cadastros, cadastro rápido ou vínculo, painel direito | nenhum |
 | 4 — Conversa → OS | Abrir OS (Solicitação de origem `WHATSAPP`, mídia anexada), vincular a uma OS, criar orçamento, a conversa na OS e no cliente | valor de enum |
 | 5 — Alarmes, modelos e Embedded Signup | Pendências e push no horário comercial, resposta automática fora do expediente, modelos, botão "Conectar WhatsApp" | modelos |
 
@@ -58,7 +58,7 @@ O histórico de conversas antigo **não** entra (decisão do dono).
     contagem), a prévia, a hora, "não lida" e o dono;
   - **a conversa**: as mensagens (texto, foto, áudio, vídeo, documento), o status de cada uma que saiu, os eventos
     ("Ana assumiu a conversa"), o aviso da janela de 24 h (aberta, fechando, fechada) e o campo de resposta com anexo;
-  - **a ficha**: telefone, número da empresa e o atendimento (dono, desde quando). O cliente entra no PR 3.
+  - **a ficha**: telefone, número da empresa e o atendimento (dono, desde quando). O cliente entrou no PR 3.
   - No celular, uma coluna por vez (lista → conversa); a ficha abre por um botão.
 - **"Em atendimento por"**: a conversa tem um dono por vez, e só o dono responde.
   - Responder uma conversa sem dono faz de quem respondeu o dono, **antes** de chamar a Meta e de forma condicional:
@@ -71,6 +71,26 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   portal e do QR, com o selo "WhatsApp", o dono e "Abrir conversa". O contador soma as duas no mesmo formato de antes.
 - **Rotas** em `/api/atendimento/` (conversas, detalhe, ação, lida, mensagens, mídia, atendentes, caixa), todas com o
   módulo e o RBAC conferidos no servidor e o `empresaId` da sessão.
+
+## O que o PR 3 entrega
+
+- **Identificação pelo telefone** quando a conversa nasce. O número é comparado pela chave **DDD + 8 últimos dígitos**,
+  que acha o mesmo número com ou sem o 9 da frente e com ou sem o 55, com:
+  - o celular, o telefone e o WhatsApp de faturamento do cliente;
+  - o WhatsApp e o telefone dos contatos do cliente.
+
+  Só cadastros ativos, só da empresa. Achou **um** cliente: a conversa nasce vinculada (e ao contato, se o número é de
+  um contato só) e ganha a linha "Cliente identificado pelo telefone: Alfa Frio". Achou vários ou nenhum: nasce sem
+  cliente.
+- **O painel direito** mostra o cliente:
+  - vinculado: o nome (com link para o cadastro), razão social, documento, cidade e o contato;
+  - as OS do cliente: quantas em aberto e as 5 mais recentes, com o status e o link;
+  - sem cliente: os cadastros com o mesmo telefone, cada um com "Vincular", e a escolha de outro cliente;
+  - **cadastro rápido** no mesmo seletor da OS, já com o telefone e o nome do WhatsApp;
+  - **Trocar**, **Desvincular** e **Guardar o número** (vira um contato do cliente, com o nome do perfil).
+- Cada mudança vira uma linha na conversa ("Ana vinculou a conversa ao cliente Alfa Frio").
+- A **busca da lista** também acha pelo nome do cliente vinculado.
+- Rota nova: `GET` e `POST /api/atendimento/conversas/[id]/cliente`.
 
 ## Decisões de produto
 
@@ -118,6 +138,26 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 20. **A atualização é por consulta** (lista a cada 15 s, conversa aberta a cada 5 s, só com a aba visível). Sem
     WebSocket nesta fase: a Vercel não mantém conexão aberta.
 
+### PR 3
+
+21. **Sem SQL.** As colunas `cliente_id` e `contato_cliente_id` da conversa já vieram no PR 1. Nenhum dado existente
+    muda: o vínculo é só na conversa, e o contato só é criado quando alguém pede "Guardar o número".
+22. **Vínculo automático só com um cliente achado, e só quando a conversa nasce.** Com vários, ninguém é escolhido
+    sozinho: o painel mostra os cadastros. Quem desvincula não vê o Frivo vincular de novo na próxima mensagem.
+23. **A chave é DDD + 8 últimos dígitos.** Absorve o 9 da frente e o 55, que são o jeito mais comum de o mesmo número
+    estar escrito diferente. Número sem DDD no cadastro não identifica ninguém, porque existe em todo DDD.
+24. **Número de fora do Brasil não identifica pelo cadastro**: um número dos EUA não pode passar por um de Bauru
+    (DDD 14). Vincula-se à mão.
+25. **Permissões do cliente vêm do módulo Clientes**, além do Atender:
+    - vincular, trocar e desvincular: Atender e Clientes › Visualizar (é preciso ver os clientes para escolher);
+    - cadastro rápido: também Clientes › Criar; guardar o número como contato: também Clientes › Editar;
+    - razão social, documento e cidade: Clientes › Visualizar; as OS: Ordens › Visualizar;
+    - o nome do cliente vinculado aparece para quem vê a conversa.
+26. **O cadastro rápido é o mesmo da OS** (CNPJ com consulta à Receita, nome, fantasia, telefone, e-mail), já com o
+    telefone do WhatsApp. Um jeito só de cadastrar cliente rápido no Frivo.
+27. **Guardar o número** cria um contato do cliente com o nome do perfil do WhatsApp (ou "Contato do WhatsApp") e o
+    número; não mexe no celular nem no telefone do cadastro. Se o número já está no cliente, nada é criado.
+
 ## Arquivos
 
 - `lib/whatsapp/`:
@@ -133,4 +173,8 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   - `app/api/atendimento/` e `app/(dashboard)/atendimento/page.tsx`;
   - `components/atendimento/atendimento-tela.tsx` e `components/calendario/solicitacoes-gaveta.tsx`;
   - `prisma/sql/2027-04-06_whatsapp_leituras.sql`.
+- PR 3:
+  - `lib/whatsapp/cliente.ts` (regras puras), `identificar-server.ts` e `cliente-server.ts`;
+  - `app/api/atendimento/conversas/[id]/cliente/route.ts`;
+  - `components/atendimento/painel-cliente.tsx`.
 - O passo a passo para conectar um número está em `docs/whatsapp-conectar-numero.md`.

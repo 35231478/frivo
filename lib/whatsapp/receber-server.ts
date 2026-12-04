@@ -19,6 +19,7 @@ import { previa, statusAvanca, type AvisoLido, type MensagemRecebida, type Statu
 import { baixarMidia, ErroMeta } from "./meta";
 import { credenciaisDa } from "./conta-server";
 import { LIMITE_BAIXAR_BYTES, LIMITE_NO_BANCO_BYTES } from "./midia";
+import { identificarParaNovaConversa } from "./identificar-server";
 
 /** Por qual caminho o aviso chegou: a URL de uma conta (`?c=`) ou a do app do Frivo */
 export type Caminho = { contaId: string } | { appFrivo: true };
@@ -42,20 +43,33 @@ export interface ResultadoAviso {
 
 const ehUnico = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
-/** A conversa do telefone nesta conta (cria na 1ª mensagem). Duas mensagens ao mesmo tempo: a 2ª acha a 1ª. */
-async function conversaDe(conta: WhatsappConta, telefone: string, nomePerfil: string | null) {
+/**
+ * A conversa do telefone nesta conta (cria na 1ª mensagem). Duas mensagens ao mesmo tempo: a 2ª acha a 1ª.
+ * A que NASCE já vem com o cliente quando o telefone é de exatamente um cadastro (lib/whatsapp/cliente.ts);
+ * a que já existe nunca é revinculada aqui (quem desvinculou decidiu).
+ */
+async function conversaDe(conta: WhatsappConta, telefone: string, nomePerfil: string | null): Promise<{ id: string; identificado: string | null }> {
   const onde = { contaId_telefone: { contaId: conta.id, telefone } };
-  for (let tentativa = 0; ; tentativa++) {
-    try {
-      return await prisma.whatsappConversa.upsert({
-        where: onde,
-        create: { empresaId: conta.empresaId, contaId: conta.id, telefone, nomePerfil },
-        update: nomePerfil ? { nomePerfil } : {},
-        select: { id: true },
-      });
-    } catch (e) {
-      if (!ehUnico(e) || tentativa > 0) throw e;
-    }
+  const existente = await prisma.whatsappConversa.findUnique({ where: onde, select: { id: true } });
+  if (existente) {
+    if (nomePerfil) await prisma.whatsappConversa.update({ where: { id: existente.id }, data: { nomePerfil } });
+    return { id: existente.id, identificado: null };
+  }
+  const cliente = await identificarParaNovaConversa(conta.empresaId, telefone);
+  try {
+    const nova = await prisma.whatsappConversa.create({
+      data: {
+        empresaId: conta.empresaId, contaId: conta.id, telefone, nomePerfil,
+        clienteId: cliente?.clienteId ?? null, contatoClienteId: cliente?.contatoClienteId ?? null,
+      },
+      select: { id: true },
+    });
+    return { id: nova.id, identificado: cliente?.nome ?? null };
+  } catch (e) {
+    if (!ehUnico(e)) throw e;
+    // A outra mensagem do mesmo telefone criou primeiro: vale a dela
+    const outra = await prisma.whatsappConversa.findUniqueOrThrow({ where: onde, select: { id: true } });
+    return { id: outra.id, identificado: null };
   }
 }
 
@@ -89,6 +103,15 @@ async function gravarMensagem(conta: WhatsappConta, m: MensagemRecebida): Promis
       "situacao"           = 'ABERTA',
       "atualizado_em"      = NOW()
     WHERE "id" = ${conversa.id}`;
+  // A conversa nasceu já com o cliente: fica registrado na conversa (logo depois da 1ª mensagem), sem autor
+  if (conversa.identificado) {
+    await prisma.whatsappMensagem.create({
+      data: {
+        empresaId: conta.empresaId, contaId: conta.id, conversaId: conversa.id, direcao: "INTERNA", tipo: "evento", status: "REGISTRADA",
+        texto: `Cliente identificado pelo telefone: ${conversa.identificado}`, enviadaEm: new Date(m.enviadaEm.getTime() + 1),
+      },
+    });
+  }
   return { id: criada.id, midia: !!m.midia };
 }
 

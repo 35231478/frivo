@@ -45,6 +45,7 @@ export interface ItemLista {
   telefone: string;
   telefoneFormatado: string;
   nomePerfil: string | null;
+  clienteId: string | null;
   cliente: string | null;
   situacao: string;
   atendenteId: string | null;
@@ -60,7 +61,8 @@ export interface ItemLista {
 function paraItem(c: LinhaLista): ItemLista {
   return {
     id: c.id, telefone: c.telefone, telefoneFormatado: formatarTelefone(c.telefone), nomePerfil: c.nomePerfil,
-    cliente: c.cliente ? c.cliente.nomeFantasia ?? c.cliente.nome : null,
+    clienteId: c.clienteId,
+    cliente: c.cliente ? c.cliente.nomeFantasia?.trim() || c.cliente.nome : null,
     situacao: c.situacao, atendenteId: c.atendenteId, atendenteNome: c.atendente?.nome ?? null,
     ultimaMensagemEm: c.ultimaMensagemEm?.toISOString() ?? null, ultimaPrevia: c.ultimaPrevia,
     aguardandoResposta: !!c.ultimaEntradaEm && (!c.ultimaSaidaEm || c.ultimaEntradaEm > c.ultimaSaidaEm),
@@ -204,7 +206,8 @@ export type ResultadoAcao = { ok: true } | { ok: false; status: number; erro: st
 
 const falha = (status: number, erro: string): ResultadoAcao => ({ ok: false, status, erro });
 
-async function evento(empresaId: string, conversaId: string, autorId: string, texto: string, agora: Date) {
+/** Uma linha de evento na conversa (assumiu, transferiu, vinculou o cliente…): nunca vai para o cliente */
+export async function evento(empresaId: string, conversaId: string, autorId: string | null, texto: string, agora: Date) {
   const conta = await prisma.whatsappConversa.findUnique({ where: { id: conversaId }, select: { contaId: true } });
   if (!conta) return;
   await prisma.whatsappMensagem.create({
