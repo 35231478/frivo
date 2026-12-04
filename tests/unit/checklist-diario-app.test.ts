@@ -5,8 +5,10 @@
  *  - dia de checklist: a ÚNICA tela é o checklist (sem a navegação); obrigatório faltando avisa; enviado, libera;
  *  - SEM SINAL: o checklist fica no aparelho e libera na hora; quando o sinal volta, sobe sozinho (uma vez só);
  *  - "Hoje não vou usar o veículo": libera; o atalho "Fazer checklist do veículo" no Meu dia reabre e troca;
- *  - recusa do servidor: libera do mesmo jeito e avisa no Perfil; já registrado hoje (servidor), fora dos dias, ou
- *    sem resumo (não obrigado / opção / Frota desligada): sem porteiro; a virada do dia renova;
+ *  - recusa do servidor: libera do mesmo jeito e avisa em Perfil › Sincronização; já registrado hoje (servidor), fora
+ *    dos dias, ou sem resumo (não obrigado / opção / Frota desligada): sem porteiro; a virada do dia renova;
+ *  - PR B: o checklist é SÓ a trava — as OS do dia (Meu dia e Agenda de hoje) não aparecem até responder, também sem
+ *    sinal; sem checklist configurado ou já respondido, nada de checklist na tela (nem no Perfil);
  *  - a fila do aparelho (pura): feito vale sobre "não vou usar", o que fazer com cada resposta do servidor.
  */
 import "fake-indexeddb/auto";
@@ -40,12 +42,18 @@ const RESUMO = (extra: Partial<ResumoPorteiro> = {}): ResumoPorteiro => ({
 let online = true;
 let respostaChecklist: { status: number; corpo: unknown } = { status: 200, corpo: { ok: true, acao: "criar" } };
 const enviados: any[] = [];
+/** A OS de hoje (dados fictícios): a trava do checklist não deixa ver até responder */
+let comOs = false;
+const OS_HOJE = {
+  atividadeId: "aHoje", osId: "osHoje", osNumero: "OS-77", titulo: "Preventiva", tipoOs: null, status: "AGENDADA", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
+  duracaoMin: 60, cliente: "Padaria Fictícia", telefone: null, unidade: "Matriz", endereco: "Rua Fictícia, 10", rota: null, descricao: "Preventiva", equipamentos: 1, atendidos: 0, adicionais: 0, avisos: {},
+};
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (!online) throw new TypeError("Failed to fetch");
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   if (url === "/api/tecnico/checklist-diario") { enviados.push(JSON.parse(String(init!.body))); return json(respostaChecklist.corpo, respostaChecklist.status); }
-  if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "Carlos" }, dia: HOJE, atividades: [], anteriores: [] });
-  if (url.startsWith("/api/tecnico/agenda")) return json({ tecnico: { id: "t1", nome: "Carlos" }, dias: [] });
+  if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "Carlos" }, dia: HOJE, atividades: comOs ? [OS_HOJE] : [], anteriores: [] });
+  if (url.startsWith("/api/tecnico/agenda")) return json({ tecnico: { id: "t1", nome: "Carlos" }, dias: comOs ? [{ dia: HOJE, atividades: [OS_HOJE] }] : [] });
   return json({}, 404);
 });
 
@@ -55,7 +63,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(MEIO_DIA);
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; enviados.length = 0; fetchFalso.mockClear();
+  online = true; comOs = false; enviados.length = 0; fetchFalso.mockClear();
   respostaChecklist = { status: 200, corpo: { ok: true, acao: "criar" } };
   vi.stubGlobal("fetch", fetchFalso);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
@@ -151,7 +159,8 @@ describe("o porteiro no app", () => {
     await ate(() => !$("[data-atalho-checklist]"), "atalho some depois do feito");
   });
 
-  it("servidor recusa (ex.: veículo inválido): o técnico segue liberado e o aviso aparece no Perfil", async () => {
+  // PR B: o checklist saiu do Perfil; o motivo da recusa fica em Perfil › Sincronização, com as outras que não subiram
+  it("servidor recusa (ex.: veículo inválido): o técnico segue liberado e o aviso aparece em Perfil › Sincronização", async () => {
     respostaChecklist = { status: 400, corpo: { ok: false, erro: "Veículo não encontrado." } };
     await abrirApp(RESUMO());
     await responderTudo();
@@ -159,7 +168,10 @@ describe("o porteiro no app", () => {
     await ate(() => enviados.length === 1, "tentar subir");
     expect($("[data-porteiro]")).toBeNull();
     await clicar($("[data-nav='perfil']"));
-    await ate(() => !!$("[data-erro-envio-checklist]"), "aviso no Perfil");
+    await ate(() => !!$("[data-faixa-perfil]"), "Perfil");
+    expect($("[data-erro-envio-checklist]")).toBeNull(); // nada de checklist na lista do Perfil
+    await clicar($("[data-faixa-perfil]"));
+    await ate(() => !!$("[data-erro-envio-checklist]"), "aviso em Sincronização");
     expect($("[data-erro-envio-checklist]")!.textContent).toContain("Veículo não encontrado.");
   });
 
@@ -227,70 +239,95 @@ describe("a fila do aparelho (pura)", () => {
   });
 });
 
-/* ───────── D13 (App pronto pra janeiro 2): corrigir o checklist do veículo de hoje ───────── */
+/* ───────── PR B (Edione, 04/12): o checklist do veículo é SÓ a trava do Meu dia ───────── */
+// Aparece apenas no dia em que o técnico tem de responder (configuração de cada técnico) e, quando aparece, é
+// obrigatório: as OS do dia só aparecem depois de responder. Respondido, some. Não há entrada permanente em lugar
+// nenhum do app (o "Corrigir o checklist de hoje" do Perfil, da D13, saiu junto com a linha do Perfil).
 
-describe("D13: corrigir o checklist do veículo até o fim do dia", () => {
-  it("feito no aparelho: no Perfil, 'Corrigir o checklist de hoje' reabre com as respostas; salvar manda a correção (sem sinal também)", async () => {
+/** O que está na TELA do app (topo, conteúdo e barra) — fora os avisos passageiros (toasts) */
+const tela = () => [...document.querySelectorAll("header, main, nav")].map((e) => e.textContent ?? "").join(" ");
+const osNaTela = () => !!$("[data-cartao='aHoje']") || (document.body.textContent ?? "").includes("Padaria Fictícia");
+
+describe("a trava do checklist do veículo, sem a entrada do Perfil", () => {
+  it("dia devido e não respondido: as OS do dia não aparecem — nem no Meu dia, nem na Agenda de hoje — até responder", async () => {
+    comOs = true;
+    await abrirApp(RESUMO());
+    expect($("[data-porteiro]")).toBeTruthy();
+    await esperar(10);
+    expect(osNaTela()).toBe(false);
+    expect(document.querySelectorAll("[data-nav]")).toHaveLength(0); // sem navegação: não dá para ir à Agenda
+    // nem pelo endereço da Agenda (atalho, link guardado): a trava vale para qualquer tela
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+    window.history.replaceState(null, "", "/tecnico?ver=agenda");
+    await abrirApp(RESUMO());
+    expect($("[data-porteiro]")).toBeTruthy();
+    await esperar(10);
+    expect(osNaTela()).toBe(false);
+    // respondeu: a trava some e a OS de hoje aparece na Agenda (e no Meu dia)
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => !$("[data-porteiro]"), "liberar");
+    await ate(osNaTela, "a OS de hoje na Agenda");
+    await clicar($("[data-nav='dia']"));
+    await ate(() => !!$("[data-cartao='aHoje']"), "a OS de hoje no Meu dia");
+  });
+
+  it("SEM SINAL também: a lista guardada no aparelho não aparece até responder; respondido sem sinal, aparece", async () => {
+    comOs = true;
+    // o aparelho já tem a lista de hoje guardada (abriu com sinal num dia sem trava)
+    await abrirApp(null);
+    await ate(() => !!$("[data-cartao='aHoje']"), "lista guardada");
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+    // sem sinal, dia de checklist: trava, e a lista guardada não aparece
+    online = false;
+    await abrirApp(RESUMO());
+    expect($("[data-porteiro]")).toBeTruthy();
+    await esperar(10);
+    expect(osNaTela()).toBe(false);
+    await responderTudo();
+    await clicar($("[data-porteiro-enviar]"));
+    await ate(() => !$("[data-porteiro]"), "liberar sem sinal");
+    await ate(() => !!$("[data-cartao='aHoje']"), "a lista guardada aparece");
+    expect(enviados).toHaveLength(0); // o checklist ficou no aparelho, sobe quando o sinal voltar
+  });
+
+  it("técnico sem checklist configurado: Meu dia normal, sem nada de checklist na tela (nem no Perfil)", async () => {
+    comOs = true;
+    await abrirApp(null);
+    await ate(() => !!$("[data-cartao='aHoje']"), "Meu dia");
+    expect($("[data-porteiro]")).toBeNull();
+    expect($("[data-atalho-checklist]")).toBeNull();
+    expect(tela()).not.toMatch(/checklist do veículo/i);
+    await clicar($("[data-nav='perfil']"));
+    await ate(() => !!$("[data-faixa-perfil]"), "Perfil");
+    expect(tela()).not.toMatch(/checklist/i);
+  });
+
+  it("já respondido hoje (aqui ou em outro aparelho): Meu dia normal, sem nada de checklist — nada para corrigir, nem no Perfil", async () => {
+    comOs = true;
+    // feito neste aparelho agora
     await abrirApp(RESUMO());
     await responderTudo();
     await clicar($("[data-porteiro-enviar]"));
     await ate(() => !$("[data-porteiro]") && enviados.length === 1, "feito e enviado");
-    expect($("[data-corrigir-checklist]")).toBeNull(); // no Meu dia, não (fica no Perfil)
-    await clicar($("[data-nav='perfil']"));
-    await ate(() => !!$("[data-corrigir-checklist]"), "atalho no Perfil");
-    expect($("[data-corrigir-checklist]")!.textContent).toContain("Até o fim do dia. O gestor vê o que mudou.");
-    await clicar($("[data-corrigir-checklist]"));
-    await ate(() => !!$("[data-porteiro]"), "reabre");
-    expect($("[data-porteiro-texto]")!.textContent).toContain("Corrigindo o checklist de hoje");
-    expect($("[data-porteiro-enviar]")!.textContent).toBe("Salvar correção");
-    expect($("[data-item-checklist='i-pneu'] [data-opcao='OK']")!.getAttribute("aria-pressed") ?? $("[data-item-checklist='i-pneu'] [data-opcao='OK']")!.getAttribute("aria-checked")).toBe("true");
-    online = false;
-    await clicar($("[data-item-checklist='i-pneu'] [data-opcao='NOK']"));
-    await clicar($("[data-porteiro-enviar]"));
-    await ate(() => !$("[data-porteiro]"), "fecha");
-    expect(toasts().join(" ")).toContain("Checklist corrigido, com alertas. O gestor vê o que mudou.");
-    online = true;
-    await act(async () => { window.dispatchEvent(new Event("online")); });
-    await ate(() => enviados.length === 2, "a correção sobe");
-    expect(enviados[1]).toMatchObject({ situacao: "FEITO", dia: HOJE, correcao: true, itens: [{ itemTemplateId: "i-pneu", valor: "NOK" }, { itemTemplateId: "i-oleo", valor: "Normal" }] });
-    expect(enviados[1].clientId).not.toBe(enviados[0].clientId);
-  });
-
-  it("feito em outro aparelho: o resumo da página traz as respostas de hoje; a foto já enviada vale para o item de foto obrigatório", async () => {
-    const itens = [...RESUMO().modelo.itens, { id: "i-foto", categoria: "Geral", descricao: "Foto do painel", tipo: "FOTO", opcoes: [], obrigatorio: true, ordem: 2 }];
-    await abrirApp(RESUMO({
-      registro: { dia: HOJE, situacao: "FEITO" }, modelo: { id: "tpl", nome: "Diário", itens: itens as any },
-      feitoHoje: { itens: [{ itemTemplateId: "i-pneu", valor: "OK", temFoto: false }, { itemTemplateId: "i-oleo", valor: "Baixo", temFoto: false }, { itemTemplateId: "i-foto", valor: null, temFoto: true }], observacaoGeral: "Arranhão na porta" },
-    }));
-    expect($("[data-porteiro]")).toBeNull();
-    await clicar($("[data-nav='perfil']"));
-    await ate(() => !!$("[data-corrigir-checklist]"), "atalho");
-    await clicar($("[data-corrigir-checklist]"));
-    await ate(() => !!$("[data-porteiro]"), "reabre");
-    expect(($("[data-porteiro-observacao]") as HTMLTextAreaElement).value).toBe("Arranhão na porta");
-    await clicar($("[data-item-checklist='i-oleo'] [data-opcao='Normal']"));
-    await clicar($("[data-porteiro-enviar]"));
-    expect($("[data-erro-porteiro]")).toBeNull(); // a foto obrigatória: a já enviada vale
-    await ate(() => enviados.length === 1, "sobe");
-    expect(enviados[0]).toMatchObject({ correcao: true, observacaoGeral: "Arranhão na porta" });
-    expect(enviados[0].itens).toEqual([{ itemTemplateId: "i-pneu", valor: "OK", foto: null }, { itemTemplateId: "i-oleo", valor: "Normal", foto: null }, { itemTemplateId: "i-foto", valor: null, foto: null }]);
-  });
-
-  it("'Voltar sem corrigir' fecha sem mandar nada; sem checklist feito hoje (ou o de ontem), nada para corrigir", async () => {
-    await abrirApp(RESUMO({ registro: { dia: HOJE, situacao: "FEITO" }, feitoHoje: { itens: [{ itemTemplateId: "i-pneu", valor: "OK", temFoto: false }], observacaoGeral: null } }));
-    await clicar($("[data-nav='perfil']"));
-    await ate(() => !!$("[data-corrigir-checklist]"), "atalho");
-    await clicar($("[data-corrigir-checklist]"));
-    await ate(() => !!$("[data-porteiro]"), "reabre");
-    await clicar($("[data-porteiro-voltar]"));
-    await ate(() => !$("[data-porteiro]"), "fecha");
-    expect(enviados).toHaveLength(0);
-    act(() => root!.unmount()); root = undefined; caixa.remove();
-    // o resumo é de ontem (a página ficou aberta): hoje não há o que corrigir
-    await abrirApp(RESUMO({ diaServidor: ONTEM, registro: { dia: ONTEM, situacao: "FEITO" }, feitoHoje: { itens: [], observacaoGeral: null }, dias: [] }));
-    await clicar($("[data-nav='perfil']"));
-    await esperar(10);
+    await ate(() => !!$("[data-cartao='aHoje']"), "Meu dia");
+    expect($("[data-atalho-checklist]")).toBeNull();
     expect($("[data-corrigir-checklist]")).toBeNull();
+    expect(tela()).not.toMatch(/checklist do veículo/i);
+    await clicar($("[data-nav='perfil']"));
+    await ate(() => !!$("[data-faixa-perfil]"), "Perfil");
+    expect(tela()).not.toMatch(/checklist/i);
+    expect($("[data-corrigir-checklist]")).toBeNull();
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+    // feito em outro aparelho (o resumo da página traz o de hoje)
+    window.history.replaceState(null, "", "/tecnico");
+    await abrirApp(RESUMO({ registro: { dia: HOJE, situacao: "FEITO" }, feitoHoje: { itens: [{ itemTemplateId: "i-pneu", valor: "OK", temFoto: false }], observacaoGeral: null } }), "uT2");
+    expect($("[data-porteiro]")).toBeNull();
+    await ate(() => !!$("[data-cartao='aHoje']"), "Meu dia");
+    expect(tela()).not.toMatch(/checklist do veículo/i);
+    await clicar($("[data-nav='perfil']"));
+    await ate(() => !!$("[data-faixa-perfil]"), "Perfil");
+    expect(tela()).not.toMatch(/checklist/i);
   });
 });
 

@@ -57,7 +57,7 @@ export function SeloNaoLidas({ n, className }: { n: number; className?: string }
 
 function AvisoGuardado({ texto }: { texto: string }) {
   return (
-    <p className="flex items-center gap-1.5 rounded-lg bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>
+    <p className="flex items-center gap-1.5 rounded-card bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>
       <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden /> {texto}
     </p>
   );
@@ -146,7 +146,7 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
   useEffect(() => { veioDaLista = false; }, []);
   return (
     <div className="space-y-3" data-vista="chat" data-chat-lista>
-      <h1 className="text-lg font-bold text-ink inline-flex items-center gap-1.5">
+      <h1 className="text-2xl font-bold text-ink leading-tight inline-flex items-center gap-1.5">
         Conversas
         <Dica rotulo="Conversas" texto="A conversa com o escritório, com cada setor (Financeiro, RH…) e com o encarregado (o líder da equipe). Num setor, só quem atende o setor e o administrador leem; na do encarregado, só o líder e o administrador. O líder vê aqui também a conversa de cada pessoa da equipe." />
       </h1>
@@ -154,7 +154,7 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
         {conversas.map((c) => (
           <li key={c.chave}>
             <button type="button" data-conversa={c.chave} onClick={() => { veioDaLista = true; irPara({ ver: "chat", c: c.chave }); }}
-              className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-surface-alt touch-target">
+              className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-alt touch-target">
               <AvatarDaConversa c={c} />
               <span className="flex-1 min-w-0">
                 <span className={cn("block truncate text-base text-ink", c.naoLidas > 0 ? "font-bold" : "font-semibold")} data-conversa-nome>{c.nome}</span>
@@ -390,7 +390,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}
       style={{ top: `calc(var(--tec-topo, 0px) + ${area.deslocamento}px)`, height: `calc(${area.altura}px - var(--tec-topo, 0px) - var(--tec-barra, 0px))` }}>
-      <header className={cn("flex items-center gap-2.5 border-b border-surface-border bg-white py-2 pr-3", voltar ? "pl-1" : "pl-3")}>
+      <header className={cn("flex items-center gap-2.5 border-b border-surface-border bg-white py-2 pr-4", voltar ? "pl-2" : "pl-4")}>
         {voltar && (
           <button type="button" onClick={() => (aoVoltar && dados?.conversas ? aoVoltar(dados.conversas) : voltarParaLista())} aria-label="Voltar para as conversas" title="Conversas" data-voltar-conversas
             className="shrink-0 rounded-full w-11 h-11 -mr-1.5 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt touch-target">
@@ -408,13 +408,14 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
         </button>
       </header>
       {carga?.doAparelho && (
-        <div className="px-3 pt-2 bg-surface-page">
+        <div className="px-4 pt-2 bg-surface-page">
           <AvisoGuardado texto={carga.dados
             ? `Sem sinal: conversa da última sincronização${carga.baixadoEm ? ` (às ${horaBR(carga.baixadoEm)})` : ""}.`
             : semSinal ? MSG_CONVERSA_SEM_SINAL : "Não foi possível carregar a conversa. Toque em Atualizar para tentar de novo."} />
         </div>
       )}
-      <ConversaChat className="flex-1" mensagens={mensagens} carregando={!carga} mostrarOs
+      {/* A grade do app: a mesma margem lateral (16 px) das outras telas na lista e no campo de escrever (no escritório, a conversa segue compacta) */}
+      <ConversaChat className="flex-1 [&_[data-mensagens]]:px-4 [&_[data-escrever]]:px-4" mensagens={mensagens} carregando={!carga} mostrarOs
         semTextoVazio={!!carga?.doAparelho && !carga.dados} abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
         avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
         podeEscrever={usuario.podeGravar} semPermissao="Para escrever no chat é preciso a permissão OS › Editar."

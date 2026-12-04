@@ -24,6 +24,8 @@ export interface UsuarioApp {
   desempenho?: boolean;
   /** Módulo QR Codes da empresa (o "Ler QR do equipamento" do Meu dia). Ausente = ligado */
   qrcodes?: boolean;
+  /** Perfil › Contagem de estoque: módulo Estoque ligado (a permissão "contar" o app confere). Ausente = ligado */
+  estoque?: boolean;
   /** CHAT-1.3: o nome e a imagem da conversa com o escritório (Configurações). Ausente = "Escritório" */
   conversa?: IdentidadeConversa;
 }
@@ -127,8 +129,8 @@ export function useTecnico() {
 export type Vista =
   | { ver: "dia" }
   | { ver: "agenda" }
-  /** sec=comissoes: veio do card "Minhas comissões" do Meu dia — a seção já abre */
-  | { ver: "perfil"; sec?: "comissoes" }
+  /** sec: a tela de uma linha do Perfil (comissoes: também o card "Comissões" do Meu dia; sincronizacao: o indicador do topo) */
+  | { ver: "perfil"; sec?: SecaoPerfil }
   | { ver: "desempenho" }
   /** Minhas despesas de campo (e o lançamento) */
   | { ver: "despesas" }
@@ -144,6 +146,10 @@ export type Vista =
   /** Ficha do equipamento pelo QR lido (o que não está em nenhuma OS do técnico hoje) */
   | { ver: "equipamento"; q: string };
 
+/** As telas que abrem de uma linha do Perfil (cada uma com o voltar no alto) */
+export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao"] as const;
+export type SecaoPerfil = (typeof SECOES_PERFIL)[number];
+
 export function lerVista(search: string): Vista {
   const q = new URLSearchParams(search);
   const ver = q.get("ver");
@@ -151,7 +157,8 @@ export function lerVista(search: string): Vista {
   if (ver === "os" && a) return { ver: "os", a, e: q.get("e"), ...(q.get("cam") === "1" && { cam: true }), ...(q.get("inc") && { inc: q.get("inc") }), ...(q.get("fim") === "1" && { fim: true }), ...(q.get("primeiro") === "1" && { primeiro: true }) };
   const qr = q.get("q");
   if (ver === "equipamento" && qr) return { ver: "equipamento", q: qr };
-  if (ver === "perfil" && q.get("sec") === "comissoes") return { ver: "perfil", sec: "comissoes" };
+  const sec = q.get("sec");
+  if (ver === "perfil" && (SECOES_PERFIL as readonly string[]).includes(sec ?? "")) return { ver: "perfil", sec: sec as SecaoPerfil };
   if (ver === "levar") { const dia = q.get("dia"); return { ver: "levar", ...(dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) && { dia }) }; }
   // O endereço antigo (…&os=<osId>, de antes da conversa por pessoa) abre a mesma conversa
   if (ver === "chat" && q.get("c")) return { ver: "chat", c: lerChaveConversa(q.get("c")) };

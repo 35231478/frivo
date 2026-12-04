@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, Package } from "lucide-react";
+import { ChevronDown, ChevronRight, Package } from "lucide-react";
+import { BotaoVoltar } from "@/components/tecnico/grade";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
@@ -64,8 +65,10 @@ export function OQueLevarDoDia({ cartoes, fila, dia, daAgenda, titulo = "O que l
       <Package className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-ink">{titulo}</span>
-        <span className="block text-xs text-ink-muted" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)} · {textoSeparados(separados, itens.length)}</span>
+        <span className="block text-xs text-ink-muted truncate" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)}</span>
       </span>
+      {/* O "separei" fica à direita, como valor (sem "·" na linha) */}
+      <span className="shrink-0 text-xs font-semibold text-ink tabular-nums" data-separados-o-que-levar>{textoSeparados(separados, itens.length)}</span>
       <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />
     </button>
   );
@@ -100,9 +103,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
 
   const voltar = dia && !lido?.doMeuDia ? { rotulo: "Agenda", v: { ver: "agenda" } as const } : { rotulo: "Meu dia", v: { ver: "dia" } as const };
   const topo = (
-    <button type="button" onClick={() => irPara(voltar.v)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-      <ArrowLeft className="w-4 h-4" aria-hidden /> {voltar.rotulo}
-    </button>
+    <BotaoVoltar rotulo={voltar.rotulo} onClick={() => irPara(voltar.v)} />
   );
   if (!lido || !g) return <div className="space-y-4" data-vista="levar">{topo}<div className="h-32 rounded-card bg-white border border-surface-border animate-pulse" /></div>;
 

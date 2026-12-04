@@ -51,7 +51,10 @@ function useAppsDeRota() {
  * É sempre um link de verdade (Google Maps por padrão): sem JavaScript ou sem armazenamento, funciona.
  * Sem chave de API e sem custo: é a URL universal de mapas, e quem abre é o app do aparelho.
  */
-export function BotaoRota({ rota, className, vertical }: { rota: string; className?: string; /** Ícone em cima e "Rota" embaixo (topo da OS) */ vertical?: boolean }) {
+export function BotaoRota({ rota, className, vertical, icone }: {
+  rota: string; className?: string; /** Ícone em cima e "Rota" embaixo (topo da OS) */ vertical?: boolean;
+  /** Só o ícone, com toque de 44 px (a ação na linha da OS do Meu dia) */ icone?: boolean;
+}) {
   const [lembrado, gravar] = usePreferenciaRota();
   const apps = useAppsDeRota();
   const [escolhendo, setEscolhendo] = useState(false);
@@ -62,9 +65,11 @@ export function BotaoRota({ rota, className, vertical }: { rota: string; classNa
       <a
         href={preferido ? linkDoApp(rota, preferido) : rota} target="_blank" rel="noopener noreferrer" data-rota data-app-rota={preferido ?? undefined}
         onClick={(e) => { if (!preferido) { e.preventDefault(); setEscolhendo(true); } }}
-        className={cn("flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-primary-700 active:bg-primary-50 touch-target", vertical && ACAO_VERTICAL, className)}
+        aria-label={icone ? "Como chegar" : undefined}
+        className={icone ? cn(ACAO_ICONE, "text-primary-700 active:bg-primary-50", className)
+          : cn("flex-1 inline-flex items-center justify-center gap-2 py-3 text-sm font-semibold text-primary-700 active:bg-primary-50 touch-target", vertical && ACAO_VERTICAL, className)}
       >
-        {vertical ? <><Navigation className="w-6 h-6" aria-hidden /> Rota</> : <><Navigation className="w-4 h-4" /> Como chegar</>}
+        {icone ? <Navigation className="w-5 h-5" aria-hidden /> : vertical ? <><Navigation className="w-6 h-6" aria-hidden /> Rota</> : <><Navigation className="w-4 h-4" /> Como chegar</>}
       </a>
       {escolhendo && (
         <Modal aberto titulo="Abrir a rota com" onFechar={() => setEscolhendo(false)}>
@@ -76,7 +81,7 @@ export function BotaoRota({ rota, className, vertical }: { rota: string; classNa
                 <Navigation className="w-5 h-5 text-primary-700" /> {a.nome}
               </a>
             ))}
-            <p className="text-xs text-ink-muted text-center pt-1">O app escolhido fica lembrado neste aparelho. Troque em Perfil › Meus dados.</p>
+            <p className="text-xs text-ink-muted text-center pt-1">O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.</p>
           </div>
         </Modal>
       )}
@@ -88,7 +93,14 @@ export function BotaoRota({ rota, className, vertical }: { rota: string; classNa
  * "Como chegar" quando a OS não tem para onde ir: a unidade e o cliente estão sem endereço (e sem
  * coordenadas) no cadastro. O botão fica no lugar, apagado, e diz o porquê — em vez de sumir.
  */
-export function RotaSemEndereco({ className, vertical }: { className?: string; vertical?: boolean }) {
+export function RotaSemEndereco({ className, vertical, icone }: { className?: string; vertical?: boolean; /** Só o ícone (linha do Meu dia: o porquê fica no lugar do endereço) */ icone?: boolean }) {
+  if (icone) {
+    return (
+      <button type="button" disabled data-rota-sem-endereco aria-label="Como chegar: sem endereço no cadastro" className={cn(ACAO_ICONE, "text-ink-subtle", className)}>
+        <Navigation className="w-5 h-5" aria-hidden />
+      </button>
+    );
+  }
   if (vertical) {
     return (
       <button type="button" disabled data-rota-sem-endereco aria-label="Rota: sem endereço no cadastro" className={cn(ACAO_VERTICAL, "text-ink-subtle", className)}>
@@ -106,11 +118,19 @@ export function RotaSemEndereco({ className, vertical }: { className?: string; v
 }
 
 /** Ação do topo da OS: ícone grande em cima, rótulo curto embaixo (Rota, Ligar, WhatsApp, Detalhes). */
-export const ACAO_VERTICAL = "flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] rounded-lg text-xs font-semibold text-ink active:bg-surface-alt";
+/** A ação de ícone de uma linha de lista: 44 × 44 px, sem moldura */
+export const ACAO_ICONE = "shrink-0 w-11 h-11 rounded-lg inline-flex items-center justify-center touch-target disabled:opacity-100";
+export const ACAO_VERTICAL ="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] rounded-lg text-xs font-semibold text-ink active:bg-surface-alt";
+
+/** O nome curto do app de rota deste aparelho, para a linha "App de rota" do Perfil ("Waze" · "Perguntar"). */
+export function useNomeAppRota(): string {
+  const [preferido] = usePreferenciaRota();
+  const apps = useAppsDeRota();
+  return apps.find((a) => a.id === preferido)?.nome ?? "Perguntar";
+}
 
 /**
- * Preferência do aparelho: o app de rota lembrado (ou voltar a perguntar). Não é ação do dia a dia —
- * fica dentro de "Meus dados" do Perfil, discreta, sem card próprio.
+ * Preferência do aparelho: o app de rota lembrado (ou voltar a perguntar). A tela "App de rota" do Perfil (Conta).
  */
 export function PreferenciaRota() {
   const [preferido, gravar] = usePreferenciaRota();
@@ -118,8 +138,7 @@ export function PreferenciaRota() {
   const opcoes: { id: AppRota | null; nome: string }[] = [{ id: null, nome: "Perguntar" }, ...apps];
   const escolhido = preferido && apps.some((a) => a.id === preferido) ? preferido : null;
   return (
-    <div className="mt-2 border-t border-surface-border px-2 pt-4 pb-2 space-y-2" data-preferencia-rota>
-      <h3 className="text-sm font-semibold text-ink">Preferências</h3>
+    <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-preferencia-rota>
       <p className="text-sm text-ink-muted" id="rotulo-app-rota">App que abre em “Como chegar”, neste aparelho.</p>
       <div className={cn("grid gap-2", opcoes.length > 3 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-labelledby="rotulo-app-rota">
         {opcoes.map((o) => (

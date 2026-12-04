@@ -163,6 +163,7 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     // REEMBOLSO: com a foto opcional pela política, "não pronta" pode não ter falta a listar (sem parágrafo vazio)
     expect(ler("components/tecnico/despesas.tsx")).toContain("{!pronta && falta.length > 0 && <p className=\"text-sm text-ink-muted text-center\" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}");
     expect(ler("components/tecnico/comissoes-do-dia.tsx")).toContain('irPara({ ver: "perfil", sec: "comissoes" })');
-    expect(ler("components/tecnico/perfil.tsx")).toContain("useState(abrirComissoes)");
+    // PR B: sem sanfona — "sec=comissoes" abre direto a tela Minhas comissões do Perfil
+    expect(ler("components/tecnico/perfil.tsx")).toContain('case "comissoes": return <div data-comissoes-app><MinhasComissoes /></div>;');
   });
 });

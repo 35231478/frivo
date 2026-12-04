@@ -133,11 +133,11 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
       {ativo && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={testar} disabled={ocupado} data-testar-push
-            className="inline-flex items-center gap-1.5 text-sm font-medium border border-surface-border rounded-lg px-3 py-2 hover:bg-surface-alt disabled:opacity-50">Enviar teste</button>
+            className={cn("inline-flex items-center gap-1.5 text-sm font-medium border border-surface-border rounded-lg px-3 py-2 hover:bg-surface-alt disabled:opacity-50", app && "touch-target")}>Enviar teste</button>
           {exigidas
             ? <span className="inline-flex items-center gap-1.5 text-sm text-ink-muted px-1 py-2" data-push-exigidas><Lock className="w-4 h-4" aria-hidden /> {TEXTO_EXIGIDAS}</span>
             : <button type="button" onClick={desativar} disabled={ocupado} data-desativar-push
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-atrasado border border-atrasado/20 rounded-lg px-3 py-2 hover:bg-atrasado-claro disabled:opacity-50">Desativar neste aparelho</button>}
+                className={cn("inline-flex items-center gap-1.5 text-sm font-medium text-atrasado border border-atrasado/20 rounded-lg px-3 py-2 hover:bg-atrasado-claro disabled:opacity-50", app && "touch-target")}>Desativar neste aparelho</button>}
         </div>
       )}
       {erro && <p className="text-sm text-atrasado-texto" data-push-erro>{erro}</p>}

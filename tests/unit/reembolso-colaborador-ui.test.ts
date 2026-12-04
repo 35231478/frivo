@@ -241,28 +241,61 @@ describe("app › Minhas despesas: a previsão do reembolso", () => {
   });
 });
 
+// PR B (Perfil novo): "Dados de pagamento" é uma linha de "Meu dinheiro" que abre a sua tela (sem sanfona)
 describe("app › Perfil: dados de pagamento só leitura", () => {
-  it("com dados: o resumo e \"Para mudar, fale com o escritório\"; nenhum campo editável", async () => {
+  async function abrirPerfil() {
+    const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
+    const { PerfilTecnico } = await import("@/components/tecnico/perfil");
+    window.history.replaceState(null, "", "/tecnico?ver=perfil");
+    const perfilInicial = { nome: "João", email: "joao@clima.com", avatar: null, empresaNome: "Clima", perfilNome: null, cargo: "Técnico" } as any;
+    await montar(createElement(ProvedorTecnico, { usuario: USUARIO, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(PerfilTecnico, { perfilInicial }) }));
+    await esperarAte(() => !!$("[data-vista='perfil']"), "perfil");
+  }
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("com dados: a linha abre a tela; o resumo e \"Para mudar, fale com o escritório\"; nenhum campo nem botão", async () => {
     pagamentoApp = { destino: { forma: "PIX" }, resumo: "PIX (CPF) 52998224725 · titular João Silva" };
-    const { DadosPagamentoApp } = await import("@/components/tecnico/dados-pagamento-app");
-    await montar(createElement(DadosPagamentoApp));
-    // fechado: nada pedido ao servidor, nada na tela
+    await abrirPerfil();
+    // na lista: só a linha — nada pedido ao servidor, a chave não vai à tela
+    expect(texto($("[data-abrir-dados-pagamento] [data-rotulo-linha]"))).toBe("Dados de pagamento");
+    expect($("[data-dados-pagamento-app]")).toBeNull();
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/tecnico/pagamento")).toBe(false);
-    expect($("[data-abrir-dados-pagamento]")!.getAttribute("aria-expanded")).toBe("false");
+    expect(texto(document.body)).not.toContain("52998224725");
     await clicar($("[data-abrir-dados-pagamento]"));
+    expect(new URLSearchParams(window.location.search).get("sec")).toBe("pagamento");
+    expect(texto($("[data-topo-subtela] h1"))).toBe("Dados de pagamento");
     await esperarAte(() => !!$("[data-dados-pagamento-resumo]"), "resumo");
     expect(texto($("[data-dados-pagamento-resumo]"))).toBe("PIX (CPF) 52998224725 · titular João Silva");
     expect(texto($("[data-dados-pagamento-app]"))).toContain("Para mudar, fale com o escritório.");
-    // só leitura: nenhum campo; o único botão é o que abre e fecha
+    // só leitura: nenhum campo, nenhum botão (o voltar fica no topo da tela, fora do cartão)
     expect($("[data-dados-pagamento-app] input")).toBeNull();
-    expect($$("[data-dados-pagamento-app] button")).toHaveLength(1);
+    expect($$("[data-dados-pagamento-app] button")).toHaveLength(0);
   });
   it("sem dados: \"Sem dados de pagamento cadastrados: fale com o escritório.\"", async () => {
-    const { DadosPagamentoApp } = await import("@/components/tecnico/dados-pagamento-app");
-    await montar(createElement(DadosPagamentoApp));
+    await abrirPerfil();
     await clicar($("[data-abrir-dados-pagamento]"));
     await esperarAte(() => !!$("[data-sem-dados-pagamento]"), "sem dados");
     expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados: fale com o escritório.");
+  });
+  it("a linha Despesas mostra o total pendente (só as PENDENTES; aprovadas e reembolsadas não contam) e abre Minhas despesas", async () => {
+    servidor = [
+      despesa({ id: "1", clientId: "a", valor: 18.5, situacao: "PENDENTE" }),
+      despesa({ id: "2", clientId: "b", valor: 12, situacao: "PENDENTE" }),
+      despesa({ id: "3", clientId: "c", valor: 40, situacao: "APROVADA" }),
+      despesa({ id: "4", clientId: "d", valor: 99, situacao: "REEMBOLSADA" }),
+    ];
+    await abrirPerfil(); // aparelho novo: a lista vem do servidor ao abrir o Perfil
+    await esperarAte(() => !!$("[data-minhas-despesas] [data-valor-linha]"), "pendente");
+    expect(texto($("[data-minhas-despesas] [data-valor-linha]"))).toMatch(/^R\$\s30,50\s?pendente$/);
+    await clicar($("[data-minhas-despesas]"));
+    expect(new URLSearchParams(window.location.search).get("ver")).toBe("despesas");
+  });
+  it("nada pendente: a linha Despesas fica sem valor (sem R$ 0,00)", async () => {
+    servidor = [despesa({ id: "3", clientId: "c", valor: 40, situacao: "APROVADA" })];
+    await abrirPerfil();
+    await esperar();
+    expect(texto($("[data-minhas-despesas] [data-rotulo-linha]"))).toBe("Despesas");
+    expect($("[data-minhas-despesas] [data-valor-linha]")).toBeNull();
   });
 });
 

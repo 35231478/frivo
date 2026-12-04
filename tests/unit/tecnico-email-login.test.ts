@@ -133,7 +133,8 @@ describe("tela: Meus dados", () => {
       return new Response(JSON.stringify(r.json), { status: r.status, headers: { "content-type": "application/json" } });
     }));
   });
-  afterEach(() => { if (root) act(() => root.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  // Cada linha do Perfil abre a sua tela (?ver=perfil&sec=…): cada teste começa da lista do Perfil
+  afterEach(() => { if (root) act(() => root.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
 
   const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 4)); }); };
   const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();

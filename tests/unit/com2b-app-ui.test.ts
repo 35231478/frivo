@@ -146,8 +146,8 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     // com sinal, o atalho busca e guarda o extrato (a Paga fica no extrato do Perfil)
     await abrirApp("/tecnico");
     await esperarAte(() => !!$("[data-atalhos-dia] [data-comissoes-dia]"), "atalho");
-    expect(texto($("[data-comissoes-dia]"))).toContain("Comissões");
-    expect(texto($("[data-comissoes-dia]"))).toContain("a receber");
+    // Na barra de ações: o valor com o rótulo "a receber" (o nome "Minhas comissões" vai no rótulo acessível)
+    expect(texto($("[data-comissoes-dia]"))).toBe("R$ 135,00a receber");
     // R$ 30 prevista + R$ 105 liberada (a paga não entra): concluir a OS libera a comissão e o card NÃO volta a zero
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
     expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s135,00 a receber\. Atualizado às \d{2}:\d{2}$/);

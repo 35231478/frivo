@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, ChevronRight, CircleDashed, HardDrive, ListPlus, Loader2, Pencil, Plus, QrCode, Search, Sparkles, Trash2, WifiOff, Camera } from "lucide-react";
+import { BotaoVoltar } from "@/components/tecnico/grade";
+import { CheckCircle2, ChevronRight, CircleDashed, HardDrive, ListPlus, Loader2, Pencil, Plus, QrCode, Search, Sparkles, Trash2, WifiOff, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -100,9 +101,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
 
 function Voltar() {
   return (
-    <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-      <ArrowLeft className="w-4 h-4" /> Meu dia
-    </button>
+    <BotaoVoltar rotulo="Meu dia" onClick={() => irPara({ ver: "dia" })} />
   );
 }
 

@@ -2,6 +2,7 @@
 
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BotaoVoltar } from "@/components/tecnico/grade";
 import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardList, MoreHorizontal, Package, Ruler, UserX } from "lucide-react";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
@@ -193,9 +194,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       <FaixaPausa x={x} registrar={registrar} />
       {/* Uma linha só para voltar, a posição e as setas: a tela fica curta e o "Tudo normal" sobe para o dedão */}
       <div ref={topo} className="flex items-center justify-between gap-2 -mt-1">
-        <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-          <ArrowLeft className="w-4 h-4" /> Equipamentos da OS
-        </button>
+        <BotaoVoltar rotulo="Equipamentos da OS" onClick={() => irPara({ ver: "os", a: atividadeId })} />
         <div className="flex items-center gap-0.5 -mr-2">
           {total > 1 && (
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
@@ -212,7 +211,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       </div>
 
       <header className="bg-white rounded-card border border-surface-border p-4 space-y-2">
-        <h1 className="text-xl font-bold text-ink leading-tight">{e.equipamento.titulo}</h1>
+        <h1 className="text-xl font-bold text-ink leading-tight line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{e.equipamento.titulo}</h1>
         <p className="text-sm text-ink-muted">
           {[e.equipamento.tipo?.nome, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local, qr].filter(Boolean).join(" · ")}
         </p>

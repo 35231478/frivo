@@ -10,7 +10,7 @@
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CarFront, ClipboardCheck, Pencil } from "lucide-react";
+import { AlertCircle, CarFront, ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
@@ -210,24 +210,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
 export function AtalhoChecklist({ porteiro }: { porteiro: EstadoPorteiro }) {
   if (porteiro.situacaoHoje !== "NAO_VAI_USAR") return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-surface-border bg-white px-3 py-2 text-sm" data-atalho-checklist>
-      <span className="text-ink-muted">Hoje: sem o veículo.</span>
-      <button type="button" onClick={porteiro.reabrir} className="font-semibold text-acento underline underline-offset-2" data-fazer-checklist>Fazer checklist do veículo</button>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-2 rounded-card border border-surface-border bg-white px-4 py-1 text-sm" data-atalho-checklist>
+      <span className="inline-flex items-center gap-2 text-ink-muted"><CarFront className="w-4 h-4 shrink-0" aria-hidden /> Hoje: sem o veículo.</span>
+      <button type="button" onClick={porteiro.reabrir} className="font-semibold text-acento underline underline-offset-2 touch-target" data-fazer-checklist>Fazer checklist do veículo</button>
     </div>
-  );
-}
-
-/** D13 — no Perfil, com o checklist de hoje feito: corrigir até o fim do dia (o gestor vê o que mudou) */
-export function AtalhoCorrigirChecklist({ porteiro }: { porteiro: EstadoPorteiro }) {
-  if (porteiro.situacaoHoje !== "FEITO" || !porteiro.feitoHoje) return null;
-  return (
-    <button type="button" onClick={porteiro.corrigir} data-corrigir-checklist
-      className="mb-3 w-full flex items-center gap-3 bg-white rounded-card border border-surface-border p-4 text-left touch-target">
-      <Pencil className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
-      <span className="min-w-0">
-        <span className="block font-semibold text-ink">Corrigir o checklist do veículo de hoje</span>
-        <span className="block text-xs text-ink-muted">Até o fim do dia. O gestor vê o que mudou.</span>
-      </span>
-    </button>
   );
 }

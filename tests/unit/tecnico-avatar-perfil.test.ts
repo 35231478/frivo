@@ -94,39 +94,65 @@ describe("topo do app: quem está logado", () => {
   });
 });
 
-describe("Perfil enxuto", () => {
-  const secoes = () => $$("[data-vista='perfil'] > *").map((el) => {
-    if (el.matches("header")) return "cabeçalho";
-    if (el.hasAttribute("data-painel-sync")) return "Sincronização";
-    return texto(el).split(" ").slice(0, 3).join(" ");
-  });
+describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () => {
+  /** [título do grupo, rótulos das linhas] — na ordem da tela */
+  const grupos = () => $$("[data-vista='perfil'] [data-grupo-perfil]").map((g) => [texto(g.querySelector("h2")), [...g.querySelectorAll("[data-rotulo-linha]")].map((l) => texto(l))]);
+  const linha = (id: string) => $(`[data-linha-perfil='${id}']`);
+  const valor = (id: string) => texto(linha(id)?.querySelector("[data-valor-linha]") ?? null);
 
-  it("cabeçalho do Perfil: a mesma foto (ou as iniciais), com nome, e-mail e empresa", async () => {
+  it("faixa do alto: a mesma foto (ou as iniciais), com nome, função e empresa (por peso, sem '·') e o estado do aparelho", async () => {
     await abrirApp(usuario({ avatar: FOTO }), "?ver=perfil");
     expect($("[data-avatar-perfil] img")!.getAttribute("src")).toBe(FOTO);
-    expect(texto($("[data-vista='perfil'] header"))).toContain("João Silva");
-    expect(texto($("[data-vista='perfil'] header"))).toContain("joao@clima.com · Clima Total");
+    const faixa = $("[data-faixa-perfil]")!;
+    expect(texto(faixa)).toContain("João Silva");
+    expect(texto($("[data-cargo-perfil] [data-cargo]"))).toBe("Técnico");
+    expect(texto($("[data-cargo-perfil] [data-empresa]"))).toBe("Clima Total");
+    expect(texto(faixa)).not.toContain("·");
+    expect($("[data-estado-aparelho]")!.getAttribute("data-estado-aparelho")).toBeTruthy();
+    // Estado sem pílula: ponto de cor e rótulo em texto simples
+    expect($("[data-estado-aparelho]")!.className).not.toMatch(/rounded-full|\bbg-/);
+    expect($("[data-estado-aparelho] [data-ponto-estado]")).toBeTruthy();
+    expect(texto(faixa)).not.toContain("joao@clima.com"); // o e-mail de login fica em Meus dados
+    expect(faixa.className).toContain("touch-target");
     act(() => root.unmount()); document.body.innerHTML = "";
     await abrirApp(usuario(), "?ver=perfil");
     expect($("[data-avatar-perfil] img")).toBeNull();
     expect(texto($("[data-avatar-perfil]"))).toBe("JS");
   });
 
-  it("o card 'App de rota' saiu da frente (e o 'Trocar senha' solto também): ficam Sincronização, Minhas despesas, Checklist do veículo, Meus dados e Sair", async () => {
+  it("os grupos, na ordem: Meu dinheiro e Conta — e o Sair separado no fim; sem checklist, sem sanfona nem 'Trocar senha' solto", async () => {
     await abrirApp(usuario(), "?ver=perfil");
+    // Empresa sem comissão (a API não diz ativo): sem Comissões. Quem não conta estoque: "Meu trabalho" some inteiro.
+    // Avisos tem a linha dela sempre, mesmo sem push neste teste (aí a tela explica)
+    expect(grupos()).toEqual([
+      ["Meu dinheiro", ["Despesas", "Dados de pagamento"]],
+      ["Conta", ["Meus dados", "Avisos", "App de rota"]],
+    ]);
+    expect(texto()).not.toMatch(/checklist/i);
+    expect(texto()).not.toContain("Meu trabalho");
+    const vista = $("[data-vista='perfil']")!;
+    expect(vista.lastElementChild!.hasAttribute("data-sair")).toBe(true);
+    expect(texto(vista.lastElementChild)).toBe("Sair");
+    expect(vista.querySelector("[aria-expanded]")).toBeNull(); // nada de abrir/fechar dentro da lista
     expect($("[data-preferencia-rota]")).toBeNull();
-    expect(texto()).not.toContain("App de rota");
-    // REEMBOLSO: "Dados de pagamento" (só leitura, recolhido) entra logo depois de "Minhas despesas"
-    expect(secoes()).toEqual(["cabeçalho", "Sincronização", "Minhas despesas", "Dados de pagamento", "Checklist do veículo", "Meus dados", "Sair"]);
+    expect($("[data-painel-sync]")).toBeNull(); // o painel da sincronização vive na tela dele
     expect(texto()).not.toContain("Trocar senha"); // a troca de senha vive só em Meus dados › Segurança
+    // Um só padrão de linha: ícone, rótulo, (valor) e seta, com 44 px
+    for (const l of $$("[data-linha-perfil]")) {
+      expect(l.querySelector("svg"), l.getAttribute("data-linha-perfil")!).toBeTruthy();
+      expect(l.querySelector("[data-rotulo-linha]")).toBeTruthy();
+      expect(l.className).toContain("touch-target");
+    }
   });
 
-  it("a escolha do app de rota está DENTRO de 'Meus dados' (Preferências): mesmas três opções, 44 px, e continua gravando neste aparelho", async () => {
+  it("App de rota: a linha mostra o app escolhido; a tela dele tem as três opções, 44 px, e grava neste aparelho", async () => {
     await abrirApp(usuario(), "?ver=perfil");
-    await clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Meus dados"));
+    expect(valor("rota")).toBe("Perguntar");
+    await clicar(linha("rota"));
+    expect(window.location.search).toBe("?ver=perfil&sec=rota");
+    expect(texto($("[data-topo-subtela] h1"))).toBe("App de rota");
+    expect(texto($("[data-voltar-subtela]"))).toBe("Perfil");
     const pref = $("[data-preferencia-rota]")!;
-    expect(pref.closest("section")!.querySelector("[data-meus-dados]")).toBeTruthy(); // dentro da mesma seção, depois dos dados
-    expect(texto(pref)).toContain("Preferências");
     expect(texto(pref)).toContain("App que abre em “Como chegar”, neste aparelho.");
     const opcoes = [...pref.querySelectorAll("[data-opcao-rota]")] as HTMLElement[];
     expect(opcoes.map((o) => [o.getAttribute("data-opcao-rota"), texto(o), o.className.includes("touch-target")])).toEqual([
@@ -136,18 +162,47 @@ describe("Perfil enxuto", () => {
     await clicar(opcoes[2]);
     expect(window.localStorage.getItem("frivo:app-rota")).toBe("waze");
     expect(opcoes[2].getAttribute("aria-pressed")).toBe("true");
-    await clicar(opcoes[0]);
+    await clicar($("[data-voltar-subtela]"));
+    expect(window.location.search).toBe("?ver=perfil");
+    expect(valor("rota")).toBe("Waze");
+    await clicar(linha("rota"));
+    await clicar($("[data-opcao-rota='perguntar']"));
     expect(window.localStorage.getItem("frivo:app-rota")).toBeNull();
   });
 
-  it("trocar a foto em 'Meus dados' atualiza o topo e o cabeçalho do Perfil NA HORA (sem recarregar)", async () => {
+  it("Avisos: com push na empresa, a linha aparece em Conta com o estado neste aparelho", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url) === "/api/push/chave") return new Response(JSON.stringify({ ligado: true, chave: "BChaveFicticia" }), { status: 200, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ tecnico: null, dia: "2026-12-05", atividades: [], anteriores: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    }));
+    await abrirApp(usuario(), "?ver=perfil");
+    await esperarAte(() => !!valor("avisos"), "estado dos avisos neste aparelho");
+    expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Avisos", "App de rota"]);
+    expect(["Ligados", "Desligados", "Bloqueados", "Instalar o app", "Sem suporte"]).toContain(valor("avisos"));
+    await clicar(linha("avisos"));
+    expect(window.location.search).toBe("?ver=perfil&sec=avisos");
+    expect(texto($("[data-topo-subtela] h1"))).toBe("Avisos");
+  });
+
+  it("tocar na faixa abre a Sincronização (com voltar para o Perfil)", async () => {
+    await abrirApp(usuario(), "?ver=perfil");
+    await clicar($("[data-faixa-perfil]"));
+    expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
+    expect($("[data-painel-sync]")).toBeTruthy();
+    await clicar($("[data-voltar-subtela]"));
+    expect($("[data-faixa-perfil]")).toBeTruthy();
+  });
+
+  it("trocar a foto em 'Meus dados' atualiza o topo e a faixa do Perfil NA HORA (sem recarregar)", async () => {
     await abrirApp(usuario({ avatar: FOTO }), "?ver=perfil");
-    await clicar([...document.querySelectorAll("button")].find((b) => texto(b) === "Meus dados"));
+    await clicar(linha("dados"));
+    expect(window.location.search).toBe("?ver=perfil&sec=dados");
     expect($("[data-meus-dados]")!.getAttribute("data-foto-inicial")).toBe(FOTO); // "Foto de perfil" abre com a foto atual
     // Leva G: o perfil não tem mais faixa grudada no topo (o "topoFixo" saiu); no app, o e-mail de login segue só leitura
     expect($("[data-meus-dados]")!.getAttribute("data-email-somente-leitura")).toBe("true");
     await clicar($("[data-trocar-foto]"));
     expect($("[data-avatar-topo] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,NOVA");
+    await clicar($("[data-voltar-subtela]"));
     expect($("[data-avatar-perfil] img")!.getAttribute("src")).toBe("data:image/jpeg;base64,NOVA");
   });
 
@@ -174,11 +229,11 @@ describe("botão de rota das OS: igual a antes", () => {
     await esperar();
   }
 
-  it("sem preferência pergunta o app e lembra; o aviso diz onde trocar agora (Perfil › Meus dados)", async () => {
+  it("sem preferência pergunta o app e lembra; o aviso diz onde trocar agora (Perfil › App de rota)", async () => {
     await montarRota();
     expect(texto($("[data-rota]"))).toBe("Como chegar");
     await clicar($("[data-rota]"));
-    expect(texto($("[data-escolher-rota]"))).toContain("O app escolhido fica lembrado neste aparelho. Troque em Perfil › Meus dados.");
+    expect(texto($("[data-escolher-rota]"))).toContain("O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.");
     await clicar($('[data-abrir-rota="waze"]'));
     expect(window.localStorage.getItem("frivo:app-rota")).toBe("waze");
   });

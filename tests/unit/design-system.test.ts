@@ -166,11 +166,17 @@ describe("regras da identidade nas telas varridas", () => {
     expect(src).not.toMatch(HEX);
   });
 
-  // EXCEÇÃO REGISTRADA (pedido de produto, docs/design-system.md): no evento do calendário o status é
-  // uma barra fina à esquerda. É a única faixa de status do sistema — não vira padrão de card.
-  it("a barra de status à esquerda existe SÓ no evento do calendário (exceção registrada, não padrão)", () => {
-    const comBarra = casos.map(([, f]) => f).filter((f) => /data-barra-status/.test(ler(f)));
-    expect(comBarra).toEqual(["components/calendario/calendario-grid.tsx"]);
+  // EXCEÇÕES REGISTRADAS (pedido de produto, docs/design-system.md): no evento do calendário e na linha da OS
+  // do Meu dia o status é uma barra fina à esquerda. Só ali — não vira padrão de card.
+  it("a barra de status à esquerda existe SÓ no evento do calendário e na linha do Meu dia (exceções registradas, não padrão)", () => {
+    const comBarra = casos.map(([, f]) => f).filter((f) => /data-barra-status/.test(ler(f))).sort();
+    expect(comBarra).toEqual(["components/calendario/calendario-grid.tsx", "components/tecnico/meu-dia.tsx"]);
+    // Meu dia: uma definição só (a LinhaOs), a mesma largura fina do calendário, a cor vem do estado da OS
+    const dia = ler("components/tecnico/meu-dia.tsx");
+    expect(dia.match(/data-barra-status/g)).toHaveLength(1);
+    expect(dia).toMatch(/<span className=\{cn\("absolute inset-y-0 left-0", LARGURA_BARRA, BARRA_TOM\[est\.tom\]\)\} aria-hidden="true" data-barra-status \/>/);
+    expect(dia).toContain('import { LARGURA_BARRA } from "@/lib/calendario/cores";');
+    expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a linha da OS no Meu dia/);
     const grade = ler("components/calendario/calendario-grid.tsx");
     // uma definição só (o componente BarraStatus), FINA, e a cor vem do status — nunca de técnico/tipo
     expect(grade.match(/data-barra-status/g)).toHaveLength(1);

@@ -169,8 +169,8 @@ const botao = (evento: EventoAviso, id = "aA") => $<HTMLButtonElement>(`[data-ca
 /** O REGISTRO de um evento (depois do toque): só leitura */
 const registro = (evento: EventoAviso) => $(`[data-aviso="${evento}"][data-aviso-feito]`);
 const dito = (evento: EventoAviso) => registro(evento)?.getAttribute("aria-label") ?? null;
-/** Os botões e links da barra do card, na ordem */
-const acoes = (id = "aA") => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b));
+/** Os botões e links da linha, na ordem (a ação de ícone vale pelo nome acessível: "Câmera", "Como chegar") */
+const acoes = (id = "aA") => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b) || b.getAttribute("aria-label"));
 const vista = () => $("[data-vista]")?.getAttribute("data-vista") ?? null;
 /** Na OS, o registro da chegada de hoje fica em "Detalhes" (a folha abre e acompanha ao vivo) */
 const abrirDetalhes = async () => { if (!$("[data-detalhes-os]")) await clicar($("[data-abrir-detalhes]")); };
@@ -223,10 +223,10 @@ const voltarAoMeuDia = async () => { await clicar([...$$("button")].find((b) => 
 
 /* ═════════════════════════ antes de chegar ═════════════════════════ */
 describe("card ANTES de chegar: só se lê", () => {
-  it("ações: 'Como chegar' e 'Cheguei' (principal, cheio, na cor da marca); 'A caminho' discreto embaixo; sem 'Ligar' e sem 'Câmera'", async () => {
+  it("ações: 'Como chegar' e 'Cheguei' (principal, cheio, na cor da marca); 'A caminho' discreto ao lado; sem 'Ligar' e sem 'Câmera'", async () => {
     await abrirMeuDia();
     expect(estado()).toBe("antes");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
+    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
     const cheguei = botao("CHEGOU")!;
     expect(cheguei.className).toContain("bg-acento");
     expect(cheguei.className).toContain("text-white");
@@ -238,22 +238,27 @@ describe("card ANTES de chegar: só se lê", () => {
     for (const el of [cheguei, aCaminho, corpo(), card()!.querySelector("[data-rota]")]) expect(el!.className).toContain("touch-target");
     expect(card()!.querySelector("[data-ligar], a[href^='tel:']")).toBeNull();
     expect(card()!.querySelector("[data-camera-cartao]")).toBeNull();
-    expect(texto(card()!.querySelector("[data-status]"))).toBe("Agendada");
+    expect(texto(card()!.querySelector("[data-status]"))).toBe("A fazer");
     expect(registro("A_CAMINHO")).toBeNull();
   });
 
-  it("PR5: a PRÓXIMA PARADA (a 1ª agendada que falta) em destaque, com o selo; as outras não", async () => {
+  it("PR5: a PRÓXIMA PARADA (a 1ª agendada que falta) em destaque pelo peso, com o 'Cheguei' na linha; as outras não", async () => {
     await abrirMeuDia();
     expect($$("[data-cartao][data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
-    expect(texto(card()!.querySelector("[data-selo-proxima]"))).toBe("Próxima parada");
-    expect(card()!.className).toContain("border-primary-600");
-    expect(card("aB")!.querySelector("[data-selo-proxima]")).toBeNull();
-    expect(card("aC")!.querySelector("[data-selo-proxima]")).toBeNull();
+    // destaque pelo peso do texto, não por moldura nem selo (docs/padrao-visual-app-tecnico.md)
+    expect(card()!.querySelector("[data-cliente-cartao]")!.className).toContain("font-bold");
+    expect(card()!.querySelector("[data-hora]")!.className).toContain("font-bold");
+    expect(card()!.className).not.toMatch(/border-|ring-/);
+    expect($("[data-selo-proxima]")).toBeNull();
+    for (const outra of ["aB", "aC"]) {
+      expect(card(outra)!.querySelector("[data-cliente-cartao]")!.className, outra).not.toContain("font-bold");
+      expect(botao("CHEGOU", outra), outra).toBeNull();
+    }
   });
 
-  it("PR5: tocar no corpo (ou na seta) abre a PRÉVIA da OS — só leitura, nada gravado; a execução abre pelo 'Cheguei'", async () => {
+  it("PR5: tocar na linha abre a PRÉVIA da OS — só leitura, nada gravado; a execução abre pelo 'Cheguei'", async () => {
     await abrirMeuDia();
-    expect(card()!.querySelector("[data-abre-os]")).not.toBeNull(); // seta para a direita: abre
+    expect(corpo()!.tagName).toBe("BUTTON"); // a linha inteira (horário, cliente, endereço e serviço) é o toque que abre
     expect($$("[data-cartao]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aC", "aA", "aB"]);
     await clicar(corpo());
     expect(window.location.search).toBe("?ver=os&a=aA");
@@ -300,8 +305,9 @@ describe("card ANTES de chegar: só se lê", () => {
     ajustarCartao = (c) => aplicarPrivacidade(c, semDados); // o servidor já manda sem a identidade
     ajustar = (r) => ({ ...r, cartao: aplicarPrivacidade(r.cartao, semDados) }); // no retrato da OS também
     await abrirMeuDia(semDados);
-    for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista", "Como chegar"]) expect(texto(), dado).not.toContain(dado);
-    expect(acoes()).toEqual(["Cheguei", "Avisar que estou a caminho"]);
+    for (const dado of ["Marta", "marta@", "97777", "Hospital Santa Luzia", "Av. Paulista"]) expect(texto(), dado).not.toContain(dado);
+    expect($("[data-rota], [data-rota-sem-endereco]")).toBeNull(); // sem "Como chegar"
+    expect(acoes()).toEqual(["Cheguei", "A caminho"]);
     // PR5: o card abre a prévia; em Detalhes, o pedido e a orientação ficam, sem a identidade
     await clicar(corpo());
     await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
@@ -340,9 +346,10 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     expect(dito("A_CAMINHO")).toBe("A caminho · avisado às 12:00");
     expect([...registro("A_CAMINHO")!.querySelectorAll("span > span")].map((x) => texto(x))).toEqual(["A caminho", "avisado às 12:00"]);
     expect(registro("A_CAMINHO")!.tagName).toBe("P"); // registro, não botão
-    // o chip do estado fala a língua do gestor ("Em deslocamento", tom próprio); o registro continua "A caminho" (o nome do toque)
+    // o estado fala a língua do gestor ("Em deslocamento", tom próprio, na barra e no rótulo); o registro continua "A caminho" (o nome do toque)
     expect(texto(card()!.querySelector("[data-status]"))).toBe("Em deslocamento");
-    expect(card()!.querySelector("[data-status]")!.className).toContain("bg-deslocamento-claro text-deslocamento-texto");
+    expect(card()!.querySelector("[data-status]")!.className).toContain("text-deslocamento-texto");
+    expect(card()!.querySelector("[data-barra-status]")!.className).toContain("bg-deslocamento");
     expect(recados).toEqual(["Cliente avisado: técnico a caminho."]);
     // ainda não chegou: o card não tem Câmera; só o card tocado mudou
     expect(window.location.search).toBe("");
@@ -482,7 +489,7 @@ describe("'Cheguei': registra a chegada, avisa o cliente e ENTRA na OS", () => {
     expect(botao("CHEGOU")).toBeNull();
     expect(botao("A_CAMINHO")).toBeNull();
     expect(acoes()).toEqual(["Câmera", "Como chegar"]);
-    expect(card()!.querySelector("[data-abre-os]")).not.toBeNull();
+    expect(corpo()!.tagName).toBe("BUTTON");
     expect(dito("CHEGOU")).toBe("Cheguei · avisado às 12:00");
     await clicar(corpo());
     await esperarAte(() => vista() === "os", "abriu a OS");
@@ -682,7 +689,7 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     ajustarCartao = (c) => (c.atividadeId === "aA" ? { ...c, avisos: ontem } : c); // o aparelho ainda guarda o de ontem
     await abrirMeuDia();
     expect(estado()).toBe("antes");
-    expect(acoes()).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
+    expect(acoes()).toEqual(["Como chegar", "Cheguei", "A caminho"]);
     await reabrir(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
   });

@@ -42,13 +42,13 @@ export function DesempenhoTecnico() {
   return (
     <div className="space-y-4" data-desempenho-tecnico data-mes={mes}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-xl font-bold text-ink flex items-center gap-2"><Trophy className="w-5 h-5 text-acento" aria-hidden /> Desempenho</h1>
+        <h1 className="text-2xl font-bold text-ink leading-tight flex items-center gap-2"><Trophy className="w-5 h-5 text-acento" aria-hidden /> Desempenho</h1>
         <SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />
       </div>
-      {erro ? <p role="alert" className="rounded-xl border border-surface-border bg-white text-sm text-ink-muted px-4 py-6 text-center" data-erro-desempenho>{erro}</p>
+      {erro ? <p role="alert" className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-6 text-center" data-erro-desempenho>{erro}</p>
         : !dados ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
         : !dados.ficha ? (
-          <p className="rounded-xl border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-nao-participa>
+          <p className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-nao-participa>
             Sem desempenho para mostrar em {rotuloCompetencia(mes)}. Fale com o escritório se isso parecer errado.
           </p>
         ) : <Ficha ficha={dados.ficha} />}
@@ -60,7 +60,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
   const { linha, regra } = ficha;
   if (!regra) {
     return (
-      <p className="rounded-xl border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-sem-regra>
+      <p className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-sem-regra>
         O perfil {ficha.perfil.nome} ainda não tem regra neste mês: não há escore.
       </p>
     );
@@ -69,7 +69,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
   const { justificados, contam } = separarAtrasos(linha.atrasos);
   return (
     <>
-      <section className="rounded-xl border border-surface-border bg-white px-4 py-4 space-y-3" data-resumo>
+      <section className="rounded-card border border-surface-border bg-white px-4 py-4 space-y-3" data-resumo>
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-xs font-medium text-ink-muted">Escore de {rotuloCompetencia(ficha.competencia)}</p>
@@ -97,12 +97,12 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       </section>
 
       {ficha.premiosGanhos.length > 0 && (
-        <p className="rounded-xl border border-ok/30 bg-ok-claro text-ok-texto text-sm font-medium px-4 py-3" data-premios-ganhos>
+        <p className="rounded-card border border-ok/30 bg-ok-claro text-ok-texto text-sm font-medium px-4 py-3" data-premios-ganhos>
           Premiação do mês conquistada: {ficha.premiosGanhos.join(", ")}.
         </p>
       )}
 
-      <section className="rounded-xl border border-surface-border bg-white overflow-hidden" data-minha-composicao>
+      <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-minha-composicao>
         <h2 className="px-4 py-3 border-b border-surface-border font-semibold text-ink">De onde vem o escore</h2>
         <ul className="divide-y divide-surface-border">
           {linha.composicao.map((c) => (
@@ -125,7 +125,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       </section>
 
       {justificados.length > 0 && (
-        <section className="rounded-xl border border-surface-border bg-white overflow-hidden" data-meus-atrasos-justificados>
+        <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-meus-atrasos-justificados>
           <div className="px-4 py-3 border-b border-surface-border">
             <h2 className="font-semibold text-ink">Atrasos justificados</h2>
             <p className="text-xs text-ink-muted">O escritório justificou: ficam fora da conta do prazo.</p>
@@ -134,7 +134,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
         </section>
       )}
       {contam.length > 0 && (
-        <section className="rounded-xl border border-surface-border bg-white overflow-hidden" data-meus-atrasos-que-contam>
+        <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-meus-atrasos-que-contam>
           <div className="px-4 py-3 border-b border-surface-border">
             <h2 className="font-semibold text-ink">Atrasos que contam</h2>
             <p className="text-xs text-ink-muted">Atividades concluídas depois do prazo.</p>
@@ -144,7 +144,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       )}
 
       {ficha.penalidades.length > 0 && (
-        <section className="rounded-xl border border-surface-border bg-white overflow-hidden" data-minhas-penalidades>
+        <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-minhas-penalidades>
           <div className="px-4 py-3 border-b border-surface-border">
             <h2 className="font-semibold text-ink">Retornos e reclamações do mês</h2>
             <p className="text-xs text-ink-muted">Só pesa o que o escritório marcou “Conta”.</p>
