@@ -2,7 +2,7 @@
 
 Pedido do dono depois do teste do #367: hoje, "Aceitar" na gaveta de Solicitações leva para `/ordens/nova`. Passa a resolver tudo na própria gaveta, sem sair do Calendário. A regra do contrato vale também na tela Nova OS.
 
-Depende do PR B+C (tipo do problema e urgência do cliente), que precisa entrar antes.
+Usa o que o B+C (#389, já no master) grava: tipo do problema, urgência e motivo do cliente.
 
 ## O que muda no escritório
 
