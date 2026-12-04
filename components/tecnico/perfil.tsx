@@ -192,7 +192,7 @@ function TelaAvisos() {
     return (
       <section className={cn(CARTAO, "p-4 flex items-start gap-3")} data-avisos-indisponiveis>
         <Bell className="w-5 h-5 shrink-0 mt-0.5 text-ink-muted" aria-hidden />
-        <p className="text-sm text-ink-muted">Os avisos no celular com o app fechado ainda não estão disponíveis. Quando estiverem, você ativa e escolhe os avisos aqui.</p>
+        <p className="text-sm text-ink-muted">Avisos com o app fechado ainda não estão disponíveis. Quando estiverem, ative e escolha aqui.</p>
       </section>
     );
   }
