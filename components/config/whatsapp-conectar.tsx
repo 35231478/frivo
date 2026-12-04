@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/ui/form-field";
 import type { ContaTela } from "@/lib/whatsapp/conta-server";
@@ -90,8 +91,11 @@ export function ConectarWhatsapp({ appId, configId, aoConectar }: {
   return (
     <div className="rounded-lg border border-primary-200 bg-primary-50/60 p-4 space-y-3" data-conectar-whatsapp>
       <div>
-        <p className="text-sm font-semibold text-ink">Conectar pela Meta</p>
-        <p className="text-sm text-ink-muted">Entre com a conta da empresa na Meta, escolha o número e pronto: nada de copiar token. Ou preencha os dados à mão, abaixo.</p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          Conectar pela Meta
+          <Dica rotulo="Conectar pela Meta" texto="O Frivo recebe a conexão direto da Meta, sem ninguém copiar token. O PIN só é preciso para registrar na Cloud API um número que ainda não está nela." />
+        </p>
+        <p className="text-sm text-ink-muted">Entre com a conta da empresa na Meta e escolha o número. Ou preencha à mão, abaixo.</p>
       </div>
       <div className="flex items-end gap-2 flex-wrap">
         <div className="w-full sm:w-64">

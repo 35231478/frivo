@@ -58,7 +58,7 @@ export function EnviarModeloModal({ aberto, onFechar, conversaId, aoEnviar }: {
         <p className="text-sm text-ink-muted py-4">Carregando…</p>
       ) : modelos.length === 0 ? (
         <p className="text-sm text-ink-muted py-4" data-sem-modelos>
-          Nenhum modelo cadastrado. Quem gerencia o atendimento cadastra os modelos aprovados na Meta em Configurações › WhatsApp.
+          Nenhum modelo cadastrado. Quem gerencia o atendimento cadastra em Configurações › WhatsApp.
         </p>
       ) : (
         <div className="space-y-4" data-enviar-modelo>

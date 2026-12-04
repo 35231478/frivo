@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { Button } from "@/components/ui/button";
+import { Dica } from "@/components/ui/dica";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,10 +67,11 @@ export function WhatsappModelos() {
     <div className="space-y-3" data-whatsapp-modelos>
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><FileText className="w-4 h-4 text-primary-600" aria-hidden /> Modelos de mensagem</h3>
-          <p className="text-sm text-ink-muted mt-1">
-            Crie e aprove o modelo na Meta e cadastre aqui como foi aprovado. Fora da janela de 24 h, só modelo pode ser enviado.
-          </p>
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <FileText className="w-4 h-4 text-primary-600" aria-hidden /> Modelos de mensagem
+            <Dica rotulo="Modelos de mensagem" texto="Crie e aprove o modelo na Meta (Gerenciador do WhatsApp) e cadastre aqui o nome, o idioma e o corpo exatamente como foram aprovados." />
+          </h3>
+          <p className="text-sm text-ink-muted mt-1">Fora da janela de 24 h, só modelo aprovado pode ser enviado.</p>
         </div>
         <Button size="sm" variant="outline" onClick={() => { setErros({}); setForm(NOVO); }} data-novo-modelo><Plus className="w-4 h-4" aria-hidden /> Novo</Button>
       </div>
@@ -103,7 +105,7 @@ export function WhatsappModelos() {
         {form && (
           <div className="space-y-4" data-form-modelo>
             <FormGrid>
-              <FormField label="Nome na Meta" error={erros.nome} hint="Minúsculas, números e _">
+              <FormField label="Nome do modelo na Meta" error={erros.nome} hint="Minúsculas, números e _">
                 <Input value={form.nome} onChange={(e) => campo("nome", e.target.value)} placeholder="retorno_atendimento" data-campo="nome" autoCapitalize="none" />
               </FormField>
               <FormField label="Idioma" error={erros.idioma}>
