@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import { MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dica } from "@/components/ui/dica";
@@ -33,6 +34,9 @@ export function IssMunicipios() {
     setLista(r?.ok ? await r.json() : []);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
+  // Atalho do cadastro de serviço (…&secao=dados-fiscais#iss-municipios): a tela abre já nesta seção
+  const secao = useRef<HTMLElement>(null);
+  useEffect(() => { if (window.location.hash === `#${ANCORA_ISS_MUNICIPIOS}`) secao.current?.scrollIntoView?.({ block: "start" }); }, []);
 
   const mudar = <K extends keyof Rascunho>(k: K, v: Rascunho[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
@@ -65,7 +69,7 @@ export function IssMunicipios() {
   }
 
   return (
-    <section data-iss-municipios aria-labelledby="iss-municipios-titulo" className="space-y-3">
+    <section ref={secao} id={ANCORA_ISS_MUNICIPIOS} data-iss-municipios aria-labelledby="iss-municipios-titulo" className="space-y-3 scroll-mt-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 id="iss-municipios-titulo" className="text-sm font-semibold text-ink flex items-center gap-1.5">
           <MapPin className="h-4 w-4 text-ink-muted" /> ISS por município

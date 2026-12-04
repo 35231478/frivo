@@ -14,6 +14,9 @@ import { normalizarNome } from "@/lib/nfse/municipio";
 import { erroAliquota } from "@/lib/nfse/servico";
 import { ufValida } from "@/lib/admissao/admissao";
 
+/** A âncora da seção nos Dados fiscais (o atalho do cadastro de serviço abre a tela já nela) */
+export const ANCORA_ISS_MUNICIPIOS = "iss-municipios";
+
 /** As retenções federais que a cidade marca (a alíquota vem do serviço) */
 export const RETENCOES_FEDERAIS_MUNICIPIO = [
   { campo: "retIr", rotulo: "IR" },

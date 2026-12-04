@@ -450,3 +450,25 @@ describe("Permissão Financeiro › Fiscal", () => {
     });
   });
 });
+
+describe("ISS por município: legenda e atalho na seção fiscal", () => {
+  const legenda = () => document.querySelector("[data-padrao-municipio]");
+  const atalho = () => document.querySelector<HTMLAnchorElement>("[data-atalho-iss-municipio]");
+
+  it("com o Fiscal: a legenda à vista no bloco Tributação e o atalho para Dados fiscais já na seção (em outra aba)", async () => {
+    await abrir(GESTOR_FISCAL);
+    expect(bloco("Tributação").contains(legenda())).toBe(true);
+    expect(texto(legenda()!.querySelector("span"))).toBe("Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.");
+    expect(texto(atalho())).toBe("ISS por município");
+    expect(atalho()!.getAttribute("href")).toBe("/configuracoes?aba=financeiras&secao=dados-fiscais#iss-municipios");
+    // em outra aba: o serviço aberto (e o que já foi digitado) não se perde
+    expect(atalho()!.getAttribute("target")).toBe("_blank");
+    expect(atalho()!.getAttribute("rel")).toContain("noopener");
+  });
+
+  it("sem o Fiscal: a legenda fica, o atalho não aparece (Dados fiscais pedem Financeiro › Fiscal)", async () => {
+    await abrir(GESTOR);
+    expect(texto(legenda())).toBe("Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.");
+    expect(atalho()).toBeNull();
+  });
+});
