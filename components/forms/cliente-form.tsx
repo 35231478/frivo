@@ -19,6 +19,7 @@ import { enderecoDaConsulta, temEndereco, CAMPOS_ENDERECO, PERGUNTA_LOCAL_PRINCI
 import { itensDoNovo, sinaisDoCliente, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { CabecalhoCliente, subtituloDoCliente } from "@/components/clientes/cabecalho-cliente";
 import { HistoricoCliente } from "@/components/clientes/historico-cliente";
+import { ConversasWhatsappCliente, type ConversaDoCliente } from "@/components/clientes/conversas-whatsapp";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { WhatsAppInput } from "@/components/ui/whatsapp-input";
 import { EmailsInput } from "@/components/ui/emails-input";
@@ -50,6 +51,7 @@ import type { ContatoSeguro } from "@/lib/contato-cliente";
 import {
   Search, FileCheck, Lock, Pencil, FileText, MapPin, Headset, History,
   Building2, DollarSign, Users, Paperclip, Globe, Send, ClipboardList, Receipt, ChevronDown, Wallet,
+  MessageCircle,
 } from "lucide-react";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 import { FichaCliente } from "@/components/clientes/ficha-cliente";
@@ -90,6 +92,8 @@ interface ClienteFormProps {
   laudosIniciais?: string | null;
   /** A satisfação de verdade: a média das notas do aceite das OS do cliente (lib/clientes/satisfacao) */
   satisfacaoAceite?: ResumoSatisfacao | null;
+  /** Atendimento WhatsApp (PR 4): as conversas do cliente (só para quem vê o atendimento; vazio sem o módulo) */
+  conversasWhatsapp?: ConversaDoCliente[];
 }
 
 const IDS_ABAS = ["geral", "enderecos", "historico", "atendimento", "comunicacao", "portal", "documentos"];
@@ -120,7 +124,7 @@ function Painel({ ativo, id, children }: { ativo: boolean; id: string; children:
   return <div className={cn("space-y-8", !ativo && "hidden")} data-aba-painel={id}>{children}</div>;
 }
 
-export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais }: ClienteFormProps) {
+export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, emAtraso, perdas12m, consulta: consultaPedida, abaInicial, satisfacaoAceite, laudosIniciais, conversasWhatsapp = [] }: ClienteFormProps) {
   const router = useRouter();
   const isEditing = !!initialData;
   // Consulta só existe para um cliente que já existe (o "novo" é sempre formulário)
@@ -719,6 +723,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           <FormSection title="Atendimento" icon={<ClipboardList className="w-3.5 h-3.5" />}>
             <AtendimentoCliente clienteId={initialData!.id} ativo={aba === "atendimento"} />
           </FormSection>
+          {conversasWhatsapp.length > 0 && (
+            <FormSection title="Conversas do WhatsApp" icon={<MessageCircle className="w-3.5 h-3.5" />}>
+              <ConversasWhatsappCliente conversas={conversasWhatsapp} />
+            </FormSection>
+          )}
         </Painel>
       )}
 

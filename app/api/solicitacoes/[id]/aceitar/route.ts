@@ -5,7 +5,7 @@ import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
 import { z } from "zod";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
-import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { SOLICITACAO_PENDENTE, ehOrigemSolicitacao } from "@/lib/solicitacoes";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { instanteBR } from "@/lib/fuso";
 import { reclassificacao } from "@/lib/portal/chamado-urgencia";
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     where: { id, empresaId },
     select: { id: true, status: true, origem: true, clienteId: true, equipamentoId: true, chamadoNumero: true, numero: true, urgenciaCliente: true, motivoUrgenciaCliente: true },
   });
-  if (!os || os.origem !== "PORTAL_CLIENTE") return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });
+  if (!os || !ehOrigemSolicitacao(os.origem)) return NextResponse.json({ erro: "Solicitação não encontrada" }, { status: 404 });
   if (os.status !== SOLICITACAO_PENDENTE.status)
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 

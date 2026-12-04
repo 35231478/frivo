@@ -18,8 +18,8 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 |---|---|---|
 | **1 — Fundação** (#370, no master) | Tabelas, módulo desligado por padrão, RBAC, Configurações › WhatsApp, cliente da Cloud API, webhook (assinatura, verify token, idempotência, mídia no Blob), envio na janela de 24 h | `2027-04-05_whatsapp_atendimento.sql` |
 | **2 — Tela de Atendimento e caixa** (#393, no master) | 3 colunas (conversas, conversa, ficha), resposta e anexo, aviso da janela, "em atendimento por", lido/não lido; a conversa aberta na caixa de Solicitações | `2027-04-06_whatsapp_leituras.sql` |
-| **3 — Cliente** | Identificação pelo telefone, escolha entre vários cadastros, cadastro rápido ou vínculo, painel direito | nenhum |
-| 4 — Conversa → OS | Abrir OS (Solicitação de origem `WHATSAPP`, mídia anexada), vincular a uma OS, criar orçamento, a conversa na OS e no cliente | valor de enum |
+| **3 — Cliente** (#395, no master) | Identificação pelo telefone, escolha entre vários cadastros, cadastro rápido ou vínculo, painel direito | nenhum |
+| **4 — Conversa → OS** | Abrir OS (Solicitação de origem `WHATSAPP`, mídia anexada), vincular a uma OS, criar orçamento, a conversa na OS e no cliente | `2027-04-07_whatsapp_os.sql` |
 | 5 — Alarmes, modelos e Embedded Signup | Pendências e push no horário comercial, resposta automática fora do expediente, modelos, botão "Conectar WhatsApp" | modelos |
 
 ## O que o PR 1 entrega
@@ -92,6 +92,28 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 - A **busca da lista** também acha pelo nome do cliente vinculado.
 - Rota nova: `GET` e `POST /api/atendimento/conversas/[id]/cliente`.
 
+## O que o PR 4 entrega
+
+- **Abrir OS** no painel da conversa (com o cliente vinculado). É a **Solicitação do cliente**, do mesmo jeito que o
+  portal e o QR Code:
+  - a OS nasce com origem `WHATSAPP`, em "Aguardando atendimento", com o número da OS e o número do chamado;
+  - entra na caixa de Solicitações com o canal **WhatsApp** e o atalho "Abrir conversa";
+  - o **Aceitar** de sempre agenda; o **Recusar** de sempre cancela, com o motivo no histórico.
+  - O formulário traz:
+    - o endereço e o equipamento do cliente;
+    - a prioridade;
+    - a **descrição já preenchida** com o que o cliente escreveu neste atendimento;
+    - as **fotos e os documentos da conversa** para marcar (até 10). Eles viram anexos da OS, com a legenda
+      "Do WhatsApp", pelo mesmo armazenamento dos anexos (`lib/arquivos`).
+- **Vincular a uma OS** do cliente que já existe, podendo anexar arquivos da conversa nela.
+- **Anexar arquivos** numa OS já vinculada, e **Desvincular** (a OS e os anexos ficam).
+- **Criar orçamento**: abre o construtor de orçamento com o cliente da conversa. Ao salvar, o orçamento fica ligado.
+- Cada ligação vira uma linha na conversa ("Ana abriu a solicitação CH-0007 com 2 arquivos da conversa") e no
+  histórico da OS.
+- **A conversa aparece na OS** (no cabeçalho, "Conversa com …", para quem vê a conversa) e **no cliente** (aba
+  Atendimento, "Conversas do WhatsApp"). A lista de OS e o cabeçalho mostram a origem WhatsApp.
+- Rota nova: `GET` e `POST /api/atendimento/conversas/[id]/os` (`?opcoes=1` para os formulários).
+
 ## Decisões de produto
 
 1. **Uma caixa só**, confirmada pelo dono. A conversa aberta do WhatsApp é um item da caixa de Solicitações, ao lado
@@ -158,6 +180,32 @@ O histórico de conversas antigo **não** entra (decisão do dono).
 27. **Guardar o número** cria um contato do cliente com o nome do perfil do WhatsApp (ou "Contato do WhatsApp") e o
     número; não mexe no celular nem no telefone do cadastro. Se o número já está no cliente, nada é criado.
 
+### PR 4
+
+28. **Abrir OS cria a Solicitação, não a OS agendada.** É o mesmo caminho do portal e do QR Code: um jeito só de
+    receber chamado de cliente. Quem atende o WhatsApp nem sempre agenda; o Aceitar, na caixa, decide data e técnico.
+29. **Tabela de vínculo em vez de coluna na OS.** Uma conversa pode gerar ou tocar várias OS e orçamentos, e a mesma OS
+    pode vir de mais de uma conversa. A tabela nova (`whatsapp_vinculos`) evita mexer nas tabelas grandes
+    (`ordens_servico`, `orcamentos`) e guarda quem ligou e como (ABRIU, VINCULOU, CRIOU). O plano citava só o valor de
+    enum; o SQL também cria essa tabela, vazia.
+30. **Só foto e documento viram anexo**, nos tipos e no limite de 5 MB que a OS já aceita. Áudio e vídeo continuam só
+    na conversa. O arquivo é copiado para a OS: apagar a conversa não apaga o anexo.
+31. **Permissões vêm dos módulos Ordens e Orçamentos**, além do Atender:
+    - abrir OS: Ordens › Criar;
+    - vincular e desvincular: Ordens › Visualizar; anexar arquivos: também Ordens › Editar;
+    - criar orçamento: Orçamentos › Criar, com o módulo Orçamentos ligado;
+    - "Ver só os próprios" vale aqui também: a OS de outra pessoa não aparece nem vincula.
+32. **O orçamento só fica ligado com o mesmo cliente da conversa.** Se a pessoa trocar o cliente no construtor, o
+    orçamento é salvo normalmente, sem ligação. Ligar nunca impede salvar.
+33. **A descrição sugerida é só o que o cliente escreveu** desde que o atendimento atual começou (não as respostas nem
+    as conversas antigas), até 1.500 caracteres, ficando o mais recente.
+34. **App do técnico e Portal não foram tocados** (estão em andamento em paralelo). Ajustes que ficam para essas áreas:
+    - `lib/tecnico/topo-os.ts`: o campo Origem mostra o código `WHATSAPP` em vez de "Chamado do cliente";
+    - `lib/tecnico/dia.ts`: o selo de chamado do cliente só olha `PORTAL_CLIENTE`;
+    - `app/(portal)/`: o portal marca como chamado só a OS de origem `PORTAL_CLIENTE`.
+
+    Depois de aceita, a OS do WhatsApp é uma OS agendada como outra qualquer para o técnico.
+
 ## Arquivos
 
 - `lib/whatsapp/`:
@@ -177,4 +225,9 @@ O histórico de conversas antigo **não** entra (decisão do dono).
   - `lib/whatsapp/cliente.ts` (regras puras), `identificar-server.ts` e `cliente-server.ts`;
   - `app/api/atendimento/conversas/[id]/cliente/route.ts`;
   - `components/atendimento/painel-cliente.tsx`.
+- PR 4:
+  - `lib/whatsapp/os.ts` (regras puras) e `os-server.ts`; `lib/solicitacoes.ts` (as origens de Solicitação);
+  - `app/api/atendimento/conversas/[id]/os/route.ts`;
+  - `components/atendimento/painel-os.tsx` e `components/clientes/conversas-whatsapp.tsx`;
+  - `prisma/sql/2027-04-07_whatsapp_os.sql`.
 - O passo a passo para conectar um número está em `docs/whatsapp-conectar-numero.md`.

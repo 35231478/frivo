@@ -6,6 +6,7 @@ import { ClienteForm } from "@/components/forms/cliente-form";
 import { carregarFichaCliente } from "@/lib/clientes/ficha-server";
 import { valoresDoCabecalho, veFinanceiroDoCliente } from "@/lib/clientes/cabecalho";
 import { pode } from "@/lib/permissoes";
+import { conversasDoCliente } from "@/lib/whatsapp/os-server";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -24,5 +25,7 @@ export default async function ClienteFichaPage({ params, searchParams }: { param
   // Financeiro desligado (Loja de Módulos): o sinal de atraso continua (é o retrato das contas que existem), sem
   // valores nem o atalho para as contas a receber (a tela do financeiro não abre)
   const valores = valoresDoCabecalho(ficha, veFinanceiroDoCliente((m, a) => pode(u.permissoes, m, a, u.role)) && (await temModulo(u.empresaId, "financeiro")));
-  return <ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} />;
+  // Atendimento WhatsApp (PR 4): as conversas do cliente na aba Atendimento (só as que a pessoa vê)
+  const conversasWhatsapp = await conversasDoCliente(u, u.empresaId, id).catch(() => []);
+  return <ClienteForm consulta abaInicial={aba} laudosIniciais={laudos ?? null} initialData={ficha.dados} {...valores} perdas12m={ficha.perdas12m} satisfacaoAceite={ficha.satisfacao} conversasWhatsapp={conversasWhatsapp} />;
 }

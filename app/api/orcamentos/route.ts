@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { vincularOrcamentoCriado } from "@/lib/whatsapp/os-server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { artDoCliente, ErroArt } from "@/lib/arts/art-server";
 import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
@@ -166,6 +167,9 @@ export async function POST(req: NextRequest) {
       }
       return criado;
   });
+
+  // Atendimento WhatsApp (PR 4): criado a partir da conversa → fica ligado a ela (nunca derruba o orçamento)
+  if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
 
   return NextResponse.json(orcamento, { status: 201 });
 }

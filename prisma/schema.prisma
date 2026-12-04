@@ -421,6 +421,8 @@ enum OrigemOS {
   MANUAL
   RECORRENTE
   PORTAL_CLIENTE
+  /// Atendimento WhatsApp (PR 4): a Solicitação aberta pela conversa
+  WHATSAPP
 }
 
 enum TratamentoFimSemana {
@@ -625,6 +627,7 @@ model Empresa {
   /// Convite de acesso por e-mail (link de uso único)
   convitesAcesso ConviteAcesso[]
 
+  whatsappVinculos      WhatsappVinculo[]
   @@map("empresas")
 }
 
@@ -1100,6 +1103,7 @@ model Usuario {
   convitesAcesso         ConviteAcesso[] @relation("ConviteAcessoUsuario")
   convitesAcessoEnviados ConviteAcesso[] @relation("ConviteAcessoEnviadoPor")
 
+  whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -2474,6 +2478,7 @@ model OrdemServico {
   desempenhoPenalidades DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOs")
   desempenhoRetornos    DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOsRetorno")
 
+  whatsappVinculos         WhatsappVinculo[]
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -3769,6 +3774,7 @@ model Orcamento {
   artId String? @map("art_id")
   art   Art?    @relation("OrcamentoArt", fields: [artId], references: [id], onDelete: SetNull)
 
+  whatsappVinculos WhatsappVinculo[]
   @@index([artId])
 
   @@unique([codigo, empresaId])
@@ -8400,6 +8406,7 @@ model WhatsappConversa {
   encerradaPor   Usuario?           @relation("WhatsappConversaEncerradaPor", fields: [encerradaPorId], references: [id], onDelete: SetNull)
   mensagens      WhatsappMensagem[]
   leituras       WhatsappLeitura[]
+  vinculos       WhatsappVinculo[]
 
   @@unique([contaId, telefone])
   @@index([empresaId, situacao, ultimaMensagemEm])
@@ -8491,6 +8498,33 @@ model ConviteAcesso {
 
 /// ATENDIMENTO WHATSAPP (PR 2) — até onde CADA pessoa leu cada conversa: lido/não lido é por pessoa (o dono vê tudo,
 /// e o que ele leu não some da lista de quem atende). Não lida = o cliente escreveu depois de `lidaAte`.
+/// ATENDIMENTO WHATSAPP (PR 4): cada OS ou orçamento ligado a uma conversa — aberto por ela ou vinculado depois.
+/// Exatamente um dos dois (OS ou orçamento) por linha; a regra fica no código (lib/whatsapp/os-server.ts).
+model WhatsappVinculo {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  conversaId     String   @map("conversa_id")
+  ordemServicoId String?  @map("ordem_servico_id")
+  orcamentoId    String?  @map("orcamento_id")
+  /// ABRIU (a Solicitação nasceu da conversa) | VINCULOU (OS ou orçamento que já existia) | CRIOU (orçamento criado dela)
+  como           String
+  criadoPorId    String?  @map("criado_por_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  conversa     WhatsappConversa @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico?    @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  orcamento    Orcamento?       @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?         @relation("WhatsappVinculoCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+
+  @@unique([conversaId, ordemServicoId])
+  @@unique([conversaId, orcamentoId])
+  @@index([empresaId])
+  @@index([ordemServicoId])
+  @@index([orcamentoId])
+  @@map("whatsapp_vinculos")
+}
+
 model WhatsappLeitura {
   id           String   @id @default(cuid())
   empresaId    String   @map("empresa_id")

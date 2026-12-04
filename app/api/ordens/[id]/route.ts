@@ -10,7 +10,7 @@ import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { motivoBloqueioInativacao } from "@/lib/os-server";
 import { cancelarOs, statusHttp } from "@/lib/acoes-massa/regras";
-import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { prisma } from "@/lib/prisma";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { verificarConclusaoOs } from "@/lib/execucao/dados";
@@ -322,7 +322,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   // Recusa de solicitação do cliente (gaveta de Solicitações): mesmo fluxo, mas só
   // vale enquanto a solicitação está pendente — evita "recusar" algo já aceito.
   const recusa = body?.recusa === true;
-  if (recusa && (os.origem !== SOLICITACAO_PENDENTE.origem || os.status !== SOLICITACAO_PENDENTE.status))
+  if (recusa && !ehSolicitacaoPendente(os))
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 
   // Mesma regra da ação em massa (lib/acoes-massa/regras.ts)

@@ -26,7 +26,7 @@ import { AvatarCliente } from "@/components/ui/avatar-cliente";
 import { AvatarStack } from "@/components/ui/avatar-stack";
 import { formatarDiaCivil } from "@/lib/os/prazos";
 import { FILTROS_PRAZO, ROTULO_FILTRO_PRAZO } from "@/lib/os/prazo-execucao";
-import { ClipboardList, Plus, Download, Headset } from "lucide-react";
+import { ClipboardList, Plus, Download, Headset, MessageCircle } from "lucide-react";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-cliente/where";
@@ -317,6 +317,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-display font-semibold tabular-nums text-acento">{os.chamadoNumero ?? os.numero}</span>
                   {os.origem === "PORTAL_CLIENTE" && <span className="pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
+                  {os.origem === "WHATSAPP" && <span className="pill-ok text-[11px] px-2" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden="true" /> WhatsApp</span>}
                   {os.obra && <SeloObra obra={os.obra} />}
                 </div>
                 <div className="flex items-center gap-2 mt-1">
@@ -369,6 +370,7 @@ export function OrdensListaClient({ ordens, total, pagina, porPagina, opcoes, pe
                   <span className="whitespace-nowrap">
                     <Link href={`/ordens/${os.id}`} prefetch={false} className={cn(PLANILHA.codigo, "text-acento hover:underline")}>{os.chamadoNumero ?? os.numero}</Link>
                     {os.origem === "PORTAL_CLIENTE" && <span className="ml-2 pill-acento text-[11px] px-2"><Headset className="w-3 h-3" aria-hidden="true" /> Portal</span>}
+                    {os.origem === "WHATSAPP" && <span className="ml-2 pill-ok text-[11px] px-2" data-origem-whatsapp><MessageCircle className="w-3 h-3" aria-hidden="true" /> WhatsApp</span>}
                     {os.obra && <SeloObra obra={os.obra} />}
                   </span>
                 ),

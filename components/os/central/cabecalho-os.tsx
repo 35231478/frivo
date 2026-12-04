@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle, Building2, CalendarClock, ChevronLeft, CircleDollarSign, ClipboardCheck, FileSignature,
-  FileBarChart, Lock, Pencil, RotateCcw, SlidersHorizontal, User, Wrench, X,
+  FileBarChart, Lock, MessageCircle, Pencil, RotateCcw, SlidersHorizontal, User, Wrench, X,
 } from "lucide-react";
 import { formatarDataHora, formatarMoeda, LABELS_PRIORIDADE, LABELS_STATUS_OS } from "@/lib/utils";
 import { ESTAGIOS_LINHA, ROTULO_ESTAGIO, type EstagioOs } from "@/lib/os/status";
@@ -92,6 +92,18 @@ export function CabecalhoOs({ os, central, acoes, onAba, onAtualizado }: {
                   <FileBarChart className="w-3 h-3" /> Chamado do portal
                 </StatusPill>
               )}
+              {os.origem === "WHATSAPP" && (
+                <StatusPill tom="ok" data-origem-whatsapp="">
+                  <MessageCircle className="w-3 h-3" /> Chamado do WhatsApp
+                </StatusPill>
+              )}
+              {/* Atendimento WhatsApp (PR 4): a conversa de onde veio ou que foi ligada à OS (só para quem vê a conversa) */}
+              {(os.conversasWhatsapp ?? []).map((c: { id: string; titulo: string }) => (
+                <Link key={c.id} href={`/atendimento?c=${encodeURIComponent(c.id)}`} data-conversa-os={c.id}
+                  className="inline-flex items-center gap-1 rounded-full bg-ok-claro px-2.5 py-0.5 text-xs font-semibold text-ok-texto hover:underline">
+                  <MessageCircle className="w-3 h-3" aria-hidden="true" /> Conversa com {c.titulo}
+                </Link>
+              ))}
               {/* Loja de Módulos: com Orçamentos desligado a origem fica (é da OS), sem o link */}
               {os.orcamentoOrigem && (temModulo("orcamentos") ? (
                 <Link href={`/orcamentos/${os.orcamentoOrigem.id}`} data-orcamento-origem={os.orcamentoOrigem.id}

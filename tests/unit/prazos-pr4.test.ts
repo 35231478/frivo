@@ -361,8 +361,8 @@ describe("Prazo de atendimento — ninguém calcula nem grava por fora da regra 
     // (ler a coluna — select, ordenar, filtrar, tipo — não é gravar: só conta quem escreve OS)
     const escreveOs = (f: string) => /ordemServico\.(create|createMany|update|updateMany|upsert)\(/.test(fonte(f));
     const gravam = TODOS.filter((f) => escreveOs(f) && /chamadoAbertoEm\s*[:=](?!=)/.test(fonte(f).replace(/chamadoAbertoEm\??:\s*(true|Date|z\.|"asc")/g, ""))).sort();
-    // quem recebe o chamado: o portal, o QR e a Nova OS marcada como "Chamado do cliente"
-    expect(gravam).toEqual(["app/api/ordens/route.ts", "app/api/portal/chamados/route.ts", "app/api/qr/[token]/chamado/route.ts"]);
+    // quem recebe o chamado: o portal, o QR, a Nova OS marcada como "Chamado do cliente" e o "Abrir OS" do WhatsApp
+    expect(gravam).toEqual(["app/api/ordens/route.ts", "app/api/portal/chamados/route.ts", "app/api/qr/[token]/chamado/route.ts", "lib/whatsapp/os-server.ts"]);
     // em todos, o valor é o relógio do servidor (new Date()), nunca um campo do corpo da requisição
     for (const f of gravam) {
       const linhas = fonte(f).split("\n").filter((l) => /chamadoAbertoEm\s*[:=](?!=)/.test(l));
