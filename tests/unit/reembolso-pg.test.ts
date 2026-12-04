@@ -21,6 +21,15 @@ import { PRESETS, montarPermissoes, permissoesTotais, type Permissoes } from "@/
 import { chaveHojeBR, diaCivilDeChave } from "@/lib/fuso";
 import { diaDoReembolso, REEMBOLSO_PADRAO, somarDias, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 
+// Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
+// as datas do teste são montadas uma vez ("hoje", "agora") e comparadas depois com o relógio. Rodando perto da
+// meia-noite, o dia virava no meio da rodada e o teste falhava (falha de calendário, não do código).
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), noBrasil.getUTCDate(), 15)));
+});
+
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_reembolso_${process.pid}`;
 const RAIZ = path.resolve(__dirname, "../..");
@@ -62,6 +71,7 @@ describe.skipIf(!URL_PG)("reembolso pronto para pagar (PostgreSQL real)", () => 
         empresaId: o.empresaId ?? "e1", tecnicoId: o.tecnicoId, usuarioId: "uT", categoria: o.categoria ?? "COMBUSTIVEL", valor: o.valor ?? 100,
         data: diaCivilDeChave(o.data ?? HOJE)!, pagamento: o.pagamento ?? "PROPRIO", clientId: `r-${++seq}`,
         ordemServicoId: o.os === undefined ? "osA" : o.os, atividadeId: o.atividade === undefined ? "aA" : o.atividade,
+        criadoEm: new Date(), // pelo relógio do teste (o fixo), como a atividade; o padrão do banco usaria o relógio real
         ...(o.foto === false ? {} : { foto: { create: { conteudo: FOTO } } }),
       },
       select: { id: true },

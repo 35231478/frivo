@@ -19,6 +19,15 @@ import { NextRequest } from "next/server";
 import { montarPermissoes, permissoesTotais, PRESETS, type Permissoes } from "@/lib/permissoes";
 import { envioDiarioSchema } from "@/lib/checklist-diario/envio";
 
+// Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
+// as datas do teste são montadas uma vez ("hoje", "agora") e comparadas depois com o relógio. Rodando perto da
+// meia-noite, o dia virava no meio da rodada e o teste falhava (falha de calendário, não do código).
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), noBrasil.getUTCDate(), 15)));
+});
+
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_checklist_diario_${process.pid}`;
 const SQL_SCHEMA = `teste_checklist_diario_sql_${process.pid}`;
