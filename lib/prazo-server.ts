@@ -4,6 +4,7 @@ import { comEscopo } from "@/lib/escopo/proprios";
 import { inicioHojeBR } from "@/lib/fuso";
 import { whereOsAtrasada } from "@/lib/os/prazo-execucao";
 import { contarAtendimento } from "@/lib/atendimento/prazo-server";
+import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
 
 /**
  * Marca de forma preguiçosa as etapas e prazos vencidos como ATRASADA/ATRASADO.
@@ -54,7 +55,7 @@ export async function contarAlertasPrazos(empresaId: string, escopoOs: Prisma.Or
     // OS com o prazo de execução vencido — a regra única (lib/os/prazo-execucao.ts)
     prisma.ordemServico.count({ where: comEscopo({ empresaId, ...whereOsAtrasada(agora) } as Prisma.OrdemServicoWhereInput, escopoOs) }),
     prisma.ordemServico.count({
-      where: comEscopo({ empresaId, origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO" } as Prisma.OrdemServicoWhereInput, escopoOs),
+      where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE } as Prisma.OrdemServicoWhereInput, escopoOs),
     }),
     // PRAZO DE ATENDIMENTO do contrato (comparecer / resolver): vencendo e estourado — a regra única (lib/atendimento/prazo.ts)
     contarAtendimento(empresaId, agora, escopoOs),

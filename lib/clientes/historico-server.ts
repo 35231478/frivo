@@ -107,6 +107,8 @@ async function buscarHistorico(empresaId: string, clienteId: string, o: OpcoesHi
     const href = `/ordens/${x.id}`;
     ev.push(x.origem === "PORTAL_CLIENTE"
       ? { id: `os-criada-${x.id}`, tipo: "portal", titulo: `Cliente abriu a OS ${x.numero} pelo portal`, detalhe: x.descricao, quando: x.criadoEm, href }
+      : x.origem === "WHATSAPP"
+      ? { id: `os-criada-${x.id}`, tipo: "os", titulo: `OS ${x.numero} aberta pelo WhatsApp`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome }
       : { id: `os-criada-${x.id}`, tipo: "os", titulo: `OS ${x.numero} criada`, detalhe: x.descricao, quando: x.criadoEm, href, autor: x.criadoPor?.nome });
     if (x.dataConclusao) ev.push({ id: `os-concluida-${x.id}`, tipo: "os", titulo: `OS ${x.numero} concluída`, quando: x.dataConclusao, href });
   }

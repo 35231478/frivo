@@ -14,6 +14,8 @@ import { AceitarNaGaveta } from "@/components/calendario/aceitar-na-gaveta";
 
 interface Solicitacao {
   id: string; numero: string; canal: string; prioridade: string; descricao: string; criadoEm: string;
+  /** Atendimento WhatsApp (PR 4): a conversa de onde a Solicitação nasceu */
+  conversaId?: string | null;
   /** Rodada 2 (C): "Urgente — Equipamento parado" (null nos chamados de antes) */
   urgenciaCliente?: string | null;
   cliente: string; endereco: string | null; equipamento: string | null;
@@ -30,7 +32,8 @@ type ItemDaCaixa = { tipo: "os"; quando: string; s: Solicitacao } | { tipo: "wha
 
 /**
  * Gaveta lateral de Solicitações (triagem rápida dos chamados de clientes) na tela de Calendário.
- * - Fonte: OS de origem PORTAL_CLIENTE em AGUARDANDO_ATENDIMENTO (portal do cliente e QR Code).
+ * - Fonte: OS de origem PORTAL_CLIENTE ou WHATSAPP em AGUARDANDO_ATENDIMENTO (portal do cliente, QR Code e a
+ *   Solicitação aberta de uma conversa do WhatsApp, com "Abrir conversa").
  * - Aceitar: resolve NA GAVETA (Portal rodada 2, PR D) — ela se alarga (no celular, tela cheia) e mostra o
  *   agendamento no padrão das outras gavetas (components/calendario/aceitar-na-gaveta.tsx) — exige `ordens.editar`.
  * - Recusar: mesmo fluxo de inativar da OS (vira Cancelada, motivo no histórico) — exige `ordens.excluir`.
@@ -113,8 +116,9 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
     <article key={s.id} data-solicitacao={s.id} className="bg-white border border-surface-border rounded-card p-3 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs font-semibold text-primary-600">{s.numero}</span>
-        <span className="inline-flex items-center gap-1 text-[10px] font-semibold bg-acento-claro text-acento-hover px-1.5 py-0.5 rounded">
-          {s.canal === "QR Code" ? <QrCode className="w-3 h-3" /> : <Headset className="w-3 h-3" />} {s.canal}
+        <span className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded",
+          s.canal === "WhatsApp" ? "bg-ok-claro text-ok-texto" : "bg-acento-claro text-acento-hover")} data-canal={s.canal}>
+          {s.canal === "QR Code" ? <QrCode className="w-3 h-3" /> : s.canal === "WhatsApp" ? <MessageCircle className="w-3 h-3" /> : <Headset className="w-3 h-3" />} {s.canal}
         </span>
       </div>
       <p className="mt-1 font-semibold text-ink leading-snug">{s.cliente}</p>
@@ -155,6 +159,12 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
           onAlterado={() => removida(s.id)}
         />
       </div>
+      {s.conversaId && canalWhatsapp && (
+        <Link href={`/atendimento?c=${encodeURIComponent(s.conversaId)}`} data-abrir-conversa-os={s.conversaId}
+          className="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-primary-600 hover:bg-primary-50">
+          <MessageCircle className="w-4 h-4" /> Abrir conversa
+        </Link>
+      )}
     </article>
   );
 

@@ -87,7 +87,7 @@ describe("sino: o toque marca como lido", () => {
     await sino({ pedidosPendentes: 4, chamadosPortal: 1, total: 1, totalGeral: 5, lidos: ["pedidosPendentes"] });
     expect(numero()).toBe("1");
     expect(link("Compras pendentes")?.getAttribute("data-sino-item")).toBe("lido");
-    expect(link("Chamados do portal")?.getAttribute("data-sino-item")).toBe("novo");
+    expect(link("Solicitações de clientes")?.getAttribute("data-sino-item")).toBe("novo");
     expect(link("Checklists pendentes")?.getAttribute("data-sino-item")).toBe("zero");
     await tocar("Checklists pendentes");
     expect([numero(), gravacoes()]).toEqual(["1", []]);
@@ -102,7 +102,7 @@ describe("sino: o toque marca como lido", () => {
 describe("sino: cada aviso leva ao item certo", () => {
   it("chamados do portal, compras, veículos em manutenção e prazo de atendimento", async () => {
     await sino({ chamadosPortal: 2, pedidosPendentes: 3, veiculosManutencao: 1, atendimentoEstourado: 1, atendimentoVencendo: 1, total: 8, totalGeral: 8 });
-    expect(link("Chamados do portal")?.getAttribute("href")).toBe("/ordens?origem=PORTAL_CLIENTE&status=AGUARDANDO_ATENDIMENTO&periodo=todos");
+    expect(link("Solicitações de clientes")?.getAttribute("href")).toBe("/ordens?origem=PORTAL_CLIENTE,WHATSAPP&status=AGUARDANDO_ATENDIMENTO&periodo=todos");
     expect(link("Compras pendentes")?.getAttribute("href")).toBe("/compras/pedidos?abertos=1");
     expect(link("Veículos em manutenção")?.getAttribute("href")).toBe("/veiculos?status=manutencao");
     expect(link("Prazo de atendimento estourado")?.getAttribute("href")).toBe("/ordens?atendimento=estourado&periodo=todos");

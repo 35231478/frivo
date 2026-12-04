@@ -18,6 +18,7 @@ import { FILTROS, ROTULO_FILTRO, horaCurta, type Acao, type Filtro } from "@/lib
 import { textoJanela, AVISO_JANELA_MS } from "@/lib/whatsapp/janela";
 import type { Contagens, DetalheConversa, ItemLista, MensagemTela } from "@/lib/whatsapp/atendimento-server";
 import { PainelDoCliente } from "./painel-cliente";
+import { PainelOsDaConversa } from "./painel-os";
 
 const LISTA_MS = 15_000;
 const CONVERSA_MS = 5_000;
@@ -466,6 +467,8 @@ function PainelContato({ d, aoFechar, aoMudar }: { d: DetalheConversa; aoFechar:
       </div>
 
       <PainelDoCliente conversaId={c.id} clienteId={c.clienteId} aoMudar={aoMudar} />
+
+      <PainelOsDaConversa conversaId={c.id} clienteId={c.clienteId} aoMudar={aoMudar} />
 
       <section className="space-y-1.5" data-secao-atendimento>
         <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Atendimento</h3>

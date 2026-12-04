@@ -29,6 +29,7 @@ import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { nomeComFabricante } from "@/lib/equipamento-descricao";
 import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
+import { ehSolicitacaoPendente } from "@/lib/solicitacoes";
 import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
@@ -125,7 +126,7 @@ export default function NovaOrdemPage() {
       fetch(`/api/ordens/${solId}`).then(async (r) => {
         const os = await r.json().catch(() => null);
         if (!r.ok || !os) { erros.definirGeral(os?.erro ?? "Solicitação não encontrada."); return; }
-        const pendente = os.origem === "PORTAL_CLIENTE" && os.status === "AGUARDANDO_ATENDIMENTO";
+        const pendente = ehSolicitacaoPendente(os);
         setSolicitacao({ id: os.id, numero: os.chamadoNumero ?? os.numero, cliente: os.cliente?.nomeFantasia ?? os.cliente?.nome ?? "", pendente, equipamentoCliente: os.equipamentoId ?? null, equipamentoRotulo: os.equipamento ? rotuloEquip(os.equipamento) : null, urgenciaCliente: textoUrgenciaCliente(os.urgenciaCliente, os.motivoUrgenciaCliente) });
         if (!pendente) erros.definirGeral("Esta solicitação já foi tratada (aceita ou recusada).");
         setClienteId(os.clienteId);

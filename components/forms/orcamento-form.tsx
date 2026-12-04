@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -152,6 +152,8 @@ interface OrcamentoFormProps {
   padroes?: PadroesOrcamentoForm;
   /** Orçamento novo: destinatário sugerido (unidade da OS de origem, contato principal do cliente) */
   destinatarioInicial?: { unidadeId: string | null; contatoClienteId: string | null };
+  /** Atendimento WhatsApp (PR 4): a conversa que pediu o orçamento; ao salvar, ele fica ligado a ela */
+  conversaWhatsapp?: { id: string; titulo: string } | null;
 }
 
 export interface PadroesOrcamentoForm {
@@ -228,6 +230,7 @@ export function OrcamentoForm({
   embutido,
   padroes,
   destinatarioInicial,
+  conversaWhatsapp,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -561,6 +564,8 @@ export function OrcamentoForm({
       produtos: prodPayload,
       // Embutido na OS: a OS de origem vai sempre (desmarcar na lista não a tira)
       ordensServicoIds: embutido && !ordensIds.includes(embutido.osId) ? [...ordensIds, embutido.osId] : ordensIds,
+      // Atendimento WhatsApp (PR 4): o servidor liga à conversa (só com o mesmo cliente)
+      ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -641,6 +646,13 @@ export function OrcamentoForm({
 
       {/* A faixa do topo é só o resumo: o erro mora no campo (ERRO NO CAMPO) */}
       <ResumoDeErros />
+
+      {mode === "novo" && conversaWhatsapp && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-conversa={conversaWhatsapp.id}>
+          <MessageCircle className="w-4 h-4 text-ok-texto shrink-0" aria-hidden />
+          Pedido pelo WhatsApp de {conversaWhatsapp.titulo}: o orçamento fica ligado à conversa.
+        </p>
+      )}
 
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (

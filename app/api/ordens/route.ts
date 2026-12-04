@@ -1,3 +1,4 @@
+import { whereOrigemOs } from "@/lib/solicitacoes";
 import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
@@ -57,7 +58,8 @@ export async function GET(req: NextRequest) {
   if (status) where.status = status;
   if (prioridade) where.prioridade = prioridade;
   if (clienteId) where.clienteId = clienteId;
-  if (origem) where.origem = origem;
+  // Uma origem, ou várias separadas por vírgula (as Solicitações: "PORTAL_CLIENTE,WHATSAPP")
+  if (origem) where.origem = whereOrigemOs(origem);
   if (busca) {
     where.OR = [
       { numero: { contains: busca, mode: "insensitive" } },

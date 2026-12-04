@@ -1,0 +1,96 @@
+/**
+ * ATENDIMENTO WHATSAPP — da conversa para a OS (regras puras; o banco fica em os-server.ts).
+ *
+ *  - ABRIR OS: cria a Solicitação do cliente como o portal e o QR Code (OS em "Aguardando atendimento"), com origem
+ *    WHATSAPP; o "Aceitar" da caixa de Solicitações agenda. As fotos e os documentos escolhidos da conversa viram
+ *    anexos da OS.
+ *  - VINCULAR A UMA OS: a conversa fica ligada a uma OS do cliente que já existe (e pode anexar a mídia nela).
+ *  - CRIAR ORÇAMENTO: o construtor de orçamento abre com o cliente da conversa; ao salvar, o orçamento fica ligado.
+ *  - Cada ligação vira uma linha na conversa, e a conversa aparece na OS.
+ */
+import { TAMANHO_MAX_ANEXO, TIPOS_ANEXO } from "@/lib/anexos";
+import type { PapelAtendimento } from "./atendimento";
+
+/** O que a pessoa pode com OS e orçamentos (módulos Ordens e Orçamentos) */
+export interface PermissoesOs {
+  verOs: boolean;
+  criarOs: boolean;
+  editarOs: boolean;
+  verOrcamentos: boolean;
+  criarOrcamentos: boolean;
+}
+
+/**
+ * O que dá para fazer na conversa:
+ *  - abrir OS: quem atende e cria OS, com o cliente vinculado;
+ *  - vincular a uma OS do cliente: quem atende e vê OS; anexar a mídia numa OS que já existe: + editar OS;
+ *  - criar orçamento: quem atende e cria orçamentos (com o módulo Orçamentos ligado), com o cliente vinculado;
+ *  - desvincular: quem atende e vê OS (ou orçamentos, para o orçamento);
+ *  - ver as OS e os orçamentos ligados: quem vê OS / orçamentos.
+ */
+export function acoesDeOs(p: Pick<PapelAtendimento, "atender">, perm: PermissoesOs, o: { temCliente: boolean; moduloOrcamentos: boolean }) {
+  const atende = p.atender;
+  return {
+    abrir: atende && perm.criarOs && o.temCliente,
+    vincular: atende && perm.verOs && o.temCliente,
+    anexar: atende && perm.verOs && perm.editarOs,
+    criarOrcamento: atende && perm.criarOrcamentos && o.moduloOrcamentos && o.temCliente,
+    desvincularOs: atende && perm.verOs,
+    desvincularOrcamento: atende && perm.verOrcamentos,
+    verOs: perm.verOs,
+    verOrcamentos: perm.verOrcamentos && o.moduloOrcamentos,
+  };
+}
+export type AcoesDeOs = ReturnType<typeof acoesDeOs>;
+
+/** Sem cliente vinculado, a OS não tem dono: a frase para a tela */
+export const MSG_SEM_CLIENTE = "Vincule a conversa a um cliente para abrir OS ou orçamento.";
+
+/** Quantos arquivos da conversa entram numa OS de uma vez */
+export const MAX_MIDIAS_NA_OS = 10;
+
+/** A mídia que pode virar anexo da OS: foto ou documento já baixado, de tipo aceito na OS, até 5 MB */
+export function midiaParaOs(m: { tipo: string; midiaSituacao: string | null; midiaMime: string | null; midiaTamanho: number | null }): boolean {
+  return (m.tipo === "imagem" || m.tipo === "documento")
+    && m.midiaSituacao === "OK"
+    && TIPOS_ANEXO.includes((m.midiaMime ?? "").split(";")[0].trim())
+    && (m.midiaTamanho ?? 0) <= TAMANHO_MAX_ANEXO;
+}
+
+/** O nome do anexo: o do documento, ou "whatsapp-foto-2027-04-08-0905.jpg" */
+export function nomeDoAnexo(m: { midiaNome: string | null; midiaMime: string | null; enviadaEm: Date }, extensao: string): string {
+  if (m.midiaNome?.trim()) return m.midiaNome.trim().slice(0, 200);
+  const d = m.enviadaEm.toISOString().slice(0, 16).replace("T", "-").replace(":", "");
+  return `whatsapp-foto-${d}.${extensao}`;
+}
+
+/** A descrição sugerida da OS: o que o cliente escreveu neste atendimento (as mais recentes), até `max` caracteres */
+export function descricaoSugerida(mensagens: { direcao: string; texto: string | null; enviadaEm: Date }[], desde: Date, max = 1500): string {
+  const textos = mensagens
+    .filter((m) => m.direcao === "ENTRADA" && m.enviadaEm >= desde && m.texto?.trim())
+    .sort((a, b) => a.enviadaEm.getTime() - b.enviadaEm.getTime())
+    .map((m) => m.texto!.trim());
+  // Do fim para o começo: cabe o mais recente
+  const saida: string[] = [];
+  let total = 0;
+  for (let i = textos.length - 1; i >= 0; i--) {
+    const t = textos[i];
+    if (total + t.length + 1 > max) break;
+    saida.unshift(t);
+    total += t.length + 1;
+  }
+  return saida.join("\n");
+}
+
+/** As linhas na conversa */
+export const textoEvento = {
+  abriu: (quem: string, chamado: string, anexos: number) => `${quem} abriu a solicitação ${chamado}${sufixoAnexos(anexos)}`,
+  vinculou: (quem: string, os: string, anexos: number) => `${quem} vinculou a conversa à OS ${os}${sufixoAnexos(anexos)}`,
+  anexou: (quem: string, os: string, anexos: number) => `${quem} anexou ${anexos === 1 ? "1 arquivo" : `${anexos} arquivos`} da conversa à OS ${os}`,
+  desvinculouOs: (quem: string, os: string) => `${quem} desvinculou a OS ${os}`,
+  criouOrcamento: (quem: string, codigo: string) => `${quem} criou o orçamento ${codigo}`,
+  desvinculouOrcamento: (quem: string, codigo: string) => `${quem} desvinculou o orçamento ${codigo}`,
+};
+function sufixoAnexos(n: number) {
+  return n === 0 ? "" : n === 1 ? " com 1 arquivo da conversa" : ` com ${n} arquivos da conversa`;
+}

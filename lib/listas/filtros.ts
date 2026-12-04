@@ -4,6 +4,7 @@
  * nunca divergirem. Sempre começam pelo empresaId da sessão.
  */
 
+import { whereOrigemOs } from "@/lib/solicitacoes";
 import { variantesDocumento } from "@/lib/listagem";
 import { hojeDiaCivil, inicioMesDiaCivil, periodoDiaCivil, periodoInstanteBR } from "@/lib/fuso";
 import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcamentoVencendo } from "@/lib/orcamentos/ciclo";
@@ -63,7 +64,7 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (statusList.length) where.status = { in: statusList };
   else where.status = { not: "CANCELADA" };
   if (prioridadeList.length) where.prioridade = { in: prioridadeList };
-  if (sp.origem) where.origem = sp.origem;
+  if (sp.origem) where.origem = whereOrigemOs(sp.origem);
   if (sp.clienteId) where.clienteId = sp.clienteId;
   if (sp.responsavelId) where.responsavelId = sp.responsavelId;
   if (sp.contratoId) where.contratoId = sp.contratoId;

@@ -111,6 +111,7 @@ export const LABELS_ORIGEM_OS: Record<string, string> = {
   MANUAL: "Manual",
   RECORRENTE: "Recorrente",
   PORTAL_CLIENTE: "Portal do Cliente",
+  WHATSAPP: "WhatsApp",
 };
 
 export const PERMISSOES_PORTAL = [

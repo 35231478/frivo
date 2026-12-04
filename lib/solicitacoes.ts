@@ -4,15 +4,35 @@
  * Não há tabela própria: o Portal do Cliente (POST /api/portal/chamados) e a página
  * pública do QR Code (POST /api/qr/[token]/chamado) gravam a solicitação direto em
  * `ordens_servico`, com origem PORTAL_CLIENTE e status AGUARDANDO_ATENDIMENTO.
+ * Atendimento WhatsApp (PR 4): "Abrir OS" na conversa grava do mesmo jeito, com origem WHATSAPP.
  * Enquanto está nesse estado ela é uma solicitação pendente (não um agendamento):
  * fica fora do calendário e só aparece na gaveta/tela de Solicitações.
  * - Aceitar: a MESMA OS vira AGENDADA na data/hora escolhida (mantém o nº do chamado).
  * - Recusar: a OS vira CANCELADA, com o motivo no histórico.
  */
-export const SOLICITACAO_PENDENTE = { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO" } as const;
+import type { OrigemOS } from "@prisma/client";
+
+/** Todas as origens da OS (o enum OrigemOS) */
+export const ORIGENS_OS = ["MANUAL", "RECORRENTE", "PORTAL_CLIENTE", "WHATSAPP"] as const;
+
+/** As origens que fazem da OS uma Solicitação do cliente (portal e QR Code; e a conversa do WhatsApp) */
+export const ORIGENS_SOLICITACAO = ["PORTAL_CLIENTE", "WHATSAPP"] as const;
+export const SOLICITACAO_PENDENTE = { origem: { in: [...ORIGENS_SOLICITACAO] as OrigemOS[] }, status: "AGUARDANDO_ATENDIMENTO" as const };
+
+/** O filtro de origem da lista: uma origem, ou várias separadas por vírgula ("PORTAL_CLIENTE,WHATSAPP"). Inválida = nada */
+export function whereOrigemOs(param: string): string | { in: string[] } {
+  const lista = [...new Set(param.split(","))].filter((o) => (ORIGENS_OS as readonly string[]).includes(o));
+  return lista.length > 1 ? { in: lista } : (lista[0] ?? "__nenhuma__");
+}
+
+/** A OS é uma Solicitação do cliente (de qualquer canal)? */
+export const ehOrigemSolicitacao = (origem: string | null | undefined) => (ORIGENS_SOLICITACAO as readonly string[]).includes(origem ?? "");
+/** Ainda pendente: nem aceita nem recusada */
+export const ehSolicitacaoPendente = (os: { origem: string | null | undefined; status: string }) =>
+  ehOrigemSolicitacao(os.origem) && os.status === "AGUARDANDO_ATENDIMENTO";
 
 /** Link da tela completa (lista de OS filtrada nas solicitações pendentes). */
-export const URL_SOLICITACOES = "/ordens?origem=PORTAL_CLIENTE&status=AGUARDANDO_ATENDIMENTO&periodo=todos";
+export const URL_SOLICITACOES = `/ordens?origem=${ORIGENS_SOLICITACAO.join(",")}&status=AGUARDANDO_ATENDIMENTO&periodo=todos`;
 
 /**
  * O chamado via QR Code guarda o contato do solicitante no fim da descrição

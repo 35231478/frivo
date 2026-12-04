@@ -644,6 +644,8 @@ export const orcamentoSchema = z.object({
   ordensServicoIds: z.array(z.string()).default([]),
   /** Motivo de alterar o preço que veio da tabela de preço do cliente (lib/precos/trava-tabela; vai para a trilha) */
   motivoPrecoTabela: z.string().trim().max(300).optional().nullable(),
+  /** Atendimento WhatsApp (PR 4): a conversa que pediu o orçamento (só no POST; ligada se o cliente for o mesmo) */
+  conversaWhatsappId: z.string().max(40).optional().nullable(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,
