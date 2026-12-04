@@ -72,9 +72,10 @@ export function horarioDoToque(em: string | null | undefined, agoraServidor: num
 
 const minutos = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
-/** O aviso ainda pode sair? Quando não, o status e o motivo (para o histórico da OS). */
-export function decidirAviso(p: { ligado: boolean; atrasoMs: number; evento: EventoAviso; chegadaRegistrada: boolean }):
+/** O aviso ainda pode sair? Quando não, o status e o motivo (para o histórico da OS). OS cancelada nunca avisa o cliente. */
+export function decidirAviso(p: { ligado: boolean; atrasoMs: number; evento: EventoAviso; chegadaRegistrada: boolean; osCancelada?: boolean }):
   { enviar: true } | { enviar: false; status: StatusAviso; detalhe: string } {
+  if (p.osCancelada) return { enviar: false, status: "INDISPONIVEL", detalhe: "OS cancelada" };
   if (!p.ligado) return { enviar: false, status: "INDISPONIVEL", detalhe: "aviso ao cliente desligado em Equipes › App do colaborador" };
   if (p.atrasoMs > JANELA_AVISO_MS) return { enviar: false, status: "ATRASADO", detalhe: `tocado sem sinal; chegou ao sistema ${minutos(p.atrasoMs)} min depois` };
   if (p.evento === "A_CAMINHO" && p.chegadaRegistrada) return { enviar: false, status: "ATRASADO", detalhe: "a chegada já estava registrada" };

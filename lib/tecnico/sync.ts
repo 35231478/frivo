@@ -148,7 +148,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   if (op.tipo === "comentario" && op.dados.canal === "SETOR" && op.atividadeId === SEM_OS) return escreverNoSetor({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, origem: "APP", setorId: op.dados.setorId!, paraUsuarioId: null, osId: null, atividadeId: null, d: op.dados });
   if (op.tipo === "comentario" && op.atividadeId === SEM_OS) return comentarELer(ator, comentarSemOsDoApp(ator, op.dados));
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
-  const ctx = await carregarContexto(ator, op.atividadeId, { equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda" });
+  // OS cancelada: só o que não é execução passa (o comentário tem a regra dele — conversa só para leitura; a despesa
+  // que o técnico já pagou vai para o escritório decidir); o resto volta com MSG_OS_CANCELADA
+  const ctx = await carregarContexto(ator, op.atividadeId, {
+    equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda",
+    permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa",
+  });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });

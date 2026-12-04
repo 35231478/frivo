@@ -14,6 +14,8 @@ import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } 
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada.";
+/** OS cancelada no escritório: nada da execução é gravado (chegada, início, equipamento, conclusão...), nem avisa o cliente */
+export const MSG_OS_CANCELADA = "Esta OS está cancelada: nada foi registrado. Para continuar o serviço, a OS precisa ser reaberta no escritório.";
 
 export type Falha = { ok: false; status: number; erro: string; resposta: Response };
 /** Quem grava: empresa e usuário da sessão + o escopo (modo técnico) */
@@ -41,22 +43,27 @@ export const atorDaSessao = (session: Session): Ator => ({
 /**
  * Carrega o contexto para um ator já autenticado. `osId` (rotas da OS) confere que a atividade é
  * daquela OS; `permitirBloqueada` deixa passar atividade concluída/cancelada (quem decide é a ação).
+ * OS CANCELADA recusa toda gravação da execução (`MSG_OS_CANCELADA`), também com `permitirBloqueada`; só passa com
+ * `permitirOsCancelada` — o que não é execução e tem regra própria (a despesa que o técnico já pagou, o comentário).
  */
 export async function carregarContexto(
   ator: Ator, atividadeId: string,
-  op: { osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; canal?: "app" | "escritorio" } = {},
+  op: { osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; permitirOsCancelada?: boolean; canal?: "app" | "escritorio" } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
     id: true, titulo: true, status: true, tipoOsId: true, tecnicoId: true,
-    ordemServico: { select: { id: true, clienteId: true, unidadeId: true } },
+    ordemServico: { select: { id: true, clienteId: true, unidadeId: true, status: true } },
   } as const;
   const where = { id: atividadeId, empresaId: ator.empresaId, ...(op.osId && { ordemServicoId: op.osId }) };
-  const atividade = await prisma.atividadeOs.findFirst({ where, select });
-  if (!atividade) return falha(404, "Atividade não encontrada");
+  const achada = await prisma.atividadeOs.findFirst({ where, select });
+  if (!achada) return falha(404, "Atividade não encontrada");
   if (ator.escopo.restrito) {
     const minha = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, ...filtroEscopo(ator.escopo) }, select: { id: true } });
     if (!minha) return falha(403, MSG_FORA_DO_ESCOPO);
   }
+  const { ordemServico: { status: statusOs, ...ordemServico }, ...resto } = achada;
+  if (statusOs === "CANCELADA" && !op.permitirOsCancelada) return falha(409, MSG_OS_CANCELADA);
+  const atividade = { ...resto, ordemServico };
   if (!op.permitirBloqueada && STATUS_BLOQUEADOS.includes(atividade.status))
     return falha(409, atividade.status === "CANCELADA" ? MSG_CANCELADA : MSG_BLOQUEADA);
   let vinculo: ContextoExecucao["vinculo"] = null;

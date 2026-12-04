@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import type { VendaNoExtrato } from "@/lib/comissoes/servidor";
+import { textoSemComissao, type PapeisDaPessoa } from "@/lib/comissoes/frase";
 
 // A venda (vendedor), a OS (técnico, COM-2) ou o contrato (COM-1.2): o mesmo formato do extrato do servidor
 type Venda = VendaNoExtrato;
-interface Extrato { vendas: Venda[]; totais: { prevista: number; liberada: number; paga: number } }
+interface Extrato { vendas: Venda[]; totais: { prevista: number; liberada: number; paga: number }; papeis?: PapeisDaPessoa | null }
 
 const SITUACOES = [
   { id: "prevista", rotulo: "Prevista", dica: "Venda aprovada ou contrato fechado; ainda não liberada" },
@@ -45,7 +46,7 @@ export function MinhasComissoes() {
       </div>
 
       {dados.vendas.length === 0 ? (
-        <p className="text-sm text-ink-muted" data-sem-comissao>Nenhuma comissão ainda. Ela nasce quando um orçamento seu é aprovado.</p>
+        <p className="text-sm text-ink-muted" data-sem-comissao>{textoSemComissao(dados.papeis)}</p>
       ) : (
         <ul className="rounded-xl border border-surface-border bg-white divide-y divide-surface-border" data-lista-comissoes>
           {dados.vendas.map((v) => {

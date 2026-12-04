@@ -38,7 +38,9 @@ export interface OsCentralEntrada {
     contasReceber?: { status: string; dataVencimento: Date | string | null; valor?: unknown; parcelas?: { status: string; dataVencimento: Date | string | null }[] }[];
   }[];
   /** `executado` ausente = desconhecido (o "que falta" não muda); false em todos = nada a faturar ainda */
-  itensOrcamento: { valorTotal: unknown; executado?: boolean }[];
+  itensOrcamento: { valorTotal: unknown; executado?: boolean; tipo?: string }[];
+  /** A empresa paga comissão de técnico (regra de Executor ativa, Desempenho ligado): a OS sem serviço não gera nada */
+  comissaoExecutor?: boolean;
   /** OS de contrato fatura pela medição do contrato; a avulsa, pelo "Faturar" da própria OS */
   contratoId?: string | null;
   orcamentos: { orcamentoId?: string; orcamento: { status: string; totalGeral: unknown } }[];
@@ -158,6 +160,10 @@ export function centralDaOs(os: OsCentralEntrada, agora: Date = new Date()) {
       chave: "devolucao-material", aba: "materiais", nivel: os.exigirPrestacaoMaterial ? "alerta" : "acao",
       texto: `Devolver a sobra de ${aDev} ${aDev > 1 ? "materiais" : "material"} ao estoque${os.exigirPrestacaoMaterial ? " — a OS não fatura sem isso" : ""}`,
     });
+    // Comissão do técnico: ela nasce das linhas de serviço da OS. Sem nenhuma, ninguém ficava sabendo que o técnico não
+    // ganha nada por esta OS — um lembrete discreto (não trava nada), até a OS ser faturada
+    if (os.comissaoExecutor && status.exibido !== "FATURADA" && !os.itensOrcamento.some((i) => i.tipo !== "PRODUTO"))
+      falta.push({ chave: "sem-servico-comissao", texto: "Sem serviço lançado, esta OS não gera comissão para o técnico", aba: "comercial", nivel: "acao" });
     if (status.exibido === "CONCLUIDA" && !os.semFinanceiro) falta.push(pendenciaFaturar(os));
     // Aceite do cliente: fica "a fazer" enquanto a OS está concluída (ou já faturada) sem a confirmação — não trava nada
     if (estadoDoAceite(os.status, os.aceite) === "AGUARDANDO") falta.push({ chave: "aceite", texto: "Aguardando a confirmação do cliente (aceite do serviço)", aba: "resumo", nivel: "acao" });

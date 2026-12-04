@@ -5,7 +5,10 @@
  */
 import { ROTULO_QUANDO, ROTULO_QUANDO_EXECUTOR, ROTULO_TIPO_CONTRATO, descricaoDoVencimento, textoDosMeses, type Quando, type QuandoExecutor, type RegraComissao, type VencimentoFechamento } from "./regras";
 
-type Nomes = { pessoa?: string | null; cargo?: string | null; servico?: string | null };
+import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
+import { marcaInformada } from "@/lib/portal/equipamentos";
+
+type Nomes ={ pessoa?: string | null; cargo?: string | null; servico?: string | null };
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " ");
 const pct = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
@@ -70,4 +73,26 @@ export function resumoDoPagamento(c: {
     { rotulo: "Contratos", valor: c.renovacaoGera ? "A renovação também gera" : "Só o fechamento gera" },
     { rotulo: "Teto mensal", valor: nTetos === 0 ? "Sem teto" : nTetos === 1 ? "1 teto" : `${nTetos} tetos` },
   ];
+}
+
+/**
+ * O equipamento na linha do extrato ("Limpeza — Split da recepção"): o nome, como em todo o sistema (nomeDoEquipamento).
+ * Antes era nome + marca + modelo, e a importação que pôs "Não informada" na marca e copiou o nome no modelo saía
+ * "Split HW 18.000 Btu Não informada Split HW 18.000 Btu". Sem nome, a marca de verdade (a de enchimento não entra).
+ */
+export function equipamentoNoExtrato(e: Parameters<typeof nomeDoEquipamento>[0]): string {
+  return nomeDoEquipamento({ ...e, marca: marcaInformada(e.marca) });
+}
+
+/** Os papéis com regra ativa que valem para a pessoa (pessoa, cargo ou todos) */
+export interface PapeisDaPessoa { vendedor: boolean; executor: boolean }
+
+/**
+ * "Minhas comissões" vazio: de onde a comissão dela vai nascer. Quem tem regra de Executor (o técnico) conclui
+ * equipamento; quem tem de Vendedor aprova orçamento; os dois (ou nenhum conhecido), o texto que serve aos dois.
+ */
+export function textoSemComissao(p: PapeisDaPessoa | null | undefined): string {
+  if (p?.executor && !p.vendedor) return "Nenhuma comissão ainda. Ela nasce quando você conclui um equipamento com o relatório completo.";
+  if (p?.vendedor && !p.executor) return "Nenhuma comissão ainda. Ela nasce quando um orçamento seu é aprovado.";
+  return "Nenhuma comissão ainda. Ela nasce do seu trabalho: orçamento seu aprovado ou equipamento concluído com o relatório completo.";
 }
