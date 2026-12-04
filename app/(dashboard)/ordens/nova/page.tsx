@@ -28,13 +28,14 @@ import { chaveDiaCivil, paraLocalBR } from "@/lib/fuso";
 import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { nomeComFabricante } from "@/lib/equipamento-descricao";
+import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
 type UnidadeItem = { id: string; nome: string; cidade?: string | null };
 type ContratoItem = { id: string; numero: string };
 type EquipItem = { id: string; nome?: string | null; marca: string; modelo: string; unidadeId?: string; unidade?: { id: string; nome: string } | null };
-type Solicitacao = { id: string; numero: string; cliente: string; pendente: boolean; equipamentoCliente: string | null; equipamentoRotulo: string | null };
+type Solicitacao = { id: string; numero: string; cliente: string; pendente: boolean; equipamentoCliente: string | null; equipamentoRotulo: string | null; urgenciaCliente: string | null };
 
 const rotuloEquip = (e: EquipItem) => nomeComFabricante(e);
 const opcaoEquip = (e: EquipItem): OpcaoCadastro => ({ value: e.id, label: rotuloEquip(e), descricao: e.unidade?.nome });
@@ -119,7 +120,7 @@ export default function NovaOrdemPage() {
         const os = await r.json().catch(() => null);
         if (!r.ok || !os) { erros.definirGeral(os?.erro ?? "Solicitação não encontrada."); return; }
         const pendente = os.origem === "PORTAL_CLIENTE" && os.status === "AGUARDANDO_ATENDIMENTO";
-        setSolicitacao({ id: os.id, numero: os.chamadoNumero ?? os.numero, cliente: os.cliente?.nomeFantasia ?? os.cliente?.nome ?? "", pendente, equipamentoCliente: os.equipamentoId ?? null, equipamentoRotulo: os.equipamento ? rotuloEquip(os.equipamento) : null });
+        setSolicitacao({ id: os.id, numero: os.chamadoNumero ?? os.numero, cliente: os.cliente?.nomeFantasia ?? os.cliente?.nome ?? "", pendente, equipamentoCliente: os.equipamentoId ?? null, equipamentoRotulo: os.equipamento ? rotuloEquip(os.equipamento) : null, urgenciaCliente: textoUrgenciaCliente(os.urgenciaCliente, os.motivoUrgenciaCliente) });
         if (!pendente) erros.definirGeral("Esta solicitação já foi tratada (aceita ou recusada).");
         setClienteId(os.clienteId);
         setEquipamentoId(os.equipamentoId ?? "");
@@ -300,6 +301,10 @@ export default function NovaOrdemPage() {
               <Select value={form.prioridade} onChange={(e) => setForm((f) => ({ ...f, prioridade: e.target.value }))}>
                 {Object.entries(LABELS_PRIORIDADE).map(([v, l]) => (<option key={v} value={v}>{l}</option>))}
               </Select>
+              {/* Rodada 2 (C): o que o cliente informou; mudar a prioridade reclassifica (fica no histórico, com quem mudou) */}
+              {solicitacao?.urgenciaCliente && (
+                <p className="mt-1 text-xs text-ink-muted" data-urgencia-cliente>Urgência informada pelo cliente: <span className="font-medium text-ink">{solicitacao.urgenciaCliente}</span></p>
+              )}
             </FormField>
             {solicitacao ? (
               <FormField label="Data e hora do atendimento" required name="dataHora" valor={dataHora}>

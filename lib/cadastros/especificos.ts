@@ -716,8 +716,29 @@ const motivosPausa: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosDaEmpresa } = await import("@/lib/pausas/servidor"); await motivosDaEmpresa(empresaId); },
 };
 
+/* ───────── Portal rodada 2 (B+C): tipos de problema e motivos de urgência ───────── */
+/** O tipo de OS sugerido é da empresa; escolha NOVA precisa estar ativa (manter o atual, mesmo inativo, é aceito) */
+const tiposProblema: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { garantirTiposProblema } = await import("@/lib/portal/chamado-urgencia-server"); await garantirTiposProblema(empresaId); },
+  criar: (dados, ator) => comRef(async () => {
+    await validarRefEmpresa("tipoOs", dados.tipoOsId as string | null, ator.empresaId, "Tipo de OS", { novoAtivo: true });
+    const item = await prisma.tipoProblema.create({ data: { ...(dados as any), empresaId: ator.empresaId, ativo: true }, include: { tipoOs: { select: { id: true, nome: true, cor: true } } } });
+    return { ok: true, item };
+  }),
+  editar: (existente, dados, ator) => comRef(async () => {
+    if ("tipoOsId" in dados) await validarRefEmpresa("tipoOs", dados.tipoOsId as string | null, ator.empresaId, "Tipo de OS", { novoAtivo: true, manter: [existente.tipoOsId as string | null] });
+    const item = await prisma.tipoProblema.update({ where: { id: existente.id }, data: dados as any, include: { tipoOs: { select: { id: true, nome: true, cor: true } } } });
+    return { ok: true, item };
+  }),
+};
+const motivosUrgencia: RegrasCadastro = {
+  antesDeListar: async (empresaId) => { const { motivosUrgenciaDaEmpresa } = await import("@/lib/portal/chamado-urgencia-server"); await motivosUrgenciaDaEmpresa(empresaId); },
+};
+
 export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "motivos-pausa": motivosPausa,
+  "tipos-problema": tiposProblema,
+  "motivos-urgencia": motivosUrgencia,
   produtos,
   servicos,
   "perfis-acesso": perfis,

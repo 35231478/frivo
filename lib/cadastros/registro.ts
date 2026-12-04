@@ -13,6 +13,10 @@ import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
+import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
+
+const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
+const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
 
 /**
  * Cadastros padronizados — registro DECLARATIVO (mesmo espírito do ENTIDADE das ações em massa).
@@ -45,6 +49,8 @@ export const ENTIDADES_CADASTRO = [
   "kits-material",
   // Padronização (leva 1): os dois cadastros de apoio que ainda estavam na tela antiga
   "tipos-os", "tipos-problema",
+  // Portal rodada 2 (C): os motivos de Urgente e Crítico que o cliente marca no chamado
+  "motivos-urgencia",
   // Modelos de documento: o texto com os campos entre chaves que vira ficha de EPI, termo,
   // advertência ou aditivo na ficha do colaborador
   "modelos-documento",
@@ -52,7 +58,7 @@ export const ENTIDADES_CADASTRO = [
 export type EntidadeCadastro = (typeof ENTIDADES_CADASTRO)[number];
 export type ModeloCadastro = "produto" | "servico" | "cargo" | "categoriaFinanceira" | "perfilAcesso" | "modeloEncargos" | "usuario"
   | "tipoEquipamentoCustom" | "tabelaPreco" | "termoReferenciaTemplate" | "prazoTemplate" | "fornecedor" | "centroCusto" | "contaBancaria" | "categoriaProduto" | "kitMaterial"
-  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa";
+  | "tipoOs" | "tipoProblema" | "documentoModelo" | "motivoPausa" | "motivoUrgencia";
 export type AcaoCadastro = "listar" | "criar" | "editar" | "inativar" | "reativar";
 
 /** Basta UMA das permissões. `null` = qualquer usuário logado (catálogo lido nos seletores de outras telas). */
@@ -847,10 +853,60 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     entidade: "tipos-problema", modelo: "tipoProblema", singular: "tipo de problema", plural: "tipos de problema",
     // O que o cliente escolhe ao abrir um chamado pelo portal. Ler: qualquer usuário logado; gravar: Configurações › gerenciar
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/portal",
-    busca: ["nome"],
-    campos: [{ key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Ar não gela, Vazamento, Ruído" }],
-    colunas: [{ key: "nome", label: "Tipo de problema", ordenar: "nome" }],
-    ...schemas({ nome: nome.max(100) }),
+    busca: ["nome"], ordem: [{ ordem: "asc" }, { nome: "asc" }],
+    // Portal rodada 2 (B): cada tipo pode sugerir a urgência (marcada no formulário do portal; o cliente troca) e o tipo
+    // de OS (entra no aceite do chamado). A lista padrão de climatização nasce na 1ª leitura de quem não tem nenhum.
+    incluir: { tipoOs: { select: { id: true, nome: true, cor: true } } },
+    campos: [
+      { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Não gela / gela pouco" },
+      {
+        key: "urgenciaSugerida", label: "Urgência sugerida", tipo: "select", opcoes: [{ value: "", label: "Sem sugestão" }, ...OPCOES_URGENCIA],
+        ajuda: "Vem marcada no formulário do portal quando o cliente escolhe este tipo. O cliente pode trocar.",
+      },
+      {
+        key: "tipoOsId", label: "Tipo de OS sugerido", tipo: "cadastro", cadastro: "tipos-os", relacao: "tipoOs",
+        ajuda: "Entra no aceite do chamado (dá para trocar na hora de agendar).",
+      },
+      { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
+    ],
+    colunas: [
+      { key: "nome", label: "Tipo de problema", ordenar: "nome" },
+      { key: "urgenciaSugerida", label: "Urgência", rotulos: ROTULO_URGENCIA },
+      { key: "tipoOs", label: "Tipo de OS", ordenar: (dir) => ({ tipoOs: { nome: dir } }) },
+      { key: "ordem", label: "Ordem", ordenar: "ordem" },
+    ],
+    ...schemas({
+      nome: nome.max(100),
+      urgenciaSugerida: z.preprocess((v) => (vazio(v) ? null : v), z.enum(["NORMAL", "URGENTE", "CRITICO"]).nullable()),
+      tipoOsId: textoOpcional(40),
+      ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
+    }, { urgenciaSugerida: null, tipoOsId: null, ordem: 0 }),
+  },
+
+  "motivos-urgencia": {
+    entidade: "motivos-urgencia", modelo: "motivoUrgencia", singular: "motivo de urgência", plural: "motivos de urgência",
+    // Portal rodada 2 (C): o cliente marca um (um toque) ao escolher Urgente ou Crítico no chamado; não trava o envio.
+    // Ler: qualquer usuário logado; gravar: Configurações › gerenciar. Os padrões nascem na 1ª leitura.
+    modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/portal",
+    busca: ["nome"], ordem: [{ nivel: "desc" }, { ordem: "asc" }, { nome: "asc" }],
+    campos: [
+      { key: "nome", label: "Motivo", obrigatorio: true, placeholder: "Ex: CPD / sala de servidores" },
+      {
+        key: "nivel", label: "Aparece em", tipo: "select", obrigatorio: true,
+        opcoes: [{ value: "URGENTE", label: "Urgente" }, { value: "CRITICO", label: "Crítico" }],
+      },
+      { key: "ordem", label: "Ordem na lista", tipo: "inteiro", placeholder: "1" },
+    ],
+    colunas: [
+      { key: "nome", label: "Motivo", ordenar: "nome" },
+      { key: "nivel", label: "Aparece em", rotulos: ROTULO_URGENCIA, ordenar: "nivel" },
+      { key: "ordem", label: "Ordem", ordenar: "ordem" },
+    ],
+    ...schemas({
+      nome: nome.max(80),
+      nivel: z.enum(["URGENTE", "CRITICO"]),
+      ordem: z.preprocess((v) => (vazio(v) ? 0 : Number(v)), z.number().int().min(0).max(999)),
+    }, { ordem: 0 }),
   },
 };
 

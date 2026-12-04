@@ -13,6 +13,8 @@ import { gravarUltimoVisto, useVigiaDeSolicitacoes } from "@/components/calendar
 
 interface Solicitacao {
   id: string; numero: string; canal: string; prioridade: string; descricao: string; criadoEm: string;
+  /** Rodada 2 (C): "Urgente — Equipamento parado" (null nos chamados de antes) */
+  urgenciaCliente?: string | null;
   cliente: string; endereco: string | null; equipamento: string | null;
   contato: string | null; fotos: number;
 }
@@ -184,6 +186,12 @@ export function SolicitacoesGaveta({ totalInicial, children }: { totalInicial: n
                     {s.endereco && <div className="flex items-start gap-1.5"><MapPin className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.endereco}</span></div>}
                     {s.equipamento && <div className="flex items-start gap-1.5"><Wrench className="w-3.5 h-3.5 shrink-0 mt-px" /> <span>{s.equipamento}</span></div>}
                     {s.contato && <div className="flex items-start gap-1.5"><Phone className="w-3.5 h-3.5 shrink-0 mt-px" /> <span className="break-all">{s.contato}</span></div>}
+                    {s.urgenciaCliente && (
+                      <div className="flex items-start gap-1.5 text-ink" data-urgencia-cliente>
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-atencao" />
+                        <span>Urgência informada pelo cliente: <span className="font-medium">{s.urgenciaCliente}</span></span>
+                      </div>
+                    )}
                     <div className="flex items-center gap-2 pt-0.5">
                       <span className="font-medium">Prioridade: {LABELS_PRIORIDADE[s.prioridade] ?? s.prioridade}</span>
                       {s.fotos > 0 && <span className="inline-flex items-center gap-1"><ImageIcon className="w-3 h-3" /> {s.fotos} foto{s.fotos === 1 ? "" : "s"}</span>}

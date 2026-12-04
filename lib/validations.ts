@@ -70,9 +70,13 @@ export const acessoPortalSchema = z.object({
 export const chamadoPortalSchema = z.object({
   unidadeId: z.string().max(40).optional().nullable(),
   equipamentoId: z.string().max(40).optional().nullable(),
+  /** Rodada 2 (B): o tipo do cadastro da empresa (o nome vai também na descrição, como sempre) */
+  tipoProblemaId: z.string().max(40).optional().nullable(),
   tipoProblema: z.string().max(100).optional().nullable(),
   descricao: z.string().min(5, "Descreva o problema (mín. 5 caracteres)").max(2000, "Descrição muito longa (máx. 2000 caracteres)"),
   urgencia: z.enum(["NORMAL", "URGENTE", "CRITICO"]).default("NORMAL"),
+  /** Rodada 2 (C): o motivo marcado em Urgente/Crítico (opcional: nunca trava o envio) */
+  motivoUrgenciaId: z.string().max(40).optional().nullable(),
   fotos: z.array(z.object({
     nome: z.string(),
     tipo: z.string(),

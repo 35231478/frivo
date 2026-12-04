@@ -541,6 +541,7 @@ model Empresa {
   tabelasPreco            TabelaPreco[]
   relatorios              RelatorioOs[]
   tiposProblema           TipoProblema[]
+  motivosUrgencia         MotivoUrgencia[]
   /// Motivos de pausa da atividade no app do técnico (Configurações › Motivos de pausa)
   motivosPausa            MotivoPausa[]
   atividadePausas         AtividadePausa[]
@@ -2276,6 +2277,8 @@ model TipoOs {
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   formularios              FormularioTemplate[]
   atividades               AtividadeOs[]
+  /// O tipo de OS que cada tipo de problema do portal sugere no aceite
+  tiposProblema            TipoProblema[]
   formTypeMappings         FormTypeMapping[]
   contratosRecorrencia     Contrato[]           @relation("ContratoTipoOsRecorrencia")
   colaboradoresCompetentes Tecnico[]            @relation("ColaboradorCompetencias")
@@ -2405,6 +2408,12 @@ model OrdemServico {
   /// os dois limites são congelados nessa hora (mudar o contrato depois não reescreve o passado);
   /// `atendimentoComparecidoEm` = o "Cheguei" do técnico. Resolver = `dataConclusao`.
   chamadoAbertoEm          DateTime?          @map("chamado_aberto_em")
+  /// PORTAL RODADA 2 (B+C): o que o CLIENTE informou ao abrir o chamado. O tipo do problema escolhido (sugere o tipo
+  /// de OS e a urgência no aceite), a urgência dele (NORMAL, URGENTE ou CRITICO) e o motivo marcado (texto, como estava
+  /// na lista naquela hora). A prioridade da OS é a do escritório: quem aceita pode reclassificar (fica no histórico).
+  tipoProblemaId           String?            @map("tipo_problema_id")
+  urgenciaCliente          String?            @map("urgencia_cliente")
+  motivoUrgenciaCliente    String?            @map("motivo_urgencia_cliente")
   atendimentoComparecerAte DateTime?          @map("atendimento_comparecer_ate")
   atendimentoResolverAte   DateTime?          @map("atendimento_resolver_ate")
   atendimentoComparecidoEm DateTime?          @map("atendimento_comparecido_em")
@@ -2418,6 +2427,7 @@ model OrdemServico {
   cliente              Cliente               @relation(fields: [clienteId], references: [id])
   unidade              Unidade?              @relation(fields: [unidadeId], references: [id])
   contrato             Contrato?             @relation(fields: [contratoId], references: [id])
+  tipoProblema         TipoProblema?         @relation(fields: [tipoProblemaId], references: [id], onDelete: SetNull)
   responsavel          Usuario?              @relation("OsResponsavel", fields: [responsavelId], references: [id])
   vendedor             Usuario?              @relation("OsVendedor", fields: [vendedorId], references: [id], onDelete: SetNull)
   atrasoJustificadoPor Usuario?              @relation("OsAtrasoJustificadoPor", fields: [atrasoJustificadoPorId], references: [id], onDelete: SetNull)
@@ -4924,15 +4934,42 @@ model RelatorioOs {
 // ─────────────────────────────────────────────
 
 model TipoProblema {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  nome             String
+  /// PORTAL RODADA 2 (B): o que o tipo sugere ao escritório e ao cliente. O tipo de OS entra no aceite do chamado;
+  /// a urgência (NORMAL, URGENTE ou CRITICO) vem marcada no formulário do portal, e o cliente pode trocar.
+  tipoOsId         String?  @map("tipo_os_id")
+  urgenciaSugerida String?  @map("urgencia_sugerida")
+  /// Ordem na lista do portal (0 = pelo nome)
+  ordem            Int      @default(0)
+  ativo            Boolean  @default(true)
+  criadoEm         DateTime @default(now()) @map("criado_em")
+
+  empresa  Empresa        @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  tipoOs   TipoOs?        @relation(fields: [tipoOsId], references: [id], onDelete: SetNull)
+  chamados OrdemServico[]
+
+  @@index([tipoOsId])
+  @@map("tipos_problema")
+}
+
+/// PORTAL RODADA 2 (C): os motivos que o cliente marca (um toque) ao escolher a urgência Urgente ou Crítico no chamado.
+/// Lista curta e configurável por empresa (Configurações › Portal); os padrões nascem na 1ª leitura.
+model MotivoUrgencia {
   id        String   @id @default(cuid())
   empresaId String   @map("empresa_id")
   nome      String
+  /// URGENTE ou CRITICO: a urgência em que o motivo aparece
+  nivel     String
+  ordem     Int      @default(0)
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
 
-  @@map("tipos_problema")
+  @@unique([empresaId, nivel, nome])
+  @@map("motivos_urgencia")
 }
 
 // ─────────────────────────────────────────────
