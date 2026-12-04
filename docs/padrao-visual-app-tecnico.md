@@ -19,14 +19,17 @@ para estado.
    - Uma linha por item, dentro de uma única caixa com divisórias.
    - Na OS do dia:
      - o horário fica à esquerda;
-     - o cliente ocupa uma linha;
+     - o cliente ocupa até 2 linhas, como no topo da OS (o nome inteiro no `title`);
      - o endereço ocupa outra linha (a unidade abre essa linha, em negrito);
      - depois vêm o serviço e os equipamentos;
-     - por último, o estado com o nº da OS à direita.
+     - por último, o estado, com o prazo e a urgência na MESMA linha ("Em andamento", "Vence hoje",
+       "Urgente") e o nº da OS à direita. Se não couber, quem desce é o nº da OS, nunca o prazo.
+     - Os ícones de ação ficam no canto de cima, ao lado do nome e do endereço; as linhas de baixo usam a
+       largura toda.
    - O estado é uma **barra fina à esquerda** (exceção registrada em `docs/design-system.md`).
    - O item atual ou próximo se destaca pelo **peso** do texto, sem moldura grossa.
    - A ação de cada linha é um **ícone de 44 px** na própria linha ("Como chegar", "Câmera"), não um rodapé de
-     cartão.
+     cartão, no canto de cima.
    - Meta: caber pelo menos 4 OS inteiras em 390x844 sem rolar.
 3. **Cor só para estado.**
    - Sem pílulas: o estado é a barra lateral ou um ponto de cor, com o rótulo em texto simples.

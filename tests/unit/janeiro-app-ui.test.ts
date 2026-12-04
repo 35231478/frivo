@@ -140,10 +140,11 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
   const ler = lerArq;
   it("Meu dia: nome do cliente e linha da OS em até 2 linhas (360 px cortava); sem o chip '0 equipamentos'", () => {
     const m = ler("components/tecnico/meu-dia.tsx");
-    // PR C: o cartão antigo saiu; Meu dia e Agenda usam a LinhaOs (padrão do app): o cliente numa linha, com
-    // reticências e o nome inteiro no title; a contagem em texto, que some sem equipamento ("0 equip." não aparece)
+    // PR C: o cartão antigo saiu; Meu dia e Agenda usam a LinhaOs (padrão do app): o cliente em até 2 linhas, com
+    // reticências e o nome inteiro no title (como no topo da OS); a contagem em texto, que some sem equipamento
     expect(m).not.toContain("function CartaoAtividade");
-    expect(m).toContain('<span className={cn("block truncate", proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>');
+    expect(m).toContain('<span className={cn("block line-clamp-2 break-words", recuoIcones, proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>');
+    expect(m).not.toMatch(/"block truncate"[^\n]*data-cliente-cartao/);
     expect(m).toContain("const equip = textoEquipamentos(c.equipamentos);");
   });
   it("OS e equipamento: a faixa de só leitura vem do status (cancelada ≠ concluída)", () => {

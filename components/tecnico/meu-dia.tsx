@@ -28,6 +28,8 @@ import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
+/** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
+const RECUO_ICONES = ["", "pr-11", "pr-[88px]"] as const;
 
 const horaBaixada = (ms: number | null) => (ms ? horaBR(ms) : null);
 
@@ -123,10 +125,11 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const apagada = encerrada;
   // Os detalhes que antes eram pílulas: texto simples, separados por espaço (sem "·")
   const extras: { chave: string; texto: string; forte?: boolean; dados: Record<string, string | number> }[] = [];
-  if (pausa) extras.push({ chave: "pausa", texto: pausa.motivo, dados: { "data-pausa-linha": pausa.motivo } });
+  // Prazo e urgência vêm logo depois do estado, na mesma linha dele (se faltar espaço, quem desce é o nº da OS)
   // No prazo: a data; vence hoje ou atrasada: só o rótulo ("Atrasada 2 dias"), a data fica na OS
   if (prazo) extras.push({ chave: "prazo", texto: prazo.situacao === "NO_PRAZO" ? `Prazo ${diaMes(prazo.dia)}` : prazo.texto, forte: prazo.situacao !== "NO_PRAZO", dados: { "data-prazo": prazo.situacao } });
   if (PRIORIDADE[c.prioridade]) extras.push({ chave: "prioridade", texto: PRIORIDADE[c.prioridade], forte: true, dados: { "data-prioridade": c.prioridade } });
+  if (pausa) extras.push({ chave: "pausa", texto: pausa.motivo, dados: { "data-pausa-linha": pausa.motivo } });
   if (c.visita) extras.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
   if (c.obra) extras.push({ chave: "obra", texto: c.obra.etapa ? `${c.obra.numero} ${c.obra.etapa}` : c.obra.numero, dados: { "data-obra-cartao": c.obra.numero } });
   if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
@@ -134,26 +137,30 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   if (c.aguardandoPedido && !entra && !proxima) extras.push({ chave: "pedido", texto: "Aguardando pedido", forte: true, dados: { "data-linha-aguardando-pedido": 1 } });
   if (aEnviar > 0) extras.push({ chave: "enviar", texto: `${aEnviar} a enviar`, dados: { "data-a-enviar": aEnviar } });
   if (comentariosNovos > 0) extras.push({ chave: "coment", texto: comentariosNovos === 1 ? "1 comentário novo" : `${comentariosNovos} comentários novos`, forte: true, dados: { "data-cartao-comentarios": comentariosNovos } });
+  // Os ícones de ação ficam no canto de cima, ao lado do nome e do endereço; as linhas de baixo usam a largura toda
+  const icones = (entra && !encerrada ? 1 : 0) + (rota || (semEndereco && !encerrada) ? 1 : 0);
+  const recuoIcones = RECUO_ICONES[icones];
 
   return (
     <li className="relative" data-cartao={c.atividadeId} data-estado={estado} data-tom={est.tom} data-proxima={proxima || undefined}>
       {/* A barra de estado: exceção registrada em docs/design-system.md (components/tecnico/estado-linha) */}
       <BarraEstado tom={est.tom} />
-      <div className="flex items-stretch">
+      <div className="relative">
         <button type="button" data-corpo-cartao onClick={() => irPara({ ver: "os", a: c.atividadeId })}
-          className="min-w-0 flex-1 flex gap-3 pl-4 pr-1 py-2.5 text-left active:bg-surface-alt touch-target">
+          className="w-full min-w-0 flex gap-3 pl-4 pr-3 py-2.5 text-left active:bg-surface-alt touch-target">
           <span className="w-12 shrink-0 leading-tight">
             <span className={cn("block tabular-nums", proxima ? "text-base font-bold text-ink" : "text-sm font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-hora>{c.hora ?? "Sem hora"}</span>
             {c.hora && c.duracaoMin ? <span className="block text-xs text-ink-muted tabular-nums">{c.duracaoMin} min</span> : null}
             {mostrarDia && c.dia && <span className="block text-xs text-ink-muted tabular-nums">{diaMes(c.dia)}</span>}
           </span>
           <span className="min-w-0 flex-1 leading-snug">
-            <span className={cn("block truncate", proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>
+            {/* O nome do cliente em até 2 linhas, como no topo da OS (o completo no title) */}
+            <span className={cn("block line-clamp-2 break-words", recuoIcones, proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>
               {semTravessao(cliente || c.titulo)}
             </span>
-            {/* A unidade abre a linha do endereço, separada pelo peso: o nome do cliente fica inteiro na 1ª linha */}
+            {/* A unidade abre a linha do endereço, separada pelo peso */}
             {verDados && (c.unidade || c.endereco || semEndereco) && (
-              <span className="flex gap-1.5 min-w-0 text-sm text-ink-muted">
+              <span className={cn("flex gap-1.5 min-w-0 text-sm text-ink-muted", recuoIcones)}>
                 {c.unidade && <span className="shrink-0 max-w-[50%] truncate font-semibold text-ink" data-unidade-linha>{c.unidade}</span>}
                 {c.endereco && <span className="min-w-0 truncate" data-endereco title={c.endereco}>{semTravessao(c.endereco)}</span>}
                 {semEndereco && <span className="min-w-0 truncate text-ink-subtle" data-aviso-sem-endereco>Sem endereço no cadastro</span>}
@@ -165,18 +172,17 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
                 {equip && <span className="shrink-0 text-ink-muted tabular-nums" data-equipamentos={c.equipamentos}>{equip}</span>}
               </span>
             )}
-            {/* O estado em texto (a cor é a da barra) e o nº da OS à direita, discreto */}
-            <span className="flex items-baseline gap-x-3 text-xs" data-estado-linha>
-              <span className="min-w-0 flex flex-wrap items-baseline gap-x-3">
-                <span className={cn("font-semibold", TEXTO_TOM[est.tom])} data-status={status}>{est.rotulo}</span>
-                {extras.map((x) => <span key={x.chave} className={x.forte ? "font-semibold text-ink" : "text-ink-muted"} {...x.dados}>{x.texto}</span>)}
-              </span>
+            {/* O estado em texto (a cor é a da barra), o prazo e a urgência na MESMA linha; o nº da OS à direita,
+                discreto, e é ele que desce quando não cabe (é o último da linha que quebra) */}
+            <span className="flex flex-wrap items-baseline gap-x-3 text-xs" data-estado-linha>
+              <span className={cn("whitespace-nowrap font-semibold", TEXTO_TOM[est.tom])} data-status={status}>{est.rotulo}</span>
+              {extras.map((x) => <span key={x.chave} className={cn("whitespace-nowrap", x.forte ? "font-semibold text-ink" : "text-ink-muted")} {...x.dados}>{x.texto}</span>)}
               <span className="ml-auto shrink-0 text-ink-subtle tabular-nums" data-os-linha>{c.osNumero}</span>
             </span>
           </span>
         </button>
-        {/* As ações de ícone da linha (44 px): Câmera depois de chegar e Como chegar */}
-        <span className="shrink-0 flex items-center pr-1" data-acoes-cartao>
+        {/* As ações de ícone da linha (44 px): Câmera depois de chegar e Como chegar, no canto de cima */}
+        <span className="absolute top-1.5 right-1 flex items-center" data-acoes-cartao>
           {entra && !encerrada && (
             <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId, cam: true })} data-camera-cartao aria-label="Câmera"
               className={cn(ACAO_ICONE, "text-primary-700 active:bg-surface-alt")}>

@@ -405,6 +405,16 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
       expect($("[data-cartao=aA] [data-prioridade]")).toBeNull();
       // a prioridade é texto (sem pílula): peso, sem fundo
       expect($("[data-cartao=aB] [data-prioridade]")!.className).not.toMatch(/\bbg-|rounded-full/);
+      // prazo e urgência ficam na linha do estado, logo depois dele; o nº da OS é o último (é ele que desce se não couber)
+      const linhaEstado = $("[data-cartao=aB] [data-estado-linha]")!;
+      expect([...linhaEstado.children].map((e) => e.hasAttribute("data-status") ? "estado" : e.hasAttribute("data-prioridade") ? "prioridade" : e.hasAttribute("data-os-linha") ? "os" : "outro")).toEqual(["estado", "prioridade", "os"]);
+      expect(linhaEstado.className).toContain("flex-wrap");
+      expect($("[data-cartao=aB] [data-prioridade]")!.className).toContain("whitespace-nowrap");
+      // o nome do cliente em até 2 linhas (não corta em 1), o nome inteiro no title
+      const nome = $("[data-cartao=aA] [data-cliente-cartao]")!;
+      expect(nome.className).toContain("line-clamp-2");
+      expect(nome.className).not.toContain("truncate");
+      expect(nome.getAttribute("title")).toBe("Hospital Santa Luzia");
       for (const el of [$("[data-cartao=aA] button"), $("[data-cartao=aA] [data-rota]"), $("[data-cartao=aB] [data-rota]"), $("[data-cartao=aB] [data-cheguei]"), $("[data-cartao=aB] [data-aviso=A_CAMINHO]")]) expect(el!.className).toContain("touch-target");
     } finally { meuDia.atividades = original; }
   });
