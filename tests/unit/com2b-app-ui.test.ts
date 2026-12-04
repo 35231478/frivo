@@ -142,13 +142,15 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     expect(texto($("header [data-comissao-equip='eqA']"))).toBe("Sua comissão: R$ 15,00 · Prevista (aguardando envio)");
   });
 
-  it("o atalho do Meu dia (linha QR · Despesa · Comissões): a prevista do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
-    // com sinal, o atalho busca e guarda o extrato (A receber e Paga ficam no extrato do Perfil)
+  it("o atalho do Meu dia (linha QR · Despesa · Comissões): o A RECEBER (prevista + liberada) do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
+    // com sinal, o atalho busca e guarda o extrato (a Paga fica no extrato do Perfil)
     await abrirApp("/tecnico");
     await esperarAte(() => !!$("[data-atalhos-dia] [data-comissoes-dia]"), "atalho");
     expect(texto($("[data-comissoes-dia]"))).toContain("Comissões");
-    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 30,00");
-    expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s30,00 prevista\. Atualizado às \d{2}:\d{2}$/);
+    expect(texto($("[data-comissoes-dia]"))).toContain("a receber");
+    // R$ 30 prevista + R$ 105 liberada (a paga não entra): concluir a OS libera a comissão e o card NÃO volta a zero
+    expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
+    expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s135,00 a receber\. Atualizado às \d{2}:\d{2}$/);
     expect(JSON.parse(localStorage.getItem(CHAVE_TOTAIS)!)).toMatchObject({ ativo: true, prevista: 30, liberada: 105 });
     expect($("[data-aguardando-envio]")).toBeNull();
     // sem sinal: conclui o eqB e volta ao Meu dia — o card soma o aguardando envio
@@ -160,7 +162,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando no atalho");
     expect(texto($("[data-aguardando-envio]"))).toBe("+ R$ 12,50");
     expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/, mais R\$\s12,50 aguardando envio\./);
-    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 30,00"); // o guardado, sem sinal
+    expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00"); // o guardado, sem sinal
     await clicar($("[data-comissoes-dia]"));
     expect(window.location.search).toBe("?ver=perfil&sec=comissoes"); // janeiro: o Perfil abre com a seção aberta
   });
@@ -171,7 +173,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await abrirApp("/tecnico");
     await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(false);
-    expect(texto($("[data-total-comissao='prevista']"))).toBe("R$ 1,00"); // o guardado
+    expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 3,00"); // o guardado (prevista 1 + liberada 2)
   });
 
   it("o servidor confirmou (retrato novo, com o equipamento feito lá): 'Prevista'", async () => {

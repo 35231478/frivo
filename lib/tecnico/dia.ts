@@ -1,12 +1,14 @@
 /**
  * "Meu dia" e "Agenda" do técnico — carga do servidor. Só as atividades ATRIBUÍDAS ao técnico
- * (responsável ou na composição), da empresa da sessão, sem as canceladas. Cada cartão traz o que o
- * técnico precisa na rua: cliente, endereço + rota no mapa, horário, situação e nº de equipamentos.
+ * (responsável ou na composição), da empresa da sessão, sem as canceladas — nem as de OS cancelada (`ATIVA_NO_APP`).
+ * Cada cartão traz o que o técnico precisa na rua: cliente, endereço + rota no mapa, horário, situação e nº de
+ * equipamentos.
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
+import { statusNoApp } from "@/lib/tecnico/somente-leitura";
 import { enderecoEmLinha, horaMarcada, linkRota, ordenarDoDia } from "@/lib/tecnico/cartao";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import type { AvisosTela } from "@/lib/tecnico/aviso-cliente";
@@ -20,7 +22,7 @@ const SELECT_CARTAO = {
   tipoOs: { select: { nome: true, cor: true } },
   ordemServico: {
     select: {
-      id: true, numero: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true,
+      id: true, numero: true, status: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true,
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
@@ -107,7 +109,7 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
     ? u
     : { logradouro: c.endereco, numero: c.numero, bairro: c.bairro, cidade: c.cidade, estado: c.estado, cep: c.cep };
   return {
-    atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: a.status, prioridade: os.prioridade,
+    atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,
     endereco: enderecoEmLinha(local), rota: linkRota(local), descricao: os.descricao,
@@ -157,13 +159,16 @@ async function cartoesDe(atividades: AtividadeCartao[]): Promise<CartaoAtividade
  * Hoje: as atividades marcadas para hoje (Brasília) + as que ele começou (em outro dia, ou sem data) e ainda não
  * concluiu (precisa terminar). Em ordem de horário.
  */
+/** A atividade que o app mostra: nem ela nem a OS dela canceladas (a OS cancelada no escritório some do aparelho). */
+export const ATIVA_NO_APP = { status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } } } satisfies Prisma.AtividadeOsWhereInput;
+
 export const ondeMeuDia = (empresaId: string, tecnicoId: string, agora = new Date()): Prisma.AtividadeOsWhereInput => {
   const inicio = inicioHojeBR(agora);
   const fim = inicioHojeBR(agora, 1);
   // AND explícito: o filtro do técnico já é um OR (responsável ou na equipe), e outro OR na mesma chave o apagaria
   return {
     AND: [
-      { empresaId, status: { not: "CANCELADA" } },
+      { empresaId, ...ATIVA_NO_APP },
       atividadesDoTecnico(tecnicoId),
       // Em andamento entra com QUALQUER data — também sem data ou marcada para depois (começou e falta concluir); antes,
       // `dataAgendada < hoje` deixava a sem data fora do Meu dia (e o chat a oferecia)
@@ -192,7 +197,7 @@ export async function agenda(empresaId: string, tecnicoId: string, dias = 14, ag
   const inicio = inicioHojeBR(agora);
   const fim = inicioHojeBR(agora, dias);
   const atividades = await prisma.atividadeOs.findMany({
-    where: { empresaId, status: { not: "CANCELADA" }, dataAgendada: { gte: inicio, lt: fim }, ...atividadesDoTecnico(tecnicoId) },
+    where: { empresaId, ...ATIVA_NO_APP, dataAgendada: { gte: inicio, lt: fim }, ...atividadesDoTecnico(tecnicoId) },
     select: SELECT_CARTAO,
     take: 300,
   });

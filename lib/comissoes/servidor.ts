@@ -8,6 +8,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { equipamentoNoExtrato, type PapeisDaPessoa } from "./frase";
 import { medicoesDaOrigem } from "@/lib/faturamento-os";
 import { aplicarTetos, inicioDoMesSeguinte, type Excedente, type TetoComissao } from "./executor";
 import { ultimosCustos } from "@/lib/estoque/custo";
@@ -56,6 +57,18 @@ export async function colaboradorDoUsuario(empresaId: string, usuarioId: string,
     where: { empresaId, ativo: true, email: { equals: u.email.trim(), mode: "insensitive" } }, orderBy: { criadoEm: "asc" }, select: { id: true, cargoId: true },
   });
   return { usuarioId: u.id, nome: u.nome, tecnicoId: t?.id ?? null, cargoId: t?.cargoId ?? null };
+}
+
+/** Os papéis (Vendedor, Executor) com regra ATIVA que vale para a pessoa: dela, do cargo dela ou de todos */
+export async function papeisDoUsuario(empresaId: string, usuarioId: string, db: Db = prisma): Promise<PapeisDaPessoa> {
+  const [regras, colaborador] = await Promise.all([
+    db.comissaoRegra.findMany({ where: { empresaId, ativo: true, papel: { in: ["VENDEDOR", "EXECUTOR"] } }, select: { papel: true, quemTipo: true, usuarioId: true, cargoId: true } }),
+    colaboradorDoUsuario(empresaId, usuarioId, db),
+  ]);
+  const vale = (r: { quemTipo: string; usuarioId: string | null; cargoId: string | null }) =>
+    r.quemTipo === "PESSOA" ? r.usuarioId === usuarioId : r.quemTipo === "CARGO" ? !!colaborador?.cargoId && r.cargoId === colaborador.cargoId : true;
+  const minhas = regras.filter(vale);
+  return { vendedor: minhas.some((r) => r.papel === "VENDEDOR"), executor: minhas.some((r) => r.papel === "EXECUTOR") };
 }
 
 /** As regras ativas da empresa, no formato das regras puras */
@@ -571,12 +584,15 @@ export async function extratoDoUsuario(empresaId: string, usuarioId: string, ago
       lancamentos: { select: { valor: true, fechamento: { select: { situacao: true } } } },
     },
   });
-  // O nome do equipamento de cada comissão do técnico ("Limpeza — Split da recepção")
+  // O nome do equipamento de cada comissão do técnico ("Limpeza — Split da recepção"): equipamentoNoExtrato
   const equipIds = [...new Set(cs.map((c) => c.equipamentoId).filter(Boolean) as string[])];
-  const equips = equipIds.length ? await prisma.equipamento.findMany({ where: { id: { in: equipIds }, empresaId }, select: { id: true, nome: true, marca: true, modelo: true } }) : [];
+  const equips = equipIds.length ? await prisma.equipamento.findMany({
+    where: { id: { in: equipIds }, empresaId },
+    select: { id: true, nome: true, marca: true, modelo: true, capacidade: true, tipo: true, tipoEquipamento: { select: { nome: true } } },
+  }) : [];
   const nomeEquip = (id: string | null) => {
     const e = id ? equips.find((x) => x.id === id) : null;
-    return e ? ([e.nome, e.marca, e.modelo].filter(Boolean).join(" ") || null) : null;
+    return e ? equipamentoNoExtrato(e) : null;
   };
   const vendas = new Map<string, VendaNoExtrato>();
   for (const c of cs) {

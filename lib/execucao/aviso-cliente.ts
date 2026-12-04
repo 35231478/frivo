@@ -33,7 +33,7 @@ const limpo = (v: string | null | undefined) => (v ?? "").trim();
 export interface RelogioAparelho { em?: string | null; agoraAparelho?: string | null }
 
 const SELECT_OS = {
-  id: true, numero: true, clienteId: true,
+  id: true, numero: true, status: true, clienteId: true,
   cliente: { select: { id: true, nome: true, nomeFantasia: true, celular: true, emailReceberOs: true, emailsCopia: true } },
   contatoOrigem: { select: { email: true, whatsapp: true, ativo: true } },
 } as const;
@@ -156,7 +156,7 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
   let status: StatusAviso;
   let detalhe: string | null = null;
   let para: string | null = null;
-  const decisao = decidirAviso({ ligado: config.avisarCliente, atrasoMs, evento: d.evento, chegadaRegistrada: !!chegada });
+  const decisao = decidirAviso({ ligado: config.avisarCliente, atrasoMs, evento: d.evento, chegadaRegistrada: !!chegada, osCancelada: os?.status === "CANCELADA" });
   if (!decisao.enviar) ({ status, detalhe } = decisao);
   else if (!os) { status = "INDISPONIVEL"; detalhe = "OS não encontrada"; }
   else {
