@@ -11,7 +11,7 @@
  "totaisExcecoes": {
   "emoji": 0,
   "hex": 0,
-  "informal": 0,
+  "informal": 1,
   "exclamacao": 0,
   "titleCase": 8,
   "textoLongo": 9
@@ -27,7 +27,12 @@
  "excecoes": {
   "emoji": {},
   "hex": {},
-  "informal": {},
+  "informal": {
+   "components/portal/aguardando-voce.tsx": {
+    "n": 1,
+    "motivo": "Título do bloco \"Aguardando você\" do Início do portal: texto pedido pelo Edione (rodada 3 do portal, 04/12/2026)."
+   }
+  },
   "exclamacao": {},
   "titleCase": {
    "components/ui/endereco-autocomplete.tsx": {

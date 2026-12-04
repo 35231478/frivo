@@ -5,7 +5,7 @@
  *  - Y6: habilitar a competência inline é ADITIVO (não apaga as outras), exige "gerenciar
  *    colaboradores" e não cruza empresa;
  *  - Y16: no portal, visita AGENDADA que ficou no passado aparece como "a reagendar" (agenda e
- *    card do início) em vez de sumir ou virar "—".
+ *    início, este no estado da linha desde a rodada 3) em vez de sumir ou virar "—".
  *
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/ux8-pg
  */
@@ -164,21 +164,23 @@ describe.skipIf(!URL_PG)("UX-8 — consistência miúda (PostgreSQL real)", () =
     expect(html).toContain("Visita que ficou para trás");
     expect(html).toContain("a reagendar");
 
+    // Rodada 3 (PR 1): no Início, a OS (aqui um chamado, sem tipo de visita) mostra o estado "A reagendar" com a data
     const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
     html = renderToStaticMarkup(await Inicio());
-    expect(html).toContain("Visita a reagendar");
-    expect(html).not.toMatch(/Próxima manutenção[\s\S]{0,200}>—</);
+    expect(html).toContain("Visita que ficou para trás");
+    expect(html).toContain("A reagendar");
+    expect(html).toMatch(/Visita \d{2}\/\d{2}\/\d{4}/);
 
-    // Na lista de chamados, a "Agendada" mostra a data DA VISITA — e que ficou para trás
+    // Na lista de chamados, a "Agendada" mostra a data DA VISITA e o estado de que ficou para trás
     const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
     html = renderToStaticMarkup(await Chamados());
-    expect(html).toMatch(/visita era \d{2}\/\d{2}\/\d{4} — a reagendar/);
+    expect(html).toContain("A reagendar");
 
-    // Com uma visita FUTURA, o card volta a ser "Próxima manutenção" e a agenda não tem bloco de atraso para ela
+    // Com uma visita FUTURA, volta a ser "Agendada" e a agenda não tem bloco de atraso para ela
     await prisma.ordemServico.update({ where: { id: osId }, data: { previsaoConclusao: amanha } });
     html = renderToStaticMarkup(await Inicio());
-    expect(html).toContain("Próxima manutenção");
-    expect(html).not.toContain("Visita a reagendar");
+    expect(html).toContain("Agendada");
+    expect(html).not.toContain("A reagendar");
     html = renderToStaticMarkup(await Agenda());
     expect(html).not.toContain("Visitas a reagendar");
   });

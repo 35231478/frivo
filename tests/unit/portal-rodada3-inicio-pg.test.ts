@@ -1,0 +1,215 @@
+/**
+ * PORTAL, RODADA 3 (PR 1): Início e Chamados num PostgreSQL real (schema descartável):
+ *  - cada OS é chamado OU visita programada, nunca as duas: a recorrente do contrato e a de um tipo usado na recorrência
+ *    do contrato só aparecem em "Próximas visitas"; o chamado do portal e a corretiva, só em "Em andamento";
+ *  - o título é o serviço (tipo das atividades ou do problema) e o número fica de apoio;
+ *  - "Aguardando você": orçamento para aprovar (com valor só para quem vê valores; sem, só o endereçado ao contato),
+ *    serviço concluído para confirmar; sem nada pendente, o bloco não aparece;
+ *  - a aba "Visitas programadas" nos Chamados; e nada de outra empresa.
+ *
+ *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/portal-rodada3-inicio-pg
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const URL_PG = process.env.PG_TESTE_URL;
+const SCHEMA = `teste_portal_r3_${process.pid}`;
+const RAIZ = path.resolve(__dirname, "../..");
+
+const sessao = vi.hoisted(() => ({ portal: null as any }));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => null) }));
+vi.mock("@/lib/portal-server", async (orig) => ({
+  ...(await orig<typeof import("@/lib/portal-server")>()),
+  requirePortalSession: vi.fn(async () => sessao.portal),
+}));
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const TUDO = { verOS: true, abrirChamados: true, verDocumentos: true, verEquipamentos: true, verFinanceiro: true, verBoletos: true, verValores: true };
+const entrar = (permissoes: Record<string, boolean> = TUDO, id = "ct1", empresaId = "e1", clienteId = "c1") => {
+  sessao.portal = { user: { id, empresaId, clienteId, email: null, permissoes } };
+};
+const daqui = (dias: number) => new Date(Date.now() + dias * 864e5);
+/** O trecho do HTML de um bloco (pelo atributo data-*), para saber em QUAL bloco a OS apareceu */
+const bloco = (html: string, attr: string) => {
+  const i = html.indexOf(attr);
+  if (i < 0) return "";
+  const fim = html.indexOf("</section>", i);
+  return html.slice(i, fim < 0 ? undefined : fim);
+};
+
+describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL real)", () => {
+  let prisma: any;
+
+  beforeAll(async () => {
+    const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], {
+      cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe",
+    });
+    process.env.DATABASE_URL = url;
+    (globalThis as any).prisma = undefined;
+    ({ prisma } = await import("@/lib/prisma"));
+
+    await prisma.empresa.createMany({ data: [
+      { id: "e1", nome: "Clima Total", cnpj: "12.345.678/0001-90", email: "e@x.com" },
+      { id: "e2", nome: "Outra", cnpj: "98.765.432/0001-10", email: "o@x.com" },
+    ] });
+    await prisma.usuario.createMany({ data: [
+      { id: "u1", empresaId: "e1", nome: "Ana", email: "a@x.com", senha: "x", role: "ADMIN" },
+      { id: "u2", empresaId: "e2", nome: "Beto", email: "b@x.com", senha: "x", role: "ADMIN" },
+    ] });
+    await prisma.cliente.createMany({ data: [
+      { id: "c1", empresaId: "e1", nome: "Clínica", cpfCnpj: "11222333000181" },
+      { id: "c2", empresaId: "e2", nome: "Cliente da outra", cpfCnpj: "11222333000262" },
+    ] });
+    await prisma.contatoCliente.createMany({ data: [
+      { id: "ct1", empresaId: "e1", clienteId: "c1", nome: "Paula" },
+      { id: "ct2", empresaId: "e1", clienteId: "c1", nome: "Rui" },
+    ] });
+    await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Recepção" } });
+    await prisma.tipoOs.createMany({ data: [
+      { id: "toPrev", empresaId: "e1", nome: "Manutenção preventiva" },
+      { id: "toCorr", empresaId: "e1", nome: "Manutenção corretiva" },
+      { id: "toE2", empresaId: "e2", nome: "Manutenção preventiva" },
+    ] });
+    await prisma.tipoProblema.create({ data: { id: "tp1", empresaId: "e1", nome: "Vazando água" } });
+    // A configuração DA EMPRESA diz o que é visita: o tipo usado na recorrência do contrato
+    await prisma.contrato.create({ data: {
+      id: "k1", empresaId: "e1", clienteId: "c1", numero: "CT-1", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: daqui(-60), tipoOsRecorrenciaId: "toPrev",
+    } });
+    // A outra empresa usa o mesmo nome de tipo na recorrência: não muda nada na e1
+    await prisma.contrato.create({ data: {
+      id: "k2", empresaId: "e2", clienteId: "c2", numero: "CT-9", tipo: "MANUTENCAO_PREVENTIVA", dataInicio: daqui(-60), tipoOsRecorrenciaId: "toE2",
+    } });
+
+    const os = (id: string, numero: string, extra: Record<string, unknown>) => prisma.ordemServico.create({ data: {
+      id, numero, empresaId: "e1", clienteId: "c1", criadoPorId: "u1", unidadeId: "un1", descricao: "Serviço", prioridade: "NORMAL", status: "AGENDADA", ...extra,
+    } });
+    // Visita da recorrência do contrato
+    await os("osRec", "OS-101", { origem: "RECORRENTE", previsaoConclusao: daqui(5), descricao: "Preventiva mensal" });
+    // Lançada pelo escritório com o tipo da recorrência: visita
+    await os("osTipo", "OS-102", { previsaoConclusao: daqui(9), descricao: "Lançada à mão" });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osTipo", titulo: "Preventiva", tipoOsId: "toPrev" } });
+    // Corretiva lançada pelo escritório: chamado
+    await os("osCorr", "OS-103", { previsaoConclusao: daqui(2), descricao: "Troca de capacitor" });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osCorr", titulo: "Corretiva", tipoOsId: "toCorr" } });
+    // Chamado aberto pelo cliente no portal, ainda sem atividade: o título é o tipo do problema
+    await os("osPortal", "OS-104", { origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", previsaoConclusao: null, descricao: "[Vazando água] Split da recepção", tipoProblemaId: "tp1" });
+    // Concluída à espera da confirmação do cliente
+    await os("osConc", "OS-105", { status: "CONCLUIDA", dataConclusao: daqui(-1), descricao: "Limpeza" });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osConc", titulo: "Corretiva", tipoOsId: "toCorr", status: "CONCLUIDA" } });
+    await prisma.osAceite.create({ data: { empresaId: "e1", ordemServicoId: "osConc", token: "tok-aceite" } });
+    // OS da outra empresa (nunca aparece)
+    await prisma.ordemServico.create({ data: {
+      id: "osE2", numero: "OS-900", empresaId: "e2", clienteId: "c2", criadoPorId: "u2", descricao: "Da outra empresa", prioridade: "NORMAL", status: "AGENDADA", origem: "RECORRENTE",
+    } });
+    // Orçamentos enviados: um endereçado à Paula, outro ao Rui
+    await prisma.orcamento.createMany({ data: [
+      { id: "orc1", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", codigo: "ORC-1", nome: "Split novo", status: "ENVIADO", totalGeral: 952.4, validadeEm: daqui(10), tokenPublico: "pub-1", contatoClienteId: "ct1" },
+      { id: "orc2", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", codigo: "ORC-2", nome: "Cortina de ar", status: "ENVIADO", totalGeral: 300, validadeEm: daqui(10), tokenPublico: "pub-2", contatoClienteId: "ct2" },
+      { id: "orc3", empresaId: "e1", clienteId: "c1", criadoPorId: "u1", codigo: "ORC-3", nome: "Vencido", status: "ENVIADO", totalGeral: 1, validadeEm: daqui(-3), tokenPublico: "pub-3", contatoClienteId: "ct1" },
+    ] });
+  }, 240_000);
+
+  afterAll(async () => {
+    await prisma?.$executeRawUnsafe(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    await prisma?.$disconnect();
+  });
+
+  it("Início: cada OS num bloco só; a visita programada não conta como chamado", async () => {
+    entrar();
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+
+    const chamados = bloco(html, "data-inicio-chamados");
+    const visitas = bloco(html, "data-inicio-visitas");
+    expect(chamados).toContain("OS-103");
+    expect(chamados).toContain("OS-104");
+    expect(chamados).not.toContain("OS-101");
+    expect(chamados).not.toContain("OS-102");
+    expect(visitas).toContain("OS-101");
+    expect(visitas).toContain("OS-102");
+    expect(visitas).not.toContain("OS-103");
+    expect(visitas).not.toContain("OS-104");
+    // Nenhuma OS aparece duas vezes nas listas
+    for (const n of ["OS-101", "OS-102", "OS-103", "OS-104"]) expect(html.split(`>${n}<`).length - 1).toBe(1);
+    // Nada da outra empresa
+    expect(html).not.toContain("OS-900");
+    expect(html).not.toContain("Da outra empresa");
+  });
+
+  it("o título é o serviço; o número fica de apoio", async () => {
+    entrar();
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+    expect(html).toMatch(/data-servico-os[^>]*>Manutenção corretiva</);
+    expect(html).toMatch(/data-servico-os[^>]*>Manutenção preventiva</);
+    expect(html).toMatch(/data-servico-os[^>]*>Vazando água</);
+    expect(html).toMatch(/data-numero-os[^>]*>OS-103</);
+    expect(html).toMatch(/data-onde-os[^>]*><span[^>]*>Recepção</);
+  });
+
+  it("Aguardando você abre o Início: orçamento válido e serviço para confirmar, na ordem", async () => {
+    entrar();
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+    const ag = html.indexOf("data-aguardando-voce");
+    expect(ag).toBeGreaterThan(-1);
+    expect(ag).toBeLessThan(html.indexOf("data-inicio-chamados"));
+    const bl = bloco(html, "data-aguardando-voce");
+    expect(bl).toContain("Aguardando você");
+    // quem vê valores vê os dois orçamentos válidos (o vencido não pede mais ação)
+    expect(bl).toContain("Orçamento ORC-1");
+    expect(bl).toContain("Orçamento ORC-2");
+    expect(bl).not.toContain("ORC-3");
+    expect(bl).toMatch(/952,40/);
+    expect(bl).toContain('href="/orcamento/pub-1"');
+    // o serviço concluído para confirmar, com o link público do aceite
+    expect(bl).toContain("OS-105");
+    expect(bl).toContain("tok-aceite");
+    expect(bl.indexOf("ORC-1")).toBeLessThan(bl.indexOf("OS-105"));
+    expect(bl).not.toMatch(/[·—–]/);
+  });
+
+  it("sem 'ver valores': só o orçamento endereçado ao contato, sem valor", async () => {
+    entrar({ verOS: true, abrirChamados: true });
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const bl = bloco(renderToStaticMarkup(await Inicio()), "data-aguardando-voce");
+    expect(bl).toContain("Orçamento ORC-1");
+    expect(bl).not.toContain("ORC-2");
+    expect(bl).not.toMatch(/R\$/);
+  });
+
+  it("sem nada pendente, o bloco não aparece", async () => {
+    await prisma.orcamento.updateMany({ where: { empresaId: "e1" }, data: { status: "APROVADO" } });
+    await prisma.osAceite.update({ where: { ordemServicoId: "osConc" }, data: { situacao: "CONFIRMADO" } });
+    entrar();
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+    expect(html).not.toContain("data-aguardando-voce");
+    expect(html).not.toContain("Aguardando você");
+    expect(html).toContain("data-inicio-chamados");
+  });
+
+  it("só 'abrir chamados' (sem ver OS): os chamados, sem o bloco das visitas", async () => {
+    entrar({ abrirChamados: true });
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const html = renderToStaticMarkup(await Inicio());
+    expect(html).toContain("OS-104");
+    expect(html).not.toContain("data-inicio-visitas");
+    expect(html).not.toContain("OS-101");
+  });
+
+  it("Chamados: as abas separam chamado e visita programada", async () => {
+    entrar();
+    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+    const html = renderToStaticMarkup(await Chamados());
+    expect(html).toContain("Chamados em aberto");
+    expect(html).toContain("Visitas programadas");
+    expect(html).toContain("OS-103");
+    expect(html).toContain("OS-104");
+    expect(html).not.toContain("OS-900");
+  });
+});
