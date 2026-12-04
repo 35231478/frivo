@@ -17,7 +17,7 @@ import { Stamp,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge,
-  CalendarClock, PackageOpen, PackageMinus, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle,
+  CalendarClock, PackageOpen, PackageMinus, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -64,6 +64,8 @@ const OPERACIONAL: Secao[] = [
       { href: "/dashboard", icone: LayoutDashboard, label: "Dashboard" },
       // O que precisa de ação hoje (os números do sino; cada item pela permissão): lib/alertas/pendencias
       { href: "/pendencias", icone: ListChecks, label: "Pendências" },
+      // Atendimento WhatsApp: só com o módulo ligado (rotaDesligada) e para quem atende ou vê todas (podeEntrarNoModulo)
+      { href: "/atendimento", icone: MessagesSquare, label: "Atendimento" },
       { href: "/clientes", icone: Users, label: "Clientes" },
     ],
   },

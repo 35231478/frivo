@@ -56,3 +56,9 @@ export const LIMITE_NO_BANCO_BYTES = 4 * MB;
 
 /** O tipo da mensagem que guarda um arquivo enviado */
 export const tipoMensagemDoEnvio = (t: TipoMidiaEnvio): TipoMensagem => t;
+
+/**
+ * O anexo que a tela de Atendimento manda: até 4 MB. O corpo da requisição na Vercel para em 4,5 MB, e o Frivo já
+ * trabalha assim nos anexos da OS. Foto, áudio curto, PDF e planilha cabem; vídeo grande, mande pelo celular.
+ */
+export const LIMITE_ANEXO_TELA_BYTES = 4 * MB;

@@ -173,8 +173,8 @@ export function lerAviso(corpo: unknown, agora: Date = new Date()): AvisoLido {
 }
 
 const ROTULO_MIDIA: Partial<Record<TipoMensagem, string>> = {
-  imagem: "📷 Foto", audio: "🎤 Áudio", video: "🎬 Vídeo", documento: "📄 Documento", figurinha: "Figurinha",
-  localizacao: "📍 Localização", contato: "👤 Contato", modelo: "Modelo", reacao: "Reação",
+  imagem: "Foto", audio: "Áudio", video: "Vídeo", documento: "Documento", figurinha: "Figurinha",
+  localizacao: "Localização", contato: "Contato", modelo: "Modelo", reacao: "Reação",
 };
 
 /** A prévia curta da mensagem (lista de conversas, caixa de Solicitações) */

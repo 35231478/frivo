@@ -10,6 +10,9 @@ import { ESTILO_GRUPO, LARGURA_BARRA, type GrupoStatus } from "@/lib/calendario/
 import { CalendarioPainel } from "@/components/calendario/calendario-painel";
 import type { CelulaDia, CardOs } from "@/components/calendario/calendario-grid";
 import { SOLICITACAO_PENDENTE } from "@/lib/solicitacoes";
+import { temModulo } from "@/lib/modulos/servidor";
+import { entraNoAtendimento, papelNoAtendimento } from "@/lib/whatsapp/atendimento";
+import { contadorDaCaixa } from "@/lib/whatsapp/atendimento-server";
 import { pode } from "@/lib/permissoes";
 import { osAtrasada } from "@/lib/os/prazo-execucao";
 import { chaveDiaBR, chaveDiaCivil, hojeDiaCivil, partesBR } from "@/lib/fuso";
@@ -73,6 +76,9 @@ export default async function CalendarioPage({
 
   const { permissoes, role } = session!.user!;
   const veSolicitacoes = pode(permissoes, "ordens", "editar", role) || pode(permissoes, "ordens", "excluir", role);
+  // Atendimento WhatsApp (PR 2): a mesma caixa traz as conversas abertas, para quem atende (com o módulo ligado)
+  const papelWhatsapp = papelNoAtendimento({ id: session!.user!.id!, permissoes, role });
+  const veWhatsapp = entraNoAtendimento(papelWhatsapp) && (await temModulo(empresaId, "whatsapp"));
 
   const [ordens, tecnicos, tiposOs, clientes, unidades, solicitacoesPendentes] = await Promise.all([
     prisma.ordemServico.findMany({
@@ -114,6 +120,7 @@ export default async function CalendarioPage({
     prisma.unidade.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, clienteId: true }, orderBy: [{ cliente: { nome: "asc" } }, { nome: "asc" }] }),
     veSolicitacoes ? prisma.ordemServico.count({ where: comEscopo({ empresaId, ...SOLICITACAO_PENDENTE }, filtroOrdens(session!.user)) }) : Promise.resolve(0),
   ]);
+  const whatsappAbertas = veWhatsapp ? (await contadorDaCaixa(empresaId, papelWhatsapp)).total : 0;
 
   // OS em campanha: cada dia mostra qual visita é ("Visita 3 de 12")
   const visitas = await numerosDasVisitas(ordens.flatMap((os) => os.atividades));
@@ -217,7 +224,7 @@ export default async function CalendarioPage({
   const rotuloPeriodo = rotuloDoPeriodo(view, dias, mes, ano);
 
   return (
-    <SolicitacoesGaveta totalInicial={solicitacoesPendentes}>
+    <SolicitacoesGaveta totalInicial={solicitacoesPendentes + whatsappAbertas} canalWhatsapp={veWhatsapp}>
     {/* Tudo num cartão só, colado no topo: título, navegação e visão numa barra; os filtros numa faixa fina;
         o resto da tela é da grade */}
     <div className="card overflow-visible -mt-2 sm:-mt-3">
