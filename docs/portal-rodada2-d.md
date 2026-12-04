@@ -71,6 +71,9 @@ Na **Nova OS**, a regra roda ao escolher o cliente e de novo a cada troca de end
     - `GET /api/contratos/atendimento` responde 403.
     - `GET /api/solicitacoes/[id]/aceite` devolve o contrato nulo.
     - A rota de aceitar, do master, já ignorava o contrato nesse caso.
+13. **Loja de Módulos: o gate do Portal do cliente não alcança o aceite.** O gate do master cobre só o lado do cliente (`/portal` e `/api/portal`).
+    - As solicitações também chegam pelo QR Code, e as que já existem precisam ser tratadas. Por isso a gaveta de Solicitações, `GET /api/solicitacoes/[id]/aceite` e a rota de aceitar continuam abertas com o Portal desligado, como a lista de solicitações do master.
+    - A urgência e o tipo do problema que o cliente informou continuam aparecendo no aceite.
 
 ## Arquivos tocados que a sessão do WhatsApp também edita
 Contagem de linhas sobre o B+C. Somando B+C e D sobre o master: gaveta +29/−8, rota de aceite +12/−2.

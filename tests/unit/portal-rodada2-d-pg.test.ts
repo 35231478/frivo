@@ -183,4 +183,19 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
     }
     expect((await aceite(id)).json.contrato).toMatchObject({ modo: "travado", contratoId: "ctG" });
   });
+  it("Loja de Módulos: com o Portal do cliente desligado, o escritório ainda abre e aceita a solicitação (o gate é só do portal)", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    const id = await chamadoId({ unidadeId: "un2", tipoProblemaId: "tp-vaz", urgencia: "URGENTE", motivoUrgenciaId: "mu1" });
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "portal", ativo: false } }); esquecerModulos();
+    try {
+      logar("e1");
+      const r = await aceite(id);
+      expect(r.status, JSON.stringify(r.json)).toBe(200);
+      expect(r.json).toMatchObject({ urgenciaCliente: "Urgente — Equipamento parado", tipoOsSugeridoId: "to-corr", contrato: { modo: "travado" } });
+      expect((await atendimento("clienteId=c1&unidadeId=un2")).status).toBe(200);
+      expect((await aceitar(id, { prioridade: "ALTA", tipoOsId: "to-corr" })).status).toBeLessThan(300);
+    } finally {
+      await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "portal" } }); esquecerModulos();
+    }
+  });
 });
