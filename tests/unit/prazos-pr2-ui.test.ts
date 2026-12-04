@@ -204,16 +204,18 @@ describe("App do técnico — o selo de prazo", () => {
     return $("[data-prazo]");
   }
 
+  // Padrão do app (docs/padrao-visual-app-tecnico.md): texto colorido, sem pílula e sem cadeia de "·"
   it("com folga é discreto (\"Prazo 25/11\"); no dia fica âmbar (\"Vence hoje\"); depois, vermelho (\"Atrasada 2 dias\")", async () => {
     const folga = (await montarSelo({ prazo: "2026-11-25", status: "AGENDADA" }))!;
     expect([folga.getAttribute("data-prazo"), txt(folga)]).toEqual(["NO_PRAZO", "Prazo 25/11"]);
-    expect(folga.className).toContain("bg-surface-linha");
+    expect(folga.className).toContain("text-ink-muted");
     const hoje = (await montarSelo({ prazo: "2026-11-18", status: "EM_ANDAMENTO" }))!;
-    expect([hoje.getAttribute("data-prazo"), txt(hoje)]).toEqual(["VENCE_HOJE", "Vence hoje · 18/11"]);
-    expect(hoje.className).toContain("bg-atencao-claro");
+    expect([hoje.getAttribute("data-prazo"), txt(hoje)]).toEqual(["VENCE_HOJE", "Vence hoje 18/11"]);
+    expect(hoje.className).toContain("text-atencao-texto");
     const atrasada = (await montarSelo({ prazo: "2026-11-16", status: "AGENDADA" }))!;
-    expect([atrasada.getAttribute("data-prazo"), txt(atrasada)]).toEqual(["ATRASADO", "Atrasada 2 dias · 16/11"]);
-    expect(atrasada.className).toContain("bg-atrasado-claro");
+    expect([atrasada.getAttribute("data-prazo"), txt(atrasada)]).toEqual(["ATRASADO", "Atrasada 2 dias 16/11"]);
+    expect(atrasada.className).toContain("text-atrasado-texto");
+    for (const s of [folga, hoje, atrasada]) expect(s.className).not.toMatch(/rounded-full|bg-/);
   });
 
   it("sem prazo definido, ou com a atividade concluída ou cancelada, não aparece nada (o cartão já mostra o dia agendado)", async () => {
@@ -227,8 +229,13 @@ describe("App do técnico — o selo de prazo", () => {
     const { readFileSync } = await import("node:fs");
     const path = await import("node:path");
     const fonte = (rel: string) => readFileSync(path.resolve(__dirname, "../..", rel), "utf8");
-    expect(fonte("components/tecnico/meu-dia.tsx")).toContain("<SeloPrazo prazo={c.prazo} status={status} agora={agora} />");
+    // A linha do Meu dia e da Agenda (LinhaOs) lê a mesma regra do prazo, em texto na linha de dados
+    const dia = fonte("components/tecnico/meu-dia.tsx");
+    expect(dia).toContain("const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));");
+    expect(dia).toContain('dados: { "data-prazo": prazo.situacao }');
     // o topo da OS fica na moldura da tela (components/tecnico/os-moldura.tsx)
-    expect(fonte("components/tecnico/os-moldura.tsx")).toContain("<SeloPrazo prazo={c.prazo} status={x.atividade.status} agora={agora} />");
+    const moldura = fonte("components/tecnico/os-moldura.tsx");
+    expect(moldura).toContain("const status = x.atividade.status;");
+    expect(moldura).toContain("<SeloPrazo prazo={c.prazo} status={status} agora={agora} />");
   });
 });

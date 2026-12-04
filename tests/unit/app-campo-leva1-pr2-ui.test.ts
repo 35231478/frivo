@@ -279,7 +279,8 @@ describe("topo da OS: o que fazer", () => {
     expect(texto(t)).not.toContain("Levar bomba de dreno");
     expect(t.querySelector("[data-endereco-topo]")).toBeNull();
     await abrirDetalhes();
-    expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000 — São Paulo/SP");
+    // sem travessão (docs/padrao-visual-app-tecnico.md): a vírgula separa a rua da cidade
+    expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000, São Paulo/SP");
     expect(texto($("[data-detalhes-os] [data-problema-completo]"))).toBe("Ar da recepção pingando no balcão.");
   });
   it("tocar no problema relatado abre 'Detalhes' com o texto inteiro", async () => {

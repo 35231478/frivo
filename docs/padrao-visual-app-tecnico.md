@@ -65,22 +65,64 @@ gritadas.
 "Atrasada" segue a regra única do sistema: o prazo **definido pelo escritório** já passou
 (`lib/os/prazo-execucao`, `prazoParaOTecnico`). Nunca é um palpite pelo horário.
 
+## Agenda (PR C)
+
+- A mesma `LinhaOs` do Meu dia; o `CartaoAtividade` antigo saiu do código.
+- Cabeçalho: "Agenda" e o período ("14 dias"), sem frase.
+- Cada dia é um rótulo de grupo: "Hoje" ou "Amanhã" à frente, a data curta (`Sáb, 5 dez`, `dataCurtaDaChave`)
+  e o número de OS à direita ("2 OS").
+- Em cada dia, a primeira OS não concluída é a "próxima" (peso maior, "Cheguei" e "A caminho" na linha), como
+  no Meu dia.
+- Sem OS: "Nenhuma OS nos próximos 14 dias".
+
+## Tela da OS (PR C)
+
+- **Topo**:
+  - o cliente em até 2 linhas (o nome inteiro no `title`), sem travessão;
+  - o tipo de serviço em negrito e o nº da OS;
+  - o estado com o ponto de cor e o rótulo (`PontoEstado`), o prazo em texto colorido e a prioridade em texto
+    vermelho, sem pílulas e sem frase;
+  - Rota, Ligar, WhatsApp e Detalhes numa barra só, dividida.
+- **Detalhes**: rótulos de seção em texto normal com peso; o endereço sem o pin e sem travessão.
+- **Abas**: texto com o contador embaixo; a aberta é sublinhada, sem a caixa cinza em volta.
+- **Lista de equipamentos**: uma caixa, uma linha por equipamento, com a barra do estado:
+
+  | Estado | Barra | Rótulo |
+  |---|---|---|
+  | A fazer | cinza (`surface-border`) | A fazer |
+  | Com pendência | âmbar (`atencao`) | Falta 1, Faltam N |
+  | Completo | verde (`success-600`) | Completo |
+  | Não atendido | cinza claro (`surface-linha`) | Não atendido |
+
+  - Na linha: o nome (sem travessão), a TAG em negrito, o ambiente e o tipo; embaixo, o estado, a garantia e a
+    comissão em texto ("R$ 15,00 Prevista"), sem pílula, sem ícone de enfeite e sem a seta.
+  - "Ler QR Code" e "Da lista" (ou "Cadastrar", sem o módulo de equipamentos) numa barra só, dividida.
+- **Extras**: uma linha por serviço extra ("Adicional" e a situação em texto), sem a caixa colorida, sem
+  maiúsculas e sem pílula.
+- Não muda: a faixa de aviso da OS (só perdeu os ícones de enfeite), o rodapé com a ação principal, o
+  comportamento offline e a fila de envio.
+
 ## Onde está
 
 - Regras puras: `lib/tecnico/linha-os.ts`
-  - `dataCurtaBR`, `contadorDoDia`, `estadoDaLinha`, `semTravessao`, `textoEquipamentos`
+  - `dataCurtaBR`, `dataCurtaDaChave`, `contadorDoDia`, `estadoDaLinha`, `semTravessao`, `textoEquipamentos`
   - testes em `tests/unit/linha-os.test.ts`
-- Linha: `LinhaOs` em `components/tecnico/meu-dia.tsx`
+- Barra e ponto de estado: `BarraEstado`, `PontoEstado`, `BARRA_TOM`, `TEXTO_TOM` em
+  `components/tecnico/estado-linha.tsx` (uma definição só, usada pelo Meu dia, pela Agenda e pela lista de
+  equipamentos da OS)
+- Linha da OS: `LinhaOs` em `components/tecnico/meu-dia.tsx` (Meu dia e Agenda)
+- Topo e ações da OS: `TopoOs` em `components/tecnico/os-moldura.tsx`
+- Lista de equipamentos: `components/tecnico/execucao.tsx` (`situacao` dá o rótulo e o tom)
 - Ícone de ação: `ACAO_ICONE` em `components/tecnico/rota.tsx`
 - Barra de atalhos: `BARRA_ATALHOS` / `ATALHO_DIA` em `components/tecnico/atalho-dia.ts`
 - Grade e tipografia: `components/tecnico/grade.tsx`
 
 ## Próximas telas (PRs seguintes, não agora)
 
-- OS
-- Equipamento
-- Agenda (hoje ainda usa `CartaoAtividade`)
+- Equipamento e execução (checklist e fotos)
 - Chat
+- Despesas
+- Trava do checklist do veículo
 
 Cada uma entra com prints antes/depois em 390 px e 768 px. Se usar a barra lateral, registra a exceção em
 `docs/design-system.md` e no teste de design.

@@ -21,9 +21,11 @@ Fase 1 entregue: fundação (tokens, fontes, componentes-base), o shell global e
   - **Exceção registrada: a linha da OS no Meu dia** (app do técnico, piloto do padrão visual em
     `docs/padrao-visual-app-tecnico.md`). A OS do dia é uma linha de lista, e o estado dela (a fazer, em
     deslocamento, em andamento, concluída, atrasada) é a mesma barra fina à esquerda, com a mesma largura
-    (`LARGURA_BARRA`), e o rótulo do estado em texto ao lado. Vale só em `components/tecnico/meu-dia.tsx`
-    (a `LinhaOs`); o teste também trava isso. Quando a regra descer para OS, Equipamento, Agenda e Chat,
-    cada tela entra aqui com o seu PR.
+    (`LARGURA_BARRA`), e o rótulo do estado em texto ao lado. A barra tem uma definição só, a `BarraEstado`
+    de `components/tecnico/estado-linha.tsx`, e só duas listas a usam: a `LinhaOs` de
+    `components/tecnico/meu-dia.tsx` (Meu dia e Agenda) e a lista de equipamentos da OS em
+    `components/tecnico/execucao.tsx` (a fazer, com pendência, completo, não atendido). O teste trava as
+    duas. Quando a regra descer para outra tela (Equipamento, Chat), ela entra aqui com o seu PR.
 - **Acessível.** Contraste de 4.5:1 no texto, foco visível no teclado e `button`/`a`/`input` reais, com
   rótulo ligado ao campo.
 - **Responsivo.** Toda tela é conferida em 390 px de largura.

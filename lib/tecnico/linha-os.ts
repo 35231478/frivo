@@ -15,6 +15,12 @@ export function dataCurtaBR(d: Date | number = new Date()): string {
   return `${DIAS[p.diaSemana]}, ${p.dia} ${MESES[p.mes]}`;
 }
 
+/** A data curta de um dia já em chave "AAAA-MM-DD" (o dia civil de Brasília, sem conta de fuso): "Sáb, 5 dez". */
+export function dataCurtaDaChave(chave: string): string {
+  const [a, m, d] = chave.split("-").map(Number);
+  return `${DIAS[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}, ${d} ${MESES[m - 1]}`;
+}
+
 /** O contador do cabeçalho: "3 OS", "3 OS, 1 concluída", "3 OS, todas concluídas". Sem OS: null. */
 export function contadorDoDia(total: number, concluidas: number): string | null {
   if (!total) return null;

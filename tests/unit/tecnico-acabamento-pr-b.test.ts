@@ -283,8 +283,11 @@ describe("Perfil: o valor de cada linha", () => {
 describe("pontas soltas: textos e linhas", () => {
   it("Agenda: o nome do dia como o sistema escreve (sem 'Sexta-Feira, 4 De Dez' do capitalize), no título de grupo", () => {
     const m = ler("components/tecnico/meu-dia.tsx");
-    expect(m).toContain("<h2 className={TITULO_GRUPO} data-dia-agenda={g.dia}>{nomeDia(g.dia)} · {g.atividades.length}</h2>");
+    // PR C: "Hoje"/"Amanhã" à frente, a data curta ("Sáb, 5 dez") e o número de OS, sem "·"
+    expect(m).toContain('<h2 className={cn(TITULO_GRUPO, "flex items-baseline gap-2")} data-dia-agenda={g.dia}>');
+    expect(m).toContain("data: dataCurtaDaChave(dia)");
     expect(m).not.toMatch(/capitalize">\{nomeDia/);
+    expect(m).not.toMatch(/\{nomeDia\(g\.dia\)\} · /);
   });
 
   it("nome do cliente na OS e título do equipamento: no máximo 2 linhas, com reticências (o completo no title)", () => {

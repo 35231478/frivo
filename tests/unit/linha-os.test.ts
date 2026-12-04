@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contadorDoDia, dataCurtaBR, estadoDaLinha, semTravessao, textoEquipamentos } from "@/lib/tecnico/linha-os";
+import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, semTravessao, textoEquipamentos } from "@/lib/tecnico/linha-os";
 
 // Regras puras do Meu dia em lista (piloto do padrão visual, docs/padrao-visual-app-tecnico.md)
 describe("cabeçalho do Meu dia: data curta e contador, sem frase", () => {
@@ -8,6 +8,15 @@ describe("cabeçalho do Meu dia: data curta e contador, sem frase", () => {
     // 01:30 UTC de sábado ainda é sexta à noite em Brasília
     expect(dataCurtaBR(new Date("2026-12-05T01:30:00Z"))).toBe("Sex, 4 dez");
     expect(dataCurtaBR(new Date("2027-01-03T15:00:00Z"))).toBe("Dom, 3 jan");
+  });
+
+  it("Agenda: a data curta de um dia já em chave AAAA-MM-DD, sem conta de fuso", () => {
+    expect(dataCurtaDaChave("2026-12-04")).toBe("Sex, 4 dez");
+    expect(dataCurtaDaChave("2026-12-05")).toBe("Sáb, 5 dez");
+    expect(dataCurtaDaChave("2027-01-01")).toBe("Sex, 1 jan");
+    expect(dataCurtaDaChave("2028-02-29")).toBe("Ter, 29 fev");
+    // o mesmo texto do cabeçalho do Meu dia para o mesmo dia
+    expect(dataCurtaDaChave("2026-12-04")).toBe(dataCurtaBR(new Date("2026-12-04T13:00:00Z")));
   });
 
   it("contador: só número e rótulo", () => {
