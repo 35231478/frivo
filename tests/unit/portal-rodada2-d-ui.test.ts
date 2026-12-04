@@ -122,6 +122,8 @@ describe("aceitar na gaveta de Solicitações", () => {
     expect($('input[aria-label="Dia"]')).toBeTruthy();
     expect($('input[aria-label="Hora"]')).toBeTruthy();
     expect($("[data-aceite-gaveta] [data-seletor-execucao]")).toBeTruthy();
+    // o tipo de OS vem ANTES de quem executa (ele filtra quem tem a competência)
+    expect($("[data-tipo-os-aceite]")!.compareDocumentPosition($("[data-aceite-gaveta] [data-seletor-execucao]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // preenchido: prioridade da urgência, tipo de OS sugerido, equipamento do cliente, contrato travado
     expect($<HTMLSelectElement>("[data-prioridade-aceite]")!.value).toBe("ALTA");
     expect(txt($("[data-aceite-gaveta] [data-urgencia-cliente]"))).toBe("Cliente informou: Urgente — Equipamento parado");

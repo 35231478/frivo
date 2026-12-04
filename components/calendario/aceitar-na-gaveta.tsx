@@ -33,6 +33,7 @@ const DIA = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * ACEITAR NA GAVETA (Portal rodada 2, PR D): o aceite da solicitação sem sair do Calendário. Abre dentro da gaveta
  * de Solicitações (que se alarga; no celular, tela cheia) com os campos no padrão das outras gavetas:
+ *  - Primeiro a classificação (prioridade e tipo de OS), porque o tipo de OS filtra quem pode executar;
  *  - Data e hora: o MESMO bloco "Agendamento" da gaveta Editar OS (CamposAgendamento);
  *  - Quem executa: o MESMO seletor de equipe/colaboradores e veículo da OS (SeletorExecucao);
  *  - Prioridade (já vinda da urgência do cliente; mudar fica registrado no histórico), tipo de OS (o sugerido pelo
@@ -137,17 +138,6 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
         </div>
         {erros.temErros && <ResumoDeErros />}
 
-        <CamposAgendamento
-          legenda="Agendamento do atendimento" rotuloDia="Dia" rotuloHora="Hora" obrigatorio
-          dia={dia} hora={hora} onDia={setDia} onHora={setHora} desabilitado={salvando}
-          nomeDia="dataHora" nomeHora="horaAceite"
-        />
-
-        <FormField label="Quem executa" name="execucao" required>
-          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
-            onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
-        </FormField>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <FormField label="Prioridade" name="prioridade">
@@ -171,6 +161,17 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
             )}
           </div>
         </div>
+
+        <CamposAgendamento
+          legenda="Agendamento do atendimento" rotuloDia="Dia" rotuloHora="Hora" obrigatorio
+          dia={dia} hora={hora} onDia={setDia} onHora={setHora} desabilitado={salvando}
+          nomeDia="dataHora" nomeHora="horaAceite"
+        />
+
+        <FormField label="Quem executa" name="execucao" required>
+          <SeletorExecucao opcoes={opcoes} tipoOsId={tipoOsId} valor={execucao} erro={faltaExecutor}
+            onChange={(v) => { setExecucao(v); if (temExecutor(v)) setFaltaExecutor(false); }} />
+        </FormField>
 
         <FormField label="Equipamento" name="equipamentoId">
           <BuscaSelect rotulo="Equipamento" value={equipamentoId} onChange={setEquipamentoId} placeholder="Sem equipamento" disabled={salvando}
