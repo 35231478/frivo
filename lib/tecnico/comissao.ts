@@ -52,4 +52,11 @@ export function totalAguardandoEnvio(atividades: readonly { equipamentos: readon
 
 /** O extrato guardado no aparelho (para o card abrir sem sinal com o último valor conhecido) */
 export interface TotaisGuardados { prevista: number; liberada: number; paga: number; em: string }
+
+/**
+ * O que a pessoa tem A RECEBER: a prevista e a liberada ainda não paga. É o número do card do Meu dia — com o gatilho
+ * padrão (conclusão da OS) a prevista vira liberada, e mostrar só a prevista fazia o card voltar a R$ 0,00 como se
+ * ela tivesse perdido a comissão. A paga fica só no extrato do Perfil.
+ */
+export const aReceber = (t: { prevista: number; liberada: number }): number => Math.round((t.prevista + t.liberada) * 100) / 100;
 export const CHAVE_TOTAIS = "frivo:comissoes-totais";

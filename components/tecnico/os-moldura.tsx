@@ -58,7 +58,8 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
       </div>
       <div className="space-y-1">
         {/* "Exibir dados do cliente" desligado: sem nome nem endereço do cliente (privacidade) */}
-        <h1 className="text-2xl font-bold text-ink leading-tight break-words">{(config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero}</h1>
+        {/* No máximo 2 linhas (o nome inteiro fica em Detalhes e no toque longo do título) */}
+        <h1 className="text-2xl font-bold text-ink leading-tight line-clamp-2 break-words" title={(config.exibirDadosCliente && c.cliente) || undefined} data-cliente-topo>{(config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero}</h1>
         <p className="text-base text-ink-muted" data-linha-os-topo>{c.osNumero}{x.atividade.tipoOs ? ` · ${x.atividade.tipoOs.nome}` : ""}</p>
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
           <span className={cn("text-sm font-semibold rounded-full px-2.5 py-0.5", st.classe)} data-status={x.atividade.status}>{st.rotulo}</span>

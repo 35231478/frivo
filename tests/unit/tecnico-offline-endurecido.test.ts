@@ -327,7 +327,9 @@ describe("[novo] armazenamento protegido e aviso quando o aparelho não guarda",
       expect(s.lotes).toEqual([]);
     });
 
-    it("Perfil: com gravações no aparelho e o armazenamento NÃO protegido, mostra a dica de instalar o app; protegido (ou sem fila), não polui", async () => {
+    it("Perfil › Sincronização: com gravações no aparelho e o armazenamento NÃO protegido, mostra a dica de instalar o app; protegido (ou sem fila), não polui", async () => {
+      // PR B: o painel da sincronização é a tela Perfil › Sincronização (abre pela faixa do alto do Perfil)
+      window.history.replaceState(null, "", "/tecnico?ver=perfil&sec=sincronizacao");
       vi.doMock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
       vi.doMock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
       const { PerfilTecnico } = await import("@/components/tecnico/perfil");
@@ -356,6 +358,7 @@ describe("[novo] armazenamento protegido e aviso quando o aparelho não guarda",
       expect(caixa.querySelector("[data-painel-sync]")!.textContent).toContain("Nada esperando para enviar.");
       expect(dica()).toBeNull();
       delete (navigator as any).storage;
+      window.history.replaceState(null, "", "/");
     });
   });
 });

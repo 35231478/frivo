@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode, WifiOff } from "lucide-react";
+import { BotaoVoltar } from "@/components/tecnico/grade";
+import { AlertTriangle, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode, WifiOff } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
@@ -83,9 +84,7 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
 
   return (
     <div className="space-y-4" data-vista="ficha-equipamento">
-      <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-        <ArrowLeft className="w-4 h-4" /> Meu dia
-      </button>
+      <BotaoVoltar rotulo="Meu dia" onClick={() => irPara({ ver: "dia" })} />
       {e.fase === "carregando" && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {e.fase === "erro" && (
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"}>

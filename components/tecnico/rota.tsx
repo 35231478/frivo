@@ -76,7 +76,7 @@ export function BotaoRota({ rota, className, vertical }: { rota: string; classNa
                 <Navigation className="w-5 h-5 text-primary-700" /> {a.nome}
               </a>
             ))}
-            <p className="text-xs text-ink-muted text-center pt-1">O app escolhido fica lembrado neste aparelho. Troque em Perfil › Meus dados.</p>
+            <p className="text-xs text-ink-muted text-center pt-1">O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.</p>
           </div>
         </Modal>
       )}
@@ -108,9 +108,15 @@ export function RotaSemEndereco({ className, vertical }: { className?: string; v
 /** Ação do topo da OS: ícone grande em cima, rótulo curto embaixo (Rota, Ligar, WhatsApp, Detalhes). */
 export const ACAO_VERTICAL = "flex-1 min-w-0 flex flex-col items-center justify-center gap-1 py-2 min-h-[56px] rounded-lg text-xs font-semibold text-ink active:bg-surface-alt";
 
+/** O nome curto do app de rota deste aparelho, para a linha "App de rota" do Perfil ("Waze" · "Perguntar"). */
+export function useNomeAppRota(): string {
+  const [preferido] = usePreferenciaRota();
+  const apps = useAppsDeRota();
+  return apps.find((a) => a.id === preferido)?.nome ?? "Perguntar";
+}
+
 /**
- * Preferência do aparelho: o app de rota lembrado (ou voltar a perguntar). Não é ação do dia a dia —
- * fica dentro de "Meus dados" do Perfil, discreta, sem card próprio.
+ * Preferência do aparelho: o app de rota lembrado (ou voltar a perguntar). A tela "App de rota" do Perfil (Conta).
  */
 export function PreferenciaRota() {
   const [preferido, gravar] = usePreferenciaRota();
@@ -118,8 +124,7 @@ export function PreferenciaRota() {
   const opcoes: { id: AppRota | null; nome: string }[] = [{ id: null, nome: "Perguntar" }, ...apps];
   const escolhido = preferido && apps.some((a) => a.id === preferido) ? preferido : null;
   return (
-    <div className="mt-2 border-t border-surface-border px-2 pt-4 pb-2 space-y-2" data-preferencia-rota>
-      <h3 className="text-sm font-semibold text-ink">Preferências</h3>
+    <div className="bg-white rounded-card border border-surface-border p-4 space-y-3" data-preferencia-rota>
       <p className="text-sm text-ink-muted" id="rotulo-app-rota">App que abre em “Como chegar”, neste aparelho.</p>
       <div className={cn("grid gap-2", opcoes.length > 3 ? "grid-cols-2" : "grid-cols-3")} role="group" aria-labelledby="rotulo-app-rota">
         {opcoes.map((o) => (

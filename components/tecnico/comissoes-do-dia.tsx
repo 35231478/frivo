@@ -20,18 +20,12 @@ function guardar(t: TotaisGuardados & { ativo: boolean }) {
 }
 
 /**
- * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): a prevista da pessoa e, AO VIVO, o
- * que ela já garantiu no aparelho e ainda não subiu (equipamento feito e completo → "+ R$ aguardando envio"). Só o dela: nunca
- * custo, margem ou o valor dos colegas. Sem sinal, mostra o último extrato guardado. Some quando a empresa não paga
- * comissão. Tocar abre o extrato no Perfil.
+ * Os totais de comissão da pessoa, um jeito só para o card do Meu dia e a linha "Comissões" do Perfil: o último
+ * extrato guardado no aparelho (abre sem sinal) e, com sinal, o do servidor — no máximo a cada 5 minutos (o Meu dia
+ * abre muitas vezes por dia; a conta do servidor não precisa rodar a cada uma). null = ainda não sabe.
  */
-export function ComissoesDoDia() {
-  const { motor, estado } = useTecnico();
+export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | null {
   const [totais, setTotais] = useState<(TotaisGuardados & { ativo: boolean }) | null>(() => (typeof window === "undefined" ? null : lerGuardados()));
-  const [aguardando, setAguardando] = useState(0);
-
-  // O extrato (com sinal): recalcula no servidor e guarda no aparelho — no máximo a cada 5 minutos (o Meu dia abre
-  // muitas vezes por dia; a conta do servidor não precisa rodar a cada uma)
   useEffect(() => {
     const ultimo = lerGuardados();
     if (ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
@@ -44,6 +38,19 @@ export function ComissoesDoDia() {
     }).catch(() => { /* sem sinal: fica o guardado */ });
     return () => { vivo = false; };
   }, []);
+  return totais;
+}
+
+/**
+ * COM-2B — "Comissões" no Meu dia (atalho da linha QR · Despesa · Comissões): a prevista da pessoa e, AO VIVO, o
+ * que ela já garantiu no aparelho e ainda não subiu (equipamento feito e completo → "+ R$ aguardando envio"). Só o dela: nunca
+ * custo, margem ou o valor dos colegas. Sem sinal, mostra o último extrato guardado. Some quando a empresa não paga
+ * comissão. Tocar abre o extrato no Perfil.
+ */
+export function ComissoesDoDia() {
+  const { motor, estado } = useTecnico();
+  const totais = useTotaisComissao();
+  const [aguardando, setAguardando] = useState(0);
 
   // O que está no aparelho e ainda não subiu: o retrato de cada atividade + a fila (a mesma conta da tela da OS)
   useEffect(() => {

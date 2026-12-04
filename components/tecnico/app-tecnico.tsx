@@ -24,7 +24,7 @@ import { SeloNaoLidas, useNaoLidasChat, VistaChat } from "@/components/tecnico/c
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { BloqueioLocalizacao, useLocalizacaoObrigatoria } from "@/components/tecnico/localizacao-gate";
 import type { PerfilClient } from "@/components/perfil/perfil-client";
-import { AtalhoChecklist, AtalhoCorrigirChecklist, PorteiroChecklist, usePorteiro } from "@/components/tecnico/porteiro";
+import { AtalhoChecklist, PorteiroChecklist, usePorteiro, type EstadoPorteiro } from "@/components/tecnico/porteiro";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
@@ -121,7 +121,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             <FrivoMark size={28} /> <span className="truncate">Frivo <span className="font-sans font-medium text-ink-muted">· Técnico</span></span>
           </button>
           <div className="flex items-center gap-1 shrink-0">
-            <IndicadorSync estado={estado} onClick={() => irPara({ ver: "perfil" })} />
+            {/* "Toque para ver o motivo": abre direto a Sincronização do Perfil (o que subiu e o que não subiu) */}
+            <IndicadorSync estado={estado} onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} />
             {/* Quem está logado: a foto de perfil (ou as iniciais); toca e abre o Perfil */}
             <button type="button" onClick={() => irPara({ ver: "perfil" })} aria-label={`Perfil de ${usuario.nome || "técnico"}`} data-avatar-topo data-com-foto={avatar ? "" : undefined}
               className="inline-flex items-center justify-center rounded-full touch-target">
@@ -143,11 +144,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
               <>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
-                {resumoPorteiro && ativa === "perfil" && <AtalhoCorrigirChecklist porteiro={porteiro} />}
-                {resumoPorteiro && ativa === "perfil" && porteiro.erro && (
-                  <p role="alert" className="mb-3 rounded-lg bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {porteiro.erro}</p>
-                )}
-                <Conteudo vista={vista} perfilInicial={perfilInicial} />
+                <Conteudo vista={vista} perfilInicial={perfilInicial} porteiro={porteiro} resumoPorteiro={resumoPorteiro} />
               </>
             )}
       </main>
@@ -171,10 +168,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   );
 }
 
-function Conteudo({ vista, perfilInicial }: { vista: Vista; perfilInicial: PerfilInicial }) {
+function Conteudo({ vista, perfilInicial, porteiro, resumoPorteiro }: { vista: Vista; perfilInicial: PerfilInicial; porteiro: EstadoPorteiro; resumoPorteiro: ResumoPorteiro | null }) {
   switch (vista.ver) {
     case "agenda": return <Agenda />;
-    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} abrirComissoes={vista.sec === "comissoes"} />;
+    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} porteiro={porteiro} resumoPorteiro={resumoPorteiro} />;
     case "desempenho": return <DesempenhoTecnico />;
     case "os": return <VistaOs key={vista.a} atividadeId={vista.a} equipamentoId={vista.e} camera={vista.cam} incluir={vista.inc} fim={vista.fim} primeiro={vista.primeiro} />;
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;

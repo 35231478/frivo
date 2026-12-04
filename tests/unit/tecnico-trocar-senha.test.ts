@@ -105,7 +105,8 @@ describe("app do técnico › Perfil › Meus dados › Segurança (o único lug
       chamadas.push({ url, init }); return responder();
     }));
   });
-  afterEach(() => { if (root) act(() => root.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  // Cada linha do Perfil abre a sua tela (?ver=perfil&sec=…): cada teste começa da lista do Perfil
+  afterEach(() => { if (root) act(() => root.unmount()); caixa?.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/"); });
 
   const esperar = async () => { for (let i = 0; i < 5; i++) await act(async () => { await new Promise((r) => setTimeout(r, 3)); }); };
   const texto = (el: Element | null) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();

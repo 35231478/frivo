@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, ChevronRight, Package } from "lucide-react";
+import { ChevronDown, ChevronRight, Package } from "lucide-react";
+import { BotaoVoltar } from "@/components/tecnico/grade";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
@@ -100,9 +101,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
 
   const voltar = dia && !lido?.doMeuDia ? { rotulo: "Agenda", v: { ver: "agenda" } as const } : { rotulo: "Meu dia", v: { ver: "dia" } as const };
   const topo = (
-    <button type="button" onClick={() => irPara(voltar.v)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-      <ArrowLeft className="w-4 h-4" aria-hidden /> {voltar.rotulo}
-    </button>
+    <BotaoVoltar rotulo={voltar.rotulo} onClick={() => irPara(voltar.v)} />
   );
   if (!lido || !g) return <div className="space-y-4" data-vista="levar">{topo}<div className="h-32 rounded-card bg-white border border-surface-border animate-pulse" /></div>;
 

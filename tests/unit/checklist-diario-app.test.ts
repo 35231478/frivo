@@ -238,7 +238,11 @@ describe("D13: corrigir o checklist do veículo até o fim do dia", () => {
     expect($("[data-corrigir-checklist]")).toBeNull(); // no Meu dia, não (fica no Perfil)
     await clicar($("[data-nav='perfil']"));
     await ate(() => !!$("[data-corrigir-checklist]"), "atalho no Perfil");
-    expect($("[data-corrigir-checklist]")!.textContent).toContain("Até o fim do dia. O gestor vê o que mudou.");
+    // PR B: a linha "Checklist do veículo" de "Meu trabalho", com o estado de hoje à direita e o prazo da correção
+    expect($("[data-corrigir-checklist] [data-rotulo-linha]")!.textContent).toBe("Checklist do veículo");
+    expect($("[data-corrigir-checklist] [data-valor-linha]")!.textContent).toBe("Feito hoje");
+    expect($("[data-corrigir-checklist]")!.textContent).toContain("Dá para corrigir até o fim do dia");
+    expect($("[data-corrigir-checklist]")!.closest("[data-grupo-perfil='trabalho']")).toBeTruthy();
     await clicar($("[data-corrigir-checklist]"));
     await ate(() => !!$("[data-porteiro]"), "reabre");
     expect($("[data-porteiro-texto]")!.textContent).toContain("Corrigindo o checklist de hoje");

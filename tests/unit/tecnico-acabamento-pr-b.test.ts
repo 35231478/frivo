@@ -1,0 +1,274 @@
+// @vitest-environment happy-dom
+/**
+ * PR B — acabamento do app do técnico (teste do Edione em produção, 04/12):
+ *  - a GRADE (components/tecnico/grade.tsx): um padrão de linha (ícone, rótulo, valor, seta, 44 px), grupo que some
+ *    sem linhas e o topo da subtela (voltar no alto, título embaixo);
+ *  - o PERFIL novo: faixa (foto, nome, função, estado do aparelho), "Meu dinheiro", "Meu trabalho", "Conta" e o
+ *    Sair separado; cada linha abre a sua tela; o que a empresa não usa (Loja de Módulos, permissão) não aparece;
+ *  - os valores à direita: a receber, pendente, estado do checklist de hoje, app de rota;
+ *  - as pontas soltas do mesmo tipo (nome do dia da Agenda, 2 linhas no máximo para cliente e equipamento).
+ * Dados fictícios.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { Car } from "lucide-react";
+import type { EstadoSync } from "@/lib/tecnico/offline/motor";
+import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
+import { permissoesTotais, montarPermissoes } from "@/lib/permissoes";
+import type { DespesaTela } from "@/lib/tecnico/despesas";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
+
+const ler = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+const json = (c: unknown) => new Response(JSON.stringify(c), { status: 200, headers: { "content-type": "application/json" } });
+
+let root: Root | undefined; let caixa: HTMLDivElement;
+let comissao: unknown = { ativo: false };
+beforeEach(() => {
+  comissao = { ativo: false };
+  try { localStorage.clear(); } catch { /* sem armazenamento */ }
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (String(url) === "/api/perfil/comissoes") return json(comissao);
+    return json({});
+  }));
+});
+afterEach(() => { if (root) act(() => root!.unmount()); root = undefined; caixa?.remove(); vi.unstubAllGlobals(); window.history.replaceState(null, "", "/"); });
+
+const esperar = async (n = 6) => { for (let i = 0; i < n; i++) await act(async () => { await new Promise((r) => setTimeout(r, 3)); }); };
+const texto = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const $ = (sel: string) => caixa.querySelector<HTMLElement>(sel);
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const montar = async (el: any) => { caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa); await act(async () => { root!.render(el); }); await esperar(); };
+
+const estado = (): EstadoSync => ({ situacao: "sincronizado", pendentes: 0, erros: 0, ultimoSync: null, versao: 0 });
+const motorFalso = (guardadas: DespesaTela[] = []) => ({
+  assinar: (fn: (e: EstadoSync) => void) => { fn(estado()); return () => {}; },
+  baixarLista: async () => ({ dados: { despesas: guardadas } }),
+  banco: { fila: async () => [], retratos: async () => [], ler: async () => ({ dados: { despesas: guardadas } }) },
+}) as any;
+const perfilInicial = { nome: "Ana Lima", email: "ana@ficticia.test", avatar: null, empresaNome: "Clima Fictícia", perfilNome: "Técnica de campo", cargo: "Técnico" } as any;
+
+async function abrirPerfil({ usuario = {}, config = {}, permissoes = permissoesTotais(), porteiro = null, resumoPorteiro = null, despesas = [] as DespesaTela[], url = "/tecnico?ver=perfil" }: {
+  usuario?: Record<string, unknown>; config?: Record<string, unknown>; permissoes?: any; porteiro?: any; resumoPorteiro?: any; despesas?: DespesaTela[]; url?: string;
+} = {}) {
+  window.history.replaceState(null, "", url);
+  const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
+  const { PerfilTecnico } = await import("@/components/tecnico/perfil");
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  await montar(createElement(PermissoesProvider, {
+    role: "OPERADOR", permissoes,
+    children: createElement(ProvedorTecnico, {
+      usuario: { id: "uT", nome: "Ana Lima", email: "ana@ficticia.test", empresaNome: "Clima Fictícia", podeGravar: true, ...usuario } as any,
+      config: { ...CONFIG_APP_PADRAO, ...config }, motorPronto: motorFalso(despesas),
+      children: createElement(PerfilTecnico, { perfilInicial, porteiro, resumoPorteiro }),
+    }),
+  }));
+}
+const grupos = () => [...caixa.querySelectorAll("[data-grupo-perfil]")].map((g) => [g.getAttribute("data-grupo-perfil"), [...g.querySelectorAll("[data-rotulo-linha]")].map((l) => texto(l))]);
+const valor = (id: string) => texto($(`[data-linha-perfil='${id}'] [data-valor-linha]`));
+const despesa = (o: Partial<DespesaTela>): DespesaTela => ({ id: "s1", clientId: "c1", categoria: "COMBUSTIVEL", valor: 10, data: "2026-12-04", pagamento: "PROPRIO", descricao: null, osNumero: null, situacao: "PENDENTE", motivoRecusa: null, ...o });
+
+/* ───────── a grade ───────── */
+describe("grade do app: um padrão só", () => {
+  it("LinhaApp: ícone à esquerda, rótulo, valor (com legenda) à direita e a seta; 56 px de altura e alvo de 44 px", async () => {
+    const { LinhaApp } = await import("@/components/tecnico/grade");
+    const clique = vi.fn();
+    await montar(createElement(LinhaApp, { Icone: Car, rotulo: "Checklist do veículo", valor: "Feito hoje", legendaValor: "hoje", apoio: "Dá para corrigir", onClick: clique, "data-x": "" }));
+    const b = $("[data-x]")!;
+    expect(b.tagName).toBe("BUTTON");
+    expect(b.className).toContain("touch-target");
+    expect(b.className).toContain("min-h-[56px]");
+    const filhos = [...b.children];
+    expect(filhos[0].tagName.toLowerCase()).toBe("svg"); // o ícone primeiro
+    expect(filhos.at(-1)!.tagName.toLowerCase()).toBe("svg"); // a seta por último
+    expect(texto(b.querySelector("[data-rotulo-linha]"))).toBe("Checklist do veículo");
+    expect(texto(b.querySelector("[data-apoio-linha]"))).toBe("Dá para corrigir");
+    expect([...b.querySelector("[data-valor-linha]")!.children].map((c) => texto(c))).toEqual(["Feito hoje", "hoje"]);
+    await clicar(b);
+    expect(clique).toHaveBeenCalledTimes(1);
+  });
+
+  it("LinhaApp sem valor não deixa espaço vazio; com href vira link", async () => {
+    const { LinhaApp } = await import("@/components/tecnico/grade");
+    await montar(createElement("div", null,
+      createElement(LinhaApp, { Icone: Car, rotulo: "Sem valor", valor: "", "data-a": "" }),
+      createElement(LinhaApp, { Icone: Car, rotulo: "Link", href: "/veiculos/checklist", "data-b": "" })));
+    expect($("[data-a] [data-valor-linha]")).toBeNull();
+    expect($("[data-b]")!.tagName).toBe("A");
+    expect($("[data-b]")!.getAttribute("href")).toBe("/veiculos/checklist");
+  });
+
+  it("GrupoApp: título e as linhas num card só; sem linhas, o grupo inteiro some", async () => {
+    const { GrupoApp, LinhaApp } = await import("@/components/tecnico/grade");
+    await montar(createElement("div", null,
+      createElement(GrupoApp, { titulo: "Meu trabalho", "data-g1": "", children: [createElement(LinhaApp, { Icone: Car, rotulo: "Uma", key: "a" }), false] }),
+      createElement(GrupoApp, { titulo: "Vazio", "data-g2": "", children: [false, null] })));
+    expect(texto($("[data-g1] h2"))).toBe("Meu trabalho");
+    expect($("[data-g1]")!.querySelectorAll("[data-rotulo-linha]")).toHaveLength(1);
+    expect($("[data-g2]")).toBeNull();
+    expect(texto(caixa)).not.toContain("Vazio");
+  });
+
+  it("TopoSubtela: o voltar no alto (com o nome de onde veio, 44 px) e o título embaixo", async () => {
+    const { TopoSubtela } = await import("@/components/tecnico/grade");
+    const voltar = vi.fn();
+    await montar(createElement(TopoSubtela, { voltar: "Perfil", onVoltar: voltar, titulo: "App de rota" }));
+    const topo = $("[data-topo-subtela]")!;
+    expect(topo.firstElementChild!.hasAttribute("data-voltar-subtela")).toBe(true);
+    expect(texto($("[data-voltar-subtela]"))).toBe("Perfil");
+    expect($("[data-voltar-subtela]")!.className).toContain("touch-target");
+    expect(texto(topo.querySelector("h1"))).toBe("App de rota");
+    await clicar($("[data-voltar-subtela]"));
+    expect(voltar).toHaveBeenCalledTimes(1);
+  });
+
+  it("os voltar das telas do app usam o mesmo botão (OS, equipamento, execução, O que levar, QR, despesas, Perfil)", () => {
+    for (const f of ["equipamento", "execucao", "o-que-levar", "qr-equipamento"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<BotaoVoltar");
+    for (const f of ["despesas", "perfil"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<TopoSubtela");
+  });
+});
+
+/* ───────── rotas do Perfil ───────── */
+describe("Perfil: cada linha tem o seu endereço", () => {
+  it("lerVista/urlDaVista: ?ver=perfil&sec=… para as telas conhecidas; seção desconhecida cai na lista do Perfil", async () => {
+    const { lerVista, urlDaVista, SECOES_PERFIL } = await import("@/components/tecnico/contexto");
+    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao"]);
+    for (const sec of SECOES_PERFIL) {
+      expect(lerVista(`?ver=perfil&sec=${sec}`)).toEqual({ ver: "perfil", sec });
+      expect(urlDaVista({ ver: "perfil", sec })).toBe(`/tecnico?ver=perfil&sec=${sec}`);
+    }
+    expect(lerVista("?ver=perfil&sec=qualquer")).toEqual({ ver: "perfil" });
+    expect(lerVista("?ver=perfil")).toEqual({ ver: "perfil" });
+    expect(urlDaVista({ ver: "perfil" })).toBe("/tecnico?ver=perfil");
+  });
+
+  it("abrir pelo endereço mostra a tela com voltar; voltar leva à lista", async () => {
+    await abrirPerfil({ url: "/tecnico?ver=perfil&sec=rota" });
+    expect($("[data-perfil-sub]")!.getAttribute("data-perfil-sub")).toBe("rota");
+    expect($("[data-faixa-perfil]")).toBeNull();
+    await clicar($("[data-voltar-subtela]"));
+    expect(window.location.search).toBe("?ver=perfil");
+    expect($("[data-faixa-perfil]")).toBeTruthy();
+  });
+});
+
+/* ───────── o Perfil por empresa (Loja de Módulos, permissão, configuração) ───────── */
+describe("Perfil: o que a empresa não usa não aparece", () => {
+  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Checklist do veículo, Contagem de estoque · Meus dados, App de rota", async () => {
+    comissao = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 250 } };
+    await abrirPerfil();
+    await esperar();
+    expect(grupos()).toEqual([
+      ["dinheiro", ["Comissões", "Despesas", "Dados de pagamento"]],
+      ["trabalho", ["Checklist do veículo", "Contagem de estoque"]],
+      ["conta", ["Meus dados", "App de rota"]],
+    ]);
+    // A receber = prevista + liberada (a paga fica no extrato); o mesmo número do card do Meu dia
+    expect(valor("comissoes")).toMatch(/^R\$\s135,00\s?a receber$/);
+    expect(texto($("[data-cargo-perfil]"))).toBe("Técnica de campo · Clima Fictícia");
+  });
+
+  it("sem Frota (ou sem a permissão do checklist): sem a linha do checklist do veículo; sem Estoque: sem Contagem", async () => {
+    await abrirPerfil({ usuario: { checklistVeiculo: false, estoque: false } });
+    expect(grupos()).toEqual([
+      ["dinheiro", ["Despesas", "Dados de pagamento"]],
+      ["conta", ["Meus dados", "App de rota"]],
+    ]); // "Meu trabalho" sem linhas: o grupo some
+    expect($("[data-linha-perfil='checklist']")).toBeNull();
+    expect($("[data-contagens-app]")).toBeNull();
+  });
+
+  it("sem permissão de contar estoque: sem Contagem, mesmo com o módulo", async () => {
+    await abrirPerfil({ permissoes: montarPermissoes({ veiculos: ["checklist"] } as any) });
+    expect($("[data-contagens-app]")).toBeNull();
+    expect($("[data-linha-perfil='checklist']")).toBeTruthy();
+  });
+
+  it("empresa que não lança despesas: sem Despesas nem Dados de pagamento; sem comissão também: o grupo Meu dinheiro some", async () => {
+    await abrirPerfil({ config: { lancarDespesas: false } });
+    expect(grupos().map(([g]) => g)).toEqual(["trabalho", "conta"]);
+    expect($("[data-minhas-despesas]")).toBeNull();
+    expect($("[data-abrir-dados-pagamento]")).toBeNull();
+  });
+
+  it("a página do app manda o que a Loja de Módulos e a permissão liberam", () => {
+    const p = ler("app/tecnico/page.tsx");
+    expect(p).toContain('const checklistVeiculo = (await temModulo(u.empresaId, "veiculos")) && pode(u.permissoes, "veiculos", "checklist", u.role);');
+    expect(p).toContain('const estoque = await temModulo(u.empresaId, "estoque");');
+  });
+});
+
+/* ───────── os valores à direita ───────── */
+describe("Perfil: o valor de cada linha", () => {
+  it("Despesas: o total pendente das que o aparelho conhece (com erro de envio não conta: ainda não chegou)", async () => {
+    const { totalPendente } = await import("@/components/tecnico/despesas");
+    expect(totalPendente([])).toBe(0);
+    expect(totalPendente([
+      despesa({ id: "1", valor: 10.1, situacao: "PENDENTE" }), despesa({ id: "2", valor: 20.2, situacao: "PENDENTE" }),
+      despesa({ id: "3", valor: 50, situacao: "APROVADA" }), despesa({ id: "4", valor: 7, situacao: "PENDENTE", erroEnvio: "Sem OS" } as any),
+    ])).toBe(30.3);
+    await abrirPerfil({ despesas: [despesa({ id: "1", valor: 18, situacao: "PENDENTE" }), despesa({ id: "2", valor: 40, situacao: "APROVADA" })] });
+    expect(valor("despesas")).toMatch(/^R\$\s18,00\s?pendente$/);
+  });
+
+  it("Checklist do veículo: feito hoje (corrige até o fim do dia) · sem veículo hoje (fazer agora) · sem o obrigatório, abre a tela do checklist", async () => {
+    const corrigir = vi.fn(); const reabrir = vi.fn();
+    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "FEITO", feitoHoje: {}, corrigir, reabrir, erro: null } });
+    expect(valor("checklist")).toBe("Feito hoje");
+    expect(texto($("[data-linha-perfil='checklist'] [data-apoio-linha]"))).toBe("Dá para corrigir até o fim do dia");
+    await clicar($("[data-corrigir-checklist]"));
+    expect(corrigir).toHaveBeenCalledTimes(1);
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+
+    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "NAO_VAI_USAR", feitoHoje: null, corrigir, reabrir, erro: null } });
+    expect(valor("checklist")).toBe("Sem veículo");
+    await clicar($("[data-fazer-checklist]"));
+    expect(reabrir).toHaveBeenCalledTimes(1);
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+
+    await abrirPerfil();
+    const l = $("[data-linha-perfil='checklist']")!;
+    expect(l.tagName).toBe("A");
+    expect(l.getAttribute("href")).toBe("/veiculos/checklist");
+    expect($("[data-linha-perfil='checklist'] [data-valor-linha]")).toBeNull(); // sem o obrigatório o app não sabe o de hoje: sem valor
+  });
+
+  it("o erro de envio do checklist aparece no Perfil, junto do Meu trabalho", async () => {
+    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "FEITO", feitoHoje: {}, corrigir: vi.fn(), reabrir: vi.fn(), erro: "Sem conexão." } });
+    expect(texto($("[data-erro-envio-checklist]"))).toBe("Checklist do veículo: Sem conexão.");
+    expect($("[data-erro-envio-checklist]")!.getAttribute("role")).toBe("alert");
+  });
+
+  it("App de rota: o app escolhido neste aparelho (ou Perguntar)", async () => {
+    localStorage.setItem("frivo:app-rota", "google");
+    await abrirPerfil();
+    expect(valor("rota")).toBe("Google Maps");
+  });
+});
+
+/* ───────── as pontas soltas do mesmo tipo ───────── */
+describe("pontas soltas: textos e linhas", () => {
+  it("Agenda: o nome do dia como o sistema escreve (sem 'Sexta-Feira, 4 De Dez' do capitalize), no título de grupo", () => {
+    const m = ler("components/tecnico/meu-dia.tsx");
+    expect(m).toContain("<h2 className={TITULO_GRUPO} data-dia-agenda={g.dia}>{nomeDia(g.dia)} · {g.atividades.length}</h2>");
+    expect(m).not.toMatch(/capitalize">\{nomeDia/);
+  });
+
+  it("nome do cliente na OS e título do equipamento: no máximo 2 linhas, com reticências (o completo no title)", () => {
+    expect(ler("components/tecnico/os-moldura.tsx")).toMatch(/line-clamp-2 break-words" title=\{[^}]+\} data-cliente-topo/);
+    expect(ler("components/tecnico/equipamento.tsx")).toContain('line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento');
+  });
+
+  it("o aviso de 'onde trocar o app de rota' aponta para a linha nova", () => {
+    expect(ler("components/tecnico/rota.tsx")).toContain("Troque em Perfil › App de rota.");
+  });
+
+  it("o indicador de sincronização do topo abre Perfil › Sincronização", () => {
+    expect(ler("components/tecnico/app-tecnico.tsx")).toContain('irPara({ ver: "perfil", sec: "sincronizacao" })');
+  });
+});

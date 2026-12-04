@@ -19,6 +19,7 @@ import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
+import { PILHA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR, partesBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 
@@ -180,7 +181,7 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
       </button>
 
       {registro && (
-        <div className="border-t border-surface-border px-3 py-2 flex items-center gap-2" data-registro-cartao>
+        <div className="border-t border-surface-border px-4 py-2 flex items-center gap-2" data-registro-cartao>
           <RegistroAviso evento={registro.evento} aviso={registro.aviso} agora={agora} className="flex-1" />
           {whatsapp && (
             <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={registro.evento} aria-label="Avisar pelo WhatsApp"
@@ -193,10 +194,10 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
 
       {!entra ? (
         // Antes de chegar: Rota e "Cheguei" (principal). "A caminho" é opcional e some depois do toque.
-        <div className="border-t border-surface-border p-3 space-y-1" data-acoes-cartao>
+        <div className="border-t border-surface-border px-4 py-3 space-y-1" data-acoes-cartao>
           {/* O cliente exige o pedido dele antes da execução (lib/pedido-cliente): o "Cheguei" é recusado até o escritório informar */}
           {c.aguardandoPedido && (
-            <p className="text-xs font-semibold text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-cartao-aguardando-pedido>
+            <p className="text-xs font-semibold text-atencao-texto bg-atencao-claro rounded-card px-3 py-2" data-cartao-aguardando-pedido>
               Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.
             </p>
           )}
@@ -383,14 +384,14 @@ export function MeuDia() {
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
       {d && d.anteriores.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-bold text-ink-muted uppercase tracking-wide">Começadas antes — falta concluir</h2>
+        <section className={PILHA}>
+          <h2 className={TITULO_GRUPO}>Começadas antes — falta concluir</h2>
           {d.anteriores.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
         </section>
       )}
       {d && d.atividades.length > 0 && (
-        <section className="space-y-3">
-          {d.anteriores.length > 0 && <h2 className="text-sm font-bold text-ink-muted uppercase tracking-wide">Hoje</h2>}
+        <section className={PILHA}>
+          {d.anteriores.length > 0 && <h2 className={TITULO_GRUPO}>Hoje</h2>}
           {d.atividades.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
         </section>
       )}
@@ -439,8 +440,9 @@ export function Agenda() {
       {d?.aviso && <p className="rounded-card bg-atencao-claro border border-atencao/20 p-4 text-sm text-atencao-texto">{d.aviso}</p>}
       {d && d.tecnico && !d.dias.length && <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted">Nada agendado nos próximos dias.</p>}
       {d?.dias.map((g) => (
-        <section key={g.dia} className="space-y-2">
-          <h2 className="text-sm font-bold text-ink capitalize">{nomeDia(g.dia)} <span className="text-ink-muted font-medium">· {g.atividades.length}</span></h2>
+        <section key={g.dia} className={PILHA}>
+          {/* Título de grupo, como o "Hoje" do Meu dia (antes: "Sexta-Feira, 4 De Dez", com toda palavra em maiúscula) */}
+          <h2 className={TITULO_GRUPO} data-dia-agenda={g.dia}>{nomeDia(g.dia)} · {g.atividades.length}</h2>
           <OQueLevarDoDia cartoes={g.atividades} fila={fila} dia={g.dia} daAgenda titulo="O que levar neste dia" />
           {g.atividades.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} />)}
         </section>

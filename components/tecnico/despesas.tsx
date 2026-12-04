@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
+import { TopoSubtela } from "@/components/tecnico/grade";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { InputData } from "@/components/ui/input-data";
@@ -78,6 +79,41 @@ export function somaDoDia(lista: readonly DespesaTela[], categoria: CategoriaDes
   return cent / 100;
 }
 
+/** Perfil › Despesas: quanto ainda espera a decisão do escritório (servidor + aparelho; a que não subiu não conta). */
+export function totalPendente(lista: readonly DespesaTela[]): number {
+  return lista.filter((d) => d.situacao === "PENDENTE" && !d.erroEnvio).reduce((t, d) => t + Math.round(d.valor * 100), 0) / 100;
+}
+
+/**
+ * As despesas que o aparelho já conhece (a cópia guardada + a fila), também sem sinal. null = ainda lendo.
+ * `baixar`: com sinal, traz a lista do servidor uma vez (e guarda no aparelho) — o Perfil mostra o pendente sem
+ * precisar abrir "Minhas despesas" antes.
+ */
+export function useDespesasConhecidas({ baixar = false }: { baixar?: boolean } = {}): DespesaTela[] | null {
+  const { motor, estado } = useTecnico();
+  const [conhecidas, setConhecidas] = useState<DespesaTela[] | null>(null);
+  const [baixou, setBaixou] = useState(0);
+  useEffect(() => {
+    if (!motor || !baixar) return;
+    let vivo = true;
+    // Dentro de uma promessa: qualquer falha (sem sinal, aparelho sem banco) só deixa a cópia como está — o Perfil nunca cai por isso
+    void Promise.resolve().then(() => motor.baixarLista("despesas", "/api/tecnico/despesas"))
+      .then(() => { if (vivo) setBaixou((n) => n + 1); }).catch(() => { /* sem sinal: fica a cópia */ });
+    return () => { vivo = false; };
+  }, [motor, baixar]);
+  useEffect(() => {
+    if (!motor) return;
+    let vivo = true;
+    void Promise.all([
+      Promise.resolve().then(() => motor.banco.ler<{ dados: { despesas?: DespesaTela[] } }>("despesas")).catch(() => null),
+      Promise.resolve().then(() => motor.banco.fila()).catch(() => [] as OperacaoFila[]),
+    ])
+      .then(([guardada, f]) => { if (vivo) setConhecidas(minhasDespesas(f, guardada?.dados?.despesas ?? [])); });
+    return () => { vivo = false; };
+  }, [motor, estado.versao, baixou]);
+  return conhecidas;
+}
+
 /** "Minhas despesas": as do colaborador (servidor + o que está no aparelho) e o botão de lançar. */
 export function VistaDespesas() {
   const { motor, estado, config } = useTecnico();
@@ -108,12 +144,8 @@ export function VistaDespesas() {
 
   return (
     <div className="space-y-4" data-vista="despesas">
-      <button type="button" onClick={() => irPara({ ver: "perfil" })} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 py-1 touch-target">
-        <ArrowLeft className="w-4 h-4" /> Perfil
-      </button>
-      <h1 className="text-2xl font-bold text-ink flex items-center gap-2">Minhas despesas
-        <Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />
-      </h1>
+      <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo="Minhas despesas"
+        extra={<Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />} />
       {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
       {config.lancarDespesas && !aviso && (
         <button type="button" onClick={() => setLancando(true)} data-lancar-despesa
@@ -196,14 +228,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
   const { motor, config } = useTecnico();
   const politica = config.politicaDespesas;
   // REEMBOLSO: as despesas que o aparelho já conhece (a cópia guardada + a fila), para o limite do dia
-  const [conhecidas, setConhecidas] = useState<DespesaTela[]>([]);
-  useEffect(() => {
-    if (!motor) return;
-    let vivo = true;
-    void Promise.all([motor.banco.ler<{ dados: { despesas?: DespesaTela[] } }>("despesas").catch(() => null), motor.banco.fila().catch(() => [] as OperacaoFila[])])
-      .then(([guardada, f]) => { if (vivo) setConhecidas(minhasDespesas(f, guardada?.dados?.despesas ?? [])); });
-    return () => { vivo = false; };
-  }, [motor]);
+  const conhecidas = useDespesasConhecidas() ?? [];
   const hoje = chaveHojeBR();
   const [categoria, setCategoria] = useState<CategoriaDespesa | null>(corrigir?.categoria ?? null);
   const [valor, setValor] = useState(corrigir ? valorParaCampo(corrigir.valor) : "");
