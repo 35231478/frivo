@@ -19,6 +19,8 @@ import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/compo
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { EstadoSync } from "@/lib/tecnico/offline/motor";
+import { PorqueDosAvisos } from "@/components/tecnico/primeiros-dias";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { aReceber } from "@/lib/tecnico/comissao";
 import { horaBR } from "@/lib/fuso";
@@ -51,6 +53,10 @@ const TITULO_SECAO: Record<SecaoPerfil, string> = {
   comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
+/** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
+const PONTO_SYNC: Record<EstadoSync["situacao"], string> = {
+  offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-atencao", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600",
+};
 
 /**
  * PERFIL do técnico: no alto, uma faixa só (foto, nome, cargo e o estado do aparelho); depois as linhas, em grupos —
@@ -145,9 +151,16 @@ function ListaPerfil({ perfilInicial }: { perfilInicial: PerfilInicial }) {
         <span className="shrink-0" data-avatar-perfil data-com-foto={avatar ? "" : undefined}><AvatarTecnico nome={usuario.nome} fotoUrl={avatar} size={56} /></span>
         <span className="min-w-0 flex-1 space-y-1">
           <span className="block text-lg font-bold text-ink leading-tight truncate">{usuario.nome}</span>
-          <span className={cn("block truncate", LEGENDA)} data-cargo-perfil>{[cargo, usuario.empresaNome].filter(Boolean).join(" · ")}</span>
-          <span className={cn("inline-flex max-w-full truncate text-xs font-semibold rounded-full px-2.5 py-0.5", r.classe)} data-estado-aparelho={estado.situacao}>
-            {r.texto}{estado.situacao === "sincronizado" && estado.ultimoSync ? ` · ${horaBR(estado.ultimoSync)}` : ""}
+          {/* Cargo e empresa separados por peso, sem "·" (docs/padrao-visual-app-tecnico.md, regra 6) */}
+          <span className={cn("flex gap-2 min-w-0", LEGENDA)} data-cargo-perfil>
+            {cargo && <span className="shrink-0 font-semibold text-ink" data-cargo>{cargo}</span>}
+            {usuario.empresaNome && <span className="min-w-0 truncate" data-empresa>{usuario.empresaNome}</span>}
+          </span>
+          {/* O estado do aparelho: ponto de cor e rótulo em texto simples (sem pílula; regra 3) */}
+          <span className="flex items-center gap-1.5 min-w-0 text-xs font-semibold text-ink" data-estado-aparelho={estado.situacao}>
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden data-ponto-estado />
+            <span className="truncate">{r.texto}</span>
+            {estado.situacao === "sincronizado" && estado.ultimoSync && <span className="shrink-0 font-normal text-ink-muted" data-hora-sync>{horaBR(estado.ultimoSync)}</span>}
           </span>
         </span>
         <ChevronRight className="w-5 h-5 shrink-0 text-ink-subtle" aria-hidden />
@@ -190,13 +203,15 @@ function TelaAvisos() {
   const push = useEstadoPush();
   if (push?.situacao === "desligado") {
     return (
-      <section className={cn(CARTAO, "p-4 flex items-start gap-3")} data-avisos-indisponiveis>
-        <Bell className="w-5 h-5 shrink-0 mt-0.5 text-ink-muted" aria-hidden />
-        <p className="text-sm text-ink-muted">Avisos com o app fechado ainda não estão disponíveis. Quando estiverem, ative e escolha aqui.</p>
+      // Rótulo e valor, sem frase (docs/padrao-visual-app-tecnico.md, regra 1)
+      <section className={cn(CARTAO, "p-4 flex items-center justify-between gap-3")} data-avisos-indisponiveis>
+        <span className="text-sm font-semibold text-ink">Avisos com o app fechado</span>
+        <span className="text-sm text-ink-muted">Indisponíveis</span>
       </section>
     );
   }
-  return <NotificacoesAparelho modo="app" />;
+  // O porquê da faixa do Meu dia (exigido pela empresa, como instalar no iPhone, onde liberar) fica aqui
+  return <div className={PILHA}><PorqueDosAvisos /><NotificacoesAparelho modo="app" /></div>;
 }
 
 /** Perfil › Sincronização: o que está no aparelho, o "Sincronizar agora" e as gravações recusadas (com o porquê). */

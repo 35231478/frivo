@@ -1,6 +1,7 @@
 # App do técnico — acabamento (PR B, teste de 04/12)
 
-Os itens 7 (alinhamento em 390 px) e 8 (Perfil novo) do teste do Edione em produção.
+Os itens 7 (alinhamento em 390 px) e 8 (Perfil novo) do teste do Edione em produção, e o item 9: o **Meu dia**
+refeito como piloto do padrão visual do app (`docs/padrao-visual-app-tecnico.md`), pedido depois do print.
 
 **Sem mudança de banco.** Não tem SQL. Nenhum dado existente muda.
 
@@ -12,7 +13,7 @@ As medidas ficam num arquivo só, `components/tecnico/grade.tsx`. As telas usam 
 |---|---|
 | Margem lateral | A do `<main>` da casca, 16 px. Nada encosta na borda; o chat passou de 12 para 16 px. |
 | Card | `CARTAO`: fundo branco, borda e raio de card. Entre cards, 12 px (`PILHA`). |
-| Texto | `TITULO_TELA` (título da tela, 24 px), `TITULO_CARTAO`, `APOIO` (linha de apoio) e `LEGENDA`. Os grupos ("MEU DINHEIRO", o dia da Agenda) usam `TITULO_GRUPO`. |
+| Texto | `TITULO_TELA` (título da tela, 24 px), `TITULO_CARTAO`, `APOIO` (linha de apoio) e `LEGENDA`. Os grupos ("Meu dinheiro", o dia da Agenda) usam `TITULO_GRUPO`, sem maiúsculas gritadas. |
 | Linhas longas | Nome do cliente, endereço e equipamento ficam em no máximo 2 linhas, com reticências. O texto completo fica no `title`. |
 | Linha de lista | `LinhaApp`: ícone à esquerda, rótulo, valor curto à direita e seta. Altura de 56 px. |
 | Toque | Mínimo de 44 px (`touch-target`) em tudo o que se toca. |
@@ -21,7 +22,7 @@ As medidas ficam num arquivo só, `components/tecnico/grade.tsx`. As telas usam 
 
 ## 8. Perfil novo
 
-- **Faixa do alto:** foto (ou iniciais), nome, função · empresa e o estado do aparelho ("Sincronizado · 10:00", "2 a enviar"…). Tocar na faixa abre **Sincronização**: o que está no aparelho, "Sincronizar agora" e as gravações recusadas com o porquê.
+- **Faixa do alto:** foto (ou iniciais), nome, função e empresa (separadas pelo peso, sem "·") e o estado do aparelho (um ponto de cor e o rótulo em texto: "Sincronizado 10:00", "2 a enviar"…; sem pílula). Tocar na faixa abre **Sincronização**: o que está no aparelho, "Sincronizar agora" e as gravações recusadas com o porquê.
 - **Meu dinheiro:**
   - **Comissões**, com o valor **a receber** à direita (prevista + liberada, o mesmo número do card do Meu dia).
   - **Despesas**, com o total **pendente** à direita.
@@ -29,7 +30,7 @@ As medidas ficam num arquivo só, `components/tecnico/grade.tsx`. As telas usam 
 - **Meu trabalho:** só **Contagem de estoque**, para quem conta estoque. Para os outros técnicos o grupo fica vazio e sai inteiro: o Perfil fica com Meu dinheiro, Conta e Sair.
 - **Conta:**
   - **Meus dados**: dados pessoais, foto, segurança e a tela inicial do app.
-  - **Avisos**: sempre com a sua linha, mostrando o estado neste aparelho (Ligados, Desligados, Bloqueados…). A tela tem ativar, enviar teste e "Escolher os avisos". Sem push no servidor, a linha diz "Indisponíveis" e a tela explica.
+  - **Avisos**: sempre com a sua linha, mostrando o estado neste aparelho (Ligados, Desligados, Bloqueados…). A tela tem o porquê da faixa do Meu dia ("Exigido pela empresa" e o passo que falta neste aparelho), ativar, enviar teste e "Escolher os avisos". Sem push no servidor, a linha e a tela dizem "Indisponíveis" (rótulo, sem frase).
   - **App de rota**, com o app escolhido.
 - **Sair** fica separado, no fim.
 - Cada linha abre a sua tela (`?ver=perfil&sec=…`), com "← Perfil" no alto. Não há sanfona na lista.
@@ -59,6 +60,41 @@ Ficou como já era no master: depois de "Hoje não vou usar o veículo", o Meu d
 
 Se o servidor recusar o checklist enviado, o motivo aparece em **Perfil › Sincronização**, junto com as outras gravações que não subiram. Antes ficava no Perfil.
 
+## 9. Meu dia: piloto do padrão visual
+
+O padrão está em `docs/padrao-visual-app-tecnico.md` (as 8 regras, valem para as próximas telas). No Meu dia:
+
+- **Cabeçalho:** sai "Bom dia, João" e "5 OS para hoje, na ordem do horário · 1 concluída.". Fica a data curta ("Sex, 4 dez"), o contador ("5 OS, 1 concluída") e a barra de progresso. "Atualizado às 10:00" e "Atualizar" numa linha discreta.
+- **OS em lista:** uma caixa só, com uma linha por OS:
+  - horário e duração à esquerda;
+  - o cliente numa linha;
+  - a unidade (em negrito) e o endereço numa linha, sem travessão;
+  - o tipo de serviço e "N equip.";
+  - o estado em texto, com o nº da OS à direita.
+- **Barra de estado** fina à esquerda: a fazer, em deslocamento, em andamento, concluída, atrasada, cancelada.
+- **A OS atual/próxima** se destaca pelo peso do texto (sem moldura).
+- **Ações na linha:**
+  - "Como chegar" e "Câmera" são ícones de 44 px.
+  - Na próxima OS, antes de chegar, ficam o "Cheguei" (a cor do Frivo) e o "A caminho".
+- **Sem pílulas:** estado, prazo, prioridade, visita, obra, materiais e "a enviar" viram texto simples.
+- **Atalhos:** uma barra única com três ações (Ler QR, Lançar despesa e o valor de comissões com "a receber").
+- **Faixa de notificações:** uma linha ("Notificações desligadas" e "Ativar"; ou "App não instalado" e "Ver como"). O porquê ("Exigido pela empresa", o passo a passo) foi para Perfil › Avisos.
+- **Dia vazio:** uma linha, "Nenhuma OS hoje" e o atalho "Agenda".
+- **Sem ícone de enfeite:** o sol da data, o pin do endereço e o relógio do prazo.
+
+Em 390x844, sem rolar, cabem **5 de 5 OS** inteiras no dia cheio. Antes cabiam 2. Com a faixa de notificações, cabem 4 de 5.
+
+**Comportamento igual, com testes:**
+- a trava do checklist do veículo;
+- o offline (lista guardada, "Guardado no aparelho, atualizado às…");
+- o destaque da próxima OS;
+- o aviso de OS que saiu do dia;
+- o "Cheguei" e o "A caminho" com registro;
+- o "aguardando pedido";
+- a câmera rápida.
+
+A Agenda continua com o cartão antigo (`CartaoAtividade`) até o PR dela.
+
 ## Decisões de produto
 
 1. **O valor de Comissões é o "a receber" (prevista + liberada)**, igual ao card do Meu dia. A paga fica no extrato.
@@ -75,6 +111,13 @@ Se o servidor recusar o checklist enviado, o motivo aparece em **Perfil › Sinc
 7. **O erro de envio do checklist** (antes no Perfil) aparece em Perfil › Sincronização, com as outras gravações recusadas.
 8. **Avisos tem sempre a sua linha em Conta.** Sem push no servidor, a linha mostra "Indisponíveis" e a tela explica.
 9. **Contagem de estoque continua em "Meu trabalho"**, só para quem conta estoque, para não perder a entrada que já existia. Para quem não conta, o grupo não aparece.
+10. **Meu dia: "Cheguei" e "A caminho" ficam só na próxima OS.** É a única ação principal da tela. Nas outras OS, os dois estão no rodapé da tela da OS (um toque a mais). É fácil de voltar, se o Edione preferir os dois em toda linha.
+11. **Meu dia: a barra lateral de estado é a 2ª exceção** à regra "sem borda colorida à esquerda". Está registrada em `docs/design-system.md` e travada no teste de design: só no calendário e na linha do Meu dia, com a mesma largura fina.
+12. **"Em deslocamento" tem o índigo** que o painel do gestor já usa para o técnico a caminho. Os outros estados seguem o pedido: a fazer, em andamento, concluída e atrasada.
+13. **"Atrasada" é a regra do prazo** definido pelo escritório (a mesma do resto do sistema), nunca o horário que passou. A linha mostra o estado ("A fazer") e "Atrasada 2 dias". A data do prazo fica na OS.
+14. **O atalho de comissões mostra só o valor e "a receber".** A palavra "Comissões" fica no nome do botão (leitor de tela), para a barra caber em três ações iguais.
+15. **A trava do checklist do veículo não mudou de cara.** É bloqueio (a exceção da regra 1) e o comportamento é o mesmo. O desenho dela entra com as próximas telas, se o Edione quiser.
+16. **"Corrigir o checklist de hoje" e o atalho "Fazer checklist do veículo"** (depois de "Hoje não vou usar o veículo") ficam como estão. O Edione ainda vai decidir.
 
 ## Pontas soltas do mesmo tipo, corrigidas no caminho
 
@@ -107,3 +150,9 @@ Visto e **não mexido** (já era assim antes): o botão da câmera, flutuante, p
   - novo: `tests/unit/tecnico-acabamento-pr-b.test.ts`;
   - ajustados ao Perfil novo, sem afrouxar: `tecnico-avatar-perfil`, `comissoes-app`, `reembolso-colaborador-ui`, `tecnico-trocar-senha`, `tecnico-email-login`, `checklist-diario-app`, `chat-1-app-ui`, `tecnico-offline-endurecido`, `janeiro-app-ui`.
 - Prints antes/depois, 390 px (celular) e 768 px (tablet): `docs/prints/tecnico-acabamento-pr-b/`.
+- Meu dia piloto:
+  - novos: `docs/padrao-visual-app-tecnico.md`, `lib/tecnico/linha-os.ts`, `tests/unit/linha-os.test.ts`;
+  - `meu-dia.tsx` (`LinhaOs`, cabeçalho, lista), `atalho-dia.ts` (`BARRA_ATALHOS`), `comissoes-do-dia.tsx`, `rota.tsx` (`ACAO_ICONE`, ícone "Como chegar"), `aviso-cliente.tsx` (registro numa linha), `primeiros-dias.tsx` (faixa de uma linha; `PorqueDosAvisos`), `o-que-levar.tsx`, `grade.tsx` (`TITULO_GRUPO`), `perfil.tsx`;
+  - `docs/design-system.md` (a exceção da barra) e `tests/unit/design-system.test.ts`;
+  - testes ajustados sem afrouxar: `app-tecnico-ui`, `aviso-cliente-ui`, `tecnico-o-que-levar-ui`, `com2b-app-ui`, `janeiro2b-avisos-ui`, `notificacoes-gestao-ui`, `camera-rapida-ui`, `tecnico-acabamento-pr-b`, `tecnico-avatar-perfil`.
+- Prints do Meu dia, 390x844 (a tela do celular, sem rolar), em 4 estados: `docs/prints/meu-dia-piloto/`.

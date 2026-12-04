@@ -170,7 +170,11 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
     ]);
     // A receber = prevista + liberada (a paga fica no extrato); o mesmo número do card do Meu dia
     expect(valor("comissoes")).toMatch(/^R\$\s135,00\s?a receber$/);
-    expect(texto($("[data-cargo-perfil]"))).toBe("Técnica de campo · Clima Fictícia");
+    expect(texto($("[data-cargo-perfil] [data-cargo]"))).toBe("Técnica de campo");
+    expect(texto($("[data-cargo-perfil] [data-empresa]"))).toBe("Clima Fictícia");
+    // Rótulo de grupo sem maiúsculas gritadas; nenhuma cadeia de "·" na lista
+    for (const h of Array.from(caixa.querySelectorAll("[data-grupo-perfil] h2"))) expect(h.className).not.toMatch(/uppercase|tracking/);
+    expect(texto(caixa)).not.toContain("·");
   });
 
   it("técnico que não conta estoque (ou sem o módulo Estoque): 'Meu trabalho' fica vazio e sai inteiro — Meu dinheiro, Conta e Sair", async () => {
@@ -231,7 +235,8 @@ describe("Perfil › Avisos (Escolher os avisos): entrada própria, nunca dentro
     await clicar($("[data-linha-perfil='avisos']"));
     expect(window.location.search).toBe("?ver=perfil&sec=avisos");
     await esperar();
-    expect(texto($("[data-avisos-indisponiveis]"))).toContain("ainda não estão disponíveis");
+    // Rótulo e valor, sem frase
+    expect(Array.from($("[data-avisos-indisponiveis]")!.children).map((e) => texto(e))).toEqual(["Avisos com o app fechado", "Indisponíveis"]);
   });
 
   it("com push no servidor: a tela Avisos tem a parte de notificações (ativar e escolher os avisos)", async () => {

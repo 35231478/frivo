@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Percent } from "lucide-react";
-import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
+import { ATALHO_DIA } from "@/components/tecnico/atalho-dia";
 import { formatarMoeda } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
@@ -75,12 +74,11 @@ export function ComissoesDoDia() {
     <button type="button" onClick={() => irPara({ ver: "perfil", sec: "comissoes" })} data-comissoes-dia
       aria-label={`Minhas comissões: ${formatarMoeda(valor)} a receber${aguardando > 0 ? `, mais ${formatarMoeda(aguardando)} aguardando envio` : ""}. Atualizado às ${horaBR(new Date(totais.em))}`}
       className={ATALHO_DIA}>
-      <Percent className={ICONE_ATALHO} aria-hidden />
-      <span>Comissões</span>
-      <span className="block text-xs font-medium text-ink-muted tabular-nums truncate max-w-full" data-total-comissao="a-receber">{formatarMoeda(valor)}</span>
-      <span className="block text-[11px] leading-none text-ink-muted" aria-hidden>a receber</span>
+      {/* O valor no lugar do ícone e "a receber" no lugar do rótulo: a ação mostra o número (sem pílula) */}
+      <span className="block text-base font-bold text-ink tabular-nums truncate max-w-full" data-total-comissao="a-receber">{formatarMoeda(valor)}</span>
+      <span className="block text-xs font-medium text-ink-muted" aria-hidden>a receber</span>
       {aguardando > 0 && (
-        <span key={aguardando} className="anim-comissao absolute -top-2 right-1 rounded-full bg-success-600 px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums" data-aguardando-envio>
+        <span key={aguardando} className="anim-comissao block text-[11px] font-semibold text-success-700 tabular-nums truncate max-w-full" data-aguardando-envio>
           + {formatarMoeda(aguardando)}
         </span>
       )}

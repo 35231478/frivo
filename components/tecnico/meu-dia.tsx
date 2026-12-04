@@ -6,10 +6,13 @@ import { CABECALHO_ANTES, idsParaConferir, type SaidaDoDia } from "@/lib/tecnico
 import { pausaDoCartao } from "@/lib/pausas/regras";
 import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Camera, Car, CheckCircle2, ChevronRight, Clock, HardDrive, MapPin, MessageCircle, RefreshCw, Sun, WifiOff } from "lucide-react";
+import { Camera, Car, CheckCircle2, ChevronRight, Clock, HardDrive, MapPin, MessageCircle, RefreshCw } from "lucide-react";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
-import { BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
+import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
+import { BARRA_ATALHOS } from "@/components/tecnico/atalho-dia";
+import { LARGURA_BARRA } from "@/lib/calendario/cores";
+import { contadorDoDia, dataCurtaBR, estadoDaLinha, semTravessao, textoEquipamentos, type TomLinha } from "@/lib/tecnico/linha-os";
 import { MarcaDeMateriais, OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -19,8 +22,8 @@ import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
 import { AvisosDoDia, type DadosAndamento } from "@/components/tecnico/andamento";
 import { useComentariosNovos } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
-import { PILHA, TITULO_GRUPO } from "@/components/tecnico/grade";
-import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR, partesBR } from "@/lib/fuso";
+import { CARTAO, PILHA, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 
 export const ROTULO_STATUS_ATIVIDADE: Record<string, { rotulo: string; classe: string }> = {
@@ -233,6 +236,150 @@ export function CartaoAtividade({ c, fila, mostrarDia, proxima, guardado, listaE
   );
 }
 
+/** A barra de estado da linha (a cor diz o estado; o rótulo vem junto, em texto) */
+const BARRA_TOM: Record<TomLinha, string> = {
+  "a-fazer": "bg-surface-border", deslocamento: "bg-deslocamento", andamento: "bg-atencao", concluida: "bg-success-600", atrasada: "bg-atrasado", cancelada: "bg-surface-linha",
+};
+const TEXTO_TOM: Record<TomLinha, string> = {
+  "a-fazer": "text-ink-muted", deslocamento: "text-deslocamento-texto", andamento: "text-atencao-texto", concluida: "text-success-700", atrasada: "text-atrasado-texto", cancelada: "text-ink-muted",
+};
+
+/**
+ * A LINHA da OS no Meu dia (docs/padrao-visual-app-tecnico.md): horário à esquerda; cliente, endereço e o serviço,
+ * uma linha cada; a barra de cor do estado na lateral; as ações de ícone (Como chegar, Câmera) na própria linha, com
+ * toque de 44 px. Tocar na linha abre a OS (antes do "Cheguei", só leitura; o rodapé da OS tem "A caminho" e
+ * "Cheguei"). A PRÓXIMA OS se destaca pelo peso do texto e traz o "Cheguei" (a ação principal, a única na cor do
+ * Frivo) e o "A caminho" logo abaixo — o mesmo toque que o card tinha.
+ */
+export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoisDeChegar, comentariosNovos = 0 }: {
+  c: CartaoTela; fila: OperacaoFila[]; mostrarDia?: boolean; /** A primeira OS do dia ainda por concluir */ proxima?: boolean;
+  depoisDeChegar?: { e?: string | null; inc?: string | null }; comentariosNovos?: number;
+  guardado?: Guardado | null; listaEm?: number | null;
+}) {
+  const { config } = useTecnico();
+  const agora = useAgora();
+  const { status, aEnviar, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
+  const { chegar, aCaminho: aCaminhoAgora, tocando } = useAcoesDeChegada(c, depoisDeChegar);
+  const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
+  const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
+  const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
+  // "Exibir dados do cliente" desligado: sem nome, unidade, endereço nem rota (lib/tecnico/cartao)
+  const verDados = config.exibirDadosCliente;
+  const cliente = verDados ? c.cliente : "";
+  const rota = verDados ? c.rota : null;
+  const semEndereco = verDados && !c.rota && !!c.cliente;
+  const encerrada = estado === "concluida" || estado === "cancelada";
+  const registro = estado === "chegou" && chegou ? { evento: "CHEGOU" as const, aviso: chegou } : estado === "a-caminho" && aCaminho ? { evento: "A_CAMINHO" as const, aviso: aCaminho } : null;
+  const whatsapp = useWhatsappAviso(guardado?.avisoCliente, registro?.evento ?? null);
+  // O serviço no vocabulário do ofício: o tipo de OS cadastrado; sem ele, o título da OS (quando o nome do cliente ocupa a 1ª linha)
+  // (sem repetir o que já está na 1ª linha: sem os dados do cliente, ela é o título da OS)
+  const servicoBruto = c.tipoOs?.nome || (cliente ? c.titulo : null);
+  const servico = servicoBruto && servicoBruto !== (cliente || c.titulo) ? servicoBruto : null;
+  const equip = textoEquipamentos(c.equipamentos);
+  const materiais = !encerrada && config.oQueLevar ? c.materiais?.length ?? 0 : 0;
+  const apagada = encerrada;
+  // Os detalhes que antes eram pílulas: texto simples, separados por espaço (sem "·")
+  const extras: { chave: string; texto: string; forte?: boolean; dados: Record<string, string | number> }[] = [];
+  if (pausa) extras.push({ chave: "pausa", texto: pausa.motivo, dados: { "data-pausa-linha": pausa.motivo } });
+  // No prazo: a data; vence hoje ou atrasada: só o rótulo ("Atrasada 2 dias"), a data fica na OS
+  if (prazo) extras.push({ chave: "prazo", texto: prazo.situacao === "NO_PRAZO" ? `Prazo ${diaMes(prazo.dia)}` : prazo.texto, forte: prazo.situacao !== "NO_PRAZO", dados: { "data-prazo": prazo.situacao } });
+  if (PRIORIDADE[c.prioridade]) extras.push({ chave: "prioridade", texto: PRIORIDADE[c.prioridade], forte: true, dados: { "data-prioridade": c.prioridade } });
+  if (c.visita) extras.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
+  if (c.obra) extras.push({ chave: "obra", texto: c.obra.etapa ? `${c.obra.numero} ${c.obra.etapa}` : c.obra.numero, dados: { "data-obra-cartao": c.obra.numero } });
+  if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
+  // (na próxima OS, o porquê inteiro fica junto do "Cheguei", logo abaixo)
+  if (c.aguardandoPedido && !entra && !proxima) extras.push({ chave: "pedido", texto: "Aguardando pedido", forte: true, dados: { "data-linha-aguardando-pedido": 1 } });
+  if (aEnviar > 0) extras.push({ chave: "enviar", texto: `${aEnviar} a enviar`, dados: { "data-a-enviar": aEnviar } });
+  if (comentariosNovos > 0) extras.push({ chave: "coment", texto: comentariosNovos === 1 ? "1 comentário novo" : `${comentariosNovos} comentários novos`, forte: true, dados: { "data-cartao-comentarios": comentariosNovos } });
+
+  return (
+    <li className="relative" data-cartao={c.atividadeId} data-estado={estado} data-tom={est.tom} data-proxima={proxima || undefined}>
+      {/* A barra de estado: exceção registrada em docs/design-system.md (a mesma largura da do calendário) */}
+      <span className={cn("absolute inset-y-0 left-0", LARGURA_BARRA, BARRA_TOM[est.tom])} aria-hidden="true" data-barra-status />
+      <div className="flex items-stretch">
+        <button type="button" data-corpo-cartao onClick={() => irPara({ ver: "os", a: c.atividadeId })}
+          className="min-w-0 flex-1 flex gap-3 pl-4 pr-1 py-2.5 text-left active:bg-surface-alt touch-target">
+          <span className="w-12 shrink-0 leading-tight">
+            <span className={cn("block tabular-nums", proxima ? "text-base font-bold text-ink" : "text-sm font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-hora>{c.hora ?? "Sem hora"}</span>
+            {c.hora && c.duracaoMin ? <span className="block text-xs text-ink-muted tabular-nums">{c.duracaoMin} min</span> : null}
+            {mostrarDia && c.dia && <span className="block text-xs text-ink-muted tabular-nums">{diaMes(c.dia)}</span>}
+          </span>
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className={cn("block truncate", proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>
+              {cliente || c.titulo}
+            </span>
+            {/* A unidade abre a linha do endereço, separada pelo peso: o nome do cliente fica inteiro na 1ª linha */}
+            {verDados && (c.unidade || c.endereco || semEndereco) && (
+              <span className="flex gap-1.5 min-w-0 text-sm text-ink-muted">
+                {c.unidade && <span className="shrink-0 max-w-[50%] truncate font-semibold text-ink" data-unidade-linha>{c.unidade}</span>}
+                {c.endereco && <span className="min-w-0 truncate" data-endereco title={c.endereco}>{semTravessao(c.endereco)}</span>}
+                {semEndereco && <span className="min-w-0 truncate text-ink-subtle" data-aviso-sem-endereco>Sem endereço no cadastro</span>}
+              </span>
+            )}
+            {(servico || equip) && (
+              <span className="flex items-baseline gap-x-3 min-w-0 text-sm" data-linha-os>
+                {servico && <span className="min-w-0 truncate text-ink" data-servico-linha>{servico}</span>}
+                {equip && <span className="shrink-0 text-ink-muted tabular-nums" data-equipamentos={c.equipamentos}>{equip}</span>}
+              </span>
+            )}
+            {/* O estado em texto (a cor é a da barra) e o nº da OS à direita, discreto */}
+            <span className="flex items-baseline gap-x-3 text-xs" data-estado-linha>
+              <span className="min-w-0 flex flex-wrap items-baseline gap-x-3">
+                <span className={cn("font-semibold", TEXTO_TOM[est.tom])} data-status={status}>{est.rotulo}</span>
+                {extras.map((x) => <span key={x.chave} className={x.forte ? "font-semibold text-ink" : "text-ink-muted"} {...x.dados}>{x.texto}</span>)}
+              </span>
+              <span className="ml-auto shrink-0 text-ink-subtle tabular-nums" data-os-linha>{c.osNumero}</span>
+            </span>
+          </span>
+        </button>
+        {/* As ações de ícone da linha (44 px): Câmera depois de chegar e Como chegar */}
+        <span className="shrink-0 flex items-center pr-1" data-acoes-cartao>
+          {entra && !encerrada && (
+            <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId, cam: true })} data-camera-cartao aria-label="Câmera"
+              className={cn(ACAO_ICONE, "text-primary-700 active:bg-surface-alt")}>
+              <Camera className="w-5 h-5" aria-hidden />
+            </button>
+          )}
+          {rota ? <BotaoRota rota={rota} icone /> : semEndereco && !encerrada && <RotaSemEndereco icone />}
+        </span>
+      </div>
+
+      {registro && (
+        <div className="flex items-center gap-2 pl-[76px] pr-1 pb-2 -mt-1" data-registro-cartao>
+          <RegistroAviso evento={registro.evento} aviso={registro.aviso} agora={agora} linha className="flex-1" />
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" data-aviso-whatsapp={registro.evento} aria-label="Avisar pelo WhatsApp"
+              className="shrink-0 px-3 text-sm font-semibold text-primary-700 inline-flex items-center justify-center touch-target">WhatsApp</a>
+          )}
+        </div>
+      )}
+
+      {/* A próxima OS, antes de chegar: o "Cheguei" (principal) e o "A caminho" (opcional, some depois do toque) */}
+      {proxima && !entra && (
+        <div className="pl-[76px] pr-4 pb-3 space-y-1" data-acoes-cartao>
+          {c.aguardandoPedido && (
+            <p className="text-xs font-semibold text-atencao-texto" data-cartao-aguardando-pedido>
+              Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={chegar} disabled={!!tocando} data-aviso="CHEGOU" data-cheguei
+              className="flex-1 min-h-[44px] rounded-card bg-acento text-white text-sm font-bold active:bg-acento-hover disabled:opacity-60 touch-target">
+              Cheguei
+            </button>
+            {estado === "antes" && config.avisarCliente && (
+              <button type="button" onClick={aCaminhoAgora} disabled={!!tocando} data-aviso="A_CAMINHO"
+                className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink-muted active:text-ink disabled:opacity-60 touch-target">
+                A caminho
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** O que o aparelho guarda de cada OS da lista (retrato): diz ao card se o técnico já chegou, mesmo sem sinal. */
 function useGuardados(ids: string[]): Map<string, Guardado> {
   const { motor, estado } = useTecnico();
@@ -267,18 +414,13 @@ function useFila() {
   return fila;
 }
 
-function saudacao() {
-  const h = partesBR().hora; // saudação pela hora de Brasília
-  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
-}
-
 function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { baixadoEm: number | null; doAparelho?: boolean; onAtualizar: () => void; atualizando: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-ink-muted">
       {/* Sem sinal (ou servidor fora): diz que a lista é a que ficou guardada, e de que horas */}
-      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no aparelho · " : ""}Atualizado às ${horaBaixada(baixadoEm)}` : ""}</span>
+      <span data-origem={doAparelho && baixadoEm ? "aparelho" : undefined}>{baixadoEm ? `${doAparelho ? "Guardado no aparelho, atualizado" : "Atualizado"} às ${horaBaixada(baixadoEm)}` : ""}</span>
       <button type="button" onClick={onAtualizar} disabled={atualizando} className="inline-flex items-center gap-1 font-semibold text-primary-700 px-2 py-1 touch-target">
-        <RefreshCw className={cn("w-3.5 h-3.5", atualizando && "animate-spin")} /> Atualizar
+        <RefreshCw className={cn("w-3.5 h-3.5", atualizando && "animate-spin")} aria-hidden /> Atualizar
       </button>
     </div>
   );
@@ -329,18 +471,16 @@ export function MeuDia() {
   const d = r?.dados;
   const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
-  const primeiroNome = (d?.tecnico?.nome ?? usuario.nome).split(" ")[0];
   const resumo = resumoDoDia(d?.atividades ?? [], fila);
+  const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
   return (
-    <div className="space-y-4" data-vista="dia">
-      <header className="space-y-1">
-        <p className="text-sm text-ink-muted inline-flex items-center gap-1.5"><Sun className="w-4 h-4" /> {formatarData(new Date(), "EEEE, d 'de' MMMM")}</p>
-        <h1 className="text-2xl font-bold text-ink">{saudacao()}, {primeiroNome}</h1>
-        {d && d.tecnico && (
-          <p className="text-sm text-ink-muted" data-resumo-dia>
-            {resumo.total === 0 ? "Nenhuma OS para hoje." : `${resumo.total === 1 ? "1 OS para hoje" : `${resumo.total} OS para hoje, na ordem do horário`}${resumo.concluidas ? ` · ${resumo.concluidas === resumo.total ? "todas concluídas" : `${resumo.concluidas} concluída${resumo.concluidas > 1 ? "s" : ""}`}` : ""}.`}
-          </p>
-        )}
+    <div className="space-y-3" data-vista="dia">
+      {/* O cabeçalho: a data curta e o contador, a barra de progresso e, discreta, a hora da lista (sem saudação nem frase) */}
+      <header className="space-y-1.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-bold text-ink" data-data-dia>{dataCurtaBR()}</h1>
+          {contador && <p className="text-sm font-semibold text-ink tabular-nums" data-resumo-dia>{contador}</p>}
+        </div>
         {resumo.total > 0 && (
           <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="OS concluídas hoje" aria-valuemin={0} aria-valuemax={resumo.total} aria-valuenow={resumo.concluidas} data-progresso-dia={`${resumo.concluidas}/${resumo.total}`}>
             <div className="h-full bg-success-600 rounded-full transition-all" style={{ width: `${(resumo.concluidas / resumo.total) * 100}%` }} />
@@ -349,10 +489,9 @@ export function MeuDia() {
         <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />
       </header>
 
-      {!r && <div className="space-y-3" data-carregando aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-32 rounded-card bg-white border border-surface-border animate-pulse" />)}</div>}
+      {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {r && !d && (
-        <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-sem-dados>
-          <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" />
+        <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados>
           <p className="font-semibold text-ink">Sem sinal e nada guardado ainda</p>
           <p className="text-sm text-ink-muted">Abra o app com internet uma vez para baixar o seu dia.</p>
           <button type="button" onClick={carregar} disabled={atualizando} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Tentar de novo</button>
@@ -373,7 +512,7 @@ export function MeuDia() {
       {/* Os atalhos do dia, numa linha (cada um some com a opção da empresa desligada):
           QR (abre o equipamento na OS de hoje, ou a ficha) · despesa fora de OS · comissões (a prevista e o que não subiu) */}
       {d && d.tecnico && (
-        <div className="flex gap-2 empty:hidden" data-atalhos-dia>
+        <div className={BARRA_ATALHOS} data-atalhos-dia>
           <BotaoQrEquipamento atividadeIds={[...d.anteriores, ...d.atividades].map((c) => c.atividadeId)} />
           <BotaoLancarDespesa atalho />
           <ComissoesDoDia />
@@ -384,28 +523,33 @@ export function MeuDia() {
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}
 
       {d && d.anteriores.length > 0 && (
-        <section className={PILHA}>
-          <h2 className={TITULO_GRUPO}>Começadas antes — falta concluir</h2>
-          {d.anteriores.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+        <section className="space-y-1.5">
+          <h2 className={TITULO_GRUPO}>Começadas antes</h2>
+          <ul className={LISTA_OS}>
+            {d.anteriores.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} mostrarDia guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+          </ul>
         </section>
       )}
       {d && d.atividades.length > 0 && (
-        <section className={PILHA}>
+        <section className="space-y-1.5">
           {d.anteriores.length > 0 && <h2 className={TITULO_GRUPO}>Hoje</h2>}
-          {d.atividades.map((c) => <CartaoAtividade key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+          <ul className={LISTA_OS}>
+            {d.atividades.map((c) => <LinhaOs key={c.atividadeId} c={c} fila={fila} proxima={c.atividadeId === resumo.proxima} guardado={guardados.get(c.atividadeId)} listaEm={r?.baixadoEm} comentariosNovos={comentarios.get(c.atividadeId)} />)}
+          </ul>
         </section>
       )}
       {d && d.tecnico && !d.atividades.length && !d.anteriores.length && (
-        <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-dia-vazio>
-          <Clock className="w-8 h-8 text-ink-subtle mx-auto" />
-          <p className="font-semibold text-ink">Nenhuma OS para hoje</p>
-          <p className="text-sm text-ink-muted">As agendadas pelo escritório aparecem aqui.</p>
-          <button type="button" onClick={() => irPara({ ver: "agenda" })} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><CalendarDays className="w-4 h-4" /> Ver a agenda</button>
+        <div className={cn(CARTAO, "flex items-center gap-2 pl-4 pr-1 py-1 min-h-[56px]")} data-dia-vazio>
+          <p className="min-w-0 flex-1 text-sm font-semibold text-ink">Nenhuma OS hoje</p>
+          <button type="button" onClick={() => irPara({ ver: "agenda" })} className="shrink-0 px-3 text-sm font-semibold text-primary-700 touch-target">Agenda</button>
         </div>
       )}
     </div>
   );
 }
+
+/** A lista de OS: um card só, uma linha por OS, separadas por um fio */
+const LISTA_OS = cn(CARTAO, "overflow-hidden divide-y divide-surface-border");
 
 const nomeDia = (dia: string) => {
   // `dia` é a chave "AAAA-MM-DD" do dia em Brasília; "hoje" também é o de Brasília

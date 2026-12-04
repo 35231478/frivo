@@ -4,7 +4,7 @@
  * verdade (IndexedDB via fake-indexeddb), o motor de sincronização real e as vistas trocando pela URL.
  *
  *  O QUE LEVAR
- *  - no Meu dia: um card com o resumo ("2 materiais para 2 OS · 0 de 2 separados"); um toque abre a TELA do que levar
+ *  - no Meu dia: um card com o resumo ("2 materiais para 2 OS" e, à direita, "0 de 2 separados"); um toque abre a TELA do que levar
  *    (PR5), com a soma do dia, de qual OS vem cada material e o "separei" (só no aparelho, por dia);
  *  - cada OS conta uma vez; OS concluída (no servidor ou no aparelho, ainda a enviar) sai da conta;
  *  - por OS: a marca no card e, na prévia da OS (o card abre a OS), a lista daquela OS;
@@ -133,7 +133,8 @@ const texto = (el: Element | null = document.body) => (el?.textContent ?? "").re
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const card = (id: string) => $(`[data-cartao="${id}"]`);
 const linhas = (raiz: Element | null) => [...(raiz?.querySelectorAll("[data-material]") ?? [])].map((l) => `${l.getAttribute("data-material")}|${texto(l.querySelector("[data-material-quantidade]"))}`);
-const acoes = (id: string) => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b));
+/** As ações da linha, na ordem (a ação de ícone vale pelo nome acessível: "Como chegar") */
+const acoes = (id: string) => [...(card(id)?.querySelectorAll("[data-acoes-cartao] a, [data-acoes-cartao] button") ?? [])].map((b) => texto(b) || b.getAttribute("aria-label"));
 const blocoDoDia = () => $("[data-o-que-levar-dia]");
 const vista = () => $("[data-vista]")?.getAttribute("data-vista") ?? null;
 /** A tela "O que levar" (PR5): abre pelo card e espera a lista */
@@ -175,7 +176,10 @@ describe("O que levar — Meu dia", () => {
     await abrirMeuDia();
     const bloco = blocoDoDia()!;
     expect(bloco).toBeTruthy();
-    expect(texto(bloco)).toBe("O que levar hoje2 materiais para 2 OS · 0 de 2 separados");
+    // O resumo e o "separei" em pedaços separados (sem "·": docs/padrao-visual-app-tecnico.md)
+    expect(texto(bloco.querySelector("[data-resumo-o-que-levar]"))).toBe("2 materiais para 2 OS");
+    expect(texto(bloco.querySelector("[data-separados-o-que-levar]"))).toBe("0 de 2 separados");
+    expect(texto(bloco)).toBe("O que levar hoje2 materiais para 2 OS0 de 2 separados");
     expect(bloco.getAttribute("data-materiais")).toBe("2");
     expect(bloco.getAttribute("data-os")).toBe("2");
     expect(bloco.className).toContain("touch-target");
@@ -206,7 +210,7 @@ describe("O que levar — Meu dia", () => {
     online = false;
     await reabrir();
     await esperarAte(() => !!blocoDoDia(), "card do dia");
-    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS · 1 de 2 separados");
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS1 de 2 separados");
     await abrirTelaLevar();
     await act(async () => { separei("Gás R410A").click(); });
     await esperar();
@@ -250,7 +254,7 @@ describe("O que levar — Meu dia", () => {
     online = false;
     await act(async () => { await motor.registrar([{ tipo: "concluir", atividadeId: "aB", dados: {} } as any]); });
     await esperarAte(() => blocoDoDia()?.getAttribute("data-os") === "1", "a OS concluída no aparelho saiu da conta");
-    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 1 OS · 0 de 2 separados");
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 1 OS0 de 2 separados");
     await abrirTelaLevar();
     expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
   });
@@ -260,7 +264,7 @@ describe("O que levar — Meu dia", () => {
     online = false;
     await abrirMeuDia();
     expect($("[data-origem='aparelho']")).toBeTruthy();
-    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS · 0 de 2 separados");
+    expect(texto(blocoDoDia())).toBe("O que levar hoje2 materiais para 2 OS0 de 2 separados");
     await abrirTelaLevar();
     expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|3 un", "Gás R410A|1,5 kg"]);
   });
@@ -298,7 +302,7 @@ describe("O que levar — Agenda e dentro da OS", () => {
     await abrirApp({}, "/tecnico?ver=agenda");
     await esperarAte(() => $$("[data-cartao]").length === 2, "agenda");
     const blocos = $$("[data-o-que-levar-dia]");
-    expect(blocos.map((b) => texto(b))).toEqual(["O que levar neste dia2 materiais para 1 OS · 0 de 2 separados", "O que levar neste dia1 material para 1 OS · 0 de 1 separado"]);
+    expect(blocos.map((b) => texto(b))).toEqual(["O que levar neste dia2 materiais para 1 OS0 de 2 separados", "O que levar neste dia1 material para 1 OS0 de 1 separado"]);
     await abrirTelaLevar(blocos[1]);
     expect(window.location.search).toBe(`?ver=levar&dia=${AMANHA}`);
     expect($("[data-vista='levar']")!.getAttribute("data-dia-levar")).toBe(AMANHA);
@@ -332,8 +336,10 @@ describe("O que levar — Agenda e dentro da OS", () => {
 describe("Como chegar — o botão de rota", () => {
   it("o botão se chama 'Como chegar', é um link de verdade para o mapa e pergunta o app na primeira vez", async () => {
     await abrirMeuDia();
-    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "Avisar que estou a caminho"]);
+    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    expect(acoes("aS")).toEqual(["Como chegar"]); // na linha de cada OS, mesmo fora da próxima
     const link = card("aA")!.querySelector<HTMLAnchorElement>("[data-rota]")!;
+    expect(link.getAttribute("aria-label")).toBe("Como chegar");
     expect(link.getAttribute("href")).toBe(ROTA);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.className).toContain("touch-target");
@@ -373,12 +379,16 @@ describe("Como chegar — o botão de rota", () => {
     const semEndereco = card("aN")!.querySelector<HTMLButtonElement>("[data-rota-sem-endereco]")!;
     expect(semEndereco).toBeTruthy();
     expect(semEndereco.disabled).toBe(true);
-    expect(texto(semEndereco)).toBe("Como chegarSem endereço no cadastro");
-    expect(texto(semEndereco.querySelector("[data-aviso-sem-endereco]"))).toBe("Sem endereço no cadastro");
+    expect(semEndereco.getAttribute("aria-label")).toBe("Como chegar: sem endereço no cadastro");
+    // o porquê fica no lugar do endereço, na linha
+    expect(texto(card("aN")!.querySelector("[data-aviso-sem-endereco]"))).toBe("Sem endereço no cadastro");
     expect(card("aN")!.querySelector("[data-rota]")).toBeNull();
-    expect(card("aN")!.querySelector("[data-cheguei]")).toBeTruthy();
     // Os cards com endereço não ganham o aviso
-    expect(card("aA")!.querySelector("[data-rota-sem-endereco]")).toBeNull();
+    expect(card("aA")!.querySelector("[data-rota-sem-endereco], [data-aviso-sem-endereco]")).toBeNull();
+    // o "Cheguei" continua valendo: a linha abre a OS, e o rodapé dela tem o "Cheguei"
+    await clicar(card("aN")!.querySelector("[data-corpo-cartao]"));
+    await esperarAte(() => vista() === "os-antes-de-chegar", "prévia da OS");
+    expect($("[data-rodape-os] [data-cheguei]")).toBeTruthy();
   });
 
   it("PRIVACIDADE: com 'Exibir dados do cliente' desligado não há rota nem aviso de endereço (não é falta de cadastro)", async () => {

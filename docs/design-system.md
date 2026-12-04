@@ -18,6 +18,12 @@ Fase 1 entregue: fundação (tokens, fontes, componentes-base), o shell global e
     Calendar, Conta Azul). É pedido de produto e vale só ali (`components/calendario/calendario-grid.tsx`,
     `lib/calendario/cores.ts`); card, linha de lista e painel continuam sem faixa colorida. O teste
     `design-system.test.ts` garante que a barra não aparece em outro lugar.
+  - **Exceção registrada: a linha da OS no Meu dia** (app do técnico, piloto do padrão visual em
+    `docs/padrao-visual-app-tecnico.md`). A OS do dia é uma linha de lista, e o estado dela (a fazer, em
+    deslocamento, em andamento, concluída, atrasada) é a mesma barra fina à esquerda, com a mesma largura
+    (`LARGURA_BARRA`), e o rótulo do estado em texto ao lado. Vale só em `components/tecnico/meu-dia.tsx`
+    (a `LinhaOs`); o teste também trava isso. Quando a regra descer para OS, Equipamento, Agenda e Chat,
+    cada tela entra aqui com o seu PR.
 - **Acessível.** Contraste de 4.5:1 no texto, foco visível no teclado e `button`/`a`/`input` reais, com
   rótulo ligado ao campo.
 - **Responsivo.** Toda tela é conferida em 390 px de largura.

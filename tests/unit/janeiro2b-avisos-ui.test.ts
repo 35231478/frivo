@@ -47,9 +47,15 @@ describe("D8: Instale o app e ative as notificações", () => {
     const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(CartaoPrimeirosDias));
     expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("instalar");
-    expect($("h2")!.textContent).toBe("Instale o app e ative as notificações");
+    // uma linha só: o rótulo curto e o botão (sem o pedido de instalação do navegador, "Ver como" leva a Perfil › Avisos)
+    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("App não instalado");
+    expect($("[data-primeiros-dias] h2, [data-primeiros-dias] p")).toBeNull(); // sem frase na faixa
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await clicar($("[data-ver-avisos]"));
+    expect(irPara).toHaveBeenCalledWith({ ver: "perfil", sec: "avisos" });
     expect((banco.dados.get("primeirosDias") as any).desde).toBeGreaterThan(0); // o 1º Meu dia marca o começo
     expect($("[data-dispensar-primeiros-dias]")!.className).toContain("min-h-[44px]");
+    expect($("[data-dispensar-primeiros-dias]")!.getAttribute("aria-label")).toBe("Agora não");
     await clicar($("[data-dispensar-primeiros-dias]"));
     expect($("[data-primeiros-dias]")).toBeNull();
     expect(banco.dados.get("primeirosDias")).toMatchObject({ dispensado: true });
@@ -64,9 +70,16 @@ describe("D8: Instale o app e ative as notificações", () => {
     const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(CartaoPrimeirosDias));
     expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("instalar-iphone");
-    expect($("[data-passo-primeiros-dias]")!.textContent).toContain("Compartilhar");
-    expect($("[data-passo-primeiros-dias]")!.textContent).toContain("Adicionar à Tela de Início");
+    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("App não instalado");
+    expect($("[data-ver-avisos]")!.textContent).toBe("Ver como");
     expect($("[data-ativar-notificacoes]")).toBeNull();
+    // o passo a passo do Safari fica na tela Perfil › Avisos
+    await desmontar();
+    const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
+    await montar(createElement(PorqueDosAvisos));
+    expect($("[data-avisos-porque]")!.getAttribute("data-avisos-porque")).toBe("instalar-iphone");
+    expect($("[data-avisos-passo]")!.textContent).toContain("Compartilhar");
+    expect($("[data-avisos-passo]")!.textContent).toContain("Adicionar à Tela de Início");
   });
 
   it("instalado: 'Ativar notificações' ativa e o cartão some (feito)", async () => {
@@ -74,6 +87,9 @@ describe("D8: Instale o app e ative as notificações", () => {
     const { CartaoPrimeirosDias } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(CartaoPrimeirosDias));
     expect($("[data-primeiros-dias]")!.getAttribute("data-primeiros-dias")).toBe("ativar");
+    expect($("[data-passo-primeiros-dias]")!.textContent).toBe("Notificações desligadas");
+    expect($("[data-ativar-notificacoes]")!.textContent).toBe("Ativar");
+    expect($("[data-ativar-notificacoes]")!.className).toContain("bg-acento");
     push.estado = { situacao: "ativo", chave: "k", endpoint: "e" };
     await clicar($("[data-ativar-notificacoes]"));
     expect(push.ativar).toHaveBeenCalledWith("k");

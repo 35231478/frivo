@@ -65,8 +65,10 @@ export function OQueLevarDoDia({ cartoes, fila, dia, daAgenda, titulo = "O que l
       <Package className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-ink">{titulo}</span>
-        <span className="block text-xs text-ink-muted" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)} · {textoSeparados(separados, itens.length)}</span>
+        <span className="block text-xs text-ink-muted truncate" data-resumo-o-que-levar>{resumoDoQueLevar(itens.length, os)}</span>
       </span>
+      {/* O "separei" fica à direita, como valor (sem "·" na linha) */}
+      <span className="shrink-0 text-xs font-semibold text-ink tabular-nums" data-separados-o-que-levar>{textoSeparados(separados, itens.length)}</span>
       <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />
     </button>
   );

@@ -100,13 +100,18 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
   const linha = (id: string) => $(`[data-linha-perfil='${id}']`);
   const valor = (id: string) => texto(linha(id)?.querySelector("[data-valor-linha]") ?? null);
 
-  it("faixa do alto: a mesma foto (ou as iniciais), com nome, função · empresa e o estado do aparelho", async () => {
+  it("faixa do alto: a mesma foto (ou as iniciais), com nome, função e empresa (por peso, sem '·') e o estado do aparelho", async () => {
     await abrirApp(usuario({ avatar: FOTO }), "?ver=perfil");
     expect($("[data-avatar-perfil] img")!.getAttribute("src")).toBe(FOTO);
     const faixa = $("[data-faixa-perfil]")!;
     expect(texto(faixa)).toContain("João Silva");
-    expect(texto($("[data-cargo-perfil]"))).toBe("Técnico · Clima Total");
+    expect(texto($("[data-cargo-perfil] [data-cargo]"))).toBe("Técnico");
+    expect(texto($("[data-cargo-perfil] [data-empresa]"))).toBe("Clima Total");
+    expect(texto(faixa)).not.toContain("·");
     expect($("[data-estado-aparelho]")!.getAttribute("data-estado-aparelho")).toBeTruthy();
+    // Estado sem pílula: ponto de cor e rótulo em texto simples
+    expect($("[data-estado-aparelho]")!.className).not.toMatch(/rounded-full|\bbg-/);
+    expect($("[data-estado-aparelho] [data-ponto-estado]")).toBeTruthy();
     expect(texto(faixa)).not.toContain("joao@clima.com"); // o e-mail de login fica em Meus dados
     expect(faixa.className).toContain("touch-target");
     act(() => root.unmount()); document.body.innerHTML = "";

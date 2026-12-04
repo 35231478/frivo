@@ -616,8 +616,12 @@ describe("atalho no Meu dia", () => {
     await act(async () => { root.render(createElement(AppTecnico, { usuario: USUARIO as any, config: CONFIG_APP_PADRAO, perfilInicial: { nome: "João", email: "j@x.com", avatar: null, empresaNome: "Clima", perfilNome: null, cargo: "Técnico" } })); });
     await esperarAte(() => !!$("[data-camera-cartao]"), "cartão com o atalho");
     const atalho = $("[data-camera-cartao]")!;
-    expect(texto(atalho)).toBe("Câmera");
+    // Na linha da OS do Meu dia é um ícone de ação (docs/padrao-visual-app-tecnico.md), com o nome no aria-label
+    expect(atalho.getAttribute("aria-label")).toBe("Câmera");
+    expect(atalho.querySelector("svg")).toBeTruthy();
     expect(atalho.className).toContain("touch-target");
+    expect(atalho.className).toMatch(/\bw-11\b/);
+    expect(atalho.className).toMatch(/\bh-11\b/);
     await clicar(atalho);
     await esperarAte(() => !!$("[data-camera-rapida]"), "câmera aberta");
     expect(window.location.search).toBe("?ver=os&a=aA"); // sem o &cam=1: voltar não reabre a câmera

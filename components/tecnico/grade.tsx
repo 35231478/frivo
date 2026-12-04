@@ -21,8 +21,11 @@ export const TITULO_TELA = "text-2xl font-bold text-ink leading-tight";
 export const TITULO_CARTAO = "text-base font-semibold text-ink";
 export const APOIO = "text-sm text-ink-muted";
 export const LEGENDA = "text-xs text-ink-muted";
-/** Título de um grupo de linhas ("Meu dinheiro"): legenda em caixa alta, fora do card, alinhada ao texto dele */
-export const TITULO_GRUPO = "px-1 text-xs font-bold uppercase tracking-wide text-ink-muted";
+/**
+ * Título de um grupo de linhas ("Meu dinheiro"): rótulo fora do card, alinhado ao texto dele, sem maiúsculas
+ * gritadas — o peso separa (docs/padrao-visual-app-tecnico.md)
+ */
+export const TITULO_GRUPO = "px-1 text-sm font-semibold text-ink-muted";
 /** Nome de cliente, endereço e descrição de equipamento: no máximo 2 linhas, com reticências */
 export const DUAS_LINHAS = "line-clamp-2 break-words";
 

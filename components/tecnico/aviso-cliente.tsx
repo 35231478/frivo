@@ -94,9 +94,19 @@ export function useWhatsappAviso(aviso: { empresa: string; whatsapp: string | nu
 }
 
 /** O registro de um toque já feito: o evento e "avisado às 14:02" (ou o horário e por que não avisou). Só leitura. */
-export function RegistroAviso({ evento, aviso, agora, className }: { evento: EventoAviso; aviso: AvisoTela; agora: number; className?: string }) {
+export function RegistroAviso({ evento, aviso, agora, className, linha }: {
+  evento: EventoAviso; aviso: AvisoTela; agora: number; className?: string;
+  /** Na linha da OS do Meu dia: texto simples, sem caixa nem ícone (o padrão de lista) */ linha?: boolean;
+}) {
   const { config } = useTecnico();
   const rotulo = rotuloAviso(evento, aviso, agora, config.avisarCliente);
+  if (linha) {
+    return (
+      <p role="status" aria-label={rotulo.texto} data-aviso={evento} data-aviso-feito={aviso.status ?? "no-aparelho"} className={cn("min-w-0 text-xs leading-snug text-ink-muted", className)}>
+        <span><span className="font-semibold text-ink">{rotulo.titulo}</span> <span>{rotulo.detalhe}</span></span>
+      </p>
+    );
+  }
   return (
     <p role="status" aria-label={rotulo.texto} data-aviso={evento} data-aviso-feito={aviso.status ?? "no-aparelho"}
       className={cn("rounded-card border px-3 py-2 inline-flex items-center gap-2 min-w-0", TOM[rotulo.tom], className)}>
