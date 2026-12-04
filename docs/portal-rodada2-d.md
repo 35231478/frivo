@@ -80,6 +80,7 @@ Contagem de linhas sobre o B+C. Somando B+C e D sobre o master: gaveta +29/−8,
 
 
 - `components/calendario/solicitacoes-gaveta.tsx`: +21/−8. O estado `aceitando`, a largura, o Esc e o botão Aceitar, que antes era um link.
+  - Rebase sobre o WhatsApp PR 2 (#393): as conversas do WhatsApp continuam na mesma caixa, na ordem de chegada, com "Abrir conversa". Só o cartão do chamado ganhou o Aceitar na gaveta. Enquanto se aceita, o painel de aceite toma o lugar da caixa inteira (chamados, conversas e rodapé); aceito, a conversa segue lá.
 - `app/api/solicitacoes/[id]/aceitar/route.ts`: +6/−1. O `tipoOsId`.
 - `lib/solicitacoes.ts`: não foi tocado.
 
@@ -94,7 +95,8 @@ Contagem de linhas sobre o B+C. Somando B+C e D sobre o master: gaveta +29/−8,
   - modo escolher com sugestão;
   - Voltar e Esc;
   - sem contrato;
-  - erro 409 no painel.
+  - erro 409 no painel;
+  - com as conversas do WhatsApp (#393) na mesma caixa: a ordem de chegada, a conversa sem Aceitar, e ela continua lá depois do aceite.
 - Mesmo arquivo, na Nova OS: travado, escolher, sem contrato e a volta à lista antiga quando a rota falha.
 - `tests/unit/portal-rodada2-d-pg.test.ts` (PostgreSQL real), rotas de leitura:
   - o aceite preenchido;

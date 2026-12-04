@@ -89,14 +89,14 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = undefined; caixa?.remove(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
-async function montarGaveta() {
+async function montarGaveta(props: Record<string, unknown> = {}) {
   const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
   const { SolicitacoesGaveta } = await import("@/components/calendario/solicitacoes-gaveta");
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
   await act(async () => {
-    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(SolicitacoesGaveta, { totalInicial: 2, children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
+    root!.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(SolicitacoesGaveta, { totalInicial: 2, ...props, children: createElement("div", { "data-calendario": "" }, "calendário") }) }));
   });
   await esperar();
   await clicar($("[data-gaveta-aba]"));
@@ -206,6 +206,34 @@ describe("aceitar na gaveta de Solicitações", () => {
     expect(txt($("[data-aceite-gaveta]"))).toContain("Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa.");
     expect($("[data-gaveta]")!.getAttribute("data-gaveta-aceitando")).toBe("s1");
     expect(avisos.toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("com as conversas do WhatsApp na mesma caixa (#393)", () => {
+  const CONVERSA = {
+    id: "wa1", titulo: "Recepção Fictícia", telefone: "+55 11 90000-0000", cliente: "Clínica Fictícia", previa: "O split parou de novo",
+    ultimaMensagemEm: "2026-12-03T12:40:00.000Z", abertaEm: "2026-12-03T12:30:00.000Z", atendenteNome: null, minha: false, naoLida: true, aguardandoResposta: true,
+  };
+  it("os chamados e as conversas na ordem de chegada; aceitar na gaveta esconde as duas e, aceito, a conversa continua lá", async () => {
+    respostas["/api/atendimento/caixa"] = { status: 200, corpo: [CONVERSA] };
+    await montarGaveta({ totalInicial: 3, canalWhatsapp: true });
+    const ordem = () => $$("[data-solicitacao], [data-solicitacao-whatsapp]").map((a) => a.getAttribute("data-solicitacao") ?? `wa:${a.getAttribute("data-solicitacao-whatsapp")}`);
+    expect(ordem()).toEqual(["s1", "wa:wa1", "s2"]);
+    expect(txt($("[data-gaveta-total]"))).toContain("portal, QR Code e WhatsApp");
+    // a conversa não se aceita: abre no Atendimento
+    expect($("[data-solicitacao-whatsapp] [data-aceitar-solicitacao]")).toBeNull();
+    expect($("[data-solicitacao-whatsapp] [data-abrir-conversa]")!.getAttribute("href")).toBe("/atendimento?c=wa1");
+    await aceitarDe("s1");
+    expect($("[data-gaveta]")!.getAttribute("data-gaveta-aceitando")).toBe("s1");
+    expect($$("[data-solicitacao], [data-solicitacao-whatsapp], [data-abrir-atendimento]")).toHaveLength(0);
+    await digitar($('input[aria-label="Dia"]'), "10/12/2026");
+    await digitar($('input[aria-label="Hora"]'), "09:30");
+    await escolherEquipe();
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(post()!.url).toBe("/api/solicitacoes/s1/aceitar");
+    expect(ordem()).toEqual(["wa:wa1", "s2"]);
+    expect(txt($("[data-gaveta-total]"))).toContain("2 pendentes");
+    expect($("[data-abrir-atendimento]")).toBeTruthy();
   });
 });
 
