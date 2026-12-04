@@ -295,7 +295,8 @@ describe("SEM SINAL", () => {
     const op = await cadastrarOffline();
     expect(window.location.search).toBe(`?ver=os&a=aA&e=${op.dados.id}`);
     expect($("[data-equip-linha]") && $$("[data-equip-linha]").map((l) => l.getAttribute("data-equip-linha"))).toEqual(["eqA", op.dados.id]);
-    expect(texto($(`[data-equip-linha="${op.dados.id}"]`))).toContain("Split Hi-Wall — 12.000 BTU/h");
+    // na lista da OS, o nome sem travessão (docs/padrao-visual-app-tecnico.md)
+    expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-nome-equip]`))).toBe("Split Hi-Wall, 12.000 BTU/h");
     // abrindo a tela dele: checklist do tipo e o aviso de que ainda está no aparelho
     act(() => root.unmount()); document.body.innerHTML = "";
     await abrirOs(undefined, op.dados.id);

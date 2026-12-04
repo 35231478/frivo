@@ -6,7 +6,7 @@
  * fica entre eles. As regras do botão e da faixa estão em lib/tecnico/acao-os.
  */
 import { useState } from "react";
-import { AlertCircle, ArrowLeft, ArrowRight, Camera, Car, CheckCircle2, ClipboardCheck, CloudUpload, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -18,7 +18,10 @@ import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { BotaoPausar, FaixaPausa, podePausar } from "@/components/tecnico/pausa";
 import { FaixaAndamento } from "@/components/tecnico/andamento";
-import { ROTULO_STATUS_ATIVIDADE, SeloPrazo } from "@/components/tecnico/meu-dia";
+import { SeloPrazo } from "@/components/tecnico/meu-dia";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
+import { estadoDaLinha, semTravessao } from "@/lib/tecnico/linha-os";
+import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
@@ -27,6 +30,13 @@ import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
+
+/** O status da atividade como o estado da linha (lib/tecnico/linha-os): o topo da OS fala igual ao Meu dia */
+const ESTADO_DO_STATUS: Record<string, EstadoCartao> = { AGENDADA: "antes", EM_ANDAMENTO: "em-andamento", CONCLUIDA: "concluida", CANCELADA: "cancelada" };
+/** Rótulo de seção ("O que fazer", "Endereço"): sem maiúsculas gritadas (docs/padrao-visual-app-tecnico.md) */
+const ROTULO_SECAO = "text-sm font-semibold text-ink-muted";
+/** A barra de ações do topo da OS: uma caixa dividida, cada ação com toque de 56 px */
+const BARRA_ACOES_OS = "flex bg-white rounded-card border border-surface-border overflow-hidden [&>*~*]:border-l [&>*~*]:border-surface-border [&>*]:rounded-none";
 
 /** A posição do rodapé fixo: logo acima da barra de navegação do app (a altura dela é medida na casca). */
 export const ACIMA_DA_BARRA = { bottom: "var(--tec-barra, calc(4rem + env(safe-area-inset-bottom)))" } as const;
@@ -41,15 +51,17 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
   const { config } = useTecnico();
   const [detalhes, setDetalhes] = useState(false);
   const c = r.cartao;
-  // D1: pausada, o selo diz "Pausada" (o motivo e o tempo estão na faixa logo abaixo)
-  const st = x.pausa && x.atividade.status === "EM_ANDAMENTO" ? { rotulo: "Pausada", classe: "bg-atencao-claro text-atencao-texto" }
-    : ROTULO_STATUS_ATIVIDADE[x.atividade.status] ?? { rotulo: x.atividade.status, classe: "bg-surface-linha text-ink" };
+  const status = x.atividade.status;
+  // O estado em texto com o ponto de cor (sem pílula), na mesma regra da linha do Meu dia: "Atrasada" pelo prazo;
+  // D1: pausada diz "Pausada" (o motivo e o tempo estão na faixa logo abaixo)
+  const est = estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada: !!x.pausa && status === "EM_ANDAMENTO", prazo: c.prazo, agora });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente);
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
   const whats = config.exibirContatosCliente ? linkWhatsapp(r.whatsapp) : null;
+  const nome = (config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero;
   return (
-    <header className="-mx-4 -mt-4 px-4 pt-1 pb-2 bg-white border-b border-surface-border space-y-2" data-topo-os>
+    <header className="-mx-4 -mt-4 px-4 pt-1 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <div className="flex items-center justify-between -mx-2">
         <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
           <ArrowLeft className="w-5 h-5" aria-hidden /> Meu dia
@@ -58,23 +70,28 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
       </div>
       <div className="space-y-1">
         {/* "Exibir dados do cliente" desligado: sem nome nem endereço do cliente (privacidade) */}
-        {/* No máximo 2 linhas (o nome inteiro fica em Detalhes e no toque longo do título) */}
-        <h1 className="text-2xl font-bold text-ink leading-tight line-clamp-2 break-words" title={(config.exibirDadosCliente && c.cliente) || undefined} data-cliente-topo>{(config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero}</h1>
-        <p className="text-base text-ink-muted" data-linha-os-topo>{c.osNumero}{x.atividade.tipoOs ? ` · ${x.atividade.tipoOs.nome}` : ""}</p>
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className={cn("text-sm font-semibold rounded-full px-2.5 py-0.5", st.classe)} data-status={x.atividade.status}>{st.rotulo}</span>
-          <SeloPrazo prazo={c.prazo} status={x.atividade.status} agora={agora} />
-          {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="text-sm font-semibold rounded-full px-2.5 py-0.5 bg-atrasado-claro text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
-        </div>
+        {/* No máximo 2 linhas, sem travessão (o nome inteiro fica em Detalhes e no toque longo do título) */}
+        <h1 className="text-2xl font-bold text-ink leading-tight line-clamp-2 break-words" title={(config.exibirDadosCliente && c.cliente) || undefined} data-cliente-topo>{semTravessao(nome)}</h1>
+        {/* O serviço no vocabulário do ofício (o tipo de OS) e o nº da OS, separados pelo peso (sem "·") */}
+        <p className="flex flex-wrap items-baseline gap-x-3 text-base" data-linha-os-topo>
+          {x.atividade.tipoOs && <span className="font-semibold text-ink" data-tipo-topo>{x.atividade.tipoOs.nome}</span>}
+          <span className="text-ink-muted tabular-nums" data-os-topo>{c.osNumero}</span>
+        </p>
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" data-estado-topo>
+          <PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />
+          <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
+          {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
+        </p>
       </div>
-      {/* O QUE FAZER: o problema relatado (ou a descrição do serviço), em duas linhas; tocar abre o texto inteiro */}
+      {/* O que fazer: o problema relatado (ou a descrição do serviço), em duas linhas; tocar abre o texto inteiro */}
       {problema && (
         <button type="button" onClick={() => setDetalhes(true)} className="block w-full text-left" data-problema>
-          <h2 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{c.chamado ? "Problema relatado" : "O que fazer"}</h2>
+          <h2 className={ROTULO_SECAO}>{c.chamado ? "Problema relatado" : "O que fazer"}</h2>
           <p className="text-base text-ink line-clamp-2 break-words" data-descricao>{problema}</p>
         </button>
       )}
-      <nav className="flex gap-1 -mx-2" aria-label="Contato e rota" data-acoes-topo>
+      {/* Rota, Ligar, WhatsApp e Detalhes: uma barra só, dividida (como os atalhos do Meu dia) */}
+      <nav className={BARRA_ACOES_OS} aria-label="Contato e rota" data-acoes-topo>
         {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} vertical /> : <RotaSemEndereco vertical />)}
         {tel && <a href={tel} data-ligar className={ACAO_VERTICAL}><Phone className="w-6 h-6" aria-hidden /> Ligar</a>}
         {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className={ACAO_VERTICAL}><MessageCircle className="w-6 h-6" aria-hidden /> WhatsApp</a>}
@@ -96,13 +113,18 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
       <div className="space-y-4" data-detalhes-os>
         {problema && (
           <section>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-ink-muted">{c.chamado ? "Problema relatado" : "O que fazer"}</h3>
+            <h3 className={ROTULO_SECAO}>{c.chamado ? "Problema relatado" : "O que fazer"}</h3>
             <p className="text-base text-ink whitespace-pre-line break-words" data-problema-completo>{problema}</p>
           </section>
         )}
         {/* Nada escrito pelo cliente nem pelo escritório: diz isso (o técnico não fica procurando) */}
         {!problema && !detalhes.some((d) => d.rotulo === "Orientação do escritório") && <p className="text-base text-ink-muted" data-sem-detalhes>Sem descrição nem orientação do escritório.</p>}
-        {config.exibirDadosCliente && c.endereco && <p className="text-base text-ink flex gap-2" data-endereco-topo><MapPin className="w-5 h-5 text-ink-subtle shrink-0 mt-0.5" aria-hidden /> {c.endereco}</p>}
+        {config.exibirDadosCliente && c.endereco && (
+          <section>
+            <h3 className={ROTULO_SECAO}>Endereço</h3>
+            <p className="text-base text-ink" data-endereco-topo>{semTravessao(c.endereco)}</p>
+          </section>
+        )}
         {detalhes.length > 0 && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-base">
             {detalhes.map((d) => (
@@ -127,24 +149,24 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar }: { faixa: 
   if (!faixa) return null;
   if (faixa === "nao-concluida" || faixa === "pausa") return <FaixaPausa x={x} registrar={registrar} semRetomar />;
   if (faixa === "esquecida") return <FaixaAndamento s={andamento} />;
-  const base = "rounded-card border px-3 py-3 text-base font-semibold flex items-start gap-2";
+  // Sem ícone de enfeite (docs/padrao-visual-app-tecnico.md, regra 5): o texto é o bloqueio ou o aviso
+  const base = "rounded-card border px-4 py-3 text-base font-semibold flex items-start gap-2";
   if (faixa === "antes-de-chegar") {
-    return <p className={cn(base, "bg-white border-surface-border text-ink")} data-trava-chegada><MapPin className="w-5 h-5 shrink-0 mt-0.5 text-acento" aria-hidden /> Toque em “Cheguei” para começar o atendimento.</p>;
+    return <p className={cn(base, "bg-white border-surface-border text-ink")} data-trava-chegada>Toque em “Cheguei” para começar o atendimento.</p>;
   }
   if (faixa === "aguardando-pedido") {
-    return <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-cartao-aguardando-pedido><Hourglass className="w-5 h-5 shrink-0 mt-0.5" aria-hidden /> Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
+    return <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
   }
   if (faixa === "somente-leitura") {
     const f = faixaSomenteLeitura(x.atividade.status, aEnviar);
     return (
       <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>
-        {f.tom === "ok" ? <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden /> : <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />} {f.texto}
+        {f.texto}
       </p>
     );
   }
   return (
     <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-a-enviar>
-      <CloudUpload className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
       <span className="flex-1">{textoAEnviar(aEnviar)}</span>
       <Dica rotulo="Gravações a enviar" texto="O que é gravado fica no aparelho e é enviado automaticamente quando houver sinal." lado="esquerda" />
     </p>

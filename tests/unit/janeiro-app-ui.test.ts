@@ -140,9 +140,12 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
   const ler = lerArq;
   it("Meu dia: nome do cliente e linha da OS em até 2 linhas (360 px cortava); sem o chip '0 equipamentos'", () => {
     const m = ler("components/tecnico/meu-dia.tsx");
-    expect(m).toContain('"font-bold text-base leading-snug line-clamp-2 break-words min-w-0"');
-    expect(m).toContain('<p className="text-sm text-ink-muted line-clamp-2 break-words" data-linha-os>');
-    expect(m).toContain("{c.equipamentos > 0 && (");
+    // PR C: o cartão antigo saiu; Meu dia e Agenda usam a LinhaOs (padrão do app): o cliente em até 2 linhas, com
+    // reticências e o nome inteiro no title (como no topo da OS); a contagem em texto, que some sem equipamento
+    expect(m).not.toContain("function CartaoAtividade");
+    expect(m).toContain('<span className={cn("block line-clamp-2 break-words", recuoIcones, proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>');
+    expect(m).not.toMatch(/"block truncate"[^\n]*data-cliente-cartao/);
+    expect(m).toContain("const equip = textoEquipamentos(c.equipamentos);");
   });
   it("OS e equipamento: a faixa de só leitura vem do status (cancelada ≠ concluída)", () => {
     // Na OS, a faixa (uma só) fica na moldura da tela (components/tecnico/os-moldura.tsx)

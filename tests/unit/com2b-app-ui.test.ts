@@ -133,7 +133,9 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await esperarAte(() => !!$("[data-comissao-equip='eqA']"), "comissão na lista");
     const chip = $("[data-comissao-equip='eqA']")!;
     expect(chip.getAttribute("data-situacao-comissao")).toBe("AGUARDANDO_ENVIO");
-    expect(texto(chip)).toBe("R$ 15,00 · Prevista (aguardando envio)");
+    // na lista: o valor e a situação em texto, lado a lado (sem pílula e sem "·")
+    expect(texto(chip)).toBe("R$ 15,00 Prevista (aguardando envio)");
+    expect(chip.className).not.toMatch(/rounded-full|bg-/);
     expect(chip.className).toContain("anim-comissao");
     expect($("[data-comissao-equip='eqB']")).toBeNull();
     // na tela do equipamento, também
@@ -182,7 +184,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     await abrirApp("/tecnico?ver=os&a=aA");
     await esperarAte(() => !!$("[data-comissao-equip='eqA']"), "comissão");
     expect($("[data-comissao-equip='eqA']")!.getAttribute("data-situacao-comissao")).toBe("PREVISTA");
-    expect(texto($("[data-comissao-equip='eqA']"))).toBe("R$ 15,00 · Prevista");
+    expect(texto($("[data-comissao-equip='eqA']"))).toBe("R$ 15,00 Prevista");
   });
 
   it("empresa sem comissão de técnico: nada no app (nem chip, nem card)", async () => {

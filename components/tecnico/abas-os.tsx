@@ -32,18 +32,19 @@ export function AbasOs({ ativa, contadores, onTrocar }: { ativa: AbaOs; contador
     onTrocar(prox);
     document.getElementById(`aba-os-${prox}`)?.focus();
   }
+  // Abas de texto com o contador, a aberta sublinhada (sem a caixa cinza em volta; docs/padrao-visual-app-tecnico.md)
   return (
     <div role="tablist" aria-label="Partes da OS" onKeyDown={teclado} data-abas-os
-      className="flex rounded-card bg-surface-linha p-1 gap-1">
+      className="flex border-b border-surface-border">
       {ABAS_OS.map((a) => {
         const sel = a.id === ativa;
         return (
           <button key={a.id} type="button" role="tab" id={`aba-os-${a.id}`} aria-selected={sel} aria-controls={`painel-os-${a.id}`} tabIndex={sel ? 0 : -1}
             onClick={() => onTrocar(a.id)} data-aba={a.id}
-            className={cn("flex-auto min-w-0 min-h-[56px] rounded-lg px-2 py-1.5 flex flex-col items-center justify-center leading-tight touch-target",
-              sel ? "bg-white text-ink shadow-sm" : "text-ink-muted active:bg-white/60")}>
-            <span className="text-sm font-semibold">{a.rotulo}</span>
-            <span className={cn("text-sm tabular-nums", sel ? "font-bold text-acento" : "font-medium")} data-contador-aba={a.id}
+            className={cn("flex-auto min-w-0 min-h-[52px] -mb-px border-b-2 px-2 py-1.5 flex flex-col items-center justify-center leading-tight touch-target",
+              sel ? "border-ink text-ink" : "border-transparent text-ink-muted active:text-ink")}>
+            <span className={cn("text-sm", sel ? "font-bold" : "font-semibold")}>{a.rotulo}</span>
+            <span className={cn("text-sm tabular-nums", sel ? "font-bold" : "font-medium")} data-contador-aba={a.id}
               {...(a.id === "equipamentos" ? { "data-atendidos": "" } : {})}>{contadores[a.id]}</span>
           </button>
         );
