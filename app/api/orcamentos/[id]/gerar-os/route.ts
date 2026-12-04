@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { prepararExecucao } from "@/lib/os/abertura";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { gerarOsDoOrcamento, osDoOrcamento } from "@/lib/orcamentos/gerar-os-server";
@@ -23,6 +23,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const guard = await exigirPermissao("ordens", "criar");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: ação sobre a proposta (cria a partir dela) — Orçamentos desligado = 403 com o módulo
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const { id } = await params;
   const foraDoEscopo = await escopoBarra("orcamento", id); // COM-1: "Ver só os próprios" → 404
   if (foraDoEscopo) return foraDoEscopo;

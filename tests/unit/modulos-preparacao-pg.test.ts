@@ -10,6 +10,7 @@
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/modulos-preparacao-pg
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { MODULOS_CATALOGO } from "@/lib/modulos/catalogo";
 import { URL_PG, bancoDeTeste, chamarRota, contar, desligar, logarComo, religarTudo } from "../util/modulos-pg";
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
@@ -63,8 +64,10 @@ describe.skipIf(!URL_PG)("Loja de Módulos — preparação (PostgreSQL real)", 
     });
 
     it("módulo SEM gate não barra, nem com linha desligada gravada na tabela", async () => {
-      await desligar(prisma, "e1", "pmoc", "financeiro", "app-tecnico", "portal");
-      for (const id of ["pmoc", "financeiro", "app-tecnico", "portal"]) expect(await ps.exigirModuloNaApi("e1", id), id).toBeNull();
+      // os que ainda não ganharam gate (a lista encolhe a cada leva da migração)
+      const semGate = MODULOS_CATALOGO.filter((m) => !m.nucleo && !m.gateAtivo).map((m) => m.id);
+      await desligar(prisma, "e1", ...semGate);
+      for (const id of semGate) expect(await ps.exigirModuloNaApi("e1", id), id).toBeNull();
     });
 
     it("núcleo e id desconhecido nunca barram", async () => {

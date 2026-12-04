@@ -14,6 +14,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { cn, CLASSE_STATUS_CONTA_RECEBER, formatarMoeda, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import { lerNumero, reais, textoNumero } from "@/lib/projetos/planilha";
@@ -40,7 +41,9 @@ const SUGESTAO_ANTIGA: Record<string, Plano> = { MEDICAO: "MEDICAO", PARCELAS: "
 export function ProjetoFinanceiro({ projeto, podeEditar: podeEditarObra }: { projeto: ProjetoTela; podeEditar: boolean }) {
   const router = useRouter();
   const { pode } = usePermissoes();
-  const podeEditar = podeEditarObra && pode("projetos", "medicoes");
+  // o plano vira contas a receber: com o módulo Financeiro desligado ele fica só para leitura
+  const temFinanceiro = useModulos().tem("financeiro");
+  const podeEditar = podeEditarObra && pode("projetos", "medicoes") && temFinanceiro;
   const base = `/api/projetos/${projeto.id}/plano-recebimento`;
   const [dados, setDados] = useState<PlanoTela | null>(null);
   const [plano, setPlano] = useState<Plano | "">("");

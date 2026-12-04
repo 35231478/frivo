@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { SELECT_PMOC } from "@/lib/pmoc-server";
 import { PmocEditor, type PmocDados } from "@/components/pmoc/pmoc-editor";
@@ -18,7 +18,7 @@ export default async function PmocPage({ params, searchParams }: {
 }) {
   const { id } = await params;
   const { aba, copia, criado, renovado } = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
   // O middleware já exige pmoc.visualizar para /pmoc/*; editar/criar são checados na tela e no servidor
   const empresaId = session!.user!.empresaId;
   const [pmoc, config] = await Promise.all([prisma.pmoc.findFirst({ where: { id, empresaId }, select: SELECT_PMOC }), configPmoc(empresaId)]);

@@ -1,3 +1,4 @@
+import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroNoCampo } from "@/lib/forms/erros-server";
 import { fixarLimitesDaOs } from "@/lib/atendimento/prazo-server";
@@ -244,7 +245,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (descricao !== undefined) data.descricao = descricao;
   if (observacoes !== undefined) data.observacoes = observacoes;
   if (unidadeId !== undefined) data.unidadeId = unidadeId || null;
-  if (contratoId !== undefined) data.contratoId = contratoId || null;
+  const contrato = await contratoDaOs(empresaId, contratoId);
+  if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
+  if (contrato.contratoId !== undefined) data.contratoId = contrato.contratoId;
   if (responsavelId !== undefined) data.responsavelId = responsavelId || null;
   if (previsaoConclusao !== undefined) data.previsaoConclusao = previsaoConclusao ? new Date(previsaoConclusao) : null;
   if (prazoDigitado !== undefined) data.prazoExecucao = prazoDigitado;
@@ -261,7 +264,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // O prazo de atendimento é o do contrato para a prioridade da OS, contado da abertura do chamado:
   // mudou a prioridade ou o contrato NA OS, os limites acompanham (mudar o contrato em si não mexe em
   // OS nenhuma). A hora da abertura não se edita: é a que o sistema gravou quando o chamado nasceu.
-  if (prioridade !== undefined || contratoId !== undefined) {
+  if (prioridade !== undefined || contrato.contratoId !== undefined) {
     await fixarLimitesDaOs(prisma, id);
     atualizado = await prisma.ordemServico.findUniqueOrThrow({ where: { id } });
   }

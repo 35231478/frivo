@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { podeNoDesempenho } from "@/lib/desempenho/pagina";
 import { competenciaAnterior, competenciaAtual } from "@/lib/desempenho/regras";
 import { FechamentoDesempenho } from "@/components/desempenho/fechamento-client";
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
  * Abre no mês anterior — o que normalmente está para fechar.
  */
 export default async function FechamentoPage() {
+  // Loja de Módulos: a empresa que desligou o Desempenho não abre a tela (redireciona e explica)
+  await exigirModuloNaPagina("desempenho");
   const pode = podeNoDesempenho(await auth());
   if (!pode.visualizar || !pode.gerenciar) redirect("/sem-permissao");
   const atual = competenciaAtual();

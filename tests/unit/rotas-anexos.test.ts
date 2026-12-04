@@ -24,6 +24,8 @@ vi.mock("@/lib/os-server", () => ({ osDaEmpresa: vi.fn(async () => true), proxim
 vi.mock("@/lib/numeracao-server", () => ({ proximoNumero: vi.fn(async (_tx: unknown, _e: string, tipo: string) => (tipo === "chamado" ? "CHM-2026-0001" : "OS-2026-0001")) }));
 vi.mock("@/lib/permissoes-server", () => ({
   exigirPermissao: vi.fn(async () => ({ erro: false, session: { user: { id: "u1", empresaId: "e1" } } })),
+  // Loja de Módulos: o portal e os módulos ligados (aqui o assunto são as fotos)
+  exigirModuloNaApi: vi.fn(async () => null),
 }));
 vi.mock("@/lib/auth-portal", () => ({ getPortalSession: vi.fn(async () => portal.sessao) }));
 

@@ -117,9 +117,16 @@ describe("matriz de Perfis: regras puras", () => {
   });
 
   it("módulo SEM gate nunca é escondido, nem com linha desligada no banco", () => {
-    // o PMOC ainda não foi migrado: a matriz não pode sumir com uma permissão que o sistema ainda confere
-    expect(permissaoDeModuloDesligado(new Set(["pmoc"]), "pmoc", "visualizar")).toBe(false);
-    expect(permissaoDeModuloDesligado(new Set(["financeiro"]), "financeiro", "fiscal")).toBe(false);
+    // os que ainda não têm gate (App do colaborador, Mapa): uma linha desligada deles no banco não esconde
+    // nenhuma permissão — a matriz não pode sumir com uma permissão que o sistema ainda confere.
+    // O Portal (PR 10) tem gate, mas não reivindica permissão da equipe: desligado, também não esconde nada.
+    const semGate = new Set(["app-tecnico", "mapa", "portal"]);
+    for (const [m, a] of [["equipes", "visualizar"], ["clientes", "visualizar"], ["ordens", "editar"]] as const) {
+      expect(permissaoDeModuloDesligado(semGate, m, a), `${m}.${a}`).toBe(false);
+    }
+    // e a NFS-e e o Custo de pessoal (PR 8) passaram a esconder as suas
+    expect(permissaoDeModuloDesligado(new Set(["fiscal"]), "financeiro", "fiscal")).toBe(true);
+    expect(permissaoDeModuloDesligado(new Set(["folha"]), "financeiro", "folha")).toBe(true);
     // núcleo, nunca
     expect(permissaoDeModuloDesligado(new Set(["ordens"]), "ordens", "visualizar")).toBe(false);
   });

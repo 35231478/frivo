@@ -9,6 +9,7 @@
  * 3. Toda consulta filtra por `empresaId`. Nenhuma ferramenta grava nada (só find/count/aggregate).
  * 4. O que volta do banco é dado, não instrução: textos são cortados e enviados como JSON.
  */
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 import { z } from "zod";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import { prisma } from "@/lib/prisma";
@@ -23,6 +24,8 @@ export interface ContextoIA {
   permissoes: Permissoes;
   role?: string;
   agora?: Date;
+  /** Loja de Módulos: os módulos que a empresa desligou — ferramenta de módulo desligado nem é oferecida à IA */
+  desligados?: ModulosDesligados | null;
 }
 
 type Requisito = [modulo: string, acao: Acao];
@@ -387,7 +390,7 @@ export const FERRAMENTAS: Ferramenta[] = [
 const POR_NOME = new Map(FERRAMENTAS.map((f) => [f.nome, f]));
 
 export function podeUsar(f: Pick<Ferramenta, "exige">, ctx: ContextoIA) {
-  return f.exige.every(([m, a]) => podeCtx(ctx, m, a));
+  return f.exige.every(([m, a]) => podeCtx(ctx, m, a) && !permissaoDeModuloDesligado(ctx.desligados, m, a));
 }
 
 /** Ferramentas que este usuário pode usar (só elas são oferecidas à IA). */

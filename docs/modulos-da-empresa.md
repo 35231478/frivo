@@ -129,7 +129,8 @@ passa por ali. São as duas faces da mesma regra.
 
 `empresasComModulo(ids, modulo)` é o filtro dos crons: a rotina pula a empresa que desligou o
 módulo e volta a rodar do ponto em que está quando religar — **sem gerar retroativo** do que não
-aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro).
+aconteceu. Aplicado na rotina de faturamento de contratos (Financeiro). Um módulo com a base desligada conta como
+desligado (`cadeiaDoModulo`): a rotina do PMOC pula a empresa que desligou Equipamentos.
 
 ## Onde se liga e desliga
 
@@ -196,6 +197,283 @@ Antes de qualquer módulo novo ganhar gate, quatro coisas foram acertadas. **Nad
 
 O ajudante dos testes com PostgreSQL real das próximas levas mora em `tests/util/modulos-pg.ts`
 (schema descartável, sessão, rota de verdade, desligar/religar, contar para o "desligar não apaga").
+
+## PR 3 — Relatórios gerenciais e Desempenho (com as Comissões)
+
+**Relatórios gerenciais** é o relatório de **cumprimento de prazos** (`/ordens/cumprimento`) e o PDF dele para o
+cliente. O módulo reivindica só "Relatórios › Ver": "Relatórios › Exportar" é também o **exportar das listas**
+(ações em massa, do núcleo) e não pode cair junto. Por isso o PDF do cumprimento é barrado pela **rota**
+(`exigirModuloNaApi(…, "relatorios")`), e o exportar das listas continua funcionando com o módulo desligado.
+
+**Desempenho** leva as **Comissões** junto (decisão de produto): a mesma permissão ("Desempenho › Gerenciar") e o
+mesmo fechamento do mês. Com o módulo desligado:
+
+| Onde | O que acontece |
+| --- | --- |
+| `/desempenho/*` (painel, configuração, fechamento, revisão, premiações, ficha) | redireciona para `/sem-permissao?modulo=desempenho` |
+| `/api/desempenho/*`, `/api/comissoes/*` | 403 com `{ erro, modulo }` (pelo par de RBAC, automático) |
+| Configurações › Comissões | o cartão some (a permissão própria do item é de módulo desligado — regra nova, geral, da página de Configurações) |
+| Modo TV público (`/relatorio/desempenho/<token>`) | **pausa**: continua no ar, sem ranking nem prêmio, com a explicação; religando, volta sozinho na próxima atualização (`lib/desempenho/tv-modulo-server.ts`) |
+| App do técnico | a aba Desempenho some (`/api/tecnico/desempenho` responde "não participa"); a comissão some do retrato da atividade |
+| Meu perfil / app › Comissões | `/api/perfil/comissoes` responde "não usa" — nunca 403, o Perfil é do núcleo |
+
+**O que continua, de propósito:**
+
+- **Justificar o atraso da OS** (núcleo): pede "Desempenho › Revisar" pelo RBAC, mas não passa pelo gate do
+  módulo — a justificativa também pausa o SLA no relatório do cliente, então é fato da OS. Enquanto o módulo
+  estiver desligado, a caixa "Desempenho › Revisar" some da matriz de Perfis; quem já tem continua justificando.
+- **O cálculo das comissões** (`sincronizarComissoes`, `sincronizarExecutor`, `sincronizarContratos`): continua
+  rodando, invisível. A comissão é conta derivada de um fato (a venda aprovada, a OS executada), como o material
+  consumido na OS. Parar a conta faria, ao religar, ou faltar comissão devida ou despejar um retroativo de uma vez
+  — os dois piores resultados. O que some são as telas, o extrato e o fechamento.
+- **O vendedor** do orçamento e do contrato (`VendedorTravado`): é dado da venda, fica.
+
+## PR 4 — Admissão digital, Documentos do colaborador e Documentação ao cliente
+
+Os três são da área **Equipe** e ligam-se por permissão própria, sem par do núcleo: "Admissão digital › Gerenciar",
+"Documentos › Criar / Gerenciar / Disciplinar" e "Documentos › Enviar" (este é da **Documentação ao cliente**).
+As APIs já passavam por `exigirPermissao` com esses pares (`guardaDoRh`, `guardaDeDocumentos`, `guardaDeEnvio`),
+então o 403 com o módulo vem sozinho, inclusive nas rotas da ficha (`/api/tecnicos/<id>/documentos-gerados`).
+
+**Dependência:** a Documentação depende de Documentos. Desligar Documentos desliga a Documentação em cascata
+(quem e quando registrados nas duas linhas); religar Documentos **não** religa a Documentação sozinha; ligar a
+Documentação com Documentos desligado é recusado.
+
+| Onde | O que acontece com o módulo desligado |
+| --- | --- |
+| `/admissoes`, `/documentacao-equipe`, `/documentacao-equipe/novo` | redireciona para `/sem-permissao?modulo=…` |
+| `/api/admissoes/*`, `/api/documentos-gerados/*`, `/api/documentacao/*` | 403 com `{ erro, modulo }` |
+| Configurações › Admissão e › Modelos de documento | o cartão some (regra da página de Configurações, PR 3) |
+| Cadastro de modelos de documento | **gravar** = 403 com o módulo; **listar** continua (regra nova e geral em `exigirCadastro`, abaixo) |
+| Ficha do colaborador (núcleo) | a aba **Admissão** some; o **Gerar documento** some, e com ele as ações sobre o que foi gerado (assinar, cancelar: a API é do módulo) |
+| Sino | "admissão assinada esperando o contador" some; volta ao religar |
+| Ficha do cliente › **Novo ▾** | "Envio de documentação da equipe" some (o filtro vale para todo item: a permissão diz de qual módulo é) |
+
+**Regra nova, geral, no cadastro genérico** (`lib/cadastros/rotas.ts`): gravar (criar, editar, inativar,
+reativar) um cadastro cujo requisito é **todo** de módulo desligado é criar coisa nova nele → 403 com o módulo.
+Basta **um** requisito fora de módulo desligado para passar: o fornecedor, por exemplo, também aceita
+"Configurações › Gerenciar" (núcleo) e nunca é barrado. Listar nunca é barrado (o histórico aparece).
+
+**O que continua, de propósito:**
+
+- **Links públicos que já saíram** (decisão de produto 2): o convite de admissão (`/admissao/<token>`) continua
+  abrindo até vencer, e o colaborador termina o que começou; o pacote de documentação ao cliente
+  (`/documentacao/<token>`) continua abrindo até vencer ou ser revogado. As rotas estão no catálogo, mas não
+  passam pelo gate: a empresa sai do próprio registro.
+- **O contrato assinado** continua na seção Documentos da ficha, com ou sem o módulo: é histórico da pessoa.
+- **O que já foi assinado** pelo Documentos continua na lista de anexos da ficha (virou anexo). O que aguardava
+  assinatura sai da tela enquanto o módulo estiver desligado e volta ao religar (assinar e cancelar são do módulo).
+- Nenhuma rotina automática destes módulos: não há cron a pular.
+
+## PR 5 — PMOC
+
+O PMOC depende de **Equipamentos**: desligar Equipamentos agora arrasta o PMOC junto com o QR (a prévia avisa os
+dois antes), e o PMOC não liga sem Equipamentos. O PMOC reivindica o RBAC "PMOC" inteiro; as rotas do plano
+(`/api/pmocs/*`) já passavam por `exigirPermissao("pmoc", …)`, então o 403 com o módulo vem sozinho.
+
+| Onde | O que acontece com o PMOC desligado |
+| --- | --- |
+| `/pmoc`, `/pmoc/<id>`, `/pmoc/novo` | redireciona para `/sem-permissao?modulo=pmoc` |
+| `/api/pmocs/*` | 403 com `{ erro, modulo }` |
+| `/api/listas/sugestoes` (o typeahead das listas) | passou a usar `exigirPermissao`: lista de módulo desligado = 403 com o módulo (vale para todos os módulos, não só o PMOC) |
+| **OS → ocorrência automática** (`sincronizarOcorrenciasDaOs`, `sincronizarOcorrenciaDaResposta`) | **`if`, nunca erro**: abrir, iniciar, responder "Atenção" e concluir a OS seguem normalmente; nenhuma ocorrência nasce nem muda |
+| Sino e painel de pendências | vencimento do plano, laudo, ocorrência nova e OS do PMOC atrasada somem; voltam ao religar |
+| Registro do aviso de vencimento no histórico do plano (depois do sino) | não registra; religando, registra o que estiver valendo |
+| Painel inicial | o bloco PMOC some (regra que já existia nos blocos) |
+| Resumo da OS | o nome do plano fica (é da OS); o link para o plano some |
+| Ficha do contrato, sugestão de PMOC da obra, laudos no endereço do cliente | já conferiam `temModulo("pmoc")`: passam a valer agora |
+
+**Sem retroativo:** religando, cada OS volta a sincronizar na próxima mudança dela; as OS do intervalo só entram
+pelo "Trazer do período" do plano, com a confirmação do escritório (que já existia).
+
+**O que continua, de propósito:**
+
+- **O documento público do plano** (`/relatorio/pmoc/<token>`) e o **relatório mensal** continuam abrindo
+  (decisão de produto 2): é o papel que já foi ao cliente.
+- **A página pública do QR** continua mostrando o plano do equipamento (é link público, e o plano não deixou de
+  existir).
+- **As OS que o cronograma já gerou** são OS (núcleo): continuam na agenda, no app e no relatório (com o RT do
+  plano no cabeçalho, que é histórico).
+- **Inativar um equipamento** continua tirando-o das OS futuras do plano: é coerência da OS, não cria nada no PMOC.
+- **O Portal do cliente** ainda mostra os planos: esconder as seções de módulo desligado no portal é o PR 10.
+
+## PR 6 — Orçamentos e leads, e Contratos
+
+**O que cada um reivindica:** Contratos, o RBAC inteiro. Orçamentos, **só as ações da proposta** (ver, criar,
+editar, aprovar, excluir, ver só os próprios). "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" moram no
+RBAC de Orçamentos, mas a OS, a medição, o estoque e o contrato também usam: ficam fora do módulo e continuam na
+matriz de Perfis com ele desligado. Trocar o vendedor do **contrato** depende de Contratos, não de Orçamentos.
+
+| Onde | O que acontece com o módulo desligado |
+| --- | --- |
+| `/orcamentos/*`, `/leads-site`, `/contratos/*` (inclusive reajustes e relatório) | redireciona para `/sem-permissao?modulo=…` |
+| `/api/orcamentos/*`, `/api/contratos/*` | 403 com `{ erro, modulo }` |
+| Gerar OS, gerar contrato, faturar e comprar faltantes **a partir da proposta** | 403 com o módulo (essas rotas usam a permissão do outro lado, então o gate é explícito) |
+| Ligar/desligar proposta na OS | 403 com o módulo; a lista do que já está ligado continua (histórico) |
+| Gerar orçamento da ocorrência do PMOC | 403 com o módulo, e o botão nem aparece |
+| **Ações em massa** (cancelar orçamentos, suspender contratos…) | 403 com o módulo — **regra nova e geral**: vale para todo módulo cujo requisito da ação é todo de módulo desligado |
+| Configurações › Orçamentos e propostas, › Termos de referência | o cartão some |
+| Sino | lead novo e resposta do cliente (Orçamentos), reajuste pendente (Contratos) somem |
+| Painel inicial | o bloco Comercial some só com **os dois** desligados (`algumModulo`) |
+| Assistente (IA) | ferramenta de módulo desligado nem é oferecida — **regra nova e geral** (`podeUsar` olha o módulo) |
+| Nova OS, editor do PMOC | o seletor de contrato some |
+| Ficha da OS | a origem "Do orçamento X" fica sem o link; ligar e criar proposta somem |
+| Ficha do cliente | o sinal de contratos some; o "Novo ▾" já filtrava (PR 4) |
+
+**OS (núcleo) — `if`, nunca erro** (`lib/os/contrato-da-os-server.ts`): com Contratos desligado, o contrato que
+chega no formulário de criar/editar a OS ou de aceitar o chamado é **ignorado**; a OS nasce e muda normalmente, e
+o vínculo que ela já tinha fica. **Achado de multiempresa, corrigido de passagem:** criar e editar a OS gravavam
+o `contratoId` sem conferir a empresa; agora contrato de outra empresa é 400 (o aceite do chamado já conferia).
+
+**Rotinas (sem retroativo):**
+- lembretes por e-mail das propostas (`/api/email/processar-lembretes`): empresa com Orçamentos desligado fica de
+  fora; religando, seguem as regras de sempre (no máximo 1 por dia, até o limite);
+- previsão do contrato no financeiro (`rolarHorizonteDePrevisoes`) e faturamento automático do contrato: empresa
+  com Contratos **ou** Financeiro desligado fica de fora; religando, a rodada gera só o horizonte que falta;
+- lembrete do pedido de compra do cliente: com Orçamentos desligado, a proposta aprovada sai do e-mail (a OS fica).
+
+**O que continua, de propósito:**
+- **A proposta que já foi ao cliente** abre, é aprovada ou recusada pelo link (decisão 2). O e-mail e o push de
+  "o cliente respondeu" continuam indo ao responsável; o sino não avisa enquanto o módulo estiver desligado.
+- **O lead do site e da calculadora é recebido e guardado** (decisão 3): o cliente e a proposta rascunho nascem
+  como sempre; só o aviso no sino fica para quando religar.
+- **`GET /api/contratos`** segue respondendo para quem cria OS, PMOC ou medição (é leitura, e as telas que
+  escolhem contrato escondem o seletor). A lista de OS continua filtrando por contrato (histórico).
+- **O pedido de compra do cliente** (núcleo) continua ligando o PO às propostas que ele cobre.
+- **A comissão da aprovação** segue a regra do PR 3 (o cálculo continua, invisível).
+- **O Portal** ainda mostra o contrato e o alerta de vencimento: esconder as seções é o PR 10.
+
+## PR 7 — Financeiro
+
+O módulo mais entrelaçado: OS, relatório, nota de compra, Desempenho, contrato e obra escrevem no financeiro.
+**Desligado, nenhum deles falha** — a parte do dinheiro simplesmente não acontece (`if` no servidor, nunca 403).
+
+**O que o módulo reivindica:** ver, medições, contas a receber, fluxo de caixa, perdas e **antecipar reembolso**
+(gera conta a pagar). "Emitir NFS-e" e "Custo de pessoal" são os módulos NFS-e e Custo de pessoal (PR 8): até
+lá, as telas deles (que moram em `/financeiro`) somem do menu junto, pela rota, e as APIs seguem.
+
+**Fornecedores fica fora do gate** (`foraDoGate` no catálogo): mora em `/financeiro/fornecedores`, mas é de quem
+compra também (Compras, Estoque, OS). Com o Financeiro desligado, gravar fornecedor pede Configurações › Gerenciar.
+
+**As escritas entrelaçadas (Financeiro desligado):**
+
+| Onde | O que acontece |
+|---|---|
+| Concluir a OS (escritório e app) | nada muda: concluir nunca escreveu no financeiro (teste prova) |
+| Aprovar o relatório pelo link | aprova (assinatura gravada); a medição do relatório de medição completa **não** nasce. Religado, sai pelo "Gerar medição" da OS. Uma falha do financeiro nunca derruba a aprovação (já gravada) |
+| Lançar a NF de compra | a mercadoria entra no estoque, **sem conta a pagar**; quem só gerencia o estoque lança (a permissão do financeiro não é pedida). O rascunho financeiro da tela é ignorado, não recusado |
+| Fechar o mês do Desempenho | fecha (folha, comissões pagas); a conta a pagar de cada pessoa não nasce. Religar não cria as dos meses fechados |
+| Contrato: criar, editar, reajuste | o contrato muda; previsão **nova** não nasce. Ajustar e cancelar a previsão que já existe continua (manter o dado antigo fiel ao contrato) |
+| Medição da obra: aprovar (escritório e link) | aprova; não fatura. Religado, o "Faturar" da medição gera as contas |
+| Medição da obra: faturar, liberar retenção, plano de recebimento | 403 com o módulo (só existem para gerar conta a receber) |
+
+**Rotinas (sem retroativo):** contas a pagar recorrentes e o faturamento automático do contrato pulam a empresa —
+inclusive a execução que **já estava aberta** (aprovar, nota, boleto, e-mail), que pausa onde está e segue do
+mesmo ponto ao religar. As recorrentes geram de hoje em diante. A nota autorizada (aviso do PlugNotas ou
+reconciliação) também não empurra a execução para o boleto: com Financeiro ou Contratos desligado ela fica onde
+está, e o "Tentar de novo" responde 403 com o módulo.
+
+**Telas:** todas as de `/financeiro` (e o recibo) redirecionam, menos Fornecedores. Na OS somem Faturar, Gerar
+medição (cabeçalho, aba Financeiro e aba Relatórios), Faturar materiais, Emitir NFS-e, as despesas de campo e os
+passos "Faturar a OS" e "Cobrança vencida"; as medições e as contas da OS continuam na aba (histórico). No
+orçamento, some o Faturar (as faturas antigas continuam). Somem
+também o bloco Financeiro do Painel, os avisos do sino (boletos pagos, faturamento, despesas a decidir), os
+"Dados de pagamento" da ficha do colaborador e o financeiro da nota de compra. Na obra, o plano de recebimento
+fica só para leitura e somem Faturar e Liberar retenção. Na ficha do cliente, o sinal de atraso continua (retrato
+das contas que existem), sem valores nem atalho.
+
+**Regra geral corrigida:** o cadastro e as ações em massa só deixavam passar quando ALGUMA porta aceita estava fora
+de módulo desligado — mesmo que a pessoa não tivesse essa porta. Agora contam só as portas **que a pessoa tem**.
+E as ações em massa de fornecedor aceitam as mesmas portas do cadastro (antes, só fluxo de caixa).
+
+**O que continua, de propósito:**
+- **A medição que já foi ao cliente** continua sendo aprovada pelo link (decisão 2), e a cobrança dela nasce: é o
+  fim de um documento do próprio Financeiro que já estava no ar; religado, está tudo coerente.
+- **O webhook do banco (boleto pago)** continua registrando o recebimento: o dinheiro entrou de verdade.
+- **O pedido de compra do cliente** continua anotando o PO nas faturas que ele cobre (núcleo).
+- **Cancelar a OS que está numa medição viva** continua barrado (como hoje): religue o Financeiro para cancelar a
+  medição antes.
+- **O Portal** ainda mostra a aba financeira: esconder as seções é o PR 10.
+
+**Dependência efetiva (vale para todo módulo):** a empresa que desligou a base ANTES de o dependente ganhar gate
+(Equipamentos antes do PMOC; o Financeiro antes da NFS-e e do Custo de pessoal) não tem a linha do dependente — a
+cascata só grava quem tinha gate na hora. Agora `modulosDesligados` devolve o conjunto **efetivo**
+(`comDependencias`): o dependente com gate cai junto, em cascata, e `empresasComModulo` olha a cadeia inteira
+(`cadeiaDoModulo`). A Loja mostra o estado real. Religar a base traz de volta quem nunca teve linha; desligar a base
+de novo grava a linha de quem estava fora só por tabela (a cascata conta as linhas, não o efetivo). Sem SQL, sem
+backfill: nenhuma linha existente muda.
+
+## PR 8 — NFS-e e Custo de pessoal
+
+Os dois ganham `gateAtivo` e dependem do Financeiro: desligar o Financeiro agora leva os dois (com quem e quando), e
+nenhum liga sem ele. As APIs (`/api/fiscal/*`, `/api/folha/*`) já passavam por `exigirPermissao("financeiro",
+"fiscal" | "folha")`, então o 403 com o módulo vem sozinho; o cadastro dos modelos de encargos também (escrita).
+
+| Onde | Com a NFS-e desligada |
+| --- | --- |
+| Central de notas e Dados fiscais (`/financeiro/notas-fiscais`, `/financeiro/fiscal`) | redirecionam; o item some da gaveta de Configurações |
+| Emitir NFS-e (medição, fatura, OS) | o botão some; a lista das notas (histórico) continua; o `?nfse=emitir` do Faturar não abre nada |
+| **Rotina do contrato, etapa NFS-e** | **não emite** (`if` no servidor): vira pendência dizendo para registrar a NF à mão. Com a NF registrada, a rodada segue para o boleto. Religada, a rodada seguinte emite sozinha |
+| Contrato | a chave "Emitir a NFS-e sozinha" trava, com o porquê; o valor salvo não muda |
+| Sino | os avisos das notas somem |
+| Conta a receber | a nota continua listada, sem o atalho para a central |
+| Ações em massa | "Aplicar dados fiscais" some (e a rota responde 403 com o módulo) |
+
+| Onde | Com o Custo de pessoal desligado |
+| --- | --- |
+| Custo de pessoal, encargos, importar, folha do colaborador | redirecionam |
+| Ficha do colaborador | a aba Folha some (novo e editar) |
+| Dados de pagamento | cada porta só vale com o módulo dela: quem só tem a folha deixa de ver (como a API) |
+| Modelos de encargos | listar não cria os padrões; nascem ao religar |
+| Obra | "Recalcular a mão de obra" some (403 com o módulo); a média por função continua (o último custo gravado), sem a origem |
+
+**O que continua, de propósito:**
+- **O aviso do PlugNotas e a reconciliação** continuam trazendo a resposta da nota que já estava na prefeitura: é
+  fato externo (como o boleto pago no PR 7). A autorizada libera a cobrança; a recusada fica registrada.
+- **Os dados fiscais do serviço** (código, ISS, retenções) continuam no cadastro: são do serviço, e as retenções
+  valem para o líquido do Financeiro mesmo com a nota emitida fora do Frivo.
+- **O PDF da nota antiga** continua para quem vê medições ou contas a receber.
+- **Concluir a atividade da obra** continua congelando o custo da mão de obra com o último custo gravado: nunca bloqueia.
+- **Fechar o mês do Desempenho** não escreve na folha (só gera conta a pagar, que é do Financeiro).
+
+## PR 10 — Portal do cliente
+
+O portal ganha `gateAtivo`. Ele não tem par de RBAC (o contato do cliente tem as permissões dele) e tem sessão
+própria (`lib/auth-portal`), então `exigirModuloNaPagina` e `useModulos` não servem lá: a empresa vem da sessão do
+contato, que a leu do cadastro do cliente. Tudo passa por `lib/portal/modulos-server.ts` (uma leitura só, o cache de
+`modulosDesligados`):
+
+- `modulosDoPortal(empresaId)`: o mapa dos módulos que o portal mostra (portal, Financeiro, Contratos, PMOC,
+  Equipamentos, QR Codes, Orçamentos);
+- `exigirPortalNaApi(empresaId, ...outros)`: a guarda de toda rota de `/api/portal` (403 com o módulo);
+- `permissoesComModulos(permissoes, modulos)`: as permissões **efetivas** do contato. A que depende de um módulo
+  desligado vale false enquanto ele estiver desligado; o cadastro do contato não muda.
+
+| Onde | Com o Portal desligado |
+| --- | --- |
+| Toda tela do portal (layout protegido) | a mensagem clara no lugar da tela, sem menu: "O portal do cliente não está disponível no momento" e que nada foi apagado |
+| Rotas de `/api/portal` (chamado, pedido de compra, senha, fotos, PMOC, obras) | 403 com o módulo; nada é gravado |
+| Ficha do cliente, aba Portal | a mensagem no lugar da chave e dos acessos; liberar, gerar senha e revogar respondem 403. Os acessos ficam guardados |
+| "Esqueci a senha" | o link não sai (a resposta pública é a mesma de sempre) |
+| Lembrete do pedido de compra (rotina) | vai na versão "sem portal" (o relatório de cada OS pelo link público, responder com o pedido) |
+| E-mail da recusa do pedido | vai igual, com o motivo, sem o botão do portal |
+
+| Onde | Com o módulo da seção desligado (portal ligado) |
+| --- | --- |
+| Financeiro | Faturas sai do menu e a página mostra "Esta seção não está disponível"; o início não mostra faturas, boletos nem medições a aprovar |
+| Equipamentos | sai do menu, a página mostra a seção indisponível, a foto dá 403; **o chamado com equipamento abre sem ele** (`if`, nunca recusa) |
+| PMOC | os documentos do plano dão 403; a seção de PMOC some de Documentos e do início; as ocorrências e as visitas previstas somem dos equipamentos |
+| Contratos | a seção de contratos some de Documentos e o aviso de vigência do início |
+| QR Codes | a etiqueta some do equipamento |
+| Orçamentos | o pedido de compra só lista as OS |
+
+**O que continua, de propósito:**
+- **Os links públicos por token** (relatório da OS, medição, orçamento, QR) não são o portal: continuam abrindo.
+- **O "definir senha" de um link já enviado** continua: o contato cria a senha e, ao entrar, vê a mensagem.
+- **Configurações › Portal** continua: a marca do portal também é a da página pública do QR.
+- **O sino dos chamados do portal** continua: os chamados antigos são histórico (e o QR usa o mesmo aviso).
+- **O QR "só para logados"** continua mandando ao login do portal; com o portal desligado, a empresa deve desmarcar
+  essa opção para o chamado pelo QR abrir sem login.
 
 ## O que ficou de fora (de propósito)
 

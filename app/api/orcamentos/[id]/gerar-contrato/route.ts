@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { regrasDaProposta } from "@/lib/atendimento/prazo";
 import { salvarRegrasDoContrato } from "@/lib/atendimento/prazo-server";
@@ -16,6 +16,9 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(_req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("contratos", "criar");
   if (guard.erro) return guard.resposta;
+  // Loja de Módulos: ação sobre a proposta (cria a partir dela) — Orçamentos desligado = 403 com o módulo
+  const semModulo = await exigirModuloNaApi(guard.session.user!.empresaId, "orcamentos");
+  if (semModulo) return semModulo;
   const { session } = guard;
   const empresaId = session.user!.empresaId;
   const { id } = await params;

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getPortalSession } from "@/lib/auth-portal";
 import { MSG_TROCA_PENDENTE_PORTAL } from "@/lib/portal/senha-provisoria";
 import { respostaAnexo } from "@/lib/anexos-server";
+import { exigirPortalNaApi } from "@/lib/portal/modulos-server";
 
 /**
  * O arquivo que o próprio cliente enviou pelo portal (PDF ou foto do pedido de compra). Só da empresa E do cliente
@@ -12,6 +13,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const sessao = await getPortalSession({ comTroca: true });
   if (!sessao?.user) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
   if (sessao.user.trocarSenha) return NextResponse.json({ erro: MSG_TROCA_PENDENTE_PORTAL }, { status: 403 });
+  // Loja de Módulos: portal desligado pela empresa = 403 com o módulo
+  const semModulo = await exigirPortalNaApi(sessao.user.empresaId);
+  if (semModulo) return semModulo;
   const { id } = await params;
   const p = await prisma.pedidoCliente.findFirst({
     where: { id, empresaId: sessao.user.empresaId, clienteId: sessao.user.clienteId, origem: "PORTAL" },

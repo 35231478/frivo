@@ -60,6 +60,12 @@ export interface ModuloCatalogo {
    * outros módulos nada muda.
    */
   padraoDesligado?: boolean;
+  /**
+   * Prefixos DENTRO de `rotas` que não são do módulo: o cadastro compartilhado que só mora ali por
+   * endereço (ex.: Fornecedores fica em /financeiro, mas Compras e Estoque também compram dele).
+   * Não somem do menu nem redirecionam com o módulo desligado.
+   */
+  foraDoGate?: string[];
 }
 
 /* ───────── o núcleo: o Frivo sem isto não é o Frivo ───────── */
@@ -139,8 +145,10 @@ const OPCIONAIS: ModuloCatalogo[] = [
 
   // ── o resto do mapa: catalogado agora, gateado nas fases seguintes
   {
-    id: "pmoc", nome: "PMOC", icone: "FileBadge", categoria: "operacao",
+    id: "pmoc", nome: "PMOC", icone: "FileBadge", categoria: "operacao", gateAtivo: true,
     descricao: "Plano de manutenção exigido por lei, com cronograma e documento assinado.",
+    // O documento público ("/relatorio/pmoc/<token>") e o plano na página do QR NÃO são barrados: o link que já
+    // foi ao cliente continua abrindo (decisão de produto 2). As OS que o cronograma já gerou são da OS (núcleo).
     rotas: ["/pmoc", "/api/pmocs"], permissoes: [["pmoc"]], dependeDe: ["equipamentos"],
   },
   {
@@ -154,54 +162,80 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/projetos", "/api/projetos"], permissoes: [["projetos"]],
   },
   {
-    id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial",
+    id: "orcamentos", nome: "Orçamentos e leads", icone: "Calculator", categoria: "comercial", gateAtivo: true,
     descricao: "Proposta ao cliente, leads do site e a calculadora pública.",
-    rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos"], permissoes: [["orcamentos"]],
+    // "/orcamento/<token>" (a proposta que o cliente recebeu) e "/calculadora" ficam catalogadas, mas NÃO são
+    // barradas: a proposta já enviada continua aprovável, e o lead do site/calculadora é recebido e guardado
+    // (decisões de produto 2 e 3). O que o módulo off impede é criar e mexer na proposta pelo escritório.
+    rotas: ["/orcamentos", "/leads-site", "/orcamento", "/calculadora", "/api/orcamentos", "/configuracoes/orcamento", "/configuracoes/termos", "/api/termo-templates"],
+    // SÓ as ações da proposta. "Ver custo", "Alterar preço de tabela" e "Trocar vendedor" são do RBAC de
+    // Orçamentos, mas a OS, a medição, o estoque e o contrato também as usam: ficam fora, valendo sempre.
+    permissoes: [["orcamentos", "visualizar"], ["orcamentos", "criar"], ["orcamentos", "editar"], ["orcamentos", "aprovar"], ["orcamentos", "excluir"], ["orcamentos", "verSoProprios"]],
   },
   {
-    id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial",
-    descricao: "Contrato de manutenção, reajuste e a rotina que gera as OS do mês.",
+    id: "contratos", nome: "Contratos", icone: "FileText", categoria: "comercial", gateAtivo: true,
+    descricao: "Contrato de manutenção, reajuste e o faturamento mensal do contrato.",
     rotas: ["/contratos", "/api/contratos"], permissoes: [["contratos"]],
   },
   {
-    id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro",
+    id: "financeiro", nome: "Financeiro", icone: "Wallet", categoria: "financeiro", gateAtivo: true,
     descricao: "Contas a receber e a pagar, medições, fluxo de caixa e tesouraria.",
-    rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos"],
-    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"]],
+    // Desligado: OS, relatório, nota de compra, fechamento do Desempenho, contrato e obra seguem —
+    // a parte do dinheiro deles simplesmente não acontece (if no servidor, nunca 403). Ver docs.
+    rotas: ["/financeiro", "/api/contas-receber", "/api/contas-pagar", "/api/medicoes", "/api/faturamento-contratos", "/api/despesas-campo"],
+    // Fornecedores mora em /financeiro, mas é de quem compra também (Compras, Estoque, OS)
+    foraDoGate: ["/financeiro/fornecedores"],
+    // "Antecipar reembolso" gera conta a pagar: é do módulo. Fiscal e folha são os módulos NFS-e e Custo de pessoal.
+    permissoes: [["financeiro", "visualizar"], ["financeiro", "medicoes"], ["financeiro", "contasReceber"], ["financeiro", "fluxoCaixa"], ["financeiro", "perdas"], ["financeiro", "anteciparReembolso"]],
   },
   {
-    id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro",
+    id: "fiscal", nome: "NFS-e", icone: "FileBadge", categoria: "financeiro", gateAtivo: true,
     descricao: "Emissão da nota fiscal de serviço, com certificado e dados do emitente.",
+    // Desligado: não EMITE nota nova (tela, OS, medição, rotina do contrato — esta espera a NF registrada à mão).
+    // A nota que já está na prefeitura continua chegando (aviso do PlugNotas e reconciliação: fato externo).
     rotas: ["/financeiro/notas-fiscais", "/financeiro/fiscal", "/api/fiscal"],
     permissoes: [["financeiro", "fiscal"]], dependeDe: ["financeiro"],
   },
   {
-    id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro",
+    id: "folha", nome: "Custo de pessoal", icone: "BadgeDollarSign", categoria: "financeiro", gateAtivo: true,
     descricao: "Salários, encargos e benefícios da equipe.",
+    // Desligado: as telas e a aba Folha do colaborador somem; o custo da obra já congelado fica, e a atividade
+    // concluída continua congelando com o último custo gravado (nunca bloqueia concluir).
     rotas: ["/financeiro/custo-pessoal", "/api/folha"],
     permissoes: [["financeiro", "folha"]], dependeDe: ["financeiro"],
   },
   {
-    id: "desempenho", nome: "Desempenho", icone: "Trophy", categoria: "equipe",
-    descricao: "Escore do colaborador, ranking, premiação e o fechamento do mês.",
-    rotas: ["/desempenho", "/api/desempenho"], permissoes: [["desempenho"]],
+    id: "desempenho", nome: "Desempenho", icone: "Trophy", categoria: "equipe", gateAtivo: true,
+    descricao: "Escore do colaborador, ranking, premiação, comissões e o fechamento do mês.",
+    // Comissões vão junto (decisão de produto): mesma permissão ("Desempenho › Gerenciar") e o mesmo
+    // fechamento do mês. "/relatorio/desempenho" é o modo TV público — catalogado, mas NÃO redireciona:
+    // a TV mostra "pausado" (a tela continua pendurada na parede da empresa).
+    rotas: [
+      "/desempenho", "/api/desempenho", "/api/comissoes", "/api/tecnico/desempenho", "/api/perfil/comissoes",
+      "/relatorio/desempenho", "/api/publico/desempenho",
+    ],
+    permissoes: [["desempenho"]],
   },
   {
-    id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe",
+    id: "admissao", nome: "Admissão digital", icone: "UserPlus", categoria: "equipe", gateAtivo: true,
     descricao: "O novo colaborador preenche a ficha e assina pelo celular, por um link.",
-    rotas: ["/admissoes", "/admissao", "/api/admissoes"], permissoes: [["admissao", "gerenciar"]],
+    // "/admissao/<token>" (o link público) fica catalogado, mas NÃO é barrado: o link que já foi para o novo
+    // colaborador continua abrindo até vencer (decisão de produto). O que o módulo off impede é gerar convite novo.
+    rotas: ["/admissoes", "/admissao", "/api/admissoes", "/configuracoes/admissao", "/api/publico/admissao"],
+    permissoes: [["admissao", "gerenciar"]],
   },
   {
-    id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe",
+    id: "documentos", nome: "Documentos do colaborador", icone: "FileSignature", categoria: "equipe", gateAtivo: true,
     descricao: "Ficha de EPI, termos, advertências e os modelos da empresa.",
     // "/api/termo-templates" NÃO é daqui: são os termos de referência da proposta (Orçamentos).
-    rotas: ["/api/documentos-gerados"],
+    rotas: ["/api/documentos-gerados", "/configuracoes/modelos-documento", "/api/cadastros/modelos-documento"],
     permissoes: [["documentos", "criar"], ["documentos", "gerenciar"], ["documentos", "disciplinar"]],
   },
   {
-    id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe",
+    id: "documentacao-equipe", nome: "Documentação ao cliente", icone: "FolderOutput", categoria: "equipe", gateAtivo: true,
     descricao: "O pacote de documentos da equipe que vai ao cliente por link, zip ou e-mail.",
-    rotas: ["/documentacao-equipe", "/documentacao", "/api/documentacao"],
+    // "/documentacao/<token>" (o pacote que o cliente recebeu) continua abrindo até vencer ou ser revogado.
+    rotas: ["/documentacao-equipe", "/documentacao", "/api/documentacao", "/api/publico/documentacao"],
     permissoes: [["documentos", "enviar"]], dependeDe: ["documentos"],
   },
   {
@@ -219,14 +253,19 @@ const OPCIONAIS: ModuloCatalogo[] = [
     rotas: ["/mapa", "/api/mapa"], permissoes: [], dependeDe: ["app-tecnico"],
   },
   {
-    id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao",
+    id: "portal", nome: "Portal do cliente", icone: "Headset", categoria: "operacao", gateAtivo: true,
     descricao: "A área do cliente: abrir chamado, acompanhar a OS e aprovar o serviço.",
+    // SEM par de RBAC (o contato do cliente tem as permissões DELE). O portal tem sessão própria: o gate é o layout
+    // protegido (mensagem clara) e cada rota de /api/portal (403 com o módulo) — ver lib/portal/modulos-server.
+    // Os links públicos por token (/relatorio/os, /medicao, /orcamento, /qr…) NÃO são o portal: continuam abrindo.
     rotas: ["/portal", "/api/portal"], permissoes: [],
   },
   {
-    id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao",
-    descricao: "Cumprimento de prazos e os relatórios que saem para o cliente.",
-    rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios"]],
+    id: "relatorios", nome: "Relatórios gerenciais", icone: "BarChart3", categoria: "operacao", gateAtivo: true,
+    descricao: "O relatório de cumprimento de prazos, na tela e em PDF para o cliente.",
+    // Só "Ver": "Relatórios › Exportar" é também o EXPORTAR DAS LISTAS (ações em massa), que é do núcleo e
+    // não pode cair com este módulo. O PDF do cumprimento é barrado pela rota (`exigirModuloNaApi`).
+    rotas: ["/ordens/cumprimento", "/api/relatorios"], permissoes: [["relatorios", "visualizar"]],
   },
 
   // ── Atendimento WhatsApp (Fase 1): vendido à parte, nasce DESLIGADO para todas as empresas. O webhook da Meta
@@ -294,6 +333,7 @@ export function moduloDaRotaModular(pathname: string): string | null {
   let melhor: { base: string; id: string } | null = null;
   for (const m of MODULOS_CATALOGO) {
     if (!m.gateAtivo || m.nucleo) continue;
+    if (m.foraDoGate?.some((b) => pathname === b || pathname.startsWith(b + "/"))) continue;
     for (const base of m.rotas ?? []) {
       if ((pathname === base || pathname.startsWith(base + "/")) && (!melhor || base.length > melhor.base.length)) {
         melhor = { base, id: m.id };
@@ -387,6 +427,34 @@ export function dependenciasFaltando(desligados: ModulosDesligados, id: string):
   };
   visitar(id);
   return faltando;
+}
+
+/**
+ * O conjunto EFETIVO de desligados: além das linhas gravadas, todo módulo com gate cuja dependência
+ * está desligada (em cascata). A cascata do "desligar" já grava essas linhas — isto cobre a empresa que
+ * desligou a base ANTES de o dependente ganhar gate (desligou Equipamentos antes do PMOC ter gate,
+ * o Financeiro antes da NFS-e): sem isto, o PMOC continuaria inteiro com Equipamentos desligado.
+ */
+export function comDependencias(desligados: Iterable<string>): Set<string> {
+  const fora = new Set(desligados);
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const m of MODULOS_CATALOGO) {
+      if (m.nucleo || !m.gateAtivo || fora.has(m.id)) continue;
+      if ((m.dependeDe ?? []).some((d) => fora.has(d))) { fora.add(m.id); mudou = true; }
+    }
+  }
+  return fora;
+}
+
+/** O módulo e tudo de que ele depende (em cascata): se qualquer um estiver desligado, ele está. */
+export function cadeiaDoModulo(id: string): string[] {
+  const cadeia = [id];
+  for (let i = 0; i < cadeia.length; i++) {
+    for (const d of moduloCatalogo(cadeia[i])?.dependeDe ?? []) if (!cadeia.includes(d)) cadeia.push(d);
+  }
+  return cadeia;
 }
 
 /** A frase que a tela mostra ao desligar algo que arrasta outros. */

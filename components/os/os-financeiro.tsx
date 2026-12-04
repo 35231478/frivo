@@ -8,6 +8,7 @@ import { formatarMoeda, formatarData, LABELS_STATUS_MEDICAO } from "@/lib/utils"
 import { Receipt, ExternalLink } from "lucide-react";
 import { NotasFiscais } from "@/components/fiscal/nfse-notas";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { BotaoFaturar, type FaturaExistente, type FaturamentoOrigem } from "@/components/faturamento/botao-faturar";
 import { EtiquetaPedido, type PedidoDaLinha } from "@/components/pedido-cliente/etiqueta-pedido";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -48,6 +49,8 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
 }) {
   const router = useRouter();
   const { pode } = usePermissoes();
+  // Loja de Módulos: Financeiro desligado = a aba mostra o histórico (medições, contas), sem faturar nem gerar medição
+  const temFinanceiro = useModulos().tem("financeiro");
   const [medicoes] = useState(iniciais);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
@@ -122,7 +125,7 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
 
       {contasReceber.length > 0 && (
         <div className="border-t border-surface-linha pt-5">
-          <ContasReceberVinculadas contas={contasReceber} podeAbrir={pode("financeiro", "contasReceber")} />
+          <ContasReceberVinculadas contas={contasReceber} podeAbrir={temFinanceiro && pode("financeiro", "contasReceber")} />
         </div>
       )}
 
@@ -135,7 +138,9 @@ export function OsFinanceiro({ osId, temContrato, concluida, fatura, faturamento
       )}
 
       {/* Ação única: itens executados + adicionais "Cobrar" viram UMA fatura/medição (trava no servidor) */}
-      {temContrato ? (
+      {!temFinanceiro ? (
+        <p className="text-xs text-ink-muted" data-financeiro-desligado>O módulo Financeiro está desligado: a OS não gera medição nem fatura.</p>
+      ) : temContrato ? (
         <Button type="button" onClick={gerarMedicao} loading={gerando}>
           <Receipt className="w-4 h-4" /> Gerar medição (itens executados + adicionais)
         </Button>

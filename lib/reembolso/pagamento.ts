@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { cnpjValido, cpfValido, digitos } from "@/lib/documento";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 export const TIPOS_CHAVE_PIX = ["CPF", "CNPJ", "EMAIL", "TELEFONE", "ALEATORIA"] as const;
 export type TipoChavePix = (typeof TIPOS_CHAVE_PIX)[number];
@@ -160,9 +161,13 @@ export function mudancasDosDados(antes: DadosDoColaborador, depois: ReturnType<t
   return { detalhes: m, pixTrocado: mudouChave && !!chaveA };
 }
 
-/** Quem vê e edita os dados de pagamento de qualquer colaborador */
-export const podeVerDadosPagamento = (perm: Permissoes | null | undefined, role?: string) =>
-  pode(perm, "financeiro", "fluxoCaixa", role) || pode(perm, "financeiro", "folha", role);
+/**
+ * Quem vê e edita os dados de pagamento de qualquer colaborador. Com `desligados` (Loja de Módulos), cada porta
+ * só conta com o módulo dela ligado — fluxo de caixa no Financeiro, folha no Custo de pessoal — como a API.
+ */
+export const podeVerDadosPagamento = (perm: Permissoes | null | undefined, role?: string, desligados?: ModulosDesligados | null) =>
+  (pode(perm, "financeiro", "fluxoCaixa", role) && !permissaoDeModuloDesligado(desligados, "financeiro", "fluxoCaixa"))
+  || (pode(perm, "financeiro", "folha", role) && !permissaoDeModuloDesligado(desligados, "financeiro", "folha"));
 
 /** Uma linha para a tela: "PIX (CPF) ***.456.789-** · titular Ana Lima" / "Itaú · ag. 1234 · c/c ****2345" */
 export function resumoDestino(d: DestinoPagamento | null, mascarar = true): string {

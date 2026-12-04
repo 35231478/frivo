@@ -14,6 +14,7 @@ import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { CheckCircle2, ClipboardCheck, FileText } from "lucide-react";
 import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Chamado" };
 export const dynamic = "force-dynamic";
@@ -47,7 +48,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const aceite = estadoDoAceite(os.status, os.aceite);
   // O relatório do cliente (o mesmo link de Documentos) e o equipamento abre o detalhe só para quem vê equipamentos
   const relatorio = os.relatorios[0]?.tokenPublico ?? null;
-  const verEquipamentos = !!user.permissoes?.verEquipamentos;
+  // Loja de Módulos: com Equipamentos desligado, o nome fica (histórico da OS), sem o link para a seção
+  const verEquipamentos = !!user.permissoes?.verEquipamentos && (await temModulo(user.empresaId, "equipamentos"));
 
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS).
   // Anexos que a equipe sobe depois são material interno e não aparecem no portal.

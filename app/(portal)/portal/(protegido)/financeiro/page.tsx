@@ -10,6 +10,8 @@ import { Wallet, CheckCircle2, Receipt } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { diaCivilPassou } from "@/lib/fuso";
+import { PortalDesligado } from "@/components/portal/portal-desligado";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Financeiro" };
 export const dynamic = "force-dynamic";
@@ -18,6 +20,8 @@ export default async function PortalFinanceiro() {
   const sessao = await requirePortalSession();
   if (!exigePermissao(sessao, "verFinanceiro")) return <SemAcesso />;
   const { user } = sessao;
+  // Loja de Módulos: Financeiro desligado na empresa = a seção não está disponível
+  if (!(await temModulo(user.empresaId, "financeiro"))) return <PortalDesligado secao />;
   const verValores = exigePermissao(sessao, "verValores");
   const verBoletos = exigePermissao(sessao, "verBoletos");
   const podeAprovar = exigePermissao(sessao, "aprovarMedicoes");

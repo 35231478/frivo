@@ -1,4 +1,5 @@
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
 
 /**
  * Ações em massa — definição PURA (tela e servidor): quais ações cada lista oferece e qual
@@ -161,7 +162,8 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
   "tabelas-preco": acoesCadastro("tabela de preços", "tabelas de preços", true),
   "termos-referencia": acoesCadastro("termo de referência", "termos de referência"),
   "modelos-prazo": acoesCadastro("modelo de etapas", "modelos de etapas"),
-  fornecedores: acoesCadastro("fornecedor", "fornecedores", false, ["financeiro", "fluxoCaixa"]),
+  // como no cadastro: quem lança contas a pagar OU quem gerencia as configurações (com o Financeiro desligado, só a 2ª)
+  fornecedores: acoesCadastro("fornecedor", "fornecedores", false, ["financeiro", "fluxoCaixa"], [["configuracoes", "gerenciar"]]),
   "centros-custo": acoesCadastro("centro de custo", "centros de custo"),
   "categorias-produto": acoesCadastro("categoria de produto", "categorias de produto", true),
   "kits-material": acoesCadastro("kit de material", "kits de material"),
@@ -188,16 +190,18 @@ export const ENTIDADE: Record<Entidade, DefEntidade> = {
 };
 
 /** Ações em massa de um cadastro padronizado: inativar/reativar com a permissão do registro. */
-function acoesCadastro(singular: string, plural: string, feminino = false, requisito: Requisito = ["configuracoes", "gerenciar"]): DefEntidade {
+function acoesCadastro(singular: string, plural: string, feminino = false, requisito: Requisito = ["configuracoes", "gerenciar"], alternativas: Requisito[] = []): DefEntidade {
   const o = feminino ? "as" : "os";
+  // as mesmas portas do cadastro (lib/cadastros/registro): qualquer uma passa
+  const permissao = [requisito, ...alternativas];
   return {
     modulo: requisito[0], singular, plural,
     acoes: {
       inativar: {
-        rotulo: "Inativar", feito: `inativad${o}`, permissao: [requisito], perigo: true,
+        rotulo: "Inativar", feito: `inativad${o}`, permissao, perigo: true,
         impacto: `${feminino ? "As" : "Os"} ${plural} saem das listas e dos seletores para novas escolhas. Nada é apagado: os registros que já ${feminino ? "as" : "os"} usam continuam iguais e dá para reativar depois.`,
       },
-      reativar: { rotulo: "Reativar", feito: `reativad${o}`, permissao: [requisito], impacto: `${feminino ? "As" : "Os"} ${plural} voltam às listas e aos seletores.` },
+      reativar: { rotulo: "Reativar", feito: `reativad${o}`, permissao, impacto: `${feminino ? "As" : "Os"} ${plural} voltam às listas e aos seletores.` },
     },
   };
 }
@@ -207,9 +211,13 @@ export function requisitosExportar(entidade: Entidade): Requisito[][] {
   return [[[ENTIDADE[entidade].modulo, "visualizar"]], [["relatorios", "exportar"]]];
 }
 
-export function podeAcao(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade, acao: AcaoItem) {
+/**
+ * `desligados` (os módulos desligados da empresa): a mesma regra do servidor — basta UMA porta aceita que a
+ * pessoa TEM fora de módulo desligado (ex.: "Aplicar dados fiscais" some com a NFS-e desligada).
+ */
+export function podeAcao(permissoes: Permissoes | null | undefined, role: string | undefined, entidade: Entidade, acao: AcaoItem, desligados?: ModulosDesligados | null) {
   const def = ENTIDADE[entidade].acoes[acao];
-  return !!def && def.permissao.some(([m, a]) => pode(permissoes, m, a, role))
+  return !!def && def.permissao.some(([m, a]) => pode(permissoes, m, a, role) && !permissaoDeModuloDesligado(desligados, m, a))
     && (def.exigeTambem ?? []).every(([m, a]) => pode(permissoes, m, a, role));
 }
 

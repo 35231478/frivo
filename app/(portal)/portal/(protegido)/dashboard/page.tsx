@@ -15,6 +15,7 @@ import { contarSituacoes, LABEL_SITUACAO_EQUIP } from "@/lib/portal/equipamentos
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
 import { Situacao } from "@/components/portal/equipamentos-portal";
+import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 
 export const metadata: Metadata = { title: "Portal — Início" };
 export const dynamic = "force-dynamic";
@@ -28,7 +29,10 @@ const ABERTOS = ["ABERTA", "AGUARDANDO_ATENDIMENTO", "AGENDADA", "EM_ANDAMENTO",
  */
 export default async function PortalDashboard() {
   const { user } = await requirePortalSession();
-  const { clienteId, empresaId, permissoes } = user;
+  const { clienteId, empresaId } = user;
+  // Loja de Módulos: a permissão que depende de um módulo desligado (Financeiro, Equipamentos) vale false aqui
+  const modulos = await modulosDoPortal(empresaId);
+  const permissoes = permissoesComModulos(user.permissoes, modulos);
   const branding = await getPortalBranding(empresaId);
   // Previsão, vencimento e vigência são dias civis: "hoje" pelo calendário de Brasília
   const hoje = hojeDiaCivil();
@@ -57,12 +61,12 @@ export default async function PortalDashboard() {
       where: { empresaId, clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
       select: { id: true, descricao: true, dataVencimento: true, status: true, valor: true, valorRecebido: true }, orderBy: { dataVencimento: "asc" },
     }),
-    prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias } }, select: { numero: true, dataFim: true } }),
+    modulos.contratos ? prisma.contrato.findMany({ where: { empresaId, clienteId, status: "ATIVO", dataFim: { gte: hoje, lte: em30dias } }, select: { numero: true, dataFim: true } }) : Promise.resolve([]),
     permissoes.verDocumentos ? prisma.relatorioOs.findMany({
       where: { empresaId, ordemServico: { clienteId }, escopo: { in: ["GERAL", "MEDICAO_COMPLETA"] } },
       select: { id: true, numero: true, tipo: true, mesReferencia: true, anoReferencia: true, tokenPublico: true, criadoEm: true }, orderBy: { criadoEm: "desc" }, take: 3,
     }) : Promise.resolve([]),
-    permissoes.verDocumentos ? planosDoPortal(empresaId, clienteId, { verOS: false }) : Promise.resolve([]),
+    permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false }) : Promise.resolve([]),
     permissoes.verEquipamentos ? equipamentosDoPortal({ empresaId, clienteId }) : Promise.resolve(null),
   ]);
 
@@ -71,7 +75,7 @@ export default async function PortalDashboard() {
 
   // PC-2: o comprador vê quantos serviços aguardam o pedido de compra (os que ele ainda não enviou)
   const pedido = await acessoPedidoNoPortal(user);
-  const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia).length : 0;
+  const semPedido = pedido.pode ? (await pendentesDoCliente(empresaId, clienteId)).filter((i) => !i.emConferencia && (modulos.orcamentos || i.tipo !== "orcamento")).length : 0;
 
   // ── Avisos (o que pede ação) ──
   const vencidos = boletos.filter((b) => diaCivilPassou(b.dataVencimento));

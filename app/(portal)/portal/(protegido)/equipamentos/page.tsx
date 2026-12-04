@@ -4,6 +4,8 @@ import { equipamentosDoPortal } from "@/lib/portal/equipamentos-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
 import { PortalTitulo } from "@/components/portal/portal-ui";
 import { EquipamentosPortal } from "@/components/portal/equipamentos-portal";
+import { PortalDesligado } from "@/components/portal/portal-desligado";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export const metadata: Metadata = { title: "Portal — Equipamentos" };
 export const dynamic = "force-dynamic";
@@ -16,6 +18,8 @@ export const dynamic = "force-dynamic";
 export default async function PortalEquipamentos() {
   const sessao = await requirePortalSession();
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
+  // Loja de Módulos: Equipamentos desligado na empresa = a seção não está disponível
+  if (!(await temModulo(sessao.user.empresaId, "equipamentos"))) return <PortalDesligado secao />;
   const [equipamentos, branding] = await Promise.all([equipamentosDoPortal(sessao.user), getPortalBranding(sessao.user.empresaId)]);
   return (
     <div className="space-y-6">

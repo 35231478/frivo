@@ -39,6 +39,8 @@ import { PortalContatos } from "@/components/forms/portal-contatos";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
+import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import type { Acao } from "@/lib/permissoes";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
 import { cn } from "@/lib/utils";
 import { DICA_MODO_PEDIDO, MODOS_PEDIDO, ROTULO_MODO_PEDIDO, camposDoModo, modoDoCliente, type ModoPedido } from "@/lib/pedido-cliente/regra";
@@ -126,7 +128,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
   const fichaHref = isEditing ? `/clientes/${initialData!.id}` : "/clientes";
   // RBAC (o servidor também valida): sem permissão de salvar, a ficha abre somente leitura.
   const { pode } = usePermissoes();
-  const { tem: temModulo } = useModulos();
+  const { tem: temModulo, desligados } = useModulos();
   const podeSalvar = pode("clientes", isEditing ? "editar" : "criar");
   const [buscandoCnpj, setBuscandoCnpj] = useState(false);
   const [unidadesNovas, setUnidadesNovas] = useState<UnidadeLocal[]>([]);
@@ -376,9 +378,11 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
     clienteId: initialData!.id, ativo: ativoVal, valorEmAtraso: veFinanceiro ? valorEmAtraso ?? 0 : 0, totalProximos30Dias: veFinanceiro ? totalProximos30Dias ?? 0 : 0,
     emAtraso: emAtraso ?? (valorEmAtraso ?? 0) > 0,
     contratosAtivos: initialData!._count?.contratos ?? 0, satisfacao: satisfacaoAceite, podeVerReceber: pode("financeiro", "contasReceber"),
-    podeVerContratos: pode("contratos", "visualizar"),
+    podeVerContratos: pode("contratos", "visualizar") && temModulo("contratos"),
   }) : [];
-  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, pode) : [];
+  // Loja de Módulos: o "Novo ▾" não oferece criar em módulo desligado (a permissão diz de qual módulo é)
+  const podeNoModuloLigado = (m: string, a: Acao) => pode(m, a) && !permissaoDeModuloDesligado(new Set(desligados), m, a);
+  const itensNovo = consulta ? itensDoNovo(initialData!.id, ativoVal, podeNoModuloLigado) : [];
   const editarHref = consulta && podeSalvar ? (aba === "geral" ? `${fichaHref}/editar` : `${fichaHref}/editar?aba=${aba}`) : null;
   const voltar = consulta || !isEditing
     ? { href: "/clientes", rotulo: "Voltar para a lista de clientes" }
@@ -736,6 +740,12 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
 
       <Painel ativo={aba === "portal"} id="portal">
         <FormSection title="Portal do cliente" icon={<Globe className="w-3.5 h-3.5" />} dica="Acesso individual por contato: senha provisória, redefinição e revogação.">
+          {!temModulo("portal") ? (
+            // Loja de Módulos: o módulo desligado guarda tudo (chave e acessos de cada contato) e volta igual ao religar
+            <p className="text-sm text-ink-muted border border-dashed border-surface-border rounded-card p-4" data-portal-desligado-ficha>
+              Portal do cliente desligado em Configurações › Conta › Módulos. Os acessos ficam guardados.
+            </p>
+          ) : (
           <fieldset disabled={consulta} className="min-w-0 space-y-4">
           <ToggleSwitch
             label="Portal ativo"
@@ -745,6 +755,7 @@ export function ClienteForm({ initialData, totalProximos30Dias, valorEmAtraso, e
           />
           {isEditing && <PortalContatos clienteId={initialData!.id} ativo={aba === "portal"} onGerenciar={() => setAba("geral")} onAcessoLiberado={() => setPortalAtivo(true)} />}
           </fieldset>
+          )}
         </FormSection>
       </Painel>
           </fieldset>

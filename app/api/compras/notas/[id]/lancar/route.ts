@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { pode, type Permissoes } from "@/lib/permissoes";
 import { ErroRefEmpresa } from "@/lib/ref-empresa";
+import { temModulo } from "@/lib/modulos/servidor";
 import { ErroEstoque } from "@/lib/estoque/servidor";
 import { ErroNota, lancarNota } from "@/lib/compras/notas";
 import { avisarSolicitanteNf, ErroConciliacao } from "@/lib/compras/conciliacao-server";
@@ -11,7 +12,8 @@ type Params = { params: Promise<{ id: string }> };
 
 /**
  * POST /api/compras/notas/:id/lancar { itens?, pedidoCompraId?, financeiro? } — entrada no estoque + contas a pagar,
- * numa transação só. Precisa de Estoque › gerenciar (entrada) E Financeiro › fluxo de caixa (gera conta a pagar).
+ * numa transação só. Precisa de Estoque › gerenciar (entrada) E Financeiro › fluxo de caixa (gera conta a pagar) —
+ * esta só com o módulo Financeiro ligado (desligado, a nota entra sem conta a pagar).
  * Preço de venda definido na linha: só é aplicado por quem tem Configurações › gerenciar.
  * Pedido de compra: o escolhido (Compras › gerenciar) ou o idêntico (sozinho) é vinculado item a item;
  * o solicitante do pedido é avisado (sino + e-mail).
@@ -20,7 +22,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("estoque", "gerenciar");
   if (guard.erro) return guard.resposta;
   const user = guard.session.user!;
-  if (!pode(user.permissoes as Permissoes, "financeiro", "fluxoCaixa", user.role))
+  // Financeiro desligado: lançar não gera conta a pagar (lib/compras/notas), então a permissão do
+  // financeiro não é pedida — a matriz de Perfis nem a mostra, e a entrada no estoque não pode travar.
+  if (await temModulo(user.empresaId, "financeiro") && !pode(user.permissoes as Permissoes, "financeiro", "fluxoCaixa", user.role))
     return NextResponse.json({ erro: "Lançar a nota gera conta a pagar: precisa também de Financeiro › fluxo de caixa." }, { status: 403 });
   const { id } = await params;
   const parsed = lancarSchema.safeParse(await req.json().catch(() => ({})));

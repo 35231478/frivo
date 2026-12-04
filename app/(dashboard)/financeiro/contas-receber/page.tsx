@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +8,7 @@ import { saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { lerPeriodo, periodoTela } from "@/lib/periodo";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContasReceberView, type ContaView, type ResumoReceber } from "@/components/financeiro/contas-receber-view";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Contas a receber" };
 
@@ -18,7 +18,7 @@ export default async function ContasReceberPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "contasReceber", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 

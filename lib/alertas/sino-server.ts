@@ -79,6 +79,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const temEstoque = empresaTemModulo(desligados, "estoque");
   const temOrcamentos = empresaTemModulo(desligados, "orcamentos");
   const temFinanceiro = empresaTemModulo(desligados, "financeiro");
+  const temContratos = empresaTemModulo(desligados, "contratos");
+  // NFS-e desligada: os avisos das notas (recusada, autorizada) somem; a nota que ainda chega fica na medição
+  const temFiscal = empresaTemModulo(desligados, "fiscal");
+  // PMOC desligado: nenhum aviso do plano (vencimento, laudo, ocorrência nova, OS atrasada) — voltam ao religar
+  const temPmoc = empresaTemModulo(desligados, "pmoc");
 
   const inicioHoje = hojeDiaCivil(agora); // recebimento é dia civil: hoje em Brasília
   const desde24h = new Date(agora.getTime() - 24 * 60 * 60 * 1000);
@@ -103,17 +108,18 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
     e.veiculos && temFrota ? contarAlertasVeiculos(empresaId) : Promise.resolve(null),
-    e.boletos
+    e.boletos && temFinanceiro
       ? prisma.contaReceber.count({ where: { empresaId, boletoStatus: "PAGO", dataRecebimento: { gte: inicioHoje } } })
       : Promise.resolve(0),
     // Cliente aprovou/recusou pelo link e ninguém abriu o orçamento ainda (lib/orcamentos/ciclo)
     // (o mais recente vai no link quando é um só: abrir o orçamento é o que dá a resposta por vista)
-    e.orcamentos
+    e.orcamentos && temOrcamentos
       ? Promise.all([prisma.orcamento.count({ where: whereRespondidos }), prisma.orcamento.findFirst({ where: whereRespondidos, orderBy: { atualizadoEm: "desc" }, select: { id: true } })])
       : Promise.resolve([0, null] as const),
     // Novos leads do site (calculadora de BTU) nas últimas 24h — o sino não deixa o lead passar
     // despercebido (um só: o orçamento dele; mais: /leads-site?status=novos). Mesma permissão de ver orçamentos.
-    e.orcamentos
+    // (Loja de Módulos: com Orçamentos desligado o lead continua sendo GUARDADO — decisão 3 —, só não avisa)
+    e.orcamentos && temOrcamentos
       ? Promise.all([
         prisma.orcamento.count({ where: whereLeads }),
         prisma.orcamento.findFirst({ where: whereLeads, orderBy: { criadoEm: "desc" }, select: { id: true } }),
@@ -126,23 +132,23 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       select: { id: true }, orderBy: { nfVinculadaEm: "desc" }, take: 50,
     }),
     // NFS-e: autorizada/rejeitada que ninguém viu e nota parada há 30 min (Financeiro › Fiscal)
-    e.fiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
+    e.fiscal && temFiscal ? avisosNfse(empresaId) : Promise.resolve(SEM_NFSE),
     // D7: faturamento automático de contrato que falhou 3× ou parou numa pendência (Financeiro › Medições)
-    e.medicoes ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
+    e.medicoes && temFinanceiro ? contarAtencaoFaturamento(empresaId) : Promise.resolve(0),
     // PR4 (D8): contrato fez aniversário e o reajuste espera alguém aplicar/adiar/dispensar (Contratos › Editar)
-    e.reajustes ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
+    e.reajustes && temContratos ? contarReajustesPendentes(empresaId) : Promise.resolve(0),
     // E4.1: OS viva com material ainda não separado (fila "A separar") — só para quem tem Estoque › Separar material
     e.separacao && temEstoque ? contarFilaSeparacao(empresaId) : Promise.resolve(0),
     // E4.3: OS com sobra separada a devolver (ou cancelada com material reservado) — mesma permissão
     e.separacao && temEstoque ? contarFilaDevolucao(empresaId) : Promise.resolve(0),
     // PMOC perto de expirar (antecedência da empresa) e expirado, menos os que já tiveram ciência (PMOC › Visualizar)
-    e.pmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
+    e.pmoc && temPmoc ? contarAvisosPmoc(empresaId) : Promise.resolve({ pmocsVencendo: 0, pmocsExpirados: 0 }),
     // Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém do escritório abriu a OS
     // ainda — as ressalvas à parte. Só para quem vê OS; o técnico, só das OS em que tem atividade
     // A nota baixa (até 2 estrelas) vira aviso próprio do escritório, com o link para a OS (lib/alertas/sino)
     e.aceites ? avisosDeAceite(empresaId, filtroTecnico, { separarNotaBaixa: e.notaBaixa }) : Promise.resolve(SEM_AVISOS_DE_ACEITE),
     // Admissão assinada esperando ir para o contador (Equipe › Admissões)
-    e.admissoes ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
+    e.admissoes && empresaTemModulo(desligados, "admissao") ? contarAdmissoesAssinadas(empresaId) : Promise.resolve({ admissoesAssinadas: 0, admissaoAssinadaId: null }),
     // App do técnico: material usado em campo deixou o produto com saldo negativo (o técnico não trava; o escritório confere)
     e.estoqueNegativoCampo && temEstoque
       ? prisma.produto.count({ where: { empresaId, ativo: true, controlaEstoque: true, saldo: { lt: 0 }, materiaisCampo: { some: { removidoEm: null, criadoEm: { gte: new Date(agora.getTime() - DIAS_USO_CAMPO_SINO * 86_400_000) } } } } })
@@ -152,7 +158,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // App do técnico: comentário novo do campo numa OS que esta pessoa ainda não leu
     e.comentariosCampo ? contarComentariosNovos(empresaId, usuarioId, agora, { ordens: eo }) : Promise.resolve({ comentariosCampo: 0, comentarioCampoOsId: null }),
     // App do técnico: despesas de campo esperando aprovação
-    e.despesasCampo ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
+    e.despesasCampo && temFinanceiro ? contarDespesasPendentes(empresaId) : Promise.resolve(0),
     // OS em aberto sem técnico (lib/os/sem-tecnico): a mais antiga vai no link quando é uma só
     e.osSemTecnico
       ? Promise.all([prisma.ordemServico.count({ where: whereSemTecnico }), prisma.ordemServico.findFirst({ where: whereSemTecnico, orderBy: { criadoEm: "asc" }, select: { id: true } })])
@@ -172,11 +178,11 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     // Colaborador com aviso obrigatório e sem notificações no celular (só o painel: é um estado, não uma tarefa do dia)
     e.semNotificacoes ? colaboradoresSemNotificacao(empresaId, agora) : Promise.resolve([]),
     // PMOC PR C (C3): o laudo da qualidade do ar vencendo e vencido (o atual de cada local com plano em vigor)
-    e.pmoc ? contarAvisosLaudo(empresaId, agora) : Promise.resolve(SEM_LAUDOS),
+    e.pmoc && temPmoc ? contarAvisosLaudo(empresaId, agora) : Promise.resolve(SEM_LAUDOS),
     // Decisão 2 do PR C: local com plano vigente e nenhum laudo (só o painel: fora do número do sino)
-    e.pmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
+    e.pmoc && temPmoc ? contarLocaisSemLaudo(empresaId, agora) : Promise.resolve(SEM_LOCAIS_SEM_LAUDO),
     // PMOC: ocorrência automática nova (o escritório ainda não mexeu) de gravidade Alta ou Crítica
-    e.pmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
+    e.pmoc && temPmoc ? contarOcorrenciasNovas(empresaId) : Promise.resolve(SEM_OCORRENCIAS_NOVAS),
   ]);
   const [pedidosAguardando, pedidosAtrasados, pedidosConferir] = pedidos;
 
@@ -237,7 +243,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...materiaisCampo,
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
-  const pmocAtrasadas = painel && e.pmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
+  const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };
   // Projetos (O-1, PR B): as obras atrasadas — só no painel, fora do número do sino, e só com o módulo ligado
   // Anotações 01/12 (D): a ART (ou o item da múltipla) vencendo nos dias de aviso da empresa, e vencida (só o painel)
   const arts = painel && e.arts ? await contarAvisosArt(empresaId, agora) : SEM_ARTS;

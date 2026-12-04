@@ -1,3 +1,4 @@
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
@@ -25,7 +26,7 @@ async function contexto() {
   const session = await auth();
   if (!session?.user) return null;
   const u = session.user;
-  const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role };
+  const ctx: ContextoIA = { empresaId: u.empresaId, usuarioId: u.id, permissoes: (u.permissoes ?? {}) as Permissoes, role: u.role, desligados: await modulosDesligados(u.empresaId) };
   return ctx;
 }
 

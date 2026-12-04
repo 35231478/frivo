@@ -414,6 +414,28 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     expect((await prisma.contaPagar.findUnique({ where: { id: gravada.contaPagar.id } })).status).toBe("CANCELADO");
     expect(await prisma.comissaoLancamento.count({ where: { usuarioId: "uV", fechamentoId: null } })).toBeGreaterThan(0);
 
+    // Loja de Módulos (PR 7): com o FINANCEIRO desligado o mês fecha do mesmo jeito (a folha e as comissões pagas
+    // no fechamento), só a conta a pagar não nasce (escrita entrelaçada Desempenho → Financeiro = if, nunca erro).
+    // Reabrir também segue. Religado, nada é criado para trás.
+    {
+      const { desligar, religarTudo } = await import("../util/modulos-pg");
+      const contasAntesOff = await prisma.contaPagar.count();
+      await desligar(prisma, "e1", "financeiro");
+      try {
+        const fOff = await fech.fecharMes(autor, { competencia: competencia(), ciente: true });
+        expect(fOff).toMatchObject({ situacao: "FECHADO", totalComissao: aberto });
+        const lOff = await prisma.desempenhoFechamentoLinha.findFirst({ where: { fechamentoId: fOff.id, usuarioId: "uV" } });
+        expect(lOff).toMatchObject({ contaPagarId: null });
+        expect(Number(lOff.comissao)).toBe(aberto);
+        expect(await prisma.contaPagar.count()).toBe(contasAntesOff);
+        expect(await prisma.comissaoLancamento.count({ where: { usuarioId: "uV", fechamentoId: null } })).toBe(0);
+        await fech.reabrirMes(autor, fOff.id, "Fechado com o Financeiro desligado: refazer");
+      } finally {
+        await religarTudo(prisma);
+      }
+      expect(await prisma.contaPagar.count()).toBe(contasAntesOff);
+    }
+
     // COM-1.1: Configurações › Comissões › vencimento — tipo e dia juntos, dentro do limite; vale no próximo fechamento
     logar("uAdm");
     const cfg = (x: object) => chamar("comissoes", "PUT", {}, { quando: "RECEBIMENTO", liquidaImpostos: false, ...x });
@@ -431,9 +453,9 @@ describe.skipIf(!URL_PG)("COM-1 — comissões (PostgreSQL real)", () => {
     // O banco recusa o que a tela recusa (o CHECK do SQL)
     await expect(prisma.configuracao.update({ where: { empresaId: "e1" }, data: { comissaoVencimentoTipo: "DIA_UTIL", comissaoVencimentoDia: 25 } })).rejects.toThrow();
 
-    // Fecha de novo (versão 2) e registra um pagamento na conta nova: aí não reabre
+    // Fecha de novo (versão 3: a 2 foi a do Financeiro desligado, acima) e registra um pagamento na conta nova: aí não reabre
     const f2 = await fech.fecharMes(autor, { competencia: competencia(), ciente: true });
-    expect(f2.versao).toBe(2);
+    expect(f2.versao).toBe(3);
     const l2 = await prisma.desempenhoFechamentoLinha.findFirst({ where: { fechamentoId: f2.id, usuarioId: "uV" } });
     expect((await prisma.contaPagar.findUnique({ where: { id: l2.contaPagarId } })).dataVencimento.toISOString().slice(0, 10)).toBe(diaDoProximoMes(10));
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { comissaoVencimentoTipo: "DIA_UTIL", comissaoVencimentoDia: 5 } });

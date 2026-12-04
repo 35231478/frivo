@@ -3,7 +3,6 @@ import { aConferirDoContrato, materiaisDaMedicao } from "@/lib/contratos/materia
 import type { Metadata } from "next";
 import { contasVinculadas } from "@/lib/financeiro/conta-receber-server";
 import { notFound, redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { MedicaoDocumento } from "@/components/medicao/medicao-documento";
 import { MedicaoAcoes } from "@/components/medicao/medicao-acoes";
@@ -21,6 +20,7 @@ import { rotuloMedicao } from "@/lib/faturamento/fatura";
 import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/faturar-server";
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Medição" };
 
@@ -32,7 +32,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const { id } = await params;
   // ?nfse=emitir: "Corrigir e reemitir" da central de notas abre a emissão (com o que falta corrigir)
   const abrirEmissao = (await searchParams).nfse === "emitir";
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   const u = session!.user!;
   // A ficha é do faturamento: mesma permissão da lista e da rota de ação (Financeiro › medições)
   if (!pode(u.permissoes, "financeiro", "medicoes", u.role)) redirect("/sem-permissao");

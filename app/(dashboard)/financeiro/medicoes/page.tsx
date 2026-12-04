@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +21,7 @@ import { medicoesAguardando, resumoMedicoesAguardando, usaPedidoCliente } from "
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
 import { ORIGEM_OBRA, whereMedicoes } from "@/lib/listas/filtros";
 import { obrasDasMedicoesAntigas } from "@/lib/projetos/medicao-antiga-server";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 
 export const metadata: Metadata = { title: "Medições" };
 
@@ -32,7 +32,7 @@ export default async function MedicoesPage({
 }) {
   const sp = await searchParams;
   const { busca = "" } = sp;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("financeiro");
   if (!pode(session!.user!.permissoes, "financeiro", "medicoes", session!.user!.role)) redirect("/sem-permissao");
   const empresaId = session!.user!.empresaId;
 

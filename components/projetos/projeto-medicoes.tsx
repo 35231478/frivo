@@ -16,6 +16,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
 import { cn, CLASSE_STATUS_CONTA_RECEBER, formatarData, LABELS_STATUS_CONTA_RECEBER } from "@/lib/utils";
 import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
 import Link from "next/link";
@@ -51,6 +52,9 @@ function erroLinha(l: Linha, q: number | null): string | null {
 export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: ProjetoTela; medicaoInicial?: string | null }) {
   const { pode } = usePermissoes();
   const podeMedir = projeto.ativo && pode("projetos", "medicoes");
+  // Faturar e liberar a retenção viram conta a receber: só com o módulo Financeiro ligado
+  const temFinanceiro = useModulos().tem("financeiro");
+  const podeFaturarObra = podeMedir && temFinanceiro;
   const base = `/api/projetos/${projeto.id}/medicoes`;
   const [dados, setDados] = useState<MedicoesTela | null>(null);
   const [erroCarga, setErroCarga] = useState("");
@@ -87,7 +91,7 @@ export function ProjetoMedicoes({ projeto, medicaoInicial = null }: { projeto: P
           </div>
         ))}
       </div>
-      {podeMedir && r.retencaoALiberar > 0 && (
+      {podeFaturarObra && r.retencaoALiberar > 0 && (
         <div className="card p-3 flex flex-wrap items-center justify-between gap-2" data-retencao-a-liberar>
           <p className="text-sm text-ink">Retenção a liberar: <span className="font-semibold tabular-nums">{reais(r.retencaoALiberar)}</span></p>
           <Button variant="secondary" onClick={() => setLiberar(true)} data-liberar-retencao>Liberar retenção</Button>
@@ -246,6 +250,9 @@ function ConfigMedicoes({ base, inicial, onFechar, onSalvo }: { base: string; in
 /* ───────── a medição aberta ───────── */
 
 function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { base: string; medicaoId: string; podeMedir: boolean; onVoltar: () => void; onMudou: () => void }) {
+  // Faturar vira conta a receber: só com o módulo Financeiro ligado
+  const temFinanceiro = useModulos().tem("financeiro");
+  const podeFaturarObra = podeMedir && temFinanceiro;
   const router = useRouter();
   const url = `${base}/${medicaoId}`;
   const [m, setM] = useState<MedicaoTela | null>(null);
@@ -370,7 +377,7 @@ function MedicaoDetalhe({ base, medicaoId, podeMedir, onVoltar, onMudou }: { bas
             {podeMedir && (s === "RASCUNHO" || s === "ENVIADA") && <Button variant="success" onClick={async () => { if (!sujo || (await salvar())) setModal("aprovar"); }} disabled={!!ocupado} data-aprovar-medicao><CheckCircle2 className="w-4 h-4" aria-hidden /> Marcar como aprovada</Button>}
             {podeMedir && s === "ENVIADA" && <Button variant="secondary" onClick={() => setModal("recusar")} disabled={!!ocupado} data-recusar-medicao><Undo2 className="w-4 h-4" aria-hidden /> Registrar recusa</Button>}
             {podeMedir && m.podeExcluir && <Button variant="ghost" onClick={excluir} loading={ocupado === "excluir"} disabled={!!ocupado} data-excluir-medicao><Trash2 className="w-4 h-4" aria-hidden /> Excluir</Button>}
-            {podeMedir && m.podeFaturar && <Button onClick={faturar} loading={ocupado === "faturar"} disabled={!!ocupado} data-faturar-medicao><Receipt className="w-4 h-4" aria-hidden /> Faturar</Button>}
+            {podeFaturarObra && m.podeFaturar && <Button onClick={faturar} loading={ocupado === "faturar"} disabled={!!ocupado} data-faturar-medicao><Receipt className="w-4 h-4" aria-hidden /> Faturar</Button>}
             {podeMedir && m.podeCancelar && s !== "RASCUNHO" && <Button variant="ghost" onClick={() => setModal("cancelar")} disabled={!!ocupado} data-cancelar-medicao><Ban className="w-4 h-4" aria-hidden /> Cancelar</Button>}
           </div>
         </div>

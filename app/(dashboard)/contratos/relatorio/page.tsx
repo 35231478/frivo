@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { RelatorioContratosClient } from "@/components/contratos/relatorio-contratos-client";
 import { anoBR, mesBR } from "@/lib/fuso";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Relatório de contratos" };
  */
 export default async function RelatorioContratosPage({ searchParams }: { searchParams: Promise<{ mes?: string; ano?: string }> }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("contratos"); // Loja de Módulos: desligado, redireciona e explica
   const empresaId = session!.user!.empresaId;
 
   const agora = new Date();

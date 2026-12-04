@@ -37,7 +37,8 @@ export default async function TecnicoPage() {
   // Checklist de veículo obrigatório (o "porteiro"): só para quem faz checklist de veículo; o app decide o dia
   const porteiro = pode(u.permissoes, "veiculos", "checklist", u.role) ? await resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null;
   const qrcodes = await temModulo(u.empresaId, "qrcodes");
-  const noDesempenho = !!tecnico && (await prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })) > 0;
+  // Loja de Módulos: com o Desempenho desligado, a aba some do app (o participante continua cadastrado)
+  const noDesempenho = !!tecnico && (await temModulo(u.empresaId, "desempenho")) && (await prisma.desempenhoParticipante.count({ where: { tecnicoId: tecnico.id, empresaId: u.empresaId } })) > 0;
   // Foto de perfil: a de "Meus dados"; sem ela, a do cadastro do colaborador; sem nenhuma, o app mostra as iniciais
   const avatar = db?.avatar || colaborador?.avatar || null;
   return (

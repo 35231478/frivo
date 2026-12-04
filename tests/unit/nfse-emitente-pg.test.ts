@@ -400,7 +400,7 @@ describe.skipIf(!URL_PG)("NFS-e: dados fiscais e emitente no PlugNotas (PostgreS
     const { default: Pagina } = await import("@/app/(dashboard)/financeiro/fiscal/page");
     const { TelaDadosFiscais } = await import("@/components/config/telas/dados-fiscais");
     // a página de Financeiro é a mesma tela, voltando para /financeiro
-    expect(Pagina()).toMatchObject({ type: TelaDadosFiscais, props: { voltar: "/financeiro" } });
+    expect(await (Pagina as any)()).toMatchObject({ type: TelaDadosFiscais, props: { voltar: "/financeiro" } });
     const h = renderToStaticMarkup(await TelaDadosFiscais({ voltar: "/financeiro" }));
     expect(h).toContain("Dados fiscais (NFS-e)");
     expect(h).toContain("data-situacao-emitente");

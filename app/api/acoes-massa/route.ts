@@ -1,8 +1,10 @@
+import { MSG_MODULO_DESLIGADO, moduloDaPermissao, permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
+import { modulosDesligados } from "@/lib/modulos/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { idsNoEscopo } from "@/lib/escopo/proprios-server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import type { Permissoes } from "@/lib/permissoes";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import {
   ACOES_ITEM, ENTIDADE, ENTIDADES, MAX_POR_REQUISICAO, MAX_SELECAO, podeAcao, podeExportar, podeVerLista, type Entidade,
 } from "@/lib/acoes-massa/acoes";
@@ -96,6 +98,18 @@ export async function POST(req: NextRequest) {
   if (!podeAcao(permissoes, user.role, entidade, acao)) {
     registrar({ ...quem, entidade, acao, total: ids.length, recusado: "sem_permissao", lote });
     return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+  }
+  // Loja de Módulos: alterar em massa registros de um módulo desligado (cancelar orçamentos, suspender contratos…)
+  // = 403 com o módulo, como na tela de cada um. Basta UMA permissão aceita QUE A PESSOA TEM fora de módulo
+  // desligado para passar. Exportar (leitura) e os ids do filtro não passam por aqui.
+  {
+    const desligados = await modulosDesligados(empresaId);
+    const minhas = def.permissao.filter(([m, a]) => pode(permissoes, m, a, user.role));
+    const barra = minhas.map(([m, a]) => (permissaoDeModuloDesligado(desligados, m, a) ? moduloDaPermissao(m, a) : null));
+    if (barra.length && barra.every(Boolean)) {
+      registrar({ ...quem, entidade, acao, total: ids.length, recusado: "modulo_desligado", lote });
+      return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(barra[0]!), modulo: barra[0] }, { status: 403 });
+    }
   }
   // Motivo obrigatório (ex.: inativar/cancelar etiqueta QR): sem ele, nenhum registro é tocado
   if (def.motivoObrigatorio && !motivo) return NextResponse.json({ erro: "Informe o motivo." }, { status: 400 });

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FileBadge, Plus, Pencil, MapPin } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,7 @@ const AJUDA = "Plano de Manutenção, Operação e Controle dos sistemas de clim
 export default async function PmocListaPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const f = lerFiltrosPmoc(sp);
-  const session = await auth();
+  const session = await exigirModuloNaPagina("pmoc"); // Loja de Módulos: desligado, redireciona e explica
   const { empresaId, permissoes, role } = session!.user!;
   const podeCriar = pode(permissoes, "pmoc", "criar", role);
   const podeEditar = pode(permissoes, "pmoc", "editar", role);

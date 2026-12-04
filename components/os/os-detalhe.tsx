@@ -57,8 +57,11 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   const separacao = useMemo(() => resumoSeparacao(materiaisOs, os.status === "CANCELADA"), [materiaisOs, os.status]);
   // Loja de Módulos: a OS é do núcleo e continua inteira; o que é do Estoque (separar, reservar,
   // devolver) some quando a empresa não usa o módulo. O material consumido FICA: é custo da OS.
-  const temEstoque = useModulos().tem("estoque");
-  const central = useMemo(() => centralDaOs({ ...os, prazosSla: os.prazos ?? [], materiais: materiaisOs, exigirPrestacaoMaterial: !!os.exigirPrestacaoMaterial }), [os, materiaisOs]);
+  const modulos = useModulos();
+  const temEstoque = modulos.tem("estoque");
+  // Loja de Módulos: com o Financeiro desligado a OS não fatura nem gera medição (o histórico fica na aba)
+  const temFinanceiro = modulos.tem("financeiro");
+  const central = useMemo(() => centralDaOs({ ...os, prazosSla: os.prazos ?? [], materiais: materiaisOs, exigirPrestacaoMaterial: !!os.exigirPrestacaoMaterial, semFinanceiro: !temFinanceiro }), [os, materiaisOs, temFinanceiro]);
 
   // O painel de Atividades: a tela rola até ele e o destaca quando algo aponta para lá
   const painelRef = useRef<HTMLElement>(null);
@@ -105,7 +108,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
   const acoes = (
     <>
       {/* OS avulsa: "Faturar" (direto para a nota). OS de contrato: segue pela medição */}
-      {!os.contrato ? (
+      {!temFinanceiro ? null : !os.contrato ? (
         <BotaoFaturar
           url={`/api/ordens/${os.id}/faturar`} origem="OS" fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} compacto
           podeFaturar={os.status === "CONCLUIDA" && pode("financeiro", "medicoes")} podeVer={pode("financeiro", "visualizar")}
@@ -115,7 +118,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
           <FileBarChart className="w-4 h-4" /> Gerar medição
         </Button>
       )}
-      {os.status === "CONCLUIDA" && pode("financeiro", "fiscal") && (
+      {os.status === "CONCLUIDA" && temFinanceiro && modulos.tem("fiscal") && pode("financeiro", "fiscal") && (
         <Button variant="outline" onClick={() => { setAbrirNfse(true); irPara("financeiro"); }} data-acao="emitir-nfse-os">
           <Send className="w-4 h-4" /> Emitir NFS-e
         </Button>
@@ -196,7 +199,7 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
                 {ativa === "financeiro" && (
                   <OsFinanceiro osId={os.id} temContrato={!!os.contrato} concluida={os.status === "CONCLUIDA"} fatura={os.fatura ?? null} faturamento={os.faturamento ?? null} medicoes={os.medicoes} itensOrcamento={os.itensOrcamento} contasReceber={os.contasReceber ?? []} abrirNfse={abrirNfse} onAbriuNfse={() => setAbrirNfse(false)} onAba={irPara} pedidoCliente={os.pedidoClienteSituacao ?? null} />
                 )}
-                {ativa === "financeiro" && pode("financeiro", "visualizar") && <div className="mt-6"><DespesasCampoOs osId={os.id} /></div>}
+                {ativa === "financeiro" && temFinanceiro && pode("financeiro", "visualizar") && <div className="mt-6"><DespesasCampoOs osId={os.id} /></div>}
 
                 {ativa === "relatorios" && (
                   <div className="space-y-8">

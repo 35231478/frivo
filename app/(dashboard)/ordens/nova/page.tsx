@@ -50,6 +50,8 @@ export default function NovaOrdemPage() {
   const router = useRouter();
   // Campo-ponte: a empresa sem o módulo Equipamentos não vê vínculo nem seletor de equipamento
   const temEquipamentos = useModulos().tem("equipamentos");
+  // Loja de Módulos: com Contratos desligado não há contrato a vincular (o servidor também ignora o campo)
+  const temContratos = useModulos().tem("contratos");
   const [clientes, setClientes] = useState<Item[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
@@ -143,8 +145,8 @@ export default function NovaOrdemPage() {
     setCarregandoUnidades(true);
     fetch(`/api/unidades?clienteId=${clienteId}`).then((r) => r.json()).then((d) => setUnidades(Array.isArray(d) ? d : [])).catch(() => {})
       .finally(() => setCarregandoUnidades(false));
-    fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
-  }, [clienteId]);
+    if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
+  }, [clienteId, temContratos]);
 
   // Aviso antes de atender: o cliente teve perda (inadimplência) nos últimos 12 meses — só informa.
   // Sem permissão para ver o cliente (403) ou erro: nenhum aviso.
@@ -290,11 +292,13 @@ export default function NovaOrdemPage() {
                 edicao={UNIDADE.edicao<UnidadeItem>(clienteId, (u) => setUnidades((l) => l.map((x) => (x.id === u.id ? { ...x, ...u } : x))))}
               />
             </FormField>
-            <FormField label="Contrato vinculado" name="contratoId">
-              <Select value={form.contratoId} onChange={(e) => setForm((f) => ({ ...f, contratoId: e.target.value }))} placeholder="Sem contrato" disabled={!clienteId}>
-                {contratos.map((c) => (<option key={c.id} value={c.id}>{c.numero}</option>))}
-              </Select>
-            </FormField>
+            {temContratos && (
+              <FormField label="Contrato vinculado" name="contratoId">
+                <Select value={form.contratoId} onChange={(e) => setForm((f) => ({ ...f, contratoId: e.target.value }))} placeholder="Sem contrato" disabled={!clienteId} data-contrato-da-os>
+                  {contratos.map((c) => (<option key={c.id} value={c.id}>{c.numero}</option>))}
+                </Select>
+              </FormField>
+            )}
           </FormGrid>
           <FormGrid>
             <FormField label="Prioridade" required>

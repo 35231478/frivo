@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { aprovacaoRelatorioSchema } from "@/lib/validations";
 import { criarMedicaoDeRelatorio } from "@/lib/financeiro-server";
+import { temModulo } from "@/lib/modulos/servidor";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -32,8 +33,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ tok
     },
   });
 
-  // Cria a medição financeira automaticamente (status conforme perfil do cliente)
-  await criarMedicaoDeRelatorio(relatorio.id);
+  // Cria a medição financeira automaticamente (status conforme perfil do cliente).
+  // Escrita entrelaçada (OS → Financeiro): com o módulo Financeiro desligado ela simplesmente não
+  // acontece — a aprovação do cliente vale do mesmo jeito; religado, a medição sai pelo "Gerar
+  // medição" da OS. E uma falha do financeiro nunca desfaz nem derruba a aprovação (já gravada).
+  if (await temModulo(relatorio.empresaId, "financeiro")) {
+    try {
+      await criarMedicaoDeRelatorio(relatorio.id);
+    } catch (e) {
+      console.error("[relatorio/aprovar] medição não gerada", relatorio.id, e);
+    }
+  }
 
   return NextResponse.json({ ok: true, status: "APROVADO" });
 }

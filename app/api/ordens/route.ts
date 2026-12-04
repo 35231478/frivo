@@ -1,3 +1,4 @@
+import { contratoDaOs } from "@/lib/os/contrato-da-os-server";
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao, erroNoCampo } from "@/lib/forms/erros-server";
 import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
@@ -102,6 +103,8 @@ export async function POST(req: NextRequest) {
   // Cliente/endereço/contrato da mesma empresa
   if (!(await prisma.cliente.findFirst({ where: { id: parsed.data.clienteId, empresaId }, select: { id: true } })))
     return erroNoCampo("clienteId", "Cliente inválido.");
+  const contrato = await contratoDaOs(empresaId, parsed.data.contratoId);
+  if ("erro" in contrato) return erroNoCampo("contratoId", contrato.erro);
   // Equipamentos atendidos (opcional): só do cliente da OS e ativos
   let equipamentoIds: string[] = [];
   if (parsed.data.equipamentoIds?.length) {
@@ -119,7 +122,7 @@ export async function POST(req: NextRequest) {
       numero,
       clienteId: parsed.data.clienteId,
       unidadeId: parsed.data.unidadeId || null,
-      contratoId: parsed.data.contratoId || null,
+      contratoId: contrato.contratoId ?? null,
       responsavelId: usuarioId,
       criadoPorId: usuarioId,
       prioridade: parsed.data.prioridade as any,

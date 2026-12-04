@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, FolderOutput, Plus } from "lucide-react";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { Dica } from "@/components/ui/dica";
 import { ListaUrl, BuscaSimplesUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
@@ -44,7 +44,7 @@ const conteudo = (e: EnvioDaLista) =>
  */
 export default async function DocumentacaoEquipePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const session = await auth();
+  const session = await exigirModuloNaPagina("documentacao-equipe"); // Loja de Módulos: desligado, redireciona e explica
   const user = session!.user!;
   if (!pode(user.permissoes, "documentos", "enviar", user.role)) redirect("/sem-permissao");
 

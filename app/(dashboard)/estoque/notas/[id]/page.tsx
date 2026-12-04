@@ -46,7 +46,9 @@ export default async function NotaCompraPage({ params, searchParams }: { params:
   const nota = await carregarNota(u.empresaId, id);
   if (!nota) notFound();
   const gerencia = pode(u.permissoes, "estoque", "gerenciar", u.role);
-  const financeiro = pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
+  // Lançar gera conta a pagar: pede Financeiro › fluxo de caixa — só com o módulo Financeiro ligado
+  // (desligado, a nota entra no estoque sem conta, e quem gerencia o estoque lança)
+  const financeiro = !(await temModulo(u.empresaId, "financeiro")) || pode(u.permissoes, "financeiro", "fluxoCaixa", u.role);
   const lancada = nota.status === "LANCADA";
   // Conciliação com o pedido de compra: quem vê a nota vê a sugestão; confirmar/desvincular = Compras › gerenciar
   const compras = pode(u.permissoes, "compras", "gerenciar", u.role);

@@ -30,6 +30,7 @@ import { fechamentoVigente } from "./fechamento-estado";
 import { reembolsosDaCompetencia } from "@/lib/reembolso/fechamento-server";
 import { ITENS_QUE_VALEM } from "./itens-validos";
 import { sincronizarPenalidades } from "./penalidades-server";
+import { temModulo } from "@/lib/modulos/servidor";
 import { MSG_INATIVO, desempenhoAtivo, painelAoVivo, premiacoesDoMes } from "./servidor";
 
 export const MSG_FECHAMENTO_NAO_ENCONTRADO = "Fechamento não encontrado.";
@@ -203,6 +204,10 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
   const avisos = avisosDoFechamento(competencia, atual, pendentes);
   if (avisos.length && !d.ciente) throw new ErroDesempenho(`${avisos.join(" ")} ${MSG_CONFIRMAR}`, 409);
   const premios = premiosDoMes(painel);
+  // Escrita entrelaçada (Desempenho → Financeiro): a conta a pagar de cada pessoa só nasce com o
+  // módulo Financeiro ligado. Desligado, o mês fecha do mesmo jeito (a folha é o documento); religar
+  // não cria as contas dos meses já fechados (sem retroativo).
+  const temFinanceiro = await temModulo(empresaId, "financeiro");
 
   try {
     const id = await prisma.$transaction(async (tx) => {
@@ -232,7 +237,7 @@ export async function fecharMes(autor: Autor, d: z.infer<typeof fecharSchema>, a
           select: { id: true },
         });
         const total = totalDaLinha(l);
-        if (total <= 0) continue;
+        if (total <= 0 || !temFinanceiro) continue;
         const conta = await tx.contaPagar.create({
           data: {
             empresaId, numero: await proximoNumeroContaPagar(empresaId, tx), fornecedor: l.nome, tecnicoId: l.tecnicoId, descricao: descricaoDaConta(l, competencia),
