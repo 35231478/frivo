@@ -103,6 +103,18 @@ describe("o porteiro no app", () => {
     await abrirApp(RESUMO());
     expect($("[data-porteiro]")).toBeTruthy();
     expect($("[data-porteiro-veiculo]")!.textContent).toContain("ABC1D23");
+    // PR D: sem a frase "Antes de começar o dia…"; placa, modelo e data como rótulos (sem "·", sem caixa alta, sem cartão)
+    expect($("[data-porteiro-texto]")).toBeNull();
+    expect($("[data-porteiro]")!.textContent).not.toContain("Antes de começar o dia");
+    expect(Array.from($("[data-porteiro-veiculo]")!.children).map((s) => s.textContent)[0]).toBe("ABC1D23");
+    expect($("[data-porteiro-dia]")).toBeTruthy();
+    const topo = $("[data-porteiro-topo]")!;
+    expect(topo.textContent).not.toContain("·");
+    expect(topo.className).not.toMatch(/rounded-card|bg-white/);
+    expect(topo.innerHTML).not.toMatch(/uppercase/);
+    for (const g of Array.from(document.querySelectorAll("[data-grupo-checklist]"))) expect(g.className).not.toMatch(/uppercase|tracking/);
+    // continuam como estão: o "Hoje não vou usar o veículo"
+    expect($("[data-porteiro-nao-vou]")!.textContent).toBe("Hoje não vou usar o veículo");
     expect(document.querySelectorAll("[data-nav]")).toHaveLength(0);
     await clicar($("[data-porteiro-enviar]"));
     expect($("[data-erro-porteiro]")!.textContent).toContain("Preencha: Calibragem");

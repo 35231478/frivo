@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Receipt, Plus, Loader2, Pencil, Trash2 } from "lucide-react";
-import { TopoSubtela } from "@/components/tecnico/grade";
+import { BARRA_DIVIDIDA, CARTAO, TopoSubtela } from "@/components/tecnico/grade";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
+import type { TomLinha } from "@/lib/tecnico/linha-os";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { InputData } from "@/components/ui/input-data";
@@ -23,9 +25,11 @@ import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
 
-const CLASSE_SITUACAO: Record<SituacaoDespesa, string> = {
-  PENDENTE: "bg-atencao-claro text-atencao-texto", APROVADA: "bg-success-100 text-success-700", REEMBOLSADA: "bg-success-100 text-success-700", RECUSADA: "bg-atrasado-claro text-atrasado-texto",
+/** O estado da despesa no tom da linha (o mesmo ponto e texto do Meu dia): esperando = andamento, decidida = concluída */
+const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
+  PENDENTE: "andamento", APROVADA: "concluida", REEMBOLSADA: "concluida", RECUSADA: "atrasada", NAO_ENVIADA: "atrasada",
 };
+const ACAO_DESPESA = "flex-1 min-w-0 min-h-[44px] px-2 text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
 
 /** O que ainda está no aparelho vira linha "no aparelho" (some quando a lista do servidor já tem o mesmo clientId). */
@@ -154,38 +158,48 @@ export function VistaDespesas() {
         </button>
       )}
       {servidor === null && <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
-      {servidor !== null && !lista.length && <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted" data-sem-despesas>Nenhuma despesa nos últimos 90 dias.</p>}
-      <ul className="space-y-2">
-        {lista.map((d) => (
-          <li key={d.clientId} className="rounded-card bg-white border border-surface-border p-3 space-y-1" data-despesa={d.situacao} data-pendente={d.pendente || undefined}>
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-semibold text-ink">{NOME_CATEGORIA[d.categoria]}</span>
-              <span className="text-base font-bold text-ink tabular-nums" data-valor-despesa>{formatarMoeda(d.valor)}</span>
-            </div>
-            <p className="text-xs text-ink-muted">{[dataBR(d.data), d.osNumero, PAGAMENTOS[d.pagamento], d.descricao].filter(Boolean).join(" · ")}</p>
-            <span className={cn("inline-block text-xs font-semibold rounded-full px-2 py-0.5", d.erroEnvio ? CLASSE_SITUACAO.RECUSADA : CLASSE_SITUACAO[d.situacao])} data-situacao-despesa={d.erroEnvio ? "NAO_ENVIADA" : d.situacao}>
-              {d.erroEnvio ? "Não enviada" : d.pendente ? "No aparelho" : ROTULO_SITUACAO[d.situacao]}
-            </span>
-            {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
-            {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
-            {d.previsao && <p className="text-sm font-medium text-ink" data-previsao-reembolso>{d.previsao}</p>}
-            {d.corrigidaNoAparelho && !d.erroCorrecao && <p className="text-xs text-ink-muted" data-correcao-no-aparelho>Correção no aparelho: sobe quando houver sinal.</p>}
-            {d.erroCorrecao && <p className="text-sm text-atrasado-texto" data-erro-correcao>{d.erroCorrecao}</p>}
-            {podeCorrigirDespesa(d) && !d.erroCorrecao && (
-              <div className="flex gap-2 pt-1">
-                <button type="button" onClick={() => setCorrigindo(d)} data-corrigir-despesa={d.clientId}
-                  className="flex-1 min-h-[44px] rounded-card border border-surface-border bg-white text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5">
-                  <Pencil className="w-4 h-4" aria-hidden /> Corrigir
-                </button>
-                <button type="button" onClick={() => void excluir(d)} data-excluir-despesa={d.clientId}
-                  className="flex-1 min-h-[44px] rounded-card border border-surface-border bg-white text-sm font-semibold text-atrasado inline-flex items-center justify-center gap-1.5">
-                  <Trash2 className="w-4 h-4" aria-hidden /> Excluir
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+      {servidor !== null && !lista.length && <p className="px-1 text-sm text-ink-muted" data-sem-despesas>Nenhuma despesa nos últimos 90 dias</p>}
+      {/* Uma caixa, uma linha por despesa (docs/padrao-visual-app-tecnico.md, "Despesas (PR D)"): categoria e valor,
+          os dados lado a lado (sem "·"), o estado em ponto e texto (cor só para estado); Corrigir/Excluir na barra dividida */}
+      {lista.length > 0 && (
+        <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")} data-lista-despesas>
+          {lista.map((d) => {
+            const sit = d.erroEnvio ? "NAO_ENVIADA" : d.situacao;
+            return (
+              <li key={d.clientId} className="p-3 space-y-1" data-despesa={d.situacao} data-pendente={d.pendente || undefined}>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="font-semibold text-ink">{NOME_CATEGORIA[d.categoria]}</span>
+                  <span className="text-base font-bold text-ink tabular-nums" data-valor-despesa>{formatarMoeda(d.valor)}</span>
+                </div>
+                <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-meta-despesa>
+                  <span className="tabular-nums">{dataBR(d.data)}</span>
+                  {d.osNumero && <span className="font-semibold text-ink">{d.osNumero}</span>}
+                  <span>{PAGAMENTOS[d.pagamento]}</span>
+                  {d.descricao && <span className="min-w-0 break-words">{d.descricao}</span>}
+                </p>
+                <p className="flex flex-wrap gap-x-3 text-sm">
+                  <PontoEstado tom={TOM_SITUACAO[sit]} rotulo={d.erroEnvio ? "Não enviada" : d.pendente ? "No aparelho" : ROTULO_SITUACAO[d.situacao]} data-situacao-despesa={sit} />
+                  {d.corrigidaNoAparelho && !d.erroCorrecao && <span className="text-ink-muted" data-correcao-no-aparelho>Correção no aparelho</span>}
+                </p>
+                {d.erroEnvio && <p className="text-sm text-atrasado-texto" data-erro-envio>{d.erroEnvio}</p>}
+                {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
+                {d.previsao && <p className="text-sm font-medium text-ink" data-previsao-reembolso>{d.previsao}</p>}
+                {d.erroCorrecao && <p className="text-sm text-atrasado-texto" data-erro-correcao>{d.erroCorrecao}</p>}
+                {podeCorrigirDespesa(d) && !d.erroCorrecao && (
+                  <div className={cn(BARRA_DIVIDIDA, "mt-2")} data-acoes-despesa>
+                    <button type="button" onClick={() => setCorrigindo(d)} data-corrigir-despesa={d.clientId} className={ACAO_DESPESA}>
+                      <Pencil className="w-4 h-4" aria-hidden /> Corrigir
+                    </button>
+                    <button type="button" onClick={() => void excluir(d)} data-excluir-despesa={d.clientId} className={cn(ACAO_DESPESA, "text-atrasado-texto")}>
+                      <Trash2 className="w-4 h-4" aria-hidden /> Excluir
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {lancando && <ModalDespesa onFechar={() => setLancando(false)} />}
       {corrigindo && <ModalDespesa corrigir={corrigindo} onFechar={() => setCorrigindo(null)} />}
     </div>

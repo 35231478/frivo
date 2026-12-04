@@ -3,7 +3,8 @@
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotaoVoltar } from "@/components/tecnico/grade";
-import { AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CheckCheck, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardList, MoreHorizontal, Package, Ruler, UserX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, UserX } from "lucide-react";
+import { semTravessao } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -210,15 +211,24 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
         </div>
       </div>
 
-      <header className="bg-white rounded-card border border-surface-border p-4 space-y-2">
-        <h1 className="text-xl font-bold text-ink leading-tight line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{e.equipamento.titulo}</h1>
-        <p className="text-sm text-ink-muted">
-          {[e.equipamento.tipo?.nome, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local, qr].filter(Boolean).join(" · ")}
+      {/* O topo sem cartão (docs/padrao-visual-app-tecnico.md, "Equipamento (PR D)"): o nome, a TAG e o ambiente na
+          frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
+      <header className="space-y-1.5" data-topo-equipamento>
+        <h1 className="text-xl font-bold text-ink leading-tight line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{semTravessao(e.equipamento.titulo)}</h1>
+        <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-ident-equip>
+          {e.equipamento.tag && <span className="font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
+          {e.equipamento.local && <span data-local-equip>{e.equipamento.local}</span>}
+          {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
+          {qr && <span className="tabular-nums" data-qr-equip>QR {qr}</span>}
         </p>
-        <SeloGarantia fim={e.equipamento.garantiaAte} />
-        {e.pendente && !e.vinculoId && <p className="text-xs text-atencao-texto" data-equipamento-no-aparelho>No aparelho: sobe sozinho quando houver sinal.</p>}
-        <div className="flex items-center gap-2">
-          <div className="h-2.5 flex-1 rounded-full bg-surface-page overflow-hidden">
+        {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
+          <p className="flex flex-wrap gap-x-3 text-sm">
+            <SeloGarantia fim={e.equipamento.garantiaAte} texto />
+            {e.pendente && !e.vinculoId && <span className="text-atencao-texto" data-equipamento-no-aparelho>No aparelho, sem envio</span>}
+          </p>
+        )}
+        <div className="flex items-center gap-2 pt-1">
+          <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
             <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${totalItens ? (feitos / totalItens) * 100 : 0}%` }} />
           </div>
           <span className="text-xs font-semibold text-ink-muted" data-progresso>{feitos} de {totalItens}</span>
@@ -229,8 +239,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
         {(() => {
           const com = comissoesDaTela([e], comissao).get(equipamentoId);
           return com ? (
-            <p key={com.situacao} className="anim-comissao inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-sm font-semibold text-success-800" data-comissao-equip={equipamentoId} data-situacao-comissao={com.situacao}>
-              Sua comissão: {formatarMoeda(com.valor)} · {ROTULO_SITUACAO_APP[com.situacao]}
+            <p key={com.situacao} className="anim-comissao flex flex-wrap gap-x-1.5 text-sm" data-comissao-equip={equipamentoId} data-situacao-comissao={com.situacao}>
+              <span className="text-ink-muted">Comissão</span>{" "}
+              <span className="font-semibold text-ink tabular-nums">{formatarMoeda(com.valor)}</span>{" "}
+              <span className="text-ink-muted">{ROTULO_SITUACAO_APP[com.situacao]}</span>
             </p>
           ) : null;
         })()}
@@ -256,16 +268,17 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
         </div>
       )}
 
-      {/* As etapas: Antes › Checklist e medições › Depois — o visto mostra o que já foi feito */}
-      <div role="tablist" aria-label="Etapas do equipamento" className="grid grid-cols-[auto_1fr_auto] gap-1 rounded-card bg-surface-linha p-1" data-etapas-equipamento>
+      {/* As etapas: Antes › Checklist e medições › Depois — abas sublinhadas (as mesmas da OS); o ponto verde marca
+          a etapa feita (cor só para estado; sem ícone fora de botão) */}
+      <div role="tablist" aria-label="Etapas do equipamento" className="grid grid-cols-[auto_1fr_auto] border-b border-surface-border" data-etapas-equipamento>
         {ETAPAS_EQUIPAMENTO.map((et) => {
           const sel = et.id === etapa;
           return (
             <button key={et.id} type="button" role="tab" id={`etapa-${et.id}`} aria-selected={sel} aria-controls={`painel-etapa-${et.id}`} tabIndex={sel ? 0 : -1}
               onClick={() => setEtapa(et.id)} data-etapa={et.id} data-feita={feitasEtapas[et.id] || undefined}
-              className={cn("min-w-0 min-h-[48px] rounded-lg px-2.5 py-1 inline-flex items-center justify-center gap-1.5 text-sm font-semibold leading-tight text-center touch-target",
-                sel ? "bg-white text-ink shadow-sm" : "text-ink-muted active:bg-white/60")}>
-              {feitasEtapas[et.id] && <CheckCircle2 className="w-4 h-4 shrink-0 text-success-600" aria-label="feita" />}
+              className={cn("min-w-0 min-h-[48px] -mb-px border-b-2 px-3 py-1 inline-flex items-center justify-center gap-1.5 text-sm font-semibold leading-tight text-center touch-target",
+                sel ? "border-primary-600 text-ink" : "border-transparent text-ink-muted active:text-ink")}>
+              {feitasEtapas[et.id] && <span role="img" aria-label="feita" className="w-2 h-2 shrink-0 rounded-full bg-success-600" data-etapa-feita />}
               <span>{et.rotulo}</span>
             </button>
           );
@@ -273,7 +286,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       </div>
 
       <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
-        <Secao titulo="Fotos ANTES" Icone={Camera} contagem={fotosDe(null, "ANTES").length} chave="antes"
+        <Secao titulo="Fotos antes" contagem={fotosDe(null, "ANTES").length} chave="antes"
           acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }) }]} />}>
           <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
         </Secao>
@@ -287,11 +300,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
             <CheckCheck className="w-6 h-6" /> {semResposta ? "Tudo normal" : "Tudo respondido"}
           </button>
         )}
-        <Secao titulo="Checklist" Icone={ClipboardList}>
-          {!e.itens.length && <p className="text-sm text-ink-muted">Este tipo de equipamento ainda não tem checklist. Registre as fotos e a observação.</p>}
-          <ol className="space-y-3">
+        <Secao titulo="Checklist">
+          {!e.itens.length && <p className="text-sm text-ink-muted" data-sem-checklist>Sem checklist para este tipo</p>}
+          {/* Uma caixa, um item por linha; o que falta fica com o fundo do estado "atrasada" (cor só para estado) */}
+          {e.itens.length > 0 && <ol className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden" data-lista-checklist>
             {e.itens.map((it) => (
-              <li key={it.id} data-item={it.id} className={cn("rounded-card border p-3 space-y-2 bg-white", mostrarFaltas && faltando.has(it.texto) ? "border-atrasado ring-2 ring-atrasado/20" : "border-surface-border", !it.ativo && "opacity-70")}>
+              <li key={it.id} data-item={it.id} data-falta-item={(mostrarFaltas && faltando.has(it.texto)) || undefined}
+                className={cn("p-3 space-y-2", mostrarFaltas && faltando.has(it.texto) && "bg-atrasado-claro", !it.ativo && "opacity-70")}>
                 {it.tipoResposta === "MEDICAO"
                   ? <ItemMedicao item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)}
                   // Fora da faixa vira "Atenção" com a foto a um toque (sem foto ainda; depois, a foto aparece na linha do item)
@@ -312,11 +327,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
                 )}
               </li>
             ))}
-          </ol>
+          </ol>}
         </Secao>
 
         {e.formulario && (
-          <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`} Icone={ClipboardList}>
+          <Secao titulo={`Formulário: ${e.formulario.nome}${e.formulario.obrigatorioConcluir ? " (obrigatório)" : ""}`}>
             <div className="space-y-3" data-form-equipamento>
               {e.formulario.campos.map((c) => (
                 <CampoFormulario key={c.id} campo={c} valor={e.formulario!.respostas[c.id]} somenteLeitura={so}
@@ -328,11 +343,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       </div>
 
       <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
-        <Secao titulo="Fotos DEPOIS" Icone={Camera} contagem={fotosDe(null, "DEPOIS").length} chave="depois"
+        <Secao titulo="Fotos depois" contagem={fotosDe(null, "DEPOIS").length} chave="depois"
           acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }]} />}>
           <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
         </Secao>
-        <Secao titulo="Observação do equipamento" Icone={ClipboardList}>
+        <Secao titulo="Observação do equipamento">
           <ObservacaoVoz rotulo="O que encontrou / fez (opcional)" valor={e.observacao ?? ""} desabilitado={so}
             onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: { observacao: t } })])} />
         </Secao>
@@ -364,12 +379,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
                 ? (
                   <span className="flex flex-col items-center leading-tight min-w-0">
                     <span className="inline-flex items-center gap-2">{prox ? "Concluir e ir para o próximo" : "Concluir equipamento"} <ArrowRight className="w-5 h-5" /></span>
-                    <span className="text-xs font-medium opacity-90 max-w-full truncate" data-destino-concluir>
-                      {prox ? `${prox.equipamento.titulo} · equipamento ${proxPosicao} de ${total}` : "Volta para a OS para concluir a atividade"}
-                    </span>
+                    {prox
+                      ? (
+                        <span className="flex gap-x-2 max-w-full text-xs font-medium opacity-90" data-destino-concluir>
+                          <span className="min-w-0 truncate">{semTravessao(prox.equipamento.titulo)}</span>{" "}
+                          <span className="shrink-0 tabular-nums">{proxPosicao} de {total}</span>
+                        </span>
+                      )
+                      : <span className="text-xs font-medium opacity-90" data-destino-concluir>Último equipamento</span>}
                   </span>
                 )
-                : <span data-faltam={pendencias.length}>{pendencias.length === 1 ? "Falta 1 — ver o que falta" : `Faltam ${pendencias.length} — ver o que falta`}</span>}
+                : (
+                  // Sem travessão: o estado ("Faltam 3") e, embaixo, a ação do toque
+                  <span className="flex flex-col items-center leading-tight" data-faltam={pendencias.length}>
+                    <span>{pendencias.length === 1 ? "Falta 1" : `Faltam ${pendencias.length}`}</span>{" "}
+                    <span className="text-xs font-medium text-ink-muted">Ver o que falta</span>
+                  </span>
+                )}
             </button>
           )}
         </div>
@@ -423,16 +449,17 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   );
 }
 
-function Secao({ titulo, Icone, children, contagem, chave, acao }: {
-  titulo: string; Icone: typeof Camera; children?: React.ReactNode; /** Quantas fotos a seção já tem */ contagem?: number; chave?: string;
+/** A seção da etapa: o título em texto (sem ícone de enfeite, sem caixa alta) e a contagem em texto, ao lado */
+function Secao({ titulo, children, contagem, chave, acao }: {
+  titulo: string; children?: React.ReactNode; /** Quantas fotos a seção já tem */ contagem?: number; chave?: string;
   /** O botão da seção na mesma linha do título (tela mais curta: o próximo passo sobe) */ acao?: React.ReactNode;
 }) {
   return (
     <section className="space-y-2" data-secao={chave}>
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-bold text-ink flex items-center gap-1.5 min-w-0">
-          <Icone className="w-4 h-4 text-ink-muted shrink-0" /> {titulo}
-          {!!contagem && <span className="text-xs font-semibold rounded-full bg-surface-linha text-ink px-2 py-0.5" data-contagem-fotos>{contagem}</span>}
+        <h2 className="text-sm font-bold text-ink flex items-baseline gap-2 min-w-0">
+          {titulo}
+          {!!contagem && <>{" "}<span className="font-semibold text-ink-muted tabular-nums" data-contagem-fotos>{contagem}</span></>}
         </h2>
         {acao && <div className="ml-auto shrink-0">{acao}</div>}
       </div>
@@ -508,7 +535,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
     const [a, b] = GRANDEZA[grandeza!].calculo!;
     return (
       <div className="space-y-2" data-medicao data-calculada>
-        <p className="text-[15px] font-semibold text-ink leading-snug inline-flex items-center gap-1.5"><Ruler className="w-4 h-4 text-primary-600" /> {item.texto}</p>
+        <p className="text-[15px] font-semibold text-ink leading-snug">{item.texto}</p>
         <div className={cn("rounded-card border-2 px-3 py-3 flex items-baseline justify-between gap-2", aviso ? "border-atencao bg-atencao-claro" : "border-surface-border bg-surface-alt")}>
           <span className="text-xl font-bold text-ink tabular-nums" data-valor-calculado>{na ? "Não se aplica" : r?.valor !== null && r?.valor !== undefined ? `${mostrarNumero(r.valor)} ${unidade}` : "—"}</span>
           <span className="text-xs text-ink-muted text-right">{GRANDEZA[a].nome.replace("Temperatura de ", "")} − {GRANDEZA[b].nome.replace("Temperatura de ", "")}</span>
@@ -533,7 +560,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
   const opcoes = [...new Set([item.unidade, r?.unidade, ...UNIDADES_SUGERIDAS].filter(Boolean) as string[])];
   return (
     <div className="space-y-2" data-medicao>
-      <p className="text-[15px] font-semibold text-ink leading-snug inline-flex items-center gap-1.5"><Ruler className="w-4 h-4 text-primary-600" /> {item.texto}</p>
+      <p className="text-[15px] font-semibold text-ink leading-snug">{item.texto}</p>
       <div className="flex gap-2">
         {/* "Próximo" no teclado: grava e já vai para a próxima medição (sem rolar nem tocar no campo) */}
         <input type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={so || na} value={na ? "" : texto} placeholder={na ? "Não se aplica" : "0,0"}
@@ -568,9 +595,9 @@ function AvisoFaixa({ aviso, obs, so, aberto, onAbrir, acaoFoto }: { aviso: stri
   const observar = !so && !aberto && !obs;
   return (
     <div className="rounded-card bg-atencao-claro px-3 py-2 space-y-2" data-fora-da-faixa role="status">
-      <p className="flex items-start gap-2 text-sm text-atencao-texto">
-        <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden />
-        <span><span className="font-bold">Atenção</span> · <span className="font-semibold" data-aviso-faixa>{aviso}</span></span>
+      {/* O estado em texto (sem ícone de enfeite nem "·"): "Atenção" e, ao lado, a faixa esperada */}
+      <p className="flex flex-wrap gap-x-2 text-sm text-atencao-texto">
+        <span className="font-bold">Atenção</span>{" "}<span className="font-semibold" data-aviso-faixa>{aviso}</span>
       </p>
       {!so && (acaoFoto || observar) && (
         <div className="flex flex-wrap items-center gap-2" data-acoes-atencao-faixa>

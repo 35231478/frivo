@@ -10,7 +10,7 @@
  * aparelho). Nunca prende: qualquer erro do porteiro libera.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, CarFront, ClipboardCheck } from "lucide-react";
+import { AlertCircle, CarFront } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/avisos";
@@ -147,18 +147,22 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
 
   return (
     <section className="space-y-4" aria-label="Checklist do veículo" data-porteiro>
-      <header className="bg-white rounded-card border border-surface-border p-4 space-y-2">
-        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-acento">
-          <ClipboardCheck className="w-4 h-4" aria-hidden /> Checklist do veículo · {dataPorExtenso(porteiro.hoje)}
-        </p>
-        <h1 className="flex items-center gap-2 text-lg font-bold text-ink" data-porteiro-veiculo>
-          <CarFront className="w-5 h-5 text-ink-muted shrink-0" aria-hidden /> <span className="font-mono">{veiculo.placa}</span> <span className="font-medium text-ink-muted truncate">· {veiculo.modelo}</span>
+      {/* O topo sem cartão nem frase (docs/padrao-visual-app-tecnico.md, "Trava do checklist (PR D)"): a placa, o modelo
+          e a data como rótulos. Só a correção (D13) e a troca do "não vou usar" mantêm a frase delas, como estão. */}
+      <header className="space-y-0.5" data-porteiro-topo>
+        <p className="text-sm font-semibold text-ink-muted">Checklist do veículo</p>
+        <h1 className="flex flex-wrap items-baseline gap-x-3 text-xl font-bold text-ink" data-porteiro-veiculo>
+          <span className="font-mono">{veiculo.placa}</span>{" "}
+          <span className="text-base font-semibold text-ink-muted">{veiculo.modelo}</span>
         </h1>
-        <p className="text-sm text-ink-muted" data-porteiro-texto>
-          {corrigir ? <><span className="block">Corrigindo o checklist de hoje: vale até o fim do dia e o gestor vê o que mudou.</span>
-            <span className="block">As fotos já enviadas continuam; tire outra só para trocar.</span></>
-            : trocando ? "Vai usar o veículo, afinal? Faça o checklist: ele substitui o “não vou usar” de hoje." : "Antes de começar o dia, confira o veículo. Feito o checklist, o app libera até o próximo dia de checklist."}
-        </p>
+        <p className="text-sm text-ink-muted" data-porteiro-dia>{dataPorExtenso(porteiro.hoje)}</p>
+        {(corrigir || trocando) && (
+          <p className="pt-2 text-sm text-ink-muted" data-porteiro-texto>
+            {corrigir ? <><span className="block">Corrigindo o checklist de hoje: vale até o fim do dia e o gestor vê o que mudou.</span>
+              <span className="block">As fotos já enviadas continuam; tire outra só para trocar.</span></>
+              : "Vai usar o veículo, afinal? Faça o checklist: ele substitui o “não vou usar” de hoje."}
+          </p>
+        )}
       </header>
 
       {erro && (
@@ -167,7 +171,7 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         </div>
       )}
 
-      <ItensChecklist itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
+      <ItensChecklist grupoApp itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
         onResposta={(itemId, r) => { setErro(""); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
 
       <div className="bg-white rounded-card border border-surface-border p-4 space-y-3">

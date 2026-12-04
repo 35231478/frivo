@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Crown, RefreshCw, WifiOff } from "lucide-react";
+import { ChevronLeft, Crown, RefreshCw } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
@@ -45,10 +45,11 @@ export function useNaoLidasChat(): number {
   return n;
 }
 
-/** O selo do contador (barra inferior) */
-export function SeloNaoLidas({ n, className }: { n: number; className?: string }) {
+/** O selo do contador (barra inferior). `texto`: na linha da lista de conversas, só o número em negrito (sem pílula) */
+export function SeloNaoLidas({ n, className, texto }: { n: number; className?: string; texto?: boolean }) {
   const r = rotuloNaoLidas(n);
   if (!r) return null;
+  if (texto) return <span className={cn("shrink-0 text-base font-bold text-acento tabular-nums", className)} aria-label={dicaNaoLidas(n)} title={dicaNaoLidas(n)} data-nao-lidas={n}>{r}</span>;
   return (
     <span className={cn("min-w-5 h-5 px-1.5 rounded-full bg-acento text-white text-[11px] font-bold leading-5 text-center", className)}
       aria-label={dicaNaoLidas(n)} title={dicaNaoLidas(n)} data-nao-lidas={n}>{r}</span>
@@ -57,9 +58,8 @@ export function SeloNaoLidas({ n, className }: { n: number; className?: string }
 
 function AvisoGuardado({ texto }: { texto: string }) {
   return (
-    <p className="flex items-center gap-1.5 rounded-card bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>
-      <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden /> {texto}
-    </p>
+    // Aviso de bloqueio (sem sinal): a frase fica; o ícone de enfeite sai (docs/padrao-visual-app-tecnico.md)
+    <p className="rounded-card bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>{texto}</p>
   );
 }
 
@@ -160,8 +160,8 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
                 <span className={cn("block truncate text-base text-ink", c.naoLidas > 0 ? "font-bold" : "font-semibold")} data-conversa-nome>{c.nome}</span>
                 {c.detalhe && <span className="block truncate text-sm text-ink-muted" data-conversa-detalhe>{c.detalhe}</span>}
               </span>
-              <SeloNaoLidas n={c.naoLidas} />
-              <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden />
+              {/* As não lidas: o número em negrito, na cor do estado (sem pílula); a linha inteira é o toque, sem a seta */}
+              <SeloNaoLidas n={c.naoLidas} texto />
             </button>
           </li>
         ))}

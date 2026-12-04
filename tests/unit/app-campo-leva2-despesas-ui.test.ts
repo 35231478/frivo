@@ -238,7 +238,17 @@ describe("técnico: lançar despesa", () => {
     await abrirApp("/tecnico?ver=despesas");
     await esperarAte(() => $$("[data-despesa]").length === 2, "lista");
     expect($$("[data-situacao-despesa]").map(texto)).toEqual(["Reembolsada", "Recusada"]);
-    expect(texto($("[data-despesa='REEMBOLSADA'] p"))).toBe("10/11/2026 · Do meu bolso · Van");
+    // PR D: os dados lado a lado, cada um no seu espaço (sem "·")
+    expect(Array.from($("[data-despesa='REEMBOLSADA'] [data-meta-despesa]")!.children).map(texto)).toEqual(["10/11/2026", "Do meu bolso", "Van"]);
+    expect(texto($("[data-despesa='REEMBOLSADA'] [data-meta-despesa]"))).not.toContain("·");
+    // uma caixa, uma linha por despesa; o estado em ponto e texto (cor só para estado, sem pílula)
+    expect($$("[data-lista-despesas] > [data-despesa]")).toHaveLength(2);
+    for (const s of $$("[data-situacao-despesa]")) {
+      expect(s.className).not.toMatch(/rounded-full|\bbg-/);
+      expect(s.querySelector("[data-ponto-estado]")).toBeTruthy();
+    }
+    expect($("[data-situacao-despesa='REEMBOLSADA']")!.className).toContain("text-success-700");
+    expect($("[data-situacao-despesa='RECUSADA']")!.className).toContain("text-atrasado-texto");
     expect(texto($("[data-motivo-recusa]"))).toBe("Motivo: Cupom ilegível.");
     await clicar($("[data-vista=despesas] > [data-lancar-despesa]"));
     await clicar($('[data-categoria="ALIMENTACAO"]'));

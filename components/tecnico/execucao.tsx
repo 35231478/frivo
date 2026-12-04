@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BotaoVoltar, CARTAO } from "@/components/tecnico/grade";
+import { BARRA_DIVIDIDA, BotaoVoltar, CARTAO } from "@/components/tecnico/grade";
 import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { ListPlus, Loader2, Pencil, Plus, QrCode, Search, Trash2, WifiOff, Camera } from "lucide-react";
@@ -47,8 +47,8 @@ import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/compon
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 
-/** Ler QR Code, Da lista (ou Cadastrar): uma barra dividida, como a das ações do topo da OS. */
-const BARRA_INCLUIR = "flex bg-white rounded-card border border-surface-border overflow-hidden [&>*~*]:border-l [&>*~*]:border-surface-border";
+/** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
+const BARRA_INCLUIR = BARRA_DIVIDIDA;
 const ACAO_INCLUIR = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
 
 /**

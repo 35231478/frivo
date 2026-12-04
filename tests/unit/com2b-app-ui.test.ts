@@ -141,7 +141,9 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     // na tela do equipamento, também
     await irPara("/tecnico?ver=os&a=aA&e=eqA");
     await esperarAte(() => !!$("header [data-comissao-equip='eqA']"), "comissão no equipamento");
-    expect(texto($("header [data-comissao-equip='eqA']"))).toBe("Sua comissão: R$ 15,00 · Prevista (aguardando envio)");
+    // PR D: em texto, sem pílula nem "·" (cor só para estado)
+    expect(texto($("header [data-comissao-equip='eqA']"))).toBe("Comissão R$ 15,00 Prevista (aguardando envio)");
+    expect($("header [data-comissao-equip='eqA']")!.className).not.toMatch(/rounded-full|\bbg-/);
   });
 
   it("o atalho do Meu dia (linha QR · Despesa · Comissões): o A RECEBER (prevista + liberada) do último extrato guardado (sem sinal) e o que está aguardando envio; tocar abre o Perfil", async () => {
