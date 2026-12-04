@@ -66,6 +66,11 @@ Na **Nova OS**, a regra roda ao escolher o cliente e de novo a cada troca de end
     - "Sem equipe (colaboradores avulsos)" só aparece quando há equipe escolhida.
     - O componente é o mesmo da Nova OS, da gaveta do Calendário, das visitas e das atividades da OS, das ocorrências do PMOC e do Gerar OS do orçamento, então a mudança vale em todas essas telas (um jeito só).
     - Os chips (com a coroa do responsável), o veículo e os avisos de competência continuam como estavam.
+12. **Loja de Módulos: com o módulo Contratos desligado, o contrato some do aceite e da Nova OS.** O master trouxe o gate no meio deste PR.
+    - A gaveta não mostra o campo de contrato.
+    - `GET /api/contratos/atendimento` responde 403.
+    - `GET /api/solicitacoes/[id]/aceite` devolve o contrato nulo.
+    - A rota de aceitar, do master, já ignorava o contrato nesse caso.
 
 ## Arquivos tocados que a sessão do WhatsApp também edita
 Contagem de linhas sobre o B+C. Somando B+C e D sobre o master: gaveta +29/−8, rota de aceite +12/−2.
