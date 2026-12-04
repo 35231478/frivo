@@ -168,4 +168,19 @@ describe.skipIf(!URL_PG)("Portal rodada 2 — aceitar na gaveta (PostgreSQL real
     logar("e1", "u1", semOrdens);
     expect((await atendimento("clienteId=c1")).status).toBe(403);
   });
+  it("Loja de Módulos: com Contratos desligado, o aceite não oferece contrato e a regra da Nova OS responde 403", async () => {
+    const { esquecerModulos } = await import("@/lib/modulos/servidor");
+    const id = await chamadoId({ unidadeId: "un2" });
+    await prisma.empresaModulo.create({ data: { empresaId: "e1", modulo: "contratos", ativo: false } }); esquecerModulos();
+    try {
+      logar("e1");
+      const r = await aceite(id);
+      expect(r.status).toBe(200);
+      expect(r.json.contrato).toBeNull();
+      expect((await atendimento("clienteId=c1&unidadeId=un2")).status).toBe(403);
+    } finally {
+      await prisma.empresaModulo.deleteMany({ where: { empresaId: "e1", modulo: "contratos" } }); esquecerModulos();
+    }
+    expect((await aceite(id)).json.contrato).toMatchObject({ modo: "travado", contratoId: "ctG" });
+  });
 });

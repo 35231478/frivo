@@ -7,6 +7,7 @@ import { SOLICITACAO_PENDENTE, separarDescricao } from "@/lib/solicitacoes";
 import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
 import { contratoDoChamado } from "@/lib/contratos/contrato-do-chamado-server";
 import { rotuloContrato } from "@/lib/contratos/contrato-do-chamado";
+import { temModulo } from "@/lib/modulos/servidor";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -38,6 +39,8 @@ export async function GET(_req: NextRequest, { params }: Params) {
   if (os.status !== SOLICITACAO_PENDENTE.status)
     return NextResponse.json({ erro: "Esta solicitação já foi tratada (aceita ou recusada) por outra pessoa." }, { status: 409 });
 
+  // Loja de Módulos: sem Contratos, o aceite não oferece contrato (a rota de aceitar também o ignora)
+  const comContratos = await temModulo(empresaId, "contratos");
   const [equipamentos, contrato] = await Promise.all([
     prisma.equipamento.findMany({
       where: { empresaId, ativo: true, unidade: { clienteId: os.clienteId }, ...(os.unidadeId ? { unidadeId: os.unidadeId } : {}) },
@@ -45,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
       orderBy: [{ nome: "asc" }, { marca: "asc" }],
       take: 500,
     }),
-    contratoDoChamado(empresaId, os.clienteId, os.unidadeId),
+    comContratos ? contratoDoChamado(empresaId, os.clienteId, os.unidadeId) : null,
   ]);
   // O equipamento do cliente fica na lista mesmo se for de outro local ou estiver fora dos 500
   const vinculado = os.equipamentoId && !equipamentos.some((e) => e.id === os.equipamentoId)
@@ -72,6 +75,6 @@ export async function GET(_req: NextRequest, { params }: Params) {
     tipoOsSugeridoId: tipoOs?.ativo ? tipoOs.id : null,
     equipamentoId: os.equipamentoId,
     equipamentos: [...(vinculado ? [vinculado] : []), ...equipamentos].map((e) => ({ id: e.id, nome: rotulo(e) })),
-    contrato: { modo: contrato.modo, contratoId: contrato.contratoId, opcoes: contrato.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) },
+    contrato: contrato && { modo: contrato.modo, contratoId: contrato.contratoId, opcoes: contrato.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) },
   });
 }

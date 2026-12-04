@@ -24,7 +24,8 @@ export interface DadosDoAceite {
   descricao: string; descricaoOriginal: string; observacoes: string | null; prioridade: string;
   urgenciaCliente: string | null; tipoProblema: string | null; tipoOsSugeridoId: string | null;
   equipamentoId: string | null; equipamentos: { id: string; nome: string }[];
-  contrato: RegraContratoTela;
+  /** null: módulo Contratos desligado (Loja de Módulos) — o campo nem aparece */
+  contrato: RegraContratoTela | null;
 }
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -181,24 +182,28 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
           <p className="-mt-3 text-xs text-ink-muted" data-equipamento-do-cliente>Vinculado pelo cliente no chamado.</p>
         )}
 
-        <FormField label="Contrato" name="contratoId">
-          {c.modo === "travado" ? (
-            <p className="flex items-center gap-2 text-sm text-ink bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-contrato-travado>
-              <Lock className="w-3.5 h-3.5 text-ink-muted" aria-hidden /> {c.opcoes[0]?.numero}
-              <span className="text-xs text-ink-muted">· único contrato vigente{dados.unidade ? " deste local" : ""}</span>
+        {c && (
+          <>
+          <FormField label="Contrato" name="contratoId">
+            {c.modo === "travado" ? (
+              <p className="flex items-center gap-2 text-sm text-ink bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-contrato-travado>
+                <Lock className="w-3.5 h-3.5 text-ink-muted" aria-hidden /> {c.opcoes[0]?.numero}
+                <span className="text-xs text-ink-muted">· único contrato vigente{dados.unidade ? " deste local" : ""}</span>
+              </p>
+            ) : c.modo === "escolher" ? (
+              <Select value={contratoId} onChange={(e) => setContratoId(e.target.value)} placeholder="Sem contrato" disabled={salvando} data-contrato-escolher>
+                {c.opcoes.map((o) => <option key={o.id} value={o.id}>{o.numero}{o.id === c.contratoId ? " (sugerido)" : ""}</option>)}
+              </Select>
+            ) : (
+              <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-sem-contrato>Sem contrato</p>
+            )}
+          </FormField>
+          {c.modo === "escolher" && (
+            <p className="-mt-3 text-xs text-ink-muted" data-contrato-dica>
+              {c.contratoId ? "Mais de um contrato vigente: sugerido o que cobre este local." : "Mais de um contrato vigente: escolha o deste atendimento."}
             </p>
-          ) : c.modo === "escolher" ? (
-            <Select value={contratoId} onChange={(e) => setContratoId(e.target.value)} placeholder="Sem contrato" disabled={salvando} data-contrato-escolher>
-              {c.opcoes.map((o) => <option key={o.id} value={o.id}>{o.numero}{o.id === c.contratoId ? " (sugerido)" : ""}</option>)}
-            </Select>
-          ) : (
-            <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-sem-contrato>Sem contrato</p>
           )}
-        </FormField>
-        {c.modo === "escolher" && (
-          <p className="-mt-3 text-xs text-ink-muted" data-contrato-dica>
-            {c.contratoId ? "Mais de um contrato vigente: sugerido o que cobre este local." : "Mais de um contrato vigente: escolha o deste atendimento."}
-          </p>
+          </>
         )}
 
         <FormField label="Observação" name="observacoes">

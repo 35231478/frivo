@@ -209,6 +209,21 @@ describe("aceitar na gaveta de Solicitações", () => {
   });
 });
 
+describe("Loja de Módulos: Contratos desligado", () => {
+  it("o aceite na gaveta não mostra o campo de contrato e manda contratoId nulo", async () => {
+    respostas["/api/solicitacoes/s1/aceite"] = { status: 200, corpo: { ...ACEITE_S1, contrato: null } };
+    await montarGaveta();
+    await aceitarDe("s1");
+    expect($("[data-contrato-travado], [data-contrato-escolher], [data-sem-contrato]")).toBeNull();
+    expect([...document.querySelectorAll("label")].some((l) => txt(l) === "Contrato")).toBe(false);
+    await digitar($('input[aria-label="Dia"]'), "10/12/2026");
+    await digitar($('input[aria-label="Hora"]'), "09:30");
+    await escolherEquipe();
+    await clicar($("[data-aceitar-e-agendar]"));
+    expect(post()!.corpo.contratoId).toBeNull();
+  });
+});
+
 describe("a mesma regra de contrato na tela Nova OS", () => {
   async function montarNovaOs(url: string) {
     window.history.replaceState(null, "", url);
