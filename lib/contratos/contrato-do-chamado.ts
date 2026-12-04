@@ -52,3 +52,19 @@ export function contratoDoAtendimento(contratos: readonly ContratoDoCliente[], u
 
 /** O rótulo do contrato no campo: "CT-0012" (+ o status quando não é Ativo) */
 export const rotuloContrato = (c: Pick<ContratoDoCliente, "numero" | "status">) => (c.status === "EM_RENOVACAO" ? `${c.numero} (em renovação)` : c.numero);
+
+/** A regra como a tela recebe (GET /api/contratos/atendimento e o aceite na gaveta): o número já vem como rótulo */
+export interface RegraContratoTela {
+  modo: ModoContrato;
+  contratoId: string | null;
+  opcoes: { id: string; numero: string }[];
+}
+
+const MODOS: readonly ModoContrato[] = ["travado", "escolher", "sem-contrato"];
+/** Confere a resposta antes de usar: sem ela (erro, rota antiga), a tela segue com a lista de contratos de antes */
+export function ehRegraContrato(d: unknown): d is RegraContratoTela {
+  const r = d as RegraContratoTela | null;
+  return !!r && typeof r === "object" && !Array.isArray(r) && MODOS.includes(r.modo) && Array.isArray(r.opcoes)
+    && r.opcoes.every((o) => o && typeof o.id === "string" && typeof o.numero === "string")
+    && (r.contratoId === null || typeof r.contratoId === "string");
+}

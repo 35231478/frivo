@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from "next/server";
+import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { prisma } from "@/lib/prisma";
+import { contratoDoChamado } from "@/lib/contratos/contrato-do-chamado-server";
+import { rotuloContrato } from "@/lib/contratos/contrato-do-chamado";
+
+/**
+ * Portal rodada 2 (PR D): o contrato do atendimento de um cliente num local, pela regra única de
+ * lib/contratos/contrato-do-chamado ("travado" com um só vigente, "escolher" com sugestão, "sem-contrato").
+ * Usado pelo aceite na gaveta de Solicitações e pela tela Nova OS. Multiempresa: o cliente e o local têm de
+ * ser da empresa da sessão (senão, 404). Só leitura.
+ */
+export async function GET(req: NextRequest) {
+  const guard = await exigirAlgumaPermissao([["ordens", "criar"], ["ordens", "editar"]]);
+  if (guard.erro) return guard.resposta;
+  const empresaId = guard.session.user!.empresaId;
+  const { searchParams } = new URL(req.url);
+  const clienteId = searchParams.get("clienteId") ?? "";
+  const unidadeId = searchParams.get("unidadeId") || null;
+  if (!clienteId || !(await prisma.cliente.findFirst({ where: { id: clienteId, empresaId }, select: { id: true } })))
+    return NextResponse.json({ erro: "Cliente não encontrado." }, { status: 404 });
+  if (unidadeId && !(await prisma.unidade.findFirst({ where: { id: unidadeId, clienteId, empresaId }, select: { id: true } })))
+    return NextResponse.json({ erro: "Endereço não encontrado para este cliente." }, { status: 404 });
+
+  const r = await contratoDoChamado(empresaId, clienteId, unidadeId);
+  return NextResponse.json({ modo: r.modo, contratoId: r.contratoId, opcoes: r.opcoes.map((c) => ({ id: c.id, numero: rotuloContrato(c) })) });
+}

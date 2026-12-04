@@ -7,11 +7,11 @@ import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FormField, FormGrid } from "@/components/ui/form-field";
+import { FormField } from "@/components/ui/form-field";
 import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/components/ui/formulario-erros";
 import type { ErrosDeCampo } from "@/lib/forms/erros";
 import { InputData, isoParaBr } from "@/components/ui/input-data";
-import { InputHora } from "@/components/ui/input-hora";
+import { CamposAgendamento } from "@/components/os/campos-agendamento";
 import { MSG_HORA_INVALIDA } from "@/components/ui/input-data-hora";
 import { toast } from "@/components/ui/avisos";
 import { camposAlterados } from "@/lib/edicao-contexto";
@@ -301,27 +301,20 @@ export function EditarOs({
         </div>
 
         {/* 4 e 5. Dia e hora: os da visita (com ela) ou a agenda da OS */}
-        <fieldset className="rounded-lg border border-surface-border bg-surface-alt/40 p-3" data-visita-gaveta={visita ? "" : undefined} data-agenda-os>
-          <legend className="px-1 text-xs font-semibold text-ink-muted uppercase tracking-wider">{visita ? "Agendamento desta visita" : "Agendamento da OS"}</legend>
-          <FormGrid>
-            <div data-dia-os>
-              <FormField label={visita ? "Dia da visita" : "Dia agendado"} name="visitaData" valor={dia} dica={motivoAgendaFixa ?? (visita ? DICA_DIA_VISITA : DICA_DIA_OS)}>
-                <InputData aria-label={visita ? "Dia da visita" : "Dia agendado"} value={dia} onChange={setDia} disabled={agendaTravada} />
-              </FormField>
-            </div>
-            <div data-hora-os>
-              <FormField label={visita ? "Hora da visita" : "Hora agendada"} name="visitaHora" valor={hora} dica={DICA_HORA}>
-                <InputHora aria-label={visita ? "Hora da visita" : "Hora agendada"} value={hora} onChange={setHora} disabled={agendaTravada} placeholder="sem horário" />
-              </FormField>
-              {mostrarSugestaoHora && (
-                <button type="button" onClick={() => setHora(sugestoes.hora!.hora)} title={sugestoes.hora!.motivo} data-sugestao-hora
-                  className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
-                  Usar {sugestoes.hora!.hora} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.hora!.motivo})</span>
-                </button>
-              )}
-            </div>
-          </FormGrid>
-        </fieldset>
+        <CamposAgendamento
+          legenda={visita ? "Agendamento desta visita" : "Agendamento da OS"}
+          rotuloDia={visita ? "Dia da visita" : "Dia agendado"} rotuloHora={visita ? "Hora da visita" : "Hora agendada"}
+          dia={dia} hora={hora} onDia={setDia} onHora={setHora} desabilitado={agendaTravada}
+          nomeDia="visitaData" nomeHora="visitaHora" placeholderHora="sem horário"
+          dicaDia={motivoAgendaFixa ?? (visita ? DICA_DIA_VISITA : DICA_DIA_OS)} dicaHora={DICA_HORA}
+          atributos={{ "data-visita-gaveta": visita ? "" : undefined }}
+          abaixoDaHora={mostrarSugestaoHora && (
+            <button type="button" onClick={() => setHora(sugestoes.hora!.hora)} title={sugestoes.hora!.motivo} data-sugestao-hora
+              className="mt-1 text-left text-xs font-medium text-acento hover:text-acento-hover">
+              Usar {sugestoes.hora!.hora} <span className="font-normal text-ink-muted" data-motivo-sugestao>({sugestoes.hora!.motivo})</span>
+            </button>
+          )}
+        />
 
         {/* 6. Prazo: o calendário abre no mês do dia agendado, com ele marcado */}
         <div data-prazo-os>

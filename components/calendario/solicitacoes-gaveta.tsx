@@ -10,6 +10,7 @@ import { OsInativarBotao } from "@/components/os/os-inativar";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { maisRecente } from "@/lib/solicitacoes-vigia";
 import { gravarUltimoVisto, useVigiaDeSolicitacoes } from "@/components/calendario/vigia-solicitacoes";
+import { AceitarNaGaveta } from "@/components/calendario/aceitar-na-gaveta";
 
 interface Solicitacao {
   id: string; numero: string; canal: string; prioridade: string; descricao: string; criadoEm: string;
@@ -30,7 +31,8 @@ type ItemDaCaixa = { tipo: "os"; quando: string; s: Solicitacao } | { tipo: "wha
 /**
  * Gaveta lateral de Solicitações (triagem rápida dos chamados de clientes) na tela de Calendário.
  * - Fonte: OS de origem PORTAL_CLIENTE em AGUARDANDO_ATENDIMENTO (portal do cliente e QR Code).
- * - Aceitar: abre a tela de Nova OS (modo solicitação) para escolher data/hora — exige `ordens.editar`.
+ * - Aceitar: resolve NA GAVETA (Portal rodada 2, PR D) — ela se alarga (no celular, tela cheia) e mostra o
+ *   agendamento no padrão das outras gavetas (components/calendario/aceitar-na-gaveta.tsx) — exige `ordens.editar`.
  * - Recusar: mesmo fluxo de inativar da OS (vira Cancelada, motivo no histórico) — exige `ordens.excluir`.
  * Desktop: painel à direita (o calendário encolhe e continua visível). Celular: painel que sobe.
  * - O VIGIA: a cada minuto, só com a aba visível, confere o contador; chegou chamado NOVO e a pessoa
@@ -52,6 +54,8 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
   const [lista, setLista] = useState<Solicitacao[] | null>(null);
   const [conversas, setConversas] = useState<ConversaCaixa[] | null>(null);
   const [erro, setErro] = useState("");
+  // A solicitação sendo aceita na própria gaveta (null = a lista)
+  const [aceitando, setAceitando] = useState<string | null>(null);
 
   useEffect(() => { setTotal(totalInicial); }, [totalInicial]);
 
@@ -91,11 +95,12 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
   });
 
   useEffect(() => {
-    if (!aberta) return;
-    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setAberta(false); };
+    if (!aberta) { setAceitando(null); return; }
+    // Esc no aceite volta para a lista (não perde o que foi preenchido fechando a gaveta inteira)
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) { if (aceitando) setAceitando(null); else setAberta(false); } };
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [aberta]);
+  }, [aberta, aceitando]);
 
   function removida(id: string) {
     setLista((l) => l?.filter((s) => s.id !== id) ?? l);
@@ -137,12 +142,12 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
 
       <div className="mt-3 flex items-center gap-2">
         {podeAceitar && (
-          <Link
-            href={`/ordens/nova?solicitacao=${s.id}`}
+          <button
+            type="button" onClick={() => setAceitando(s.id)} data-aceitar-solicitacao={s.id}
             className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold"
           >
             <Check className="w-4 h-4" /> Aceitar
-          </Link>
+          </button>
         )}
         <OsInativarBotao
           osId={s.id} numero={s.numero} status="AGUARDANDO_ATENDIMENTO" modo="recusar"
@@ -201,14 +206,18 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
           <div className="xl:hidden fixed inset-0 z-40 bg-black/30" onClick={() => setAberta(false)} aria-hidden />
           <aside
             data-gaveta
+            data-gaveta-aceitando={aceitando ?? undefined}
             aria-label="Solicitações de clientes"
             aria-live="polite"
             className={cn(
               "fixed z-50 bg-white flex flex-col shadow-2xl",
               // celular: painel que sobe (quase tela cheia)
-              "inset-x-0 bottom-0 h-[92dvh] rounded-t-card anim-gaveta-sobe",
+              aceitando ? "inset-0 h-[100dvh] rounded-none" : "inset-x-0 bottom-0 h-[92dvh] rounded-t-card anim-gaveta-sobe",
               // tablet/desktop: barra lateral à direita
               "md:inset-x-auto md:right-0 md:top-0 md:bottom-0 md:h-auto md:w-[24rem] md:rounded-none md:border-l md:border-surface-border md:anim-gaveta-entra",
+              // Aceitando: a gaveta se alarga (animação suave; sem animação para quem pede menos movimento)
+              "md:max-w-[100vw] md:transition-[width] md:duration-300 md:ease-out motion-reduce:transition-none",
+              aceitando && "md:w-[42rem]",
             )}
           >
             <div className="md:hidden mx-auto mt-2 h-1.5 w-10 rounded-full bg-surface-border" aria-hidden />
@@ -227,6 +236,9 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
               </button>
             </header>
 
+            {aceitando ? (
+              <AceitarNaGaveta id={aceitando} onVoltar={() => setAceitando(null)} onAceito={(id) => { setAceitando(null); removida(id); }} />
+            ) : (<>
             <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-surface-alt/40">
               {erro && (
                 <div className="flex items-start gap-2 text-sm text-atrasado-texto bg-atrasado-claro border border-atrasado/20 rounded-lg px-3 py-2">
@@ -256,6 +268,7 @@ export function SolicitacoesGaveta({ totalInicial, canalWhatsapp = false, childr
                 </Link>
               )}
             </footer>
+            </>)}
           </aside>
         </>
       )}

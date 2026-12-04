@@ -15,7 +15,7 @@ import { LABELS_PRIORIDADE } from "@/lib/utils";
 import { EditarNoContexto, SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, UNIDADE, EQUIPAMENTO, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import type { OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
-import { Inbox, Link2, Wrench, X } from "lucide-react";
+import { Inbox, Link2, Lock, Wrench, X } from "lucide-react";
 import { SeletorExecucao, VALOR_EXECUCAO_VAZIO, aplicarExecutor, corpoExecucao, temExecutor, useOpcoesExecucao, type ValorExecucao } from "@/components/os/seletor-execucao";
 import { Sugestao, useSugestoesAbertura } from "@/components/os/sugestao-abertura";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
@@ -29,6 +29,7 @@ import { useAgora } from "@/lib/ui/use-agora";
 import { prazoPadrao } from "@/lib/os/prazo-execucao";
 import { nomeComFabricante } from "@/lib/equipamento-descricao";
 import { textoUrgenciaCliente } from "@/lib/portal/chamado-urgencia";
+import { ehRegraContrato, type RegraContratoTela as RegraContrato } from "@/lib/contratos/contrato-do-chamado";
 import { AlertaPerdasCliente, type PerdasCliente } from "@/components/financeiro/alerta-perdas-cliente";
 
 type Item = { id: string; nome: string; nomeFantasia?: string | null };
@@ -55,6 +56,9 @@ export default function NovaOrdemPage() {
   const [clientes, setClientes] = useState<Item[]>([]);
   const [unidades, setUnidades] = useState<UnidadeItem[]>([]);
   const [contratos, setContratos] = useState<ContratoItem[]>([]);
+  // Portal rodada 2 (D): a regra única do contrato do atendimento (lib/contratos/contrato-do-chamado) para o cliente e o
+  // local escolhidos — travado com um só vigente, escolher com sugestão, sem contrato. null = sem a regra (a lista de antes)
+  const [regraContrato, setRegraContrato] = useState<RegraContrato | null>(null);
   const [clienteId, setClienteId] = useState("");
   const [carregandoClientes, setCarregandoClientes] = useState(true);
   const [carregandoUnidades, setCarregandoUnidades] = useState(false);
@@ -147,6 +151,26 @@ export default function NovaOrdemPage() {
       .finally(() => setCarregandoUnidades(false));
     if (temContratos) fetch(`/api/contratos?clienteId=${clienteId}`).then((r) => r.json()).then(setContratos).catch(() => {});
   }, [clienteId, temContratos]);
+
+  useEffect(() => {
+    setRegraContrato(null);
+    // Loja de Módulos: sem Contratos, nada de regra (o campo nem aparece)
+    if (!clienteId || !temContratos) return;
+    let vivo = true;
+    const q = new URLSearchParams({ clienteId, ...(form.unidadeId ? { unidadeId: form.unidadeId } : {}) });
+    fetch(`/api/contratos/atendimento?${q}`).then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (!vivo || !ehRegraContrato(d)) return;
+      setRegraContrato(d);
+      // Travado: o único; escolher: o que já estava (se ainda vale) ou o sugerido; sem contrato: nenhum
+      setForm((f) => {
+        const contratoId = d.modo === "travado" ? d.contratoId ?? ""
+          : d.modo === "escolher" ? (d.opcoes.some((o) => o.id === f.contratoId) ? f.contratoId : d.contratoId ?? "")
+          : "";
+        return f.contratoId === contratoId ? f : { ...f, contratoId };
+      });
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [clienteId, form.unidadeId, temContratos]);
 
   // Aviso antes de atender: o cliente teve perda (inadimplência) nos últimos 12 meses — só informa.
   // Sem permissão para ver o cliente (403) ou erro: nenhum aviso.
@@ -294,9 +318,18 @@ export default function NovaOrdemPage() {
             </FormField>
             {temContratos && (
               <FormField label="Contrato vinculado" name="contratoId">
-                <Select value={form.contratoId} onChange={(e) => setForm((f) => ({ ...f, contratoId: e.target.value }))} placeholder="Sem contrato" disabled={!clienteId} data-contrato-da-os>
-                  {contratos.map((c) => (<option key={c.id} value={c.id}>{c.numero}</option>))}
-                </Select>
+                {regraContrato?.modo === "travado" ? (
+                  <p className="flex items-center gap-2 text-sm text-ink bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-contrato-travado title="Único contrato vigente do cliente para este local">
+                    <Lock className="w-3.5 h-3.5 text-ink-muted" aria-hidden /> {regraContrato.opcoes[0]?.numero}
+                    <span className="text-xs text-ink-muted">· único vigente</span>
+                  </p>
+                ) : regraContrato?.modo === "sem-contrato" ? (
+                  <p className="text-sm text-ink-muted bg-surface-alt border border-surface-border rounded-lg px-3 py-2" data-sem-contrato>Sem contrato</p>
+                ) : (
+                  <Select value={form.contratoId} onChange={(e) => setForm((f) => ({ ...f, contratoId: e.target.value }))} placeholder="Sem contrato" disabled={!clienteId} data-contrato-da-os data-contrato-escolher={regraContrato ? "" : undefined}>
+                    {(regraContrato?.opcoes ?? contratos).map((c) => (<option key={c.id} value={c.id}>{c.numero}{c.id === regraContrato?.contratoId ? " (sugerido)" : ""}</option>))}
+                  </Select>
+                )}
               </FormField>
             )}
           </FormGrid>
