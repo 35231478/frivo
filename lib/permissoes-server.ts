@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
-import { MSG_MODULO_DESLIGADO, moduloDaPermissao } from "@/lib/modulos/catalogo";
+import { MSG_MODULO_DESLIGADO, moduloCatalogo, moduloDaPermissao } from "@/lib/modulos/catalogo";
 import { temModulo } from "@/lib/modulos/servidor";
 
 /**
@@ -71,14 +71,22 @@ export async function exigirAlgumaPermissao(lista: [modulo: string, acao: Acao][
 }
 
 /**
- * Portão de módulo para a rota que NÃO passa por `exigirPermissao` — as poucas que conferem
- * `pode()` na mão porque aceitam várias portas (os pedidos de compra, que a OS e o orçamento
- * também criam). Devolve o 403 pronto ou null.
+ * Portão de módulo para a rota que NÃO passa por `exigirPermissao` — as que conferem `pode()` na mão
+ * porque aceitam várias portas (os pedidos de compra, que a OS e o orçamento também criam), e as dos
+ * módulos que NÃO têm par próprio no RBAC (App do colaborador, Mapa, Portal: o gate deles é pela rota).
+ * Devolve o 403 pronto ou null.
+ *
+ * Recebe o ID DO CATÁLOGO (`"app-tecnico"`, `"fiscal"`), não um módulo do RBAC: antes a função passava o
+ * id pelo mapa de permissões, o que só funcionava por coincidência nos módulos em que os dois nomes são
+ * iguais. Núcleo, módulo desconhecido e módulo ainda sem gate (`gateAtivo`) nunca barram.
  *
  * Use só onde a ação CRIA ou MUDA algo do módulo. Para a LEITURA de dado antigo, não: um pedido
  * de compra que já existe continua aparecendo na OS depois de a empresa desligar Compras — o que
  * o módulo desligado impede é criar coisa nova, não é apagar o passado.
  */
-export function exigirModuloNaApi(empresaId: string | undefined, modulo: string) {
-  return moduloBarra(empresaId, modulo, "visualizar");
+export async function exigirModuloNaApi(empresaId: string | undefined, modulo: string) {
+  const def = moduloCatalogo(modulo);
+  if (!def || def.nucleo || !def.gateAtivo || !empresaId) return null;
+  if (await temModulo(empresaId, modulo)) return null;
+  return NextResponse.json({ erro: MSG_MODULO_DESLIGADO(modulo), modulo }, { status: 403 });
 }

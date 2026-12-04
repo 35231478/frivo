@@ -169,6 +169,34 @@ em `(empresa_id, modulo)`. `modulo` é texto, não enum: a validação mora no c
 módulo novo não exige mexer no banco. SQL aditivo e idempotente em
 `prisma/sql/2027-01-18_empresa_modulos.sql`.
 
+## Migração dos módulos restantes — PR 2 (preparação)
+
+Antes de qualquer módulo novo ganhar gate, quatro coisas foram acertadas. **Nada muda para ninguém**: nenhum
+`gateAtivo` novo, nenhuma tela nova, nenhum SQL.
+
+1. **Nenhum opcional reivindica permissão do núcleo.** O levantamento achou duas bombas-relógio:
+   - o App do colaborador reivindicava "Configurações › Gerenciar" — com o gate ligado, desligar o App daria
+     403 em 37 APIs do núcleo, inclusive na tela de Módulos, a que religa o App (a empresa ficaria trancada);
+   - o Mapa reivindicava "Equipes › Gerenciar" — desligar o Mapa travaria o cadastro de colaborador e equipe.
+
+   Os dois ficaram **sem par de RBAC** (`permissoes: []`): o gate deles é pela rota. O relatório da OS
+   (núcleo) também largou o "relatorios", que é dos Relatórios gerenciais — ele é conferido pelas permissões
+   da OS. A trava (`tests/unit/modulos-preparacao.test.ts`): opcional nenhum usa RBAC do núcleo, e dois
+   opcionais nunca disputam o mesmo par (módulo, ação).
+2. **`/api/termo-templates` saiu de Documentos do colaborador**: são os termos de referência da proposta.
+3. **`exigirModuloNaApi(empresaId, id)` recebe o ID DO CATÁLOGO.** Antes ela passava o id pelo mapa de
+   permissões, o que só funcionava porque, nos seis módulos migrados, os dois nomes coincidem. Agora decide
+   pelo catálogo: núcleo, id desconhecido e módulo sem gate nunca barram — nem com linha gravada na tabela.
+   É a porta dos módulos sem par de RBAC (App, Mapa, Portal) e das rotas que aceitam várias portas.
+4. **A matriz de Perfis conhece os módulos da empresa.** A permissão de um módulo desligado some da matriz
+   (a linha inteira, ou só a ação dele numa linha mista: "Financeiro › Fiscal" com a NFS-e desligada) — mas
+   fica **guardada** no perfil. Marcar linha ou coluna mexe só no que está na tela, e salvar copia o resto;
+   religando, a caixa volta marcada. A tela diz quantas ficaram guardadas. Quem decide é
+   `permissaoDeModuloDesligado` (catálogo), a mesma ponte RBAC → módulo do gate da API.
+
+O ajudante dos testes com PostgreSQL real das próximas levas mora em `tests/util/modulos-pg.ts`
+(schema descartável, sessão, rota de verdade, desligar/religar, contar para o "desligar não apaga").
+
 ## O que ficou de fora (de propósito)
 
 - os outros 21 módulos do catálogo: entram em levas, um a um, cada um com os seus testes;
