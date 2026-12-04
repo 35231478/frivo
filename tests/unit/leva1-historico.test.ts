@@ -31,7 +31,8 @@ vi.mock("@/lib/prisma", async () => {
       formularioTemplate: (r, T) => formulario(r, T),
       formTypeMapping: (r, T) => ({ formularioTemplate: formulario(T("formularioTemplate").find((f) => f.id === r.formularioTemplateId)!, T) }),
       atividadeEquipamento: (r, T) => ({ equipamento: { ...T("equipamento").find((e) => e.id === r.equipamentoId), tipoEquipamento: { id: "te1", nome: "Split" } } }),
-      atividadeOs: () => ({ tipoOs: null, tecnico: null, equipe: null, tecnicosEquipe: [], veiculo: null, respostas: [] }),
+      // A OS da atividade, como o Prisma devolve: a execução confere o status dela (OS cancelada não grava)
+      atividadeOs: (r, T) => ({ tipoOs: null, tecnico: null, equipe: null, tecnicosEquipe: [], veiculo: null, respostas: [], ordemServico: T("ordemServico").find((o) => o.id === r.ordemServicoId) }),
       checklistItemTemplate: (r, T) => ({ _count: { itensPreenchidos: T("checklistItemPreenchido").filter((i) => i.itemTemplateId === r.id).length } }),
       checklistTemplate: (r, T) => ({ itens: T("checklistItemTemplate").filter((i) => i.templateId === r.id).sort((a, b) => a.ordem - b.ordem) }),
     }),
@@ -53,7 +54,7 @@ function semear() {
   db.escritas = [];
   db.t = {
     tipoOs: [{ id: "to1", empresaId: "e1", nome: "Preventiva", ativo: true }],
-    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1" }],
+    ordemServico: [{ id: "os1", empresaId: "e1", numero: "OS-1", status: "EM_ANDAMENTO", clienteId: null, unidadeId: null }],
     // aOld: atividade antiga, já respondida. aNew: atividade nova, em andamento.
     atividadeOs: [
       { id: "aOld", empresaId: "e1", ordemServicoId: "os1", titulo: "Preventiva de março", status: "CONCLUIDA", tipoOsId: "to1", tecnicoId: null, equipeId: null },
