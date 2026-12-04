@@ -17,6 +17,7 @@ import { cn, formatarData } from "@/lib/utils";
 import { FILTROS, ROTULO_FILTRO, horaCurta, type Acao, type Filtro } from "@/lib/whatsapp/atendimento";
 import { textoJanela, AVISO_JANELA_MS } from "@/lib/whatsapp/janela";
 import type { Contagens, DetalheConversa, ItemLista, MensagemTela } from "@/lib/whatsapp/atendimento-server";
+import { PainelDoCliente } from "./painel-cliente";
 
 const LISTA_MS = 15_000;
 const CONVERSA_MS = 5_000;
@@ -35,7 +36,7 @@ const visivel = () => typeof document === "undefined" || document.visibilityStat
  * ATENDIMENTO WHATSAPP — a tela em 3 colunas:
  *  1. as conversas (abertas, não lidas, minhas, sem dono, encerradas; busca por nome ou telefone);
  *  2. a conversa aberta (texto, foto, áudio, vídeo, documento), com resposta, anexo e o aviso da janela de 24 h;
- *  3. o contato e o atendimento (quem atende, desde quando; o cliente entra aqui quando for identificado).
+ *  3. o contato, o cliente (identificado pelo telefone, ou vinculado ali mesmo; e as OS dele) e o atendimento.
  * No celular, uma coluna por vez (a lista; tocar abre; voltar); o painel do contato abre por cima.
  * Atualiza sozinha enquanto a aba está visível. A conversa aberta fica no endereço (?c=), para a caixa e o push.
  */
@@ -206,7 +207,7 @@ export function AtendimentoTela({ conversaInicial }: { conversaInicial: string |
           {painelAberto && <div className="xl:hidden fixed inset-0 z-40 bg-black/30" onClick={() => setPainelAberto(false)} aria-hidden />}
           <aside className={cn("min-h-0 overflow-y-auto border-l border-surface-border bg-white",
             painelAberto ? "fixed z-50 inset-y-0 right-0 w-[min(22rem,92vw)] shadow-2xl xl:static xl:w-auto xl:shadow-none xl:z-auto" : "hidden xl:block")} data-painel-contato>
-            <PainelContato d={detalhe} aoFechar={() => setPainelAberto(false)} />
+            <PainelContato d={detalhe} aoFechar={() => setPainelAberto(false)} aoMudar={recarregarTudo} />
           </aside>
         </>
       )}
@@ -449,7 +450,7 @@ function Midia({ m }: { m: MensagemTela }) {
 
 /* ───────── o painel do contato ───────── */
 
-function PainelContato({ d, aoFechar }: { d: DetalheConversa; aoFechar: () => void }) {
+function PainelContato({ d, aoFechar, aoMudar }: { d: DetalheConversa; aoFechar: () => void; aoMudar: () => Promise<void> }) {
   const c = d.conversa;
   return (
     <div className="p-4 space-y-5">
@@ -464,12 +465,7 @@ function PainelContato({ d, aoFechar }: { d: DetalheConversa; aoFechar: () => vo
         <button type="button" onClick={aoFechar} className="xl:hidden p-1.5 text-ink-muted" aria-label="Fechar o painel"><X className="w-4 h-4" /></button>
       </div>
 
-      <section className="space-y-1.5" data-secao-cliente>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Cliente</h3>
-        {c.cliente
-          ? <p className="text-sm text-ink">{c.cliente}</p>
-          : <p className="text-sm text-ink-muted">Ainda não vinculado a um cliente.</p>}
-      </section>
+      <PainelDoCliente conversaId={c.id} clienteId={c.clienteId} aoMudar={aoMudar} />
 
       <section className="space-y-1.5" data-secao-atendimento>
         <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-subtle">Atendimento</h3>

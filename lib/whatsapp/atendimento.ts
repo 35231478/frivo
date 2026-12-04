@@ -117,12 +117,15 @@ export function filtroDaLista(f: Filtro, usuarioId: string): Record<string, unkn
   }
 }
 
-/** A busca: pelo telefone (só dígitos, 4 ou mais) ou pelo nome do perfil */
+/** A busca: pelo telefone (só dígitos, 4 ou mais), pelo nome do perfil ou pelo cliente vinculado (nome ou fantasia) */
 export function filtroDaBusca(busca: string | null | undefined): Record<string, unknown> | null {
   const b = (busca ?? "").trim().slice(0, 80);
   if (!b) return null;
   const d = soDigitos(b);
-  const ors: Record<string, unknown>[] = [{ nomePerfil: { contains: b, mode: "insensitive" } }];
+  const ors: Record<string, unknown>[] = [
+    { nomePerfil: { contains: b, mode: "insensitive" } },
+    { cliente: { OR: [{ nome: { contains: b, mode: "insensitive" } }, { nomeFantasia: { contains: b, mode: "insensitive" } }] } },
+  ];
   if (d.length >= 4) ors.push({ telefone: { contains: d } });
   return { OR: ors };
 }
