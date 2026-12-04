@@ -88,4 +88,24 @@ describe("ISS por município (tela)", () => {
     await clicar([...document.querySelectorAll("[data-confirmacao] button")].find((b) => txt(b) === "Tirar da tabela"));
     expect(chamadas.find((c) => c.metodo === "DELETE")!.url).toBe("/api/fiscal/iss-municipios/m1");
   });
+
+  it("atalho do cadastro de serviço (#iss-municipios): a seção tem a âncora e a tela rola até ela; sem a âncora, não rola", async () => {
+    const rolou: Element[] = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { rolou.push(this); };
+    try {
+      window.history.replaceState(null, "", "/configuracoes?aba=financeiro&secao=dados-fiscais#iss-municipios");
+      await montar();
+      const secao = $("[data-iss-municipios]")!;
+      expect(secao.id).toBe("iss-municipios");
+      expect(rolou).toEqual([secao]);
+      act(() => root!.unmount()); caixa?.remove(); rolou.length = 0;
+      window.history.replaceState(null, "", "/configuracoes?aba=financeiro&secao=dados-fiscais");
+      await montar();
+      expect(rolou).toEqual([]);
+    } finally {
+      Element.prototype.scrollIntoView = antes;
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

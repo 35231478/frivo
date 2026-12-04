@@ -1,4 +1,5 @@
 import { PauseCircle, Receipt } from "lucide-react";
+import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ScrollText, ShieldCheck, Tags,
   Target, Thermometer, UserCog, Wallet, Wrench, type LucideIcon,
@@ -199,6 +200,9 @@ export function hrefSecaoConfig(id: string) {
   const i = itemConfig(id);
   return i ? `/configuracoes?aba=${i.aba}&secao=${i.id}` : "/configuracoes";
 }
+
+/** Dados fiscais já na seção "ISS por município" (o atalho do cadastro de serviço) */
+export const hrefIssPorMunicipio = () => `${hrefSecaoConfig("dados-fiscais")}#${ANCORA_ISS_MUNICIPIOS}`;
 
 /** O perfil pode abrir este item? (permissão do módulo da rota antiga, ou o módulo/ação próprios do item) */
 export function podeVerItemConfig(i: ItemConfig, permissoes: Permissoes | null | undefined, role?: string) {

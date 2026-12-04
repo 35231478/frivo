@@ -9,6 +9,8 @@ import { RETENCOES_FEDERAIS_SERVICO, type CampoCadastro } from "@/lib/cadastros/
 import { LISTA_LC116 } from "@/lib/nfse/lc116";
 import { opcoesCodigoMunicipal } from "@/lib/nfse/busca-codigo";
 import { formatarCnae } from "@/lib/nfse/servico";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { hrefIssPorMunicipio } from "@/lib/navegacao/configuracoes";
 
 /** O que o serviço herda da empresa + os códigos municipais já usados (GET /api/fiscal/apoio-servico) */
 export interface ApoioFiscal {
@@ -49,7 +51,9 @@ function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
  */
 export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoFormProps) {
   const apoio = useApoioFiscal();
-  const campo = (key: string) => campos.find((c) => c.key === key) as CampoCadastro;
+  // Dados fiscais pedem Financeiro › Fiscal: sem ela, o atalho não aparece (a legenda, sim)
+  const podeFiscal = usePermissoes().pode("financeiro", "fiscal");
+  const campo =(key: string) => campos.find((c) => c.key === key) as CampoCadastro;
   const travado = (key: string) => bloqueado(campo(key));
   const props = (key: string) => ({ campo: campo(key), valores, mudar, bloqueado: travado(key) });
 
@@ -106,10 +110,15 @@ export function SecaoFiscalServico({ campos, valores, mudar, bloqueado }: GrupoF
           <CampoCadastroForm {...props("nfseTributacao")} />
           <CampoCadastroForm {...props("aliquotaISS")} campo={aliquota} />
         </div>
-        {/* Anotações 01/12 (B): o que está aqui é o PADRÃO; a cidade do local de prestação com regra própria vale por cima */}
-        <p className="text-xs text-ink-muted flex items-center gap-1" data-padrao-municipio>
-          Valores padrão do serviço.
-          <Dica rotulo="ISS por município" lado="direita" texto="A alíquota de ISS e as retenções daqui são o padrão. Onde a cidade do local de prestação tem regra própria (Dados fiscais › ISS por município), vale a da cidade." />
+        {/* Anotações 01/12 (B): o que está aqui é o PADRÃO; a cidade do local de prestação com regra própria vale por
+            cima. A legenda fica à vista, e o atalho leva aos Dados fiscais já na seção (só para quem pode abrir). */}
+        <p className="text-xs text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-1" data-padrao-municipio>
+          <span>Alíquota e ISS retido: a cidade cadastrada em ISS por município prevalece.</span>
+          {podeFiscal && (
+            <a href={hrefIssPorMunicipio()} target="_blank" rel="noopener" className="font-medium text-primary-700 hover:underline" data-atalho-iss-municipio>
+              ISS por município
+            </a>
+          )}
         </p>
       </Bloco>
 
