@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import { posicoesDoMapa } from "@/lib/tecnico/posicao-server";
 
 /**
@@ -10,5 +10,7 @@ import { posicoesDoMapa } from "@/lib/tecnico/posicao-server";
 export async function GET() {
   const guard = await exigirPermissao("equipes", "gerenciar");
   if (guard.erro) return guard.resposta;
+  const semMapa = await exigirModuloNaApi(guard.session.user.empresaId, "mapa");
+  if (semMapa) return semMapa;
   return NextResponse.json(await posicoesDoMapa(guard.session.user.empresaId), { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
+import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { posicoesDoMapa } from "@/lib/tecnico/posicao-server";
 import { MapaClient } from "@/components/mapa/mapa-client";
@@ -14,8 +14,9 @@ export const dynamic = "force-dynamic";
  * tudo por empresaId. Só há posições com "Rastrear localização dos técnicos" ligado na empresa.
  */
 export default async function MapaPage() {
-  const session = await auth();
-  const u = session!.user!;
+  // Loja de Módulos: Mapa da equipe desligado (ou o App, de que ele depende) → /sem-permissao com o módulo
+  const session = await exigirModuloNaPagina("mapa");
+  const u = session.user!;
   if (!pode(u.permissoes, "equipes", "gerenciar", u.role)) redirect("/sem-permissao");
   const inicial = await posicoesDoMapa(u.empresaId);
   return <MapaClient inicial={inicial} podeConfigurar={pode(u.permissoes, "configuracoes", "gerenciar", u.role)} />;

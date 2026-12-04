@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
   const { modulo, ativo } = parsed.data;
   if (!MODULOS_COM_GATE.includes(modulo)) {
-    return NextResponse.json({ erro: "Este módulo ainda não pode ser ligado ou desligado por aqui." }, { status: 400 });
+    return NextResponse.json({ erro: "Este módulo não pode ser ligado ou desligado por aqui." }, { status: 400 });
   }
 
   const r = await definirModulo(empresaId, modulo, ativo, guard.session.user.id);

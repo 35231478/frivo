@@ -43,8 +43,8 @@ continua sendo letra morta e não foi tocada.
 - `gateAtivo` → **a migração é módulo a módulo**. Só o módulo marcado assim tem o gate valendo nas
   três camadas. Os outros estão catalogados e seguem exatamente como sempre foram.
 
-Hoje `gateAtivo` existe em 19 módulos — todos os desligáveis, menos o **App do colaborador** e o **Mapa da
-equipe** (PR 9, depois dos PRs abertos do App do técnico). O **Atendimento pelo WhatsApp** é o único de **padrão
+Hoje `gateAtivo` existe nos 21 módulos desligáveis: a migração terminou com o App do colaborador e o Mapa da
+equipe (PR 9). O **Atendimento pelo WhatsApp** é o único de **padrão
 desligado** (`padraoDesligado`): sem linha na tabela ele está desligado, e só liga com uma linha `ativo = true`.
 
 | Área | Módulos com gate |
@@ -53,7 +53,7 @@ desligado** (`padraoDesligado`): sem linha na tabela ele está desligado, e só 
 | Comercial | Orçamentos e leads, Contratos, Atendimento pelo WhatsApp (padrão desligado) |
 | Financeiro | Financeiro, NFS-e, Custo de pessoal |
 | Equipe | Desempenho (com as Comissões), Admissão digital, Documentos do colaborador, Documentação ao cliente |
-| Campo | Frota |
+| Campo | Frota, App do colaborador, Mapa da equipe |
 
 ## Como o gate age, camada por camada
 
@@ -446,6 +446,35 @@ nenhum liga sem ele. As APIs (`/api/fiscal/*`, `/api/folha/*`) já passavam por 
 - **Concluir a atividade da obra** continua congelando o custo da mão de obra com o último custo gravado: nunca bloqueia.
 - **Fechar o mês do Desempenho** não escreve na folha (só gera conta a pagar, que é do Financeiro).
 
+## PR 9 — App do colaborador e Mapa da equipe
+
+Os dois ganham `gateAtivo`. Nenhum tem par de RBAC: o app usa as permissões da OS e o mapa, "Equipes › Gerenciar",
+que são do núcleo (o PR 2 tirou os dois pares errados). O gate é pela rota, e o Mapa depende do App: desligar o App
+leva o Mapa junto.
+
+| Onde | Com o App do colaborador desligado |
+| --- | --- |
+| `/tecnico` (o app; é onde o técnico cai ao entrar) | **o aviso claro** no lugar do app: "O app está desligado", que a empresa desligou e para falar com o escritório; e o botão Sair. Nunca o "sem permissão", que mandava de volta para o próprio app |
+| A fila do aparelho | **o aviso ainda sobe o que ficou no celular** (a execução feita sem sinal e o checklist do veículo) e diz quantas gravações faltam. Nada é apagado do aparelho |
+| Rotas de `/api/tecnico` (Meu dia, agenda, atividade, catálogo, despesas, pagamento, desempenho, QR, conversas) | 403 com o módulo |
+| `/api/tecnico/sync`, `/api/tecnico/checklist-diario` | **nunca barradas** (`foraDoGate`): concluir a OS sem sinal não pode se perder porque a empresa desligou o app depois |
+| `/api/tecnico/posicao` | nunca 403: responde "rastreio desligado" e não grava (abaixo) |
+| Push | quem está no **modo técnico** não recebe (o toque abriria o aviso). Não fica registrado: religando, nada chega atrasado. O escritório recebe igual |
+| Equipes › App do colaborador | a tela **fica** (guarda as Conversas e os setores, do núcleo e do WhatsApp); as opções do app dão lugar ao aviso e ficam guardadas |
+
+| Onde | Com o Mapa da equipe desligado (ou o App) |
+| --- | --- |
+| Operações › Mapa | sai do menu; a página manda para `/sem-permissao` com o módulo; `/api/mapa/posicoes` dá 403 |
+| A posição que o app envia | `{ rastreio: false }`, sem gravar (como quando a empresa desliga o rastreio): o app para de capturar. A última posição guardada fica |
+| O app (App ligado) | chega com o rastreio desligado: nem pede o GPS. A opção "Rastrear localização" da empresa não muda |
+| Equipes › App do colaborador | a chave do rastreio trava, dizendo que o Mapa está desligado |
+
+**O que continua, de propósito:**
+- **Os acessos dos técnicos** não são desativados: religando, cada um entra como antes.
+- **As OS** continuam no escritório (atribuir, reagendar, concluir pela tela da OS): o app é um jeito de executar,
+  não o dono da OS.
+- **O lado do escritório das Conversas** continua; o que for escrito ao técnico ele lê quando o app voltar.
+
 ## PR 10 — Portal do cliente
 
 O portal ganha `gateAtivo`. Ele não tem par de RBAC (o contato do cliente tem as permissões dele) e tem sessão
@@ -489,7 +518,8 @@ contato, que a leu do cadastro do cliente. Tudo passa por `lib/portal/modulos-se
 
 A tela de **Configurações › Conta › Módulos** (`components/config/modulos-client.tsx`) virou a Loja:
 
-- **cartões por área** (Operação, Comercial, Financeiro, Equipe, Campo — a `categoria` do catálogo; só agrupa);
+- **cartões por área** (Operação, Comercial, Financeiro, Equipe, Campo — a `categoria` do catálogo; só agrupa; o
+  App do colaborador e o Mapa da equipe entraram na área Campo com o PR 9);
 - cada cartão diz **do que depende** ("Depende de Estoque") e **o que leva junto** ao desligar ("Desligar leva
   junto: NFS-e e Custo de pessoal");
 - desligado com a dependência desligada, o **"Ligar" trava** e diz o que ligar antes (o servidor já recusava com
@@ -505,10 +535,8 @@ das que ficam guardadas no perfil.
 
 ## O que ficou de fora (de propósito)
 
-- o **App do colaborador** e o **Mapa da equipe**: o gate entra no PR 9, depois dos PRs abertos do App do
-  técnico (a sincronização do app, `/api/tecnico/sync`, nunca será barrada);
 - os **links públicos por token** (QR, relatório, medição, proposta, convite de admissão): ficam abertos;
 - **cobrança**: não há preço, plano nem checkout nesta fase; `empresas.plano` continua letra morta (não é módulo);
 - `licitacoes`: limpo do código no PR 1 (ver `docs/golive-acabamentos.md` › e.);
-- busca na Loja: com 19 cartões em 5 áreas, não fez falta;
+- busca na Loja: com 21 cartões em 5 áreas, não fez falta;
 - middleware: continua sem ler banco.

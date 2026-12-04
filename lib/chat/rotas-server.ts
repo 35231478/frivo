@@ -4,7 +4,7 @@
  *  - app: a permissão de ver OS e o técnico ligado ao usuário (as OS dele se conferem em cada consulta).
  */
 import { NextResponse } from "next/server";
-import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi, exigirPermissao } from "@/lib/permissoes-server";
 import type { Acao } from "@/lib/permissoes";
 import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { MSG_SEM_TECNICO, tecnicoDaSessao } from "@/lib/tecnico/sessao";
@@ -23,9 +23,12 @@ export async function guardaEscritorio(acao: "visualizar" | "editar", qualquer?:
   return { quem: { id: u.id, empresaId: u.empresaId, role: u.role, permissoes: u.permissoes } };
 }
 
+/** O lado do APP (/api/tecnico/conversas): com o App do colaborador desligado, 403 com o módulo (Loja de Módulos) */
 export async function guardaTecnico(): Promise<{ empresaId: string; usuarioId: string; tecnicoId: string; resposta?: undefined } | { resposta: NextResponse }> {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return { resposta: guard.resposta };
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return { resposta: semApp };
   const tecnico = await tecnicoDaSessao(guard.session);
   if (!tecnico) return { resposta: NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 403 }) };
   return { empresaId: guard.session.user.empresaId, usuarioId: guard.session.user.id, tecnicoId: tecnico.id };

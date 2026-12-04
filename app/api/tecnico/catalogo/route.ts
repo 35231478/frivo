@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
 import type { ProdutoCatalogo } from "@/lib/tecnico/materiais";
@@ -16,6 +16,8 @@ const LIMITE_CATALOGO = 5000;
 export async function GET() {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const empresaId = guard.session.user.empresaId;
   const [linhas, comEstoque] = await Promise.all([
     prisma.produto.findMany({

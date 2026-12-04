@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -21,6 +21,8 @@ import { lerValorQr, MSG_QR_NAO_RECONHECIDO, paraFicha, type FichaEquipamento } 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("equipamentos", "visualizar");
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const empresaId = guard.session.user.empresaId;
   if (!(await temModulo(empresaId, "qrcodes"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("qrcodes") }, { status: 403 });
   const valor = (req.nextUrl.searchParams.get("valor") ?? "").slice(0, 500);

@@ -52,7 +52,7 @@ function dependentesNaTela(id: string, naTela: Set<string>): string[] {
  * acontece E o que continua (a primeira dúvida de quem clica). Desligar NUNCA apaga.
  *
  * Mostra só os módulos com gate nas 3 camadas: oferecer um interruptor antes disso apagaria a luz de um cômodo e
- * deixaria a do outro acesa (App do colaborador e Mapa da equipe entram quando o gate deles entrar).
+ * deixaria a do outro acesa.
  */
 export function ModulosClient({ inicial, podeEditar }: { inicial: ModuloLinha[]; podeEditar: boolean }) {
   const router = useRouter();

@@ -2,7 +2,7 @@ import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } fr
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
 import { motivosDaEmpresa, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
 import { cartaoDaAtividade } from "@/lib/tecnico/dia";
@@ -32,6 +32,8 @@ type Params = { params: Promise<{ atividadeId: string }> };
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const { atividadeId } = await params;
   const empresaId = guard.session.user.empresaId;
   const escopo = escopoDaSessao(guard.session);

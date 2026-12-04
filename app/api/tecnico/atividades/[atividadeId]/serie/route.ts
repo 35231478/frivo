@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { atorDaSessao, carregarContexto } from "@/lib/execucao/contexto";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
@@ -21,6 +21,8 @@ type Params = { params: Promise<{ atividadeId: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirAlgumaPermissao([["ordens", "editar"], ["ordens", "concluir"]]);
   if (guard.erro) return guard.resposta;
+  const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
+  if (semApp) return semApp;
   const { atividadeId } = await params;
   const ctx = await carregarContexto(atorDaSessao(guard.session), atividadeId);
   if (!ctx.ok) return ctx.resposta;
