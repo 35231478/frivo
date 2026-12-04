@@ -20,6 +20,14 @@ import { URL_PG, bancoDeTeste, chamarRota, contar, desligar, logarComo, religarT
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 const push = vi.hoisted(() => ({ enviados: [] as { endpoint: string; msg: any }[] }));
 const app = vi.hoisted(() => ({ props: null as any }));
+// Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
+// as datas do teste são montadas uma vez ("hoje", "agora") e comparadas depois com o relógio. Rodando perto da
+// meia-noite, o dia virava no meio da rodada e o teste falhava (falha de calendário, não do código).
+vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), noBrasil.getUTCDate(), 15)));
+});
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 // O app em si (o cliente pesado, com o banco do aparelho) é trocado por um marcador: aqui importa O QUE a página entrega
 vi.mock("@/components/tecnico/app-tecnico", () => ({

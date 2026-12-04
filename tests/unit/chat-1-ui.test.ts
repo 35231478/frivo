@@ -44,7 +44,20 @@ vi.mock("@/lib/chat/foto-cliente", () => ({ prepararFoto: vi.fn(async () => foto
 let root: Root | undefined;
 let chamadas: { url: string; metodo: string; corpo: any }[] = [];
 let respostas: Record<string, (() => Response) | { status: number; corpo: unknown }> = {};
+// Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
+// o "hoje" das mensagens é montado uma vez e o separador de dia é comparado depois com o relógio. Rodando perto da
+// meia-noite, o dia virava no meio da rodada e o teste falhava (falha de calendário, não do código).
+// O afterEach volta ao relógio real (alguns testes têm o próprio), então cada teste fixa de novo.
+const MEIO_DIA = vi.hoisted(() => {
+  const noBrasil = new Date(Date.now() - 3 * 3_600_000);
+  const meioDia = new Date(Date.UTC(noBrasil.getUTCFullYear(), noBrasil.getUTCMonth(), noBrasil.getUTCDate(), 15));
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(meioDia);
+  return meioDia;
+});
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(MEIO_DIA);
   chamadas = []; respostas = {}; tempoReal.ouvintes = []; nav.replace.mockClear();
   foto.resultado = { ok: true, foto: "data:image/jpeg;base64,Rk9UTw==", miniatura: "data:image/jpeg;base64,TUlOSQ==" };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
