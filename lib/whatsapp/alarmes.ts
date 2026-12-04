@@ -10,7 +10,7 @@
  * Mensagem fora do expediente começa a contar na abertura do expediente seguinte: com a jornada padrão e 30 minutos,
  * a mensagem de sexta às 20h vira alarme segunda às 8h30.
  */
-import { inicioDoExpediente, JORNADA_PADRAO, somarHoras, type Jornada } from "@/lib/atendimento/prazo";
+import { inicioDoExpediente, JORNADA_PADRAO, somarMinutosUteis, type Jornada } from "@/lib/atendimento/prazo";
 import type { PreferenciasAtendimento } from "./preferencias";
 
 export type TipoAlarme = "SEM_RESPOSTA" | "SEM_OS";
@@ -36,7 +36,7 @@ export interface Alarme {
 const jornadaValida = (j: Jornada) => (j.some((e) => !!e && e.fim > e.inicio) ? j : JORNADA_PADRAO);
 
 /** Quando `desde` + `minutos` de horário comercial vence */
-export const limiteDoAlarme = (desde: Date, minutos: number, jornada: Jornada) => somarHoras(desde, minutos / 60, true, jornadaValida(jornada));
+export const limiteDoAlarme = (desde: Date, minutos: number, jornada: Jornada) => somarMinutosUteis(desde, minutos, jornadaValida(jornada));
 
 /** O cliente escreveu por último? (esperando a resposta de uma pessoa) */
 export const esperandoResposta = (c: Pick<ConversaParaAlarme, "ultimaEntradaEm" | "ultimaSaidaEm">) =>

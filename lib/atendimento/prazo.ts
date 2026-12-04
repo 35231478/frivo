@@ -196,6 +196,12 @@ export function somarHoras(inicio: Date, horas: number, soHorarioComercial = fal
   return cursor;
 }
 
+/**
+ * `inicio` + `minutos` contados só no horário comercial da empresa. O mesmo relógio dos prazos, para quem
+ * conta tempo de espera fora de um chamado (os alarmes do atendimento WhatsApp): um jeito só de contar.
+ */
+export const somarMinutosUteis = (inicio: Date, minutos: number, jornada: Jornada = JORNADA_PADRAO): Date => somarHoras(inicio, minutos / 60, true, jornada);
+
 /** Os dois limites de um chamado aberto em `abertoEm`, pela regra da prioridade dele. */
 export function limitesDoAtendimento(abertoEm: Date, regra: RegraAtendimento | null, jornada: Jornada = JORNADA_PADRAO): { comparecerAte: Date | null; resolverAte: Date | null } {
   if (!regra) return { comparecerAte: null, resolverAte: null };
