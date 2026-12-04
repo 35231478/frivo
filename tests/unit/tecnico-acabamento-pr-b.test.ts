@@ -53,8 +53,8 @@ const motorFalso = (guardadas: DespesaTela[] = []) => ({
 }) as any;
 const perfilInicial = { nome: "Ana Lima", email: "ana@ficticia.test", avatar: null, empresaNome: "Clima Fictícia", perfilNome: "Técnica de campo", cargo: "Técnico" } as any;
 
-async function abrirPerfil({ usuario = {}, config = {}, permissoes = permissoesTotais(), porteiro = null, resumoPorteiro = null, despesas = [] as DespesaTela[], url = "/tecnico?ver=perfil" }: {
-  usuario?: Record<string, unknown>; config?: Record<string, unknown>; permissoes?: any; porteiro?: any; resumoPorteiro?: any; despesas?: DespesaTela[]; url?: string;
+async function abrirPerfil({ usuario = {}, config = {}, permissoes = permissoesTotais(), erroChecklist = null, despesas = [] as DespesaTela[], url = "/tecnico?ver=perfil" }: {
+  usuario?: Record<string, unknown>; config?: Record<string, unknown>; permissoes?: any; erroChecklist?: string | null; despesas?: DespesaTela[]; url?: string;
 } = {}) {
   window.history.replaceState(null, "", url);
   const { ProvedorTecnico } = await import("@/components/tecnico/contexto");
@@ -65,7 +65,7 @@ async function abrirPerfil({ usuario = {}, config = {}, permissoes = permissoesT
     children: createElement(ProvedorTecnico, {
       usuario: { id: "uT", nome: "Ana Lima", email: "ana@ficticia.test", empresaNome: "Clima Fictícia", podeGravar: true, ...usuario } as any,
       config: { ...CONFIG_APP_PADRAO, ...config }, motorPronto: motorFalso(despesas),
-      children: createElement(PerfilTecnico, { perfilInicial, porteiro, resumoPorteiro }),
+      children: createElement(PerfilTecnico, { perfilInicial, erroChecklist }),
     }),
   }));
 }
@@ -159,34 +159,53 @@ describe("Perfil: cada linha tem o seu endereço", () => {
 
 /* ───────── o Perfil por empresa (Loja de Módulos, permissão, configuração) ───────── */
 describe("Perfil: o que a empresa não usa não aparece", () => {
-  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Checklist do veículo, Contagem de estoque · Meus dados, App de rota", async () => {
+  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Contagem de estoque (quem conta) · Meus dados, Avisos, App de rota", async () => {
     comissao = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 250 } };
     await abrirPerfil();
     await esperar();
     expect(grupos()).toEqual([
       ["dinheiro", ["Comissões", "Despesas", "Dados de pagamento"]],
-      ["trabalho", ["Checklist do veículo", "Contagem de estoque"]],
-      ["conta", ["Meus dados", "App de rota"]],
+      ["trabalho", ["Contagem de estoque"]],
+      ["conta", ["Meus dados", "Avisos", "App de rota"]],
     ]);
     // A receber = prevista + liberada (a paga fica no extrato); o mesmo número do card do Meu dia
     expect(valor("comissoes")).toMatch(/^R\$\s135,00\s?a receber$/);
     expect(texto($("[data-cargo-perfil]"))).toBe("Técnica de campo · Clima Fictícia");
   });
 
-  it("sem Frota (ou sem a permissão do checklist): sem a linha do checklist do veículo; sem Estoque: sem Contagem", async () => {
-    await abrirPerfil({ usuario: { checklistVeiculo: false, estoque: false } });
+  it("técnico que não conta estoque (ou sem o módulo Estoque): 'Meu trabalho' fica vazio e sai inteiro — Meu dinheiro, Conta e Sair", async () => {
+    await abrirPerfil({ usuario: { estoque: false } });
     expect(grupos()).toEqual([
       ["dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["conta", ["Meus dados", "App de rota"]],
-    ]); // "Meu trabalho" sem linhas: o grupo some
-    expect($("[data-linha-perfil='checklist']")).toBeNull();
+      ["conta", ["Meus dados", "Avisos", "App de rota"]],
+    ]);
+    expect($("[data-grupo-perfil='trabalho']")).toBeNull();
+    expect(texto(caixa)).not.toContain("Meu trabalho");
+    act(() => root!.unmount()); root = undefined; caixa.remove();
+    await abrirPerfil({ permissoes: montarPermissoes({ veiculos: ["checklist"] } as any) }); // sem "contar", mesmo com o módulo
     expect($("[data-contagens-app]")).toBeNull();
+    expect($("[data-grupo-perfil='trabalho']")).toBeNull();
   });
 
-  it("sem permissão de contar estoque: sem Contagem, mesmo com o módulo", async () => {
-    await abrirPerfil({ permissoes: montarPermissoes({ veiculos: ["checklist"] } as any) });
-    expect($("[data-contagens-app]")).toBeNull();
-    expect($("[data-linha-perfil='checklist']")).toBeTruthy();
+  it("o checklist do veículo NÃO está no Perfil (é só a trava do Meu dia), com ou sem permissão de checklist", async () => {
+    for (const permissoes of [permissoesTotais(), montarPermissoes({ veiculos: ["checklist"] } as any)]) {
+      await abrirPerfil({ permissoes });
+      expect(texto(caixa)).not.toMatch(/checklist/i);
+      expect($("[data-linha-perfil='checklist']")).toBeNull();
+      expect($("[data-corrigir-checklist]")).toBeNull();
+      expect($("[data-fazer-checklist]")).toBeNull();
+      expect(caixa.querySelector("a[href^='/veiculos']")).toBeNull();
+      act(() => root!.unmount()); root = undefined; caixa.remove();
+    }
+    expect(ler("components/tecnico/perfil.tsx")).not.toMatch(/LinhaChecklist|\/veiculos\/checklist|porteiro\.corrigir/);
+  });
+
+  it("o envio do checklist recusado pelo servidor: o motivo fica em Sincronização (não some com a linha)", async () => {
+    await abrirPerfil({ erroChecklist: "Veículo inativo." });
+    expect($("[data-erro-envio-checklist]")).toBeNull(); // não na lista do Perfil
+    await clicar($("[data-faixa-perfil]"));
+    expect(texto($("[data-erro-envio-checklist]"))).toBe("Checklist do veículo: Veículo inativo.");
+    expect($("[data-erro-envio-checklist]")!.getAttribute("role")).toBe("alert");
   });
 
   it("empresa que não lança despesas: sem Despesas nem Dados de pagamento; sem comissão também: o grupo Meu dinheiro some", async () => {
@@ -196,10 +215,42 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
     expect($("[data-abrir-dados-pagamento]")).toBeNull();
   });
 
-  it("a página do app manda o que a Loja de Módulos e a permissão liberam", () => {
+  it("a página do app manda o que a Loja de Módulos libera (Estoque); nada de checklist para o Perfil", () => {
     const p = ler("app/tecnico/page.tsx");
-    expect(p).toContain('const checklistVeiculo = (await temModulo(u.empresaId, "veiculos")) && pode(u.permissoes, "veiculos", "checklist", u.role);');
     expect(p).toContain('const estoque = await temModulo(u.empresaId, "estoque");');
+    expect(p).not.toContain("checklistVeiculo");
+  });
+});
+
+/* ───────── Avisos: sempre com a linha dela em Conta ───────── */
+describe("Perfil › Avisos (Escolher os avisos): entrada própria, nunca dentro de Meus dados", () => {
+  it("sem push no servidor: a linha aparece mesmo assim ('Indisponíveis') e a tela explica", async () => {
+    await abrirPerfil();
+    await esperar();
+    expect(valor("avisos")).toBe("Indisponíveis");
+    await clicar($("[data-linha-perfil='avisos']"));
+    expect(window.location.search).toBe("?ver=perfil&sec=avisos");
+    await esperar();
+    expect(texto($("[data-avisos-indisponiveis]"))).toContain("ainda não estão disponíveis");
+  });
+
+  it("com push no servidor: a tela Avisos tem a parte de notificações (ativar e escolher os avisos)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (String(url) === "/api/push/chave") return json({ ligado: true, chave: "BChaveFicticia" });
+      if (String(url) === "/api/push/preferencias") return json([{ id: "osNova", rotulo: "Nova OS", dica: "", ligado: true, travado: false, previsto: false }]);
+      return json({});
+    }));
+    await abrirPerfil({ url: "/tecnico?ver=perfil&sec=avisos" });
+    await esperar(10);
+    expect($("[data-notificacoes-aparelho]")).toBeTruthy();
+    expect($("[data-avisos-indisponiveis]")).toBeNull();
+    expect(texto($("[data-ver-tipos]"))).toBe("Escolher os avisos");
+  });
+
+  it("Meus dados não traz os avisos (cada um na sua tela)", async () => {
+    await abrirPerfil({ url: "/tecnico?ver=perfil&sec=dados" });
+    expect($("[data-meus-dados-app] [data-notificacoes-aparelho]")).toBeNull();
+    expect($("[data-meus-dados-app] [data-ver-tipos]")).toBeNull();
   });
 });
 
@@ -214,34 +265,6 @@ describe("Perfil: o valor de cada linha", () => {
     ])).toBe(30.3);
     await abrirPerfil({ despesas: [despesa({ id: "1", valor: 18, situacao: "PENDENTE" }), despesa({ id: "2", valor: 40, situacao: "APROVADA" })] });
     expect(valor("despesas")).toMatch(/^R\$\s18,00\s?pendente$/);
-  });
-
-  it("Checklist do veículo: feito hoje (corrige até o fim do dia) · sem veículo hoje (fazer agora) · sem o obrigatório, abre a tela do checklist", async () => {
-    const corrigir = vi.fn(); const reabrir = vi.fn();
-    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "FEITO", feitoHoje: {}, corrigir, reabrir, erro: null } });
-    expect(valor("checklist")).toBe("Feito hoje");
-    expect(texto($("[data-linha-perfil='checklist'] [data-apoio-linha]"))).toBe("Dá para corrigir até o fim do dia");
-    await clicar($("[data-corrigir-checklist]"));
-    expect(corrigir).toHaveBeenCalledTimes(1);
-    act(() => root!.unmount()); root = undefined; caixa.remove();
-
-    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "NAO_VAI_USAR", feitoHoje: null, corrigir, reabrir, erro: null } });
-    expect(valor("checklist")).toBe("Sem veículo");
-    await clicar($("[data-fazer-checklist]"));
-    expect(reabrir).toHaveBeenCalledTimes(1);
-    act(() => root!.unmount()); root = undefined; caixa.remove();
-
-    await abrirPerfil();
-    const l = $("[data-linha-perfil='checklist']")!;
-    expect(l.tagName).toBe("A");
-    expect(l.getAttribute("href")).toBe("/veiculos/checklist");
-    expect($("[data-linha-perfil='checklist'] [data-valor-linha]")).toBeNull(); // sem o obrigatório o app não sabe o de hoje: sem valor
-  });
-
-  it("o erro de envio do checklist aparece no Perfil, junto do Meu trabalho", async () => {
-    await abrirPerfil({ resumoPorteiro: {}, porteiro: { situacaoHoje: "FEITO", feitoHoje: {}, corrigir: vi.fn(), reabrir: vi.fn(), erro: "Sem conexão." } });
-    expect(texto($("[data-erro-envio-checklist]"))).toBe("Checklist do veículo: Sem conexão.");
-    expect($("[data-erro-envio-checklist]")!.getAttribute("role")).toBe("alert");
   });
 
   it("App de rota: o app escolhido neste aparelho (ou Perguntar)", async () => {

@@ -3,7 +3,7 @@
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { AlertTriangle, Bell, Car, ChevronRight, ClipboardCheck, Landmark, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -16,11 +16,9 @@ import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despesas";
 import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/components/tecnico/grade";
-import type { EstadoPorteiro } from "@/components/tecnico/porteiro";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
-import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { aReceber } from "@/lib/tecnico/comissao";
 import { horaBR } from "@/lib/fuso";
@@ -56,15 +54,17 @@ const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 
 /**
  * PERFIL do técnico: no alto, uma faixa só (foto, nome, cargo e o estado do aparelho); depois as linhas, em grupos —
- * Meu dinheiro (Comissões, Despesas, Dados de pagamento), Meu trabalho (Checklist do veículo, Contagem de estoque) e
+ * Meu dinheiro (Comissões, Despesas, Dados de pagamento), Meu trabalho (Contagem de estoque, só para quem conta) e
  * Conta (Meus dados, Avisos, App de rota) — e o Sair, separado, no fim. Cada linha tem o mesmo desenho (ícone, rótulo,
  * valor curto à direita, seta) e abre a tela dela, com o voltar no alto: nada abre e fecha dentro da lista. O que a
  * empresa não usa (Loja de Módulos e App do colaborador) não aparece.
+ * O checklist do veículo NÃO está aqui: ele é só a trava do Meu dia (aparece no dia devido, é obrigatório e some
+ * quando respondido). Se o envio dele for recusado, o motivo aparece em Sincronização, com as outras recusadas.
  */
-export function PerfilTecnico({ perfilInicial, porteiro = null, resumoPorteiro = null }: {
+export function PerfilTecnico({ perfilInicial, erroChecklist = null }: {
   perfilInicial: PerfilInicial;
-  /** Checklist do veículo obrigatório (o "porteiro"): o estado de hoje, o corrigir e o erro de envio */
-  porteiro?: EstadoPorteiro | null; resumoPorteiro?: ResumoPorteiro | null;
+  /** O último envio do checklist do veículo recusado pelo servidor (vai para Sincronização) */
+  erroChecklist?: string | null;
 }) {
   const vista = useVista();
   const sec = vista?.ver === "perfil" ? vista.sec : undefined;
@@ -72,21 +72,21 @@ export function PerfilTecnico({ perfilInicial, porteiro = null, resumoPorteiro =
     return (
       <div className={PILHA} data-vista="perfil" data-perfil-sub={sec}>
         <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
-        <TelaDaSecao sec={sec} perfilInicial={perfilInicial} />
+        <TelaDaSecao sec={sec} perfilInicial={perfilInicial} erroChecklist={erroChecklist} />
       </div>
     );
   }
-  return <ListaPerfil perfilInicial={perfilInicial} porteiro={porteiro} resumoPorteiro={resumoPorteiro} />;
+  return <ListaPerfil perfilInicial={perfilInicial} />;
 }
 
-function TelaDaSecao({ sec, perfilInicial }: { sec: SecaoPerfil; perfilInicial: PerfilInicial }) {
+function TelaDaSecao({ sec, perfilInicial, erroChecklist }: { sec: SecaoPerfil; perfilInicial: PerfilInicial; erroChecklist: string | null }) {
   const { avatar, definirAvatar } = useTecnico();
   switch (sec) {
     case "comissoes": return <div data-comissoes-app><MinhasComissoes /></div>;
     case "pagamento": return <DadosPagamentoApp />;
-    case "avisos": return <NotificacoesAparelho modo="app" />;
+    case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;
-    case "sincronizacao": return <TelaSincronizacao />;
+    case "sincronizacao": return <TelaSincronizacao erroChecklist={erroChecklist} />;
     case "dados": return (
       // No app, tudo o que se toca em "Meus dados" tem pelo menos 44 px (a tela do painel é mais compacta)
       <div className={cn(PILHA, "[&_button]:min-h-[44px] [&_input]:min-h-[44px]")} data-meus-dados-app>
@@ -104,7 +104,7 @@ function TelaDaSecao({ sec, perfilInicial }: { sec: SecaoPerfil; perfilInicial: 
   }
 }
 
-/** Notificações com o app fechado: o estado NESTE aparelho (null = ainda lendo; "desligado" = a empresa não tem push). */
+/** Notificações com o app fechado: o estado NESTE aparelho (null = ainda lendo; "desligado" = o servidor não tem push). */
 function useEstadoPush(): EstadoPush | null {
   const [e, setE] = useState<EstadoPush | null>(null);
   useEffect(() => {
@@ -115,10 +115,10 @@ function useEstadoPush(): EstadoPush | null {
   return e;
 }
 const ROTULO_PUSH: Record<EstadoPush["situacao"], string> = {
-  ativo: "Ligados", inativo: "Desligados", bloqueado: "Bloqueados", "instalar-iphone": "Instalar o app", "sem-suporte": "Sem suporte", desligado: "",
+  ativo: "Ligados", inativo: "Desligados", bloqueado: "Bloqueados", "instalar-iphone": "Instalar o app", "sem-suporte": "Sem suporte", desligado: "Indisponíveis",
 };
 
-function ListaPerfil({ perfilInicial, porteiro, resumoPorteiro }: { perfilInicial: PerfilInicial; porteiro: EstadoPorteiro | null; resumoPorteiro: ResumoPorteiro | null }) {
+function ListaPerfil({ perfilInicial }: { perfilInicial: PerfilInicial }) {
   const { estado, usuario, config, avatar } = useTecnico();
   const podeContar = usePermissoes().pode("estoque", "contar");
   const comissao = useTotaisComissao();
@@ -165,19 +165,15 @@ function ListaPerfil({ perfilInicial, porteiro, resumoPorteiro }: { perfilInicia
         {config.lancarDespesas && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
       </GrupoApp>
 
-      {resumoPorteiro && porteiro?.erro && (
-        <p role="alert" className="rounded-card bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {porteiro.erro}</p>
-      )}
+      {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
       <GrupoApp titulo="Meu trabalho" data-grupo-perfil="trabalho">
-        {(usuario.checklistVeiculo !== false || resumoPorteiro) && <LinhaChecklist porteiro={resumoPorteiro ? porteiro : null} />}
-        {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui */}
         {podeContar && usuario.estoque !== false && <LinhaApp Icone={ClipboardCheck} rotulo="Contagem de estoque" href="/estoque/contagens" data-linha-perfil="contagem" data-contagens-app />}
       </GrupoApp>
 
       <GrupoApp titulo="Conta" data-grupo-perfil="conta">
         <LinhaApp Icone={UserRound} rotulo="Meus dados" onClick={() => abrir("dados")} data-linha-perfil="dados" />
-        {/* Notificações com o app fechado: só quando a empresa tem push */}
-        {push && push.situacao !== "desligado" && <LinhaApp Icone={Bell} rotulo="Avisos" valor={ROTULO_PUSH[push.situacao]} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />}
+        {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
+        <LinhaApp Icone={Bell} rotulo="Avisos" valor={push ? ROTULO_PUSH[push.situacao] : undefined} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />
         <LinhaApp Icone={Navigation} rotulo="App de rota" valor={nomeRota} onClick={() => abrir("rota")} data-linha-perfil="rota" />
       </GrupoApp>
 
@@ -189,23 +185,22 @@ function ListaPerfil({ perfilInicial, porteiro, resumoPorteiro }: { perfilInicia
   );
 }
 
-/**
- * Checklist do veículo com o estado de HOJE à direita. Com o checklist obrigatório (o porteiro): feito hoje → corrigir
- * até o fim do dia (D13); "não vou usar" → fazer agora. Sem o obrigatório, abre a tela do checklist do veículo.
- */
-function LinhaChecklist({ porteiro }: { porteiro: EstadoPorteiro | null }) {
-  if (porteiro?.situacaoHoje === "FEITO" && porteiro.feitoHoje) {
-    return <LinhaApp Icone={Car} rotulo="Checklist do veículo" apoio="Dá para corrigir até o fim do dia" valor="Feito hoje" onClick={porteiro.corrigir} data-linha-perfil="checklist" data-corrigir-checklist />;
+/** Perfil › Avisos: ativar neste aparelho, enviar teste e escolher os avisos. Sem push no servidor, diz isso. */
+function TelaAvisos() {
+  const push = useEstadoPush();
+  if (push?.situacao === "desligado") {
+    return (
+      <section className={cn(CARTAO, "p-4 flex items-start gap-3")} data-avisos-indisponiveis>
+        <Bell className="w-5 h-5 shrink-0 mt-0.5 text-ink-muted" aria-hidden />
+        <p className="text-sm text-ink-muted">Os avisos no celular com o app fechado ainda não estão disponíveis. Quando estiverem, você ativa e escolhe os avisos aqui.</p>
+      </section>
+    );
   }
-  if (porteiro?.situacaoHoje === "FEITO") return <LinhaApp Icone={Car} rotulo="Checklist do veículo" valor="Feito hoje" href="/veiculos/checklist" data-linha-perfil="checklist" />;
-  if (porteiro?.situacaoHoje === "NAO_VAI_USAR") {
-    return <LinhaApp Icone={Car} rotulo="Checklist do veículo" valor="Sem veículo" onClick={porteiro.reabrir} data-linha-perfil="checklist" data-fazer-checklist />;
-  }
-  return <LinhaApp Icone={Car} rotulo="Checklist do veículo" href="/veiculos/checklist" data-linha-perfil="checklist" />;
+  return <NotificacoesAparelho modo="app" />;
 }
 
 /** Perfil › Sincronização: o que está no aparelho, o "Sincronizar agora" e as gravações recusadas (com o porquê). */
-function TelaSincronizacao() {
+function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) {
   const { motor, estado, config, armazenamento } = useTecnico();
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [osDe, setOsDe] = useState<Record<string, string>>({});
@@ -221,6 +216,10 @@ function TelaSincronizacao() {
   const aEnviar = fila.filter((o) => o.estado === "pendente");
   return (
     <div className={PILHA}>
+      {/* O checklist do veículo que o servidor recusou: o motivo fica aqui, com as outras gravações que não subiram */}
+      {erroChecklist && (
+        <p role="alert" className="rounded-card bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {erroChecklist}</p>
+      )}
       <section className={cn(CARTAO, "p-4 space-y-3")} data-painel-sync>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Este aparelho</h2>

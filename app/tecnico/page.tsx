@@ -44,7 +44,6 @@ export default async function TecnicoPage() {
   const porteiro = pode(u.permissoes, "veiculos", "checklist", u.role) ? await resumoPorteiro(u.empresaId, tecnico?.id).catch(() => null) : null;
   const qrcodes = await temModulo(u.empresaId, "qrcodes");
   // Perfil do app: o que a empresa não usa (Loja de Módulos) não aparece
-  const checklistVeiculo = (await temModulo(u.empresaId, "veiculos")) && pode(u.permissoes, "veiculos", "checklist", u.role);
   const estoque = await temModulo(u.empresaId, "estoque");
   // Loja de Módulos: com o Mapa da equipe desligado o app nem pede o GPS (a posição também não seria gravada)
   const comMapa = await temModulo(u.empresaId, "mapa");
@@ -62,7 +61,7 @@ export default async function TecnicoPage() {
           usuario={{
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
-            avatar, desempenho: noDesempenho, qrcodes, conversa, checklistVeiculo, estoque,
+            avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
           }}
           perfilInicial={{
             nome: u.name ?? "", email: u.email ?? "", avatar: null /* vem do contexto do app (uma cópia só da foto na página) */, empresaNome: u.empresaNome ?? "",

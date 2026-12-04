@@ -24,8 +24,6 @@ export interface UsuarioApp {
   desempenho?: boolean;
   /** Módulo QR Codes da empresa (o "Ler QR do equipamento" do Meu dia). Ausente = ligado */
   qrcodes?: boolean;
-  /** Perfil › Checklist do veículo: módulo Frota ligado e a permissão de fazer checklist. Ausente = aparece */
-  checklistVeiculo?: boolean;
   /** Perfil › Contagem de estoque: módulo Estoque ligado (a permissão "contar" o app confere). Ausente = ligado */
   estoque?: boolean;
   /** CHAT-1.3: o nome e a imagem da conversa com o escritório (Configurações). Ausente = "Escritório" */

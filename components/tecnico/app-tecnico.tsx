@@ -24,7 +24,7 @@ import { SeloNaoLidas, useNaoLidasChat, VistaChat } from "@/components/tecnico/c
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { BloqueioLocalizacao, useLocalizacaoObrigatoria } from "@/components/tecnico/localizacao-gate";
 import type { PerfilClient } from "@/components/perfil/perfil-client";
-import { AtalhoChecklist, PorteiroChecklist, usePorteiro, type EstadoPorteiro } from "@/components/tecnico/porteiro";
+import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/tecnico/porteiro";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
@@ -144,7 +144,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
               <>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
-                <Conteudo vista={vista} perfilInicial={perfilInicial} porteiro={porteiro} resumoPorteiro={resumoPorteiro} />
+                <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={resumoPorteiro ? porteiro.erro : null} />
               </>
             )}
       </main>
@@ -168,10 +168,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   );
 }
 
-function Conteudo({ vista, perfilInicial, porteiro, resumoPorteiro }: { vista: Vista; perfilInicial: PerfilInicial; porteiro: EstadoPorteiro; resumoPorteiro: ResumoPorteiro | null }) {
+function Conteudo({ vista, perfilInicial, erroChecklist }: { vista: Vista; perfilInicial: PerfilInicial; erroChecklist: string | null }) {
   switch (vista.ver) {
     case "agenda": return <Agenda />;
-    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} porteiro={porteiro} resumoPorteiro={resumoPorteiro} />;
+    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} erroChecklist={erroChecklist} />;
     case "desempenho": return <DesempenhoTecnico />;
     case "os": return <VistaOs key={vista.a} atividadeId={vista.a} equipamentoId={vista.e} camera={vista.cam} incluir={vista.inc} fim={vista.fim} primeiro={vista.primeiro} />;
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;

@@ -115,14 +115,16 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     expect(texto($("[data-avatar-perfil]"))).toBe("JS");
   });
 
-  it("os grupos, na ordem: Meu dinheiro, Meu trabalho, Conta — e o Sair separado no fim; sem sanfona nem 'Trocar senha' solto", async () => {
+  it("os grupos, na ordem: Meu dinheiro e Conta — e o Sair separado no fim; sem checklist, sem sanfona nem 'Trocar senha' solto", async () => {
     await abrirApp(usuario(), "?ver=perfil");
-    // Empresa sem comissão (a API não diz ativo) e sem push neste teste: Comissões e Avisos não aparecem
+    // Empresa sem comissão (a API não diz ativo): sem Comissões. Quem não conta estoque: "Meu trabalho" some inteiro.
+    // Avisos tem a linha dela sempre, mesmo sem push neste teste (aí a tela explica)
     expect(grupos()).toEqual([
       ["Meu dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["Meu trabalho", ["Checklist do veículo"]],
-      ["Conta", ["Meus dados", "App de rota"]],
+      ["Conta", ["Meus dados", "Avisos", "App de rota"]],
     ]);
+    expect(texto()).not.toMatch(/checklist/i);
+    expect(texto()).not.toContain("Meu trabalho");
     const vista = $("[data-vista='perfil']")!;
     expect(vista.lastElementChild!.hasAttribute("data-sair")).toBe(true);
     expect(texto(vista.lastElementChild)).toBe("Sair");
@@ -169,7 +171,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
       return new Response(JSON.stringify({ tecnico: null, dia: "2026-12-05", atividades: [], anteriores: [] }), { status: 200, headers: { "content-type": "application/json" } });
     }));
     await abrirApp(usuario(), "?ver=perfil");
-    await esperarAte(() => !!linha("avisos"), "linha Avisos");
+    await esperarAte(() => !!valor("avisos"), "estado dos avisos neste aparelho");
     expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Avisos", "App de rota"]);
     expect(["Ligados", "Desligados", "Bloqueados", "Instalar o app", "Sem suporte"]).toContain(valor("avisos"));
     await clicar(linha("avisos"));
