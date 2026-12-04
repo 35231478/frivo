@@ -178,7 +178,9 @@ describe("telas: onde a pausa aparece", () => {
     const mo = lerArq("components/tecnico/os-moldura.tsx");
     expect(mo).toContain("<FaixaPausa x={x} registrar={registrar} semRetomar />");
     expect(mo).toContain("{podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}");
-    expect(mo).toContain('const st = x.pausa && x.atividade.status === "EM_ANDAMENTO" ? { rotulo: "Pausada"');
+    // PR C: o estado do topo vem da regra única da linha (estadoDaLinha → "Pausada"), com o ponto de cor e o rótulo
+    expect(mo).toContain('pausada: !!x.pausa && status === "EM_ANDAMENTO"');
+    expect(mo).toContain("<PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />");
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex).toContain("const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== \"concluir\" ? abrirConcluir : null;");
     const regras = lerArq("lib/tecnico/acao-os.ts");
