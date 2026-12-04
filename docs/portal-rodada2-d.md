@@ -16,10 +16,10 @@ Ao clicar em **Aceitar** numa solicitação:
 O painel, de cima para baixo:
 
 1. **Resumo do pedido:** número, cliente, local e o texto do cliente.
-2. **Prioridade:** já vem com a que a urgência do cliente pediu (Urgente = Alta), com "Cliente informou: Urgente — motivo" logo abaixo. Se quem aceita mudar, aparece "Fica registrado no histórico que você reclassificou a urgência" (o registro em si é do B+C).
+2. **Prioridade:** já vem com a que a urgência do cliente pediu (Urgente = Alta), com "Cliente informou: Urgente — motivo" logo abaixo. Se quem aceita mudar, aparece "A reclassificação da urgência fica registrada no histórico" (o registro em si é do B+C).
 3. **Tipo de OS:** já vem com o que o tipo do problema sugere (só se esse tipo de OS ainda estiver ativo), com "Sugerido por “Vazando água / pingando”: Manutenção corretiva".
 4. **Agendamento do atendimento:** dia e hora. É o mesmo bloco da gaveta Editar OS.
-5. **Quem executa:** o mesmo seletor de equipe, colaboradores e veículo das outras telas, filtrado pela competência do tipo de OS.
+5. **Quem executa:** um campo só, "Pesquisar equipe ou colaborador…", com o veículo embaixo. Só aparece quem tem a competência do tipo de OS.
 6. **Equipamento:** já vem com o que o cliente vinculou; dá para trocar por outro equipamento ativo do local.
 7. **Contrato:** pela regra abaixo.
 8. **Observação.**
@@ -58,6 +58,14 @@ Na **Nova OS**, a regra roda ao escolher o cliente e de novo a cada troca de end
 8. **A descrição volta igual à original** (`descricaoOriginal`), com o contato do QR Code quando veio por lá. O painel mostra só o texto do pedido, mas nada se perde no aceite.
 9. **Duas rotas novas, só de leitura:** `GET /api/solicitacoes/[id]/aceite` (exige Ordens › editar) e `GET /api/contratos/atendimento` (exige Ordens › criar ou editar). Ambas respondem 404 para cliente, local ou solicitação de outra empresa.
 10. **Sem SQL neste PR.** Nenhuma coluna nova; usa as do B+C.
+11. **"Quem executa" virou um campo só de pesquisa, em todas as telas** (pedido do dono ao ver o primeiro print). Antes eram duas caixas: "Escolher uma equipe…" e "…ou escolha colaboradores".
+    - Agora um botão abre a lista com a pesquisa já focada, em dois grupos: **Equipes**, com os integrantes discretos embaixo, e **Colaboradores**.
+    - Digitar filtra os dois grupos, sem acento. A equipe também é achada pelo nome de um integrante.
+    - Escolher uma equipe preenche os membros aptos, com o líder como responsável; escolher um colaborador o adiciona.
+    - "Novo colaborador" fica no rodapé da lista (o mesmo cadastro rápido), já com o texto digitado como nome.
+    - "Sem equipe (colaboradores avulsos)" só aparece quando há equipe escolhida.
+    - O componente é o mesmo da Nova OS, da gaveta do Calendário, das visitas e das atividades da OS, das ocorrências do PMOC e do Gerar OS do orçamento, então a mudança vale em todas essas telas (um jeito só).
+    - Os chips (com a coroa do responsável), o veículo e os avisos de competência continuam como estavam.
 
 ## Arquivos tocados que a sessão do WhatsApp também edita
 Contagem de linhas sobre o B+C. Somando B+C e D sobre o master: gaveta +29/−8, rota de aceite +12/−2.

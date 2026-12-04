@@ -155,7 +155,7 @@ describe("aceitar na gaveta de Solicitações", () => {
     await digitar($('input[aria-label="Hora"]'), "09:30");
     await escolherEquipe();
     await escolher($("[data-prioridade-aceite]"), "NORMAL");
-    expect(txt($("[data-aviso-reclassificar]"))).toBe("Fica registrado no histórico que você reclassificou a urgência.");
+    expect(txt($("[data-aviso-reclassificar]"))).toBe("A reclassificação da urgência fica registrada no histórico.");
     await digitar($("[data-observacao-aceite]"), "Levar escada");
     await clicar($("[data-aceitar-e-agendar]"));
     expect(post()).toMatchObject({

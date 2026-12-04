@@ -315,75 +315,112 @@ describe("chamado do cliente: a hora de abertura é do sistema (Prazos da OS —
   });
 });
 
-describe("equipe: integrantes discretos na lista", () => {
-  it("cada equipe mostra os integrantes embaixo (líder primeiro, só quem é colaborador); escolher preenche os colaboradores", async () => {
+describe("quem executa: um campo só para buscar equipe ou colaborador", () => {
+  const busca = () => $<HTMLInputElement>("[data-busca-quem-executa]");
+  async function digitarBusca(v: string) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(busca(), v);
+      busca()!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await esperar();
+  }
+  const ofertas = () => $$("[role=option]").map((o) => o.getAttribute("data-opcao-equipe") ?? `colab:${o.getAttribute("data-opcao-colaborador")}`);
+
+  it("um botão só abre a busca: equipes (com integrantes discretos embaixo) e colaboradores, cada grupo com título", async () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
-    const botao = $<HTMLButtonElement>("[data-seletor-equipe] button")!;
-    expect(botao.getAttribute("aria-haspopup")).toBe("listbox");
+    const tecnicos = $("[data-seletor-tecnicos]")!;
+    // nada de segunda caixa: um único gatilho de largura total, com a lupa por dentro
+    expect(tecnicos.querySelectorAll("[aria-haspopup=listbox]")).toHaveLength(1);
+    expect(txt(tecnicos)).not.toContain("…ou escolha colaboradores");
+    const botao = $<HTMLButtonElement>("[data-busca-executor] > button")!;
+    expect(txt(botao)).toBe("Pesquisar equipe ou colaborador…");
+    for (const c of ["w-full", "px-3", "py-2.5", "rounded-lg", "text-sm"]) expect(botao.className.split(/\s+/)).toContain(c);
+    expect(botao.firstElementChild!.querySelector("svg")).not.toBeNull();
     expect(botao.getAttribute("aria-expanded")).toBe("false");
+
     await clicar(botao);
-    expect(botao.getAttribute("aria-expanded")).toBe("true");
-    const lista = $("[role=listbox]")!;
-    expect(lista.getAttribute("aria-label")).toBe("Equipes");
-    expect($$("[role=option]").map((o) => o.getAttribute("data-opcao-equipe"))).toEqual(["sem-equipe", "eq1", "eq2"]);
+    // aberto: no lugar do botão, a própria caixa de pesquisa (um campo só, nada de segunda caixa)
+    expect(botao.hidden).toBe(true);
+    expect(botao.className.split(/\s+/)).toContain("hidden"); // o atributo sozinho perde para o "flex" da classe
+    expect($$("[data-busca-executor] input")).toHaveLength(1);
+    expect(busca()!.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(busca()); // já pronto para digitar
+    expect($("[role=listbox]")!.getAttribute("aria-label")).toBe("Equipes e colaboradores");
+    expect(ofertas()).toEqual(["eq1", "eq2", "colab:t1", "colab:t2"]);
+    expect($$("[data-grupo-quem-executa]").map(txt)).toEqual(["Equipes", "Colaboradores"]);
     const alfa = $('[data-opcao-equipe="eq1"] [data-integrantes]')!;
     expect(txt(alfa)).toBe("Maria Souza, João Silva");
     expect(alfa.className).toContain("text-xs");
     expect(alfa.className).toContain("text-ink-muted");
     expect(alfa.getAttribute("title")).toBe("Maria Souza, João Silva");
     expect(txt($('[data-opcao-equipe="eq2"] [data-integrantes]'))).toBe("João Silva");
-    expect($('[data-opcao-equipe="sem-equipe"] [data-integrantes]')).toBeNull();
 
     await clicar($('[data-opcao-equipe="eq1"]'));
     expect($("[role=listbox]")).toBeNull();
+    expect(botao.hidden).toBe(false);
     expect(txt($("[data-equipe-escolhida]"))).toBe("Alfa · 2 integrantes");
     await abrirOs();
     expect(post()!.corpo.execucao).toMatchObject({ equipeId: "eq1", tecnicoIds: expect.arrayContaining(["t1", "t2"]) });
     expect(post()!.corpo.execucao.tecnicoIds).not.toContain("t9");
   });
 
-  it("por teclado: seta abre, setas/Home/End andam, Enter escolhe, Esc fecha e devolve o foco", async () => {
+  it("digitar filtra os dois grupos (sem acento, também pelo integrante); colaborador entra como responsável; depois dá para tirar a equipe", async () => {
     await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
-    const botao = $<HTMLButtonElement>("[data-seletor-equipe] button")!;
+    await clicar($("[data-busca-executor] > button"));
+    await digitarBusca("joao");
+    expect(ofertas()).toEqual(["eq1", "eq2", "colab:t1"]); // Alfa e Beta têm o João
+    await digitarBusca("mar");
+    expect(ofertas()).toEqual(["eq1", "colab:t2"]);
+    await digitarBusca("zzz");
+    expect(ofertas()).toEqual([]);
+    expect(txt($("[data-busca-executor] [role=listbox]"))).toBe("Nenhuma equipe ou colaborador para “zzz”.");
+    await digitarBusca("maria");
+    await clicar($('[data-opcao-colaborador="t2"]'));
+    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t2"]);
+    expect($("[data-tecnico-chip=t2]")!.hasAttribute("data-responsavel")).toBe(true);
+    expect(txt($("[data-busca-executor] > button"))).toBe("Adicionar colaborador ou trocar a equipe…");
+
+    // a Maria já está: sai das ofertas; escolhida a equipe Beta, aparece "Sem equipe" para tirar só a equipe
+    await clicar($("[data-busca-executor] > button"));
+    expect(ofertas()).toEqual(["eq1", "eq2", "colab:t1"]);
+    await clicar($('[data-opcao-equipe="eq2"]'));
+    expect(txt($("[data-equipe-escolhida]"))).toBe("Beta · 1 integrante");
+    await clicar($("[data-busca-executor] > button"));
+    expect(ofertas()[0]).toBe("sem-equipe");
+    await clicar($('[data-opcao-equipe="sem-equipe"]'));
+    expect($("[data-equipe-escolhida]")).toBeNull();
+    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t1"]); // os colaboradores ficam
+  });
+
+  it("por teclado: seta abre com a busca focada, setas andam, Enter escolhe, Esc fecha e devolve o foco", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    const botao = $<HTMLButtonElement>("[data-busca-executor] > button")!;
     await tecla(botao, "ArrowDown");
-    const lista = () => $("[role=listbox]")!;
-    expect(document.activeElement).toBe(lista());
-    const ativa = () => document.getElementById(lista().getAttribute("aria-activedescendant")!)!.getAttribute("data-opcao-equipe");
-    expect(ativa()).toBe("sem-equipe");
-    await tecla(lista(), "ArrowDown");
-    expect(ativa()).toBe("eq1");
-    await tecla(lista(), "End");
-    expect(ativa()).toBe("eq2");
-    await tecla(lista(), "ArrowDown"); // não passa do último
-    expect(ativa()).toBe("eq2");
-    await tecla(lista(), "Home");
-    await tecla(lista(), "ArrowDown");
-    await tecla(lista(), "Enter");
+    expect(document.activeElement).toBe(busca());
+    expect(busca()!.getAttribute("role")).toBe("combobox");
+    const ativa = () => document.getElementById(busca()!.getAttribute("aria-activedescendant")!)!;
+    expect(ativa().getAttribute("data-opcao-equipe")).toBe("eq1");
+    await tecla(busca(), "ArrowDown");
+    expect(ativa().getAttribute("data-opcao-equipe")).toBe("eq2");
+    await tecla(busca(), "ArrowDown");
+    await tecla(busca(), "ArrowDown");
+    await tecla(busca(), "ArrowDown"); // não passa do último
+    expect(ativa().getAttribute("data-opcao-colaborador")).toBe("t2");
+    await tecla(busca(), "ArrowUp");
+    await tecla(busca(), "ArrowUp");
+    await tecla(busca(), "ArrowUp");
+    await tecla(busca(), "Enter");
     expect($("[role=listbox]")).toBeNull();
     expect(txt($("[data-equipe-escolhida]"))).toContain("Alfa");
     expect(document.activeElement).toBe(botao);
 
     await clicar(botao);
     expect($('[data-opcao-equipe="eq1"]')!.getAttribute("aria-selected")).toBe("true");
-    expect($('[data-opcao-equipe="eq2"]')!.getAttribute("aria-selected")).toBe("false");
-    expect(ativa()).toBe("eq1"); // reabre na escolhida
-    await tecla(lista(), "Escape");
+    expect(ativa().getAttribute("data-opcao-equipe")).toBe("eq1"); // reabre na escolhida
+    await tecla(busca(), "Escape");
     expect($("[role=listbox]")).toBeNull();
     expect(document.activeElement).toBe(botao);
     expect(txt($("[data-equipe-escolhida]"))).toContain("Alfa"); // Esc não muda a escolha
-  });
-
-  it("equipe e colaboradores alinhados: mesmo botão de largura total, ícone por dentro (nada ao lado deslocando)", async () => {
-    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
-    const tecnicos = $("[data-seletor-tecnicos]")!;
-    const equipe = $("[data-seletor-equipe]")!;
-    expect(equipe.parentElement).toBe(tecnicos); // sem wrapper com ícone do lado
-    const botaoEquipe = equipe.querySelector("button")!;
-    const botaoColab = [...tecnicos.querySelectorAll("button")].find((b) => txt(b).includes("…ou escolha colaboradores"))!;
-    for (const b of [botaoEquipe, botaoColab]) {
-      for (const c of ["w-full", "px-3", "py-2.5", "rounded-lg", "text-sm"]) expect(b.className.split(/\s+/)).toContain(c);
-      expect(b.firstElementChild!.querySelector("svg")).not.toBeNull(); // ícone dentro, antes do texto
-    }
   });
 });
 

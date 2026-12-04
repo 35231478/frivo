@@ -148,7 +148,7 @@ export function AceitarNaGaveta({ id, onVoltar, onAceito }: {
             {dados.urgenciaCliente && (
               <p className="mt-1 text-xs text-ink-muted" data-urgencia-cliente>Cliente informou: <span className="font-medium text-ink">{dados.urgenciaCliente}</span></p>
             )}
-            {prioridadeMudou && <p className="mt-1 text-xs text-atencao-texto" data-aviso-reclassificar>Fica registrado no histórico que você reclassificou a urgência.</p>}
+            {prioridadeMudou && <p className="mt-1 text-xs text-atencao-texto" data-aviso-reclassificar>A reclassificação da urgência fica registrada no histórico.</p>}
           </div>
           <div>
             <FormField label="Tipo de OS" name="tipoOsId">
