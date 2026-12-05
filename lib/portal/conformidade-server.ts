@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { chaveDiaBR } from "@/lib/fuso";
 import { dataISO } from "@/lib/pmoc";
-import { motivoDaCausaDoCliente } from "@/lib/prazos/cumprimento";
+import { motivoDaCausaDoCliente, SELECT_CAUSA_DO_CLIENTE } from "@/lib/prazos/cumprimento";
 import type { PreventivaParaConformidade } from "@/lib/portal/conformidade";
 
 /** A tolerância da empresa, em dias depois do fim do mês de competência (Configurações › Portal do cliente) */
@@ -34,7 +34,7 @@ const SELECT_EXECUCAO = {
   cronograma: { select: { tipoOs: { select: { nome: true } } } },
   ordemServico: {
     select: {
-      id: true, numero: true, status: true, empresaId: true, clienteId: true, dataConclusao: true, atrasoJustificadoMotivo: true, atrasoResponsavel: true,
+      id: true, numero: true, status: true, empresaId: true, clienteId: true, dataConclusao: true, ...SELECT_CAUSA_DO_CLIENTE,
       atividades: {
         where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
         select: { dataAgendada: true, equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true } } },
