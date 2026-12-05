@@ -69,9 +69,10 @@ export const SECOES: SecaoDef[] = [
       // permissão a pessoa libera a fatura, a NFS-e (e, no modo "para executar", o início) sem o pedido, com o motivo
       // na trilha. Perfil gravado antes não a tem (nenhum UPDATE em perfis); o administrador tem sempre.
       // verSoProprios (COM-1, restritiva): vê e busca só as OS ligadas aos orçamentos em que é o vendedor (ou criadas por ele)
-      // enviarRelatorio (leva campo 05/12, item 21): no app do técnico, o "Enviar relatório pelo WhatsApp" (do WhatsApp
-      // do aparelho) só aparece com ela; "Baixar PDF do relatório" continua para todos. Perfil gravado antes não a tem
-      // (nenhum UPDATE em perfis): ausente = desligada, também para o perfil Técnico; o administrador tem sempre.
+      // enviarRelatorio (leva 05/12, R2): "Conferir e enviar" o relatório ao cliente, reenviar e cancelar/renovar o link
+      // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
+      // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
+      // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".
       { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
