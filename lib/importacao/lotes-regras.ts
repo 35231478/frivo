@@ -102,6 +102,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   arts: "ARTs", artsRt: "ARTs (responsável técnico)", artItens: "itens de ART Múltipla",
   // REEMBOLSO: o colaborador com trilha dos dados de pagamento (PIX/conta) não é apagado pelo desfazer
   pagamentoEventos: "trilha dos dados de pagamento",
+  // R1 (teste de campo 05/12): o colaborador com assinatura gravada não é apagado pelo desfazer (relatório antigo usa o histórico)
+  assinaturas: "assinaturas do relatório",
   // ESTOQUE-CONTAGEM: o produto que já entrou numa contagem de estoque não é apagado pelo desfazer
   contagemItens: "contagens de estoque",
 };

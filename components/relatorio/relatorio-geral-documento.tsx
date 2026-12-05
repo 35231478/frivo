@@ -57,7 +57,8 @@ export function RelatorioGeralDocumento({ relatorio, empresa, os, equipamentos }
 
       {/* PÁGINAS SEGUINTES — UMA SEÇÃO POR ATIVIDADE */}
       {os.atividades.map((a, i) => (
-        <div key={a.id} className="py-5 border-b border-surface-border" style={{ breakInside: "avoid", breakBefore: i === 0 ? "auto" : "page" }}>
+        // Sem `break-inside: avoid` na atividade inteira: com fotos ela passa de uma página (as linhas de fotos é que não se partem)
+        <div key={a.id} className="py-5 border-b border-surface-border" style={{ breakBefore: i === 0 ? "auto" : "page" }}>
           <SecaoAtividade atividade={a} numero={i + 1} />
         </div>
       ))}

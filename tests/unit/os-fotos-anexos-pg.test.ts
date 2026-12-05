@@ -283,9 +283,10 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect(r.json.resultados[1]).toMatchObject({ ok: false, adiada: true });
     const fora = await sync([op("fotoOs", "a1", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: "eqC", legenda: "Auditório", clientId: "aparelho-foto-0005" } })]);
     expect(fora.json.resultados[0]).toMatchObject({ ok: false, status: 400, erro: MSG_EQUIPAMENTO_FORA });
-    // Atividade concluída: só leitura
+    // Atividade concluída: só leitura. N9: a foto do serviço (fora do equipamento) continua recusada — só fotos de
+    // equipamento e respostas do checklist entram depois da conclusão; o código agora é 410 (gravação atrasada)
     const fechada = await sync([op("fotoOs", "a2", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: null, legenda: "Tarde demais", clientId: "aparelho-foto-0006" } })]);
-    expect(fechada.json.resultados[0]).toMatchObject({ ok: false, status: 409 });
+    expect(fechada.json.resultados[0]).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("não entra mais") });
     expect(await prisma.osAnexo.count({ where: { clientId: { in: ["aparelho-foto-0003", "aparelho-foto-0004", "aparelho-foto-0005", "aparelho-foto-0006"] } } })).toBe(0);
   });
 
@@ -387,9 +388,10 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
 
     // do equipamento ATENDIDO: dentro do bloco dele, com a legenda que o técnico escreveu
     const eqA = dados.equipamentos.find((b: any) => b.id === "eqA")!;
-    expect(eqA.fotos.find((f: any) => f.url === doEquip)).toEqual({ url: doEquip, legenda: "Dreno desobstruído" });
+    // R1: com a ref do anexo ("ax:<id>"), para a rota de foto do link
+    expect(eqA.fotos.find((f: any) => f.url === doEquip)).toEqual({ url: doEquip, legenda: "Dreno desobstruído", ref: "ax:appEq" });
     // geral da OS e a de equipamento que não foi atendido: na seção "Fotos do serviço" (a do equipamento leva o nome dele)
-    expect(dados.fotosServico.find((f: any) => f.url === geral)).toEqual({ url: geral, legenda: "Quadro elétrico" });
+    expect(dados.fotosServico.find((f: any) => f.url === geral)).toEqual({ url: geral, legenda: "Quadro elétrico", ref: expect.stringMatching(/^ax:/) });
     expect(dados.fotosServico.find((f: any) => f.url === deNaoAtendido)!.legenda).toMatch(/^Condensadora sem acesso — /);
     expect(dados.equipamentos.some((b: any) => b.id === "eqB")).toBe(false);
     // cada foto sai uma vez só

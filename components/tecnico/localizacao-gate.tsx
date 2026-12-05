@@ -40,8 +40,11 @@ export function useLocalizacaoObrigatoria(ativa: boolean): { estado: EstadoLoc; 
   return { estado, tentar };
 }
 
-/** Tela de bloqueio quando "exigir localização" está ligado e não há GPS. */
-export function BloqueioLocalizacao({ estado, onTentar }: { estado: EstadoLoc; onTentar: () => void }) {
+/**
+ * Tela de bloqueio quando "exigir localização" está ligado e não há GPS. `children`: N3 — as saídas da trava
+ * (Sincronização e Sair, components/tecnico/sair), no fim da coluna.
+ */
+export function BloqueioLocalizacao({ estado, onTentar, children }: { estado: EstadoLoc; onTentar: () => void; children?: React.ReactNode }) {
   const negada = estado === "negada" || estado === "sem-suporte";
   return (
     <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-bloqueio-localizacao data-estado={estado}>
@@ -63,6 +66,7 @@ export function BloqueioLocalizacao({ estado, onTentar }: { estado: EstadoLoc; o
           Permitir localização
         </button>
       )}
+      {children}
     </div>
   );
 }

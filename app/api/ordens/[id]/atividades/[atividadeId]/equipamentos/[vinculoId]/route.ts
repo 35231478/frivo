@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { MSG_BLOQUEADA } from "@/lib/execucao/contexto";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { execucaoNoVinculo } from "@/lib/execucao/desfazer-cadastro";
+import { MSG_VINCULO_COM_EXECUCAO } from "@/lib/tecnico/desfazer-cadastro";
 
 type Params = { params: Promise<{ id: string; atividadeId: string; vinculoId: string }> };
 
@@ -27,14 +29,8 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   if (!vinculo) return NextResponse.json({ erro: "Equipamento não encontrado na atividade" }, { status: 404 });
   if (STATUS_BLOQUEADOS.includes(vinculo.atividade.status)) return NextResponse.json({ erro: MSG_BLOQUEADA }, { status: 409 });
 
-  const onde = { atividadeId, equipamentoId: vinculo.equipamentoId };
-  const [respostas, fotos, formulario] = await Promise.all([
-    prisma.checklistResposta.count({ where: onde }),
-    prisma.fotoAtendimento.count({ where: onde }),
-    prisma.respostaFormularioEquipamento.count({ where: onde }),
-  ]);
-  if (respostas || fotos || formulario)
-    return NextResponse.json({ erro: "Este equipamento já tem checklist, fotos ou formulário nesta atividade: para não perder o que foi feito, marque-o como “não atendido” na execução em vez de remover." }, { status: 409 });
+  // A mesma regra do app (N6: o técnico desfazendo o próprio cadastro em campo)
+  if (await execucaoNoVinculo(atividadeId, vinculo.equipamentoId)) return NextResponse.json({ erro: MSG_VINCULO_COM_EXECUCAO }, { status: 409 });
 
   await prisma.atividadeEquipamento.delete({ where: { id: vinculoId } });
   return NextResponse.json({ ok: true });

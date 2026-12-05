@@ -46,8 +46,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   }
   if (!alvo) return NextResponse.json({ erro: "Foto não encontrada" }, { status: 404 });
 
-  // Mesmas regras da execução: atividade aberta (e, no modo técnico, só as dele)
-  const ctx = await carregarContexto(atorDaSessao(session), alvo.atividadeId, { osId: id });
+  // Mesmas regras da execução: atividade aberta (e, no modo técnico, só as dele). É o ESCRITÓRIO: a regra do app de
+  // "só quem lançou/tirou" (N8/N10, lib/execucao/autoria) não vale aqui
+  const ctx = await carregarContexto(atorDaSessao(session), alvo.atividadeId, { osId: id, canal: "escritorio" });
   if (!ctx.ok) return NextResponse.json({ erro: ctx.erro }, { status: ctx.status });
   const r = origem === "EXECUCAO" ? await removerFoto(ctx, { fotoId }) : await removerFotoAdicional(ctx, { fotoId });
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });

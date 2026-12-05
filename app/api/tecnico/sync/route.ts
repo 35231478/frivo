@@ -4,6 +4,7 @@ import { atorDaSessao } from "@/lib/execucao/contexto";
 import { limparOperacoesAntigas, loteSchema, processarLote } from "@/lib/tecnico/sync";
 import { ipDaRequisicao } from "@/lib/orcamentos/ciclo";
 import { pode, type Permissoes } from "@/lib/permissoes";
+import { podeColherAceite } from "@/lib/os/aceite";
 import { CABECALHO_APARELHO, CABECALHO_FILA, lerNoticia } from "@/lib/tecnico/saiu-do-dia";
 import { registrarNoticia } from "@/lib/tecnico/saiu-do-dia-server";
 import { registrarContato } from "@/lib/chat/presenca-servidor";
@@ -24,8 +25,11 @@ export async function POST(req: NextRequest) {
   const { permissoes, role } = guard.session.user;
   const resultados = await processarLote(ator, parsed.data.operacoes, {
     agoraAparelho: parsed.data.agora, ip: ipDaRequisicao(req.headers), userAgent: req.headers.get("user-agent"),
-    // Colher o aceite do cliente é de quem EDITA a OS (quem só conclui não colhe)
     podeEditarOs: pode(permissoes as Permissoes, "ordens", "editar", role),
+    // N12: colher o aceite do cliente é de quem edita OU conclui a OS (a mesma regra do retrato e do "Enviar ao cliente")
+    podeColherAceite: podeColherAceite(permissoes as Permissoes, role),
+    // N13: concluir sem equipamento, justificando (o motivo vai junto do "concluir"), é de quem conclui OS
+    podeConcluirOs: pode(permissoes as Permissoes, "ordens", "concluir", role),
   });
   await limparOperacoesAntigas(ator).catch(() => undefined);
   // D11: o que este aparelho ainda tem na fila depois deste envio (o que subiu agora sai da conta)

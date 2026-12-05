@@ -2,26 +2,75 @@
  * PROJETOS / OBRAS (O-5, o diário no envio) — a seção "Diário de obra" no PDF do relatório da obra e no do boletim de medição (a
  * maquinaria de lib/pdf/desenho): por dia, o cabeçalho (o dia da semana, a data e quem trabalhou), a anotação do
  * escritório quando o envio incluiu e cada atividade (a OS e o título, o que foi feito, a quantidade, as pausas com o
- * motivo e até 4 miniaturas). As fotos são lidas no servidor (nunca por HTTP); a que não abre fica de fora. Os dados já
- * chegam na versão do cliente (lib/projetos/diario.ts › diarioParaCliente).
+ * motivo e até 4 miniaturas). As fotos são lidas no servidor (nunca por HTTP). Os dados já chegam na versão do cliente
+ * (lib/projetos/diario.ts › diarioParaCliente).
+ *
+ * Fotos (teste de campo 05/12, PR R1): escolhidas ANTES de desenhar, pela divisão justa (cada atividade do dia leva a
+ * sua primeira foto antes de qualquer uma levar a segunda) no teto de quantidade e de bytes; cada uma é reduzida no
+ * servidor (lib/pdf/fotos-pdf › reduzirFoto) e a que não abre fica de fora. Ficou alguma de fora: o aviso em destaque
+ * no topo da seção, com quantas. Nunca corta calado.
  */
 import type { PDFImage } from "pdf-lib";
 import { C, MARGEM, type Desenho } from "@/lib/pdf/desenho";
-import { embutirFoto } from "@/lib/pdf/imagem";
+import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf } from "@/lib/pdf/fotos-pdf";
 import { textoNumero } from "@/lib/projetos/planilha";
 import type { DiaCliente } from "@/lib/projetos/diario";
+import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 
 /** O total de fotos embutidas num PDF (o diário da obra inteira pode ter centenas): o resto fica no link */
 export const MAX_FOTOS_PDF = 60;
+/** Teto das fotos REDUZIDAS na seção (o PDF da obra vai direto na resposta, que vai até 4,5 MB) */
+export const MAX_BYTES_FOTOS_DIARIO = 3_000_000;
 const MINIATURA = { largura: 84, altura: 63, espaco: 6 };
 
 /** Lê a foto do diário (data URL) pelo id; null quando não há ou não é imagem */
 export type LerFotoDiario = (fotoId: string) => Promise<string | null>;
 
+type FotoDiarioPdf = FotoRelatorio & { id: string; src: string };
+
+/** O aviso do topo da seção quando alguma foto ficou de fora (null = entraram todas) */
+export function textoAvisoFotosDiario(fora: number, total: number): string | null {
+  if (fora <= 0) return null;
+  return `${fora === 1 ? "1 foto do diário ficou" : `${fora} fotos do diário ficaram`} de fora deste PDF (entraram ${total - fora} de ${total}). Todas estão no link.`;
+}
+
+/** Escolhe, lê e reduz as fotos de cada atividade do diário (na ordem de `dias` × `itens`) */
+async function prepararFotos(d: Desenho, dias: DiaCliente[], lerFoto: LerFotoDiario) {
+  const grupos: FotoDiarioPdf[][] = dias.flatMap((dia) => dia.itens.map((i) => i.fotos.map((f) => ({ id: f.id, src: f.src, url: f.src, legenda: "" }))));
+  const total = grupos.reduce((s, g) => s + g.length, 0);
+  const pela = escolherNoTeto(grupos, () => 0, MAX_FOTOS_PDF).grupos;
+  const lidas = pela.flat();
+  const reduzidas = new Map(lidas.map((f, i) => [f, i]));
+  const bytes = await reduzirParaPdf(lidas, async (f) => bytesDeDataUrl(await lerFoto(f.id).catch(() => null)));
+  const abertas = pela.map((g) => g.filter((f) => bytes[reduzidas.get(f)!]));
+  const escolha = escolherNoTeto(abertas, (f) => bytes[reduzidas.get(f)!]!.length, MAX_FOTOS_PDF, MAX_BYTES_FOTOS_DIARIO);
+  let noPdf = 0;
+  const porItem: { img: PDFImage; src: string }[][] = [];
+  for (const g of escolha.grupos) {
+    const imagens: { img: PDFImage; src: string }[] = [];
+    for (const f of g) {
+      const img = await d.doc.embedJpg(bytes[reduzidas.get(f)!]!).catch(() => null);
+      if (img) { imagens.push({ img, src: f.src }); noPdf++; }
+    }
+    porItem.push(imagens);
+  }
+  return { porItem, fora: total - noPdf, total };
+}
+
 export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaCliente[], lerFoto: LerFotoDiario) {
   d.secao(numero, "Diário de obra");
   if (!dias.length) { d.paragrafo("Nenhum registro no período.", { cor: C.apoio, depois: 8 }); return; }
-  let fotos = 0;
+  const { porItem, fora, total } = await prepararFotos(d, dias, lerFoto);
+  const aviso = textoAvisoFotosDiario(fora, total);
+  if (aviso) {
+    const linhas = d.linhas(aviso, d.util - 20, 9.5, d.negrito);
+    const altura = 12 + linhas.length * 13;
+    d.garantir(altura + 10);
+    d.caixa(MARGEM, d.y, d.util, altura, C.atrasadoClaro, C.atrasado);
+    linhas.forEach((l, n) => d.escrever(l, MARGEM + 10, d.y + 7 + n * 13, { tamanho: 9.5, fonte: d.negrito, cor: C.atrasado }));
+    d.y += altura + 10;
+  }
+  let item = 0;
   for (const dia of dias) {
     // O cabeçalho do dia: a data à esquerda e quem trabalhou embaixo
     const pessoas = dia.pessoas.length ? d.linhas(dia.pessoas.join(", "), d.util - 16, 8) : [];
@@ -44,14 +93,7 @@ export async function secaoDiarioPdf(d: Desenho, numero: number, dias: DiaClient
       if (i.feito) d.paragrafo(i.feito, { tamanho: 9, x: MARGEM + 8 });
       if (i.quantidade !== null) d.paragrafo(`Executado: ${textoNumero(i.quantidade)}${i.unidade ? ` ${i.unidade}` : ""}`, { tamanho: 9, x: MARGEM + 8 });
       for (const p of i.pausas) d.paragrafo(`${p.rotulo}: ${p.motivo}`, { tamanho: 9, x: MARGEM + 8, cor: p.tipo === "PAUSA" ? C.apoio : C.atrasado });
-      const imagens: { img: PDFImage; src: string }[] = [];
-      for (const f of i.fotos) {
-        if (fotos >= MAX_FOTOS_PDF) break;
-        const img = await embutirFoto(d.doc, await lerFoto(f.id).catch(() => null));
-        if (!img) continue;
-        imagens.push({ img, src: f.src });
-        fotos++;
-      }
+      const imagens = porItem[item++] ?? [];
       if (imagens.length) {
         d.y += 2;
         d.garantir(MINIATURA.altura + 6);

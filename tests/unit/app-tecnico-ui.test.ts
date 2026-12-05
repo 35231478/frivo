@@ -1141,7 +1141,7 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
   it("Campo de conclusão obrigatório: sem o resumo, o botão de concluir fica travado", async () => {
     const { ModalConcluir } = await import("@/components/tecnico/execucao");
     const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: 1, naoAtendidos: 0, mensagem: null } };
-    await montar(createElement(ModalConcluir, { x, onFechar() {}, onConcluir() {}, onJustificado() {} }), cfg({ conclusaoObrigatoria: true }));
+    await montar(createElement(ModalConcluir, { x, onFechar() {}, onConcluir() {} }), cfg({ conclusaoObrigatoria: true }));
     const botao = $("[data-confirmar-conclusao]") as HTMLButtonElement;
     expect(botao.disabled).toBe(true);
     expect($("[data-falta-resumo]")).not.toBeNull();
@@ -1152,20 +1152,71 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
   it("conclusão opcional (padrão): conclui mesmo sem resumo", async () => {
     const { ModalConcluir } = await import("@/components/tecnico/execucao");
     const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], conclusao: { ok: true, semEquipamento: false, pendencias: [], atendidos: 1, naoAtendidos: 0, mensagem: null } };
-    await montar(createElement(ModalConcluir, { x, onFechar() {}, onConcluir() {}, onJustificado() {} }));
+    await montar(createElement(ModalConcluir, { x, onFechar() {}, onConcluir() {} }));
     expect((($("[data-confirmar-conclusao]")) as HTMLButtonElement).disabled).toBe(false);
     expect($("[data-falta-resumo]")).toBeNull();
   });
 
-  it("B9 (auditoria 05/12): 'Concluir sem equipamento — justificar' espera a fila desta OS (vai fora da fila e concluía antes das fotos e materiais)", async () => {
-    const { ModalConcluir, MSG_JUSTIFICAR_ESPERA } = await import("@/components/tecnico/execucao");
-    const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: "Vincule um equipamento." } };
-    await montar(createElement(ModalConcluir, { x, aEnviar: 2, onFechar() {}, onConcluir() {}, onJustificado() {} }));
-    expect($("[data-justificar-espera]")!.textContent).toBe(MSG_JUSTIFICAR_ESPERA);
-    expect($("[data-concluir-sem-equipamento]")).toBeNull();
-    act(() => root.unmount()); caixa.remove();
-    await montar(createElement(ModalConcluir, { x, aEnviar: 0, onFechar() {}, onConcluir() {}, onJustificado() {} }));
+  // B9 (auditoria 05/12) ajustado pela decisão N13: a justificativa ia FORA da fila (direto à rota da OS), por isso só
+  // com sinal e com a fila desta OS vazia — senão concluía antes das fotos e materiais ainda no aparelho. Agora o motivo
+  // vai NA FILA, junto do "concluir", e sobe depois do que já está lá, em ordem: a espera do B9 deixou de ser necessária
+  // (e o MSG_JUSTIFICAR_ESPERA saiu). O que o B9 protegia continua garantido pela ordem da fila (teste abaixo).
+  it("N13 × B9: quem conclui OS justifica no próprio Concluir, sem esperar a fila e sem sinal; o motivo vai com a conclusão", async () => {
+    const { ModalConcluir } = await import("@/components/tecnico/execucao");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { MSG_JUSTIFICAR_SEM_SINAL } = await import("@/lib/tecnico/sem-equipamento-app");
+    const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], equipamentos: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: "Vincule um equipamento." } };
+    const onConcluir = vi.fn();
+    online = false;
+    await montar(createElement(PermissoesProvider, { role: "TECNICO", permissoes: PRESETS.TECNICO, children: createElement(ModalConcluir, { x, onFechar() {}, onConcluir }) }));
     expect($("[data-justificar-espera]")).toBeNull();
+    expect($("[data-concluir-sem-equipamento]")).toBeNull(); // o botão do escritório (fetch direto) não está no app
+    expect($("[data-saida-sem-equipamento]")!.textContent).toBe(MSG_JUSTIFICAR_SEM_SINAL);
+    const continuar = () => $<HTMLButtonElement>("[data-justificar-continuar]")!;
+    await digitar($("[data-motivo-sem-equipamento]"), "curto");
+    await esperar(1);
+    expect(continuar().disabled).toBe(true); // o mesmo mínimo da rota (10)
+    await digitar($("[data-motivo-sem-equipamento]"), "  Visita de avaliação do local  ");
+    await esperar(1);
+    await clicar(continuar());
+    // segue para a conclusão de sempre (resumo, término), com o motivo à vista
+    expect($("[data-sem-equipamento-justificado]")!.textContent).toContain("Visita de avaliação do local");
+    await clicar($("[data-confirmar-conclusao]"));
+    expect(onConcluir).toHaveBeenCalledWith("", undefined, null, "Visita de avaliação do local");
+  });
+
+  it("N13: sem 'OS › Concluir', a trava não oferece justificar (o caminho é o escritório)", async () => {
+    const { ModalConcluir } = await import("@/components/tecnico/execucao");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], equipamentos: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: "Vincule um equipamento." } };
+    const semConcluir = montarPermissoes({ ordens: ["visualizar", "editar"] });
+    await montar(createElement(PermissoesProvider, { role: "TECNICO", permissoes: semConcluir, children: createElement(ModalConcluir, { x, onFechar() {}, onConcluir() {} }) }));
+    expect($("[data-justificar-sem-equipamento]")).toBeNull();
+    expect($("[data-saida-sem-equipamento]")!.textContent).toContain("Fale com o escritório");
+  });
+
+  it("N13: na OS do app, sem sinal e com gravações na fila, a justificativa entra na fila DEPOIS delas, dentro do 'concluir'", async () => {
+    const { VistaOs } = await import("@/components/tecnico/execucao");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    await motor.baixarRetrato("aA");
+    online = false;
+    await montar(createElement(PermissoesProvider, { role: "TECNICO", permissoes: PRESETS.TECNICO, children: createElement(VistaOs, { atividadeId: "aA" }) }));
+    await esperarAte(() => !!$("[data-vista]") && !caixa.querySelector(".animate-spin:not([data-sync] *)"), "OS carregada");
+    // algo do serviço ainda no aparelho (o que o B9 protegia): um serviço extra com foto
+    await clicar($("[data-novo-adicional]"));
+    await digitar($("[data-modal-adicional] textarea"), "Troca do controle remoto");
+    await foto($("[data-modal-adicional] input[data-foto-input]"));
+    await clicar($("[data-salvar-adicional]"));
+    await esperarAte(() => $$("[data-adicional]").length === 1, "adicional na lista");
+    await concluirAtividade();
+    expect($("[data-trava-sem-equipamento]")).not.toBeNull();
+    await digitar($("[data-motivo-sem-equipamento]"), "Cliente pediu só avaliação técnica");
+    await esperar(1);
+    await clicar($("[data-justificar-continuar]"));
+    await clicar($("[data-confirmar-conclusao]"));
+    const ops = await fila();
+    expect(ops.map((o) => o.tipo)).toEqual(["iniciar", "adicional", "adicionalFoto", "concluir"]);
+    expect((ops[3] as any).dados).toMatchObject({ semEquipamentoMotivo: "Cliente pediu só avaliação técnica" });
   });
 });
 
