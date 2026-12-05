@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, QrCode, ScanLine, WifiOff, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -146,26 +146,46 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     irPara({ ver: "os", a: atividadeId, e: equipamentoId });
   }
 
-  /** Etiqueta fotografada: guarda a foto e, COM sinal, lê os dados para conferir. Sem sinal, digita-se. */
-  async function aoFotografarEtiqueta(dataUrl: string) {
-    setFotoEtiqueta(dataUrl); setLeitura(null);
+  // O que está nos campos AGORA: a leitura volta depois de alguns segundos e não pode trocar o que o técnico digitou
+  const atual = useRef({ tipo, marca, modelo, serie, capacidade });
+  atual.current = { tipo, marca, modelo, serie, capacidade };
+
+  /** Preenche com o que a etiqueta trouxe — só o que está vazio: o que o técnico já digitou vale. Devolve quantos entraram. */
+  function aplicarCampos(c: Record<string, unknown>): number {
+    const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
+    const a = atual.current;
+    let n = 0;
+    const por = (agora: string, novo: string, set: (v: string) => void) => { if (!agora.trim() && novo) { set(novo); n++; } };
+    por(a.serie, lido("numero_serie"), setSerie);
+    por(a.marca, lido("marca"), setMarca);
+    por(a.modelo, lido("modelo"), setModelo);
+    por(a.capacidade, lido("capacidade_valor"), setCapacidade);
+    if (!a.capacidade.trim() && UNIDADES_CAPACIDADE.includes(lido("capacidade_unidade") as never)) setUnidadeCap(lido("capacidade_unidade"));
+    if (!a.tipo && tipos.some((t) => t.valor === lido("tipo"))) { setTipo(lido("tipo")); n++; }
+    return n;
+  }
+
+  /**
+   * Item 6 (campo 05/12): a leitura começa ASSIM que a foto é escolhida — com a foto original reduzida no aparelho
+   * (1600 px, orientação da câmera respeitada), sem esperar a marca d'água nem a localização da foto guardada — e os
+   * campos aparecem assim que a resposta volta. Sem sinal, digita-se.
+   */
+  async function lerEtiquetaDoArquivo(arquivo: File) {
+    setLeitura(null);
     if (semSinal()) { setLeitura({ tipo: "aviso", texto: "Sem sinal: digite os dados da etiqueta." }); return; }
     setLendo(true);
+    let imagem: string;
     try {
-      const res = await fetch(`/api/tecnico/atividades/${atividadeId}/etiqueta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem: dataUrl }) });
+      const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
+      imagem = (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
+    } catch {
+      setLendo(false); setLeitura({ tipo: "aviso", texto: "Não deu para ler a etiqueta: digite os dados." }); return;
+    }
+    try {
+      const res = await fetch(`/api/tecnico/atividades/${atividadeId}/etiqueta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
       const d = await res.json().catch(() => null);
       if (!res.ok || !d?.legivel) { setLeitura({ tipo: "aviso", texto: "Não deu para ler a etiqueta: digite os dados." }); return; }
-      const c = (d.campos ?? {}) as Record<string, unknown>;
-      const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
-      // Só preenche o que está vazio: o que o técnico já digitou vale
-      let n = 0;
-      const por = (atual: string, novo: string, set: (v: string) => void) => { if (!atual.trim() && novo) { set(novo); n++; } };
-      por(serie, lido("numero_serie"), setSerie);
-      por(marca, lido("marca"), setMarca);
-      por(modelo, lido("modelo"), setModelo);
-      por(capacidade, lido("capacidade_valor"), setCapacidade);
-      if (!capacidade.trim() && UNIDADES_CAPACIDADE.includes(lido("capacidade_unidade") as never)) setUnidadeCap(lido("capacidade_unidade"));
-      if (!tipo && tipos.some((t) => t.valor === lido("tipo"))) { setTipo(lido("tipo")); n++; }
+      const n = aplicarCampos((d.campos ?? {}) as Record<string, unknown>);
       setLeitura(n ? { tipo: "ok", texto: "Lido da etiqueta: confira os campos." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." });
     } catch {
       setLeitura({ tipo: "aviso", texto: "Sem sinal: digite os dados da etiqueta." });
@@ -214,10 +234,9 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           <span className={rotulo}>Etiqueta do equipamento</span>
           {fotoEtiqueta
             ? <Miniatura src={fotoEtiqueta} alt="foto da etiqueta" pendente onRemover={() => { setFotoEtiqueta(null); setLeitura(null); }} />
-            : <BotaoFoto grande rotulo="Fotografar a etiqueta" marca={marcaFoto} onFoto={aoFotografarEtiqueta} />}
+            : <BotaoFoto grande rotulo="Fotografar a etiqueta" marca={marcaFoto} onFoto={setFotoEtiqueta} aoEscolher={lerEtiquetaDoArquivo} />}
           {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
           {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-atencao-texto"}>{leitura.texto}</p>}
-          <p className="text-xs text-ink-muted" data-aviso-privacidade>Com sinal, a foto da etiqueta é enviada à Anthropic (IA) só para ler o texto.</p>
         </div>
 
         <label className="block space-y-1">
