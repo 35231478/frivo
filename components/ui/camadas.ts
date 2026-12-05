@@ -143,7 +143,11 @@ export function registrarVoltar(opcoes: OpcoesVoltar): () => void {
   }
   const volta: Volta = { ...opcoes, marca: proximaMarca++ };
   voltas.push(volta);
-  empilharEntrada(volta.marca);
+  // A1 (auditoria 05/12): uma camada que FECHOU no mesmo toque (ex.: "Mais ações › Concluir atividade" fecha a folha e
+  // abre o Concluir) ainda tem o history.back() dela a caminho — e o navegador já decidiu para onde ele vai. Empilhar
+  // agora deixava a entrada desta camada à frente, fora do caminho: o voltar do aparelho saía da OS em vez de fechar o
+  // modal. Espera o histórico ficar livre (a camada que fechou antes disso não empilha nada)
+  quandoHistoricoLivre(() => { if (voltas.includes(volta)) empilharEntrada(volta.marca); });
   return () => {
     const i = voltas.indexOf(volta);
     if (i < 0) return; // já saiu pelo voltar (a entrada foi consumida)

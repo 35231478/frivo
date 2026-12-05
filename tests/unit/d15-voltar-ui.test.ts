@@ -39,10 +39,13 @@ class Historico {
   pushState(state: any, _t: string, url?: string) { this.entradas = this.entradas.slice(0, this.i + 1); this.entradas.push({ state, url: url ?? this.url }); this.i++; }
   replaceState(state: any, _t: string, url?: string) { this.entradas[this.i] = { state, url: url ?? this.url }; }
   get url() { return this.entradas[this.i].url; }
+  /** Como o Chrome: o destino do back() é decidido NA CHAMADA (um pushState no meio não muda para onde ele vai) */
+  alvoNaChamada = false;
   back() {
+    const alvo = this.i - 1;
     setTimeout(() => {
-      if (this.i === 0) { this.saiu = true; return; }
-      this.i--;
+      if (this.i === 0 && !this.alvoNaChamada) { this.saiu = true; return; }
+      if (this.alvoNaChamada) { if (alvo < 0) { this.saiu = true; return; } this.i = alvo; } else this.i--;
       window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }));
     }, 0);
   }
@@ -106,6 +109,34 @@ function Tela() {
       createElement(Modal, { aberto: modalNaGaveta, onFechar: () => setModalNaGaveta(false), titulo: "Dentro" }, createElement("p", null, "dentro"))),
   );
 }
+
+/** "Mais ações › Concluir atividade": o mesmo toque fecha a folha e abre o modal */
+function TrocaDeCamada() {
+  const [folha, setFolha] = useState(false);
+  const [concluir, setConcluir] = useState(false);
+  return createElement("div", null,
+    createElement("button", { "data-abrir-folha": "", onClick: () => setFolha(true) }, "mais ações"),
+    createElement(Modal, { aberto: folha, folha: true, onFechar: () => setFolha(false), titulo: "Mais ações" },
+      createElement("button", { "data-ir-concluir": "", onClick: () => { setFolha(false); setConcluir(true); } }, "Concluir atividade")),
+    createElement(Modal, { aberto: concluir, onFechar: () => setConcluir(false), titulo: "Concluir atividade" }, createElement("p", { "data-concluir": "" }, "resumo")),
+  );
+}
+
+describe("A1 (auditoria 05/12): fechar uma camada e abrir outra no mesmo toque", () => {
+  it("o voltar do aparelho fecha o modal novo (não sai da tela); o histórico volta ao que era", async () => {
+    h.alvoNaChamada = true;
+    await montar(createElement(TrocaDeCamada));
+    await clicar($("[data-abrir-folha]"));
+    expect(h.i).toBe(1);
+    await clicar($("[data-ir-concluir]"));
+    expect($("[data-concluir]")).toBeTruthy();
+    // a entrada do modal novo está no topo (não ficou à frente, fora do caminho do voltar)
+    expect([h.i, h.length]).toEqual([1, 2]);
+    await voltar();
+    expect($("[data-modal]")).toBeNull();
+    expect([h.i, h.url, h.saiu]).toEqual([0, "/tecnico", false]);
+  });
+});
 
 describe("D15 — o voltar fecha só a camada de cima", () => {
   it("MODAL: o voltar fecha o modal (e só ele); o endereço não muda; o histórico volta ao que era", async () => {
