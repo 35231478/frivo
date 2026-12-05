@@ -10,8 +10,31 @@ import { GRANDEZAS, type Grandeza } from "@/lib/checklist/faixas";
 
 export const MAX_ITENS_CHECKLIST = 100;
 
-export const TIPOS_RESPOSTA = ["OK_ATENCAO_NA", "MEDICAO"] as const;
+/**
+ * Os tipos de resposta da tela. Leva de campo 05/12 (T2, item 12): + TEXTO_LONGO (o técnico responde com um texto). No
+ * banco, o enum não muda: o texto longo é "tipo_resposta" OK_ATENCAO_NA com "formato_resposta" = 'TEXTO_LONGO'
+ * (paraBanco / tipoDoItem); a resposta vai na observação.
+ */
+export const TIPOS_RESPOSTA = ["OK_ATENCAO_NA", "MEDICAO", "TEXTO_LONGO"] as const;
 export type TipoRespostaItem = (typeof TIPOS_RESPOSTA)[number];
+export const FORMATO_TEXTO_LONGO = "TEXTO_LONGO";
+/** O tipo de resposta do item como o app, o escritório e as regras o usam (lido do banco) */
+export function tipoDoItem(i: { tipoResposta: string; formatoResposta?: string | null }): TipoRespostaItem {
+  if (i.formatoResposta === FORMATO_TEXTO_LONGO) return "TEXTO_LONGO";
+  return i.tipoResposta === "MEDICAO" ? "MEDICAO" : "OK_ATENCAO_NA";
+}
+/** O tipo de resposta da tela gravado no banco (o enum de sempre + o formato em texto) */
+export function paraBanco(t: TipoRespostaItem): { tipoResposta: "OK_ATENCAO_NA" | "MEDICAO"; formatoResposta: string | null } {
+  return t === "TEXTO_LONGO" ? { tipoResposta: "OK_ATENCAO_NA", formatoResposta: FORMATO_TEXTO_LONGO } : { tipoResposta: t, formatoResposta: null };
+}
+export const ROTULO_TIPO_RESPOSTA: Record<TipoRespostaItem, string> = {
+  OK_ATENCAO_NA: "OK / Atenção / Não se aplica",
+  MEDICAO: "Medição (número + unidade)",
+  TEXTO_LONGO: "Texto longo",
+};
+/** Texto longo: até quanto o técnico escreve (o mesmo limite da observação) */
+export const MAX_TEXTO_LONGO = 2000;
+export const MSG_TEXTO_LONGO = "Item de texto: escreva a resposta (ou “Não se aplica”).";
 /** Unidades sugeridas na tela (a empresa pode escrever outra) */
 export const UNIDADES_SUGERIDAS = ["psi", "bar", "kgf/cm²", "°C", "K", "A", "V", "Hz", "%", "m³/h", "Pa", "mm", "kW"];
 /** Limite do número da faixa (o mesmo da medição) */
@@ -53,7 +76,9 @@ export interface ItemChecklistAtual {
 }
 
 type ValoresItem = {
-  texto: string; pedirFoto: boolean; pedirObservacao: boolean; ordem: number; tipoResposta: TipoRespostaItem; unidade: string | null;
+  texto: string; pedirFoto: boolean; pedirObservacao: boolean; ordem: number; unidade: string | null;
+  /** No banco: o enum de sempre + o formato em texto (paraBanco) */
+  tipoResposta: "OK_ATENCAO_NA" | "MEDICAO"; formatoResposta?: string;
   /** Só nos itens de medição */
   grandeza?: Grandeza | null; valorMin?: number | null; valorMax?: number | null;
 };
@@ -85,8 +110,12 @@ export function planejarChecklist(atuais: ItemChecklistAtual[], itens: ItemCheck
     const medicao = it.tipoResposta === "MEDICAO";
     const unidade = medicao ? it.unidade?.trim() || null : null;
     // Grandeza e faixa só valem para medição
+    // Texto longo: a resposta já é um texto (não pede a observação à parte); o formato só vai quando há (o tipo não
+    // muda num item que já existe: mudar o tipo é item novo)
+    const banco = paraBanco(it.tipoResposta);
     const valores: ValoresItem = {
-      texto, pedirFoto: it.pedirFoto, pedirObservacao: it.pedirObservacao, ordem, tipoResposta: it.tipoResposta, unidade,
+      texto, pedirFoto: it.pedirFoto, pedirObservacao: it.tipoResposta === "TEXTO_LONGO" ? false : it.pedirObservacao, ordem,
+      tipoResposta: banco.tipoResposta, ...(banco.formatoResposta && { formatoResposta: banco.formatoResposta }), unidade,
       ...(medicao && { grandeza: it.grandeza ?? null, valorMin: it.valorMin ?? null, valorMax: it.valorMax ?? null }),
     };
     if (it.id) {
@@ -95,7 +124,7 @@ export function planejarChecklist(atuais: ItemChecklistAtual[], itens: ItemCheck
       // Mudou o tipo de resposta: vira item novo; o antigo sai (inativado) com as respostas dele
       if (atual.tipoResposta !== it.tipoResposta) { plano.criar.push(valores); continue; }
       usados.add(it.id);
-      const mudou = atual.texto !== texto || atual.pedirFoto !== it.pedirFoto || atual.pedirObservacao !== it.pedirObservacao || atual.ordem !== ordem
+      const mudou = atual.texto !== texto || atual.pedirFoto !== it.pedirFoto || atual.pedirObservacao !== valores.pedirObservacao || atual.ordem !== ordem
         || (atual.unidade ?? null) !== unidade || (atual.grandeza ?? null) !== (valores.grandeza ?? null)
         || (atual.valorMin ?? null) !== (valores.valorMin ?? null) || (atual.valorMax ?? null) !== (valores.valorMax ?? null);
       if (mudou) plano.atualizar.push({ id: it.id, ...valores });

@@ -13,6 +13,7 @@ import type { MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
+import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -109,7 +110,8 @@ export interface FotoServicoTela {
   pendente?: boolean;
 }
 export interface ExecucaoTela {
-  atividade: { id: string; titulo: string; status: string; tipoOs: { id: string; nome: string; cor: string } | null };
+  /** T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os) */
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];

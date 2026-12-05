@@ -48,7 +48,8 @@ import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
-import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
+import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
+import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
 const BARRA_INCLUIR = BARRA_DIVIDIDA;
@@ -145,7 +146,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const [concluir, setConcluir] = useState(false);
   const [fotoServico, setFotoServico] = useState(false);
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
-  const [aba, setAba] = useAbaOs(atividadeId);
+  // T2 (13): o tipo de OS diz quais abas aparecem (vistoria: sem Materiais); a lembrada que sumiu volta a Equipamentos
+  const abas = abasDaOs(perfilDoTipoOs(x.atividade.tipoOs));
+  const [abaLembrada, setAba] = useAbaOs(atividadeId);
+  const aba = abaValida(abaLembrada, abas);
   const [busca, setBusca] = useState("");
   // Câmera rápida: fotos em rajada que o app organiza pelo QR; as sem equipamento esperam a conferência
   const { guarda: guardaRapida, sessao: rapida } = useRapida(atividadeId);
@@ -336,7 +340,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         </section>
       ) : (
         <>
-          <AbasOs ativa={aba} onTrocar={setAba} contadores={contadoresDaOs({
+          <AbasOs ativa={aba} onTrocar={setAba} abas={abas} contadores={contadoresDaOs({
             completos: andamentoEq.completos, equipamentos: x.equipamentos.length, materiais: x.materiais?.length ?? 0,
             fotos: x.fotosServico?.length ?? 0, extras: x.adicionais.length,
           })} />
@@ -358,11 +362,13 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             )}
           </PainelOs>
 
-          <PainelOs id="materiais" ativa={aba}>
-            {/* "Usei o previsto": os materiais da OS que ainda não foram lançados, num toque */}
-            {!so && <UseiOPrevisto x={x} previstos={c.materiais} registrar={registrar} />}
-            <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
-          </PainelOs>
+          {abas.some((a) => a.id === "materiais") && (
+            <PainelOs id="materiais" ativa={aba}>
+              {/* "Usei o previsto": os materiais da OS que ainda não foram lançados, num toque */}
+              {!so && <UseiOPrevisto x={x} previstos={c.materiais} registrar={registrar} />}
+              <MateriaisUsados x={x} registrar={registrar} nomeEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? null} />
+            </PainelOs>
+          )}
 
           <PainelOs id="fotos" ativa={aba}>
             <FotosServico r={r} x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />

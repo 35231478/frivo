@@ -16,8 +16,15 @@ export interface AtividadeParaModelo {
   iniciadaEm?: Date | null; criadoEm?: Date | null;
 }
 
-/** tipoEquipamentoId → modeloId (null = o checklist geral) */
+/** tipoEquipamentoId → modeloId (null = o checklist geral; SEM_CHECKLIST = nenhum) */
 export type ModelosDaAtividade = Map<string, string | null>;
+
+/**
+ * Leva de campo 05/12 (T2, item 12): o tipo de OS sem modelo próprio que NÃO usa o checklist geral abre SEM checklist
+ * (antes caía no geral, que na prática era o da preventiva). Fica congelado como "sem checklist" (sem_checklist).
+ * O modelo próprio continua valendo sempre — inclusive o "Vistoria" provisório criado por SQL (modelo com tipos_os_ids).
+ */
+export const SEM_CHECKLIST = "__sem_checklist__";
 
 const comecou = (status: string) => status !== "AGENDADA";
 
@@ -27,39 +34,55 @@ export async function modelosDaAtividade(a: AtividadeParaModelo, tipoIds: readon
   const tipos = [...new Set(tipoIds.filter(Boolean))];
   if (!tipos.length) return mapa;
   const congelar = opcoes.congelar ?? comecou(a.status);
+  const guardado = (g: { modeloId: string | null; semChecklist: boolean }) => (g.semChecklist ? SEM_CHECKLIST : g.modeloId);
   const guardados = await prisma.atividadeChecklistModelo.findMany({
-    where: { atividadeId: a.id, tipoEquipamentoId: { in: tipos } }, select: { tipoEquipamentoId: true, modeloId: true },
+    where: { atividadeId: a.id, tipoEquipamentoId: { in: tipos } }, select: { tipoEquipamentoId: true, modeloId: true, semChecklist: true },
   });
-  for (const g of guardados) mapa.set(g.tipoEquipamentoId, g.modeloId);
+  for (const g of guardados) mapa.set(g.tipoEquipamentoId, guardado(g));
   const faltam = tipos.filter((t) => !mapa.has(t));
   if (!faltam.length) return mapa;
 
-  const modelos = a.tipoOsId ? await prisma.checklistModelo.findMany({
-    where: { empresaId: a.empresaId, tipoEquipamentoId: { in: faltam }, ativo: true, tiposOsIds: { has: a.tipoOsId } },
-    orderBy: { criadoEm: "asc" },
-    select: { id: true, tipoEquipamentoId: true, tiposOsIds: true, ativo: true, criadoEm: true },
-  }) : [];
+  const [modelos, tipoOs] = a.tipoOsId ? await Promise.all([
+    prisma.checklistModelo.findMany({
+      where: { empresaId: a.empresaId, tipoEquipamentoId: { in: faltam }, ativo: true, tiposOsIds: { has: a.tipoOsId } },
+      orderBy: { criadoEm: "asc" },
+      select: { id: true, tipoEquipamentoId: true, tiposOsIds: true, ativo: true, criadoEm: true },
+    }),
+    prisma.tipoOs.findFirst({ where: { id: a.tipoOsId, empresaId: a.empresaId }, select: { checklistGeral: true } }),
+  ]) : [[], null];
   // Já começou: só os modelos que existiam no início (a OS não pega um modelo que nasceu no meio dela)
   const ate = comecou(a.status) ? (a.iniciadaEm ?? a.criadoEm ?? null) : null;
-  for (const t of faltam) mapa.set(t, modeloParaTipoOs(modelos.filter((m) => m.tipoEquipamentoId === t), a.tipoOsId, ate));
+  for (const t of faltam) mapa.set(t, modeloOuGeral(modeloParaTipoOs(modelos.filter((m) => m.tipoEquipamentoId === t), a.tipoOsId, ate), tipoOs));
 
   if (congelar) {
     await prisma.atividadeChecklistModelo.createMany({
-      data: faltam.map((t) => ({ empresaId: a.empresaId, atividadeId: a.id, tipoEquipamentoId: t, modeloId: mapa.get(t) ?? null })),
+      data: faltam.map((t) => {
+        const m = mapa.get(t) ?? null;
+        return { empresaId: a.empresaId, atividadeId: a.id, tipoEquipamentoId: t, modeloId: m === SEM_CHECKLIST ? null : m, semChecklist: m === SEM_CHECKLIST };
+      }),
       skipDuplicates: true,
     });
     // Corrida (dois pedidos ao mesmo tempo): vale o que ficou gravado
     const agora = await prisma.atividadeChecklistModelo.findMany({
-      where: { atividadeId: a.id, tipoEquipamentoId: { in: faltam } }, select: { tipoEquipamentoId: true, modeloId: true },
+      where: { atividadeId: a.id, tipoEquipamentoId: { in: faltam } }, select: { tipoEquipamentoId: true, modeloId: true, semChecklist: true },
     });
-    for (const g of agora) mapa.set(g.tipoEquipamentoId, g.modeloId);
+    for (const g of agora) mapa.set(g.tipoEquipamentoId, guardado(g));
   }
   return mapa;
 }
 
-/** O filtro do Prisma para os itens ATIVOS dos modelos escolhidos (um OR por tipo de equipamento) */
+/**
+ * T2 (12): sem modelo próprio, o geral só para o tipo de OS que usa o checklist geral (o padrão de todo tipo que já
+ * existia); a atividade sem tipo de OS segue no geral, como sempre.
+ */
+export function modeloOuGeral(modeloId: string | null, tipoOs: { checklistGeral: boolean } | null): string | null {
+  if (modeloId) return modeloId;
+  return tipoOs && tipoOs.checklistGeral === false ? SEM_CHECKLIST : null;
+}
+
+/** O filtro do Prisma para os itens ATIVOS dos modelos escolhidos (um OR por tipo de equipamento; "sem checklist" fica de fora) */
 export function filtroItensDosModelos(empresaId: string, mapa: ModelosDaAtividade) {
-  return { empresaId, ativo: true, OR: [...mapa].map(([tipoEquipamentoId, modeloId]) => ({ tipoEquipamentoId, modeloId })) };
+  return { empresaId, ativo: true, OR: [...mapa].filter(([, modeloId]) => modeloId !== SEM_CHECKLIST).map(([tipoEquipamentoId, modeloId]) => ({ tipoEquipamentoId, modeloId })) };
 }
 
 /** Os dados da atividade que a escolha do modelo precisa */

@@ -62,7 +62,7 @@ const retrato = (): RetratoAtividade => ({
 const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
 
 let root: Root | null = null; let caixa: HTMLDivElement; let banco: BancoTecnico; let motor: MotorSync;
-let confirmou: { titulo: string; mensagem?: string }[] = [];
+let confirmou: { titulo?: string; mensagem?: string }[] = [];
 let respostaConfirmar = true;
 beforeAll(async () => { await Promise.all([import("@/components/tecnico/contexto"), import("@/components/tecnico/execucao")]); }, 120_000);
 beforeEach(async () => {
@@ -78,7 +78,7 @@ beforeEach(async () => {
   motor = new MotorSync(banco, { fetch: fetchApp as unknown as typeof fetch, online: () => false, agora: () => Date.now() });
   const avisos = await import("@/components/ui/avisos");
   vi.spyOn(avisos, "toast").mockImplementation(() => {});
-  vi.spyOn(avisos, "confirmar").mockImplementation(async (o: { titulo: string; mensagem?: string }) => { confirmou.push(o); return respostaConfirmar; });
+  vi.spyOn(avisos, "confirmar").mockImplementation(async (o) => { confirmou.push(typeof o === "string" ? { mensagem: o } : o); return respostaConfirmar; });
 });
 afterEach(() => {
   if (root) act(() => root!.unmount());
@@ -123,5 +123,76 @@ describe("T2 (9): checklist sem cara de IA", () => {
     await clicar($("[data-item=i2] [data-chip=NAO_SE_APLICA]"));
     await esperarAte(() => texto($("[data-item=i2] [data-etiqueta-item]")) === "Não se aplica", "N/A");
     expect($("[data-item=i2] [data-chip=NAO_SE_APLICA]")!.className).not.toMatch(/text-white/);
+  });
+});
+
+describe("T2 (12): item de texto longo no app", () => {
+  it("o item pede um texto (sem OK/Atenção); escrever responde e completa; 'Tudo normal' não o marca", async () => {
+    itens = [ok("i1", "Limpeza dos filtros", 1), ok("tl", "Condição da casa de máquinas", 2, { tipoResposta: "TEXTO_LONGO" })];
+    await abrir();
+    await clicar($("[data-etapa=checklist]"));
+    const linha = $("[data-item=tl]")!;
+    expect(linha.querySelector("[data-chip=OK]")).toBeNull();
+    expect(linha.querySelector("[data-chip=ATENCAO]")).toBeNull();
+    expect(linha.querySelector("[data-texto-longo] textarea")).toBeTruthy();
+    await clicar($("[data-tudo-ok]"));
+    await esperarAte(() => !!$("[data-item=i1] [data-etiqueta-item]"), "i1 OK");
+    expect((await fila()).filter((o) => o.tipo === "resposta")).toEqual([]);
+    expect($("[data-concluir-equipamento]")!.textContent).toMatch(/Falta 1/);
+    const campo = linha.querySelector<HTMLTextAreaElement>("[data-texto-longo] textarea")!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+      set.call(campo, "Piso úmido perto do dreno.");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { campo.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); campo.blur(); });
+    await esperar();
+    const resp = (await fila()).filter((o) => o.tipo === "resposta");
+    expect(resp.map((o: any) => [o.itemId, o.dados.observacao])).toEqual([["tl", "Piso úmido perto do dreno."]]);
+    await esperarAte(() => /Concluir/.test($("[data-concluir-equipamento]")!.textContent ?? ""), "completo");
+  });
+});
+
+const VISTORIA = { id: "tv", nome: "Vistoria", cor: "#555555", etapasEquipamento: "FOTOS", abaMateriais: false, checklistGeral: false };
+const HIGIENIZACAO = { id: "th", nome: "Higienização", cor: "#555555", etapasEquipamento: "ANTES_DEPOIS", abaMateriais: true, checklistGeral: true };
+
+describe("T2 (13): as abas vêm do tipo de OS", () => {
+  it("vistoria: o equipamento abre em Fotos / Checklist e medições (sem Antes e Depois)", async () => {
+    tipoOs = VISTORIA;
+    await abrir();
+    expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["fotos", "checklist"]);
+    expect($$("[data-etapa]").map((b) => texto(b))).toEqual(["Fotos", "Checklist e medições"]);
+    expect($("[data-painel-etapa=antes]")).toBeNull();
+    expect($("[data-painel-etapa=depois]")).toBeNull();
+    // abre na primeira etapa (nada feito): as fotos
+    expect($("[data-painel-etapa=fotos]")!.hidden).toBe(false);
+    expect($("[data-avancar-etapa=checklist]")).toBeTruthy();
+    await clicar($("[data-avancar-etapa=checklist]"));
+    // a observação do equipamento fecha o checklist (a última etapa); não há "Continuar"
+    expect(texto($("[data-painel-etapa=checklist]"))).toContain("Observação do equipamento");
+    expect($("[data-avancar-etapa]")).toBeNull();
+    // sem a aba Materiais no tipo, o ⋯ não oferece materiais do equipamento
+    await clicar($("[data-mais-acoes-equipamento]"));
+    expect($("[data-abrir-materiais-equipamento]")).toBeNull();
+  });
+
+  it("vistoria: a OS sem a aba Materiais; higienização e OS sem tipo: as quatro abas de sempre", async () => {
+    tipoOs = VISTORIA;
+    sessionStorage.setItem("tec:aba-os:aA", "materiais"); // a aba lembrada que o tipo não mostra volta a Equipamentos
+    await abrir(null);
+    expect($$("[data-abas-os] [data-aba]").map((b) => b.getAttribute("data-aba"))).toEqual(["equipamentos", "fotos", "extras"]);
+    expect($("[data-painel=materiais]")).toBeNull();
+    expect($("[data-painel=equipamentos]")!.hidden).toBe(false);
+  });
+
+  it("higienização: Antes / Checklist e medições / Depois, e a OS com Materiais", async () => {
+    tipoOs = HIGIENIZACAO;
+    await abrir();
+    expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antes", "checklist", "depois"]);
+    expect(texto($("[data-painel-etapa=depois]"))).toContain("Observação do equipamento");
+    act(() => root!.unmount()); root = null; caixa.remove();
+    tipoOs = null;
+    await abrir(null);
+    expect($$("[data-abas-os] [data-aba]").map((b) => b.getAttribute("data-aba"))).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
   });
 });

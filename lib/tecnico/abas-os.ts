@@ -14,6 +14,13 @@ export const ABAS_OS: readonly { id: AbaOs; rotulo: string }[] = [
 ];
 export const ehAbaOs = (v: unknown): v is AbaOs => ABAS_OS.some((a) => a.id === v);
 
+/** T2 (13): as abas que o tipo de OS mostra — sem a aba Materiais quando o tipo a desliga (vistoria). */
+export function abasDaOs(perfil: { abaMateriais: boolean }): readonly { id: AbaOs; rotulo: string }[] {
+  return perfil.abaMateriais ? ABAS_OS : ABAS_OS.filter((a) => a.id !== "materiais");
+}
+/** A aba lembrada que o tipo de OS não mostra volta para Equipamentos. */
+export const abaValida = (aba: AbaOs, abas: readonly { id: AbaOs }[]): AbaOs => (abas.some((a) => a.id === aba) ? aba : "equipamentos");
+
 /** O contador de cada aba: equipamentos "completos de total"; as outras, quantos itens há. */
 export function contadoresDaOs(c: { completos: number; equipamentos: number; materiais: number; fotos: number; extras: number }): Record<AbaOs, string> {
   return {

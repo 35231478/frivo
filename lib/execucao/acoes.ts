@@ -7,6 +7,8 @@
 import { quantidadeDoCampo } from "@/lib/projetos/os-server";
 import { congelarAoConcluir } from "@/lib/projetos/apontamentos-server";
 import { congelarModelosAoIniciar, filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
+import { itensDoPerfil, perfilDoTipoOs, SELECT_PERFIL_TIPO_OS } from "@/lib/os/perfil-tipo-os";
+import { MSG_TEXTO_LONGO, tipoDoItem } from "@/lib/checklist/tipo";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -77,6 +79,8 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   if (!item) return erro(400, "Este item não é do checklist deste equipamento.");
 
   const medicao = item.tipoResposta === "MEDICAO";
+  // T2 (12): texto longo — a resposta é o texto (na observação) ou "Não se aplica"; OK/Atenção não valem
+  if (tipoDoItem(item) === "TEXTO_LONGO" && (d.status === "OK" || d.status === "ATENCAO")) return erro(400, MSG_TEXTO_LONGO);
   const grandeza = grandezaDoItem(item);
   // ΔT e afins: o app calcula a partir das leituras; ninguém digita (a observação continua livre)
   if (ehCalculada(grandeza) && (d.valor !== undefined || d.status !== undefined || d.unidade !== undefined)) {
@@ -179,12 +183,15 @@ export async function tudoOk(ctx: ContextoExecucao) {
   const atividadeId = ctx.atividade.id;
   const equipamentoId = vinculo.equipamento.id;
   // D10: só os itens do modelo desta atividade (o do tipo da OS, senão o geral; congelado se ela já começou)
-  const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ctx.empresaId }, select: SELECT_ATIVIDADE_MODELO });
+  const atividade = await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId: ctx.empresaId }, select: { ...SELECT_ATIVIDADE_MODELO, tipoOs: { select: SELECT_PERFIL_TIPO_OS } } });
   const modelos = atividade ? await modelosDaAtividade(atividade, [tipoId]) : new Map([[tipoId, null]]);
-  const [itens, respostas] = await Promise.all([
-    prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true } }),
+  const [itensDosModelos, respostas] = await Promise.all([
+    prisma.checklistTipoItem.findMany({ where: { ...filtroItensDosModelos(ctx.empresaId, modelos), tipoResposta: "OK_ATENCAO_NA" }, select: { id: true, texto: true, tipoResposta: true, formatoResposta: true } }),
     prisma.checklistResposta.findMany({ where: { atividadeId, equipamentoId }, select: { itemId: true, status: true } }),
   ]);
+  // T2 (8): com as abas Antes/Depois, "Foto antes"/"Foto depois" não estão no checklist: o "Tudo normal" não os marca
+  // T2 (12): o texto longo precisa do texto do técnico: o "Tudo normal" não o responde
+  const itens = itensDoPerfil(itensDosModelos, perfilDoTipoOs(atividade?.tipoOs)).filter((i) => tipoDoItem(i) === "OK_ATENCAO_NA");
   const comStatus = new Set(respostas.filter((r) => r.status).map((r) => r.itemId));
   const marcar = itens.filter((i) => !comStatus.has(i.id));
   const agora = new Date();

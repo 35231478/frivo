@@ -13,6 +13,7 @@ import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
+import { ETAPAS_TIPO_OS, ROTULO_ETAPAS, etapasTipoOsSchema } from "@/lib/os/perfil-tipo-os";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
@@ -247,6 +248,8 @@ const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
 
 export const GRUPO_NFSE = "Dados fiscais (NFS-e)";
+/** Leva de campo 05/12 (T2): o grupo do tipo de OS com o que o app do técnico mostra */
+export const GRUPO_APP_TIPO_OS = "App do técnico";
 const FISCAL: [string, Acao] = ["financeiro", "fiscal"];
 /** Campos da NFS-e no cadastro do serviço: alterar exige Financeiro › Fiscal (tela e servidor) */
 export const CAMPOS_NFSE_SERVICO: CampoCadastro[] = [
@@ -778,6 +781,21 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "prazoExecucaoDias", label: "Prazo padrão (dias)", tipo: "inteiro", placeholder: "Sem prazo padrão",
         ajuda: "Quantos dias, a partir do dia agendado, a OS deste tipo tem para ser concluída. Preenche o “Prazo para finalizar” sozinho ao criar a OS — dá para ajustar à mão em cada uma. 0 = no próprio dia agendado. Vazio = sem prazo padrão.",
       },
+      // Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (lib/os/perfil-tipo-os.ts). O grupo
+      // tem seção própria (components/cadastros/telas/tipos-os.tsx): no tipo novo, sugere pelo nome
+      {
+        key: "etapasEquipamento", label: "Abas do equipamento no app", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
+        opcoes: ETAPAS_TIPO_OS.map((v) => ({ value: v, label: ROTULO_ETAPAS[v] })),
+        ajuda: "Antes, Checklist e Depois: o técnico fotografa o equipamento antes e depois do serviço. Fotos e Checklist: vistoria, sem antes e depois.",
+      },
+      {
+        key: "abaMateriais", label: "Aba Materiais no app", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
+        ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do técnico (ex.: vistoria).",
+      },
+      {
+        key: "checklistGeral", label: "Usar o checklist geral", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
+        ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
+      },
     ],
     colunas: [
       { key: "nome", label: "Tipo", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao", larga: true },
@@ -789,6 +807,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome: nome.max(120), descricao: textoOpcional(1000), cor, exigeEquipamento: booleanoPadraoVerdadeiro,
       // o formulário manda texto ("3"); a regra (inteiro de 0 a 365, vazio = sem padrão) é a do motor de prazos
       prazoExecucaoDias: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v), prazoDiasSchema),
+      etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
     }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null }),
   },
   /**

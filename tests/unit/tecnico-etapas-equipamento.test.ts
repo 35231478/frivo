@@ -21,8 +21,9 @@ describe("etapas do equipamento", () => {
     expect(etapaInicial(q({ completo: true, respondidos: 0 }))).toBe("depois");
   });
   it("o visto de cada etapa: Antes e Depois com foto; Checklist quando nada falta", () => {
-    expect(etapasFeitas(q({}))).toEqual({ antes: false, checklist: false, depois: false });
-    expect(etapasFeitas(q({ fotosAntes: 2, completo: true, fotosDepois: 1 }))).toEqual({ antes: true, checklist: true, depois: true });
+    // T2 (13): + a etapa "Fotos" da vistoria (fotos gerais do equipamento)
+    expect(etapasFeitas(q({}))).toEqual({ antes: false, checklist: false, depois: false, fotos: false });
+    expect(etapasFeitas(q({ fotosAntes: 2, completo: true, fotosDepois: 1 }))).toEqual({ antes: true, checklist: true, depois: true, fotos: false });
     expect(etapasFeitas(q({ respondidos: 5 })).checklist).toBe(false);
   });
 });

@@ -16,7 +16,8 @@ import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
-import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, voltarPara } from "@/components/tecnico/contexto";
@@ -26,7 +27,7 @@ import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
-import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
+import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
@@ -100,11 +101,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const legendar = (f: FotoTela, legenda: string) =>
     void registrar([{ tipo: "fotoLegenda", atividadeId: x.atividade.id, dados: { ...(f.clientId ? { clientId: f.clientId } : { id: f.id! }), legenda } }]).then(() => toast(legenda ? "Legenda salva." : "Legenda do sistema de volta."));
   const fotosDe = (itemId: string | null, momento: "ANTES" | "DEPOIS" | null) => e.fotos.filter((f) => f.itemId === itemId && (itemId ? true : f.momento === momento));
-  // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo)
-  const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, respondidos: feitos, completo: e.completo };
-  const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro));
+  // As etapas: Antes › Checklist e medições › Depois (guiam, não travam: o técnico vai e volta pelo passo a passo).
+  // T2 (13): o tipo de OS define as abas — vistoria: Fotos › Checklist e medições; e se a OS mostra Materiais
+  const perfil = perfilDoTipoOs(x.atividade.tipoOs);
+  const etapas = etapasDoTipo(perfil.etapasEquipamento);
+  const temEtapa = (id: EtapaEquipamento) => etapas.some((et) => et.id === id);
+  const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
+  const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro, etapas));
   const feitasEtapas = etapasFeitas(quadro);
-  const seguinteEtapa = proximaEtapa(etapa);
+  const seguinteEtapa = proximaEtapa(etapa, etapas);
   const irParaEtapa = (et: EtapaEquipamento) => { setEtapa(et); topo.current?.scrollIntoView?.({ behavior: "smooth" }); };
   const materiaisDoEquip = (x.materiais ?? []).filter((m) => m.equipamentoId === equipamentoId).length;
   const faltando = useMemo(() => new Set([...e.faltas.semResposta, ...e.faltas.semFoto, ...e.faltas.semObservacao]), [e.faltas]);
@@ -164,7 +169,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const passosDesde = (it: ItemTela): PassoFoto[] => {
     const passo = (q: ItemTela): PassoFoto => ({ chave: q.id, rotulo: q.texto, onFoto: (d) => foto(d, { itemId: q.id }) });
     const depois = e.itens.slice(e.itens.indexOf(it) + 1).filter((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
-    const fotoDepois: PassoFoto[] = fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }];
+    // T2 (13): sem a etapa "Depois" (vistoria), a câmera não pede a foto depois
+    const fotoDepois: PassoFoto[] = !temEtapa("depois") || fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }];
     return [passo(it), ...depois.map(passo), ...fotoDepois];
   };
   /**
@@ -212,6 +218,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     // O último: volta à OS já na confirmação da conclusão (quando a atividade pode ser concluída)
     irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId, fim: true }, true);
   }
+
+  // A observação do equipamento fecha a ÚLTIMA etapa ("Depois"; na vistoria, o checklist).
+  // A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido"
+  const observacaoEquip = (
+    <Secao titulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação do equipamento"}>
+      <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Por que não deu para atender" : "O que encontrou / fez (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
+        onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
+    </Secao>
+  );
 
   return (
     <div className="space-y-4 pb-32" data-vista="equipamento" data-equipamento={equipamentoId}>
@@ -294,8 +309,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {/* As etapas: Antes › Checklist e medições › Depois — abas sublinhadas (as mesmas da OS); o ponto verde marca
           a etapa feita (cor só para estado; sem ícone fora de botão) */}
-      <div role="tablist" aria-label="Etapas do equipamento" className="grid grid-cols-[auto_1fr_auto] border-b border-surface-border" data-etapas-equipamento>
-        {ETAPAS_EQUIPAMENTO.map((et) => {
+      <div role="tablist" aria-label="Etapas do equipamento" className={cn("grid border-b border-surface-border", etapas.length === 3 ? "grid-cols-[auto_1fr_auto]" : "grid-cols-2")} data-etapas-equipamento>
+        {etapas.map((et) => {
           const sel = et.id === etapa;
           return (
             <button key={et.id} type="button" role="tab" id={`etapa-${et.id}`} aria-selected={sel} aria-controls={`painel-etapa-${et.id}`} tabIndex={sel ? 0 : -1}
@@ -309,12 +324,23 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         })}
       </div>
 
-      <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
-        <Secao titulo="Fotos antes" contagem={fotosDe(null, "ANTES").length} chave="antes"
-          acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }), varias: true }]} />}>
-          <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
-        </Secao>
-      </div>
+      {temEtapa("antes") && (
+        <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
+          <Secao titulo="Fotos antes" contagem={fotosDe(null, "ANTES").length} chave="antes"
+            acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }), varias: true }]} />}>
+            <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+          </Secao>
+        </div>
+      )}
+      {/* T2 (13): vistoria — as fotos do equipamento, sem antes e depois (quantas quiser, a câmera fica aberta) */}
+      {temEtapa("fotos") && (
+        <div role="tabpanel" id="painel-etapa-fotos" aria-labelledby="etapa-fotos" hidden={etapa !== "fotos"} className="space-y-4" data-painel-etapa="fotos">
+          <Secao titulo="Fotos" contagem={fotosDe(null, null).length} chave="fotos"
+            acao={!so && <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "fotos", rotulo: "Foto do equipamento", onFoto: (d) => foto(d, {}), varias: true }]} />}>
+            <FotosDoEquipamento fotos={fotosDe(null, null)} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+          </Secao>
+        </div>
+      )}
 
       <div role="tabpanel" id="painel-etapa-checklist" aria-labelledby="etapa-checklist" hidden={etapa !== "checklist"} className="space-y-4" data-painel-etapa="checklist">
         {ativos.length > 0 && !so && (
@@ -336,6 +362,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                   // Fora da faixa vira "Atenção" com a foto a um toque (sem foto ainda; depois, a foto aparece na linha do item)
                   acaoFoto={!so && !fotosDe(it.id, null).length ? <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} /> : null}
                     onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} audio={srcAudio(e.respostas[it.id])} />
+                  : it.tipoResposta === "TEXTO_LONGO"
+                  ? <ItemTextoLongo item={it} r={e.respostas[it.id]} so={so} onResponder={(d) => responder(it.id, d)} />
                   : <ItemChips item={it} r={e.respostas[it.id]} so={so} onStatus={(s) => tocarStatus(it, s)} onEditarAtencao={() => setAtencao(it)} />}
                 {/* A27: com "Não se aplica", a câmera sai, mas as fotos JÁ tiradas continuam à vista (sobem com o item e
                     só se apagam daqui) */}
@@ -346,7 +374,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                     {!so && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && <BotaoCamera rotulo={fotosDe(it.id, null).length ? `Foto registrada (${fotosDe(it.id, null).length})` : it.pedirFoto ? "Foto (pedida)" : "Foto"} titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} />}
                   </div>
                 )}
-                {it.pedirObservacao && e.respostas[it.id]?.status !== "ATENCAO" && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
+                {it.pedirObservacao && it.tipoResposta !== "TEXTO_LONGO" && e.respostas[it.id]?.status !== "ATENCAO" && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
                   <ObservacaoVoz rotulo={(e.respostas[it.id]?.observacao ?? "").trim() || srcAudio(e.respostas[it.id]) ? "Observação registrada" : "Observação (pedida)"} valor={e.respostas[it.id]?.observacao ?? ""} desabilitado={so}
                     onSalvar={(t) => responder(it.id, { observacao: t })}
                     audio={srcAudio(e.respostas[it.id])} onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} />
@@ -366,25 +394,25 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             </div>
           </Secao>
         )}
+        {/* Sem a etapa "Depois" (vistoria), a observação fecha o checklist, a última etapa */}
+        {!temEtapa("depois") && observacaoEquip}
       </div>
 
-      <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
-        <Secao titulo="Fotos depois" contagem={fotosDe(null, "DEPOIS").length} chave="depois"
-          acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }]} />}>
-          <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
-        </Secao>
-        {/* A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido" */}
-        <Secao titulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação do equipamento"}>
-          <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Por que não deu para atender" : "O que encontrou / fez (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
-            onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
-        </Secao>
-      </div>
+      {temEtapa("depois") && (
+        <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
+          <Secao titulo="Fotos depois" contagem={fotosDe(null, "DEPOIS").length} chave="depois"
+            acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }]} />}>
+            <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+          </Secao>
+          {observacaoEquip}
+        </div>
+      )}
 
       {/* Etapa seguinte, no fim da etapa (o principal, embaixo, é sempre concluir) */}
       {seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          Continuar: {ETAPAS_EQUIPAMENTO.find((x) => x.id === seguinteEtapa)!.curto} <ArrowRight className="w-5 h-5" />
+          Continuar: {etapas.find((et) => et.id === seguinteEtapa)!.curto} <ArrowRight className="w-5 h-5" />
         </button>
       )}
 
@@ -431,9 +459,12 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {menu && (
         <Modal aberto folha titulo="Mais ações" onFechar={() => setMenu(false)}>
           <div className="space-y-2" data-menu-equipamento>
-            <button type="button" onClick={() => { setMenu(false); setMateriais(true); }} data-abrir-materiais-equipamento className={ITEM_MENU_OS}>
-              <Package className="w-5 h-5 text-ink-muted" aria-hidden /> Materiais deste equipamento{materiaisDoEquip ? ` (${materiaisDoEquip})` : ""}
-            </button>
+            {/* T2 (13): o tipo de OS sem a aba Materiais (vistoria) também não oferece materiais por equipamento */}
+            {perfil.abaMateriais && (
+              <button type="button" onClick={() => { setMenu(false); setMateriais(true); }} data-abrir-materiais-equipamento className={ITEM_MENU_OS}>
+                <Package className="w-5 h-5 text-ink-muted" aria-hidden /> Materiais deste equipamento{materiaisDoEquip ? ` (${materiaisDoEquip})` : ""}
+              </button>
+            )}
             {!so && (
               <button type="button" onClick={() => { setMenu(false); setNaoAtendido(true); }} data-nao-atendido className={ITEM_MENU_OS}>
                 <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
@@ -539,6 +570,35 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
           {r.observacao ? `“${r.observacao}”` : r.audio ? "Observação em áudio" : "Falta a observação"}{!so && <span className="ml-1 font-semibold underline">editar</span>}
         </button>
       )}
+    </>
+  );
+}
+
+/**
+ * T2 (12): item de TEXTO LONGO — o técnico responde escrevendo (ou ditando); "Não se aplica" ao lado. Escrever tira o
+ * "Não se aplica". A resposta vai na observação do item (o relatório a lê de lá).
+ */
+function ItemTextoLongo({ item, r, so, onResponder }: { item: ItemTela; r?: RespostaTela; so: boolean; onResponder: (d: Record<string, unknown>) => void }) {
+  const na = r?.status === "NAO_SE_APLICA";
+  return (
+    <>
+      <p className="flex items-baseline justify-between gap-2 text-[15px] font-semibold text-ink leading-snug">
+        <span className="min-w-0">
+          {item.texto}
+          {!item.ativo && <span className="ml-1 text-xs font-normal text-ink-muted">(saiu do checklist)</span>}
+        </span>
+        <EtiquetaItem status={r?.status} />
+      </p>
+      <div data-texto-longo={item.id} className="space-y-2">
+        {!na && (
+          <ObservacaoVoz rotulo="Resposta" linhas={4} valor={r?.observacao ?? ""} desabilitado={so}
+            onSalvar={(t) => onResponder({ observacao: t, ...(r?.status && { status: null }) })} />
+        )}
+        <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder({ status: na ? null : "NAO_SE_APLICA" })}
+          className={cn("w-full min-h-[48px] rounded-card border border-surface-border text-sm inline-flex items-center justify-center gap-1 touch-target", na ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
+          {ROTULO_STATUS.NAO_SE_APLICA}
+        </button>
+      </div>
     </>
   );
 }
