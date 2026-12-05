@@ -21,8 +21,12 @@ interface ModalProps {
   folha?: boolean;
 }
 
-export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folha = false }: ModalProps) {
-  const painelRef = useRef<HTMLDivElement>(null);
+/**
+ * A camada do modal: o voltar do aparelho e o Esc fecham só ela (com alteração não salva dentro dela, pergunta
+ * antes) e o foco fica preso no painel. O Modal usa; o app do técnico também, na tela cheia com a barra fina
+ * (components/tecnico/tela-interna).
+ */
+export function useCamadaModal(aberto: boolean, onFechar: () => void, painelRef: React.RefObject<HTMLElement | null>) {
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
   // Esc fecha só a camada do topo (modal dentro de gaveta não fecha a gaveta); foco preso no modal
@@ -44,7 +48,12 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folh
       fecharCamada(camada);
       if (antes && document.contains(antes)) antes.focus?.();
     };
-  }, [aberto]);
+  }, [aberto, painelRef]);
+}
+
+export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folha = false }: ModalProps) {
+  const painelRef = useRef<HTMLDivElement>(null);
+  useCamadaModal(aberto, onFechar, painelRef);
 
   if (!aberto) return null;
 

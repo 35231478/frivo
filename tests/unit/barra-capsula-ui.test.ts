@@ -128,6 +128,33 @@ describe("a barra em cápsula: o desenho", () => {
     expect(bolha()!.getAttribute("data-bolha-barra")).toBe("dia");
     expect(bolha()!.style.transform).toBe("translateX(0%)");
   });
+
+  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista e a marca reaparece", async () => {
+    await abrirApp(USUARIO, "/tecnico?ver=os&a=a1");
+    await esperar();
+    const topo = $("[data-topo-app]")!;
+    expect(topo.hasAttribute("data-topo-interno")).toBe(true);
+    expect(topo.querySelector("[data-lugar-barra-interna]")).not.toBeNull();
+    expect(topo.textContent).not.toContain("Técnico");
+    await tocar("dia");
+    expect(new URL(window.location.href).searchParams.get("ver")).toBeNull();
+    expect($("[data-topo-app]")!.hasAttribute("data-topo-interno")).toBe(false);
+    expect($("[data-topo-app]")!.textContent).toContain("Frivo");
+  });
+
+  it("prints 05/12: no Meu dia a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar", async () => {
+    await abrirApp();
+    const topo = $("[data-topo-app]")!;
+    const marca = topo.querySelector("[data-marca-topo]")!;
+    expect(marca.textContent!.trim()).toBe("Frivo");
+    expect(marca.className).toMatch(/\bshrink-0\b/);
+    expect(marca.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(marca.getAttribute("aria-label")).toBe("Frivo Técnico, Meu dia");
+    // nada no topo do Meu dia corta com reticências
+    expect(topo.querySelectorAll(".truncate, [class*='line-clamp']").length).toBe(0);
+    expect(topo.querySelector("[data-sync]")).not.toBeNull();
+    expect(topo.querySelector("[data-avatar-topo]")).not.toBeNull();
+  });
 });
 
 describe("as barras de ação da OS e a câmera, com a cápsula", () => {

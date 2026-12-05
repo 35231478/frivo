@@ -5,8 +5,8 @@
  * principal (muda conforme o momento) e o menu "Mais ações". O corpo (equipamentos, materiais, fotos, extras)
  * fica entre eles. As regras do botão e da faixa estão em lib/tecnico/acao-os.
  */
-import { useState } from "react";
-import { ArrowLeft, ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -22,7 +22,9 @@ import { BotaoPrecisaOrcamento } from "@/components/tecnico/precisa-orcamento";
 import { FaixaAndamento } from "@/components/tecnico/andamento";
 import { SeloPrazo } from "@/components/tecnico/meu-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { estadoDaLinha, semTravessao } from "@/lib/tecnico/linha-os";
+import { estadoDaLinha, identidadeDaOs, semTravessao } from "@/lib/tecnico/linha-os";
+import { LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
+import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
@@ -49,11 +51,40 @@ export const ACIMA_DA_BARRA = { bottom: "var(--tec-barra, calc(4rem + env(safe-a
  */
 export const RODAPE_SOBRE_A_BARRA = { bottom: 0, paddingBottom: ACIMA_DA_BARRA.bottom } as const;
 
+/**
+ * T1 (última linha cortada): o fim da tela com rodapé fixo (OS, equipamento) fica ACIMA dele, qualquer que seja a
+ * altura do rodapé (o botão com o nome do próximo equipamento é mais alto). O rodapé mede a própria altura em
+ * `--tec-rodape` (useMedirRodape); o <main> já soma a barra de baixo e uma folga, então aqui entra só a diferença.
+ */
+export const FIM_SOBRE_O_RODAPE = { paddingBottom: "calc(var(--tec-rodape, 10rem) - var(--tec-barra, 0px))" } as const;
+
+/** Mede o rodapé fixo em `--tec-rodape` (some quando o rodapé sai da tela) */
+export function useMedirRodape() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    const raiz = document.documentElement;
+    const medir = () => raiz.style.setProperty("--tec-rodape", `${el.getBoundingClientRect().height}px`);
+    medir();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect(); raiz.style.removeProperty("--tec-rodape"); };
+  }, [el]);
+  return setEl;
+}
+
 /* ═════════════════════════ topo ═════════════════════════ */
 
 /**
- * Topo da OS: voltar, comentários (ícone com contador), cliente, "OS · tipo", situação e as ações de um toque
- * (rota, ligar, WhatsApp e Detalhes). O problema relatado fica em duas linhas (o texto inteiro, em Detalhes).
+ * T1 (1): a Rota só antes de iniciar (na OS em andamento ela some da barra); o resto do topo vale sempre.
+ */
+export const rotaNoTopo = (status: string) => status === "AGENDADA";
+
+/**
+ * Topo da OS (T1, itens 1, 14 e 19): a barra fina fixa (voltar, título ao rolar, sincronização e o chat da OS); a
+ * identidade da OS — o tipo com a cor dele, a localização inteira, o cliente e os equipamentos —; o estado, o prazo e
+ * o nº da OS; o que fazer, inteiro; e as ações de um toque (Rota antes de iniciar, Ligar, WhatsApp). "Detalhes" é um
+ * ícone pequeno ao lado do tipo.
  */
 export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean }) {
   const { config } = useTecnico();
@@ -64,47 +95,46 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
   // D1: pausada diz "Pausada" (o motivo e o tempo estão na faixa logo abaixo)
   const est = estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada: !!x.pausa && status === "EM_ANDAMENTO", prazo: c.prazo, agora });
   const problema = descricaoParaApp(c.descricao, config);
-  const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente);
+  const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
   const whats = config.exibirContatosCliente ? linkWhatsapp(r.whatsapp) : null;
-  const nome = (config.exibirDadosCliente && c.cliente) || x.atividade.titulo || c.osNumero;
+  // T1 (14): a mesma identidade da linha do Meu dia (o tipo e os equipamentos como a tela os tem agora)
+  const id = identidadeDaOs({ ...c, tipoOs: x.atividade.tipoOs ?? c.tipoOs, titulo: x.atividade.titulo || c.titulo, equipamentos: x.equipamentos.length }, { verDados: config.exibirDadosCliente });
   return (
-    <header className="-mx-4 -mt-4 px-4 pt-1 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
-      <div className="flex items-center justify-between -mx-2">
-        <button type="button" onClick={() => voltarPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
-          <ArrowLeft className="w-5 h-5" aria-hidden /> Meu dia
+    <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
+      <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
+        direita={<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />} />
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1 space-y-1">
+          <LinhasIdentidadeOs id={id} grande titulo={x.atividade.titulo || undefined} />
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" data-estado-topo>
+            <PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />
+            <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
+            {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
+            <span className="ml-auto text-ink-muted tabular-nums" data-os-topo>{c.osNumero}</span>
+          </p>
+        </div>
+        {/* T1 (1): "Detalhes" é um ícone pequeno (o resto do dado de escritório continua lá dentro) */}
+        <button type="button" onClick={() => setDetalhes(true)} aria-label="Detalhes da OS" title="Detalhes da OS" data-abrir-detalhes
+          className="shrink-0 -mr-2 inline-flex items-center justify-center rounded-full text-ink-muted active:bg-surface-alt touch-target">
+          <Info className="w-5 h-5" aria-hidden />
         </button>
-        <BotaoComentarios x={x} registrar={registrar} className="w-12 h-12" />
       </div>
-      <div className="space-y-1">
-        {/* "Exibir dados do cliente" desligado: sem nome nem endereço do cliente (privacidade) */}
-        {/* No máximo 2 linhas, sem travessão (o nome inteiro fica em Detalhes e no toque longo do título) */}
-        <h1 className="text-2xl font-bold text-ink leading-tight line-clamp-2 break-words" title={(config.exibirDadosCliente && c.cliente) || undefined} data-cliente-topo>{semTravessao(nome)}</h1>
-        {/* O serviço no vocabulário do ofício (o tipo de OS) e o nº da OS, separados pelo peso (sem "·") */}
-        <p className="flex flex-wrap items-baseline gap-x-3 text-base" data-linha-os-topo>
-          {x.atividade.tipoOs && <span className="font-semibold text-ink" data-tipo-topo>{x.atividade.tipoOs.nome}</span>}
-          <span className="text-ink-muted tabular-nums" data-os-topo>{c.osNumero}</span>
-        </p>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" data-estado-topo>
-          <PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />
-          <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
-          {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
-        </p>
-      </div>
-      {/* O que fazer: o problema relatado (ou a descrição do serviço), em duas linhas; tocar abre o texto inteiro */}
+      {/* O que fazer: o problema relatado (ou a descrição do serviço) INTEIRO — antes, cortado em 2 linhas com reticências */}
       {problema && (
-        <button type="button" onClick={() => setDetalhes(true)} className="block w-full text-left" data-problema>
+        <section data-problema>
           <h2 className={ROTULO_SECAO}>{c.chamado ? "Problema relatado" : "O que fazer"}</h2>
-          <p className="text-base text-ink line-clamp-2 break-words" data-descricao>{problema}</p>
-        </button>
+          <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{problema}</p>
+        </section>
       )}
-      {/* Rota, Ligar, WhatsApp e Detalhes: uma barra só, dividida (como os atalhos do Meu dia) */}
-      <nav className={BARRA_ACOES_OS} aria-label="Contato e rota" data-acoes-topo>
-        {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} vertical /> : <RotaSemEndereco vertical />)}
-        {tel && <a href={tel} data-ligar className={ACAO_VERTICAL}><Phone className="w-6 h-6" aria-hidden /> Ligar</a>}
-        {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className={ACAO_VERTICAL}><MessageCircle className="w-6 h-6" aria-hidden /> WhatsApp</a>}
-        <button type="button" onClick={() => setDetalhes(true)} data-abrir-detalhes className={ACAO_VERTICAL}><Info className="w-6 h-6" aria-hidden /> Detalhes</button>
-      </nav>
+      {/* Rota (só antes de iniciar), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia) */}
+      {(rotaVisivel || tel || whats) && (
+        <nav className={BARRA_ACOES_OS} aria-label="Contato e rota" data-acoes-topo>
+          {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} vertical /> : <RotaSemEndereco vertical />)}
+          {tel && <a href={tel} data-ligar className={ACAO_VERTICAL}><Phone className="w-6 h-6" aria-hidden /> Ligar</a>}
+          {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className={ACAO_VERTICAL}><MessageCircle className="w-6 h-6" aria-hidden /> WhatsApp</a>}
+        </nav>
+      )}
       {detalhes && <DetalhesOs r={r} x={x} previa={previa} onFechar={() => setDetalhes(false)} />}
     </header>
   );
@@ -206,16 +236,22 @@ const BOTAO = "w-full min-h-[60px] rounded-card px-4 py-3 text-lg font-bold shad
  * O rodapé fixo: "Mais ações" (⋯) e UM botão principal. Antes de chegar, com o "A caminho" ainda por tocar, ele
  * fica ao lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
  */
-export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
+export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera }: {
   acao: AcaoOs; tocando: boolean; /** Nome do próximo equipamento (botão "Próximo equipamento") */ proximoTitulo?: string | null;
   onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void; /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
+  /**
+   * T1: a câmera rápida mora no rodapé, à direita do botão principal (flutuando, ela cobria o estado da linha do
+   * equipamento); ausente = sem câmera (antes de chegar, OS encerrada)
+   */
+  camera?: () => void;
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
-  if (acao.tipo === "nenhuma" && !menu) return null;
+  const medir = useMedirRodape();
+  if (acao.tipo === "nenhuma" && !menu && !camera) return null;
   const fechar = () => setMaisAberto(false);
   return (
     <>
-    <div className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
+    <div ref={medir} className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
         {menu && (
           <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" data-mais-acoes
@@ -230,6 +266,13 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
           <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO"
             className="shrink-0 min-h-[60px] px-3 text-base font-semibold text-ink-muted active:text-ink inline-flex items-center gap-1.5 touch-target disabled:opacity-60">
             <Car className="w-5 h-5" aria-hidden /> A caminho
+          </button>
+        )}
+        {camera && (
+          <button type="button" onClick={camera} aria-label="Câmera rápida" data-abrir-camera-rapida
+            className={cn("shrink-0 w-14 min-h-[60px] rounded-card inline-flex items-center justify-center touch-target",
+              acao.tipo === "nenhuma" ? "ml-auto bg-primary-600 text-white active:bg-primary-700" : "border border-surface-border bg-white text-primary-700 active:bg-surface-alt")}>
+            <Camera className="w-7 h-7" aria-hidden /><span className="sr-only">Câmera rápida</span>
           </button>
         )}
       </div>
@@ -298,7 +341,11 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }:
   );
 }
 
-/** Câmera rápida: o botão flutuante, à direita, logo acima do rodapé (ao alcance do polegar). */
+/**
+ * Câmera rápida: o botão flutuante, à direita, logo acima do rodapé (ao alcance do polegar). T1: a OS passou a usar a
+ * câmera DENTRO do rodapé (RodapeOs › camera), porque o flutuante cobria a linha do equipamento; fica para telas sem
+ * rodapé próprio.
+ */
 export function BotaoCameraRapida({ onClick }: { onClick: () => void }) {
   return (
     // Na tela larga (tablet), fica na borda da coluna de conteúdo, não no canto da tela

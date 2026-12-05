@@ -1,0 +1,69 @@
+/**
+ * T1 (defeito da contagem) — UMA conta do que falta num equipamento, para a tela inteira dizer o mesmo número.
+ * Antes, o topo contava itens respondidos ("4 de 4"), o botão dizia "Tudo respondido" e o rodapé contava cada falta
+ * solta ("Faltam 2": a foto e a observação do mesmo item) — três números para a mesma pergunta.
+ *
+ * A unidade é o ITEM do checklist (o que o técnico enxerga): um item está pronto quando tem resposta e, se pedidas
+ * (ou se ficou em Atenção), a foto e a observação. O formulário obrigatório conta como um item a mais.
+ * As faltas vêm de lib/execucao/pendencias (faltasEquipamento): esta conta só as agrupa por item.
+ */
+import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
+import { listaCurta, type FaltasEquipamento, type ItemExecucao } from "@/lib/execucao/pendencias";
+
+export interface PendenciaDoItem {
+  chave: string;
+  rotulo: string;
+  /** O texto do item (o banner pula até ele); null = o formulário */
+  item: string | null;
+}
+
+export interface ContagemEquipamento {
+  /** Itens que contam (os ativos que o técnico responde, + o formulário obrigatório) */
+  total: number;
+  prontos: number;
+  faltam: number;
+  /** Uma linha por item que falta, na ordem do checklist (e o formulário por último) */
+  pendencias: PendenciaDoItem[];
+}
+
+type EquipamentoParaContar = {
+  itens: readonly Pick<ItemExecucao, "texto" | "ativo" | "tipoResposta" | "grandeza">[];
+  faltas: FaltasEquipamento;
+  formulario?: { obrigatorioConcluir: boolean } | null;
+};
+
+/** "Faltam 2" / "Falta 1" — o mesmo texto na lista da OS e no rodapé do equipamento */
+export const textoFaltam = (n: number) => (n === 1 ? "Falta 1" : `Faltam ${n}`);
+
+export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipamento {
+  const conta = e.itens.filter((it) => it.ativo && !ehCalculada(grandezaDoItem(it)));
+  const ordem = new Map<string, number>();
+  conta.forEach((it, i) => { if (!ordem.has(it.texto)) ordem.set(it.texto, i); });
+
+  // O que falta em cada item (pelo texto, como as faltas guardam)
+  const porItem = new Map<string, { resposta: boolean; foto: boolean; observacao: boolean }>();
+  const marcar = (t: string, k: "resposta" | "foto" | "observacao") => {
+    const m = porItem.get(t) ?? { resposta: false, foto: false, observacao: false };
+    m[k] = true;
+    porItem.set(t, m);
+  };
+  e.faltas.semResposta.forEach((t) => marcar(t, "resposta"));
+  e.faltas.semFoto.forEach((t) => marcar(t, "foto"));
+  e.faltas.semObservacao.forEach((t) => marcar(t, "observacao"));
+
+  const fim = Number.MAX_SAFE_INTEGER;
+  const pendencias: PendenciaDoItem[] = [...porItem.entries()]
+    .sort(([a], [b]) => (ordem.get(a) ?? fim) - (ordem.get(b) ?? fim))
+    .map(([t, m]) => ({
+      chave: `i:${t}`,
+      item: t,
+      rotulo: m.resposta ? `Responder: ${t}` : m.foto && m.observacao ? `Foto e observação: ${t}` : m.foto ? `Foto: ${t}` : `Observação: ${t}`,
+    }));
+  if (e.faltas.formulario) {
+    pendencias.push({ chave: "form", item: null, rotulo: `Formulário “${e.faltas.formulario.nome}”: ${listaCurta(e.faltas.formulario.campos)}` });
+  }
+
+  const total = conta.length + (e.formulario?.obrigatorioConcluir || e.faltas.formulario ? 1 : 0);
+  const faltam = pendencias.length;
+  return { total: Math.max(total, faltam), prontos: Math.max(0, total - faltam), faltam, pendencias };
+}

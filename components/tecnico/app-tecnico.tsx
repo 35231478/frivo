@@ -1,7 +1,11 @@
 "use client";
 
 import { useVoltarDoApp } from "@/components/tecnico/voltar-raiz";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ProvedorBarraInterna } from "@/components/tecnico/barra-interna";
+
+/** "Toque para ver o motivo": o indicador de sincronização abre direto a Sincronização do Perfil */
+const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" });
 import { signOut } from "next-auth/react";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
@@ -11,8 +15,8 @@ import { toqueLeve } from "@/lib/haptico";
 import { FrivoMark } from "@/components/layout/frivo-logo";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { IndicadorSync } from "@/components/tecnico/indicador-sync";
-import { IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
-import { ProvedorTecnico, irPara, useTecnico, useVista, type UsuarioApp, type Vista } from "@/components/tecnico/contexto";
+import { FaixaLocalizacao, IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
+import { ProvedorTecnico, irPara, useTecnico, useVista, voltarPara, type UsuarioApp, type Vista } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
 import { VistaOs } from "@/components/tecnico/execucao";
@@ -109,6 +113,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   const topo = useRef<HTMLElement>(null);
   const barra = useRef<HTMLElement>(null);
   const semBarra = travadoPorteiro || area.teclado;
+  // T1 (19): a OS (e o equipamento e o checklist dentro dela) é tela interna: a barra fina no lugar do cabeçalho
+  const interna = vista?.ver === "os" && !travadoLoc && !travadoPorteiro && !(semBanco && !motor);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const raiz = document.documentElement;
     const medir = () => {
@@ -146,14 +153,22 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
       <Avisos />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
-      <header ref={topo} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top" data-topo-app>
+      <header ref={topo} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top" data-topo-app data-topo-interno={interna || undefined}>
+        {/* T1 (19): nas telas internas (OS, equipamento, checklist) o cabeçalho é a barra fina da tela (voltar, título ao
+            rolar, sincronização em ícone e o chat); a marca fica só nas telas da barra de baixo */}
+        {interna ? <div ref={setSlot} className="min-h-12" data-lugar-barra-interna /> : (
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
-          <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-2 rounded-lg font-display font-bold text-ink min-w-0 touch-target">
-            <FrivoMark size={28} /> <span className="truncate">Frivo <span className="font-sans font-medium text-ink-muted">· Técnico</span></span>
+          {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
+              sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
+          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo Técnico, Meu dia"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg font-display font-bold text-ink touch-target" data-marca-topo>
+            <FrivoMark size={28} /> <span>Frivo</span>
           </button>
           <div className="flex items-center gap-1 shrink-0">
+            {/* T1 (3): a localização compartilhada é um ícone no topo (o detalhe fica em Perfil › Localização) */}
+            <IndicadorLocalizacao />
             {/* "Toque para ver o motivo": abre direto a Sincronização do Perfil (o que subiu e o que não subiu) */}
-            <IndicadorSync estado={estadoApp} onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} />
+            <IndicadorSync estado={estadoApp} onClick={abrirSincronizacao} />
             {/* Quem está logado: a foto de perfil (ou as iniciais); toca e abre o Perfil */}
             <button type="button" onClick={() => irPara({ ver: "perfil" })} aria-label={`Perfil de ${usuario.nome || "técnico"}`} data-avatar-topo data-com-foto={avatar ? "" : undefined}
               className="inline-flex items-center justify-center rounded-full touch-target">
@@ -161,8 +176,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             </button>
           </div>
         </div>
-        {/* Transparência: com o rastreamento ligado, o técnico vê sempre que a localização é compartilhada */}
-        <IndicadorLocalizacao />
+        )}
+        {/* T1 (3): a faixa da localização só volta com problema (permissão negada, GPS sem posição), em qualquer tela */}
+        <FaixaLocalizacao />
       </header>
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
@@ -183,10 +199,10 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             // B11 (auditoria 05/12): sem o banco do aparelho o motor nunca liga — antes, o "carregando" ficava para sempre
             : semBanco && !motor ? <SemArmazenamento />
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
-              <>
+              <ProvedorBarraInterna value={{ slot, estado: estadoApp, onSync: abrirSincronizacao }}>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
                 <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
-              </>
+              </ProvedorBarraInterna>
             )}
       </main>
       {/* No porteiro, a navegação some: a única tela é o checklist do veículo */}
@@ -204,7 +220,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             )}
             {nav.map(({ ver, rotulo, Icone }) => (
               // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
-              <button key={ver} type="button" onClick={() => { toqueLeve(); irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
+              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
                 className={cn("barra-app-item relative flex flex-col items-center justify-center gap-0.5 min-w-0 min-h-[52px] px-0.5 py-1.5 rounded-full touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
                 <span className="relative inline-flex">
                   <Icone className="w-6 h-6" aria-hidden />

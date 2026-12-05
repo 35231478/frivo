@@ -329,12 +329,21 @@ export function estadoDaAtividade(r: RetratoAtividade, fila: OperacaoFila[]): Ex
 }
 
 /**
- * Marcado como NÃO ATENDIDO: fora do "atendido" e já mexido — o motivo (a observação do vínculo), respostas ou fotos.
- * O que nunca foi tocado é "a fazer". (A lista da OS e o "próximo" usam a mesma regra.)
+ * Marcado como NÃO ATENDIDO: fora do "atendido" e com o motivo (a observação do vínculo). O motivo é obrigatório no
+ * "Marcar como não atendido" e vai junto na mesma gravação (A15/A16), então ele É a marca. O que nunca foi tocado é
+ * "a fazer". (A lista da OS, o "próximo" e a barra do dia usam a mesma regra.)
+ *
+ * T1 (prints 05/12): antes, resposta ou foto sem o "atendido" também contava como não atendido — o equipamento com
+ * uma "Atenção" ainda sem foto/observação aparecia "Não atendido" e descia para o fim. Isso é falta (`mexido`), não
+ * decisão do técnico: fica entre os pendentes, com "Faltam N".
  */
 export function naoAtendido(e: EquipamentoTela): boolean {
-  if (e.feito) return false;
-  return !!(e.observacao ?? "").trim() || e.fotos.length > 0 || Object.values(e.respostas).some((r) => r.status || r.valor !== null);
+  return !e.feito && !!(e.observacao ?? "").trim();
+}
+
+/** Já mexido: alguma resposta ou foto (com ou sem o "atendido" — o que vem de outro aparelho ou do escritório) */
+export function mexido(e: Pick<EquipamentoTela, "fotos" | "respostas">): boolean {
+  return e.fotos.length > 0 || Object.values(e.respostas).some((r) => r.status || r.valor !== null);
 }
 
 /**

@@ -4,7 +4,8 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, MapPin, MapPinOff, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { DetalhesLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -101,6 +102,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
   comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
+  localizacao: "Localização",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 /** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
@@ -158,6 +160,8 @@ function TelaDaSecao({ sec, perfilInicial, checklist }: { sec: SecaoPerfil; perf
     case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;
     case "sincronizacao": return <TelaSincronizacao checklist={checklist} />;
+    // T1 (3): o porquê da localização (antes, o modal da faixa que ficava em todas as telas)
+    case "localizacao": return <DetalhesLocalizacao />;
     case "dados": return (
       // No app, tudo o que se toca em "Meus dados" tem pelo menos 44 px (a tela do painel é mais compacta)
       <div className={cn(PILHA, "[&_button]:min-h-[44px] [&_input]:min-h-[44px]")} data-meus-dados-app>
@@ -190,7 +194,7 @@ const ROTULO_PUSH: Record<EstadoPush["situacao"], string> = {
 };
 
 function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicial; checklist: ChecklistNoPerfil }) {
-  const { estado: estadoMotor, usuario, config, avatar } = useTecnico();
+  const { estado: estadoMotor, usuario, config, avatar, rastreio } = useTecnico();
   // A8 (auditoria 05/12): a faixa e o "Sair com gravações" contam também o checklist do veículo
   const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
@@ -249,6 +253,11 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
         {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
         <LinhaApp Icone={Bell} rotulo="Avisos" valor={push ? ROTULO_PUSH[push.situacao] : undefined} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />
         <LinhaApp Icone={Navigation} rotulo="App de rota" valor={nomeRota} onClick={() => abrir("rota")} data-linha-perfil="rota" />
+        {/* T1 (3): só com o rastreamento ligado pela empresa (desligado, nada é lido) */}
+        {rastreio && !rastreio.desligado && (
+          <LinhaApp Icone={rastreio.leitura === "sem-permissao" ? MapPinOff : MapPin} rotulo="Localização" tom={rastreio.leitura === "sem-permissao" ? "alerta" : "normal"}
+            valor={rastreio.leitura === "sem-permissao" ? "Bloqueada" : "Compartilhada"} onClick={() => abrir("localizacao")} data-linha-perfil="localizacao" />
+        )}
       </GrupoApp>
 
       <button type="button" onClick={sair} data-sair
