@@ -16,7 +16,8 @@ import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
-import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
+import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, voltarPara } from "@/components/tecnico/contexto";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
@@ -39,11 +40,23 @@ export function lerNumero(t: string): number | null {
 }
 const mostrarNumero = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
-const CHIP: Record<StatusItem, { rotulo: string; ativo: string; Icone: typeof Check }> = {
-  OK: { rotulo: "OK", ativo: "bg-success-600 border-success-600 text-white", Icone: Check },
-  ATENCAO: { rotulo: "Atenção", ativo: "bg-atencao border-atencao text-white", Icone: AlertTriangle },
-  NAO_SE_APLICA: { rotulo: "N/A", ativo: "bg-ink-muted border-ink-muted text-white", Icone: CircleSlash },
+/**
+ * T2 (9): os botões OK / Atenção / N/A sóbrios — o escolhido fica marcado em neutro (borda escura, fundo cinza claro),
+ * sem o verde chapado; o estado aparece na etiqueta discreta ao lado do item (`etiquetaDaResposta`).
+ */
+const CHIP_ATIVO = "bg-surface-alt border-ink text-ink";
+const CHIP: Record<StatusItem, { rotulo: string; Icone: typeof Check }> = {
+  OK: { rotulo: "OK", Icone: Check },
+  ATENCAO: { rotulo: "Atenção", Icone: AlertTriangle },
+  NAO_SE_APLICA: { rotulo: "N/A", Icone: CircleSlash },
 };
+
+/** A etiqueta discreta do estado do item (texto no tom do estado; sem pílula, sem fundo) */
+function EtiquetaItem({ status }: { status?: string | null }) {
+  const e = etiquetaDaResposta(status);
+  if (!e) return null;
+  return <span className={cn("shrink-0 text-xs font-semibold", TEXTO_TOM[e.tom])} data-etiqueta-item={status ?? undefined}>{e.rotulo}</span>;
+}
 
 interface Props {
   x: ExecucaoTela;
@@ -307,8 +320,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         {ativos.length > 0 && !so && (
           <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
             aria-label={semResposta ? `Tudo normal: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
-            className="w-full rounded-card bg-success-600 text-white py-5 text-lg font-extrabold tracking-wide shadow-card active:bg-success-700 disabled:bg-success-200 disabled:text-success-700 inline-flex items-center justify-center gap-2 touch-target">
-            <CheckCheck className="w-6 h-6" /> {semResposta ? "Tudo normal" : "Tudo respondido"}
+            className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[56px] py-3 text-base font-bold active:bg-surface-alt disabled:bg-surface-alt disabled:text-ink-muted inline-flex items-center justify-center gap-2 touch-target">
+            <CheckCheck className="w-5 h-5" aria-hidden /> {semResposta ? "Tudo normal" : "Tudo respondido"}
           </button>
         )}
         <Secao titulo="Checklist">
@@ -501,18 +514,22 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
 }) {
   return (
     <>
-      <p className="text-[15px] font-semibold text-ink leading-snug">
-        {item.texto}
-        {!item.ativo && <span className="ml-1 text-xs font-normal text-ink-muted">(saiu do checklist)</span>}
+      <p className="flex items-baseline justify-between gap-2 text-[15px] font-semibold text-ink leading-snug">
+        <span className="min-w-0">
+          {item.texto}
+          {!item.ativo && <span className="ml-1 text-xs font-normal text-ink-muted">(saiu do checklist)</span>}
+        </span>
+        <EtiquetaItem status={r?.status} />
       </p>
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label={item.texto}>
+      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido em neutro, sem cor chapada */}
+      <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
         {(["OK", "ATENCAO", "NAO_SE_APLICA"] as StatusItem[]).map((s) => {
           const c = CHIP[s];
           const ativo = r?.status === s;
           return (
             <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => onStatus(s)}
-              className={cn("rounded-card border-2 py-3 text-sm font-bold inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? c.ativo : "bg-white border-surface-border text-ink-muted active:bg-surface-alt")}>
-              <c.Icone className="w-4 h-4" /> {c.rotulo}
+              className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
+              <c.Icone className="w-4 h-4" aria-hidden /> {c.rotulo}
             </button>
           );
         })}
@@ -590,7 +607,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
   const opcoes = [...new Set([item.unidade, r?.unidade, ...UNIDADES_SUGERIDAS].filter(Boolean) as string[])];
   return (
     <div className="space-y-2" data-medicao>
-      <p className="text-[15px] font-semibold text-ink leading-snug">{item.texto}</p>
+      <p className="flex items-baseline justify-between gap-2 text-[15px] font-semibold text-ink leading-snug"><span className="min-w-0">{item.texto}</span><EtiquetaItem status={na ? "NAO_SE_APLICA" : null} /></p>
       <div className="flex gap-2">
         {/* "Próximo" no teclado: grava e já vai para a próxima medição (sem rolar nem tocar no campo) */}
         <input type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={so || na} value={na ? "" : texto} placeholder={na ? "Não se aplica" : "0,0"}
@@ -604,7 +621,7 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
           {opcoes.map((u) => <option key={u} value={u}>{u}</option>)}
         </select>
         <button type="button" disabled={so} aria-pressed={na} data-chip="NAO_SE_APLICA" onClick={() => onResponder(na ? { status: null } : { status: "NAO_SE_APLICA" })}
-          className={cn("rounded-card border-2 px-3 text-sm font-bold touch-target", na ? CHIP.NAO_SE_APLICA.ativo : "bg-white border-surface-border text-ink-muted")}>N/A</button>
+          className={cn("rounded-card border-2 px-3 text-sm font-bold touch-target", na ? CHIP_ATIVO : "bg-white border-surface-border text-ink-muted")}>N/A</button>
       </div>
       {erro && <p className="text-xs text-atrasado">{erro}</p>}
       {faixa && !aviso && <p className="text-xs text-ink-muted" data-faixa>Esperado: {textoFaixa(faixa, unidade)}</p>}

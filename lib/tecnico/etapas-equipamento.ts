@@ -33,6 +33,19 @@ export function etapasFeitas(q: QuadroEquipamento): Record<EtapaEquipamento, boo
   return { antes: q.fotosAntes > 0, checklist: q.completo, depois: q.fotosDepois > 0 };
 }
 
+/**
+ * T2 (9, leva de campo 05/12): o checklist sem "cara de IA" — a linha do item é sóbria e o ESTADO vai numa etiqueta
+ * discreta em texto (o tom da linha: OK = concluída, Atenção = andamento, N/A = a fazer), nunca no botão pintado.
+ * Sem resposta: nenhuma etiqueta.
+ */
+export type TomEtiqueta = "concluida" | "andamento" | "a-fazer";
+export function etiquetaDaResposta(status: string | null | undefined): { rotulo: string; tom: TomEtiqueta } | null {
+  if (status === "OK") return { rotulo: "OK", tom: "concluida" };
+  if (status === "ATENCAO") return { rotulo: "Atenção", tom: "andamento" };
+  if (status === "NAO_SE_APLICA") return { rotulo: "Não se aplica", tom: "a-fazer" };
+  return null;
+}
+
 /** A etapa seguinte (null na última) */
 export function proximaEtapa(e: EtapaEquipamento): EtapaEquipamento | null {
   const i = ETAPAS_EQUIPAMENTO.findIndex((x) => x.id === e);

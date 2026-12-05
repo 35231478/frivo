@@ -3,6 +3,17 @@
  */
 import { describe, expect, it } from "vitest";
 import { depoisDaFoto, textoFotos } from "@/components/tecnico/camera-sequencia";
+import { etiquetaDaResposta } from "@/lib/tecnico/etapas-equipamento";
+
+describe("T2 (9): o estado do item numa etiqueta discreta", () => {
+  it("OK, Atenção e Não se aplica no tom do estado; sem resposta, nada", () => {
+    expect(etiquetaDaResposta("OK")).toEqual({ rotulo: "OK", tom: "concluida" });
+    expect(etiquetaDaResposta("ATENCAO")).toEqual({ rotulo: "Atenção", tom: "andamento" });
+    expect(etiquetaDaResposta("NAO_SE_APLICA")).toEqual({ rotulo: "Não se aplica", tom: "a-fazer" });
+    expect(etiquetaDaResposta(null)).toBeNull();
+    expect(etiquetaDaResposta(undefined)).toBeNull();
+  });
+});
 
 describe("T2 (5): câmera em sequência", () => {
   it("no passo de várias fotos a câmera fica; na foto pedida segue sozinha; a última pedida fecha", () => {

@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+/**
+ * Leva de campo 05/12, T2 — na tela, com o banco do aparelho e o motor reais (sem sinal):
+ *  - (9) checklist sóbrio: sem o verde chapado; o estado do item numa etiqueta discreta;
+ *  - (13) as abas do equipamento e da OS vêm do tipo de OS (vistoria: Fotos / Checklist, sem Materiais);
+ *  - (8) com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois";
+ *  - (12) item de texto longo;
+ *  - (20) aviso (sem travar) ao concluir o equipamento sem foto antes ou depois.
+ */
+import "fake-indexeddb/auto";
+import { IDBFactory } from "fake-indexeddb";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { BancoTecnico } from "@/lib/tecnico/offline/banco";
+import { MotorSync } from "@/lib/tecnico/offline/motor";
+import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
+import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
+vi.mock("@/lib/imagem-cliente", async () => {
+  const { vi: v } = await import("vitest");
+  return {
+    FOTO_GALERIA: { ladoMax: 1280, qualidade: 0.8 },
+    FOTO_APP: { ladoMax: 1600, alvoBytes: 200_000 },
+    reduzirImagem: v.fn(async (f: Blob) => ({ imagem: { dataUrl: "data:image/jpeg;base64,/9j/FOTO", largura: 10, altura: 10, bytes: f.size }, qualidade: {} })),
+    reduzirFotoApp: v.fn(async () => "data:image/jpeg;base64,/9j/FOTO"),
+    aplicarMarcaDagua: async (d: string) => d,
+    dataUrlParaArquivo: (_d: string, nome: string) => new File([new Uint8Array([1])], nome, { type: "image/jpeg" }),
+  };
+});
+
+const MEIO_DIA = Date.parse("2026-11-12T15:00:00.000Z");
+const HOJE = "2026-11-12";
+const ok = (id: string, texto: string, ordem: number, extra: Record<string, unknown> = {}) => ({ id, texto, tipoResposta: "OK_ATENCAO_NA", unidade: null, ordem, pedirFoto: false, pedirObservacao: false, ativo: true, grandeza: null, valorMin: null, valorMax: null, ...extra });
+let itens: unknown[] = [];
+let tipoOs: unknown = null;
+let fotosEqA: unknown[] = [];
+let respostasEqA: Record<string, unknown> = {};
+let completoEqA = false;
+const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
+const equip = (id: string, titulo: string) => ({ id, titulo, descricao: "Split", fabricante: "Marca", tag: null, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" }, garantiaAte: null });
+const retrato = (): RetratoAtividade => ({
+  cartao: {
+    atividadeId: "aA", osId: "osA", osNumero: "OS-1", titulo: "Serviço", tipoOs: null, status: "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
+    duracaoMin: 60, cliente: "Cliente Exemplo", telefone: null, unidade: "Matriz", endereco: "Rua Exemplo, 1", rota: null, descricao: "Serviço", equipamentos: 2, atendidos: 0, adicionais: 0, avisos: {},
+  },
+  execucao: {
+    atividade: { id: "aA", titulo: "Serviço", status: "EM_ANDAMENTO", tipoOs }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+    bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [], fotosServico: [],
+    equipamentos: [
+      { vinculoId: "v-eqA", feito: false, observacao: null, equipamento: equip("eqA", "Split Sala 1"), itens, respostas: respostasEqA, fotos: fotosEqA, formulario: null, faltas: vazio, completo: completoEqA },
+      { vinculoId: "v-eqB", feito: false, observacao: null, equipamento: equip("eqB", "Split Sala 2"), itens, respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false },
+    ],
+    conclusao: { ok: false, semEquipamento: false, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: null, dispensa: null },
+  },
+  equipamentosUnidade: [{ ...equip("eqA", "Split Sala 1"), tipoEquipamentoId: "te1", qr: null }, { ...equip("eqB", "Split Sala 2"), tipoEquipamentoId: "te1", qr: null }],
+  checklistsPorTipo: { te1: itens }, cadastro: null, avisoCliente: null, geradoEm: new Date().toISOString(),
+} as unknown as RetratoAtividade);
+const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
+
+let root: Root | null = null; let caixa: HTMLDivElement; let banco: BancoTecnico; let motor: MotorSync;
+let confirmou: { titulo: string; mensagem?: string }[] = [];
+let respostaConfirmar = true;
+beforeAll(async () => { await Promise.all([import("@/components/tecnico/contexto"), import("@/components/tecnico/execucao")]); }, 120_000);
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MEIO_DIA);
+  (globalThis as any).indexedDB = new IDBFactory();
+  sessionStorage.clear();
+  itens = [ok("i1", "Limpeza dos filtros", 1), ok("i2", "Dreno e bandeja", 2)];
+  tipoOs = null; fotosEqA = []; respostasEqA = {}; completoEqA = false; confirmou = []; respostaConfirmar = true;
+  vi.stubGlobal("fetch", fetchApp);
+  Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
+  (Element.prototype as any).scrollIntoView = function () {};
+  banco = await BancoTecnico.abrir("uT");
+  motor = new MotorSync(banco, { fetch: fetchApp as unknown as typeof fetch, online: () => false, agora: () => Date.now() });
+  const avisos = await import("@/components/ui/avisos");
+  vi.spyOn(avisos, "toast").mockImplementation(() => {});
+  vi.spyOn(avisos, "confirmar").mockImplementation(async (o: { titulo: string; mensagem?: string }) => { confirmou.push(o); return respostaConfirmar; });
+});
+afterEach(() => {
+  if (root) act(() => root!.unmount());
+  caixa?.remove(); document.body.innerHTML = ""; root = null;
+  banco.fechar(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks();
+});
+
+const esperar = async (k = 8) => { for (let i = 0; i < k; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
+async function esperarAte(cond: () => boolean, msg = "condição") { for (let i = 0; i < 150; i++) { if (cond()) return; await esperar(1); } throw new Error(`não aconteceu: ${msg}`); }
+const $ = <T extends Element = HTMLElement>(sel: string) => document.body.querySelector(sel) as T | null;
+const $$ = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)];
+const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
+const fila = () => banco.fila();
+
+async function abrir(e: string | null = "eqA") {
+  await banco.guardarRetrato(retrato(), Date.now());
+  const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
+  const { VistaOs } = await import("@/components/tecnico/execucao");
+  function Vistas() { const v = useVista(); return v?.ver === "os" ? createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, fim: v.fim }) : null; }
+  window.history.replaceState(null, "", `/tecnico?ver=os&a=aA${e ? `&e=${e}` : ""}`);
+  caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+  await act(async () => { root!.render(createElement(ProvedorTecnico, { usuario: { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true }, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(Vistas) })); });
+  await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === (e ? "equipamento" : "os"), "tela aberta");
+  await esperar();
+}
+
+describe("T2 (9): checklist sem cara de IA", () => {
+  it("'Tudo normal' e o botão escolhido sem verde chapado; o estado vira etiqueta discreta ao lado do item", async () => {
+    await abrir();
+    await clicar($("[data-etapa=checklist]"));
+    const tudo = $("[data-tudo-ok]")!;
+    expect(tudo.className).not.toMatch(/bg-success/);
+    expect($$("[data-item] [data-etiqueta-item]")).toEqual([]); // sem resposta: sem etiqueta
+    await clicar(tudo);
+    await esperarAte(() => $$("[data-item] [data-etiqueta-item]").length === 2, "etiquetas");
+    expect($$("[data-item] [data-etiqueta-item]").map((e) => texto(e))).toEqual(["OK", "OK"]);
+    const escolhido = $("[data-item=i1] [data-chip=OK]")!;
+    expect(escolhido.getAttribute("aria-pressed")).toBe("true");
+    expect(escolhido.className).not.toMatch(/bg-success|bg-atencao\b|text-white/);
+    expect($("[data-tudo-ok]")!.className).not.toMatch(/bg-success/);
+    await clicar($("[data-item=i2] [data-chip=NAO_SE_APLICA]"));
+    await esperarAte(() => texto($("[data-item=i2] [data-etiqueta-item]")) === "Não se aplica", "N/A");
+    expect($("[data-item=i2] [data-chip=NAO_SE_APLICA]")!.className).not.toMatch(/text-white/);
+  });
+});
