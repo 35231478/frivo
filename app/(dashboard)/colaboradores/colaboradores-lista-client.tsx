@@ -151,7 +151,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
       {/* ── Busca + filtros ── */}
       <div className="bg-white border border-surface-border rounded-card p-3 sm:p-4 space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_auto] gap-2 items-center">
-          <CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => s.href && roteador.push(s.href)} rotulo="Pesquisar colaborador" placeholder="Pesquisar nome, CPF, telefone, e-mail ou cargo…" />
+          <CampoBusca valor={busca} onChange={setBusca} carregando={pendente} sugerir={sugerir} onEscolher={(s) => (s.href ? roteador.push(s.href) : setBusca(s.rotulo))} rotulo="Pesquisar colaborador" placeholder="Pesquisar nome, CPF, telefone, e-mail ou cargo…" />
           <button onClick={() => setFiltrosMobile((v) => !v)}
             className="lg:hidden w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium text-primary-600 border border-surface-border rounded-lg py-2">
             <SlidersHorizontal className="w-4 h-4" />

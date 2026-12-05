@@ -310,7 +310,9 @@ describe("seção Compras da OS", () => {
     respostas["GET /api/pedidos-compra?ordemServicoId=os1"] = { status: 200, corpo: [{ id: "pc1", numero: "PCI-2026-0002", status: "SOLICITADO", prazoNecessario: "2026-11-05", itens: [{ id: "i1", descricao: "Filtro", quantidade: "4", unidade: "un" }] }] };
     respostas["GET /api/pedidos-compra/pc1"] = { status: 200, corpo: PEDIDO };
     const { ComprasSecao } = await import("@/components/compras/compras-secao");
-    await renderizar(createElement(ComprasSecao, { ordemServicoId: "os1" }));
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    // Auditoria 05/12, E3: "Solicitar compra" pede a porta do POST (aqui, editar a OS)
+    await renderizar(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: { ordens: { visualizar: true, editar: true } }, children: createElement(ComprasSecao, { ordemServicoId: "os1" }) }));
     expect($("a[href='/compras/pedidos/pc1']")).toBeNull();
     await clicar($('[data-abrir-pedido="pc1"]'));
     expect($('[data-painel-pedido="pc1"]')).toBeTruthy();

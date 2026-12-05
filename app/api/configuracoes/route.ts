@@ -10,6 +10,7 @@ import { linhasNaoIncluso, normasValidas } from "@/lib/orcamentos/proposta";
 import { COBRANCAS_MATERIAIS } from "@/lib/orcamentos/materiais";
 import { MSG_REGUA, lerRegua } from "@/lib/pedido-cliente/lembretes";
 import { TIPOS_DO_APP } from "@/lib/push/regras-app";
+import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
@@ -64,6 +65,12 @@ const configuracaoSchema = z.object({
   // Portal: confirmar os serviços pendentes antes de abrir chamado novo (a saída de emergência existe sempre)
   portalAceiteObrigatorio: z.boolean().optional(),
   aceitePedirAvaliacao: z.boolean().optional(),
+  // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
+  preventivaToleranciaDias: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : Number(v)),
+    z.number({ invalid_type_error: "Tolerância inválida" }).int("A tolerância é em dias inteiros")
+      .min(0, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).max(TOLERANCIA_MAXIMA_DIAS, `A tolerância vai de 0 a ${TOLERANCIA_MAXIMA_DIAS} dias`).optional()
+  ),
   // ISS (%) sobre serviços nos orçamentos — 0 a 100, em centésimos
   issAliquota: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Number(String(v).replace(",", "."))),
@@ -170,7 +177,7 @@ export async function PUT(req: NextRequest) {
   const parsed = configuracaoSchema.safeParse(entrada);
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
-    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0];
+    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
   const dados = parsed.data;

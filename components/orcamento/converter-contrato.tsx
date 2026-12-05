@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FileSignature, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { useModulos } from "@/components/providers/modulos-provider";
+import { permissaoDeModuloDesligado } from "@/lib/modulos/catalogo";
 
 interface ConverterContratoProps {
   orcamentoId: string;
@@ -16,6 +19,11 @@ export function ConverterContrato({ orcamentoId }: ConverterContratoProps) {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState<{ contratoId: string; numero: string } | null>(null);
+  // auditoria 05/12, O5: a mesma exigência da API (Contratos › Criar, com o módulo dono da permissão ligado)
+  const { pode } = usePermissoes();
+  const { desligados } = useModulos();
+  const podeConverter = pode("contratos", "criar") && !permissaoDeModuloDesligado(new Set(desligados), "contratos", "criar");
+  if (!podeConverter && !sucesso) return null;
 
   async function converter() {
     if (!(await confirmar({ mensagem: "Converter esta proposta aprovada em um contrato ativo?", confirmarTexto: "Converter em contrato" }))) return;

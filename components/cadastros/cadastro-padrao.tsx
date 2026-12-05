@@ -32,7 +32,7 @@ import { DEBOUNCE_BUSCA_MS } from "@/components/listagem/use-listagem-url";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
 import { BaixarPlanilha } from "@/components/importacao/baixar-planilha";
 import { ehEntidadeImportacao } from "@/lib/importacao/entidades";
-import { CADASTROS, type AcaoCadastro, type CampoCadastro, type ColunaCadastro, type DefCadastro, type EntidadeCadastro, type FiltroCadastro } from "@/lib/cadastros/registro";
+import { CADASTROS, padraoAoCriar, type AcaoCadastro, type CampoCadastro, type ColunaCadastro, type DefCadastro, type EntidadeCadastro, type FiltroCadastro } from "@/lib/cadastros/registro";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { AbasSituacao } from "@/components/listagem/abas-situacao";
 import { opcoesCadastro } from "@/lib/cadastros/opcoes";
@@ -105,7 +105,9 @@ function usePodeCadastro(def: DefCadastro) {
   return (acao: AcaoCadastro) => { const req = def.permissoes[acao]; return !req || req.some(([m, a]) => pode(m, a)); };
 }
 
-const vazioParaForm = (c: CampoCadastro) => (c.tipo === "cor" ? corDado.cinza : c.tipo === "select" ? c.opcoes?.[0]?.value ?? "" : c.tipo === "booleano" ? "true" : "");
+// Booleano novo: o mesmo padrão que o servidor grava quando ninguém escolhe (auditoria 05/12, C5)
+const vazioParaForm = (def: DefCadastro, c: CampoCadastro) => (c.tipo === "cor" ? corDado.cinza : c.tipo === "select" ? c.opcoes?.[0]?.value ?? ""
+  : c.tipo === "booleano" ? String(padraoAoCriar(def, c.key) === true) : "");
 // Campo estruturado (lista editada por uma seção própria): começa vazio no formulário e só é enviado se a seção mexer
 const valorParaForm = (c: CampoCadastro, v: unknown) => (v == null || c.tipo === "estruturado" ? (c.tipo === "cor" ? corDado.cinza : "") : c.formatar ? c.formatar(String(v)) : String(v));
 
@@ -264,10 +266,7 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
         </div>
 
         {erroLista ? (
-          <div className="flex flex-col items-center gap-2 py-8 text-sm text-atrasado-texto" data-erro-lista>
-            <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {erroLista}</span>
-            <Button type="button" variant="secondary" size="sm" onClick={carregar}><RefreshCw className="w-4 h-4" /> Tentar de novo</Button>
-          </div>
+          <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />
         ) : !dados ? (
           <div className="border border-surface-border rounded-lg"><SkeletonLista /></div>
         ) : itens.length === 0 ? (
@@ -369,6 +368,19 @@ function Conteudo({ entidade, Editor, celula, acoesLinha, ajuda, aviso, grupos }
       )}
       {def.massa && <BarraAcoesMassa aoConcluir={() => void carregar()} />}
     </ComSelecao>
+  );
+}
+
+/**
+ * Falha ao CARREGAR (lista ou configuração): a mensagem e "Tentar de novo", separados do estado vazio — "nenhum
+ * cadastrado" só quando a leitura deu certo e veio vazia (auditoria 05/12, C4: o mesmo bloco nas telas de config).
+ */
+export function ErroAoCarregar({ mensagem, onTentar }: { mensagem: string; onTentar: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-8 text-sm text-atrasado-texto" data-erro-lista>
+      <span className="flex items-center gap-2"><AlertCircle className="w-4 h-4" aria-hidden /> {mensagem}</span>
+      <Button type="button" variant="secondary" size="sm" onClick={onTentar} data-tentar-de-novo><RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo</Button>
+    </div>
   );
 }
 
@@ -489,7 +501,7 @@ function FormularioCadastro({
     if (!editando) return;
     erros.limparTudo();
     setAbertura((n) => n + 1);
-    setForm(Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : vazioParaForm(c)])));
+    setForm(Object.fromEntries(def.campos.map((c) => [c.key, item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)])));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 
@@ -519,7 +531,7 @@ function FormularioCadastro({
   const bloqueado = (c: CampoCadastro) => !!c.permissao && !pode(...c.permissao);
   const mudar = (key: string, v: string) => setForm((f) => ({ ...f, [key]: v }));
   // PJ4.2 (decisão 16): só nas gavetas que guardam rascunho, e só com mudança não salva
-  const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(c)));
+  const mudou = !!editando && def.campos.some((c) => (form[c.key] ?? "") !== (item ? valorParaForm(c, item[c.key]) : vazioParaForm(def, c)));
   const fechar = useFecharComPergunta(!!def.perguntarAoFechar && mudou, onFechar);
   let grupoAnterior: string | undefined;
   return (

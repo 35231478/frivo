@@ -13,6 +13,7 @@ import { arred, formatarQtd } from "@/lib/estoque/regras";
 import { avisoSaldoSeparacao, LABEL_SITUACAO_MATERIAL, LABEL_SITUACAO_SEPARACAO, type ResumoSeparacao } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL, TOM_SITUACAO_SEPARACAO } from "@/components/os/os-separacao";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /**
  * Estoque E4.1 — a tela de separação de UMA OS: os materiais (inclusos e peças: tudo que é físico), a quantidade
@@ -41,6 +42,7 @@ const COLUNAS_SEPARACAO: ColunaPro[] = [
 export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
   const [dados, setDados] = useState<SeparacaoDaOs>(inicial);
   const { os, materiais, resumo } = dados;
+  const podeVerOs = usePermissoes().pode("ordens", "visualizar");
   // O que separar agora, por material (texto do campo); padrão = o que falta
   const [agora, setAgora] = useState<Record<string, string>>(() => Object.fromEntries(materiais.filter((m) => m.falta > 0).map((m) => [m.id, texto(m.falta)])));
   const [salvando, setSalvando] = useState(false);
@@ -104,7 +106,10 @@ export function SeparacaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           <div className="p-2 bg-surface-alt rounded-lg"><PackageOpen className="w-5 h-5 text-ink-muted" /></div>
           <div className="min-w-0">
             <h1 className="page-title flex flex-wrap items-center gap-2">
-              Separar material · <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
+              {/* auditoria 05/12, E6: o almoxarife (só Estoque › separar) vê o número sem link para a OS */}
+              Separar material · {podeVerOs
+                ? <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
+                : <span data-os-sem-link>{os.chamadoNumero ?? os.numero}</span>}
             </h1>
             <p className="text-sm text-ink-muted truncate">{os.cliente}{os.unidade ? ` · ${os.unidade}` : ""} — {os.descricao}</p>
             {os.previsaoConclusao && <p className="text-xs text-ink-subtle">Previsão da OS: {formatarData(os.previsaoConclusao)}</p>}

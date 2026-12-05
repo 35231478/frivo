@@ -74,30 +74,37 @@ describe("rótulo do equipamento: o NOME, nunca marca + modelo repetido", () => 
 
 const equip = (over: Partial<EquipamentoPortal>): EquipamentoPortal => ({
   id: "e", nome: "Equipamento", modelo: null, marca: null, tipo: "Split", capacidade: null, numeroSerie: null, tag: null,
-  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA",
+  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA", pmoc: null,
   ...over,
 });
 
 describe("situação do equipamento no portal", () => {
   const HOJE = "2027-03-10";
-  it("atrasada vence ocorrência; ocorrência vence em dia; nunca atendido nem previsto: sem programação", () => {
-    expect(situacaoDoEquipamento({ pendentes: ["2027-03-09"], ultima: null, ocorrenciasAbertas: 2 }, HOJE)).toBe("ATRASADA");
+  it("fora do prazo vence ocorrência; ocorrência vence em dia; nunca atendido nem previsto: sem programação", () => {
+    // Rodada 3 (PR 3): a visita marcada fora do PMOC que passou do dia vira "A agendar" (não mais "Atrasada")
+    expect(situacaoDoEquipamento({ pendentes: ["2027-03-09"], ultima: null, ocorrenciasAbertas: 2 }, HOJE)).toBe("A_AGENDAR");
     expect(situacaoDoEquipamento({ pendentes: ["2027-03-10"], ultima: null, ocorrenciasAbertas: 1 }, HOJE)).toBe("OCORRENCIA");
     expect(situacaoDoEquipamento({ pendentes: ["2027-03-10"], ultima: null, ocorrenciasAbertas: 0 }, HOJE)).toBe("EM_DIA");
     expect(situacaoDoEquipamento({ pendentes: [], ultima: "2027-01-02", ocorrenciasAbertas: 0 }, HOJE)).toBe("EM_DIA");
     expect(situacaoDoEquipamento({ pendentes: [], ultima: null, ocorrenciasAbertas: 0 }, HOJE)).toBe("SEM_PROGRAMACAO");
   });
-  it("a próxima prevista é o dia pendente mais antigo (o atrasado no lugar da próxima)", () => {
-    expect(proximaPrevista(["2027-05-01", "2027-02-01", "2027-04-01"])).toBe("2027-02-01");
-    expect(proximaPrevista([])).toBeNull();
+  it("o PMOC decide pela competência: a preventiva fora do prazo vence a ocorrência; no PMOC e em dia, mesmo sem atendimento", () => {
+    expect(situacaoDoEquipamento({ pmoc: { estado: "REAGENDADA" }, pendentes: [], ultima: null, ocorrenciasAbertas: 1 }, HOJE)).toBe("REAGENDADA");
+    expect(situacaoDoEquipamento({ pmoc: { estado: "A_AGENDAR" }, pendentes: [], ultima: null, ocorrenciasAbertas: 0 }, HOJE)).toBe("A_AGENDAR");
+    expect(situacaoDoEquipamento({ pmoc: { estado: "EM_DIA" }, pendentes: [], ultima: null, ocorrenciasAbertas: 0 }, HOJE)).toBe("EM_DIA");
+  });
+  it("a próxima prevista é o dia mais cedo de hoje em diante", () => {
+    expect(proximaPrevista(["2027-05-01", "2027-02-01", null, "2027-04-01"], HOJE)).toBe("2027-04-01");
+    expect(proximaPrevista(["2027-03-10"], HOJE)).toBe("2027-03-10");
+    expect(proximaPrevista([], HOJE)).toBeNull();
   });
 });
 
 describe("busca, filtros, agrupamento e contagem", () => {
   const lista = [
-    equip({ id: "a", nome: "Split Recepção", marca: "Frescor", capacidade: "12.000 BTU/h", localId: "u2", local: "Filial Norte", tipo: "Split", situacao: "ATRASADA" }),
+    equip({ id: "a", nome: "Split Recepção", marca: "Frescor", capacidade: "12.000 BTU/h", localId: "u2", local: "Filial Norte", tipo: "Split", situacao: "A_AGENDAR" }),
     equip({ id: "b", nome: "Cassete Auditório", marca: "Ventis", localId: "u1", local: "Sede", tipo: "Cassete", etiqueta: "EQ-0042", situacao: "OCORRENCIA" }),
-    equip({ id: "c", nome: "Bebedouro", localId: "u1", local: "Sede", tipo: "Bebedouro", setor: "Térreo · Copa", situacao: "EM_DIA" }),
+    equip({ id: "c", nome: "Bebedouro", localId: "u1", local: "Sede", tipo: "Bebedouro", setor: "Térreo › Copa", situacao: "EM_DIA" }),
   ];
   it("busca sem acento, por todas as palavras, inclusive etiqueta, setor e capacidade sem ponto", () => {
     expect(combinaBuscaPortal(lista[0], "recepcao frescor")).toBe(true);
@@ -117,7 +124,7 @@ describe("busca, filtros, agrupamento e contagem", () => {
       locais: [{ value: "u2", label: "Filial Norte" }, { value: "u1", label: "Sede" }],
       tipos: [{ value: "Bebedouro", label: "Bebedouro" }, { value: "Cassete", label: "Cassete" }, { value: "Split", label: "Split" }],
     });
-    expect(contarSituacoes(lista)).toEqual({ ATRASADA: 1, OCORRENCIA: 1, EM_DIA: 1, SEM_PROGRAMACAO: 0 });
+    expect(contarSituacoes(lista)).toEqual({ A_AGENDAR: 1, REAGENDADA: 0, OCORRENCIA: 1, EM_DIA: 1, SEM_PROGRAMACAO: 0 });
   });
 });
 

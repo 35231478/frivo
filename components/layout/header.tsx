@@ -21,6 +21,7 @@ import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
+import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 
 /**
@@ -154,6 +155,10 @@ export function Header({ session, avatarUrl }: HeaderProps) {
   const { desligados } = useModulos();
   const podeVer = (modulo: string, acao?: string) => pode(usuario.permissoes, modulo, (acao as never) ?? "visualizar", usuario.role)
     && !permissaoDeModuloDesligado(new Set(desligados), modulo, acao ?? "visualizar");
+  // auditoria 05/12, N6: a medição da nota exige Financeiro › Medições; quem só tem Fiscal vai às Notas fiscais,
+  // já no grupo do aviso (a central também dá o resultado por visto)
+  const hrefNfse = (medicaoId: string | null | undefined, situacao: GrupoSituacao) =>
+    podeVer("financeiro", "medicoes") ? hrefMedicao(medicaoId) : hrefNotasFiscais(situacao);
   const pathname = usePathname();
   const nomesTrilha = useNomesDaTrilha();
   // o Map é o mesmo objeto: o tamanho entra na dependência para redesenhar quando um nome chega
@@ -319,9 +324,9 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("ordens") && (alertas?.aceitesConfirmados ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteConfirmadoOsId)} icone={BadgeCheck} cor="text-ok" label="Serviços confirmados pelo cliente" valor={alertas?.aceitesConfirmados ?? 0} {...toque("aceitesConfirmados")} />}
                   {podeVer("admissao", "gerenciar") && (alertas?.admissoesAssinadas ?? 0) > 0 && <AlertaItem href="/admissoes?situacao=ASSINADO" icone={UserPlus} cor="text-ok" label="Admissões assinadas" valor={alertas?.admissoesAssinadas ?? 0} {...toque("admissoesAssinadas")} />}
                   {/* NFS-e: só aparece quando há o que ver (resultado não visto ou nota parada) */}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefMedicao(alertas?.nfseRejeitadaMedicaoId)} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefMedicao(alertas?.nfseAguardandoMedicaoId)} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
-                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefMedicao(alertas?.nfseAutorizadaMedicaoId)} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
+                  {podeVer("financeiro", "fiscal") && (alertas?.nfseRejeitadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseRejeitadaMedicaoId, "falha")} icone={FileX2} cor="text-atrasado" label="NFS-e não aceitas" valor={alertas?.nfseRejeitadas ?? 0} {...toque("nfseRejeitadas")} />}
+                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAguardando ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAguardandoMedicaoId, "transmissao")} icone={Hourglass} cor="text-atencao" label="NFS-e aguardando a prefeitura" valor={alertas?.nfseAguardando ?? 0} {...toque("nfseAguardando")} />}
+                  {podeVer("financeiro", "fiscal") && (alertas?.nfseAutorizadas ?? 0) > 0 && <AlertaItem href={hrefNfse(alertas?.nfseAutorizadaMedicaoId, "emitidas")} icone={FileCheck2} cor="text-ok" label="NFS-e autorizadas" valor={alertas?.nfseAutorizadas ?? 0} {...toque("nfseAutorizadas")} />}
                   {podeVer("financeiro", "medicoes") && (alertas?.faturamentoContratos ?? 0) > 0 && <AlertaItem href="/financeiro/faturamento-contratos?atencao=1" icone={CalendarX2} cor="text-atrasado" label="Faturamento de contrato parado" valor={alertas?.faturamentoContratos ?? 0} {...toque("faturamentoContratos")} />}
                   {podeVer("contratos", "editar") && (alertas?.reajustesContrato ?? 0) > 0 && <AlertaItem href="/contratos/reajustes" icone={TrendingUp} cor="text-atencao" label="Reajustes a aplicar" valor={alertas?.reajustesContrato ?? 0} {...toque("reajustesContrato")} />}
                   {podeVer("pmoc") && (alertas?.pmocsExpirados ?? 0) > 0 && <AlertaItem href="/pmoc?status=EXPIRADO" icone={ShieldX} cor="text-atrasado" label="PMOC expirados" valor={alertas?.pmocsExpirados ?? 0} {...toque("pmocsExpirados")} />}
@@ -399,6 +404,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
 
 /** A medição da nota mais recente (onde ficam as notas); sem ela, a lista de medições */
 const hrefMedicao = (id: string | null | undefined) => (id ? `/financeiro/medicoes/${id}` : "/financeiro/medicoes");
+/** A central de notas fiscais no grupo de situação do aviso, em todo o período (lib/nfse/central › lerFiltros) */
+const hrefNotasFiscais = (situacao: GrupoSituacao) => `/financeiro/notas-fiscais?situacao=${situacao}&periodo=todos`;
 /** A OS do aviso mais recente: abrir a OS é o que dá o aviso por visto */
 const hrefOs = (id: string | null | undefined) => (id ? `/ordens/${id}` : "/ordens");
 

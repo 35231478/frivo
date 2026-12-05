@@ -13,6 +13,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { situacaoEquipamento, type EquipamentoTela } from "@/components/os/execucao-equipamento";
 import { SeletorEquipamentos, rotuloEquipLista } from "@/components/os/seletor-equipamentos";
 import { textoFaltas, type ResultadoConclusao } from "@/lib/execucao/pendencias";
+import { confirmar } from "@/components/ui/avisos";
 
 interface Props {
   osId: string;
@@ -77,7 +78,14 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
-  async function remover(vinculoId: string) {
+  async function remover(vinculoId: string, titulo: string) {
+    // auditoria 05/12, N10: confirmação da casa antes de tirar o equipamento da atividade
+    const ok = await confirmar({
+      titulo: "Tirar da atividade?",
+      mensagem: `${titulo} sai dos equipamentos atendidos nesta atividade. O cadastro do equipamento continua.`,
+      confirmarTexto: "Tirar", perigo: true,
+    });
+    if (!ok) return;
     setErro("");
     const res = await fetch(`${base}/equipamentos/${vinculoId}`, { method: "DELETE" }).catch(() => null);
     if (!res) { setErro("Erro de conexão."); return; }
@@ -133,7 +141,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                   {/* Referência: corrige o CADASTRO do equipamento (vale em todo lugar), mesmo com a atividade concluída */}
                   <EditarNoContexto id={e.equipamento.id} rotulo={`Editar o equipamento ${e.equipamento.titulo}`} edicao={EQUIPAMENTO.edicao(() => carregar())} />
                   {podeRemover && !bloqueada && (
-                    <button onClick={() => remover(e.vinculoId)} className="p-1 text-ink-subtle hover:text-atrasado shrink-0" title="Tirar da atividade" aria-label={`Tirar ${e.equipamento.titulo} da atividade`}>
+                    <button onClick={() => remover(e.vinculoId, e.equipamento.titulo)} className="p-1 text-ink-subtle hover:text-atrasado shrink-0" title="Tirar da atividade" aria-label={`Tirar ${e.equipamento.titulo} da atividade`}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   )}

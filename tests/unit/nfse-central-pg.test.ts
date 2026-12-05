@@ -120,6 +120,21 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
     expect((await carregar({ ambiente: "PRODUCAO" })).resumo).toMatchObject({ transmissao: { q: 1, v: 5 }, emitidas: { q: 0, v: 0 }, total: { q: 1, v: 0 } });
   });
 
+  it("o link do card Em aberto lista exatamente as medições que ele conta (auditoria 05/12, F10)", async () => {
+    const { whereMedicoes } = await import("@/lib/listas/filtros");
+    const { hrefMedicoesEmAberto } = await import("@/components/fiscal/notas-central");
+    const link = new URL(hrefMedicoesEmAberto(new URLSearchParams(), "2026-10"), "http://x");
+    const sp = Object.fromEntries(link.searchParams);
+    expect(sp).toMatchObject({ status: "PC_RECEBIDO", nota: "sem", mes: "2026-10" });
+    const periodo = { gte: d("2026-10-01T03:00:00Z"), lt: d("2026-11-01T03:00:00Z") };
+    const lista = await prisma.medicao.findMany({ where: whereMedicoes("e1", sp, periodo), select: { id: true, valorLiquido: true }, orderBy: { id: "asc" } });
+    expect(lista.map((m: any) => m.id)).toEqual(["m2", "m8"]);
+    expect(lista.reduce((s: number, m: any) => s + Number(m.valorLiquido), 0)).toBe((await carregar()).resumo.aberto.v);
+    // sem o filtro, a lista traz também a com NF à mão e a com nota viva (o desencontro de antes)
+    const semFiltro = await prisma.medicao.findMany({ where: whereMedicoes("e1", { status: "PC_RECEBIDO" }, periodo), select: { id: true } });
+    expect(semFiltro.map((m: any) => m.id).sort()).toEqual(["m2", "m3", "m4", "m8"]);
+  });
+
   it("‹ mês anterior / seguinte ›: setembro e novembro", async () => {
     expect(ids(await carregar({ mes: "2026-09" }))).toEqual(["nI"]);
     expect(ids(await carregar({ mes: "2026-11" }))).toEqual(["nH"]);

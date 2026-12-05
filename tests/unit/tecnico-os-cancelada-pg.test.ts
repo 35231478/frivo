@@ -170,11 +170,14 @@ describe.skipIf(!URL_PG)("OS cancelada no escritório: some do app e o servidor 
     expect(status).toBe(200);
     expect(json.cartao.status).toBe("CANCELADA");
     expect(json.execucao.atividade.status).toBe("CANCELADA");
+    // B2 (auditoria 05/12): só leitura (a trava vinha só do status da atividade, que segue aberta)
+    expect(json.execucao.bloqueada).toBe(true);
     expect(json.avisoCliente).toBeNull();
     expect(json.whatsapp).toBeNull();
     // A da OS em dia: tudo como sempre
     const ok = (await get("tecnico/atividades/[atividadeId]", { atividadeId: "aOk" })).json;
     expect(ok.cartao.status).toBe("EM_ANDAMENTO"); // o "Cheguei" do caso anterior começou o atendimento
+    expect(ok.execucao.bloqueada).toBe(false);
     expect(ok.avisoCliente).not.toBeNull();
     expect(ok.whatsapp).toBe("(11) 97777-0000");
   });

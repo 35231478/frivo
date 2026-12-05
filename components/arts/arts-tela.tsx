@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { ART_VAZIA, FormArt, type OpcaoSimples, type RtOpcao } from "@/components/arts/form-art";
 import { GavetaArt, TOM_SITUACAO_ART, dataBr } from "@/components/arts/gaveta-art";
 import { ROTULO_SITUACAO_ART, ROTULO_TIPO_ART, textoDias, type TipoArt } from "@/lib/arts/art";
@@ -35,13 +36,19 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
   const [nova, setNova] = useState(busca.get("novo") === "1");
   const [config, setConfig] = useState<{ renovacaoAuto: boolean; avisoDias: string; lembreteDias: string; emailEscritorio: string } | null>(null);
   const [erroConfig, setErroConfig] = useState("");
+  const [erroLista, setErroLista] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     const q = new URLSearchParams();
     if (clienteId) q.set("clienteId", clienteId);
     if (encerradas) q.set("encerradas", "1");
+    // auditoria 05/12, O12: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhuma ART por aqui"
+    setErroLista(null);
     const r = await fetch(`/api/arts?${q}`).catch(() => null);
-    setLista(r?.ok ? await r.json() : []);
+    const d = r ? await r.json().catch(() => null) : null;
+    if (!r) { setLista(null); setErroLista("Erro de conexão: as ARTs não foram carregadas."); return; }
+    if (!r.ok || !Array.isArray(d)) { setLista(null); setErroLista(d?.erro ?? "Não foi possível carregar as ARTs."); return; }
+    setLista(d);
   }, [clienteId, encerradas]);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -84,6 +91,7 @@ export function ArtsTela({ clientes, rts, podeCriar, podeEditar, podeExcluir }: 
         </div>
       </div>
 
+      {erroLista !== null && <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregar()} />}
       {lista && !filtradas.length && <p className="text-sm text-ink-muted" data-sem-arts>Nenhuma ART por aqui. Cadastre a ART do cliente para usá-la no contrato, no PMOC e no orçamento.</p>}
       {filtradas.length > 0 && (
         <ul className="divide-y divide-surface-border rounded-lg border border-surface-border bg-surface-card" data-lista-arts>

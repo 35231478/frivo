@@ -11,6 +11,7 @@ import { DIAS_ORCAMENTO_VENCENDO_PADRAO, FILTRO_VENCENDO, whereEtapa, whereOrcam
 import { faixaDiaCivil, faixasDiaOuInstante, lerPeriodo, type Periodo } from "@/lib/periodo";
 import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
+import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
@@ -546,7 +547,10 @@ export function whereMedicoes(empresaId: string, sp: SP, periodo: { gte?: Date |
   if (sp.tipo) where.tipo = sp.tipo;
   if (sp.origem === ORIGEM_OBRA) where.itens = { some: whereItemDeObra(empresaId) };
   if (periodo.gte || periodo.lt) where.criadoEm = { ...(periodo.gte && { gte: periodo.gte }), ...(periodo.lt && { lt: periodo.lt }) };
-  if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) where.AND = [whereMedicaoAguardando()];
+  const e: object[] = [];
+  if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereMedicaoAguardando());
+  if (sp.nota === FILTRO_SEM_NOTA) e.push(whereMedicaoSemNota());
+  if (e.length) where.AND = e;
   if (sp.busca) {
     where.OR = [
       { numero: { contains: sp.busca, mode: "insensitive" } },

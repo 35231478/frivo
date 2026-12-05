@@ -160,22 +160,37 @@ describe("OS cancelada com trabalho feito sem sinal", () => {
     s.online = true;
     await motor.sincronizar(true);
     expect((await naoSubiu()).map((o) => [o.tipo, o.atividadeId, o.estado])).toEqual([["iniciar", "aA", "erro"], ["resposta", "aA", "pendente"], ["resposta", "aA", "pendente"]]);
-    expect(await motor.descartarDaAtividade("aA")).toBe(3);
+    // B6 (auditoria 05/12): o descarte parte da RECUSADA (o seq dela), não da atividade inteira
+    const recusada = (await naoSubiu()).find((o) => o.estado === "erro")!;
+    expect(await motor.descartarDaAtividade(recusada.seq!)).toBe(3);
     expect(await naoSubiu()).toEqual([]);
     expect((await banco.fila()).map((o) => [o.atividadeId, o.estado])).toEqual([["aB", "enviada"]]); // a outra OS subiu e fica até o retrato
     expect(motor.atual).toMatchObject({ pendentes: 0, erros: 0 });
     expect(s.aplicadas).toEqual([{ tipo: "resposta", atividadeId: "aB" }]);
-    expect(await motor.descartarDaAtividade("aA")).toBe(0); // nada mais
+    expect(await motor.descartarDaAtividade(recusada.seq!)).toBe(0); // nada mais
   });
 
   it("não leva o que já subiu (enviada) nem o de outra OS", async () => {
     await motor.registrar([resposta("aA", "i1")]);
     await motor.aguardar(); // subiu (fica 'enviada' até chegar o retrato novo)
     s.online = false;
-    await motor.registrar([resposta("aA", "i2"), resposta("aB", "i1")]);
+    await motor.registrar([{ tipo: "iniciar", atividadeId: "aA" } as NovaOperacao, resposta("aA", "i2"), resposta("aB", "i1")]);
     await motor.aguardar();
-    expect((await banco.fila()).map((o) => [o.atividadeId, o.estado])).toEqual([["aA", "enviada"], ["aA", "pendente"], ["aB", "pendente"]]);
-    expect(await motor.descartarDaAtividade("aA")).toBe(1); // só a que não subiu
-    expect((await banco.fila()).map((o) => [o.atividadeId, o.estado])).toEqual([["aA", "enviada"], ["aB", "pendente"]]);
+    s.recusar.set("iniciar", { status: 409, erro: "Atividade cancelada: a execução não pode ser alterada." });
+    s.online = true;
+    await motor.sincronizar(true);
+    expect((await banco.fila()).map((o) => [o.atividadeId, o.estado])).toEqual([["aA", "enviada"], ["aA", "erro"], ["aA", "pendente"], ["aB", "enviada"]]);
+    const recusada = (await banco.fila()).find((o) => o.estado === "erro")!;
+    expect(await motor.descartarDaAtividade(recusada.seq!)).toBe(2); // a recusada e a que esperava por ela
+    expect((await banco.fila()).map((o) => [o.atividadeId, o.estado])).toEqual([["aA", "enviada"], ["aB", "enviada"]]);
+  });
+
+  it("B6 (auditoria 05/12): só descarta a partir de uma RECUSADA — uma pendente qualquer não leva nada", async () => {
+    s.online = false;
+    await motor.registrar([resposta("aA", "i1"), resposta("aA", "i2")]);
+    await motor.aguardar();
+    const [primeira] = await naoSubiu();
+    expect(await motor.descartarDaAtividade(primeira.seq!)).toBe(0);
+    expect(await naoSubiu()).toHaveLength(2);
   });
 });

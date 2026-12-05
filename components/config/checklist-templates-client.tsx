@@ -2,6 +2,7 @@
 
 import { toast } from "@/components/ui/avisos";
 import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -55,6 +56,9 @@ const nPreenchidos = (t: Modelo) => t._count?.preenchidos ?? 0;
  */
 export function ChecklistTemplatesClient() {
   const { pode } = usePermissoes();
+  // auditoria 05/12, C6: os modelos do "Checklist obrigatório no app" vêm do servidor (page.tsx): criar, renomear,
+  // inativar ou reativar aqui refaz a página para a escolha de lá enxergar a mudança sem recarregar
+  const router = useRouter();
   const podeGerenciar = pode("configuracoes", "gerenciar") || pode("veiculos", "gerenciar");
   const [modelos, setModelos] = useState<Modelo[] | null>(null);
   const [editando, setEditando] = useState<string | "novo" | null>(null);
@@ -115,6 +119,7 @@ export function ChecklistTemplatesClient() {
       if (!res.ok) { setErro(await erroDaResposta(res, "Não foi possível salvar o modelo.")); return; }
       const salvo: Modelo = await res.json();
       setModelos((p) => (novo ? [...(p ?? []), salvo] : (p ?? []).map((t) => (t.id === salvo.id ? { ...t, ...salvo } : t))));
+      router.refresh(); // C6: o "Checklist obrigatório no app" (lista do servidor) vê o modelo novo/renomeado
       setEditando(null);
       toast(novo ? "Modelo de checklist criado." : "Modelo de checklist salvo.");
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
@@ -140,7 +145,7 @@ export function ChecklistTemplatesClient() {
         atributos={t.ativo !== false ? { "data-inativar-modelo": t.id } : { "data-reativar-modelo": t.id }}
         reativarCom={{ metodo: "PUT", corpo: { ativo: true } }}
         avisoConcluido={t.ativo !== false ? "Modelo de checklist inativado. Está na aba Inativos." : "Modelo de checklist reativado."}
-        aoConcluir={(ativo) => setModelos((p) => (p ?? []).map((x) => (x.id === t.id ? { ...x, ativo } : x)))} />
+        aoConcluir={(ativo) => { setModelos((p) => (p ?? []).map((x) => (x.id === t.id ? { ...x, ativo } : x))); router.refresh(); }} />
     </span>
   );
 

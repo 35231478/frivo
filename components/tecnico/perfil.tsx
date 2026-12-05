@@ -20,7 +20,7 @@ import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { toast } from "@/components/ui/avisos";
-import type { EstadoSync } from "@/lib/tecnico/offline/motor";
+import { queEsperam, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { PorqueDosAvisos } from "@/components/tecnico/primeiros-dias";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
 import { aReceber } from "@/lib/tecnico/comissao";
@@ -88,7 +88,7 @@ const TITULO_SECAO: Record<SecaoPerfil, string> = {
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 /** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
 const PONTO_SYNC: Record<EstadoSync["situacao"], string> = {
-  offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-atencao", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600",
+  offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-atencao", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600", recusado: "bg-atrasado",
 };
 
 /**
@@ -303,7 +303,8 @@ function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) 
             {recusadas.map((o) => {
               const g = gravacaoRecusada(o, osDe, nomes);
               // OS cancelada (ou que saiu dele) com trabalho feito sem sinal: as que esperam esta não têm mais para onde ir
-              const esperam = NAO_TRAVAM.has(o.tipo) ? 0 : aEnviar.filter((q) => q.atividadeId === o.atividadeId && q.seq! > o.seq!).length;
+              // B6 (auditoria 05/12): a conta é a MESMA do descarte (fora o chat; sem OS, nenhuma)
+              const esperam = queEsperam(fila, o).length;
               return (
                 <li key={o.seq} className="rounded-card border border-atrasado/20 bg-atrasado-claro p-4 text-sm space-y-1" data-recusada={o.tipo}>
                   <p className="font-semibold text-ink" data-rotulo-recusada>{g.titulo}</p>
@@ -324,7 +325,7 @@ function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) 
                     </button>
                     {esperam > 0 && (
                       <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-atrasado-texto touch-target" data-descartar-da-os
-                        onClick={async () => { if (await confirmar({ mensagem: `Descartar esta e as ${esperam} que esperam por ela nesta OS? Nada disso vai para o escritório.`, perigo: true, confirmarTexto: "Descartar todas" })) await motor?.descartarDaAtividade(o.atividadeId); }}>
+                        onClick={async () => { if (await confirmar({ mensagem: `Descartar esta e as ${esperam} que esperam por ela nesta OS? Nada disso vai para o escritório.`, perigo: true, confirmarTexto: "Descartar todas" })) await motor?.descartarDaAtividade(o.seq!); }}>
                         <Trash2 className="w-3.5 h-3.5" aria-hidden /> Descartar todas desta OS ({esperam + 1})
                       </button>
                     )}

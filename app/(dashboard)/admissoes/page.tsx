@@ -11,7 +11,7 @@ import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { SITUACOES, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
-import { admissoesDaEmpresa, configDaEmpresa, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
+import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
 import { AvisosDaAdmissao } from "@/components/admissao/aviso-jornada";
@@ -60,13 +60,15 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
   const situacao = SITUACOES.includes(sp.situacao as SituacaoAdmissao) ? (sp.situacao as SituacaoAdmissao) : "";
   const pagina = Math.max(1, Number(sp.pagina) || 1);
 
-  const [todas, cfg, cargos] = await Promise.all([
-    admissoesDaEmpresa(empresaId, { busca, situacao: situacao || null, take: 200 }),
+  // Auditoria 05/12, E7: a página e o total vêm do banco (antes: as 200 mais recentes, cortadas aqui,
+  // e o contador contava só essas). O filtro de situação é o de sempre (decisão D18 em aberto).
+  const filtro = { busca, situacao: situacao || null };
+  const [total, itens, cfg, cargos] = await Promise.all([
+    contarAdmissoes(empresaId, filtro),
+    admissoesDaEmpresa(empresaId, { ...filtro, skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
     configDaEmpresa(empresaId),
     prisma.cargo.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
-  // A fila de admissões é curta (uma por contratação): a página é cortada aqui, sem segunda consulta
-  const itens = todas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
   const colunas = [
     { id: "colaborador", titulo: "Colaborador", obrigatoria: true, classe: "truncate" },
@@ -159,7 +161,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
             Admissões
             <Dica rotulo="Admissão digital" lado="direita" texto={AJUDA} />
           </h1>
-          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-admissoes>{todas.length}</span>
+          <span className="text-xs font-semibold text-ink-muted bg-surface-alt border border-surface-border px-2.5 py-1 rounded-full" data-total-admissoes>{total}</span>
         </div>
         <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           <NovaAdmissao cargos={cargos.map((c) => ({ value: c.id, label: c.nome }))} validadePadrao={cfg.validadeDias} />
@@ -191,7 +193,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
               atributos={{ "data-tabela-admissoes": true }}
               barra={
                 <span className="text-sm text-ink-muted flex items-center gap-1.5">
-                  {todas.length.toLocaleString("pt-BR")} {todas.length === 1 ? "admissão" : "admissões"}
+                  {total.toLocaleString("pt-BR")} {total === 1 ? "admissão" : "admissões"}
                   <Dica
                     rotulo="Como a admissão anda"
                     texto="Convidado → Preenchendo → Aguardando assinatura → Assinado → Enviado ao contador → Admitido. Cancelar não apaga: guarda a razão. Invalidar mata o link na hora; reenviar dá prazo novo."
@@ -202,7 +204,7 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
           )}
         </ConteudoUrl>
 
-        <PaginacaoUrl total={todas.length} pagina={pagina} porPagina={POR_PAGINA} rotulo="admissões" />
+        <PaginacaoUrl total={total} pagina={pagina} porPagina={POR_PAGINA} rotulo="admissões" />
       </ListaUrl>
     </div>
   );

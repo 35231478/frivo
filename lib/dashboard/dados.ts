@@ -18,6 +18,7 @@ import type { BlocoId } from "@/lib/dashboard/blocos";
 import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
+import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 
@@ -190,10 +191,11 @@ export async function dadosFinanceiro(empresaId: string, agora = new Date()) {
 
 export async function dadosEquipamentos(empresaId: string, agora = new Date()) {
   const hoje = hojeDiaCivil(agora); // garantia é dia civil: a que vence hoje ainda é vigente
-  const em60 = hojeDiaCivil(agora, 60);
+  // Mesma janela do filtro "Garantia vencendo" da lista de equipamentos (auditoria 05/12, N8: antes 60 aqui e 30 lá)
+  const limiteGarantia = hojeDiaCivil(agora, DIAS_AVISO_GARANTIA);
   const [total, garantiaVencendo, garantiaVigente, semQr, foraDaFaixa] = await Promise.all([
     prisma.equipamento.count({ where: { empresaId, ativo: true } }),
-    prisma.equipamento.count({ where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: em60 } } }),
+    prisma.equipamento.count({ where: { empresaId, ativo: true, garantiaAte: { gte: hoje, lte: limiteGarantia } } }),
     prisma.equipamento.count({ where: { empresaId, ativo: true, garantiaAte: { gte: hoje } } }),
     prisma.equipamento.count({ where: { empresaId, ativo: true, qrcode: null } }),
     medicoesForaDaFaixa(empresaId, agora),

@@ -1,6 +1,6 @@
 "use client";
 
-import { confirmar } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { acento } from "@/lib/ui/tokens";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -48,22 +48,31 @@ export function OsPrazos({ osId }: { osId: string }) {
     } catch { setErro("Erro de conexão: as etapas não foram adicionadas."); } finally { setAcao(null); }
   }
 
+  // auditoria 05/12, O2: falha em avançar/cancelar dá mensagem, como no "adicionar"
   async function avancar(prazoId: string) {
     setAcao(prazoId);
     try {
       const res = await fetch(`/api/os-prazos/${prazoId}/avancar`, { method: "POST" });
       if (res.ok) {
-        const data = await res.json();
-        if (data.whatsappUrl) window.open(data.whatsappUrl, "_blank", "noopener");
+        const data = await res.json().catch(() => null);
+        if (data?.whatsappUrl) window.open(data.whatsappUrl, "_blank", "noopener");
         carregar();
+        return;
       }
-    } finally { setAcao(null); }
+      const d = await res.json().catch(() => null);
+      toast(d?.erro ?? "Não foi possível avançar a etapa.", "erro");
+    } catch { toast("Erro de conexão: a etapa não foi avançada.", "erro"); } finally { setAcao(null); }
   }
 
   async function cancelar(prazoId: string) {
     if (!(await confirmar({ mensagem: "Cancelar estas etapas?", perigo: true, confirmarTexto: "Cancelar etapas", cancelarTexto: "Voltar" }))) return;
-    await fetch(`/api/os-prazos/${prazoId}`, { method: "DELETE" });
-    carregar();
+    setAcao(`cancelar:${prazoId}`);
+    try {
+      const res = await fetch(`/api/os-prazos/${prazoId}`, { method: "DELETE" });
+      if (res.ok) { carregar(); return; }
+      const d = await res.json().catch(() => null);
+      toast(d?.erro ?? "Não foi possível cancelar as etapas.", "erro");
+    } catch { toast("Erro de conexão: as etapas não foram canceladas.", "erro"); } finally { setAcao(null); }
   }
 
   if (loading) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
@@ -120,7 +129,7 @@ export function OsPrazos({ osId }: { osId: string }) {
                       </Button>
                     )}
                     {podeEditar && p.status !== "CANCELADO" && p.status !== "CONCLUIDO" && (
-                      <button onClick={() => cancelar(p.id)} className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title="Cancelar etapas"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => cancelar(p.id)} disabled={acao === `cancelar:${p.id}`} className="p-1.5 text-ink-muted hover:text-atrasado hover:bg-atrasado-claro rounded" title="Cancelar etapas"><Trash2 className="w-3.5 h-3.5" /></button>
                     )}
                   </div>
                 </div>

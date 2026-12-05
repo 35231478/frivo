@@ -14,11 +14,13 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string; cla
     case "pendente": return { texto: `${n} a enviar`, detalhe: "Envia sozinho em instantes", classe: "bg-atencao-claro text-atencao-texto" };
     case "erro": return { texto: e.erros === 1 ? "1 não enviada" : `${e.erros} não enviadas`, detalhe: "Toque para ver o motivo", classe: "bg-atrasado text-white" };
     case "sessao": return { texto: "Entre de novo", detalhe: "Sua sessão expirou — nada foi perdido", classe: "bg-atrasado text-white" };
+    // B3 (auditoria 05/12): com sinal, o servidor recusou o envio — o motivo, não "Offline"
+    case "recusado": return { texto: n ? `Não enviado · ${n}` : "Não enviado", detalhe: (e.recusaEnvio ?? "O servidor recusou o envio").replace(/\.$/, ""), classe: "bg-atrasado text-white" };
     default: return { texto: "Sincronizado", detalhe: "Tudo enviado ao escritório", classe: "bg-ok-claro text-ok-texto" };
   }
 }
 
-const ICONE = { offline: CloudOff, sincronizando: Loader2, pendente: CloudUpload, erro: AlertTriangle, sessao: LogIn, sincronizado: CheckCircle2 } as const;
+const ICONE = { offline: CloudOff, sincronizando: Loader2, pendente: CloudUpload, erro: AlertTriangle, sessao: LogIn, sincronizado: CheckCircle2, recusado: AlertTriangle } as const;
 
 /** O indicador sempre visível no topo do app: o técnico sabe se o que gravou já subiu. */
 export function IndicadorSync({ estado, onClick }: { estado: EstadoSync; onClick?: () => void }) {

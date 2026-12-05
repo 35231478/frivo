@@ -39,6 +39,10 @@ const osCreateSchema = z.object({
   equipamentoIds: z.array(z.string().min(1)).max(200).optional(),
 });
 
+/** Teto da lista do GET e o cabeçalho que avisa o corte (lido pela aba Atendimento da ficha do cliente) */
+const LIMITE_LISTA_OS = 100;
+const CABECALHO_LISTA_CORTADA = "X-Lista-Cortada";
+
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("ordens", "visualizar");
   if (guard.erro) return guard.resposta;
@@ -78,10 +82,14 @@ export async function GET(req: NextRequest) {
       _count: { select: { atividades: true } },
     },
     orderBy: { criadoEm: "desc" },
-    take: 100,
+    take: LIMITE_LISTA_OS + 1,
   });
 
-  return NextResponse.json(ordens);
+  // auditoria 05/12, O6: o corpo continua o mesmo (as 100 mais recentes); o cabeçalho avisa quem quiser que há mais
+  const cortada = ordens.length > LIMITE_LISTA_OS;
+  return NextResponse.json(cortada ? ordens.slice(0, LIMITE_LISTA_OS) : ordens, {
+    headers: cortada ? { [CABECALHO_LISTA_CORTADA]: String(LIMITE_LISTA_OS) } : undefined,
+  });
 }
 
 export async function POST(req: NextRequest) {

@@ -6,6 +6,7 @@ import { aFaturar, chaveMesBR } from "@/lib/financeiro/a-faturar";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
+import { condCardPeriodoPagar } from "@/lib/listas/filtros";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -742,6 +743,17 @@ export async function recalcularContaPagar(contaPagarId: string, db: Db = prisma
   });
 }
 
+/**
+ * Status da conta a receber LIBERADA depois de trocar o vencimento (auditoria 05/12, F3): a mesma
+ * regra de recalcularContaPagar (VENCIDO ↔ PENDENTE acompanha a data). Adiada para hoje ou depois,
+ * a ATRASADO volta a A_RECEBER; antecipada para um dia que já passou, a A_RECEBER vira ATRASADO (o
+ * que marcarContasReceberVencidas faria na próxima leitura). Os outros status não mudam por data.
+ */
+export function statusReceberPeloVencimento<S extends string>(status: S, dataVencimento: Date | string | null | undefined, agora: Date = new Date()): S | "A_RECEBER" | "ATRASADO" {
+  if (status !== "A_RECEBER" && status !== "ATRASADO") return status;
+  return diaCivilPassou(dataVencimento, agora) ? "ATRASADO" : "A_RECEBER";
+}
+
 // ─────────────────────────────────────────────
 // DASHBOARD FINANCEIRO
 // ─────────────────────────────────────────────
@@ -790,7 +802,9 @@ export async function resumoFinanceiro(empresaId: string) {
     recebidoNoPeriodo(empresaId, { gte: inicioMes, lte: fimMes }),
     prisma.contaReceber.aggregate({ where: { empresaId, status: "ATRASADO" }, _sum: { valor: true, valorRecebido: true }, _count: true }),
     prisma.contaPagar.aggregate({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: inicioMes, lte: fimMes } }, _sum: { saldoRestante: true }, _count: true }),
-    prisma.contaPagar.aggregate({ where: { empresaId, status: "VENCIDO" }, _sum: { saldoRestante: true }, _count: true }),
+    // auditoria 05/12, F8: a mesma condição do card "Vencidos" da lista que o card abre (inclui a paga
+    // em parte já vencida), pelo saldo restante (CAMPO_CARD_PAGAR.VENCIDO)
+    prisma.contaPagar.aggregate({ where: { empresaId, AND: [condCardPeriodoPagar("VENCIDO", agora) ?? {}] as object[] }, _sum: { saldoRestante: true }, _count: true }),
     prisma.contaReceber.count({ where: { empresaId, status: { in: naoRecebido }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
     prisma.contaPagar.count({ where: { empresaId, status: { in: naoPago }, dataVencimento: { gte: hojeIni, lte: hojeFim } } }),
   ]);

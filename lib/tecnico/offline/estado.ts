@@ -16,6 +16,9 @@ import type { ItemTela,
 
 const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unidade: null, audio: false, audioId: null };
 
+/** B7 (auditoria 05/12): o que, RECUSADO pelo servidor, não vale na tela (encerraria a atividade só no aparelho) */
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida"]);
+
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
   const calculadas = itens.filter((i) => ehCalculada(grandezaDoItem(i)));
@@ -298,13 +301,18 @@ export function estadoDaAtividade(r: RetratoAtividade, fila: OperacaoFila[]): Ex
   const ops = fila.filter((o) => o.atividadeId === r.execucao.atividade.id).sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   const base: ExecucaoTela = {
     ...r.execucao,
+    // B2 (auditoria 05/12): cancelada é só leitura também no retrato guardado antes da rota mandar a trava
+    bloqueada: r.execucao.bloqueada || r.execucao.atividade.status === "CANCELADA",
     adicionais: r.execucao.adicionais ?? [],
     fotosServico: r.execucao.fotosServico ?? [],
     materiais: r.execucao.materiais ?? [],
     comentarios: r.execucao.comentarios ?? [],
     equipamentos: r.execucao.equipamentos.map((e) => ({ ...e, respostas: { ...e.respostas } })),
   };
-  return recalcular(ops.reduce((x, op) => aplicar(r, x, op), base));
+  // B7 (auditoria 05/12): a conclusão (e o "não concluída") que o servidor RECUSOU não vale na tela — antes a OS ficava
+  // "concluída no aparelho", só leitura, e o técnico não conseguia corrigir o que faltou (ex.: o resumo)
+  const valem = ops.filter((o) => !(o.estado === "erro" && NAO_VALEM_RECUSADAS.has(o.tipo)));
+  return recalcular(valem.reduce((x, op) => aplicar(r, x, op), base));
 }
 
 /**
@@ -317,6 +325,15 @@ export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): str
   const depois = lista.slice(i + 1).find((e) => !(e.feito && e.completo));
   if (depois) return depois.equipamento.id;
   return lista.slice(0, Math.max(i, 0)).find((e) => e.feito && !e.completo)?.equipamento.id ?? null;
+}
+
+/**
+ * B8 (auditoria 05/12): o serviço extra como está AGORA na tela (pelo id do aparelho ou do servidor); null = saiu. O
+ * modal trabalhava com a cópia de quando abriu: a foto apagada continuava lá e um 2º toque no X mandava outra exclusão
+ * (404 no servidor, recusa definitiva que travava a OS inteira, até a conclusão).
+ */
+export function adicionalAtual(lista: readonly AdicionalTela[], a: Pick<AdicionalTela, "id" | "clientId">): AdicionalTela | null {
+  return lista.find((b) => (a.clientId && b.clientId === a.clientId) || (a.id && b.id === a.id)) ?? null;
 }
 
 /** O escritório já avaliou a cobrança deste adicional? (retrato novo: o sinal; retrato antigo: a situação guardada) */

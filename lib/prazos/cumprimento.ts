@@ -156,10 +156,22 @@ export interface LinhaCumprimento {
 const comPausa = (e: EstadoCumprimento | null, pausa: boolean): EstadoCumprimento | null =>
   pausa && e === "DESCUMPRIDO" ? "CAUSA_CLIENTE" : e;
 
+/**
+ * Portal, rodada 3 (PR 3): o CÓDIGO do motivo quando o gestor marcou o atraso da OS como causa do cliente (null nos
+ * outros casos). A mesma porta da pausa, aqui, para a conformidade do PMOC no portal não refazer a regra: quem mostra
+ * transforma o código em palavras do cliente (lib/portal/conformidade). Nunca o texto livre.
+ */
+export const motivoDaCausaDoCliente = (os: { atrasoJustificadoMotivo?: string | null; atrasoResponsavel?: string | null }): string | null =>
+  atrasoPorCausaDoCliente(os) ? os.atrasoJustificadoMotivo ?? null : null;
+
+/** As colunas da OS que a marcação precisa, para o select de quem usa `motivoDaCausaDoCliente` (só leitura) */
+export const SELECT_CAUSA_DO_CLIENTE = { atrasoJustificadoMotivo: true, atrasoResponsavel: true } as const;
+
 export function linhaDoCumprimento(os: OsDoCumprimento, agora: Date = new Date()): LinhaCumprimento {
   const estados = estadosDosPrazos(os, agora);
-  // a marcação explícita do gestor (lib/os/prazo-execucao): nunca o motivo sozinho, nunca o texto livre
-  const pausa = atrasoPorCausaDoCliente(os);
+  // a marcação explícita do gestor (lib/os/prazo-execucao): nunca o motivo sozinho, nunca o texto livre.
+  // Pela mesma porta da conformidade do portal: há motivo da causa do cliente só quando a marcação vale
+  const pausa = motivoDaCausaDoCliente(os) !== null;
   return {
     id: os.id,
     numero: os.chamadoNumero || os.numero,

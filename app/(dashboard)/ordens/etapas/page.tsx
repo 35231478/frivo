@@ -8,6 +8,7 @@ import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { marcarPrazosVencidos } from "@/lib/prazo-server";
+import { comEscopo, filtroOrdens } from "@/lib/escopo/proprios";
 import {
   cn, formatarDataHora, LABELS_STATUS_OS_PRAZO, LABELS_RESPONSAVEL_PRAZO, LABELS_STATUS_PRAZO_ETAPA,
 } from "@/lib/utils";
@@ -32,7 +33,8 @@ export default async function EtapasComPrazoPage({
 
   await marcarPrazosVencidos(empresaId);
 
-  const where: any = { ordemServico: { empresaId } };
+  // auditoria 05/12, O1: o mesmo escopo "Ver só os próprios" da lista de OS (COM-1)
+  const where: any = { ordemServico: comEscopo({ empresaId }, filtroOrdens(session!.user)) };
   if (status) where.status = status;
   if (templateId) where.templateId = templateId;
 
