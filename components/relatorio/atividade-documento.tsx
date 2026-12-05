@@ -5,10 +5,13 @@ const quantidadeTexto = (n: number) => n.toLocaleString("pt-BR", { maximumFracti
 import { CabecalhoEmpresa, DadosClienteContrato, type EmpresaInfo, type ClienteInfo, type ContratoInfo } from "./cabecalho-relatorio";
 import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
-import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
+import { BlocosEquipamentos, EtiquetaSituacao, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
+import { PRESO_AO_SEGUINTE, SEM_QUEBRA } from "./fotos-relatorio";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { ExecutadoPor } from "./executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
+import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
+import { textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
 
 export interface MaterialRelatorio { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
 export interface AceiteRelatorio { nome: string | null; assinatura: string | null; confirmadoEm: Date | string | null; noLocal: boolean }
@@ -30,23 +33,174 @@ export interface AtividadeDocumentoProps {
   aceite?: AceiteRelatorio | null;
   /** R1 "Executado por": um bloco por técnico, com a assinatura congelada na conclusão (vazio: a linha do técnico de antes) */
   executadoPor?: ExecutorRelatorio[];
+  /**
+   * R4: o conteúdo já decidido (título, localização, horas, resumo, seções do modelo; lib/relatorio-os/conteudo-atividade).
+   * Ausente (quem monta o documento à mão): o mesmo cálculo com a configuração padrão.
+   */
+  conteudo?: ConteudoAtividade;
+  /** R4: o código de verificação (o mesmo impresso no PDF, junto do QR que abre este link) */
+  verificacao?: { codigo: string } | null;
 }
 
-export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [] }: AtividadeDocumentoProps) {
+
+function Titulo({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs uppercase tracking-wider text-ink-muted mb-2" style={PRESO_AO_SEGUINTE}>{children}</p>;
+}
+
+/** R4: as horas reais da visita (só as que o app gravou) e o dia; nada de hora agendada como início */
+function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; conteudo: ConteudoAtividade }) {
+  const h = c.horas;
+  const itens = [
+    { rotulo: "OS", valor: os.numero, mono: true },
+    { rotulo: "Data", valor: h.dia ? formatarData(h.dia) : null },
+    { rotulo: "Chegada", valor: h.chegada ? textoHora(h.chegada, h.dia) : null },
+    { rotulo: "Início", valor: h.inicio ? textoHora(h.inicio, h.dia) : null },
+    { rotulo: "Fim", valor: h.fim ? textoHora(h.fim, h.dia) : null },
+    { rotulo: "Duração", valor: textoDuracao(h.duracaoMin) },
+  ].filter((i) => i.valor);
+  return (
+    <div className="py-4 border-b border-surface-border flex flex-wrap gap-x-8 gap-y-3 text-sm" data-dados-visita>
+      {itens.map((i) => (
+        <div key={i.rotulo} data-hora={i.rotulo}><span className="text-ink-muted block text-xs">{i.rotulo}</span><span className={i.mono ? "font-mono font-semibold" : undefined}>{i.valor}</span></div>
+      ))}
+    </div>
+  );
+}
+
+/** As colunas da tabela do resumo (classes inteiras: o Tailwind só gera o que aparece escrito) */
+const COLUNAS_RESUMO = {
+  comSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_auto_minmax(0,1.5fr)]",
+  semSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.5fr)]",
+};
+
+/** Uma linha da tabela: a sala em destaque (leva ao bloco), o setor, o equipamento, a situação e o que foi encontrado */
+function LinhaDoResumo({ l, colunas, comSituacao, agrupado }: { l: LinhaResumo; colunas: string; comSituacao: boolean; agrupado: boolean }) {
+  return (
+    <li className={`grid grid-cols-1 ${colunas} gap-x-3 gap-y-1 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
+      <span className="break-words">
+        <a href={`#equipamento-${l.id}`} className="font-semibold text-ink hover:underline" data-sala>{l.sala ?? "Ambiente não informado"}</a>
+        {l.setor && !agrupado && <span className="block text-xs text-ink-muted" data-setor>{l.setor}</span>}
+      </span>
+      <span className="text-sm text-ink-muted break-words" data-equipamento-resumo>{l.equipamento}</span>
+      {comSituacao && <span>{l.situacao && <EtiquetaSituacao situacao={l.situacao} />}</span>}
+      <span className="text-sm text-ink break-words space-y-0.5" data-encontrado>
+        {l.encontrado.map((t, i) => <span key={i} className="block whitespace-pre-wrap">{t}</span>)}
+        {l.precisa && <span className="block" data-precisa><span className="font-semibold">Precisa:</span> {l.precisa}</span>}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * R4: o RESUMO NO TOPO (revisão do Edione, vistoria OS-4474; no lugar do texto corrido montado pela máquina): a linha
+ * de totais, o escopo da localização, quem acompanhou e a TABELA com uma linha por equipamento (com defeito primeiro;
+ * por setor quando há mais de um), que é também o índice do link: cada sala leva ao bloco do equipamento.
+ */
+export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+  const temAlgo = c.contagem || c.escopo || c.acompanhante || c.linhas.length;
+  if (!temAlgo) return null;
+  const colunas = c.mostrarSituacao ? COLUNAS_RESUMO.comSituacao : COLUNAS_RESUMO.semSituacao;
+  const agrupado = c.grupos.some((g) => g.setor);
+  return (
+    <section className="py-4 border-b border-surface-border space-y-3" data-resumo-topo>
+      <Titulo>Resumo</Titulo>
+      {(c.contagem || c.escopo) && (
+        <div className="space-y-0.5">
+          {c.contagem && <p className="text-sm font-semibold text-ink" data-contagem>{c.contagem}</p>}
+          {c.escopo && <p className="text-xs text-ink-muted" data-escopo>{c.escopo}</p>}
+        </div>
+      )}
+      {c.acompanhante && (
+        <p className="text-sm text-ink" data-acompanhante>
+          <span className="text-ink-muted">Acompanhou no local:</span> {c.acompanhante.nome}{c.acompanhante.funcao && <span className="text-ink-muted"> ({c.acompanhante.funcao})</span>}
+        </p>
+      )}
+      {c.linhas.length > 0 && (
+        <nav aria-label="Equipamentos do relatório" className="text-sm" data-indice-equipamentos>
+          <div className={`hidden sm:grid ${colunas} gap-x-3 px-2 py-1.5 bg-surface-alt border-b border-surface-border text-xs uppercase font-semibold text-ink-muted`}>
+            <span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}<span>Encontrado e o que precisa</span>
+          </div>
+          {c.grupos.map((g, i) => (
+            <div key={g.setor ?? `g${i}`} data-grupo-resumo={g.setor ?? ""}>
+              {agrupado && (
+                <p className="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border" style={PRESO_AO_SEGUINTE} data-setor-grupo>
+                  {g.setor ?? "Sem setor informado"}
+                </p>
+              )}
+              <ul className="divide-y divide-surface-border">
+                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} />)}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
+    </section>
+  );
+}
+
+/** R4: no fim da "Execução técnica", só a observação geral do técnico (o que o app monta já está no resumo do topo) */
+function ObservacaoTecnico({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+  if (!c.observacao) return null;
+  return (
+    <div className="mt-3" data-observacao-tecnico>
+      <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Observação do técnico</p>
+      <p className="text-sm text-ink whitespace-pre-wrap">{c.observacao}</p>
+    </div>
+  );
+}
+
+/** R4, higienização: o produto usado (fabricante e registro) e o método */
+function Higienizacao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+  const h = c.higienizacao;
+  if (!h) return null;
+  const produto = [h.produto, h.fabricante && `Fabricante: ${h.fabricante}`, h.registro && `Registro: ${h.registro}`].filter(Boolean);
+  return (
+    <section className="py-4 border-b border-surface-border grid grid-cols-1 md:grid-cols-2 gap-4" style={SEM_QUEBRA} data-secao-atividade="higienizacao">
+      {produto.length > 0 && (
+        <div data-higienizacao-produto>
+          <Titulo>Produto usado</Titulo>
+          {produto.map((p, i) => <p key={i} className={i === 0 && h.produto ? "text-sm font-semibold text-ink" : "text-sm text-ink-muted"}>{p}</p>)}
+        </div>
+      )}
+      {h.metodo && (
+        <div data-higienizacao-metodo>
+          <Titulo>Método</Titulo>
+          <p className="text-sm text-ink whitespace-pre-wrap">{h.metodo}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** R4: a conclusão e o próximo passo, texto do escritório */
+function Conclusao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+  if (!c.conclusao) return null;
+  return (
+    <section className="py-4 border-b border-surface-border space-y-2" style={SEM_QUEBRA} data-secao-atividade="conclusao">
+      <Titulo>Conclusão</Titulo>
+      {c.conclusao.texto && <p className="text-sm text-ink whitespace-pre-wrap" data-conclusao>{c.conclusao.texto}</p>}
+      {c.conclusao.proximoPasso && <p className="text-sm text-ink" data-proximo-passo><span className="font-semibold">Próximo passo:</span> {c.conclusao.proximoPasso}</p>}
+    </section>
+  );
+}
+
+export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [], conteudo: pronto, verificacao = null }: AtividadeDocumentoProps) {
+  // Sem o conteúdo pronto, o mesmo cálculo (e os blocos na ordem do resumo); com ele, os blocos já vêm na ordem
+  const montado = pronto ? null : montarConteudoAtividade({ tipoOs: atividade.tipoOs ?? null, atividade, cliente: os.cliente, unidade: os.unidade ?? null, blocos: equipamentos });
+  const conteudo: ConteudoAtividade = pronto ?? montado!;
+  const blocos = montado?.blocos ?? equipamentos;
   return (
     <div className="bg-white text-ink">
-      <CabecalhoEmpresa empresa={empresa} titulo="RELATÓRIO DE ATIVIDADE" numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
+      <CabecalhoEmpresa empresa={empresa} titulo={conteudo.titulo.toLocaleUpperCase("pt-BR")} numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
 
-      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} />
+      <DadosClienteContrato cliente={os.cliente} contrato={os.contrato} pmoc={os.pmoc} localizacao={conteudo.localizacao} />
 
-      <div className="py-4 border-b border-surface-border grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-        <div><span className="text-ink-muted block text-xs">OS</span><span className="font-mono font-semibold">{os.numero}</span></div>
-        <div><span className="text-ink-muted block text-xs">Abertura</span>{formatarData(os.criadoEm)}</div>
-        <div><span className="text-ink-muted block text-xs">Conclusão</span>{os.dataConclusao ? formatarData(os.dataConclusao) : "—"}</div>
-        <div><span className="text-ink-muted block text-xs">Unidade</span>{os.unidade?.nome ?? "—"}</div>
-      </div>
+      <DadosVisita os={os} conteudo={conteudo} />
 
-      <BlocosEquipamentos blocos={equipamentos} />
+      <ResumoTopo conteudo={conteudo} />
+      <Higienizacao conteudo={conteudo} />
+
+      <BlocosEquipamentos blocos={blocos} contagem={false} />
       <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
       <SecaoFotosServico fotos={fotosServico} />
 
@@ -68,8 +222,11 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
         <div className="py-4 border-b border-surface-border">
           <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Execução técnica</p>
-          <SecaoAtividade atividade={atividade} />
+          <SecaoAtividade atividade={atividade} semHorasERelato />
+          <ObservacaoTecnico conteudo={conteudo} />
         </div>
+
+        <Conclusao conteudo={conteudo} />
 
         {/* R1: "Executado por" (assinatura de cada técnico) no lugar da linha do técnico; desligado, a linha volta */}
         <ExecutadoPor executores={executadoPor} />
@@ -101,6 +258,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         )}
         <div className="text-right text-xs text-ink-subtle self-end">
           <p>Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"}</p>
+          {verificacao && <p className="mt-1" data-codigo-verificacao>Código de verificação <span className="font-mono font-semibold text-ink">{verificacao.codigo}</span></p>}
           <p className="mt-1">{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
         </div>
       </div>

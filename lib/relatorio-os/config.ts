@@ -10,8 +10,13 @@
  *
  * Só as seções que já têm dado hoje. Materiais/valores, saúde do equipamento, recomendações,
  * resumo IA e QR/GPS entram aqui quando existirem.
+ *
+ * R4 (teste de campo 05/12): as seções do RELATÓRIO DA ATIVIDADE (o documento que o cliente recebe pelo link e no PDF)
+ * ficam em SECOES_ATIVIDADE, na mesma configuração: as de todos os tipos de OS e as de cada modelo (lib/relatorio-os/
+ * modelos: vistoria, higienização). A versão do relatório da atividade é sempre a do cliente.
  */
 import { z } from "zod";
+import type { ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
 
 export type VersaoRelatorio = "cliente" | "interna";
 
@@ -30,9 +35,25 @@ export const SECOES_RELATORIO = [
   { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. Vale também para o relatório da atividade e o PDF." },
 ] as const;
 
-export type SecaoRelatorioId = (typeof SECOES_RELATORIO)[number]["id"];
+/**
+ * R4: as seções do relatório da ATIVIDADE. `modelo` null = todos os tipos de OS; senão, só no relatório do tipo de OS
+ * com aquele modelo. Os modelos ainda não implementados (preventiva, corretiva, instalação) não têm seção aqui.
+ */
+export const SECOES_ATIVIDADE = [
+  { id: "situacaoEquipamento", modelo: null, label: "Situação por equipamento", dica: "Normal, atenção ou parado, com o que foi encontrado e o que cada equipamento precisa. Vai no resumo do topo e no bloco do equipamento." },
+  { id: "acompanhante", modelo: null, label: "Quem acompanhou no local", dica: "Nome e função de quem acompanhou o serviço pelo cliente." },
+  { id: "conclusao", modelo: null, label: "Conclusão e próximo passo", dica: "Texto do escritório, escrito na OS (aba Relatórios). Ex.: orçamento será enviado até 20/12." },
+  { id: "higienizacaoProduto", modelo: "HIGIENIZACAO", label: "Produto usado", dica: "Produto, fabricante e registro. O padrão da empresa vale quando a OS não informa outro." },
+  { id: "higienizacaoMetodo", modelo: "HIGIENIZACAO", label: "Método", dica: "Como a higienização foi feita." },
+] as const satisfies readonly { id: string; modelo: ModeloRelatorioId | null; label: string; dica: string }[];
+
+export type SecaoOsId = (typeof SECOES_RELATORIO)[number]["id"];
+export type SecaoAtividadeId = (typeof SECOES_ATIVIDADE)[number]["id"];
+export type SecaoRelatorioId = SecaoOsId | SecaoAtividadeId;
 export interface SecaoConfig { ativo: boolean; cliente: boolean }
 export type ConfigRelatorioOs = Record<SecaoRelatorioId, SecaoConfig>;
+
+const TODAS: readonly { id: SecaoRelatorioId }[] = [...SECOES_RELATORIO, ...SECOES_ATIVIDADE];
 
 /** Padrão: tudo ligado e visível ao cliente, menos o que é operação interna. */
 export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
@@ -48,13 +69,19 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   observacoes: { ativo: true, cliente: true },
   assinaturas: { ativo: true, cliente: true },
   executadoPor: { ativo: true, cliente: true },
+  // R4: relatório da atividade
+  situacaoEquipamento: { ativo: true, cliente: true },
+  acompanhante: { ativo: true, cliente: true },
+  conclusao: { ativo: true, cliente: true },
+  higienizacaoProduto: { ativo: true, cliente: true },
+  higienizacaoMetodo: { ativo: true, cliente: true },
 };
 
-const ehSecao = (k: string): k is SecaoRelatorioId => SECOES_RELATORIO.some((s) => s.id === k);
+const ehSecao = (k: string): k is SecaoRelatorioId => TODAS.some((s) => s.id === k);
 
 /** Valor salvo (JSON qualquer) + padrões = config completa. Chaves desconhecidas são ignoradas. */
 export function mesclarConfigRelatorio(salvo: unknown): ConfigRelatorioOs {
-  const out = Object.fromEntries(SECOES_RELATORIO.map((s) => [s.id, { ...CONFIG_RELATORIO_PADRAO[s.id] }])) as ConfigRelatorioOs;
+  const out = Object.fromEntries(TODAS.map((s) => [s.id, { ...CONFIG_RELATORIO_PADRAO[s.id] }])) as ConfigRelatorioOs;
   if (!salvo || typeof salvo !== "object") return out; // array: as chaves ("0"…) não são seções
   for (const [k, v] of Object.entries(salvo as Record<string, unknown>)) {
     if (!ehSecao(k) || !v || typeof v !== "object") continue;
@@ -71,10 +98,14 @@ export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId, 
   return c.ativo && (versao === "interna" || c.cliente);
 }
 
-/** Corpo do PUT: todas as seções, cada uma { ativo, cliente } booleanos; nada além disso. */
-export const configRelatorioSchema = z.object(
-  Object.fromEntries(SECOES_RELATORIO.map((s) => [s.id, z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict()])) as
-    Record<SecaoRelatorioId, z.ZodObject<{ ativo: z.ZodBoolean; cliente: z.ZodBoolean }>>,
-).strict();
+const secaoSchema = z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict();
+/**
+ * Corpo do PUT: todas as seções do relatório da OS, cada uma { ativo, cliente } booleanos; nada além disso. As do
+ * relatório da atividade (R4) são opcionais: quem não manda fica com o padrão.
+ */
+export const configRelatorioSchema = z.object({
+  ...(Object.fromEntries(SECOES_RELATORIO.map((s) => [s.id, secaoSchema])) as Record<SecaoOsId, typeof secaoSchema>),
+  ...(Object.fromEntries(SECOES_ATIVIDADE.map((s) => [s.id, secaoSchema.optional()])) as Record<SecaoAtividadeId, z.ZodOptional<typeof secaoSchema>>),
+}).strict();
 
 export const LABEL_VERSAO: Record<VersaoRelatorio, string> = { cliente: "Versão do cliente", interna: "Versão interna" };

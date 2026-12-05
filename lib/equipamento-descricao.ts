@@ -31,6 +31,19 @@ export function descricaoEquipamento(e: { tipo: string; capacidade?: string | nu
   return cap ? `${tipo} — ${cap}` : tipo;
 }
 
+/**
+ * A MARCA escrita de um jeito só no documento ("AGRATTO" e "agratto" viram "Agratto"): palavra toda em maiúsculas
+ * ou toda em minúsculas com 4 letras ou mais ganha só a inicial maiúscula; sigla curta (LG, TCL) e grafia mista
+ * (McQuay) ficam como foram digitadas.
+ */
+export function marcaPadronizada(marca: string | null | undefined): string {
+  return (marca ?? "").replace(/\s+/g, " ").trim().split(" ").map((p) => {
+    const letras = p.replace(/[^\p{L}]/gu, "");
+    if (letras.length < 4 || (letras !== letras.toLocaleUpperCase("pt-BR") && letras !== letras.toLocaleLowerCase("pt-BR"))) return p;
+    return p.charAt(0).toLocaleUpperCase("pt-BR") + p.slice(1).toLocaleLowerCase("pt-BR");
+  }).join(" ");
+}
+
 /** "LG S4-W12JA3AA" — identificação de fabricante. */
 export function fabricanteModelo(e: { marca?: string | null; modelo?: string | null }): string {
   return [e.marca, e.modelo].filter(Boolean).join(" ");

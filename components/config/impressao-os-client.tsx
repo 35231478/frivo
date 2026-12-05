@@ -9,18 +9,103 @@ import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura } from "@/components/config/permissao-config";
 import { cn } from "@/lib/utils";
 import {
-  CONFIG_RELATORIO_PADRAO, mostraSecao, SECOES_RELATORIO, type ConfigRelatorioOs, type SecaoRelatorioId,
+  CONFIG_RELATORIO_PADRAO, mostraSecao, SECOES_ATIVIDADE, SECOES_RELATORIO, type ConfigRelatorioOs, type SecaoAtividadeId, type SecaoRelatorioId,
 } from "@/lib/relatorio-os/config";
+import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, MODELOS_NA_TELA, MODELOS_RELATORIO, type DadosHigienizacao } from "@/lib/relatorio-os/modelos";
+import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
+
+export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null }
+
+/**
+ * R4: o relatório da ATIVIDADE (o que o cliente recebe pelo link e no PDF) por tipo de OS. Cada tipo escolhe o
+ * modelo (padrão, vistoria, higienização); as seções de todos os tipos e as de cada modelo ligam e desligam aqui; e o
+ * padrão da higienização da empresa (a OS que não informa outro usa este).
+ */
+function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onModelo, onSecao, onHig }: {
+  tipos: TipoOsModelo[]; modelos: Record<string, string | null>; cfg: ConfigRelatorioOs; hig: DadosHigienizacao; podeEditar: boolean;
+  onModelo: (tipoId: string, modelo: string | null) => void; onSecao: (id: SecaoAtividadeId, ativo: boolean) => void;
+  onHig: (campo: keyof DadosHigienizacao, valor: string) => void;
+}) {
+  // O modelo sem seção própria para ligar (a vistoria usa só as de todos os tipos) não ganha um título vazio
+  const grupos = [
+    { chave: "todos", titulo: "Todos os tipos de OS", secoes: SECOES_ATIVIDADE.filter((s) => s.modelo === null) },
+    ...MODELOS_NA_TELA.map((m) => ({ chave: m.id, titulo: m.nome, secoes: SECOES_ATIVIDADE.filter((s) => s.modelo === m.id) })),
+  ].filter((g) => g.secoes.length > 0);
+  return (
+    <div className="card overflow-hidden" data-relatorio-atividade-tipos>
+      <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
+        <FileText className="w-4 h-4 text-ink-muted" />
+        <span className="font-semibold text-ink">Relatório da atividade por tipo de OS</span>
+        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto usado e método." rotulo="Relatório da atividade" lado="direita" />
+      </div>
+      <div className="p-4 space-y-5">
+        {tipos.length === 0 ? (
+          <p className="text-sm text-ink-muted">Nenhum tipo de OS ativo.</p>
+        ) : (
+          <ul className="divide-y divide-surface-border" data-modelos-tipos>
+            {tipos.map((t) => (
+              <li key={t.id} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2" data-tipo-os={t.id}>
+                <span className="text-sm text-ink break-words min-w-0">{t.nome}</span>
+                <Select aria-label={`Modelo do relatório de ${t.nome}`} className="sm:w-56" disabled={!podeEditar}
+                  value={modelos[t.id] && MODELOS_RELATORIO[modelos[t.id] as keyof typeof MODELOS_RELATORIO]?.implementado ? modelos[t.id]! : ""}
+                  onChange={(e) => onModelo(t.id, e.target.value || null)}>
+                  <option value="">Padrão</option>
+                  {MODELOS_NA_TELA.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                </Select>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {grupos.map((g) => (
+          <div key={g.chave} data-grupo-secoes={g.chave}>
+            <p className="text-xs uppercase tracking-wider text-ink-muted font-semibold">{g.titulo}</p>
+            <div className="divide-y divide-surface-border">
+              {g.secoes.map((s) => (
+                <div key={s.id} data-secao-atividade={s.id}>
+                  <ToggleSwitch label={s.label} description={s.dica} checked={cfg[s.id].ativo} disabled={!podeEditar} onChange={(v) => onSecao(s.id, v)} />
+                </div>
+              ))}
+            </div>
+            {g.chave === "HIGIENIZACAO" && (
+              <div className="mt-2 space-y-3" data-higienizacao-padrao>
+                <p className="text-sm font-semibold text-ink">Padrão da empresa</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <FormField label="Produto usado"><Input value={hig.produto ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("produto", e.target.value)} /></FormField>
+                  <FormField label="Fabricante"><Input value={hig.fabricante ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("fabricante", e.target.value)} /></FormField>
+                  <FormField label="Registro"><Input value={hig.registro ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} placeholder="Ex.: registro na Anvisa" disabled={!podeEditar} onChange={(e) => onHig("registro", e.target.value)} /></FormField>
+                </div>
+                <FormField label="Método"><Textarea value={hig.metodo ?? ""} maxLength={MAX_METODO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("metodo", e.target.value)} /></FormField>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Configuração de impressão da OS: liga/desliga cada seção do relatório e escolhe quem vê —
  * "Cliente vê" (sai na versão do cliente e na interna) ou "Só interno" (só na versão interna).
  * Salvou: toast. Sem Configurações › gerenciar: só leitura, sem os botões.
  */
-export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeEditar }: { inicial: ConfigRelatorioOs; especialidadesInicial?: boolean; podeEditar: boolean }) {
+export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeEditar, tiposOs, higienizacaoInicial }: {
+  inicial: ConfigRelatorioOs; especialidadesInicial?: boolean; podeEditar: boolean;
+  /** R4: os tipos de OS ativos com o modelo do relatório (ausente: sem o cartão do relatório da atividade) */
+  tiposOs?: TipoOsModelo[];
+  /** R4: o padrão da higienização da empresa */
+  higienizacaoInicial?: DadosHigienizacao;
+}) {
   const [cfg, setCfg] = useState<ConfigRelatorioOs>(inicial);
   // Leva J: as especialidades do técnico junto ao nome (OS, relatório e portal)
   const [especialidades, setEspecialidades] = useState(especialidadesInicial);
+  // R4: modelo por tipo de OS e o padrão da higienização
+  const [modelos, setModelos] = useState<Record<string, string | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.modeloRelatorio])));
+  const [hig, setHig] = useState<DadosHigienizacao>(higienizacaoInicial ?? { produto: null, fabricante: null, registro: null, metodo: null });
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -33,7 +118,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   async function salvar() {
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades }) });
+      const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, higienizacao: hig }) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
       toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");
@@ -100,6 +185,15 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
           })}
         </ul>
       </div>
+
+      {tiposOs && (
+        <RelatorioAtividadePorTipo
+          tipos={tiposOs} modelos={modelos} cfg={cfg} hig={hig} podeEditar={podeEditar}
+          onModelo={(id, m) => { setModelos((x) => ({ ...x, [id]: m })); setMsg(null); }}
+          onSecao={(id, ativo) => mudar(id, { ativo })}
+          onHig={(c, v) => { setHig((h) => ({ ...h, [c]: v })); setMsg(null); }}
+        />
+      )}
 
       <div className="card p-4" data-config-especialidades>
         <ToggleSwitch

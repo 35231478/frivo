@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { Download, Loader2, Printer } from "lucide-react";
+import { Download, Loader2, LogIn, Printer } from "lucide-react";
 import { neutro } from "@/lib/ui/tokens";
 
 const comParametro = (url: string, p: string) => `${url}${url.includes("?") ? "&" : "?"}${p}`;
@@ -41,7 +41,7 @@ function abaComAviso(): Window | null {
  * avisa que leva alguns segundos), espera o PDF ficar pronto e só então abre: no celular na mesma aba (o leitor do
  * aparelho), no computador numa aba nova para imprimir. Os links seguem com o endereço do PDF (sem script, abrem direto).
  */
-export function AcoesRelatorioAtividade({ pdf }: { pdf: string }) {
+export function AcoesRelatorioAtividade({ pdf, portal = null }: { pdf: string; /** R4: o endereço do portal do cliente; null = sem a entrada */ portal?: string | null }) {
   const [preparando, setPreparando] = useState<Acao | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -84,6 +84,12 @@ export function AcoesRelatorioAtividade({ pdf }: { pdf: string }) {
           {preparando === "imprimir" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
           {preparando === "imprimir" ? TEXTO_PREPARANDO : "Imprimir"}
         </a>
+        {portal && (
+          <a href={portal} target="_blank" rel="noopener noreferrer" data-entrar-portal
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-surface-border bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-surface-alt">
+            <LogIn className="w-4 h-4" /> Portal do cliente
+          </a>
+        )}
       </div>
       {aviso && <p className="mt-2 text-center text-xs text-ink-muted" role="status" data-aviso-pdf>{aviso}</p>}
     </div>

@@ -262,9 +262,9 @@ async function nomeTipoEmUso(empresaId: string, nome: string, exceto?: string) {
 
 const tiposEquipamento: RegrasCadastro = {
   async criar(dados, ator) {
-    const d = dados as { nome: string; descricao: string | null };
+    const d = dados as { nome: string; descricao: string | null; icone: string | null };
     if (await nomeTipoEmUso(ator.empresaId, d.nome)) return falha(409, "Já existe um tipo de equipamento com esse nome.", "nome");
-    const item = await prisma.tipoEquipamentoCustom.create({ data: { empresaId: ator.empresaId, nome: d.nome, descricao: d.descricao, ativo: true } });
+    const item = await prisma.tipoEquipamentoCustom.create({ data: { empresaId: ator.empresaId, nome: d.nome, descricao: d.descricao, icone: d.icone, ativo: true } });
     return { ok: true, item };
   },
   async editar(existente, dados, ator) {

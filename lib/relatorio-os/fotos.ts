@@ -8,33 +8,63 @@
  */
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 
-export type IdFaixa = "antes" | "depois" | "outras";
+/** "antes", "depois", "outras" ou a faixa de um item do checklist ("item:<n>") */
+export type IdFaixa = "antes" | "depois" | "outras" | `item:${number}`;
 export interface FaixaFotos { id: IdFaixa; titulo: string; fotos: FotoRelatorio[] }
 
-export const TITULO_FAIXA: Record<IdFaixa, string> = {
+export const TITULO_FAIXA: Record<"antes" | "depois" | "outras", string> = {
   antes: "Antes do serviço",
   depois: "Depois do serviço",
   outras: "Outras fotos",
 };
 
-const faixaDe = (f: FotoRelatorio): IdFaixa => (f.momento === "ANTES" ? "antes" : f.momento === "DEPOIS" ? "depois" : "outras");
+/** A seção das fotos que não são de um equipamento atendido ("Geral da OS" no app), em grade pequena: página e PDF */
+export const TITULO_FOTOS_GERAIS = "Fotos gerais da OS";
 
-/** As faixas, na ordem antes, depois, outras; só as que têm foto. Sem antes nem depois, a única faixa vira "Fotos". */
+const itemDa = (f: FotoRelatorio) => (f.momento ? null : (f.item ?? "").trim() || null);
+
+/**
+ * As faixas, na ordem: antes, depois, uma por ITEM do checklist (R4: o nome do item como título, uma vez só, na ordem
+ * em que aparece) e as outras; só as que têm foto. Sem antes, depois nem item, a única faixa vira "Fotos".
+ */
 export function faixasDeFotos(fotos: FotoRelatorio[]): FaixaFotos[] {
-  const por: Record<IdFaixa, FotoRelatorio[]> = { antes: [], depois: [], outras: [] };
-  for (const f of fotos) por[faixaDe(f)].push(f);
-  const faixas = (["antes", "depois", "outras"] as IdFaixa[]).filter((id) => por[id].length).map((id) => ({ id, titulo: TITULO_FAIXA[id], fotos: por[id] }));
-  if (faixas.length === 1 && faixas[0].id === "outras") faixas[0] = { ...faixas[0], titulo: "Fotos" };
+  const antes: FotoRelatorio[] = [], depois: FotoRelatorio[] = [], outras: FotoRelatorio[] = [];
+  const itens = new Map<string, FotoRelatorio[]>();
+  for (const f of fotos) {
+    const item = itemDa(f);
+    if (f.momento === "ANTES") antes.push(f);
+    else if (f.momento === "DEPOIS") depois.push(f);
+    else if (item) itens.set(item, [...(itens.get(item) ?? []), f]);
+    else outras.push(f);
+  }
+  const faixas: FaixaFotos[] = [];
+  if (antes.length) faixas.push({ id: "antes", titulo: TITULO_FAIXA.antes, fotos: antes });
+  if (depois.length) faixas.push({ id: "depois", titulo: TITULO_FAIXA.depois, fotos: depois });
+  [...itens.entries()].forEach(([titulo, doItem], i) => faixas.push({ id: `item:${i}`, titulo, fotos: doItem }));
+  if (outras.length) faixas.push({ id: "outras", titulo: faixas.length ? TITULO_FAIXA.outras : "Fotos", fotos: outras });
   return faixas;
 }
 
-/** A legenda que vale mostrar embaixo da foto: a que só repete o título da faixa sai (null) */
+/** A legenda que vale mostrar embaixo da foto: a que só repete o título da faixa (antes, depois ou o item) sai (null) */
 export function legendaNaFaixa(f: FotoRelatorio): string | null {
   const l = (f.legenda ?? "").trim();
   if (!l) return null;
   if (f.momento === "ANTES" && l === TITULO_FAIXA.antes) return null;
   if (f.momento === "DEPOIS" && l === TITULO_FAIXA.depois) return null;
+  if (l === itemDa(f)) return null;
   return l;
+}
+
+/**
+ * R4: o tipo de OS sem as abas de antes e depois (vistoria): as fotos saem sem as faixas "Antes do serviço" e "Depois
+ * do serviço" e sem essas legendas. A foto de item continua na faixa do item.
+ */
+export function semAntesDepois(fotos: FotoRelatorio[]): FotoRelatorio[] {
+  return fotos.map((f) => {
+    if (!f.momento) return f;
+    const l = (f.legenda ?? "").trim();
+    return { ...f, momento: null, legenda: l === TITULO_FAIXA.antes || l === TITULO_FAIXA.depois ? "" : l };
+  });
 }
 
 /** Fatias de `n` (as linhas da grade): cada linha é um bloco que não se parte entre páginas */

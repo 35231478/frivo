@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { carregarAtividade } from "@/lib/relatorio-server";
 import { entradaDoPdf, pdfDaAtividade, pdfJaGuardado, prepararPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
 
 export const dynamic = "force-dynamic";
 /** Reduzir as fotos de uma visita grande (99 fotos) leva alguns segundos na primeira vez; depois o PDF é o guardado */
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado
   const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", () => executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId));
-  const entrada = { ...entradaDoPdf(dados), executadoPor };
+  // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
+  const entrada = { ...entradaDoPdf(dados, new Date(), urlBasePublica(req.nextUrl.origin)), executadoPor };
   const { empresaId, id: atividadeId } = dados.atividade;
 
   const etapa = q.get("etapa");

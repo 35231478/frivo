@@ -361,7 +361,8 @@ describe.skipIf(!URL_PG)("execução da OS por equipamento (PostgreSQL real)", (
     expect(bloco("eqB").checklistTipo.map((g) => g.itens.map((i) => i.status))).toEqual([["NAO_SE_APLICA", "OK", "OK"]]);
     expect([bloco("eqA").resumoChecklist, bloco("eqB").resumoChecklist]).toEqual([{ ok: 2, atencao: 1, naoSeAplica: 0, medicoes: 0 }, { ok: 2, atencao: 0, naoSeAplica: 1, medicoes: 0 }]);
     // R1: cada foto leva também o momento (faixas) e a ref (rota de foto do link)
-    expect(bloco("eqA").fotos).toEqual([{ url: FOTO_PNG, legenda: "Limpeza dos filtros", momento: null, ref: expect.stringMatching(/^fa:/) }]);
+    // R4: a foto de um item do checklist leva o item (as fotos dele saem juntas, sob o nome dele)
+    expect(bloco("eqA").fotos).toEqual([{ url: FOTO_PNG, legenda: "Limpeza dos filtros", momento: null, ref: expect.stringMatching(/^fa:/), item: "Limpeza dos filtros" }]);
     expect(bloco("eqB").fotos).toEqual([expect.objectContaining({ url: fotoB, legenda: "Foto do equipamento", ref: expect.stringMatching(/^fa:/) })]);
 
     // Link antigo por atividade: só o que foi atendido NAQUELA atividade

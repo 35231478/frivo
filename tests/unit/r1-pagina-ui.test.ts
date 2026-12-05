@@ -71,9 +71,9 @@ describe("foto inteira, sem recorte", () => {
     const imgs = $$("img");
     expect(imgs).toHaveLength(3);
     expect(imgs.every((i) => i.className.includes("object-contain") && !i.className.includes("object-cover"))).toBe(true);
-    // a seção "Fotos do serviço" não repete "Fotos" na faixa única; o título dela vai no bloco da primeira linha
+    // a seção "Fotos gerais da OS" não repete "Fotos" na faixa única; o título dela vai no bloco da primeira linha
     expect($("[data-secao='fotosServico'] [data-titulo-faixa]")).toBeNull();
-    expect($("[data-secao='fotosServico'] [data-linha-fotos] h2")!.textContent).toContain("Fotos do serviço (1)");
+    expect($("[data-secao='fotosServico'] [data-linha-fotos] h2")!.textContent).toContain("Fotos gerais da OS (1)");
     // a seção de adicionais não leva mais avoid inteira; o cabeçalho do adicional vai com a primeira linha
     expect(naoParte($("[data-secao='adicionais']"))).toBe(false);
     expect($("[data-adicional-relatorio] [data-linha-fotos] [data-cabeca-adicional]")).not.toBeNull();
@@ -171,6 +171,26 @@ describe("visualizador da foto cheia", () => {
 
     tecla("Escape");
     expect($("[data-visualizador-foto]", document.body)).toBeNull();
+  });
+
+  it("R4: as fotos gerais da OS (até 60) em grade pequena, 6 por linha sem legenda embaixo; o toque amplia com a legenda", () => {
+    const gerais = Array.from({ length: 60 }, (_, i) => foto(`g${i}`, null, i === 7 ? "Quadro elétrico" : "Foto do serviço"));
+    montar(createElement(SecaoFotosServico, { fotos: gerais }));
+    expect($("[data-secao='fotosServico'] h2")!.textContent).toContain("Fotos gerais da OS (60)");
+    const linhas = $$("[data-secao='fotosServico'] [data-linha-fotos]");
+    expect(linhas).toHaveLength(10);
+    expect(linhas.every((l) => l.querySelectorAll("figure").length === 6 && naoParte(l))).toBe(true);
+    expect($$("[data-secao='fotosServico'] figure")[0].className).toContain("w-[calc((100%-1.875rem)/6)]");
+    expect($$("[data-secao='fotosServico'] figcaption")).toHaveLength(0);
+    // a miniatura leve na grade; a foto cheia só ao ampliar
+    expect($$("[data-secao='fotosServico'] img").every((i) => i.getAttribute("src")!.endsWith("tam=mini"))).toBe(true);
+    const botoes = $$("[data-secao='fotosServico'] figure button");
+    expect(botoes[7].getAttribute("title")).toBe("Quadro elétrico");
+    act(() => botoes[7].click());
+    expect($("[data-foto-cheia]", document.body)!.getAttribute("src")).toBe("/relatorio/atividade/a1/foto/fa.g7?t=T&tam=cheia");
+    expect($("[data-modal] h3", document.body)!.textContent).toBe("Fotos · 8 de 60");
+    expect($("[data-legenda-visualizador]", document.body)!.textContent).toBe("Quadro elétrico");
+    tecla("Escape");
   });
 
   it("sem foto cheia (versão do escritório, data URL), abre a própria url", () => {

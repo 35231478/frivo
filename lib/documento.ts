@@ -35,6 +35,19 @@ export function tipoDocumento(s: string): "cpf" | "cnpj" | null {
   return null;
 }
 
+/**
+ * O rótulo do documento conforme o caso: 11 dígitos "CPF", 14 "CNPJ" (o que está gravado manda); sem dar para saber
+ * pelos dígitos, o tipo de pessoa do cadastro; sem nada, "CPF/CNPJ".
+ */
+export function rotuloDocumento(s: string | null | undefined, tipoPessoa?: string | null): "CPF" | "CNPJ" | "CPF/CNPJ" {
+  const d = digitos(s ?? "");
+  if (d.length === 11) return "CPF";
+  if (d.length === 14) return "CNPJ";
+  if (tipoPessoa === "FISICA") return "CPF";
+  if (tipoPessoa === "JURIDICA") return "CNPJ";
+  return "CPF/CNPJ";
+}
+
 /** 000.000.000-00 / 00.000.000/0000-00 (como o cadastro de clientes guarda). */
 export function formatarDocumento(s: string): string {
   const d = digitos(s);

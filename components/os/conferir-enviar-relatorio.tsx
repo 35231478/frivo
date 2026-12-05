@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
+import { TextoTecnicoConferir } from "@/components/os/texto-tecnico-conferir";
 import { copiarTexto } from "@/lib/ui/copiar";
 import type { Destinatario, ResultadoEnvio } from "@/lib/relatorio-envio/server";
 
@@ -29,6 +30,8 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [enviando, setEnviando] = useState<string | null>(null);
   const [resultados, setResultados] = useState<ResultadoEnvio[]>([]);
+  // R4: o texto do técnico corrigido aqui recarrega a prévia
+  const [versaoPrevia, setVersaoPrevia] = useState(0);
 
   useEffect(() => {
     let vivo = true;
@@ -114,8 +117,11 @@ export function ConferirEnviarRelatorio({ osId, atividadeId, onFechar, onEnviado
                 Abrir em outra aba <ExternalLink className="w-3 h-3" aria-hidden />
               </a>
             </div>
-            <iframe src={dados.linkRelatorio} title={`Prévia do relatório: ${dados.titulo}`} data-previa-relatorio
+            <iframe key={versaoPrevia} src={dados.linkRelatorio} title={`Prévia do relatório: ${dados.titulo}`} data-previa-relatorio
               className="w-full h-[45vh] lg:h-[60vh] rounded-lg border border-surface-border bg-white" />
+            <div className="pt-2">
+              <TextoTecnicoConferir osId={osId} atividadeId={atividadeId} onSalvo={() => setVersaoPrevia((v) => v + 1)} />
+            </div>
           </section>
 
           <section className="min-w-0 space-y-4">

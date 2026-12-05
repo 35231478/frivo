@@ -384,7 +384,9 @@ describe("versões do relatório", () => {
     expect(h).not.toContain("1h 35min");
     // blocos por equipamento com TAG, checklist e fotos de cada um
     expect(attrs(h, "data-equipamento")).toEqual(["eqB", "eqA"]);
-    expect(h.match(/data-tag="true">TAG [^<]+</g)).toEqual(['data-tag="true">TAG AC-07<']); // só o eqA tem TAG
+    // só o eqA tem TAG (R4: na linha de identificação do cabeçalho do bloco)
+    expect(attrs(h, "data-identificacao").length).toBe(2);
+    expect(h.match(/TAG [A-Z0-9-]+/g)).toEqual(["TAG AC-07"]);
     const blocoA = h.slice(h.indexOf('data-equipamento="eqA"'));
     expect(blocoA).toContain(IMG("FOTO_A"));
     expect(blocoA).not.toContain(IMG("FOTO_B"));

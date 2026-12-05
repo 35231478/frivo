@@ -80,12 +80,12 @@ describe("fotos do serviço (app) no relatório", () => {
     contrato: null, equipamento: null, atividades: ativs,
   });
 
-  it("no documento: a seção 'Fotos do serviço (3)' aparece na versão do cliente, e a foto do equipamento dentro do bloco dele", () => {
+  it("no documento: a seção 'Fotos gerais da OS (3)' aparece na versão do cliente, e a foto do equipamento dentro do bloco dele", () => {
     const dados = montarRelatorioOs(os(), null);
     expect(dados.fotosServico).toHaveLength(3);
     const html = renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config: CONFIG_RELATORIO_PADRAO, versao: "cliente" }));
     const secao = html.slice(html.indexOf('data-secao="fotosServico"'));
-    expect(secao).toContain("Fotos do serviço (3)");
+    expect(secao).toContain("Fotos gerais da OS (3)");
     expect(secao).toContain("Quadro elétrico");
     expect(secao).toContain("Sem acesso — Split do auditório");
     const bloco = html.slice(html.indexOf('data-secao="equipamentos"'), html.indexOf('data-secao="fotosServico"'));
@@ -109,7 +109,7 @@ describe("fotos do serviço (app) no relatório", () => {
       empresa: os().empresa, os: { numero: "OS-501", criadoEm: new Date("2026-11-01T12:00:00Z"), cliente: os().cliente }, numero: "REL-9",
       atividade: { ...ativs[0], tecnico: null, tipoOs: null } as any, equipamentos: blocos, fotosServico,
     }));
-    expect(html).toContain("Fotos do serviço (3)");
+    expect(html).toContain("Fotos gerais da OS (3)");
     expect(html).toContain(IMG("quadro"));
     expect(html).toContain(IMG("dreno")); // no bloco do equipamento
   });

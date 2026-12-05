@@ -848,6 +848,9 @@ model Configuracao {
   relatorioOsConfig            Json?   @map("relatorio_os_config")
   /// Leva J: as especialidades do técnico junto ao nome na OS, no relatório e no portal ("João — especialista em VRF")
   mostrarEspecialidadesTecnico Boolean @default(true) @map("mostrar_especialidades_tecnico")
+  /// R4 (teste de campo 05/12): o padrão da empresa no relatório de higienização: JSON { produto, fabricante,
+  /// registro, metodo } (lib/relatorio-os/modelos). A atividade que tem o seu vence.
+  relatorioHigienizacao        Json?   @map("relatorio_higienizacao")
 
   /// Horário comercial da empresa: a jornada semanal que "só em horário comercial" usa no prazo de
   /// atendimento dos contratos. JSON { dias: [{ dia (0 = domingo … 6 = sábado), inicio "08:00", fim "18:00" }] };
@@ -2044,6 +2047,9 @@ model TipoEquipamentoCustom {
   // Chave estável p/ ancorar tipos padrão ao antigo enum TipoEquipamento
   // (mantém compatibilidade com telas legadas e a coluna Equipamento.tipo).
   chaveEnum String?  @map("chave_enum")
+  /// O ícone escolhido para o tipo (lib/equipamento/icones.ts: hiwall, cassete, pisoTeto, duto, janela, condensadora,
+  /// vrf, generico). Vazio = automático, pelo tipo base (iconeDoTipo). Usado no app, no escritório e no relatório.
+  icone     String?  @map("icone")
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
 
@@ -2362,6 +2368,9 @@ model TipoOs {
   /// Prazo de execução padrão deste tipo, em DIAS contados do dia agendado (0 = o próprio dia).
   /// Preenche o "Prazo para finalizar" da OS sozinho; dá para ajustar à mão. Vazio = sem padrão.
   prazoExecucaoDias Int?     @map("prazo_execucao_dias")
+  /// R4 (teste de campo 05/12): o modelo de seções do relatório deste tipo (VISTORIA | HIGIENIZACAO; lib/relatorio-os/
+  /// modelos). Vazio = relatório padrão. Escolhido em Configurações › Impressão da OS.
+  modeloRelatorio   String?  @map("modelo_relatorio")
   /// T2 (leva de campo 05/12): as abas do equipamento no app — ANTES_DEPOIS (Antes / Checklist / Depois, o de sempre)
   /// ou FOTOS (Fotos / Checklist, vistoria). Texto validado em lib/os/perfil-tipo-os.ts (não é enum).
   etapasEquipamento String   @default("ANTES_DEPOIS") @map("etapas_equipamento")
@@ -2641,6 +2650,24 @@ model AtividadeOs {
   duracaoMin     Int?            @map("duracao_min")
   observacao     String?
   resumo         String?         @db.Text
+  /// R4 (teste de campo 05/12): quem acompanhou o serviço no local (nome e função). O app grava; o escritório
+  /// preenche ou corrige na OS (aba Relatórios). Sai no relatório da atividade.
+  acompanhanteNome       String? @map("acompanhante_nome")
+  acompanhanteFuncao     String? @map("acompanhante_funcao")
+  /// R4: a conclusão e o próximo passo do relatório, texto do ESCRITÓRIO ("orçamento será enviado até 20/12")
+  relatorioConclusao     String? @map("relatorio_conclusao") @db.Text
+  relatorioProximoPasso  String? @map("relatorio_proximo_passo") @db.Text
+  /// R4: relatório de higienização: o produto usado (fabricante e registro) e o método. Vazio = o padrão da empresa
+  /// (Configurações › Impressão da OS)
+  higienizacaoProduto    String? @map("higienizacao_produto")
+  higienizacaoFabricante String? @map("higienizacao_fabricante")
+  higienizacaoRegistro   String? @map("higienizacao_registro")
+  higienizacaoMetodo     String? @map("higienizacao_metodo") @db.Text
+  /// R4: o texto do técnico CORRIGIDO pelo escritório no "Conferir e enviar". Vazio = vale o original
+  /// (`observacao`, que nunca é alterado). Quem corrigiu (nome) e quando
+  relatorioTexto         String?   @map("relatorio_texto") @db.Text
+  relatorioTextoPor      String?   @map("relatorio_texto_por")
+  relatorioTextoEm       DateTime? @map("relatorio_texto_em")
   /// Esta atividade é uma VISITA do plano de visitas da OS (vazio = atividade comum)
   planoVisitasId String?         @map("plano_visitas_id")
   /// R5 (teste de campo 05/12): o técnico marcou "Precisa de orçamento" no app (o botão é da sessão do App). Com
@@ -2918,6 +2945,11 @@ model AtividadeEquipamento {
   feitoPorId    String?   @map("feito_por_id")
   /// Observação do técnico sobre ESTE equipamento nesta atividade (sai no relatório e no histórico)
   observacao    String?   @db.Text
+  /// R4 (teste de campo 05/12): a situação do equipamento ao fim do atendimento: FUNCIONANDO | COM_RESTRICAO |
+  /// PARADO (texto, sem enum; vazio = não informada; lib/relatorio-os/situacao). O app grava; o escritório corrige.
+  situacao      String?
+  /// R4: o que o equipamento precisa ("troca do capacitor"), texto curto. Sai na tabela do resumo do relatório
+  necessidade   String?   @db.Text
   criadoEm      DateTime  @default(now()) @map("criado_em")
   /// T5 (leva de campo 05/12): o USUÁRIO que vinculou pelo app (lista da unidade, QR, cadastro em campo). Vazio = previsto
   /// na OS (escritório, contrato, PMOC) ou vínculo de antes desta coluna: o app não desvincula, só "não atendido"

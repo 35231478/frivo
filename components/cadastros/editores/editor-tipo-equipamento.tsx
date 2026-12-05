@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, X, Search, FileText, Settings2, AlertTriangle, Loader2, Boxes, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { salvarCadastro, type EditorCadastroProps, type ItemCadastroTela } from 
 import { ChecklistTipo } from "@/components/cadastros/editores/checklist-tipo";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { IconeEquipamento } from "@/components/equipamento/icone-equipamento";
+import { ICONES_EQUIPAMENTO, ICONES_NA_TELA, iconeDoTipoBase, iconeValido, type IconeEquipamento as Icone } from "@/lib/equipamento/icones";
 
 interface FormOpt { id: string; nome: string; ativo?: boolean; campos?: { id: string }[] }
 interface TipoOsOpt { id: string; nome: string; cor: string; ativo?: boolean }
@@ -51,6 +53,8 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
   const { pode } = usePermissoes();
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
+  // "" = automático (pelo tipo base)
+  const [icone, setIcone] = useState<Icone | "">("");
   const [salvo, setSalvo] = useState<ItemCadastroTela | null>(null);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -61,6 +65,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
     if (!aberto) return;
     setErro(""); setAba("geral"); setSalvo(null);
     setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? "");
+    setIcone(iconeValido(item?.icone) ?? "");
   }, [aberto, item]);
 
   useEffect(() => {
@@ -76,7 +81,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
   async function salvarGeral() {
     if (!nome.trim()) { setErro("Nome do tipo de equipamento é obrigatório."); return; }
     setSalvando(true); setErro("");
-    const r = await salvarCadastro("tipos-equipamento", atual?.id ?? null, { nome: nome.trim(), descricao: descricao.trim() || null });
+    const r = await salvarCadastro("tipos-equipamento", atual?.id ?? null, { nome: nome.trim(), descricao: descricao.trim() || null, icone: icone || null });
     setSalvando(false);
     if (!r.ok) { setErro(r.erro); return; }
     if (atual) { onSalvo(r.item); return; }
@@ -110,6 +115,7 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
           <FormField label="Observações">
             <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Observações sobre este tipo de equipamento" />
           </FormField>
+          <EscolhaIcone valor={icone} automatico={iconeDoTipoBase(atual?.chaveEnum as string | null | undefined)} onChange={setIcone} />
         </div>
       ) : !atual ? (
         <p className="text-sm text-ink-muted py-4">Salve o tipo de equipamento na aba <strong>Geral</strong> para {aba === "checklist" ? "montar o checklist" : "vincular formulários"}.</p>
@@ -119,6 +125,43 @@ export function EditorTipoEquipamento({ item, aberto, onFechar, onSalvo }: Edito
         <FormulariosVinculados equipId={atual.id} formOpts={ativos(formOpts)} tiposOs={ativos(tiposOs)} />
       )}
     </Drawer>
+  );
+}
+
+/**
+ * O ícone do tipo (o mesmo conjunto do relatório, do app e do escritório). "Automático" = vazio: vale o ícone pelo
+ * tipo base, mostrado no próprio botão.
+ */
+function EscolhaIcone({ valor, automatico, onChange }: { valor: Icone | ""; automatico: Icone; onChange: (v: Icone | "") => void }) {
+  const opcoes: { v: Icone | ""; desenho: Icone; rotulo: string; detalhe?: string }[] = [
+    { v: "", desenho: automatico, rotulo: "Automático", detalhe: ICONES_EQUIPAMENTO[automatico].nome },
+    ...ICONES_NA_TELA.map((i) => ({ v: i, desenho: i, rotulo: ICONES_EQUIPAMENTO[i].nome })),
+  ];
+  const idRotulo = useId();
+  return (
+    <div className="space-y-1.5" data-escolha-icone>
+      <p id={idRotulo} className="text-sm font-medium text-ink">Ícone</p>
+      <div role="radiogroup" aria-labelledby={idRotulo} className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+        {opcoes.map((o) => {
+          const marcado = valor === o.v;
+          return (
+            <button
+              key={o.v || "automatico"} type="button" role="radio" aria-checked={marcado} onClick={() => onChange(o.v)}
+              data-icone={o.v || "automatico"} aria-label={o.detalhe ? `${o.rotulo}, pelo tipo base: ${o.detalhe}` : undefined}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 min-h-[72px] px-1.5 py-2 rounded-lg border text-center transition-colors",
+                marcado ? "border-acento bg-acento-claro ring-1 ring-acento" : "border-surface-border bg-white hover:bg-surface-alt",
+              )}
+            >
+              <IconeEquipamento icone={o.desenho} className={cn("w-7 h-7", o.v ? "text-acento" : "text-ink-muted")} />
+              <span className="text-xs font-medium text-ink leading-tight">{o.rotulo}</span>
+              {o.detalhe && <span className="text-[11px] text-ink-muted leading-tight">{o.detalhe}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-xs text-ink-muted">Aparece no relatório, no app do técnico e na lista dos tipos. Automático usa o ícone do tipo base.</p>
+    </div>
   );
 }
 
