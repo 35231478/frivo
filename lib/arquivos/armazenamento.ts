@@ -14,6 +14,11 @@ export interface Armazenamento {
   gravar(chave: string, bytes: Uint8Array, mime: string, op?: { cacheSegundos?: number }): Promise<void>;
   /** Lê os bytes; null se o arquivo não existe */
   ler(chave: string): Promise<Uint8Array | null>;
+  /**
+   * Lê em FLUXO (sem juntar o arquivo inteiro na memória), para repassar um arquivo grande pelo nosso domínio; null se
+   * o arquivo não existe. Opcional: sem ele, quem chama usa `ler`.
+   */
+  lerFluxo?(chave: string): Promise<ReadableStream<Uint8Array> | null>;
   /** Um endereço assinado de LEITURA desta chave, válido até `validoAteMs` (epoch em ms) */
   enderecoAssinado(chave: string, validoAteMs: number): Promise<string>;
   /** Apaga (só lib/arquivos chama, e só para arquivo que nunca foi referenciado no banco) */

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { carregarAtividade } from "@/lib/relatorio-server";
-import { entradaDoPdf, pdfDaAtividade } from "@/lib/relatorio-atividade-pdf-server";
+import { entradaDoPdf, pdfDaAtividade, pdfJaGuardado, prepararPdf } from "@/lib/relatorio-atividade-pdf-server";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,11 @@ const CABECALHOS = { "Cache-Control": "private, no-store", "Referrer-Policy": "n
  * O relatório da atividade em PDF: /relatorio/atividade/<id>/pdf?t=<token>. O mesmo segredo da página: sem o token
  * certo, a mesma 404 do id inexistente. Baixa com o nome do relatório; com `imprimir=1` abre no leitor de PDF (o
  * "Imprimir" da página: um documento só, o mesmo do "Baixar PDF"). Com o armazenamento ligado, o PDF fica guardado e
- * o grande vai pelo endereço assinado (lib/relatorio-atividade-pdf-server).
+ * o grande vai em fluxo pelo nosso domínio (lib/relatorio-atividade-pdf-server); o endereço assinado é só reserva.
+ *
+ * As etapas do botão (components/relatorio/acoes-relatorio-atividade), em JSON:
+ *  - `etapa=estado`: { guardado } (o PDF desta versão já existe? Não: o botão avisa que leva alguns segundos);
+ *  - `etapa=preparar`: gera e guarda quando falta, e responde { pronto: true }; o arquivo sai depois, já pronto.
  */
 export async function GET(req: NextRequest, { params }: Params) {
   const { id } = await params;
@@ -24,13 +28,25 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado
   const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", () => executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId));
-  const entrega = await pdfDaAtividade(dados.atividade.empresaId, dados.atividade.id, { ...entradaDoPdf(dados), executadoPor });
+  const entrada = { ...entradaDoPdf(dados), executadoPor };
+  const { empresaId, id: atividadeId } = dados.atividade;
+
+  const etapa = q.get("etapa");
+  if (etapa === "estado") return NextResponse.json({ guardado: await pdfJaGuardado(empresaId, atividadeId, entrada) }, { headers: CABECALHOS });
+  if (etapa === "preparar") {
+    await prepararPdf(empresaId, atividadeId, entrada);
+    return NextResponse.json({ pronto: true }, { headers: CABECALHOS });
+  }
+
+  const entrega = await pdfDaAtividade(empresaId, atividadeId, entrada);
   if (entrega.tipo === "endereco") return new NextResponse(null, { status: 302, headers: { Location: entrega.url, ...CABECALHOS } });
   const modo = q.get("imprimir") === "1" ? "inline" : "attachment";
-  return new NextResponse(Buffer.from(entrega.bytes), {
+  const corpo = entrega.tipo === "fluxo" ? entrega.fluxo : Buffer.from(entrega.bytes);
+  const tamanho = entrega.tipo === "fluxo" ? entrega.tamanho : entrega.bytes.length;
+  return new NextResponse(corpo, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Length": String(entrega.bytes.length),
+      "Content-Length": String(tamanho),
       "Content-Disposition": `${modo}; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent(entrega.nomeArquivo)}`,
       ...CABECALHOS,
     },
