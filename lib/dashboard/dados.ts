@@ -116,7 +116,7 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
       where: { ...where, dataAgendada: { gte: agora, lt: fim } },
       take: 6, orderBy: { dataAgendada: "asc" },
       select: {
-        id: true, titulo: true, dataAgendada: true,
+        id: true, titulo: true, dataAgendada: true, semHorario: true,
         tecnico: { select: { nome: true } },
         ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
       },
@@ -134,6 +134,8 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
     proximas: proximas.map((a) => ({
       id: a.id, osId: a.ordemServico.id, numero: a.ordemServico.numero, titulo: a.titulo,
       cliente: nomeCliente(a.ordemServico.cliente), tecnico: a.tecnico?.nome ?? null, quando: a.dataAgendada!.toISOString(),
+      // visita "sem horário": a tela mostra "sem horário", não o meio-dia gravado só para ter um instante
+      semHorario: a.semHorario,
     })),
   };
 }

@@ -45,7 +45,10 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
       unidade: { select: { id: true, nome: true, cidade: true, estado: true } },
       contrato: { select: { id: true, numero: true, materiaisCampo: true } },
       // Orçamento aprovado que gerou a OS ("Gerar OS"): vira um atalho no cabeçalho
-      orcamentoOrigem: { select: { id: true, codigo: true } },
+      // Previsto x executado (Resumo): o que o orçamento previa (quantidade dos serviços e equipamentos cobertos)
+      orcamentoOrigem: { select: { id: true, codigo: true, servicos: { select: { quantidade: true } }, equipamentosCobertos: true } },
+      // O equipamento principal da OS: entra no previsto mesmo sem vínculo em visita
+      equipamento: { select: { id: true, nome: true, marca: true, modelo: true, patrimonio: true } },
       responsavel: { select: { id: true, nome: true } },
       criadoPor: { select: { id: true, nome: true } },
       // Atraso justificado: quem marcou (o motivo e a data são colunas da própria OS)
@@ -165,5 +168,7 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
-    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar }} abaInicial={aba} />;
+    modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar,
+    // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
+    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null }} abaInicial={aba} />;
 }

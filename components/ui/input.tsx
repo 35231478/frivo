@@ -9,7 +9,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   valido?: boolean;
   /**
    * Padroniza a digitação ao sair do campo (onBlur): "nome" → Nome Próprio, "email" → minúsculo,
-   * "cidade"/"endereco" → Nome Próprio, "livre" → só apara espaços. A MESMA função roda no servidor
+   * "cidade"/"endereco" → preserva siglas e o digitado (só conserta texto todo em CAPS ou todo
+   * minúsculo), "livre" → só apara espaços. A MESMA função roda no servidor
    * ao gravar — aqui é só o conforto de ver o valor já ajeitado. Não usar em senha, documento
    * mascarado nem campo fiscal.
    */
