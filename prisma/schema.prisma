@@ -4526,6 +4526,9 @@ model ContaPagar {
   linhaDigitavel     String?          @map("linha_digitavel")
   codigoBarrasBoleto String?          @map("codigo_barras_boleto")
   observacao         String?
+  /// Decisão D12 (05/12): o motivo do cancelamento (na conta e em lote). Nulo nas contas canceladas antes
+  /// desta coluna (prisma/sql/2027-04-10_conta_pagar_motivo_cancelamento.sql)
+  motivoCancelamento String?          @map("motivo_cancelamento")
   criadoEm           DateTime         @default(now()) @map("criado_em")
   atualizadoEm       DateTime         @updatedAt @map("atualizado_em")
 

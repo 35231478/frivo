@@ -156,7 +156,8 @@ describe("guardas das telas da despesa recorrente", () => {
     // e em qualquer um dos dois a conta é CANCELADA pela rota de pular, nunca apagada
     expect(src).toContain("/pular");
     expect(src).not.toMatch(/method: "DELETE"/);
-    expect(ler("components/financeiro/conta-pagar-acoes.tsx")).toContain('if (conta.recorrenciaId) { setModal("cancelar"); return; }');
+    // D12 (05/12): o modal de cancelar pede o motivo nas duas; a que se repete pergunta também o alcance
+    expect(ler("components/financeiro/conta-pagar-acoes.tsx")).toContain("{conta.recorrenciaId ? (\n          <CancelarComAlcance");
   });
 
   it("a prévia mostra todas as ocorrências da regra (e o horizonte quando não tem fim)", () => {

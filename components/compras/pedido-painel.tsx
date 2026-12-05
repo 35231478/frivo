@@ -2,14 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Ban, Download, FileText, History, Mail, MessageCircle, Pencil, Unlink } from "lucide-react";
+import { Ban, CheckCircle2, Download, FileText, History, Mail, MessageCircle, Pencil, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/ui/form-field";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
 import { EditorPedido } from "@/components/compras/editor-pedido";
 import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import {
-  CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, ROTULO_EVENTO_PEDIDO, faltaParaEnviar, pedidoEncerrado, totalEstimadoPedido,
+  CLASSE_STATUS_PEDIDO, LABEL_STATUS_PEDIDO, MOTIVO_SEM_NF_MAX, MOTIVO_SEM_NF_MIN, ROTULO_EVENTO_PEDIDO, faltaParaEnviar,
+  motivoSemNfValido, pedidoEncerrado, totalEstimadoPedido,
   type CanalEnvioPedido, type PedidoTela,
 } from "@/lib/compras/pedido";
 
@@ -110,6 +114,25 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
     } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
   }
 
+  // Decisão D20: "Concluir sem NF" (compra de balcão), com o motivo no histórico
+  const [concluindo, setConcluindo] = useState(false);
+  const [motivoSemNf, setMotivoSemNf] = useState("");
+  const fecharConcluir = () => { setConcluindo(false); setMotivoSemNf(""); };
+  async function concluirSemNf() {
+    if (!motivoSemNfValido(motivoSemNf)) return;
+    setOcupado("CONCLUIR_SEM_NF");
+    try {
+      const res = await fetch(`/api/pedidos-compra/${pedido.id}/concluir-sem-nf`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivoSemNf.trim() }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { toast(d.erro ?? "Não foi possível concluir.", "erro"); return; }
+      fecharConcluir();
+      toast("Pedido concluído sem NF.");
+      await recarregar();
+    } catch { toast("Erro de conexão.", "erro"); } finally { setOcupado(null); }
+  }
+
   async function cancelar() {
     if (!(await confirmar({ titulo: `Cancelar o pedido ${pedido.numero}?`, mensagem: "O pedido fica no histórico como cancelado e não pode mais ser editado nem enviado.", confirmarTexto: "Cancelar pedido", cancelarTexto: "Voltar", perigo: true }))) return;
     setOcupado("CANCELAR");
@@ -152,6 +175,11 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           {pedido.podeEditar && !editando && (
             <>
               <Button variant="secondary" size="sm" onClick={() => setEditando(true)} disabled={!!ocupado} data-editar-pedido><Pencil className="w-4 h-4" /> Editar</Button>
+              {pedido.podeConcluirSemNf && (
+                <Button variant="secondary" size="sm" onClick={() => setConcluindo(true)} disabled={!!ocupado} data-concluir-sem-nf>
+                  <CheckCircle2 className="w-4 h-4" /> Concluir sem NF
+                </Button>
+              )}
               <Button variant="ghost" size="sm" onClick={cancelar} disabled={!!ocupado} loading={ocupado === "CANCELAR"} data-cancelar-pedido><Ban className="w-4 h-4" /> Cancelar</Button>
             </>
           )}
@@ -276,6 +304,25 @@ export function PedidoPainel({ inicial, onMudou, compacto, semNumero }: {
           </ol>
         )}
       </section>
+
+      <Modal aberto={concluindo} onFechar={fecharConcluir} titulo={`Concluir ${pedido.numero} sem NF`} tamanho="sm">
+        <div className="p-5 space-y-4" data-modal-concluir-sem-nf>
+          <p className="text-sm text-ink-muted">
+            Para compra de balcão ou NF que não vai chegar. O motivo e quem concluiu ficam no histórico.
+          </p>
+          <FormField label="Motivo" required hint={`De ${MOTIVO_SEM_NF_MIN} a ${MOTIVO_SEM_NF_MAX} caracteres.`}>
+            <Textarea value={motivoSemNf} onChange={(e) => setMotivoSemNf(e.target.value)} rows={3} maxLength={MOTIVO_SEM_NF_MAX}
+              placeholder="Ex.: compra no balcão, paga no cartão" data-motivo-sem-nf />
+          </FormField>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={fecharConcluir}>Voltar</Button>
+            <Button type="button" onClick={concluirSemNf} loading={ocupado === "CONCLUIR_SEM_NF"}
+              disabled={!motivoSemNfValido(motivoSemNf) || !!ocupado} data-confirmar-concluir-sem-nf>
+              Concluir sem NF
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,14 +1,14 @@
 /**
  * "Orçamento E — Material × Peça": regras puras.
  *  - termos únicos: Material (vai dentro do serviço, sem valor) e Peça (linha própria, com valor);
- *  - o Uso do PRODUTO manda; a categoria só sugere o Uso de um produto novo; sem nenhum, Material;
+ *  - o Uso do PRODUTO manda; produto novo sem Uso = Material (D3, 05/12: a categoria só agrupa, não sugere mais);
  *  - trocar o Uso de um item só naquele orçamento (o snapshot muda; o produto não);
  *  - cadastro do produto (schema) e planilha de importação aceitam o Uso; filtro do estoque por Uso.
  */
 import { describe, expect, it } from "vitest";
 import {
   comportamentoDoProduto, comportamentoDoUso, cobraSeparado, ehUso, LABEL_COMPORTAMENTO, LABEL_USO, OPCOES_USO,
-  usoDoComportamento, usoSugeridoPelaCategoria, USO_PADRAO,
+  usoDoComportamento, USO_PADRAO,
 } from "@/lib/estoque/categoria";
 import * as materiais from "@/lib/orcamentos/materiais";
 import { ehIncluso, ehPeca } from "@/lib/orcamentos/materiais";
@@ -52,12 +52,10 @@ describe("o Uso do produto manda; a categoria só sugere", () => {
     expect(comportamentoDoProduto(null)).toBe("INCLUSO_NO_SERVICO");
     expect(comportamentoDoProduto(undefined)).toBe("INCLUSO_NO_SERVICO");
   });
-  it("produto novo sem Uso: a categoria sugere; sem categoria (ou valor estranho), Material", () => {
-    expect(usoSugeridoPelaCategoria("VENDA_A_PARTE")).toBe("PECA");
-    expect(usoSugeridoPelaCategoria("INCLUSO_NO_SERVICO")).toBe("MATERIAL");
-    expect(usoSugeridoPelaCategoria(undefined)).toBe("MATERIAL");
-    expect(usoSugeridoPelaCategoria(null)).toBe("MATERIAL");
-    expect(usoSugeridoPelaCategoria("PECA")).toBe("MATERIAL");
+  // D3 (05/12): a categoria só agrupa; a sugestão do Uso pela categoria saiu (ver decisoes-config.test.ts)
+  it("produto novo sem Uso: Material, qualquer que seja a categoria", () => {
+    expect(USO_PADRAO).toBe("MATERIAL");
+    expect(CADASTROS.produtos.schemaCriar.parse({ nome: "Compressor", unidade: "un", categoriaProdutoId: "cat-pecas" }).uso).toBe("MATERIAL");
   });
 });
 
@@ -72,21 +70,20 @@ describe("Anotações 01/12: o painel de materiais não troca mais Material ⇄ 
 
 describe("cadastro do produto: campo e coluna Uso", () => {
   const def = CADASTROS.produtos;
-  it("o formulário tem o campo Uso (vazio = a categoria sugere, depois Material e Peça); a lista tem a coluna Uso com os rótulos", () => {
+  it("o formulário tem o campo Uso (Material e Peça; o novo começa em Material); a lista tem a coluna Uso com os rótulos", () => {
     const campo = def.campos.find((c: any) => c.key === "uso") as any;
     expect(campo).toBeTruthy();
-    // a 1ª opção é o padrão do formulário novo: vazia, para o servidor usar a sugestão da categoria
-    expect(campo.opcoes.map((o: any) => o.value)).toEqual(["", "MATERIAL", "PECA"]);
-    expect(campo.opcoes[0].label).toBe("Pela categoria (sugestão)");
+    // D3 (05/12): sem a opção "Pela categoria (sugestão)": a categoria só agrupa
+    expect(campo.opcoes.map((o: any) => o.value)).toEqual(["MATERIAL", "PECA"]);
     const coluna = def.colunas.find((c: any) => c.key === "uso") as any;
     expect(coluna.label).toBe("Uso");
     expect(coluna.rotulos).toEqual({ MATERIAL: "Material", PECA: "Peça" });
   });
-  it("schema: aceita MATERIAL/PECA; vazio = não informado (o servidor decide); outro valor = erro", () => {
+  it("schema: aceita MATERIAL/PECA; vazio = Material (D3); outro valor = erro", () => {
     const ok = (uso: unknown) => def.schemaCriar.safeParse({ nome: "Compressor", unidade: "un", uso });
     expect(ok("PECA").success && (ok("PECA") as any).data.uso).toBe("PECA");
     expect(ok("MATERIAL").success).toBe(true);
-    expect(ok("").success && (ok("") as any).data.uso).toBeUndefined();
+    expect(ok("").success && (ok("") as any).data.uso).toBe("MATERIAL");
     expect(ok(undefined).success).toBe(true);
     expect(ok("SERVICO").success).toBe(false);
   });
