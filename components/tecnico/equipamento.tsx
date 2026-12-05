@@ -15,7 +15,7 @@ import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
-import { ACIMA_DA_BARRA, ITEM_MENU_OS } from "@/components/tecnico/os-moldura";
+import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
 import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara } from "@/components/tecnico/contexto";
@@ -362,7 +362,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       )}
 
       {/* Rodapé: ⋯ (materiais deste equipamento e não atendido) + concluir e ir ao próximo */}
-      <div className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={ACIMA_DA_BARRA} data-rodape-equipamento>
+      <div className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-equipamento>
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-stretch gap-2">
           <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" data-mais-acoes-equipamento
             className="shrink-0 w-14 rounded-card border border-surface-border bg-white text-ink inline-flex items-center justify-center touch-target">

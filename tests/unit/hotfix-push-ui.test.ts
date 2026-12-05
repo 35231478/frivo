@@ -52,7 +52,7 @@ describe("OS › Conversa no escritório (CHAT-1: a mesma conversa da tela Conve
     const { ComentariosOs } = await import("@/components/os/comentarios-os");
     await montar(createElement(ComentariosOs, { osId: "os1", podeResponder: true }));
     expect($$("[data-mensagem]").map((li) => li.getAttribute("data-origem"))).toEqual(["ESCRITORIO", "APP"]);
-    expect(txt($("[data-origem='APP'] [data-autor]"))).toBe("Carlos · Limpeza dos splits");
+    expect(txt($("[data-origem='APP'] [data-autor]"))).toBe("Carlos Limpeza dos splits");
     expect($("[data-origem='APP']")!.hasAttribute("data-nova")).toBe(true);
     expect($("[data-origem='ESCRITORIO']")!.hasAttribute("data-minha")).toBe(true);
   });

@@ -230,13 +230,19 @@ describe("a conversa Escritório", () => {
     expect(texto($("[data-chat-titulo]"))).toBe("Escritório");
     // m1 e m2 (mesma OS) agrupam numa etiqueta só; a sem OS, a da OS-2 e a de outro dia têm a sua
     expect(etiquetas()).toEqual(["osA", "sem-os", "osB", "osV"]);
-    expect(texto($("[data-etiqueta-os='osA']"))).toBe("OS-1 · Hospital Central");
+    // Número e cliente, cada um no seu espaço (o cliente em cinza), sem "·"
+    expect(texto($("[data-etiqueta-os='osA']"))).toBe("OS-1 Hospital Central");
+    expect(texto($("[data-etiqueta-os='osA'] button span"))).toBe("Hospital Central");
     expect(texto($("[data-etiqueta-os='sem-os']"))).toBe("Sem OS");
-    expect(texto($("[data-etiqueta-os='osB']"))).toBe("OS-2 · Mercado Bom Preço");
+    expect(texto($("[data-etiqueta-os='osB']"))).toBe("OS-2 Mercado Bom Preço");
+    expect($$("[data-etiqueta-os]").map((e) => texto(e)).join(" ")).not.toContain("·");
     expect($$("[data-dia]").map((d) => texto(d))).toEqual(["Hoje"]);
     // Qualquer pessoa do escritório responde: o balão mostra quem
-    expect(texto(balao("a peça atrasou")!.querySelector("[data-autor]"))).toBe("Ana Souza · escritório");
-    expect(texto(balao("Peça chega amanhã.")!.querySelector("[data-autor]"))).toBe("Carlos Lima · escritório");
+    // O nome e, em cinza, de onde escreveu: cada um no seu espaço, sem "·"
+    expect(texto(balao("a peça atrasou")!.querySelector("[data-autor]"))).toBe("Ana Souza escritório");
+    expect(texto(balao("a peça atrasou")!.querySelector("[data-autor] span"))).toBe("escritório");
+    expect(texto(balao("Peça chega amanhã.")!.querySelector("[data-autor]"))).toBe("Carlos Lima escritório");
+    expect($$("[data-autor]").map((a) => texto(a)).join(" ")).not.toContain("·");
     expect(balao("Compressor trocado.")!.getAttribute("data-minha")).toBe("true");
     // Não há mais lista de conversas no app
     expect($("[data-conversa-linha]")).toBeNull();
@@ -253,7 +259,7 @@ describe("a conversa Escritório", () => {
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => opcoes().length === 3, "seletor");
     expect(opcoes()).toEqual(["osA", "osB", "sem-os"]);
-    expect($$("[data-os-opcao]").map((o) => texto(o))).toEqual(["OS-1 · Hospital Central", "OS-2 · Mercado Bom Preço", "Sem OS"]);
+    expect($$("[data-os-opcao]").map((o) => texto(o))).toEqual(["OS-1 Hospital Central", "OS-2 Mercado Bom Preço", "Sem OS"]);
     expect($("[data-os-opcao='osA']")!.getAttribute("title")).toBe("Atividade em andamento");
     expect($("[data-outra-os]")).toBeNull();
     expect(marcada()).toEqual(["osB"]);
@@ -443,7 +449,7 @@ describe("tempo real e contador", () => {
     mudarServidor();
     await esperarAte(() => !!balao("Pode fechar a OS."), "chegou");
     expect(etiquetas().at(-1)).toBe("osA");
-    expect(texto(balao("Pode fechar a OS.")!.querySelector("[data-autor]"))).toBe("Carlos Lima · escritório");
+    expect(texto(balao("Pode fechar a OS.")!.querySelector("[data-autor]"))).toBe("Carlos Lima escritório");
   });
 
   async function abrirApp(endereco = "/tecnico", usuario: Record<string, unknown> = USUARIO) {
@@ -464,6 +470,9 @@ describe("tempo real e contador", () => {
     expect(chat.className).toContain("touch-target");
     await esperarAte(() => chat.querySelector("[data-nao-lidas]")?.textContent === "2", "contador");
     expect(chat.querySelector("[data-nao-lidas]")!.getAttribute("aria-label")).toBe("2 mensagens não lidas");
+    // Barra em cápsula (PR E): a pílula no canto do ícone, com um anel branco que a separa do vidro
+    expect(chat.querySelector("[data-nao-lidas]")!.className).toMatch(/\babsolute\b.*\brounded-full\b|\brounded-full\b.*\babsolute\b/);
+    expect(chat.querySelector("[data-nao-lidas]")!.className).toContain("ring-white");
     // Chegou mensagem com o app no Meu dia: o contador acompanha sozinho
     await esperar(6);
     naoLidas = 5;
@@ -562,12 +571,12 @@ describe("a etiqueta e a execução da OS", () => {
 });
 
 describe("CHAT-1.3: o nome e a imagem da conversa", () => {
-  it("padrão (sem configurar): \"Escritório\", o prédio, \"Escreva para o escritório\" e \"· escritório\" no balão — como antes", async () => {
+  it("padrão (sem configurar): \"Escritório\", o prédio, \"Escreva para o escritório\" e \"escritório\" depois do nome no balão", async () => {
     await abrirVistas("/tecnico?ver=chat");
     expect(texto($("[data-chat-titulo]"))).toBe("Escritório");
     expect($("[data-avatar-conversa]")!.getAttribute("data-avatar-conversa")).toBe("icone");
     expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para o escritório");
-    expect(texto(balao("Bom dia, a peça atrasou"))).toContain("Ana Souza · escritório");
+    expect(texto(balao("Bom dia, a peça atrasou")!.querySelector("[data-autor]"))).toBe("Ana Souza escritório");
   });
 
   it("personalizado: o nome no cabeçalho, no campo e no balão (quem respondeu continua); a imagem guardada no aparelho aparece SEM SINAL", async () => {
@@ -578,7 +587,7 @@ describe("CHAT-1.3: o nome e a imagem da conversa", () => {
     await abrirVistas("/tecnico?ver=chat");
     expect(texto($("[data-chat-titulo]"))).toBe("Central Clima Total");
     expect(($("[data-texto-mensagem]") as HTMLTextAreaElement).placeholder).toBe("Escreva para Central Clima Total");
-    expect(texto(balao("Bom dia, a peça atrasou"))).toContain("Ana Souza · Central Clima Total");
+    expect(texto(balao("Bom dia, a peça atrasou")!.querySelector("[data-autor]"))).toBe("Ana Souza Central Clima Total");
     await esperarAte(() => $("[data-avatar-conversa]")?.getAttribute("data-avatar-conversa") === "imagem", "a imagem guardada");
     expect($("[data-avatar-conversa] img")!.getAttribute("src")).toBe("data:image/png;base64,QVZBVEFS");
     // sem sinal: a conversa guardada traz o nome também

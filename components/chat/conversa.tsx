@@ -252,7 +252,7 @@ export function ConversaChat({
                       {m.os ? (
                         <button type="button" onClick={() => abrirOs?.(m.os!.id)} disabled={!abrirOs || (podeAbrirOs ? !podeAbrirOs(m.os.id) : false)} title="Abrir a OS"
                           className="text-[11px] font-semibold text-primary-700 hover:underline disabled:no-underline disabled:cursor-default truncate max-w-[80%]">
-                          {m.os.numero}{m.os.cliente ? ` · ${m.os.cliente}` : ""}
+                          {m.os.numero}{m.os.cliente && <>{" "}<span className="font-normal text-ink-muted">{m.os.cliente}</span></>}
                         </button>
                       ) : <span className="text-[11px] font-semibold text-ink-subtle">{ROTULO_SEM_OS}</span>}
                       <span className="h-px flex-1 bg-surface-border" aria-hidden />
