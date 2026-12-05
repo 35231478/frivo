@@ -6,7 +6,8 @@
  *  - token certo → abre;
  *  - enumerar ids não abre nada; o banco é consultado só pelo token (o id não muda o caminho);
  *  - os links do sistema (aba Relatórios da OS e histórico do equipamento) já vêm com o token;
- *  - "Gerar novo link": troca o token, o antigo vira 404; exige OS › editar e a empresa da sessão.
+ *  - "Gerar novo link": troca o token, o antigo vira 404; exige OS › Enviar relatório ao cliente (leva 05/12, R2;
+ *    antes OS › editar) e a empresa da sessão.
  *   PG_TESTE_URL="postgresql://root@localhost/postgres?host=/var/run/postgresql" npx vitest run tests/unit/relatorio-atividade-token-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -24,6 +25,7 @@ const FORMATO = /^[A-Za-z0-9_-]{43}$/;
 
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "frivo.test" }) }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NEXT_NOT_FOUND"); },
   redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); },
@@ -113,8 +115,12 @@ describe.skipIf(!URL_PG)("relatório público de atividade exige token (PostgreS
   });
 
   it("a página não é indexada e não manda o endereço (com o token) como Referer para outros sites", async () => {
-    const { metadata } = await import("@/app/(publico)/relatorio/atividade/[id]/page");
-    expect(metadata).toMatchObject({ robots: { index: false, follow: false }, referrer: "no-referrer" });
+    // Leva 05/12 (R2): a página passou a ter a prévia (generateMetadata); com ou sem o token certo, segue sem índice e sem Referer
+    const { generateMetadata } = await import("@/app/(publico)/relatorio/atividade/[id]/page");
+    for (const t of [tk.a1, "errado"]) {
+      expect(await generateMetadata({ params: Promise.resolve({ id: "a1" }), searchParams: Promise.resolve({ t }) }))
+        .toMatchObject({ robots: { index: false, follow: false }, referrer: "no-referrer" });
+    }
   });
 
   it("sem token (o link antigo), token errado, token de outra atividade ou empresa, id inexistente: a MESMA 404", async () => {
@@ -183,7 +189,7 @@ describe.skipIf(!URL_PG)("relatório público de atividade exige token (PostgreS
   });
 
   it("gerar novo link: troca o token, o antigo vira 404 e o novo abre", async () => {
-    logar("e1", "OPERADOR", comOrdens("visualizar", "editar"));
+    logar("e1", "OPERADOR", comOrdens("visualizar", "enviarRelatorio"));
     const antigo = tk.a2;
     const r = await gerarNovo("os1", "a2");
     expect(r.status).toBe(200);
@@ -199,12 +205,12 @@ describe.skipIf(!URL_PG)("relatório público de atividade exige token (PostgreS
     tk.a2 = novoToken;
   });
 
-  it("gerar novo link exige OS › editar, a empresa da sessão e a atividade daquela OS; sem isso nada muda", async () => {
+  it("gerar novo link exige OS › Enviar relatório ao cliente, a empresa da sessão e a atividade daquela OS; sem isso nada muda", async () => {
     const tokensAntes = async () => (await prisma.atividadeOs.findMany({ orderBy: { id: "asc" }, select: { id: true, tokenRelatorio: true } }));
     const antes = await tokensAntes();
     sessao.atual = null;
     expect((await gerarNovo("os1", "a1")).status).toBe(401);
-    logar("e1", "OPERADOR", comOrdens("visualizar", "concluir"));
+    logar("e1", "OPERADOR", comOrdens("visualizar", "concluir", "editar")); // editar já não basta (R2)
     expect((await gerarNovo("os1", "a1")).status).toBe(403);
     logar("e2", "ADMIN");
     expect((await gerarNovo("os1", "a1")).status).toBe(404); // atividade de outra empresa

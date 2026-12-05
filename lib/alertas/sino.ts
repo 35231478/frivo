@@ -75,6 +75,9 @@ export interface EscopoDoSino {
   /** Atendimento WhatsApp (PR 5): conversa sem resposta e sem OS além do tempo da empresa — quem atende ou vê todas
    * (cada um conta só as conversas que vê na tela de Atendimento); entra no número */
   whatsapp: boolean;
+  /** Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio — quem
+   * envia o relatório (OS › Enviar relatório ao cliente); só no painel */
+  relatorioSemContato: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -113,5 +116,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
     arts: daEmpresa && p("clientes", "visualizar"),
     whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
+    relatorioSemContato: daEmpresa && p("ordens", "enviarRelatorio"),
   };
 }
