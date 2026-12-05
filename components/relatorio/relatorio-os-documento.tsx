@@ -9,6 +9,9 @@ import { ROTULO_COBRANCA } from "@/lib/execucao/adicional";
 import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
+import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
+import { ExecutadoPor } from "@/components/relatorio/executado-por";
+import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 
 /**
  * Relatório da OS — layout por equipamento. Mesmo componente para as duas versões:
@@ -16,7 +19,7 @@ import { Estrelas } from "@/components/os/estrelas";
  *  - "interna": todas as seções ligadas (marca "Versão interna" no topo).
  * Seção sem dado na OS não aparece. O cabeçalho sai sempre.
  */
-export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: RelatorioOsDados; config: ConfigRelatorioOs; versao: VersaoRelatorio }) {
+export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = [] }: { dados: RelatorioOsDados; config: ConfigRelatorioOs; versao: VersaoRelatorio; executadoPor?: ExecutorRelatorio[] }) {
   const ve = (s: SecaoRelatorioId) => mostraSecao(config, s, versao);
   const mostraBlocos = (ve("equipamentos") || ve("fotos")) && d.equipamentos.length > 0;
   const geralChecklist = ve("checklistGeral") ? d.geral.checklist : [];
@@ -137,7 +140,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: Rela
         <section className="mt-5" data-secao="checklistGeral">
           <Titulo>Formulário da atividade</Titulo>
           <Checklist grupos={geralChecklist} />
-          <Fotos fotos={geralFotos} />
+          {geralFotos.length > 0 && <div className="mt-2"><FotosRelatorio fotos={geralFotos} /></div>}
         </section>
       )}
 
@@ -257,6 +260,9 @@ export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: Rela
         </section>
       )}
 
+      {/* ── R1: Executado por (assinatura de cada técnico, congelada na conclusão) ── */}
+      {ve("executadoPor") && <ExecutadoPor executores={executadoPor} />}
+
       <footer className="mt-8 pt-3 border-t border-surface-border text-[11px] text-ink-subtle flex flex-wrap justify-between gap-2">
         <span>{d.empresa.nomeFantasia ?? d.empresa.nome} · OS {d.numeroOs}</span>
         <span>{versao === "interna" ? "Versão interna — não enviar ao cliente" : "Documento eletrônico"} · Frivo</span>
@@ -266,7 +272,8 @@ export function RelatorioOsDocumento({ dados: d, config, versao }: { dados: Rela
 }
 
 function Titulo({ children, icone }: { children: React.ReactNode; icone?: React.ReactNode }) {
-  return <h2 className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted mb-1.5 flex items-center gap-1">{icone}{children}</h2>;
+  // O título da seção não fica sozinho no fim da página
+  return <h2 className="text-[11px] uppercase tracking-wider font-semibold text-ink-muted mb-1.5 flex items-center gap-1" style={PRESO_AO_SEGUINTE}>{icone}{children}</h2>;
 }
 
 function Dado({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: "ok" | "erro" }) {
@@ -283,7 +290,7 @@ export function BlocosEquipamentos({ blocos }: { blocos: BlocoEquipamento[] }) {
   if (!blocos.length) return null;
   return (
     <div className="py-4 border-b border-surface-border" data-equipamentos-relatorio>
-      <p className="text-xs uppercase tracking-wider text-ink-muted mb-2">Equipamentos atendidos ({blocos.length})</p>
+      <p className="text-xs uppercase tracking-wider text-ink-muted mb-2" style={PRESO_AO_SEGUINTE}>Equipamentos atendidos ({blocos.length})</p>
       <div className="space-y-3">
         {blocos.map((b) => <BlocoEquip key={b.id} b={b} checklist fotos />)}
       </div>
@@ -298,34 +305,50 @@ export function BlocosEquipamentos({ blocos }: { blocos: BlocoEquipamento[] }) {
 export function SecaoAdicionais({ adicionais, fotos, interna }: { adicionais: AdicionalRelatorio[]; fotos: boolean; interna: boolean }) {
   if (!adicionais.length) return null;
   return (
-    <section className="mt-5" data-secao="adicionais" style={{ breakInside: "avoid" }}>
+    // Sem `break-inside: avoid` na seção inteira (com muitas fotos ele deixava a página em branco ou era ignorado): o
+    // que não se parte é cada cabeçalho junto da primeira linha de fotos dele, e cada linha
+    <section className="mt-5" data-secao="adicionais">
       <Titulo icone={<Sparkles className="w-3.5 h-3.5" />}>Serviços adicionais ({adicionais.length})</Titulo>
       <div className="space-y-2">
-        {adicionais.map((a) => (
-          <div key={a.id} className="rounded-lg border-2 border-acento/40 bg-acento-claro/60 px-3 py-2 space-y-1" data-adicional-relatorio>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-acento text-white px-1.5 py-0.5 rounded">Adicional</span>
-              {interna && <span className="text-[11px] font-semibold border border-acento/40 bg-white text-acento-hover px-1.5 py-0.5 rounded" data-cobranca={a.statusCobranca}>Cobrança: {ROTULO_COBRANCA[a.statusCobranca]}</span>}
-              <span className="text-[11px] text-ink-muted">{[a.atividade, a.equipamento].filter(Boolean).join(" · ")}</span>
+        {adicionais.map((a) => {
+          const cabeca = (
+            <div className="space-y-1 mb-1" data-cabeca-adicional>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider bg-acento text-white px-1.5 py-0.5 rounded">Adicional</span>
+                {interna && <span className="text-[11px] font-semibold border border-acento/40 bg-white text-acento-hover px-1.5 py-0.5 rounded" data-cobranca={a.statusCobranca}>Cobrança: {ROTULO_COBRANCA[a.statusCobranca]}</span>}
+                <span className="text-[11px] text-ink-muted">{[a.atividade, a.equipamento].filter(Boolean).join(" · ")}</span>
+              </div>
+              <p className="text-sm text-ink whitespace-pre-wrap">{a.descricao}</p>
+              {interna && a.criadoPor && <p className="text-[11px] text-ink-muted">Registrado por {a.criadoPor}</p>}
             </div>
-            <p className="text-sm text-ink whitespace-pre-wrap">{a.descricao}</p>
-            {interna && a.criadoPor && <p className="text-[11px] text-ink-muted">Registrado por {a.criadoPor}</p>}
-            {fotos && <Fotos fotos={a.fotos} />}
-          </div>
-        ))}
+          );
+          return (
+            <div key={a.id} className="rounded-lg border-2 border-acento/40 bg-acento-claro/60 px-3 py-2" data-adicional-relatorio>
+              {fotos && a.fotos.length > 0 ? <FotosRelatorio fotos={a.fotos} cabeca={cabeca} /> : <div style={SEM_QUEBRA}>{cabeca}</div>}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
 }
 
-/** Um equipamento atendido: local, identificação, checklist do tipo, observação e as fotos DELE. */
+/** Itens do checklist que vão junto do cabeçalho do equipamento (o cabeçalho nunca fica sozinho no fim da página) */
+const ITENS_COM_CABECALHO = 3;
+
+/**
+ * Um equipamento atendido: local, identificação, checklist do tipo, observação e as fotos DELE.
+ * Impressão: o bloco inteiro NÃO leva `break-inside: avoid` (com 9 fotos e checklist longo, ele empurrava o bloco
+ * para a página seguinte deixando um buraco, ou era ignorado). O que não se parte: o cabeçalho junto da primeira parte
+ * do conteúdo (os primeiros itens do checklist, ou a primeira linha de fotos), cada item e cada linha de fotos.
+ */
 export function BlocoEquip({ b, checklist, fotos, interna = false }: { b: BlocoEquipamento; checklist: boolean; fotos: boolean; interna?: boolean }) {
   const local = [b.local.principal, b.local.complemento].filter(Boolean).join(" · ");
   const r = b.resumoChecklist;
   const temChecklist = b.checklistTipo.length > 0 || b.checklist.length > 0;
-  return (
-    <div className="rounded-lg border border-surface-border overflow-hidden" style={{ breakInside: "avoid" }} data-equipamento={b.id}>
-      <div className="px-3 py-2 bg-surface-alt/70 border-b border-surface-border">
+  const comFotos = fotos && b.fotos.length > 0;
+  const cabecalho = (
+    <div className="-mx-3 -mt-2 mb-2 px-3 py-2 bg-surface-alt/70 border-b border-surface-border" style={PRESO_AO_SEGUINTE} data-cabecalho-equipamento>
         <p className="text-xs text-ink-muted flex items-center gap-1" data-local><MapPin className="w-3.5 h-3.5" /> {local || "Ambiente não informado"}{b.local.unidade && ` — ${b.local.unidade}`}</p>
         <p className="font-semibold text-ink flex flex-wrap items-center gap-2">
           {b.titulo}
@@ -341,24 +364,38 @@ export function BlocoEquip({ b, checklist, fotos, interna = false }: { b: BlocoE
             {(r.medicoes ?? 0) > 0 && <span className="px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 font-semibold">{r.medicoes} {r.medicoes === 1 ? "medição" : "medições"}</span>}
           </p>
         )}
-      </div>
-      <div className="px-3 py-2 space-y-2">
-        {checklist && (temChecklist ? (
-          <>
-            <ChecklistTipo grupos={b.checklistTipo} interna={interna} />
-            <Checklist grupos={b.checklist} />
-          </>
-        ) : <p className="text-xs text-ink-subtle">Sem checklist preenchido.</p>)}
-        {checklist && b.observacoes.length > 0 && (
-          <div data-observacao-equipamento>
-            <p className="text-[11px] font-semibold text-ink-muted">Observação do técnico</p>
-            {b.observacoes.map((o, i) => <p key={i} className="text-sm whitespace-pre-wrap">{o}</p>)}
-          </div>
-        )}
-        {fotos && <Fotos fotos={b.fotos} />}
-      </div>
     </div>
   );
+  // A primeira parte do conteúdo, que vai presa ao cabeçalho num bloco só
+  const tipoPrimeiro = checklist && b.checklistTipo.length > 0;
+  const formPrimeiro = checklist && !tipoPrimeiro && b.checklist.length > 0;
+  const inicio = tipoPrimeiro ? <ChecklistTipo grupos={b.checklistTipo} interna={interna} parte="inicio" />
+    : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" />
+      : checklist ? <p className="text-xs text-ink-subtle">Sem checklist preenchido.</p> : null;
+  return (
+    <div className="rounded-lg border border-surface-border overflow-hidden px-3 py-2 space-y-2" data-equipamento={b.id}>
+      {inicio || !comFotos
+        ? <div style={SEM_QUEBRA} data-inicio-equipamento>{cabecalho}{inicio}</div>
+        : <FotosRelatorio fotos={b.fotos} cabeca={cabecalho} />}
+      {tipoPrimeiro && <ChecklistTipo grupos={b.checklistTipo} interna={interna} parte="resto" />}
+      {checklist && <Checklist grupos={b.checklist} parte={formPrimeiro ? "resto" : undefined} />}
+      {checklist && b.observacoes.length > 0 && (
+        <div style={SEM_QUEBRA} data-observacao-equipamento>
+          <p className="text-[11px] font-semibold text-ink-muted" style={PRESO_AO_SEGUINTE}>Observação do técnico</p>
+          {b.observacoes.map((o, i) => <p key={i} className="text-sm whitespace-pre-wrap">{o}</p>)}
+        </div>
+      )}
+      {comFotos && inicio && <FotosRelatorio fotos={b.fotos} />}
+    </div>
+  );
+}
+
+/** "inicio": só os primeiros itens do primeiro grupo (com o título dele); "resto": o restante; sem parte: tudo */
+type Parte = "inicio" | "resto" | undefined;
+function partes<G extends { itens: unknown[] }>(grupos: G[], parte: Parte): { g: G; i: number; de: number }[] {
+  if (!parte) return grupos.map((g, i) => ({ g, i, de: 0 }));
+  if (parte === "inicio") return grupos.length ? [{ g: { ...grupos[0], itens: grupos[0].itens.slice(0, ITENS_COM_CABECALHO) }, i: 0, de: 0 }] : [];
+  return grupos.map((g, i) => (i === 0 ? { g: { ...g, itens: g.itens.slice(ITENS_COM_CABECALHO) }, i, de: ITENS_COM_CABECALHO } : { g, i, de: 0 })).filter((x) => x.g.itens.length);
 }
 
 const COR_STATUS_REL: Record<StatusItem, string> = {
@@ -375,16 +412,17 @@ export const textoMedicao = (m: { valor: number; unidade: string | null }) =>
  * Checklist do tipo de equipamento: item, situação (OK / Atenção / Não se aplica) ou o VALOR medido,
  * e a observação do item. Áudio: só a marca, e só na versão interna (ouve-se na OS).
  */
-function ChecklistTipo({ grupos, interna }: { grupos: ChecklistTipoRelatorio[]; interna: boolean }) {
-  if (!grupos.length) return null;
+function ChecklistTipo({ grupos, interna, parte }: { grupos: ChecklistTipoRelatorio[]; interna: boolean; parte?: Parte }) {
+  const ps = partes(grupos, parte);
+  if (!ps.length) return null;
   return (
     <div className="space-y-2">
-      {grupos.map((g, i) => (
-        <div key={i} data-checklist-tipo>
-          {grupos.length > 1 && <p className="text-[11px] font-semibold text-ink-muted">Checklist — {g.atividade}</p>}
-          <ul className="divide-y divide-dashed divide-surface-border/80">
+      {ps.map(({ g, i, de }) => (
+        <div key={i} data-checklist-tipo={parte ?? ""}>
+          {grupos.length > 1 && !de && <p className="text-[11px] font-semibold text-ink-muted" style={PRESO_AO_SEGUINTE}>Checklist — {g.atividade}</p>}
+          <ul className={cn("divide-y divide-dashed divide-surface-border/80", de > 0 && "border-t border-dashed border-surface-border/80")}>
             {g.itens.map((it, j) => (
-              <li key={j} className="py-1" data-item-relatorio data-status={it.status ?? ""}>
+              <li key={j} className="py-1" style={SEM_QUEBRA} data-item-relatorio data-status={it.status ?? ""}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-ink">{it.texto}</span>
                   {it.status
@@ -409,16 +447,17 @@ function ChecklistTipo({ grupos, interna }: { grupos: ChecklistTipoRelatorio[]; 
   );
 }
 
-function Checklist({ grupos }: { grupos: GrupoChecklist[] }) {
-  if (!grupos.length) return null;
+function Checklist({ grupos, parte }: { grupos: GrupoChecklist[]; parte?: Parte }) {
+  const ps = partes(grupos, parte);
+  if (!ps.length) return null;
   return (
     <div className="space-y-2">
-      {grupos.map((g, i) => (
-        <div key={i} data-checklist>
-          <p className="text-[11px] font-semibold text-ink-muted">{g.formulario}</p>
+      {ps.map(({ g, i, de }) => (
+        <div key={i} data-checklist={parte ?? ""}>
+          {!de && <p className="text-[11px] font-semibold text-ink-muted" style={PRESO_AO_SEGUINTE}>{g.formulario}</p>}
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
             {g.itens.map((it, j) => (
-              <div key={j} className="flex justify-between gap-3 py-0.5 border-b border-dashed border-surface-border/80">
+              <div key={j} className="flex justify-between gap-3 py-0.5 border-b border-dashed border-surface-border/80" style={SEM_QUEBRA}>
                 <dt className="text-ink-muted">{it.label}</dt>
                 <dd className={cn("font-medium text-right whitespace-pre-wrap", it.tipo === "SIM_NAO" && (it.valor === "Sim" ? "text-success-700" : it.valor === "Atenção" ? "text-atencao-texto" : "text-atrasado"))}>{it.valor}</dd>
               </div>
@@ -439,27 +478,9 @@ export function SecaoFotosServico({ fotos }: { fotos: FotoRelatorio[] }) {
   if (!fotos.length) return null;
   return (
     <section className="mt-5" data-secao="fotosServico">
-      <Titulo icone={<Camera className="w-3.5 h-3.5" />}>Fotos do serviço ({fotos.length})</Titulo>
-      <Fotos fotos={fotos} semTitulo />
+      {/* o título da seção vai no bloco da primeira linha de fotos */}
+      <FotosRelatorio fotos={fotos} tituloUnico={false} cabeca={<Titulo icone={<Camera className="w-3.5 h-3.5" />}>Fotos do serviço ({fotos.length})</Titulo>} />
     </section>
-  );
-}
-
-function Fotos({ fotos, semTitulo = false }: { fotos: FotoRelatorio[]; semTitulo?: boolean }) {
-  if (!fotos.length) return null;
-  return (
-    <div data-fotos>
-      {!semTitulo && <p className="text-[11px] font-semibold text-ink-muted flex items-center gap-1 mb-1"><Camera className="w-3.5 h-3.5" /> Fotos</p>}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {fotos.map((f, i) => (
-          <figure key={i} className="border border-surface-border rounded overflow-hidden" style={{ breakInside: "avoid" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f.url} alt={f.legenda} className="w-full h-32 object-cover" />
-            <figcaption className="text-[10px] text-ink-muted text-center py-0.5 px-1">{f.legenda}</figcaption>
-          </figure>
-        ))}
-      </div>
-    </div>
   );
 }
 

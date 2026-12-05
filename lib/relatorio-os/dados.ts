@@ -20,6 +20,7 @@
 import { SELECT_PMOC_DA_OS, pmocDaOs, rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
 import { prisma } from "@/lib/prisma";
 import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arquivos/servidor";
+import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
@@ -27,11 +28,21 @@ import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
+import { refFoto } from "@/lib/relatorio-os/foto-link";
 
 /* ───────── Tipos do documento ───────── */
 export interface ItemChecklist { label: string; tipo: string; valor: string }
 export interface GrupoChecklist { formulario: string; atividade: string; itens: ItemChecklist[] }
-export interface FotoRelatorio { url: string; legenda: string }
+/**
+ * Uma foto do relatório. `momento`: antes/depois do serviço (fotos do equipamento; as faixas do documento saem
+ * daqui, lib/relatorio-os/fotos). `ref`: de onde veio, para servir a miniatura e a foto cheia por rota sem mandar o
+ * arquivo inteiro na página ("fa:<id>" = fotos_atendimento); sem ref, só a `url`.
+ */
+export interface FotoRelatorio {
+  url: string; legenda: string; momento?: "ANTES" | "DEPOIS" | null; ref?: string;
+  /** A foto do tamanho de impressão pela rota do link (o visualizador abre esta); sem ela, abre a `url` */
+  urlCheia?: string;
+}
 export interface ItemChecklistTipo {
   texto: string; status: StatusItem | null; observacao: string | null;
   /** Medição capturada pelo técnico (número + unidade), com a faixa esperada do momento e se ficou fora dela */
@@ -115,7 +126,7 @@ export interface RelatorioOsDados {
 
 /* ───────── Entrada (o que o banco devolve; campos mínimos) ───────── */
 type Campo = { label: string; tipo: string; ordem?: number | null };
-type Resposta = { resposta: string | null; arquivoUrl: string | null; campo: Campo; formulario?: { nome: string } | null; formularioId?: string };
+type Resposta = { id?: string; resposta: string | null; arquivoUrl: string | null; campo: Campo; formulario?: { nome: string } | null; formularioId?: string };
 type Equip = {
   id: string; tipo: string; marca: string; modelo: string; numeroSerie: string | null; patrimonio: string | null; nome: string | null;
   capacidade: string | null; setor: string | null; localizacao: string | null; tipoEquipamento?: { nome: string } | null;
@@ -137,17 +148,19 @@ type Atividade = {
     id?: string; valor?: { toNumber(): number } | number | null; unidade?: string | null; audio?: boolean;
     faixaMin?: { toNumber(): number } | number | null; faixaMax?: { toNumber(): number } | number | null; foraDaFaixa?: boolean;
   }[];
-  fotosAtendimento?: { id: string; equipamentoId: string; url: string; momento?: "ANTES" | "DEPOIS" | null; legenda?: string | null; item?: { texto: string } | null }[];
+  /** `url` ausente: carga só por referência (a página do link busca a foto pela rota) */
+  fotosAtendimento?: { id: string; equipamentoId: string; url?: string; momento?: "ANTES" | "DEPOIS" | null; legenda?: string | null; item?: { texto: string } | null }[];
   servicosAdicionais?: AdicionalEntrada[];
   /** "Fotos do serviço" tiradas no app NESTA atividade (galeria da OS, com legenda); do escritório não vem */
   anexosOs?: FotoServicoEntrada[];
   /** CHAT-1.1: as fotos do chat que o escritório pôs no relatório (por referência), escritas NESTA atividade */
-  comentarios?: { texto: string; foto: { conteudo: string; equipamentoId: string | null; equipamento?: Equip | null } | null }[];
+  comentarios?: { texto: string; foto: { id?: string; conteudo?: string; tipo?: string | null; equipamentoId: string | null; equipamento?: Equip | null } | null }[];
 };
-type FotoServicoEntrada = { conteudo: string; legenda: string | null; equipamentoId: string | null; equipamento?: Equip | null };
+/** `conteudo` ausente: carga só por referência (o tipo, já filtrado como imagem na consulta, basta) */
+type FotoServicoEntrada = { id?: string; conteudo?: string; tipo?: string | null; legenda: string | null; equipamentoId: string | null; equipamento?: Equip | null };
 type AdicionalEntrada = {
   id: string; descricao: string; statusCobranca: "A_AVALIAR" | "COBRAR" | "NAO_COBRAR"; criadoPor?: { nome: string } | null;
-  equipamento: Equip | null; fotos: { url: string; legenda?: string | null }[];
+  equipamento: Equip | null; fotos: { id?: string; url?: string; legenda?: string | null }[];
 };
 export interface OsParaRelatorio {
   numero: string; status: string; descricao: string; observacoes: string | null;
@@ -199,7 +212,9 @@ function checklistDe(respostas: Resposta[], atividade: string): GrupoChecklist[]
     ...g, itens: g.itens.map((it, i) => ({ it, o: ordem[i] })).sort((a, b) => a.o - b.o).map((x) => x.it),
   }));
 }
-const fotosDe = (respostas: Resposta[]): FotoRelatorio[] => respostas.filter(ehFoto).map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label }));
+/** `origem`: "re" = formulário do equipamento, "ra" = formulário da atividade (a ref leva a foto pela rota do link) */
+const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
+  respostas.filter(ehFoto).map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label, ...(r.id && { ref: refFoto(origem, r.id) }) }));
 
 function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes"> {
   const amb = ambienteEquipamento(e, null);
@@ -223,6 +238,29 @@ const ORDEM_MOMENTO = { ANTES: 0, NENHUM: 1, DEPOIS: 2 } as const;
 const legendaFoto = (f: { legenda?: string | null; momento?: "ANTES" | "DEPOIS" | null; item?: { texto: string } | null }) =>
   f.legenda?.trim() ? f.legenda.trim() : f.momento === "ANTES" ? "Antes do serviço" : f.momento === "DEPOIS" ? "Depois do serviço" : f.item?.texto ?? "Foto do equipamento";
 
+/**
+ * O item do checklist do tipo que só pede a foto de antes/depois do serviço ("Foto antes", "Fotos depois do serviço",
+ * "Registro fotográfico antes e depois"). Não existe um tipo de item "foto" (TipoRespostaChecklist é só OK/Atenção/
+ * Não se aplica ou medição): o item é reconhecido pelo TEXTO, sem acento e sem caixa, começando por foto/fotos/
+ * fotografia/registro fotográfico e com antes e/ou depois, só com palavras de ligação no resto. "Foto do dreno antes"
+ * NÃO conta (fala de outra coisa). Devolve os momentos que o item pede; vazio = não é item de foto antes/depois.
+ */
+const PALAVRAS_LIGACAO = new Set(["do", "da", "de", "dos", "das", "o", "a", "e", "no", "na", "servico", "equipamento", "limpeza", "manutencao", "atendimento", "higienizacao", "intervencao", "trabalho"]);
+export function momentosDoItemFoto(texto: string | null | undefined): ("ANTES" | "DEPOIS")[] {
+  const p = (texto ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  const ini = p[0] === "registro" && p[1] === "fotografico" ? 2 : ["foto", "fotos", "fotografia", "fotografias"].includes(p[0]) ? 1 : 0;
+  if (!ini) return [];
+  const resto = p.slice(ini);
+  if (!resto.every((w) => w === "antes" || w === "depois" || PALAVRAS_LIGACAO.has(w))) return [];
+  return (["ANTES", "DEPOIS"] as const).filter((m) => resto.includes(m.toLowerCase()));
+}
+/** O momento da foto do atendimento: o gravado; sem ele, a foto do ITEM "Foto antes"/"Foto depois" vale como antes/depois */
+function momentoDaFoto(f: { momento?: "ANTES" | "DEPOIS" | null; item?: { texto: string } | null }): "ANTES" | "DEPOIS" | null {
+  if (f.momento) return f.momento;
+  const m = momentosDoItemFoto(f.item?.texto);
+  return m.length === 1 ? m[0] : null;
+}
+
 /** Os serviços adicionais das atividades (menos as canceladas), com o equipamento e as fotos de cada um. */
 export function adicionaisDe(ativs: Atividade[]): AdicionalRelatorio[] {
   return ativs.filter((a) => a.status !== "CANCELADA").flatMap((a) => (a.servicosAdicionais ?? []).map((s) => {
@@ -230,7 +268,7 @@ export function adicionaisDe(ativs: Atividade[]): AdicionalRelatorio[] {
     return {
       id: s.id, descricao: s.descricao, atividade: a.titulo, statusCobranca: s.statusCobranca, criadoPor: s.criadoPor?.nome ?? null,
       equipamento: eq ? [eq.titulo, eq.tag && `TAG ${eq.tag}`].filter(Boolean).join(" · ") : null,
-      fotos: s.fotos.map((f, i) => ({ url: f.url, legenda: f.legenda?.trim() || `Adicional — foto ${i + 1}` })),
+      fotos: s.fotos.map((f, i) => ({ url: f.url ?? "", legenda: f.legenda?.trim() || `Adicional — foto ${i + 1}`, ...(f.id && { ref: refFoto("sa", f.id) }) })),
     };
   }));
 }
@@ -249,15 +287,19 @@ export function fotosServicoDe(ativs: Atividade[], atendidos: Set<string>) {
   const gerais: FotoRelatorio[] = [];
   for (const a of ativs) {
     if (a.status === "CANCELADA") continue;
-    const doChat = (a.comentarios ?? []).flatMap((c) => (c.foto ? [{ conteudo: c.foto.conteudo, legenda: c.texto || null, equipamentoId: c.foto.equipamentoId, equipamento: c.foto.equipamento }] : []));
-    for (const f of [...(a.anexosOs ?? []), ...doChat]) {
-      if (!ehImagem(f.conteudo)) continue;
+    const doChat = (a.comentarios ?? []).flatMap((c) => (c.foto
+      ? [{ ...c.foto, legenda: c.texto || null, ref: c.foto.id ? refFoto("cf", c.foto.id) : undefined }] : []));
+    const anexos = (a.anexosOs ?? []).map((f) => ({ ...f, ref: f.id ? refFoto("ax", f.id) : undefined }));
+    for (const f of [...anexos, ...doChat]) {
+      // Carga completa: a imagem embutida; carga por referência (sem conteúdo): o tipo, já filtrado na consulta
+      if (f.conteudo !== undefined ? !ehImagem(f.conteudo) : !(f.ref && (f.tipo ?? "").startsWith("image/"))) continue;
       const legenda = (f.legenda ?? "").trim() || LEGENDA_FOTO_SERVICO;
+      const base = { url: f.conteudo ?? "", ...(f.ref && { ref: f.ref }) };
       if (f.equipamentoId && atendidos.has(f.equipamentoId)) {
-        doEquipamento.set(f.equipamentoId, [...(doEquipamento.get(f.equipamentoId) ?? []), { url: f.conteudo, legenda }]);
+        doEquipamento.set(f.equipamentoId, [...(doEquipamento.get(f.equipamentoId) ?? []), { ...base, legenda }]);
       } else {
         const de = f.equipamento ? blocoEquipamento(f.equipamento, null).titulo : null;
-        gerais.push({ url: f.conteudo, legenda: de ? `${legenda} — ${de}` : legenda });
+        gerais.push({ ...base, legenda: de ? `${legenda} — ${de}` : legenda });
       }
     }
   }
@@ -285,9 +327,14 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
   const blocos: BlocoEquipamento[] = [...equips.values()].filter((x) => x.atividades.size).map(({ e, atividades }) => {
     const checklist: GrupoChecklist[] = [], fotos: FotoRelatorio[] = [], checklistTipo: ChecklistTipoRelatorio[] = [], observacoes: string[] = [];
     const resumoChecklist: BlocoEquipamento["resumoChecklist"] = { ok: 0, atencao: 0, naoSeAplica: 0, medicoes: 0 };
-    for (const a of ativs.filter((x) => atividades.has(x.id))) {
+    const ativsDele = ativs.filter((x) => atividades.has(x.id));
+    // R1 (item 8): com foto de antes (depois) no bloco, o item "Foto antes" ("Foto depois") do checklist sai do
+    // relatório e da contagem: as fotos já estão na faixa "Antes do serviço" ("Depois do serviço")
+    const momentos = new Set(ativsDele.flatMap((a) => (a.fotosAtendimento ?? []).filter((f) => f.equipamentoId === e.id).map(momentoDaFoto)));
+    const itemFotoCoberto = (texto: string) => { const m = momentosDoItemFoto(texto); return m.length > 0 && m.every((x) => momentos.has(x)); };
+    for (const a of ativsDele) {
       const itens: ItemChecklistTipo[] = (a.checklistRespostas ?? [])
-        .filter((r) => r.equipamentoId === e.id && (r.status || (r.observacao ?? "").trim() || numero(r.valor) !== null || r.audio))
+        .filter((r) => r.equipamentoId === e.id && !itemFotoCoberto(r.textoItem) && (r.status || (r.observacao ?? "").trim() || numero(r.valor) !== null || r.audio))
         .sort((x, y) => (x.item?.ordem ?? 0) - (y.item?.ordem ?? 0))
         .map((r) => {
           const valor = numero(r.valor);
@@ -308,11 +355,12 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
       }
       if (itens.length) checklistTipo.push({ atividade: a.titulo, itens });
       fotos.push(...(a.fotosAtendimento ?? []).filter((f) => f.equipamentoId === e.id)
-        .map((f, i) => ({ f, i })).sort((x, y) => ORDEM_MOMENTO[x.f.momento ?? "NENHUM"] - ORDEM_MOMENTO[y.f.momento ?? "NENHUM"] || x.i - y.i)
-        .map(({ f }) => ({ url: f.url, legenda: legendaFoto(f) })));
+        .map((f, i) => ({ f: { ...f, momento: momentoDaFoto(f) }, i })).sort((x, y) => ORDEM_MOMENTO[x.f.momento ?? "NENHUM"] - ORDEM_MOMENTO[y.f.momento ?? "NENHUM"] || x.i - y.i)
+        // a foto do item "Foto antes" entra na faixa de antes com a legenda da faixa (não a do item)
+        .map(({ f }) => ({ url: f.url ?? "", legenda: legendaFoto(f.momento && momentosDoItemFoto(f.item?.texto).length ? { ...f, item: null } : f), momento: f.momento ?? null, ref: refFoto("fa", f.id) })));
       const rs = a.respostasEquipamento.filter((r) => r.equipamentoId === e.id);
       checklist.push(...checklistDe(rs, a.titulo));
-      fotos.push(...fotosDe(rs));
+      fotos.push(...fotosDe(rs, "re"));
       const obs = (a.equipamentos.find((v) => v.equipamento.id === e.id)?.observacao ?? "").trim();
       if (obs && !observacoes.includes(obs)) observacoes.push(obs);
     }
@@ -396,7 +444,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     adicionais: adicionaisDe(ativs),
     geral: {
       checklist: ativs.flatMap((a) => checklistDe(a.respostas, a.titulo)),
-      fotos: ativs.flatMap((a) => fotosDe(a.respostas)),
+      fotos: ativs.flatMap((a) => fotosDe(a.respostas, "ra")),
     },
     fotosServico,
     tempos: ativs.map((a) => ({ atividade: a.titulo, status: a.status, inicio: a.dataAgendada ?? a.criadoEm, duracaoMin: a.duracaoMin })),
@@ -427,12 +475,13 @@ const SELECT_EQUIP = {
 } as const;
 const CAMPO = { select: { label: true, tipo: true, ordem: true } } as const;
 export const SELECT_CHECKLIST = { select: { id: true, equipamentoId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true, faixaMin: true, faixaMax: true, foraDaFaixa: true, item: { select: { ordem: true } } } } as const;
-export const SELECT_FOTOS = { orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, url: true, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
+// R1: com chave, `url` vem vazia — `resolverFotosServico` lê do armazenamento (lib/arquivos/foto-atendimento)
+export const SELECT_FOTOS = { orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
 export const SELECT_ADICIONAIS = {
   orderBy: { criadoEm: "asc" },
   select: {
     id: true, descricao: true, statusCobranca: true, criadoPor: { select: { nome: true } },
-    equipamento: { select: SELECT_EQUIP }, fotos: { orderBy: { criadoEm: "asc" }, select: { url: true, legenda: true } },
+    equipamento: { select: SELECT_EQUIP }, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, url: true, legenda: true } },
   },
 } as const;
 
@@ -444,7 +493,7 @@ export const SELECT_FOTOS_SERVICO = {
   where: { tipo: { startsWith: "image/" } },
   orderBy: { criadoEm: "asc" },
   // ARQUIVOS FORA DO BANCO: com chave, `conteudo` vem vazio — `resolverFotosServico` lê do armazenamento
-  select: { conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
+  select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
 } as const;
 
 /**
@@ -456,18 +505,49 @@ export const SELECT_FOTOS_CHAT = {
   // só a conversa principal (varredura do chat: a foto do setor ou do encarregado nunca vai para o cliente)
   where: { canal: "PRINCIPAL", foto: { is: { noRelatorio: true, tipo: { startsWith: "image/" } } } },
   orderBy: { criadoEm: "asc" },
-  select: { texto: true, foto: { select: { conteudo: true, chaveArquivo: true, tipo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
+  select: { texto: true, foto: { select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
 } as const;
 
-type ComFotosServico = { anexosOs?: LinhaArquivo[]; comentarios?: { foto: LinhaArquivo | null }[] };
+/**
+ * R1 (teste de campo 05/12) — CARGA POR REFERÊNCIA, para a página do link: as fotos vêm sem o arquivo (só id, momento,
+ * legenda, equipamento); a página aponta cada uma para a rota de foto do link (lib/relatorio-os/foto-link). Nada é lido
+ * do armazenamento aqui. O PDF e a versão do escritório continuam na carga completa ("conteudo").
+ */
+export type CargaFotos = "conteudo" | "referencia";
+const SELECT_FOTOS_REF = { orderBy: SELECT_FOTOS.orderBy, select: { id: true, equipamentoId: true, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
+const SELECT_ADICIONAIS_REF = {
+  orderBy: SELECT_ADICIONAIS.orderBy,
+  select: { ...SELECT_ADICIONAIS.select, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, legenda: true } } },
+} as const;
+const SELECT_FOTOS_SERVICO_REF = {
+  where: SELECT_FOTOS_SERVICO.where, orderBy: SELECT_FOTOS_SERVICO.orderBy,
+  select: { id: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
+} as const;
+const SELECT_FOTOS_CHAT_REF = {
+  where: SELECT_FOTOS_CHAT.where, orderBy: SELECT_FOTOS_CHAT.orderBy,
+  select: { texto: true, foto: { select: { id: true, tipo: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } } } },
+} as const;
+const SELECTS_FOTOS_COMPLETO = { fotosAtendimento: SELECT_FOTOS, servicosAdicionais: SELECT_ADICIONAIS, anexosOs: SELECT_FOTOS_SERVICO, comentarios: SELECT_FOTOS_CHAT };
+/**
+ * As relações de foto da atividade para cada carga. O tipo é o da carga completa (os consumidores tratam o arquivo
+ * ausente: `url`/`conteudo` opcionais em `blocosAtendidos`); na carga por referência o arquivo simplesmente não vem.
+ */
+export function selectsFotos(carga: CargaFotos = "conteudo"): typeof SELECTS_FOTOS_COMPLETO {
+  if (carga === "conteudo") return SELECTS_FOTOS_COMPLETO;
+  return { fotosAtendimento: SELECT_FOTOS_REF, servicosAdicionais: SELECT_ADICIONAIS_REF, anexosOs: SELECT_FOTOS_SERVICO_REF, comentarios: SELECT_FOTOS_CHAT_REF } as unknown as typeof SELECTS_FOTOS_COMPLETO;
+}
+
+type ComFotosServico = { empresaId?: string; anexosOs?: LinhaArquivo[]; comentarios?: { foto: LinhaArquivo | null }[]; fotosAtendimento?: LinhaFotoAtendimento[] };
 
 /**
  * ARQUIVOS FORA DO BANCO (Fase 1): as "Fotos do serviço" e as fotos do chat que já moram no armazenamento chegam com
  * `conteudo` vazio; aqui viram data URL de novo (o PDF/HTML do relatório usa a imagem embutida). Sem chave, nada muda
  * (nenhuma leitura). Indisponível agora: a foto fica de fora desta vez (nunca quebra o relatório).
+ * R1: as fotos do atendimento (fotos_atendimento) também, só com chave da empresa da atividade.
  */
 export async function resolverFotosServico<T extends ComFotosServico>(atividades: T[]): Promise<T[]> {
   await Promise.all(atividades.map(async (a) => {
+    if (a.fotosAtendimento?.some((f) => f.chaveArquivo)) a.fotosAtendimento = await resolverFotosAtendimento(a.empresaId ?? "", a.fotosAtendimento);
     if (a.anexosOs?.some((f) => f.chaveArquivo)) a.anexosOs = await comConteudo(a.anexosOs);
     await Promise.all((a.comentarios ?? []).map(async (c) => {
       if (!c.foto?.chaveArquivo) return;
@@ -488,7 +568,8 @@ export async function marcarAudios<T extends { checklistRespostas?: { id?: strin
 }
 
 /** OS da empresa (empresa SEMPRE da sessão, ou do relatório no link público). null = não existe nela. */
-export async function carregarOsParaRelatorio(osId: string, empresaId: string): Promise<OsParaRelatorio | null> {
+export async function carregarOsParaRelatorio(osId: string, empresaId: string, op: { fotos?: CargaFotos } = {}): Promise<OsParaRelatorio | null> {
+  const carga = op.fotos ?? "conteudo";
   const os = await prisma.ordemServico.findFirst({
     where: { id: osId, empresaId },
     include: {
@@ -513,15 +594,13 @@ export async function carregarOsParaRelatorio(osId: string, empresaId: string): 
           equipamentos: { orderBy: { criadoEm: "asc" }, include: { equipamento: { select: SELECT_EQUIP } } },
           respostasEquipamento: { include: { campo: CAMPO, formulario: { select: { nome: true } } } },
           checklistRespostas: SELECT_CHECKLIST,
-          fotosAtendimento: SELECT_FOTOS,
-          servicosAdicionais: SELECT_ADICIONAIS,
-          anexosOs: SELECT_FOTOS_SERVICO,
-          comentarios: SELECT_FOTOS_CHAT,
+          ...selectsFotos(carga),
         },
       },
     },
   });
-  if (os) await Promise.all([marcarAudios(os.atividades), resolverFotosServico(os.atividades)]);
+  // Por referência, nenhum arquivo é lido (nem do armazenamento): a página busca cada foto pela rota do link
+  if (os) await Promise.all([marcarAudios(os.atividades), carga === "conteudo" ? resolverFotosServico(os.atividades) : null]);
   return (os ? { ...os, pmoc: pmocDaOs(os) } : null) as unknown as OsParaRelatorio | null;
 }
 
@@ -542,10 +621,10 @@ export async function relatorioInterno(osId: string, empresaId: string) {
 }
 
 /** Versão do cliente (link público): pelo token do relatório; a empresa vem do próprio relatório. */
-export async function relatorioPorToken(token: string) {
+export async function relatorioPorToken(token: string, op: { fotos?: CargaFotos } = {}) {
   const rel = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { ...SELECT_REL, ordemServicoId: true, empresaId: true } });
   if (!rel) return null;
-  const os = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId);
+  const os = await carregarOsParaRelatorio(rel.ordemServicoId, rel.empresaId, op);
   if (!os) return null;
   return { empresaId: rel.empresaId, dados: montarRelatorioOs(os, rel, { especialidades: await mostrarEspecialidades(rel.empresaId) }) };
 }

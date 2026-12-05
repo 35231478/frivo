@@ -17,6 +17,8 @@ import { admissaoDoColaborador, configDaEmpresa } from "@/lib/admissao/admissao-
 import { documentosDoColaborador as documentosGeradosDoColaborador } from "@/lib/documentos/documentos-server";
 import { podeVerDadosPagamento } from "@/lib/reembolso/pagamento";
 import { DadosPagamento } from "@/components/colaborador/dados-pagamento";
+import { AssinaturaColaborador } from "@/components/colaborador/assinatura-colaborador";
+import { assinaturaAtualDoTecnico } from "@/lib/colaborador/assinatura-server";
 import { modulosDesligados, temModulo } from "@/lib/modulos/servidor";
 import { empresaTemModulo } from "@/lib/modulos/catalogo";
 
@@ -105,7 +107,9 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
 
   // Serializa para o client (Decimal/Date → tipos simples). O salário NÃO vai para o navegador:
   // quem tem a permissão de folha vê/edita na aba "Dados financeiros / Folha" (API própria).
-  const { salario: _salario, ...semSalario } = colaborador;
+  // R1: a assinatura também não vai no formulário (tem seção e rota próprias, abaixo)
+  const { salario: _salario, assinaturaUrl: _assUrl, assinaturaChave: _assChave, assinaturaEm: _assEm, ...semSalario } = colaborador;
+  const assinatura = await assinaturaAtualDoTecnico(empresaId, colaborador.id);
   const initialData = {
     ...semSalario,
     dataNascimento: colaborador.dataNascimento ? colaborador.dataNascimento.toISOString() : null,
@@ -147,6 +151,7 @@ export default async function EditarColaboradorPage({ params }: { params: Promis
         podeExcluirDocumento={podeExcluirDocumento}
         contratoAssinado={contratoAssinado}
       /></ProtegerSaida>
+      <AssinaturaColaborador colaboradorId={colaborador.id} inicial={assinatura?.url ?? null} inicialEm={assinatura?.em?.toISOString() ?? null} podeEditar={pode(user.permissoes, "equipes", "gerenciar", user.role)} />
       {podePagamento && <DadosPagamento colaboradorId={colaborador.id} />}
     </div>
   );
