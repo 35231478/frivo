@@ -119,13 +119,15 @@ describe("seed das categorias do Zé", () => {
 
 // ═════════════════════════ Cadastro da categoria ═════════════════════════
 describe("categorias de produto: cadastro no padrão", () => {
-  it("criar (empresa da sessão, ativa) → editar → inativar → reativar; comportamento obrigatório e válido; nome único; campo a mais = 400", async () => {
+  it("criar (empresa da sessão, ativa) → editar → inativar → reativar; comportamento opcional (D3) e válido; nome único; campo a mais = 400", async () => {
     await categorias("GET"); // seed
     const c = await categorias("POST", { nome: "  Consumíveis de obra ", comportamento: "INCLUSO_NO_SERVICO" });
     expect(c.status).toBe(201);
     expect(c.json).toMatchObject({ nome: "Consumíveis de obra", comportamento: "INCLUSO_NO_SERVICO", empresaId: "e1", ativo: true });
-    expect((await categorias("POST", { nome: "Sem comportamento" })).json.erro).toBe("Comportamento de faturamento: Escolha o comportamento: venda à parte ou incluso no serviço.");
-    expect((await categorias("POST", { nome: "Errado", comportamento: "GRATIS" })).json.erro).toBe("Comportamento de faturamento: Escolha o comportamento: venda à parte ou incluso no serviço.");
+    // D3 (05/12): a categoria só agrupa; o comportamento saiu da tela e não é mais exigido (a coluna grava o padrão)
+    expect((await categorias("POST", { nome: "Sem comportamento" })).status).toBe(201);
+    // D3: sem o campo na tela, o erro sai sem o rótulo dele
+    expect((await categorias("POST", { nome: "Errado", comportamento: "GRATIS" })).json.erro).toBe("Escolha o comportamento: venda à parte ou incluso no serviço.");
     expect((await categorias("POST", { nome: "x", comportamento: "VENDA_A_PARTE", empresaId: "e2" })).json.erro).toBe("Campo não permitido: empresaId.");
     expect(await categorias("POST", { nome: "PEÇAS DE REPOSIÇÃO", comportamento: "VENDA_A_PARTE" })).toMatchObject({ status: 409, json: { erro: "Já existe a categoria “Peças de reposição”." } });
     expect((await categorias("POST", { nome: "", comportamento: "VENDA_A_PARTE" })).status).toBe(400);
@@ -135,7 +137,7 @@ describe("categorias de produto: cadastro no padrão", () => {
     expect(T("categoriaProduto").find((x) => x.id === c.json.id).ativo).toBe(false); // excluir = inativar
     expect((await categorias("POST", { nome: "consumíveis de obra", comportamento: "VENDA_A_PARTE" })).json.erro).toBe("Já existe a categoria “Consumíveis de obra” (inativa: reative-a).");
     expect((await categorias("PATCH", { ativo: true }, c.json.id)).json.ativo).toBe(true);
-    expect(cats()).toHaveLength(3);
+    expect(cats()).toHaveLength(4); // as 2 do seed, "Consumíveis de obra" e "Sem comportamento" (D3)
   });
 
   it("lista (ativos por padrão, busca, paginada com contagens, sugestões) só da empresa; outra empresa = 404; impacto conta os produtos", async () => {
@@ -153,7 +155,7 @@ describe("categorias de produto: cadastro no padrão", () => {
     T("produto").find((p) => p.id === "pB").categoriaProdutoId = pecas.id; // da outra empresa: não conta
     const imp = await impacto(pecas.id);
     expect(imp.json.usos).toEqual([{ rotulo: "2 produtos", total: 2 }]);
-    expect(imp.json.avisos[0]).toBe("Usada em 2 produtos. Eles continuam com esta categoria e com o comportamento dela (aparece como “inativa”); ela só deixa de ser oferecida nos produtos novos.");
+    expect(imp.json.avisos[0]).toBe("Usada em 2 produtos. Eles continuam com esta categoria (aparece como “inativa”); ela só deixa de ser oferecida nos produtos novos.");
   });
 
   it("permissões: qualquer usuário logado lê (seletor do produto); gravar = Configurações › gerenciar; sem sessão 401", async () => {
@@ -188,7 +190,8 @@ describe("produto: vínculo com a categoria", () => {
     const r = await produtos("POST", { nome: "Compressor 1/4", unidade: "un", categoriaProdutoId: pecas.id });
     expect(r.status).toBe(201);
     expect(r.json).toMatchObject({ categoriaProdutoId: pecas.id, categoriaProduto: { id: pecas.id, nome: "Peças de reposição", comportamento: "VENDA_A_PARTE" } });
-    expect(comportamentoDoProduto(r.json)).toBe("VENDA_A_PARTE");
+    // D3 (05/12): a categoria só agrupa; sem Uso escolhido, o produto novo é Material mesmo em "Peças de reposição"
+    expect([r.json.uso, comportamentoDoProduto(r.json)]).toEqual(["MATERIAL", "INCLUSO_NO_SERVICO"]);
     expect((await produtos("POST", { nome: "Fita", unidade: "un", categoriaProdutoId: daOutra.id })).json.erro).toBe("Categoria de produto inválido(a).");
     expect((await produtos("POST", { nome: "Fita", unidade: "un", categoriaProdutoId: "nao-existe" })).status).toBe(400);
     expect(T("produto").filter((p) => p.nome === "Fita")).toHaveLength(0);

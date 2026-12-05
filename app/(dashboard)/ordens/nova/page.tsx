@@ -145,6 +145,16 @@ export default function NovaOrdemPage() {
     const unidadeId = sp.get("unidadeId") ?? "";
     const descricao = sp.get("descricao") ?? "";
     if (unidadeId || descricao) setForm((f) => ({ ...f, unidadeId: unidadeId || f.unidadeId, descricao: descricao || f.descricao }));
+    // D17 (O10): "Abrir OS" no equipamento já traz ele como atendido. Vem da mesma lista da gaveta (da empresa,
+    // do cliente e do endereço da OS); fora dela, não entra. O servidor confere de novo ao criar.
+    const equipamentoId = sp.get("equipamentoId");
+    if (cli && equipamentoId) {
+      const q = new URLSearchParams({ resumo: "1", clienteId: cli, ...(unidadeId ? { unidadeId } : {}) });
+      fetch(`/api/equipamentos?${q}`).then((r) => (r.ok ? r.json() : [])).then((d: EquipamentoResumo[]) => {
+        const e = Array.isArray(d) ? d.find((x) => x.id === equipamentoId) : undefined;
+        if (e) setAtendidos((l) => (l.some((x) => x.id === e.id) ? l : [e, ...l]));
+      }).catch(() => {});
+    }
   }, []);
 
   useEffect(() => {

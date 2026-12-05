@@ -56,16 +56,18 @@ const colisao: CollisionDetection = (args) => (args.pointerCoordinates ? pointer
  * (ou "+" no quadro) — o mesmo resultado sem arrastar. No celular: segurar para arrastar, ou os mesmos botões.
  * Nada é gravado até "Salvar composição". Veículos não são alterados aqui (ficam na ficha da equipe).
  */
-export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar, onAlterado }: {
+export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar, onAlterado, buscaInicial = "", buscaEquipeInicial = "" }: {
   equipesIniciais: EquipeMontador[]; colaboradores: ColabMontador[]; podeGerenciar: boolean;
   /** A gaveta pergunta antes de fechar com alteração não salva */
   onAlterado?: (alterado: boolean) => void;
+  /** Decisão D19: a busca que veio do endereço antigo `/equipes` (de pessoa e de equipe) */
+  buscaInicial?: string; buscaEquipeInicial?: string;
 }) {
   const router = useRouter();
   const [base, setBase] = useState(equipesIniciais);
   const [equipes, setEquipes] = useState(equipesIniciais);
-  const [busca, setBusca] = useState("");
-  const [buscaEquipe, setBuscaEquipe] = useState("");
+  const [busca, setBusca] = useState(buscaInicial);
+  const [buscaEquipe, setBuscaEquipe] = useState(buscaEquipeInicial);
   const [soSemEquipe, setSoSemEquipe] = useState(false);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -225,7 +227,7 @@ export function MontadorEquipes({ equipesIniciais, colaboradores, podeGerenciar,
 
           {/* ── Equipes ── */}
           <div className="space-y-3 min-w-0">
-          {equipes.length > 6 && (
+          {(equipes.length > 6 || buscaEquipe) && (
             <div className="relative max-w-xs">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
               <input value={buscaEquipe} onChange={(ev) => setBuscaEquipe(ev.target.value)} placeholder="Pesquisar equipe…" aria-label="Pesquisar equipe"

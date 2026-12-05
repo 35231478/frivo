@@ -59,6 +59,7 @@ const url = vi.hoisted(() => ({ atual: "" }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
   usePathname: () => "/x", useSearchParams: () => new URLSearchParams(url.atual),
+  redirect: (u: string) => { throw new Error(`REDIRECT ${u}`); },
 }));
 
 const logar = (permissoes: Permissoes = permissoesTotais(), empresaId = "e1") => {
@@ -398,13 +399,9 @@ describe("listas renderizadas no servidor", () => {
     expect(linhasDe(h, "data-cartao")).toHaveLength(30);
   });
 
-  it("Equipes: busca e paginação no servidor; inativa fora por padrão", async () => {
-    const h = await html(() => import("@/app/(dashboard)/equipes/page"), "por=25&pagina=2");
-    expect(h).toContain("26–29");
-    const b = await html(() => import("@/app/(dashboard)/equipes/page"), "q=equipe 1");
-    expect([...b.matchAll(/data-card-id="([^"]+)"/g)].map((m) => m[1])).toEqual(Array.from({ length: 10 }, (_, i) => `eq${10 + i}`));
-    const v = await html(() => import("@/app/(dashboard)/equipes/page"), "q=nada");
-    expect(v).toContain("Nenhuma equipe encontrada");
+  it("Equipes: a lista virou a gaveta de Colaboradores (decisão D19); /equipes redireciona levando a busca", async () => {
+    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "por=25&pagina=2")).rejects.toThrow("REDIRECT /colaboradores?equipes=1");
+    await expect(html(() => import("@/app/(dashboard)/equipes/page"), "q=equipe 1")).rejects.toThrow("REDIRECT /colaboradores?equipes=1&buscaEquipe=equipe+1");
     expect(naoGravou()).toBe(true);
   });
 });

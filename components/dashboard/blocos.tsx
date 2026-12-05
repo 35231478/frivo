@@ -165,10 +165,15 @@ export function BlocoComercial({ d }: { d: DadosBloco["comercial"] }) {
   return (
     <Bloco id="comercial" titulo="Comercial" icone={FileSignature}>
       <GradeKpi colunas={2} valores>
-        {d.contratosAtivos !== null && <Kpi rotulo="Contratos ativos" valor={d.contratosAtivos} icone={FileText} tom="info" href="/contratos" />}
+        {d.contratosAtivos !== null && <Kpi rotulo="Contratos ativos" valor={d.contratosAtivos} icone={FileText} tom="info" href="/contratos" detalhe="ativo ou em renovação" />}
         {d.contratosVencendo !== null && (
           <Kpi rotulo="Vencendo em 60 dias" valor={d.contratosVencendo} icone={CalendarRange} tom={d.contratosVencendo ? "atencao" : "ok"}
             href="/contratos/relatorio" detalhe={d.contratosVencendo ? "renovar ou encerrar" : "nenhum vencendo"} />
+        )}
+        {/* D14: a mesma regra do card "Vencidos" da lista; o link abre a lista já no filtro Vencido */}
+        {d.contratosVencidos !== null && (
+          <Kpi rotulo="Contratos vencidos" valor={d.contratosVencidos} icone={AlertTriangle} tom={d.contratosVencidos ? "critico" : "ok"}
+            href="/contratos?status=VENCIDO" detalhe={d.contratosVencidos ? "fim da vigência já passou" : "nenhum vencido"} />
         )}
         {d.orcamentosAbertos !== null && <Kpi rotulo="Orçamentos em aberto" valor={d.orcamentosAbertos} icone={ClipboardList} tom="info" href="/orcamentos" detalhe="rascunho ou enviado" />}
         {d.orcamentosEnviados && (
