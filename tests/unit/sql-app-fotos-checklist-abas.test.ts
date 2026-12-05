@@ -32,7 +32,7 @@ describe("SQL de produção: só aditivo (leitura do arquivo)", () => {
     expect(corpo).toMatch(/^\s*BEGIN;/m);
     expect(corpo).toMatch(/^\s*COMMIT;/m);
     const comandos = corpo.split(";").map((c) => c.replace(/\s+/g, " ").trim()).filter((c) => c && c !== "BEGIN" && c !== "COMMIT");
-    expect(comandos.length).toBe(7);
+    expect(comandos.length).toBe(8);
     for (const c of comandos) expect(c).toMatch(/^ALTER TABLE "[a-z_]+" ADD COLUMN IF NOT EXISTS "[a-z_]+" /);
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|CREATE TYPE|ALTER TYPE)\b/i);
   });
@@ -41,6 +41,7 @@ describe("SQL de produção: só aditivo (leitura do arquivo)", () => {
     expect(corpo).toContain(`ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "aba_materiais" BOOLEAN NOT NULL DEFAULT true;`);
     expect(corpo).toContain(`ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "checklist_geral" BOOLEAN NOT NULL DEFAULT true;`);
     expect(corpo).toContain(`ALTER TABLE "atividade_checklist_modelos" ADD COLUMN IF NOT EXISTS "sem_checklist" BOOLEAN NOT NULL DEFAULT false;`);
+    expect(corpo).toContain(`ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS "app_fotos_gerais_limite" INTEGER NOT NULL DEFAULT 60;`);
     // T2 (22): a assinatura do colaborador é a do SQL 2027-04-12_tecnico_assinatura (não é criada aqui)
     expect(corpo).not.toMatch(/tecnicos|assinatura/);
   });
@@ -58,6 +59,7 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
       ALTER TABLE checklist_tipo_itens DROP COLUMN formato_resposta;
       ALTER TABLE atividade_checklist_modelos DROP COLUMN sem_checklist;
       ALTER TABLE os_anexos DROP COLUMN origem, DROP COLUMN tirada_em;
+      ALTER TABLE configuracoes DROP COLUMN app_fotos_gerais_limite;
     `);
     sql(`
       INSERT INTO empresas (id, nome, cnpj, email, atualizado_em) VALUES ('e1', 'Refrigeração Teste (fictícia)', '45.723.174/0001-10', 'e@ficticio.test', now());
@@ -66,8 +68,12 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
       INSERT INTO checklist_modelos (id, empresa_id, tipo_equipamento_id, nome, tipos_os_ids, atualizado_em) VALUES ('m1', 'e1', 'te1', 'Vistoria', ARRAY['t1'], now());
       INSERT INTO checklist_tipo_itens (id, empresa_id, tipo_equipamento_id, texto, modelo_id, atualizado_em) VALUES ('i1', 'e1', 'te1', 'Estado geral', 'm1', now());
       INSERT INTO tecnicos (id, empresa_id, nome, cpf, telefone, atualizado_em) VALUES ('c1', 'e1', 'Técnico (fictício)', '000.000.000-00', '0', now());
+      INSERT INTO empresas (id, nome, cnpj, email, atualizado_em) VALUES ('e2', 'Outra (fictícia)', '11.222.333/0001-81', 'o@ficticio.test', now());
+      INSERT INTO configuracoes (id, empresa_id, app_foto_somente_camera) VALUES ('cf1', 'e1', true), ('cf2', 'e2', false);
     `);
     rodar();
+    // entre as rodadas, a empresa e2 mudou o limite de fotos gerais
+    sql(`UPDATE configuracoes SET app_fotos_gerais_limite = 25 WHERE id = 'cf2';`);
     // entre uma rodada e outra o sistema gravou a configuração de um tipo novo e um item de texto longo
     sql(`INSERT INTO tipos_os (id, empresa_id, nome, etapas_equipamento, aba_materiais, checklist_geral) VALUES ('t2', 'e1', 'Higienização', 'ANTES_DEPOIS', true, false);`);
     sql(`UPDATE checklist_tipo_itens SET formato_resposta = 'TEXTO_LONGO' WHERE id = 'i1';`);
@@ -85,6 +91,10 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
   it("rodar de novo não desfaz o que foi gravado entre as rodadas", () => {
     expect(sql(`SELECT checklist_geral FROM tipos_os WHERE id = 't2'`)).toBe("f");
     expect(sql(`SELECT formato_resposta FROM checklist_tipo_itens WHERE id = 'i1'`)).toBe("TEXTO_LONGO");
+    expect(sql(`SELECT app_fotos_gerais_limite FROM configuracoes WHERE id = 'cf2'`)).toBe("25");
+  });
+  it("a configuração que já existia ganha o limite padrão de 60 fotos gerais e o resto fica como estava", () => {
+    expect(sql(`SELECT app_fotos_gerais_limite || ' ' || app_foto_somente_camera FROM configuracoes WHERE id = 'cf1'`)).toBe("60 true");
   });
 
   it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", () => {

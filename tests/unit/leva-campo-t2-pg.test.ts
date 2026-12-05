@@ -34,8 +34,11 @@ async function chamar(mod: string, metodo: string, params: Record<string, string
   const r: Response = await m[metodo](req, { params: Promise.resolve(params) });
   return { status: r.status, json: await r.json().catch(() => null) };
 }
-async function sync(operacoes: unknown[]) {
-  comoTecnico();
+const comoTecnicoE2 = () => {
+  sessao.atual = { user: { id: "uTE2", name: "Rui", email: "rui@x.com", empresaId: "e2", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "tE2" } };
+};
+async function sync(operacoes: unknown[], quem: () => void = comoTecnico) {
+  quem();
   const { POST } = await import("@/app/api/tecnico/sync/route");
   const res = await POST(new NextRequest("http://localhost/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacoes }) }));
   return (await res.json()).resultados as { ok: boolean; status?: number; erro?: string }[];
@@ -253,6 +256,69 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
     } finally {
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appFotoSomenteCamera: false } });
     }
+  });
+
+  it("(5/20) fotos gerais: entram como Geral, o lote é classificado depois; limite por OS (somando as atividades) e por empresa", async () => {
+    const { PNG, dataUrl } = await import("./arquivos-exemplo");
+    const img = dataUrl("image/png", PNG);
+    const foto = (clientId: string, equipamentoId: string | null = null) => ({ dados: { dataUrl: img, equipamentoId, legenda: null, clientId } });
+    // A configuração: padrão 60; a tela do escritório grava de 1 a 300 (por empresa)
+    expect((await prisma.configuracao.findUnique({ where: { empresaId: "e1" } })).appFotosGeraisLimite).toBe(60);
+    comoEscritorio();
+    expect((await chamar("configuracoes", "PUT", {}, { appFotosGeraisLimite: 0 })).status).toBe(400);
+    expect((await chamar("configuracoes", "PUT", {}, { appFotosGeraisLimite: 301 })).status).toBe(400);
+    expect((await chamar("configuracoes", "PUT", {}, { appFotosGeraisLimite: 3 })).status).toBe(200);
+    comoEscritorio("e2");
+    expect((await chamar("configuracoes", "PUT", {}, { appFotosGeraisLimite: 1 })).status).toBe(200);
+    expect((await prisma.configuracao.findMany({ orderBy: { empresaId: "asc" }, select: { empresaId: true, appFotosGeraisLimite: true } })))
+      .toEqual([{ empresaId: "e1", appFotosGeraisLimite: 3 }, { empresaId: "e2", appFotosGeraisLimite: 1 }]);
+
+    // Duas atividades na mesma OS (osP): o limite é da OS
+    await prisma.atividadeOs.create({ data: { id: "aP2", empresaId: "e1", ordemServicoId: "osP", titulo: "Retorno", tecnicoId: "t1", tipoOsId: "toPrev", status: "AGENDADA", dataAgendada: new Date() } });
+    await prisma.atividadeEquipamento.create({ data: { atividadeId: "aP2", equipamentoId: "eq1" } });
+    expect((await sync([op("aP", "iniciar"), op("aP", "fotoOs", foto("t2-geral-0001")), op("aP", "fotoOs", foto("t2-geral-0002")), op("aP", "fotoOs", foto("t2-equip-0001", "eq1"))])).map((r) => r.ok))
+      .toEqual([true, true, true, true]);
+    const [ini, g3, g4] = await sync([op("aP2", "iniciar"), op("aP2", "fotoOs", foto("t2-geral-0003")), op("aP2", "fotoOs", foto("t2-geral-0004"))]);
+    expect([ini.ok, g3.ok]).toEqual([true, true]);
+    expect(g4).toMatchObject({ ok: false, status: 400, erro: "Limite de 3 fotos gerais desta OS: a foto não entrou." });
+    expect((await sync([op("aP2", "fotoOs", foto("t2-equip-0002", "eq1"))]))[0].ok).toBe(true); // a foto do equipamento não conta
+    expect(await prisma.osAnexo.count({ where: { clientId: "t2-geral-0004" } })).toBe(0);
+    // O app recebe as gerais das outras atividades da OS (a conta sem sinal usa o aparelho + a fila)
+    const app = await doApp("aP");
+    expect(app.json.execucao.fotosGeraisOutras).toBe(1);
+    expect(app.json.execucao.fotosServico.filter((f: any) => !f.equipamentoId)).toHaveLength(2);
+
+    // A classificação do lote: o equipamento e a legenda de uma vez; libera vaga de geral
+    const [cls] = await sync([op("aP", "fotoOsClassificar", { dados: { fotos: [{ clientId: "t2-geral-0001" }, { clientId: "t2-geral-0002" }], equipamentoId: "eq1", legenda: "Placa da condensadora" } })]);
+    expect(cls).toMatchObject({ ok: true });
+    expect(await prisma.osAnexo.findMany({ where: { clientId: { in: ["t2-geral-0001", "t2-geral-0002"] } }, select: { equipamentoId: true, legenda: true } }))
+      .toEqual([{ equipamentoId: "eq1", legenda: "Placa da condensadora" }, { equipamentoId: "eq1", legenda: "Placa da condensadora" }]);
+    expect(await prisma.osHistorico.count({ where: { ordemServicoId: "osP", acao: "Fotos classificadas" } })).toBe(1);
+    expect((await sync([op("aP2", "fotoOs", foto("t2-geral-0004"))]))[0]).toMatchObject({ ok: true });
+    // Voltar para Geral passa do limite: recusado, nada muda
+    const [volta] = await sync([op("aP", "fotoOsClassificar", { dados: { fotos: [{ clientId: "t2-geral-0001" }, { clientId: "t2-geral-0002" }], equipamentoId: null } })]);
+    expect(volta).toMatchObject({ ok: false, status: 400, erro: "Limite de 3 fotos gerais desta OS." });
+    // Equipamento de fora da OS: recusado; foto de OUTRA atividade: não é mexida
+    const [fora] = await sync([op("aP", "fotoOsClassificar", { dados: { fotos: [{ clientId: "t2-geral-0001" }], equipamentoId: "eqV", legenda: null } })]);
+    expect(fora).toMatchObject({ ok: false, status: 400 });
+    const [outra] = await sync([op("aP", "fotoOsClassificar", { dados: { fotos: [{ clientId: "t2-geral-0003" }], equipamentoId: "eq1", legenda: null } })]);
+    expect(outra).toMatchObject({ ok: true });
+    expect((await prisma.osAnexo.findUnique({ where: { clientId: "t2-geral-0003" } })).equipamentoId).toBeNull();
+
+    // OUTRA EMPRESA (limite 1): conta a dela, com a mensagem no singular; a da e1 não muda
+    await prisma.usuario.create({ data: { id: "uTE2", empresaId: "e2", nome: "Rui", email: "rui@x.com", senha: "x", role: "TECNICO" } });
+    await prisma.tecnico.create({ data: { id: "tE2", empresaId: "e2", nome: "Rui", cpf: "9", telefone: "9", email: "rui@x.com" } });
+    await prisma.cliente.create({ data: { id: "cE2", empresaId: "e2", nome: "Mercado (fictício)", cpfCnpj: "9" } });
+    await prisma.ordemServico.create({ data: { id: "osE2", empresaId: "e2", numero: "OS-E2", clienteId: "cE2", criadoPorId: "uE2", descricao: "x" } });
+    await prisma.atividadeOs.create({ data: { id: "aE2", empresaId: "e2", ordemServicoId: "osE2", titulo: "Visita", tecnicoId: "tE2", status: "AGENDADA", dataAgendada: new Date() } });
+    const e2 = await sync([op("aE2", "iniciar"), op("aE2", "fotoOs", foto("t2-e2-0001")), op("aE2", "fotoOs", foto("t2-e2-0002"))], comoTecnicoE2);
+    expect(e2.map((r) => r.ok)).toEqual([true, true, false]);
+    expect(e2[2].erro).toBe("Limite de 1 foto geral desta OS: a foto não entrou.");
+    // O técnico da e2 não classifica foto da e1
+    const [alheia] = await sync([op("aP", "fotoOsClassificar", { dados: { fotos: [{ clientId: "t2-geral-0003" }], equipamentoId: null } })], comoTecnicoE2);
+    expect(alheia.ok).toBe(false);
+    expect(await prisma.osAnexo.findMany({ where: { ordemServicoId: "osP", equipamentoId: null }, orderBy: { clientId: "asc" }, select: { clientId: true } }))
+      .toEqual([{ clientId: "t2-geral-0003" }, { clientId: "t2-geral-0004" }]);
   });
 
   it("(22) Minha assinatura: a MESMA do Executado por — cada gravação é uma linha nova em tecnico_assinaturas (nada se apaga); a tela lê a mais recente", async () => {

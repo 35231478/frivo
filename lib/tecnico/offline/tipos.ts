@@ -148,6 +148,8 @@ export interface ExecucaoTela {
   adicionais: AdicionalTela[];
   /** Fotos do serviço tiradas nesta atividade; ausente em retratos antigos */
   fotosServico?: FotoServicoTela[];
+  /** T2: fotos gerais (sem equipamento) que o app já enviou nas OUTRAS atividades desta OS (o limite é por OS); ausente = 0 */
+  fotosGeraisOutras?: number;
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento (tipo, recorrente, justificada); ausente em retratos antigos */
   dispensaEquipamento?: DispensaEquipamento | null;

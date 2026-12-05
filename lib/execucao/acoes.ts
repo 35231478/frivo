@@ -38,6 +38,8 @@ import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
+import { FOTOS_GERAIS_MAX, msgLimiteFotosGerais } from "@/lib/tecnico/fotos-gerais";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { podeApagarFotoEquipamentoNoApp, podeMexerNoApp } from "@/lib/execucao/autoria";
 import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
@@ -362,8 +364,11 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
     }
   }
   const legenda = limparLegenda(d.legenda ?? "");
+  const config = await carregarConfigApp(ctx.empresaId);
   // T2 (20): a empresa desligou a galeria ("Foto somente pela câmera"): a foto da galeria que chegar é recusada
-  if (d.origem === ORIGEM_GALERIA && (await carregarConfigApp(ctx.empresaId)).fotoSomenteCamera) return erro(400, MSG_SO_CAMERA);
+  if (d.origem === ORIGEM_GALERIA && config.fotoSomenteCamera) return erro(400, MSG_SO_CAMERA);
+  // T2: o limite de fotos GERAIS por OS (da empresa); a foto do equipamento não conta
+  if (!d.equipamentoId && (await contarFotosGerais(osId)) >= config.fotosGeraisLimite) return erro(400, msgRecusaGeral(config.fotosGeraisLimite));
   let referencia = "Geral da OS";
   if (d.equipamentoId) {
     const eq = (await equipamentosDaOs(ctx.empresaId, osId)).find((e) => e.id === d.equipamentoId);
@@ -395,6 +400,52 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
     if (ehDuplicado(e) && d.clientId) return adicionarFotoOs(ctx, d); // enviada em paralelo: devolve a que ficou
     throw e;
   }
+}
+
+const msgRecusaGeral = (limite: number) => `${msgLimiteFotosGerais(limite)}: a foto não entrou.`;
+
+const refFotoOs = z.object({ id: z.string().min(1).max(64).optional(), clientId: clientIdSchema.optional() }).strict()
+  .refine((r) => !!r.id !== !!r.clientId, "Diga qual foto.");
+export const classificarFotosOsSchema = z.object({
+  fotos: z.array(refFotoOs).min(1).max(FOTOS_GERAIS_MAX),
+  /** Equipamento DA OS; null = "Geral da OS" */
+  equipamentoId: z.string().min(1).nullable(),
+  legenda: z.string().refine((v) => !v.trim() || !!limparLegenda(v), MSG_LEGENDA).nullable().optional(),
+}).strict();
+
+/**
+ * T2: a classificação do lote, DEPOIS das fotos. As fotos da aba Fotos entram como "Geral da OS", sem legenda, assim
+ * que são tiradas (nada se perde se o técnico fechar sem classificar); aqui o lote ganha, de uma vez, o equipamento e a
+ * legenda. Só as fotos desta atividade; N10: só quem tirou ou o líder. Foto que não está mais lá (tirada) é ignorada.
+ */
+export async function classificarFotosOs(ctx: ContextoExecucao, d: z.infer<typeof classificarFotosOsSchema>) {
+  const osId = ctx.atividade.ordemServico.id;
+  const ids = d.fotos.flatMap((f) => (f.id ? [f.id] : []));
+  const clientIds = d.fotos.flatMap((f) => (f.clientId ? [f.clientId] : []));
+  const fotos = await prisma.osAnexo.findMany({
+    where: { ordemServicoId: osId, atividadeId: ctx.atividade.id, OR: [{ id: { in: ids } }, { clientId: { in: clientIds } }] },
+    select: { id: true, equipamentoId: true, criadoPorId: true },
+  });
+  if (!fotos.length) return ok({ classificadas: 0 });
+  for (const f of fotos) if (!(await podeMexerNoApp(ctx, f.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
+  let referencia = "Geral da OS";
+  if (d.equipamentoId) {
+    const eq = (await equipamentosDaOs(ctx.empresaId, osId)).find((e) => e.id === d.equipamentoId);
+    if (!eq) return erro(400, MSG_EQUIPAMENTO_FORA);
+    referencia = eq.titulo;
+  } else {
+    // Voltar para "Geral" conta no limite (as que já eram gerais já contavam)
+    const novas = fotos.filter((f) => f.equipamentoId).length;
+    const limite = (await carregarConfigApp(ctx.empresaId)).fotosGeraisLimite;
+    if (novas && (await contarFotosGerais(osId)) + novas > limite) return erro(400, `${msgLimiteFotosGerais(limite)}.`);
+  }
+  const legenda = limparLegenda(d.legenda ?? "");
+  await prisma.osAnexo.updateMany({ where: { id: { in: fotos.map((f) => f.id) } }, data: { equipamentoId: d.equipamentoId, legenda } });
+  const n = fotos.length;
+  await prisma.osHistorico.create({
+    data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Fotos classificadas", detalhes: `${n === 1 ? "1 foto" : `${n} fotos`}: ${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico)` },
+  });
+  return ok({ classificadas: n });
 }
 
 /**

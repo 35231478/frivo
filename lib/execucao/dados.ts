@@ -7,6 +7,7 @@
  */
 import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { prisma } from "@/lib/prisma";
+import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem } from "@/lib/checklist/tipo";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -125,6 +126,8 @@ export interface Execucao {
   adicionais: ServicoAdicionalTela[];
   /** Fotos do serviço tiradas nesta atividade (fora do checklist), com a referência e a legenda */
   fotosServico: FotoServicoTela[];
+  /** T2: fotos gerais que o app enviou nas outras atividades desta OS (o limite de fotos gerais é por OS) */
+  fotosGeraisOutras: number;
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento desta atividade (a tela e o app recalculam a conclusão com ela) */
   dispensaEquipamento: DispensaEquipamento | null;
@@ -186,7 +189,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
 
   const perfil = perfilDoTipoOs(atividade.tipoOs);
 
-  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico] = await Promise.all([
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras] = await Promise.all([
     tipoIds.length ? prisma.checklistTipoItem.findMany({
       where: filtroItensDosModelos(empresaId, modelos),
       orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
@@ -236,6 +239,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       orderBy: { criadoEm: "asc" },
       select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
+    contarFotosGerais(osId, atividadeId),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
@@ -293,6 +297,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     equipamentos,
     adicionais: adicionais.map(({ criadoPor, ...a }) => ({ ...a, criadoPor: criadoPor?.nome ?? null })),
     fotosServico: fotosServico.map(({ criadoPor, ...f }) => ({ ...f, criadoPor: criadoPor?.nome ?? null })),
+    fotosGeraisOutras,
     conclusao,
     dispensaEquipamento,
   };

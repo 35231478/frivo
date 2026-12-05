@@ -1,22 +1,25 @@
 "use client";
 
 /**
- * T2 (20): a aba Fotos da OS no app — "Tirar foto" e "Escolher da galeria" (várias). A foto vem PRIMEIRO; depois o
- * técnico diz, uma vez para o lote, a que se referem e (se quiser) a legenda. A galeria some quando a empresa só
- * aceita foto da câmera; a foto da galeria leva a marca de origem e a data em que foi tirada.
+ * T2 (5 e 20): a aba Fotos da OS no app. "Tirar foto" abre a câmera em sequência (várias, com o contador das fotos
+ * gerais e "Concluir"); "Da galeria" escolhe várias. Cada foto ENTRA NA HORA na fila como "Geral da OS", sem legenda:
+ * fechar a classificação sem mexer não perde nada. Só depois, uma vez para o lote, aparece a classificação, já com
+ * "Geral da OS" escolhido e a legenda opcional. O limite de fotos gerais por OS é da empresa (padrão 60).
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Images, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
 import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
+import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { LEGENDA_MAX, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
-import { legendaAceita, operacoesDoLote, type FotoDoLote } from "@/lib/tecnico/fotos-os";
+import { legendaAceita, operacaoDaClassificacao, operacoesDasFotos, type FotoDoLote } from "@/lib/tecnico/fotos-os";
+import { FOTOS_GERAIS_PADRAO, fotosGeraisNaOs, msgLimiteFotosGerais, vagasFotosGerais } from "@/lib/tecnico/fotos-gerais";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
-import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+import type { ExecucaoTela, FotoServicoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 const BARRA = "flex rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border";
 // Rótulo curto numa linha só (a 390 px, "Escolher da galeria" quebrava em duas ao lado de "Tirar foto")
@@ -32,25 +35,51 @@ async function lerFoto(f: File, config: ConfigApp, marca: MarcaFoto, daGaleria: 
   return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca, quando), galeria: { tiradaEm: quando ? quando.toISOString() : null } };
 }
 
-/** Os dois botões ("Tirar foto" e "Da galeria") e as entradas de arquivo; entrega o lote lido */
-export function BotoesFotoOs({ marca, onLote, mais }: { marca: MarcaFoto; onLote: (fotos: FotoDoLote[]) => void; /** dentro do lote: rótulos de "mais" */ mais?: boolean }) {
+/**
+ * As fotos gerais da OS: os botões, o contador, a câmera em sequência e a classificação do lote. `registrar` põe na
+ * fila (MotorSync): sem sinal, as fotos ficam no aparelho e sobem depois; a tela as mostra na hora.
+ */
+export function FotosGeraisOs({ x, marca, registrar }: { x: ExecucaoTela; marca: MarcaFoto; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const { config } = useTecnico();
-  const camera = useRef<HTMLInputElement>(null);
-  const galeria = useRef<HTMLInputElement>(null);
+  const limite = config.fotosGeraisLimite ?? FOTOS_GERAIS_PADRAO; // config antiga guardada no aparelho: o padrão
+  const usadas = fotosGeraisNaOs(x.fotosServico ?? [], x.fotosGeraisOutras);
+  const vagas = vagasFotosGerais(limite, usadas);
+  const aviso = msgLimiteFotosGerais(limite);
+  const inputCamera = useRef<HTMLInputElement>(null);
+  const inputGaleria = useRef<HTMLInputElement>(null);
+  const [aoVivo, setAoVivo] = useState(false);
+  useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
+  const [camera, setCamera] = useState<{ usadas: number } | null>(null);
+  // O lote desta rodada (os ids do aparelho) e se a classificação está aberta
+  const [lote, setLote] = useState<string[]>([]);
+  const [classificar, setClassificar] = useState(false);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  async function entrar(fotos: FotoDoLote[]) {
+    if (!fotos.length) return;
+    await registrar(operacoesDasFotos(x.atividade.id, fotos));
+    setLote((l) => [...l, ...fotos.map((f) => f.id)]);
+  }
+
+  /** Arquivos escolhidos (câmera do sistema ou galeria): até o limite; o resto fica de fora, com o aviso */
   async function ler(arquivos: File[], daGaleria: boolean) {
     if (!arquivos.length) return;
-    setLendo(true); setErro(null);
+    setErro(null);
+    const cabem = arquivos.slice(0, vagas);
+    if (cabem.length < arquivos.length) setErro(arquivos.length - cabem.length === 1 ? `${aviso}: 1 foto ficou de fora.` : `${aviso}: ${arquivos.length - cabem.length} fotos ficaram de fora.`);
+    if (!cabem.length) return;
+    setLendo(true);
     try {
-      const lote: FotoDoLote[] = [];
-      for (const f of arquivos) {
+      const lidas: FotoDoLote[] = [];
+      for (const f of cabem) {
         // Pela câmera, mas o arquivo é antigo (o aparelho abriu a galeria): é foto da galeria — se a empresa deixa
         const antiga = !daGaleria && !fotoTiradaAgora(f);
         if (antiga && config.fotoSomenteCamera) { setErro(MSG_SO_CAMERA); continue; }
-        lote.push(await lerFoto(f, config, marca, daGaleria || antiga));
+        lidas.push(await lerFoto(f, config, marca, daGaleria || antiga));
       }
-      if (lote.length) onLote(lote);
+      await entrar(lidas);
+      if (lidas.length) setClassificar(true);
     } catch {
       setErro(MSG_LER);
     } finally { setLendo(false); }
@@ -60,84 +89,96 @@ export function BotoesFotoOs({ marca, onLote, mais }: { marca: MarcaFoto; onLote
     e.target.value = "";
     void ler(arquivos, daGaleria);
   };
+  const tirar = () => (aoVivo ? setCamera({ usadas }) : inputCamera.current?.click());
+  const fecharClassificacao = () => { setClassificar(false); setLote([]); };
+  const doLote = (x.fotosServico ?? []).filter((f) => f.clientId && lote.includes(f.clientId));
+
   return (
     <div className="space-y-1">
       <div className={BARRA} data-botoes-foto-os>
-        <button type="button" disabled={lendo} onClick={() => camera.current?.click()} className={ACAO} data-foto-os-camera>
-          {lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5 text-primary-700" aria-hidden />} {mais ? "Tirar mais" : "Tirar foto"}
+        <button type="button" disabled={lendo || !vagas} onClick={tirar} className={ACAO} data-foto-os-camera>
+          {lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5 text-primary-700" aria-hidden />} Tirar foto
         </button>
         {!config.fotoSomenteCamera && (
-          <button type="button" disabled={lendo} onClick={() => galeria.current?.click()} className={ACAO} data-foto-os-galeria
-            aria-label={mais ? "Escolher mais fotos da galeria" : "Escolher fotos da galeria"}>
+          <button type="button" disabled={lendo || !vagas} onClick={() => inputGaleria.current?.click()} className={ACAO} data-foto-os-galeria
+            aria-label="Escolher fotos da galeria">
             <Images className="w-5 h-5 text-primary-700" aria-hidden /> {ROTULO_GALERIA}
           </button>
         )}
       </div>
+      {!vagas ? (
+        <p className="text-sm font-semibold text-ink" role="status" data-limite-gerais>{aviso}</p>
+      ) : usadas > 0 && (
+        <p className="text-sm text-ink-muted tabular-nums" data-contador-gerais>{usadas} de {limite} fotos gerais</p>
+      )}
       {erro && <p className="text-sm text-atrasado" role="alert" data-erro-foto>{erro}</p>}
-      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" data-foto-os-camera-input onChange={aoEscolher(false)} />
+      <input ref={inputCamera} type="file" accept="image/*" capture="environment" className="hidden" data-foto-os-camera-input onChange={aoEscolher(false)} />
       {!config.fotoSomenteCamera && (
-        <input ref={galeria} type="file" accept="image/*" multiple className="hidden" data-foto-os-galeria-input onChange={aoEscolher(true)} />
+        <input ref={inputGaleria} type="file" accept="image/*" multiple className="hidden" data-foto-os-galeria-input onChange={aoEscolher(true)} />
+      )}
+      {camera && (
+        <CameraSequencia titulo={`OS ${x.os.numero}`} marca={marca} limite={{ usadas: camera.usadas, max: limite, aviso }}
+          passos={[{ chave: "geral", rotulo: "Fotos gerais", varias: true, onFoto: (dataUrl) => entrar([{ id: novoClientId(), dataUrl }]) }]}
+          onFechar={() => { setCamera(null); setClassificar(true); }} />
+      )}
+      {classificar && doLote.length > 0 && (
+        <ModalClassificarFotos x={x} fotos={doLote} registrar={registrar} onFechar={fecharClassificacao} />
       )}
     </div>
   );
 }
 
-/** O lote lido: as miniaturas, a que se referem (obrigatório) e a legenda (opcional) — uma vez para todas */
-export function ModalLoteFotos({ x, marca, lote, onMais, onTirar, onFechar, registrar }: {
-  x: ExecucaoTela; marca: MarcaFoto; lote: FotoDoLote[];
-  onMais: (fotos: FotoDoLote[]) => void; onTirar: (id: string) => void; onFechar: () => void;
-  registrar: (ops: NovaOperacao[]) => Promise<void>;
+/**
+ * A classificação do lote, DEPOIS das fotos: "Geral da OS" já escolhido e a legenda opcional. As fotos já estão na OS:
+ * fechar sem mexer deixa como estão. "Pronto" nunca fica desligado; a legenda curta demais só avisa.
+ */
+function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
+  x: ExecucaoTela; fotos: FotoServicoTela[]; registrar: (ops: NovaOperacao[]) => Promise<void>; onFechar: () => void;
 }) {
-  const [referencia, setReferencia] = useState("");
+  const [referencia, setReferencia] = useState(REFERENCIA_GERAL);
   const [legenda, setLegenda] = useState("");
+  const [tentou, setTentou] = useState(false);
   const [gravando, setGravando] = useState(false);
-  const pronta = !!referencia && legendaAceita(legenda) && lote.length > 0;
-  async function salvar() {
-    if (!pronta) return;
-    setGravando(true);
-    try {
-      await registrar(operacoesDoLote(x.atividade.id, lote, referencia, legenda));
-      const n = lote.length;
-      const off = typeof navigator !== "undefined" && !navigator.onLine;
-      toast(off ? "Guardado no aparelho: sobe sozinho quando houver sinal." : n === 1 ? "Foto adicionada à OS." : `${n} fotos adicionadas à OS.`);
-      onFechar();
-    } finally { setGravando(false); }
-  }
-  async function descartar() {
-    if (lote.length && !(await confirmar({ titulo: "Descartar as fotos?", mensagem: "As fotos tiradas agora não entram na OS.", perigo: true, confirmarTexto: "Descartar" }))) return;
+  const n = fotos.length;
+  async function pronto() {
+    if (!legendaAceita(legenda)) { setTentou(true); return; }
+    const op = operacaoDaClassificacao(x.atividade.id, fotos, referencia, legenda);
+    if (op) {
+      setGravando(true);
+      try { await registrar([op]); } finally { setGravando(false); }
+      toast(n === 1 ? "Foto classificada." : `${n} fotos classificadas.`);
+    }
     onFechar();
   }
   return (
-    <Modal aberto titulo={lote.length === 1 ? "1 foto" : `${lote.length} fotos`} onFechar={descartar}>
+    <Modal aberto titulo={n === 1 ? "1 foto" : `${n} fotos`} onFechar={onFechar}>
       <div className="space-y-4" data-modal-foto-servico>
         <div className="flex flex-wrap gap-3" data-lote-fotos>
-          {lote.map((f, i) => (
-            <span key={f.id} data-lote-foto data-da-galeria={f.galeria ? "" : undefined}>
-              <Miniatura src={f.dataUrl} alt={`foto ${i + 1}`} pendente onRemover={() => onTirar(f.id)} jaConfirma />
+          {fotos.map((f, i) => (
+            <span key={f.clientId ?? f.id ?? i} data-lote-foto data-da-galeria={f.origem ? "" : undefined}>
+              <Miniatura src={f.local ?? `/api/ordens/${x.os.id}/anexos/${f.id}?inline=1`} alt={`foto ${i + 1}`} pendente={f.pendente} />
             </span>
           ))}
         </div>
-        <BotoesFotoOs marca={marca} onLote={onMais} mais />
         <label className="block space-y-1">
-          <span className="text-sm font-semibold text-ink">A que se referem? <span className="text-atrasado">*</span></span>
+          <span className="text-sm font-semibold text-ink">{n === 1 ? "A que se refere" : "A que se referem"}</span>
           <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="A que as fotos se referem" data-referencia
             className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
-            <option value="">Escolha…</option>
+            <option value={REFERENCIA_GERAL}>Geral da OS</option>
             {x.equipamentos.map((e) => (
               <option key={e.equipamento.id} value={e.equipamento.id}>{[e.equipamento.titulo, e.equipamento.fabricante, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local].filter(Boolean).join(" — ")}</option>
             ))}
-            <option value={REFERENCIA_GERAL}>Geral da OS (não é de um equipamento)</option>
           </select>
         </label>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Legenda (opcional)</span>
           <input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda das fotos" data-legenda
-            placeholder="Ex.: placa da condensadora" className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
-          {!legendaAceita(legenda) && <span className="block text-sm text-atrasado" data-legenda-curta>{MSG_LEGENDA}</span>}
+            placeholder="Ex.: fachada da loja" className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+          {tentou && !legendaAceita(legenda) && <span className="block text-sm text-atrasado" data-legenda-curta>{MSG_LEGENDA}</span>}
         </label>
-        <button type="button" disabled={!pronta || gravando} onClick={salvar} data-salvar-foto-servico
+        <button type="button" disabled={gravando} onClick={pronto} data-salvar-foto-servico
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">
-          {lote.length > 1 ? `Adicionar à OS (${lote.length})` : "Adicionar à OS"}
+          Pronto
         </button>
       </div>
     </Modal>

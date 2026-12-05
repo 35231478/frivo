@@ -40,6 +40,8 @@ let tipoOs: unknown = null;
 let fotosEqA: unknown[] = [];
 let respostasEqA: Record<string, unknown> = {};
 let completoEqA = false;
+let fotosServicoA: unknown[] = [];
+let geraisOutras = 0;
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
 const equip = (id: string, titulo: string) => ({ id, titulo, descricao: "Split", fabricante: "Marca", tag: null, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" }, garantiaAte: null });
 const retrato = (): RetratoAtividade => ({
@@ -49,7 +51,7 @@ const retrato = (): RetratoAtividade => ({
   },
   execucao: {
     atividade: { id: "aA", titulo: "Serviço", status: "EM_ANDAMENTO", tipoOs }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
-    bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [], fotosServico: [],
+    bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [], fotosServico: fotosServicoA, fotosGeraisOutras: geraisOutras,
     equipamentos: [
       { vinculoId: "v-eqA", feito: false, observacao: null, equipamento: equip("eqA", "Split Sala 1"), itens, respostas: respostasEqA, fotos: fotosEqA, formulario: null, faltas: vazio, completo: completoEqA },
       { vinculoId: "v-eqB", feito: false, observacao: null, equipamento: equip("eqB", "Split Sala 2"), itens, respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false },
@@ -71,6 +73,7 @@ beforeEach(async () => {
   sessionStorage.clear();
   itens = [ok("i1", "Limpeza dos filtros", 1), ok("i2", "Dreno e bandeja", 2)];
   tipoOs = null; fotosEqA = []; respostasEqA = {}; completoEqA = false; confirmou = []; respostaConfirmar = true;
+  fotosServicoA = []; geraisOutras = 0;
   vi.stubGlobal("fetch", fetchApp);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
   (Element.prototype as any).scrollIntoView = function () {};
@@ -84,7 +87,31 @@ afterEach(() => {
   if (root) act(() => root!.unmount());
   caixa?.remove(); document.body.innerHTML = ""; root = null;
   banco.fechar(); vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks();
+  desligarAparelho();
 });
+
+/* ───────── a câmera ao vivo do aparelho (só nos testes da câmera em sequência) ───────── */
+const PROPS_APARELHO: [object, string][] = [
+  [window.navigator, "mediaDevices"], [HTMLMediaElement.prototype, "play"], [HTMLMediaElement.prototype, "srcObject"],
+  [HTMLVideoElement.prototype, "videoWidth"], [HTMLVideoElement.prototype, "videoHeight"],
+  [HTMLCanvasElement.prototype, "getContext"], [HTMLCanvasElement.prototype, "toBlob"],
+];
+let originais: (PropertyDescriptor | undefined)[] | null = null;
+function ligarAparelho() {
+  originais = PROPS_APARELHO.map(([o, k]) => Object.getOwnPropertyDescriptor(o, k));
+  Object.defineProperty(window.navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop: () => undefined }] }) } });
+  Object.defineProperty(HTMLMediaElement.prototype, "play", { configurable: true, value: async () => undefined });
+  Object.defineProperty(HTMLMediaElement.prototype, "srcObject", { configurable: true, writable: true, value: null });
+  Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { configurable: true, get: () => 1920 });
+  Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { configurable: true, get: () => 1080 });
+  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", { configurable: true, value: () => ({ drawImage: () => undefined }) });
+  Object.defineProperty(HTMLCanvasElement.prototype, "toBlob", { configurable: true, value(cb: (b: Blob) => void) { cb(new Blob([new Uint8Array([9])], { type: "image/jpeg" })); } });
+}
+function desligarAparelho() {
+  if (!originais) return;
+  PROPS_APARELHO.forEach(([o, k], i) => { const d = originais![i]; if (d) Object.defineProperty(o, k, d); else delete (o as Record<string, unknown>)[k]; });
+  originais = null;
+}
 
 const esperar = async (k = 8) => { for (let i = 0; i < k; i++) await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
 async function esperarAte(cond: () => boolean, msg = "condição") { for (let i = 0; i < 150; i++) { if (cond()) return; await esperar(1); } throw new Error(`não aconteceu: ${msg}`); }
@@ -232,21 +259,25 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
 
     const ontem = Date.parse("2026-11-11T13:20:00.000Z");
     await escolherArquivos(galeria, [arquivo("a.jpg", ontem), arquivo("b.jpg", ontem + 60_000)]);
+    // As fotos ENTRAM NA HORA (fila, sem sinal) como "Geral da OS"; a classificação vem depois, uma vez para o lote
     await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "lote de 2");
+    expect($$("[data-foto-servico]")).toHaveLength(2);
     expect($$("[data-lote-foto][data-da-galeria]")).toHaveLength(2);
-    // Dentro do lote, os mesmos botões curtos, numa linha só
-    expect($$("[data-modal-foto-servico] [data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar mais", "Da galeria"]);
-    for (const b of $$("[data-modal-foto-servico] [data-botoes-foto-os] button")) expect(b.className).toMatch(/\bwhitespace-nowrap\b/);
-    const salvar = () => $<HTMLButtonElement>("[data-salvar-foto-servico]")!;
-    expect(salvar().disabled).toBe(true); // falta a referência
-    await escolherNoSelect($("[data-modal-foto-servico] [data-referencia]"), "GERAL");
-    expect(salvar().disabled).toBe(false); // legenda é opcional
-    expect(texto(salvar())).toBe("Adicionar à OS (2)");
-    await clicar(salvar());
-    await esperarAte(() => $$("[data-foto-servico]").length === 2, "2 fotos na OS");
+    expect($<HTMLSelectElement>("[data-modal-foto-servico] [data-referencia]")!.value).toBe("GERAL"); // já escolhido
+    expect($<HTMLInputElement>("[data-modal-foto-servico] [data-legenda]")!.value).toBe("");
+    expect(texto($("[data-modal-foto-servico]"))).toContain("Legenda (opcional)");
+    // Nada do antigo: sem "Para adicionar…", sem "Adicionar à OS", sem botão desligado esperando campo
+    expect(texto($("[data-modal]"))).not.toMatch(/Para adicionar|Adicionar à OS|Escolha…/);
+    expect($$("[data-modal] button").filter((b) => (b as HTMLButtonElement).disabled)).toEqual([]);
+    expect(texto($("[data-salvar-foto-servico]"))).toBe("Pronto");
+    // Fechar sem mexer não perde nada: ficam como "Geral da OS", sem legenda, e nenhuma classificação vai para a fila
+    await clicar($("[data-modal] button[aria-label=Fechar]"));
     expect($("[data-modal-foto-servico]")).toBeNull();
+    expect($$("[data-foto-servico]")).toHaveLength(2);
+    expect((await fila()).some((o) => o.tipo === "fotoOsClassificar")).toBe(false);
 
     const ops = (await fila()).filter((o) => o.tipo === "fotoOs") as any[];
+    expect(ops.every((o) => o.estado === "pendente")).toBe(true); // sem sinal: ficam na fila e sobem depois
     expect(ops.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.origem, o.dados.tiradaEm])).toEqual([
       [null, null, "GALERIA", "2026-11-11T13:20:00.000Z"],
       [null, null, "GALERIA", "2026-11-11T13:21:00.000Z"],
@@ -264,31 +295,108 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     expect(data.className).not.toMatch(/truncate|line-clamp|text-ellipsis|overflow-hidden/);
   });
 
-  it("'Tirar foto' com legenda e equipamento; arquivo antigo pela câmera vira foto da galeria (a empresa deixa)", async () => {
+  it("sem câmera ao vivo, 'Tirar foto' usa a do sistema; arquivo antigo vira foto da galeria; o lote ganha equipamento e legenda", async () => {
     await abrir(null);
     await clicar($("[data-abas-os] [data-aba=fotos]"));
-    await escolherArquivos($("[data-fotos-servico] input[data-foto-os-camera-input]"), [arquivo("agora.jpg")]);
-    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "1 foto");
-    expect($("[data-lote-foto][data-da-galeria]")).toBeNull();
-    // Mais uma no mesmo lote, por dentro da classificação (arquivo antigo: é da galeria)
-    await escolherArquivos($("[data-modal-foto-servico] input[data-foto-os-camera-input]"), [arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
+    await escolherArquivos($("[data-fotos-servico] input[data-foto-os-camera-input]"), [arquivo("agora.jpg"), arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
     await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "2 fotos");
     expect($$("[data-lote-foto][data-da-galeria]")).toHaveLength(1);
     await escolherNoSelect($("[data-modal-foto-servico] [data-referencia]"), "eqA");
     const legenda = $<HTMLInputElement>("[data-modal-foto-servico] [data-legenda]")!;
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(legenda, "x"); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
-    await esperar();
-    expect($("[data-legenda-curta]")).toBeTruthy();
-    expect($<HTMLButtonElement>("[data-salvar-foto-servico]")!.disabled).toBe(true);
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(legenda, "Placa da condensadora"); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
-    await esperar();
+    const digitar = async (v: string) => {
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(legenda, v); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
+      await esperar();
+    };
+    // Legenda curta demais: "Pronto" continua ligado; tocar só avisa e não fecha
+    await digitar("x");
+    expect($<HTMLButtonElement>("[data-salvar-foto-servico]")!.disabled).toBe(false);
     await clicar($("[data-salvar-foto-servico]"));
-    await esperarAte(() => $$("[data-foto-servico]").length === 2, "2 fotos na OS");
-    const ops = (await fila()).filter((o) => o.tipo === "fotoOs") as any[];
-    expect(ops.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.origem ?? null])).toEqual([
-      ["eqA", "Placa da condensadora", null],
-      ["eqA", "Placa da condensadora", "GALERIA"],
-    ]);
+    expect($("[data-legenda-curta]")).toBeTruthy();
+    expect($("[data-modal-foto-servico]")).toBeTruthy();
+    await digitar("Placa da condensadora");
+    await clicar($("[data-salvar-foto-servico]"));
+    expect($("[data-modal-foto-servico]")).toBeNull();
+    // As fotos entraram como gerais e a classificação foi atrás, na mesma fila
+    const f = await fila();
+    const fotosOs = f.filter((o) => o.tipo === "fotoOs") as any[];
+    expect(fotosOs.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.origem ?? null])).toEqual([[null, null, null], [null, null, "GALERIA"]]);
+    const cls = f.filter((o) => o.tipo === "fotoOsClassificar") as any[];
+    expect(cls.map((o) => o.dados)).toEqual([{ fotos: fotosOs.map((o) => ({ clientId: o.dados.clientId })), equipamentoId: "eqA", legenda: "Placa da condensadora" }]);
+    expect(f.indexOf(cls[0])).toBeGreaterThan(f.indexOf(fotosOs[1]));
+    // A tela já mostra o lote classificado (antes de subir)
+    expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => texto(e))).toEqual(["Split Sala 1 · Marca", "Split Sala 1 · Marca"]);
+    expect(texto($("[data-foto-servico]"))).toContain("Placa da condensadora");
+  });
+
+  it("'Tirar foto' abre a câmera em sequência com o contador (12 de 60): várias fotos, 'Concluir' e só então a classificação", async () => {
+    ligarAparelho();
+    fotosServicoA = [
+      { id: "an1", clientId: null, equipamentoId: null, legenda: null }, { id: "an2", clientId: null, equipamentoId: "eqA", legenda: "Placa" },
+    ];
+    geraisOutras = 10; // outra atividade da OS já mandou 10 gerais: o limite é por OS
+    await abrir(null);
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    expect(texto($("[data-contador-gerais]"))).toBe("11 de 60 fotos gerais"); // a do equipamento não conta
+    await clicar($("[data-foto-os-camera]"));
+    await esperarAte(() => $("[data-camera-sequencia]")?.getAttribute("data-fase") === "pronta", "câmera pronta");
+    expect(texto($("[data-contador-camera]"))).toBe("11 de 60");
+    for (let i = 0; i < 3; i++) {
+      await clicar($("[data-disparar]"));
+      await esperarAte(() => !$<HTMLButtonElement>("[data-disparar]")!.disabled, "foto guardada");
+    }
+    expect(texto($("[data-contador-camera]"))).toBe("14 de 60");
+    expect($("[data-camera-sequencia]")).toBeTruthy(); // a câmera continua aberta: sem voltar à tela a cada foto
+    expect($("[data-modal-foto-servico]")).toBeNull(); // a classificação só depois do Concluir
+    // Cada foto já está na fila (reduzida no aparelho) e na tela, como "Geral da OS"
+    const fotosOs = (await fila()).filter((o) => o.tipo === "fotoOs") as any[];
+    expect(fotosOs.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.dataUrl])).toEqual(Array(3).fill([null, null, "data:image/jpeg;base64,/9j/FOTO"]));
+    await clicar($("[data-concluir-camera]"));
+    expect($("[data-camera-sequencia]")).toBeNull();
+    expect($$("[data-modal-foto-servico] [data-lote-foto]")).toHaveLength(3);
+    expect($<HTMLSelectElement>("[data-referencia]")!.value).toBe("GERAL");
+    // "Pronto" sem mexer: nada a classificar, as fotos ficam gerais
+    await clicar($("[data-salvar-foto-servico]"));
+    expect($("[data-modal-foto-servico]")).toBeNull();
+    expect((await fila()).some((o) => o.tipo === "fotoOsClassificar")).toBe(false);
+    expect($$("[data-foto-servico]")).toHaveLength(5);
+    expect(texto($("[data-contador-gerais]"))).toBe("14 de 60 fotos gerais");
+  });
+
+  it("no limite de fotos gerais (da empresa): a câmera para de aceitar e avisa; a galeria só pega o que cabe; depois os botões param", async () => {
+    ligarAparelho();
+    fotosServicoA = [{ id: "an1", clientId: null, equipamentoId: null, legenda: null }];
+    geraisOutras = 1;
+    await abrir(null, { ...CONFIG_APP_PADRAO, fotosGeraisLimite: 4 });
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    expect(texto($("[data-contador-gerais]"))).toBe("2 de 4 fotos gerais");
+    // A galeria com 3 fotos e 2 vagas: entram 2, a outra fica de fora com o aviso
+    await escolherArquivos($("[data-foto-os-galeria-input]"), [arquivo("a.jpg", Date.now() - 86_400_000), arquivo("b.jpg", Date.now() - 86_400_000), arquivo("c.jpg", Date.now() - 86_400_000)]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "2 da galeria");
+    expect(texto($("[data-erro-foto]"))).toBe("Limite de 4 fotos gerais desta OS: 1 foto ficou de fora.");
+    await clicar($("[data-modal] button[aria-label=Fechar]"));
+    expect((await fila()).filter((o) => o.tipo === "fotoOs")).toHaveLength(2);
+    // No limite: o aviso no lugar do contador e os botões param
+    expect(texto($("[data-limite-gerais]"))).toBe("Limite de 4 fotos gerais desta OS");
+    expect($<HTMLButtonElement>("[data-foto-os-camera]")!.disabled).toBe(true);
+    expect($<HTMLButtonElement>("[data-foto-os-galeria]")!.disabled).toBe(true);
+  });
+
+  it("a câmera em sequência chega no limite: o disparo para e o aviso aparece; o que foi tirado fica", async () => {
+    ligarAparelho();
+    geraisOutras = 2;
+    await abrir(null, { ...CONFIG_APP_PADRAO, fotosGeraisLimite: 3 });
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    await clicar($("[data-foto-os-camera]"));
+    await esperarAte(() => $("[data-camera-sequencia]")?.getAttribute("data-fase") === "pronta", "câmera pronta");
+    expect(texto($("[data-contador-camera]"))).toBe("2 de 3");
+    await clicar($("[data-disparar]"));
+    await esperarAte(() => texto($("[data-contador-camera]")) === "3 de 3", "3 de 3");
+    expect($<HTMLButtonElement>("[data-disparar]")!.disabled).toBe(true);
+    expect(texto($("[data-limite-camera]"))).toBe("Limite de 3 fotos gerais desta OS");
+    await clicar($("[data-disparar]"));
+    expect((await fila()).filter((o) => o.tipo === "fotoOs")).toHaveLength(1);
+    await clicar($("[data-concluir-camera]"));
+    expect($$("[data-modal-foto-servico] [data-lote-foto]")).toHaveLength(1);
   });
 
   it("empresa com 'Foto somente pela câmera': sem o botão da galeria; arquivo antigo pela câmera é recusado", async () => {

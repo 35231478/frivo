@@ -286,6 +286,15 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "fotoOsRemover":
       return { ...x, fotosServico: (x.fotosServico ?? []).filter((f) => !((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id))) };
 
+    case "fotoOsClassificar": {
+      const doLote = (f: { id: string | null; clientId: string | null }) =>
+        op.dados.fotos.some((r) => (r.clientId && f.clientId === r.clientId) || (r.id && f.id === r.id));
+      return {
+        ...x,
+        fotosServico: (x.fotosServico ?? []).map((f) => (doLote(f) ? { ...f, equipamentoId: op.dados.equipamentoId, legenda: limpar(op.dados.legenda) } : f)),
+      };
+    }
+
     case "fotoOsLegenda":
       return {
         ...x,

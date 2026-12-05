@@ -749,6 +749,8 @@ model Configuracao {
   appExigirLocalizacao     Boolean @default(false) @map("app_exigir_localizacao")
   /// Prova: foto somente pela câmera (ligado = bloqueia enviar da galeria)
   appFotoSomenteCamera     Boolean @default(false) @map("app_foto_somente_camera")
+  /// T2: quantas fotos GERAIS (sem equipamento) o app envia por OS; as do equipamento não contam (padrão 60)
+  appFotosGeraisLimite     Int     @default(60) @map("app_fotos_gerais_limite")
   /// Execução: exige preencher o campo de conclusão (resumo) para concluir a atividade
   appConclusaoObrigatoria  Boolean @default(false) @map("app_conclusao_obrigatoria")
   /// Dispositivo: apenas um dispositivo ativo por colaborador (entrar em outro desconecta o anterior)

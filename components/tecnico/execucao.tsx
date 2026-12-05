@@ -36,8 +36,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
-import { BotoesFotoOs, ModalLoteFotos } from "@/components/tecnico/fotos-os";
-import type { FotoDoLote } from "@/lib/tecnico/fotos-os";
+import { FotosGeraisOs } from "@/components/tecnico/fotos-os";
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
@@ -513,19 +512,18 @@ function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onC
   );
 }
 
-const DICA_FOTOS_SERVICO = "Cada foto vai com o equipamento (ou “Geral da OS”) e, se quiser, uma legenda. As do checklist e as de antes/depois ficam no equipamento.";
+const DICA_FOTOS_SERVICO = "Entram como “Geral da OS”; depois, se quiser, diga o equipamento e a legenda. As de antes/depois ficam no equipamento.";
 const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/ordens/${osId}/anexos/${f.id}?inline=1`;
 
 /**
  * Fotos do serviço (fora do checklist): toda foto diz A QUE SE REFERE — um equipamento da OS ou
  * "Geral da OS" — e pode ter legenda. Vão para "Fotos & Anexos do serviço" da OS (organizadas por equipamento).
- * T2 (20): a foto primeiro ("Tirar foto" ou "Escolher da galeria", várias), a classificação depois, uma vez por lote.
+ * T2 (5 e 20): a foto primeiro (câmera em sequência ou galeria, várias), entrando na hora como "Geral da OS"; a
+ * classificação do lote depois, opcional (components/tecnico/fotos-os).
  */
 function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** Endereço da OS para a marca d'água */ endereco?: string | null; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
   const marca = { osNumero: x.os.numero, endereco };
-  const [lote, setLote] = useState<FotoDoLote[]>([]);
-  const somarAoLote = (novas: FotoDoLote[]) => setLote((l) => [...l, ...novas]);
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
     const e = x.equipamentos.find((q) => q.equipamento.id === id)?.equipamento;
@@ -596,11 +594,7 @@ function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; 
           })}
         </ul>
       )}
-      {!so && <BotoesFotoOs marca={marca} onLote={somarAoLote} />}
-      {lote.length > 0 && (
-        <ModalLoteFotos x={x} marca={marca} lote={lote} onMais={somarAoLote} registrar={registrar}
-          onTirar={(id) => setLote((l) => l.filter((f) => f.id !== id))} onFechar={() => setLote([])} />
-      )}
+      {!so && <FotosGeraisOs x={x} marca={marca} registrar={registrar} />}
     </section>
   );
 }

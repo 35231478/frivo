@@ -79,4 +79,21 @@ describe("Página App do colaborador", () => {
     expect($$("[data-toast='sucesso']").map((t) => t.textContent)).toEqual(["Preferências do app salvas."]);
     expect(refresh).toHaveBeenCalled();
   });
+
+  it("T2: 'Fotos gerais por OS' junto da câmera (padrão 60): fora de 1 a 300 avisa e não salva; vale o número digitado", async () => {
+    await montar();
+    const campo = $<HTMLInputElement>("[data-input-fotos-gerais]")!;
+    expect(campo.value).toBe("60");
+    const digitar = async (v: string) => {
+      await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(campo, v); campo.dispatchEvent(new Event("input", { bubbles: true })); });
+      await esperar();
+    };
+    await digitar("0");
+    expect($("[data-fotos-gerais-invalido]")!.textContent).toBe("Use de 1 a 300 fotos.");
+    expect($<HTMLButtonElement>("[data-salvar]")!.disabled).toBe(true);
+    await digitar("40");
+    expect($("[data-fotos-gerais-invalido]")).toBeNull();
+    await clicar($("[data-salvar]"));
+    expect(JSON.parse(fetchFalso.mock.calls[0][1].body)).toMatchObject({ appFotosGeraisLimite: 40 });
+  });
 });

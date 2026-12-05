@@ -22,6 +22,12 @@ describe("T2: sem borda tracejada nas telas desta frente", () => {
     ];
     for (const t of telas) expect(readFileSync(path.resolve(__dirname, "../..", t), "utf8"), t).not.toMatch(/border-dashed/);
   });
+  it("fotos gerais da OS: nada do fluxo antigo (o texto 'Para adicionar…' e o botão 'Adicionar à OS' que esperava a referência)", () => {
+    const ler = (t: string) => readFileSync(path.resolve(__dirname, "../..", t), "utf8");
+    expect(ler("components/tecnico/fotos-os.tsx")).not.toMatch(/Para adicionar|Adicionar à OS|Escolha…/);
+    // Em execucao.tsx, "Adicionar à OS" é do serviço extra (outro modal); o das fotos saiu
+    expect(ler("components/tecnico/execucao.tsx")).not.toMatch(/Para adicionar|ModalFotoServico|ModalLoteFotos/);
+  });
 });
 
 describe("T2 (9): o estado do item numa etiqueta discreta", () => {

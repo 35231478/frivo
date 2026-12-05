@@ -5,8 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { DEGRAUS_FOTO_APP, FOTO_APP, dataDoExif, dataOriginalDaFoto, lerDataExif, reduzirFotoApp } from "@/lib/tecnico/foto-app";
-import { avisoFotosAntesDepois, legendaAceita, operacoesDoLote } from "@/lib/tecnico/fotos-os";
-import { fotoOsSchema } from "@/lib/execucao/acoes";
+import { avisoFotosAntesDepois, legendaAceita, operacaoDaClassificacao, operacoesDasFotos } from "@/lib/tecnico/fotos-os";
+import { fotosGeraisNaOs, limiteFotosGerais, msgLimiteFotosGerais, vagasFotosGerais } from "@/lib/tecnico/fotos-gerais";
+import { CONFIG_APP_PADRAO, configAppParaPayload, normalizarConfigApp } from "@/lib/tecnico/config-app";
+import { classificarFotosOsSchema, fotoOsSchema } from "@/lib/execucao/acoes";
 import { fotoDeAnexo } from "@/lib/os/galeria-server";
 import { ORIGEM_GALERIA, partesDaGaleria, textoDaGaleria } from "@/lib/os/galeria";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
@@ -75,23 +77,45 @@ describe("T2 (20) · data original da foto da galeria", () => {
   });
 });
 
-describe("T2 (20) · foto primeiro, classifica depois (o lote)", () => {
-  it("uma operação fotoOs por foto, a MESMA referência e legenda para o lote; a da galeria leva origem e data", () => {
+describe("T2 (5 e 20) · foto primeiro (entra na hora como Geral da OS), classifica depois (o lote)", () => {
+  it("uma operação fotoOs por foto, como 'Geral da OS' e sem legenda; a da galeria leva origem e data", () => {
     const A = "data:image/jpeg;base64,/9j/AAAAAAAAAAAAAAAA", B = "data:image/jpeg;base64,/9j/BBBBBBBBBBBBBBBB";
     const lote = [
       { id: "cliente-1", dataUrl: A },
       { id: "cliente-2", dataUrl: B, galeria: { tiradaEm: "2026-11-12T17:30:05.000Z" } },
     ];
-    expect(operacoesDoLote("a1", lote, "", "x")).toEqual([]); // sem referência, nada sai
-    const ops = operacoesDoLote("a1", lote, "eqA", "  Placa  da condensadora ");
+    const ops = operacoesDasFotos("a1", lote);
     expect(ops).toEqual([
-      { tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: A, equipamentoId: "eqA", legenda: "Placa da condensadora", clientId: "cliente-1" } },
-      { tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: B, equipamentoId: "eqA", legenda: "Placa da condensadora", clientId: "cliente-2", origem: ORIGEM_GALERIA, tiradaEm: "2026-11-12T17:30:05.000Z" } },
+      { tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: A, equipamentoId: null, legenda: null, clientId: "cliente-1" } },
+      { tipo: "fotoOs", atividadeId: "a1", dados: { dataUrl: B, equipamentoId: null, legenda: null, clientId: "cliente-2", origem: ORIGEM_GALERIA, tiradaEm: "2026-11-12T17:30:05.000Z" } },
     ]);
-    const geral = operacoesDoLote("a1", lote.slice(0, 1), "GERAL", "");
-    expect(geral[0]).toMatchObject({ dados: { equipamentoId: null, legenda: null } });
     // O servidor aceita o que o app manda (o mesmo schema da fila)
-    for (const o of [...ops, ...geral]) expect(fotoOsSchema.safeParse((o as { dados: unknown }).dados).success).toBe(true);
+    for (const o of ops) expect(fotoOsSchema.safeParse((o as { dados: unknown }).dados).success).toBe(true);
+  });
+
+  it("a classificação do lote: o equipamento e a legenda iguais para todas; Geral sem legenda não manda nada", () => {
+    const fotos = [{ id: null, clientId: "cliente-1" }, { id: "an9", clientId: null }];
+    expect(operacaoDaClassificacao("a1", fotos, "GERAL", "")).toBeNull();
+    expect(operacaoDaClassificacao("a1", fotos, "GERAL", "   ")).toBeNull();
+    const op = operacaoDaClassificacao("a1", fotos, "eqA", "  Placa  da condensadora ");
+    expect(op).toEqual({ tipo: "fotoOsClassificar", atividadeId: "a1", dados: { fotos: [{ clientId: "cliente-1" }, { id: "an9" }], equipamentoId: "eqA", legenda: "Placa da condensadora" } });
+    expect(operacaoDaClassificacao("a1", fotos, "GERAL", "Fachada")).toMatchObject({ dados: { equipamentoId: null, legenda: "Fachada" } });
+    const dados = (op as { dados: object }).dados;
+    expect(classificarFotosOsSchema.safeParse(dados).success).toBe(true);
+    expect(classificarFotosOsSchema.safeParse({ ...dados, legenda: "x" }).success).toBe(false);
+    expect(classificarFotosOsSchema.safeParse({ fotos: [{ id: "a", clientId: "cliente-1" }], equipamentoId: null }).success).toBe(false);
+  });
+
+  it("o limite de fotos gerais: padrão 60, faixa 1 a 300; a conta soma as desta atividade (tela + fila) e as das outras", () => {
+    expect([limiteFotosGerais(60), limiteFotosGerais(0), limiteFotosGerais(301), limiteFotosGerais(12.5), limiteFotosGerais(null), limiteFotosGerais(300)]).toEqual([60, 60, 60, 60, 60, 300]);
+    expect(msgLimiteFotosGerais(60)).toBe("Limite de 60 fotos gerais desta OS");
+    expect(msgLimiteFotosGerais(1)).toBe("Limite de 1 foto geral desta OS");
+    expect(fotosGeraisNaOs([{ equipamentoId: null }, { equipamentoId: "eqA" }, { equipamentoId: null }], 5)).toBe(7);
+    expect(fotosGeraisNaOs([], undefined)).toBe(0);
+    expect([vagasFotosGerais(60, 58), vagasFotosGerais(60, 60), vagasFotosGerais(60, 75)]).toEqual([2, 0, 0]);
+    expect(CONFIG_APP_PADRAO.fotosGeraisLimite).toBe(60);
+    expect(normalizarConfigApp({ appFotosGeraisLimite: 25 }).fotosGeraisLimite).toBe(25);
+    expect(configAppParaPayload({ ...CONFIG_APP_PADRAO, fotosGeraisLimite: 40 }).appFotosGeraisLimite).toBe(40);
   });
 
   it("legenda opcional: vazia vale; escrita, de 2 a 200 caracteres; data original só com a origem galeria", () => {
@@ -118,6 +142,16 @@ describe("T2 (20) · foto primeiro, classifica depois (o lote)", () => {
     expect(x.fotosServico!.map((f) => [f.clientId, f.legenda, f.origem ?? null, f.tiradaEm ?? null])).toEqual([
       ["c1", null, null, null],
       ["c2", null, "GALERIA", "2026-11-12T17:30:05.000Z"],
+    ]);
+    // A classificação na fila (sem sinal) já aparece na tela: o lote ganha o equipamento e a legenda; o resto fica
+    const y = estadoDaAtividade(retrato, [
+      op({ dataUrl: "data:x", equipamentoId: null, legenda: null, clientId: "c1" }, 1),
+      op({ dataUrl: "data:y", equipamentoId: null, legenda: null, clientId: "c2" }, 2),
+      op({ dataUrl: "data:z", equipamentoId: null, legenda: null, clientId: "c3" }, 3),
+      { ...op({ fotos: [{ clientId: "c1" }, { clientId: "c2" }], equipamentoId: "eqA", legenda: "Placa" }, 4), tipo: "fotoOsClassificar" },
+    ]);
+    expect(y.fotosServico!.map((f) => [f.clientId, f.equipamentoId, f.legenda, !!f.pendente])).toEqual([
+      ["c1", "eqA", "Placa", true], ["c2", "eqA", "Placa", true], ["c3", null, null, true],
     ]);
   });
 });

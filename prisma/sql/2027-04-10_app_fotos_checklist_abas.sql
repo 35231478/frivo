@@ -13,6 +13,8 @@
 --      equipamento (o tipo de OS não usa o checklist geral). false = como hoje (o modelo ou o geral).
 --   4. "os_anexos" (fotos da OS): "origem" ('GALERIA' = escolhida da galeria do celular; nula = câmera ou escritório)
 --      e "tirada_em" (data/hora original da foto da galeria: EXIF, senão a data do arquivo).
+--   5. "configuracoes"."app_fotos_gerais_limite": quantas fotos GERAIS da OS (sem equipamento) o app do técnico envia
+--      por OS. Padrão 60, por empresa (Equipes › App do colaborador). As fotos do equipamento não contam.
 --
 --   A assinatura do colaborador ("Minha assinatura" no Perfil do app) NÃO está aqui: usa o que o SQL
 --   2027-04-12_tecnico_assinatura.sql já criou (tecnicos.assinatura_url/assinatura_chave e o histórico tecnico_assinaturas).
@@ -35,5 +37,7 @@ ALTER TABLE "atividade_checklist_modelos" ADD COLUMN IF NOT EXISTS "sem_checklis
 
 ALTER TABLE "os_anexos" ADD COLUMN IF NOT EXISTS "origem" TEXT;
 ALTER TABLE "os_anexos" ADD COLUMN IF NOT EXISTS "tirada_em" TIMESTAMP(3);
+
+ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS "app_fotos_gerais_limite" INTEGER NOT NULL DEFAULT 60;
 
 COMMIT;
