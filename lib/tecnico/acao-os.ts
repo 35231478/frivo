@@ -10,8 +10,8 @@
  *   nada a fazer ........... "Concluir"
  * Atividade encerrada (concluída/cancelada) ou visita encerrada como não concluída: sem botão.
  *
- * Faixa (só uma, pela prioridade): visita não concluída > esquecida em andamento > pausa > somente leitura >
- * gravações a enviar. Antes de chegar, a faixa diz o que libera a execução (ou que falta o pedido do cliente).
+ * Faixa (só uma, pela prioridade): gravação recusada > visita não concluída > esquecida em andamento > pausa >
+ * somente leitura > gravações a enviar. Antes de chegar, a faixa diz o que libera a execução (ou que falta o pedido do cliente).
  */
 
 export type AcaoOs =
@@ -58,13 +58,17 @@ export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   return { tipo: "concluir", pronto: e.podeConcluir };
 }
 
-export type FaixaOs = "nao-concluida" | "antes-de-chegar" | "aguardando-pedido" | "esquecida" | "pausa" | "somente-leitura" | "a-enviar" | null;
+export type FaixaOs = "recusada" | "nao-concluida" | "antes-de-chegar" | "aguardando-pedido" | "esquecida" | "pausa" | "somente-leitura" | "a-enviar" | null;
 
 export function faixaDaOs(e: {
   previa: boolean; aguardandoPedido: boolean; naoConcluida: boolean; pausada: boolean;
   /** Em andamento há mais do que devia (passou do limite, fim do expediente ou outro dia) */
   esquecida: boolean; encerrada: boolean; aEnviar: number;
+  /** B7 (auditoria 05/12): gravações desta OS que o servidor NÃO aceitou (não sobem sozinhas: o técnico resolve) */
+  recusadas?: number;
 }): FaixaOs {
+  // B7: a recusa vem antes de tudo — as próximas gravações desta OS esperam por ela, e nada na OS apontava o caminho
+  if (e.recusadas) return "recusada";
   if (e.naoConcluida) return "nao-concluida";
   if (e.previa) return e.aguardandoPedido ? "aguardando-pedido" : "antes-de-chegar";
   // Pausada, o relógio está parado: "esquecida" não vale (D1)
@@ -77,6 +81,16 @@ export function faixaDaOs(e: {
 
 /** Quantas fotos esperam a conferência, no rótulo do botão. */
 export const rotuloConferir = (n: number) => (n === 1 ? "Conferir 1 foto" : `Conferir ${n} fotos`);
+
+/**
+ * B7 (auditoria 05/12): a faixa da gravação recusada — o que foi, o motivo do servidor e que as próximas esperam. O
+ * caminho (Tentar de novo / Descartar) fica em Perfil › Sincronização, no botão da faixa.
+ */
+export function textoRecusada(n: number, motivo: string | null | undefined, conclusao: boolean): string {
+  const oQue = conclusao ? "A conclusão não foi aceita" : n === 1 ? "1 gravação desta OS não foi aceita" : `${n} gravações desta OS não foram aceitas`;
+  const porque = motivo?.trim().replace(/\.$/, "");
+  return `${oQue}${porque ? `: ${porque}` : ""}. As próximas gravações desta OS esperam você resolver.`;
+}
 
 /** "1 gravação desta OS no aparelho" — a faixa de envio pendente. */
 export const textoAEnviar = (n: number) => `${n === 1 ? "1 gravação" : `${n} gravações`} desta OS no aparelho`;
