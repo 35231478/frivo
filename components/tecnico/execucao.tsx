@@ -4,15 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, BotaoVoltar, CARTAO } from "@/components/tecnico/grade";
 import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
-import { ListPlus, Loader2, Pencil, Plus, QrCode, Search, Trash2, WifiOff, Camera } from "lucide-react";
+import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
 import { irPara, useAtividade, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
+import { LeitorEtiqueta, TITULO_LEITOR, type AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
@@ -30,7 +30,6 @@ import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
-import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
@@ -135,9 +134,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
   const so = x.bloqueada || previa;
+  // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
-  const [cadastro, setCadastro] = useState(false);
+  // Aberto: o que o leitor já tem (campos lidos, série, foto, QR) — vazio quando veio do botão
+  const [cadastro, setCadastroAberto] = useState<AbrirCadastro | null>(null);
+  const setCadastro = (aberto: boolean | AbrirCadastro) => setCadastroAberto(aberto === true ? {} : aberto || null);
   // "Permitir cadastrar equipamento em campo" (Equipes › App do colaborador): desligado, o botão nem aparece
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
@@ -218,23 +220,6 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
   const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas;
   const nomeProximo = proximo ? x.equipamentos.find((q) => q.equipamento.id === proximo)?.equipamento.titulo ?? null : null;
-
-  async function lerQr(valor: string) {
-    setScan(false);
-    const u = equipamentoDoQr(r, valor);
-    // Sem sinal, o QR é resolvido no aparelho (lista da unidade); o servidor confere de novo ao sincronizar
-    if (!u && !navigator.onLine) {
-      const saida = podeCadastrar && r.cadastro?.unidadeId ? "vincule pela lista ou cadastre o equipamento." : "vincule pela lista.";
-      toast(`QR não é de um equipamento desta unidade (ou o cadastro é novo): ${saida}`, "erro"); return;
-    }
-    await registrar([{ tipo: "scan", atividadeId, valor }]);
-    if (u) { toast(`${u.titulo}: vinculado e marcado como atendido.`); irPara({ ver: "os", a: atividadeId, e: u.id }); return; }
-    // A21 (auditoria 05/12): com sinal, espera a resposta do servidor — antes, "QR enviado" aparecia mesmo quando ele
-    // recusava (etiqueta desconhecida, equipamento de outro cliente) e o técnico só descobria no Perfil
-    if (!motor) { toast(...textoDoScan(null)); return; }
-    toast("Conferindo o QR…", "info");
-    toast(...textoDoScan(await respostaDoScan(motor, atividadeId, valor)));
-  }
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   const visiveis = previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca));
@@ -353,7 +338,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {/* Incluir equipamento: uma barra só, dividida (Ler QR Code e Da lista, ou o Cadastrar sem o módulo) */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
               <div className={BARRA_INCLUIR} data-incluir-equipamento>
-                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os className={ACAO_INCLUIR}><QrCode className="w-5 h-5 text-primary-700" aria-hidden /> Ler QR Code</button>}
+                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os data-ler-etiqueta className={ACAO_INCLUIR}><ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> {TITULO_LEITOR}</button>}
                 {temEquipamentos
                   ? <button type="button" onClick={() => setLista(true)} data-abrir-lista-unidade className={ACAO_INCLUIR}><ListPlus className="w-5 h-5 text-primary-700" aria-hidden /> Da lista</button>
                   // Sem o módulo de equipamentos não há lista: o cadastro em campo fica ao lado do QR
@@ -420,10 +405,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { setConferindo(false); setCameraAberta(true); }} />}
-      {scan && <ScannerQR onFechar={() => setScan(false)} onLer={lerQr} />}
+      {scan && <LeitorEtiqueta r={r} x={x} endereco={c.endereco} registrar={registrar} podeCadastrar={podeCadastrar && !!r.cadastro?.unidadeId}
+        onFechar={() => setScan(false)} onCadastrar={(o) => setCadastro(o)} />}
       {lista && <ListaUnidade r={r} x={x} onFechar={() => setLista(false)} onVincular={async (ids) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids }]); }}
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
-      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar} />}
+      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
+        qrInicial={cadastro.qr} inicial={cadastro.inicial} />}
       {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
       {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
       {adicional && (adicional === "novo" || adicionalAberto) && (

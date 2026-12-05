@@ -35,6 +35,10 @@ vi.mock("@/components/os/scanner-qr", async () => {
   };
 });
 
+// A foto da etiqueta pode ter um QR: o teste escolhe o que a leitura no aparelho acha nela
+const fotoQr = vi.hoisted(() => ({ valor: null as string | null }));
+vi.mock("@/lib/qr/leitor", async (orig) => ({ ...(await orig<typeof import("@/lib/qr/leitor")>()), lerQrDaFoto: vi.fn(async () => fotoQr.valor) }));
+
 /* ───────── dados ───────── */
 const item = (id: string, texto: string) => ({ id, texto, pedirFoto: false, pedirObservacao: false, ativo: true, ordem: 1, tipoResposta: "OK_ATENCAO_NA" as const, unidade: null });
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
@@ -100,7 +104,7 @@ beforeAll(async () => {
 }, 120_000);
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; fetchFalso.mockClear(); imagem.reduzir.mockClear();
+  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; fotoQr.valor = null; fetchFalso.mockClear(); imagem.reduzir.mockClear();
   respostaSerie = { doCliente: [], outrosClientes: 0 }; respostaEtiqueta = { status: 200, corpo: { legivel: true, campos: {} } };
   respostaSync = () => ({ ok: true, status: 200, dados: {} });
   vi.stubGlobal("fetch", fetchFalso);
@@ -239,6 +243,114 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
   });
 });
 
+/* ═════════════════════════ (11) o leitor único ═════════════════════════ */
+describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de série, foto da etiqueta — nada trava", () => {
+  const abrirLeitor = async () => { await abrirOs(); await clicar($("[data-ler-etiqueta]")); };
+  const ler = async (valor: string) => { qr.valor = valor; await clicar($("[data-scanner-falso]")); await esperar(); };
+  const naUrl = () => new URLSearchParams(window.location.search);
+
+  it("o botão diz 'Ler etiqueta ou QR' e substitui o 'Ler QR Code'; o leitor oferece fotografar a etiqueta", async () => {
+    await abrirOs();
+    expect(texto($("[data-ler-etiqueta]"))).toBe("Ler etiqueta ou QR");
+    expect(texto($("[data-incluir-equipamento]"))).not.toContain("Ler QR Code");
+    await clicar($("[data-ler-etiqueta]"));
+    expect($("[data-scanner-falso-caixa]")!.getAttribute("data-titulo")).toBe("Ler etiqueta ou QR");
+    expect(texto($("[data-leitor-fotografar]"))).toBe("Fotografar a etiqueta");
+    expect($("[data-leitor-fotografar]")!.className).not.toMatch(/dashed/);
+  });
+
+  it("QR de equipamento do cliente fora da OS: oferece 'Vincular a esta OS' (nada é gravado antes do toque) e vincula pelo QR", async () => {
+    await abrirLeitor();
+    await ler("tok-eqN");
+    expect($('[data-leitor-resultado="daUnidade"]')).toBeTruthy();
+    expect(texto($('[data-leitor-resultado="daUnidade"] [data-titulo-unidade]'))).toBe("Auditório");
+    expect(await gravadas("scan")).toEqual([]);
+    await clicar($("[data-leitor-vincular]"));
+    const [s] = await gravadas("scan");
+    expect(s).toMatchObject({ atividadeId: "aA", valor: "tok-eqN" });
+  });
+
+  it("QR de equipamento que já está na OS: abre o equipamento, sem gravar nada", async () => {
+    await abrirLeitor();
+    await ler("tok-eqA");
+    await esperarAte(() => naUrl().get("e") === "eqA", "abriu o equipamento");
+    expect(await gravadas("scan")).toEqual([]);
+    expect(await gravadas("vincular")).toEqual([]);
+  });
+
+  it("nº de série (código de barras) de equipamento da unidade: oferece vincular e vincula pela lista", async () => {
+    await abrirLeitor();
+    await ler("serie-da-unidade-7");
+    expect($('[data-leitor-resultado="daUnidade"]')).toBeTruthy();
+    await clicar($("[data-leitor-vincular]"));
+    const [v] = await gravadas("vincular");
+    expect(v.equipamentoIds).toEqual(["eqN"]);
+  });
+
+  it("série que não está no aparelho, com sinal: o servidor (só a empresa) avisa outro cliente; cadastrar segue livre, já com a série", async () => {
+    respostaSerie = { doCliente: [], outrosClientes: 1 };
+    await abrirLeitor();
+    await ler("XYZ-999");
+    await esperarAte(() => !!$('[data-leitor-resultado="outroCliente"]'), "aviso de outro cliente");
+    expect(pedidos.some((p) => p.url.includes("/serie?numero=XYZ-999"))).toBe(true);
+    await clicar($("[data-leitor-cadastrar]"));
+    expect($("[data-modal-cadastro-equipamento]")).toBeTruthy();
+    expect(($("[data-serie]") as HTMLInputElement).value).toBe("XYZ-999");
+  });
+
+  it("série de outro local do mesmo cliente: avisa com o local", async () => {
+    respostaSerie = { doCliente: [{ id: "x", titulo: "Split antigo", fabricante: "", local: "Loja Norte", ativo: true }], outrosClientes: 0 };
+    await abrirLeitor();
+    await ler("XYZ-998");
+    await esperarAte(() => !!$('[data-leitor-resultado="outroLocal"]'), "aviso de outro local");
+    expect(texto($('[data-leitor-resultado="outroLocal"]'))).toContain("Split antigo — Loja Norte");
+  });
+
+  it("sem sinal: série desconhecida abre o cadastro pré-preenchido (o servidor confere ao sincronizar); QR desconhecido vai para a fila", async () => {
+    await abrirLeitor();
+    online = false;
+    await ler("SEM-SINAL-1");
+    expect($("[data-modal-cadastro-equipamento]")).toBeTruthy();
+    expect(($("[data-serie]") as HTMLInputElement).value).toBe("SEM-SINAL-1");
+    expect(pedidos.some((p) => p.url.includes("/serie?"))).toBe(false);
+    await clicar($("[data-modal-cadastro-equipamento]")?.closest("[role=dialog]")?.querySelector("button[aria-label='Fechar']") ?? null);
+    await clicar($("[data-ler-etiqueta]"));
+    await ler("QR-2026-4321");
+    const [s] = await gravadas("scan");
+    expect(s).toMatchObject({ valor: "QR-2026-4321" });
+  });
+
+  it("foto da etiqueta sem série que bata: os da unidade com a mesma marca/modelo, para escolher pela sala", async () => {
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "LG", modelo: "S4", numero_serie: null } } };
+    await abrirLeitor();
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    expect(imagem.reduzir.mock.calls.some(([f, lado]) => f.name === "etiqueta.jpg" && lado === 1600)).toBe(true);
+    await clicar($('[data-leitor-candidato="eqN"]'));
+    const [v] = await gravadas("vincular");
+    expect(v.equipamentoIds).toEqual(["eqN"]);
+  });
+
+  it("foto da etiqueta que não acha nada: abre o 'Novo equipamento' pré-preenchido, com a foto da etiqueta", async () => {
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "Gree", modelo: "GWC", numero_serie: "GR-1" } } };
+    await abrirLeitor();
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => !!$("[data-modal-cadastro-equipamento]"), "cadastro aberto");
+    expect(($("[data-marca]") as HTMLInputElement).value).toBe("Gree");
+    expect(($("[data-modelo]") as HTMLInputElement).value).toBe("GWC");
+    expect(($("[data-serie]") as HTMLInputElement).value).toBe("GR-1");
+    expect($('[data-modal-cadastro-equipamento] img[alt="foto da etiqueta"]')).toBeTruthy();
+  });
+
+  it("foto da etiqueta com um QR da Frivo: vale o QR", async () => {
+    fotoQr.valor = "tok-eqN";
+    await abrirLeitor();
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => !!$('[data-leitor-resultado="daUnidade"]'), "achou pelo QR da foto");
+    expect(pedidos.some((p) => p.url.endsWith("/etiqueta"))).toBe(false);
+  });
+});
+
 /* ═════════════════════════ (17) unidade externa ═════════════════════════ */
 const modal = () => $("[data-modal-cadastro-equipamento]");
 async function abrirCadastro() {
@@ -264,6 +376,8 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     await clicar($("[data-abrir-externa]"));
     expect($("[data-abrir-externa]")!.getAttribute("aria-expanded")).toBe("true");
     expect(fotoDe("[data-secao-externa-campo]")).toBeTruthy();
+    const botaoFotoExterna = $$("[data-secao-externa-campo] button").find((b) => texto(b) === "Fotografar a etiqueta da externa")!;
+    expect(botaoFotoExterna.className).not.toMatch(/dashed/); // botão secundário comum
     expect($("[data-ligada-a-campo]")).toBeNull(); // nenhuma condensadora na unidade: sem "Ligada a"
     await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
     await digitar($("[data-externa-marca]"), "LG");

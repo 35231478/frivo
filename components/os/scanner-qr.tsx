@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Camera, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { abrirCamada, fecharCamada, noTopo } from "@/components/ui/camadas";
 import {
-  MSG_FOTO_INVALIDA, MSG_FOTO_SEM_QR, MSG_SEM_API_CAMERA, abrirCamera, detectorNativo, lerQrDaFoto, lerQrDoVideo, motivoSemCamera, pararCamera,
+  FORMATOS_ETIQUETA, MSG_FOTO_INVALIDA, MSG_FOTO_SEM_QR, MSG_SEM_API_CAMERA, abrirCamera, detectorNativo, lerQrDaFoto, lerQrDoVideo, motivoSemCamera, pararCamera,
   type DetectorNativo, type MotorQr,
 } from "@/lib/qr/leitor";
+
+/** T3 (11): a dica do leitor de etiqueta (QR, código de barras do nº de série) */
+const DICA_ETIQUETA = "Aponte para o QR ou para o código de barras do nº de série. A leitura é feita no aparelho.";
 
 /** De quanto em quanto tempo (ms) um quadro da câmera é lido */
 const INTERVALO_LEITURA_MS = 140;
@@ -22,7 +25,16 @@ const FALHAS_DO_NATIVO = 3;
  * O técnico nunca fica sem saída: câmera ao vivo, FOTO do QR (quando a câmera não abre ou o
  * navegador bloqueia) e o código digitado — as três sempre à mão.
  */
-export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (valor: string) => void }) {
+export function ScannerQR({ onFechar, onLer, titulo, extra, barras, rotuloManual }: {
+  onFechar: () => void; onLer: (valor: string) => void;
+  /** Leva de campo 05/12 — T3 (11): o leitor "Ler etiqueta ou QR" do app (o escritório segue com o padrão) */
+  titulo?: string;
+  /** Outra saída, junto da foto do QR (ex.: "Fotografar a etiqueta", lida pela leitura automática) */
+  extra?: ReactNode;
+  /** Lê também código de barras (nº de série), onde o navegador tem o detector nativo */
+  barras?: boolean;
+  rotuloManual?: string;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const fotoRef = useRef<HTMLInputElement>(null);
   // O pai costuma passar uma função nova a cada render: guardada aqui, a câmera não reinicia por isso
@@ -65,7 +77,7 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
     setFase("abrindo"); setAviso("");
 
     (async () => {
-      const detector = await detectorNativo();
+      const detector = await detectorNativo(barras ? FORMATOS_ETIQUETA : undefined);
       if (cancelado) return;
       nativo.current = detector;
       try {
@@ -110,7 +122,7 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
     })();
 
     return () => { cancelado = true; if (relogio) clearTimeout(relogio); pararCamera(stream); };
-  }, [entregar, tentativa]);
+  }, [entregar, tentativa, barras]);
 
   /** A saída quando a câmera ao vivo não abre: uma foto do QR, lida aqui mesmo */
   async function aoEscolherFoto(ev: React.ChangeEvent<HTMLInputElement>) {
@@ -129,10 +141,10 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
   }
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="Ler QR Code do equipamento" data-scanner-qr data-fase={fase} data-motor={motor ?? undefined}>
+    <div className="fixed inset-0 z-[70] bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={titulo ?? "Ler QR Code do equipamento"} data-scanner-qr data-fase={fase} data-motor={motor ?? undefined}>
       <div className="bg-white w-full sm:max-w-md sm:rounded-card rounded-t-card overflow-hidden max-h-[100dvh] overflow-y-auto">
         <div className="flex items-center justify-between pl-4 pr-1 border-b border-surface-linha">
-          <span className="text-sm font-semibold text-ink">Escanear QR Code do equipamento</span>
+          <span className="text-sm font-semibold text-ink">{titulo ?? "Escanear QR Code do equipamento"}</span>
           <button type="button" onClick={onFechar} aria-label="Fechar" className="inline-flex items-center justify-center text-ink-muted hover:text-ink touch-target"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-4 space-y-3">
@@ -143,7 +155,7 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
               {fase === "abrindo" && <div className="absolute inset-0 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-white/80" /></div>}
             </div>
           )}
-          {fase === "lendo" && !aviso && <p className="text-xs text-ink-muted" data-scanner-dica>Aponte para o QR Code. A leitura é feita no aparelho, mesmo sem sinal.</p>}
+          {fase === "lendo" && !aviso && <p className="text-xs text-ink-muted" data-scanner-dica>{barras ? DICA_ETIQUETA : "Aponte para o QR Code. A leitura é feita no aparelho, mesmo sem sinal."}</p>}
           {aviso && <p role="alert" className="text-sm text-atencao-texto bg-atencao-claro rounded-card px-3 py-2 flex items-start gap-2" data-scanner-aviso><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {aviso}</p>}
 
           <div className="grid gap-2" data-scanner-saidas>
@@ -159,10 +171,11 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
                 <RefreshCw className="w-5 h-5" /> Tentar a câmera de novo
               </button>
             )}
+            {extra}
           </div>
 
           <form className="space-y-2 pt-1" onSubmit={(e) => { e.preventDefault(); entregar(manual); }}>
-            <label htmlFor="scanner-qr-manual" className="text-xs font-medium text-ink-muted">Ou digite o código (ou cole o link do QR)</label>
+            <label htmlFor="scanner-qr-manual" className="text-xs font-medium text-ink-muted">{rotuloManual ?? "Ou digite o código (ou cole o link do QR)"}</label>
             <div className="flex gap-2">
               <Input id="scanner-qr-manual" value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Ex: QR-104" className="flex-1 min-h-[44px]" autoCapitalize="characters" autoCorrect="off" data-scanner-manual />
               <Button type="submit" disabled={!manual.trim()} className="min-h-[44px]">Confirmar</Button>

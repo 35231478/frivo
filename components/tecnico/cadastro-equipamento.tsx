@@ -20,6 +20,9 @@ const campo = "w-full rounded-card border border-surface-border bg-white px-3 py
 const rotulo = "text-sm font-semibold text-ink";
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
 
+/** Botão de foto como botão secundário comum (sem a borda tracejada do BotaoFoto padrão) */
+export const BOTAO_SECUNDARIO = "w-full border border-solid border-surface-border bg-white text-ink py-3 text-sm";
+
 /** A etiqueta fotografada no equipamento era da unidade externa: os dados foram para a seção dela */
 export const MSG_LIDA_NA_EXTERNA = "Etiqueta da unidade externa: os dados foram para a seção Unidade externa.";
 
@@ -391,7 +394,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
                     <div className="space-y-2">
                       {fotoExterna
                         ? <Miniatura src={fotoExterna} alt="foto da etiqueta da unidade externa" pendente onRemover={() => { setFotoExterna(null); setLeitura(null); }} />
-                        : <BotaoFoto rotulo="Fotografar a etiqueta da externa" marca={marcaFoto} onFoto={setFotoExterna} aoEscolher={(f) => lerEtiquetaDoArquivo(f, "externa")} />}
+                        : <BotaoFoto rotulo="Fotografar a etiqueta da externa" marca={marcaFoto} onFoto={setFotoExterna} aoEscolher={(f) => lerEtiquetaDoArquivo(f, "externa")} className={BOTAO_SECUNDARIO} />}
                       <StatusLeitura lendo={lendo === "externa"} leitura={leitura?.onde === "externa" ? leitura : null} />
                     </div>
                     {externaJaCadastrada && (

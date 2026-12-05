@@ -43,14 +43,23 @@ interface ClasseBarcodeDetector {
   getSupportedFormats?: () => Promise<string[]>;
 }
 
-/** O detector nativo do navegador — só quando ele existe e lê QR. Senão, null (vale o jsQR). */
-export async function detectorNativo(): Promise<DetectorNativo | null> {
+/**
+ * Leva de campo 05/12 — T3 (11): os códigos de barras que uma etiqueta de equipamento costuma ter (nº de série). Só o
+ * detector nativo lê barras (Android/Chrome); onde não há (iPhone), vale o QR pelo jsQR, a foto da etiqueta e o digitado.
+ */
+export const FORMATOS_ETIQUETA = ["qr_code", "code_128", "code_39", "code_93", "codabar", "ean_13", "ean_8", "upc_a", "upc_e", "itf", "data_matrix"] as const;
+
+/**
+ * O detector nativo do navegador — só quando ele existe e lê QR. Senão, null (vale o jsQR). `formatos`: além do QR, o
+ * que mais ler (só os que o navegador suporta; o QR é sempre exigido).
+ */
+export async function detectorNativo(formatos: readonly string[] = ["qr_code"]): Promise<DetectorNativo | null> {
   const Classe = (globalThis as { BarcodeDetector?: ClasseBarcodeDetector }).BarcodeDetector;
   if (typeof Classe !== "function") return null;
   try {
-    const formatos = typeof Classe.getSupportedFormats === "function" ? await Classe.getSupportedFormats() : ["qr_code"];
-    if (!formatos.includes("qr_code")) return null;
-    const detector = new Classe({ formats: ["qr_code"] });
+    const suportados = typeof Classe.getSupportedFormats === "function" ? await Classe.getSupportedFormats() : ["qr_code"];
+    if (!suportados.includes("qr_code")) return null;
+    const detector = new Classe({ formats: formatos.filter((f) => f === "qr_code" || suportados.includes(f)) });
     return async (fonte) => texto((await detector.detect(fonte))[0]?.rawValue);
   } catch {
     return null;

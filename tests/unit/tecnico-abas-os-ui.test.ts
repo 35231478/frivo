@@ -179,10 +179,10 @@ describe("busca de equipamentos (OS grandes)", () => {
 });
 
 describe("QR / Da lista / Cadastrar", () => {
-  it("na OS só 'Ler QR Code' e 'Da lista'; o 'Cadastrar novo' está dentro da lista", async () => {
+  it("na OS só 'Ler etiqueta ou QR' e 'Da lista'; o 'Cadastrar novo' está dentro da lista", async () => {
     await abrir();
     const painelEq = painel("equipamentos");
-    expect(texto(painelEq)).toContain("Ler QR Code");
+    expect(texto(painelEq)).toContain("Ler etiqueta ou QR"); // T3 (11): o leitor único substituiu o "Ler QR Code"
     expect(texto(painelEq)).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull();
     await clicar($("[data-abrir-lista-unidade]"));
@@ -267,10 +267,11 @@ describe("lista de equipamentos: linha com a barra do estado", () => {
     expect(situacao(base)).toMatchObject({ chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" });
   });
 
-  it("'Ler QR Code' e 'Da lista' numa barra só, dividida, com alvo de 44 px", async () => {
+  it("'Ler etiqueta ou QR' e 'Da lista' numa barra só, dividida, com alvo de 44 px", async () => {
     await abrir();
     const barra = $("[data-painel='equipamentos'] [data-incluir-equipamento]")!;
-    expect([...barra.children].map((b) => texto(b))).toEqual(["Ler QR Code", "Da lista"]);
+    // T3 (11): o leitor único "Ler etiqueta ou QR" substituiu o "Ler QR Code"
+    expect([...barra.children].map((b) => texto(b))).toEqual(["Ler etiqueta ou QR", "Da lista"]);
     expect(barra.className).toContain("[&>*~*]:border-l");
     for (const b of [...barra.children]) expect(b.className).toContain("touch-target");
   });

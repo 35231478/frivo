@@ -19,11 +19,76 @@ import { descricaoComExterna } from "@/lib/pmoc-documento";
 import { linhasDaFicha } from "@/lib/tecnico/ficha-equipamento";
 import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { cadastroEquipamentoSchema, apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
-import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
+import { avisoDoServidor, candidatosPorDados, ehQrFrivo, porEtiqueta, porSerie } from "@/lib/tecnico/leitor-etiqueta";
+import { FORMATOS_ETIQUETA, detectorNativo } from "@/lib/qr/leitor";
+import type { EquipamentoInfo, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const FOTO = "data:image/jpeg;base64,QUJD";
 const eq = (id: string, extra: Partial<EquipamentoInfo> = {}): EquipamentoInfo => ({
   id, titulo: `Eq ${id}`, descricao: "", fabricante: "", tag: null, numeroSerie: null, local: null, unidade: null, ativo: true, tipo: null, ...extra,
+});
+
+describe("T3 (11): o leitor único 'Ler etiqueta ou QR' — QR, série, foto da etiqueta", () => {
+  const u = (id: string, extra: Partial<EquipamentoInfo> = {}) => ({ ...eq(id, extra), tipoEquipamentoId: null, qr: null });
+  const retrato = (unidade: ReturnType<typeof u>[]) => ({ equipamentosUnidade: unidade }) as unknown as RetratoAtividade;
+  const naOs = [eq("o1", { numeroSerie: "OS-SERIE-1" })];
+  const R = retrato([
+    u("o1", { numeroSerie: "OS-SERIE-1" }),
+    u("u1", { numeroSerie: "UN-777", marca: "LG", modelo: "S4", capacidade: "12000 BTU/h", ambiente: "Sala 9" }),
+    u("u2", { marca: "LG", modelo: "S4", capacidade: "12000", ambiente: "Sala 10" }),
+    u("u3", { marca: "LG", modelo: "S4", capacidade: "18000 BTU/h", ambiente: "Sala 1" }),
+    u("u4", { marca: "Daikin", modelo: "S4", ambiente: "Copa" }),
+    u("u5", { externa: { marca: "LG", modelo: "X", numeroSerie: "EXT-55", local: "Telhado" } }),
+  ]);
+
+  it("QR da Frivo × nº de série: link …/qr/<token> e código QR-… são QR; o resto é série/código de barras", () => {
+    expect(ehQrFrivo("https://app.frivo.com.br/qr/abc123")).toBe(true);
+    expect(ehQrFrivo("QR-2026-0001")).toBe(true);
+    expect(ehQrFrivo("qr-10000")).toBe(true);
+    expect(ehQrFrivo("LG24K8891X")).toBe(false);
+    expect(ehQrFrivo("QRX-1")).toBe(false);
+  });
+
+  it("pela série: na OS abre; na unidade oferece vincular (a série da externa do mesmo cadastro também vale); senão, não achou", () => {
+    expect(porSerie(R, naOs, " os-serie-1 ")).toMatchObject({ tipo: "naOs", equipamento: { id: "o1" } });
+    expect(porSerie(R, naOs, "un-777")).toMatchObject({ tipo: "daUnidade", equipamento: { id: "u1" }, via: "serie" });
+    expect(porSerie(R, naOs, "EXT-55")).toMatchObject({ tipo: "daUnidade", equipamento: { id: "u5" } });
+    expect(porSerie(R, naOs, "NADA-1")).toEqual({ tipo: "naoAchou" });
+    expect(porSerie(R, naOs, "  ")).toEqual({ tipo: "naoAchou" });
+  });
+
+  it("sem série que bata: filtra por marca, modelo e capacidade (o campo vazio no cadastro não exclui) e ordena pela sala", () => {
+    expect(candidatosPorDados(R, naOs, { marca: "lg", modelo: "s4", capacidade: "12000 BTU/h" }).map((e) => e.id)).toEqual(["u1", "u2"]);
+    expect(candidatosPorDados(R, naOs, { marca: "LG" }).map((e) => e.id)).toEqual(["u3", "u1", "u2"]); // u5: LG só na externa
+    expect(candidatosPorDados(R, naOs, { modelo: "S4" }).map((e) => e.id)).toEqual(["u4", "u3", "u1", "u2"]);
+    expect(candidatosPorDados(R, naOs, {})).toEqual([]);
+    expect(candidatosPorDados(R, naOs, { marca: "Gree" })).toEqual([]);
+  });
+
+  it("a leitura da foto: série primeiro; sem ela, os candidatos; nada, não achou (com a série para o cadastro)", () => {
+    expect(porEtiqueta(R, naOs, { numero_serie: "UN-777", marca: "LG" })).toMatchObject({ tipo: "daUnidade", equipamento: { id: "u1" }, serie: "UN-777" });
+    expect(porEtiqueta(R, naOs, { numero_serie: "NOVA-1", marca: "LG", modelo: "S4", capacidade_valor: "18000", capacidade_unidade: "BTU/h" }))
+      .toMatchObject({ tipo: "candidatos", lista: [{ id: "u3" }], serie: "NOVA-1" });
+    expect(porEtiqueta(R, naOs, { marca: "Gree" })).toEqual({ tipo: "naoAchou", serie: null });
+  });
+
+  it("a resposta do servidor (empresa inteira): mesmo cliente em outro local, ou outro cliente — só aviso", () => {
+    expect(avisoDoServidor({ doCliente: [{ titulo: "Split", local: "Loja Norte" }], outrosClientes: 2 })).toEqual({ tipo: "outroLocal", itens: [{ titulo: "Split", local: "Loja Norte" }] });
+    expect(avisoDoServidor({ doCliente: [], outrosClientes: 1 })).toEqual({ tipo: "outroCliente", n: 1 });
+    expect(avisoDoServidor({ doCliente: [], outrosClientes: 0 })).toBeNull();
+    expect(avisoDoServidor(null)).toBeNull();
+  });
+
+  it("o detector nativo lê também código de barras quando pedido (só os formatos que o navegador tem; o QR é exigido)", async () => {
+    const criados: string[][] = [];
+    class BD { constructor(o: { formats: string[] }) { criados.push(o.formats); } async detect() { return [{ rawValue: " ABC123 " }]; } static async getSupportedFormats() { return ["qr_code", "code_128", "ean_13"]; } }
+    vi.stubGlobal("BarcodeDetector", BD);
+    try {
+      expect(await (await detectorNativo())!({} as never)).toBe("ABC123");
+      await detectorNativo(FORMATOS_ETIQUETA);
+      expect(criados).toEqual([["qr_code"], ["qr_code", "code_128", "ean_13"]]);
+    } finally { vi.unstubAllGlobals(); }
+  });
 });
 
 describe("T3 'Equipamentos da unidade': a linha, os grupos e o 'Selecionar todos'", () => {

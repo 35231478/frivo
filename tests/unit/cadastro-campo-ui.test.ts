@@ -176,9 +176,9 @@ const salvar = () => clicar($("[data-salvar-equipamento]"));
 
 /* ═════════════════════════ onde aparece ═════════════════════════ */
 describe("'Cadastrar novo equipamento' no passo de vincular", () => {
-  it("com a permissão ligada: fica dentro de 'Da lista' (ao lado de 'Ler QR Code'), com alvo de toque de 44 px", async () => {
+  it("com a permissão ligada: fica dentro de 'Da lista' (ao lado de 'Ler etiqueta ou QR'), com alvo de toque de 44 px", async () => {
     await abrirOs();
-    expect(texto()).toContain("Ler QR Code");
+    expect(texto()).toContain("Ler etiqueta ou QR"); // T3 (11): o leitor único substituiu o "Ler QR Code"
     expect(texto()).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull(); // na tela da OS, só QR e Da lista
     await abrirDaLista();
