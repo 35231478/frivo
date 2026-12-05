@@ -1,0 +1,59 @@
+/**
+ * Fluxo de caixa, aba Realizado (auditoria 05/12, D6): busca no banco, só da empresa, os recebimentos e pagamentos do
+ * período e passa pelas regras puras de lib/financeiro/fluxo-caixa (as mesmas dos testes). O período é o da casa
+ * (lib/periodo): a coluna pode ter só o dia (meia-noite UTC) ou o instante, e os dois caem no dia de Brasília.
+ */
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { faixasDiaOuInstante, type Periodo } from "@/lib/periodo";
+import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
+import { montarRealizado, type Realizado } from "@/lib/financeiro/fluxo-caixa";
+import { fornecedorDaConta } from "@/lib/financeiro/fornecedor";
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+const nomeCliente = (c: { nome: string; nomeFantasia: string | null }) => c.nomeFantasia ?? c.nome;
+
+/** Entradas e saídas do período pela data do dinheiro, com o saldo (os totais somam a lista devolvida) */
+export async function realizadoNoPeriodo(empresaId: string, periodo: Pick<Periodo, "dias" | "gte" | "lt">, db: Db = prisma): Promise<Realizado> {
+  const faixas = faixasDiaOuInstante(periodo as Periodo);
+  const naFaixa = (coluna: string) => (faixas ? { OR: faixas.map((f) => ({ [coluna]: f })) } : {});
+  const [recebimentos, antigas, pagamentos] = await Promise.all([
+    db.contaReceberRecebimento.findMany({
+      // Estornado não entrou; conta cancelada ou excluída fica fora
+      where: { empresaId, estornadoEm: null, contaReceber: { empresaId, excluidaEm: null, status: { not: "CANCELADO" } }, ...naFaixa("data") },
+      select: {
+        id: true, valor: true, data: true, estornadoEm: true,
+        contaReceber: { select: { id: true, numero: true, descricao: true, valor: true, status: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+      },
+    }),
+    // A recebida antiga (antes dos recebimentos): a mesma regra do "Recebido no mês" do painel (recebidoNoPeriodo)
+    db.contaReceber.findMany({
+      where: { empresaId, status: "RECEBIDO", valorRecebido: 0, excluidaEm: null, dataRecebimento: { not: null }, ...naFaixa("dataRecebimento") },
+      select: { id: true, numero: true, descricao: true, valor: true, status: true, valorRecebido: true, dataRecebimento: true, excluidaEm: true, cliente: { select: { nome: true, nomeFantasia: true } } },
+    }),
+    db.pagamentoContaPagar.findMany({
+      where: { ...PAGAMENTO_VALENDO, contaPagar: { empresaId, status: { not: "CANCELADO" } }, ...naFaixa("dataPagamento") },
+      select: {
+        id: true, valor: true, dataPagamento: true, estornadoEm: true,
+        contaPagar: {
+          select: {
+            id: true, numero: true, descricao: true, valorTotal: true, status: true, fornecedorId: true, fornecedor: true, fornecedorCnpj: true,
+            fornecedorCadastro: { select: { id: true, nome: true, documento: true, ativo: true } },
+          },
+        },
+      },
+    }),
+  ]);
+  return montarRealizado({
+    recebimentos: recebimentos.map((r) => ({
+      id: r.id, valor: r.valor, data: r.data, estornadoEm: r.estornadoEm,
+      conta: { ...r.contaReceber, nome: nomeCliente(r.contaReceber.cliente) },
+    })),
+    antigas: antigas.map((c) => ({ ...c, nome: nomeCliente(c.cliente) })),
+    pagamentos: pagamentos.map((p) => ({
+      id: p.id, valor: p.valor, dataPagamento: p.dataPagamento, estornadoEm: p.estornadoEm,
+      conta: { ...p.contaPagar, nome: fornecedorDaConta(p.contaPagar).nome },
+    })),
+  }, periodo.dias);
+}

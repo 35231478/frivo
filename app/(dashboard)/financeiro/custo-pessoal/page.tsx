@@ -20,7 +20,7 @@ import { AlertTriangle, BadgeDollarSign, Clock, FileSpreadsheet, Info, Percent, 
 
 export const metadata: Metadata = { title: "Custo de pessoal" };
 
-const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador — a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar o mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam.";
+const AJUDA = "O custo de cada colaborador no mês: remuneração, adicionais e horas extras, mais encargos e benefícios pelos percentuais de Encargos. Os dados vêm do cadastro do colaborador — a planilha importada preenche os mesmos campos. Os lançamentos do mês (hora extra, bônus e desconto) entram na conta de quem recebeu. \"Fechar o mês\" guarda a foto do custo: reajuste depois não muda mês fechado, e os lançamentos dele travam. Em \"Outro mês\", fecha um mês passado; mês futuro não fecha.";
 
 /**
  * Custo de Pessoal (gestão de folha). Gate: "Financeiro › Custo de pessoal" — o middleware só exige

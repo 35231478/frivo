@@ -861,6 +861,8 @@ export const pagamentoContaPagarSchema = z.object({
   banco: z.string().optional().nullable(),
   comprovante: z.string().optional().nullable(),
   observacao: z.string().optional().nullable(),
+  /** D11: a diferença acima do saldo, confirmada na tela como juros ou multa (o servidor confere) */
+  jurosMulta: z.number().min(0).optional().nullable(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

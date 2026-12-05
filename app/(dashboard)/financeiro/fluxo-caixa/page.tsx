@@ -11,17 +11,23 @@ import { itensAFaturar } from "@/lib/financeiro/a-faturar";
 import { Dica } from "@/components/ui/dica";
 import { pedidoDosOrcamentos } from "@/lib/pedido-cliente/server";
 import { EtiquetaPedido } from "@/components/pedido-cliente/etiqueta-pedido";
-import { anoBR, chaveDiaCivil, diaDoMesCivil, mesBR } from "@/lib/fuso";
+import { anoBR, chaveDiaCivil, diaCivilDeChave, diaDoMesCivil, mesBR } from "@/lib/fuso";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { AbasLink } from "@/components/ui/tabs";
+import { lerPeriodo } from "@/lib/periodo";
+import { ABAS_FLUXO, abaFluxoCaixa, hrefFluxoCaixa, previstoDaConta, type AbaFluxo, type Realizado } from "@/lib/financeiro/fluxo-caixa";
+import { realizadoNoPeriodo } from "@/lib/financeiro/fluxo-caixa-server";
 
 export const metadata: Metadata = { title: "Fluxo de caixa" };
 
-const AJUDA = "Entradas e saídas do mês escolhido, pela data em que o dinheiro se mexeu — não pelo vencimento. Conta a receber vira entrada quando é recebida; conta a pagar, saída quando é paga. O que está em aberto aparece no Dashboard financeiro, não aqui.";
+// auditoria 05/12, D6 (F12): a ajuda de cada aba diz o que a aba soma de verdade (Previsto e Realizado)
+const AJUDA = "Contas a receber do mês escolhido, pela data de vencimento. Previsto no mês: o valor das contas, sem as perdas e sem o saldo renegociado. Recebido: o que já entrou dessas contas, em qualquer data. O dinheiro que entrou e saiu no mês fica na aba Realizado.";
+const AJUDA_REALIZADO = "O dinheiro que entrou e saiu no mês escolhido, pela data de cada recebimento e de cada pagamento, inclusive os parciais. Estorno e conta cancelada ficam fora. Saldo do período: entradas menos saídas.";
 
 export default async function FluxoCaixaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string; ano?: string }>;
+  searchParams: Promise<{ mes?: string; ano?: string; aba?: string }>;
 }) {
   const sp = await searchParams;
   const session = await exigirModuloNaPagina("financeiro");
@@ -31,6 +37,22 @@ export default async function FluxoCaixaPage({
   const agora = new Date();
   const mes = Number(sp.mes) || mesBR(agora);
   const ano = Number(sp.ano) || anoBR(agora);
+  const aba = abaFluxoCaixa(sp.aba);
+  const chaveMes = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
+  const cabecalho = <Cabecalho aba={aba} mes={mes} ano={ano} />;
+
+  if (aba === "realizado") {
+    // O mês da casa (lib/periodo): dias de Brasília. Mês ou ano fora da faixa: o mês corrente, como no Previsto
+    const valido = mes >= 1 && mes <= 12 && ano >= 2000 && ano <= 2100;
+    const periodo = lerPeriodo(valido ? { mes: chaveMes(ano, mes) } : {}, agora);
+    const realizado = await realizadoNoPeriodo(empresaId, periodo);
+    return (
+      <div className="space-y-6">
+        {cabecalho}
+        <AbaRealizado r={realizado} titulo={valido ? `${nomeMes(mes)}/${ano}` : periodo.rotulo} />
+      </div>
+    );
+  }
 
   const inicioMes = new Date(ano, mes - 1, 1, 0, 0, 0);
   const fimMes = new Date(ano, mes, 0, 23, 59, 59);
@@ -54,11 +76,7 @@ export default async function FluxoCaixaPage({
     // Perdas do mês: pela data da MARCAÇÃO (é quando a inadimplência vira despesa), não pelo vencimento
     perdasNoPeriodo(empresaId, { gte: inicioMes, lte: fimMes }),
   ]);
-  // A perda sai do previsto: da conta em perda só conta o que entrou de fato. Da renegociada também
-  // (o saldo dela foi para as cobranças da renegociação, que entram cada uma no seu mês)
-  const previstoDaConta = (c: { valor: unknown; valorPerda?: unknown; valorRecebido?: unknown; status: string }) =>
-    c.status === "RENEGOCIADO" ? Number(c.valorRecebido ?? 0) : Number(c.valor) - (c.status === "PERDA" ? Number(c.valorPerda ?? 0) : 0);
-  const chaveMes = (a: number, m: number) => `${a}-${String(m).padStart(2, "0")}`;
+  // A perda e o saldo renegociado saem do previsto (previstoDaConta, lib/financeiro/fluxo-caixa)
   const aFaturarMes = aFaturarTodos.filter((i) => i.mes === chaveMes(ano, mes));
   const totalAFaturarMes = aFaturarMes.reduce((acc, i) => acc + i.valor, 0);
   const pedidosAFaturar = await pedidoDosOrcamentos(empresaId, aFaturarMes.map((i) => i.orcamentoId));
@@ -122,19 +140,7 @@ export default async function FluxoCaixaPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
-          <h1 className="page-title flex items-center gap-1.5">Fluxo de caixa <Dica texto={AJUDA} rotulo="Fluxo de caixa" lado="direita" /></h1>
-        </div>
-        <form method="get" className="flex items-center gap-2">
-          <select name="mes" defaultValue={mes} className="bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10">
-            {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-          </select>
-          <input name="ano" type="number" defaultValue={ano} className="w-24 bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10" />
-          <button type="submit" className="bg-primary-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-600 transition-all shadow-sm">Ver</button>
-        </form>
-      </div>
+      {cabecalho}
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {cards.map((c) => (
@@ -228,5 +234,84 @@ export default async function FluxoCaixaPage({
         )}
       </div>
     </div>
+  );
+}
+
+const CAMPO = "bg-white border border-surface-border rounded-lg px-3 py-2 text-sm text-ink focus:outline-none focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10";
+
+/** Título com a ajuda da aba, o mês escolhido (fica ao trocar de aba) e as abas Previsto / Realizado */
+function Cabecalho({ aba, mes, ano }: { aba: AbaFluxo; mes: number; ano: number }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-surface-alt rounded-lg"><TrendingUp className="w-5 h-5 text-ink-muted" /></div>
+          <h1 className="page-title flex items-center gap-1.5">Fluxo de caixa {aba === "realizado"
+            ? <Dica texto={AJUDA_REALIZADO} rotulo="Fluxo de caixa" lado="direita" />
+            : <Dica texto={AJUDA} rotulo="Fluxo de caixa" lado="direita" />}</h1>
+        </div>
+        <form method="get" className="flex items-center gap-2">
+          {aba === "realizado" && <input type="hidden" name="aba" value="realizado" />}
+          <select name="mes" defaultValue={mes} className={CAMPO}>
+            {MESES_PT.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+          </select>
+          <input name="ano" type="number" defaultValue={ano} className={cn("w-24", CAMPO)} />
+          <button type="submit" className="bg-primary-500 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-primary-600 transition-all shadow-sm">Ver</button>
+        </form>
+      </div>
+      <AbasLink rotulo="Fluxo de caixa" active={aba} tabs={ABAS_FLUXO.map((a) => ({ id: a.id, label: a.label, href: hrefFluxoCaixa(a.id, mes, ano) }))} />
+    </div>
+  );
+}
+
+/** Aba Realizado: entradas e saídas pela data do dinheiro; os cards somam a lista de baixo */
+function AbaRealizado({ r, titulo }: { r: Realizado; titulo: string }) {
+  const cards = [
+    { label: "Entradas", valor: r.entradas, cor: "text-success-700", bg: "bg-success-50", dica: "Recebimentos de contas a receber no mês, pela data de cada um (parcial também)." },
+    { label: "Saídas", valor: r.saidas, cor: "text-atrasado-texto", bg: "bg-atrasado-claro", dica: "Pagamentos de contas a pagar no mês, pela data de cada um (parcial também)." },
+    { label: "Saldo do período", valor: r.saldo, cor: r.saldo < 0 ? "text-atrasado-texto" : "text-ink", bg: "bg-surface-page", dica: "Entradas menos saídas do mês." },
+  ];
+  return (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {cards.map((c) => (
+          <div key={c.label} className={cn("card p-4", c.bg)} data-card-fluxo={c.label}>
+            <p className="text-xs uppercase tracking-wider text-ink-muted flex items-center gap-1">{c.label}<Dica rotulo={c.label} texto={c.dica} /></p>
+            <p className={cn("text-xl font-bold mt-1 tabular-nums", c.cor)}>{formatarMoeda(c.valor)}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="card-padded" data-lista-realizado>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="card-title">Entradas e saídas de {titulo}</h2>
+          <span className="text-xs text-ink-muted">{r.movimentos.length === 1 ? "1 movimento" : `${r.movimentos.length} movimentos`}</span>
+        </div>
+        {r.movimentos.length === 0 ? (
+          <p className="text-sm text-ink-subtle text-center py-8">Nenhum recebimento ou pagamento neste mês.</p>
+        ) : (
+          <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
+            {r.movimentos.map((m) => (
+              <Link key={m.id} href={m.href} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-alt/60"
+                data-movimento={m.tipo} data-valor={m.valor}>
+                <div className="min-w-0">
+                  <p className="text-sm text-ink font-medium truncate">{m.nome}</p>
+                  <p className="text-xs text-ink-muted truncate">{formatarData(diaCivilDeChave(m.dia))} · {m.numero} · {m.descricao}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {m.parcial && <span className="badge-base bg-surface-linha text-ink-muted" data-parcial>Parcial</span>}
+                  <span className={m.tipo === "ENTRADA" ? "badge-base bg-success-50 text-success-700" : "badge-base bg-atrasado-claro text-atrasado-texto"}>
+                    {m.tipo === "ENTRADA" ? "Entrada" : "Saída"}
+                  </span>
+                  <span className={cn("font-semibold tabular-nums", m.tipo === "ENTRADA" ? "text-success-700" : "text-ink")}>
+                    {m.tipo === "ENTRADA" ? "" : "− "}{formatarMoeda(m.valor)}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
