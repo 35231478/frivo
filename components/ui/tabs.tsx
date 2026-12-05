@@ -1,8 +1,36 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { IndicadorErroAba } from "@/components/ui/formulario-erros";
+
+/** A aparência de uma aba (a mesma nas abas de estado e nas abas de link) */
+const classeAba = (ativa: boolean) => cn(
+  "px-3.5 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap rounded-t-md",
+  "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento",
+  ativa
+    ? "border-acento text-acento font-semibold"
+    : "border-transparent text-ink-muted hover:text-ink hover:border-surface-border",
+);
+
+/**
+ * As mesmas abas, para a tela cuja aba fica na URL e é montada no servidor (ex.: Fluxo de caixa, `?aba=`):
+ * cada aba é um link (o "voltar" do navegador e o link compartilhado funcionam).
+ */
+export function AbasLink({ tabs, active, rotulo }: { tabs: { id: string; label: string; href: string }[]; active: string; rotulo?: string }) {
+  return (
+    <div className="border-b border-surface-border overflow-x-auto">
+      <nav className="flex gap-1 -mb-px px-1" aria-label={rotulo}>
+        {tabs.map((tab) => (
+          <Link key={tab.id} href={tab.href} data-aba={tab.id} aria-current={active === tab.id ? "page" : undefined} className={classeAba(active === tab.id)}>
+            {tab.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
 
 interface Tab {
   id: string;
@@ -37,13 +65,7 @@ export function Tabs({ tabs, defaultTab, active: ativaControlada, onChange, chil
               data-aba={tab.id}
               aria-current={active === tab.id ? "page" : undefined}
               onClick={() => setActive(tab.id)}
-              className={cn(
-                "px-3.5 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap rounded-t-md",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-acento",
-                active === tab.id
-                  ? "border-acento text-acento font-semibold"
-                  : "border-transparent text-ink-muted hover:text-ink hover:border-surface-border",
-              )}
+              className={classeAba(active === tab.id)}
             >
               {tab.label}
               {tab.badge !== undefined && tab.badge > 0 && (

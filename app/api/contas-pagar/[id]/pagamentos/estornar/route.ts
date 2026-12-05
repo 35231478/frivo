@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { exigirPermissao } from "@/lib/permissoes-server";
+import { ErroConta } from "@/lib/financeiro/parcelas-server";
+import { estornarPagamentoPagar } from "@/lib/financeiro/pagamento-pagar-server";
+
+type Params = { params: Promise<{ id: string }> };
+
+/**
+ * D10 (auditoria 05/12, F16): estornar um pagamento de conta a pagar (pagamento registrado errado). O pagamento não é
+ * apagado: fica no histórico como estornado, com quem, quando e o motivo (obrigatório). O saldo e o status voltam pela
+ * regra de sempre; os juros ou a multa que esse pagamento somou ao total saem junto. Financeiro › Fluxo de caixa.
+ */
+export async function POST(req: NextRequest, { params }: Params) {
+  const guard = await exigirPermissao("financeiro", "fluxoCaixa");
+  if (guard.erro) return guard.resposta;
+  const { id } = await params;
+  const corpo = z.object({ pagamentoId: z.string().min(1), motivo: z.string().max(500) }).safeParse(await req.json().catch(() => ({})));
+  if (!corpo.success) return NextResponse.json({ erro: "Escolha o pagamento e informe o motivo do estorno." }, { status: 400 });
+  try {
+    const r = await prisma.$transaction((tx) => estornarPagamentoPagar(tx, {
+      empresaId: guard.session.user.empresaId, contaId: id, pagamentoId: corpo.data.pagamentoId,
+      motivo: corpo.data.motivo, usuarioId: guard.session.user.id,
+    }), { timeout: 20_000 });
+    return NextResponse.json({ ok: true, valor: r.valor, jurosMulta: r.jurosMulta, conta: r.conta });
+  } catch (e) {
+    if (e instanceof ErroConta) return NextResponse.json({ erro: e.message }, { status: e.status });
+    throw e;
+  }
+}

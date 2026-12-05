@@ -16,6 +16,7 @@ import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { CopiarCodigo } from "@/components/financeiro/copiar-codigo";
 import { rotuloCompetencia, textoFrequencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { ROTULO_JUROS_MULTA, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 
 export const metadata: Metadata = { title: "Conta a pagar" };
 
@@ -30,7 +31,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
   const conta = await prisma.contaPagar.findFirst({
     where: { id, empresaId },
     include: {
-      pagamentos: { orderBy: { dataPagamento: "desc" } },
+      pagamentos: { orderBy: { dataPagamento: "desc" }, include: { estornadoPor: { select: { nome: true } } } },
       pedidoCompra: { select: { id: true, numero: true } },
       notaCompra: { select: { id: true, numero: true, serie: true } },
       centroCusto: { select: { id: true, nome: true, ativo: true } },
@@ -46,6 +47,8 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
   const sv = statusVisualPagar(conta.status, conta.dataVencimento);
   const leitura = conta.linhaDigitavel ? lerBoleto(conta.linhaDigitavel, conta.dataVencimento ?? new Date()) : null;
   const boleto = leitura?.ok ? leitura.boleto : null;
+  // D11: os juros ou a multa já somados ao total (só dos pagamentos que valem; o estorno tira)
+  const jurosMulta = conta.pagamentos.reduce((s, p) => s + (p.estornadoEm ? 0 : Number(p.jurosMulta ?? 0)), 0);
 
   const linha = (rotulo: string, valor: React.ReactNode, attr?: string) => (
     <div className="flex justify-between gap-4 py-2 text-sm" {...(attr ? { [attr]: "" } : {})}>
@@ -104,6 +107,7 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           <dl className="divide-y divide-surface-border">
             {linha("Vencimento", formatarData(conta.dataVencimento))}
             {linha("Saldo", <span className="font-semibold tabular-nums">{formatarMoeda(Number(conta.saldoRestante))}</span>)}
+            {jurosMulta > 0 && linha(ROTULO_JUROS_MULTA, <span className="tabular-nums">{formatarMoeda(jurosMulta)} <span className="text-ink-muted">(no total)</span></span>, "data-juros-conta")}
             {linha("Categoria", <CategoriaBadge conta={conta} categorias={categorias} />)}
             {linha("Centro de custo", conta.centroCusto
               ? <span data-centro-custo={conta.centroCusto.id}>{conta.centroCusto.nome}{!conta.centroCusto.ativo && <span className="text-ink-muted"> (inativo)</span>}</span>
@@ -176,8 +180,13 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
           <ul className="divide-y divide-surface-border text-sm">
             {conta.pagamentos.map((p) => (
               <li key={p.id} className="px-4 py-2.5 flex justify-between gap-3" data-pagamento={p.id}>
-                <span className={cn(PLANILHA.apagado, "min-w-0")}>{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</span>
-                <span className={cn(PLANILHA.numero, "font-semibold text-ink")}>{formatarMoeda(Number(p.valor))}</span>
+                <span className="min-w-0">
+                  <span className={cn(PLANILHA.apagado, "block")}>{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</span>
+                  {Number(p.jurosMulta ?? 0) > 0 && <span className="block text-xs text-ink-muted" data-juros-pagamento>Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa</span>}
+                  {/* D10: o estornado fica aqui, riscado, com quem, quando e o motivo */}
+                  {p.estornadoEm && <span className="block text-xs text-atrasado-texto [overflow-wrap:anywhere]" data-estornado>{textoDoEstorno({ ...p, estornadoPor: p.estornadoPor?.nome ?? null })}</span>}
+                </span>
+                <span className={cn(PLANILHA.numero, "font-semibold", p.estornadoEm ? "text-ink-subtle line-through" : "text-ink")}>{formatarMoeda(Number(p.valor))}</span>
               </li>
             ))}
           </ul>

@@ -128,7 +128,8 @@ describe("listas: cancelados fora do padrão; busca das notas", () => {
     expect(whereContratos("e1", { cancelados: "1" }).status).toBeUndefined();
     expect(whereContratos("e1", { status: "CANCELADO" }).status).toBe("CANCELADO");
     expect(whereContratos("e1", { status: "INATIVO" }).status).toEqual({ in: ["SUSPENSO", "ENCERRADO", "CANCELADO"] });
-    expect(whereContratos("e1", { status: "VENCIDO" }).status).toEqual({ notIn: ["ENCERRADO", "CANCELADO"] });
+    // D14 (05/12): "Vencido" só entre os ativos (Ativo e Em renovação); Suspenso fora
+    expect(whereContratos("e1", { status: "VENCIDO" }).status).toEqual({ in: ["ATIVO", "EM_RENOVACAO"] });
   });
 
   it("pedidos de compra: idem (e Só abertos continua igual)", () => {
