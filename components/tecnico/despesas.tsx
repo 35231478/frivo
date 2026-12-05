@@ -120,7 +120,7 @@ export function useDespesasConhecidas({ baixar = false }: { baixar?: boolean } =
 
 /** "Minhas despesas": as do colaborador (servidor + o que está no aparelho) e o botão de lançar. */
 export function VistaDespesas() {
-  const { motor, estado, config } = useTecnico();
+  const { motor, estado, config, usuario } = useTecnico();
   const [servidor, setServidor] = useState<DespesaTela[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [fila, setFila] = useState<OperacaoFila[]>([]);
@@ -151,7 +151,7 @@ export function VistaDespesas() {
       <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo="Minhas despesas"
         extra={<Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />} />
       {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
-      {config.lancarDespesas && !aviso && (
+      {config.lancarDespesas && usuario.podeGravar && !aviso && (
         <button type="button" onClick={() => setLancando(true)} data-lancar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
           <Plus className="w-5 h-5" /> Lançar despesa
@@ -209,9 +209,11 @@ export function VistaDespesas() {
 /** O botão que abre o lançamento (no Meu dia e na OS); some com a permissão desligada. */
 export function BotaoLancarDespesa({ atividadeId, osNumero, className, aoFechar, atalho }: { atividadeId?: string; osNumero?: string; className?: string; /** Item do menu "Mais ações" da OS: o menu fecha junto */ aoFechar?: () => void;
   /** Atalho da linha do Meu dia (ícone em cima, rótulo embaixo) */ atalho?: boolean }) {
-  const { config } = useTecnico();
+  const { config, usuario } = useTecnico();
   const [aberto, setAberto] = useState(false);
-  if (!config.lancarDespesas) return null;
+  // B3 (auditoria 05/12): quem só VÊ as OS (sem OS › Editar nem Concluir) não envia nada — o lançamento ficava "No
+  // aparelho" para sempre (o envio exige uma das duas)
+  if (!config.lancarDespesas || !usuario.podeGravar) return null;
   return (
     <>
       {atalho ? (

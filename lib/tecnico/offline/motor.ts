@@ -17,13 +17,18 @@ import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 
-export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao";
+export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao" | "recusado";
 export interface EstadoSync {
   situacao: Situacao;
   /** Operações ainda não confirmadas pelo servidor */
   pendentes: number;
   /** Recusadas pelo servidor (ficam guardadas, com o motivo) */
   erros: number;
+  /**
+   * B3 (auditoria 05/12): o servidor respondeu, mas recusou o ENVIO inteiro (sem permissão, erro do servidor) — não é
+   * falta de sinal. O motivo, para o técnico (antes: "Offline" com sinal, para sempre, sem dizer por quê).
+   */
+  recusaEnvio?: string | null;
   ultimoSync: number | null;
   /** Muda a cada alteração da fila/retratos (a tela relê o banco) */
   versao: number;
@@ -72,6 +77,17 @@ interface ResultadoServidor { id: string; ok: boolean; status: number; erro?: st
 export const travaAtividade = (o: Pick<OperacaoFila, "estado" | "tipo">) => o.estado === "erro" && !NAO_TRAVAM.has(o.tipo);
 
 /**
+ * B6 (auditoria 05/12): as gravações que ESPERAM uma recusada (não subiram, mesma atividade, gravadas depois) — o que
+ * "Descartar todas desta OS" leva junto. Fora o chat (NAO_ESPERAM: sobe normalmente) e, sem OS ou recusa que não trava
+ * (NAO_TRAVAM), nada: antes, o descarte apagava TUDO o que não tinha subido da atividade — inclusive mensagens do chat e,
+ * no grupo "sem OS", despesas e mensagens sem relação com a recusada.
+ */
+export function queEsperam<T extends Pick<OperacaoFila, "seq" | "atividadeId" | "tipo" | "estado">>(fila: readonly T[], recusada: T): T[] {
+  if (recusada.atividadeId === SEM_OS || !travaAtividade(recusada)) return [];
+  return fila.filter((o) => o.atividadeId === recusada.atividadeId && o.seq! > recusada.seq! && o.estado !== "enviada" && !NAO_ESPERAM.has(o.tipo));
+}
+
+/**
  * A sessão acabou? 401 do servidor ou — sessão vencida num servidor que ainda redireciona — a resposta que veio do
  * /login (HTML 200): tratar como "Entre de novo", e não como dado (o JSON quebraria) nem como falta de sinal.
  */
@@ -83,6 +99,19 @@ export const sessaoAcabou = (r: Pick<Response, "status" | "redirected" | "url">)
 
 /** Recusa definitiva (fica com erro até o técnico tentar de novo ou descartar)? 4xx menos sessão/limite. */
 const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 408, 429].includes(status);
+
+/**
+ * B3 (auditoria 05/12): o envio INTEIRO voltou com erro do servidor (não é falta de sinal). O texto para o técnico, com o
+ * motivo que o servidor deu (ex.: "Sem permissão para esta ação"). 408/429 e o que não é 4xx/5xx seguem como falha de rede.
+ */
+export function motivoRecusaEnvio(status: number, erroServidor?: string | null): string | null {
+  const motivo = erroServidor?.trim().replace(/\.$/, "");
+  if (status === 403) return `${motivo || "Sem permissão"}: o seu acesso não permite enviar o que foi gravado. Nada foi perdido; fale com o escritório.`;
+  if (status === 413) return "Envio grande demais: o app tenta de novo, uma gravação por vez. Nada foi perdido.";
+  if (definitiva(status)) return `O servidor recusou o envio${motivo ? ` (${motivo})` : ""}. Nada foi perdido; o app tenta de novo.`;
+  if (status >= 500 && status < 600) return `O servidor está com problema agora (erro ${status}). Nada foi perdido; o app tenta de novo sozinho.`;
+  return null;
+}
 
 export interface OpcoesMotor {
   fetch?: typeof fetch;
@@ -104,6 +133,8 @@ export class MotorSync {
   private forcado = false;
   private semRede = false;
   private sessaoExpirada = false;
+  /** B3: o servidor recusou o envio inteiro (o motivo); null = não */
+  private recusaEnvio: string | null = null;
   private falhas = 0;
   private proximaTentativa = 0;
   /** Depois de uma falha de rede: uma gravação por lote até um envio dar certo */
@@ -171,12 +202,13 @@ export class MotorSync {
   get atual() { return this.estado; }
   assinar(fn: (e: EstadoSync) => void) { this.ouvintes.add(fn); fn(this.estado); return () => { this.ouvintes.delete(fn); }; }
   private publicar(parcial: Partial<EstadoSync> = {}, mudouDados = false) {
-    const base = { ...this.estado, ...parcial, versao: this.estado.versao + (mudouDados ? 1 : 0) };
+    const base = { ...this.estado, ...parcial, recusaEnvio: this.recusaEnvio, versao: this.estado.versao + (mudouDados ? 1 : 0) };
     const situacao: Situacao = this.rodando ? "sincronizando"
       : this.sessaoExpirada ? "sessao"
         : !this.online() || this.semRede ? "offline"
-          : base.erros ? "erro"
-            : base.pendentes ? "pendente" : "sincronizado";
+          : this.recusaEnvio && base.pendentes ? "recusado"
+            : base.erros ? "erro"
+              : base.pendentes ? "pendente" : "sincronizado";
     this.estado = { ...base, situacao };
     for (const f of this.ouvintes) f(this.estado);
   }
@@ -206,7 +238,7 @@ export class MotorSync {
   async tentarDeNovo() {
     const fila = await this.banco.fila();
     await this.banco.atualizar(fila.filter((o) => o.estado === "erro").map((o) => ({ ...o, estado: "pendente" as const })));
-    this.sessaoExpirada = false; this.semRede = false; this.proximaTentativa = 0;
+    this.sessaoExpirada = false; this.semRede = false; this.recusaEnvio = null; this.proximaTentativa = 0;
     await this.recontar(true);
     await this.sincronizar(true);
   }
@@ -224,8 +256,11 @@ export class MotorSync {
    * Descarta a recusada E as que esperam por ela na mesma atividade (ex.: OS cancelada pelo escritório depois do
    * trabalho feito sem sinal) — antes, uma a uma, cada uma voltando recusada. O que já subiu (enviada) fica.
    */
-  async descartarDaAtividade(atividadeId: string) {
-    const seqs = (await this.banco.fila()).filter((o) => o.atividadeId === atividadeId && o.estado !== "enviada").map((o) => o.seq!);
+  async descartarDaAtividade(seqRecusada: number) {
+    const fila = await this.banco.fila();
+    const recusada = fila.find((o) => o.seq === seqRecusada);
+    if (!recusada || recusada.estado !== "erro") return 0;
+    const seqs = [recusada.seq!, ...queEsperam(fila, recusada).map((o) => o.seq!)];
     if (!seqs.length) return 0;
     await this.banco.remover(seqs);
     await this.recontar(true);
@@ -298,7 +333,7 @@ export class MotorSync {
     this.rodando = (async () => {
       try {
         do { this.deNovo = false; this.forcado = false; await this.rodar(); }
-        while (this.deNovo && (this.forcado || (!this.semRede && !this.sessaoExpirada)));
+        while (this.deNovo && (this.forcado || (!this.semRede && !this.sessaoExpirada && !this.recusaEnvio)));
       } finally {
         this.rodando = null;
         this.publicar();
@@ -314,20 +349,35 @@ export class MotorSync {
     // Em ordem POR ATIVIDADE: depois de uma recusada, as seguintes da mesma atividade esperam o técnico
     // resolver (tentar de novo ou descartar) — não se conclui por cima de uma resposta que não entrou
     const travada = new Map<string, number>();
-    for (const o of toda) if (travaAtividade(o) && !travada.has(o.atividadeId)) travada.set(o.atividadeId, o.seq!);
-    const fila = toda.filter((o) => o.estado === "pendente" && (NAO_ESPERAM.has(o.tipo) || !(travada.has(o.atividadeId) && o.seq! > travada.get(o.atividadeId)!)));
+    const travar = (atividadeId: string, seq: number) => { if (!(travada.get(atividadeId)! <= seq)) travada.set(atividadeId, seq); };
+    for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!);
+    const espera = (o: OperacaoFila) => !NAO_ESPERAM.has(o.tipo) && travada.has(o.atividadeId) && o.seq! > travada.get(o.atividadeId)!;
+    const fila = toda.filter((o) => o.estado === "pendente" && !espera(o));
+    const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
     /** Os tipos que subiram sem OS (SEM_OS): despesa fora de OS e, no CHAT-1, a mensagem sem OS */
     const semOs = new Set<string>();
     let falhouRede = false;
+    let recusa: string | null = null;
     const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, ...op }) => op);
-    for (const lote of emLotes(paraEnviar, undefined, this.umPorVez ? 1 : MAX_LOTE)) {
+    for (const lote0 of emLotes(paraEnviar, undefined, this.umPorVez ? 1 : MAX_LOTE)) {
+      // B4 (auditoria 05/12): o servidor só segura o resto da atividade DENTRO do mesmo envio. A recusa (ou o adiamento)
+      // num lote anterior desta rodada também segura as seguintes da mesma atividade aqui — antes, o "concluir" do lote 3
+      // concluía por cima de uma resposta recusada no lote 1, e ela não entrava mais
+      const lote = lote0.filter((l) => !espera(daFila.get(l.id)!));
+      if (!lote.length) continue;
       let res: Response;
       try {
         res = await this.pedir("/api/tecnico/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operacoes: lote, agora: new Date(this.agora()).toISOString() }), cache: "no-store" }, this.prazoEnvioMs);
       } catch { falhouRede = true; break; }
       if (sessaoAcabou(res)) { this.sessaoExpirada = true; break; }
-      if (!res.ok) { falhouRede = true; break; }
+      if (!res.ok) {
+        // B3 (auditoria 05/12): o servidor respondeu e recusou o envio (sem permissão, erro dele): NÃO é falta de sinal
+        const erro = await res.json().then((d: { erro?: unknown } | null) => d?.erro, () => null).catch(() => null);
+        recusa = motivoRecusaEnvio(res.status, typeof erro === "string" ? erro : null);
+        if (!recusa) falhouRede = true;
+        break;
+      }
       // Resposta que não é a do sync (proxy, portal de Wi-Fi): tenta de novo mais tarde, sem estourar
       let resultados: ResultadoServidor[];
       try { ({ resultados } = (await res.json()) as { resultados: ResultadoServidor[] }); } catch { falhouRede = true; break; }
@@ -335,6 +385,8 @@ export class MotorSync {
       const mudadas: OperacaoFila[] = [];
       for (const op of fila.filter((o) => lote.some((l) => l.id === o.id))) {
         const r = porId.get(op.id);
+        // B4: o que não entrou (recusado, adiado, erro do servidor) segura o resto da atividade nos próximos lotes
+        if (!r?.ok && !NAO_TRAVAM.has(op.tipo)) travar(op.atividadeId, op.seq!);
         if (!r || r.adiada) continue;
         if (r.ok) {
           mudadas.push({ ...op, estado: "enviada", enviadaEm: this.agora(), erro: null, status: r.status }); enviadas.add(op.atividadeId);
@@ -350,8 +402,10 @@ export class MotorSync {
       this.umPorVez = false; // um envio deu certo: a rede aguenta lotes de novo
     }
     this.semRede = falhouRede;
-    if (falhouRede) {
-      this.umPorVez = true;
+    this.recusaEnvio = recusa;
+    if (falhouRede || recusa) {
+      // 413 (envio grande demais): como na rede ruim, uma gravação por vez
+      if (falhouRede || recusa === motivoRecusaEnvio(413)) this.umPorVez = true;
       this.falhas += 1;
       this.proximaTentativa = this.agora() + Math.min(ESPERA_MAX_MS, 5_000 * 2 ** (this.falhas - 1));
     } else if (!this.sessaoExpirada) {
