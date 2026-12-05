@@ -13,10 +13,13 @@ import type { OsDoPortal } from "@/lib/portal/inicio";
 /** "03/12/2026" a partir de "AAAA-MM-DD" (o dia civil, sem fuso) */
 const dia = (chave: string) => chave.slice(0, 10).split("-").reverse().join("/");
 
+/** "05/12/2026 14:00", ou só "05/12/2026" na visita sem hora marcada (nunca o "12:00" do cronograma) */
+export const textoDaVisita = (os: Pick<OsDoPortal, "visita" | "visitaHora">) => (os.visita ? `${dia(os.visita)}${os.visitaHora ? ` ${os.visitaHora}` : ""}` : null);
+
 /** A data que acompanha o estado: a visita marcada; sem visita, a abertura do chamado; encerrada, nenhuma */
-export function dataDaLinha(os: Pick<OsDoPortal, "status" | "visita" | "aberto" | "natureza">): { rotulo: string; valor: string } | null {
+export function dataDaLinha(os: Pick<OsDoPortal, "status" | "visita" | "visitaHora" | "aberto" | "natureza">): { rotulo: string; valor: string } | null {
   if (os.status === "CONCLUIDA" || os.status === "CANCELADA") return null;
-  if (os.visita) return { rotulo: "Visita", valor: dia(os.visita) };
+  if (os.visita) return { rotulo: "Visita", valor: textoDaVisita(os)! };
   return os.natureza === "chamado" ? { rotulo: "Abertura", valor: dia(os.aberto) } : null;
 }
 

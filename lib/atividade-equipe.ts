@@ -29,10 +29,25 @@ export const ESPECIALIDADES_MAX = 4;
  * vazias). Sem nenhuma: null.
  */
 export function textoEspecialidades(esp: readonly string[] | null | undefined): string | null {
+  const juntas = listaEspecialidades(esp);
+  return juntas ? `especialista em ${juntas}` : null;
+}
+
+/** "VRF e Chiller": as especialidades sem o "especialista em" (a linha de apoio do portal). Sem nenhuma: null. */
+export function listaEspecialidades(esp: readonly string[] | null | undefined): string | null {
   const lista = [...new Set((esp ?? []).map((e) => e.trim()).filter(Boolean))].slice(0, ESPECIALIDADES_MAX);
   if (!lista.length) return null;
-  const juntas = lista.length > 1 ? `${lista.slice(0, -1).join(", ")} e ${lista.at(-1)}` : lista[0];
-  return `especialista em ${juntas}`;
+  return lista.length > 1 ? `${lista.slice(0, -1).join(", ")} e ${lista.at(-1)}` : lista[0];
+}
+
+/**
+ * Portal, rodada 3: os técnicos de uma OS sem repetir (pelo nome), responsável primeiro, cada um com as especialidades
+ * numa linha de apoio ("Split, VRF e PMOC") quando a empresa mostra. Sem travessão: o nome e o apoio em linhas próprias.
+ */
+export function tecnicosDaOs(atividades: readonly TecnicosAtividadeInfo[], mostrar: boolean): { nome: string; especialidades: string | null }[] {
+  const porNome = new Map<string, TecnicoComEspecialidades>();
+  for (const t of atividades.flatMap((a) => tecnicosAtividade(a))) if (!porNome.has(t.nome)) porNome.set(t.nome, t);
+  return [...porNome.values()].map((t) => ({ nome: t.nome, especialidades: mostrar ? listaEspecialidades(t.especialidades) : null }));
 }
 
 /** "João Silva — especialista em VRF e Chiller" (sem especialidade, ou desligado na empresa: só o nome) */
