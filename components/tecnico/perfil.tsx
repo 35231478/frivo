@@ -20,7 +20,6 @@ import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/compo
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
-import { toast } from "@/components/ui/avisos";
 import { queEsperam, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { PorqueDosAvisos } from "@/components/tecnico/primeiros-dias";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
@@ -30,6 +29,7 @@ import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
+import { useSair } from "@/components/tecnico/sair";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -40,9 +40,8 @@ type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 export const MSG_A_RECEBER = "A receber = prevista + liberada.";
 export const LEGENDA_DESPESAS_PENDENTES = "aguardando aprovação";
 
-/** C7 (auditoria 05/12): sair pede o servidor — sem sinal, o aviso em vez de um toque que não faz nada */
-export const MSG_SAIR_SEM_SINAL = "Sem sinal: tente sair de novo quando o sinal voltar. Nada foi perdido.";
-export const semSinalParaSair = (situacao: string) => situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
+/** C7 (auditoria 05/12): o Sair do app mora em components/tecnico/sair (N3: o mesmo nas travas) */
+export { MSG_SAIR_SEM_SINAL, semSinalParaSair } from "@/components/tecnico/sair";
 
 /** C8 (auditoria 05/12): os nomes que a cópia das OS no aparelho conhece — o equipamento e o item do checklist */
 export interface NomesDaFila { equipamentos: Record<string, string>; itens: Record<string, string> }
@@ -204,17 +203,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const cargo = perfilInicial.perfilNome || perfilInicial.cargo;
   const pendenteDespesas = despesas ? totalPendente(despesas) : 0;
 
-  async function sair() {
-    // C7 (auditoria 05/12): sem sinal, o Sair falhava sem retorno nenhum — agora diz o que fazer (antes de perguntar)
-    if (semSinalParaSair(estado.situacao)) { toast(MSG_SAIR_SEM_SINAL, "info"); return; }
-    if (estado.pendentes && !(await confirmar({
-      titulo: "Sair com gravações no aparelho?",
-      mensagem: `Há ${estado.pendentes} gravação(ões) no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
-      confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
-    }))) return;
-    try { await signOut({ callbackUrl: "/login" }); }
-    catch { toast(MSG_SAIR_SEM_SINAL, "info"); }
-  }
+  // C7 (auditoria 05/12) + N3: o Sair de um jeito só (sem sinal avisa; com gravações no aparelho, pergunta)
+  const sair = useSair(estado);
 
   return (
     <div className="space-y-5" data-vista="perfil">
