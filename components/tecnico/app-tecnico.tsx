@@ -11,7 +11,7 @@ import { toqueLeve } from "@/lib/haptico";
 import { FrivoMark } from "@/components/layout/frivo-logo";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { IndicadorSync } from "@/components/tecnico/indicador-sync";
-import { IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
+import { FaixaLocalizacao, IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
 import { ProvedorTecnico, irPara, useTecnico, useVista, type UsuarioApp, type Vista } from "@/components/tecnico/contexto";
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
@@ -148,6 +148,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             <FrivoMark size={28} /> <span className="truncate">Frivo <span className="font-sans font-medium text-ink-muted">· Técnico</span></span>
           </button>
           <div className="flex items-center gap-1 shrink-0">
+            {/* T1 (3): a localização compartilhada é um ícone no topo (o detalhe fica em Perfil › Localização) */}
+            <IndicadorLocalizacao />
             {/* "Toque para ver o motivo": abre direto a Sincronização do Perfil (o que subiu e o que não subiu) */}
             <IndicadorSync estado={estadoApp} onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} />
             {/* Quem está logado: a foto de perfil (ou as iniciais); toca e abre o Perfil */}
@@ -157,8 +159,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             </button>
           </div>
         </div>
-        {/* Transparência: com o rastreamento ligado, o técnico vê sempre que a localização é compartilhada */}
-        <IndicadorLocalizacao />
+        {/* T1 (3): a faixa da localização só volta com problema (permissão negada, GPS sem posição), em qualquer tela */}
+        <FaixaLocalizacao />
       </header>
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}

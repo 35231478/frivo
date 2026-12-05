@@ -137,7 +137,8 @@ describe("grade do app: um padrão só", () => {
 describe("Perfil: cada linha tem o seu endereço", () => {
   it("lerVista/urlDaVista: ?ver=perfil&sec=… para as telas conhecidas; seção desconhecida cai na lista do Perfil", async () => {
     const { lerVista, urlDaVista, SECOES_PERFIL } = await import("@/components/tecnico/contexto");
-    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao"]);
+    // T1 (3): "localizacao" entrou (o detalhe da localização compartilhada, que antes era o modal da faixa do topo)
+    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao", "localizacao"]);
     for (const sec of SECOES_PERFIL) {
       expect(lerVista(`?ver=perfil&sec=${sec}`)).toEqual({ ver: "perfil", sec });
       expect(urlDaVista({ ver: "perfil", sec })).toBe(`/tecnico?ver=perfil&sec=${sec}`);

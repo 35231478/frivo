@@ -131,18 +131,20 @@ async function abrirApp(config: typeof CONFIG_APP_PADRAO = LIGADO) {
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { MeuDia } = await import("@/components/tecnico/meu-dia");
   const { VistaOs } = await import("@/components/tecnico/execucao");
-  const { IndicadorLocalizacao } = await import("@/components/tecnico/indicador-localizacao");
+  const { IndicadorLocalizacao, FaixaLocalizacao, DetalhesLocalizacao } = await import("@/components/tecnico/indicador-localizacao");
   const { Avisos } = await import("@/components/ui/avisos");
   function Vistas() {
     const v = useVista();
     if (!v) return null;
+    // T1 (3): o detalhe da localização mora em Perfil › Localização (o ícone do topo abre)
+    if (v.ver === "perfil" && v.sec === "localizacao") return createElement("div", { "data-vista": "perfil" }, createElement(DetalhesLocalizacao));
     return v.ver === "os" ? createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, camera: v.cam }) : createElement(MeuDia);
   }
   window.history.replaceState(null, "", "/tecnico");
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
     root.render(createElement(ProvedorTecnico, { usuario: USUARIO, config, motorPronto: motor, criarRastreio,
-      children: [createElement(Avisos, { key: "avisos" }), createElement(IndicadorLocalizacao, { key: "loc" }), createElement(Vistas, { key: "vistas" })] }));
+      children: [createElement(Avisos, { key: "avisos" }), createElement(IndicadorLocalizacao, { key: "loc" }), createElement(FaixaLocalizacao, { key: "faixa" }), createElement(Vistas, { key: "vistas" })] }));
   });
   await esperarAte(() => !!$("[data-cartao]") || !!$("[data-sem-dados]"), "Meu dia");
   await esperar();
@@ -174,14 +176,19 @@ describe("rastreamento DESLIGADO (o padrão): nada é capturado", () => {
 
 /* ═════════════════════════ transparência ═════════════════════════ */
 describe("rastreamento LIGADO: o técnico vê que a localização é compartilhada", () => {
-  it("indicador sempre à vista, com 44 px de toque; ao tocar, explica o que é lido, quando, e mostra a última leitura e o último envio", async () => {
+  it("indicador sempre à vista (ícone no topo, T1 item 3), com 44 px de toque; ao tocar, Perfil › Localização explica o que é lido, quando, e mostra a última leitura e o último envio", async () => {
     await abrirApp();
     await esperarAte(() => posicoes.length === 1, "primeira leitura enviada");
     const i = indicador()!;
-    expect(texto(i)).toBe("Localização compartilhada com a empresa");
+    // T1 (3): era a faixa "Localização compartilhada com a empresa" em todas as telas; virou ícone (o nome no aria-label)
+    expect(i.getAttribute("aria-label")).toBe("Localização compartilhada com a empresa");
+    expect(texto(i)).toBe("");
     expect(i.className).toContain("touch-target");
     expect(i.getAttribute("data-leitura")).toBe("ok");
+    // Sem problema, a faixa não aparece
+    expect($("[data-faixa-localizacao]")).toBeNull();
     await clicar(i);
+    expect(window.location.search).toBe("?ver=perfil&sec=localizacao");
     const d = $("[data-detalhes-localizacao]")!;
     expect(texto(d)).toContain("A empresa vê no mapa a última posição deste aparelho, com o horário e o nível da bateria.");
     expect(texto(d)).toContain("A leitura só acontece com o app aberto. Com o app fechado, nada é lido.");
@@ -196,7 +203,7 @@ describe("rastreamento LIGADO: o técnico vê que a localização é compartilha
     await abrirApp();
     await clicar($("[data-cheguei]"));
     await esperarAte(() => vista() === "os", "entrou na OS");
-    expect(texto(indicador())).toBe("Localização compartilhada com a empresa");
+    expect(indicador()?.getAttribute("aria-label")).toBe("Localização compartilhada com a empresa");
   });
 
   it("a empresa desliga com o app aberto: o servidor avisa no próximo envio, o indicador some e o app para de ler", async () => {
@@ -287,11 +294,15 @@ describe("sem sinal e sem permissão", () => {
     gps = null; permissao = "denied";
     await abrirApp();
     await esperarAte(() => indicador()?.getAttribute("data-leitura") === "sem-permissao", "indicador de bloqueio");
-    expect(texto(indicador())).toBe("Localização bloqueada: nada é enviado");
-    await clicar(indicador());
+    expect(indicador()?.getAttribute("aria-label")).toBe("Localização bloqueada: nada é enviado");
+    // T1 (3): com problema, a faixa volta (uma linha: o rótulo e "Ver", que abre o porquê no Perfil)
+    expect(texto($("[data-faixa-localizacao]"))).toBe("Localização bloqueada Ver");
+    await clicar($("[data-faixa-localizacao-ver]"));
     expect(texto($("[data-localizacao-bloqueada]"))).toBe("A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.");
     expect(texto($("[data-ultima-leitura]"))).toBe("—");
-    await clicar([...document.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Fechar" || texto(b) === "Fechar"));
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await act(async () => { irPara({ ver: "dia" }); });
+    await esperarAte(() => !!$("[data-cheguei]"), "de volta ao Meu dia");
     await clicar($("[data-cheguei]"));
     await esperarAte(() => vista() === "os", "entrou na OS mesmo sem localização");
     expect(posicoes).toEqual([]);
@@ -302,7 +313,9 @@ describe("sem sinal e sem permissão", () => {
     gps = null; permissao = "granted";
     await abrirApp();
     await esperarAte(() => indicador()?.getAttribute("data-leitura") === "sem-gps", "sem GPS");
-    expect(texto(indicador())).toBe("Localização compartilhada com a empresa");
+    expect(indicador()?.getAttribute("aria-label")).toBe("Localização compartilhada com a empresa");
+    // T1 (3): GPS sem posição também traz a faixa de volta
+    expect(texto($("[data-faixa-localizacao]"))).toBe("GPS sem posição Ver");
     await clicar(indicador());
     expect(texto($("[data-localizacao-sem-gps]"))).toContain("O aparelho não informou a posição na última tentativa.");
     expect(posicoes).toEqual([]);
