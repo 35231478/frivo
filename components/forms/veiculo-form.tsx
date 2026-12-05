@@ -27,6 +27,7 @@ import { InputData } from "@/components/ui/input-data";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvisoInativacaoStatus } from "@/components/ui/aviso-inativacao-status";
 import { mostrarOpcaoInativo } from "@/lib/cadastros/regras-arquivar";
+import { proximaRevisaoAposManutencao } from "@/lib/veiculos/revisao";
 
 type Aba = "identificacao" | "responsavel" | "documentos" | "manutencoes" | "checklists";
 
@@ -516,7 +517,8 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
                 <FormField label="Próxima revisão — Data"><InputData value={form.proximaRevisaoData} onChange={(v) => upd("proximaRevisaoData", v)} /></FormField>
               </FormGrid>
             </FormSection>
-            {isEditing && <ManutencoesPanel veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura} />}
+            {isEditing && <ManutencoesPanel veiculoId={veiculoId!} manutencoes={manutencoes} setManutencoes={setManutencoes} somenteLeitura={somenteLeitura}
+              onRegistrada={(nova) => setForm((f) => ({ ...f, ...proximaRevisaoAposManutencao(f, nova) }))} />}
           </div>
 
         </fieldset>
@@ -575,7 +577,11 @@ async function erroDa(res: Response, reserva: string): Promise<string> {
   return (j && typeof j.erro === "string" && j.erro) || reserva;
 }
 
-function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura }: { veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean }) {
+function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitura, onRegistrada }: {
+  veiculoId: string; manutencoes: any[]; setManutencoes: (m: any[]) => void; somenteLeitura?: boolean;
+  /** A manutenção registrada com próxima data ou km: o formulário do veículo passa a mostrar o que o servidor gravou */
+  onRegistrada: (m: { proximaKm: string; proximaData: string }) => void;
+}) {
   const [mostra, setMostra] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [m, setM] = useState({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
@@ -596,6 +602,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       if (!res.ok) { toast(await erroDa(res, "Não foi possível registrar a manutenção."), "erro"); return; }
       const nova = await res.json();
       setManutencoes([nova, ...manutencoes]);
+      onRegistrada({ proximaKm: m.proximaKm, proximaData: m.proximaData });
       setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" });
       setMostra(false);
       toast("Manutenção registrada.");

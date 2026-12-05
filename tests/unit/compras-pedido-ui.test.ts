@@ -156,7 +156,11 @@ describe("editor do pedido", () => {
     await digitar(campo("descricao"), "X");
     await digitar(campo("quantidade"), "0");
     await clicar($("[data-salvar-pedido]"));
-    expect(texto($("[data-erro-pedido]"))).toBe("A quantidade de cada item precisa ser maior que zero.");
+    expect(texto($("[data-erro-pedido]"))).toBe("Item 1: a quantidade precisa ser um número maior que zero.");
+    // texto que não é número também é recusado na tela (auditoria 05/12, E2: antes ia NaN ao servidor)
+    await digitar(campo("quantidade"), "dez");
+    await clicar($("[data-salvar-pedido]"));
+    expect(texto($("[data-erro-pedido]"))).toBe("Item 1: a quantidade precisa ser um número maior que zero.");
     expect(chamadas.some((c) => c.metodo === "POST")).toBe(false);
     await digitar(campo("quantidade"), "1");
     await clicar($("[data-salvar-pedido]"));
