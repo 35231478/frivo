@@ -16,6 +16,7 @@ import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
+import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -113,6 +114,8 @@ export interface EquipamentoTela {
    * antes de concluir. Ausente em retratos antigos (= não)
    */
   cadastradoPorMim?: boolean;
+  /** T5: vinculado em campo (e por quem está com o aparelho) e os colegas com fotos/respostas nele; ausente = previsto/antigo */
+  desvinculo?: DesvinculoRetrato;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -196,6 +199,8 @@ export interface RetratoAtividade {
   modulos?: { equipamentos: boolean; qrcodes: boolean };
   /** COM-2B: quanto ESTE técnico ganha por equipamento (feito e completo) e o que o servidor já confirmou; null/ausente = não se aplica */
   comissao?: ComissaoRetrato | null;
+  /** T5: quem está com o aparelho é o responsável (líder) da atividade — desvincula o que a equipe vinculou; ausente = não */
+  desvincular?: { lider: boolean } | null;
   geradoEm: string;
 }
 

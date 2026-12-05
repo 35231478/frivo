@@ -26,6 +26,8 @@ import { cadastrarEquipamentoEmCampo } from "@/lib/execucao/cadastro-campo";
 import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
 import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
+import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
+import { desvincularSchema } from "@/lib/tecnico/desvincular";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
 import { aceiteLocalSchema } from "@/lib/os/aceite";
@@ -116,6 +118,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
+  // T5: tirar da OS o equipamento vinculado em campo (desvincular, apagar os registros ou movê-los para outro)
+  z.object({ ...base, tipo: z.literal("desvincularEquipamento"), dados: desvincularSchema }).strict(),
 ]);
 export type Operacao = z.infer<typeof operacaoSchema>;
 export const loteSchema = z.object({
@@ -154,7 +158,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   fotoOsClassificar: "a classificação das fotos do serviço",
   material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
-  naoConcluida: "o encerramento da visita",
+  naoConcluida: "o encerramento da visita", desvincularEquipamento: "o equipamento desvinculado",
 };
 /** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
 const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
@@ -261,6 +265,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
+    case "desvincularEquipamento": return desvincularEquipamento(ctx, op.dados);
   }
 }
 

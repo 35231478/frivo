@@ -178,6 +178,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             checked={cfg.cadastrarEquipamento} onChange={set("cadastrarEquipamento")}
           />
           <ToggleSwitch
+            label="Permitir desvincular equipamento em campo"
+            dica="Ligado: o colaborador tira da OS o equipamento que ele (ou a equipe) vinculou em campo. O previsto pelo escritório só sai daqui."
+            checked={cfg.desvincularEquipamento} onChange={set("desvincularEquipamento")}
+          />
+          <ToggleSwitch
             label="Avisar o cliente (a caminho / cheguei)"
             dica="Ligado: na OS, o colaborador avisa o cliente por e-mail ao sair e ao chegar. Desligado: os botões somem."
             checked={cfg.avisarCliente} onChange={set("avisarCliente")}

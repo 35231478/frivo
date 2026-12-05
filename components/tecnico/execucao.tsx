@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
@@ -28,7 +28,8 @@ import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
 import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipamento";
-import { TelaEquipamento } from "@/components/tecnico/equipamento";
+import { ModalNaoAtendido, TelaEquipamento } from "@/components/tecnico/equipamento";
+import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tecnico/desvincular";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
@@ -181,6 +182,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // "A caminho" / "Cheguei" (antes de chegar) e "Retomar" (pausada): os mesmos toques do card e da faixa
   const chegada = useAcoesDeChegada(c, depoisDeChegar);
   const { retomar, gravando: retomando } = useRetomar(x, registrar);
+  // T5: a linha arrastada para a esquerda revela "Desvincular" (vinculado em campo) ou "Não atendido" (previsto)
+  const desvincular = useDesvincular({ r, x, registrar });
+  const [arrastada, setArrastada] = useState<string | null>(null);
+  const fecharArrastada = useCallback(() => setArrastada(null), []);
+  const [naoAtendidoDe, setNaoAtendidoDe] = useState<EquipamentoTela | null>(null);
   // Atalho do Meu dia (…&cam=1): abre direto na câmera e tira o atalho do endereço (voltar não reabre)
   useEffect(() => {
     if (!camera || so) return;
@@ -308,18 +314,29 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                   </span>
                 </>
               );
-              return (
-                <li key={e.equipamento.id} className="relative" data-tom={s.tom}>
-                  <BarraEstado tom={s.tom} />
-                  {previa ? (
-                    // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
+              if (previa) {
+                return (
+                  <li key={e.equipamento.id} className="relative" data-tom={s.tom}>
+                    <BarraEstado tom={s.tom} />
+                    {/* Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei") */}
                     <div className="flex pl-4 pr-3 py-2.5" data-equip-previa={e.equipamento.id}>{corpo}</div>
-                  ) : (
+                  </li>
+                );
+              }
+              // T5: o arrasto só revela o botão; o vinculado em campo sai da OS, o previsto fica como não atendido
+              const acaoArraste = so ? null
+                : desvincular.regra(e).pode ? { rotulo: "Desvincular", perigo: true, onClick: () => void desvincular.pedir(e) }
+                  : { rotulo: "Não atendido", onClick: () => setNaoAtendidoDe(e) };
+              return (
+                <li key={e.equipamento.id} data-tom={s.tom}>
+                  <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id}
+                    onAbrir={() => setArrastada(e.equipamento.id)} onFechar={fecharArrastada}>
+                    <BarraEstado tom={s.tom} />
                     <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave}
                       className="w-full text-left flex pl-4 pr-3 py-2.5 min-h-[64px] active:bg-surface-alt touch-target">
                       {corpo}
                     </button>
-                  )}
+                  </LinhaArrastavel>
                 </li>
               );
             })}
@@ -459,6 +476,16 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* T1 (19): o cadastro de equipamento aberto pela OS é tela cheia com a barra fina (não mais o modal) */}
       {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
         qrInicial={cadastro.qr} inicial={cadastro.inicial} moldura={TelaInterna} />}
+      {/* T5: a pergunta do desvincular (mover, apagar ou voltar), o "Desfazer" e o não atendido pelo arrasto */}
+      {desvincular.modal}
+      {!previa && <FaixaDesfazer />}
+      {naoAtendidoDe && (
+        <ModalNaoAtendido motivoAtual={naoAtendidoDe.observacao ?? ""} onFechar={() => setNaoAtendidoDe(null)}
+          onMarcar={async (motivo) => {
+            await registrar([{ tipo: "equipamento", atividadeId, equipamentoId: naoAtendidoDe.equipamento.id, dados: { feito: false, observacao: motivo } }]);
+            setNaoAtendidoDe(null);
+          }} />
+      )}
       {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />

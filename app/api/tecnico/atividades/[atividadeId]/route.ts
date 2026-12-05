@@ -15,6 +15,7 @@ import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { cadastroParaRetrato } from "@/lib/execucao/cadastro-campo";
 import { cadastradosEmCampoPor } from "@/lib/execucao/desfazer-cadastro";
+import { desvinculoParaRetrato } from "@/lib/execucao/desvincular-equipamento";
 import { avisoParaRetrato, avisosDeHoje, whatsappDoCliente } from "@/lib/execucao/aviso-cliente";
 import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
@@ -117,6 +118,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   const autoria = await autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId });
   // N6: os equipamentos desta OS que quem está com o aparelho cadastrou em campo (ele pode desfazer antes de concluir)
   const meusCadastros = await cadastradosEmCampoPor(empresaId, cartao.osId, guard.session.user.id, execucao.equipamentos.map((q) => q.equipamento.id));
+  // T5: quem pode tirar cada equipamento da OS (vinculado em campo por ele, colegas com registros nele) e se ele é o responsável
+  const desvincular = config.desvincularEquipamento
+    ? await desvinculoParaRetrato(empresaId, cartao.osId, atividadeId, guard.session.user.id, escopo.tecnicoId)
+    : null;
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
@@ -127,7 +132,10 @@ export async function GET(_: NextRequest, { params }: Params) {
       // encerrada como não concluída
       bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
       naoConcluida,
-      equipamentos: autoria.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }) })),
+      equipamentos: autoria.equipamentos.map((q) => ({
+        ...q, equipamento: semUnidade(q.equipamento), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }),
+        ...(desvincular?.porEquipamento.get(q.equipamento.id) && { desvinculo: desvincular.porEquipamento.get(q.equipamento.id) }),
+      })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição
       adicionais: autoria.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
@@ -144,6 +152,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...semUnidade(apresentarEquipamento(e)), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     cadastro,
+    // T5: desligado na empresa = null (o app não oferece o desvincular)
+    desvincular: desvincular && { lider: desvincular.lider },
     avisoCliente,
     aceite,
     // Campos-ponte do app: sem Equipamentos some o vínculo pela lista; sem QR Codes, a leitura de etiqueta

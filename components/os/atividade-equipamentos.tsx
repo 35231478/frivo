@@ -14,6 +14,9 @@ import { situacaoEquipamento, type EquipamentoTela } from "@/components/os/execu
 import { SeletorEquipamentos, rotuloEquipLista } from "@/components/os/seletor-equipamentos";
 import { textoFaltas, type ResultadoConclusao } from "@/lib/execucao/pendencias";
 import { confirmar } from "@/components/ui/avisos";
+import { PerguntaDesvincularOs, RemovidosDaAtividade, oQueExisteNoEscritorio } from "@/components/os/desvincular-equipamento";
+import { nadaLancado, type OQueExiste } from "@/lib/tecnico/desvincular";
+import type { RemovidoNaTela } from "@/lib/execucao/desvincular-equipamento";
 
 interface Props {
   osId: string;
@@ -78,7 +81,20 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 
+  // T5: o que foi apagado ao desvincular (recuperável até concluir a OS)
+  const [removidos, setRemovidos] = useState<RemovidoNaTela[]>([]);
+  const carregarRemovidos = useCallback(() => {
+    fetch(`/api/ordens/${osId}/equipamentos-removidos`).then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setRemovidos((d.removidos as RemovidoNaTela[]).filter((x) => x.atividadeId === atividadeId))).catch(() => {});
+  }, [osId, atividadeId]);
+  useEffect(() => { carregarRemovidos(); }, [carregarRemovidos]);
+  // T5: com registros no equipamento, a mesma pergunta do app (mover, apagar ou voltar)
+  const [pergunta, setPergunta] = useState<{ e: EquipamentoTela; existe: OQueExiste } | null>(null);
+
   async function remover(vinculoId: string, titulo: string) {
+    const e = equipamentos.find((q) => q.vinculoId === vinculoId);
+    const existe = e ? oQueExisteNoEscritorio(e) : null;
+    if (e && existe && !nadaLancado(existe)) { setErro(""); setPergunta({ e, existe }); return; }
     // auditoria 05/12, N10: confirmação da casa antes de tirar o equipamento da atividade
     const ok = await confirmar({
       titulo: "Tirar da atividade?",
@@ -89,8 +105,32 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     setErro("");
     const res = await fetch(`${base}/equipamentos/${vinculoId}`, { method: "DELETE" }).catch(() => null);
     if (!res) { setErro("Erro de conexão."); return; }
-    if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível remover."); return; }
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      // O servidor achou registros (observação, material): a pergunta, com o que existe
+      if (res.status === 409 && d.existe && e) { setPergunta({ e, existe: d.existe }); return; }
+      setErro(d.erro ?? "Não foi possível remover."); return;
+    }
     carregar();
+  }
+
+  async function desvincularCom(e: EquipamentoTela, d: { modo: "apagar" } | { modo: "mover"; destinoId: string }): Promise<string | null> {
+    const res = await fetch(`${base}/equipamentos/${e.vinculoId}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) }).catch(() => null);
+    if (!res) return "Erro de conexão.";
+    if (!res.ok) return (await res.json().catch(() => ({}))).erro ?? "Não foi possível remover.";
+    setPergunta(null);
+    carregar();
+    carregarRemovidos();
+    return null;
+  }
+
+  async function recuperar(removidoId: string) {
+    setErro("");
+    const res = await fetch(`/api/ordens/${osId}/equipamentos-removidos/${removidoId}`, { method: "POST" }).catch(() => null);
+    if (!res) { setErro("Erro de conexão."); return; }
+    if (!res.ok) { setErro((await res.json().catch(() => ({}))).erro ?? "Não foi possível recuperar."); return; }
+    carregar();
+    carregarRemovidos();
   }
 
   const equipamentos = execucao?.equipamentos ?? [];
@@ -169,6 +209,12 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
           );
         })}
       </div>
+
+      <RemovidosDaAtividade removidos={removidos} podeRecuperar={podeRemover && !bloqueada} onRecuperar={recuperar} />
+      {pergunta && (
+        <PerguntaDesvincularOs e={pergunta.e} existe={pergunta.existe} outros={equipamentos.filter((q) => q.vinculoId !== pergunta.e.vinculoId)}
+          onFechar={() => setPergunta(null)} onEscolher={(d) => desvincularCom(pergunta.e, d)} />
+      )}
 
       {mostraAdd && clienteId && temEquipamentos && (
         <div className="border border-frivo-200 bg-frivo-50/30 rounded-lg p-3 space-y-2">
