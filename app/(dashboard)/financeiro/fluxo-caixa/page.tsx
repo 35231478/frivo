@@ -287,12 +287,13 @@ const CAMPO = "bg-white border border-surface-border rounded-lg px-3 py-2 text-s
 function LinhaAPagar({ p, agora }: { p: SaidaPrevista; agora: Date }) {
   const sv = statusVisualPagar(p.status, p.dataVencimento, agora);
   return (
-    <Link href={p.href} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-alt/60" data-previsto-pagar={p.id} data-valor={p.valor}>
-      <div className="min-w-0">
+    <Link href={p.href} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-surface-alt/60" data-previsto-pagar={p.id} data-valor={p.valor}>
+      {/* No celular, sem espaço para as duas colunas, o status e o valor descem para a linha de baixo */}
+      <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm text-ink font-medium truncate">{p.nome}</p>
-        <p className="text-xs text-ink-muted truncate">A pagar · {p.numero} · venc. {formatarData(p.dataVencimento)}{p.parcial && <> · total {formatarMoeda(p.valorTotal)}</>}</p>
+        <p className="text-xs text-ink-muted">A pagar · {p.numero} · venc. {formatarData(p.dataVencimento)}{p.parcial && <> · total {formatarMoeda(p.valorTotal)}</>}</p>
       </div>
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-3 shrink-0 ml-auto">
         <span className={cn("badge-base", sv.classe)} data-status-pagar>{sv.label}</span>
         <span className="font-semibold text-ink tabular-nums">− {formatarMoeda(p.valor)}</span>
       </div>
