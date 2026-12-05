@@ -239,7 +239,7 @@ describe.skipIf(!URL_PG)("Decisões D18 a D20 (PostgreSQL real)", () => {
       expect((await concluir("pcVinculo")).status).toBe(409);
       const canc = await concluir("pcCancelado");
       expect(canc.status).toBe(409);
-      expect(canc.json.erro).toBe('Pedido em "Cancelada": não dá para concluir sem NF.');
+      expect(canc.json.erro).toBe('Pedido em "Cancelado": não dá para concluir sem NF.');
       for (const [id, st] of [["pcNotaCab", "COTANDO"], ["pcVinculo", "PARCIAL"], ["pcCancelado", "CANCELADO"]]) {
         const p = await pedido(id);
         expect(p.status, id).toBe(st);

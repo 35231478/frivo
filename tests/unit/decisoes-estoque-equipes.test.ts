@@ -82,8 +82,8 @@ describe("D20 — concluir pedido de compra sem NF", () => {
     for (const status of ["SOLICITADO", "COTANDO"]) expect(impedimentoConcluirSemNf({ status, temNf: false }), status).toBeNull();
     expect(impedimentoConcluirSemNf({ status: "COTANDO", temNf: true })).toBe("Este pedido tem NF vinculada. Ele conclui pela NF.");
     expect(impedimentoConcluirSemNf({ status: "PARCIAL", temNf: true })).toMatch(/NF vinculada/);
-    expect(impedimentoConcluirSemNf({ status: "CONCLUIDO", temNf: false })).toBe('Pedido em "Concluída": não dá para concluir sem NF.');
-    expect(impedimentoConcluirSemNf({ status: "CANCELADO", temNf: false })).toBe('Pedido em "Cancelada": não dá para concluir sem NF.');
+    expect(impedimentoConcluirSemNf({ status: "CONCLUIDO", temNf: false })).toBe('Pedido em "Concluído": não dá para concluir sem NF.');
+    expect(impedimentoConcluirSemNf({ status: "CANCELADO", temNf: false })).toBe('Pedido em "Cancelado": não dá para concluir sem NF.');
   });
 
   it("motivo obrigatório (5 a 500 caracteres, sem contar os espaços das pontas)", async () => {
