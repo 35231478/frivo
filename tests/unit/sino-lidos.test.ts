@@ -85,6 +85,8 @@ describe("os avisos do número", () => {
       semNotificacoes: null, pmocOsAtrasadas: null,
       // Anotações 01/12 (D): as ARTs ficam no painel, fora do número
       artsVencidas: null, artsVencendo: null,
+      // R2: cliente sem contato para receber relatório fica no painel, fora do número
+      relatorioSemContato: null,
     });
   });
 });

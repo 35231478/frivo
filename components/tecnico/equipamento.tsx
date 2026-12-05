@@ -2,9 +2,10 @@
 
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BotaoVoltar } from "@/components/tecnico/grade";
+import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, UserX } from "lucide-react";
-import { semTravessao } from "@/lib/tecnico/linha-os";
+import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
-import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
+import { FIM_SOBRE_O_RODAPE, ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
@@ -32,7 +33,11 @@ import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
+import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+
+/** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
+export const DICA_PROGRESSO_EQUIPAMENTO = "Itens prontos: com resposta e, quando pedidas, a foto e a observação.";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
 
@@ -108,9 +113,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const [materiais, setMateriais] = useState(false);
   const [ficha, setFicha] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
+  // T1: o fim da tela fica acima do rodapé fixo (a última linha não some atrás dele)
+  const medirRodape = useMedirRodape();
 
   const ativos = e.itens.filter((i) => i.ativo);
-  const { feitos, total: totalItens } = progressoDoChecklist(e.itens, e.respostas);
+  const { feitos } = progressoDoChecklist(e.itens, e.respostas);
   const semResposta = ativos.filter((i) => i.tipoResposta === "OK_ATENCAO_NA" && !e.respostas[i.id]?.status).length;
   // D4: legenda opcional das fotos antes/depois — enquanto a OS não estiver encerrada (a mesma regra das fotos do serviço)
   // A23: quem abre o equipamento (a OS) sabe se a conclusão ainda está só no aparelho; sem isso, a regra da OS
@@ -136,16 +143,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const proxPosicao = prox ? x.equipamentos.indexOf(prox) + 1 : 0;
   const pular = (id: string) => irPara({ ver: "os", a: atividadeId, e: id }, true);
 
+  // T1: UMA conta do que falta (o topo "N de M", o banner e o "Faltam N" do rodapé dizem o mesmo número)
+  const contagem = useMemo(() => contagemDoEquipamento(e), [e]);
   // Y8: cada pendência do banner vira um botão que PULA ao item (as faltas guardam o TEXTO do item)
   const pendencias = useMemo(() => {
     const idDoTexto = (t: string) => e.itens.find((i) => i.texto === t)?.id ?? null;
-    const lista: { chave: string; rotulo: string; alvo: string | null }[] = [];
-    for (const t of e.faltas.semResposta) lista.push({ chave: `r:${t}`, rotulo: `Responder: ${t}`, alvo: idDoTexto(t) });
-    for (const t of e.faltas.semFoto) lista.push({ chave: `f:${t}`, rotulo: `Foto: ${t}`, alvo: idDoTexto(t) });
-    for (const t of e.faltas.semObservacao) lista.push({ chave: `o:${t}`, rotulo: `Observação: ${t}`, alvo: idDoTexto(t) });
-    if (e.faltas.formulario) lista.push({ chave: "form", rotulo: `Formulário “${e.faltas.formulario.nome}”: ${listaCurta(e.faltas.formulario.campos)}`, alvo: "formulario" });
-    return lista;
-  }, [e.faltas, e.itens]);
+    return contagem.pendencias.map((p) => ({ chave: p.chave, rotulo: p.rotulo, alvo: p.item === null ? "formulario" : idDoTexto(p.item) }));
+  }, [contagem, e.itens]);
   const irAoItem = (alvo: string | null) => {
     if (!alvo) return;
     setEtapa("checklist");
@@ -239,12 +243,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   }
 
   return (
-    <div className="space-y-4 pb-32" data-vista="equipamento" data-equipamento={equipamentoId}>
+    <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista="equipamento" data-equipamento={equipamentoId}>
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
-      {/* Uma linha só para voltar, a posição e as setas: a tela fica curta e o "Tudo normal" sobe para o dedão */}
-      <div ref={topo} className="flex items-center justify-between gap-2 -mt-1">
-        <BotaoVoltar rotulo="Equipamentos da OS" onClick={() => voltarPara({ ver: "os", a: atividadeId })} />
+      {/* T1 (19): a barra fina fixa no topo — voltar para a OS, "Tipo de OS · OS-0000" ao rolar e o chat da OS */}
+      <BarraInterna voltar={{ rotulo: "Equipamentos da OS", onClick: () => voltarPara({ ver: "os", a: atividadeId }) }}
+        titulo={tituloDaBarra(x.atividade.tipoOs?.nome || x.atividade.titulo, x.os.numero)} data-voltar-equipamento
+        direita={<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />} />
+      {/* A posição e as setas numa linha só: a tela fica curta e o "Tudo normal" sobe para o dedão */}
+      <div ref={topo} className="flex items-center justify-end gap-2 -mt-1">
         <div className="flex items-center gap-0.5 -mr-2">
           {total > 1 && (
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
@@ -273,7 +280,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           {e.equipamento.local && <span data-local-equip>{e.equipamento.local}</span>}
           {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
           {marcaDoEquipamento(e.equipamento) && <span data-marca-equip>{marcaDoEquipamento(e.equipamento)}</span>}
-          {qr && <span className="tabular-nums" data-qr-equip>QR {qr}</span>}
+          {qr && <span className="tabular-nums" data-qr-equip>{textoQr(qr)}</span>}
         </p>
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
@@ -284,11 +291,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         )}
         <div className="flex items-center gap-2 pt-1">
           <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
-            <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${totalItens ? (feitos / totalItens) * 100 : 0}%` }} />
+            <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${contagem.total ? (contagem.prontos / contagem.total) * 100 : 0}%` }} />
           </div>
-          <span className="text-xs font-semibold text-ink-muted" data-progresso>{feitos} de {totalItens}</span>
+          <span className="text-xs font-semibold text-ink-muted tabular-nums" data-progresso>{contagem.prontos} de {contagem.total}</span>
           {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o "Tudo normal" sob o dedão) */}
-          <Dica rotulo="Progresso" texto="Itens do checklist e medições respondidos. Fotos e observações pedidas contam à parte." lado="direita" />
+          <Dica rotulo="Progresso" texto={DICA_PROGRESSO_EQUIPAMENTO} lado="direita" />
         </div>
         {/* COM-2B: completou o relatório → a comissão dele aparece na hora (o servidor confirma no envio) */}
         {(() => {
@@ -348,7 +355,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       </div>
 
       <div role="tabpanel" id="painel-etapa-checklist" aria-labelledby="etapa-checklist" hidden={etapa !== "checklist"} className="space-y-4" data-painel-etapa="checklist">
-        {ativos.length > 0 && !so && (
+        {/* T1: "Tudo respondido" só quando não falta nada (com foto ou observação faltando, o botão sai: o "Faltam N"
+            do rodapé diz o que é) */}
+        {ativos.length > 0 && !so && (semResposta > 0 || contagem.faltam === 0) && (
           <button type="button" onClick={tudoOk} disabled={!semResposta} data-tudo-ok
             aria-label={semResposta ? `Tudo normal: marca OK os ${semResposta} itens ainda sem resposta` : undefined}
             className="w-full rounded-card bg-success-600 text-white py-5 text-lg font-extrabold tracking-wide shadow-card active:bg-success-700 disabled:bg-success-200 disabled:text-success-700 inline-flex items-center justify-center gap-2 touch-target">
@@ -420,7 +429,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       )}
 
       {/* Rodapé: ⋯ (materiais deste equipamento e não atendido) + concluir e ir ao próximo */}
-      <div className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-equipamento>
+      <div ref={medirRodape} className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-equipamento>
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-stretch gap-2">
           <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" data-mais-acoes-equipamento
             className="shrink-0 w-14 rounded-card border border-surface-border bg-white text-ink inline-flex items-center justify-center touch-target">
@@ -449,8 +458,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                 )
                 : (
                   // Sem travessão: o estado ("Faltam 3") e, embaixo, a ação do toque
-                  <span className="flex flex-col items-center leading-tight" data-faltam={pendencias.length}>
-                    <span>{pendencias.length === 1 ? "Falta 1" : `Faltam ${pendencias.length}`}</span>{" "}
+                  <span className="flex flex-col items-center leading-tight" data-faltam={contagem.faltam}>
+                    <span>{textoFaltam(contagem.faltam)}</span>{" "}
                     <span className="text-xs font-medium text-ink-muted">Ver o que falta</span>
                   </span>
                 )}
@@ -645,6 +654,8 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
         {/* "Próximo" no teclado: grava e já vai para a próxima medição (sem rolar nem tocar no campo) */}
         <input type="text" inputMode="decimal" enterKeyHint="next" autoComplete="off" disabled={so || na} value={na ? "" : texto} placeholder={na ? "Não se aplica" : "0,0"}
           aria-label={`${item.texto} (${unidade})`} data-campo-medicao
+          // T1 (19): número digitado e ainda não gravado (grava ao sair do campo; o voltar por gesto pergunta antes)
+          data-rascunho={focado && texto.trim() !== atual ? true : undefined}
           onFocus={(ev) => { setFocado(true); ev.currentTarget.enterKeyHint = proximaMedicao(ev.currentTarget) ? "next" : "done"; }}
           onChange={(ev) => { setTexto(ev.target.value); setErro(null); }} onBlur={gravar}
           onKeyDown={(ev) => { if (ev.key !== "Enter") return; ev.preventDefault(); irParaProximaMedicao(ev.currentTarget); }}

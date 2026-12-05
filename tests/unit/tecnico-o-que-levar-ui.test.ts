@@ -421,13 +421,17 @@ describe("Como chegar — o botão de rota", () => {
     expect($$("[data-rota]")).toEqual([]);
   });
 
-  it("DENTRO DA OS: com endereço, 'Rota' no topo; sem endereço no cadastro, o botão apagado com o aviso", async () => {
+  // T1 (1): a Rota do topo é de ANTES de iniciar — o caso usa a OS agendada (aA); na em andamento (aB) ela some
+  it("DENTRO DA OS: com endereço, 'Rota' no topo (antes de iniciar); sem endereço no cadastro, o botão apagado com o aviso; em andamento, sem Rota", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
-    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("header [data-rota]"), "OS com rota");
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("header [data-topo-os], [data-topo-os]"), "OS em andamento");
+    expect($("[data-topo-os] [data-rota], [data-topo-os] [data-rota-sem-endereco]")).toBeNull();
+    await reabrir({}, "/tecnico?ver=os&a=aA");
+    await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os-antes-de-chegar" && !!$("header [data-rota]"), "OS com rota");
     expect(texto($("header [data-rota]"))).toBe("Rota");
     expect($("header [data-rota-sem-endereco]")).toBeNull();
-    ajustarCartao = (c) => (c.atividadeId === "aB" ? { ...c, endereco: "", rota: null } : c);
-    await reabrir({}, "/tecnico?ver=os&a=aB");
+    ajustarCartao = (c) => (c.atividadeId === "aA" ? { ...c, endereco: "", rota: null } : c);
+    await reabrir({}, "/tecnico?ver=os&a=aA");
     await esperarAte(() => !!$("header [data-rota-sem-endereco]"), "OS sem endereço");
     expect(texto($("header [data-rota-sem-endereco]"))).toBe("Sem endereço");
     expect($("header [data-rota-sem-endereco]")!.getAttribute("aria-label")).toBe("Rota: sem endereço no cadastro");

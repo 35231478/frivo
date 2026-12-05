@@ -267,8 +267,10 @@ describe("topo da OS: o que fazer", () => {
     expect(texto(t.querySelector("[data-problema] p"))).toBe("Ar da recepção pingando no balcão.");
     expect(t.querySelector("[data-ligar]")!.getAttribute("href")).toBe("tel:1133330000");
     expect(t.querySelector("[data-whatsapp-topo]")!.getAttribute("href")).toBe("https://wa.me/5511966665555");
-    expect(t.querySelector("[data-rota]")).toBeTruthy();
-    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Rota", "Ligar", "WhatsApp", "Detalhes"]);
+    // T1 (1): em andamento, sem Rota (ela é de antes de iniciar); "Detalhes" virou o ícone pequeno ao lado do tipo
+    expect(t.querySelector("[data-rota]")).toBeNull();
+    expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar", "WhatsApp"]);
+    expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
     // D14 (janeiro 2): começados × completos — "1 de 1" com a barra; o resumo inteiro no rótulo acessível
     const prog = $("[data-resumo-equipamentos]")!;
@@ -283,9 +285,15 @@ describe("topo da OS: o que fazer", () => {
     expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000, São Paulo/SP");
     expect(texto($("[data-detalhes-os] [data-problema-completo]"))).toBe("Ar da recepção pingando no balcão.");
   });
-  it("tocar no problema relatado abre 'Detalhes' com o texto inteiro", async () => {
+  // T1 (defeito "O que fazer" cortado): antes, 2 linhas com reticências e o toque abria "Detalhes"; agora o texto
+  // inteiro já está no topo (e "Detalhes" continua no ícone)
+  it("o problema relatado aparece inteiro no topo, sem corte; 'Detalhes' pelo ícone", async () => {
     await abrirOs();
-    await clicar($("[data-problema]"));
+    const p = $("[data-topo-os] [data-problema] [data-descricao]")!;
+    expect(texto(p)).toBe("Ar da recepção pingando no balcão.");
+    expect(p.className).not.toMatch(/line-clamp|truncate/);
+    expect(p.className).toContain("whitespace-pre-line");
+    await abrirDetalhes();
     expect($("[data-detalhes-os]")).not.toBeNull();
   });
   it("'Detalhes': quem abriu, como chegou, orientação do escritório", async () => {
@@ -308,6 +316,7 @@ describe("topo da OS: o que fazer", () => {
   });
   it("retrato guardado de ANTES de a empresa esconder os contatos: a tela não mostra ligar nem WhatsApp mesmo assim", async () => {
     contatos = true; // o retrato (antigo) ainda traz telefone e WhatsApp
+    status.aA = "AGENDADA"; iniciadas.aA = null; // T1 (1): a Rota é de antes de iniciar
     await abrirOs({ exibirContatosCliente: false });
     const t = $("[data-topo-os]")!;
     expect(t.querySelector("[data-ligar]")).toBeNull();

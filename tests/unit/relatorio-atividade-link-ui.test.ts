@@ -2,8 +2,8 @@
 /**
  * Segurança — telas internas montam o link do relatório de atividade JÁ COM O TOKEN (DOM real,
  * happy-dom, API simulada):
- *  - aba Relatórios da OS: "Ver relatório" e "Copiar link" usam o link com o token vindo da API;
- *  - "Novo link" (só com OS › editar): pede confirmação, chama a rota e troca o link na tela;
+ *  - aba Relatórios da OS: "Ver relatório" usa o link com o token vindo da API; "Copiar link" copia o link curto (R2);
+ *  - "Novo link" (só com OS › Enviar relatório ao cliente, R2): pede confirmação, chama a rota e troca o link na tela;
  *    cancelar não chama nada; erro da API aparece;
  *  - histórico do equipamento: o link "Relatório" é o do servidor (com o token), nunca só o id.
  */
@@ -76,29 +76,38 @@ describe("aba Relatórios da OS", () => {
     expect($$("[data-ver-relatorio]").every((a) => a.getAttribute("rel")?.includes("noreferrer"))).toBe(true);
   });
 
-  it("'Copiar link' copia o endereço completo, com o token", async () => {
+  // Leva 05/12 (R2): "Copiar link" copia o link CURTO (/r/<código>); o comprido, com o token, segue no "Ver relatório"
+  it("'Copiar link' copia o link curto da atividade (o que já existe, ou um novo pedido à rota)", async () => {
     const escrever = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText: escrever }, configurable: true });
+    respostas["/api/ordens/os1/envio-relatorio"] = { status: 200, corpo: { modo: "CONFERIR", atividades: { a2: { envios: [], linkCurto: "http://frivo.test/r/Ab12Cd34Ef56" } } } };
+    respostas["/api/ordens/os1/atividades/a1/link-curto"] = { status: 200, corpo: { link: "http://frivo.test/r/Zz98Yy76Xx54" } };
     await abaRelatorios(comOrdens("visualizar"));
     await clicar($('[data-acoes-relatorio="a2"] [data-copiar-link]'));
-    expect(escrever).toHaveBeenCalledWith(`${window.location.origin}${link("a2", T2)}`);
+    expect(escrever).toHaveBeenLastCalledWith("http://frivo.test/r/Ab12Cd34Ef56");
+    expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     expect($('[data-acoes-relatorio="a2"] [data-copiar-link]')!.textContent).toContain("Link copiado");
+    await clicar($('[data-acoes-relatorio="a1"] [data-copiar-link]'));
+    expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([{ url: "/api/ordens/os1/atividades/a1/link-curto", metodo: "POST" }]);
+    expect(escrever).toHaveBeenLastCalledWith("http://frivo.test/r/Zz98Yy76Xx54");
   });
 
-  it("'Novo link' só aparece com OS › editar", async () => {
-    await abaRelatorios(comOrdens("visualizar", "concluir"));
+  it("'Novo link' e 'Cancelar link' só aparecem com OS › Enviar relatório ao cliente (editar já não basta)", async () => {
+    await abaRelatorios(comOrdens("visualizar", "concluir", "editar"));
     expect($("[data-novo-link]")).toBeNull();
+    expect($("[data-cancelar-link]")).toBeNull();
     act(() => root.unmount()); caixa.remove();
-    await abaRelatorios(comOrdens("visualizar", "editar"));
+    await abaRelatorios(comOrdens("visualizar", "enviarRelatorio"));
     expect($$("[data-novo-link]")).toHaveLength(2);
+    expect($$("[data-cancelar-link]")).toHaveLength(2);
   });
 
   it("'Novo link': confirma, chama a rota da atividade e troca o link na tela (o antigo some)", async () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(true);
-    await abaRelatorios(comOrdens("visualizar", "editar"));
+    await abaRelatorios(comOrdens("visualizar", "enviarRelatorio"));
     respostas["/api/ordens/os1/atividades/a1/link-relatorio"] = { status: 200, corpo: { link: link("a1", NOVO) } };
     await clicar($('[data-acoes-relatorio="a1"] [data-novo-link]'));
-    expect(confirmar.mock.calls[0][0]).toMatch(/O link atual para de abrir/);
+    expect(confirmar.mock.calls[0][0]).toMatch(/O link atual e os links já enviados param de abrir/);
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([{ url: "/api/ordens/os1/atividades/a1/link-relatorio", metodo: "POST" }]);
     expect($('[data-acoes-relatorio="a1"] [data-ver-relatorio]')!.getAttribute("href")).toBe(link("a1", NOVO));
     expect($('[data-acoes-relatorio="a2"] [data-ver-relatorio]')!.getAttribute("href")).toBe(link("a2", T2)); // a outra não muda
@@ -108,7 +117,7 @@ describe("aba Relatórios da OS", () => {
 
   it("'Novo link' cancelado não chama nada; erro da API aparece e o link fica o mesmo", async () => {
     const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
-    await abaRelatorios(comOrdens("visualizar", "editar"));
+    await abaRelatorios(comOrdens("visualizar", "enviarRelatorio"));
     await clicar($('[data-acoes-relatorio="a1"] [data-novo-link]'));
     expect(chamadas.filter((c) => c.metodo === "POST")).toEqual([]);
     confirmar.mockReturnValue(true);

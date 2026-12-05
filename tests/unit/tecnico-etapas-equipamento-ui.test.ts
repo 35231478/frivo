@@ -148,7 +148,9 @@ describe("etapas do equipamento", () => {
     expect(b.getAttribute("aria-label")).toBe("Tudo normal: marca OK os 2 itens ainda sem resposta");
     await clicar(b);
     expect((await fila()).filter((o: any) => o.tipo === "tudoOk").length).toBe(1);
-    await esperarAte(() => texto($("[data-tudo-ok]")) === "Tudo respondido", "marcou");
+    // T1 (contagem única): a medição ainda falta — o botão sai (não diz "Tudo respondido" com o rodapé em "Falta 1")
+    await esperarAte(() => !$("[data-tudo-ok]"), "marcou");
+    expect(texto($("[data-faltam]"))).toMatch(/^Falta(m)? \d/);
   });
 
   it("com falta, o principal mostra o que falta e abre o Checklist (de qualquer etapa)", async () => {

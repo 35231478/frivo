@@ -8,6 +8,7 @@ import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { condCardPeriodoPagar } from "@/lib/listas/filtros";
 import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
+import { STATUS_PAGAR_EM_ABERTO } from "@/lib/financeiro/fluxo-caixa";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -794,7 +795,8 @@ export async function resumoFinanceiro(empresaId: string) {
   });
 
   const naoRecebido: any[] = ["PREVISTO", "A_RECEBER", "ATRASADO"];
-  const naoPago: any[] = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"];
+  // A mesma "em aberto" do Previsto do fluxo de caixa (lib/financeiro/fluxo-caixa)
+  const naoPago: any[] = [...STATUS_PAGAR_EM_ABERTO];
 
   const [
     aReceberMes, recebidoMes, vencidoReceber, aPagarMesAgg, pagasVencidas,

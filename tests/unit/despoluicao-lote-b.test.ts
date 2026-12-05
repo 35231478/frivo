@@ -76,7 +76,7 @@ describe("operacional e técnico", () => {
   it("títulos de página em caixa de frase", () => {
     const paginas = [
       "app/(dashboard)/ordens/page.tsx", "app/(dashboard)/ordens/[id]/page.tsx", "app/(dashboard)/orcamentos/novo/page.tsx", "app/(dashboard)/compras/pedidos/page.tsx",
-      "app/(dashboard)/equipamentos/novo/page.tsx", "app/(dashboard)/veiculos/checklist/page.tsx", "app/(dashboard)/perfil/page.tsx", "app/(publico)/relatorio/atividade/[id]/page.tsx",
+      "app/(dashboard)/equipamentos/novo/page.tsx", "app/(dashboard)/veiculos/checklist/page.tsx", "app/(dashboard)/perfil/page.tsx",
       "components/ordens/ordens-lista-client.tsx", "components/perfil/perfil-client.tsx",
     ];
     for (const f of paginas) {
@@ -84,5 +84,9 @@ describe("operacional e técnico", () => {
       expect(titulos.length, f).toBeGreaterThan(0);
       for (const t of titulos) expect(TITLE_CASE.test(t), `${f}: ${t}`).toBe(false);
     }
+    // O relatório público (R2, teste de campo 05/12): o título vem de generateMetadata, montado por tituloPrevia
+    expect(ler("app/(publico)/relatorio/atividade/[id]/page.tsx")).toMatch(/generateMetadata = metadataDoLinkComprido/);
+    expect(ler("lib/relatorio-envio/regras.ts")).toMatch(/tituloPrevia = \(empresa: string\) => `Relatório de serviço · /);
+    expect(TITLE_CASE.test("Relatório de serviço")).toBe(false);
   });
 });

@@ -99,6 +99,8 @@ describe("catálogo do painel", () => {
       semNotificacoes: "semNotificacoes",
       // Anotações 01/12 (D): as ARTs vencendo/vencidas (quem vê Clientes)
       artsVencidas: "arts", artsVencendo: "arts",
+      // R2: cliente sem contato para receber relatório (quem envia o relatório ao cliente)
+      relatorioSemContato: "relatorioSemContato",
     });
   });
 });

@@ -8,6 +8,7 @@ import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
 import { LinkRelatorioAtividade } from "@/components/os/link-relatorio-atividade";
 import { ConteudoRelatorioAtividade } from "@/components/os/conteudo-relatorio-atividade";
+import { EnvioRelatorioAtividade, useEnviosRelatorio } from "@/components/os/envio-relatorio-atividade";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import {
   FileBarChart, DollarSign, Camera, ListChecks, Wrench, Users, Clock,
@@ -55,6 +56,7 @@ export function OsRelatorios({ osId }: { osId: string }) {
   const [loading, setLoading] = useState(true);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState("");
+  const envios = useEnviosRelatorio(osId);
 
   function carregar() {
     fetch(`/api/ordens/${osId}/relatorios`).then((r) => r.json()).then((d) => {
@@ -184,11 +186,15 @@ export function OsRelatorios({ osId }: { osId: string }) {
                     </div>
                   </div>
                   <div className="flex flex-col items-stretch sm:items-end gap-2">
-                    <LinkRelatorioAtividade osId={osId} atividadeId={a.id} link={a.linkRelatorio} onNovoLink={(link) => trocarLink(a.id, link)} />
+                    <LinkRelatorioAtividade osId={osId} atividadeId={a.id} link={a.linkRelatorio}
+                      linkCurto={envios.dados ? (envios.dados.atividades[a.id]?.linkCurto ?? null) : undefined}
+                      onNovoLink={(link) => { trocarLink(a.id, link); envios.recarregar(); }} />
                     {/* R4: o que o escritório escreve ou corrige no relatório (quem acompanhou, situação, conclusão) */}
                     {podeEditarOs && <ConteudoRelatorioAtividade osId={osId} atividadeId={a.id} />}
                   </div>
                 </div>
+                <EnvioRelatorioAtividade osId={osId} atividadeId={a.id} concluida={a.status === "CONCLUIDA"}
+                  envios={envios.dados?.atividades[a.id]?.envios ?? []} onMudou={envios.recarregar} />
               </div>
             </div>
           ))}

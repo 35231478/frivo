@@ -11,13 +11,14 @@
 import { useEffect } from "react";
 import { ligarVoltar } from "@/components/ui/camadas";
 import { toast } from "@/components/ui/avisos";
+import { CHAVE_DE } from "@/lib/tecnico/historico-app";
 
 export const JANELA_SAIR_MS = 2500;
 export const TEXTO_SAIR = "Toque em voltar de novo para sair do app";
 export const RAIZ_APP = "/tecnico";
 const CHAVE_PRONTA = "frivo:voltar-raiz";
 /** A2: no estado de cada entrada de vista, o endereço da vista logo abaixo dela no histórico (o "voltar" da tela usa) */
-export const CHAVE_VISTA_DE_BAIXO = "frivoDe";
+export const CHAVE_VISTA_DE_BAIXO = CHAVE_DE;
 
 type Estado = Record<string, unknown> | null;
 
@@ -48,6 +49,8 @@ export function aoChegarNaBase(h: Pick<History, "state" | "pushState" | "back">,
 export function useVoltarDoApp() {
   useEffect(() => {
     ligarVoltar(true);
+    // T1 (19): a posição de cada lista é o app que põe de volta (components/tecnico/contexto: useRestaurarRolagem)
+    try { window.history.scrollRestoration = "manual"; } catch { /* navegador sem a opção */ }
     // Uma vez por aba (recarregar no meio do histórico não empilha outra base)
     let pronta = false;
     try { pronta = sessionStorage.getItem(CHAVE_PRONTA) === "1"; } catch { /* sem armazenamento: prepara de novo */ }
