@@ -64,17 +64,25 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
   const [recarga, setRecarga] = useState(0);
   const [editandoModelo, setEditandoModelo] = useState<ModeloTela | "novo" | null>(null);
 
+  // Erro de leitura: o editor não abre (uma lista vazia salva apagaria o checklist guardado)
+  const [erroLeitura, setErroLeitura] = useState<string | null>(null);
+
   useEffect(() => {
     let vivo = true;
-    setItens(null);
-    fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`).then((r) => r.json()).then((d) => {
-      if (!vivo) return;
-      setItens(Array.isArray(d?.itens) ? d.itens.map(daApi) : []);
-      setSugestao(Array.isArray(d?.sugestao) ? d.sugestao : []);
-      setModelos(Array.isArray(d?.modelos) ? d.modelos : []);
-      setTiposOs(Array.isArray(d?.tiposOs) ? d.tiposOs : []);
-      setSujo(false);
-    }).catch(() => vivo && setItens([]));
+    setItens(null); setErroLeitura(null);
+    (async () => {
+      try {
+        const r = await fetch(`/api/tipos-equipamento/${tipoId}/checklist${modeloId ? `?modelo=${modeloId}` : ""}`);
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        if (!r.ok || !d || !Array.isArray(d.itens)) { setErroLeitura((d && typeof d.erro === "string" && d.erro) || "Não foi possível carregar o checklist."); return; }
+        setItens(d.itens.map(daApi));
+        setSugestao(Array.isArray(d.sugestao) ? d.sugestao : []);
+        setModelos(Array.isArray(d.modelos) ? d.modelos : []);
+        setTiposOs(Array.isArray(d.tiposOs) ? d.tiposOs : []);
+        setSujo(false);
+      } catch { if (vivo) setErroLeitura("Sem conexão. Tente de novo."); }
+    })();
     return () => { vivo = false; };
   }, [tipoId, modeloId, recarga]);
 
@@ -141,6 +149,18 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
       onSalvo={(id, texto) => { setEditandoModelo(null); setMsg({ tipo: "ok", texto }); if (id !== undefined && id !== modeloId) setModeloId(id); else setRecarga((n) => n + 1); }} />
   );
 
+  if (erroLeitura) {
+    return (
+      <div className="space-y-3">
+        {barra}
+        <div className="flex flex-col items-start gap-2 py-4" data-checklist-erro>
+          <p role="alert" className="text-sm text-atrasado-texto">{erroLeitura}</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setRecarga((n) => n + 1)} data-tentar-de-novo>Tentar de novo</Button>
+        </div>
+        {modal}
+      </div>
+    );
+  }
   if (!itens) return <div className="space-y-3">{barra}<p className="text-sm text-ink-muted py-4">Carregando…</p>{modal}</div>;
 
   return (
