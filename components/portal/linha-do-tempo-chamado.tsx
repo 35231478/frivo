@@ -26,7 +26,7 @@ export function LinhaDoTempoChamado({ marcos }: { marcos: MarcoChamado[] }) {
             </p>
             {(m.quando || m.quem) && (
               <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-muted">
-                {m.quando && <span className="tabular-nums" data-marco-quando>{m.prefixo ? `${m.prefixo} ` : ""}{formatarData(m.quando, "dd/MM/yyyy HH:mm")}</span>}
+                {m.quando && <span className="tabular-nums" data-marco-quando>{m.prefixo ? `${m.prefixo} ` : ""}{formatarData(m.quando, m.soData ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm")}</span>}
                 {m.quem && <span data-marco-quem>{m.quem}</span>}
               </p>
             )}

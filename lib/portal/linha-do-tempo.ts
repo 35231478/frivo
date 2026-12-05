@@ -29,6 +29,8 @@ export type MarcoChamado = {
   quando: Date | string | null;
   /** O rótulo antes da data, quando a data não é o momento do registro (agendado: "Visita") */
   prefixo: string | null;
+  /** Só o dia, sem hora (a visita "sem horário": o 12:00 do cronograma não é compromisso) */
+  soData: boolean;
   /** Quem: o técnico (ou quem confirmou) */
   quem: string | null;
   /** O tom do ponto: só o passo atual tem cor de estado */
@@ -43,6 +45,8 @@ export type DadosLinhaDoTempo = {
   /** O histórico "Solicitação aceita" */
   aceitoEm: Date | string | null;
   agendadoPara: Date | string | null;
+  /** A visita não tem hora marcada (atividade "sem horário" ou só a previsão do dia): mostra só a data */
+  agendadoSemHorario?: boolean;
   /** O dia da visita passou sem início (a mesma regra do "A reagendar" das listas, lib/portal/inicio.ts) */
   visitaPassou?: boolean;
   reagendado: boolean;
@@ -87,12 +91,13 @@ const TOM_ATUAL: Record<EtapaChamado, TomLinha> = {
   concluido: "concluida", confirmacao: "concluida", cancelado: "cancelada",
 };
 
-type Etapa = Omit<MarcoChamado, "situacao" | "tom"> & { aconteceu: boolean };
+type Etapa = Omit<MarcoChamado, "situacao" | "tom" | "soData"> & { aconteceu: boolean; soData?: boolean };
 
 export function linhaDoTempoDoChamado(d: DadosLinhaDoTempo): MarcoChamado[] {
   const lista = d.tecnicos.length ? d.tecnicos.join(", ") : null;
   const etapas: Etapa[] = [
-    { etapa: "aberto", rotulo: d.natureza === "visita" ? "Visita programada" : "Chamado aberto", aconteceu: true, quando: d.criadoEm, prefixo: null, quem: null },
+    // Na visita, a criação da OS é o dia em que o cronograma a gerou: não diz nada ao cliente (e ficaria fora de ordem)
+    { etapa: "aberto", rotulo: d.natureza === "visita" ? "Visita programada" : "Chamado aberto", aconteceu: true, quando: d.natureza === "visita" ? null : d.criadoEm, prefixo: null, quem: null },
   ];
   if (ORIGENS_DO_CLIENTE.has(d.origem)) {
     // O aceito que veio antes do histórico existir: aconteceu (o status já passou dele), sem data
@@ -100,7 +105,7 @@ export function linhaDoTempoDoChamado(d: DadosLinhaDoTempo): MarcoChamado[] {
     etapas.push({ etapa: "aceito", rotulo: "Chamado aceito", aconteceu: aceito, quando: d.aceitoEm, prefixo: null, quem: null });
   }
   etapas.push(
-    { etapa: "agendado", rotulo: d.reagendado ? "Reagendado" : "Agendado", aconteceu: !!d.agendadoPara, quando: d.agendadoPara, prefixo: d.agendadoPara ? "Visita" : null, quem: d.tecnicoAgendado },
+    { etapa: "agendado", rotulo: d.reagendado ? "Reagendado" : "Agendado", aconteceu: !!d.agendadoPara, quando: d.agendadoPara, prefixo: d.agendadoPara ? "Visita" : null, soData: !!d.agendadoSemHorario, quem: d.tecnicoAgendado },
     { etapa: "a-caminho", rotulo: "Técnico a caminho", aconteceu: !!d.aCaminho, quando: d.aCaminho?.quando ?? null, prefixo: null, quem: d.aCaminho?.tecnico ?? null },
     { etapa: "execucao", rotulo: "Em execução", aconteceu: !!d.iniciadoEm || EM_EXECUCAO_OU_DEPOIS.has(d.status), quando: d.iniciadoEm, prefixo: null, quem: lista },
     { etapa: "concluido", rotulo: "Concluído", aconteceu: d.status === "CONCLUIDA", quando: d.concluidoEm, prefixo: null, quem: lista },
@@ -121,7 +126,7 @@ export function linhaDoTempoDoChamado(d: DadosLinhaDoTempo): MarcoChamado[] {
   if (d.status === "CANCELADA") {
     return [
       ...passadas.map((e) => marco(e, "feito", null)),
-      { etapa: "cancelado", rotulo: "Cancelado", situacao: "atual", quando: d.canceladoEm, prefixo: null, quem: null, tom: TOM_ATUAL.cancelado },
+      { etapa: "cancelado", rotulo: "Cancelado", situacao: "atual", quando: d.canceladoEm, prefixo: null, soData: false, quem: null, tom: TOM_ATUAL.cancelado },
     ];
   }
 
@@ -149,6 +154,6 @@ export function linhaDoTempoDoChamado(d: DadosLinhaDoTempo): MarcoChamado[] {
 }
 
 function marco(e: Etapa, situacao: SituacaoMarco, tom: TomLinha | null): MarcoChamado {
-  const { aconteceu: _a, ...resto } = e;
-  return { ...resto, situacao, tom };
+  const { aconteceu: _a, soData, ...resto } = e;
+  return { ...resto, soData: !!soData, situacao, tom };
 }

@@ -39,9 +39,24 @@ A regra está em `lib/portal/linha-do-tempo.ts`.
   - Saíram os ícones e as frases "Serviço concluído, aguardando sua confirmação" e "Veja o relatório do que foi feito e confirme o recebimento".
 - **Link do relatório em Detalhes.** Ficou "Ver", sem ícone.
 
+## Ajustes da revisão (05/12)
+
+1. **Visita programada sem a data de criação.**
+   - A etapa "Visita programada" fica sem data, e o topo da visita fica sem "Abertura". A criação da OS do PMOC é o dia em que o cronograma foi gerado, o que não diz nada ao cliente e ficava fora de ordem.
+   - Na lista de Chamados, a coluna Abertura também fica vazia na visita, pela mesma razão.
+   - O chamado aberto pelo cliente continua como estava.
+2. **Hora da visita só quando foi marcada de verdade.** A visita "sem horário" (o 12:00 que o cronograma do PMOC e a obra gravam, o mesmo `semHorario` do calendário) e a OS sem atividade mostram só a data. Vale para:
+   - a linha do tempo;
+   - o Início;
+   - a lista de Chamados, que agora mostram a hora quando ela existe ("Visita 05/12/2026 14:00").
+
+   A visita da OS sai de uma regra só, `visitaDaOs` em `lib/portal/inicio.ts`: a próxima atividade agendada que não começou; sem próxima, a última.
+3. **Técnicos em Detalhes.** O nome fica numa linha e as especialidades numa linha de apoio menor ("Split, VRF e PMOC"), sem travessão e sem "especialista em". O relatório em PDF continua com o texto da Leva J.
+
 ## Pontas soltas (fora deste PR)
 
-- Em Detalhes, o técnico ainda aparece como "Nome — especialista em …". O texto é o mesmo do relatório em PDF (Leva J), e um teste fixa o uso dele nesta página. Mudar o formato é uma decisão à parte.
+- A aba "Visitas programadas" dos Chamados lista da visita mais distante para a mais próxima, porque segue a ordem de criação da OS. O Início já ordena pela data.
+- "Em execução" e "Concluído" mostram a hora gravada pelo app. Na demo o início está às 12:00, mas é o registro real, não o horário padrão do cronograma.
 - A descrição das OS do PMOC é gerada com travessões ("Manutenção preventiva — PMOC 2026/2027 — …"). É dado gravado, não texto da tela. Mudar o gerador afeta OS novas, não as antigas.
 - O toque "Cheguei" do técnico também é registrado, mas ficou fora: a lista pedida não tem essa etapa.
 - As pausas da atividade ficam fora da linha do tempo. O estado "Pausada" já aparece no topo.
@@ -55,6 +70,7 @@ Nenhum. O PR só lê o que já existe.
 
 Antes (a página do PR 1) e depois, no celular (390) e no desktop (1366), em `docs/prints/portal-rodada3-linha-do-tempo/`:
 
+- `10-inicio`, `11-chamados` e `11-chamados-visitas`: a hora da visita nas listas (o "antes" destas é o estado do PR antes dos ajustes);
 - `20-chamado-aguardando`: chamado recém-aberto;
 - `21-chamado-a-caminho`: chamado aceito, agendado e com o técnico a caminho;
 - `22-visita-agendada`: visita do PMOC que passou da data;

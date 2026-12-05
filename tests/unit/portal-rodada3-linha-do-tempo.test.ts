@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { linhaDoTempoDoChamado, marcosDoHistorico, type DadosLinhaDoTempo } from "@/lib/portal/linha-do-tempo";
+import { listaEspecialidades, tecnicosDaOs } from "@/lib/atividade-equipe";
 
 const base: DadosLinhaDoTempo = {
   natureza: "chamado", origem: "PORTAL_CLIENTE", status: "AGUARDANDO_ATENDIMENTO", criadoEm: "2026-12-01T12:00:00Z",
@@ -25,6 +26,10 @@ describe("Portal rodada 3 (PR 2): a linha do tempo do chamado", () => {
     expect(marcos[1]).toMatchObject({ rotulo: "Chamado aceito", quando: "2026-12-01T13:00:00Z" });
     expect(marcos[2]).toMatchObject({ rotulo: "Agendado", prefixo: "Visita", quando: "2026-12-03T17:00:00Z", quem: "João Silva" });
     expect(linhaDoTempoDoChamado({ ...base, ...d, reagendado: true })[2].rotulo).toBe("Reagendado");
+    // com hora marcada, data e hora; sem horário (o 12:00 do cronograma), só a data
+    expect(marcos[2].soData).toBe(false);
+    expect(linhaDoTempoDoChamado({ ...base, ...d, agendadoSemHorario: true })[2].soData).toBe(true);
+    expect(marcos.every((m) => m.etapa === "agendado" || !m.soData)).toBe(true);
   });
 
   it("técnico a caminho tem a cor de deslocamento; em execução, a de andamento, com os técnicos", () => {
@@ -59,6 +64,9 @@ describe("Portal rodada 3 (PR 2): a linha do tempo do chamado", () => {
   it("visita programada e OS do escritório não passam pelo aceite do chamado", () => {
     const visita = linhaDoTempoDoChamado({ ...base, natureza: "visita", origem: "RECORRENTE", status: "AGENDADA", agendadoPara: "2026-12-10T12:00:00Z" });
     expect(visita[0].rotulo).toBe("Visita programada");
+    // a criação da OS da visita é o dia em que o cronograma a gerou: a etapa fica sem data
+    expect(visita[0].quando).toBeNull();
+    expect(linhaDoTempoDoChamado(base)[0].quando).toBe(base.criadoEm);
     expect(visita.map((m) => m.etapa)).not.toContain("aceito");
     expect(resumo({ origem: "MANUAL", status: "AGENDADA", agendadoPara: "y" })[0]).toBe("aberto:feito");
     expect(resumo({ origem: "MANUAL", status: "AGENDADA", agendadoPara: "y" })).not.toContain("aceito:proximo");
@@ -84,6 +92,19 @@ describe("Portal rodada 3 (PR 2): a linha do tempo do chamado", () => {
       expect(m.tom).not.toBe("atrasada");
       expect(m.rotulo).not.toMatch(/[·—–]/);
     }
+  });
+});
+
+describe("os técnicos em Detalhes: o nome numa linha, as especialidades na de apoio", () => {
+  it("sem repetir, responsável primeiro, sem 'especialista em' nem travessão; desligado na empresa, só o nome", () => {
+    const atividades = [
+      { tecnico: { nome: "Rafael Moura", especialidades: ["Split", "VRF", "PMOC"] }, tecnicosEquipe: [{ tecnico: { nome: "Diego Santana", especialidades: [] } }] },
+      { tecnico: { nome: "Rafael Moura", especialidades: ["Split"] }, tecnicosEquipe: [] },
+    ];
+    expect(tecnicosDaOs(atividades, true)).toEqual([{ nome: "Rafael Moura", especialidades: "Split, VRF e PMOC" }, { nome: "Diego Santana", especialidades: null }]);
+    expect(tecnicosDaOs(atividades, false)).toEqual([{ nome: "Rafael Moura", especialidades: null }, { nome: "Diego Santana", especialidades: null }]);
+    expect(listaEspecialidades(["VRF", " VRF ", ""])).toBe("VRF");
+    expect(listaEspecialidades([])).toBeNull();
   });
 });
 

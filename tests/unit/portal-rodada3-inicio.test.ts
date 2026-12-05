@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estadoParaOCliente, itensAguardando, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, type DadosAguardando } from "@/lib/portal/inicio";
+import { estadoParaOCliente, itensAguardando, naturezaDaOs, ondeDoServico, ordenarVisitas, servicoParaOCliente, temHoraMarcada, visitaDaOs, type DadosAguardando } from "@/lib/portal/inicio";
 import { dataDaLinha } from "@/components/portal/linha-os-portal";
 
 const os = (o: Partial<Parameters<typeof naturezaDaOs>[0]>) => ({ origem: "MANUAL", periodoRecorrencia: null, temExecucaoPmoc: false, tipoOsIds: [], ...o });
@@ -59,10 +59,26 @@ describe("o estado para o cliente: ponto e rótulo", () => {
     expect(ordem.map((o) => o.id)).toEqual(["agora", "passou", "futura1", "futura2", "semData"]);
   });
   it("a data da linha: a visita marcada; sem ela, a abertura do chamado; encerrada, nenhuma", () => {
-    expect(dataDaLinha({ status: "AGENDADA", visita: "2026-12-12", aberto: "2026-12-01", natureza: "visita" })).toEqual({ rotulo: "Visita", valor: "12/12/2026" });
-    expect(dataDaLinha({ status: "AGUARDANDO_ATENDIMENTO", visita: null, aberto: "2026-12-03", natureza: "chamado" })).toEqual({ rotulo: "Abertura", valor: "03/12/2026" });
-    expect(dataDaLinha({ status: "ABERTA", visita: null, aberto: "2026-12-03", natureza: "visita" })).toBeNull();
-    expect(dataDaLinha({ status: "CONCLUIDA", visita: "2026-12-12", aberto: "2026-12-01", natureza: "chamado" })).toBeNull();
+    expect(dataDaLinha({ status: "AGENDADA", visita: "2026-12-12", visitaHora: null, aberto: "2026-12-01", natureza: "visita" })).toEqual({ rotulo: "Visita", valor: "12/12/2026" });
+    expect(dataDaLinha({ status: "AGENDADA", visita: "2026-12-12", visitaHora: "14:00", aberto: "2026-12-01", natureza: "chamado" })).toEqual({ rotulo: "Visita", valor: "12/12/2026 14:00" });
+    expect(dataDaLinha({ status: "AGUARDANDO_ATENDIMENTO", visita: null, visitaHora: null, aberto: "2026-12-03", natureza: "chamado" })).toEqual({ rotulo: "Abertura", valor: "03/12/2026" });
+    expect(dataDaLinha({ status: "ABERTA", visita: null, visitaHora: null, aberto: "2026-12-03", natureza: "visita" })).toBeNull();
+    expect(dataDaLinha({ status: "CONCLUIDA", visita: "2026-12-12", visitaHora: null, aberto: "2026-12-01", natureza: "chamado" })).toBeNull();
+  });
+
+  it("a visita da OS: a próxima que não começou (sem próxima, a última); a hora só quando foi marcada de verdade", () => {
+    const at = (d: string | null, semHorario = false, iniciadaEm: string | null = null) => ({ dataAgendada: d ? new Date(d) : null, semHorario, iniciadaEm: iniciadaEm ? new Date(iniciadaEm) : null });
+    const agora = new Date("2026-12-05T12:00:00Z");
+    const passada = at("2026-12-01T13:00:00Z", false, "2026-12-01T13:10:00Z");
+    const proxima = at("2026-12-10T17:00:00Z");
+    const depois = at("2026-12-20T15:00:00Z", true);
+    expect(visitaDaOs([depois, passada, proxima], agora)).toBe(proxima);
+    expect(visitaDaOs([passada], agora)).toBe(passada);
+    expect(visitaDaOs([at(null)], agora)).toBeNull();
+    expect(temHoraMarcada(proxima)).toBe(true);
+    // o 12:00 do cronograma do PMOC ("sem horário") e a OS sem atividade não têm hora
+    expect(temHoraMarcada(depois)).toBe(false);
+    expect(temHoraMarcada(null)).toBe(false);
   });
 });
 

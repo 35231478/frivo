@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { mostrarEspecialidades } from "@/lib/relatorio-os/dados";
-import { textoTecnicosDaOs } from "@/lib/atividade-equipe";
+import { tecnicosDaOs } from "@/lib/atividade-equipe";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,7 @@ import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
-import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente } from "@/lib/portal/inicio";
+import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente, temHoraMarcada, visitaDaOs } from "@/lib/portal/inicio";
 import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
 import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
 import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
@@ -41,7 +41,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
           // Rodada 3 (PR 1): o tipo de serviço e os equipamentos dão o título
           tipoOsId: true, tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
           // Rodada 3 (PR 2): a linha do tempo (agenda, início e o "A caminho" do app)
-          dataAgendada: true, iniciadaEm: true,
+          dataAgendada: true, semHorario: true, iniciadaEm: true,
           avisosCliente: { where: { evento: "A_CAMINHO" }, orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true } },
         },
       },
@@ -61,8 +61,9 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   });
   if (!os) notFound();
   const comEspecialidades = await mostrarEspecialidades(user.empresaId);
-  const tecnicos = [...new Set(os.atividades.flatMap((a) => [a.tecnico?.nome, ...a.tecnicosEquipe.map((t) => t.tecnico.nome)]).filter(Boolean))];
-  const textoTecnicos = textoTecnicosDaOs(os.atividades, comEspecialidades);
+  // Rodada 3: cada técnico com o nome numa linha e as especialidades na linha de apoio (sem travessão)
+  const equipe = tecnicosDaOs(os.atividades, comEspecialidades);
+  const tecnicos = equipe.map((t) => t.nome);
   const aceite = estadoDoAceite(os.status, os.aceite);
   // O relatório do cliente (o mesmo link de Documentos) e o equipamento abre o detalhe só para quem vê equipamentos
   const relatorio = os.relatorios[0]?.tokenPublico ?? null;
@@ -92,10 +93,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
     origem: os.origem, periodoRecorrencia: os.periodoRecorrencia, temExecucaoPmoc: os.pmocExecucoes.length > 0,
     tipoOsIds: os.atividades.map((a) => a.tipoOsId).filter((t): t is string => !!t),
   }, tiposDeVisita);
-  // A visita: a próxima agendada; sem próxima, a última (a que aconteceu)
-  const agendadas = os.atividades.filter((a) => a.dataAgendada).sort((a, b) => a.dataAgendada!.getTime() - b.dataAgendada!.getTime());
-  const agora = Date.now();
-  const visita = agendadas.find((a) => a.dataAgendada!.getTime() >= agora && !a.iniciadaEm) ?? agendadas[agendadas.length - 1] ?? null;
+  // A visita: a próxima agendada; sem próxima, a última (a que aconteceu). A mesma regra do Início e dos Chamados
+  const visita = visitaDaOs(os.atividades);
   const caminhos = os.atividades.flatMap((a) => a.avisosCliente.map((v) => ({ quando: v.registradoEm, tecnico: a.tecnico?.nome ?? null })))
     .sort((a, b) => b.quando.getTime() - a.quando.getTime());
   const inicios = os.atividades.map((a) => a.iniciadaEm).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime());
@@ -103,6 +102,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
     natureza, origem: os.origem, status: os.status, criadoEm: os.criadoEm,
     ...marcosDoHistorico(os.historico),
     agendadoPara: visita?.dataAgendada ?? os.previsaoConclusao ?? null,
+    // Sem hora de verdade (a visita "sem horário" do cronograma, ou só a previsão do dia): só a data
+    agendadoSemHorario: !temHoraMarcada(visita),
     visitaPassou: estado.rotulo === "A reagendar",
     tecnicoAgendado: visita?.tecnico?.nome ?? null,
     aCaminho: caminhos[0] ?? null,
@@ -125,7 +126,8 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
           <span className="flex flex-wrap gap-x-4 gap-y-0.5" data-chamado-subtitulo>
             {onde.map((o, i) => <span key={o} className={i === 0 ? "font-medium text-ink" : undefined}>{o}</span>)}
             <span className="font-mono text-xs self-center" data-numero-os>{numero}</span>
-            <span className="tabular-nums">Abertura {formatarData(os.criadoEm, "dd/MM/yyyy HH:mm")}</span>
+            {/* A abertura é do chamado; na visita programada seria o dia em que o cronograma gerou a OS */}
+            {natureza === "chamado" && <span className="tabular-nums" data-abertura-chamado>Abertura {formatarData(os.criadoEm, "dd/MM/yyyy HH:mm")}</span>}
           </span>
         }
         acoes={<PontoEstado tom={estadoTopo.tom} rotulo={estadoTopo.rotulo} className="text-sm" data-status-chamado={os.status} />}
@@ -178,7 +180,16 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
 
         <PortalSecao titulo="Detalhes" className="self-start">
           <dl className="space-y-3 text-sm">
-            <div><dt className="text-xs text-ink-muted">{tecnicos.length > 1 ? "Técnicos" : "Técnico"}</dt><dd className="text-ink mt-0.5" data-portal-tecnicos>{textoTecnicos ?? os.responsavel?.nome ?? "A designar"}</dd></div>
+            <div><dt className="text-xs text-ink-muted">{tecnicos.length > 1 ? "Técnicos" : "Técnico"}</dt><dd className="mt-0.5 space-y-1.5" data-portal-tecnicos>
+              {equipe.length
+                ? equipe.map((t) => (
+                    <div key={t.nome} data-portal-tecnico>
+                      <p className="text-ink">{t.nome}</p>
+                      {t.especialidades && <p className="text-xs text-ink-muted" data-portal-especialidades>{t.especialidades}</p>}
+                    </div>
+                  ))
+                : <p className="text-ink">{os.responsavel?.nome ?? "A designar"}</p>}
+            </dd></div>
             <div><dt className="text-xs text-ink-muted">Prioridade</dt><dd className="text-ink mt-0.5">{LABELS_PRIORIDADE[os.prioridade] ?? os.prioridade}</dd></div>
             {os.unidade && <div><dt className="text-xs text-ink-muted">Local</dt><dd className="text-ink mt-0.5">{os.unidade.nome}</dd></div>}
             {os.equipamento && (

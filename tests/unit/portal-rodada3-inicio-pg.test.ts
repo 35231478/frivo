@@ -269,6 +269,40 @@ describe.skipIf(!URL_PG)("Portal rodada 3, PR 1: Início e Chamados (PostgreSQL 
     expect(html).toContain('data-aceite-chamado="CONFIRMADO"');
   });
 
+  it("PR 2: na visita programada, sem 'Abertura' no topo e sem data na etapa; a visita sem horário mostra só a data", async () => {
+    const dia = new Date("2026-12-22T15:00:00Z"); // o meio-dia de Brasília do cronograma
+    await prisma.ordemServico.update({ where: { id: "osRec" }, data: { previsaoConclusao: dia } });
+    await prisma.atividadeOs.create({ data: { empresaId: "e1", ordemServicoId: "osRec", titulo: "Preventiva", tipoOsId: "toPrev", tecnicoId: "t1", dataAgendada: dia, semHorario: true } });
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { especialidades: ["Split", "VRF", "PMOC"] } });
+    entrar();
+    const html = await detalhe("osRec");
+    expect(html).not.toContain("data-abertura-chamado");
+    expect(html).not.toContain("Abertura");
+    expect(trechoMarco(html, "aberto")).toContain("Visita programada");
+    expect(trechoMarco(html, "aberto")).not.toContain("data-marco-quando");
+    expect(trechoMarco(html, "agendado")).toContain("Visita 22/12/2026<");
+    expect(trechoMarco(html, "agendado")).not.toContain("12:00");
+    // Detalhes: o nome numa linha, as especialidades na de apoio, sem travessão nem "especialista em"
+    expect(html).toMatch(/data-portal-tecnico[^>]*><p[^>]*>João Silva<\/p><p[^>]*data-portal-especialidades[^>]*>Split, VRF e PMOC</);
+    expect(html).not.toContain("especialista em");
+
+    // Nas listas: a visita sem horário mostra só a data; o chamado com hora marcada, data e hora
+    const { default: Inicio } = await import("@/app/(portal)/portal/(protegido)/dashboard/page");
+    const inicio = renderToStaticMarkup(await Inicio());
+    expect(inicio).toContain("Visita 22/12/2026<");
+    expect(inicio).toContain("Visita 20/12/2026 14:00");
+    const { default: Chamados } = await import("@/app/(portal)/portal/(protegido)/chamados/page");
+    const lista = renderToStaticMarkup(await Chamados());
+    // (abre na aba "Chamados em aberto": a visita sem horário é a mesma função do Início, textoDaVisita)
+    expect(lista).toMatch(/data-visita-os[^>]*>20\/12\/2026 14:00</);
+    expect(lista).not.toContain("12:00");
+
+    // O chamado aberto pelo cliente continua com a abertura no topo e na etapa
+    const chamado = await detalhe("osPortal");
+    expect(chamado).toContain("data-abertura-chamado");
+    expect(trechoMarco(chamado, "aberto")).toContain("data-marco-quando");
+  });
+
   it("PR 2: a OS de outra empresa não abre", async () => {
     entrar();
     await expect(detalhe("osE2")).rejects.toThrow();

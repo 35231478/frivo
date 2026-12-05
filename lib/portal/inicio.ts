@@ -113,11 +113,33 @@ export interface OsDoPortal {
   estado: { tom: TomLinha; rotulo: string };
   /** O dia da visita ("AAAA-MM-DD", dia civil de Brasília) */
   visita: string | null;
+  /** A hora da visita ("14:00") só quando foi marcada de verdade; a visita "sem horário" (PMOC, obra) fica null */
+  visitaHora: string | null;
   visitaPassou: boolean;
   /** O dia da abertura ("AAAA-MM-DD") */
   aberto: string;
   /** A 1ª linha da descrição (pesquisa e apoio) */
   descricao: string;
+}
+
+/** O que importa de uma atividade para achar a visita da OS */
+export interface AtividadeAgendada { dataAgendada: Date | null; semHorario: boolean; iniciadaEm: Date | null }
+
+/**
+ * A visita da OS (rodada 3): a próxima atividade agendada que ainda não começou; sem próxima, a última agendada (a que
+ * aconteceu). A Linha do tempo, o Início e os Chamados usam esta, uma só.
+ */
+export function visitaDaOs<T extends AtividadeAgendada>(atividades: readonly T[], agora: Date = new Date()): T | null {
+  const agendadas = atividades.filter((a) => a.dataAgendada).sort((a, b) => a.dataAgendada!.getTime() - b.dataAgendada!.getTime());
+  return agendadas.find((a) => a.dataAgendada!.getTime() >= agora.getTime() && !a.iniciadaEm) ?? agendadas[agendadas.length - 1] ?? null;
+}
+
+/**
+ * A visita tem hora de verdade? Não na visita "sem horário" (o meio-dia que o cronograma do PMOC e a obra gravam só
+ * para ter um instante, o mesmo conceito do calendário) nem na OS sem atividade (a previsão é só do dia).
+ */
+export function temHoraMarcada(visita: AtividadeAgendada | null): visita is AtividadeAgendada & { dataAgendada: Date } {
+  return !!visita?.dataAgendada && !visita.semHorario;
 }
 
 /**

@@ -8,7 +8,7 @@ import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca, ListaVazia } from "@/components/listagem/listagem-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
-import { ConteudoLinhaOs } from "@/components/portal/linha-os-portal";
+import { ConteudoLinhaOs, textoDaVisita } from "@/components/portal/linha-os-portal";
 import { STATUS_ENCERRADOS, type OsDoPortal } from "@/lib/portal/inicio";
 
 /**
@@ -27,7 +27,7 @@ type Aba = (typeof ABAS)[number]["id"];
 const COLUNAS: ColunaPro[] = [
   { id: "servico", titulo: "Serviço", obrigatoria: true, minimo: 240 },
   { id: "situacao", titulo: "Situação", largura: 190 },
-  { id: "visita", titulo: "Visita", largura: 120 },
+  { id: "visita", titulo: "Visita", largura: 150 },
   { id: "aberto", titulo: "Abertura", largura: 110 },
   { id: "numero", titulo: "Número", largura: 110 },
 ];
@@ -79,8 +79,9 @@ export function ChamadosPortal({ chamados, podeAbrir }: { chamados: OsDoPortal[]
                 </div>
               ),
               situacao: <PontoEstado tom={c.estado.tom} rotulo={c.estado.rotulo} data-estado-os={c.status} />,
-              visita: c.visita ? <span className={cn("tabular-nums", c.visitaPassou && !STATUS_ENCERRADOS.has(c.status) && "text-atencao-texto font-medium")}>{diaBR(c.visita)}</span> : null,
-              aberto: <span className="tabular-nums">{diaBR(c.aberto)}</span>,
+              visita: c.visita ? <span className={cn("tabular-nums", c.visitaPassou && !STATUS_ENCERRADOS.has(c.status) && "text-atencao-texto font-medium")} data-visita-os>{textoDaVisita(c)}</span> : null,
+              // A abertura é do chamado; na visita programada é só o dia em que o cronograma gerou a OS (não diz nada ao cliente)
+              aberto: c.natureza === "chamado" ? <span className="tabular-nums">{diaBR(c.aberto)}</span> : null,
               numero: <span className="font-mono text-xs text-ink-muted">{c.numero}</span>,
             },
           }))}
