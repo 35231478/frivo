@@ -295,7 +295,8 @@ describe("gaveta de detalhes e a lista", () => {
     expect(txt($("[data-detalhe-origem]"))).toContain("Relatório REL-2026-0001");
     expect(txt($("[data-detalhe-itens]"))).toContain("Troca de compressor");
     expect($("[data-detalhe-boleto=EMITIDO]")).not.toBeNull();
-    expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123");
+    // auditoria 05/12, F11: a central abre em todo o período e com as canceladas (a nota pode ser de outro mês)
+    expect($("[data-detalhe-nota=CONCLUIDO]")!.getAttribute("href")).toBe("/financeiro/notas-fiscais?q=123&periodo=todos&cancelados=1");
     expect($$("[data-detalhe-historico] [data-evento]").map((e) => e.getAttribute("data-evento"))).toEqual(["EDITADA", "CRIADA"]);
     expect(txt($("[data-detalhe-historico]"))).toContain("Editada — Observações alterada");
   });
