@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { carregarAtividade } from "@/lib/relatorio-server";
 import { entradaDoPdf, pdfDaAtividade } from "@/lib/relatorio-atividade-pdf-server";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
+import { urlBasePublica } from "@/lib/acesso/recuperacao";
 
 export const dynamic = "force-dynamic";
 /** Reduzir as fotos de uma visita grande (99 fotos) leva alguns segundos na primeira vez; depois o PDF é o guardado */
@@ -24,7 +25,8 @@ export async function GET(req: NextRequest, { params }: Params) {
   if (!dados) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
   // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou): entra também na versão do PDF guardado
   const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", () => executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId));
-  const entrega = await pdfDaAtividade(dados.atividade.empresaId, dados.atividade.id, { ...entradaDoPdf(dados), executadoPor });
+  // R4: o QR e o endereço de verificação levam ao original (o mesmo link do relatório, com a base pública)
+  const entrega = await pdfDaAtividade(dados.atividade.empresaId, dados.atividade.id, { ...entradaDoPdf(dados, new Date(), urlBasePublica(req.nextUrl.origin)), executadoPor });
   if (entrega.tipo === "endereco") return new NextResponse(null, { status: 302, headers: { Location: entrega.url, ...CABECALHOS } });
   const modo = q.get("imprimir") === "1" ? "inline" : "attachment";
   return new NextResponse(Buffer.from(entrega.bytes), {

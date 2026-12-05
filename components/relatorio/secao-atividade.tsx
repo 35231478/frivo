@@ -5,6 +5,9 @@ import { ROTULO_SEM_HORARIO } from "@/lib/calendario/grid";
 import { acento } from "@/lib/ui/tokens";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { FotosRelatorio, PRESO_AO_SEGUINTE } from "@/components/relatorio/fotos-relatorio";
+import { horasReais, textoDuracao, textoHora, type HorasReais } from "@/lib/relatorio-os/horas";
+import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
+import type { Intervalo } from "@/lib/pausas/regras";
 
 export interface AtividadeSecao {
   id: string;
@@ -14,6 +17,11 @@ export interface AtividadeSecao {
   /** Visita "sem horário": o início sai só com o dia (nunca o meio-dia gravado) */
   semHorario?: boolean | null;
   duracaoMin?: number | null;
+  /** R4: as horas reais que o app gravou (lib/relatorio-os/horas); ausentes, só o agendado */
+  iniciadaEm?: Date | string | null;
+  concluidaEm?: Date | string | null;
+  avisosCliente?: { evento: string; registradoEm: Date | string }[];
+  pausas?: Intervalo[];
   observacao?: string | null;
   resumo?: string | null;
   tipoOs?: { nome: string; cor?: string | null } | null;
@@ -28,17 +36,33 @@ export interface AtividadeSecao {
 function ehImagem(url: string | null): boolean { return !!url && /^data:image\//.test(url); }
 type RespostaSecao = AtividadeSecao["respostas"][number];
 const ehFotoAqui = (r: RespostaSecao) => !!r.arquivoCheio || ehImagem(r.arquivoUrl) || (r.campo.tipo === "FOTO" && !!r.arquivoUrl);
-function duracaoTxt(min?: number | null): string {
-  if (!min) return "—";
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60), m = min % 60;
-  return m ? `${h}h ${m}min` : `${h}h`;
+
+/**
+ * R4: as horas da visita em texto: as REAIS (chegada, início, fim, duração), só as que existem. Sem nenhuma, o agendado
+ * com o rótulo de agendado (nunca como "Início"); visita sem horário, só o dia.
+ */
+export function textoHoras(h: HorasReais, agendada: { dataAgendada?: Date | string | null; semHorario?: boolean | null; criadoEm?: Date | string }): string {
+  const partes = [
+    h.chegada && `Chegada ${textoHora(h.chegada, h.dia)}`,
+    h.inicio && `Início ${textoHora(h.inicio, h.dia)}`,
+    h.fim && `Fim ${textoHora(h.fim, h.dia)}`,
+    textoDuracao(h.duracaoMin) && `Duração ${textoDuracao(h.duracaoMin)}`,
+  ].filter(Boolean);
+  if (partes.length) return [h.dia && formatarData(h.dia), ...partes].filter(Boolean).join(" · ");
+  const quando = agendada.dataAgendada ?? null;
+  if (!quando) return "";
+  return `Agendada para ${agendada.semHorario ? `${formatarData(quando)}, ${ROTULO_SEM_HORARIO}` : formatarDataHora(quando)}`;
 }
 
-/** Corpo de uma atividade: execução técnica + questionário + registro fotográfico. */
-export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSecao; numero?: number }) {
+/**
+ * Corpo de uma atividade: execução técnica + questionário + registro fotográfico. `semHorasERelato` (R4, relatório
+ * da atividade): as horas e o texto do técnico já saem no topo do documento.
+ */
+export function SecaoAtividade({ atividade, numero, semHorasERelato = false }: { atividade: AtividadeSecao; numero?: number; semHorasERelato?: boolean }) {
   const fotos = atividade.respostas.filter(ehFotoAqui);
   const respostas = atividade.respostas.filter((r) => !ehFotoAqui(r) && r.campo.tipo !== "FOTO" && (r.resposta ?? "").trim());
+  const horas = semHorasERelato ? "" : textoHoras(horasReais(atividade), atividade);
+  const relato = semHorasERelato ? null : textoDoTecnico(atividade);
 
   // Sem `break-inside: avoid` na atividade inteira (com fotos ela passa de uma página): as fotos vão em linhas que não
   // se partem, com o título "Registro fotográfico" preso à primeira (FotosRelatorio)
@@ -52,13 +76,15 @@ export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSeca
         )}
       </div>
       <p className="text-xs text-ink-muted mb-3">
-        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span> · Início {atividade.dataAgendada && atividade.semHorario ? `${formatarData(atividade.dataAgendada)}, ${ROTULO_SEM_HORARIO}` : formatarDataHora(atividade.dataAgendada ?? atividade.criadoEm)} · Duração {duracaoTxt(atividade.duracaoMin)}
+        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span>
+        {horas && <span data-horas-relatorio> · {horas}</span>}
       </p>
 
-      {(atividade.observacao || atividade.resumo) && (
+      {/* R4: o texto que o técnico escreveu (nunca o resumo montado pela máquina com as respostas do formulário) */}
+      {relato && (
         <div className="mb-3">
-          <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Descrição da atividade</p>
-          <p className="text-sm text-ink whitespace-pre-wrap">{atividade.observacao || atividade.resumo}</p>
+          <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Relato do técnico</p>
+          <p className="text-sm text-ink whitespace-pre-wrap" data-relato-tecnico>{relato}</p>
         </div>
       )}
 
@@ -88,7 +114,8 @@ export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSeca
         <div className="mb-3">
           <FotosRelatorio tituloUnico={false}
             cabeca={<p className="text-xs uppercase tracking-wider text-ink-muted mb-1" style={PRESO_AO_SEGUINTE}>Registro fotográfico</p>}
-            fotos={fotos.map((r) => ({ url: r.arquivoUrl!, legenda: `${r.campo.label} · ${formatarDataHora(atividade.criadoEm)}`, ...(r.arquivoCheio && { urlCheia: r.arquivoCheio }) }))} />
+            // R4: as fotos de cada pergunta juntas, sob o nome dela (uma vez só, sem repetir embaixo de cada foto)
+            fotos={fotos.map((r) => ({ url: r.arquivoUrl!, legenda: "", item: r.campo.label, ...(r.arquivoCheio && { urlCheia: r.arquivoCheio }) }))} />
         </div>
       )}
     </div>

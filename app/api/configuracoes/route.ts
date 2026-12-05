@@ -168,6 +168,8 @@ export async function PUT(req: NextRequest) {
     comissaoRenovacaoGera: _comRenov,
     // Leva J — "Mostrar especialidades do técnico": rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
     mostrarEspecialidadesTecnico: _espTec,
+    // R4: o padrão da higienização no relatório da atividade: rota própria (/api/configuracoes/impressao-os); a tela geral não sobrescreve
+    relatorioHigienizacao: _relHig,
     // Anotações 01/12 (D) — renovação da ART: rota própria (/api/arts/config); a tela geral não sobrescreve
     artRenovacaoAuto: _artAuto, artAvisoDias: _artAviso, artLembreteDias: _artLembrete, artEmailEscritorio: _artEmail,
     // Anotações 02/12 — tela inicial da empresa: rota própria (/api/configuracoes/tela-inicial); a tela geral não sobrescreve

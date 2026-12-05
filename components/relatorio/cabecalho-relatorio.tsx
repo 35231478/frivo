@@ -1,6 +1,7 @@
 import { formatarCpfCnpj, formatarTelefone , comparaNatural } from "@/lib/utils";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { rtDoRelatorio, type PmocDaOs, type RtRelatorio } from "@/lib/pmoc-rt-relatorio";
+import { rotuloDocumento } from "@/lib/documento";
 
 export interface EmpresaInfo {
   nome: string; nomeFantasia?: string | null; cnpj: string; email?: string | null; telefone?: string | null;
@@ -10,6 +11,8 @@ export interface EmpresaInfo {
 export interface ClienteInfo {
   nome: string; nomeFantasia?: string | null; cpfCnpj: string; logo?: string | null;
   endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null;
+  /** FISICA | JURIDICA: o rótulo do documento quando os dígitos não dizem (R4) */
+  tipoPessoa?: string | null;
 }
 export interface ContratoInfo {
   numero: string; artNumero?: string | null; responsavelTecnico?: { nome: string; crea?: string | null } | null;
@@ -85,7 +88,14 @@ export function CabecalhoEmpresa({ empresa, titulo, numero, subtitulo }: { empre
   );
 }
 
-export function DadosClienteContrato({ cliente, contrato, pmoc }: { cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null }) {
+/**
+ * Cliente (com o rótulo CPF ou CNPJ conforme o caso) e contrato/RT. `localizacao` (R4, relatório da atividade): a
+ * LOCALIZAÇÃO atendida com o endereço dela no lugar do endereço principal do cliente.
+ */
+export function DadosClienteContrato({ cliente, contrato, pmoc, localizacao }: {
+  cliente: ClienteInfo; contrato?: ContratoInfo | null; pmoc?: PmocDaOs | null;
+  localizacao?: { nome: string | null; endereco: string | null } | null;
+}) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4 border-y border-surface-border">
       <div className="md:col-span-2 flex items-start gap-3">
@@ -93,11 +103,19 @@ export function DadosClienteContrato({ cliente, contrato, pmoc }: { cliente: Cli
           // eslint-disable-next-line @next/next/no-img-element
           <img src={cliente.logo} alt={cliente.nome} className="w-14 h-14 object-contain rounded border border-surface-border" />
         )}
-        <div>
+        <div className="min-w-0">
           <p className="text-xs uppercase tracking-wider text-ink-muted">Cliente</p>
           <p className="font-semibold text-ink">{cliente.nomeFantasia ?? cliente.nome}</p>
-          <p className="text-sm text-ink-muted">CPF/CNPJ {formatarCpfCnpj(cliente.cpfCnpj)}</p>
-          {enderecoStr(cliente) && <p className="text-sm text-ink-muted">{enderecoStr(cliente)}</p>}
+          <p className="text-sm text-ink-muted" data-documento-cliente>{rotuloDocumento(cliente.cpfCnpj, cliente.tipoPessoa)} {formatarCpfCnpj(cliente.cpfCnpj)}</p>
+          {localizacao ? (
+            (localizacao.nome || localizacao.endereco) && (
+              <div className="mt-2" data-localizacao>
+                <p className="text-xs uppercase tracking-wider text-ink-muted">Localização</p>
+                {localizacao.nome && <p className="text-sm font-semibold text-ink">{localizacao.nome}</p>}
+                {localizacao.endereco && <p className="text-sm text-ink-muted">{localizacao.endereco}</p>}
+              </div>
+            )
+          ) : enderecoStr(cliente) && <p className="text-sm text-ink-muted">{enderecoStr(cliente)}</p>}
         </div>
       </div>
       <div className="text-sm space-y-1">

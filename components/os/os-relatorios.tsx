@@ -7,6 +7,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { Button } from "@/components/ui/button";
 import { LinkRelatorioAtividade } from "@/components/os/link-relatorio-atividade";
+import { ConteudoRelatorioAtividade } from "@/components/os/conteudo-relatorio-atividade";
 import { cn, formatarData, formatarDataHora, LABELS_STATUS_OS } from "@/lib/utils";
 import {
   FileBarChart, DollarSign, Camera, ListChecks, Wrench, Users, Clock,
@@ -48,6 +49,7 @@ export function OsRelatorios({ osId }: { osId: string }) {
   // "Gerar Medição" mexe no financeiro: precisa de Financeiro › Medições (a rota exige) e do módulo ligado
   const { pode } = usePermissoes();
   const podeGerarMedicao = useModulos().tem("financeiro") && pode("financeiro", "medicoes");
+  const podeEditarOs = pode("ordens", "editar");
   const [relatorios, setRelatorios] = useState<Relatorio[]>([]);
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -181,7 +183,11 @@ export function OsRelatorios({ osId }: { osId: string }) {
                       )}
                     </div>
                   </div>
-                  <LinkRelatorioAtividade osId={osId} atividadeId={a.id} link={a.linkRelatorio} onNovoLink={(link) => trocarLink(a.id, link)} />
+                  <div className="flex flex-col items-stretch sm:items-end gap-2">
+                    <LinkRelatorioAtividade osId={osId} atividadeId={a.id} link={a.linkRelatorio} onNovoLink={(link) => trocarLink(a.id, link)} />
+                    {/* R4: o que o escritório escreve ou corrige no relatório (quem acompanhou, situação, conclusão) */}
+                    {podeEditarOs && <ConteudoRelatorioAtividade osId={osId} atividadeId={a.id} />}
+                  </div>
                 </div>
               </div>
             </div>

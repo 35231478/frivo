@@ -5,9 +5,21 @@ import { conformeEspecialidades } from "@/lib/atividade-equipe";
 const SELECT_EQUIP_RELATORIO = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, localizacao: true,
   setor: true, capacidade: true, patrimonio: true, nome: true, tipoEquipamento: { select: { nome: true } },
+  // R4: a etiqueta QR do equipamento (o código sai junto da TAG)
+  qrcode: { select: { codigo: true, ativo: true, canceladoEm: true } },
+} as const;
+/** R4: o que dá as horas reais da visita (lib/relatorio-os/horas): o "Cheguei" e as pausas */
+const SELECT_HORAS = {
+  avisosCliente: { where: { evento: "CHEGOU" }, orderBy: { registradoEm: "asc" }, select: { evento: true, registradoEm: true } },
+  // o mesmo select das pausas do relatório da OS (o cliente nunca vê as pausas: aqui só descontam da duração)
+  pausas: { orderBy: { inicio: "asc" }, select: { motivo: true, impedimento: true, inicio: true, fim: true, naoConcluida: true, observacao: true } },
 } as const;
 import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
-import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
+import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
+import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
+import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
+import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
 import { SELECT_PMOC_DA_OS, pmocDaOs, tipoRelatorioGeral } from "@/lib/pmoc-rt-relatorio";
@@ -141,6 +153,7 @@ export async function carregarRelatorioPorToken(token: string, op: { fotos?: Car
               tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
               tipoOs: { select: { nome: true } },
               respostas: { include: { campo: { select: { label: true, tipo: true } } } },
+              ...SELECT_HORAS,
               ...includeAtendimento(carga),
             },
           },
@@ -181,14 +194,16 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
       tecnico: { select: { nome: true, especialidades: true } },
       equipe: { select: { nome: true } },
       tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
-      tipoOs: { select: { nome: true, cor: true } },
+      tipoOs: { select: { nome: true, cor: true, modeloRelatorio: true } },
       respostas: { include: { campo: { select: { label: true, tipo: true } } } },
+      ...SELECT_HORAS,
       ...includeAtendimento(carga),
       ordemServico: {
         include: {
           empresa: true,
           cliente: true,
-          unidade: { select: { id: true, nome: true } },
+          // R4: a LOCALIZAÇÃO atendida com o endereço dela (antes saía o endereço principal do cliente)
+          unidade: { select: { id: true, nome: true, logradouro: true, numero: true, bairro: true, cidade: true, estado: true, cep: true } },
           contrato: {
             select: { numero: true, artNumero: true, responsavelTecnico: { select: { nome: true, crea: true } } },
           },
@@ -208,7 +223,8 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   const { blocos: equipamentos, fotosServico } = blocosAtendidos([atividade], os.unidade?.nome ?? null);
   const adicionais = adicionaisDe([atividade]);
 
-  const [rel, materiais, aceite] = await Promise.all([
+  const empresaId = atividade.empresaId;
+  const [rel, materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
     prisma.relatorioOs.findFirst({ where: { atividadeId, escopo: "ATIVIDADE" }, select: { numero: true } }),
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)
     prisma.atividadeMaterial.findMany({
@@ -220,10 +236,26 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
       where: { ordemServicoId: os.id, situacao: "CONFIRMADO" },
       select: { nome: true, assinatura: true, confirmadoEm: true, metodo: true },
     }),
+    // R4: as seções (Configurações › Impressão da OS), o padrão da higienização e o escopo da localização
+    getConfigRelatorio(empresaId),
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
+    os.unidade ? prisma.equipamento.count({ where: { empresaId, unidadeId: os.unidade.id, ativo: true } }) : Promise.resolve(null),
+    // A entrada para o portal do cliente: só com o módulo ligado e o portal liberado para este cliente
+    os.cliente.portalAtivo ? temModulo(empresaId, "portal") : Promise.resolve(false),
   ]);
 
+  // Os blocos dos equipamentos já como o documento mostra (vistoria sem faixas de antes/depois, situação conforme a seção)
+  const { blocos, ...conteudo } = montarConteudoAtividade({
+    tipoOs: atividade.tipoOs, atividade, cliente: os.cliente, unidade: os.unidade, blocos: equipamentos,
+    totalDaLocalizacao, higienizacaoPadrao: higienizacaoSalva(cfgHigienizacao?.relatorioHigienizacao), config,
+  });
+
   return {
-    empresa: os.empresa, os, atividade, equipamentos, adicionais, fotosServico, numero: rel?.numero ?? "RELATÓRIO",
+    empresa: os.empresa, os, atividade, equipamentos: blocos, adicionais, fotosServico, numero: rel?.numero ?? "RELATÓRIO",
+    conteudo,
+    /** O código impresso no PDF e no rodapé do link: confere que o papel é o mesmo documento do link */
+    verificacao: { codigo: codigoVerificacao(atividade.tokenRelatorio) },
+    portal: !!portal,
     materiais: materiais.map((m) => ({
       id: m.id, descricao: m.descricao, quantidade: m.quantidade.toNumber(), unidade: m.unidade, equipamento: m.equipamento ? m.equipamento.nome || m.equipamento.modelo : null,
     })),

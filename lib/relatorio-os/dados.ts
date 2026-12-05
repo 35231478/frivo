@@ -23,8 +23,10 @@ import { comConteudo, conteudoComoDataUrl, type LinhaArquivo } from "@/lib/arqui
 import { resolverFotosAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO, type LinhaFotoAtendimento } from "@/lib/arquivos/foto-atendimento";
 import { notaDoAceite } from "@/lib/os/aceite";
 import { LABELS_STATUS_OS , comparaNatural } from "@/lib/utils";
-import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
+import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
+import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
@@ -42,6 +44,11 @@ export interface FotoRelatorio {
   url: string; legenda: string; momento?: "ANTES" | "DEPOIS" | null; ref?: string;
   /** A foto do tamanho de impressão pela rota do link (o visualizador abre esta); sem ela, abre a `url` */
   urlCheia?: string;
+  /**
+   * R4: o item do checklist em que a foto foi tirada. As fotos do mesmo item saem juntas numa faixa com o nome do item
+   * (uma vez só), sem repetir o nome embaixo de cada foto (lib/relatorio-os/fotos)
+   */
+  item?: string | null;
 }
 export interface ItemChecklistTipo {
   texto: string; status: StatusItem | null; observacao: string | null;
@@ -60,6 +67,12 @@ export interface BlocoEquipamento {
   fabricante: string;
   tag: string | null;
   numeroSerie: string | null;
+  /** R4: o código da etiqueta QR do equipamento (a ativa); null/ausente = sem etiqueta */
+  qr?: string | null;
+  /** R4: a situação ao fim do atendimento (a da última atividade que informou); null/ausente = não informada */
+  situacao?: SituacaoEquipamento | null;
+  /** R4: o que o equipamento precisa (da mesma atividade da situação, ou a última que escreveu) */
+  necessidade?: string | null;
   /** Checklist do tipo do equipamento, por atividade em que ele foi atendido */
   checklistTipo: ChecklistTipoRelatorio[];
   /** Contagem das respostas do checklist do tipo */
@@ -130,6 +143,8 @@ type Resposta = { id?: string; resposta: string | null; arquivoUrl: string | nul
 type Equip = {
   id: string; tipo: string; marca: string; modelo: string; numeroSerie: string | null; patrimonio: string | null; nome: string | null;
   capacidade: string | null; setor: string | null; localizacao: string | null; tipoEquipamento?: { nome: string } | null;
+  /** R4: a etiqueta QR (ausente em quem monta sem carregá-la) */
+  qrcode?: { codigo: string; ativo: boolean; canceladoEm?: Date | null } | null;
 };
 export type AtividadeParaBlocos = Atividade;
 type Atividade = {
@@ -141,7 +156,7 @@ type Atividade = {
   tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] } }[];
   veiculo?: { placa: string; modelo: string; marca: string | null } | null;
   respostas: Resposta[];
-  equipamentos: { feito: boolean; observacao?: string | null; equipamento: Equip }[];
+  equipamentos: { feito: boolean; observacao?: string | null; situacao?: string | null; necessidade?: string | null; equipamento: Equip }[];
   respostasEquipamento: (Resposta & { equipamentoId: string })[];
   checklistRespostas?: {
     equipamentoId: string; status: string | null; observacao: string | null; textoItem: string; item?: { ordem: number } | null;
@@ -216,16 +231,19 @@ function checklistDe(respostas: Resposta[], atividade: string): GrupoChecklist[]
 const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
   respostas.filter(ehFoto).map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label, ...(r.id && { ref: refFoto(origem, r.id) }) }));
 
-function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes"> {
+function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
   const amb = ambienteEquipamento(e, null);
   return {
     id: e.id,
     local: { principal: amb.principal, complemento: amb.complemento, unidade },
     titulo: (e.nome ?? "").trim() || descricaoEquipamento(e),
     descricao: descricaoEquipamento(e),
-    fabricante: fabricanteModelo(e),
+    // R4: a marca escrita de um jeito só ("AGRATTO" e "Agratto" saem iguais)
+    fabricante: fabricanteModelo({ marca: marcaPadronizada(e.marca), modelo: e.modelo }),
     tag: (e.patrimonio ?? "").trim() || null,
     numeroSerie: (e.numeroSerie ?? "").trim() || null,
+    // R4: a etiqueta QR que vale (ativa e não cancelada)
+    qr: e.qrcode && e.qrcode.ativo && !e.qrcode.canceladoEm ? e.qrcode.codigo : null,
   };
 }
 const localTexto = (l: BlocoEquipamento["local"]) => [l.principal, l.complemento].filter(Boolean).join(" · ") || null;
@@ -328,6 +346,8 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
     const checklist: GrupoChecklist[] = [], fotos: FotoRelatorio[] = [], checklistTipo: ChecklistTipoRelatorio[] = [], observacoes: string[] = [];
     const resumoChecklist: BlocoEquipamento["resumoChecklist"] = { ok: 0, atencao: 0, naoSeAplica: 0, medicoes: 0 };
     const ativsDele = ativs.filter((x) => atividades.has(x.id));
+    // R4: a situação e o que precisa, da última atividade (em que ele foi atendido) que informou
+    let situacao: SituacaoEquipamento | null = null, necessidade: string | null = null;
     // R1 (item 8): com foto de antes (depois) no bloco, o item "Foto antes" ("Foto depois") do checklist sai do
     // relatório e da contagem: as fotos já estão na faixa "Antes do serviço" ("Depois do serviço")
     const momentos = new Set(ativsDele.flatMap((a) => (a.fotosAtendimento ?? []).filter((f) => f.equipamentoId === e.id).map(momentoDaFoto)));
@@ -357,16 +377,27 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
       fotos.push(...(a.fotosAtendimento ?? []).filter((f) => f.equipamentoId === e.id)
         .map((f, i) => ({ f: { ...f, momento: momentoDaFoto(f) }, i })).sort((x, y) => ORDEM_MOMENTO[x.f.momento ?? "NENHUM"] - ORDEM_MOMENTO[y.f.momento ?? "NENHUM"] || x.i - y.i)
         // a foto do item "Foto antes" entra na faixa de antes com a legenda da faixa (não a do item)
-        .map(({ f }) => ({ url: f.url ?? "", legenda: legendaFoto(f.momento && momentosDoItemFoto(f.item?.texto).length ? { ...f, item: null } : f), momento: f.momento ?? null, ref: refFoto("fa", f.id) })));
+        .map(({ f }) => {
+          const itemFoto = momentosDoItemFoto(f.item?.texto).length > 0;
+          // R4: o item do checklist (menos o "Foto antes/depois", que já é a faixa): as fotos dele saem juntas sob o nome dele
+          const item = itemFoto ? null : (f.item?.texto ?? "").trim() || null;
+          return {
+            url: f.url ?? "", legenda: legendaFoto(f.momento && itemFoto ? { ...f, item: null } : f), momento: f.momento ?? null, ref: refFoto("fa", f.id),
+            ...(item && { item }),
+          };
+        }));
       const rs = a.respostasEquipamento.filter((r) => r.equipamentoId === e.id);
       checklist.push(...checklistDe(rs, a.titulo));
       fotos.push(...fotosDe(rs, "re"));
-      const obs = (a.equipamentos.find((v) => v.equipamento.id === e.id)?.observacao ?? "").trim();
+      const vinculo = a.equipamentos.find((v) => v.equipamento.id === e.id);
+      const obs = (vinculo?.observacao ?? "").trim();
       if (obs && !observacoes.includes(obs)) observacoes.push(obs);
+      const sit = situacaoValida(vinculo?.situacao), nec = (vinculo?.necessidade ?? "").trim() || null;
+      if (sit) { situacao = sit; necessidade = nec; } else if (nec) necessidade = nec;
     }
     // Por último, as "Fotos do serviço" deste equipamento (com a legenda que o técnico escreveu)
     fotos.push(...(servico.doEquipamento.get(e.id) ?? []));
-    return { ...blocoEquipamento(e, unidade), checklistTipo, resumoChecklist, checklist, fotos, observacoes };
+    return { ...blocoEquipamento(e, unidade), checklistTipo, resumoChecklist, checklist, fotos, observacoes, situacao, necessidade };
   }).sort((a, b) =>
     comparaNatural(`${a.local.complemento ?? ""}|${a.local.principal ?? ""}|${a.titulo}`, `${b.local.complemento ?? ""}|${b.local.principal ?? ""}|${b.titulo}`));
 
@@ -392,7 +423,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
   const concluidas = ativs.filter((a) => a.status === "CONCLUIDA").length;
   // Relato do técnico (texto livre da atividade). O `resumo` NÃO entra: é o despejo automático das
   // respostas do formulário geral ("Campo: valor"), que já sai na seção do formulário.
-  const relatos = ativs.map((a) => (a.observacao ?? "").trim()).filter(Boolean);
+  const relatos = ativs.map((a) => textoDoTecnico(a)).filter(Boolean); // R4: o texto do técnico por uma função só
   const situacao = LABELS_STATUS_OS[os.status] ?? os.status;
   const partes = [
     `${situacao}`,
@@ -472,8 +503,10 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
 const SELECT_EQUIP = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, patrimonio: true, nome: true, capacidade: true,
   setor: true, localizacao: true, tipoEquipamento: { select: { nome: true } },
+  // R4: a etiqueta QR do equipamento (o código sai junto da TAG)
+  qrcode: { select: { codigo: true, ativo: true, canceladoEm: true } },
 } as const;
-const CAMPO = { select: { label: true, tipo: true, ordem: true } } as const;
+const CAMPO ={ select: { label: true, tipo: true, ordem: true } } as const;
 export const SELECT_CHECKLIST = { select: { id: true, equipamentoId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true, faixaMin: true, faixaMax: true, foraDaFaixa: true, item: { select: { ordem: true } } } } as const;
 // R1: com chave, `url` vem vazia — `resolverFotosServico` lê do armazenamento (lib/arquivos/foto-atendimento)
 export const SELECT_FOTOS = { orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } } } } as const;

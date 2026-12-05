@@ -828,6 +828,9 @@ model Configuracao {
   relatorioOsConfig            Json?   @map("relatorio_os_config")
   /// Leva J: as especialidades do técnico junto ao nome na OS, no relatório e no portal ("João — especialista em VRF")
   mostrarEspecialidadesTecnico Boolean @default(true) @map("mostrar_especialidades_tecnico")
+  /// R4 (teste de campo 05/12): o padrão da empresa no relatório de higienização: JSON { produto, fabricante,
+  /// registro, metodo } (lib/relatorio-os/modelos). A atividade que tem o seu vence.
+  relatorioHigienizacao        Json?   @map("relatorio_higienizacao")
 
   /// Horário comercial da empresa: a jornada semanal que "só em horário comercial" usa no prazo de
   /// atendimento dos contratos. JSON { dias: [{ dia (0 = domingo … 6 = sábado), inicio "08:00", fim "18:00" }] };
@@ -2325,6 +2328,9 @@ model TipoOs {
   /// Prazo de execução padrão deste tipo, em DIAS contados do dia agendado (0 = o próprio dia).
   /// Preenche o "Prazo para finalizar" da OS sozinho; dá para ajustar à mão. Vazio = sem padrão.
   prazoExecucaoDias Int?     @map("prazo_execucao_dias")
+  /// R4 (teste de campo 05/12): o modelo de seções do relatório deste tipo (VISTORIA | HIGIENIZACAO; lib/relatorio-os/
+  /// modelos). Vazio = relatório padrão. Escolhido em Configurações › Impressão da OS.
+  modeloRelatorio   String?  @map("modelo_relatorio")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -2585,6 +2591,19 @@ model AtividadeOs {
   duracaoMin     Int?            @map("duracao_min")
   observacao     String?
   resumo         String?         @db.Text
+  /// R4 (teste de campo 05/12): quem acompanhou o serviço no local (nome e função). O app grava; o escritório
+  /// preenche ou corrige na OS (aba Relatórios). Sai no relatório da atividade.
+  acompanhanteNome       String? @map("acompanhante_nome")
+  acompanhanteFuncao     String? @map("acompanhante_funcao")
+  /// R4: a conclusão e o próximo passo do relatório, texto do ESCRITÓRIO ("orçamento será enviado até 20/12")
+  relatorioConclusao     String? @map("relatorio_conclusao") @db.Text
+  relatorioProximoPasso  String? @map("relatorio_proximo_passo") @db.Text
+  /// R4: relatório de higienização: o produto usado (fabricante e registro) e o método. Vazio = o padrão da empresa
+  /// (Configurações › Impressão da OS)
+  higienizacaoProduto    String? @map("higienizacao_produto")
+  higienizacaoFabricante String? @map("higienizacao_fabricante")
+  higienizacaoRegistro   String? @map("higienizacao_registro")
+  higienizacaoMetodo     String? @map("higienizacao_metodo") @db.Text
   /// Esta atividade é uma VISITA do plano de visitas da OS (vazio = atividade comum)
   planoVisitasId String?         @map("plano_visitas_id")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):
@@ -2849,6 +2868,11 @@ model AtividadeEquipamento {
   feitoPorId    String?   @map("feito_por_id")
   /// Observação do técnico sobre ESTE equipamento nesta atividade (sai no relatório e no histórico)
   observacao    String?   @db.Text
+  /// R4 (teste de campo 05/12): a situação do equipamento ao fim do atendimento: FUNCIONANDO | COM_RESTRICAO |
+  /// PARADO (texto, sem enum; vazio = não informada; lib/relatorio-os/situacao). O app grava; o escritório corrige.
+  situacao      String?
+  /// R4: o que o equipamento precisa ("troca do capacitor"), texto curto. Sai na tabela do resumo do relatório
+  necessidade   String?   @db.Text
   criadoEm      DateTime  @default(now()) @map("criado_em")
 
   atividade   AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)

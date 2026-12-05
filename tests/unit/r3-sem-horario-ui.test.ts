@@ -95,7 +95,8 @@ describe("relatório da OS: início da visita sem horário", () => {
     const base = { id: "a1", titulo: "Preventiva", criadoEm: "2026-11-10T12:00:00.000Z", dataAgendada: "2026-11-17T15:00:00.000Z", respostas: [] };
     await montar(createElement(SecaoAtividade, { atividade: { ...base, semHorario: true } }));
     const t = document.body.textContent ?? "";
-    expect(t).toContain("Início 17/11/2026, sem horário");
+    // R4: sem as horas reais gravadas pelo app, o relatório diz que é a data AGENDADA (nunca a apresenta como início)
+    expect(t).toContain("Agendada para 17/11/2026, sem horário");
     expect(t).not.toContain("12:00");
   });
   it("com hora marcada, a hora continua", async () => {

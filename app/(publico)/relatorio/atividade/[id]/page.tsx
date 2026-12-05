@@ -37,9 +37,10 @@ export default async function RelatorioAtividadePage({
       <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <AtividadeDocumento empresa={empresa} os={os} atividade={atividade} equipamentos={equipamentos} adicionais={adicionais} fotosServico={fotosServico} numero={numero}
-            materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} />
+            materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} conteudo={dados.conteudo} verificacao={dados.verificacao} />
         </div>
-        <AcoesRelatorioAtividade pdf={pdf} />
+        {/* R4: a entrada para o portal do cliente que já existe (só com o módulo ligado e o portal liberado ao cliente) */}
+        <AcoesRelatorioAtividade pdf={pdf} portal={dados.portal ? "/portal" : null} />
       </div>
     </>
   );

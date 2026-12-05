@@ -19,10 +19,11 @@ import { chaveDaEmpresa } from "@/lib/arquivos/chave";
 import { apagarNuncaReferenciado, enderecoAssinado, guardar, LIMITE_REPASSAR_BYTES, type Guardado } from "@/lib/arquivos/servidor";
 import { gerarRelatorioAtividadePdf, MAX_BYTES_FOTOS, MAX_FOTOS_PDF, nomeArquivoRelatorio, type DadosRelatorioAtividadePdf } from "@/lib/relatorio-atividade-pdf";
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
+import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import type { carregarAtividade } from "@/lib/relatorio-server";
 
 /** Muda quando o desenho do PDF muda: os PDFs guardados com a versão anterior são gerados de novo */
-export const VERSAO_GERADOR = "r1-1";
+export const VERSAO_GERADOR = "r4-1";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
@@ -30,7 +31,7 @@ type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>
  * Só o que o PDF usa (a atividade carregada traz muito mais: token, datas de alteração, as fotos de novo). É também o
  * que entra na versão: mudar outra coisa da atividade não gera o PDF de novo.
  */
-export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date()): DadosRelatorioAtividadePdf {
+export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /** R4: a base pública ("https://app...") do link que vira o QR */ urlBase: string | null = null): DadosRelatorioAtividadePdf {
   const { empresa: e, os, atividade: a } = d;
   return {
     empresa: { nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, telefone: e.telefone, email: e.email },
@@ -41,6 +42,9 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date()): Da
       dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, observacao: a.observacao, resumo: a.resumo,
     },
     equipamentos: d.equipamentos, adicionais: d.adicionais, fotosServico: d.fotosServico, materiais: d.materiais, aceite: d.aceite, numero: d.numero, geradoEm,
+    // R4: o mesmo conteúdo da página (título, localização, horas reais, resumo, seções do modelo, conclusão) e a verificação
+    conteudo: d.conteudo,
+    verificacao: { codigo: d.verificacao.codigo, url: urlBase ? `${urlBase.replace(/\/$/, "")}${linkRelatorioAtividade(a)}` : null },
   };
 }
 
