@@ -1,10 +1,35 @@
 "use client";
 
-import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
+import { useEffect, useRef } from "react";
+import { CadastroPadrao, GrupoDuasColunas, type GrupoFormProps } from "@/components/cadastros/cadastro-padrao";
 import { ModelosTiposOs } from "@/components/cadastros/modelos-tipos-os";
+import { GRUPO_APP_TIPO_OS } from "@/lib/cadastros/registro";
+import { sugestaoPorNome } from "@/lib/os/perfil-tipo-os";
 import { pedeOrcamento, textoPedeOrcamento } from "@/lib/orcamentos/pendencia";
 
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * Leva de campo 05/12 (T2, item 13): o que o app do técnico mostra neste tipo (abas do equipamento, aba Materiais e o
+ * checklist geral). No tipo NOVO, o nome sugere (vistoria, higienização, preventiva…) enquanto ninguém mexeu nestes
+ * campos; é só sugestão: quem salva decide. No tipo que já existe, vale o que está gravado.
+ */
+export function SecaoAppTipoOs(props: GrupoFormProps) {
+  const { item, valores, mudar } = props;
+  const mexeu = useRef(false);
+  const nome = valores.nome ?? "";
+  useEffect(() => {
+    if (item || mexeu.current || !nome.trim()) return;
+    const s = sugestaoPorNome(nome);
+    mudar("etapasEquipamento", s.etapasEquipamento);
+    mudar("abaMateriais", String(s.abaMateriais));
+    mudar("checklistGeral", String(s.checklistGeral));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nome, item]);
+  return <div data-secao-app-tipo-os><GrupoDuasColunas {...props} mudar={(k, v) => { mexeu.current = true; mudar(k, v); }} /></div>;
+}
+
+const GRUPOS = { [GRUPO_APP_TIPO_OS]: SecaoAppTipoOs };
 
 /**
  * Tipos de OS no padrão: abas Ativos / Inativos / Todos, busca, Novo / Editar / Inativar conforme a
@@ -14,8 +39,9 @@ export function TiposOsTela() {
   return (
     <CadastroPadrao
       entidade="tipos-os"
+      grupos={GRUPOS}
       aviso={(recarregar) => <ModelosTiposOs onCriados={recarregar} />}
-      ajuda="Os tipos de serviço que a empresa executa. Cada atividade de uma OS tem um tipo: ele define a cor na agenda, os formulários, se a conclusão exige equipamento, se pede orçamento ao concluir e o prazo padrão da OS (opcional). Inativar um tipo o retira das novas escolhas; as OS já lançadas não mudam."
+      ajuda="Os tipos de serviço que a empresa executa. Cada atividade de uma OS tem um tipo: ele define a cor na agenda, os formulários, se a conclusão exige equipamento, se pede orçamento ao concluir, o prazo padrão da OS (opcional) e as abas do app do técnico. Inativar um tipo o retira das novas escolhas; as OS já lançadas não mudam."
       celula={(col, t) => {
         if (col === "descricao") return t.descricao || "—";
         if (col === "exigeEquipamento") return t.exigeEquipamento === false

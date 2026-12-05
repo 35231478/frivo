@@ -6,6 +6,7 @@
  */
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
+import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
@@ -232,6 +233,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "desfazerCadastroEquipamento":
       return { ...x, equipamentos: x.equipamentos.filter((e) => e.equipamento.id !== op.dados.equipamentoId) };
 
+    // Correção T3: a série da etiqueta no cadastro SEM série (só preenche o vazio; o servidor confere de novo)
+    case "gravarSerie":
+      return mudarEquip(op.equipamentoId, (e) => (podeGravarSerie(e.equipamento, op.dados.numeroSerie)
+        ? { ...e, equipamento: { ...e.equipamento, numeroSerie: op.dados.numeroSerie.trim() } } : e));
+
     case "scan": {
       const u = equipamentoDoQr(r, op.valor);
       if (!u) return x;
@@ -264,6 +270,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         ...x,
         fotosServico: [...lista, {
           id: null, clientId: op.dados.clientId ?? null, equipamentoId: op.dados.equipamentoId, legenda: limpar(op.dados.legenda), local: op.dados.dataUrl, pendente: true,
+          ...(op.dados.origem && { origem: op.dados.origem, tiradaEm: op.dados.tiradaEm ?? null }),
         }],
       };
     }
@@ -289,6 +296,15 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
 
     case "fotoOsRemover":
       return { ...x, fotosServico: (x.fotosServico ?? []).filter((f) => !((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id))) };
+
+    case "fotoOsClassificar": {
+      const doLote = (f: { id: string | null; clientId: string | null }) =>
+        op.dados.fotos.some((r) => (r.clientId && f.clientId === r.clientId) || (r.id && f.id === r.id));
+      return {
+        ...x,
+        fotosServico: (x.fotosServico ?? []).map((f) => (doLote(f) ? { ...f, equipamentoId: op.dados.equipamentoId, legenda: limpar(op.dados.legenda) } : f)),
+      };
+    }
 
     case "fotoOsLegenda":
       return {

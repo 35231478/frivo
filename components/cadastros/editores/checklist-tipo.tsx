@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
-import { UNIDADES_SUGERIDAS, type TipoRespostaItem } from "@/lib/checklist/tipo";
+import { ROTULO_TIPO_RESPOSTA, TIPOS_RESPOSTA, UNIDADES_SUGERIDAS, type TipoRespostaItem } from "@/lib/checklist/tipo";
 import { NOME_GERAL, TEXTO_GERAL, textoValePara } from "@/lib/checklist/modelos";
 import { confirmar } from "@/components/ui/avisos";
 import {
@@ -217,9 +217,12 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
               <label className="inline-flex items-center gap-1.5 text-ink-muted">
                 Resposta
                 <select disabled={!podeEditar} value={it.tipoResposta} className="rounded border border-surface-border bg-white px-1.5 py-0.5 text-xs text-ink" aria-label={`Tipo de resposta do item ${i + 1}`}
-                  onChange={(e) => editar(i, { tipoResposta: e.target.value as TipoRespostaItem, unidade: e.target.value === "MEDICAO" ? it.unidade ?? "" : null })}>
-                  <option value="OK_ATENCAO_NA">OK / Atenção / Não se aplica</option>
-                  <option value="MEDICAO">Medição (número + unidade)</option>
+                  onChange={(e) => editar(i, {
+                    tipoResposta: e.target.value as TipoRespostaItem, unidade: e.target.value === "MEDICAO" ? it.unidade ?? "" : null,
+                    // T2 (12): no texto longo a resposta já é o texto (sem a observação à parte)
+                    ...(e.target.value === "TEXTO_LONGO" && { pedirObservacao: false }),
+                  })}>
+                  {TIPOS_RESPOSTA.map((t) => <option key={t} value={t}>{ROTULO_TIPO_RESPOSTA[t]}</option>)}
                 </select>
               </label>
               {it.tipoResposta === "MEDICAO" && (
@@ -252,10 +255,10 @@ export function ChecklistTipo({ tipoId, podeEditar }: { tipoId: string; podeEdit
                 <input type="checkbox" checked={it.pedirFoto} disabled={!podeEditar} onChange={(e) => editar(i, { pedirFoto: e.target.checked })} className="accent-primary-600" name={`foto-${i + 1}`} />
                 <Camera className="w-3.5 h-3.5 text-ink-muted" /> Pede foto
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              {it.tipoResposta !== "TEXTO_LONGO" && <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input type="checkbox" checked={it.pedirObservacao} disabled={!podeEditar} onChange={(e) => editar(i, { pedirObservacao: e.target.checked })} className="accent-primary-600" name={`obs-${i + 1}`} />
                 <MessageSquareText className="w-3.5 h-3.5 text-ink-muted" /> Pede observação
-              </label>
+              </label>}
               {!!it.respostas && <span className="text-ink-subtle">já respondido em {it.respostas} atendimento{it.respostas === 1 ? "" : "s"}</span>}
             </div>
           </li>

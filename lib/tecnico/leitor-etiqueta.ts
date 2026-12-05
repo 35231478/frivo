@@ -1,19 +1,24 @@
 /**
  * LEVA DE CAMPO 05/12 — T3 (11): o leitor ÚNICO "Ler etiqueta ou QR" do app. Módulo PURO (aparelho e testes).
  * Tenta, nesta ordem: o QR da Frivo › o código de barras / nº de série › a foto da etiqueta (leitura automática).
- * NADA trava: série é opcional; sem série, filtra por marca/modelo/capacidade e o técnico escolhe pela sala.
+ * NADA trava: série é opcional.
+ *
+ * Correção (campo 05/12, OS com 15 equipamentos, 11 sem série, 8 iguais): a etiqueta sem série, ou com série que não
+ * bate, NUNCA dá "não encontrado" se há na OS ou na localização equipamento da mesma marca + modelo (sem modelo:
+ * marca + capacidade). Primeiro os da OS (os pendentes antes), depois os da localização; um só, abre direto.
+ * Comparação pela regra única de lib/texto/comparar (maiúsculas, acentos, espaços e hífens não contam).
  *
  * O que sai:
  *  - "naOs"        já está nesta OS → abre o equipamento;
- *  - "daUnidade"   é do cliente (está no aparelho) mas não está na OS → oferece "Vincular a esta OS";
- *  - "candidatos"  sem série que bata: os da unidade com a mesma marca/modelo/capacidade, para escolher pela sala;
- *  - "naoAchou"    → abre "Novo equipamento" pré-preenchido (com sinal, antes o servidor diz se é de outro local/cliente).
+ *  - "daUnidade"   é da localização mas não está na OS → oferece "Vincular a esta OS";
+ *  - "candidatos"  mais de um que combina → o técnico escolhe pela sala;
+ *  - "naoAchou"    NADA na localização combina → "Cadastrar este equipamento" já preenchido.
  * A busca no servidor é sempre restrita à empresa (rota /serie). Sem sinal, vale o que o aparelho tem e o servidor
  * decide na sincronização.
  */
 import { formatarCapacidade } from "@/lib/equipamento-descricao";
-import { mesmaSerie } from "@/lib/tecnico/cadastro-equipamento";
-import type { EquipamentoInfo, EquipamentoUnidade, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { chaveComparacao, mesmaChave } from "@/lib/texto/comparar";
+import type { EquipamentoInfo, EquipamentoTela, EquipamentoUnidade, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O valor lido parece um QR da Frivo (link …/qr/<token> ou código QR-…)? Senão, é tratado como nº de série/código de barras */
 export function ehQrFrivo(valor: string): boolean {
@@ -21,60 +26,93 @@ export function ehQrFrivo(valor: string): boolean {
   return /\/qr\/[^/?#\s]+/.test(v) || /^QR-\d/i.test(v);
 }
 
+/** O equipamento da OS como o leitor precisa: o cadastro e se já foi atendido (os pendentes vêm antes) */
+export type NaOs = Pick<EquipamentoTela, "equipamento" | "feito">;
+
 export type ResultadoLeitura =
   | { tipo: "naOs"; equipamento: EquipamentoInfo }
   | { tipo: "daUnidade"; equipamento: EquipamentoUnidade; via: "qr" | "serie" }
-  | { tipo: "candidatos"; lista: EquipamentoUnidade[] }
+  | { tipo: "candidatos"; daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoUnidade[] }
   | { tipo: "naoAchou" };
 
-const norm = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-BR");
-const capacidade = (v: string | null | undefined) => norm(formatarCapacidade(v));
+const sala = (e: EquipamentoInfo) => (e.ambiente ?? e.local ?? e.titulo ?? "").trim();
+const porSala = (a: EquipamentoInfo, b: EquipamentoInfo) => sala(a).localeCompare(sala(b), "pt-BR", { numeric: true, sensitivity: "base" });
 
 /** A série bate com o equipamento — a dele ou a da unidade externa do mesmo cadastro (split 1 para 1) */
-const bateSerie = (serie: string, e: EquipamentoInfo) => mesmaSerie(serie, e.numeroSerie) || mesmaSerie(serie, e.externa?.numeroSerie);
+const bateSerie = (serie: string, e: EquipamentoInfo) => mesmaChave(serie, e.numeroSerie) || mesmaChave(serie, e.externa?.numeroSerie);
 
-/** Pelo nº de série, no que o aparelho tem: na OS, na unidade, ou nada */
-export function porSerie(r: RetratoAtividade, naOs: readonly EquipamentoInfo[], serie: string): ResultadoLeitura {
-  const s = serie.trim();
-  if (!s) return { tipo: "naoAchou" };
-  const daOs = naOs.find((e) => bateSerie(s, e));
-  if (daOs) return { tipo: "naOs", equipamento: daOs };
-  const ids = new Set(naOs.map((e) => e.id));
-  const daUnidade = r.equipamentosUnidade.find((e) => !ids.has(e.id) && bateSerie(s, e));
+/** Pelo nº de série, no que o aparelho tem: na OS, na localização, ou nada */
+export function porSerie(r: RetratoAtividade, naOs: readonly NaOs[], serie: string): ResultadoLeitura {
+  if (!chaveComparacao(serie)) return { tipo: "naoAchou" };
+  const daOs = naOs.find((e) => bateSerie(serie, e.equipamento));
+  if (daOs) return { tipo: "naOs", equipamento: daOs.equipamento };
+  const ids = new Set(naOs.map((e) => e.equipamento.id));
+  const daUnidade = r.equipamentosUnidade.find((e) => !ids.has(e.id) && bateSerie(serie, e));
   return daUnidade ? { tipo: "daUnidade", equipamento: daUnidade, via: "serie" } : { tipo: "naoAchou" };
 }
 
 /** O que a leitura da foto trouxe e serve para achar o equipamento */
 export interface DadosLidos { marca?: string | null; modelo?: string | null; capacidade?: string | null }
 
+const chaveCapacidade = (v: string | null | undefined) => chaveComparacao(formatarCapacidade(v));
+
 /**
- * Sem série que bata: os equipamentos da unidade (fora da OS) com a mesma MARCA e, quando lidos, o mesmo modelo e a
- * mesma capacidade. Sem marca lida, só pelo modelo. Ordenados pela sala (o técnico escolhe pela sala). Nenhum → [].
+ * O equipamento combina com a etiqueta? Marca diferente (as duas preenchidas) nunca combina. Com modelo dos dois
+ * lados, o modelo decide. Sem modelo de um dos lados: marca + capacidade, as duas iguais.
  */
-export function candidatosPorDados(r: RetratoAtividade, naOs: readonly EquipamentoInfo[], d: DadosLidos): EquipamentoUnidade[] {
-  const marca = norm(d.marca), modelo = norm(d.modelo), cap = capacidade(d.capacidade);
-  if (!marca && !modelo) return [];
-  const ids = new Set(naOs.map((e) => e.id));
-  return r.equipamentosUnidade
-    .filter((e) => !ids.has(e.id)
-      && (!marca || norm(e.marca) === marca)
-      // sem a marca lida, o modelo é o que identifica: tem de bater (o cadastro sem modelo não entra)
-      && (!modelo || (!marca ? norm(e.modelo) === modelo : !norm(e.modelo) || norm(e.modelo) === modelo))
-      && (!cap || !capacidade(e.capacidade) || capacidade(e.capacidade) === cap))
-    .sort((a, b) => norm(a.ambiente ?? a.local).localeCompare(norm(b.ambiente ?? b.local), "pt-BR", { numeric: true }));
+export function combinaComEtiqueta(e: Pick<EquipamentoInfo, "marca" | "modelo" | "capacidade">, d: DadosLidos): boolean {
+  const marca = chaveComparacao(d.marca), modelo = chaveComparacao(d.modelo), cap = chaveCapacidade(d.capacidade);
+  const eMarca = chaveComparacao(e.marca), eModelo = chaveComparacao(e.modelo), eCap = chaveCapacidade(e.capacidade);
+  if (marca && eMarca && marca !== eMarca) return false;
+  if (modelo && eModelo) return modelo === eModelo;
+  return !!marca && marca === eMarca && !!cap && cap === eCap;
 }
 
-/** A leitura da foto da etiqueta → o resultado: primeiro a série; sem ela (ou sem achar), os candidatos */
-export function porEtiqueta(r: RetratoAtividade, naOs: readonly EquipamentoInfo[], campos: Record<string, unknown>): ResultadoLeitura & { serie: string | null } {
+/** Os que combinam: primeiro os da OS (pendentes antes, depois pela sala), depois os da localização fora da OS (pela sala) */
+export function candidatosPorDados(r: RetratoAtividade, naOs: readonly NaOs[], d: DadosLidos): { daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoUnidade[] } {
+  const ids = new Set(naOs.map((e) => e.equipamento.id));
+  const daOs = naOs.filter((e) => combinaComEtiqueta(e.equipamento, d))
+    .sort((a, b) => Number(a.feito) - Number(b.feito) || porSala(a.equipamento, b.equipamento))
+    .map((e) => e.equipamento);
+  const daLocalizacao = r.equipamentosUnidade.filter((e) => !ids.has(e.id) && combinaComEtiqueta(e, d)).sort(porSala);
+  return { daOs, daLocalizacao };
+}
+
+/**
+ * A leitura da foto → o resultado. As séries candidatas (a do texto, depois os códigos de barras da mesma foto) vêm
+ * primeiro; sem nenhuma que bata, a marca/modelo/capacidade. Um candidato só abre direto. `serie` = a série lida
+ * (para o cadastro novo e para "Gravar a série no cadastro").
+ */
+export function porEtiqueta(r: RetratoAtividade, naOs: readonly NaOs[], campos: Record<string, unknown>, series: readonly string[] = []): ResultadoLeitura & { serie: string | null } {
   const lido = (k: string) => (typeof campos[k] === "string" ? (campos[k] as string).trim() : "");
-  const serie = lido("numero_serie") || null;
-  if (serie) {
-    const r1 = porSerie(r, naOs, serie);
-    if (r1.tipo !== "naoAchou") return { ...r1, serie };
+  const todas = [...new Map([lido("numero_serie"), ...series].map((s) => s.trim()).filter((s) => chaveComparacao(s)).map((s) => [chaveComparacao(s), s])).values()];
+  const serie = todas[0] ?? null;
+  for (const s of todas) {
+    const achado = porSerie(r, naOs, s);
+    if (achado.tipo !== "naoAchou") return { ...achado, serie: s };
   }
   const cap = lido("capacidade_valor") ? `${lido("capacidade_valor")} ${lido("capacidade_unidade") || "BTU/h"}` : "";
-  const lista = candidatosPorDados(r, naOs, { marca: lido("marca"), modelo: lido("modelo"), capacidade: cap });
-  return lista.length ? { tipo: "candidatos", lista, serie } : { tipo: "naoAchou", serie };
+  const c = candidatosPorDados(r, naOs, { marca: lido("marca"), modelo: lido("modelo"), capacidade: cap });
+  if (c.daOs.length + c.daLocalizacao.length === 1) {
+    return c.daOs.length ? { tipo: "naOs", equipamento: c.daOs[0], serie } : { tipo: "daUnidade", equipamento: c.daLocalizacao[0], via: "serie", serie };
+  }
+  if (c.daOs.length + c.daLocalizacao.length > 1) return { tipo: "candidatos", ...c, serie };
+  return { tipo: "naoAchou", serie };
+}
+
+/** "8 equipamentos deste modelo nesta OS" — o cabeçalho da escolha */
+export function textoCandidatos(n: number, onde: "os" | "localizacao"): string {
+  const qtos = n === 1 ? "1 equipamento deste modelo" : `${n} equipamentos deste modelo`;
+  return onde === "os" ? `${qtos} nesta OS` : `${qtos} nesta localização, fora da OS`;
+}
+
+/**
+ * Pode oferecer "Gravar a série no cadastro"? Só quando a etiqueta trouxe série e o cadastro escolhido está SEM série
+ * (nunca troca uma série que já existe). A série que já é da unidade externa do mesmo cadastro não vai para o
+ * equipamento. A MESMA regra no aparelho (oferecer e aplicar sem sinal) e no servidor (gravar).
+ */
+export function podeGravarSerie(e: { numeroSerie?: string | null; externa?: { numeroSerie?: string | null } | null }, serie: string | null | undefined): boolean {
+  return !!chaveComparacao(serie) && !chaveComparacao(e.numeroSerie) && !mesmaChave(serie, e.externa?.numeroSerie);
 }
 
 /** A resposta da rota /serie (a busca na EMPRESA, com sinal): o que avisar antes de cadastrar */
@@ -88,3 +126,4 @@ export function avisoDoServidor(d: { doCliente?: { titulo: string; local: string
 
 export const MSG_OUTRO_LOCAL = "Este nº de série já é de um equipamento deste cliente em outro local.";
 export const MSG_OUTRO_CLIENTE = "Este nº de série é de um equipamento de outro cliente.";
+export const MSG_NAO_ENCONTRADO = "Nenhum equipamento desta localização combina com a etiqueta.";

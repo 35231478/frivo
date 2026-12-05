@@ -145,6 +145,9 @@ Substitui o que acima diz o contrário.
   enfeite e sem caixa alta; a contagem de fotos em texto, sem pílula.
 - **Checklist**: uma caixa, um item por linha. Com "ver o que falta" aberto, o item que falta ganha o fundo do
   estado "atrasada". A medição fica sem o ícone de régua. Sem checklist: "Sem checklist para este tipo".
+  - Leva de campo 05/12 (T2): sem o verde chapado. "Tudo normal" é um botão neutro (borda, fundo branco); OK,
+    Atenção e N/A são uma barra dividida e o escolhido fica em neutro (borda escura, fundo cinza claro). O estado
+    vai numa etiqueta discreta em texto, à direita do item, no tom do estado (`etiquetaDaResposta`).
 - **Fora da faixa**: "Atenção" e a faixa esperada em texto, sem ícone de enfeite e sem "·"; a foto e a
   observação continuam a um toque.
 - **Rodapé**:

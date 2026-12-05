@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { apresentarEquipamento, carregarExecucao, SELECT_EQUIP_EXECUCAO } from "@/lib/execucao/dados";
+import { itensDoPerfil, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
+import { tipoDoItem, type TipoRespostaItem } from "@/lib/checklist/tipo";
 import { cartaoDaAtividade } from "@/lib/tecnico/dia";
 import { statusNoApp } from "@/lib/tecnico/somente-leitura";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
@@ -78,14 +80,17 @@ export async function GET(_: NextRequest, { params }: Params) {
   // o mesmo que a execução e o escritório usam
   const atividadeModelo = tipoIds.length ? await prisma.atividadeOs.findFirst({ where: { id: atividadeId, empresaId }, select: SELECT_ATIVIDADE_MODELO }) : null;
   const modelos = atividadeModelo ? await modelosDaAtividade(atividadeModelo, tipoIds) : new Map<string, string | null>();
-  const itens = tipoIds.length ? await prisma.checklistTipoItem.findMany({
+  // T2 (8): o mesmo recorte da execução — com as abas Antes/Depois, sem os itens "Foto antes"/"Foto depois"
+  const itens = itensDoPerfil(tipoIds.length ? await prisma.checklistTipoItem.findMany({
     where: filtroItensDosModelos(empresaId, modelos),
     orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-    select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
-  }) : [];
-  // Faixa esperada como número (o app alerta fora dela, também sem sinal)
-  const checklistsPorTipo: Record<string, (Omit<(typeof itens)[number], "tipoEquipamentoId" | "valorMin" | "valorMax"> & { valorMin: number | null; valorMax: number | null })[]> = {};
-  for (const { tipoEquipamentoId, valorMin, valorMax, ...i } of itens) (checklistsPorTipo[tipoEquipamentoId] ??= []).push({ ...i, valorMin: valorMin?.toNumber() ?? null, valorMax: valorMax?.toNumber() ?? null });
+    select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
+  }) : [], perfilDoTipoOs(execucao.atividade.tipoOs));
+  // Faixa esperada como número (o app alerta fora dela, também sem sinal); T2 (12): o texto longo como tipo de resposta
+  type ItemDoTipo = Omit<(typeof itens)[number], "tipoEquipamentoId" | "valorMin" | "valorMax" | "formatoResposta" | "tipoResposta"> & { tipoResposta: TipoRespostaItem; valorMin: number | null; valorMax: number | null };
+  const checklistsPorTipo: Record<string, ItemDoTipo[]> = {};
+  for (const { tipoEquipamentoId, valorMin, valorMax, formatoResposta, ...i } of itens)
+    (checklistsPorTipo[tipoEquipamentoId] ??= []).push({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: valorMin?.toNumber() ?? null, valorMax: valorMax?.toNumber() ?? null });
   // O nome da unidade do cliente vem junto de cada equipamento: sem "Exibir dados do cliente", sai também
   const semUnidade = <T extends { unidade: string | null }>(e: T): T => (config.exibirDadosCliente ? e : { ...e, unidade: null });
   // "O que levar": os materiais previstos desta OS (opção da empresa desligada = nada sai)

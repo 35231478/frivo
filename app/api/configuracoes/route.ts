@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
 import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
+import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -42,6 +43,7 @@ const configuracaoSchema = z.object({
   appMarcaDaguaCoordenadas: z.boolean().optional(),
   appExigirLocalizacao: z.boolean().optional(),
   appFotoSomenteCamera: z.boolean().optional(),
+  appFotosGeraisLimite: limiteFotosGeraisSchema.optional(),
   appConclusaoObrigatoria: z.boolean().optional(),
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),

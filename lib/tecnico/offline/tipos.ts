@@ -17,6 +17,7 @@ import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 
 export type { Operacao };
@@ -133,6 +134,8 @@ export interface AdicionalTela {
 /** Foto do serviço (galeria da OS): equipamento da OS ou Geral (null) + legenda */
 export interface FotoServicoTela {
   id: string | null; clientId: string | null; equipamentoId: string | null; legenda: string | null;
+  /** T2 (20): "GALERIA" = escolhida da galeria do celular, com a data original (ISO); ausentes em retratos antigos */
+  origem?: string | null; tiradaEm?: string | null;
   /** Imagem guardada no aparelho (ainda não enviada) */
   local?: string;
   pendente?: boolean;
@@ -142,13 +145,16 @@ export interface FotoServicoTela {
   criadoPor?: string | null;
 }
 export interface ExecucaoTela {
-  atividade: { id: string; titulo: string; status: string; tipoOs: { id: string; nome: string; cor: string } | null };
+  /** T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os) */
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];
   adicionais: AdicionalTela[];
   /** Fotos do serviço tiradas nesta atividade; ausente em retratos antigos */
   fotosServico?: FotoServicoTela[];
+  /** T2: fotos gerais (sem equipamento) que o app já enviou nas OUTRAS atividades desta OS (o limite é por OS); ausente = 0 */
+  fotosGeraisOutras?: number;
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento (tipo, recorrente, justificada); ausente em retratos antigos */
   dispensaEquipamento?: DispensaEquipamento | null;

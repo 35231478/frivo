@@ -10,10 +10,11 @@ import { ROTULO_STATUS, STATUS_ITEM, respondido, textoFaltas, type FaltasEquipam
 import { InputData } from "@/components/ui/input-data";
 import { ATENCAO, avisoDoNumero, configNumero, opcoesDaEscolha, respostasSimNao, textoEsperado } from "@/lib/formularios/perguntas";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
+import { MAX_TEXTO_LONGO } from "@/lib/checklist/tipo";
 
 /* ───────── Tipos (o JSON de GET .../execucao) ───────── */
 export interface ItemTela {
-  id: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; ativo: boolean; ordem: number; tipoResposta: "OK_ATENCAO_NA" | "MEDICAO"; unidade: string | null;
+  id: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; ativo: boolean; ordem: number; tipoResposta: "OK_ATENCAO_NA" | "MEDICAO" | "TEXTO_LONGO"; unidade: string | null;
   grandeza?: string | null; valorMin?: number | null; valorMax?: number | null;
 }
 export interface CampoTela { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean }
@@ -129,8 +130,10 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
                   const status = r?.status ?? null;
                   const fotosItem = e.fotos.filter((f) => f.itemId === it.id);
                   const medicao = it.tipoResposta === "MEDICAO";
+                  // T2 (12): texto longo — a resposta é o texto (na observação), ou "Não se aplica"
+                  const textoLongo = it.tipoResposta === "TEXTO_LONGO";
                   const exigeExtra = respondido(it, r) && status !== "NAO_SE_APLICA";
-                  const mostraObs = it.pedirObservacao || status === "ATENCAO" || !!r?.observacao;
+                  const mostraObs = !textoLongo && (it.pedirObservacao || status === "ATENCAO" || !!r?.observacao);
                   const mostraFoto = it.pedirFoto || status === "ATENCAO" || fotosItem.length > 0;
                   // "Atenção" pede foto + observação (escrita ou em áudio), mesmo se o item não pede
                   const faltaFoto = it.ativo && exigeExtra && (it.pedirFoto || status === "ATENCAO") && fotosItem.length === 0;
@@ -148,6 +151,17 @@ export function EquipamentoExecucaoCard({ e, aberto, onAlternar, acoes, somenteL
                       </div>
                       {medicao ? (
                         <MedicaoItem it={it} r={r} somenteLeitura={somenteLeitura} onMedir={(d) => acoes.medir(it.id, d)} />
+                      ) : textoLongo ? (
+                        <div className="pl-7 space-y-1.5" data-texto-longo={it.id}>
+                          <Textarea rows={4} defaultValue={r?.observacao ?? ""} disabled={somenteLeitura || status === "NAO_SE_APLICA"} maxLength={MAX_TEXTO_LONGO}
+                            onBlur={(ev) => { if (ev.target.value.trim() !== (r?.observacao ?? "").trim()) acoes.observarItem(it.id, ev.target.value); }}
+                            aria-label={`Resposta: ${it.texto}`} />
+                          <button type="button" disabled={somenteLeitura} aria-pressed={status === "NAO_SE_APLICA"} data-resposta="NAO_SE_APLICA"
+                            onClick={() => acoes.responder(it.id, "NAO_SE_APLICA")}
+                            className={cn("min-h-9 px-3 rounded-lg text-xs font-semibold border", status === "NAO_SE_APLICA" ? "bg-surface-alt border-ink text-ink" : "bg-white border-surface-border text-ink-muted")}>
+                            {ROTULO_STATUS.NAO_SE_APLICA}
+                          </button>
+                        </div>
                       ) : (
                       <div className="flex gap-1.5 pl-7" role="group" aria-label={`Resposta: ${it.texto}`}>
                         {STATUS_ITEM.map((s) => (

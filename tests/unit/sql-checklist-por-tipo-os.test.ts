@@ -53,8 +53,12 @@ describe.skipIf(!URL)("SQL de produção: D10 — checklist por tipo de OS (Post
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${VIZINHO} CASCADE;`]); });
 
   it.each(TABELAS)("a tabela %s fica IDÊNTICA à do Prisma: colunas, tipos, padrões, índices e chaves", (tabela) => {
+    // O que um SQL POSTERIOR acrescenta fica fora daqui (é testado no teste dele):
+    // atividade_checklist_modelos.sem_checklist (2027-04-10) — sql-app-fotos-checklist-abas.test.ts
+    const DEPOIS = /^sem_checklist /;
+    const semDepois = (x: string) => x.split(" | ").filter((c) => !DEPOIS.test(c)).join(" | ");
     expect(colunas(SCHEMA, tabela)).not.toBe("");
-    expect(colunas(SCHEMA, tabela)).toBe(colunas(PRISMA, tabela));
+    expect(colunas(SCHEMA, tabela)).toBe(semDepois(colunas(PRISMA, tabela)));
     expect(indices(SCHEMA, tabela)).toBe(indices(PRISMA, tabela));
     expect(chaves(SCHEMA, tabela)).toBe(chaves(PRISMA, tabela));
   });

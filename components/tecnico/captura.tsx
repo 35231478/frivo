@@ -15,8 +15,8 @@ import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
 export interface MarcaFoto { osNumero?: string | null; endereco?: string | null }
 
 /** Monta as linhas da marca d'água: data/hora sempre; OS/endereço/coordenadas conforme a config. */
-async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined): Promise<string[]> {
-  const linhas: string[] = [dataHoraMarca(new Date())];
+async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined, quando = new Date()): Promise<string[]> {
+  const linhas: string[] = [dataHoraMarca(quando)];
   if (config.marcaDaguaOs && marca?.osNumero) linhas.push(`OS ${marca.osNumero}`);
   if (config.marcaDaguaEndereco && marca?.endereco) linhas.push(marca.endereco);
   if (config.marcaDaguaCoordenadas) {
@@ -28,25 +28,31 @@ async function montarLinhasMarca(config: ConfigApp, marca: MarcaFoto | undefined
 }
 
 /**
- * O caminho ÚNICO de toda foto do app: reduz no aparelho (~200–400 KB) e, se a empresa ligou, carimba
- * a marca d'água (data/hora sempre; OS, endereço e coordenadas conforme as permissões). Vale para o
- * botão de foto e para a câmera rápida — nenhuma foto entra por fora das permissões.
+ * O caminho ÚNICO de toda foto do app: reduz no aparelho (T2, item 20: `reduzirFotoApp` — lado maior 1600 px, ~200 KB,
+ * orientação do EXIF) e, se a empresa ligou, carimba a marca d'água (data/hora sempre; OS, endereço e coordenadas
+ * conforme as permissões). Vale para o botão de foto e para a câmera rápida — nenhuma foto entra por fora das
+ * permissões. `quando`: a data da marca (a foto da galeria leva a data em que foi tirada).
  */
-export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: MarcaFoto | undefined): Promise<string> {
-  const { reduzirImagem, aplicarMarcaDagua, FOTO_GALERIA } = await import("@/lib/imagem-cliente");
-  const { imagem } = await reduzirImagem(arquivo, FOTO_GALERIA.ladoMax, FOTO_GALERIA.qualidade);
-  return config.marcaDagua ? aplicarMarcaDagua(imagem.dataUrl, await montarLinhasMarca(config, marca)) : imagem.dataUrl;
+export async function processarFoto(arquivo: Blob, config: ConfigApp, marca: MarcaFoto | undefined, quando?: Date | null): Promise<string> {
+  const { reduzirFotoApp } = await import("@/lib/tecnico/foto-app");
+  const { dataUrl, qualidade } = await reduzirFotoApp(arquivo);
+  if (!config.marcaDagua) return dataUrl;
+  const { aplicarMarcaDagua } = await import("@/lib/imagem-cliente");
+  return aplicarMarcaDagua(dataUrl, await montarLinhasMarca(config, marca, quando ?? undefined), qualidade);
 }
 
-export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera }: {
+export function BotaoFoto({ onFoto, aoEscolher, rotulo = "Tirar foto", grande, desabilitado, className, marca, icone: Icone = Camera, soCamera }: {
   onFoto: (dataUrl: string) => void | Promise<void>; rotulo?: string; grande?: boolean; desabilitado?: boolean; className?: string;
   /** O arquivo ORIGINAL, assim que é escolhido (antes da marca d'água e da localização): a leitura da etiqueta começa já */
   aoEscolher?: (arquivo: File) => void;
   /** Dados da OS para a marca d'água (quando ligada na empresa) */
   marca?: MarcaFoto;
   icone?: typeof Camera;
+  /** T2 (20): só pela câmera, qualquer que seja a configuração da empresa (fotos do equipamento) */
+  soCamera?: boolean;
 }) {
-  const { config } = useTecnico();
+  const { config: daEmpresa } = useTecnico();
+  const config = soCamera ? { ...daEmpresa, fotoSomenteCamera: true } : daEmpresa;
   const ref = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);

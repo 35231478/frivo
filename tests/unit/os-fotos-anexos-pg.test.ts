@@ -274,9 +274,9 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect((await historico("Foto adicionada")).slice(-2)).toEqual([["uT", "Dreno desobstruído — Split Recepção (app do técnico)"], ["uT", "Quadro elétrico — Geral da OS (app do técnico)"]]);
   });
 
-  it("app do técnico: sem legenda ou com equipamento fora da OS é recusado (a fila segura as seguintes)", async () => {
+  it("app do técnico: legenda curta demais ou equipamento fora da OS é recusado (a fila segura as seguintes); T2 (20): sem legenda vale", async () => {
     comoTecnico();
-    const semLegenda = op("fotoOs", "a1", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: null, legenda: " ", clientId: "aparelho-foto-0003" } });
+    const semLegenda = op("fotoOs", "a1", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: null, legenda: "x", clientId: "aparelho-foto-0003" } });
     const depois = op("fotoOs", "a1", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: null, legenda: "Depois da recusada", clientId: "aparelho-foto-0004" } });
     const r = await sync([semLegenda, depois]);
     expect(r.json.resultados[0]).toMatchObject({ ok: false, status: 400, erro: MSG_LEGENDA });

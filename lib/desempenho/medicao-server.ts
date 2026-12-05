@@ -16,6 +16,9 @@ import { prisma } from "@/lib/prisma";
 import { completo, faltasEquipamento, paraPendencia, type FormularioExecucao, type ItemExecucao, type RespostaItem, type StatusItem, type TipoResposta } from "@/lib/execucao/pendencias";
 import { avaliacoesPorTecnico, osAvaliadas } from "@/lib/os/aceite-server";
 import { ITENS_QUE_VALEM } from "./itens-validos";
+import { itensDoPerfil, PERFIL_PADRAO, perfilDoTipoOs, SELECT_PERFIL_TIPO_OS } from "@/lib/os/perfil-tipo-os";
+import { tipoDoItem } from "@/lib/checklist/tipo";
+import { SEM_CHECKLIST } from "@/lib/checklist/modelos-server";
 import { atrasoDaAtividade, concluidaNoPrazo, ehRetorno, periodoDaCompetencia, temAntesEDepois, type AtividadeMedida, type OsAvaliadaMedida, type PenalidadesQueContam } from "./regras";
 
 export interface MedicaoDoMes {
@@ -93,7 +96,7 @@ export async function relatoriosDasAtividades(
   const [itens, respostas, comAudio, fotos, mappings, respForm, comArquivo] = await Promise.all([
     tipoIds.length ? prisma.checklistTipoItem.findMany({
       where: { tipoEquipamentoId: { in: tipoIds }, ativo: true },
-      select: { id: true, tipoEquipamentoId: true, modeloId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, tipoResposta: true, unidade: true, criadoEm: true },
+      select: { id: true, tipoEquipamentoId: true, modeloId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, tipoResposta: true, formatoResposta: true, unidade: true, criadoEm: true },
     }) : Promise.resolve([]),
     prisma.checklistResposta.findMany({
       where: { atividadeId: { in: ids } },
@@ -133,17 +136,23 @@ export async function relatoriosDasAtividades(
   for (const r of respForm) { const k = chave(r.atividadeId, r.equipamentoId, r.formularioId); respFormDe.set(k, [...(respFormDe.get(k) ?? []), r]); }
   const atividadeDe = new Map(atividades.map((a) => [a.id, a]));
   // D10: o modelo de checklist congelado de cada atividade × tipo (sem registro = o geral, o que valia antes dos modelos)
-  const congelados = await prisma.atividadeChecklistModelo.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true } });
-  const modeloDe = new Map(congelados.map((c) => [chave(c.atividadeId, c.tipoEquipamentoId), c.modeloId]));
+  // T2 (12): congelada "sem checklist" (o tipo de OS não usa o geral e não tem modelo próprio) = nenhum item cobrado
+  const congelados = await prisma.atividadeChecklistModelo.findMany({ where: { atividadeId: { in: ids } }, select: { atividadeId: true, tipoEquipamentoId: true, modeloId: true, semChecklist: true } });
+  const modeloDe = new Map(congelados.map((c) => [chave(c.atividadeId, c.tipoEquipamentoId), c.semChecklist ? SEM_CHECKLIST : c.modeloId]));
+  // T2 (8): o perfil do tipo de OS de cada atividade — com as abas Antes/Depois, "Foto antes"/"Foto depois" não são do
+  // checklist (a mesma regra do app); sem tipo, o de sempre
+  const perfis = new Map((tipoOsIds.length ? await prisma.tipoOs.findMany({ where: { empresaId, id: { in: tipoOsIds } }, select: { id: true, ...SELECT_PERFIL_TIPO_OS } }) : [])
+    .map((t) => [t.id, perfilDoTipoOs(t)]));
 
   for (const v of vinculos) {
     const a = atividadeDe.get(v.atividadeId)!;
     const e = v.equipamento;
     // Só o que o checklist do tipo já pedia quando a atividade foi concluída
     const modeloDaAtividade = e.tipoEquipamentoId ? modeloDe.get(chave(a.id, e.tipoEquipamentoId)) ?? null : null;
-    const itensDaEpoca: ItemExecucao[] = (e.tipoEquipamentoId ? itensDoTipo.get(e.tipoEquipamentoId) ?? [] : [])
+    const perfil = (a.tipoOsId && perfis.get(a.tipoOsId)) || PERFIL_PADRAO;
+    const itensDaEpoca: ItemExecucao[] = itensDoPerfil(e.tipoEquipamentoId ? itensDoTipo.get(e.tipoEquipamentoId) ?? [] : [], perfil)
       .filter((i) => i.modeloId === modeloDaAtividade && i.criadoEm.getTime() <= a.concluidaEm.getTime())
-      .map((i) => ({ id: i.id, texto: i.texto, pedirFoto: i.pedirFoto, pedirObservacao: i.pedirObservacao, ativo: i.ativo, tipoResposta: i.tipoResposta as TipoResposta, unidade: i.unidade }));
+      .map((i) => ({ id: i.id, texto: i.texto, pedirFoto: i.pedirFoto, pedirObservacao: i.pedirObservacao, ativo: i.ativo, tipoResposta: tipoDoItem(i) as TipoResposta, unidade: i.unidade }));
     const resp: Record<string, RespostaItem> = Object.fromEntries((respostasDe.get(chave(a.id, e.id)) ?? []).map((r) => [r.itemId, {
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade, audio: audios.has(r.id),
     }]));

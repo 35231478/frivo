@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { ErroOcr, chamarClaude, lerDataUrl, texto, umDe } from "@/lib/ocr-ia";
+import { serieDoTexto } from "@/lib/texto/serie-etiqueta";
 
 /**
  * Leitura de fotos por IA (Claude com visão) no cadastro de equipamento:
@@ -76,6 +77,7 @@ Extraia SOMENTE o que estiver escrito e legível na etiqueta. Regras:
   - potencia_kw: potência elétrica em kW (converta de W: 1150 W → "1.15").
   - corrente_nominal_a: corrente nominal em A, só o número.
   - ano_fabricacao: 4 dígitos, só se a etiqueta trouxer (ex.: data de fabricação 03/2021 → "2021").
+  - numero_serie: o valor ao lado de "S/N", "N/S", "Serial", "Serial No", "Nº de série" ou "No de serie". Vale também a série de um adesivo à parte com código de barras (use os caracteres impressos sob as barras). Se houver mais de uma série e não der para saber qual é a do equipamento, use a da etiqueta principal e cite a outra em "outras_informacoes" com o rótulo.
   - tag_patrimonio: código de patrimônio/TAG do cliente, se houver na etiqueta (não confunda com o modelo ou o nº de série).
   - tipo: escolha da lista só se a etiqueta deixar claro (ex.: "Split Hi-Wall" → AR_CONDICIONADO_SPLIT; "Unidade Condensadora" → CONDENSADORA; "VRF" → VRF). Na dúvida, null.
 - "unidade": de qual unidade do sistema é a etiqueta. "INTERNA" para unidade interna/evaporadora (ex.: "Indoor Unit", "Unidade Interna", "Evaporadora", modelo de split hi-wall/cassete/piso-teto); "EXTERNA" para unidade externa/condensadora (ex.: "Outdoor Unit", "Unidade Externa", "Condensadora", compressor, VRF outdoor). Na dúvida, null.
@@ -113,6 +115,9 @@ export async function lerEtiqueta(dataUrl: unknown): Promise<LeituraEtiqueta> {
   // tipo fora da lista vira null (o schema já restringe; aqui é defesa)
   if (campos.tipo && !(campos.tipo in LABELS_TIPO_EQUIPAMENTO)) campos.tipo = null;
   if (campos.capacidade_unidade && !["BTU/h", "TR"].includes(campos.capacidade_unidade)) campos.capacidade_unidade = null;
+  // Correção T3: a série que só veio no texto livre, com rótulo (S/N, Serial, Nº de série…) — entra como duvidosa
+  const serieNoTexto = campos.numero_serie ? null : serieDoTexto(r.data.outras_informacoes);
+  if (serieNoTexto) { campos.numero_serie = serieNoTexto; r.data.duvidosos.push("numero_serie"); }
   const naoLidos = CAMPOS_ETIQUETA.filter((c) => !campos[c]);
   const duvidosos = r.data.duvidosos.filter((c): c is CampoEtiqueta => (CAMPOS_ETIQUETA as readonly string[]).includes(c) && !!campos[c as CampoEtiqueta]);
   return { ...r.data, duvidosos, naoLidos };

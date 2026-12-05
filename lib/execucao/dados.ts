@@ -7,6 +7,9 @@
  */
 import { filtroItensDosModelos, modelosDaAtividade } from "@/lib/checklist/modelos-server";
 import { prisma } from "@/lib/prisma";
+import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
+import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import { tipoDoItem } from "@/lib/checklist/tipo";
 import { temModulo } from "@/lib/modulos/servidor";
 import { textoPortaoConsumo } from "@/lib/estoque/separacao";
 import { paraSeparavel } from "@/lib/estoque/separacao-server";
@@ -93,6 +96,8 @@ export interface ServicoAdicionalTela {
 /** Fotos do serviço (galeria da OS) tiradas nesta atividade: equipamento da OS ou Geral (null) + legenda */
 export interface FotoServicoTela {
   id: string; clientId: string | null; equipamentoId: string | null; legenda: string | null;
+  /** T2 (20): "GALERIA" = escolhida da galeria do celular (null = câmera) e a data original */
+  origem: string | null; tiradaEm: Date | null;
   /** Quem tirou (N10: no app, ele ou o líder — o retrato do app troca por `podeMexer`) */
   criadoPorId?: string | null; criadoPor?: string | null;
 }
@@ -111,7 +116,8 @@ export interface EquipamentoExecucao {
   completo: boolean;
 }
 export interface Execucao {
-  atividade: { id: string; titulo: string; status: string; tipoOs: { id: string; nome: string; cor: string } | null };
+  /** T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral) */
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string } & PerfilTipoOs) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -120,6 +126,8 @@ export interface Execucao {
   adicionais: ServicoAdicionalTela[];
   /** Fotos do serviço tiradas nesta atividade (fora do checklist), com a referência e a legenda */
   fotosServico: FotoServicoTela[];
+  /** T2: fotos gerais que o app enviou nas outras atividades desta OS (o limite de fotos gerais é por OS) */
+  fotosGeraisOutras: number;
   conclusao: ResultadoConclusao;
   /** Saída da exigência de equipamento desta atividade (a tela e o app recalculam a conclusão com ela) */
   dispensaEquipamento: DispensaEquipamento | null;
@@ -159,7 +167,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const atividade = await prisma.atividadeOs.findFirst({
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
-      id: true, titulo: true, status: true, tipoOsId: true, tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true } },
+      id: true, titulo: true, status: true, tipoOsId: true,
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true } },
       empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -178,17 +187,19 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
   const modelos = await modelosDaAtividade(atividade, tipoIds);
 
-  const [itensAtivos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico] = await Promise.all([
+  const perfil = perfilDoTipoOs(atividade.tipoOs);
+
+  const [itensDosModelos, respostas, comAudio, fotos, mappings, respForm, adicionais, fotosServico, fotosGeraisOutras] = await Promise.all([
     tipoIds.length ? prisma.checklistTipoItem.findMany({
       where: filtroItensDosModelos(empresaId, modelos),
       orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-      select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
+      select: { id: true, tipoEquipamentoId: true, texto: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
     }) : Promise.resolve([]),
     prisma.checklistResposta.findMany({
       where: { atividadeId },
       select: {
         id: true, equipamentoId: true, itemId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true,
-        item: { select: { id: true, tipoEquipamentoId: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true } },
+        item: { select: { id: true, tipoEquipamentoId: true, pedirFoto: true, pedirObservacao: true, ativo: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true } },
       },
     }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
@@ -226,10 +237,14 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     prisma.osAnexo.findMany({
       where: { atividadeId, ordemServicoId: osId, tipo: { startsWith: "image/" } },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, clientId: true, equipamentoId: true, legenda: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
+      select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
+    contarFotosGerais(osId, atividadeId),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));
+  // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
+  // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
+  const itensAtivos = itensDoPerfil(itensDosModelos, perfil);
 
   const formsRespondidos = new Set(respForm.map((r) => r.formularioId));
   const formPorTipo = new Map(mappings
@@ -246,9 +261,10 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     // Itens respondidos que não estão mais no checklist do tipo (removidos, ou o tipo mudou): ficam à mostra, sem exigir
     const antigos = minhas.filter((r) => !ids.has(r.itemId)).map((r) => ({
       id: r.itemId, texto: r.textoItem, pedirFoto: r.item.pedirFoto, pedirObservacao: r.item.pedirObservacao, ativo: false, ordem: 10_000 + r.item.ordem,
-      tipoResposta: r.item.tipoResposta, unidade: r.item.unidade, grandeza: r.item.grandeza, valorMin: numero(r.item.valorMin), valorMax: numero(r.item.valorMax),
+      tipoResposta: tipoDoItem(r.item), unidade: r.item.unidade, grandeza: r.item.grandeza, valorMin: numero(r.item.valorMin), valorMax: numero(r.item.valorMax),
     }));
-    const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, ...i }) => ({ ...i, valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos];
+    // T2 (12): o texto longo sai como o seu tipo de resposta (no banco, o formato ao lado do enum)
+    const itens = [...ativosDoTipo.map(({ tipoEquipamentoId: _t, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), valorMin: numero(valorMin), valorMax: numero(valorMax) })), ...antigos];
     const resp: Record<string, RespostaTela> = Object.fromEntries(minhas.map((r) => [r.itemId, {
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
       audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,
@@ -272,7 +288,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     return { vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas) };
   });
   const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento);
-  const tipoOs = atividade.tipoOs ? { id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor } : null;
+  const tipoOs = atividade.tipoOs ? { id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil } : null;
 
   return {
     atividade: { id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs },
@@ -281,6 +297,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     equipamentos,
     adicionais: adicionais.map(({ criadoPor, ...a }) => ({ ...a, criadoPor: criadoPor?.nome ?? null })),
     fotosServico: fotosServico.map(({ criadoPor, ...f }) => ({ ...f, criadoPor: criadoPor?.nome ?? null })),
+    fotosGeraisOutras,
     conclusao,
     dispensaEquipamento,
   };

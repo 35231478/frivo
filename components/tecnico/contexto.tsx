@@ -149,7 +149,7 @@ export type Vista =
 
 /** As telas que abrem de uma linha do Perfil (cada uma com o voltar no alto) */
 /** localizacao (T1, item 3): o detalhe da localização compartilhada, que antes era o modal da faixa do topo */
-export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao", "localizacao"] as const;
+export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao", "localizacao"] as const;
 export type SecaoPerfil = (typeof SECOES_PERFIL)[number];
 
 export function lerVista(search: string): Vista {

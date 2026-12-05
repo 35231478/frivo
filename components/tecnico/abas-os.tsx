@@ -22,13 +22,13 @@ export function useAbaOs(atividadeId: string): [AbaOs, (a: AbaOs) => void] {
 }
 
 /** As abas da OS, com o contador de cada uma. Setas do teclado trocam de aba (padrão de abas acessíveis). */
-export function AbasOs({ ativa, contadores, onTrocar }: { ativa: AbaOs; contadores: Record<AbaOs, string>; onTrocar: (a: AbaOs) => void }) {
+export function AbasOs({ ativa, contadores, onTrocar, abas = ABAS_OS }: { ativa: AbaOs; contadores: Record<AbaOs, string>; onTrocar: (a: AbaOs) => void; /** T2 (13): as do tipo de OS (abasDaOs) */ abas?: readonly { id: AbaOs; rotulo: string }[] }) {
   function teclado(e: React.KeyboardEvent) {
-    const i = ABAS_OS.findIndex((a) => a.id === ativa);
+    const i = abas.findIndex((a) => a.id === ativa);
     const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!passo) return;
     e.preventDefault();
-    const prox = ABAS_OS[(i + passo + ABAS_OS.length) % ABAS_OS.length].id;
+    const prox = abas[(i + passo + abas.length) % abas.length].id;
     onTrocar(prox);
     document.getElementById(`aba-os-${prox}`)?.focus();
   }
@@ -36,7 +36,7 @@ export function AbasOs({ ativa, contadores, onTrocar }: { ativa: AbaOs; contador
   return (
     <div role="tablist" aria-label="Partes da OS" onKeyDown={teclado} data-abas-os
       className="flex border-b border-surface-border">
-      {ABAS_OS.map((a) => {
+      {abas.map((a) => {
         const sel = a.id === ativa;
         return (
           <button key={a.id} type="button" role="tab" id={`aba-os-${a.id}`} aria-selected={sel} aria-controls={`painel-os-${a.id}`} tabIndex={sel ? 0 : -1}

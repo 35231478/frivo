@@ -126,7 +126,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     // Avisos tem a linha dela sempre, mesmo sem push neste teste (aí a tela explica)
     expect(grupos()).toEqual([
       ["Meu dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["Conta", ["Meus dados", "Avisos", "App de rota"]],
+      ["Conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
     ]);
     expect(texto()).not.toMatch(/checklist/i);
     expect(texto()).not.toContain("Meu trabalho");
@@ -177,7 +177,7 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     }));
     await abrirApp(usuario(), "?ver=perfil");
     await esperarAte(() => !!valor("avisos"), "estado dos avisos neste aparelho");
-    expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Avisos", "App de rota"]);
+    expect(grupos().find(([g]) => g === "Conta")![1]).toEqual(["Meus dados", "Minha assinatura", "Avisos", "App de rota"]);
     expect(["Ligados", "Desligados", "Bloqueados", "Instalar o app", "Sem suporte"]).toContain(valor("avisos"));
     await clicar(linha("avisos"));
     expect(window.location.search).toBe("?ver=perfil&sec=avisos");

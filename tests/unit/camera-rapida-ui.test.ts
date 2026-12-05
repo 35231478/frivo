@@ -548,9 +548,9 @@ describe("OFFLINE total", () => {
 
 /* ═════════════════════════ permissões do app ═════════════════════════ */
 describe("respeita as permissões do app do colaborador", () => {
-  it("toda foto passa pelo caminho de sempre: reduzida a 1280 px e, com a marca d'água ligada, carimbada (data/hora + OS)", async () => {
+  it("toda foto passa pelo caminho de sempre: reduzida a 1600 px (T2, item 20) e, com a marca d'água ligada, carimbada (data/hora + OS)", async () => {
     await abrirCamera(); await disparar(2);
-    expect(imagem.reduzidas).toEqual([[1280, 0.8], [1280, 0.8]]);
+    expect(imagem.reduzidas).toEqual([[1600, 0.8], [1600, 0.8]]);
     expect(imagem.marca).toHaveBeenCalledTimes(2);
     const linhas = imagem.marca.mock.calls[0][1] as string[];
     expect(linhas[0]).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
