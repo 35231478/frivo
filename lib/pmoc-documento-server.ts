@@ -8,7 +8,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { cobertoPeloPlano, dataISO } from "@/lib/pmoc";
 import { carregarCronograma } from "@/lib/pmoc-cronograma-server";
-import { linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
+import { descricaoEquipamento, linkRelatorioCliente, montarDocumento, type AtividadesDoTipo, type DadosDocumento } from "@/lib/pmoc-documento";
+import { externaDoCadastro, textoExterna } from "@/lib/equipamento-externa";
 import { gerarPdfDocumento, type ArquivoArt, type DocumentoPdf } from "@/lib/pmoc-documento-pdf";
 import { CONFIG_PMOC_PADRAO, type ConfigPmoc } from "@/lib/pmoc-avisos";
 import { lerReferencia } from "@/lib/pmoc-renovacao";
@@ -99,6 +100,9 @@ const SELECT_DOCUMENTO = {
     select: { equipamento: { select: {
       id: true, ativo: true, patrimonio: true, nome: true, marca: true, modelo: true, tipo: true, tipoEquipamentoId: true, capacidade: true,
       setor: true, localizacao: true, unidadeId: true, tipoEquipamento: { select: { nome: true } }, unidade: { select: { nome: true, clienteId: true } },
+      // T3 (17): a unidade externa (split 1 para 1) ou a condensadora a que ele está ligado (multi-split/VRF)
+      externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true,
+      ligadaA: { select: { nome: true, marca: true, modelo: true, patrimonio: true, localizacao: true } },
     } } },
   },
 } satisfies Prisma.PmocSelect;
@@ -119,6 +123,8 @@ export async function carregarDocumento(ref: ReferenciaDoPlano, agora: Date = ne
     // O que mudou para outro cliente sai do documento, como o inativo (lib/pmoc › cobertoPeloPlano)
     id: e.id, ativo: cobertoPeloPlano(e, p.clienteId), patrimonio: e.patrimonio, nome: e.nome, marca: e.marca, modelo: e.modelo, tipo: e.tipo, tipoEquipamentoId: e.tipoEquipamentoId,
     tipoNome: e.tipoEquipamento?.nome ?? null, capacidade: e.capacidade, setor: e.setor, localizacao: e.localizacao, unidadeId: e.unidadeId, unidadeNome: e.unidade?.nome ?? null,
+    unidadeExterna: textoExterna(externaDoCadastro(e))
+      ?? (e.ligadaA ? [e.ligadaA.patrimonio && `TAG ${e.ligadaA.patrimonio}`, descricaoEquipamento(e.ligadaA), e.ligadaA.localizacao].filter(Boolean).join(", ") : null),
   }));
 
   // Atividades: o checklist de cada tipo de equipamento coberto e os formulários ligados aos serviços do plano

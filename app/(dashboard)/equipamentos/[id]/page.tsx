@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { EquipamentoPerfil } from "@/components/equipamentos/equipamento-perfil";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
+import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
 
 export const metadata: Metadata = { title: "Equipamento" };
 
@@ -99,8 +100,12 @@ export default async function EquipamentoPerfilPage({
     totalAtendimentos: concluidos.length,
   };
 
+  // T3 (17): a condensadora a que ele está ligado e, se ele é a condensadora, as internas ligadas a ele
+  const ligacoes = await ligacoesDoEquipamento(empresaId, id, equipamento.ligadaAId);
+
   return (
     <EquipamentoPerfil
+      ligacoes={ligacoes}
       indicadores={indicadores}
       equipamento={equipamento as any}
       tipoNome={tipoNome}

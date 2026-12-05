@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
+import { colunasDaExterna, externaDoCadastro, unidadeExternaSchema } from "@/lib/equipamento-externa";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 
 /** Fotos do cadastro: a do equipamento (capa), a da etiqueta e mais uma */
@@ -39,6 +40,10 @@ export const cadastroEquipamentoSchema = z.object({
   fotos: z.array(z.string().min(30)).max(MAX_FOTOS_CADASTRO, `No máximo ${MAX_FOTOS_CADASTRO} fotos.`).optional(),
   /** Etiqueta QR já colada no equipamento (lida pela câmera); sem ela o sistema gera o número */
   qrLido: z.string().trim().min(1).max(500).optional(),
+  /** T3 (17): split 1 para 1 — a unidade externa no mesmo cadastro (opcional) */
+  externa: unidadeExternaSchema.optional(),
+  /** T3 (17): multi-split/VRF — a condensadora (já cadastrada, ou cadastrada antes no aparelho) a que ele está ligado */
+  ligadaAId: z.string().trim().min(1).max(64).optional(),
 }).strict();
 export type CadastroEquipamento = z.infer<typeof cadastroEquipamentoSchema>;
 
@@ -89,6 +94,11 @@ export function apresentarCadastro(d: CadastroEquipamento, tipos: readonly TipoC
     ativo: true,
     tipo: tipo?.tipoEquipamentoId ? { id: tipo.tipoEquipamentoId, nome: tipo.nome } : null,
     tipoEquipamentoId: tipo?.tipoEquipamentoId ?? null,
+    // Os mesmos campos que o servidor manda (lib/execucao/dados › apresentarEquipamento)
+    marca: limpo(d.marca), modelo: limpo(d.modelo), capacidade: limpo(d.capacidade), setor: limpo(d.setor), ambiente: limpo(d.ambiente),
+    tipoChave: d.tipo.startsWith("custom:") ? null : d.tipo,
+    externa: externaDoCadastro(colunasDaExterna(d.externa)),
+    ligadaAId: d.ligadaAId ?? null,
   };
 }
 

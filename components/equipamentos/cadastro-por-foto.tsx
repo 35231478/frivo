@@ -14,7 +14,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ClienteCombobox } from "@/components/ui/cliente-combobox";
 import { SelectCadastroRapido, type CampoRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { UNIDADE } from "@/components/cadastro-rapido/definicoes";
-import { reduzirImagem, type QualidadeImagem } from "@/lib/imagem-cliente";
+import { FOTO_ETIQUETA, FOTO_GALERIA, reduzirImagem, type QualidadeImagem } from "@/lib/imagem-cliente";
 import { AvisoSerieDuplicada, type ItemLeva } from "@/components/equipamentos/aviso-serie-duplicada";
 import { SlotFoto } from "@/components/ui/slot-foto";
 import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
@@ -156,7 +156,8 @@ export function CadastroPorFoto() {
     setAviso(null); setErroEtapa("");
     try {
       // Etiqueta em 1600px (texto miúdo para a IA); as demais em 1280px (só exibição)
-      const { imagem, qualidade } = await reduzirImagem(file, qual === "etiqueta" ? 1600 : 1280, qual === "etiqueta" ? 0.82 : 0.8);
+      const alvo = qual === "etiqueta" ? FOTO_ETIQUETA : FOTO_GALERIA;
+      const { imagem, qualidade } = await reduzirImagem(file, alvo.ladoMax, alvo.qualidade);
       if (qual === "etiqueta") { setFoto(imagem.dataUrl); setQualidade(qualidade); }
       else if (qual === "frente") setFotoFrente(imagem.dataUrl);
       else setFotoExtra(imagem.dataUrl);

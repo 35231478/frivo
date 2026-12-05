@@ -24,6 +24,8 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
       },
       qrcode: { select: { id: true, codigo: true } },
       tipoEquipamento: { select: { id: true, nome: true, chaveEnum: true } },
+      // T3 (17): a condensadora a que ele está ligado (o "Ligada a" mostra mesmo se ela estiver em outro endereço)
+      ligadaA: { select: { id: true, nome: true, marca: true, modelo: true, localizacao: true, tipo: true, tipoEquipamento: { select: { nome: true } } } },
       ordensServico: {
         orderBy: { criadoEm: "desc" },
         take: 30,
