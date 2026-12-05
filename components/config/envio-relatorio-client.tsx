@@ -1,0 +1,107 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/components/ui/avisos";
+import { SomenteLeitura } from "@/components/config/permissao-config";
+import { cn } from "@/lib/utils";
+import {
+  CAMPOS_MENSAGEM, DADOS_EXEMPLO, DICA_MODO, MAX_MENSAGEM, MENSAGEM_PADRAO, MODOS_ENVIO, MSG_SEM_LINK, ROTULO_MODO,
+  configEnvioSchema, montarMensagem, type ConfigEnvio, type ModoEnvio,
+} from "@/lib/relatorio-envio/regras";
+
+/**
+ * ENVIO DO RELATÓRIO (R2): o modo da empresa (conferir antes, o padrão, ou automático ao concluir a OS) e o modelo da
+ * mensagem, com os campos automáticos e a prévia ao lado. Sem Configurações › gerenciar: só leitura.
+ */
+export function EnvioRelatorioClient({ inicial, podeEditar }: { inicial: ConfigEnvio; podeEditar: boolean }) {
+  const [modo, setModo] = useState<ModoEnvio>(inicial.modo);
+  const [mensagem, setMensagem] = useState(inicial.mensagem ?? MENSAGEM_PADRAO);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
+
+  const lido = configEnvioSchema.safeParse({ modo, mensagem });
+  const previa = montarMensagem(mensagem, DADOS_EXEMPLO);
+
+  function inserir(nome: string) {
+    const t = campo.current;
+    const marca = `{{${nome}}}`;
+    if (!t) { setMensagem((m) => m + marca); return; }
+    const ini = t.selectionStart ?? mensagem.length, fim = t.selectionEnd ?? mensagem.length;
+    setMensagem(mensagem.slice(0, ini) + marca + mensagem.slice(fim));
+    requestAnimationFrame(() => { t.focus(); t.setSelectionRange(ini + marca.length, ini + marca.length); });
+    setErro(null);
+  }
+
+  async function salvar() {
+    if (!lido.success) { setErro(lido.error.issues[0]?.message ?? "Configuração inválida."); return; }
+    setSalvando(true); setErro(null);
+    try {
+      const r = await fetch("/api/configuracoes/envio-relatorio", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modo, mensagem }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erro ?? "Não foi possível salvar."); return; }
+      setMensagem(j.mensagem ?? MENSAGEM_PADRAO);
+      toast("Envio do relatório salvo.");
+    } catch {
+      setErro("Sem conexão. Tente de novo.");
+    } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="space-y-6" data-envio-relatorio-config>
+      <fieldset disabled={!podeEditar} className="space-y-6 min-w-0">
+        <section className="space-y-2">
+          <h3 className="section-title">Quando enviar</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Quando enviar">
+            {MODOS_ENVIO.map((m) => (
+              <label key={m} data-modo={m}
+                className={cn("flex gap-3 items-start border rounded-lg p-3 cursor-pointer transition-colors", modo === m ? "border-acento bg-acento-claro/40" : "border-surface-border hover:border-primary-200")}>
+                <input type="radio" name="modo-envio" value={m} checked={modo === m} onChange={() => setModo(m)} className="mt-1 accent-current" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-ink">{ROTULO_MODO[m]}{m === "CONFERIR" && <span className="ml-1.5 text-xs font-normal text-ink-muted">(padrão)</span>}</span>
+                  <span className="block text-xs text-ink-muted mt-0.5">{DICA_MODO[m]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="space-y-2 min-w-0">
+            <h3 className="section-title">Mensagem</h3>
+            <Textarea ref={campo} value={mensagem} onChange={(e) => { setMensagem(e.target.value); setErro(null); }} rows={9} maxLength={MAX_MENSAGEM}
+              aria-label="Mensagem do envio" data-mensagem-envio />
+            <div>
+              <p className="text-xs text-ink-muted mb-1.5">Campos automáticos (toque para inserir):</p>
+              <div className="flex flex-wrap gap-1.5">
+                {CAMPOS_MENSAGEM.map((c) => (
+                  <button key={c.campo} type="button" onClick={() => inserir(c.campo)} data-campo={c.campo}
+                    className="text-xs bg-surface-alt hover:bg-surface-border text-ink-muted px-2 py-1 rounded transition-colors">{c.rotulo}</button>
+                ))}
+              </div>
+            </div>
+            <p className="text-xs text-ink-muted">Linha com campo vazio não sai (sem localização, a linha "Local" some).</p>
+          </div>
+          <div className="space-y-2 min-w-0">
+            <h3 className="section-title">Prévia</h3>
+            <div className="rounded-lg border border-surface-border bg-surface-page p-3 text-sm text-ink whitespace-pre-wrap break-words" data-previa-mensagem>{previa}</div>
+            <p className="text-xs text-ink-muted">O assunto do e-mail fica em Modelos de e-mail.</p>
+          </div>
+        </section>
+      </fieldset>
+
+      {erro && <p role="alert" className="text-sm font-medium text-atrasado" data-erro-envio-config>{erro}</p>}
+      {!erro && !lido.success && <p className="text-sm text-atrasado">{lido.error.issues[0]?.message ?? MSG_SEM_LINK}</p>}
+      {podeEditar ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={() => { setMensagem(MENSAGEM_PADRAO); setErro(null); }}>Restaurar mensagem padrão</Button>
+          <Button type="button" onClick={salvar} loading={salvando} data-salvar-envio-relatorio>Salvar</Button>
+        </div>
+      ) : (
+        <SomenteLeitura />
+      )}
+    </div>
+  );
+}

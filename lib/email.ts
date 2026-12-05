@@ -173,13 +173,13 @@ const LEGADO_POR_COMUNICACAO: Record<TipoComunicacao, TipoContato> = {
 export async function getContatosComunicacao(
   clienteId: string,
   tipo: TipoComunicacao,
-): Promise<{ nome: string; email: string | null; whatsapp: string | null; canal: CanalComunicacao }[]> {
+): Promise<{ contatoId: string; nome: string; email: string | null; whatsapp: string | null; canal: CanalComunicacao }[]> {
   const prefs = await prisma.comunicacaoPreferencia.findMany({
     where: { clienteId, tipo, contato: { ativo: true } },
     include: { contato: { select: { nome: true, email: true, whatsapp: true, principal: true } } },
     orderBy: { contato: { principal: "desc" } },
   });
-  return prefs.map((p) => ({ nome: p.contato.nome, email: p.contato.email, whatsapp: p.contato.whatsapp, canal: p.canal }));
+  return prefs.map((p) => ({ contatoId: p.contatoId, nome: p.contato.nome, email: p.contato.email, whatsapp: p.contato.whatsapp, canal: p.canal }));
 }
 
 /**

@@ -104,6 +104,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   pagamentoEventos: "trilha dos dados de pagamento",
   // R1 (teste de campo 05/12): o colaborador com assinatura gravada não é apagado pelo desfazer (relatório antigo usa o histórico)
   assinaturas: "assinaturas do relatório",
+  // R2 (teste de campo 05/12): o contato que já recebeu relatório não é apagado pelo desfazer (o registro do envio fica)
+  relatoriosRecebidos: "relatórios enviados",
   // ESTOQUE-CONTAGEM: o produto que já entrou numa contagem de estoque não é apagado pelo desfazer
   contagemItens: "contagens de estoque",
   // T3 (teste de campo 05/12): a condensadora com unidades internas ligadas a ela não é apagada pelo desfazer

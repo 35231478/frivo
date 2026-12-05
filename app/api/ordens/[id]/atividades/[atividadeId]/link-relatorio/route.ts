@@ -1,25 +1,31 @@
-import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
-import { prisma } from "@/lib/prisma";
-import { linkRelatorioAtividade, novoTokenRelatorio } from "@/lib/relatorio-atividade-link";
-import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { NextRequest } from "next/server";
+import { cancelarLinks } from "@/lib/relatorio-envio/server";
+import { guardaDoEnvio, responderEnvio } from "@/lib/relatorio-envio/rotas";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
-/** "Gerar novo link" do relatório da atividade: troca o token; o link antigo passa a dar 404. */
-export async function POST(_: NextRequest, { params }: Params) {
-  const guard = await exigirPermissao("ordens", "editar");
-  if (guard.erro) return guard.resposta;
+/**
+ * "Novo link" do relatório da atividade (RENOVAR): troca o token do link comprido e cancela os links curtos (os dos
+ * envios também); o que foi mandado antes passa a dar 404. Devolve o link comprido novo (`link`) e o curto novo de
+ * copiar (`linkCurto`). Leva 05/12 (R2): exige OS › Enviar relatório ao cliente (antes: OS › Editar).
+ */
+export async function POST(req: NextRequest, { params }: Params) {
   const { id, atividadeId } = await params;
-  const foraDoEscopo = await escopoBarra("ordem", id); // COM-1: "Ver só os próprios" → 404
-  if (foraDoEscopo) return foraDoEscopo;
-  const empresaId = guard.session.user!.empresaId;
-
-  const tokenRelatorio = novoTokenRelatorio();
-  const { count } = await prisma.atividadeOs.updateMany({
-    where: { id: atividadeId, ordemServicoId: id, empresaId },
-    data: { tokenRelatorio },
+  const { ator, resposta } = await guardaDoEnvio(id, "enviarRelatorio");
+  if (!ator) return resposta;
+  return responderEnvio(async () => {
+    const r = await cancelarLinks(ator, id, atividadeId, { renovar: true, origem: new URL(req.url).origin });
+    return { link: r.linkComprido, linkCurto: r.link };
   });
-  if (count === 0) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
-  return NextResponse.json({ link: linkRelatorioAtividade({ id: atividadeId, tokenRelatorio }) });
+}
+
+/** "Cancelar link": o mesmo, sem link novo. Até renovar (ou reenviar), o relatório não abre para ninguém de fora. */
+export async function DELETE(req: NextRequest, { params }: Params) {
+  const { id, atividadeId } = await params;
+  const { ator, resposta } = await guardaDoEnvio(id, "enviarRelatorio");
+  if (!ator) return resposta;
+  return responderEnvio(async () => {
+    const r = await cancelarLinks(ator, id, atividadeId, { renovar: false, origem: new URL(req.url).origin });
+    return { link: r.linkComprido, linkCurto: null };
+  });
 }
