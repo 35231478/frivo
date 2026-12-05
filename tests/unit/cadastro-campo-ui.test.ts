@@ -530,3 +530,33 @@ describe("respeita as permissões do app do colaborador", () => {
     expect(texto($("[data-serie-repetida]"))).not.toMatch(/Hospital|Matriz|Paulista/);
   });
 });
+
+/* ═════════════════════════ T1 (19): a barra fina no cadastro ═════════════════════════ */
+describe("T1 (19): o cadastro aberto pela OS é tela cheia com a barra fina", () => {
+  it("sem o modal: a barra no alto com o voltar à esquerda e o título à vista; o voltar fecha e devolve à OS", async () => {
+    await abrirCadastro();
+    const tela = $("[data-tela-interna]")!;
+    expect(tela).toBeTruthy();
+    expect(tela.contains(modal())).toBe(true);
+    expect(modal()!.closest("[data-modal]")).toBeNull();
+    expect(tela.className).toMatch(/\bfixed\b.*\binset-0\b/);
+    const barra = tela.querySelector("[data-barra-interna]")!;
+    expect(barra).toBeTruthy();
+    expect(barra.firstElementChild!.getAttribute("aria-label")).toBe("Voltar para a OS");
+    const titulo = barra.querySelector("[data-titulo-barra]")!;
+    expect(texto(titulo)).toBe("Novo equipamento");
+    expect(titulo.hasAttribute("data-visivel")).toBe(true);
+    await clicar(tela.querySelector("[data-voltar-tela-interna]"));
+    expect($("[data-tela-interna]")).toBeNull();
+    expect(modal()).toBeNull();
+    expect($("[data-vista]")).toBeTruthy();
+  });
+
+  it("como o modal: o Esc fecha só a tela do cadastro", async () => {
+    await abrirCadastro();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await esperar();
+    expect($("[data-tela-interna]")).toBeNull();
+    expect($("[data-vista]")).toBeTruthy();
+  });
+});

@@ -107,14 +107,17 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
  * salvar, o equipamento já fica vinculado à atividade e o técnico segue a execução nele. Funciona
  * sem sinal: fica na fila do aparelho e sobe sozinho.
  */
-export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, aoCadastrar }: {
+export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, aoCadastrar, moldura }: {
   r: RetratoAtividade; x: ExecucaoTela; /** Endereço da OS para a marca d'água */ endereco?: string | null;
   onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void>;
   /** Etiqueta QR já lida (ex.: fotografada na câmera rápida): o equipamento novo nasce com ela */
   qrInicial?: string | null;
   /** Quem abriu quer o equipamento novo (ex.: para pôr as fotos nele) em vez de ir para a tela dele */
   aoCadastrar?: (equipamentoId: string) => void | Promise<void>;
+  /** T1 (19): o que envolve o cadastro (a OS passa a tela cheia com a barra fina); ausente = o Modal */
+  moldura?: React.ComponentType<{ aberto: boolean; titulo: string; onFechar: () => void; children: React.ReactNode }>;
 }) {
+  const Moldura = moldura ?? Modal;
   const atividadeId = x.atividade.id;
   const cadastro = r.cadastro;
   const tipos = useMemo(() => cadastro?.tipos ?? [], [cadastro]);
@@ -198,7 +201,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   }
 
   return (
-    <Modal aberto titulo="Novo equipamento" onFechar={onFechar}>
+    <Moldura aberto titulo="Novo equipamento" onFechar={onFechar}>
       <div className="space-y-4" data-modal-cadastro-equipamento>
         <p className="text-sm text-ink-muted">Fica nesta unidade, já vinculado a esta OS.</p>
 
@@ -296,6 +299,6 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">Cadastrar e vincular à OS</button>
       </div>
       {scan && <ScannerQR onFechar={() => setScan(false)} onLer={aoLerQr} />}
-    </Modal>
+    </Moldura>
   );
 }

@@ -21,6 +21,8 @@ import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 interface Lugar { slot: HTMLElement | null; estado: EstadoSync; onSync: () => void }
 const LugarDaBarra = createContext<Lugar | null>(null);
 export const ProvedorBarraInterna = LugarDaBarra.Provider;
+/** O lugar da barra que a casca deu (null fora da casca) */
+export const useLugarDaBarra = () => useContext(LugarDaBarra);
 
 /** O texto do meio da barra: "Preventiva · OS-0412" (sem tipo, só o nº da OS) */
 export function tituloDaBarra(tipo: string | null | undefined, osNumero: string): string {
@@ -43,13 +45,14 @@ export function useRolou(limite = ROLAGEM_TITULO): boolean {
   return rolou;
 }
 
-export function BarraInterna({ voltar, titulo, direita, ...dados }: {
+export function BarraInterna({ voltar, titulo, direita, tituloFixo, ...dados }: {
   voltar: { rotulo: string; onClick: () => void };
   /** "Tipo de OS · OS-0000" (aparece ao rolar) */ titulo: string;
   /** O chat da OS (o ícone com o contador) */ direita?: React.ReactNode;
+  /** O título sempre à vista (a tela não tem um topo com ele em letra grande, ex.: o cadastro de equipamento) */ tituloFixo?: boolean;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   const lugar = useContext(LugarDaBarra);
-  const rolou = useRolou();
+  const rolou = useRolou() || !!tituloFixo;
   const conteudo = (
     <div className="flex items-center gap-1 h-12 px-1 max-w-2xl mx-auto" data-barra-interna>
       <button type="button" onClick={voltar.onClick} aria-label={`Voltar para ${voltar.rotulo}`} title={voltar.rotulo}
