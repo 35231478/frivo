@@ -154,7 +154,13 @@ export interface ItemEmissao {
   servico: ServicoCatalogo | null;
   /** Já está numa nota viva (enviando, processando ou autorizada) */
   emNota?: boolean;
+  /** "Cidade/UF" do local de prestação do item (OS, equipamentos, orçamento, contrato ou cliente); só para mostrar */
+  local?: string | null;
 }
+
+/** As cidades de prestação dos itens de uma nota, sem repetir (a tela mostra onde o serviço foi feito) */
+export const locaisDoGrupo = (g: { itens: readonly { item: Pick<ItemEmissao, "local"> }[] }): string[] =>
+  [...new Set(g.itens.map(({ item }) => item.local).filter((x): x is string => !!x))];
 export interface OpcoesNota { aliquotaPadrao: number | null; cnaeEmpresa: string | null }
 
 /** Pendências dos itens de serviço que ainda vão para nota: serviço do catálogo e os dados fiscais dele */

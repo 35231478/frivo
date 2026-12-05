@@ -5,13 +5,17 @@
  * tamanho roda antes, a padronização grava a forma final.
  */
 import { z } from "zod";
-import { padronizarNome, padronizarEmail, apararTextoLivre, apararLinha } from "./normalizar";
+import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre, apararLinha } from "./normalizar";
 
 const nulo = (v: unknown): v is null | undefined => v === null || v === undefined;
 
-/** Nome próprio (cliente, colaborador, fornecedor, contato, equipe, cidade, endereço). Preserva nulo. */
+/** Nome próprio (cliente, colaborador, fornecedor, contato, equipe). Preserva nulo. */
 export const caixaNome = <T extends string | null | undefined>(v: T): T =>
   (nulo(v) ? v : (padronizarNome(v) as T));
+
+/** Endereço e cidade: preserva siglas e o que foi digitado (só conserta texto todo em CAPS ou todo minúsculo). Preserva nulo. */
+export const caixaEndereco = <T extends string | null | undefined>(v: T): T =>
+  (nulo(v) ? v : (padronizarEndereco(v) as T));
 
 /** E-mail em minúsculo + trim. Preserva nulo. */
 export const caixaEmail = <T extends string | null | undefined>(v: T): T =>

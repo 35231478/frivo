@@ -47,6 +47,8 @@ export async function reduzirImagem(file: Blob, ladoMax = 1600, qualidade = 0.82
 
 /** Lado maior e qualidade das fotos de galeria (equipamento/veículo): ~150–400 KB cada. */
 export const FOTO_GALERIA = { ladoMax: 1280, qualidade: 0.8 } as const;
+/** A foto da ETIQUETA que vai para a leitura automática: 1600 px no lado maior (o texto miúdo continua legível). */
+export const FOTO_ETIQUETA = { ladoMax: 1600, qualidade: 0.82 } as const;
 /** Acima disto, uma foto já salva (ex.: original do celular de antes da compressão) é recomprimida. */
 const LIMITE_FOTO_BYTES = 600 * 1024;
 

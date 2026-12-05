@@ -8,17 +8,17 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefEmpresa } from "@/lib/ref-empresa";
 import { validarDataUrl, type ArquivoValidado } from "@/lib/anexos-server";
 import { clienteSchema } from "@/lib/validations";
-import { caixaNome, caixaEmail, caixaLivre } from "@/lib/texto/zod";
+import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 import { z } from "zod";
 
 const unidadeInlineSchema = z.object({
-  nome: z.string().min(1).transform(caixaNome),
+  nome: z.string().min(1).transform(caixaEndereco),
   principal: z.boolean().default(false),
-  logradouro: z.string().optional().transform(caixaNome),
+  logradouro: z.string().optional().transform(caixaEndereco),
   numero: z.string().optional(),
-  complemento: z.string().optional().transform(caixaNome),
-  bairro: z.string().optional().transform(caixaNome),
-  cidade: z.string().optional().transform(caixaNome),
+  complemento: z.string().optional().transform(caixaEndereco),
+  bairro: z.string().optional().transform(caixaEndereco),
+  cidade: z.string().optional().transform(caixaEndereco),
   estado: z.string().optional(),
   cep: z.string().optional(),
   latitude: z.number().optional().nullable(),

@@ -13,6 +13,7 @@ import { temModulo } from "@/lib/modulos/servidor";
 import { textoPortaoConsumo } from "@/lib/estoque/separacao";
 import { paraSeparavel } from "@/lib/estoque/separacao-server";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
+import { externaDoCadastro } from "@/lib/equipamento-externa";
 import {
   completo, faltasEquipamento, paraPendencia, verificarConclusao, textoDispensa, MSG_SEM_EQUIPAMENTO, MSG_SAIDAS_SEM_EQUIPAMENTO,
   type DispensaEquipamento, type EquipamentoParaPendencia, type FaltasEquipamento, type FormularioExecucao, type ItemExecucao, type RespostaItem, type ResultadoConclusao, type StatusItem,
@@ -26,6 +27,8 @@ export const SELECT_EQUIP_EXECUCAO = {
   tipoEquipamento: { select: { id: true, nome: true } }, unidade: { select: { nome: true, clienteId: true } },
   // Projetos O-5 (PR C): a obra que instalou o equipamento (a garantia da obra ao lado dele na OS)
   projeto: { select: { id: true, numero: true } },
+  // T3 (17, campo 05/12): a unidade externa (split 1 para 1) e a condensadora a que ele está ligado (multi-split/VRF)
+  externaMarca: true, externaModelo: true, externaNumeroSerie: true, externaLocal: true, ligadaAId: true,
 } as const;
 
 type EquipBanco = {
@@ -36,6 +39,9 @@ type EquipBanco = {
   garantiaAte?: Date | null;
   /** A obra que instalou o equipamento; ausente nos selects antigos */
   projeto?: { id: string; numero: string } | null;
+  /** A unidade externa e a ligação; ausentes nos selects antigos */
+  externaMarca?: string | null; externaModelo?: string | null; externaNumeroSerie?: string | null; externaLocal?: string | null;
+  ligadaAId?: string | null;
 };
 
 /** Como o equipamento aparece na execução (o mesmo critério do relatório da OS). */
@@ -52,6 +58,17 @@ export function apresentarEquipamento(e: EquipBanco) {
     unidade: e.unidade?.nome ?? null,
     ativo: e.ativo,
     tipo: e.tipoEquipamento,
+    /** T3 (7, campo 05/12): a marca na lista e no topo do equipamento; a ficha em leitura mostra o resto */
+    marca: (e.marca ?? "").trim() || null,
+    modelo: (e.modelo ?? "").trim() || null,
+    capacidade: (e.capacidade ?? "").trim() || null,
+    setor: (e.setor ?? "").trim() || null,
+    ambiente: (e.localizacao ?? "").trim() || null,
+    /** Tipo do sistema (enum): o app reconhece a condensadora (lib/equipamento-externa › ehUnidadeExterna) */
+    tipoChave: e.tipo,
+    /** T3 (17): a unidade externa (split 1 para 1) e a condensadora a que ele está ligado (multi-split/VRF) */
+    externa: externaDoCadastro(e),
+    ligadaAId: e.ligadaAId ?? null,
     /** Até quando o equipamento está em garantia (o app mostra "Em garantia até …"); null = sem garantia cadastrada */
     garantiaAte: e.garantiaAte ? e.garantiaAte.toISOString() : null,
     /** Projetos O-5 (PR C): a obra que instalou (a OS mostra "Obra OBR-N" e a garantia ao lado do equipamento) */

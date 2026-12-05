@@ -7,7 +7,7 @@
  * e por registro (um update com só os campos alterados). O chamador (a rota) confere a permissão.
  */
 import { prisma } from "@/lib/prisma";
-import { padronizarNome, padronizarEmail, apararTextoLivre, type TipoTexto } from "@/lib/texto/normalizar";
+import { normalizarTexto, type TipoTexto } from "@/lib/texto/normalizar";
 
 type CampoAlvo = { campo: string; tipo: TipoTexto };
 type Alvo = { entidade: string; rotulo: string; model: string; campos: CampoAlvo[] };
@@ -19,7 +19,7 @@ const ALVOS: Alvo[] = [
     { campo: "contato", tipo: "nome" }, { campo: "endereco", tipo: "endereco" }, { campo: "complemento", tipo: "endereco" },
     { campo: "bairro", tipo: "endereco" }, { campo: "cidade", tipo: "cidade" }, { campo: "observacoes", tipo: "livre" }] },
   { entidade: "unidades", rotulo: "Endereços dos clientes", model: "unidade", campos: [
-    { campo: "nome", tipo: "nome" }, { campo: "logradouro", tipo: "endereco" }, { campo: "complemento", tipo: "endereco" },
+    { campo: "nome", tipo: "endereco" }, { campo: "logradouro", tipo: "endereco" }, { campo: "complemento", tipo: "endereco" },
     { campo: "bairro", tipo: "endereco" }, { campo: "cidade", tipo: "cidade" }, { campo: "observacoes", tipo: "livre" }] },
   { entidade: "colaboradores", rotulo: "Colaboradores", model: "tecnico", campos: [
     { campo: "nome", tipo: "nome" }, { campo: "email", tipo: "email" }, { campo: "endereco", tipo: "endereco" },
@@ -38,9 +38,8 @@ const ALVOS: Alvo[] = [
 
 /** Aplica a regra certa a um valor conforme a natureza do campo. */
 export function normalizarPorTipo(valor: string, tipo: TipoTexto): string {
-  if (tipo === "email") return padronizarEmail(valor);
-  if (tipo === "livre") return apararTextoLivre(valor);
-  return padronizarNome(valor); // nome / cidade / endereco
+  // A mesma regra da gravação (cidade/endereço preservam siglas e o que foi digitado)
+  return normalizarTexto(valor, tipo);
 }
 
 export type MudancaLimpeza = {

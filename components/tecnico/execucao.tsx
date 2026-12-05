@@ -4,15 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, BotaoVoltar, CARTAO } from "@/components/tecnico/grade";
 import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
-import { ListPlus, Loader2, Pencil, Plus, QrCode, Search, Trash2, WifiOff, Camera } from "lucide-react";
+import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
 import { irPara, useAtividade, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
+import { LeitorEtiqueta, TITULO_LEITOR, type AbrirCadastro } from "@/components/tecnico/leitor-etiqueta";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
 import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
@@ -22,6 +22,8 @@ import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
+import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
+import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipamento";
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
@@ -29,7 +31,6 @@ import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
-import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
@@ -112,7 +113,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
-    ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} />;
+    daUnidade={retrato.equipamentosUnidade} ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -139,9 +140,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const agora = useAgora(); // o selo de prazo é calculado na hora (o retrato fica guardado no aparelho)
   // Antes do "Cheguei", tudo é só leitura (a execução abre com ele)
   const so = x.bloqueada || previa;
+  // T3 (11): o leitor único "Ler etiqueta ou QR" (QR da Frivo, código de barras/nº de série, foto da etiqueta)
   const [scan, setScan] = useState(false);
   const [lista, setLista] = useState(false);
-  const [cadastro, setCadastro] = useState(false);
+  // Aberto: o que o leitor já tem (campos lidos, série, foto, QR) — vazio quando veio do botão
+  const [cadastro, setCadastroAberto] = useState<AbrirCadastro | null>(null);
+  const setCadastro = (aberto: boolean | AbrirCadastro) => setCadastroAberto(aberto === true ? {} : aberto || null);
   // "Permitir cadastrar equipamento em campo" (Equipes › App do colaborador): desligado, o botão nem aparece
   // Retrato antigo (guardado no aparelho antes desta versão) não traz `modulos`: tudo ligado
   const temEquipamentos = r.modulos?.equipamentos !== false;
@@ -227,23 +231,6 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas;
   const nomeProximo = proximo ? x.equipamentos.find((q) => q.equipamento.id === proximo)?.equipamento.titulo ?? null : null;
 
-  async function lerQr(valor: string) {
-    setScan(false);
-    const u = equipamentoDoQr(r, valor);
-    // Sem sinal, o QR é resolvido no aparelho (lista da unidade); o servidor confere de novo ao sincronizar
-    if (!u && !navigator.onLine) {
-      const saida = podeCadastrar && r.cadastro?.unidadeId ? "vincule pela lista ou cadastre o equipamento." : "vincule pela lista.";
-      toast(`QR não é de um equipamento desta unidade (ou o cadastro é novo): ${saida}`, "erro"); return;
-    }
-    await registrar([{ tipo: "scan", atividadeId, valor }]);
-    if (u) { toast(`${u.titulo}: vinculado e marcado como atendido.`); irPara({ ver: "os", a: atividadeId, e: u.id }); return; }
-    // A21 (auditoria 05/12): com sinal, espera a resposta do servidor — antes, "QR enviado" aparecia mesmo quando ele
-    // recusava (etiqueta desconhecida, equipamento de outro cliente) e o técnico só descobria no Perfil
-    if (!motor) { toast(...textoDoScan(null)); return; }
-    toast("Conferindo o QR…", "info");
-    toast(...textoDoScan(await respostaDoScan(motor, atividadeId, valor)));
-  }
-
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   const visiveis = previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca));
   const progresso = (
@@ -275,6 +262,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                     {e.equipamento.tag && <span className="shrink-0 font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
                     {e.equipamento.local && <span className="min-w-0 truncate" data-local-equip>{e.equipamento.local}</span>}
                     {e.equipamento.tipo?.nome && <span className="min-w-0 truncate">{e.equipamento.tipo.nome}</span>}
+                    {/* T3 (7): a marca na linha */}
+                    {marcaDoEquipamento(e.equipamento) && <span className="min-w-0 truncate" data-marca-equip>{marcaDoEquipamento(e.equipamento)}</span>}
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                     <span className={cn("font-semibold", TEXTO_TOM[s.tom])} data-situacao-texto>{s.rotulo}</span>
@@ -359,7 +348,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             {/* Incluir equipamento: uma barra só, dividida (Ler QR Code e Da lista, ou o Cadastrar sem o módulo) */}
             {!so && (temQr || temEquipamentos || podeCadastrar) && (
               <div className={BARRA_INCLUIR} data-incluir-equipamento>
-                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os className={ACAO_INCLUIR}><QrCode className="w-5 h-5 text-primary-700" aria-hidden /> Ler QR Code</button>}
+                {temQr && <button type="button" onClick={() => setScan(true)} data-ler-qr-os data-ler-etiqueta className={ACAO_INCLUIR}><ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> {TITULO_LEITOR}</button>}
                 {temEquipamentos
                   ? <button type="button" onClick={() => setLista(true)} data-abrir-lista-unidade className={ACAO_INCLUIR}><ListPlus className="w-5 h-5 text-primary-700" aria-hidden /> Da lista</button>
                   // Sem o módulo de equipamentos não há lista: o cadastro em campo fica ao lado do QR
@@ -430,10 +419,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
       {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { setConferindo(false); setCameraAberta(true); }} />}
-      {scan && <ScannerQR onFechar={() => setScan(false)} onLer={lerQr} />}
+      {scan && <LeitorEtiqueta r={r} x={x} endereco={c.endereco} registrar={registrar} podeCadastrar={podeCadastrar && !!r.cadastro?.unidadeId}
+        onFechar={() => setScan(false)} onCadastrar={(o) => setCadastro(o)} />}
       {lista && <ListaUnidade r={r} x={x} onFechar={() => setLista(false)} onVincular={async (ids) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids }]); }}
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
-      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar} />}
+      {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar}
+        qrInicial={cadastro.qr} inicial={cadastro.inicial} />}
       {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
@@ -620,30 +611,49 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
   const ja = new Set(x.equipamentos.map((e) => e.equipamento.id));
   const lista = useMemo(() => {
     const q = busca.trim().toLocaleLowerCase("pt-BR");
-    return r.equipamentosUnidade.filter((u) => !ja.has(u.id) && (!q || [u.titulo, u.tag, u.local, u.tipo?.nome, u.fabricante].join(" ").toLocaleLowerCase("pt-BR").includes(q)));
+    return r.equipamentosUnidade.filter((u) => !ja.has(u.id)
+      && (!q || [u.titulo, u.tag, u.local, u.ambiente, u.setor, u.marca, u.tipo?.nome, u.fabricante].join(" ").toLocaleLowerCase("pt-BR").includes(q)));
   }, [busca, r.equipamentosUnidade, ja]);
+  // Leva de campo 05/12: agrupado por setor/bloco; a linha é a sala (título) e tipo · capacidade · marca · TAG
+  const grupos = useMemo(() => gruposPorSetor(lista), [lista]);
+  const comSetor = grupos.some((g) => g.setor);
+  const visiveis = lista.map((u) => u.id);
+  const todosMarcados = visiveis.length > 0 && visiveis.every((id) => marcados.has(id));
   return (
     <Modal aberto titulo="Equipamentos da unidade" onFechar={onFechar}>
       <div className="space-y-3" data-lista-unidade>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por nome, TAG, local" aria-label="Pesquisar equipamento"
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por sala, TAG, marca" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
         {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}
-        <ul className="divide-y divide-surface-border max-h-[50vh] overflow-y-auto">
-          {lista.map((u) => (
-            <li key={u.id}>
-              <label className="flex items-center gap-3 py-3 touch-target">
-                <input type="checkbox" className="w-5 h-5" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
-                <span className="min-w-0">
-                  <span className="block font-semibold text-ink truncate">{u.titulo}</span>
-                  <span className="block text-xs text-ink-muted truncate">{[u.tipo?.nome, u.tag && `TAG ${u.tag}`, u.local].filter(Boolean).join(" · ")}</span>
-                </span>
-              </label>
-            </li>
+        {lista.length > 1 && (
+          <label className="flex items-center gap-3 py-1 text-sm font-semibold text-ink touch-target" data-selecionar-todos>
+            <input type="checkbox" className="w-5 h-5" checked={todosMarcados} onChange={() => setMarcados((m) => alternarTodos(m, visiveis))} />
+            Selecionar todos
+          </label>
+        )}
+        <div className="max-h-[50vh] overflow-y-auto space-y-3">
+          {grupos.map((g) => (
+            <section key={g.setor ?? ""} data-grupo-setor={g.setor ?? ""}>
+              {comSetor && <h3 className="text-sm font-semibold text-ink-muted pt-1">{g.setor ?? "Sem setor"}</h3>}
+              <ul className="divide-y divide-surface-border">
+                {g.itens.map((u) => (
+                  <li key={u.id} data-item-unidade={u.id}>
+                    <label className="flex items-center gap-3 py-3 touch-target">
+                      <input type="checkbox" className="w-5 h-5" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink truncate" data-titulo-unidade>{tituloNaLista(u)}</span>
+                        <span className="block text-xs text-ink-muted truncate" data-detalhe-unidade>{detalheNaLista(u)}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
         <button type="button" disabled={!marcados.size} onClick={() => onVincular([...marcados])} className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold disabled:opacity-40 touch-target">
           Vincular {marcados.size || ""}
         </button>
@@ -662,7 +672,7 @@ function BotaoCadastrar({ r, onCadastrar, naBarra }: { r: RetratoAtividade; onCa
   if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", naBarra && "flex-1 px-3 py-2 self-center")} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
   return (
     <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
-      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"}>
+      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target"}>
       <Plus className={cn("w-5 h-5", naBarra && "text-primary-700")} aria-hidden /> {naBarra ? "Cadastrar" : "Cadastrar novo equipamento"}
     </button>
   );

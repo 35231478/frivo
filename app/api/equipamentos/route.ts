@@ -10,6 +10,8 @@ import { gerarQrCodeEquipamento } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { equipamentoSchema } from "@/lib/validations";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
+import { colunasDaExterna } from "@/lib/equipamento-externa";
+import { ligacaoDoFormulario } from "@/lib/equipamento-externa-server";
 
 /**
  * Lista equipamentos ativos. Além de quem visualiza o módulo, libera a leitura para
@@ -94,9 +96,13 @@ export async function POST(req: NextRequest) {
   if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
 
 
-  const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, ...resto } = parsed.data;
+  const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
+  // T3 (17): a unidade externa (opcional) e o "Ligada a" — só uma condensadora do mesmo cliente
+  const ligacao = await ligacaoDoFormulario(empresaId, unidade.clienteId, ligadaPedida);
+  if (!ligacao.ok) return NextResponse.json({ erro: ligacao.erro }, { status: 400 });
+  const externa = colunasDaExterna({ marca: externaMarca, modelo: externaModelo, numeroSerie: externaNumeroSerie, local: externaLocal });
   const tipoResolvido = await resolverTipoEquipamento(empresaId, resto.tipo, tipoCustomId);
   if ("erro" in tipoResolvido) return NextResponse.json({ erro: tipoResolvido.erro }, { status: 400 });
   // Fotos: tipo pelos BYTES (HTML/SVG disfarçado é recusado); as novas são reduzidas e guardadas fora do banco
@@ -106,6 +112,8 @@ export async function POST(req: NextRequest) {
   const equipamento = await criarComArquivo(fotosValidadas.guardados, () => prisma.equipamento.create({
     data: {
       ...resto,
+      ...externa,
+      ...(ligacao.ligadaAId !== undefined && { ligadaAId: ligacao.ligadaAId }),
       fotos: fotosValidadas.fotos,
       tipo: tipoResolvido.tipo as any,
       empresaId,
