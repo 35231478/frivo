@@ -287,7 +287,8 @@ describe("Leva 5: as telas da Operação no padrão (guardas de fonte)", () => {
 
   it("o editor do PMOC grava com toast e deixa só o erro na tela", () => {
     const f = fonte("components/pmoc/pmoc-editor.tsx");
-    expect(f).toMatch(/import \{ toast \} from "@\/components\/ui\/avisos"/);
+    // auditoria 05/12, N10: a confirmação da casa entrou no mesmo import
+    expect(f).toMatch(/import \{ (?:confirmar, )?toast \} from "@\/components\/ui\/avisos"/);
     expect(f).toMatch(/data-erro-pmoc/);
     expect(f).not.toMatch(/data-msg=/);
     expect(f).not.toMatch(/setMsg\(/);

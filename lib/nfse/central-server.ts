@@ -5,7 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { janela, paginaValida, type ParamsUrl } from "@/lib/listagem";
-import { LABEL_STATUS_NOTA, STATUS_VIVOS, type StatusNota } from "@/lib/nfse/nota";
+import { LABEL_STATUS_NOTA, whereMedicaoSemNota, type StatusNota } from "@/lib/nfse/nota";
 import { marcarAvisosVistos } from "@/lib/nfse/webhook-server";
 import { GRUPOS_SITUACAO, lerFiltros, whereNotas, wherePeriodo, type GrupoSituacao } from "@/lib/nfse/central";
 import { rotuloMedicao } from "@/lib/faturamento/fatura";
@@ -64,8 +64,7 @@ async function resumoDoPeriodo(empresaId: string, f: ReturnType<typeof lerFiltro
   const criadoEm = { ...(f.periodo.gte ? { gte: f.periodo.gte } : {}), ...(f.periodo.lt ? { lt: f.periodo.lt } : {}) };
   const aberto = await prisma.medicao.aggregate({
     where: {
-      empresaId, status: "PC_RECEBIDO", nfNumero: null, nfs: { none: {} },
-      notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
+      empresaId, status: "PC_RECEBIDO", ...whereMedicaoSemNota(),
       ...(Object.keys(criadoEm).length ? { criadoEm } : {}),
     },
     _count: { _all: true }, _sum: { valorLiquido: true },

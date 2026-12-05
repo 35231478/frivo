@@ -9,7 +9,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { Select } from "@/components/ui/select";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Dica } from "@/components/ui/dica";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
 import {
   BASES, BASES_CONTRATO, DIVISOES, MESES_MAX, MESES_PADRAO, ROTULO_TIPO_CONTRATO, TIPOS_CONTRATO, textoDosMeses, MAX_DIA_FIXO, MAX_DIA_UTIL, ORDEM_PRECEDENCIA, PAPEIS, PAPEIS_ATIVOS, QUANDO, QUANDO_EXECUTOR, QUEM, RETORNO_DIAS_MAX, ROTULO_BASE, ROTULO_DIVISAO,
@@ -58,7 +58,8 @@ const VAZIO: Form = {
   tipoContrato: "", meses: String(MESES_PADRAO),
 };
 const ehBaseDeContrato = (b: Base) => (BASES_CONTRATO as readonly string[]).includes(b);
-type FormTeto = { quemTipo: "PESSOA" | "CARGO"; usuarioId: string; cargoId: string; valor: string };
+/** `id`: editando um teto que já existe (C8); sem ele, é um teto novo */
+type FormTeto = { id?: string; ativo?: boolean; quemTipo: "PESSOA" | "CARGO"; usuarioId: string; cargoId: string; valor: string };
 const numero = (v: string) => Number(String(v).replace(",", "."));
 
 /**
@@ -76,6 +77,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
   const [salvando, setSalvando] = useState(false);
   const [teto, setTeto] = useState<FormTeto | null>(null);
   const [erroTeto, setErroTeto] = useState<string | null>(null);
+  const [salvandoTeto, setSalvandoTeto] = useState(false);
   const [diaTexto, setDiaTexto] = useState(String(inicial.config.vencimento.dia));
   const [configAberta, setConfigAberta] = useState(false);
   const [maisOpcoes, setMaisOpcoes] = useState(false);
@@ -161,25 +163,46 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     tipoContrato: r.tipoContrato ?? "", meses: String(r.meses ?? MESES_PADRAO),
   });
 
+  /** Cria o teto, ou edita (valor/alvo) o que já existe — PATCH /api/comissoes/tetos/[id] (auditoria 05/12, C8) */
   async function salvarTeto() {
     if (!teto) return;
-    setErroTeto(null);
-    const r = await fetch("/api/comissoes/tetos", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quemTipo: teto.quemTipo, usuarioId: teto.usuarioId || null, cargoId: teto.cargoId || null, valor: numero(teto.valor) }),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto."); return; }
-    toast("Teto criado.");
-    setTeto(null);
-    await recarregar();
+    setErroTeto(null); setSalvandoTeto(true);
+    try {
+      const r = await fetch(teto.id ? `/api/comissoes/tetos/${teto.id}` : "/api/comissoes/tetos", {
+        method: teto.id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          quemTipo: teto.quemTipo, usuarioId: teto.usuarioId || null, cargoId: teto.cargoId || null, valor: numero(teto.valor),
+          // a edição mantém a situação (o PATCH sem `ativo` grava ativo)
+          ...(teto.id ? { ativo: teto.ativo ?? true } : {}),
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setErroTeto(d.erro ?? "Não foi possível salvar o teto."); return; }
+      toast(teto.id ? "Teto atualizado." : "Teto criado.");
+      setTeto(null);
+      await recarregar().catch(() => {});
+    } catch { setErroTeto("Erro de conexão: nada foi salvo."); } finally { setSalvandoTeto(false); }
   }
   async function excluirTeto(t: TetoNaTela) {
-    const r = await fetch(`/api/comissoes/tetos/${t.id}`, { method: "DELETE" });
-    if (!r.ok) { toast("Não foi possível excluir o teto.", "erro"); return; }
-    toast("Teto excluído.");
-    await recarregar();
+    // auditoria 05/12, C8: confirma antes (grava na hora) e a falha de rede também avisa
+    if (!(await confirmar({
+      titulo: "Excluir o teto?",
+      mensagem: `O teto de ${t.nome} sai dos próximos fechamentos. O que já passou para o mês seguinte continua lá.`,
+      confirmarTexto: "Excluir teto", perigo: true,
+    }))) return;
+    try {
+      const r = await fetch(`/api/comissoes/tetos/${t.id}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível excluir o teto.", "erro"); return; }
+      toast("Teto excluído.");
+      if (teto?.id === t.id) setTeto(null);
+      await recarregar().catch(() => {});
+    } catch { toast("Erro de conexão: o teto não foi excluído.", "erro"); }
   }
+  const editarTeto = (t: TetoNaTela) => {
+    setErroTeto(null);
+    setTeto({ id: t.id, ativo: t.ativo, quemTipo: t.quemTipo, usuarioId: t.usuarioId ?? "", cargoId: t.cargoId ?? "", valor: String(t.valor).replace(".", ",") });
+  };
   const alternarTipoRetorno = (id: string) => setConfig((c) => ({ ...c, tiposRetorno: c.tiposRetorno.includes(id) ? c.tiposRetorno.filter((x) => x !== id) : [...c.tiposRetorno, id] }));
   const nomeDoCargo = (id: string) => dados.opcoes.cargos.find((c) => c.id === id)?.nome ?? "Cargo";
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -391,6 +414,10 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                     <span className="text-sm text-ink">{t.nome} <span className="text-xs text-ink-muted">({t.quemTipo === "PESSOA" ? "pessoa" : "cargo"})</span></span>
                     <span className="flex items-center gap-1">
                       <span className="text-sm tabular-nums text-ink">{t.valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+                      <button type="button" onClick={() => editarTeto(t)} aria-label={`Editar o teto de ${t.nome}`} title="Editar" data-editar-teto
+                        className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded text-ink-muted hover:text-primary-700 hover:bg-primary-50">
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       <button type="button" onClick={() => excluirTeto(t)} aria-label={`Excluir o teto de ${t.nome}`} title="Excluir" data-excluir-teto
                         className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded text-ink-muted hover:text-atrasado hover:bg-atrasado-claro">
                         <Trash2 className="w-4 h-4" />
@@ -429,7 +456,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
                 {erroTeto && <p role="alert" className="text-sm text-atrasado-texto" data-erro-teto>{erroTeto}</p>}
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="secondary" size="sm" onClick={() => setTeto(null)}>Cancelar</Button>
-                  <Button type="button" size="sm" onClick={salvarTeto} data-salvar-teto>Criar teto</Button>
+                  <Button type="button" size="sm" onClick={salvarTeto} loading={salvandoTeto} data-salvar-teto>{teto.id ? "Salvar teto" : "Criar teto"}</Button>
                 </div>
               </div>
             )}

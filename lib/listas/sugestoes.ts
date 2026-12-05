@@ -13,6 +13,7 @@ import { ranquearSugestoes, type Sugestao } from "@/lib/listagem";
 import { whereEstoque } from "@/lib/estoque/servidor";
 import { dataBR, lerFiltrosPmoc, wherePmoc } from "@/lib/pmoc";
 import { formatarQtd } from "@/lib/estoque/regras";
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 
 /** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
 const CANDIDATOS = 50;
@@ -20,6 +21,11 @@ const CANDIDATOS = 50;
 interface DefSugestao {
   /** Módulo da permissão "visualizar" */
   modulo: string;
+  /**
+   * Permissão que a página do `href` exige, quando é mais que ver a lista. Sem ela a sugestão vai
+   * sem link e a tela a usa só como filtro (auditoria 05/12, E4).
+   */
+  abrir?: { modulo: string; acao: Acao };
   buscar: (empresaId: string, q: string) => Promise<Sugestao[]>;
 }
 
@@ -70,6 +76,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   },
   colaboradores: {
     modulo: "equipes",
+    abrir: { modulo: "equipes", acao: "gerenciar" },
     buscar: async (empresaId, q) => (await p.tecnico.findMany({
       where: montarWhereColaboradores(empresaId, lerFiltrosColaboradores({ q })), select: { id: true, nome: true, cargo: { select: { nome: true } } },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
@@ -98,6 +105,7 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   },
   equipes: {
     modulo: "equipes",
+    abrir: { modulo: "equipes", acao: "gerenciar" },
     buscar: async (empresaId, q) => (await p.equipe.findMany({
       where: { empresaId, nome: { contains: q, mode: "insensitive" } }, select: { id: true, nome: true, status: true },
       orderBy: [{ nome: "asc" }, { id: "asc" }], take: CANDIDATOS,
@@ -124,8 +132,14 @@ export const SUGESTOES: Record<string, DefSugestao> = {
 
 export const ehListaSugestao = (v: string) => Object.prototype.hasOwnProperty.call(SUGESTOES, v);
 
-export async function sugerir(lista: string, empresaId: string, q: string): Promise<Sugestao[]> {
+/** Quem pergunta: o link de cada sugestão só vai se ele puder abrir a página (`abrir`) */
+export interface QuemSugere { permissoes: Permissoes | null | undefined; role?: string }
+
+export async function sugerir(lista: string, empresaId: string, q: string, quem: QuemSugere): Promise<Sugestao[]> {
   const termo = q.trim().slice(0, 100);
   if (termo.length < 2) return [];
-  return ranquearSugestoes(await SUGESTOES[lista].buscar(empresaId, termo), termo);
+  const def = SUGESTOES[lista];
+  const sugestoes = ranquearSugestoes(await def.buscar(empresaId, termo), termo);
+  if (!def.abrir || pode(quem.permissoes, def.abrir.modulo, def.abrir.acao, quem.role)) return sugestoes;
+  return sugestoes.map((s) => ({ ...s, href: null }));
 }

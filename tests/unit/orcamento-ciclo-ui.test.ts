@@ -137,10 +137,23 @@ describe("resposta no link público", () => {
 });
 
 describe("envio rastreável (tela do orçamento)", () => {
-  const montar = async (props: Record<string, unknown> = {}) => {
+  // Enviar, recusar e voltar para rascunho exigem "Orçamentos › editar" (auditoria 05/12, O3)
+  const montar = async (props: Record<string, unknown> = {}, permissoes?: unknown) => {
     const { AcoesEnvio } = await import("@/components/orcamento/acoes-envio");
-    await renderizar(createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "ENVIADO", podeEditar: false, ...props } as any));
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { permissoesTotais } = await import("@/lib/permissoes");
+    await renderizar(createElement(PermissoesProvider, {
+      role: "OPERADOR", permissoes: (permissoes ?? permissoesTotais()) as any,
+      children: createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "ENVIADO", podeEditar: false, ...props } as any),
+    }));
   };
+
+  it("quem só visualiza orçamentos: sem enviar, WhatsApp, copiar link, recusa nem voltar para rascunho; o PDF fica", async () => {
+    const { montarPermissoes } = await import("@/lib/permissoes");
+    await montar({ status: "ENVIADO", etapa: "ENVIADO" }, montarPermissoes({ orcamentos: ["visualizar"] }));
+    for (const sel of ["[data-enviar-email]", "[data-enviar-whatsapp]", "[data-copiar-link]", "[data-marcar-recusado]", "[data-voltar-rascunho]"]) expect($(sel), sel).toBeNull();
+    expect(document.body.textContent).toContain("Gerar PDF");
+  });
   const ENVIAR = "POST /api/orcamentos/o1/enviar";
 
   it("rascunho: 'Enviar por e-mail' manda o canal e mostra para quem foi; WhatsApp abre o link; copiar link copia", async () => {

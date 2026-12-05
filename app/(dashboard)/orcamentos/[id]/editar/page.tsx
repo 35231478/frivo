@@ -5,6 +5,7 @@ import { noEscopo } from "@/lib/escopo/proprios-server";
 import { notFound, redirect } from "next/navigation";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { prisma } from "@/lib/prisma";
+import { pode } from "@/lib/permissoes";
 import { OrcamentoForm } from "@/components/forms/orcamento-form";
 import { padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { podeVerCusto } from "@/lib/orcamentos/estoque-margem-server";
@@ -21,6 +22,8 @@ export default async function EditarOrcamentoPage({
   const session = await exigirModuloNaPagina("orcamentos"); // Loja de Módulos: desligado, redireciona e explica
   // COM-1: "Ver só os próprios" — o registro de outro vendedor não existe para esta pessoa
   if (session?.user && !(await noEscopo(session.user, "orcamento", id))) notFound();
+  // auditoria 05/12, O4: sem "Orçamentos › Editar" volta para o detalhe, como /orcamentos/novo volta para a lista
+  if (!pode(session?.user?.permissoes, "orcamentos", "editar", session?.user?.role)) redirect(`/orcamentos/${id}`);
   const empresaId = session!.user!.empresaId;
 
   const orcamento = await prisma.orcamento.findFirst({

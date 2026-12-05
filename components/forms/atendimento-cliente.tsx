@@ -7,6 +7,11 @@ import { ClipboardList, ClipboardPlus, MapPin, User, ExternalLink, Loader2 } fro
 import { BarraPeriodo } from "@/components/listagem/periodo-cards";
 import { CampoBusca } from "@/components/listagem/listagem-ui";
 import { instanteNoPeriodo, lerPeriodo, periodoTela, type Periodo } from "@/lib/periodo";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
+
+/** O cabeçalho com que GET /api/ordens avisa que a lista passou do teto (app/api/ordens/route.ts) */
+const CABECALHO_LISTA_CORTADA = "X-Lista-Cortada";
 
 interface OsCard {
   id: string;
@@ -40,17 +45,35 @@ const texto = (os: OsCard) => [
  *  por busca (número, descrição, unidade, responsável, status). Só busca quando a aba está ativa. */
 export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; ativo: boolean }) {
   const [ordens, setOrdens] = useState<OsCard[] | null>(null);
+  // auditoria 05/12, O6: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhuma ordem de serviço"
+  const [erro, setErro] = useState<string | null>(null);
+  // O6: a API devolve só as mais recentes; o cabeçalho diz quantas quando há mais (aviso de corte)
+  const [cortadaEm, setCortadaEm] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
   // Params do período (padrão "todos": mostra o histórico inteiro até filtrar).
   const [periodoSp, setPeriodoSp] = useState<Record<string, string>>({});
+  // O6: "Nova OS" só com "OS › Criar" (a mesma exigência da API)
+  const podeCriar = usePermissoes().pode("ordens", "criar");
 
   useEffect(() => {
-    if (!ativo || ordens !== null) return;
-    fetch(`/api/ordens?clienteId=${clienteId}`)
-      .then((r) => r.json())
-      .then((d) => setOrdens(Array.isArray(d) ? d : []))
-      .catch(() => setOrdens([]));
-  }, [ativo, clienteId, ordens]);
+    if (!ativo || ordens !== null || erro !== null) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/ordens?clienteId=${clienteId}`);
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar as ordens de serviço deste cliente."); return; }
+        const corte = Number(r.headers.get(CABECALHO_LISTA_CORTADA));
+        setCortadaEm(corte > 0 ? corte : null);
+        setOrdens(d);
+      } catch {
+        if (vivo) setErro("Erro de conexão: as ordens de serviço não foram carregadas.");
+      }
+    })();
+    return () => { vivo = false; };
+  }, [ativo, clienteId, ordens, erro]);
+  const tentarDeNovo = () => { setErro(null); setOrdens(null); };
 
   const periodo = useMemo(
     () => lerPeriodo(periodoSp, new Date(), { permitirTodos: true, padrao: "todos" }),
@@ -75,11 +98,13 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
   }, [ordens, periodo, busca]);
 
   const novoHref = `/ordens/nova?clienteId=${clienteId}`;
-  const botaoNova = (
+  const botaoNova = podeCriar ? (
     <Link href={novoHref} className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-all shadow-sm shrink-0">
       <ClipboardPlus className="w-4 h-4" /> Nova OS
     </Link>
-  );
+  ) : null;
+
+  if (erro !== null) return <ErroAoCarregar mensagem={erro} onTentar={tentarDeNovo} />;
 
   if (ordens === null) {
     return <div className="flex items-center gap-2 text-sm text-ink-muted py-6"><Loader2 className="w-4 h-4 animate-spin" /> Carregando atendimentos…</div>;
@@ -112,6 +137,12 @@ export function AtendimentoCliente({ clienteId, ativo }: { clienteId: string; at
           ? `${ordens.length} ${ordens.length === 1 ? "ordem de serviço" : "ordens de serviço"} deste cliente.`
           : `${filtradas.length} de ${ordens.length} ${ordens.length === 1 ? "ordem" : "ordens"} (filtro aplicado).`}
       </p>
+      {cortadaEm !== null && (
+        <p className="text-xs text-atencao-texto bg-atencao-claro rounded-lg px-3 py-2" data-aviso-corte>
+          Aqui aparecem só as {cortadaEm} OS mais recentes deste cliente. Para ver as mais antigas,{" "}
+          <Link href={`/ordens?clienteId=${clienteId}&periodo=todos`} className="font-semibold underline">abra a lista de OS filtrada pelo cliente</Link>.
+        </p>
+      )}
 
       {filtradas.length === 0 ? (
         <p className="text-sm text-ink-muted py-6 text-center">Nenhuma OS no período ou busca selecionados.</p>

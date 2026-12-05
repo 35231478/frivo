@@ -11,6 +11,7 @@ import { VARIAVEIS_DISPONIVEIS, TEMPLATES_PADRAO, substituirVariaveis, montarEma
 import { Pencil, ArrowLeft, Check, Eye, Plus } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 
 const SAMPLE: Record<string, string> = {
   cliente_nome: "João Silva", cliente_cnpj: "12.345.678/0001-90", valor: "R$ 1.250,00", vencimento: "10/07/2026",
@@ -40,9 +41,18 @@ export function EmailTemplatesClient() {
   const [corpo, setCorpo] = useState("");
   const [ativo, setAtivo] = useState(true);
 
-  useEffect(() => { carregar(); }, []);
-  function carregar() {
-    fetch("/api/email/templates").then((r) => r.json()).then((d) => setTemplates(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setCarregando(false));
+  // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum modelo próprio"
+  const [erroCarga, setErroCarga] = useState("");
+  useEffect(() => { void carregar(); }, []);
+  async function carregar() {
+    setCarregando(true); setErroCarga("");
+    try {
+      const r = await fetch("/api/email/templates");
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar os modelos de e-mail.")); return; }
+      const d = await r.json().catch(() => null);
+      if (!Array.isArray(d)) { setErroCarga("Não foi possível carregar os modelos de e-mail."); return; }
+      setTemplates(d);
+    } catch { setErroCarga("Erro de conexão ao carregar os modelos de e-mail."); } finally { setCarregando(false); }
   }
 
   /** Cria os modelos padrão que ainda não existem (os já editados ficam como estão) */
@@ -85,6 +95,7 @@ export function EmailTemplatesClient() {
   }) : "";
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
+  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
 
   if (editando) {
     return (

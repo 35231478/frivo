@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { salvarCadastro, type EditorCadastroProps, type ItemCadastroTela } from "@/components/cadastros/cadastro-padrao";
 import { ChecklistTipo } from "@/components/cadastros/editores/checklist-tipo";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { confirmar, toast } from "@/components/ui/avisos";
 
 interface FormOpt { id: string; nome: string; ativo?: boolean; campos?: { id: string }[] }
 interface TipoOsOpt { id: string; nome: string; cor: string; ativo?: boolean }
@@ -27,6 +28,16 @@ interface Vinculo {
 }
 
 const ativos = <T extends { ativo?: boolean }>(l: T[]) => l.filter((o) => o.ativo !== false);
+
+/** Grava um vínculo; devolve a mensagem de erro (da API ou de rede) ou null se deu certo */
+async function gravarVinculo(url: string, method: "PUT" | "DELETE", corpo: unknown, reserva: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { method, ...(corpo ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {}) });
+    if (res.ok) return null;
+    const d = await res.json().catch(() => null);
+    return (d && typeof d.erro === "string" && d.erro) || reserva;
+  } catch { return "Erro de conexão: nada foi alterado."; }
+}
 type Aba = "geral" | "checklist" | "formularios";
 
 /**
@@ -178,20 +189,29 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
   async function toggleFlag(row: Vinculo, campo: "obrigatorioConcluir" | "obrigatorioImpedimento") {
     if (!row.id) return; // precisa estar persistido (tipo de OS selecionado)
+    setErro("");
     const chave = keyOf(row);
     const valor = !row[campo];
     atualizarLocal(chave, { [campo]: valor } as Partial<Vinculo>);
-    const res = await fetch(`${base}/${row.id}`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [campo]: valor }),
-    });
-    if (!res.ok) atualizarLocal(chave, { [campo]: !valor } as Partial<Vinculo>);
+    // auditoria 05/12, C7: a chave volta E a falha aparece (antes revertia em silêncio)
+    const falha = await gravarVinculo(`${base}/${row.id}`, "PUT", { [campo]: valor }, "Não foi possível atualizar o vínculo.");
+    if (falha) { setErro(falha); atualizarLocal(chave, { [campo]: !valor } as Partial<Vinculo>); }
   }
 
+  /** Tira o formulário DESTE tipo de equipamento (o formulário continua existindo em Formulários) */
   async function remover(row: Vinculo) {
     const chave = keyOf(row);
     if (row.id) {
-      const res = await fetch(`${base}/${row.id}`, { method: "DELETE" });
-      if (!res.ok) return;
+      // auditoria 05/12, C7: o vínculo gravado só sai com confirmação; a recusa da API aparece
+      if (!(await confirmar({
+        titulo: "Excluir vínculo?",
+        mensagem: `“${row.formulario.nome}” deixa de ser pedido neste tipo de equipamento${row.tipoOs ? ` nas OS de ${row.tipoOs.nome}` : ""}. O formulário continua cadastrado e as respostas já dadas ficam no histórico.`,
+        confirmarTexto: "Excluir vínculo", perigo: true,
+      }))) return;
+      setErro("");
+      const falha = await gravarVinculo(`${base}/${row.id}`, "DELETE", null, "Não foi possível remover o vínculo.");
+      if (falha) { setErro(falha); return; }
+      toast("Vínculo excluído.");
     }
     setVinculos((v) => (v ?? []).filter((x) => keyOf(x) !== chave));
   }
@@ -207,7 +227,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
 
   return (
     <div className="space-y-3">
-      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-vinculos>{erro}</div>}
 
       {/* Busca de formulário */}
       <div className="relative">
@@ -247,7 +267,8 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
                   {v.formulario.nome}
                   <span className="text-xs font-normal text-ink-subtle">({v.formulario.qtdPerguntas} pergunta{v.formulario.qtdPerguntas === 1 ? "" : "s"})</span>
                 </p>
-                <button type="button" onClick={() => remover(v)} title="Excluir formulário" className="p-1 text-ink-subtle hover:text-atrasado shrink-0"><X className="w-4 h-4" /></button>
+                <button type="button" onClick={() => remover(v)} title="Excluir vínculo" aria-label={`Excluir o vínculo com ${v.formulario.nome}`} data-remover-vinculo
+                  className="p-1 text-ink-subtle hover:text-atrasado shrink-0"><X className="w-4 h-4" aria-hidden /></button>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-2">
