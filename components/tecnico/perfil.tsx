@@ -196,7 +196,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
   const comissao = useTotaisComissao();
-  const despesas = useDespesasConhecidas({ baixar: config.lancarDespesas });
+  // N2 (decisão do Edione): com o lançamento desligado, a linha Despesas fica (a lista é só leitura: aprovação e reembolso)
+  const despesas = useDespesasConhecidas({ baixar: true });
   const push = useEstadoPush();
   const nomeRota = useNomeAppRota();
   const r = rotuloSync(estado);
@@ -241,10 +242,9 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
         {comissao?.ativo && (
           <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
         )}
-        {config.lancarDespesas && (
-          <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
-            onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
-        )}
+        <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
+          onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
+
         {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
         {config.lancarDespesas && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
       </GrupoApp>
