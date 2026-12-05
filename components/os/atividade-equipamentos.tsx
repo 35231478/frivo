@@ -94,14 +94,16 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
   async function remover(vinculoId: string, titulo: string) {
     const e = equipamentos.find((q) => q.vinculoId === vinculoId);
     const existe = e ? oQueExisteNoEscritorio(e) : null;
-    if (e && existe && !nadaLancado(existe)) { setErro(""); setPergunta({ e, existe }); return; }
-    // auditoria 05/12, N10: confirmação da casa antes de tirar o equipamento da atividade
-    const ok = await confirmar({
-      titulo: "Tirar da atividade?",
-      mensagem: `${titulo} sai dos equipamentos atendidos nesta atividade. O cadastro do equipamento continua.`,
-      confirmarTexto: "Tirar", perigo: true,
-    });
-    if (!ok) return;
+    // Com registros, a pergunta vem do servidor (a contagem dele vale); sem nada, a confirmação da casa
+    if (!existe || nadaLancado(existe)) {
+      // auditoria 05/12, N10: confirmação da casa antes de tirar o equipamento da atividade
+      const ok = await confirmar({
+        titulo: "Tirar da atividade?",
+        mensagem: `${titulo} sai dos equipamentos atendidos nesta atividade. O cadastro do equipamento continua.`,
+        confirmarTexto: "Tirar", perigo: true,
+      });
+      if (!ok) return;
+    }
     setErro("");
     const res = await fetch(`${base}/equipamentos/${vinculoId}`, { method: "DELETE" }).catch(() => null);
     if (!res) { setErro("Erro de conexão."); return; }

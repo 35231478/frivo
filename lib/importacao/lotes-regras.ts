@@ -68,6 +68,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   qrcode: "QR Code", atividades: "atividades de OS", respostasFormulario: "formulários respondidos", checklistRespostas: "checklists",
   fotosAtendimento: "fotos de atendimento", fotosChat: "fotos do chat", fotosChatSugeridas: "fotos do chat (sugestão)", servicosAdicionais: "serviços adicionais", anexosOs: "anexos de OS",
   pmocCronogramas: "cronograma de PMOC", pmocExecucoes: "execuções de PMOC", pmocOcorrencias: "ocorrências de PMOC",
+  // T5: o que foi apagado ao desvincular da OS (o escritório recupera até a OS concluir)
+  removidosDeOs: "registros apagados ao desvincular da OS",
   // PMOC PR C: o laudo da qualidade do ar do local
   laudosQualidadeAr: "laudos da qualidade do ar",
   // Atendimento WhatsApp: a conversa ligada ao cliente (ou ao contato) segura o desfazer

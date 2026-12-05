@@ -314,29 +314,32 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                   </span>
                 </>
               );
-              if (previa) {
-                return (
-                  <li key={e.equipamento.id} className="relative" data-tom={s.tom}>
-                    <BarraEstado tom={s.tom} />
-                    {/* Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei") */}
+              const conteudo = (
+                <>
+                  <BarraEstado tom={s.tom} />
+                  {previa ? (
+                    // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
                     <div className="flex pl-4 pr-3 py-2.5" data-equip-previa={e.equipamento.id}>{corpo}</div>
-                  </li>
-                );
-              }
-              // T5: o arrasto só revela o botão; o vinculado em campo sai da OS, o previsto fica como não atendido
-              const acaoArraste = so ? null
-                : desvincular.regra(e).pode ? { rotulo: "Desvincular", perigo: true, onClick: () => void desvincular.pedir(e) }
-                  : { rotulo: "Não atendido", onClick: () => setNaoAtendidoDe(e) };
-              return (
-                <li key={e.equipamento.id} data-tom={s.tom}>
-                  <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id}
-                    onAbrir={() => setArrastada(e.equipamento.id)} onFechar={fecharArrastada}>
-                    <BarraEstado tom={s.tom} />
+                  ) : (
                     <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave}
                       className="w-full text-left flex pl-4 pr-3 py-2.5 min-h-[64px] active:bg-surface-alt touch-target">
                       {corpo}
                     </button>
-                  </LinhaArrastavel>
+                  )}
+                </>
+              );
+              // T5: o arrasto só revela o botão; o vinculado em campo sai da OS, o previsto fica como não atendido
+              const acaoArraste = previa || so ? null
+                : desvincular.regra(e).pode ? { rotulo: "Desvincular", perigo: true, onClick: () => void desvincular.pedir(e) }
+                  : { rotulo: "Não atendido", onClick: () => setNaoAtendidoDe(e) };
+              return (
+                <li key={e.equipamento.id} className={cn(previa && "relative")} data-tom={s.tom}>
+                  {previa ? conteudo : (
+                    <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id}
+                      onAbrir={() => setArrastada(e.equipamento.id)} onFechar={fecharArrastada}>
+                      {conteudo}
+                    </LinhaArrastavel>
+                  )}
                 </li>
               );
             })}
