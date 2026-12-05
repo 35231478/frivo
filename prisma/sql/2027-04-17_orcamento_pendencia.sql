@@ -1,9 +1,9 @@
 -- TESTE DE CAMPO 05/12 (PR R5): a pendência "Orçamento a fazer".
 --
 --   Colunas NOVAS (as linhas que já existem ficam no padrão; nenhuma é reescrita):
---     - "tipos_os"."pedir_orcamento" (anulável): "Ao concluir, pedir orçamento". Vazio = o padrão do tipo, decidido pela
---       regra (lib/orcamentos/pendencia › pedeOrcamento): pede quando o tipo NÃO exige equipamento (vistoria, visita
---       técnica). Por isso nenhum tipo existente precisa ser atualizado.
+--     - "tipos_os"."pedir_orcamento" (anulável): "Ao concluir, pedir orçamento". Só "Sim" (true) pede; vazio = Não
+--       (lib/orcamentos/pendencia › pedeOrcamento). Nenhum tipo existente é atualizado: a empresa liga na tela os que
+--       pedem (Configurações › Tipos de OS).
 --     - "configuracoes"."orcamento_pendencia_dias" (padrão 2): o prazo da pendência, em dias úteis.
 --     - "atividades_os"."precisa_orcamento" (padrão false), "precisa_orcamento_obs" e "precisa_orcamento_em": o
 --       "Precisa de orçamento" que o técnico marca no app (o botão é da sessão do App).

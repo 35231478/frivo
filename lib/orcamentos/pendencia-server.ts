@@ -76,7 +76,7 @@ export async function pendenciaAoConcluir(osId: string, empresaId: string, agora
   const atividades = await prisma.atividadeOs.findMany({
     where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
     orderBy: { criadoEm: "asc" },
-    select: { id: true, precisaOrcamento: true, tipoOs: { select: { pedirOrcamento: true, exigeEquipamento: true } } },
+    select: { id: true, precisaOrcamento: true, tipoOs: { select: { pedirOrcamento: true } } },
   });
   const doTecnico = atividades.find((a) => a.precisaOrcamento);
   if (doTecnico) return abrirPendencia({ empresaId, osId, origem: "TECNICO", atividadeId: doTecnico.id, agora });
@@ -153,7 +153,7 @@ export async function pendenciaDaOs(empresaId: string, osId: string, agora = new
     }),
     prisma.atividadeOs.findMany({
       where: { ordemServicoId: osId, empresaId, status: { not: "CANCELADA" } },
-      select: { tipoOs: { select: { nome: true, pedirOrcamento: true, exigeEquipamento: true } } },
+      select: { tipoOs: { select: { nome: true, pedirOrcamento: true } } },
     }),
   ]);
   const tiposQuePedem = [...new Set(tipos.map((t) => t.tipoOs).filter((t) => t && pedeOrcamento(t)).map((t) => t!.nome))];
@@ -267,7 +267,7 @@ export async function avisarPendencia(pendenciaId: string, etapa: "NOVA" | "VENC
         select: {
           id: true, numero: true, chamadoNumero: true,
           cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } },
-          atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true, pedirOrcamento: true, exigeEquipamento: true } } } },
+          atividades: { where: { status: { not: "CANCELADA" } }, select: { tipoOs: { select: { nome: true, pedirOrcamento: true } } } },
           empresa: { select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } },
         },
       },

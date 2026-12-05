@@ -3,6 +3,7 @@ import { contextoDaOsParaNome, contextoOsSelect } from "@/lib/orcamentos/nome-se
 import { destinatarioSugerido, padroesOrcamento } from "@/lib/orcamentos/padroes-server";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { descricaoDosEquipamentos } from "@/lib/orcamentos/pendencia";
+import { sugestoesDaOsDeOrigem } from "@/lib/orcamentos/sugestoes-os-server";
 
 /**
  * Tudo o que o construtor de orçamento (components/forms/orcamento-form.tsx) precisa para abrir em
@@ -62,12 +63,14 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
   // A OS de onde o orçamento nasce faz o papel da OS inicial no cliente, no "Para:" e no nome automático
   const osContexto = origem ?? osInicial;
   const clienteInicial = osContexto?.clienteId ?? clienteId ?? null;
-  const [padroes, destinatarioInicial, equipamentosOrigem] = await Promise.all([
+  const valor = <T extends { valorPadrao: unknown }>(l: T[]) => l.map((i) => ({ ...i, valorPadrao: i.valorPadrao == null ? null : Number(i.valorPadrao) }));
+  const [padroes, destinatarioInicial, equipamentosOrigem, daOrigem] = await Promise.all([
     padroesOrcamento(empresaId),
     clienteInicial && clientes.some((c) => c.id === clienteInicial)
       ? destinatarioSugerido(empresaId, clienteInicial, osContexto ? [osContexto.id] : [])
       : Promise.resolve(undefined),
     origem ? equipamentosDaOs(empresaId, origem.id) : Promise.resolve([]),
+    origem ? sugestoesDaOsDeOrigem(empresaId, origem, { servicos: valor(servicos), produtos: valor(produtos) }) : Promise.resolve(null),
   ]);
 
   return {
@@ -84,6 +87,9 @@ export async function dadosNovoOrcamento(empresaId: string, { clienteId, osId, o
     /** R5: a OS de onde o orçamento nasce e a descrição já com os equipamentos dela (pode editar) */
     osOrigem: origem ? { id: origem.id, numero: origem.numero } : undefined,
     descricaoInicial: origem ? descricaoDosEquipamentos(origem.numero, equipamentosOrigem) : undefined,
+    /** R5: o nome já escrito do contexto da OS e os itens do catálogo que ela pede (lib/orcamentos/sugestoes-os) */
+    nomeInicial: daOrigem?.nome,
+    itensDaOs: daOrigem?.itens,
     /** Alíquota de ISS da empresa hoje (%): o orçamento novo nasce com ela */
     issAliquota: Number(cfg?.issAliquota ?? 0),
     /** Padrões de Configurações › Orçamentos: validade, garantias, não incluso, normas e RT padrão */

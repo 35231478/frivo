@@ -1,9 +1,9 @@
 /**
  * R5 (teste de campo 05/12): a pendência "ORÇAMENTO A FAZER" — as regras puras (servidor, telas e testes).
  *
- *  - Quem pede: o TIPO da atividade ("Ao concluir, pedir orçamento", TipoOs.pedirOrcamento). Vazio = o padrão do
- *    tipo: pede quando ele NÃO exige equipamento, que é como o sistema já reconhece o serviço sem equipamento
- *    (vistoria, visita técnica, orçamento: TipoOs.exigeEquipamento = false). Nunca pelo nome do tipo.
+ *  - Quem pede: o TIPO da atividade ("Ao concluir, pedir orçamento", TipoOs.pedirOrcamento), só com "Sim". Sem
+ *    escolha (vazio, os tipos que já existiam) = Não: o "não exige equipamento" pegaria a Instalação e viraria ruído.
+ *    O modelo de empresa NOVA nasce com Visita Técnica e Vistoria em Sim (lib/empresa/padroes). Nunca pelo nome.
  *  - Ou o TÉCNICO: "Precisa de orçamento" na atividade (AtividadeOs.precisaOrcamento), em qualquer OS.
  *  - Uma pendência por OS; prazo em dias úteis (Configuracao.orcamentoPendenciaDias, padrão 2).
  *  - Fecha sozinha quando o orçamento nasce da OS (ORCADA) ou é dispensada com motivo (DISPENSADA).
@@ -29,13 +29,11 @@ export const DICA_FILTRO_ORCAMENTO = "OS que pedem orçamento e ainda não têm.
 
 /* ───────── quem pede ───────── */
 
-export interface TipoQuePede { pedirOrcamento?: boolean | null; exigeEquipamento?: boolean | null }
+export interface TipoQuePede { pedirOrcamento?: boolean | null }
 
-/** O tipo pede orçamento ao concluir? A escolha da empresa; sem escolha, o padrão (o tipo sem equipamento pede) */
+/** O tipo pede orçamento ao concluir? Só com a escolha "Sim" da empresa; sem escolha, não pede */
 export function pedeOrcamento(tipo: TipoQuePede | null | undefined): boolean {
-  if (!tipo) return false;
-  if (typeof tipo.pedirOrcamento === "boolean") return tipo.pedirOrcamento;
-  return tipo.exigeEquipamento === false;
+  return tipo?.pedirOrcamento === true;
 }
 
 /** O mesmo, no banco: as atividades (não canceladas) cujo tipo pede orçamento ou em que o técnico marcou */
@@ -45,7 +43,6 @@ export function whereAtividadePedeOrcamento(): Prisma.AtividadeOsWhereInput {
     OR: [
       { precisaOrcamento: true },
       { tipoOs: { pedirOrcamento: true } },
-      { tipoOs: { pedirOrcamento: null, exigeEquipamento: false } },
     ],
   };
 }
@@ -55,19 +52,10 @@ export const WHERE_OS_ORCAMENTO_A_FAZER: Prisma.OrdemServicoWhereInput = {
   status: { not: "CANCELADA" }, pendenciaOrcamento: { is: { situacao: "ABERTA" } },
 };
 
-/** O texto da coluna do cadastro de tipos de OS e do formulário */
+/** O texto da coluna do cadastro de tipos de OS */
 export function textoPedeOrcamento(tipo: TipoQuePede): string {
-  const pede = pedeOrcamento(tipo);
-  if (typeof tipo.pedirOrcamento === "boolean") return pede ? "Pede" : "Não pede";
-  return pede ? "Pede (padrão)" : "Não pede (padrão)";
+  return pedeOrcamento(tipo) ? "Pede" : "Não pede";
 }
-
-/** Opções do campo no cadastro do tipo (vazio = o padrão) */
-export const OPCOES_PEDIR_ORCAMENTO = [
-  { value: "", label: "Padrão: pede quando o tipo não exige equipamento" },
-  { value: "true", label: "Sim, pedir orçamento" },
-  { value: "false", label: "Não pedir" },
-];
 
 /* ───────── a situação ───────── */
 

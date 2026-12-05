@@ -13,7 +13,6 @@ import { padronizarNome, type TipoTexto } from "@/lib/texto/normalizar";
 import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
-import { OPCOES_PEDIR_ORCAMENTO } from "@/lib/orcamentos/pendencia";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
@@ -243,8 +242,6 @@ const aliquota = (rotulo: string) => numero().refine((v) => !erroAliquota(v), `A
 /** "true"/"false" do formulário (ou booleano); vazio/ausente = false */
 const booleano = z.preprocess((v) => (v === "true" ? true : v === "false" || vazio(v) ? false : v), z.boolean());
 /** Idem, mas vazio/ausente = true (ex.: "controla estoque": quem não diz nada controla) */
-/** Sim / Não / vazio = o padrão (null): o select de três opções ("" | "true" | "false") */
-const booleanoOuPadrao = z.preprocess((v) => (v === "true" ? true : v === "false" ? false : vazio(v) ? null : v), z.boolean().nullable());
 const booleanoPadraoVerdadeiro = z.preprocess((v) => (v === "false" ? false : v === "true" || vazio(v) ? true : v), z.boolean());
 const nfseTributacao = z.preprocess((v) => (vazio(v) ? null : v),
   z.enum(TRIBUTACOES_ISS.map((t) => t.id) as [string, ...string[]], { errorMap: () => ({ message: "Tributação do ISS inválida." }) }).nullable());
@@ -785,8 +782,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       },
       {
         // R5: a OS concluída com este tipo vira "Orçamento a fazer" para quem faz orçamento (lib/orcamentos/pendencia)
-        key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "select", opcoes: OPCOES_PEDIR_ORCAMENTO,
-        ajuda: "Sim: ao concluir a OS, nasce o aviso “Orçamento a fazer” para quem faz orçamento (sino, Pendências e e-mail). Padrão: pede quando o tipo não exige equipamento, como vistoria e visita técnica.",
+        key: "pedirOrcamento", label: "Ao concluir, pedir orçamento", tipo: "booleano",
+        ajuda: "Sim: ao concluir a OS, nasce o aviso “Orçamento a fazer” para quem faz orçamento (sino, Pendências e e-mail), como na vistoria e na visita técnica. Não: a OS conclui sem pedir orçamento; o técnico ainda pode marcar “Precisa de orçamento” no app.",
       },
     ],
     colunas: [
@@ -800,9 +797,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome: nome.max(120), descricao: textoOpcional(1000), cor, exigeEquipamento: booleanoPadraoVerdadeiro,
       // o formulário manda texto ("3"); a regra (inteiro de 0 a 365, vazio = sem padrão) é a do motor de prazos
       prazoExecucaoDias: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v), prazoDiasSchema),
-      // R5: vazio = o padrão do tipo (null; a regra decide pelo "Exige equipamento")
-      pedirOrcamento: booleanoOuPadrao,
-    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: null }),
+      // R5: Sim/Não; vazio = Não (só "Sim" pede orçamento ao concluir)
+      pedirOrcamento: booleano,
+    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false }),
   },
   /**
    * MODELOS DE DOCUMENTO: o texto da empresa que vira ficha de EPI, termo de responsabilidade,

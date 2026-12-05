@@ -1,6 +1,6 @@
 /**
  * R5 (teste de campo 05/12) — "ORÇAMENTO A FAZER": as regras puras (dados fictícios).
- *  - quem pede: o tipo (a escolha ou o padrão "não exige equipamento"), nunca o nome; o técnico;
+ *  - quem pede: o tipo marcado Sim (sem escolha = Não), nunca o nome; o técnico;
  *  - o prazo em dias úteis no horário comercial da empresa (fim do expediente do N-ésimo dia útil);
  *  - a situação (aberta, vencida, orçada, dispensada), os textos e o motivo da dispensa;
  *  - o sino e o painel: o escopo (Orçamentos › Criar, nunca o técnico), o número, o destino do toque;
@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, MSG_MOTIVO, OPCOES_PEDIR_ORCAMENTO, ROTULO_ESTADO_PENDENCIA, ROTULO_FILTRO_ORCAMENTO,
+  DICA_FILTRO_ORCAMENTO, FILTRO_ORCAMENTO_A_FAZER, MSG_MOTIVO, ROTULO_ESTADO_PENDENCIA, ROTULO_FILTRO_ORCAMENTO,
   WHERE_OS_ORCAMENTO_A_FAZER, camposDoPedidoDoTecnico, descricaoDosEquipamentos, dispensaSchema, estadoDaPendencia, pedeOrcamento,
   pedidoDoTecnicoSchema, percentual, textoDaOrigem, textoDoPrazo, textoPedeOrcamento, whereAtividadePedeOrcamento,
 } from "@/lib/orcamentos/pendencia";
@@ -21,33 +21,32 @@ import { CADASTROS, padraoAoCriar } from "@/lib/cadastros/registro";
 import { PRESETS, montarPermissoes, permissoesTotais } from "@/lib/permissoes";
 
 describe("quem pede orçamento ao concluir", () => {
-  it("a escolha do tipo manda; sem escolha, pede o tipo que não exige equipamento (vistoria, visita técnica)", () => {
-    expect(pedeOrcamento({ pedirOrcamento: null, exigeEquipamento: false })).toBe(true);
-    expect(pedeOrcamento({ pedirOrcamento: null, exigeEquipamento: true })).toBe(false);
-    expect(pedeOrcamento({ pedirOrcamento: true, exigeEquipamento: true })).toBe(true);
-    expect(pedeOrcamento({ pedirOrcamento: false, exigeEquipamento: false })).toBe(false);
+  it("só o tipo marcado Sim; sem escolha (os tipos que já existiam) não pede, nem o que não exige equipamento", () => {
+    expect(pedeOrcamento({ pedirOrcamento: true })).toBe(true);
+    expect(pedeOrcamento({ pedirOrcamento: false })).toBe(false);
+    expect(pedeOrcamento({ pedirOrcamento: null })).toBe(false);
+    // a Instalação (não exige equipamento) sem escolha não vira "Orçamento a fazer" a cada conclusão
+    expect(pedeOrcamento({ pedirOrcamento: null, ...({ exigeEquipamento: false, nome: "Instalação de Ar Condicionado" } as object) })).toBe(false);
     expect(pedeOrcamento(null)).toBe(false);
     expect(pedeOrcamento(undefined)).toBe(false);
   });
 
-  it("nunca pelo nome: um tipo chamado “Vistoria” que exige equipamento não pede", () => {
-    expect(pedeOrcamento({ exigeEquipamento: true, ...({ nome: "Vistoria" } as object) })).toBe(false);
+  it("nunca pelo nome: um tipo chamado “Vistoria” sem escolha não pede", () => {
+    expect(pedeOrcamento({ ...({ nome: "Vistoria" } as object) })).toBe(false);
   });
 
-  it("o texto da coluna do cadastro diz se é a escolha ou o padrão", () => {
-    expect(textoPedeOrcamento({ pedirOrcamento: null, exigeEquipamento: false })).toBe("Pede (padrão)");
-    expect(textoPedeOrcamento({ pedirOrcamento: null, exigeEquipamento: true })).toBe("Não pede (padrão)");
-    expect(textoPedeOrcamento({ pedirOrcamento: true, exigeEquipamento: true })).toBe("Pede");
-    expect(textoPedeOrcamento({ pedirOrcamento: false, exigeEquipamento: false })).toBe("Não pede");
+  it("o texto da coluna do cadastro: Pede ou Não pede", () => {
+    expect(textoPedeOrcamento({ pedirOrcamento: true })).toBe("Pede");
+    expect(textoPedeOrcamento({ pedirOrcamento: false })).toBe("Não pede");
+    expect(textoPedeOrcamento({ pedirOrcamento: null })).toBe("Não pede");
   });
 
-  it("no banco: o técnico marcou, o tipo marcado Sim, ou o tipo sem escolha que não exige equipamento (atividade cancelada fora)", () => {
+  it("no banco: o técnico marcou ou o tipo marcado Sim (atividade cancelada fora)", () => {
     expect(whereAtividadePedeOrcamento()).toEqual({
       status: { not: "CANCELADA" },
       OR: [
         { precisaOrcamento: true },
         { tipoOs: { pedirOrcamento: true } },
-        { tipoOs: { pedirOrcamento: null, exigeEquipamento: false } },
       ],
     });
   });
@@ -183,20 +182,24 @@ describe("a lista de OS, o cadastro do tipo e os textos", () => {
     expect(JSON.stringify(whereOrdens("e1", { periodo: "todos" }))).not.toContain("pendenciaOrcamento");
   });
 
-  it("cadastro do tipo de OS: vazio = o padrão (null); Sim/Não gravam; nada mais muda; nasce no padrão", () => {
+  it("cadastro do tipo de OS: Sim/Não simples (sem a opção “Padrão”); vazio = Não; o tipo novo nasce em Não", () => {
     const def = CADASTROS["tipos-os"];
-    expect(def.campos.find((c) => c.key === "pedirOrcamento")).toMatchObject({ label: "Ao concluir, pedir orçamento", tipo: "select" });
-    expect(def.schemaEditar.parse({ pedirOrcamento: "" })).toEqual({ pedirOrcamento: null });
+    const campo = def.campos.find((c) => c.key === "pedirOrcamento")!;
+    expect(campo).toMatchObject({ label: "Ao concluir, pedir orçamento", tipo: "booleano" });
+    expect(campo.opcoes).toBeUndefined();
+    expect(def.schemaEditar.parse({ pedirOrcamento: "" })).toEqual({ pedirOrcamento: false });
     expect(def.schemaEditar.parse({ pedirOrcamento: "true" })).toEqual({ pedirOrcamento: true });
     expect(def.schemaEditar.parse({ pedirOrcamento: "false" })).toEqual({ pedirOrcamento: false });
     expect(def.schemaEditar.safeParse({ pedirOrcamento: "talvez" }).success).toBe(false);
-    expect(padraoAoCriar(def, "pedirOrcamento")).toBeNull();
-    expect(def.schemaCriar.parse({ nome: "Vistoria" }).pedirOrcamento).toBeNull();
+    expect(padraoAoCriar(def, "pedirOrcamento")).toBe(false);
+    expect(def.schemaCriar.parse({ nome: "Vistoria" }).pedirOrcamento).toBe(false);
+    // editar outro campo não mexe na escolha gravada
+    expect(def.schemaEditar.parse({ nome: "Vistoria" })).not.toHaveProperty("pedirOrcamento");
   });
 
   it("textos novos: sem travessão, sem “você”, sem exclamação", () => {
     const textos = [
-      ...OPCOES_PEDIR_ORCAMENTO.map((o) => o.label), ...Object.values(ROTULO_ESTADO_PENDENCIA), MSG_MOTIVO, DICA_FILTRO_ORCAMENTO, ROTULO_FILTRO_ORCAMENTO,
+      ...Object.values(ROTULO_ESTADO_PENDENCIA), MSG_MOTIVO, DICA_FILTRO_ORCAMENTO, ROTULO_FILTRO_ORCAMENTO,
       PENDENCIAS.orcamentosAFazer.rotulo, PENDENCIAS.orcamentosAFazerVencidos.rotulo,
       textoDaOrigem({ origem: "CONCLUSAO", tipos: ["Vistoria"] }), textoDaOrigem({ origem: "TECNICO", tecnico: "A" }),
       CADASTROS["tipos-os"].campos.find((c) => c.key === "pedirOrcamento")!.ajuda!,

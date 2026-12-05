@@ -6,8 +6,8 @@
  *    as chaves estrangeiras existem uma vez só; o arquivo não tem UPDATE/DELETE/enum.
  *
  * 2. O sistema (prisma db push + o mesmo SQL por cima, como em produção):
- *    - concluir a OS de vistoria (tipo que não exige equipamento) abre a pendência com o prazo em dias úteis e avisa por
- *      e-mail quem faz orçamento (por permissão); uma por OS; tipo que exige equipamento ou marcado "Não" não abre;
+ *    - concluir a OS de vistoria (tipo marcado Sim) abre a pendência com o prazo em dias úteis e avisa por e-mail quem
+ *      faz orçamento (por permissão); uma por OS; tipo sem escolha (mesmo sem exigir equipamento) ou "Não" não abre;
  *    - o técnico marca "Precisa de orçamento" (o contrato do App) numa OS qualquer: a sincronização abre a pendência;
  *    - a OS mostra a pendência (quem vê OS lê; quem faz orçamento age); outra empresa = 404; "painel" só para quem
  *      faz orçamento;
@@ -71,7 +71,7 @@ describe.skipIf(!URL_PG)("SQL de produção: orçamento a fazer (PostgreSQL real
   });
   afterAll(() => { execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`]); });
 
-  it("as linhas existentes ficam no padrão: tipo sem escolha (null), prazo 2, nada marcado pelo técnico, orçamento sem OS de origem", () => {
+  it("as linhas existentes ficam no padrão: tipo sem escolha (null = Não pede), prazo 2, nada marcado pelo técnico, orçamento sem OS de origem", () => {
     expect(sql(`SELECT string_agg("id" || '|' || "nome" || '|' || "exige_equipamento" || '|' || COALESCE("pedir_orcamento"::text, 'null'), ',' ORDER BY "id") FROM "tipos_os"`))
       .toBe("tm|Manutenção|true|null,tv|Vistoria|false|null");
     expect(sql(`SELECT "orcamento_pendencia_dias" FROM "configuracoes"`)).toBe("2");
@@ -175,11 +175,13 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Matriz" } });
     await prisma.equipamento.create({ data: { id: "eqA", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "Daikin", modelo: "FTXS", nome: "Split Sala 1" } });
     await prisma.tipoOs.createMany({ data: [
-      { id: "tVist", empresaId: "e1", nome: "Vistoria", exigeEquipamento: false },
+      { id: "tVist", empresaId: "e1", nome: "Vistoria", exigeEquipamento: false, pedirOrcamento: true },
       { id: "tManut", empresaId: "e1", nome: "Manutenção Preventiva" },
-      { id: "tInst", empresaId: "e1", nome: "Instalação", exigeEquipamento: false, pedirOrcamento: false },
+      // o caso da revisão: não exige equipamento e ninguém escolheu (o tipo que já existia) = não pede
+      { id: "tInst", empresaId: "e1", nome: "Instalação de Ar Condicionado", exigeEquipamento: false },
+      { id: "tVistNao", empresaId: "e1", nome: "Vistoria sem orçamento", exigeEquipamento: false, pedirOrcamento: false },
     ] });
-    await prisma.tecnico.update({ where: { id: "t1" }, data: { competencias: { connect: [{ id: "tVist" }, { id: "tManut" }, { id: "tInst" }] } } });
+    await prisma.tecnico.update({ where: { id: "t1" }, data: { competencias: { connect: [{ id: "tVist" }, { id: "tManut" }, { id: "tInst" }, { id: "tVistNao" }] } } });
     await prisma.ordemServico.create({ data: { id: "osE2", empresaId: "e2", numero: "OS-E2-1", clienteId: "cX", criadoPorId: "u2", descricao: "Da outra empresa" } });
   }, 180_000);
 
@@ -219,15 +221,20 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(h.emails).toHaveLength(0);
   });
 
-  it("tipo que exige equipamento, ou marcado “Não pedir”, não abre; OS cancelada também não", async () => {
+  it("só o tipo marcado Sim abre: sem escolha não abre, nem o que não exige equipamento (Instalação); Não e OS cancelada também não", async () => {
     const manut = await novaOs("tManut");
     expect(await srv.pendenciaAoConcluir(manut.os, "e1")).toBeNull();
+    h.emails = [];
     const inst = await novaOs("tInst");
-    expect(await srv.pendenciaAoConcluir(inst.os, "e1")).toBeNull();
+    await concluir(inst.os, inst.at);
+    expect(await pendencia(inst.os)).toBeNull();
+    expect(h.emails).toHaveLength(0); // nem e-mail, nem sino: nada nasceu
+    const nao = await novaOs("tVistNao");
+    expect(await srv.pendenciaAoConcluir(nao.os, "e1")).toBeNull();
     const cancelada = await novaOs("tVist");
     await prisma.ordemServico.update({ where: { id: cancelada.os }, data: { status: "CANCELADA" } });
     expect(await srv.pendenciaAoConcluir(cancelada.os, "e1")).toBeNull();
-    expect(await prisma.osPendenciaOrcamento.count({ where: { ordemServicoId: { in: [manut.os, inst.os, cancelada.os] } } })).toBe(0);
+    expect(await prisma.osPendenciaOrcamento.count({ where: { ordemServicoId: { in: [manut.os, inst.os, nao.os, cancelada.os] } } })).toBe(0);
   });
 
   it("o técnico marca “Precisa de orçamento” numa OS de manutenção em andamento: a sincronização abre a pendência", async () => {
@@ -292,6 +299,13 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
   });
 
   it("“Criar orçamento” da pendência: abre preenchido; salvar liga à OS de origem, fecha a pendência e registra", async () => {
+    // o catálogo: o que a observação no equipamento ("Gabinete trincado") pede, um genérico e o da outra empresa
+    await prisma.servico.createMany({ data: [
+      { id: "sGab", empresaId: "e1", nome: "Troca de gabinete", valorPadrao: 300 },
+      { id: "sCorr", empresaId: "e1", nome: "Manutenção Corretiva", valorPadrao: 450 },
+      { id: "sGabE2", empresaId: "e2", nome: "Troca de gabinete", valorPadrao: 1 },
+    ] });
+    await prisma.produto.create({ data: { id: "pGab", empresaId: "e1", nome: "Gabinete da evaporadora", valorPadrao: 180 } });
     logar(COMERCIAL, "uVend");
     const dados = await chamar("orcamentos/form-dados", "GET", {}, undefined, `?origemOsId=${vistoria.os}`);
     expect(dados.status).toBe(200);
@@ -299,6 +313,16 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect(dados.json.osInicialId).toBeUndefined();
     expect(dados.json.descricaoInicial).toContain("Split Sala 1");
     expect(dados.json.destinatarioInicial.unidadeId).toBe("un1");
+    // os itens que a OS pede, do catálogo DESTA empresa, com o motivo; e o nome feito do contexto (sem o tipo da OS)
+    expect(dados.json.itensDaOs).toEqual([
+      { tipo: "SERVICO", catalogoId: "sGab", nome: "Troca de gabinete", quantidade: 1, valorUnitario: 300, motivo: "Observação no equipamento: “Gabinete trincado”" },
+      { tipo: "PRODUTO", catalogoId: "pGab", nome: "Gabinete da evaporadora", quantidade: 1, valorUnitario: 180, motivo: "Observação no equipamento: “Gabinete trincado”" },
+    ]);
+    expect(dados.json.nomeInicial).toMatch(/^Troca de gabinete \+1 · .*Split Sala 1.* — Hospital Santa Luzia$/);
+    // o orçamento comum (sem OS de origem) não traz nada disso
+    const comum = await chamar("orcamentos/form-dados", "GET", {}, undefined, "?clienteId=c1");
+    expect(comum.json.itensDaOs).toBeUndefined();
+    expect(comum.json.nomeInicial).toBeUndefined();
     logar(permissoesTotais(), "u2", "e2");
     expect((await chamar("orcamentos/form-dados", "GET", {}, undefined, `?origemOsId=${vistoria.os}`)).status).toBe(404);
 
@@ -309,7 +333,9 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     expect((await chamar("orcamentos", "POST", {}, { clienteId: "c1", osOrigemId: "osE2", servicos: [item] })).status).toBe(400);
     expect(await prisma.orcamento.count()).toBe(0);
 
-    const r = await chamar("orcamentos", "POST", {}, { clienteId: "c1", osOrigemId: vistoria.os, servicos: [item], ordensServicoIds: [] });
+    // outra unidade do mesmo cliente no corpo: o orçamento que nasce da OS fica com a unidade DELA (o local do serviço)
+    await prisma.unidade.create({ data: { id: "un2", empresaId: "e1", clienteId: "c1", nome: "Filial" } });
+    const r = await chamar("orcamentos", "POST", {}, { clienteId: "c1", osOrigemId: vistoria.os, unidadeId: "un2", servicos: [item], ordensServicoIds: [] });
     expect(r.status).toBe(201);
     const orc = await prisma.orcamento.findUnique({ where: { id: r.json.id }, include: { ordensServico: true } });
     expect(orc.osOrigemId).toBe(vistoria.os);
@@ -416,8 +442,11 @@ describe.skipIf(!URL_PG)("Orçamento a fazer: conclusão, técnico, OS, orçamen
     const p = await srv.pendenciaAoConcluir(m.os, "e1", agora);
     expect(p).toMatchObject({ origem: "CONCLUSAO" });
     expect(p!.prazoEm.toISOString()).toBe("2027-04-22T21:00:00.000Z"); // 5 dias úteis: quinta seguinte, 18h
-    expect((await chamar("tipos-os/[id]", "PUT", { id: "tManut" }, { pedirOrcamento: "" })).status).toBe(200);
-    expect((await prisma.tipoOs.findUnique({ where: { id: "tManut" } })).pedirOrcamento).toBeNull();
+    expect((await chamar("tipos-os/[id]", "PUT", { id: "tManut" }, { pedirOrcamento: "false" })).status).toBe(200);
+    expect((await prisma.tipoOs.findUnique({ where: { id: "tManut" } })).pedirOrcamento).toBe(false);
+    // editar outro campo do tipo não mexe na escolha (a coluna vazia dos tipos antigos segue vazia = Não)
+    expect((await chamar("tipos-os/[id]", "PUT", { id: "tInst" }, { descricao: "Instalação de split" })).status).toBe(200);
+    expect((await prisma.tipoOs.findUnique({ where: { id: "tInst" } })).pedirOrcamento).toBeNull();
     // sem "Configurações › gerenciar": o cadastro do tipo recusa
     logar(COMERCIAL, "uVend");
     expect((await chamar("tipos-os/[id]", "PUT", { id: "tManut" }, { pedirOrcamento: "false" })).status).toBe(403);

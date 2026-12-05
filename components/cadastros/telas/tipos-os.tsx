@@ -21,9 +21,9 @@ export function TiposOsTela() {
         if (col === "exigeEquipamento") return t.exigeEquipamento === false
           ? <span data-exige-equipamento="nao" className="text-xs font-semibold text-atencao-texto bg-atencao-claro border border-atencao/20 px-2 py-0.5 rounded-full whitespace-nowrap">Não exige</span>
           : <span data-exige-equipamento="sim" className="text-xs font-medium text-ink-muted whitespace-nowrap">Exige para concluir</span>;
-        // R5: "Ao concluir, pedir orçamento" (a escolha ou o padrão, que segue o "Exige equipamento")
+        // R5: "Ao concluir, pedir orçamento" (só "Sim" pede; sem escolha = Não)
         if (col === "pedirOrcamento") {
-          const tipo = { pedirOrcamento: t.pedirOrcamento as boolean | null, exigeEquipamento: t.exigeEquipamento as boolean | null };
+          const tipo = { pedirOrcamento: t.pedirOrcamento as boolean | null };
           const pede = pedeOrcamento(tipo);
           return (
             <span data-pede-orcamento={pede ? "sim" : "nao"} className={pede ? "text-xs font-semibold text-acento whitespace-nowrap" : "text-xs text-ink-muted whitespace-nowrap"}>

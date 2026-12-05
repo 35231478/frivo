@@ -553,10 +553,10 @@ describe("Tipos de OS no padrão", () => {
     await abrir();
     expect($$("table thead th").map(txt).filter(Boolean)).toEqual(expect.arrayContaining(["Tipo", "Descrição", "Equipamento", "Prazo padrão", "Em uso"]));
     // a coluna "Prazo padrão" entrou antes de "Em uso" (os tipos da fixture não têm padrão: "—")
-    // R5: a coluna "Pede orçamento" entrou depois de "Equipamento" (sem escolha, segue o padrão: pede quem não exige equipamento)
+    // R5: a coluna "Pede orçamento" entrou depois de "Equipamento" (sem escolha = Não pede, mesmo sem exigir equipamento)
     expect(linhas().map((l) => [...l.querySelectorAll("td")].slice(0, 6).map(txt))).toEqual([
-      ["Manutenção preventiva", "Visita mensal do contrato", "Exige para concluir", "Não pede (padrão)", "—", "3 atividades"],
-      ["Visita técnica", "—", "Não exige", "Pede (padrão)", "—", "1 atividade"],
+      ["Manutenção preventiva", "Visita mensal do contrato", "Exige para concluir", "Não pede", "—", "3 atividades"],
+      ["Visita técnica", "—", "Não exige", "Não pede", "—", "1 atividade"],
     ]);
     const cartoes = $$("[data-cartoes] [data-cartao]");
     expect(cartoes.map((c) => c.getAttribute("data-cartao"))).toEqual(["t1", "t2"]);

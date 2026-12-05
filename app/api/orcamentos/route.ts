@@ -105,7 +105,10 @@ export async function POST(req: NextRequest) {
     }
   }
   // R5: a OS de onde o orçamento nasce (a vistoria) também é da empresa e do cliente
-  if (data.osOrigemId && !(await prisma.ordemServico.count({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId } }))) {
+  const osOrigem = data.osOrigemId
+    ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
+    : null;
+  if (data.osOrigemId && !osOrigem) {
     return NextResponse.json({ erro: "A OS de origem é inválida ou não pertence a este cliente" }, { status: 400 });
   }
   // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
@@ -151,7 +154,8 @@ export async function POST(req: NextRequest) {
           // "Orçamento E2": a regra com que o orçamento nasce (mudar a configuração depois não o altera)
           cobrancaMateriais: padroes.cobrancaMateriais,
           clienteId: data.clienteId,
-          unidadeId: data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null,
+          // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
+          unidadeId: osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null,
           contatoClienteId: data.contatoClienteId === undefined ? sugerido!.contatoClienteId : data.contatoClienteId || null,
           criadoPorId: usuarioId,
           // COM-1: o vendedor nasce = quem criou (travado; só "Trocar vendedor" muda, com motivo na trilha)
