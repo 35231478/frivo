@@ -41,22 +41,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
   const d = parsed.data;
 
-  // DESPESA RECORRENTE: editar uma conta gerada com alcance "esta e as próximas" muda a REGRA daqui
-  // para a frente e repassa às futuras em aberto. Sem escopo (ou "ESTA"), segue o caminho de sempre:
-  // a conta é independente e só ela muda.
-  if (d.escopo === "ESTA_E_PROXIMAS" && existente.recorrenciaId) {
-    try {
-      const r = await editarOcorrenciaComEscopo(empresaId, id, "ESTA_E_PROXIMAS", {
-        ...(d.valorTotal !== undefined && { valorTotal: d.valorTotal }),
-        ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null }),
-      });
-      const conta = await prisma.contaPagar.findUnique({ where: { id } });
-      return NextResponse.json({ ...conta, ...r });
-    } catch (e) {
-      if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
-      throw e;
-    }
-  }
   // Categoria nova precisa ser ativa e da empresa; manter a atual (mesmo inativa) é aceito
   // Fornecedor: novo precisa ser ativo e da empresa; manter o atual (mesmo inativo) é aceito.
   // Sem fornecedorId no corpo nada muda (conta antiga sem cadastro segue com o texto).
@@ -78,14 +62,34 @@ export async function PUT(req: NextRequest, { params }: Params) {
   try { obra = await obraParaGravar(d.projetoId, empresaId, existente); }
   catch (e) { if (e instanceof ErroObraDaConta) return erroNoCampo("projetoId", e.message, e.status); throw e; }
 
+  // DESPESA RECORRENTE: com alcance "esta e as próximas", valor e vencimento mudam a REGRA daqui para a
+  // frente e passam às futuras em aberto. Os demais campos (descrição, categoria, fornecedor, boleto, obra…)
+  // valem só para esta conta, pelo caminho de sempre logo abaixo (auditoria 05/12, F1: antes eram descartados).
+  // Sem escopo (ou "ESTA"), a conta é independente e só ela muda.
+  let alcance: { alcancadas: number } | null = null;
+  if (d.escopo === "ESTA_E_PROXIMAS" && existente.recorrenciaId) {
+    try {
+      alcance = await editarOcorrenciaComEscopo(empresaId, id, "ESTA_E_PROXIMAS", {
+        ...(d.valorTotal !== undefined && { valorTotal: d.valorTotal }),
+        ...(d.dataVencimento !== undefined && { dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : null }),
+      });
+    } catch (e) {
+      if (e instanceof ErroRecorrencia) return NextResponse.json({ erro: e.message }, { status: e.status });
+      throw e;
+    }
+  }
+  const valorEVencimentoAqui = !alcance;
+
   await prisma.contaPagar.update({
     where: { id },
     data: {
       ...(fornecedor.fornecedorId && { fornecedorId: fornecedor.fornecedorId, fornecedor: fornecedor.nome, fornecedorCnpj: fornecedor.documento ?? null }),
       descricao: d.descricao,
-      valorTotal: d.valorTotal,
-      saldoRestante: d.valorTotal !== undefined ? Math.max(0, d.valorTotal - Number(existente.valorPago)) : undefined,
-      dataVencimento: d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null,
+      ...(valorEVencimentoAqui && {
+        valorTotal: d.valorTotal,
+        saldoRestante: d.valorTotal !== undefined ? Math.max(0, d.valorTotal - Number(existente.valorPago)) : undefined,
+        dataVencimento: d.dataVencimento === undefined ? undefined : d.dataVencimento ? new Date(d.dataVencimento) : null,
+      }),
       formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento || null,
       banco: d.banco === undefined ? undefined : d.banco || null,
       observacao: d.observacao === undefined ? undefined : d.observacao || null,
@@ -97,7 +101,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   });
   if (obra.projetoId !== undefined) await registrarContaNaObra(empresaId, { usuarioId: guard.session.user.id!, usuarioNome: guard.session.user.name || "Usuário" }, existente.projetoId, obra.projetoId, { numero: existente.numero, descricao: d.descricao ?? existente.descricao, valorTotal: d.valorTotal ?? existente.valorTotal });
   const conta = await recalcularContaPagar(id);
-  return NextResponse.json(conta);
+  return NextResponse.json(alcance ? { ...conta, ...alcance } : conta);
 }
 
 export async function DELETE(_: NextRequest, { params }: Params) {
