@@ -18,6 +18,7 @@ import { lerFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arqui
 import { reduzirFoto, reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { lerRefFoto, tamanhoFoto, type TamanhoFoto } from "@/lib/relatorio-os/foto-link";
+import { SELECT_FOTOS_CHAT } from "@/lib/relatorio-os/dados";
 
 /** De onde o link pode ler fotos: a empresa, a OS e, no relatório de uma atividade, só ela */
 export interface EscopoFotoLink { empresaId: string; ordemServicoId: string; atividadeId: string | null }
@@ -92,10 +93,14 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "cf": {
-      const l = await prisma.osComentarioFoto.findFirst({
-        where: { id: r.id, empresaId: e.empresaId, noRelatorio: true, tipo: { startsWith: "image/" }, comentario: { canal: "PRINCIPAL", atividade: { is: atividade } } },
-        select: { conteudo: true, chaveArquivo: true, tipo: true },
+      // Pela atividade, com o MESMO filtro do relatório (SELECT_FOTOS_CHAT: só a conversa principal e só a foto posta
+      // no relatório): o relatório nunca lê o chat por conta própria (tests/unit/app-campo-leva2-pg)
+      const daFoto = { ...SELECT_FOTOS_CHAT.where, foto: { is: { ...SELECT_FOTOS_CHAT.where.foto.is, id: r.id, empresaId: e.empresaId } } };
+      const a = await prisma.atividadeOs.findFirst({
+        where: { ...atividade, comentarios: { some: daFoto } },
+        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: { conteudo: true, chaveArquivo: true, tipo: true } } } } },
       });
+      const l = a?.comentarios[0]?.foto;
       return l ? doArquivo(e, l) : SEM_FOTO;
     }
     case "sa": {

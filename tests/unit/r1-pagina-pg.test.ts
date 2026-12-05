@@ -106,6 +106,14 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
     await prisma.formularioTemplate.create({ data: { id: "fm1", empresaId: "e1", nome: "Visita" } });
     await prisma.formularioCampo.create({ data: { id: "cp1", formularioId: "fm1", label: "Foto da fachada", tipo: "FOTO" } });
     await prisma.atividadeResposta.create({ data: { id: "ra1", atividadeId: "a1", campoId: "cp1", formularioId: "fm1", arquivoUrl: dataUrl(fotos.outra) } });
+    // Fotos do chat: a posta no relatório (conversa principal) e uma de outra conversa (nunca vai para o cliente)
+    const fotoChat = (id: string, canal: string, noRelatorio: boolean) => prisma.osComentario.create({ data: {
+      id: `m-${id}`, empresaId: "e1", ordemServicoId: "os1", atividadeId: "a1", usuarioId: "u-e1", autorNome: "Ana", origem: "APP", texto: "Dreno", canal,
+      foto: { create: { id, empresaId: "e1", tipo: "image/jpeg", tamanho: fotos.outra.length, conteudo: dataUrl(fotos.outra), miniatura: dataUrl(fotos.outra), noRelatorio } },
+    } });
+    await fotoChat("cf1", "PRINCIPAL", true);
+    await fotoChat("cf2", "PRINCIPAL", false);
+    await fotoChat("cf3", "SETOR", true);
     await prisma.osAnexo.create({ data: { id: "ax1", ordemServicoId: "os1", atividadeId: "a1", nome: "quadro.jpg", tipo: "image/jpeg", tamanho: fotos.outra.length, conteudo: dataUrl(fotos.outra), legenda: "Quadro elétrico" } });
     await prisma.servicoAdicional.create({ data: { id: "sa1", empresaId: "e1", ordemServicoId: "os1", atividadeId: "a1", descricao: "Troca do capacitor", fotos: { create: { id: "saf1", empresaId: "e1", url: dataUrl(fotos.outra) } } } });
     await prisma.relatorioOs.create({ data: { id: "r1", empresaId: "e1", ordemServicoId: "os1", numero: "REL-1", mesReferencia: 12, anoReferencia: 2026, tokenPublico: "tok-relatorio-os1-0001", escopo: "GERAL" } });
@@ -185,10 +193,18 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
   });
 
   it("as outras origens também têm ref: formulário, foto do serviço (anexo), adicional", async () => {
-    for (const ref of ["ra.ra1", "ax.ax1", "sa.saf1"]) {
+    for (const ref of ["ra.ra1", "ax.ax1", "sa.saf1", "cf.cf1"]) {
       const r = await rotaAtividade("a1", ref, `t=${tk.a1}&tam=mini`);
       expect([ref, r.status, r.headers.get("Content-Type")]).toEqual([ref, 200, "image/jpeg"]);
       expect((await rotaAtividade("b1", ref, `t=${tk.b1}&tam=mini`)).status).toBe(404);
+    }
+  });
+
+  it("foto do chat: só a posta no relatório e da conversa principal; fora do relatório ou de outra conversa, 404", async () => {
+    expect((await rotaOs("tok-relatorio-os1-0001", "cf.cf1")).status).toBe(200);
+    for (const ref of ["cf.cf2", "cf.cf3"]) {
+      expect((await rotaAtividade("a1", ref, `t=${tk.a1}&tam=mini`)).status, ref).toBe(404);
+      expect((await rotaOs("tok-relatorio-os1-0001", ref)).status, ref).toBe(404);
     }
   });
 
