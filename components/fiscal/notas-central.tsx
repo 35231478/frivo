@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PARAMS_PERIODO } from "@/lib/periodo";
+import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
 import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
   Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
@@ -49,7 +50,7 @@ export function NotasCentralView({ dados }: { dados: DadosCentral }) {
  * parâmetros de período da URL vão como estão e, sem nenhum, vai o mês que a central está mostrando.
  */
 export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCentral: string | null) {
-  const q = new URLSearchParams({ status: "PC_RECEBIDO" });
+  const q = new URLSearchParams({ status: "PC_RECEBIDO", nota: FILTRO_SEM_NOTA });
   let comPeriodo = false;
   for (const chave of Object.keys(PARAMS_PERIODO)) {
     const v = sp.get(chave);

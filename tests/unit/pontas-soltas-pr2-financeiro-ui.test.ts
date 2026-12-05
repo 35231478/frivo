@@ -159,11 +159,12 @@ describe("F10: card 'Em aberto' das notas fiscais", () => {
   it("leva o período da central às medições (sem período na URL: o mês que a central mostra)", async () => {
     const { hrefMedicoesEmAberto } = await import("@/components/fiscal/notas-central");
     const h = (sp: string, mes: string | null = "2026-11") => hrefMedicoesEmAberto(new URLSearchParams(sp), mes);
-    expect(h("")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&mes=2026-11");
-    expect(h("mes=2026-09&q=hospital&situacao=falha")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&mes=2026-09");
-    expect(h("periodo=todos")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&periodo=todos");
-    expect(h("de=2026-10-05&ate=2026-10-20")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&de=2026-10-05&ate=2026-10-20");
-    expect(h("periodo=semana&ref=2026-11-09")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&periodo=semana&ref=2026-11-09");
+    // nota=sem: o mesmo recorte do card (medições aprovadas ainda sem nota)
+    expect(h("")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&mes=2026-11");
+    expect(h("mes=2026-09&q=hospital&situacao=falha")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&mes=2026-09");
+    expect(h("periodo=todos")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&periodo=todos");
+    expect(h("de=2026-10-05&ate=2026-10-20")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&de=2026-10-05&ate=2026-10-20");
+    expect(h("periodo=semana&ref=2026-11-09")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&nota=sem&periodo=semana&ref=2026-11-09");
   });
 
   it("as duas telas leem o mesmo período dos mesmos parâmetros (a medição pela data de criação)", async () => {

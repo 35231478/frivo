@@ -34,6 +34,16 @@ export const LABEL_STATUS_NOTA: Record<StatusNota, string> = {
 /** Nota "viva": os itens dela não podem entrar em outra nota */
 export const STATUS_VIVOS: readonly StatusNota[] = ["ENVIANDO", "PROCESSANDO", "CONCLUIDO"];
 export const statusVivo = (s: string) => (STATUS_VIVOS as readonly string[]).includes(s);
+
+/** Filtro "sem nota fiscal" da lista de medições (`?nota=sem`) */
+export const FILTRO_SEM_NOTA = "sem";
+/**
+ * Medição ainda sem nota: sem NF registrada à mão, sem NF ligada e sem NFS-e viva. A mesma condição conta o card
+ * "Em aberto" da central de notas e filtra a lista de medições do link dele (auditoria 05/12, F10).
+ */
+export const whereMedicaoSemNota = () => ({
+  nfNumero: null, nfs: { none: {} }, notasFiscais: { none: { status: { in: [...STATUS_VIVOS] } } },
+});
 /** Esperando a resposta da prefeitura: a tela consulta sozinha */
 export const aguardandoResposta = (s: string) => s === "ENVIANDO" || s === "PROCESSANDO";
 

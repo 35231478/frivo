@@ -84,6 +84,16 @@ describe("N8: indicadores do painel inicial com o filtro que a lista aceita", ()
     expect(lerFiltros(params(href!)).garantia).toBe("vencendo");
   });
 
+  it("Garantia vencendo: a mesma janela no painel e na lista (antes 60 dias num, 30 no outro)", async () => {
+    const { DIAS_AVISO_GARANTIA } = await import("@/lib/equipamento-garantia");
+    const html = renderToStaticMarkup(createElement(BlocoEquipamentos, { d: { total: 10, garantiaVencendo: 2, garantiaVigente: 5, semQr: 1, foraDaFaixa: null } as any }));
+    expect(html).toContain(`nos próximos ${DIAS_AVISO_GARANTIA} dias`);
+    const { readFileSync } = await import("node:fs");
+    const dados = readFileSync(new URL("../../lib/dashboard/dados.ts", import.meta.url), "utf8");
+    expect(dados).toContain("hojeDiaCivil(agora, DIAS_AVISO_GARANTIA)");
+    expect(dados).not.toMatch(/garantiaAte: \{ gte: hoje, lte: em60 \}/);
+  });
+
   it("Frota: Em manutenção, Documentos vencendo (regra do sino) e Revisões chegando", () => {
     const frota = (documentosVencendo: number, documentoVencendoVeiculoId: string | null) => hrefs(renderToStaticMarkup(createElement(BlocoFrota, {
       d: { checklistPendente: 0, checklistsComAlertas: 0, checklistAlertaId: null, checklistAlertaVeiculoId: null, checklistNaoVaiUsar: 0, documentosVencendo, documentoVencendoVeiculoId, veiculosManutencao: 1, revisaoChegando: 2 },

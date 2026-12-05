@@ -13,6 +13,7 @@ import { DIAS_FORA_DA_FAIXA, textoFaixa } from "@/lib/checklist/faixas";
 import { Bloco, GradeKpi, Kpi, Vazio } from "@/components/dashboard/ui";
 import { diaMais, hojeBR } from "@/lib/periodo";
 import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
+import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -221,7 +222,7 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
         <Kpi rotulo="Cadastrados" valor={d.total} icone={Thermometer} tom="info" href="/equipamentos" />
         {/* auditoria 05/12, N8: a lista com o filtro de garantia (lib/equipamento-listagem › lerFiltros) */}
         <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} icone={ShieldCheck} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos?garantia=vencendo"
-          detalhe={d.garantiaVencendo ? "nos próximos 60 dias" : `${d.garantiaVigente} em garantia`} />
+          detalhe={d.garantiaVencendo ? `nos próximos ${DIAS_AVISO_GARANTIA} dias` : `${d.garantiaVigente} em garantia`} />
         {/* Campo-ponte: a contagem "Sem QR Code" só faz sentido para quem usa o módulo QR Codes */}
         {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} icone={QrCode} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
         {/* Medição fora da faixa esperada (app de campo): só alerta; o gestor abre a OS e decide */}
