@@ -17,12 +17,36 @@ import {
 import { CAMPOS_ETIQUETA, LADOS_ETIQUETA, lerEtiqueta } from "@/lib/equipamento-ocr";
 import { descricaoComExterna } from "@/lib/pmoc-documento";
 import { linhasDaFicha } from "@/lib/tecnico/ficha-equipamento";
+import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { cadastroEquipamentoSchema, apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
 
 const FOTO = "data:image/jpeg;base64,QUJD";
 const eq = (id: string, extra: Partial<EquipamentoInfo> = {}): EquipamentoInfo => ({
   id, titulo: `Eq ${id}`, descricao: "", fabricante: "", tag: null, numeroSerie: null, local: null, unidade: null, ativo: true, tipo: null, ...extra,
+});
+
+describe("T3 'Equipamentos da unidade': a linha, os grupos e o 'Selecionar todos'", () => {
+  it("título = sala (sem ela, o local; sem local, o nome); 2ª linha = tipo, capacidade, marca, TAG", () => {
+    expect(tituloNaLista({ ambiente: " Sala 2 ", local: "x", titulo: "y" })).toBe("Sala 2");
+    expect(tituloNaLista({ ambiente: null, local: "Térreo · Copa", titulo: "y" })).toBe("Térreo · Copa");
+    expect(tituloNaLista({ local: null, titulo: "Split da recepção" })).toBe("Split da recepção");
+    expect(detalheNaLista({ tipo: { id: "t", nome: "Split" }, capacidade: "12000", marca: "LG", tag: "AC-1" })).toBe("Split · 12.000 BTU/h · LG · TAG AC-1");
+    expect(detalheNaLista({ tipo: null, capacidade: null, marca: " ", tag: null })).toBe("");
+  });
+  it("agrupa por setor em ordem natural, sem setor por último; dentro, pela sala", () => {
+    const u = (id: string, setor: string | null, ambiente: string) => ({ id, setor, ambiente, local: null, titulo: id });
+    const g = gruposPorSetor([u("a", "Bloco 10", "Sala 1"), u("b", null, "Copa"), u("c", "Bloco 2", "Sala 10"), u("d", "Bloco 2", "Sala 9"), u("e", " ", "Hall")]);
+    expect(g.map((x) => x.setor)).toEqual(["Bloco 2", "Bloco 10", null]);
+    expect(g[0].itens.map((x) => x.id)).toEqual(["d", "c"]);
+    expect(g[2].itens.map((x) => x.id)).toEqual(["b", "e"]);
+  });
+  it("'Selecionar todos' marca os visíveis; todos marcados, desmarca só eles", () => {
+    expect([...alternarTodos(new Set(["z"]), ["a", "b"])].sort()).toEqual(["a", "b", "z"]);
+    expect([...alternarTodos(new Set(["a", "b", "z"]), ["a", "b"])]).toEqual(["z"]);
+    expect([...alternarTodos(new Set(["a"]), ["a", "b"])].sort()).toEqual(["a", "b"]);
+    expect([...alternarTodos(new Set(), [])]).toEqual([]);
+  });
 });
 
 describe("T3 (17): o que é a unidade externa", () => {

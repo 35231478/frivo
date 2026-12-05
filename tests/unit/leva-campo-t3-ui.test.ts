@@ -186,6 +186,59 @@ describe("(7) a marca na lista e no equipamento; o nome abre a ficha em leitura"
   });
 });
 
+/* ═════════════════════════ Equipamentos da unidade (vincular) ═════════════════════════ */
+describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 'Selecionar todos'", () => {
+  const UNIDADE = (r: any) => ({
+    ...r,
+    equipamentosUnidade: [
+      ...r.equipamentosUnidade,
+      { ...info("eq10", "Split 10", { setor: "Bloco A", ambiente: "Sala 10", marca: "Gree", tag: "AC-10", capacidade: "9000", tipo: { id: "te1", nome: "Split" } }), tipoEquipamentoId: "te1", qr: null },
+      { ...info("eq2", "Split 2", { setor: "Bloco A", ambiente: "Sala 2", marca: "LG", tag: null, capacidade: null, tipo: { id: "te1", nome: "Split" } }), tipoEquipamentoId: "te1", qr: null },
+      { ...info("eqS", "Split sem setor", { setor: null, ambiente: "Copa", marca: "Midea", tag: "AC-99" }), tipoEquipamentoId: "te1", qr: null },
+    ],
+  });
+
+  it("título = sala/ambiente; 2ª linha = tipo, capacidade, marca e TAG; grupos por setor (sem setor no fim), sala em ordem natural", async () => {
+    ajustar = UNIDADE;
+    await abrirOs();
+    await clicar($("[data-abrir-lista-unidade]"));
+    expect($$("[data-lista-unidade] [data-grupo-setor]").map((g) => g.getAttribute("data-grupo-setor"))).toEqual(["Bloco A", "Bloco B", ""]);
+    expect($$('[data-grupo-setor="Bloco A"] [data-titulo-unidade]').map((t) => texto(t))).toEqual(["Sala 2", "Sala 10"]);
+    expect(texto($('[data-item-unidade="eq10"] [data-detalhe-unidade]'))).toBe("Split · 9.000 BTU/h · Gree · TAG AC-10");
+    expect(texto($('[data-item-unidade="eqN"] [data-titulo-unidade]'))).toBe("Auditório");
+    expect(texto($('[data-item-unidade="eqN"] [data-detalhe-unidade]'))).toBe("Split · 18.000 BTU/h · LG");
+    expect(texto($('[data-grupo-setor=""] h3'))).toBe("Sem setor");
+  });
+
+  it("'Selecionar todos' marca os que a busca mostra e vincula todos de uma vez; tocar de novo desmarca", async () => {
+    ajustar = UNIDADE;
+    await abrirOs();
+    await clicar($("[data-abrir-lista-unidade]"));
+    const todos = $("[data-selecionar-todos] input")!;
+    await clicar(todos);
+    expect($$("[data-lista-unidade] [data-item-unidade] input:checked")).toHaveLength(4);
+    await clicar(todos);
+    expect($$("[data-lista-unidade] [data-item-unidade] input:checked")).toHaveLength(0);
+    // com busca: só os visíveis
+    await digitar($('[data-lista-unidade] input[aria-label="Pesquisar equipamento"]'), "bloco a");
+    await clicar($("[data-selecionar-todos] input"));
+    const botaoVincular = $$("[data-lista-unidade] button").find((b) => /^Vincular/.test(texto(b)))!;
+    expect(texto(botaoVincular)).toBe("Vincular 2");
+    await clicar(botaoVincular);
+    const [v] = await gravadas("vincular");
+    expect([...v.equipamentoIds].sort()).toEqual(["eq10", "eq2"]);
+  });
+
+  it("'Cadastrar novo equipamento' é um botão secundário comum, sem borda tracejada", async () => {
+    await abrirOs();
+    await clicar($("[data-abrir-lista-unidade]"));
+    const b = $("[data-lista-unidade] [data-cadastrar-equipamento]")!;
+    expect(texto(b)).toBe("Cadastrar novo equipamento");
+    expect(b.className).not.toMatch(/dashed/);
+    expect(b.className).toMatch(/border-surface-border/);
+  });
+});
+
 /* ═════════════════════════ (17) unidade externa ═════════════════════════ */
 const modal = () => $("[data-modal-cadastro-equipamento]");
 async function abrirCadastro() {

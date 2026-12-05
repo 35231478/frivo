@@ -186,7 +186,9 @@ describe("QR / Da lista / Cadastrar", () => {
     expect(texto(painelEq)).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull();
     await clicar($("[data-abrir-lista-unidade]"));
-    expect(texto($("[data-lista-unidade]"))).toContain("Split Depósito");
+    // Leva de campo 05/12 (T3): a linha da lista mostra a SALA no título e tipo · capacidade · marca · TAG embaixo
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-titulo-unidade]'))).toBe("Depósito");
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-detalhe-unidade]'))).toContain("TAG EQ-X");
     expect(texto($("[data-lista-unidade] [data-cadastrar-equipamento]"))).toBe("Cadastrar novo equipamento");
   });
 });

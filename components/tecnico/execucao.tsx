@@ -23,6 +23,7 @@ import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
+import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
@@ -642,30 +643,49 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
   const ja = new Set(x.equipamentos.map((e) => e.equipamento.id));
   const lista = useMemo(() => {
     const q = busca.trim().toLocaleLowerCase("pt-BR");
-    return r.equipamentosUnidade.filter((u) => !ja.has(u.id) && (!q || [u.titulo, u.tag, u.local, u.tipo?.nome, u.fabricante].join(" ").toLocaleLowerCase("pt-BR").includes(q)));
+    return r.equipamentosUnidade.filter((u) => !ja.has(u.id)
+      && (!q || [u.titulo, u.tag, u.local, u.ambiente, u.setor, u.marca, u.tipo?.nome, u.fabricante].join(" ").toLocaleLowerCase("pt-BR").includes(q)));
   }, [busca, r.equipamentosUnidade, ja]);
+  // Leva de campo 05/12: agrupado por setor/bloco; a linha é a sala (título) e tipo · capacidade · marca · TAG
+  const grupos = useMemo(() => gruposPorSetor(lista), [lista]);
+  const comSetor = grupos.some((g) => g.setor);
+  const visiveis = lista.map((u) => u.id);
+  const todosMarcados = visiveis.length > 0 && visiveis.every((id) => marcados.has(id));
   return (
     <Modal aberto titulo="Equipamentos da unidade" onFechar={onFechar}>
       <div className="space-y-3" data-lista-unidade>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por nome, TAG, local" aria-label="Pesquisar equipamento"
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por sala, TAG, marca" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
         {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}
-        <ul className="divide-y divide-surface-border max-h-[50vh] overflow-y-auto">
-          {lista.map((u) => (
-            <li key={u.id}>
-              <label className="flex items-center gap-3 py-3 touch-target">
-                <input type="checkbox" className="w-5 h-5" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
-                <span className="min-w-0">
-                  <span className="block font-semibold text-ink truncate">{u.titulo}</span>
-                  <span className="block text-xs text-ink-muted truncate">{[u.tipo?.nome, u.tag && `TAG ${u.tag}`, u.local].filter(Boolean).join(" · ")}</span>
-                </span>
-              </label>
-            </li>
+        {lista.length > 1 && (
+          <label className="flex items-center gap-3 py-1 text-sm font-semibold text-ink touch-target" data-selecionar-todos>
+            <input type="checkbox" className="w-5 h-5" checked={todosMarcados} onChange={() => setMarcados((m) => alternarTodos(m, visiveis))} />
+            Selecionar todos
+          </label>
+        )}
+        <div className="max-h-[50vh] overflow-y-auto space-y-3">
+          {grupos.map((g) => (
+            <section key={g.setor ?? ""} data-grupo-setor={g.setor ?? ""}>
+              {comSetor && <h3 className="text-sm font-semibold text-ink-muted pt-1">{g.setor ?? "Sem setor"}</h3>}
+              <ul className="divide-y divide-surface-border">
+                {g.itens.map((u) => (
+                  <li key={u.id} data-item-unidade={u.id}>
+                    <label className="flex items-center gap-3 py-3 touch-target">
+                      <input type="checkbox" className="w-5 h-5" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-ink truncate" data-titulo-unidade>{tituloNaLista(u)}</span>
+                        <span className="block text-xs text-ink-muted truncate" data-detalhe-unidade>{detalheNaLista(u)}</span>
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
         <button type="button" disabled={!marcados.size} onClick={() => onVincular([...marcados])} className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold disabled:opacity-40 touch-target">
           Vincular {marcados.size || ""}
         </button>
@@ -684,7 +704,7 @@ function BotaoCadastrar({ r, onCadastrar, naBarra }: { r: RetratoAtividade; onCa
   if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", naBarra && "flex-1 px-3 py-2 self-center")} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
   return (
     <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
-      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border-2 border-dashed border-primary-300 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"}>
+      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target"}>
       <Plus className={cn("w-5 h-5", naBarra && "text-primary-700")} aria-hidden /> {naBarra ? "Cadastrar" : "Cadastrar novo equipamento"}
     </button>
   );
