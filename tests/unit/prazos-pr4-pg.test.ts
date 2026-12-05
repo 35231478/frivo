@@ -458,7 +458,8 @@ describe.skipIf(!URL_PG)("Prazos da OS — PR 4: prazo de atendimento do contrat
     async function chamadoAceito() {
       const ct = await contrato(todas(4, 24));
       const os = await chamado(br("2026-11-18", "10:00"));
-      expect((await aceitar(os.id, { contratoId: ct, prioridade: "URGENTE" })).status).toBe(200);
+      // N4: OS de dia futuro não aceita "Cheguei"/"A caminho" pelo app — a visita fica no dia dos toques (18/11)
+      expect((await aceitar(os.id, { contratoId: ct, prioridade: "URGENTE", dataHora: "2026-11-18T11:00" })).status).toBe(200);
       const atividade = await prisma.atividadeOs.findFirst({ where: { ordemServicoId: os.id } });
       return { id: os.id as string, a: atividade.id as string };
     }

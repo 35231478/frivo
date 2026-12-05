@@ -18,6 +18,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { temModulo } from "@/lib/modulos/servidor";
+import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { cobertoPeloPlano, dataISO, hojeISO } from "@/lib/pmoc";
 import { registrarHistorico } from "@/lib/pmoc-documento-server";
 import { ErroOcorrencia } from "@/lib/pmoc-ocorrencias-server";
@@ -81,15 +82,24 @@ const paraRegra = (r: Resposta) => ({
   faixaMin: r.faixaMin === null ? null : Number(r.faixaMin), faixaMax: r.faixaMax === null ? null : Number(r.faixaMax), foraDaFaixa: r.foraDaFaixa,
 });
 
+/**
+ * A última foto do item, como data URL, no banco ou no armazenamento de arquivos (R1). `tem` sem `url`: a foto existe,
+ * mas o armazenamento não respondeu agora.
+ */
+async function fotoDoItem(db: Db, a: { empresaId: string; atividadeId: string; equipamentoId: string; itemId: string }): Promise<{ tem: boolean; url: string | null }> {
+  const f = await db.fotoAtendimento.findFirst({ where: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId }, orderBy: { criadoEm: "desc" }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+  return f ? { tem: true, url: await conteudoFotoAtendimento(a.empresaId, f) } : { tem: false, url: null };
+}
+
 /** Cria a ocorrência da resposta no plano (usada pelo gancho e pelo "Trazer do período") */
 async function criarDaResposta(tx: Db, a: { empresaId: string; pmocId: string; resposta: Resposta; atividadeId: string; equipamentoId: string; itemId: string; usuarioId: string | null; vista: Date | null; historico: boolean; origem: string }) {
-  const foto = await tx.fotoAtendimento.findFirst({ where: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId }, orderBy: { criadoEm: "desc" }, select: { url: true } });
+  const foto = await fotoDoItem(tx, a);
   const descricao = descricaoDaResposta(paraRegra(a.resposta));
   const o = await tx.pmocOcorrencia.create({
     data: {
       empresaId: a.empresaId, pmocId: a.pmocId, equipamentoId: a.equipamentoId, data: dia(hojeISO(a.resposta.respondidoEm ?? new Date())), descricao,
       gravidade: GRAVIDADE_PADRAO_APP, situacao: "ABERTA", origem: a.origem, ordemServicoId: a.resposta.atividade.ordemServicoId, atividadeId: a.atividadeId,
-      checklistRespostaId: a.resposta.id, criadoPorId: a.usuarioId, vistaEm: a.vista, ...anexoDaFoto(foto?.url, a.resposta.textoItem),
+      checklistRespostaId: a.resposta.id, criadoPorId: a.usuarioId, vistaEm: a.vista, ...anexoDaFoto(foto.url, a.resposta.textoItem),
     },
     select: { id: true, equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } } },
   });
@@ -125,10 +135,15 @@ export async function sincronizarOcorrenciaDaResposta(a: { empresaId: string; at
   // Já existe: enquanto ninguém do escritório mexeu, o texto e a foto acompanham o que o técnico completa
   if (atual) {
     if (atual.vistaEm || !atual.ativo || !(ORIGENS_DO_CHECKLIST as readonly string[]).includes(atual.origem)) return;
-    const foto = await prisma.fotoAtendimento.findFirst({ where: { atividadeId: a.atividadeId, equipamentoId: a.equipamentoId, itemId: a.itemId }, orderBy: { criadoEm: "desc" }, select: { url: true } });
-    const anexo = anexoDaFoto(foto?.url, r.textoItem);
+    const foto = await fotoDoItem(prisma, a);
     const descricao = descricaoDaResposta(paraRegra(r));
-    if (descricao === atual.descricao && anexo.anexoNome === atual.anexoNome && !!foto === !!atual.anexoNome) return;
+    // R1: a foto está no armazenamento e ele não respondeu agora: a foto da ocorrência fica como está (só o texto segue)
+    if (foto.tem && !foto.url) {
+      if (descricao !== atual.descricao) await prisma.pmocOcorrencia.updateMany({ where: { id: atual.id, vistaEm: null }, data: { descricao } });
+      return;
+    }
+    const anexo = anexoDaFoto(foto.url, r.textoItem);
+    if (descricao === atual.descricao && anexo.anexoNome === atual.anexoNome && foto.tem === !!atual.anexoNome) return;
     await prisma.pmocOcorrencia.updateMany({ where: { id: atual.id, vistaEm: null }, data: { descricao, ...anexo } });
     return;
   }

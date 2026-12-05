@@ -12,16 +12,19 @@ import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { cadastroParaRetrato } from "@/lib/execucao/cadastro-campo";
+import { cadastradosEmCampoPor } from "@/lib/execucao/desfazer-cadastro";
 import { avisoParaRetrato, avisosDeHoje, whatsappDoCliente } from "@/lib/execucao/aviso-cliente";
 import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
 import { comentariosDaOs, ondeTecnicoVe, principalParaMim } from "@/lib/execucao/comentarios";
 import { aceiteParaRetrato } from "@/lib/os/aceite-server";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import type { Permissoes } from "@/lib/permissoes";
+import { podeColherAceite } from "@/lib/os/aceite";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
+import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -63,9 +66,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
   // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
-  // Aceite do cliente na conclusão da OS: só vai para quem pode colher (OS › Editar)
+  // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
   const { permissoes, role } = guard.session.user;
-  const aceite = pode(permissoes as Permissoes, "ordens", "editar", role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
+  const aceite = podeColherAceite(permissoes as Permissoes, role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];
@@ -105,6 +108,10 @@ export async function GET(_: NextRequest, { params }: Params) {
   ]);
   // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
   const naoConcluida = await naoConcluidaParaRetrato(atividadeId);
+  // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
+  const autoria = await autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId });
+  // N6: os equipamentos desta OS que quem está com o aparelho cadastrou em campo (ele pode desfazer antes de concluir)
+  const meusCadastros = await cadastradosEmCampoPor(empresaId, cartao.osId, guard.session.user.id, execucao.equipamentos.map((q) => q.equipamento.id));
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
@@ -115,10 +122,11 @@ export async function GET(_: NextRequest, { params }: Params) {
       // encerrada como não concluída
       bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
       naoConcluida,
-      equipamentos: execucao.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
+      equipamentos: autoria.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }) })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição
-      adicionais: execucao.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
+      adicionais: autoria.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
+      fotosServico: autoria.fotosServico,
       avisos,
       materiais,
       separado,

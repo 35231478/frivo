@@ -20,7 +20,6 @@ import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/compo
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
 import type { OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
-import { toast } from "@/components/ui/avisos";
 import { queEsperam, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { PorqueDosAvisos } from "@/components/tecnico/primeiros-dias";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
@@ -30,6 +29,7 @@ import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
+import { useSair } from "@/components/tecnico/sair";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -40,9 +40,8 @@ type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 export const MSG_A_RECEBER = "A receber = prevista + liberada.";
 export const LEGENDA_DESPESAS_PENDENTES = "aguardando aprovação";
 
-/** C7 (auditoria 05/12): sair pede o servidor — sem sinal, o aviso em vez de um toque que não faz nada */
-export const MSG_SAIR_SEM_SINAL = "Sem sinal: tente sair de novo quando o sinal voltar. Nada foi perdido.";
-export const semSinalParaSair = (situacao: string) => situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
+/** C7 (auditoria 05/12): o Sair do app mora em components/tecnico/sair (N3: o mesmo nas travas) */
+export { MSG_SAIR_SEM_SINAL, semSinalParaSair } from "@/components/tecnico/sair";
 
 /** C8 (auditoria 05/12): os nomes que a cópia das OS no aparelho conhece — o equipamento e o item do checklist */
 export interface NomesDaFila { equipamentos: Record<string, string>; itens: Record<string, string> }
@@ -145,7 +144,7 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesCh
 function ComissoesDoApp() {
   const envios = useEnviosConfirmados();
   // C6 (auditoria 05/12): o "a receber" do Meu dia e do Perfil, nos termos do extrato
-  return <div className="space-y-2" data-comissoes-app><p className="text-sm text-ink-muted" data-a-receber-explica>{MSG_A_RECEBER}</p><MinhasComissoes recarregar={envios} /></div>;
+  return <div className="space-y-2" data-comissoes-app><p className="text-sm text-ink-muted" data-a-receber-explica>{MSG_A_RECEBER}</p><MinhasComissoes app recarregar={envios} /></div>;
 }
 
 /** A8 — o checklist do veículo (fila própria) como o Perfil precisa: o aviso da recusa e o que ainda não subiu */
@@ -196,24 +195,16 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
   const comissao = useTotaisComissao();
-  const despesas = useDespesasConhecidas({ baixar: config.lancarDespesas });
+  // N2 (decisão do Edione): com o lançamento desligado, a linha Despesas fica (a lista é só leitura: aprovação e reembolso)
+  const despesas = useDespesasConhecidas({ baixar: true });
   const push = useEstadoPush();
   const nomeRota = useNomeAppRota();
   const r = rotuloSync(estado);
   const cargo = perfilInicial.perfilNome || perfilInicial.cargo;
   const pendenteDespesas = despesas ? totalPendente(despesas) : 0;
 
-  async function sair() {
-    // C7 (auditoria 05/12): sem sinal, o Sair falhava sem retorno nenhum — agora diz o que fazer (antes de perguntar)
-    if (semSinalParaSair(estado.situacao)) { toast(MSG_SAIR_SEM_SINAL, "info"); return; }
-    if (estado.pendentes && !(await confirmar({
-      titulo: "Sair com gravações no aparelho?",
-      mensagem: `Há ${estado.pendentes} gravação(ões) no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
-      confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
-    }))) return;
-    try { await signOut({ callbackUrl: "/login" }); }
-    catch { toast(MSG_SAIR_SEM_SINAL, "info"); }
-  }
+  // C7 (auditoria 05/12) + N3: o Sair de um jeito só (sem sinal avisa; com gravações no aparelho, pergunta)
+  const sair = useSair(estado);
 
   return (
     <div className="space-y-5" data-vista="perfil">
@@ -241,10 +232,9 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
         {comissao?.ativo && (
           <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
         )}
-        {config.lancarDespesas && (
-          <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
-            onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
-        )}
+        <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
+          onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
+
         {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
         {config.lancarDespesas && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
       </GrupoApp>
