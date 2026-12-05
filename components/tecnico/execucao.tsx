@@ -273,7 +273,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                 <>
                   <span className="min-w-0 flex-1 leading-snug">
                     <span className="block text-base font-semibold text-ink truncate" data-nome-equip>{semTravessao(e.equipamento.titulo)}</span>
-                    <span className="flex gap-x-3 min-w-0 text-sm text-ink-muted" data-ident-equip>
+                    {/* TAG, local, tipo e marca quebram para a linha de baixo em vez de sair cortados a 390 px */}
+                    <span className="flex flex-wrap gap-x-3 min-w-0 text-sm text-ink-muted" data-ident-equip>
                       {e.equipamento.tag && <span className="shrink-0 font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
                       {e.equipamento.local && <span className="min-w-0 truncate" data-local-equip>{e.equipamento.local}</span>}
                       {e.equipamento.tipo?.nome && <span className="min-w-0 truncate">{e.equipamento.tipo.nome}</span>}

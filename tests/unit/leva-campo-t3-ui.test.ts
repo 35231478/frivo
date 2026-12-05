@@ -168,6 +168,8 @@ describe("(7) a marca na lista e no equipamento; o nome abre a ficha em leitura"
     await abrirOs();
     expect(texto($('[data-equip-linha="eqA"] [data-marca-equip]'))).toBe("Daikin");
     expect([...$('[data-equip-linha="eqA"] [data-ident-equip]')!.children].map((s) => texto(s))).toEqual(["TAG AC-01", "Sala 1", "Split", "Daikin"]);
+    // Com o estado à direita (T1), os quatro não cabem a 390 px: a linha quebra em vez de cortar cada um
+    expect($('[data-equip-linha="eqA"] [data-ident-equip]')!.className).toContain("flex-wrap");
   });
 
   it("retrato antigo (sem a marca separada): a linha não inventa nada", async () => {
