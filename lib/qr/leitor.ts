@@ -160,6 +160,54 @@ export async function lerQrDaFoto(arquivo: Blob, nativo?: DetectorNativo | null)
   }
 }
 
+/** Um código achado na foto: o formato (do BarcodeDetector) e o valor */
+export interface CodigoLido { formato: string; valor: string }
+/** Lê TODOS os códigos de uma imagem (o nativo com os formatos da etiqueta); [] quando não há nada */
+export type DetectorTodos = (fonte: FonteImagem) => Promise<CodigoLido[]>;
+
+/** O detector nativo para TODOS os códigos da etiqueta (QR + barras). null onde o navegador não tem (vale o jsQR) */
+export async function detectorTodosNativo(formatos: readonly string[] = FORMATOS_ETIQUETA): Promise<DetectorTodos | null> {
+  const Classe = (globalThis as { BarcodeDetector?: ClasseBarcodeDetector }).BarcodeDetector;
+  if (typeof Classe !== "function") return null;
+  try {
+    const suportados = typeof Classe.getSupportedFormats === "function" ? await Classe.getSupportedFormats() : ["qr_code"];
+    const usar = formatos.filter((f) => suportados.includes(f));
+    if (!usar.length) return null;
+    const detector = new Classe({ formats: usar });
+    return async (fonte) => ((await detector.detect(fonte)) as { rawValue?: string; format?: string }[])
+      .map((c) => ({ formato: c.format ?? "", valor: texto(c.rawValue) ?? "" })).filter((c) => c.valor);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Separa os códigos da foto: o QR (o primeiro) e os códigos de barras (sem repetir), na ordem em que vieram.
+ * Puro — o teste usa sem câmera.
+ */
+export function separarCodigos(codigos: readonly CodigoLido[]): { qr: string | null; barras: string[] } {
+  const qr = codigos.find((c) => c.formato === "qr_code")?.valor ?? null;
+  const barras = [...new Set(codigos.filter((c) => c.formato !== "qr_code").map((c) => c.valor))];
+  return { qr, barras };
+}
+
+/**
+ * Correção T3 (campo 05/12): na etiqueta da ELGIN a série costuma estar num adesivo de código de barras à parte. Da
+ * MESMA foto da etiqueta, lê o QR e os códigos de barras (BarcodeDetector, quando o aparelho tem; o jsQR só lê QR,
+ * então no iPhone vale o QR e a leitura do texto). Lança se o arquivo não for uma imagem.
+ */
+export async function lerCodigosDaFoto(arquivo: Blob, todos?: DetectorTodos | null): Promise<{ qr: string | null; barras: string[] }> {
+  const detector = todos === undefined ? await detectorTodosNativo() : todos;
+  let achados: CodigoLido[] = [];
+  if (detector) {
+    const { imagem, fechar } = await abrirImagem(arquivo);
+    try { achados = await detector(imagem); } catch { achados = []; } finally { fechar(); }
+  }
+  const r = separarCodigos(achados);
+  if (!r.qr) r.qr = await lerQrDaFoto(arquivo, null).catch(() => null);
+  return r;
+}
+
 /* ───────── a câmera ───────── */
 
 /** Por que a câmera não abriu — sempre com a saída (foto ou código digitado). */
