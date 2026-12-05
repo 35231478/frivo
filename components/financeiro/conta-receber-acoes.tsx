@@ -833,7 +833,9 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
  * valor cheio. Com boleto emitido a baixa parcial é recusada, então o saldo não muda depois da emissão.
  */
 export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string) {
-  return `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldoDaConta(conta))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
+  // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
+  const saldo = saldoDaConta(conta);
+  return `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
 }
 
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {

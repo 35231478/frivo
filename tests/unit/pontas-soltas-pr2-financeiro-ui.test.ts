@@ -138,6 +138,13 @@ describe("F6: Repetir lançamento no fuso do Brasil", () => {
 });
 
 describe("F7: mensagem do boleto", () => {
+  it("conta quitada por fora com o boleto ainda emitido: nunca R$ 0,00", async () => {
+    const { mensagemDoBoleto } = await import("@/components/financeiro/conta-receber-acoes");
+    const quitada = { clienteNome: "Hospital Santa Clara", valor: 1000, valorRecebido: 1000, status: "RECEBIDO", boletoVencimento: "2026-12-10T00:00:00.000Z" };
+    const msg = mensagemDoBoleto(quitada, "x").replace(/\s/g, " ");
+    expect(msg).not.toContain("R$ 0,00");
+    expect(msg).toContain("no valor de R$ 1.000,00");
+  });
   it("leva o valor do boleto (o que falta receber), não o valor cheio da conta", async () => {
     const { mensagemDoBoleto } = await import("@/components/financeiro/conta-receber-acoes");
     const conta = { clienteNome: "Hospital Santa Clara", valor: 1000, valorRecebido: 400, status: "A_RECEBER", boletoVencimento: "2026-12-10T00:00:00.000Z" };
