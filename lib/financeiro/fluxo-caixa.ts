@@ -1,6 +1,8 @@
 /**
  * Fluxo de caixa (auditoria 05/12, D6 / F12): duas abas, a escolhida fica na URL (`?aba=`).
- *  - PREVISTO (padrão, sem `aba`): as contas a receber do mês pelo VENCIMENTO, como a tela sempre fez.
+ *  - PREVISTO (padrão, sem `aba`): as contas a receber do mês pelo VENCIMENTO, como a tela sempre fez, e (R6, teste
+ *    de campo 05/12) as contas a pagar EM ABERTO do mês pelo vencimento, pelo que falta pagar (`saldoRestante`, o
+ *    saldo da ficha da conta), com o saldo previsto. Só para quem vê contas a pagar.
  *  - REALIZADO (`aba=realizado`): o dinheiro que entrou e saiu no período, pela DATA DO DINHEIRO: cada recebimento
  *    de conta a receber e cada pagamento de conta a pagar pela data dele (parcial também), com o saldo do período.
  *
@@ -31,10 +33,84 @@ export function hrefFluxoCaixa(aba: AbaFluxo, mes: number, ano: number) {
 export const previstoDaConta = (c: { valor: unknown; valorPerda?: unknown; valorRecebido?: unknown; status: string }) =>
   c.status === "RENEGOCIADO" ? Number(c.valorRecebido ?? 0) : Number(c.valor) - (c.status === "PERDA" ? Number(c.valorPerda ?? 0) : 0);
 
-// ── Realizado ──────────────────────────────────────────────────────────────────────────────
+/** A semana do mês do dia (1 a 7 = semana 1 … do dia 29 em diante = semana 5) */
+export const semanaDoMes = (dia: number) => Math.min(4, Math.floor((dia - 1) / 7)) + 1;
 
 const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const reais = (c: number) => c / 100;
+
+// ── Previsto: contas a pagar ───────────────────────────────────────────────────────────────
+
+/** Conta a pagar em aberto: ainda falta pagar (paga em parte também; vencida também). Cancelada e paga ficam fora */
+export const STATUS_PAGAR_EM_ABERTO = ["PENDENTE", "PAGO_PARCIAL", "VENCIDO"] as const;
+
+/** Uma conta a pagar (ContaPagar) para o Previsto */
+export interface ContaPagarPrevisto {
+  id: string;
+  numero: string;
+  descricao: string;
+  valorTotal: unknown;
+  /** O saldo da conta (o mesmo da ficha): valor total menos os pagamentos que valem */
+  saldoRestante: unknown;
+  status: string;
+  /** Dia civil (meia-noite UTC) ou instante (NF-e ao meio-dia UTC): vale o dia em Brasília */
+  dataVencimento: Date | string | null;
+  /** Fornecedor (fornecedorDaConta) */
+  nome: string;
+}
+
+export interface SaidaPrevista {
+  id: string;
+  /** "AAAA-MM-DD": o dia do vencimento */
+  dia: string;
+  dataVencimento: Date | string;
+  /** O que falta pagar (o saldo da conta) */
+  valor: number;
+  valorTotal: number;
+  /** Paga em parte: entra pelo que falta */
+  parcial: boolean;
+  status: string;
+  numero: string;
+  descricao: string;
+  nome: string;
+  href: string;
+}
+
+export interface APagarPrevisto {
+  contas: SaidaPrevista[];
+  /** Soma do que falta pagar das contas da lista */
+  total: number;
+}
+
+/** A conta a pagar entra no Previsto? Em aberto, com saldo e com vencimento */
+export const contaPagarNoPrevisto = (c: Pick<ContaPagarPrevisto, "status" | "saldoRestante" | "dataVencimento">) =>
+  (STATUS_PAGAR_EM_ABERTO as readonly string[]).includes(c.status) && cent(c.saldoRestante) > 0 && !!c.dataVencimento;
+
+/**
+ * As contas a pagar do período pelo vencimento (dia de Brasília), pelo que falta pagar, na ordem do dia. O total soma
+ * exatamente a lista (em centavos).
+ */
+export function montarAPagarPrevisto(contas: ContaPagarPrevisto[], dias: DiasPeriodo): APagarPrevisto {
+  const lista: SaidaPrevista[] = [];
+  for (const c of contas) {
+    if (!contaPagarNoPrevisto(c)) continue;
+    const dia = chaveDiaCivil(c.dataVencimento!);
+    if (!noPeriodo(dia, dias)) continue;
+    lista.push({
+      id: c.id, dia, dataVencimento: c.dataVencimento!, valor: reais(cent(c.saldoRestante)), valorTotal: reais(cent(c.valorTotal)),
+      parcial: cent(c.saldoRestante) < cent(c.valorTotal), status: c.status,
+      numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaPagar(c.id),
+    });
+  }
+  lista.sort((a, b) => a.dia.localeCompare(b.dia) || a.numero.localeCompare(b.numero));
+  return { contas: lista, total: reais(lista.reduce((s, c) => s + cent(c.valor), 0)) };
+}
+
+/** Saldo previsto do mês: o que falta receber (A receber e Atrasado) menos o que falta pagar (A pagar) */
+export const saldoPrevisto = (v: { aReceber: number; atrasado: number; aPagar: number }) =>
+  reais(cent(v.aReceber) + cent(v.atrasado) - cent(v.aPagar));
+
+// ── Realizado ──────────────────────────────────────────────────────────────────────────────
 
 /** Um recebimento de conta a receber (ContaReceberRecebimento) */
 export interface RecebimentoCaixa {
