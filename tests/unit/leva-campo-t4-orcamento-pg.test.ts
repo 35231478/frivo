@@ -2,7 +2,7 @@
  * Leva campo 05/12 — T4, item 23, no PostgreSQL real (rota de sincronização de verdade): "Precisa de orçamento" vindo
  * da fila do aparelho. Marca e desmarca com a observação; o histórico da OS diz quem e quando (a hora do toque); a mesma
  * marca de novo não repete a linha; marcado junto com a conclusão passa (vai antes), depois de concluída o servidor
- * recusa com a mensagem clara; tipo de OS com "Ao concluir, pedir orçamento" recusa a marca; outra empresa e atividade
+ * recusa com a mensagem do N9 (410, "o pedido de orçamento não entra mais"); tipo de OS com "Ao concluir, pedir orçamento" recusa a marca; outra empresa e atividade
  * de outro técnico não mudam nada; o retrato leva a marca para o app. A pendência do escritório não nasce aqui.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/leva-campo-t4-orcamento-pg
  */
@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS } from "@/lib/permissoes";
-import { MSG_ORCAMENTO_CONCLUIDA, MSG_ORCAMENTO_DO_TIPO } from "@/lib/tecnico/precisa-orcamento";
+import { MSG_ORCAMENTO_DO_TIPO } from "@/lib/tecnico/precisa-orcamento";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_orcamento_${process.pid}`;
@@ -119,7 +119,9 @@ describe.skipIf(!URL_PG)("Precisa de orçamento no servidor (PostgreSQL real)", 
     expect(rs.map((x) => x.ok)).toEqual([true, true]);
     expect(await ativ("aB")).toMatchObject({ status: "CONCLUIDA", precisaOrcamento: true, precisaOrcamentoObs: "Isolamento" });
     const [desmarcar] = await sync([orc("aB", false)]);
-    expect(desmarcar).toMatchObject({ ok: false, status: 409, erro: MSG_ORCAMENTO_CONCLUIDA });
+    // N9 (#418): gravação que chega depois da conclusão = 410 com o texto do que ficou de fora (OQUE_ATRASADA)
+    expect(desmarcar).toMatchObject({ ok: false, status: 410 });
+    expect(desmarcar.erro).toContain("o pedido de orçamento não entra mais");
     expect(await ativ("aB")).toMatchObject({ precisaOrcamento: true });
     expect((await historico("osB")).map((x: any) => x.acao)).toEqual(["Precisa de orçamento"]);
   });

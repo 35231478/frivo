@@ -971,7 +971,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             </fieldset>
           )}
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, orcamentoDaConclusao(x, orcamento))} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => {
+            // Item 23: a marcação do orçamento só entra quando mudou algo (sem ela, a conclusão é a de sempre)
+            const marcacao = orcamentoDaConclusao(x, orcamento);
+            if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
+            else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
+          }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>
