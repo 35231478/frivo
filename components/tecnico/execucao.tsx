@@ -680,7 +680,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
-        <p className="text-sm text-ink-muted">O cliente pediu algo a mais nesta visita? Registre aqui: entra nesta OS e no relatório. Não cria outra OS — o escritório decide a cobrança.</p>
+        <p className="text-sm text-ink-muted">Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança.</p>
         <ObservacaoVoz rotulo="O que foi feito / pedido" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Equipamento (opcional)</span>
