@@ -313,6 +313,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
                   {podeVer("orcamentos") && (alertas?.leadsSite ?? 0) > 0 && <AlertaItem href={hrefLeadsSite(alertas?.leadsSite, alertas?.leadSiteId)} icone={Globe} cor="text-primary-600" label="Novos leads do site" valor={alertas?.leadsSite ?? 0} {...toque("leadsSite")} />}
                   {podeVer("orcamentos") && <AlertaItem href={umOuLista(alertas?.orcamentosRespondidos, alertas?.orcamentoRespondidoId, (id) => `/orcamentos/${id}`, "/orcamentos?resposta=nova&periodo=todos")} icone={MessageSquareReply} cor="text-acento" label="Respostas de orçamentos" valor={alertas?.orcamentosRespondidos ?? 0} {...toque("orcamentosRespondidos")} />}
                   {doPainel("orcamentosVencendo")}
+                  {doPainel("orcamentosAFazerVencidos")}
+                  {doPainel("orcamentosAFazer")}
                   {/* Aceite do cliente: confirmou pelo link (ou assinou com o técnico) e ninguém abriu a OS ainda; a ressalva primeiro */}
                   {podeVer("ordens") && (alertas?.avaliacoesBaixas ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.avaliacaoBaixaOsId)} icone={StarOff} cor="text-atrasado" label="Avaliações baixas do cliente" valor={alertas?.avaliacoesBaixas ?? 0} {...toque("avaliacoesBaixas")} />}
                   {podeVer("ordens") && (alertas?.aceitesRessalva ?? 0) > 0 && <AlertaItem href={hrefOs(alertas?.aceiteRessalvaOsId)} icone={MessageSquareWarning} cor="text-atencao" label="Ressalvas de clientes" valor={alertas?.aceitesRessalva ?? 0} {...toque("aceitesRessalva")} />}

@@ -75,6 +75,9 @@ export interface EscopoDoSino {
   /** Atendimento WhatsApp (PR 5): conversa sem resposta e sem OS além do tempo da empresa — quem atende ou vê todas
    * (cada um conta só as conversas que vê na tela de Atendimento); entra no número */
   whatsapp: boolean;
+  /** R5: orçamento a fazer (a OS concluída que pede orçamento, lib/orcamentos/pendencia) — quem faz orçamento
+   * (Orçamentos › Criar), nunca o técnico; no prazo e vencido; entra no número */
+  orcamentosAFazer: boolean;
 }
 
 export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): EscopoDoSino {
@@ -113,5 +116,6 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     custoObra: daEmpresa && role !== "TECNICO" && p("projetos", "verCusto"),
     arts: daEmpresa && p("clientes", "visualizar"),
     whatsapp: daEmpresa && (p("atendimento", "atender") || p("atendimento", "verTodas")),
+    orcamentosAFazer: daEmpresa && p("orcamentos", "criar"),
   };
 }

@@ -36,9 +36,13 @@ export const tipoAnexoPorMime = (mime: string) => (ehImagem(mime) ? "FOTO" : "AR
 export async function orcamentoParaAnexos(empresaId: string, id: string) {
   return prisma.orcamento.findFirst({
     where: { id, empresaId },
-    select: { id: true, status: true, _count: { select: { anexos: true } }, ordensServico: { select: { ordemServicoId: true } } },
+    select: { id: true, status: true, osOrigemId: true, _count: { select: { anexos: true } }, ordensServico: { select: { ordemServicoId: true } } },
   });
 }
+
+/** As OS cujas fotos podem ir na proposta: as vinculadas e (R5) a de onde o orçamento nasceu, a vistoria */
+export const osIdsDoOrcamento = (orc: { osOrigemId?: string | null; ordensServico: { ordemServicoId: string }[] }) =>
+  [...new Set([...(orc.osOrigemId ? [orc.osOrigemId] : []), ...orc.ordensServico.map((o) => o.ordemServicoId)])];
 
 export async function proximaOrdem(orcamentoId: string) {
   const r = await prisma.orcamentoAnexo.aggregate({ where: { orcamentoId }, _max: { ordem: true } });

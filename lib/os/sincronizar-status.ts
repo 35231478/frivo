@@ -3,6 +3,7 @@ import { verificarConclusaoOs } from "@/lib/execucao/dados";
 import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGravado } from "@/lib/os/status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
+import { pendenciaPedidaPeloTecnico, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 
 /**
  * Recalcula e GRAVA o status automático da OS depois de qualquer mudança que o afete
@@ -24,6 +25,8 @@ import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-
 export async function sincronizarStatusOs(osId: string, empresaId: string, usuarioId?: string | null): Promise<string | null> {
   const status = await recalcularStatusOs(osId, empresaId, usuarioId);
   if (status !== null) await semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null));
+  // R5: o "Precisa de orçamento" que o técnico marcou no app abre a pendência (em qualquer OS, concluída ou não)
+  if (status !== null) await semDerrubarPendencia(() => pendenciaPedidaPeloTecnico(osId, empresaId));
   return status;
 }
 

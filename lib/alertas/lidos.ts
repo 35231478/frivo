@@ -35,6 +35,7 @@ export const AVISOS_DO_NUMERO = {
   pedidosAtrasados: "pedidoAtrasadoOsId", pedidosConferir: "pedidoConferirId",
   materiaisConferir: "materialConferirOsId",
   whatsappSemResposta: "whatsappSemRespostaId", whatsappSemOs: "whatsappSemOsId",
+  orcamentosAFazer: "orcamentoAFazerOsId", orcamentosAFazerVencidos: "orcamentoAFazerVencidoOsId",
 } as const;
 
 export type AvisoDoNumero = keyof typeof AVISOS_DO_NUMERO;

@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, ClipboardList } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -154,6 +154,10 @@ interface OrcamentoFormProps {
   destinatarioInicial?: { unidadeId: string | null; contatoClienteId: string | null };
   /** Atendimento WhatsApp (PR 4): a conversa que pediu o orçamento; ao salvar, ele fica ligado a ela */
   conversaWhatsapp?: { id: string; titulo: string } | null;
+  /** R5: o orçamento nasce desta OS (a vistoria): ao salvar, fica ligado a ela como origem e a pendência fecha */
+  osOrigem?: { id: string; numero: string };
+  /** R5: a descrição com que o orçamento novo abre (os equipamentos da OS de origem) */
+  descricaoInicial?: string | null;
 }
 
 export interface PadroesOrcamentoForm {
@@ -231,6 +235,8 @@ export function OrcamentoForm({
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
+  osOrigem,
+  descricaoInicial,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -276,7 +282,7 @@ export function OrcamentoForm({
     clienteDaArt.current = clienteId;
     setProposta((p) => (p.artId ? { ...p, artId: "", artNumero: "" } : p));
   }, [clienteId]);
-  const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
+  const [descricao, setDescricao] = useState(inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
   const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? "");
   const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
@@ -562,8 +568,10 @@ export function OrcamentoForm({
       atualizarIss,
       servicos: servPayload,
       produtos: prodPayload,
-      // Embutido na OS: a OS de origem vai sempre (desmarcar na lista não a tira)
-      ordensServicoIds: embutido && !ordensIds.includes(embutido.osId) ? [...ordensIds, embutido.osId] : ordensIds,
+      // Embutido na OS: a OS de origem vai sempre (desmarcar na lista não a tira). R5: o orçamento que NASCE da OS
+      // (a vistoria) a leva como origem, fora da lista de OS do orçamento ("Gerar OS" no aprovado cria a de execução)
+      ordensServicoIds: embutido && !osOrigem && !ordensIds.includes(embutido.osId) ? [...ordensIds, embutido.osId] : ordensIds,
+      ...(mode === "novo" && osOrigem ? { osOrigemId: osOrigem.id } : {}),
       // Atendimento WhatsApp (PR 4): o servidor liga à conversa (só com o mesmo cliente)
       ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
     };
@@ -651,6 +659,13 @@ export function OrcamentoForm({
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-conversa={conversaWhatsapp.id}>
           <MessageCircle className="w-4 h-4 text-ok-texto shrink-0" aria-hidden />
           Pedido pelo WhatsApp de {conversaWhatsapp.titulo}: o orçamento fica ligado à conversa.
+        </p>
+      )}
+
+      {mode === "novo" && osOrigem && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-os={osOrigem.id}>
+          <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          Orçamento da OS {osOrigem.numero}. Ao criar, o orçamento a fazer da OS é fechado.
         </p>
       )}
 
