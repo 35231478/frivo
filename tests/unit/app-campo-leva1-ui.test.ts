@@ -258,7 +258,7 @@ describe("Ler QR do equipamento (Meu dia)", () => {
     expect(f).toContain("Clínica Vitta · Matriz · Recepção");
     expect(f).toContain("12 OK · 1 atenção");
     expect(f).toContain("Sucção: 132,5 psi");
-    expect(f).toContain("Adicional: Troca do controle");
+    expect(f).toContain("Serviço extra: Troca do controle"); // C5 (auditoria 05/12): um nome só no app
     expect(f).not.toMatch(/R\$|valor|custo/i);
     // Nada a gravar numa ficha
     expect($("[data-novo-material]")).toBeNull();

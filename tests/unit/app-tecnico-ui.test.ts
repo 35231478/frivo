@@ -556,7 +556,9 @@ describe("execução guiada", () => {
     await foto($("[data-modal-adicional] input[data-foto-input]"));
     await clicar(salvar());
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional na lista");
-    expect($("[data-adicional]")!.textContent).toContain("Adicional");
+    // C5 (auditoria 05/12): um nome só no app — a linha fica sob "Serviço extra", sem o rótulo "Adicional"
+    expect($("[data-adicional]")!.textContent).not.toContain("Adicional");
+    expect($("[data-adicionais] h2")!.textContent).toBe("Serviço extra");
     expect($("[data-adicional]")!.textContent).toContain("Troca do controle remoto");
     const ops = await fila();
     expect(ops.map((o) => o.tipo)).toEqual(["iniciar", "adicional", "adicionalFoto"]);
@@ -933,7 +935,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional na lista");
     const cartaoAd = $("[data-adicional]")!;
     expect(cartaoAd.className).toContain("touch-target");
-    expect(cartaoAd.textContent).toContain("Adicional");
+    expect(cartaoAd.textContent).not.toContain("Adicional"); // C5: um nome só no app ("Serviço extra", o título)
     expect(cartaoAd.textContent).toContain("Split Sala 2"); // o equipamento vinculado
     expect(cartaoAd.textContent).toContain("1 foto");
     const ops = await fila();

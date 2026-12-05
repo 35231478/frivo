@@ -25,7 +25,6 @@ import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
-
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 /** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
@@ -88,13 +87,12 @@ export function DetalhesServico({ c, seVazio }: { c: CartaoTela; /** Texto quand
 }
 
 const diaMes = (dia: string) => dia.split("-").reverse().slice(0, 2).join("/");
-
 /**
  * A LINHA da OS no Meu dia e na Agenda (docs/padrao-visual-app-tecnico.md): horário à esquerda; cliente, endereço e o serviço,
  * uma linha cada; a barra de cor do estado na lateral; as ações de ícone (Como chegar, Câmera) na própria linha, com
  * toque de 44 px. Tocar na linha abre a OS (antes do "Cheguei", só leitura; o rodapé da OS tem "A caminho" e
  * "Cheguei"). A PRÓXIMA OS se destaca pelo peso do texto e traz o "Cheguei" (a ação principal, a única na cor do
- * Frivo) e o "A caminho" logo abaixo — o mesmo toque que o card tinha.
+ * Frivo) e o "A caminho" ao lado — a mesma ordem do rodapé da OS (C1, auditoria 05/12).
  */
 export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoisDeChegar, comentariosNovos = 0 }: {
   c: CartaoTela; fila: OperacaoFila[]; mostrarDia?: boolean; /** A primeira OS do dia ainda por concluir */ proxima?: boolean;
@@ -279,15 +277,27 @@ function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { ba
 export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[]) {
   const total = atividades.length;
   const concluidas = atividades.filter((c) => situacaoLocal(c, fila).status === "CONCLUIDA").length;
-  const proxima = atividades.find((c) => situacaoLocal(c, fila).status !== "CONCLUIDA")?.atividadeId ?? null;
+  // C4 (auditoria 05/12): a cancelada (a cópia do aparelho já diz CANCELADA) também não é a "próxima" — como na
+  // "Próxima parada" (lib/tecnico/conclusao-os)
+  const proxima = atividades.find((c) => !["CONCLUIDA", "CANCELADA"].includes(situacaoLocal(c, fila).status))?.atividadeId ?? null;
   return { total, concluidas, proxima };
+}
+
+/**
+ * C2 (auditoria 05/12): o Meu dia sem nada para mostrar diz a CAUSA — sem sinal (abra com internet uma vez) ou o
+ * servidor respondeu com erro (o motivo dele) — e não "Sem sinal" quando há sinal.
+ */
+export function textoSemDadosDoDia(erro: string | undefined, semSinal: boolean): { causa: "sem-sinal" | "erro"; titulo: string; texto: string } {
+  if (erro) return { causa: "erro", titulo: "Não foi possível baixar o seu dia", texto: `${erro} Toque em Tentar de novo.` };
+  if (semSinal) return { causa: "sem-sinal", titulo: "Sem sinal e nada guardado ainda", texto: "Abra o app com internet uma vez para baixar o seu dia." };
+  return { causa: "erro", titulo: "Não foi possível baixar o seu dia", texto: "Toque em Tentar de novo." };
 }
 
 /** "Meu dia": as OS de hoje atribuídas a mim, em ordem de horário — abre sem sinal (fica no aparelho). */
 export function MeuDia() {
   const { motor, usuario, capturarPosicao } = useTecnico();
   const fila = useFila();
-  const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean } | null>(null);
+  const [r, setR] = useState<{ dados: RespostaMeuDia | null; baixadoEm: number | null; doAparelho: boolean; erro?: string } | null>(null);
   const [atualizando, setAtualizando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -322,6 +332,7 @@ export function MeuDia() {
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const resumo = resumoDoDia(d?.atividades ?? [], fila);
   const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
+  const semDados = textoSemDadosDoDia(r?.erro, motor?.atual.situacao === "offline");
   return (
     <div className="space-y-3" data-vista="dia">
       {/* O cabeçalho: a data curta e o contador, a barra de progresso e, discreta, a hora da lista (sem saudação nem frase) */}
@@ -340,9 +351,9 @@ export function MeuDia() {
 
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {r && !d && (
-        <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados>
-          <p className="font-semibold text-ink">Sem sinal e nada guardado ainda</p>
-          <p className="text-sm text-ink-muted">Abra o app com internet uma vez para baixar o seu dia.</p>
+        <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados={semDados.causa}>
+          <p className="font-semibold text-ink">{semDados.titulo}</p>
+          <p className="text-sm text-ink-muted">{semDados.texto}</p>
           <button type="button" onClick={carregar} disabled={atualizando} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Tentar de novo</button>
         </div>
       )}

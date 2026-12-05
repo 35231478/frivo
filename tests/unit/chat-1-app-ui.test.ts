@@ -276,7 +276,8 @@ describe("a conversa Escritório", () => {
       await abrirVistas("/tecnico?ver=chat");
       await esperarAte(() => $$("[data-mensagem]").length === 5, "mensagens");
       expect($("[data-texto-mensagem]")).toBeNull();
-      expect(texto(document.body)).toContain("Para escrever no chat é preciso a permissão OS › Editar.");
+      // C9 (auditoria 05/12): escrever vale com OS › Editar OU OS › Concluir — o texto diz as duas
+      expect(texto(document.body)).toContain("Para escrever no chat é preciso a permissão OS › Editar ou OS › Concluir.");
     } finally { USUARIO.podeGravar = true; }
   });
 

@@ -45,7 +45,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto do serviço", fotoOsRemover: "Foto do serviço retirada", fotoOsLegenda: "Legenda da foto do serviço", concluir: "Conclusão da atividade",
   material: "Material usado", materialRemover: "Material excluído", comentario: "Mensagem do chat", despesa: "Despesa de campo",
-  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Aceite do cliente",
+  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
 };
 

@@ -32,7 +32,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar }: { r: RetratoAtividade; 
       <section className="rounded-card bg-success-50 border border-success-200 px-3 py-3 text-success-800 flex items-start gap-2" data-aceite-app={situacao}>
         <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
         <span className="min-w-0">
-          <span className="block text-sm font-bold">Cliente confirmou o serviço</span>
+          <span className="block text-sm font-bold">Confirmação do cliente</span>
           <span className="block text-sm" data-aceite-app-texto>{texto}{situacao === "COLHIDO_NO_APARELHO" && aEnviar > 0 ? " (a enviar)" : ""}</span>
         </span>
       </section>
@@ -46,7 +46,8 @@ export function AceiteNaOs({ r, x, aEnviar, registrar }: { r: RetratoAtividade; 
     try { await registrar([{ tipo: "aceite", atividadeId: x.atividade.id, dados: d }]); }
     catch { return MSG_SEM_ESPACO; }
     setAssinando(false);
-    toast(semSinal ? "Aceite guardado no aparelho: sobe quando houver sinal." : "Aceite do cliente registrado.");
+    // C5 (auditoria 05/12): um nome só — "Confirmação do cliente" (sem "Aceite" no app do técnico)
+    toast(semSinal ? "Confirmação guardada no aparelho: sobe quando houver sinal." : "Confirmação do cliente registrada.");
     return null;
   }
 
@@ -85,7 +86,7 @@ export function AceiteNaOs({ r, x, aEnviar, registrar }: { r: RetratoAtividade; 
         </button>
       </div>
       {pedido && <p role="status" className="text-xs text-ink-muted" data-aceite-pedido>{pedido}</p>}
-      <Modal aberto={assinando} onFechar={() => setAssinando(false)} titulo="Aceite do cliente">
+      <Modal aberto={assinando} onFechar={() => setAssinando(false)} titulo="Confirmação do cliente">
         {assinando && <AssinaturaDoCliente resumo={`${rotuloDaOs(r.cartao.osNumero)} · ${cliente}`} aoConfirmar={assinar} aoCancelar={() => setAssinando(false)}
           pedirAvaliacao={!!r.aceite?.pedirAvaliacao} telaCheia />}
       </Modal>

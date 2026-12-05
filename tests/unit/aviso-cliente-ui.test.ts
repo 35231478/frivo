@@ -613,7 +613,7 @@ describe("'Cheguei' SEM SINAL: entrar na OS é local", () => {
 
 /* ═════════════════════════ a trava ═════════════════════════ */
 describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho (antes, a OS só se lê)", () => {
-  it("link direto para a OS antes de chegar: a OS abre só para leitura; o rodapé tem 'A caminho' (principal) e 'Cheguei', que abre a execução", async () => {
+  it("link direto para a OS antes de chegar: a OS abre só para leitura; o rodapé tem 'Cheguei' (principal, abre a execução) e 'A caminho' discreto — a ordem do Meu dia (C1)", async () => {
     await abrirApp(undefined, "/tecnico?ver=os&a=aA");
     expect(vista()).toBe("os-antes-de-chegar");
     expect(texto($("[data-trava-chegada]"))).toBe("Toque em “Cheguei” para começar o atendimento.");
@@ -621,7 +621,10 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
     expect($("[data-equip-previa]")).not.toBeNull(); // a lista de equipamentos se lê
     expect($("[data-acoes-topo] [data-rota]")).not.toBeNull(); // a rota, no topo
     expect(acoesRodape()).toEqual(["Cheguei", "A caminho"]);
-    expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("a-caminho");
+    expect($("[data-acao-principal]")!.getAttribute("data-acao-principal")).toBe("cheguei");
+    // C1 (auditoria 05/12): como na linha do Meu dia — o "Cheguei" cheio, na cor da marca; o "A caminho" discreto ao lado
+    expect(botaoRodape("CHEGOU")!.className).toContain("bg-acento");
+    expect(botaoRodape("A_CAMINHO")!.className).not.toContain("bg-acento");
     await clicar(botaoRodape("CHEGOU"));
     await esperarAte(() => vista() === "os", "entrou na OS");
     expect(EXECUCAO).toContain($("[data-acao-principal]")!.getAttribute("data-acao-principal"));

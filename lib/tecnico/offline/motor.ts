@@ -81,6 +81,19 @@ export const sessaoAcabou = (r: Pick<Response, "status" | "redirected" | "url">)
   try { return new URL(r.url, "http://x").pathname === "/login"; } catch { return false; }
 };
 
+/**
+ * C2/C3 (auditoria 05/12): o servidor RESPONDEU, mas com erro (ex.: o líder saiu da equipe, erro 500) — o motivo dele
+ * (`{ erro }`), ou o código. Não é falta de sinal: a tela diz o que aconteceu, e não "Sem sinal".
+ */
+export async function motivoDaRespostaLista(r: Pick<Response, "status" | "json">): Promise<string> {
+  try {
+    const j = (await r.json()) as { erro?: unknown; error?: unknown } | null;
+    const m = typeof j?.erro === "string" ? j.erro : typeof j?.error === "string" ? j.error : "";
+    if (m.trim()) return m.trim();
+  } catch { /* corpo sem JSON */ }
+  return `O servidor não respondeu (erro ${r.status}).`;
+}
+
 /** Recusa definitiva (fica com erro até o técnico tentar de novo ou descartar)? 4xx menos sessão/limite. */
 const definitiva = (status: number) => status >= 400 && status < 500 && ![401, 408, 429].includes(status);
 
@@ -259,9 +272,11 @@ export class MotorSync {
   async baixarLista<T>(
     chave: "meuDia" | "agenda" | "catalogo" | "despesas" | "conversas" | `conversas:${string}`, url: string,
     cabecalhos?: Record<string, string> | ((guardada: T | null) => Record<string, string> | undefined),
-  ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean }> {
+  ): Promise<{ dados: T | null; baixadoEm: number | null; doAparelho: boolean; erro?: string }> {
     // O banco do aparelho fechado (sessão encerrada, a tela saindo): sem a cópia guardada — nunca uma rejeição solta
     const guardada = await this.banco.ler<{ dados: T; baixadoEm: number }>(chave).catch(() => null);
+    // C2/C3: o servidor respondeu com erro — vai junto com a cópia guardada (a tela diz o motivo, não "Sem sinal")
+    let erro: string | undefined;
     if (!this.online()) this.publicar(); // o indicador já mostra "Offline"
     else {
       try {
@@ -274,10 +289,10 @@ export class MotorSync {
           await this.banco.gravar(chave, { dados, baixadoEm }).catch(() => { /* banco fechado: a lista vale só agora */ });
           this.semRede = false; this.publicar();
           return { dados, baixadoEm, doAparelho: false };
-        }
+        } else erro = await motivoDaRespostaLista(r);
       } catch { this.semRede = true; this.publicar(); }
     }
-    return { dados: guardada?.dados ?? null, baixadoEm: guardada?.baixadoEm ?? null, doAparelho: true };
+    return { dados: guardada?.dados ?? null, baixadoEm: guardada?.baixadoEm ?? null, doAparelho: true, ...(erro && { erro }) };
   }
 
   /** Deixa no aparelho o retrato de cada atividade (para abrir sem sinal), 2 por vez. */

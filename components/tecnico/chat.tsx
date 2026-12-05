@@ -29,7 +29,21 @@ import {
   type OsEtiqueta, type RespostaConversa,
 } from "@/lib/tecnico/chat";
 
-type Carga = { dados: RespostaConversa | null; baixadoEm: number | null; doAparelho: boolean };
+type Carga = { dados: RespostaConversa | null; baixadoEm: number | null; doAparelho: boolean; erro?: string };
+
+/** C9 (auditoria 05/12): escrever no chat vale com OS › Editar OU OS › Concluir (o mesmo `podeGravar` do resto do app) */
+export const MSG_CHAT_SEM_PERMISSAO = "Para escrever no chat é preciso a permissão OS › Editar ou OS › Concluir.";
+
+/**
+ * O aviso acima da conversa quando ela não veio do servidor agora. C3 (auditoria 05/12): o servidor respondeu com erro
+ * (ex.: o líder saiu da equipe) = o motivo dele — "Sem sinal" só quando falta sinal mesmo.
+ */
+export function textoDaCarga(c: Pick<Carga, "dados" | "baixadoEm" | "erro">, semSinal: boolean): string {
+  const guardada = c.dados ? `conversa da última sincronização${c.baixadoEm ? ` (às ${horaBR(c.baixadoEm)})` : ""}` : null;
+  if (c.erro) return guardada ? `${c.erro} Mostrando a ${guardada}.` : `${c.erro} Toque em Atualizar para tentar de novo.`;
+  if (guardada) return `Sem sinal: ${guardada}.`;
+  return semSinal ? MSG_CONVERSA_SEM_SINAL : "Não foi possível carregar a conversa. Toque em Atualizar para tentar de novo.";
+}
 type AtividadeGuardada = { atividadeId: string; osId: string; osNumero: string; cliente: string };
 type QrGuardado = { equipamentoId: string; valor: (lido: string) => boolean };
 export const MSG_SEM_ATIVIDADE_NA_OS = "Sem atividade sua nesta OS neste aparelho: o escritório corrige o equipamento.";
@@ -409,16 +423,14 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
       </header>
       {carga?.doAparelho && (
         <div className="px-4 pt-2 bg-surface-page">
-          <AvisoGuardado texto={carga.dados
-            ? `Sem sinal: conversa da última sincronização${carga.baixadoEm ? ` (às ${horaBR(carga.baixadoEm)})` : ""}.`
-            : semSinal ? MSG_CONVERSA_SEM_SINAL : "Não foi possível carregar a conversa. Toque em Atualizar para tentar de novo."} />
+          <AvisoGuardado texto={textoDaCarga(carga, semSinal)} />
         </div>
       )}
       {/* A grade do app: a mesma margem lateral (16 px) das outras telas na lista e no campo de escrever (no escritório, a conversa segue compacta) */}
       <ConversaChat className="flex-1 [&_[data-mensagens]]:px-4 [&_[data-escrever]]:px-4" mensagens={mensagens} carregando={!carga} mostrarOs
         semTextoVazio={!!carga?.doAparelho && !carga.dados} abrirOs={abrirOs} podeAbrirOs={(osId) => !!atividadeDaOs(osId, osDoDia, atividades)}
         avisos={avisos} somenteLeitura={dados?.somenteLeitura ? MSG_SETOR_INATIVO : null}
-        podeEscrever={usuario.podeGravar} semPermissao="Para escrever no chat é preciso a permissão OS › Editar."
+        podeEscrever={usuario.podeGravar} semPermissao={MSG_CHAT_SEM_PERMISSAO}
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
