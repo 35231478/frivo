@@ -21,7 +21,7 @@ import { TIPOS_IMAGEM } from "@/lib/anexos";
 import { decodificarDataUrl, validarDataUrl } from "@/lib/anexos-server";
 import { camposDoArquivo, criarComArquivo, guardar } from "@/lib/arquivos/servidor";
 import { carregarExecucao } from "@/lib/execucao/dados";
-import { itemDoEquipamento, marcarAtendido, type ContextoExecucao } from "@/lib/execucao/contexto";
+import { itemDoEquipamento, marcarAtendido, travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import { validarAudio } from "@/lib/execucao/audio";
 import { alimentaCalculo, fotoDaFaixa, recalcularCalculadas } from "@/lib/execucao/faixas-server";
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
@@ -603,6 +603,9 @@ export async function removerFotoAdicional(ctx: ContextoExecucao, ref: { fotoId?
  */
 export async function iniciarAtividade(ctx: ContextoExecucao, relogio: { em?: string | null; agoraAparelho?: string | null } = {}) {
   if (ctx.atividade.status !== "AGENDADA") return ok({ status: ctx.atividade.status });
+  // N4 (decisão do Edione): no app, a OS de dia futuro não começa (só no dia dela; o escritório não passa por aqui)
+  const futuro = await travaDiaFuturo(ctx, horarioDoToque(relogio.em, Date.now(), relogio.agoraAparelho).registradoEm);
+  if (futuro) return erro(409, futuro);
   // O cliente exige o pedido dele antes da execução e ele ainda não veio (nem foi liberado): não começa (lib/pedido-cliente)
   const semPedido = await travaIniciarAtividade(ctx.empresaId, ctx.atividade.id);
   if (semPedido) return erro(409, semPedido);

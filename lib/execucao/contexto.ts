@@ -11,6 +11,8 @@ import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } from "@/lib/tecnico/escopo";
+import { chaveDiaBR } from "@/lib/fuso";
+import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada.";
@@ -75,6 +77,18 @@ export async function carregarContexto(
     if (!vinculo) return falha(404, "Este equipamento não está vinculado a esta atividade.");
   }
   return { ok: true, ...ator, atividade, vinculo, canal: op.canal ?? "app" };
+}
+
+/**
+ * N4 (decisão do Edione): no APP, a OS de dia futuro (o dia agendado, em Brasília, depois do dia do toque) não aceita
+ * "Cheguei", "A caminho" nem o início da atividade — devolve o porquê (com a data). Só o canal "app" (a fila do
+ * aparelho): o escritório (canal "escritorio") não passa por esta trava. Sem dia agendado: nada a travar.
+ */
+export async function travaDiaFuturo(ctx: ContextoExecucao, quando: Date): Promise<string | null> {
+  if (ctx.canal !== "app") return null;
+  const a = await prisma.atividadeOs.findFirst({ where: { id: ctx.atividade.id, empresaId: ctx.empresaId }, select: { dataAgendada: true } });
+  const dia = a?.dataAgendada ? chaveDiaBR(a.dataAgendada) : null;
+  return dia && ehDiaFuturo(dia, quando) ? msgDiaFuturo(dia) : null;
 }
 
 /** Rotas REST da OS: guarda de permissão + contexto. */

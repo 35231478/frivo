@@ -389,8 +389,15 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     expect(r2.json.resultados.map((x: any) => x.ok)).toEqual([true, true]);
     expect(r2.json.resultados[1].dados.marcados.sort()).toEqual(["i1", "i2"]);
     // Operação malformada não derruba o lote
+    // (N4, decisão do Edione: "aF" é de AMANHÃ — o início dela é recusado com a data; antes, começava. A operação válida
+    // continua sendo processada: o lote não cai)
     const r3 = await sync([{ id: "x", tipo: "inventado", atividadeId: "aB" }, op("iniciar", "aF")]);
-    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [true, 200]]);
+    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [false, 409]]);
+    expect(r3.json.resultados[1].erro).toMatch(/^Agendada para .*: “Cheguei” e “A caminho” só no dia dela\.$/);
+    // a de hoje começa (na OS que já está em execução, para não mexer nas outras deste arquivo)
+    await prisma.atividadeOs.create({ data: { id: "aHojeN4", empresaId: "e1", ordemServicoId: "osD", titulo: "Hoje, mais tarde", tecnicoId: "t1", dataAgendada: new Date(hoje.getTime() + 16 * H), status: "AGENDADA" } });
+    const r4 = await sync([{ id: "y", tipo: "inventado", atividadeId: "aB" }, op("iniciar", "aHojeN4")]);
+    expect(r4.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [true, 200]]);
   });
 
   it("medição = só captura: número + unidade; nada de OK/Atenção; N/A limpa o número e medir tira o N/A; item comum não aceita número", async () => {
