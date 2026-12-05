@@ -1,6 +1,7 @@
 "use client";
 
-import { entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
+import { camadasNoVoltar, entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
+import { CHAVE_VISTA_DE_BAIXO } from "@/components/tecnico/voltar-raiz";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -178,16 +179,40 @@ export function urlDaVista(v: Vista): string {
 
 const EVENTO = "frivo:vista";
 
+const aqui = () => window.location.pathname + window.location.search;
+/** A2: o endereço da vista que está logo abaixo desta no histórico (null: não se sabe — ex.: veio de fora do app) */
+const vistaDeBaixo = () => {
+  const s = window.history.state as Record<string, unknown> | null;
+  return typeof s?.[CHAVE_VISTA_DE_BAIXO] === "string" ? (s[CHAVE_VISTA_DE_BAIXO] as string) : null;
+};
+
 /** Troca de vista sem recarregar (histórico do navegador funciona: o "voltar" do celular volta a vista). */
 export function irPara(v: Vista, substituir = false) {
   const url = urlDaVista(v);
   // D15: se uma camada acabou de fechar (o voltar dela ainda a caminho), troca de vista só depois dele
   quandoHistoricoLivre(() => {
-    // A entrada do topo é de uma camada que está fechando no mesmo toque: a vista nova toma o lugar dela
-    if (substituir || entradaDeCamadaNoTopo()) window.history.replaceState(null, "", url);
-    else window.history.pushState(null, "", url);
+    // A2: cada entrada guarda o endereço da vista de baixo (o "voltar" da tela usa: voltarPara)
+    // A entrada do topo é de uma camada que está fechando no mesmo toque: a vista nova toma o lugar dela (por cima da vista atual)
+    if (entradaDeCamadaNoTopo()) window.history.replaceState({ [CHAVE_VISTA_DE_BAIXO]: aqui() }, "", url);
+    // A2 (auditoria 05/12): a aba/tela em que já se está não empilha outra entrada igual (o voltar "não faria nada")
+    else if (url === aqui()) { /* fica onde está */ }
+    else if (substituir) { const de = vistaDeBaixo(); window.history.replaceState(de ? { [CHAVE_VISTA_DE_BAIXO]: de } : null, "", url); }
+    else window.history.pushState({ [CHAVE_VISTA_DE_BAIXO]: aqui() }, "", url);
     window.dispatchEvent(new Event(EVENTO));
     window.scrollTo({ top: 0 });
+  });
+}
+
+/**
+ * A2 (auditoria 05/12): o "voltar" DA TELA (Perfil, Meu dia, Agenda, Equipamentos da OS…). Se a vista de baixo no
+ * histórico é o destino, volta para ela (como o voltar do aparelho) — empilhar o destino de novo fazia o voltar do
+ * aparelho cair outra vez na tela de onde se saiu, em ciclo. Senão (ex.: abriu direto por um link), vai para o destino.
+ */
+export function voltarPara(v: Vista) {
+  const url = urlDaVista(v);
+  quandoHistoricoLivre(() => {
+    if (!entradaDeCamadaNoTopo() && camadasNoVoltar() === 0 && vistaDeBaixo() === url) window.history.back();
+    else irPara(v);
   });
 }
 

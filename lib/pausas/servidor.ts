@@ -40,14 +40,15 @@ export interface DadosPausar { clientId: string; motivoId: string | null; motivo
 
 /**
  * Pausa a atividade em andamento. Mesmo clientId de novo = a mesma pausa (nada se repete). Já pausada por outra
- * pausa: recusa (uma pausa aberta por vez). Impedimento: o escritório é avisado (sino e push).
+ * pausa (A26: dois técnicos na mesma OS pausaram sem sinal): vale como já pausada — nada se grava (uma pausa aberta
+ * por vez) e a fila do segundo não trava. Impedimento: o escritório é avisado (sino e push).
  */
 export async function pausarAtividade(ctx: ContextoExecucao, d: DadosPausar, relogio?: RelogioDaConclusao): Promise<Resultado> {
   const ja = await prisma.atividadePausa.findUnique({ where: { clientId: d.clientId }, select: { id: true, atividadeId: true } });
   if (ja) return ja.atividadeId === ctx.atividade.id ? ok({ pausaId: ja.id, repetida: true }) : erro(409, "Identificador de pausa já usado em outra atividade.");
   if (ctx.atividade.status !== "EM_ANDAMENTO") return erro(409, MSG_NAO_EM_ANDAMENTO);
   const aberta = await prisma.atividadePausa.findFirst({ where: { atividadeId: ctx.atividade.id, fim: null }, select: { id: true } });
-  if (aberta) return erro(409, MSG_JA_PAUSADA);
+  if (aberta) return ok({ pausaId: aberta.id, jaPausada: true, aviso: MSG_JA_PAUSADA });
   const m = await motivoQueVale(ctx.empresaId, d);
   const observacao = d.observacao?.trim() || null;
   if (m.pedeTexto && (observacao ?? "").length < 3) return erro(422, MSG_TEXTO_OBRIGATORIO);
@@ -74,10 +75,16 @@ export async function pausarAtividade(ctx: ContextoExecucao, d: DadosPausar, rel
   return ok({ pausaId: pausa.id, impedimento: m.impedimento }, 201);
 }
 
-/** Retoma: fecha a pausa (a hora do toque). Já retomada = nada a fazer. */
+/**
+ * Retoma: fecha a pausa (a hora do toque). Já retomada = nada a fazer. A26: a pausa deste aparelho que entrou como
+ * "já pausada" (outro técnico pausou antes) não existe no servidor com o identificador dele — retomar por ela vale
+ * para a pausa ABERTA da atividade (uma por vez); sem nenhuma aberta, nada a fazer.
+ */
 export async function retomarAtividade(ctx: ContextoExecucao, d: { pausaClientId: string }, relogio?: RelogioDaConclusao): Promise<Resultado> {
-  const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: { id: true, fim: true, inicio: true, motivo: true } });
-  if (!p) return erro(404, MSG_NAO_PAUSADA);
+  const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: { id: true, fim: true, inicio: true, motivo: true } })
+    ?? await prisma.atividadePausa.findFirst({ where: { atividadeId: ctx.atividade.id, fim: null }, select: { id: true, fim: true, inicio: true, motivo: true } });
+  // A26: a pausa deste aparelho entrou como "já pausada" e a do outro técnico já foi retomada: nada a fazer
+  if (!p) return ok({ jaEstava: true });
   if (p.fim) return ok({ pausaId: p.id, jaEstava: true });
   const fim = new Date(Math.max(momentoDaConclusao(relogio).getTime(), p.inicio.getTime()));
   const { count } = await prisma.atividadePausa.updateMany({ where: { id: p.id, fim: null }, data: { fim, retomadoPorId: ctx.usuarioId } });
@@ -93,7 +100,10 @@ export async function retomarAtividade(ctx: ContextoExecucao, d: { pausaClientId
  * atividade volta a AGENDADA sem data — a reagendar, com o motivo no histórico da OS.
  */
 export async function naoConcluirAtividade(ctx: ContextoExecucao, d: { pausaClientId: string; observacao?: string | null }, relogio?: RelogioDaConclusao): Promise<Resultado> {
-  const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: { id: true, fim: true, inicio: true, motivo: true, impedimento: true, naoConcluida: true } });
+  const sel = { id: true, fim: true, inicio: true, motivo: true, impedimento: true, naoConcluida: true } as const;
+  // A26: a pausa deste aparelho entrou como "já pausada": vale a aberta da atividade (se for impedimento)
+  const p = await prisma.atividadePausa.findFirst({ where: { clientId: d.pausaClientId, atividadeId: ctx.atividade.id }, select: sel })
+    ?? await prisma.atividadePausa.findFirst({ where: { atividadeId: ctx.atividade.id, fim: null }, select: sel });
   if (!p) return erro(404, MSG_NAO_PAUSADA);
   if (p.naoConcluida) return ok({ pausaId: p.id, jaEstava: true });
   if (p.fim || !p.impedimento) return erro(409, MSG_SO_IMPEDIMENTO);

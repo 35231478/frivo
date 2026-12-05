@@ -34,6 +34,7 @@ import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorren
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto } from "@/lib/os/galeria";
+import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -42,15 +43,15 @@ export type ResultadoAcao<T = Record<string, unknown>> =
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const erro = (status: number, mensagem: string, extra?: Record<string, unknown>): ResultadoAcao<never> => ({ ok: false, status, erro: mensagem, extra });
 
-/** Fotos por equipamento numa atividade */
-export const MAX_FOTOS_EQUIPAMENTO = 40;
+/** Fotos por equipamento numa atividade (o app confere o mesmo antes de pôr na fila — lib/checklist/tipo) */
+export const MAX_FOTOS_EQUIPAMENTO = MAX_FOTOS_EQUIPAMENTO_ATIVIDADE;
 export const MAX_FOTOS_ADICIONAL = 20;
 /** Fotos + documentos enviados à OS (galeria "Fotos & Anexos do serviço") */
 export const MAX_ANEXOS_OS = 300;
 const TAMANHO_MAX_FOTO = 5 * 1024 * 1024;
 const MSG_FOTO = "Envie uma foto (JPG, PNG, WEBP ou HEIC).";
-/** Maior número que cabe na coluna (DECIMAL 12,3 — o banco arredonda em 3 casas) */
-const VALOR_MAX = 999_999_999;
+/** Maior número que cabe na coluna (DECIMAL 12,3 — o banco arredonda em 3 casas); o app confere o mesmo */
+const VALOR_MAX = VALOR_MAX_MEDICAO;
 
 const clientIdSchema = z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, "Identificador inválido.");
 const ehDuplicado = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
@@ -85,7 +86,7 @@ export async function responderItem(ctx: ContextoExecucao, itemId: string, d: Re
   if (medicao) {
     if (status === "OK" || status === "ATENCAO") return erro(400, "Item de medição: informe o número (ou “Não se aplica”).");
     if (valor !== undefined && valor !== null) {
-      if (Math.abs(valor) > VALOR_MAX) return erro(400, "Número grande demais para uma medição.");
+      if (Math.abs(valor) > VALOR_MAX) return erro(400, MSG_MEDICAO_GRANDE);
       status = null; // mediu: deixa de ser "Não se aplica"
     }
     if (status === "NAO_SE_APLICA") valor = null;
