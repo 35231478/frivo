@@ -9,6 +9,7 @@
  */
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import type { SituacaoDiario } from "@/lib/checklist-diario/regras";
+import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 
 export interface RegistroLocal { dia: string; situacao: SituacaoDiario }
 /** D13 — o checklist feito (o último, do dia): as respostas para corrigir até o fim do dia. A foto só "tem" (não pesa). */
@@ -89,6 +90,20 @@ export function armazemNaMemoria(): Armazem {
   return { ler: async () => g, gravar: async (n) => { g = n; } };
 }
 
+/**
+ * A8 (auditoria 05/12): o estado do aparelho CONTANDO o checklist do veículo (que tem fila própria): o indicador do
+ * topo, a faixa do Perfil e o "Sair com gravações" não diziam "Sincronizado" com o checklist ainda no aparelho (ou
+ * recusado). Offline, sincronizando e sessão expirada continuam como estão (só a contagem soma).
+ */
+export function comChecklistDoVeiculo(e: EstadoSync, c: { pendentes: number; erro: string | null }): EstadoSync {
+  const pendentes = e.pendentes + c.pendentes;
+  const erros = e.erros + (c.erro ? 1 : 0);
+  if (pendentes === e.pendentes && erros === e.erros) return e;
+  const situacao = e.situacao === "sincronizado" || e.situacao === "pendente" || e.situacao === "erro"
+    ? (erros ? "erro" : pendentes ? "pendente" : "sincronizado") : e.situacao;
+  return { ...e, pendentes, erros, situacao };
+}
+
 export interface OpcoesFila { fetch?: typeof fetch; url?: string }
 
 export class FilaDiario {
@@ -101,6 +116,13 @@ export class FilaDiario {
   }
 
   ler(): Promise<Guardado> { return this.armazem.ler(); }
+
+  /** A8 (auditoria 05/12): o técnico leu o aviso da recusa ("Entendi") — o indicador do topo deixa de contá-la */
+  async dispensarErro(): Promise<Guardado> {
+    const g = { ...(await this.armazem.ler()), erro: null };
+    await this.armazem.gravar(g);
+    return g;
+  }
 
   /** Guarda (libera o dia na hora) e tenta subir em seguida, sem esperar */
   async registrar(envio: EnvioDiario): Promise<Guardado> {
@@ -129,7 +151,8 @@ export class FilaDiario {
           const destino = destinoDaResposta(status);
           if (destino === "tentarDepois") return;
           const atual = await this.armazem.ler();
-          await this.armazem.gravar({ ...atual, pendentes: atual.pendentes.filter((p) => p.clientId !== envio.clientId), erro: destino === "descartar" ? erro : atual.erro });
+          // A8 (auditoria 05/12): um envio que subiu apaga o aviso da recusa antiga (antes ficava semanas no Perfil)
+          await this.armazem.gravar({ ...atual, pendentes: atual.pendentes.filter((p) => p.clientId !== envio.clientId), erro: destino === "descartar" ? erro : null });
         }
       } finally { this.enviando = null; }
     })();

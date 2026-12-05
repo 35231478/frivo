@@ -3,11 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Loader2, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Drawer } from "@/components/ui/drawer";
 import {
-  SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemConfig, type SecaoConfigId,
+  ITENS_SEM_CARTAO, SECOES_CONFIGURACOES, hrefAbaConfig, hrefSecaoConfig, itemConfig, type SecaoConfigId,
 } from "@/lib/navegacao/configuracoes";
 
 interface Props {
@@ -42,6 +42,9 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
 
   const abaAtual = abas.find((s) => s.id === aba) ?? abas[0];
   const itemAberto = itemConfig(alvo);
+  // C13: item sem cartão aberto na gaveta → link de volta para a tela de origem (se o perfil a vê)
+  const idOrigem = ITENS_SEM_CARTAO.find((i) => i.id === alvo)?.origem;
+  const origemAberta = idOrigem && pode.has(idOrigem) ? itemConfig(idOrigem) : null;
 
   function trocarAba(id: SecaoConfigId) {
     setAba(id);
@@ -162,6 +165,14 @@ export function PainelConfiguracoes({ visiveis, abaInicial, secaoAberta, secaoNe
       >
         {/* A tela completa do item; o "voltar" da página some (quem fecha é a gaveta) */}
         <div className="[&_[data-voltar]]:hidden" data-gaveta-config={alvo ?? undefined}>
+          {/* Tela sem cartão (ex.: Modelos de e-mail): o caminho de volta para a tela de onde se chega a ela */}
+          {origemAberta && (
+            <Link href={hrefSecaoConfig(origemAberta.id)} scroll={false} data-voltar-origem={origemAberta.id}
+              onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); abrir(origemAberta.id); }}
+              className="inline-flex items-center gap-1 mb-4 text-sm font-semibold text-primary-600 hover:text-primary-700">
+              <ChevronLeft className="w-4 h-4" aria-hidden /> {origemAberta.label}
+            </Link>
+          )}
           {alvo && alvo === secaoAberta ? children : (
             <div className="flex items-center justify-center gap-2 py-16 text-sm text-ink-muted" role="status" data-carregando-config>
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> Carregando…

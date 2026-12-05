@@ -85,7 +85,7 @@ describe("estrutura: 3 abas com cartões; cada item tem id, tela e a rota antiga
     const ids = ITENS_CONFIGURACOES.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(temTelaConfig(id), id).toBe(true);
-    expect(itemConfig("email-templates")).toMatchObject({ aba: "conta", label: "Templates de e-mail" }); // sem cartão: abre pelo link do E-mail
+    expect(itemConfig("email-templates")).toMatchObject({ aba: "conta", label: "Modelos de e-mail" }); // sem cartão: abre pelo link do E-mail
   }, 60_000);
 
   it("deeplinks: a aba e a gaveta do item ficam na URL", () => {

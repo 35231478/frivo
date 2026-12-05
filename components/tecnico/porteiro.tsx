@@ -34,6 +34,10 @@ export interface EstadoPorteiro {
   situacaoHoje: SituacaoDiario | null;
   /** Último envio recusado pelo servidor (Perfil) */
   erro: string | null;
+  /** A8 — quantos envios do checklist ainda estão no aparelho (o indicador do topo e o "Sair" contam) */
+  pendentes: number;
+  /** A8 — "Entendi" no aviso da recusa (Sincronização) */
+  dispensarErro: () => void;
   registrar: (envio: EnvioDiario) => Promise<void>;
   /** "Fazer checklist do veículo" depois do "não vou usar": reabre o formulário */
   reabrir: () => void;
@@ -82,6 +86,10 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
     } catch { /* nunca prende: segue liberado */ setGuardado((g) => ({ ...(g ?? { pendentes: [], erro: null }), registros: [...(g?.registros ?? []), { dia: envio.dia, situacao: envio.situacao }] })); }
     setReaberto(false); setCorrigindo(false);
   }, [fila]);
+  const dispensarErro = useCallback(() => {
+    if (!fila) return;
+    void fila.dispensarErro().then(setGuardado).catch(() => setGuardado((g) => (g ? { ...g, erro: null } : g)));
+  }, [fila]);
 
   const local = guardado ? situacaoLocal(guardado, hoje) : null;
   const servidor = resumo?.registro?.dia === hoje ? resumo.registro.situacao : null;
@@ -93,7 +101,7 @@ export function usePorteiro(resumo: ResumoPorteiro | null | undefined, opcoes: {
   const feitoHoje = situacaoHoje === "FEITO" ? feitoParaCorrigir(guardado, servidorFeito, hoje) : null;
   return {
     aberto: !carregando && (abertoPelaRegra || (reaberto && situacaoHoje === "NAO_VAI_USAR") || (corrigindo && !!feitoHoje)),
-    carregando, hoje, situacaoHoje, erro: guardado?.erro ?? null,
+    carregando, hoje, situacaoHoje, erro: guardado?.erro ?? null, pendentes: guardado?.pendentes.length ?? 0, dispensarErro,
     registrar, reabrir: () => setReaberto(true), fechar: () => { setReaberto(false); setCorrigindo(false); },
     feitoHoje, corrigindo: corrigindo && !!feitoHoje, corrigir: () => setCorrigindo(true),
   };

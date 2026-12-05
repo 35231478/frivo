@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProtegerSaida } from "@/components/ui/proteger-saida";
 import { notFound, redirect } from "next/navigation";
-import { pode } from "@/lib/permissoes";
+import { pode, rotaInternaSegura } from "@/lib/permissoes";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,8 +10,10 @@ import { EquipeForm } from "@/components/forms/equipe-form";
 
 export const metadata: Metadata = { title: "Editar equipe" };
 
-export default async function EditarEquipePage({ params }: { params: Promise<{ id: string }> }) {
+/** `?de=`: a tela de onde a pessoa veio (só caminho deste sistema); voltar e salvar levam para lá */
+export default async function EditarEquipePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ de?: string }> }) {
   const { id } = await params;
+  const voltar = rotaInternaSegura((await searchParams)?.de) ?? "/colaboradores?equipes=1";
   const session = await auth();
   const empresaId = session!.user!.empresaId;
   // Editar exige "gerenciar"; quem só visualiza vê as equipes no montador (somente leitura)
@@ -26,7 +28,7 @@ export default async function EditarEquipePage({ params }: { params: Promise<{ i
   return (
     <div className="max-w-3xl mx-auto">
       <PageHeader
-        title="Editar equipe" description={equipe.nome} backHref="/colaboradores?equipes=1"
+        title="Editar equipe" description={equipe.nome} backHref={voltar}
         actions={<InativarRegistro url={`/api/equipes/${equipe.id}`} modulo="equipes" acaoReativar="gerenciar" variante="botao" ativo={equipe.status === "ATIVA"} nome={equipe.nome} entidade="equipe" feminino />}
       />
       {equipe.status !== "ATIVA" && (
@@ -34,7 +36,7 @@ export default async function EditarEquipePage({ params }: { params: Promise<{ i
           Esta equipe está <strong>inativa</strong> e não aparece na lista padrão. Use “Reativar” para voltar a usá-la.
         </div>
       )}
-      <ProtegerSaida><EquipeForm key={equipe.status} initialData={equipe} /></ProtegerSaida>
+      <ProtegerSaida><EquipeForm key={equipe.status} initialData={equipe} voltarPara={voltar} /></ProtegerSaida>
     </div>
   );
 }

@@ -25,7 +25,7 @@ import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } f
 
 export const metadata: Metadata = { title: "Medição" };
 
-const AJUDA = "O ciclo do faturamento: enviar para aprovação, registrar o PC do cliente, a nota, o boleto e o pagamento. Cada passo guarda a data. Cancelar devolve as contas a receber geradas ao estado previsto — e com recebimento ou boleto emitido o cancelamento é recusado: resolva antes no Contas a receber.";
+const AJUDA = "O ciclo do faturamento: enviar para aprovação, registrar o PC do cliente, a nota, o boleto e o pagamento. Cada passo guarda a data. Cancelar devolve a previsto a conta a receber de contrato ou de orçamento e cancela as demais contas geradas; com recebimento ou boleto emitido o cancelamento é recusado: resolva antes no Contas a receber.";
 
 export default async function MedicaoDetalhePage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>>;

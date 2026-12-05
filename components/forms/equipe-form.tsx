@@ -37,7 +37,8 @@ export function filtrarVeiculos<T extends { placa: string; modelo: string }>(vei
   return veiculos.filter((v) => semAcento(v.modelo ?? "").includes(q) || (!!qPlaca && semAcento(v.placa).replace(/[^a-z0-9]/g, "").includes(qPlaca)));
 }
 
-export function EquipeForm({ initialData }: { initialData?: any }) {
+/** `voltarPara`: a tela de onde a pessoa veio (a página já conferiu que é um caminho deste sistema) */
+export function EquipeForm({ initialData, voltarPara = "/colaboradores?equipes=1" }: { initialData?: any; voltarPara?: string }) {
   const router = useRouter();
   const isEditing = !!initialData;
   const [erro, setErro] = useState("");
@@ -114,7 +115,7 @@ export function EquipeForm({ initialData }: { initialData?: any }) {
       if (res.status === 409 && e.requerConfirmacao) { setConfirmar(e.desvincular ?? []); return; }
       if (!res.ok) { setErro(e.erro ?? "Não foi possível salvar a equipe."); return; }
       toast(isEditing ? "Equipe salva." : "Equipe cadastrada.");
-      router.push("/colaboradores?equipes=1");
+      router.push(voltarPara);
       router.refresh();
     } catch { setErro("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }

@@ -60,3 +60,9 @@ export interface TotaisGuardados { prevista: number; liberada: number; paga: num
  */
 export const aReceber = (t: { prevista: number; liberada: number }): number => Math.round((t.prevista + t.liberada) * 100) / 100;
 export const CHAVE_TOTAIS = "frivo:comissoes-totais";
+/**
+ * A11 (auditoria 05/12): a cópia guardada no aparelho é DE CADA PESSOA. Com a chave fixa, outro técnico que entrava
+ * no mesmo celular via o "R$ … a receber" do anterior (5 min com sinal; sem sinal, sem prazo). A chave fixa antiga
+ * (`CHAVE_TOTAIS`, sem dono) é apagada ao ler.
+ */
+export const chaveTotais = (usuarioId: string) => `${CHAVE_TOTAIS}:${usuarioId}`;

@@ -125,8 +125,10 @@ export function EmailConfigClient() {
           </div>
         )}
         {podeEditar && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
             <Button type="button" variant="secondary" loading={testando} onClick={testar} data-testar-email><Send className="w-4 h-4" aria-hidden /> Testar configuração</Button>
+            {/* O teste usa a configuração gravada (lib/email.ts enviarEmailTeste), não os campos acima */}
+            <p className="text-xs text-ink-muted" data-aviso-testar-email>O teste usa a configuração salva. Salve antes de testar.</p>
           </div>
         )}
       </section>

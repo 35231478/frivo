@@ -2,7 +2,7 @@
 
 import { CampoArt } from "@/components/arts/campo-art";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   FileBadge, ClipboardList, Thermometer, CalendarRange, AlertOctagon, Ban, ChevronDown, Copy, Download, RefreshCw, RotateCcw,
@@ -616,6 +616,8 @@ export function PmocEditor({ inicial, abaInicial, copiaRecente, criadoRecente, r
 function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
   pmoc: PmocDados; somenteLeitura: boolean; onAtualizar: (d: any) => void; onErro: (t: string) => void;
 }) {
+  // O cadastro de equipamento aberto daqui volta para este plano (?de=)
+  const caminho = usePathname();
   const [disponiveis, setDisponiveis] = useState<EquipamentoPmoc[] | null>(null);
   const [outrasUnidades, setOutrasUnidades] = useState(false);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
@@ -751,7 +753,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
           ) : candidatos.length === 0 ? (
             <p className="text-sm text-ink-muted text-center py-6 px-4 flex items-center justify-center gap-2">
               <Info className="w-4 h-4" /> {daUnidade.length === 0 && (disponiveis.length === 0 || !outrasUnidades)
-                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados. <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}`} className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>
+                ? <>Todos os equipamentos deste local já estão no PMOC — ou não há equipamentos cadastrados. <Link href={`/equipamentos/novo?unidadeId=${pmoc.unidadeId}&de=${encodeURIComponent(caminho)}`} data-cadastrar-equipamento className="text-primary-600 hover:underline">Cadastrar equipamento</Link></>
                 : "Nenhum outro equipamento disponível."}
             </p>
           ) : (

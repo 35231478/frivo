@@ -3,7 +3,7 @@
 import { CheckboxLinha, CheckboxPagina, useAcoesMassaDisponiveis } from "@/components/acoes-massa/selecao";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo } from "@/lib/equipamento-descricao";
 import { cn, formatarData } from "@/lib/utils";
 import { Camera,
@@ -348,6 +348,10 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
   const temQr = useModulos().tem("qrcodes");
   const btn = "p-1.5 rounded text-ink-muted hover:text-primary-600 hover:bg-primary-50";
   const alvo = descricaoEquipamento(e);
+  // Salvar a edição volta para esta lista como estava, com busca e filtros (?de=)
+  const caminho = usePathname();
+  const sp = useSearchParams();
+  const de = encodeURIComponent(sp.toString() ? `${caminho}?${sp.toString()}` : caminho);
   return (
     <span className="inline-flex items-center justify-end gap-0.5" data-acoes-equipamento={e.id}>
       <Link href={`/equipamentos/${e.id}`} title="Ver ficha" aria-label={`Ver a ficha de ${alvo}`} className={btn}><Eye className="w-4 h-4" aria-hidden /></Link>
@@ -355,14 +359,14 @@ function AcoesLinha({ e, podeEditar }: { e: EquipLinha; podeEditar: boolean }) {
         <>
           {temQr && (
           <Link
-            href={`/equipamentos/${e.id}/editar?aba=qrcode`} data-qr-equipamento
+            href={`/equipamentos/${e.id}/editar?aba=qrcode&de=${de}`} data-qr-equipamento
             title={e.qrcodeId ? "QR Code vinculado" : "Gerar ou vincular QR Code"} aria-label={`QR Code de ${alvo}`}
             className={cn(btn, e.qrcodeId && "text-ok-texto")}
           >
             <QrCode className="w-4 h-4" aria-hidden />
           </Link>
           )}
-          <Link href={`/equipamentos/${e.id}/editar`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
+          <Link href={`/equipamentos/${e.id}/editar?de=${de}`} title="Editar" aria-label={`Editar ${alvo}`} className={btn} data-editar-equipamento><Pencil className="w-4 h-4" aria-hidden /></Link>
         </>
       )}
       <EquipamentoAtivoBotao id={e.id} nome={alvo} ativo={e.ativo} />

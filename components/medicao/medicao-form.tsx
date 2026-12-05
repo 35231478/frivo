@@ -63,7 +63,7 @@ function novoId() {
 }
 
 /** O que a tela explica no ⓘ, nos dois modos. */
-const AJUDA_NOVA = "Medição de contrato: o que foi executado no mês vira um documento para o cliente aprovar. O desconto e as retenções entram depois, na ficha. Fatura de OS ou de orçamento nasce no botão Faturar da própria venda.";
+const AJUDA_NOVA = "Medição de contrato: o que foi executado no mês vira um documento para o cliente aprovar. O desconto entra aqui, nos totais; as retenções entram depois, na ficha. Fatura de OS ou de orçamento nasce no botão Faturar da própria venda.";
 const AJUDA_EDITAR = "Só a medição em rascunho se edita: depois de enviada, o documento já está com o cliente. Para corrigir uma enviada, cancele e faça outra — o histórico fica.";
 
 export function MedicaoForm({

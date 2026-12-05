@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
@@ -24,6 +24,10 @@ import {
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import { avisoDoLimite, excessoDoLimite, MSG_EXIGE_OS } from "@/lib/reembolso/config";
 import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
+import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
+
+/** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
+export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
 
 /** O estado da despesa no tom da linha (o mesmo ponto e texto do Meu dia): esperando = andamento, decidida = concluída */
 const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
@@ -142,13 +146,15 @@ export function VistaDespesas() {
     if (!motor) return;
     const ok = await confirmar({ titulo: "Excluir despesa?", mensagem: `${NOME_CATEGORIA[d.categoria]} · ${formatarMoeda(d.valor)} · ${dataBR(d.data)}`, perigo: true, confirmarTexto: "Excluir" });
     if (!ok) return;
-    await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]);
+    // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — avisa como a OS, nunca finge que excluiu
+    try { await motor.registrar([{ tipo: "despesaExcluir", atividadeId: d.atividadeFila ?? SEM_OS, dados: { clientId: d.clientId } }]); }
+    catch { toast(MSG_SEM_ESPACO, "erro"); return; }
     toast("Despesa excluída.");
   }
 
   return (
     <div className="space-y-4" data-vista="despesas">
-      <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo="Minhas despesas"
+      <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo="Minhas despesas"
         extra={<Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />} />
       {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
       {config.lancarDespesas && usuario.podeGravar && !aviso && (
@@ -185,6 +191,11 @@ export function VistaDespesas() {
                 {d.situacao === "RECUSADA" && d.motivoRecusa && <p className="text-sm text-atrasado-texto" data-motivo-recusa>Motivo: {d.motivoRecusa}</p>}
                 {d.previsao && <p className="text-sm font-medium text-ink" data-previsao-reembolso>{d.previsao}</p>}
                 {d.erroCorrecao && <p className="text-sm text-atrasado-texto" data-erro-correcao>{d.erroCorrecao}</p>}
+                {/* A4 (auditoria 05/12): o que não subiu se resolve na Sincronização (Tentar de novo ou Descartar) */}
+                {(d.erroEnvio || d.erroCorrecao) && (
+                  <button type="button" onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} data-resolver-sync={d.clientId}
+                    className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Resolver na sincronização</button>
+                )}
                 {podeCorrigirDespesa(d) && !d.erroCorrecao && (
                   <div className={cn(BARRA_DIVIDIDA, "mt-2")} data-acoes-despesa>
                     <button type="button" onClick={() => setCorrigindo(d)} data-corrigir-despesa={d.clientId} className={ACAO_DESPESA}>
@@ -285,7 +296,25 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
         toast(semSinal ? "Despesa guardada no aparelho: sobe sozinha quando houver sinal." : "Despesa lançada.");
       }
       onFechar();
+    } catch {
+      // A6 (auditoria 05/12): o aparelho não guardou (sem espaço) — o formulário fica preenchido para tocar de novo
+      toast(MSG_SEM_ESPACO, "erro");
     } finally { setGravando(false); }
+  }
+
+  // A5 (auditoria 05/12): a empresa pede a OS e esta é fora de OS — nada de formulário que no fim não lança: só o
+  // porquê e o caminho (de dentro da OS)
+  if (semOsBloqueada) {
+    return (
+      <Modal aberto titulo="Lançar despesa" onFechar={onFechar}>
+        <div className="space-y-4" data-modal-despesa data-so-exige-os>
+          <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>
+          <p className="text-sm text-ink" data-caminho-despesa-os>{CAMINHO_DESPESA_DA_OS}</p>
+          <button type="button" onClick={onFechar} data-entendi-exige-os
+            className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold touch-target">Entendi</button>
+        </div>
+      </Modal>
+    );
   }
 
   return (
@@ -332,7 +361,6 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
             ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
         </div>
         {avisoLimite && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" role="status" data-aviso-limite>{avisoLimite}</p>}
-        {semOsBloqueada && <p className="rounded-card bg-atrasado-claro p-3 text-sm text-atrasado-texto" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{corrigir ? "Salvar correção" : "Lançar"}</button>
         {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}

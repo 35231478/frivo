@@ -193,6 +193,21 @@ describe("Perfil novo (PR B): faixa, grupos e linhas que abrem a sua tela", () =
     expect($("[data-faixa-perfil]")).toBeTruthy();
   });
 
+  it("A18 (auditoria 05/12): SESSÃO EXPIRADA — o 'Entre de novo' do topo abre a Sincronização com 'Entrar de novo' (nada se perde)", async () => {
+    const { signOut } = await import("next-auth/react");
+    vi.mocked(signOut).mockClear();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ erro: "Sessão expirada" }), { status: 401, headers: { "content-type": "application/json" } })));
+    await abrirApp(usuario());
+    await esperarAte(() => !!$("[data-sync='sessao']"), "indicador da sessão expirada");
+    await clicar($("[data-sync='sessao']"));
+    expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
+    // "Sincronizar agora" só daria 401 de novo: no lugar, a saída de verdade
+    expect($("[data-sincronizar]")).toBeNull();
+    expect(texto($("[data-explica-entrar]"))).toBe("Nada se perde: o que está no aparelho continua guardado e sobe depois que você entrar.");
+    await clicar($("[data-entrar-de-novo]"));
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login?callbackUrl=%2Ftecnico&motivo=expirou" });
+  });
+
   it("trocar a foto em 'Meus dados' atualiza o topo e a faixa do Perfil NA HORA (sem recarregar)", async () => {
     await abrirApp(usuario({ avatar: FOTO }), "?ver=perfil");
     await clicar(linha("dados"));

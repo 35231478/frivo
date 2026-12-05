@@ -121,8 +121,11 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     // o servidor vale: nome e tipo do cadastro, não o que o aparelho mandou
     expect(ps[0]).toMatchObject({ motivo: "Falta de peça/material", impedimento: true, observacao: "peça chega amanhã", fim: null, pausadoPorId: "uT", naoConcluida: false });
     expect(Math.abs(ps[0].inicio.getTime() - Date.parse(toque))).toBeLessThan(2000);
+    // A26 (auditoria 05/12): outra pausa com ela aberta (o 2º técnico pausou sem sinal) vale como já pausada — nada
+    // se grava (uma aberta por vez) e a fila dele não trava
     const [r4] = await sync([pausar("aA", { motivoId: motivo("Almoço/intervalo").id, motivo: "Almoço/intervalo", impedimento: false })]);
-    expect(r4).toMatchObject({ ok: false, status: 409, erro: "A atividade já está pausada." });
+    expect(r4).toMatchObject({ ok: true, status: 200 });
+    expect(await pausasDe("aA")).toHaveLength(1);
     const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: "osA" } });
     expect(hist.map((h: any) => [h.acao, h.detalhes])).toContainEqual(["Atividade pausada (impedimento)", "\"Visita aA\": Falta de peça/material — peça chega amanhã"]);
   });
@@ -239,5 +242,23 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     const { carregarOsParaRelatorio, montarRelatorioOs } = await import("@/lib/relatorio-os/dados");
     const d = montarRelatorioOs((await carregarOsParaRelatorio("osA", "e1"))!, null);
     expect(d.pausas.map((p: any) => [p.atividade, p.motivo, p.impedimento, !!p.fim])).toEqual([["Visita aA", "Falta de peça/material", true, true]]);
+  });
+
+  it("A26: dois técnicos pausam sem sinal — a pausa do 2º entra como já pausada e o retomar dele fecha a aberta, sem travar a fila", async () => {
+    comoTecnico();
+    const antes = await pausasDe("aD");
+    const aberta = antes.find((p: any) => !p.fim);
+    expect(aberta).toBeTruthy(); // "Portão trancado", do teste acima
+    const doSegundo = pausar("aD", { motivoId: motivo("Almoço/intervalo").id, motivo: "Almoço/intervalo", impedimento: false });
+    const [r1] = await sync([doSegundo]);
+    expect(r1).toMatchObject({ ok: true, status: 200 });
+    expect(await pausasDe("aD")).toHaveLength(antes.length); // nada novo
+    // o 2º retoma pela pausa dele (que o servidor não tem): fecha a aberta da atividade
+    const [r2] = await sync([op("retomar", "aD", { dados: { pausaClientId: (doSegundo as any).dados.clientId } })]);
+    expect(r2).toMatchObject({ ok: true });
+    expect((await pausasDe("aD")).find((p: any) => p.id === aberta.id).fim).not.toBeNull();
+    // e de novo (ou depois de o 1º já ter retomado): nada a fazer, sem recusa
+    const [r3] = await sync([op("retomar", "aD", { dados: { pausaClientId: (doSegundo as any).dados.clientId } })]);
+    expect(r3).toMatchObject({ ok: true });
   });
 });

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, ChevronDown, FileCheck, Loader2, PauseCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { AvisosImpacto } from "@/components/ui/inativar-registro";
 import { COR_STATUS_CONTRATO, LABELS_STATUS_CONTRATO, cn } from "@/lib/utils";
@@ -121,11 +122,11 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
         )}
       </div>
 
-      {/* Confirmação da mudança de status */}
-      {alvo && (
-        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={() => !salvando && setAlvo(null)}>
-          <div className="bg-white rounded-card shadow-card-hover w-full max-w-md p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-ink">Mudar status para “{LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?</h3>
+      {/* Confirmação da mudança de status (Modal da casa: Esc, X, foco e voltar do aparelho; gravando, não fecha) */}
+      <Modal aberto={!!alvo} onFechar={() => { if (!salvando) setAlvo(null); }} tamanho="sm"
+        titulo={alvo ? `Mudar status para “${LABELS_STATUS_CONTRATO[alvo] ?? alvo}”?` : ""}>
+        {alvo && (
+          <div className="space-y-4" data-confirmar-status-contrato={alvo}>
             <p className="text-sm text-ink-muted">{STATUS_OPCOES.find((o) => o.valor === alvo)?.descricao}</p>
             {impacto === "carregando"
               ? <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Verificando o que muda…</p>
@@ -139,8 +140,8 @@ export function MudarStatusContrato({ contratoId, status: statusInicial, podeMud
               <Button type="button" variant="primary" loading={salvando} disabled={impacto === "carregando"} onClick={confirmar}>Confirmar</Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </>
   );
 }

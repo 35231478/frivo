@@ -1,42 +1,68 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ATALHO_DIA } from "@/components/tecnico/atalho-dia";
 import { formatarMoeda } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
-import { CHAVE_TOTAIS, aReceber, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
+import { CHAVE_TOTAIS, aReceber, chaveTotais, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
 
 export const INTERVALO_EXTRATO_MS = 5 * 60_000;
 
-/** O último extrato conhecido, guardado no aparelho (o card abre sem sinal) */
-function lerGuardados(): (TotaisGuardados & { ativo: boolean }) | null {
-  try { const t = localStorage.getItem(CHAVE_TOTAIS); return t ? JSON.parse(t) : null; } catch { return null; }
+/** O último extrato conhecido DESTA pessoa, guardado no aparelho (o card abre sem sinal) — A11 */
+function lerGuardados(chave: string): (TotaisGuardados & { ativo: boolean }) | null {
+  try {
+    localStorage.removeItem(CHAVE_TOTAIS); // a cópia antiga, sem dono: não se sabe de quem é
+    const t = localStorage.getItem(chave); return t ? JSON.parse(t) : null;
+  } catch { return null; }
 }
-function guardar(t: TotaisGuardados & { ativo: boolean }) {
-  try { localStorage.setItem(CHAVE_TOTAIS, JSON.stringify(t)); } catch { /* aparelho sem espaço: o card segue com o que tem */ }
+function guardar(chave: string, t: TotaisGuardados & { ativo: boolean }) {
+  try { localStorage.setItem(chave, JSON.stringify(t)); } catch { /* aparelho sem espaço: o card segue com o que tem */ }
+}
+
+/**
+ * A12 (auditoria 05/12): conta os envios confirmados (a fila do aparelho diminuiu). Depois de um envio, o "aguardando
+ * envio" some do card; o extrato é pedido de novo NA HORA (sem esperar os 5 minutos), senão o valor parecia cair.
+ */
+export function useEnviosConfirmados(): number {
+  const { estado } = useTecnico();
+  const [n, setN] = useState(0);
+  const antes = useRef(estado.pendentes);
+  useEffect(() => {
+    if (estado.pendentes < antes.current) setN((x) => x + 1);
+    antes.current = estado.pendentes;
+  }, [estado.pendentes]);
+  return n;
 }
 
 /**
  * Os totais de comissão da pessoa, um jeito só para o card do Meu dia e a linha "Comissões" do Perfil: o último
  * extrato guardado no aparelho (abre sem sinal) e, com sinal, o do servidor — no máximo a cada 5 minutos (o Meu dia
- * abre muitas vezes por dia; a conta do servidor não precisa rodar a cada uma). null = ainda não sabe.
+ * abre muitas vezes por dia; a conta do servidor não precisa rodar a cada uma), ou logo depois de um envio confirmado.
+ * null = ainda não sabe.
  */
 export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | null {
-  const [totais, setTotais] = useState<(TotaisGuardados & { ativo: boolean }) | null>(() => (typeof window === "undefined" ? null : lerGuardados()));
+  const { usuario } = useTecnico();
+  const chave = chaveTotais(usuario.id);
+  const envios = useEnviosConfirmados();
+  const enviosVistos = useRef(envios);
+  const [totais, setTotais] = useState<(TotaisGuardados & { ativo: boolean }) | null>(() => (typeof window === "undefined" ? null : lerGuardados(chave)));
   useEffect(() => {
-    const ultimo = lerGuardados();
-    if (ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
+    const depoisDeEnvio = envios !== enviosVistos.current;
+    enviosVistos.current = envios;
+    const ultimo = lerGuardados(chave);
+    if (!depoisDeEnvio && ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
     let vivo = true;
-    fetch("/api/perfil/comissoes").then((r) => (r.ok ? r.json() : null)).then((d) => {
+    buscarComPrazo("/api/perfil/comissoes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!vivo || !d) return;
       const t = { ativo: !!d.ativo, prevista: d.totais?.prevista ?? 0, liberada: d.totais?.liberada ?? 0, paga: d.totais?.paga ?? 0, em: new Date().toISOString() };
       setTotais(t);
-      guardar(t);
+      guardar(chave, t);
     }).catch(() => { /* sem sinal: fica o guardado */ });
     return () => { vivo = false; };
-  }, []);
+  }, [chave, envios]);
   return totais;
 }
 

@@ -374,6 +374,24 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     expect($("[data-sem-dados]")).toBeNull();
   });
 
+  it("A9 (auditoria 05/12): Agenda sem sinal ou com erro do servidor e nada guardado — explica e tenta de novo; o sinal volta e ela recarrega sozinha", async () => {
+    const { Agenda } = await import("@/components/tecnico/meu-dia");
+    // o "servidor" não conhece a agenda (erro): antes, a tela ficava em branco
+    await montar(createElement(Agenda));
+    await esperarAte(() => !!$("[data-sem-dados]"), "aviso sem dados na Agenda");
+    expect($("[data-sem-dados]")!.textContent).toContain("Sem sinal e nada guardado ainda");
+    expect($("[data-sem-dados]")!.textContent).toContain("a sua agenda");
+    expect($("[data-carregando]")).toBeNull();
+    // o servidor volta a responder e o sinal "volta": a Agenda recarrega sem o técnico tocar
+    fetchFalso.mockImplementationOnce(async (url: string) => {
+      expect(url).toBe("/api/tecnico/agenda?dias=14");
+      return new Response(JSON.stringify({ tecnico: meuDia.tecnico, dias: [{ dia: "2026-10-20", atividades: meuDia.atividades }] }), { status: 200 });
+    });
+    await act(async () => { window.dispatchEvent(new Event("online")); });
+    await esperarAte(() => $$("[data-cartao]").length === 3, "agenda depois do sinal");
+    expect($("[data-sem-dados]")).toBeNull();
+  });
+
   it("progresso do dia e a PRÓXIMA: conta o que ele já concluiu no aparelho (sem sinal) e diz que a lista é a guardada", async () => {
     await abrirMeuDia();
     // de início: nada concluído, a primeira do horário é a próxima
@@ -565,7 +583,9 @@ describe("execução guiada", () => {
     expect((ops[2] as any).dados.servicoClientId).toBe(ad.dados.clientId);
     // concluir: nenhum equipamento atendido → mostra o motivo, nada vai para a fila
     await concluirAtividade();
-    expect($("[data-pendencias]")!.textContent).toContain("vincule pelo menos 1 equipamento atendido");
+    // A22: a trava dita para o técnico (o que ele pode fazer agora), sem o "tipo de OS" do escritório
+    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("responda o checklist");
+    expect($("[data-pendencias]")!.textContent).not.toContain("tipo de OS");
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });
 
@@ -1044,7 +1064,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await clicar($("[data-salvar-adicional]"));
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional");
     await concluirAtividade();
-    expect($("[data-pendencias]")!.textContent).toContain("vincule pelo menos 1 equipamento atendido");
+    expect($("[data-trava-sem-equipamento] [data-o-que-fazer]")!.textContent).toContain("responda o checklist");
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });

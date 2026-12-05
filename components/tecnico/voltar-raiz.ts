@@ -16,6 +16,8 @@ export const JANELA_SAIR_MS = 2500;
 export const TEXTO_SAIR = "Toque em voltar de novo para sair do app";
 export const RAIZ_APP = "/tecnico";
 const CHAVE_PRONTA = "frivo:voltar-raiz";
+/** A2: no estado de cada entrada de vista, o endereço da vista logo abaixo dela no histórico (o "voltar" da tela usa) */
+export const CHAVE_VISTA_DE_BAIXO = "frivoDe";
 
 type Estado = Record<string, unknown> | null;
 
@@ -25,7 +27,8 @@ export function prepararRaiz(h: Pick<History, "state" | "replaceState" | "pushSt
   if (st.frivoRaiz || st.frivoBase || st.frivoDentro) return false;
   h.replaceState({ ...st, frivoBase: true }, "", RAIZ_APP);
   h.pushState({ ...st, frivoRaiz: true }, "", RAIZ_APP);
-  if (endereco !== RAIZ_APP) h.pushState({ ...st, frivoDentro: true }, "", endereco);
+  // Abriu direto numa vista: embaixo dela está o Meu dia (o "Meu dia" da tela volta para ele, sem empilhar)
+  if (endereco !== RAIZ_APP) h.pushState({ ...st, frivoDentro: true, [CHAVE_VISTA_DE_BAIXO]: RAIZ_APP }, "", endereco);
   return true;
 }
 

@@ -222,8 +222,14 @@ describe("⋯ do equipamento", () => {
     await clicar($("[data-mais-acoes-equipamento]"));
     await clicar($("[data-nao-atendido]"));
     expect(texto($("[role=dialog]"))).toContain("Informe o motivo");
+    // A15/A16 (auditoria 05/12): sem motivo não marca; o motivo e a marcação vão numa gravação só
+    expect($<HTMLButtonElement>("[data-confirmar-nao-atendido]")!.disabled).toBe(true);
+    const motivo = $<HTMLTextAreaElement>("[data-modal-nao-atendido] textarea")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(motivo, "Casa de máquinas trancada"); motivo.dispatchEvent(new Event("input", { bubbles: true })); });
+    await esperar(2);
+    expect((await fila()).filter((o: any) => o.tipo === "equipamento")).toEqual([]); // digitar não grava nada sozinho
     await clicar([...document.querySelectorAll("[role=dialog] button")].find((b) => texto(b) === "Marcar como não atendido"));
-    expect((await fila()).filter((o: any) => o.tipo === "equipamento").map((o: any) => o.dados)).toEqual([{ feito: false }]);
+    expect((await fila()).filter((o: any) => o.tipo === "equipamento").map((o: any) => o.dados)).toEqual([{ feito: false, observacao: "Casa de máquinas trancada" }]);
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "seguiu para o próximo");
   });
 });
