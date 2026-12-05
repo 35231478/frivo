@@ -16,7 +16,8 @@ function toRad(deg: number) {
   return (deg * Math.PI) / 180;
 }
 
+/** "850 m" · "84,5 km" · "1.234,5 km" (número em pt-BR: vírgula decimal, ponto de milhar) */
 export function formatarDistancia(km: number): string {
   if (km < 1) return `${Math.round(km * 1000)} m`;
-  return `${km.toFixed(1)} km`;
+  return `${km.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km`;
 }

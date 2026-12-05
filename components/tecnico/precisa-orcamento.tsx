@@ -80,7 +80,6 @@ function ModalPrecisaOrcamento({ x, registrar, onFechar }: { x: ExecucaoTela; re
   return (
     <Modal aberto titulo={ROTULO_PRECISA_ORCAMENTO} onFechar={onFechar}>
       <div className="space-y-4" data-modal-orcamento>
-        <p className="text-sm text-ink-muted">O escritório recebe o pedido para fazer o orçamento desta OS.</p>
         <CampoObservacao valor={observacao} onChange={setObservacao} />
         <button type="button" disabled={gravando} onClick={() => gravar({ marcado: true, observacao: obsOrcamento(observacao) })} data-confirmar-orcamento
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">

@@ -15,7 +15,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import {
-  DICA_MATERIAL_PADRAO, cabeNaFaixa, detalheMaterialSugerido, sugerirAoConcluir, sugestaoDeMaterial, textoDaFaixa, type MaterialPadraoRetrato,
+  MSG_FAIXA_INVALIDA, TITULO_MATERIAL_PADRAO, cabeNaFaixa, detalheMaterialSugerido, sugerirAoConcluir, sugestaoDeMaterial, textoDaFaixa, type MaterialPadraoRetrato,
 } from "@/lib/tecnico/material-padrao";
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -113,8 +113,14 @@ describe("Concluir atividade: material padrão", () => {
     expect($$("[data-material-padrao-equip]").map((g) => g.getAttribute("data-material-padrao-equip"))).toEqual(["eq9", "eq24"]);
     expect(texto($("[data-material-padrao-equip='eq9'] p"))).toBe("Split Sala 1");
     expect(linhasNaTela()).toEqual(["Fita PVC=1", "Gás R410A=0,5", "Fita PVC=1", "Gás R410A=1,2"]);
-    expect(texto($("[data-dica-material-padrao]"))).toBe(DICA_MATERIAL_PADRAO);
     expect(texto($("[data-lancar-material-padrao]"))).toBe("Lançar material (4)");
+    // Padrão visual do app: rótulo, sem parágrafo de instrução ("Sem lançar, vai ao escritório…")
+    expect(texto($("[data-material-padrao] h3"))).toBe(TITULO_MATERIAL_PADRAO);
+    expect($$("[data-material-padrao] p").filter((p) => !p.closest("[data-material-padrao-equip]")).map((p) => texto(p))).toEqual([]);
+    expect(texto($("[data-material-padrao]"))).not.toMatch(/escritório|estoque|Sem lançar/);
+    // A folha do Concluir rola o que vai à vista para ABAIXO do cabeçalho fixo (o título não fica cortado em cima)
+    expect($("[data-painel-modal]")!.className).toMatch(/\bscroll-pt-20\b/);
+    expect($("[data-painel-modal]")!.contains($("[data-material-padrao]"))).toBe(true);
   });
 
   it("ajusta (quantidade e tira uma linha) e lança com um toque: o lançamento de material de sempre; a lista some; depois conclui", async () => {
@@ -198,5 +204,31 @@ describe("regras puras", () => {
     expect(criar([{ produtoId: "p1", quantidade: 0 }]).success).toBe(false);
     expect(criar([{ produtoId: "", quantidade: 1 }]).success).toBe(false);
     expect((s.schemaCriar.parse({ nome: "Sem nada" }) as any).materiaisEquipamento).toEqual([]);
+  });
+
+  it("escritório: a seção tem nome que a diferencia dos 'Materiais padrão' (sem frase), e a linha só fala quando há erro", async () => {
+    const { GRUPO_MATERIAIS, GRUPO_MATERIAL_EQUIPAMENTO, CADASTROS } = await import("@/lib/cadastros/registro");
+    expect(GRUPO_MATERIAL_EQUIPAMENTO).toBe("Material por equipamento (app)");
+    expect(GRUPO_MATERIAL_EQUIPAMENTO).not.toMatch(/padr[aã]o/i);
+    expect(GRUPO_MATERIAL_EQUIPAMENTO).not.toBe(GRUPO_MATERIAIS);
+    const campo = CADASTROS.servicos.campos.find((c) => c.key === "materiaisEquipamento")!;
+    expect(campo.label).toBe(GRUPO_MATERIAL_EQUIPAMENTO);
+    // A seção, com a API simulada: uma linha sem faixa e uma com a faixa invertida
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(
+      String(url).startsWith("/api/cadastros/servicos/s1")
+        ? { materiaisEquipamento: [
+          { produtoId: "p1", quantidade: "1", capacidadeMinBtuh: null, capacidadeMaxBtuh: null },
+          { produtoId: "p1", quantidade: "0.5", capacidadeMinBtuh: 12000, capacidadeMaxBtuh: 9000 },
+        ] }
+        : [{ id: "p1", codigo: 1, nome: "Gás R410A", unidade: "kg", ativo: true }],
+    ), { status: 200, headers: { "Content-Type": "application/json" } })));
+    const { SecaoMaterialEquipamento } = await import("@/components/servicos/secao-material-equipamento");
+    caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
+    await act(async () => { root!.render(createElement(SecaoMaterialEquipamento, { campos: [campo], valores: {}, mudar: vi.fn(), bloqueado: () => false, item: { id: "s1" } as any })); });
+    await esperarAte(() => $$("[data-linha-material-equipamento]").length === 2, "as duas linhas");
+    const [semFaixa, invertida] = $$("[data-linha-material-equipamento]");
+    expect(semFaixa.querySelector("[data-faixa-capacidade]")).toBeNull();
+    expect(texto(invertida.querySelector("[data-faixa-capacidade]"))).toBe(MSG_FAIXA_INVALIDA);
+    expect(texto($("[data-secao-material-equipamento]"))).not.toMatch(/Vale para|qualquer capacidade/i);
   });
 });

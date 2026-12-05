@@ -103,6 +103,9 @@ describe("menu ⋯ da OS: Precisa de orçamento", () => {
     expect(botao!.getAttribute("data-precisa-orcamento")).toBe("desmarcado");
     await clicar(botao);
     expect($("[data-desmarcar-orcamento]")).toBeNull(); // ainda não marcado: nada a desmarcar
+    // Padrão visual do app: a janela é rótulo e campo, sem parágrafo de instrução ("O escritório recebe o pedido…")
+    expect([...document.body.querySelectorAll("[data-modal-orcamento] p")].map((p) => texto(p))).toEqual([]);
+    expect(texto($("[data-modal-orcamento]"))).not.toMatch(/escritório/i);
     await escrever($("[data-observacao-orcamento]"), "  Trocar o compressor da condensadora 2  ");
     await clicar($("[data-confirmar-orcamento]"));
     expect(await fila()).toEqual([{ tipo: "precisaOrcamento", dados: { marcado: true, observacao: "Trocar o compressor da condensadora 2" } }]);

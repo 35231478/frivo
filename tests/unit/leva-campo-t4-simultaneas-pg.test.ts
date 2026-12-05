@@ -132,7 +132,7 @@ describe.skipIf(!URL_PG)("OS simultâneas no servidor (PostgreSQL real)", () => 
     const h = await prisma.osHistorico.findMany({ where: { ordemServicoId: "osA", acao: "Chegada longe do endereço" } });
     expect(h).toHaveLength(1);
     expect(h[0].usuarioId).toBe("uT");
-    expect(h[0].detalhes).toBe("\"Retorno\": o técnico registrou a chegada a 2.3 km do endereço da OS (precisão do GPS 18 m) e confirmou no app. Posição -23.970000, -46.330000.");
+    expect(h[0].detalhes).toBe("\"Retorno\": o técnico registrou a chegada a 2,3 km do endereço da OS (precisão do GPS 18 m) e confirmou no app. Posição -23.970000, -46.330000.");
     await modo("MESMO_LOCAL");
   });
 

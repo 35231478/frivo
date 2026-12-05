@@ -126,7 +126,11 @@ describe("chegada longe do endereço", () => {
     const longe = distanciaLonge({ lat: -23.97, lng: -46.33, precisao: 20 }, os)!;
     expect(longe).toBeGreaterThan(2000);
     expect(distanciaLonge({ lat: -23.9555, lng: -46.33, precisao: 200 }, os)).toBeNull(); // ~610 m, GPS ruim: não acusa
-    expect(textoLonge(2300)).toBe("A posição do aparelho está a 2.3 km do endereço da OS. Registrar a chegada mesmo assim?");
+    expect(textoLonge(2300)).toBe("A posição do aparelho está a 2,3 km do endereço da OS. Registrar a chegada mesmo assim?");
+    // número em pt-BR (vírgula decimal, ponto de milhar), a mesma função das outras distâncias (lib/geo)
+    expect(textoLonge(84_512)).toContain("a 84,5 km do endereço");
+    expect(textoLonge(1_234_500)).toContain("a 1.234,5 km do endereço");
+    expect(textoLonge(850)).toContain("a 850 m do endereço");
   });
 });
 

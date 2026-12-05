@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import type { ItemCadastro } from "@/lib/cadastros/opcoes";
 import { qtd } from "@/lib/estoque/composicao";
-import { MSG_FAIXA_INVALIDA, faixaValida, textoDaFaixa } from "@/lib/tecnico/material-padrao";
+import { MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
 
 type ProdutoLista = ItemCadastro & { unidade?: string; ativo?: boolean };
 interface LinhaEdit { _id: string; produtoId: string; quantidade: string; capacidadeMin: string; capacidadeMax: string }
@@ -29,7 +29,7 @@ const paraCorpo = (linhas: LinhaEdit[]) => linhas.map((l) => ({
 }));
 
 /**
- * Leva campo (item 16) — "Material padrão por equipamento (app)" no cadastro do serviço: produto do cadastro, a
+ * Leva campo (item 16) — "Material por equipamento (app)" no cadastro do serviço: produto do cadastro, a
  * quantidade POR EQUIPAMENTO e, se quiser, a faixa de capacidade (BTU/h) em que a linha vale (ex.: gás diferente
  * para 9.000–12.000 e para 18.000–24.000). Ao concluir a atividade sem material lançado, o app mostra a lista pronta.
  * Diferente dos "Materiais padrão" (composição por unidade do serviço, do orçamento e da OS). Vazio = o app não sugere.
@@ -45,8 +45,8 @@ export function SecaoMaterialEquipamento({ campos, mudar, item }: GrupoFormProps
     if (!item) return;
     let vivo = true;
     fetch(`/api/cadastros/servicos/${item.id}`, { cache: "no-store" })
-      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) setLinhas(paraEdicao(d.materiaisEquipamento)); else setErro(d?.erro ?? "Não foi possível carregar o material padrão por equipamento."); })
-      .catch(() => { if (vivo) setErro("Erro de conexão ao carregar o material padrão por equipamento."); })
+      .then(async (r) => { const d = await r.json().catch(() => null); if (!vivo) return; if (r.ok && d) setLinhas(paraEdicao(d.materiaisEquipamento)); else setErro(d?.erro ?? "Não foi possível carregar o material por equipamento."); })
+      .catch(() => { if (vivo) setErro("Erro de conexão ao carregar o material por equipamento."); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [item]);
@@ -60,7 +60,7 @@ export function SecaoMaterialEquipamento({ campos, mudar, item }: GrupoFormProps
       {erro && <p role="alert" className="text-sm bg-atrasado-claro border border-atrasado/20 text-atrasado-texto rounded-lg px-3 py-2">{erro} Esta lista não será alterada ao salvar.</p>}
       {carregando && <p className="text-sm text-ink-subtle">Carregando…</p>}
       {!carregando && !erro && linhas.length === 0 && (
-        <p className="text-sm text-ink-subtle italic" data-sem-material-equipamento>Sem material por equipamento: o app não sugere material ao concluir.</p>
+        <p className="text-sm text-ink-subtle" data-sem-material-equipamento>Nenhum material por equipamento.</p>
       )}
       <div className="space-y-2">
         {linhas.map((l) => {
@@ -89,9 +89,12 @@ export function SecaoMaterialEquipamento({ campos, mudar, item }: GrupoFormProps
                 <button type="button" disabled={travado} onClick={() => atualizar(linhas.filter((x) => x._id !== l._id))} className="mt-8 p-1.5 text-ink-muted hover:text-atrasado disabled:opacity-50 shrink-0"
                   aria-label={`Tirar ${produto?.nome ?? "material"} do material por equipamento`}><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
-              <p className={`mt-2 text-xs ${faixaRuim || capInvalida ? "text-atrasado-texto" : "text-ink-muted"}`} data-faixa-capacidade>
-                {capInvalida ? "Capacidade em BTU/h, sem casas decimais (ex.: 12000)." : faixaRuim ? MSG_FAIXA_INVALIDA : `Vale para ${textoDaFaixa(min, max)}.`}
-              </p>
+              {/* Só o erro: a faixa já está nos campos ("Qualquer" = sem limite), sem frase de instrução */}
+              {(capInvalida || faixaRuim) && (
+                <p role="alert" className="mt-2 text-xs text-atrasado-texto" data-faixa-capacidade>
+                  {capInvalida ? "Capacidade em BTU/h, sem casas decimais (ex.: 12000)." : MSG_FAIXA_INVALIDA}
+                </p>
+              )}
               {produto?.ativo === false && <span className="mt-1 inline-block text-[10px] font-semibold bg-atencao-claro text-atencao-texto px-1.5 py-0.5 rounded">produto inativo: o app não sugere</span>}
             </div>
           );

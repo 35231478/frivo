@@ -23,6 +23,13 @@ describe("permissão de perfil: Enviar relatório ao cliente", () => {
     expect(ACOES_LABEL.enviarRelatorio).toBe("Enviar relatório ao cliente");
   });
 
+  it("UM jeito só: a mesma permissão do escritório (R2, 'Conferir e enviar'); nenhuma segunda chave de relatório", () => {
+    const comORotulo = Object.entries(ACOES_LABEL).filter(([, r]) => /relat[oó]rio/i.test(r)).map(([k]) => k);
+    expect(comORotulo).toEqual(["enviarRelatorio"]);
+    const dasOs = MODULOS.find((m) => m.id === "ordens")!.acoes;
+    expect(dasOs.filter((a) => /relat/i.test(a))).toEqual(["enviarRelatorio"]);
+  });
+
   it("padrão desligado para o técnico; o administrador tem sempre", () => {
     expect(pode(PRESETS.TECNICO, "ordens", "enviarRelatorio", "TECNICO")).toBe(false);
     expect(pode(PRESETS.ADMINISTRADOR, "ordens", "enviarRelatorio", "OPERADOR")).toBe(true);

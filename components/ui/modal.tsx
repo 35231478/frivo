@@ -63,8 +63,10 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folh
     <div className={cn("fixed inset-0 flex justify-center text-left whitespace-normal", folha ? "items-end sm:items-center sm:p-4" : "items-center p-4", CAMADA.modal)}
       role="dialog" aria-modal="true" data-modal {...(folha && { "data-folha": "" })}>
       <div className="absolute inset-0 bg-ink/40" onClick={onFechar} />
-      <div ref={painelRef} className={cn(
-        "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto",
+      {/* scroll-pt-20: o que a folha rola até (campo com foco, seção levada à vista) para ABAIXO do cabeçalho fixo, e não
+          atrás dele (no "Concluir", o título "Material padrão" e o "Lançar material" ficavam cortados em cima) */}
+      <div ref={painelRef} data-painel-modal className={cn(
+        "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto scroll-pt-20",
         folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
         { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[tamanho],
       )}>

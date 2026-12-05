@@ -292,8 +292,8 @@ export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVI
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
-/** Leva campo (item 16): "Material padrão por equipamento" do serviço (components/servicos/secao-material-equipamento.tsx) */
-export const GRUPO_MATERIAL_EQUIPAMENTO = "Material padrão por equipamento (app)";
+/** Leva campo (item 16): "Material por equipamento (app)" do serviço (components/servicos/secao-material-equipamento.tsx) */
+export const GRUPO_MATERIAL_EQUIPAMENTO = "Material por equipamento (app)";
 /** O que a composição precisa saber do produto (nome, unidade, categoria → comportamento) */
 export const PRODUTO_DA_COMPOSICAO = { id: true, nome: true, unidade: true, unidadeUso: true, fatorUso: true, ativo: true, uso: true, categoriaProduto: { select: { id: true, nome: true, comportamento: true } } } as const;
 const ITENS_DO_KIT = { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, escalaComprimento: true, arredondaCima: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } as const;
@@ -367,7 +367,7 @@ export const linhaMaterialEquipamentoSchema = z.object({
   capacidadeMin: capacidadeBtuhCampo.optional().default(null),
   capacidadeMax: capacidadeBtuhCampo.optional().default(null),
 }).strict().refine((l) => faixaValida(l.capacidadeMin, l.capacidadeMax), { message: MSG_FAIXA_INVALIDA });
-export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material padrão por equipamento inválido." })
+export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido." })
   .max(MAX_LINHAS_MATERIAL_EQUIPAMENTO, `O material padrão por equipamento vai até ${MAX_LINHAS_MATERIAL_EQUIPAMENTO} linhas.`));
 
 export const etapaPrazoSchema = z.object({
@@ -482,7 +482,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,
         ajuda: "Produtos e kits que este serviço costuma consumir. No orçamento/OS eles entram pré-preenchidos (e editáveis). Peça (venda à parte) é cobrada do cliente; material (incluso) só baixa o estoque." },
       // Leva campo (item 16): por equipamento, com faixa de capacidade opcional. Viaja como JSON; vazio = o app não sugere
-      { key: "materiaisEquipamento", label: "Material padrão por equipamento", tipo: "estruturado", grupo: GRUPO_MATERIAL_EQUIPAMENTO, ajuda: AJUDA_MATERIAL_EQUIPAMENTO },
+      { key: "materiaisEquipamento", label: "Material por equipamento (app)", tipo: "estruturado", grupo: GRUPO_MATERIAL_EQUIPAMENTO, ajuda: AJUDA_MATERIAL_EQUIPAMENTO },
       ...CAMPOS_NFSE_SERVICO,
       ...CAMPOS_RETENCAO_SERVICO,
       { key: "observacaoFiscal", label: "Observação fiscal", tipo: "textarea", grupo: "Outros tributos" },

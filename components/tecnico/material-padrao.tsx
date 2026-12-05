@@ -13,7 +13,7 @@ import { QTD_MAX } from "@/lib/tecnico/materiais";
 import { arred } from "@/lib/estoque/regras";
 import { lerNumero } from "@/components/tecnico/equipamento";
 import {
-  DICA_MATERIAL_PADRAO, TITULO_MATERIAL_PADRAO, sugerirAoConcluir, sugestaoDeMaterial, type LinhaSugerida, type MaterialPadraoRetrato,
+  TITULO_MATERIAL_PADRAO, sugerirAoConcluir, sugestaoDeMaterial, type LinhaSugerida, type MaterialPadraoRetrato,
 } from "@/lib/tecnico/material-padrao";
 import type { ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 
@@ -57,10 +57,7 @@ export function MaterialPadraoNaConclusao({ x, mp, onLancar }: {
   }, []);
   return (
     <section className="rounded-card border border-surface-border bg-white p-3 space-y-3" data-material-padrao>
-      <div>
-        <h3 className="text-sm font-semibold text-ink">{TITULO_MATERIAL_PADRAO}</h3>
-        <p className="text-xs text-ink-muted" data-dica-material-padrao>{DICA_MATERIAL_PADRAO}</p>
-      </div>
+      <h3 className="text-sm font-semibold text-ink">{TITULO_MATERIAL_PADRAO}</h3>
       {grupos.map((g) => (
         <div key={g.id} className="space-y-1" data-material-padrao-equip={g.id}>
           <p className="text-sm font-medium text-ink">{g.nome}</p>

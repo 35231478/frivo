@@ -36,7 +36,6 @@ export interface LinhaSugerida {
 }
 
 export const TITULO_MATERIAL_PADRAO = "Material padrão";
-export const DICA_MATERIAL_PADRAO = "Sem lançar, vai ao escritório como material sugerido, a conferir (o estoque não baixa).";
 export const ACAO_MATERIAL_SUGERIDO = "Material sugerido, a conferir";
 export const AJUDA_MATERIAL_EQUIPAMENTO = "O que cada equipamento atendido costuma consumir neste serviço. Ao concluir a atividade sem material lançado, o app mostra a lista pronta para o técnico confirmar ou ajustar. Sem faixa de capacidade, vale para qualquer equipamento.";
 export const MAX_LINHAS_MATERIAL_EQUIPAMENTO = 200;
