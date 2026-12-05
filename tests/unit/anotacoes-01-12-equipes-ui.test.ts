@@ -95,7 +95,9 @@ describe("menu", () => {
     for (const f of ["app/(dashboard)/equipes/page.tsx", "app/(dashboard)/equipes/novo/page.tsx", "app/(dashboard)/equipes/[id]/editar/page.tsx", "app/(dashboard)/equipes/app-colaborador/page.tsx"]) {
       expect(fonte(f).length, f).toBeGreaterThan(0);
     }
-    expect(fonte("components/forms/equipe-form.tsx")).toContain('router.push("/colaboradores?equipes=1")');
+    // Salvar volta para a origem (`?de=`, conferido na página); sem origem, Colaboradores com a gaveta
+    expect(fonte("components/forms/equipe-form.tsx")).toContain('voltarPara = "/colaboradores?equipes=1"');
+    expect(fonte("components/forms/equipe-form.tsx")).toContain("router.push(voltarPara)");
   });
 });
 

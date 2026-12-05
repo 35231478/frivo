@@ -962,7 +962,7 @@ describe("equipes (cartões)", () => {
     await abrir(E(["visualizar"]));
     expect($$("[data-card-id]")).toHaveLength(2);
     expect($$('a[href^="/equipes/eq"]')).toEqual([]);
-    expect($$('a[href="/equipes/novo"]')).toEqual([]);
+    expect($$('a[href^="/equipes/novo"]')).toEqual([]);
     expect($$("[data-inativar-registro]")).toEqual([]);
     expect(txt($('[data-card-id="eqA"]'))).toContain("1 membro");
     expect(txt($('[data-card-id="eqB"]'))).toContain("0 membros");
@@ -974,8 +974,9 @@ describe("equipes (cartões)", () => {
 
   it("quem gerencia: cartões abrem a ficha, 'Nova equipe' (caixa de frase) e Reativar; Inativar pede 'excluir'", async () => {
     await abrir(E(["visualizar", "gerenciar"]));
-    expect($$('a[href^="/equipes/eq"]').map((a) => a.getAttribute("href"))).toEqual(["/equipes/eqA/editar", "/equipes/eqB/editar"]);
-    expect(txt($('a[href="/equipes/novo"]'))).toBe("Nova equipe");
+    // Os links levam a origem (?de=), para salvar voltar à lista (pontas soltas PR 3, E12)
+    expect($$('a[href^="/equipes/eq"]').map((a) => a.getAttribute("href")?.split("?")[0])).toEqual(["/equipes/eqA/editar", "/equipes/eqB/editar"]);
+    expect(txt($('a[href^="/equipes/novo"]'))).toBe("Nova equipe");
     expect($$("[data-inativar-registro]").map((b) => b.getAttribute("data-inativar-registro"))).toEqual(["reativar"]);
     expect(dica("Equipes")).toContain("Grupos de equipe");
     act(() => root.unmount()); caixa.remove();

@@ -167,6 +167,8 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     expect(ler("components/tecnico/despesas.tsx")).toContain("{!pronta && falta.length > 0 && <p className=\"text-sm text-ink-muted text-center\" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}");
     expect(ler("components/tecnico/comissoes-do-dia.tsx")).toContain('irPara({ ver: "perfil", sec: "comissoes" })');
     // PR B: sem sanfona — "sec=comissoes" abre direto a tela Minhas comissões do Perfil
-    expect(ler("components/tecnico/perfil.tsx")).toContain('case "comissoes": return <div data-comissoes-app><MinhasComissoes /></div>;');
+    // (A12, auditoria 05/12: o extrato é pedido de novo depois de um envio confirmado)
+    expect(ler("components/tecnico/perfil.tsx")).toContain('case "comissoes": return <ComissoesDoApp />;');
+    expect(ler("components/tecnico/perfil.tsx")).toContain("return <div data-comissoes-app><MinhasComissoes recarregar={envios} /></div>;");
   });
 });

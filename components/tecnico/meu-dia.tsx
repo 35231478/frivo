@@ -16,6 +16,7 @@ import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, semTravess
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
@@ -275,12 +276,45 @@ function AvisoAparelho({ baixadoEm, doAparelho, onAtualizar, atualizando }: { ba
   );
 }
 
+/** Sem sinal (ou erro do servidor) e nada guardado no aparelho: diz o que fazer, com "Tentar de novo" (Meu dia e Agenda) */
+function SemNadaGuardado({ oQue, onTentar, atualizando }: { oQue: string; onTentar: () => void; atualizando: boolean }) {
+  return (
+    <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados>
+      <p className="font-semibold text-ink">Sem sinal e nada guardado ainda</p>
+      <p className="text-sm text-ink-muted">Abra o app com internet uma vez para baixar {oQue}.</p>
+      <button type="button" onClick={onTentar} disabled={atualizando} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Tentar de novo</button>
+    </div>
+  );
+}
+
+/** O sinal voltou, ou o técnico voltou para o app (saiu do mapa/telefone): a lista se atualiza sozinha (Meu dia e Agenda) */
+function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
+  useEffect(() => {
+    const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
+    window.addEventListener("online", aoVoltar);
+    document.addEventListener("visibilitychange", aoVoltar);
+    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
+  }, [carregar]);
+}
+
 /** Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho). */
 export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[]) {
   const total = atividades.length;
   const concluidas = atividades.filter((c) => situacaoLocal(c, fila).status === "CONCLUIDA").length;
   const proxima = atividades.find((c) => situacaoLocal(c, fila).status !== "CONCLUIDA")?.atividadeId ?? null;
   return { total, concluidas, proxima };
+}
+
+/**
+ * A20 (auditoria 05/12): a faxina do aparelho com o dia fresco — o que fica são as OS do dia e as da Agenda guardada
+ * (sem a Agenda guardada, só o dia: a faxina só tira o que já subiu e tem mais de alguns dias). Nunca atrapalha a tela.
+ */
+export async function faxinaDoAparelho(motor: MotorSync, doDia: string[]) {
+  try {
+    const agenda = await motor.banco.ler<{ dados: RespostaAgenda | null }>("agenda").catch(() => null);
+    const daAgenda = (agenda?.dados?.dias ?? []).flatMap((g) => g.atividades.map((c) => c.atividadeId));
+    await motor.faxina([...doDia, ...daAgenda]);
+  } catch { /* banco fechado (saindo): fica para a próxima */ }
 }
 
 /** "Meu dia": as OS de hoje atribuídas a mim, em ordem de horário — abre sem sinal (fica no aparelho). */
@@ -305,17 +339,13 @@ export function MeuDia() {
     setAtualizando(false);
     // Deixa cada OS do dia pronta para abrir sem sinal
     if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
+    // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
+    if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
     if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.baixarLista("catalogo", "/api/tecnico/catalogo");
   }, [motor, capturarPosicao, usuario.podeGravar]);
   useEffect(() => { void carregar(); }, [carregar]);
-  // O sinal voltou, ou o técnico voltou para o app (saiu do mapa/telefone): a lista se atualiza sozinha
-  useEffect(() => {
-    const aoVoltar = () => { if (document.visibilityState === "visible") void carregar(); };
-    window.addEventListener("online", aoVoltar);
-    document.addEventListener("visibilitychange", aoVoltar);
-    return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
-  }, [carregar]);
+  useAtualizarAoVoltar(carregar);
 
   const d = r?.dados;
   const guardados = useGuardados([...(d?.anteriores ?? []), ...(d?.atividades ?? [])].map((c) => c.atividadeId));
@@ -339,13 +369,7 @@ export function MeuDia() {
       </header>
 
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
-      {r && !d && (
-        <div className={cn(CARTAO, "p-6 text-center space-y-2")} data-sem-dados>
-          <p className="font-semibold text-ink">Sem sinal e nada guardado ainda</p>
-          <p className="text-sm text-ink-muted">Abra o app com internet uma vez para baixar o seu dia.</p>
-          <button type="button" onClick={carregar} disabled={atualizando} className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target"><RefreshCw className={cn("w-4 h-4", atualizando && "animate-spin")} /> Tentar de novo</button>
-        </div>
-      )}
+      {r && !d && <SemNadaGuardado oQue="o seu dia" onTentar={carregar} atualizando={atualizando} />}
       {d?.aviso && <p className="rounded-card bg-atencao-claro border border-atencao/20 p-4 text-sm text-atencao-texto" data-aviso>{d.aviso}</p>}
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
@@ -422,6 +446,8 @@ export function Agenda() {
     setAtualizando(false);
   }, [motor]);
   useEffect(() => { void carregar(); }, [carregar]);
+  // A9 (auditoria 05/12): os mesmos gatilhos do Meu dia — a Agenda não ficava com a lista velha quando o sinal voltava
+  useAtualizarAoVoltar(carregar);
   const d = r?.dados;
   const guardados = useGuardados((d?.dias ?? []).flatMap((g) => g.atividades.map((c) => c.atividadeId)));
   const comentarios = useComentariosNovos((d?.dias ?? []).flatMap((g) => g.atividades));
@@ -435,6 +461,8 @@ export function Agenda() {
         <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />
       </header>
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
+      {/* A9: sem sinal (ou erro do servidor) e nada guardado — antes, a tela ficava em branco */}
+      {r && !d && <SemNadaGuardado oQue="a sua agenda" onTentar={carregar} atualizando={atualizando} />}
       {d?.aviso && <p className="rounded-card bg-atencao-claro border border-atencao/20 p-4 text-sm text-atencao-texto">{d.aviso}</p>}
       {d && d.tecnico && !d.dias.length && (
         <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS nos próximos 14 dias</p>

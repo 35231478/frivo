@@ -3,17 +3,18 @@
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PerfilClient } from "@/components/perfil/perfil-client";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
-import { irPara, useTecnico, useVista, type SecaoPerfil } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, useVista, voltarPara, type SecaoPerfil } from "@/components/tecnico/contexto";
 import { PreferenciaRota, useNomeAppRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
-import { useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
+import { useEnviosConfirmados, useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despesas";
 import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/components/tecnico/grade";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
@@ -27,6 +28,7 @@ import { horaBR } from "@/lib/fuso";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
+import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -36,6 +38,22 @@ export function gravacaoRecusada(o: OperacaoFila, osDe: Record<string, string>):
     return { titulo: rotuloMensagemDaFila(o, osDe[o.atividadeId]), motivo: motivoDaRecusa(o.status ?? null, o.erro ?? null, o.atividadeId !== SEM_OS) };
   }
   return { titulo: `${ROTULO_OPERACAO[o.tipo] ?? o.tipo}${osDe[o.atividadeId] ? ` — ${osDe[o.atividadeId]}` : ""}`, motivo: o.erro ?? "" };
+}
+
+/**
+ * A19 (auditoria 05/12): as gravações que esperam para subir, juntas por OS e tipo (40 fotos da mesma OS são uma linha
+ * "Foto — OS-101 (40)"), na ordem em que entraram, com o último erro que o servidor ou a rede deu (se deu).
+ */
+export function pendentesAgrupados(aEnviar: readonly OperacaoFila[], osDe: Record<string, string>): { chave: string; tipo: string; titulo: string; n: number; erro: string | null }[] {
+  const grupos = new Map<string, { chave: string; tipo: string; titulo: string; n: number; erro: string | null }>();
+  for (const o of [...aEnviar].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))) {
+    const chave = `${o.atividadeId}|${o.tipo}`;
+    const g = grupos.get(chave) ?? { chave, tipo: o.tipo, titulo: gravacaoRecusada(o, osDe).titulo, n: 0, erro: null };
+    g.n += 1;
+    if (o.erro) g.erro = o.erro;
+    grupos.set(chave, g);
+  }
+  return [...grupos.values()];
 }
 
 const ROTULO_OPERACAO: Record<string, string> = {
@@ -67,32 +85,46 @@ const PONTO_SYNC: Record<EstadoSync["situacao"], string> = {
  * O checklist do veículo NÃO está aqui: ele é só a trava do Meu dia (aparece no dia devido, é obrigatório e some
  * quando respondido). Se o envio dele for recusado, o motivo aparece em Sincronização, com as outras recusadas.
  */
-export function PerfilTecnico({ perfilInicial, erroChecklist = null }: {
+export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesChecklist = 0, dispensarErroChecklist }: {
   perfilInicial: PerfilInicial;
   /** O último envio do checklist do veículo recusado pelo servidor (vai para Sincronização) */
   erroChecklist?: string | null;
+  /** A8 — envios do checklist do veículo ainda no aparelho (a faixa e o "Sair" contam) */
+  pendentesChecklist?: number;
+  /** A8 — "Entendi" no aviso da recusa do checklist */
+  dispensarErroChecklist?: () => void;
 }) {
   const vista = useVista();
   const sec = vista?.ver === "perfil" ? vista.sec : undefined;
+  const checklist = { erro: erroChecklist, pendentes: pendentesChecklist, dispensar: dispensarErroChecklist };
   if (sec) {
     return (
       <div className={PILHA} data-vista="perfil" data-perfil-sub={sec}>
-        <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
-        <TelaDaSecao sec={sec} perfilInicial={perfilInicial} erroChecklist={erroChecklist} />
+        <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
+        <TelaDaSecao sec={sec} perfilInicial={perfilInicial} checklist={checklist} />
       </div>
     );
   }
-  return <ListaPerfil perfilInicial={perfilInicial} />;
+  return <ListaPerfil perfilInicial={perfilInicial} checklist={checklist} />;
 }
 
-function TelaDaSecao({ sec, perfilInicial, erroChecklist }: { sec: SecaoPerfil; perfilInicial: PerfilInicial; erroChecklist: string | null }) {
+/** A12: o extrato é pedido de novo quando um envio do aparelho é confirmado (o "aguardando" passa a contar) */
+function ComissoesDoApp() {
+  const envios = useEnviosConfirmados();
+  return <div data-comissoes-app><MinhasComissoes recarregar={envios} /></div>;
+}
+
+/** A8 — o checklist do veículo (fila própria) como o Perfil precisa: o aviso da recusa e o que ainda não subiu */
+interface ChecklistNoPerfil { erro: string | null; pendentes: number; dispensar?: () => void }
+
+function TelaDaSecao({ sec, perfilInicial, checklist }: { sec: SecaoPerfil; perfilInicial: PerfilInicial; checklist: ChecklistNoPerfil }) {
   const { avatar, definirAvatar } = useTecnico();
   switch (sec) {
-    case "comissoes": return <div data-comissoes-app><MinhasComissoes /></div>;
+    case "comissoes": return <ComissoesDoApp />;
     case "pagamento": return <DadosPagamentoApp />;
     case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;
-    case "sincronizacao": return <TelaSincronizacao erroChecklist={erroChecklist} />;
+    case "sincronizacao": return <TelaSincronizacao checklist={checklist} />;
     case "dados": return (
       // No app, tudo o que se toca em "Meus dados" tem pelo menos 44 px (a tela do painel é mais compacta)
       <div className={cn(PILHA, "[&_button]:min-h-[44px] [&_input]:min-h-[44px]")} data-meus-dados-app>
@@ -124,8 +156,10 @@ const ROTULO_PUSH: Record<EstadoPush["situacao"], string> = {
   ativo: "Ligados", inativo: "Desligados", bloqueado: "Bloqueados", "instalar-iphone": "Instalar o app", "sem-suporte": "Sem suporte", desligado: "Indisponíveis",
 };
 
-function ListaPerfil({ perfilInicial }: { perfilInicial: PerfilInicial }) {
-  const { estado, usuario, config, avatar } = useTecnico();
+function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicial; checklist: ChecklistNoPerfil }) {
+  const { estado: estadoMotor, usuario, config, avatar } = useTecnico();
+  // A8 (auditoria 05/12): a faixa e o "Sair com gravações" contam também o checklist do veículo
+  const estado = comChecklistDoVeiculo(estadoMotor, checklist);
   const podeContar = usePermissoes().pode("estoque", "contar");
   const comissao = useTotaisComissao();
   const despesas = useDespesasConhecidas({ baixar: config.lancarDespesas });
@@ -215,7 +249,8 @@ function TelaAvisos() {
 }
 
 /** Perfil › Sincronização: o que está no aparelho, o "Sincronizar agora" e as gravações recusadas (com o porquê). */
-function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) {
+function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
+  const erroChecklist = checklist.erro;
   const { motor, estado, config, armazenamento } = useTecnico();
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [osDe, setOsDe] = useState<Record<string, string>>({});
@@ -226,14 +261,22 @@ function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) 
     motor.banco.retratos().then((rs) => setOsDe(Object.fromEntries(rs.map((r) => [r.atividadeId, [r.retrato.cartao.osNumero, config.exibirDadosCliente && r.retrato.cartao.cliente].filter(Boolean).join(" · ")]))));
   }, [motor, estado.versao, config.exibirDadosCliente]);
 
-  const r = rotuloSync(estado);
+  const r = rotuloSync(comChecklistDoVeiculo(estado, checklist));
   const recusadas = fila.filter((o) => o.estado === "erro");
   const aEnviar = fila.filter((o) => o.estado === "pendente");
+  const esperando = pendentesAgrupados(aEnviar, osDe);
+  const totalAEnviar = aEnviar.length + checklist.pendentes;
   return (
     <div className={PILHA}>
       {/* O checklist do veículo que o servidor recusou: o motivo fica aqui, com as outras gravações que não subiram */}
       {erroChecklist && (
-        <p role="alert" className="rounded-card bg-atencao-claro px-4 py-3 text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {erroChecklist}</p>
+        <div className="rounded-card bg-atencao-claro px-4 py-3 space-y-1" data-aviso-checklist-recusado>
+          <p role="alert" className="text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {erroChecklist}</p>
+          {/* A8 (auditoria 05/12): o aviso sai quando o técnico leu (ou sozinho, no próximo envio que subir) */}
+          {checklist.dispensar && (
+            <button type="button" onClick={checklist.dispensar} className="text-sm font-semibold text-atencao-texto underline underline-offset-2 touch-target" data-dispensar-erro-checklist>Entendi</button>
+          )}
+        </div>
       )}
       <section className={cn(CARTAO, "p-4 space-y-3")} data-painel-sync>
         <div className="flex items-center justify-between gap-2">
@@ -241,16 +284,43 @@ function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) 
           <span className={cn("text-xs font-semibold rounded-full px-2.5 py-1", r.classe)}>{r.texto}</span>
         </div>
         <p className="text-sm text-ink-muted">{r.detalhe}.{estado.ultimoSync ? ` Última sincronização às ${horaBR(estado.ultimoSync)}.` : ""}</p>
-        <p className="text-sm text-ink">{aEnviar.length ? `${aEnviar.length} gravação(ões) a enviar.` : "Nada esperando para enviar."}</p>
+        <p className="text-sm text-ink">{totalAEnviar ? `${totalAEnviar} gravação(ões) a enviar.` : "Nada esperando para enviar."}</p>
+        {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
+        {(esperando.length > 0 || checklist.pendentes > 0) && (
+          <ul className="divide-y divide-surface-border border-y border-surface-border" data-a-enviar>
+            {checklist.pendentes > 0 && (
+              <li className="py-2 text-sm" data-a-enviar-item="checklistVeiculo">
+                <span className="font-semibold text-ink">Checklist do veículo{checklist.pendentes > 1 ? ` (${checklist.pendentes})` : ""}</span>
+              </li>
+            )}
+            {esperando.map((g) => (
+              <li key={g.chave} className="py-2 text-sm space-y-0.5" data-a-enviar-item={g.tipo}>
+                <p className="font-semibold text-ink">{g.titulo}{g.n > 1 ? ` (${g.n})` : ""}</p>
+                {g.erro && <p className="text-atencao-texto" data-ultimo-erro>Última tentativa: {g.erro}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
         {/* O navegador não protegeu o armazenamento e há coisa guardada: a dica que evita perder */}
-        {armazenamento === "comum" && aEnviar.length > 0 && (
+        {armazenamento === "comum" && totalAEnviar > 0 && (
           <p className={LEGENDA} data-armazenamento-comum>Instale o app na tela inicial para o navegador não limpar o que está guardado.</p>
         )}
-        <button type="button" disabled={!motor || sincronizando} data-sincronizar
-          onClick={async () => { setSincronizando(true); await motor!.tentarDeNovo(); setSincronizando(false); }}
-          className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target">
-          <RefreshCw className={cn("w-4 h-4", sincronizando && "animate-spin")} aria-hidden /> Sincronizar agora
-        </button>
+        {/* A18 (auditoria 05/12): sessão vencida — "Sincronizar agora" daria 401 de novo; a saída é entrar de novo */}
+        {estado.situacao === "sessao" ? (
+          <>
+            <p className={LEGENDA} data-explica-entrar>{MSG_ENTRAR_DE_NOVO}</p>
+            <button type="button" data-entrar-de-novo onClick={() => void signOut({ callbackUrl: URL_ENTRAR_DE_NOVO })}
+              className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 touch-target">
+              <LogIn className="w-4 h-4" aria-hidden /> Entrar de novo
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={!motor || sincronizando} data-sincronizar
+            onClick={async () => { setSincronizando(true); await motor!.tentarDeNovo(); setSincronizando(false); }}
+            className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target">
+            <RefreshCw className={cn("w-4 h-4", sincronizando && "animate-spin")} aria-hidden /> Sincronizar agora
+          </button>
+        )}
       </section>
       {recusadas.length > 0 && (
         <section className="space-y-2" data-recusadas>

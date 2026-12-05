@@ -12,7 +12,8 @@ interface ModalProps {
   onFechar: () => void;
   titulo: string;
   children: React.ReactNode;
-  tamanho?: "sm" | "md" | "lg";
+  /** xl: leitura de documento (prévia de PDF e de anexo), na largura das camadas antigas de prévia (896 px) */
+  tamanho?: "sm" | "md" | "lg" | "xl";
   /**
    * No celular, o painel sobe da base da tela (folha), ao alcance do polegar; a partir de 640 px fica centrado
    * como sempre. Usado no app do técnico (menu "Mais ações", "Detalhes" e comentários da OS).
@@ -56,7 +57,7 @@ export function Modal({ aberto, onFechar, titulo, children, tamanho = "md", folh
       <div ref={painelRef} className={cn(
         "relative bg-white border border-surface-border shadow-elevated w-full overflow-y-auto",
         folha ? "rounded-t-2xl sm:rounded-card max-h-[85vh] sm:max-h-[90vh] pb-[env(safe-area-inset-bottom)]" : "rounded-card max-h-[90vh]",
-        tamanho === "sm" ? "max-w-md" : tamanho === "lg" ? "max-w-2xl" : "max-w-lg",
+        { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" }[tamanho],
       )}>
         {/* z-10: o cabeçalho fixo fica ACIMA do conteúdo que rola (miniatura, seletor e outros elementos
             posicionados passavam por cima do título) */}

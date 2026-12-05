@@ -140,7 +140,7 @@ describe("gaveta com a tela completa", () => {
 
   it("deeplink/refresh: a gaveta já abre com a tela; o botão Fechar também volta aos cartões", async () => {
     await montar({ secaoAberta: "email-templates", abaInicial: "conta", children: createElement(TelaExemplo) });
-    expect($("[role='dialog']")?.textContent).toContain("Templates de e-mail");
+    expect($("[role='dialog']")?.textContent).toContain("Modelos de e-mail");
     expect($("[data-aba-config='conta']")?.getAttribute("aria-selected")).toBe("true");
     await clicar($("[role='dialog'] button[aria-label='Fechar']"));
     expect(nav.replace).toHaveBeenCalledWith("/configuracoes?aba=conta", { scroll: false });

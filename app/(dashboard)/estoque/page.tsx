@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, FileUp, Package, ScrollText } from "lucide-react";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
+import { hrefSecaoConfig, itemConfig, podeVerItemConfig } from "@/lib/navegacao/configuracoes";
 import { cn } from "@/lib/utils";
 import { PLANILHA, valorSemMoeda } from "@/lib/planilha";
 import { contarAlertas, FILTROS_SITUACAO, listarEstoque } from "@/lib/estoque/servidor";
@@ -116,7 +117,9 @@ export default async function EstoquePage({ searchParams }: { searchParams: Prom
               <div className="flex flex-col items-center gap-2 py-12 text-center" data-lista-vazia>
                 <p className="text-sm font-medium text-ink">Nenhum produto encontrado</p>
                 {busca ? <p className="text-xs text-ink-muted">Nada combina com “{busca}”.</p>
-                  : <p className="text-xs text-ink-muted">Os produtos vêm do cadastro em Configurações › Produtos (os que controlam estoque).</p>}
+                  : <p className="text-xs text-ink-muted">Os produtos vêm do cadastro em {podeVerItemConfig(itemConfig("produtos")!, u.permissoes, u.role)
+                    ? <Link href={hrefSecaoConfig("produtos")} className="font-semibold text-primary-600 hover:underline" data-link-cadastro-produtos>Configurações › Produtos</Link>
+                    : "Configurações › Produtos"} (os que controlam estoque).</p>}
                 <LimparBuscaUrl />
               </div>
             ) : (

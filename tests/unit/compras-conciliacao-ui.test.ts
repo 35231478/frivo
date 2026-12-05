@@ -170,7 +170,7 @@ describe("painel da NF lançada", () => {
     await painel();
     await clicar($('[data-vincular-pedido="pcB"]'));
     expect(ultima("/api/compras/notas/n1/vinculos")).toMatchObject({ metodo: "POST", corpo: { pedidoId: "pcB" } });
-    expect(avisos.toasts).toEqual([["NF vinculada ao pedido PCI-2026-0002: Concluída.", "sucesso"]]);
+    expect(avisos.toasts).toEqual([["NF vinculada ao pedido PCI-2026-0002: Concluído.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalledTimes(1);
   });
 

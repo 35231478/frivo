@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, X } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
 import { abrirCamera, lerQrDoVideo, motivoSemCamera, pararCamera, MSG_SEM_API_CAMERA } from "@/lib/qr/leitor";
 import { detectorDeBarras } from "@/lib/estoque/leitor-codigo";
 
@@ -52,13 +53,9 @@ export function LeitorCodigo({ onLer, onFechar }: { onLer: (codigo: string) => v
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/85 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Ler código" data-leitor-codigo data-fase={fase}>
-      <div className="bg-white w-full sm:max-w-md sm:rounded-card rounded-t-card overflow-hidden">
-        <div className="flex items-center justify-between pl-4 pr-1 border-b border-surface-linha">
-          <span className="text-sm font-semibold text-ink">Ler código</span>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="inline-flex items-center justify-center text-ink-muted touch-target"><X className="w-5 h-5" /></button>
-        </div>
-        <div className="p-4 space-y-3">
+    // Modal da casa em folha (sobe da base no celular): Esc, X, foco preso e voltar do aparelho fecham a câmera
+    <Modal aberto onFechar={onFechar} titulo="Ler código" tamanho="sm" folha>
+        <div className="space-y-3" data-leitor-codigo data-fase={fase}>
           {fase !== "erro" && (
             <div className="relative rounded-card overflow-hidden bg-black aspect-[4/3]">
               <video ref={video} className="w-full h-full object-cover" muted playsInline autoPlay />
@@ -69,7 +66,6 @@ export function LeitorCodigo({ onLer, onFechar }: { onLer: (codigo: string) => v
           {soQr && fase !== "erro" && <p className="text-xs text-ink-muted" data-so-qr>Este aparelho lê só QR. Para código de barras, busque pelo nome ou digite o código.</p>}
           {aviso && <p role="alert" className="text-sm text-atencao-texto bg-atencao-claro rounded-card px-3 py-2 flex items-start gap-2"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {aviso}</p>}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

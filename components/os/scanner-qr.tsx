@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Camera, Loader2, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { abrirCamada, fecharCamada, noTopo } from "@/components/ui/camadas";
 import {
   MSG_FOTO_INVALIDA, MSG_FOTO_SEM_QR, MSG_SEM_API_CAMERA, abrirCamera, detectorNativo, lerQrDaFoto, lerQrDoVideo, motivoSemCamera, pararCamera,
   type DetectorNativo, type MotorQr,
@@ -36,6 +37,17 @@ export function ScannerQR({ onFechar, onLer }: { onFechar: () => void; onLer: (v
   const [lendoFoto, setLendoFoto] = useState(false);
   const [manual, setManual] = useState("");
   const [tentativa, setTentativa] = useState(0);
+
+  // A3 (auditoria 05/12): o leitor é uma camada como o Modal — o voltar do aparelho (D15) e o Esc fecham só a câmera
+  // (antes o voltar caía na raiz: "Toque em voltar de novo para sair" com a câmera aberta, e o 2º toque saía do app)
+  const fecharRef = useRef(onFechar);
+  useEffect(() => { fecharRef.current = onFechar; }, [onFechar]);
+  useEffect(() => {
+    const camada = abrirCamada({ fechar: () => fecharRef.current() });
+    const onKey = (e: KeyboardEvent) => { if (noTopo(camada) && e.key === "Escape") { e.stopPropagation(); fecharRef.current(); } };
+    document.addEventListener("keydown", onKey, true);
+    return () => { document.removeEventListener("keydown", onKey, true); fecharCamada(camada); };
+  }, []);
 
   /** Entrega o que foi lido — uma vez só (dois quadros seguidos com o mesmo QR não viram dois vínculos) */
   const entregar = useCallback((valor: string) => {

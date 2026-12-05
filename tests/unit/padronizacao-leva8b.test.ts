@@ -112,7 +112,8 @@ describe("toda ação confirma por toast", () => {
   it("cancelar pergunta antes e diz o que acontece com as contas", () => {
     const src = ler(ACOES);
     expect(src).toMatch(/await confirmar\(\{/);
-    expect(src).toMatch(/As contas a receber geradas voltam a previsto\./);
+    // F19 (pontas soltas PR 3): a de contrato/orçamento volta a previsto; as demais (medição manual) são canceladas
+    expect(src).toMatch(/A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas\./);
     expect(src).toMatch(/perigo: true/);
   });
 });

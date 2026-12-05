@@ -142,9 +142,11 @@ describe("cancelar pergunta antes", () => {
   it("a confirmação diz o que acontece com as contas a receber", async () => {
     await montar(permissoesTotais());
     await clicar($("[data-cancelar-medicao]"));
-    const o = avisos.confirmar.mock.calls[0][0] as { mensagem: string; perigo?: boolean };
-    expect(o.mensagem).toContain("MED-2026-0042");
-    expect(o.mensagem).toContain("As contas a receber geradas voltam a previsto.");
+    const o = avisos.confirmar.mock.calls[0][0] as { titulo: string; mensagem: string; perigo?: boolean };
+    // O número vai no título da confirmação; a mensagem fica com a regra das contas (texto curto, ratchet da despoluição)
+    expect(o.titulo).toContain("MED-2026-0042");
+    // F19 (pontas soltas PR 3): o texto segue o servidor (contrato/orçamento voltam a previsto; as demais, canceladas)
+    expect(o.mensagem).toContain("A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.");
     expect(o.perigo).toBe(true);
   });
 

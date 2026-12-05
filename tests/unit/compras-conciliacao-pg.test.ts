@@ -186,12 +186,12 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect(p.nfVinculadaEm).not.toBeNull();
     expect(p.nfVistaEm).toBeNull();
     expect(p.eventos.at(-1)).toMatchObject({ tipo: "NF_VINCULADA", usuarioId: "uAdm" });
-    expect(p.eventos.at(-1).detalhe).toBe(`NF ${4600 + 1}/1 vinculada automaticamente (idêntica ao pedido): Filtro secador 4 un; Gás R410A 11,35 kg — status Concluída`);
+    expect(p.eventos.at(-1).detalhe).toBe(`NF ${4600 + 1}/1 vinculada automaticamente (idêntica ao pedido): Filtro secador 4 un; Gás R410A 11,35 kg — status Concluído`);
     const n = await prisma.notaCompra.findUnique({ where: { id: n1 }, include: { contasPagar: true } });
     expect(n.pedidoCompraId).toBe("pcA");
     expect(n.contasPagar.map((c: any) => c.pedidoCompraId)).toEqual(["pcA"]);
     expect(resend.enviados).toHaveLength(1);
-    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} — Concluída` });
+    expect(resend.enviados[0]).toMatchObject({ to: "sergio@ct.com.br", subject: `Pedido PCI-2026-0001: chegou a NF ${4600 + 1} — Concluído` });
     expect(resend.enviados[0].html).toContain("https://app.frivo.com.br/compras/pedidos/pcA");
     expect(resend.enviados[0].html).toContain("Gás R410A: 11,35 kg");
   });
@@ -226,7 +226,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
   it("vincular 2× não duplica; desvincular volta status e valor real de antes, com histórico; 2º desvincular = 404", async () => {
     const de = await vincular(n1, "pcA");
     expect([de.status, de.json.criados]).toEqual([409, undefined]); // Concluído não recebe mais NF
-    expect(de.json.erro).toBe("O pedido PCI-2026-0001 está Concluída: não recebe NF.");
+    expect(de.json.erro).toBe("O pedido PCI-2026-0001 está Concluído: não recebe NF.");
     expect(await prisma.pedidoCompraVinculo.count({ where: { notaId: n1 } })).toBe(2);
 
     const d = await desvincular(n1, "pcA");
@@ -324,7 +324,7 @@ describe.skipIf(!URL_PG)("Conciliação NF ↔ Pedido de Compra (PostgreSQL real
     expect((await desvincular(n1, "pcA")).status).toBe(404);
     logar();
     expect(await vincular(n1, "pcE2")).toMatchObject({ status: 404, json: { erro: "Pedido de compra não encontrado." } });
-    expect(await vincular(n1, "pcFechado")).toMatchObject({ status: 409, json: { erro: "O pedido PCI-2026-0003 está Concluída: não recebe NF." } });
+    expect(await vincular(n1, "pcFechado")).toMatchObject({ status: 409, json: { erro: "O pedido PCI-2026-0003 está Concluído: não recebe NF." } });
     // nada casa: recusa explicando (a NF 1 e o B não têm o que casar — o gás e o filtro dela já foram para o A)
     expect(await vincular(n1, "pcB")).toMatchObject({ status: 409, json: { erro: "Nenhum item desta NF casa com o que falta no pedido PCI-2026-0002." } });
     expect(await chamar("compras/notas/[id]/vinculos", "POST", {}, { id: n1 })).toMatchObject({ status: 400 });
