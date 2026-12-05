@@ -16,6 +16,7 @@ import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, semTravess
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { MotorSync } from "@/lib/tecnico/offline/motor";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { guardadoDoRetrato, situacaoDoCartao, type Guardado } from "@/lib/tecnico/chegada";
 import { BotaoQrEquipamento } from "@/components/tecnico/qr-equipamento";
@@ -304,6 +305,18 @@ export function resumoDoDia(atividades: CartaoTela[], fila: OperacaoFila[]) {
   return { total, concluidas, proxima };
 }
 
+/**
+ * A20 (auditoria 05/12): a faxina do aparelho com o dia fresco — o que fica são as OS do dia e as da Agenda guardada
+ * (sem a Agenda guardada, só o dia: a faxina só tira o que já subiu e tem mais de alguns dias). Nunca atrapalha a tela.
+ */
+export async function faxinaDoAparelho(motor: MotorSync, doDia: string[]) {
+  try {
+    const agenda = await motor.banco.ler<{ dados: RespostaAgenda | null }>("agenda").catch(() => null);
+    const daAgenda = (agenda?.dados?.dias ?? []).flatMap((g) => g.atividades.map((c) => c.atividadeId));
+    await motor.faxina([...doDia, ...daAgenda]);
+  } catch { /* banco fechado (saindo): fica para a próxima */ }
+}
+
 /** "Meu dia": as OS de hoje atribuídas a mim, em ordem de horário — abre sem sinal (fica no aparelho). */
 export function MeuDia() {
   const { motor, usuario, capturarPosicao } = useTecnico();
@@ -326,6 +339,8 @@ export function MeuDia() {
     setAtualizando(false);
     // Deixa cada OS do dia pronta para abrir sem sinal
     if (!x.doAparelho && x.dados) void motor.prepararSemSinal([...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
+    // A20 (auditoria 05/12): com o dia fresco do servidor, sai do aparelho o que já subiu de OS fora do dia e da Agenda
+    if (!x.doAparelho && x.dados) void faxinaDoAparelho(motor, [...x.dados.atividades, ...x.dados.anteriores].map((c) => c.atividadeId));
     // …e o catálogo de materiais, para lançar o material usado sem sinal (só quem grava a execução)
     if (!x.doAparelho && x.dados?.atividades.length && usuario.podeGravar) void motor.baixarLista("catalogo", "/api/tecnico/catalogo");
   }, [motor, capturarPosicao, usuario.podeGravar]);

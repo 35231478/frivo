@@ -26,6 +26,7 @@ import { BloqueioLocalizacao, useLocalizacaoObrigatoria } from "@/components/tec
 import type { PerfilClient } from "@/components/perfil/perfil-client";
 import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/tecnico/porteiro";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
+import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -70,6 +71,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   // Checklist do veículo obrigatório: nos dias de checklist, a única tela até fazer (ou "não vou usar")
   const porteiro = usePorteiro(resumoPorteiro);
   const travadoPorteiro = !travadoLoc && !!resumoPorteiro && (porteiro.aberto || porteiro.carregando);
+  // A8 (auditoria 05/12): o indicador do topo conta também o checklist do veículo (fila própria) e a recusa dele
+  const checklist = { pendentes: resumoPorteiro ? porteiro.pendentes : 0, erro: resumoPorteiro ? porteiro.erro : null };
+  const estadoApp = comChecklistDoVeiculo(estado, checklist);
   const nav = usuario.desempenho ? [NAV[0], NAV[1], NAV[2], NAV_DESEMPENHO, NAV[3]] : NAV;
   // Onde a bolha da barra fica (-1: nenhuma aba ativa, a bolha não aparece)
   const iAtiva = nav.findIndex((n) => n.ver === ativa);
@@ -125,7 +129,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
           </button>
           <div className="flex items-center gap-1 shrink-0">
             {/* "Toque para ver o motivo": abre direto a Sincronização do Perfil (o que subiu e o que não subiu) */}
-            <IndicadorSync estado={estado} onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} />
+            <IndicadorSync estado={estadoApp} onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} />
             {/* Quem está logado: a foto de perfil (ou as iniciais); toca e abre o Perfil */}
             <button type="button" onClick={() => irPara({ ver: "perfil" })} aria-label={`Perfil de ${usuario.nome || "técnico"}`} data-avatar-topo data-com-foto={avatar ? "" : undefined}
               className="inline-flex items-center justify-center rounded-full touch-target">
@@ -147,7 +151,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
               <>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}
-                <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={resumoPorteiro ? porteiro.erro : null} />
+                <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
               </>
             )}
       </main>
@@ -183,10 +187,12 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
   );
 }
 
-function Conteudo({ vista, perfilInicial, erroChecklist }: { vista: Vista; perfilInicial: PerfilInicial; erroChecklist: string | null }) {
+function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dispensarErroChecklist }: {
+  vista: Vista; perfilInicial: PerfilInicial; erroChecklist: string | null; pendentesChecklist: number; dispensarErroChecklist: () => void;
+}) {
   switch (vista.ver) {
     case "agenda": return <Agenda />;
-    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} erroChecklist={erroChecklist} />;
+    case "perfil": return <PerfilTecnico key={vista.sec ?? "perfil"} perfilInicial={perfilInicial} erroChecklist={erroChecklist} pendentesChecklist={pendentesChecklist} dispensarErroChecklist={dispensarErroChecklist} />;
     case "desempenho": return <DesempenhoTecnico />;
     case "os": return <VistaOs key={vista.a} atividadeId={vista.a} equipamentoId={vista.e} camera={vista.cam} incluir={vista.inc} fim={vista.fim} primeiro={vista.primeiro} />;
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
