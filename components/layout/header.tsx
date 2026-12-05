@@ -21,6 +21,7 @@ import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
+import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -130,17 +131,18 @@ export const ehIdDeRegistro = (seg: string) => /^[0-9a-f]{8,}/i.test(seg) || /^c
 /**
  * A trilha do topo. Um id na URL vira o NOME do registro quando a página o informou (NomeNaTrilha:
  * cliente, OS com número, orçamento com número); sem nome, "Detalhes", como antes.
+ * `temPagina`: segmento sem página no painel (ex.: "/compras", "/veiculos/<id>") vira texto, sem link para 404.
  */
 export function gerarBreadcrumb(pathname: string, nomes: ReadonlyMap<string, string> = new Map()) {
   const segs = pathname.split("/").filter(Boolean);
-  const itens: { label: string; href: string }[] = [];
+  const itens: { label: string; href: string; temPagina: boolean }[] = [];
   let acc = "";
   for (const seg of segs) {
     acc += "/" + seg;
     const label =
       ROTULOS_ROTA[seg] ??
       (ehIdDeRegistro(seg) ? nomes.get(seg) ?? "Detalhes" : seg.charAt(0).toUpperCase() + seg.slice(1));
-    itens.push({ label, href: acc });
+    itens.push({ label, href: acc, temPagina: temPaginaNoPainel(acc, ehIdDeRegistro) });
   }
   return itens;
 }
@@ -251,6 +253,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
               <ChevronRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
               {isLast ? (
                 <span className="font-semibold text-ink truncate">{item.label}</span>
+              ) : !item.temPagina ? (
+                <span className="text-ink-muted truncate" data-trilha-sem-pagina>{item.label}</span>
               ) : (
                 <Link
                   href={item.href}

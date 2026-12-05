@@ -582,7 +582,7 @@ export function CadastroPorFoto() {
               ? <p className="text-sm text-ink-muted">QR Code gerado: <strong className="font-mono text-ink" data-qr>{salvo.qr}</strong></p>
               : <p className="text-sm text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2">{salvo.avisoQr ?? "O QR Code não foi gerado. Gere pela ficha do equipamento (botão “Gerar QR”)."}</p>}
             <div className="flex flex-col sm:flex-row gap-2 justify-center">
-              <Link href={`/equipamentos/${salvo.id}?aba=qrcode`} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
+              <Link href={`/equipamentos/${salvo.id}/editar?aba=qrcode`} data-ver-qr className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-primary-500 hover:bg-primary-600 text-white text-sm font-semibold">
                 <QrCode className="w-4 h-4" /> Ver e imprimir o QR Code
               </Link>
               <button type="button" onClick={recomecar} className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg border border-surface-border text-sm text-ink hover:bg-surface-alt">

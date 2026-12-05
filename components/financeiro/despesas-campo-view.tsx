@@ -84,12 +84,17 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
     return q.toString();
   }, [filtro, colaborador, osBusca, de, ate, categoria, sinal]);
 
+  // Erro de leitura: mensagem e "Tentar de novo" (antes virava lista vazia, "Nenhuma despesa esperando aprovação")
+  const [erroLista, setErroLista] = useState<string | null>(null);
   const carregar = useCallback(async () => {
-    setLista(null); setMarcadas(new Set());
-    const r = await fetch(`/api/despesas-campo?${consulta}`, { cache: "no-store" });
-    const j = r.ok ? await r.json() : { despesas: [] };
-    setExcluidas(j.excluidas ?? []);
-    setLista(j.despesas ?? []);
+    setLista(null); setMarcadas(new Set()); setErroLista(null);
+    try {
+      const r = await fetch(`/api/despesas-campo?${consulta}`, { cache: "no-store" });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { setErroLista((j && typeof j.erro === "string" && j.erro) || "Não foi possível carregar as despesas."); return; }
+      setExcluidas(j.excluidas ?? []);
+      setLista(j.despesas ?? []);
+    } catch { setErroLista("Sem conexão. Tente de novo."); }
   }, [consulta]);
   const carregarCats = useCallback(async () => {
     const r = await fetch("/api/despesas-campo/categorias", { cache: "no-store" });
@@ -116,7 +121,7 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
       toast(`${feitas} ${acao === "aprovar" ? (feitas === 1 ? "aprovada" : "aprovadas") : (feitas === 1 ? "recusada" : "recusadas")}${puladas ? ` · ${puladas} ficaram de fora (${j.puladas[0].motivo})` : ""}.`, puladas ? "info" : undefined);
       setRecusaEmMassa(false);
       decidiu();
-    } finally { setEmMassa(false); }
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setEmMassa(false); }
   }
 
   const filtrosAtivos = !!(colaborador || osBusca || de || ate || categoria || sinal);
@@ -193,7 +198,13 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
         </div>
       )}
 
-      {lista === null && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
+      {erroLista && (
+        <div className="rounded-card bg-white border border-surface-border p-6 flex flex-col items-center gap-3 text-center" data-despesas-erro>
+          <p role="alert" className="text-sm text-atrasado-texto">{erroLista}</p>
+          <Button variant="secondary" onClick={() => void carregar()} data-tentar-de-novo>Tentar de novo</Button>
+        </div>
+      )}
+      {lista === null && !erroLista && <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {lista && filtro === "EXCLUIDAS" && (excluidas.length ? (
         <ul className="space-y-2" data-excluidas>
           {excluidas.map((x, i) => (
@@ -382,10 +393,13 @@ function DetalhesDespesa({ d, onFechar, onCupom, podeDecidir, podeAntecipar, onA
   );
 }
 
-async function enviar(url: string, corpo: unknown, method = "POST"): Promise<string | null> {
-  const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-  if (r.ok) return null;
-  return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar.";
+/** Envia e devolve a mensagem de erro (null = deu certo). Sem conexão também vira mensagem: o botão não fica preso. */
+export async function enviar(url: string, corpo: unknown, method = "POST"): Promise<string | null> {
+  try {
+    const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    if (r.ok) return null;
+    return (await r.json().catch(() => null))?.erro ?? "Não foi possível salvar.";
+  } catch { return "Sem conexão. Tente de novo."; }
 }
 
 interface Previa { quando: QuandoTipo; dia: string; agrupa: boolean; destino: string; semDadosPagamento: boolean; grupo: { id: string; numero: string; valor: number; despesas: number } | null }
@@ -398,9 +412,15 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
   const [dia, setDia] = useState(chaveHojeBR());
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
+  // Prévia que falha não fica em "Calculando…" para sempre: avisa e a aprovação segue a regra da empresa
+  const [previaFalhou, setPreviaFalhou] = useState(false);
   useEffect(() => {
     if (!doBolso) return;
-    fetch(`/api/despesas-campo/${d.id}/previa`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => setPrevia(j?.dia ? j : null)).catch(() => {});
+    setPreviaFalhou(false);
+    fetch(`/api/despesas-campo/${d.id}/previa`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j?.dia) setPrevia(j); else setPreviaFalhou(true); })
+      .catch(() => setPreviaFalhou(true));
   }, [d.id, doBolso]);
   const contaPropria = antecipar || (previa ? !previa.agrupa : false);
   async function aprovar() {
@@ -434,7 +454,9 @@ function ModalAprovar({ d, cats, podeAntecipar, onFechar, onFeito }: { d: Despes
                     {previa.semDadosPagamento ? "Sem dados de pagamento: a conta nasce incompleta (cadastre o PIX ou a conta na ficha do colaborador)." : previa.destino}
                   </p>
                 </>
-              ) : <p className="text-ink-muted">Calculando o dia do reembolso…</p>}
+              ) : previaFalhou
+                ? <p className="text-atencao-texto" data-previa-falhou>Não foi possível calcular o dia do reembolso agora. A aprovação segue a regra de reembolso da empresa.</p>
+                : <p className="text-ink-muted">Calculando o dia do reembolso…</p>}
             </div>
             {contaPropria && (
               <label className="block space-y-1">
