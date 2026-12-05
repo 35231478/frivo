@@ -15,6 +15,7 @@ import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
+import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -168,6 +169,8 @@ export interface RetratoAtividade {
   modulos?: { equipamentos: boolean; qrcodes: boolean };
   /** COM-2B: quanto ESTE técnico ganha por equipamento (feito e completo) e o que o servidor já confirmou; null/ausente = não se aplica */
   comissao?: ComissaoRetrato | null;
+  /** Leva campo (item 16): o material padrão por equipamento dos serviços da OS; null/ausente = nada a sugerir */
+  materialPadrao?: MaterialPadraoRetrato | null;
   geradoEm: string;
 }
 

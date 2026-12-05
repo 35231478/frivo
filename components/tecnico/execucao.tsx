@@ -49,6 +49,8 @@ import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
+import { MaterialPadraoNaConclusao } from "@/components/tecnico/material-padrao";
+import type { LinhaSugerida, MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 
@@ -431,6 +433,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos} aEnviar={aEnviar}
+        // Item 16: a lista pronta vira o lançamento de material de sempre (um por produto e equipamento; baixa no servidor)
+        materialPadrao={r.materialPadrao} onLancarMaterial={(linhas) => registrar(linhas.map((l) => ({
+          tipo: "material" as const, atividadeId,
+          dados: { clientId: novoClientId(), quantidade: l.quantidade, equipamentoId: l.equipamentoId, produtoId: l.produtoId, descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12) },
+        })))}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, orcamento) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -802,7 +809,7 @@ export function lerQuantidadeObra(texto: string): number | null {
 /** B9: a justificativa (fora da fila) espera o que desta OS ainda está no aparelho */
 export const MSG_JUSTIFICAR_ESPERA = "Para concluir sem equipamento, aguarde as gravações desta OS subirem (o motivo vai direto ao escritório, e o que ainda está no aparelho seria recusado).";
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, onJustificado, aEnviar = 0 }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, onJustificado, aEnviar = 0, materialPadrao, onLancarMaterial }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -813,6 +820,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
   onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, orcamento?: PrecisaOrcamento | null) => void;
   /** B9: gravações desta OS ainda no aparelho (a justificativa vai direto ao servidor, fora da fila) */
   aEnviar?: number;
+  /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
+  materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
 }) {
   // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
@@ -890,6 +899,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
               return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
             })()}
           </div>
+          {onLancarMaterial && <MaterialPadraoNaConclusao x={x} mp={materialPadrao} onLancar={onLancarMaterial} />}
           <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} linhas={linhasDoResumo(automatico)} />
           {!!automatico && resumo === automatico && <p className="text-xs text-ink-muted" data-resumo-automatico>O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou teclado.</p>}
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}

@@ -36,6 +36,7 @@ import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
+import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -215,7 +216,13 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {
         return { ok: false, status: 422, erro: "Preencha o resumo da conclusão para concluir a atividade." };
       }
-      return concluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
+      const r = await concluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
+      // Leva campo (item 16): concluída sem material lançado → "Material sugerido, a conferir" no histórico da OS (sem
+      // baixar estoque). Sem travar a conclusão: se falhar, só não registra
+      if (r.ok && !(r.dados as { jaEstava?: boolean }).jaEstava) {
+        await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
+      }
+      return r;
     }
     case "aceite":
       if (lote.podeEditarOs === false) return { ok: false, status: 403, erro: "Sem permissão para registrar o aceite do cliente." };

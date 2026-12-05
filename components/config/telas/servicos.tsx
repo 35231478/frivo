@@ -3,10 +3,14 @@
 import { CadastroPadrao, GrupoDuasColunas } from "@/components/cadastros/cadastro-padrao";
 import { SecaoFiscalServico } from "@/components/servicos/secao-fiscal-servico";
 import { SecaoMateriaisServico } from "@/components/servicos/secao-materiais-servico";
+import { SecaoMaterialEquipamento } from "@/components/servicos/secao-material-equipamento";
 import { PageHeader } from "@/components/ui/page-header";
-import { GRUPO_MATERIAIS, GRUPO_NFSE } from "@/lib/cadastros/registro";
+import { GRUPO_MATERIAIS, GRUPO_MATERIAL_EQUIPAMENTO, GRUPO_NFSE } from "@/lib/cadastros/registro";
 
-const GRUPOS = { [GRUPO_MATERIAIS]: SecaoMateriaisServico, [GRUPO_NFSE]: SecaoFiscalServico, "Outros tributos": GrupoDuasColunas };
+const GRUPOS = {
+  [GRUPO_MATERIAIS]: SecaoMateriaisServico, [GRUPO_MATERIAL_EQUIPAMENTO]: SecaoMaterialEquipamento,
+  [GRUPO_NFSE]: SecaoFiscalServico, "Outros tributos": GrupoDuasColunas,
+};
 
 /** Cadastro padronizado: campos, colunas, validação e permissões em lib/cadastros/registro.ts. */
 export function TelaServicos() {

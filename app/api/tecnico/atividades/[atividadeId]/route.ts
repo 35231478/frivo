@@ -23,6 +23,7 @@ import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materi
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
 import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
+import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -149,6 +150,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     comissao: await sincronizarExecutor(empresaId, { osIds: [cartao.osId] })
       .then(async () => ((await temModulo(empresaId, "desempenho")) ? comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id) : null))
       .catch(() => null),
+    // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
+    // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
+    materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

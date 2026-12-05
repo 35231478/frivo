@@ -18,6 +18,7 @@ import { categoriaProdutoComNome, garantirCategoriasProdutoPadrao } from "@/lib/
 import { usoSugeridoPelaCategoria } from "@/lib/estoque/categoria";
 import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
+import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
 import { ultimosCustos } from "@/lib/estoque/custo";
 
 /**
@@ -496,7 +497,8 @@ const msgCodigoServico = (codigo: string, s: { nome: string }) => `O código ${c
 const servicos: RegrasCadastro = {
   criar: (dados, ator) => comRef(async () => {
     // E3.2: a composição (materiais padrão) vai junto; vazia = serviço como sempre
-    const { materiais, ...d } = dados as { materiais: LinhaMaterial[] } & Record<string, unknown>;
+    // Leva campo (item 16): o material padrão por equipamento (o app sugere ao concluir) também
+    const { materiais, materiaisEquipamento, ...d } = dados as { materiais: LinhaMaterial[]; materiaisEquipamento?: LinhaMaterialEquip[] } & Record<string, unknown>;
     const ret = motivoRetencaoServicoInvalida(d as RetencoesDoServico);
     if (ret) return falha(400, ret);
     const erroTabela = await validarTabelaExclusiva(d.tabelaExclusivaId, ator.empresaId);
@@ -505,9 +507,10 @@ const servicos: RegrasCadastro = {
     if (n.erro) return falha(400, n.erro, "codigo");
     if (n.codigo) { const dup = await servicoComCodigo(ator.empresaId, n.codigo); if (dup) return falha(409, msgCodigoServico(n.codigo, dup), "codigo"); }
     const linhas = await montarMateriaisServico(materiais ?? [], ator.empresaId);
+    const linhasEquip = await montarMaterialEquipamento(materiaisEquipamento ?? [], ator.empresaId);
     try {
       const item = await criarServicoComCodigo(ator.empresaId, String(d.nome), n.codigo, (codigo, tx) =>
-        tx.servico.create({ data: { ...(d as any), codigo, empresaId: ator.empresaId, ativo: true, materiais: { create: linhas } }, include: CADASTROS.servicos.incluir as any }));
+        tx.servico.create({ data: { ...(d as any), codigo, empresaId: ator.empresaId, ativo: true, materiais: { create: linhas }, materiaisEquipamento: { create: linhasEquip } }, include: CADASTROS.servicos.incluir as any }));
       return { ok: true, item };
     } catch (e) {
       if (n.codigo && colisaoDeCodigo(e)) return falha(409, `O código ${n.codigo} acabou de ser usado em outro serviço. Escolha outro.`, "codigo");
@@ -516,9 +519,12 @@ const servicos: RegrasCadastro = {
   }),
   editar: (existente, dados, ator) => comRef(async () => {
     // Parcial: sem `materiais` no corpo, a composição não muda (renomear nunca apaga a composição)
-    const { materiais, ...data } = dados as { materiais?: LinhaMaterial[] } & Record<string, unknown>;
+    const { materiais, materiaisEquipamento, ...data } = dados as { materiais?: LinhaMaterial[]; materiaisEquipamento?: LinhaMaterialEquip[] } & Record<string, unknown>;
     const linhas = materiais && await montarMateriaisServico(materiais, ator.empresaId, (existente.materiais ?? []) as { produtoId?: unknown; kitId?: unknown }[]);
     if (linhas) (data as Record<string, unknown>).materiais = { deleteMany: {}, create: linhas };
+    // Item 16: idem o material padrão por equipamento (sem o campo no corpo, não muda)
+    const linhasEquip = materiaisEquipamento && await montarMaterialEquipamento(materiaisEquipamento, ator.empresaId, (existente.materiaisEquipamento ?? []) as { produtoId?: unknown }[]);
+    if (linhasEquip) (data as Record<string, unknown>).materiaisEquipamento = { deleteMany: {}, create: linhasEquip };
     // "Reter" exige alíquota, olhando o que fica gravado (o que veio + o que já estava)
     const ret = motivoRetencaoServicoInvalida({ ...existente, ...data } as RetencoesDoServico);
     if (ret) return falha(400, ret);
@@ -544,6 +550,7 @@ const servicos: RegrasCadastro = {
   }),
 };
 type LinhaMaterial = Parameters<typeof montarMateriaisServico>[0][number];
+type LinhaMaterialEquip = Parameters<typeof montarMaterialEquipamento>[0][number];
 
 /* ───────────────────────── Kits de material (E3.2) ───────────────────────── */
 const msgKit = (k: { nome: string; ativo: boolean }) =>

@@ -1,0 +1,100 @@
+/**
+ * MATERIAL PADRÃO POR EQUIPAMENTO (leva campo 05/12, item 16) — regras PURAS (servidor, aparelho e testes).
+ *
+ * O escritório cadastra, no serviço do catálogo, o material que cada equipamento atendido costuma consumir (produto do
+ * cadastro + quantidade POR EQUIPAMENTO), com faixa de capacidade opcional (ex.: 9.000 a 12.000 BTU/h). Ao tocar em
+ * "Concluir atividade" SEM material lançado, o app mostra a lista pronta: material padrão × equipamentos concluídos
+ * da OS. O técnico confirma com um toque (vira o lançamento de material de sempre, que baixa o estoque) ou ajusta. Se
+ * concluir sem lançar, o servidor deixa no histórico da OS "Material sugerido, a conferir", SEM baixar estoque. O app
+ * nunca lança nada calado.
+ */
+import { arred, formatarQtd } from "@/lib/estoque/regras";
+
+/** Uma linha do cadastro, como o app recebe (sem preço e sem custo) */
+export interface RegraMaterialPadrao {
+  servicoId: string;
+  produtoId: string; nome: string; unidade: string;
+  /** Por equipamento, na unidade do produto */
+  quantidade: number;
+  /** Faixa de capacidade em BTU/h (inclusiva); null = sem limite daquele lado */
+  capacidadeMin: number | null; capacidadeMax: number | null;
+}
+
+/** O que o retrato da atividade leva: as regras dos serviços da OS e a capacidade (BTU/h) de cada equipamento */
+export interface MaterialPadraoRetrato {
+  regras: RegraMaterialPadrao[];
+  /** equipamentoId → BTU/h (null = capacidade não informada ou ilegível) */
+  capacidades: Record<string, number | null>;
+}
+
+/** Uma linha da lista pronta: um produto num equipamento */
+export interface LinhaSugerida {
+  chave: string;
+  equipamentoId: string; equipamento: string;
+  produtoId: string; nome: string; unidade: string;
+  quantidade: number;
+}
+
+export const TITULO_MATERIAL_PADRAO = "Material padrão";
+export const DICA_MATERIAL_PADRAO = "Sem lançar, vai ao escritório como material sugerido, a conferir (o estoque não baixa).";
+export const ACAO_MATERIAL_SUGERIDO = "Material sugerido, a conferir";
+export const AJUDA_MATERIAL_EQUIPAMENTO = "O que cada equipamento atendido costuma consumir neste serviço. Ao concluir a atividade sem material lançado, o app mostra a lista pronta para o técnico confirmar ou ajustar. Sem faixa de capacidade, vale para qualquer equipamento.";
+export const MAX_LINHAS_MATERIAL_EQUIPAMENTO = 200;
+
+/** A capacidade cabe na faixa? Sem faixa: sempre. Com faixa e sem capacidade conhecida: não (não dá para saber) */
+export function cabeNaFaixa(capacidade: number | null | undefined, min: number | null, max: number | null): boolean {
+  if (min == null && max == null) return true;
+  if (capacidade == null) return false;
+  return (min == null || capacidade >= min) && (max == null || capacidade <= max);
+}
+
+/**
+ * A lista pronta: para cada equipamento concluído, cada regra que cabe na capacidade dele. O mesmo produto no mesmo
+ * equipamento (dois serviços da OS) soma numa linha. Ordem: a dos equipamentos e, dentro dele, a do cadastro.
+ */
+export function sugestaoDeMaterial(mp: MaterialPadraoRetrato | null | undefined, concluidos: readonly { id: string; titulo: string }[]): LinhaSugerida[] {
+  if (!mp?.regras.length || !concluidos.length) return [];
+  const saida: LinhaSugerida[] = [];
+  for (const e of concluidos) {
+    const cap = mp.capacidades[e.id] ?? null;
+    for (const r of mp.regras) {
+      if (!(r.quantidade > 0) || !cabeNaFaixa(cap, r.capacidadeMin, r.capacidadeMax)) continue;
+      const chave = `${e.id}|${r.produtoId}`;
+      const ja = saida.find((l) => l.chave === chave);
+      if (ja) ja.quantidade = arred(ja.quantidade + r.quantidade);
+      else saida.push({ chave, equipamentoId: e.id, equipamento: e.titulo, produtoId: r.produtoId, nome: r.nome, unidade: r.unidade, quantidade: arred(r.quantidade) });
+    }
+  }
+  return saida;
+}
+
+/** O app mostra a lista ao concluir? Só sem nenhum material lançado na atividade (por ninguém) e com sugestão */
+export const sugerirAoConcluir = (materiaisLancados: number, linhas: readonly LinhaSugerida[]) => materiaisLancados === 0 && linhas.length > 0;
+
+/** "Split Sala 1: 0,5 kg Gás R410A; 1 un Fita PVC" — uma linha por equipamento (o histórico da OS e a confirmação) */
+export function textoDaSugestao(linhas: readonly Pick<LinhaSugerida, "equipamentoId" | "equipamento" | "nome" | "unidade" | "quantidade">[]): string[] {
+  const porEquip = new Map<string, { nome: string; itens: string[] }>();
+  for (const l of linhas) {
+    const g = porEquip.get(l.equipamentoId) ?? { nome: l.equipamento, itens: [] };
+    g.itens.push(`${formatarQtd(l.quantidade)} ${l.unidade} ${l.nome}`);
+    porEquip.set(l.equipamentoId, g);
+  }
+  return [...porEquip.values()].map((g) => `${g.nome}: ${g.itens.join("; ")}`);
+}
+
+/** O detalhe do histórico "Material sugerido, a conferir" */
+export const detalheMaterialSugerido = (titulo: string, linhas: readonly LinhaSugerida[]) =>
+  `"${titulo}": concluída sem material lançado. Material padrão dos equipamentos concluídos (o estoque não baixou): ${textoDaSugestao(linhas).join(" | ")}`;
+
+/** A faixa como o escritório lê ("9.000 a 12.000 BTU/h", "a partir de 18.000 BTU/h", "qualquer capacidade") */
+export function textoDaFaixa(min: number | null, max: number | null): string {
+  const f = (n: number) => `${n.toLocaleString("pt-BR")} BTU/h`;
+  if (min != null && max != null) return `${min.toLocaleString("pt-BR")} a ${f(max)}`;
+  if (min != null) return `a partir de ${f(min)}`;
+  if (max != null) return `até ${f(max)}`;
+  return "qualquer capacidade";
+}
+
+/** A faixa do cadastro: mínimo não pode passar do máximo */
+export const faixaValida = (min: number | null, max: number | null) => min == null || max == null || min <= max;
+export const MSG_FAIXA_INVALIDA = "A capacidade mínima não pode passar da máxima.";
