@@ -167,3 +167,36 @@ série), 8 idênticos (ELGIN HEFI18B2FB 18000 BTU/h).
     - Funciona sem sinal; o técnico pode desmarcar enquanto a OS não foi concluída.
     - Em tipo de OS configurado com "Ao concluir, pedir orçamento" (ex.: Vistoria), o app só mostra o aviso discreto
       "Esta OS gera pedido de orçamento ao concluir", sem botão.
+
+## PR T5 — Desvincular equipamento da OS pelo app (pedido novo, aprovado pelo Edione)
+
+Ponta solta achada em campo: hoje não existe como desvincular. Fazer depois de T2, T4 e da correção do leitor; PR
+próprio, base master, prints antes/depois 390 px, sem cara de IA. SQL só aditivo. Testes de servidor para cada regra.
+1. **Dois caminhos, mesma ação:** menu "⋯" do equipamento = "Desvincular desta OS"; e arrastar a linha do equipamento
+   para a esquerda na lista, que REVELA o botão vermelho "Desvincular" (o arrasto não desvincula sozinho; toque fora
+   fecha).
+2. **Equipamento sem nada lançado** (sem foto, sem resposta, sem material): desvincula na hora, com "Desfazer" por
+   alguns segundos.
+3. **Com fotos ou respostas: NÃO apagar calado.** Uma pergunta só, dizendo o que existe ("7 fotos e 3 respostas neste
+   equipamento"), com três saídas:
+   - "Mover para outro equipamento": escolhe o certo, e fotos, respostas, observação e materiais vão junto (é o caso
+     mais comum: vinculou ou fotografou o aparelho errado);
+   - "Desvincular e apagar";
+   - "Voltar".
+4. **Apagar com rede:** o que for apagado fica marcado como removido e recuperável pelo escritório até a OS ser
+   concluída; nunca entra no relatório.
+5. **Quem pode:**
+   - equipamento vinculado em campo por técnico: pode desvincular (o próprio técnico, ou o responsável da OS);
+   - equipamento que veio do escritório/contrato/PMOC (previsto na OS): NÃO desvincula pelo app; mostra "Marcar como
+     não atendido" com motivo;
+   - permissão configurável.
+6. **Deixar claro no menu a diferença:** "Desvincular desta OS" (o equipamento continua cadastrado na localização) ×
+   "Desfazer cadastro" (apaga o equipamento criado por engano, N6).
+7. **Pontas:**
+   - fotos/respostas de um colega no equipamento: avisa, e só o responsável confirma;
+   - OS concluída: não desvincula;
+   - sem sinal: entra na fila, na ordem;
+   - progresso, contagem e comissão recalculados;
+   - registro no histórico da OS (quem, quando, o que foi apagado ou movido).
+8. **No escritório:** remover equipamento da OS com a mesma pergunta e as mesmas regras (conferir se já existe; se não,
+   incluir).
