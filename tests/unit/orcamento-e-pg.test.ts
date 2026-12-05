@@ -1,7 +1,7 @@
 /**
  * "Orçamento E — Material × Peça" com as rotas reais e o Prisma real num PostgreSQL real (schema descartável):
- *  - cadastro do produto: sem Uso, a categoria sugere (Peças → Peça; Materiais ou nenhuma → Material); Uso informado
- *    vence a categoria; editar sem mandar o Uso não muda; valor fora do tipo = 400;
+ *  - cadastro do produto: sem Uso, entra como Material em qualquer categoria (D3, 05/12: a categoria só agrupa);
+ *    Uso informado vale; editar sem mandar o Uso não muda; valor fora do tipo = 400;
  *  - materiais do serviço (GET /api/orcamentos/materiais-padrao): o comportamento vem do Uso do produto, não da categoria;
  *  - orçamento: um Material trocado para Peça SÓ neste orçamento grava o snapshot como Peça, ganha a linha de produto
  *    derivada com valor e não mexe no cadastro do produto; custo interno continua somando os dois;
@@ -72,21 +72,23 @@ describe.skipIf(!URL_PG)("Orçamento E — Material × Peça (PostgreSQL real)",
     execFileSync("psql", [URL_PG!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" });
   });
 
-  it("cadastro: sem Uso, a categoria sugere; Uso informado vence; editar sem o Uso não muda; valor inválido = 400", async () => {
+  it("cadastro: sem Uso entra Material (a categoria não sugere); Uso informado vale; editar sem o Uso não muda; valor inválido = 400", async () => {
     expect((await criarProduto({ nome: "Compressor rotativo", categoriaProdutoId: ids.pecas })).status).toBe(201);
     expect((await criarProduto({ nome: "Fita PVC", categoriaProdutoId: ids.mat })).status).toBe(201);
     expect((await criarProduto({ nome: "Suporte de parede" })).status).toBe(201);
     expect((await criarProduto({ nome: "Gás R410A", categoriaProdutoId: ids.pecas, uso: "MATERIAL", unidade: "kg" })).status).toBe(201);
     expect((await criarProduto({ nome: "Capacitor 35uF", categoriaProdutoId: ids.mat, uso: "PECA" })).status).toBe(201);
-    expect((await porNome("Compressor rotativo")).uso).toBe("PECA");
+    // D3 (05/12): na categoria Peças, sem Uso, entra Material. Peça só quando o Uso diz.
+    expect((await porNome("Compressor rotativo")).uso).toBe("MATERIAL");
     expect((await porNome("Fita PVC")).uso).toBe("MATERIAL");
     expect((await porNome("Suporte de parede")).uso).toBe("MATERIAL");
     expect((await porNome("Gás R410A")).uso).toBe("MATERIAL");
     expect((await porNome("Capacitor 35uF")).uso).toBe("PECA");
     for (const n of ["Compressor rotativo", "Fita PVC", "Suporte de parede", "Gás R410A", "Capacitor 35uF"]) ids[n] = (await porNome(n)).id;
 
-    // editar: sem o Uso, fica; trocar a categoria também não muda o Uso (ela só sugere ao criar)
+    // editar: sem o Uso, fica; trocar a categoria também não muda o Uso
     const editar = (id: string, dados: Record<string, unknown>) => chamar("cadastros/[entidade]/[id]", "PUT", dados, { entidade: "produtos", id });
+    expect((await editar(ids["Compressor rotativo"], { uso: "PECA" })).status).toBe(200);
     expect((await editar(ids["Compressor rotativo"], { nome: "Compressor rotativo 12k", categoriaProdutoId: ids.mat })).status).toBe(200);
     expect(await usoDe(ids["Compressor rotativo"])).toBe("PECA");
     expect((await editar(ids["Fita PVC"], { uso: "PECA" })).status).toBe(200);

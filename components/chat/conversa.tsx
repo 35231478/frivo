@@ -38,8 +38,10 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
-  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos,
+  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
 }: {
+  /** N5 (app): cancelar a mensagem que ainda está "Enviando…" no aparelho (ver Balao) */
+  onCancelar?: (m: ComentarioTela) => void;
   /** CHAT-2 (PR B): os avisos de transferência, no lugar da hora deles ("Conversa passada para Financeiro") */
   avisos?: AvisoNaConversa[];
   /** CHAT-1.3 (app): o nome da conversa no lugar de "escritório" no balão */
@@ -258,7 +260,7 @@ export function ConversaChat({
                       <span className="h-px flex-1 bg-surface-border" aria-hidden />
                     </li>
                   )}
-                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
+                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
                     destacada={!!destaque && destaque === chave(m)}
                     equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
                     onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}

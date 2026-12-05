@@ -67,7 +67,8 @@ describe("a recusa: o porquê e o que fazer", () => {
   it("a mensagem recusada não trava a atividade (nem o QR); as outras recusas travam", () => {
     // + a correção/exclusão da despesa (D7, janeiro 2): recusada porque o escritório já decidiu, não segura o serviço
     // B5 (auditoria 05/12): o lançamento da despesa também
-    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "despesa", "despesaEditar", "despesaExcluir", "fotoChatEquipamento", "scan"]); // varredura do chat: a correção do equipamento da foto também
+    // varredura do chat: a correção do equipamento da foto também; N6: o "desfazer cadastro" recusado (o equipamento só fica)
+    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "fotoChatEquipamento", "scan"]);
     expect(travaAtividade({ estado: "erro", tipo: "despesaEditar" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "comentario" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "scan" })).toBe(false);

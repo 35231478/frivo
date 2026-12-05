@@ -1,6 +1,6 @@
 "use client";
 
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -11,12 +11,15 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip } from "lucide-react";
+import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip, Undo2 } from "lucide-react";
+import { ROTULO_JUROS_MULTA, jurosMultaDoPagamento, motivoNaoEstornarPagamento, motivoTextoInvalido, textoDoEstorno } from "@/lib/financeiro/pagamento-pagar";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
+import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
+import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 
 interface Conta {
   id: string; numero: string; fornecedor: string;
@@ -36,29 +39,14 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
   // Pagar, editar e cancelar mexem em dinheiro: só para quem tem Financeiro › fluxo de caixa
   // (a mesma permissão que o servidor exige nas rotas). Ver detalhes e histórico são leitura.
   const podeMexer = usePermissoes().pode("financeiro", "fluxoCaixa");
-  const [modal, setModal] = useState<null | "pagar" | "historico" | "recorrente" | "cancelar">(null);
+  const [modal, setModal] = useState<null | "pagar" | "historico" | "recorrente" | "cancelar" | "estornar">(null);
   const fechar = () => setModal(null);
   const finalizada = conta.status === "PAGO_TOTAL" || conta.status === "CANCELADO";
+  // D10: estorno de pagamento, com a mesma permissão de pagar; também na conta quitada (é o caso mais comum)
+  const podeEstornar = podeMexer && conta.valorPago > 0 && !motivoNaoEstornarPagamento(conta, {});
 
-  async function cancelar() {
-    // Conta que se repete: a pergunta não é "tem certeza", é até onde vai o cancelamento
-    if (conta.recorrenciaId) { setModal("cancelar"); return; }
-    if (!(await confirmar({
-      mensagem: `Cancelar a conta ${conta.numero}? A conta fica no histórico como cancelada; o que já foi pago não é desfeito.`,
-      perigo: true, confirmarTexto: "Cancelar conta", cancelarTexto: "Voltar",
-    }))) return;
-    try {
-      const res = await fetch(`/api/contas-pagar/${conta.id}`, { method: "DELETE" });
-      // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        toast(d.erro ?? "Não foi possível cancelar a conta.", "erro");
-        return;
-      }
-      toast(`Conta ${conta.numero} cancelada.`);
-      router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); }
-  }
+  // D12 (05/12): cancelar pede o motivo, que fica na conta. Conta que se repete: também até onde vai o cancelamento
+  const cancelar = () => setModal("cancelar");
 
   return (
     <>
@@ -70,6 +58,7 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
                 <ItemMenu icone={Eye} href={`/financeiro/contas-pagar/${conta.id}`} id="detalhes">Ver detalhes</ItemMenu>
                 {podeMexer && !finalizada && <ItemMenu icone={DollarSign} onClick={() => { f(); setModal("pagar"); }} id="pagar">Registrar pagamento</ItemMenu>}
                 <ItemMenu icone={History} onClick={() => { f(); setModal("historico"); }} id="historico">Histórico de pagamentos</ItemMenu>
+                {podeEstornar && <ItemMenu icone={Undo2} onClick={() => { f(); setModal("estornar"); }} id="estornar">Estornar pagamento</ItemMenu>}
                 {podeMexer && !finalizada && <ItemMenu icone={Pencil} href={`/financeiro/contas-pagar/${conta.id}/editar`} id="editar">Editar</ItemMenu>}
                 {/* Despesa que se repete: a conta avulsa vira a primeira ocorrência (sem recriar nada) */}
                 {podeMexer && !conta.recorrenciaId && conta.status !== "CANCELADO" && (
@@ -92,6 +81,9 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
           <button type="button" title="Registrar pagamento" aria-label="Registrar pagamento" onClick={() => setModal("pagar")} data-registrar-pagamento className="p-1.5 rounded text-ok-texto hover:bg-surface-alt"><DollarSign className="w-4 h-4" /></button>
         )}
         <button type="button" title="Histórico de pagamentos" aria-label="Histórico de pagamentos" onClick={() => setModal("historico")} data-historico-pagamentos className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><History className="w-4 h-4" /></button>
+        {podeEstornar && (
+          <button type="button" title="Estornar pagamento" aria-label="Estornar pagamento" onClick={() => setModal("estornar")} data-estornar-pagamento className="p-1.5 rounded text-ink-muted hover:bg-surface-alt"><Undo2 className="w-4 h-4" /></button>
+        )}
         {podeMexer && !finalizada && (
           <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} title="Editar" aria-label="Editar conta" data-editar-conta className="p-1.5 rounded text-primary-600 hover:bg-surface-alt"><Pencil className="w-4 h-4" /></Link>
         )}
@@ -112,6 +104,10 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
         <Historico contaId={conta.id} />
       </Modal>
 
+      <Modal aberto={modal === "estornar"} onFechar={fechar} titulo={`Estornar pagamento da conta ${conta.numero}`}>
+        <EstornarPagamento conta={conta} onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
+      </Modal>
+
       <Modal aberto={modal === "recorrente"} onFechar={fechar} titulo={`Repetir lançamento — ${conta.numero}`} tamanho="lg">
         <TornarRecorrente
           conta={{ id: conta.id, numero: conta.numero, descricao: conta.descricao ?? "", valorTotal: conta.valorTotal, dataVencimento: conta.dataVencimento ?? null }}
@@ -119,12 +115,46 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
       </Modal>
 
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar — ${conta.numero}`}>
-        {conta.recorrenciaId && (
+        {conta.recorrenciaId ? (
           <CancelarComAlcance conta={{ id: conta.id, numero: conta.numero, recorrenciaId: conta.recorrenciaId }}
             onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
+        ) : (
+          <CancelarConta conta={conta} onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
         )}
       </Modal>
     </>
+  );
+}
+
+/** Cancelar a conta avulsa: pede o motivo (o servidor recusa sem ele) e nada é apagado */
+function CancelarConta({ conta, onPronto, onCancelar }: { conta: Conta; onPronto: () => void; onCancelar: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function confirmarCancelamento() {
+    const invalido = motivoPedidoInvalido("cancelar", { motivo });
+    if (invalido) { setErro(invalido); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/contas-pagar/${conta.id}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
+      });
+      // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
+      toast(`Conta ${conta.numero} cancelada.`);
+      onPronto();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+  return (
+    <div className="space-y-4" data-cancelar-conta-avulsa>
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-cancelar>{erro}</div>}
+      <p className="text-sm text-ink">A conta fica no histórico como cancelada. O que já foi pago não é desfeito.</p>
+      <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
+        <Button variant="danger" loading={salvando} onClick={confirmarCancelamento} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar conta</Button>
+      </div>
+    </div>
   );
 }
 
@@ -142,6 +172,10 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
 
   const valorNum = Number(valor) || 0;
   const saldoApos = Math.max(0, conta.saldoRestante - valorNum);
+  // D11: o que passa do saldo entra como juros ou multa, soma ao total e quita a conta (com confirmação)
+  const juros = jurosMultaDoPagamento(valorNum, conta.saldoRestante);
+  const [confirmaJuros, setConfirmaJuros] = useState(false);
+  const totalNovo = Math.round((conta.valorTotal + juros) * 100) / 100;
 
   function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -156,15 +190,22 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
   async function confirmar() {
     setErro("");
     if (valorNum <= 0) { setErro("Informe um valor válido."); return; }
+    if (juros > 0 && !confirmaJuros) { setErro("Confirme a diferença como juros ou multa."); return; }
     setSalvando(true);
     try {
       const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ valor: valorNum, dataPagamento: data, formaPagamento: forma || null, banco: banco || null, comprovante, observacao: obs || null }),
+        body: JSON.stringify({
+          valor: valorNum, dataPagamento: data, formaPagamento: forma || null, banco: banco || null, comprovante, observacao: obs || null,
+          jurosMulta: juros > 0 ? juros : null,
+        }),
       });
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível registrar o pagamento."); return; }
       // Sucesso é toast (padrão da casa); o erro fica na tela, onde a pessoa está olhando
-      toast(saldoApos > 0
+      const comJuros = `com ${formatarMoeda(juros)} de juros ou multa`;
+      toast(juros > 0
+        ? `Pagamento de ${formatarMoeda(valorNum)} registrado, ${comJuros}. Conta quitada.`
+        : saldoApos > 0
         ? `Pagamento de ${formatarMoeda(valorNum)} registrado. Saldo de ${formatarMoeda(saldoApos)}.`
         : `Pagamento de ${formatarMoeda(valorNum)} registrado. Conta quitada.`);
       onPronto();
@@ -184,12 +225,26 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
       <FormGrid>
         <FormField label="Valor a pagar agora">
           <div className="flex gap-2">
-            <Input type="number" step="0.01" value={valor} onChange={(e) => setValor(e.target.value)} className="flex-1" />
-            <Button type="button" variant="secondary" onClick={() => setValor(String(conta.saldoRestante))} className="shrink-0 text-xs px-2.5">Total</Button>
+            <Input type="number" step="0.01" value={valor} onChange={(e) => { setValor(e.target.value); setConfirmaJuros(false); }} className="flex-1" />
+            <Button type="button" variant="secondary" onClick={() => { setValor(String(conta.saldoRestante)); setConfirmaJuros(false); }} className="shrink-0 text-xs px-2.5">Total</Button>
           </div>
         </FormField>
         <FormField label="Data do pagamento"><InputData value={data} onChange={(v) => setData(v)} /></FormField>
       </FormGrid>
+
+      {juros > 0 && (
+        <div className="bg-atencao-claro border border-atencao/20 rounded-lg px-3 py-2.5 space-y-1.5" data-juros-multa>
+          <p className="text-sm font-semibold text-atencao-texto flex justify-between gap-3">
+            <span>{ROTULO_JUROS_MULTA}</span><span className="tabular-nums" data-valor-juros>{formatarMoeda(juros)}</span>
+          </p>
+          <p className="text-xs text-ink">O valor passa do saldo. A diferença entra como juros ou multa e a conta fica quitada.</p>
+          <p className="text-xs text-ink" data-total-novo>Total da conta: {formatarMoeda(conta.valorTotal)} passa a {formatarMoeda(totalNovo)}.</p>
+          <label className="flex items-start gap-2 text-sm text-ink cursor-pointer">
+            <input type="checkbox" className="mt-0.5 shrink-0" checked={confirmaJuros} onChange={(e) => setConfirmaJuros(e.target.checked)} data-confirmar-juros />
+            Confirmo a diferença como juros ou multa.
+          </label>
+        </div>
+      )}
       <FormGrid>
         <FormField label="Forma de pagamento">
           <Select value={forma} onChange={(e) => setForma(e.target.value)}>
@@ -254,9 +309,12 @@ function Historico({ contaId }: { contaId: string }) {
       {pagamentos.map((p, i) => (
         <li key={p.id} className="flex items-center justify-between gap-3 py-2.5" data-pagamento={p.id}>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink">{formatarMoeda(Number(p.valor))}</p>
+            <p className={`text-sm font-semibold ${p.estornadoEm ? "text-ink-subtle line-through" : "text-ink"}`}>{formatarMoeda(Number(p.valor))}</p>
             <p className="text-xs text-ink-muted">{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</p>
+            {Number(p.jurosMulta) > 0 && <p className="text-xs text-ink-muted" data-juros-pagamento>Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa</p>}
             {p.observacao && <p className="text-xs text-ink-subtle truncate">{p.observacao}</p>}
+            {/* D10: o estornado fica no histórico, riscado, com quem, quando e o motivo */}
+            {p.estornadoEm && <p className="text-xs text-atrasado-texto [overflow-wrap:anywhere]" data-estornado>{textoDoEstorno(p)}</p>}
           </div>
           {/* auditoria 05/12, F5: o comprovante anexado no pagamento (gravado como arquivo embutido) */}
           {p.comprovante && (
@@ -268,5 +326,91 @@ function Historico({ contaId }: { contaId: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+interface PagamentoLista {
+  id: string; valor: number; dataPagamento: string; formaPagamento: string | null; banco: string | null;
+  jurosMulta: number | null; estornadoEm: string | null;
+}
+
+/**
+ * D10: estornar um pagamento registrado errado. Escolhe qual e informa o motivo (obrigatório). O valor volta a faltar,
+ * o pagamento fica riscado no histórico, e os juros ou a multa desse pagamento saem do total da conta.
+ */
+function EstornarPagamento({ conta, onPronto, onCancelar }: { conta: Conta; onPronto: () => void; onCancelar: () => void }) {
+  const [lista, setLista] = useState<PagamentoLista[] | null>(null);
+  const [escolhido, setEscolhido] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/contas-pagar/${conta.id}/pagamentos`);
+        const d = await r.json().catch(() => null);
+        if (!vivo) return;
+        if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); setLista([]); return; }
+        const valendo = (d as PagamentoLista[]).filter((p) => !p.estornadoEm);
+        setLista(valendo);
+        if (valendo.length === 1) setEscolhido(valendo[0].id); // um só: já vem escolhido
+      } catch { if (vivo) { setErro("Erro de conexão. Não foi possível carregar os pagamentos."); setLista([]); } }
+    })();
+    return () => { vivo = false; };
+  }, [conta.id]);
+
+  const sel = lista?.find((p) => p.id === escolhido) ?? null;
+  async function estornar() {
+    if (!sel) { setErro("Escolha o pagamento a estornar."); return; }
+    const inv = motivoTextoInvalido(motivo, "o motivo do estorno");
+    if (inv) { setErro(inv); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/contas-pagar/${conta.id}/pagamentos/estornar`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pagamentoId: sel.id, motivo: motivo.trim() }),
+      });
+      if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível estornar o pagamento."); return; }
+      toast(`Estorno de ${formatarMoeda(sel.valor)} em ${conta.numero}. O valor volta a faltar.`);
+      onPronto();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="space-y-4" data-estornar-pagamento-form>
+      {erro && <div className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" role="alert">{erro}</div>}
+      <p className="text-sm text-ink-muted">Para desfazer um pagamento registrado errado. O valor volta a faltar e o estorno fica no histórico.</p>
+      {lista === null ? <p className="text-sm text-ink-muted">Carregando pagamentos…</p> : (
+        <ul className="border border-surface-border rounded-lg divide-y divide-surface-border overflow-hidden" data-lista-estorno>
+          {lista.map((p) => (
+            <li key={p.id}>
+              <label className={`flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-surface-alt ${escolhido === p.id ? "bg-primary-50" : ""}`} data-opcao-estorno={p.id}>
+                <input type="radio" name="pagamento-estorno" checked={escolhido === p.id} onChange={() => setEscolhido(p.id)} className="mt-1 accent-primary-600" />
+                <span className="flex-1 min-w-0">
+                  <span className="flex justify-between gap-2">
+                    <span className="text-sm font-medium text-ink">{formatarData(p.dataPagamento)}</span>
+                    <span className="text-sm font-semibold tabular-nums text-ink">{formatarMoeda(p.valor)}</span>
+                  </span>
+                  <span className="block text-xs text-ink-muted">{[p.formaPagamento ? LABELS_FORMA_PAGAMENTO[p.formaPagamento as keyof typeof LABELS_FORMA_PAGAMENTO] : null, p.banco].filter(Boolean).join(" · ")}</span>
+                  {Number(p.jurosMulta) > 0 && <span className="block text-xs text-atencao-texto">Inclui {formatarMoeda(Number(p.jurosMulta))} de juros ou multa, que saem do total da conta.</span>}
+                </span>
+              </label>
+            </li>
+          ))}
+          {lista.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">Nenhum pagamento para estornar.</li>}
+        </ul>
+      )}
+      <FormField label="Motivo" required>
+        <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={500} placeholder="Ex.: pagamento lançado na conta errada" aria-label="Motivo do estorno" />
+      </FormField>
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
+        <Button variant="danger" loading={salvando} onClick={estornar} disabled={!sel} data-confirmar-estorno>
+          <Undo2 className="w-4 h-4" /> Estornar {sel ? formatarMoeda(sel.valor) : ""}
+        </Button>
+      </div>
+    </div>
   );
 }

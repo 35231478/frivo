@@ -6,11 +6,11 @@ import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { Dica } from "@/components/ui/dica";
-import { ListaUrl, BuscaSimplesUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
+import { ListaUrl, BuscaSimplesUrl, FiltroCheckUrl, FiltroSelectUrl, ConteudoUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { ListaVazia } from "@/components/listagem/listagem-ui";
 import { PLANILHA } from "@/lib/planilha";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
-import { SITUACOES, ROTULO_SITUACAO, type SituacaoAdmissao } from "@/lib/admissao/admissao";
+import { SITUACOES, ROTULO_SITUACAO, filtroDaFila, type SituacaoAdmissao } from "@/lib/admissao/admissao";
 import { admissoesDaEmpresa, configDaEmpresa, contarAdmissoes, type AdmissaoDoRh } from "@/lib/admissao/admissao-server";
 import { AcoesAdmissao, SeloSituacao } from "@/components/admissao/acoes-admissao";
 import { NovaAdmissao } from "@/components/admissao/nova-admissao";
@@ -57,12 +57,14 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
   const abreFicha = pode(user.permissoes, "equipes", "visualizar", user.role) && pode(user.permissoes, "equipes", "gerenciar", user.role);
 
   const busca = (sp.q ?? "").trim();
-  const situacao = SITUACOES.includes(sp.situacao as SituacaoAdmissao) ? (sp.situacao as SituacaoAdmissao) : "";
+  const concluidas = sp.concluidas === "1";
+  const { situacao, semEncerradas } = filtroDaFila(sp.situacao, concluidas);
   const pagina = Math.max(1, Number(sp.pagina) || 1);
 
   // Auditoria 05/12, E7: a página e o total vêm do banco (antes: as 200 mais recentes, cortadas aqui,
-  // e o contador contava só essas). O filtro de situação é o de sempre (decisão D18 em aberto).
-  const filtro = { busca, situacao: situacao || null };
+  // e o contador contava só essas). Decisão D18: admitidas e canceladas ficam fora da fila por padrão;
+  // o filtro as mostra. O contador e as páginas usam o mesmo filtro da lista.
+  const filtro = { busca, situacao, semEncerradas };
   const [total, itens, cfg, cargos] = await Promise.all([
     contarAdmissoes(empresaId, filtro),
     admissoesDaEmpresa(empresaId, { ...filtro, skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
@@ -177,13 +179,17 @@ export default async function AdmissoesPage({ searchParams }: { searchParams: Pr
             param="situacao" vazio="Todas as situações" rotulo="Situação"
             opcoes={SITUACOES.map((s) => ({ value: s, label: ROTULO_SITUACAO[s] }))}
           />
+          {!situacao && <FiltroCheckUrl param="concluidas" rotulo="Mostrar admitidas e canceladas" />}
         </div>
 
         <ConteudoUrl>
           {itens.length === 0 ? (
             <div className="bg-white rounded-card shadow-card border border-surface-border">
               <ListaVazia
-                mensagem={busca || situacao ? "Nenhuma admissão com esse filtro." : "Nenhuma admissão por aqui. Use “Nova admissão” para convidar o primeiro colaborador."}
+                mensagem={
+                  busca || situacao || concluidas ? "Nenhuma admissão com esse filtro."
+                    : "Nenhuma admissão em andamento. Use “Nova admissão” para convidar um colaborador."
+                }
                 busca={busca}
               />
             </div>

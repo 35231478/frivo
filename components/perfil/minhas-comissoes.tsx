@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
+import { PEDIDO_DO_APP } from "@/lib/tecnico/comissao";
 import type { VendaNoExtrato } from "@/lib/comissoes/servidor";
 import { textoSemComissao, type PapeisDaPessoa } from "@/lib/comissoes/frase";
 
@@ -21,9 +22,11 @@ const SITUACOES = [
  * COM-1 — "Minhas comissões" (Meu perfil e app do técnico): o extrato da PRÓPRIA pessoa por orçamento/OS —
  * prevista, liberada e paga. Só valores de comissão: nunca custo, margem nem a base em reais.
  */
-export function MinhasComissoes({ recarregar = 0 }: {
+export function MinhasComissoes({ recarregar = 0, app = false }: {
   /** A12: muda quando um envio do app foi confirmado — o extrato é pedido de novo (o que estava "aguardando" já conta) */
   recarregar?: number;
+  /** N1: no app do técnico — o servidor esconde o cliente com "Exibir dados do cliente" desligado (o Perfil web não manda) */
+  app?: boolean;
 }) {
   const [dados, setDados] = useState<Extrato | null>(null);
   const [erro, setErro] = useState(false);
@@ -33,9 +36,9 @@ export function MinhasComissoes({ recarregar = 0 }: {
   useEffect(() => {
     let vivo = true;
     // A13: com prazo (sinal ruim não deixa o "Carregando…" rodando minutos)
-    buscarComPrazo("/api/perfil/comissoes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setDados(d); setErro(false); } }).catch(() => { if (vivo) setErro(true); });
+    buscarComPrazo("/api/perfil/comissoes", app ? PEDIDO_DO_APP : { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setDados(d); setErro(false); } }).catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, [tentativa, recarregar]);
+  }, [tentativa, recarregar, app]);
 
   // A12: o erro diz o que fazer e tem "Tentar de novo" (antes, a tela parava aqui)
   if (erro && !dados) {
@@ -68,13 +71,15 @@ export function MinhasComissoes({ recarregar = 0 }: {
         <ul className="rounded-xl border border-surface-border bg-white divide-y divide-surface-border" data-lista-comissoes>
           {dados.vendas.map((v) => {
             const aberto = aberta === v.chave;
+            // N1: sem o cliente (app com "Exibir dados do cliente" desligado), a linha fica só com a OS
+            const onde = [v.cliente, v.osNumero].filter(Boolean).join(" · ");
             return (
               <li key={v.chave} data-venda-comissao={v.chave}>
                 <button type="button" onClick={() => setAberta(aberto ? null : v.chave)} aria-expanded={aberto}
                   className="w-full min-h-[44px] px-3 py-3 flex items-start justify-between gap-3 text-left hover:bg-surface-alt/60">
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-ink truncate">{v.codigo} · {v.nome}</span>
-                    <span className="block text-xs text-ink-muted truncate">{v.cliente}{v.osNumero ? ` · ${v.osNumero}` : ""}</span>
+                    {onde && <span className="block text-xs text-ink-muted truncate" data-cliente-comissao>{onde}</span>}
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="text-right text-xs tabular-nums">

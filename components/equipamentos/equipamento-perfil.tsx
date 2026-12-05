@@ -108,11 +108,13 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
     return `/equipamentos?${p.toString()}`;
   };
 
-  // "Abrir OS" já com cliente/unidade e a identificação do equipamento na descrição
+  // "Abrir OS" já com cliente/unidade e a identificação do equipamento na descrição.
+  // D17 (O10): e com o equipamento já marcado como atendido (o mesmo vínculo da gaveta da Nova OS)
   const novaOsHref = (() => {
     const p = new URLSearchParams();
     if (cliente) p.set("clienteId", cliente.id);
     p.set("unidadeId", e.unidadeId);
+    p.set("equipamentoId", e.id);
     const ident = [titulo, e.numeroSerie && `S/N ${e.numeroSerie}`, e.patrimonio && `TAG ${e.patrimonio}`].filter(Boolean).join(" · ");
     const local = [e.setor, e.localizacao].filter(Boolean).join(" · ");
     p.set("descricao", `Atendimento ao equipamento ${ident}${local ? ` (${local})` : ""}.`);

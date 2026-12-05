@@ -14,13 +14,14 @@ import { Modal } from "@/components/ui/modal";
 import { Miniatura } from "@/components/tecnico/captura";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
 import type { FotoTela } from "@/lib/tecnico/offline/tipos";
+import { podeMexerNaTela } from "@/lib/tecnico/autoria";
 
 /** O endereço da foto: a guardada no aparelho (ainda não enviada) ou a do servidor */
 export const srcFoto = (f: { id: string | null; local?: string }) => f.local ?? `/api/fotos-atendimento/${f.id}`;
 
-/** Uma miniatura de foto do atendimento (com o X para excluir, quando pode) */
+/** Uma miniatura de foto do atendimento (com o X para excluir, quando pode — N8: só quem tirou apaga) */
 export function MiniaturaFotoEquip({ f, i, onRemover }: { f: FotoTela; i: number; onRemover?: () => void }) {
-  return <Miniatura src={srcFoto(f)} alt={`foto ${i + 1}`} pendente={f.pendente} onRemover={onRemover} />;
+  return <Miniatura src={srcFoto(f)} alt={`foto ${i + 1}`} pendente={f.pendente} onRemover={podeMexerNaTela(f) ? onRemover : undefined} />;
 }
 
 /** As fotos de uma parte do equipamento; com `onLegenda`, a legenda opcional (fotos antes/depois — D4) */

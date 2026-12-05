@@ -30,6 +30,7 @@ import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@
 import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { rotuloConferir, textoAEnviar, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
+import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -291,6 +292,9 @@ function BotaoPrincipal({ acao, tocando, proximoTitulo, onAcao }: { acao: AcaoOs
   switch (acao.tipo) {
     case "cheguei":
       return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}><MapPin className="w-6 h-6" aria-hidden /> Cheguei</button>;
+    case "agendada":
+      // N4 (decisão do Edione): dia futuro — sem botão, só a data, discreta
+      return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-base text-ink-muted" data-acao-principal="agendada" data-os-agendada={acao.dia}>{textoAgendadaPara(acao.dia)}</p>;
     case "aguardando-pedido":
       return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted shadow-none")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
     case "retomar":

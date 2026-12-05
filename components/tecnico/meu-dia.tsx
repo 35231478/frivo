@@ -148,7 +148,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const { config } = useTecnico();
   const agora = useAgora();
   const { status, aEnviar, estado, entra, aCaminho, chegou } = situacaoDoCartao(c, fila, { guardado, listaEm, agora });
-  const { chegar, aCaminho: aCaminhoAgora, tocando } = useAcoesDeChegada(c, depoisDeChegar);
+  const { chegar, aCaminho: aCaminhoAgora, tocando, futuro } = useAcoesDeChegada(c, depoisDeChegar);
   const pausa = status === "EM_ANDAMENTO" ? pausaDoCartao(c.atividadeId, c.pausa, fila) : null;
   const est = estadoDaLinha({ estado, status, pausada: !!pausa, prazo: c.prazo, agora });
   const prazo = prazoParaOTecnico({ statusAtividade: status, prazo: c.prazo }, new Date(agora));
@@ -175,8 +175,8 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   if (c.visita) extras.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
   if (c.obra) extras.push({ chave: "obra", texto: c.obra.etapa ? `${c.obra.numero} ${c.obra.etapa}` : c.obra.numero, dados: { "data-obra-cartao": c.obra.numero } });
   if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
-  // (na próxima OS, o porquê inteiro fica junto do "Cheguei", logo abaixo)
-  if (c.aguardandoPedido && !entra && !proxima) extras.push({ chave: "pedido", texto: "Aguardando pedido", forte: true, dados: { "data-linha-aguardando-pedido": 1 } });
+  // (na próxima OS, o porquê inteiro fica junto do "Cheguei", logo abaixo; no dia futuro não há "Cheguei": fica aqui)
+  if (c.aguardandoPedido && !entra && (!proxima || futuro)) extras.push({ chave: "pedido", texto: "Aguardando pedido", forte: true, dados: { "data-linha-aguardando-pedido": 1 } });
   if (aEnviar > 0) extras.push({ chave: "enviar", texto: `${aEnviar} a enviar`, dados: { "data-a-enviar": aEnviar } });
   if (comentariosNovos > 0) extras.push({ chave: "coment", texto: comentariosNovos === 1 ? "1 comentário novo" : `${comentariosNovos} comentários novos`, forte: true, dados: { "data-cartao-comentarios": comentariosNovos } });
   // Os ícones de ação ficam no canto de cima, ao lado do nome e do endereço; as linhas de baixo usam a largura toda
@@ -239,8 +239,9 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
         </div>
       )}
 
-      {/* A próxima OS, antes de chegar: o "Cheguei" (principal) e o "A caminho" (opcional, some depois do toque) */}
-      {proxima && !entra && (
+      {/* A próxima OS, antes de chegar: o "Cheguei" (principal) e o "A caminho" (opcional, some depois do toque).
+          N4 (decisão do Edione): na Agenda, a próxima de um DIA FUTURO fica sem os dois (o dia já está no rótulo do grupo) */}
+      {proxima && !entra && !futuro && (
         <div className="pl-[76px] pr-4 pb-3 space-y-1" data-acoes-cartao>
           {c.aguardandoPedido && (
             <p className="text-xs font-semibold text-atencao-texto" data-cartao-aguardando-pedido>

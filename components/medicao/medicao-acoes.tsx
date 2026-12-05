@@ -11,8 +11,9 @@ import { FormField, FormGrid } from "@/components/ui/form-field";
 import { LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import {
   Mail, MessageCircle, Link2, Send, Ban, Pencil, Check, AlertCircle,
-  FileCheck, ScrollText, Receipt, DollarSign,
+  FileCheck, ScrollText, Receipt, DollarSign, Trash2,
 } from "lucide-react";
+import { motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { GavetaPedido } from "@/components/pedido-cliente/gaveta-pedido";
@@ -25,6 +26,8 @@ interface MedicaoAcoesProps {
   status: string;
   /** Fatura avulsa: textos dizem "fatura" */
   avulsa?: boolean;
+  /** D9: por que este rascunho não pode ser excluído (conta ou nota gerada); null = pode */
+  motivoNaoExcluir?: string | null;
 }
 
 type Painel = "PC" | "NF" | "BOLETO" | "PAGAMENTO" | null;
@@ -40,7 +43,7 @@ const FEITO = (acao: string, doc: string): string => ({
   CANCELAR: `${doc} cancelada.`,
 }[acao] ?? "Pronto.");
 
-export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }: MedicaoAcoesProps) {
+export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, motivoNaoExcluir }: MedicaoAcoesProps) {
   const router = useRouter();
   // Enviar, aprovar, registrar PC/NF/boleto/pagamento e cancelar mexem no faturamento: só para quem
   // tem Financeiro › medições (a mesma permissão que a rota da ação exige). Ver a página do cliente
@@ -106,6 +109,46 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }
     }
   }
 
+  // D8: no rascunho, copiar o link só copia (o status não muda); enviar para aprovação é pelos botões de envio
+  async function copiarLinkRascunho() {
+    setFeedback(null);
+    try {
+      await navigator.clipboard.writeText(publicUrl);
+      toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
+    } catch {
+      setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
+    }
+  }
+
+  // D9: excluir o rascunho (sem conta e sem nota) apaga só ele e os itens; a rota confere a mesma regra
+  async function excluirRascunho() {
+    if (!(await confirmar({
+      titulo: `Excluir o rascunho ${numero}?`,
+      mensagem: `A ${doc.toLowerCase()} e os itens dela são apagados. Nada mais muda.`,
+      confirmarTexto: "Excluir", cancelarTexto: "Voltar", perigo: true,
+    }))) return;
+    setCarregando("EXCLUIR");
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/medicoes/${medicaoId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setFeedback({ tipo: "erro", msg: err.erro ?? "Erro ao excluir." });
+        return;
+      }
+      toast("Rascunho excluído.");
+      router.push("/financeiro/medicoes");
+      router.refresh();
+    } catch {
+      setFeedback({ tipo: "erro", msg: "Erro de conexão." });
+    } finally {
+      setCarregando(null);
+    }
+  }
+
+  // D7: o pagamento só entra depois da aprovação do cliente (a mesma regra da rota)
+  const motivoPagamento = motivoNaoRegistrarPagamento({ status });
+
   return (
     <div className="space-y-3">
       {feedback && (
@@ -129,12 +172,19 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }
             <Button variant="secondary" onClick={() => executar("ENVIAR", {}, "whatsapp")} loading={carregando === "whatsapp"}>
               <MessageCircle className="w-4 h-4" /> Enviar (WhatsApp)
             </Button>
-            <Button variant="outline" onClick={() => executar("ENVIAR", {}, "copiar")} loading={carregando === "copiar"}>
+            <Button variant="outline" data-copiar-link-rascunho onClick={copiarLinkRascunho}>
               <Link2 className="w-4 h-4" /> Copiar link
             </Button>
             <Link href={`/financeiro/medicoes/${medicaoId}/editar`} data-editar-medicao className="btn-secondary">
               <Pencil className="w-4 h-4" /> Editar
             </Link>
+            <Button
+              variant="ghost" size="sm" data-excluir-medicao
+              disabled={!!motivoNaoExcluir} title={motivoNaoExcluir ?? undefined}
+              onClick={excluirRascunho} loading={carregando === "EXCLUIR"}
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Excluir
+            </Button>
           </>
         )}
 
@@ -171,11 +221,17 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }
           </Button>
         )}
 
-        {/* Registrar pagamento — qualquer status ativo */}
+        {/* Registrar pagamento: só depois da aprovação do cliente (D7). Aguardando aprovação, fica indisponível */}
         {podeMexer && status !== "RASCUNHO" && status !== "PAGO" && status !== "CANCELADA" && (
-          <Button variant="success" data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
-            <DollarSign className="w-4 h-4" /> Registrar pagamento
-          </Button>
+          motivoPagamento ? (
+            <Button variant="success" disabled title={motivoPagamento} data-pagamento-indisponivel>
+              <DollarSign className="w-4 h-4" /> Registrar pagamento
+            </Button>
+          ) : (
+            <Button variant="success" data-registrar-pagamento onClick={() => setPainel(painel === "PAGAMENTO" ? null : "PAGAMENTO")}>
+              <DollarSign className="w-4 h-4" /> Registrar pagamento
+            </Button>
+          )
         )}
 
         {/* Link público sempre disponível */}
@@ -206,6 +262,14 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }
           </Button>
         )}
       </div>
+
+      {/* Por que um botão está indisponível: visível também no celular (o title só aparece no mouse) */}
+      {podeMexer && status === "AGUARDANDO_APROVACAO" && motivoPagamento && (
+        <p className="text-xs text-ink-muted" data-motivo-pagamento>{motivoPagamento}</p>
+      )}
+      {podeMexer && status === "RASCUNHO" && motivoNaoExcluir && (
+        <p className="text-xs text-ink-muted" data-motivo-nao-excluir>{motivoNaoExcluir}</p>
+      )}
 
       {/* Pedido do cliente (o antigo "PC"): a MESMA gaveta da OS e do orçamento — o pedido fica nas OS/orçamentos da
           fatura, entra na NFS-e e a fatura segue para a nota (lib/pedido-cliente) */}
