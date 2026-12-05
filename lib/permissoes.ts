@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas";
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -51,6 +51,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   aprovarContagem: "Aprovar contagem",
   atender: "Atender (sem dono e as suas)",
   verTodas: "Ver todas as conversas",
+  enviarRelatorio: "Enviar relatório ao cliente",
 };
 
 /**
@@ -68,7 +69,10 @@ export const SECOES: SecaoDef[] = [
       // permissão a pessoa libera a fatura, a NFS-e (e, no modo "para executar", o início) sem o pedido, com o motivo
       // na trilha. Perfil gravado antes não a tem (nenhum UPDATE em perfis); o administrador tem sempre.
       // verSoProprios (COM-1, restritiva): vê e busca só as OS ligadas aos orçamentos em que é o vendedor (ou criadas por ele)
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios"] },
+      // enviarRelatorio (leva campo 05/12, item 21): no app do técnico, o "Enviar relatório pelo WhatsApp" (do WhatsApp
+      // do aparelho) só aparece com ela; "Baixar PDF do relatório" continua para todos. Perfil gravado antes não a tem
+      // (nenhum UPDATE em perfis): ausente = desligada, também para o perfil Técnico; o administrador tem sempre.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.

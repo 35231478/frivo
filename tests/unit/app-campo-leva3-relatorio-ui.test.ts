@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * App de campo, leva 3 (PR B) — RELATÓRIO AO CLIENTE na TELA, num DOM de verdade:
- *  - app: concluída e sincronizada, "Enviar relatório pelo WhatsApp" (principal) e "Ver relatório (PDF)"; com a
+ *  - app: concluída e sincronizada, "Enviar relatório pelo WhatsApp" (principal) e "Baixar PDF do relatório"; com a
  *    confirmação do cliente pendente, o WhatsApp vira secundário (um principal por vez); com gravação no aparelho,
  *    espera ("Relatório sai quando sincronizar", sem PDF incompleto); antes de concluir, nada;
  *  - página pública: materiais usados, a assinatura do cliente, um só botão principal (Baixar PDF) e o imprimir.
@@ -13,6 +13,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { AtividadeDocumento } from "@/components/relatorio/atividade-documento";
 import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
+import { PermissoesProvider } from "@/components/providers/permissoes-provider";
+import { montarPermissoes } from "@/lib/permissoes";
 import type { AceiteRetrato } from "@/lib/os/aceite";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -27,7 +29,11 @@ const tela = (status = "CONCLUIDA", x: Partial<ExecucaoTela> = {}) => ({ ativida
 let raiz: Root, el: HTMLElement;
 beforeEach(() => { el = document.createElement("div"); document.body.appendChild(el); raiz = createRoot(el); });
 afterEach(() => { act(() => raiz.unmount()); el.remove(); });
-const montar = (r: RetratoAtividade, x: ExecucaoTela, aEnviar = 0) => act(() => raiz.render(createElement(EnviarRelatorio, { r, x, aEnviar })));
+// Leva campo 05/12 (item 21): o envio pelo WhatsApp passou a ser a permissão "OS › Enviar relatório ao cliente" do
+// perfil. Estes casos são de quem a tem (o de quem não tem está em leva-campo-t4-relatorio.test.ts)
+const COM_ENVIO = montarPermissoes({ ordens: ["visualizar", "editar", "enviarRelatorio"] });
+const montar = (r: RetratoAtividade, x: ExecucaoTela, aEnviar = 0) => act(() => raiz.render(
+  createElement(PermissoesProvider, { role: "OPERADOR", permissoes: COM_ENVIO, children: createElement(EnviarRelatorio, { r, x, aEnviar }) })));
 const q = (s: string) => el.querySelector<HTMLElement>(s);
 
 describe("app: mandar o relatório ao cliente", () => {
