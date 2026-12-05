@@ -159,9 +159,10 @@ describe.skipIf(!URL_PG)("N6: desfazer o cadastro em campo (PostgreSQL real)", (
     // Atividade concluída
     const naConcluida = await cadastrar("aFim");
     await prisma.atividadeOs.update({ where: { id: "aFim" }, data: { status: "CONCLUIDA" } });
-    // (o contexto importa o Prisma: só depois do banco de teste apontado)
-    const { MSG_BLOQUEADA } = await import("@/lib/execucao/contexto");
-    expect((await sync([desfazer("aFim", naConcluida)]))[0]).toMatchObject({ ok: false, status: 409, erro: MSG_BLOQUEADA });
+    // (N9: concluída antes de a gravação chegar = 410, dizendo o que não entrou; o cadastro fica)
+    const recusa = (await sync([desfazer("aFim", naConcluida)]))[0];
+    expect(recusa).toMatchObject({ ok: false, status: 410 });
+    expect(recusa.erro).toMatch(/^Atividade concluída.*: o cadastro desfeito não entra mais\./);
     expect(await vinculado(naConcluida, "aFim")).toBe(true);
   });
 

@@ -144,6 +144,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
   fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
+  desfazerCadastroEquipamento: "o cadastro desfeito",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
