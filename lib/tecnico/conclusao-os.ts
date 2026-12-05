@@ -32,7 +32,8 @@ export function foraDaFaixaDoEquipamento(e: EquipamentoTela): string[] {
 export function equipamentoNoResumo(e: EquipamentoTela): EquipamentoNoResumo {
   const q = e.equipamento;
   return {
-    id: q.id, nome: q.titulo, ambiente: q.ambiente ?? q.local, setor: q.setor ?? null,
+    // A sala é o `ambiente` do retrato; `local` (sala · setor, ou o setor no lugar da sala) só no retrato antigo, sem ele
+    id: q.id, nome: q.titulo, ambiente: q.ambiente !== undefined ? q.ambiente : q.local, setor: q.setor ?? null,
     tipo: q.tipo?.nome ?? null, capacidade: q.capacidade ?? null, marca: q.marca ?? (q.fabricante || null),
     atendido: e.feito,
     atencoes: e.itens.filter((it) => e.respostas[it.id]?.status === "ATENCAO").map((it) => ({ item: it.texto, observacao: e.respostas[it.id]?.observacao ?? null })),

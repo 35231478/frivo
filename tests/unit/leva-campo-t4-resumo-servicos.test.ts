@@ -84,6 +84,26 @@ describe("resumo dos serviços — cada linha", () => {
     ]);
     expect(r.linhas.every((l) => l.setor === null)).toBe(true);
   });
+
+  it("sem sala e com setor: o nome do equipamento no lugar da sala; a sala igual ao setor não se repete", () => {
+    const r = resumoDosServicos([
+      eq({ nome: "Split Sala 1", ambiente: null, setor: "Bloco A" }),
+      eq({ nome: "Split Sala 2", ambiente: "Bloco A", setor: "Bloco A" }),
+    ]);
+    expect(r.linhas.map((l) => l.texto)).toEqual([
+      "Split Sala 1, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Normal.",
+      "Split Sala 2, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Normal.",
+    ]);
+  });
+
+  it("no app: o retrato com o setor e sem a sala (local = o setor) não vira 'Bloco A, Bloco A'", async () => {
+    const { equipamentoNoResumo } = await import("@/lib/tecnico/conclusao-os");
+    const e: any = {
+      feito: true, observacao: null, itens: [], respostas: {}, fotos: [],
+      equipamento: { id: "x", titulo: "Split Sala 1", fabricante: "Daikin S4", local: "Bloco A", ambiente: null, setor: "Bloco A", marca: "Daikin", capacidade: "12000", tipo: { nome: "Split Hi-Wall" } },
+    };
+    expect(resumoDosServicos([equipamentoNoResumo(e)]).linhas[0].texto).toBe("Split Sala 1, Bloco A: Split Hi-Wall 12.000 BTU/h Daikin. Normal.");
+  });
 });
 
 describe("resumo dos serviços — ordem e agrupamento", () => {

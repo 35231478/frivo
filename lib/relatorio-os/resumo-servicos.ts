@@ -18,7 +18,8 @@
  *    fora da faixa e a observação do equipamento;
  *  - ordem: com problema primeiro (parado e atenção), depois os normais — cada bloco agrupado por setor (setores em
  *    ordem alfabética, sem setor por último; dentro do setor, a ordem recebida) —, por fim os não atendidos com o motivo;
- *  - sem sala nem setor, a linha começa pelo nome do equipamento ("Split Sala 3. Normal.").
+ *  - sem sala, o nome do equipamento fica no lugar dela ("Split Sala 3, Bloco A: Split 12.000 BTU/h LG. Normal.";
+ *    sem setor também: "Split Sala 3. Normal."); a sala igual ao setor não se repete.
  *  - `limite` (caracteres; padrão o do resumo da conclusão no servidor): se o texto passar, os normais viram uma linha
  *    por setor ("Bloco A: 12 equipamentos normais."); se ainda passar, as últimas linhas saem e fica "… e mais N.".
  */
@@ -77,14 +78,18 @@ const chave = (t: string) => limpo(t).normalize("NFD").replace(/[̀-ͯ]/g, "").t
 const porSetor = (a: string | null, b: string | null) =>
   a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b, "pt-BR", { numeric: true, sensitivity: "base" });
 
-/** "Sala 101, Bloco A" (ou o nome do equipamento, sem sala nem setor) e "Split Hi-Wall 12.000 BTU/h LG" */
+/** "Sala 101, Bloco A" (sem sala, o nome do equipamento no lugar dela) e "Split Hi-Wall 12.000 BTU/h LG" */
 function ondeEOQue(e: EquipamentoNoResumo): { onde: string; oque: string } {
-  const lugar = [limpo(e.ambiente), limpo(e.setor)].filter(Boolean);
+  const setor = limpo(e.setor);
+  const amb = limpo(e.ambiente);
+  // A sala igual ao setor (cadastro só com o setor) não se repete
+  const sala = amb && chave(amb) !== chave(setor) ? amb : "";
   const oque = [limpo(e.tipo), formatarCapacidade(e.capacidade), limpo(e.marca)].filter(Boolean).join(" ");
-  if (lugar.length) return { onde: lugar.join(", "), oque: oque || limpo(e.nome) };
   const nome = limpo(e.nome) || "Equipamento";
-  // Sem lugar, o nome abre a linha; o "o quê" só entra se acrescenta (o nome costuma já ser tipo + marca + capacidade)
-  return { onde: nome, oque: oque && !chave(nome).includes(chave(oque)) ? oque : "" };
+  if (sala) return { onde: [sala, setor].filter(Boolean).join(", "), oque: oque || nome };
+  // Sem sala, o nome identifica o equipamento ("Split Sala 1, Bloco A"); o "o quê" só entra se acrescenta (o nome
+  // costuma já ser tipo + marca + capacidade)
+  return { onde: [nome, setor].filter(Boolean).join(", "), oque: oque && !chave(nome).includes(chave(oque)) ? oque : "" };
 }
 
 /** O que foi encontrado e o que precisa: o texto do técnico, sem prefixo e sem o nome do item repetido */
