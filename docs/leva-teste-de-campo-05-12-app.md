@@ -122,6 +122,22 @@ Este arquivo guarda o pedido inteiro (partes 1 e 2 e o acréscimo do ponto 23), 
 - agrupar por setor/bloco;
 - "Cadastrar novo equipamento" vira botão secundário comum (sem tracejado).
 
+### Correção do T3 (depois do merge do #421; PR de correção separado, com teste)
+
+Defeito achado pelo Edione em campo: "Ler etiqueta ou QR", fotografando a etiqueta do fabricante, NÃO encontrou um
+equipamento cadastrado e vinculado à OS. Na OS dele: 15 equipamentos, 11 sem número de série (a leitura não trouxe a
+série), 8 idênticos (ELGIN HEFI18B2FB 18000 BTU/h).
+1. Etiqueta sem série, ou série que não bate: NUNCA "não encontrado" se há equipamentos da OS/localização com a mesma
+   marca+modelo (ou marca+capacidade): mostrar os candidatos ("8 equipamentos deste modelo nesta OS: escolha pela
+   sala"), título pela sala, pendentes primeiro; 1 candidato só = abre direto.
+2. Comparar marca e modelo sem diferenciar maiúsculas, acentos, espaços e hífens ("Elgin" x "ELGIN").
+3. Equipamento escolhido sem série e a etiqueta trouxe série: oferecer gravar a série no cadastro.
+4. Melhorar a captura da série: nas etiquetas ELGIN a série costuma estar num adesivo de código de barras separado;
+   ler código de barras na mesma foto e aceitar rótulos como S/N, Serial, Nº de série, N/S.
+5. Só dizer "não encontrado" quando nada na localização combina, e aí oferecer "Cadastrar este equipamento" já
+   preenchido.
+6. Normalizar também o setor ao gravar ("Bloco Administrativo" x "Bloco administrativo" viraram dois setores).
+
 ## PR T4 — Regras
 
 18. **OS simultâneas:** configuração da empresa em Configurações do App do técnico com 3 opções: uma OS por vez /
