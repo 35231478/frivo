@@ -661,7 +661,7 @@ function BotaoCadastrar({ r, onCadastrar, naBarra }: { r: RetratoAtividade; onCa
   if (!r.cadastro?.unidadeId) return <p className={cn("text-sm text-ink-muted", naBarra && "flex-1 px-3 py-2 self-center")} data-cadastro-sem-unidade>{MSG_SEM_UNIDADE}</p>;
   return (
     <button type="button" onClick={onCadastrar} data-cadastrar-equipamento data-cadastrar-da-lista
-      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border-2 border-dashed border-primary-300 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"}>
+      className={naBarra ? ACAO_INCLUIR : "w-full rounded-card border border-surface-border bg-white text-ink min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target"}>
       <Plus className={cn("w-5 h-5", naBarra && "text-primary-700")} aria-hidden /> {naBarra ? "Cadastrar" : "Cadastrar novo equipamento"}
     </button>
   );

@@ -9,6 +9,19 @@ import { ABAS_OS, abaValida, abasDaOs } from "@/lib/tecnico/abas-os";
 import { CADASTROS } from "@/lib/cadastros/registro";
 import { paraBanco, planejarChecklist, tipoDoItem, TIPOS_RESPOSTA } from "@/lib/checklist/tipo";
 import { faltasEquipamento, respondido } from "@/lib/execucao/pendencias";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+describe("T2: sem borda tracejada nas telas desta frente", () => {
+  it("os botões de foto, câmera, fotos da OS, assinatura e cadastro ficam sem border-dashed", () => {
+    const telas = [
+      "components/tecnico/camera-sequencia.tsx", "components/tecnico/captura.tsx", "components/tecnico/camera-rapida.tsx",
+      "components/tecnico/execucao.tsx", "components/tecnico/equipamento.tsx", "components/tecnico/fotos-os.tsx",
+      "components/tecnico/abas-os.tsx", "components/tecnico/minha-assinatura.tsx", "components/cadastros/telas/tipos-os.tsx",
+    ];
+    for (const t of telas) expect(readFileSync(path.resolve(__dirname, "../..", t), "utf8"), t).not.toMatch(/border-dashed/);
+  });
+});
 
 describe("T2 (9): o estado do item numa etiqueta discreta", () => {
   it("OK, Atenção e Não se aplica no tom do estado; sem resposta, nada", () => {

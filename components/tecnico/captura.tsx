@@ -57,7 +57,7 @@ export function BotaoFoto({ onFoto, rotulo = "Tirar foto", grande, desabilitado,
   return (
     <>
       <button type="button" disabled={desabilitado || lendo} onClick={() => ref.current?.click()}
-        className={cn("inline-flex items-center justify-center gap-2 rounded-card border-2 border-dashed border-primary-300 bg-primary-50 text-primary-700 font-semibold touch-target disabled:opacity-50",
+        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-surface-border bg-white text-ink font-semibold touch-target disabled:opacity-50",
           grande ? "px-4 py-4 text-base w-full" : "px-3 py-2 text-sm", className)}>
         {lendo ? <Loader2 className="w-5 h-5 animate-spin" /> : <Icone className="w-5 h-5" />} {rotulo}
       </button>
