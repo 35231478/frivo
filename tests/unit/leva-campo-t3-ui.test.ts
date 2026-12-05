@@ -370,6 +370,10 @@ describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, n
     const secao = $("[data-secao-externa-campo]")!;
     expect(secao).toBeTruthy();
     expect(secao.className).not.toMatch(/dashed/);
+    // a foto da etiqueta principal também é um botão secundário comum (sem tracejado)
+    const botaoEtiqueta = $$("[data-modal-cadastro-equipamento] button").find((b) => texto(b) === "Fotografar a etiqueta")!;
+    expect(botaoEtiqueta).toBeTruthy();
+    expect(botaoEtiqueta.className).not.toMatch(/dashed/);
     expect($("[data-abrir-externa]")!.getAttribute("aria-expanded")).toBe("false");
     expect($("[data-externa-marca]")).toBeNull();
     // salvar sem abrir: nada da externa vai (opcional)
