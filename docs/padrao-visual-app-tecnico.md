@@ -94,7 +94,7 @@ gritadas.
   |---|---|---|
   | A fazer | cinza (`surface-border`) | A fazer |
   | Com pendência | âmbar (`atencao`) | Falta 1, Faltam N |
-  | Completo | verde (`success-600`) | Completo |
+  | Concluído | verde (`success-600`) | Concluído, num rótulo verde-claro à direita (T1) |
   | Não atendido | cinza claro (`surface-linha`) | Não atendido |
 
   - Na linha: o nome (sem travessão), a TAG em negrito, o ambiente e o tipo; embaixo, o estado, a garantia e a
@@ -104,6 +104,33 @@ gritadas.
   maiúsculas e sem pílula.
 - Não muda: a faixa de aviso da OS (só perdeu os ícones de enfeite), o rodapé com a ação principal, o
   comportamento offline e a fila de envio.
+
+## Telas e navegação (T1, leva de campo 05/12)
+
+Substitui o que acima diz o contrário.
+
+- **Identidade da OS** (Meu dia, Agenda e topo da OS; `LinhasIdentidadeOs`):
+  - linha 1: o tipo de OS com o ponto na cor do tipo (Cadastros › Tipos de OS);
+  - linha 2: a localização inteira;
+  - linha 3, menor: o cliente e a contagem de equipamentos;
+  - embaixo, o estado e o prazo num formato só (`textoPrazoApp`).
+- **Meu dia**: cabeçalho baixo; a barra de progresso só aparece quando há o que contar e conta as OS em
+  andamento e concluídas; o ícone de detalhes abre, na própria linha, o que fazer, o local, o contato e os
+  equipamentos.
+- **Localização**: um ícone no topo; o detalhe fica em Perfil › Localização; a faixa só volta com problema.
+- **Telas internas** (OS, equipamento):
+  - barra fina fixa no lugar do cabeçalho: voltar à esquerda, chat à direita, "Tipo · OS-0000" no meio ao
+    rolar, sincronização em ícone; a marca só nas telas da barra de baixo;
+  - o "Meu dia" da barra de baixo volta à lista, que reabre na mesma rolagem;
+  - o gesto de voltar segue o histórico do app;
+  - sair com texto digitado e não gravado pergunta antes.
+- **Topo da OS**: Rota só antes de iniciar; Detalhes é um ícone; "O que fazer" aparece inteiro.
+- **Lista de equipamentos**: pendentes em cima, concluídos e não atendidos no fim; a barra com o número
+  ("2 de 3").
+- **Rodapé da OS**: a câmera rápida fica no rodapé (não cobre linhas); "Próximo equipamento" só na aba
+  Equipamentos; o fim da tela desce até acima do rodapé medido (`--tec-rodape`) e da barra de baixo.
+- **Equipamento**: a contagem ("N de M", "Faltam N") vem de uma função só (`contagemDoEquipamento`); o QR sem
+  "QR QR-"; "Legenda" discreta, centrada sob a foto.
 
 ## Equipamento (PR D)
 

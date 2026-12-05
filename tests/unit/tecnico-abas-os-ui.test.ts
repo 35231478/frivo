@@ -131,6 +131,20 @@ describe("abas da OS", () => {
     expect(visivel("extras")).toBe(true);
   });
 
+  it("T1 (leva de campo): 'Adicionar material' é botão secundário comum — sem borda tracejada, borda fina, texto escuro e o ícone na cor primária", async () => {
+    await abrir();
+    await clicar(aba("materiais"));
+    const b = $("[data-painel='materiais'] [data-novo-material]")!;
+    expect(b.className).not.toMatch(/\bborder-dashed\b|\bborder-2\b/);
+    expect(b.className).toMatch(/\brounded-card\b.*\bborder\b.*\bborder-surface-border\b.*\bbg-white\b.*\btext-ink\b/);
+    expect(b.className).toContain("active:bg-surface-alt");
+    expect(b.className).toContain("touch-target");
+    const icone = b.querySelector("svg")!;
+    expect(icone.getAttribute("class")).toContain("text-primary-700");
+    expect(icone.getAttribute("aria-hidden")).toBe("true");
+    expect(texto(b)).toBe("Adicionar material");
+  });
+
   it("a aba aberta volta a mesma depois de entrar num equipamento e voltar", async () => {
     await abrir();
     await clicar(aba("fotos"));
@@ -260,7 +274,8 @@ describe("lista de equipamentos: linha com a barra do estado", () => {
     n = 3;
     const { situacao } = await import("@/components/tecnico/execucao");
     const base = retrato().execucao.equipamentos[0];
-    expect(situacao({ ...base, feito: true, completo: true })).toMatchObject({ chave: "completo", rotulo: "Completo", tom: "concluida" });
+    // T1 (10): "Concluído" (antes "Completo")
+    expect(situacao({ ...base, feito: true, completo: true })).toMatchObject({ chave: "completo", rotulo: "Concluído", tom: "concluida" });
     expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semResposta: ["a"], semFoto: ["b"] } })).toMatchObject({ chave: "pendente", rotulo: "Faltam 2", tom: "andamento" });
     expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semFoto: ["b"] } })).toMatchObject({ rotulo: "Falta 1", tom: "andamento" });
     expect(situacao({ ...base, feito: false, observacao: "Cliente sem a chave da casa de máquinas" })).toMatchObject({ chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" });

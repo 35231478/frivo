@@ -172,6 +172,8 @@ describe("(7) a marca na lista e no equipamento; o nome abre a ficha em leitura"
     await abrirOs();
     expect(texto($('[data-equip-linha="eqA"] [data-marca-equip]'))).toBe("Daikin");
     expect([...$('[data-equip-linha="eqA"] [data-ident-equip]')!.children].map((s) => texto(s))).toEqual(["TAG AC-01", "Sala 1", "Split", "Daikin"]);
+    // Com o estado à direita (T1), os quatro não cabem a 390 px: a linha quebra em vez de cortar cada um
+    expect($('[data-equip-linha="eqA"] [data-ident-equip]')!.className).toContain("flex-wrap");
   });
 
   it("retrato antigo (sem a marca separada): a linha não inventa nada", async () => {
@@ -323,7 +325,9 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     expect($("[data-modal-cadastro-equipamento]")).toBeTruthy();
     expect(($("[data-serie]") as HTMLInputElement).value).toBe("SEM-SINAL-1");
     expect(pedidos.some((p) => p.url.includes("/serie?"))).toBe(false);
-    await clicar($("[data-modal-cadastro-equipamento]")?.closest("[role=dialog]")?.querySelector("button[aria-label='Fechar']") ?? null);
+    // T1 (19): aberto pela OS, o cadastro é a tela cheia com a barra fina; o voltar dela fecha
+    expect($("[data-tela-interna] [data-modal-cadastro-equipamento]")).toBeTruthy();
+    await clicar($("[data-tela-interna] [data-voltar-tela-interna]"));
     await clicar($("[data-ler-etiqueta]"));
     await ler("QR-2026-4321");
     const [s] = await gravadas("scan");

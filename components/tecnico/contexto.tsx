@@ -1,7 +1,7 @@
 "use client";
 
 import { camadasNoVoltar, entradaDeCamadaNoTopo, quandoHistoricoLivre } from "@/components/ui/camadas";
-import { CHAVE_VISTA_DE_BAIXO } from "@/components/tecnico/voltar-raiz";
+import { estadoAoEmpilhar, estadoAoTrocar, passosAte, pilhaDoEstado } from "@/lib/tecnico/historico-app";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, type EstadoSync } from "@/lib/tecnico/offline/motor";
@@ -12,7 +12,7 @@ import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
 import { lerChaveConversa, type ChaveConversa } from "@/lib/chat/canais";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
@@ -148,7 +148,8 @@ export type Vista =
   | { ver: "equipamento"; q: string };
 
 /** As telas que abrem de uma linha do Perfil (cada uma com o voltar no alto) */
-export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao"] as const;
+/** localizacao (T1, item 3): o detalhe da localização compartilhada, que antes era o modal da faixa do topo */
+export const SECOES_PERFIL = ["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao", "localizacao"] as const;
 export type SecaoPerfil = (typeof SECOES_PERFIL)[number];
 
 export function lerVista(search: string): Vista {
@@ -180,51 +181,117 @@ export function urlDaVista(v: Vista): string {
 const EVENTO = "frivo:vista";
 
 const aqui = () => window.location.pathname + window.location.search;
-/** A2: o endereço da vista que está logo abaixo desta no histórico (null: não se sabe — ex.: veio de fora do app) */
-const vistaDeBaixo = () => {
-  const s = window.history.state as Record<string, unknown> | null;
-  return typeof s?.[CHAVE_VISTA_DE_BAIXO] === "string" ? (s[CHAVE_VISTA_DE_BAIXO] as string) : null;
-};
+
+/* ───────── T1 (19): a posição da lista e o que foi digitado e não salvo ───────── */
+
+/** Onde cada vista estava rolada quando se saiu dela (a lista reabre na mesma posição) */
+const rolagens = new Map<string, number>();
+const guardarRolagem = (url: string) => { if (typeof window !== "undefined") rolagens.set(url, window.scrollY); };
+/** A posição guardada da vista `url` (0 = o alto) */
+export const rolagemGuardada = (url: string) => rolagens.get(url) ?? 0;
+
+/**
+ * A lista (Meu dia, Agenda, a OS) volta à posição em que estava quando se saiu dela — assim que o conteúdo estiver na
+ * tela (`pronto`). Uma vez por montagem: depois, a rolagem é do técnico.
+ */
+export function useRestaurarRolagem(pronto: boolean) {
+  const feito = useRef(false);
+  useEffect(() => {
+    if (!pronto || feito.current) return;
+    feito.current = true;
+    const y = rolagemGuardada(aqui());
+    if (y > 0) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
+  }, [pronto]);
+}
+
+/** Marca de "digitado e não salvo": o campo (ou o bloco dele) leva `data-rascunho` enquanto o texto não foi gravado */
+export const ATRIBUTO_RASCUNHO = "data-rascunho";
+export const temRascunho = () => typeof document !== "undefined" && !!document.querySelector(`[${ATRIBUTO_RASCUNHO}]`);
+export const PERGUNTA_RASCUNHO = { titulo: "Sair sem salvar?", mensagem: "O que foi digitado nesta tela ainda não foi gravado.", confirmarTexto: "Sair", cancelarTexto: "Continuar" };
+/** Com algo digitado e não salvo, pergunta antes de sair da tela (sem nada, segue direto) */
+async function podeSairDaTela(): Promise<boolean> {
+  if (!temRascunho()) return true;
+  return confirmar(PERGUNTA_RASCUNHO);
+}
 
 /** Troca de vista sem recarregar (histórico do navegador funciona: o "voltar" do celular volta a vista). */
 export function irPara(v: Vista, substituir = false) {
+  // T1 (19): a navegação do técnico (não a troca que o app faz sozinho, `substituir`) pergunta antes de largar o digitado
+  if (!substituir && temRascunho()) { void podeSairDaTela().then((ok) => { if (ok) navegar(v, substituir); }); return; }
+  navegar(v, substituir);
+}
+
+function navegar(v: Vista, substituir: boolean) {
   const url = urlDaVista(v);
   // D15: se uma camada acabou de fechar (o voltar dela ainda a caminho), troca de vista só depois dele
   quandoHistoricoLivre(() => {
-    // A2: cada entrada guarda o endereço da vista de baixo (o "voltar" da tela usa: voltarPara)
+    liberarSaida = false; // a liberação era para um voltar que já passou
+    const de = aqui();
+    if (url !== de) guardarRolagem(de);
+    // A2: cada entrada guarda o endereço da vista de baixo (o "voltar" da tela usa: voltarPara); T1 (19): e a pilha
+    // inteira das de baixo (o "Meu dia" da barra volta até ele de qualquer tela)
     // A entrada do topo é de uma camada que está fechando no mesmo toque: a vista nova toma o lugar dela (por cima da vista atual)
-    if (entradaDeCamadaNoTopo()) window.history.replaceState({ [CHAVE_VISTA_DE_BAIXO]: aqui() }, "", url);
+    if (entradaDeCamadaNoTopo()) window.history.replaceState(estadoAoEmpilhar(de, window.history.state), "", url);
     // A2 (auditoria 05/12): a aba/tela em que já se está não empilha outra entrada igual (o voltar "não faria nada")
-    else if (url === aqui()) { /* fica onde está */ }
-    else if (substituir) { const de = vistaDeBaixo(); window.history.replaceState(de ? { [CHAVE_VISTA_DE_BAIXO]: de } : null, "", url); }
-    else window.history.pushState({ [CHAVE_VISTA_DE_BAIXO]: aqui() }, "", url);
+    else if (url === de) { /* fica onde está */ }
+    else if (substituir) window.history.replaceState(estadoAoTrocar(window.history.state), "", url);
+    else window.history.pushState(estadoAoEmpilhar(de, window.history.state), "", url);
     window.dispatchEvent(new Event(EVENTO));
     window.scrollTo({ top: 0 });
   });
 }
 
 /**
- * A2 (auditoria 05/12): o "voltar" DA TELA (Perfil, Meu dia, Agenda, Equipamentos da OS…). Se a vista de baixo no
- * histórico é o destino, volta para ela (como o voltar do aparelho) — empilhar o destino de novo fazia o voltar do
- * aparelho cair outra vez na tela de onde se saiu, em ciclo. Senão (ex.: abriu direto por um link), vai para o destino.
+ * A2 (auditoria 05/12): o "voltar" DA TELA (Perfil, Meu dia, Agenda, Equipamentos da OS…). Se o destino está embaixo
+ * no histórico, volta até ele (como o voltar do aparelho; T1 (19): quantas entradas forem — do equipamento ao Meu dia
+ * são duas) — empilhar o destino de novo fazia o voltar do aparelho cair outra vez na tela de onde se saiu, em ciclo.
+ * Senão (ex.: abriu direto por um link), vai para o destino. Com algo digitado e não salvo, pergunta antes.
  */
 export function voltarPara(v: Vista) {
-  const url = urlDaVista(v);
-  quandoHistoricoLivre(() => {
-    if (!entradaDeCamadaNoTopo() && camadasNoVoltar() === 0 && vistaDeBaixo() === url) window.history.back();
-    else irPara(v);
+  void podeSairDaTela().then((ok) => {
+    if (!ok) return;
+    const url = urlDaVista(v);
+    quandoHistoricoLivre(() => {
+      const passos = passosAte(pilhaDoEstado(window.history.state), url);
+      if (!entradaDeCamadaNoTopo() && camadasNoVoltar() === 0 && passos !== null) {
+        liberarSaida = true; // já perguntou (ou não havia o que perguntar)
+        if (passos === 1) window.history.back();
+        else window.history.go(-passos);
+      } else navegar(v, false);
+    });
   });
 }
+
+/** O voltar do aparelho já foi liberado (pela pergunta do rascunho ou pelo voltar da própria tela) */
+let liberarSaida = false;
 
 export function useVista(): Vista | null {
   // null no servidor e no 1º render: a vista sai do endereço só no aparelho (a cópia guardada serve a qualquer ?…)
   const [v, setV] = useState<Vista | null>(null);
   useEffect(() => {
-    const ler = () => setV(lerVista(window.location.search));
+    // A entrada que está na tela (o endereço e o estado), para pôr de volta se o técnico desistir de sair
+    let naTela = { url: aqui(), estado: window.history.state as unknown };
+    const ler = () => { naTela = { url: aqui(), estado: window.history.state }; setV(lerVista(window.location.search)); };
+    const aoVoltar = () => {
+      if (aqui() === naTela.url) { ler(); return; }
+      // T1 (19): o voltar do aparelho (o gesto do iPhone) com algo digitado e não salvo: a tela fica e o app pergunta
+      if (!liberarSaida && temRascunho()) {
+        const ficou = naTela;
+        window.history.pushState(ficou.estado, "", ficou.url);
+        void confirmar(PERGUNTA_RASCUNHO).then((ok) => {
+          if (ok) quandoHistoricoLivre(() => { liberarSaida = true; window.history.back(); });
+        });
+        return;
+      }
+      liberarSaida = false;
+      guardarRolagem(naTela.url);
+      ler();
+      window.scrollTo({ top: 0 });
+    };
     ler();
-    window.addEventListener("popstate", ler);
+    window.addEventListener("popstate", aoVoltar);
     window.addEventListener(EVENTO, ler);
-    return () => { window.removeEventListener("popstate", ler); window.removeEventListener(EVENTO, ler); };
+    return () => { window.removeEventListener("popstate", aoVoltar); window.removeEventListener(EVENTO, ler); };
   }, []);
   return v;
 }

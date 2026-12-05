@@ -71,8 +71,8 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
       )}
       {!so && (
         <button type="button" onClick={() => setAberto("novo")} data-novo-material
-          className="w-full rounded-card border-2 border-dashed border-primary-300 bg-white text-primary-700 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          <Plus className="w-5 h-5" /> Adicionar material
+          className="w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target active:bg-surface-alt">
+          <Plus className="w-5 h-5 text-primary-700" aria-hidden /> Adicionar material
         </button>
       )}
       {aberto && <ModalMaterial x={x} registrar={registrar} linha={aberto === "novo" ? null : aberto} equipamentoId={equipamentoId} onFechar={() => setAberto(null)} />}
