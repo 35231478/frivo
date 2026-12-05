@@ -14,7 +14,7 @@ import {
   MSG_NAO_ENCONTRADO, MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, avisoDoServidor, ehQrFrivo, podeGravarSerie, porEtiqueta, porSerie, textoCandidatos,
   type AvisoServidor,
 } from "@/lib/tecnico/leitor-etiqueta";
-import { detalheNaLista, tituloNaLista } from "@/lib/tecnico/lista-unidade";
+import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import type { EquipamentoInfo, EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
@@ -33,6 +33,17 @@ function Linha({ e }: { e: EquipamentoInfo }) {
     <span className="min-w-0 text-left">
       <span className="block font-semibold text-ink truncate" data-titulo-unidade>{tituloNaLista(e)}</span>
       <span className="block text-xs text-ink-muted truncate">{[detalheNaLista(e), e.setor].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+/** A linha do candidato: a sala no título; embaixo, só o que diferencia, quebrando a linha (nunca cortado) */
+function LinhaCandidato({ e }: { e: EquipamentoInfo }) {
+  const sub = subtituloCandidato(e);
+  return (
+    <span className="min-w-0 flex-1 text-left">
+      <span className="block font-semibold text-ink break-words" data-titulo-unidade>{tituloNaLista(e)}</span>
+      {sub && <span className="block text-xs text-ink-muted break-words" data-subtitulo-candidato>{sub}</span>}
     </span>
   );
 }
@@ -234,7 +245,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
             <li key={e.id}>
               <button type="button" onClick={() => escolher(e, naOs)} data-leitor-candidato={e.id} data-candidato-onde={naOs ? "os" : "localizacao"}
                 className="w-full flex items-center justify-between gap-3 px-3 py-3 active:bg-surface-alt touch-target">
-                <Linha e={e} />
+                <LinhaCandidato e={e} />
                 <span className="shrink-0 text-sm font-semibold text-primary-700">{naOs ? (feito ? "Atendido" : "Abrir") : "Vincular"}</span>
               </button>
             </li>

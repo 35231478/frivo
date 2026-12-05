@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { chaveComparacao, grafiaExistente, mesmaChave } from "@/lib/texto/comparar";
 import { MSG_NAO_ENCONTRADO, candidatosPorDados, combinaComEtiqueta, podeGravarSerie, porEtiqueta, textoCandidatos } from "@/lib/tecnico/leitor-etiqueta";
+import { subtituloCandidato } from "@/lib/tecnico/lista-unidade";
 import { aplicar } from "@/lib/tecnico/offline/estado";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { operacaoSchema } from "@/lib/tecnico/sync";
@@ -135,6 +136,16 @@ describe("correção T3: 'Gravar a série no cadastro' — só no campo vazio, p
     const r = {} as RetratoAtividade;
     expect(aplicar(r, x, op("v")).equipamentos.map((e) => e.equipamento.numeroSerie)).toEqual(["NOVA-9", "ORIGINAL"]);
     expect(aplicar(r, x, op("c")).equipamentos.map((e) => e.equipamento.numeroSerie)).toEqual([null, "ORIGINAL"]);
+  });
+});
+
+describe("correção T3 (prints): o subtítulo do candidato só traz o que diferencia", () => {
+  it("setor (ou o local que não repete a sala) e TAG; nunca tipo, marca ou modelo", () => {
+    const base = eq("x", { ...ELGIN, tipo: { id: "t", nome: "Split" }, ambiente: "Sala 1", local: "Sala 1" });
+    expect(subtituloCandidato({ ...base, setor: "Bloco Administrativo", tag: "AC-03" })).toBe("Bloco Administrativo · TAG AC-03");
+    expect(subtituloCandidato({ ...base, setor: null, tag: null })).toBe("");
+    expect(subtituloCandidato({ ...base, setor: null, local: "Térreo · Copa", ambiente: null })).toBe("");
+    expect(subtituloCandidato({ ...base, setor: " ", local: "Anexo", tag: " AC-9 " })).toBe("Anexo · TAG AC-9");
   });
 });
 

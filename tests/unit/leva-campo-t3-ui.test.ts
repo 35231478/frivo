@@ -380,6 +380,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
   const tela = (e: any, feito = false) => ({ vinculoId: `v-${e.id}`, feito, observacao: null, equipamento: e, itens: [item("i1", "Limpeza dos filtros")], respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false });
   const elgin = (n: number) => info(`el${n}`, `Split ${n}`, {
     marca: "ELGIN", modelo: "HEFI18B2FB", capacidade: "18000 BTU/h", fabricante: "ELGIN HEFI18B2FB", local: `Sala ${n}`, ambiente: `Sala ${n}`, setor: "Bloco Administrativo",
+    tag: n === 3 ? "AC-03" : null,
   });
   const NA_OS = [
     ...[1, 2, 3, 4, 5, 6, 7, 8].map(elgin),
@@ -423,6 +424,23 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     await esperarAte(() => naUrl().get("e") === "el4", "abriu o equipamento escolhido");
     expect(await gravadas("gravarSerie")).toEqual([]);
     expect(await gravadas("vincular")).toEqual([]);
+  });
+
+  it("o subtítulo do candidato quebra a linha (nunca cortado) e só traz o que diferencia: setor/local e TAG", async () => {
+    respostaEtiqueta = ETIQUETA();
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    const subs = $$("[data-leitor-candidato] [data-subtitulo-candidato]");
+    expect(subs).toHaveLength(9);
+    for (const s of subs) {
+      expect(s.className).not.toMatch(/truncate|ellipsis|line-clamp|whitespace-nowrap/);
+      expect(s.className).toMatch(/break-words/);
+      expect(texto(s)).not.toMatch(/elgin|hefi|split|btu/i); // o tipo e a marca/modelo estão no cabeçalho da seção
+    }
+    expect(texto($('[data-leitor-candidato="el1"] [data-subtitulo-candidato]'))).toBe("Bloco Administrativo");
+    expect(texto($('[data-leitor-candidato="el3"] [data-subtitulo-candidato]'))).toBe("Bloco Administrativo · TAG AC-03");
+    // o título (a sala) também não corta
+    expect($('[data-leitor-candidato="el1"] [data-titulo-unidade]')!.className).not.toMatch(/truncate/);
   });
 
   it("escolher um da localização (fora da OS) vincula pelo fluxo de sempre", async () => {
