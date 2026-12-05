@@ -19,7 +19,9 @@ import type { ConfigApp } from "@/lib/tecnico/config-app";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 const BARRA = "flex rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border";
-const ACAO = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target disabled:opacity-50";
+// Rótulo curto numa linha só (a 390 px, "Escolher da galeria" quebrava em duas ao lado de "Tirar foto")
+const ACAO = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text-ink whitespace-nowrap inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target disabled:opacity-50";
+const ROTULO_GALERIA = "Da galeria";
 const MSG_LER = "Não foi possível ler a foto. Tente de novo.";
 
 /** Lê uma foto escolhida: a da câmera fica com a hora de agora; a da galeria, com a data original (EXIF ou do arquivo) */
@@ -30,7 +32,7 @@ async function lerFoto(f: File, config: ConfigApp, marca: MarcaFoto, daGaleria: 
   return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca, quando), galeria: { tiradaEm: quando ? quando.toISOString() : null } };
 }
 
-/** Os dois botões ("Tirar foto" e "Escolher da galeria") e as entradas de arquivo; entrega o lote lido */
+/** Os dois botões ("Tirar foto" e "Da galeria") e as entradas de arquivo; entrega o lote lido */
 export function BotoesFotoOs({ marca, onLote, mais }: { marca: MarcaFoto; onLote: (fotos: FotoDoLote[]) => void; /** dentro do lote: rótulos de "mais" */ mais?: boolean }) {
   const { config } = useTecnico();
   const camera = useRef<HTMLInputElement>(null);
@@ -65,8 +67,9 @@ export function BotoesFotoOs({ marca, onLote, mais }: { marca: MarcaFoto; onLote
           {lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5 text-primary-700" aria-hidden />} {mais ? "Tirar mais" : "Tirar foto"}
         </button>
         {!config.fotoSomenteCamera && (
-          <button type="button" disabled={lendo} onClick={() => galeria.current?.click()} className={ACAO} data-foto-os-galeria>
-            <Images className="w-5 h-5 text-primary-700" aria-hidden /> {mais ? "Mais da galeria" : "Escolher da galeria"}
+          <button type="button" disabled={lendo} onClick={() => galeria.current?.click()} className={ACAO} data-foto-os-galeria
+            aria-label={mais ? "Escolher mais fotos da galeria" : "Escolher fotos da galeria"}>
+            <Images className="w-5 h-5 text-primary-700" aria-hidden /> {ROTULO_GALERIA}
           </button>
         )}
       </div>

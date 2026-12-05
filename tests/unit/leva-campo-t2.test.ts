@@ -18,6 +18,7 @@ describe("T2: sem borda tracejada nas telas desta frente", () => {
       "components/tecnico/camera-sequencia.tsx", "components/tecnico/captura.tsx", "components/tecnico/camera-rapida.tsx",
       "components/tecnico/execucao.tsx", "components/tecnico/equipamento.tsx", "components/tecnico/fotos-os.tsx",
       "components/tecnico/abas-os.tsx", "components/tecnico/minha-assinatura.tsx", "components/cadastros/telas/tipos-os.tsx",
+      "components/os/linha-da-galeria.tsx",
     ];
     for (const t of telas) expect(readFileSync(path.resolve(__dirname, "../..", t), "utf8"), t).not.toMatch(/border-dashed/);
   });

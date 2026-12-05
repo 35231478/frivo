@@ -8,7 +8,7 @@ import { DEGRAUS_FOTO_APP, FOTO_APP, dataDoExif, dataOriginalDaFoto, lerDataExif
 import { avisoFotosAntesDepois, legendaAceita, operacoesDoLote } from "@/lib/tecnico/fotos-os";
 import { fotoOsSchema } from "@/lib/execucao/acoes";
 import { fotoDeAnexo } from "@/lib/os/galeria-server";
-import { ORIGEM_GALERIA, textoDaGaleria } from "@/lib/os/galeria";
+import { ORIGEM_GALERIA, partesDaGaleria, textoDaGaleria } from "@/lib/os/galeria";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { PERFIL_PADRAO } from "@/lib/os/perfil-tipo-os";
 
@@ -133,6 +133,9 @@ describe("T2 (20) · o escritório vê que a foto veio da galeria", () => {
     expect(fotoDeAnexo("os1", { ...base, atividade: null }).semReferencia).toBe(true); // anexo antigo do escritório
     expect(textoDaGaleria("2026-11-12T17:30:05.000Z", () => "12/11/2026 14:30")).toBe("Da galeria · tirada em 12/11/2026 14:30");
     expect(textoDaGaleria(null, () => "x")).toBe("Da galeria");
+    // Em duas partes: a tela quebra antes da data e nunca a corta
+    expect(partesDaGaleria("2026-11-12T17:30:05.000Z", () => "12/11/2026 14:30")).toEqual({ rotulo: "Da galeria · tirada em", data: "12/11/2026 14:30" });
+    expect(partesDaGaleria(null, () => "x")).toEqual({ rotulo: "Da galeria", data: null });
   });
 });
 

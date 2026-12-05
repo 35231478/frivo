@@ -143,6 +143,14 @@ describe("galeria por equipamento", () => {
     expect(txt($('[data-foto="ANEXO:an9"] [data-foto-da-galeria]'))).toBe("Da galeria · tirada em 19/10/2026 às 14:30");
     expect(txt($('[data-foto="ANEXO:an8"] [data-foto-da-galeria]'))).toBe("Da galeria");
     expect($('[data-foto="ANEXO:an1"] [data-foto-da-galeria]')).toBeNull();
+    // A data aparece inteira a 390 px: a linha quebra antes dela, nunca a corta (sem truncate/ellipsis)
+    const linha = $('[data-foto="ANEXO:an9"] [data-foto-da-galeria]')!;
+    expect(linha.className).not.toMatch(/truncate|line-clamp|text-ellipsis|overflow-hidden|whitespace-nowrap/);
+    const data = $("[data-data-galeria]", linha)!;
+    expect(txt(data)).toBe("19/10/2026 às 14:30");
+    expect(data.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(data.className).not.toMatch(/truncate|line-clamp|text-ellipsis|overflow-hidden/);
+    expect($('[data-foto="ANEXO:an8"] [data-data-galeria]')).toBeNull();
   });
 
   it("documentos ficam à parte, com ver/baixar/excluir", async () => {

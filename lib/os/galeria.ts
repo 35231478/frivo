@@ -14,7 +14,15 @@ export const REFERENCIA_GERAL = "GERAL";
 export const ORIGEM_GALERIA = "GALERIA";
 /** "Da galeria · tirada em 12/11/2026 14:30" (o escritório vê de onde veio e quando foi tirada) */
 export function textoDaGaleria(tiradaEm: string | null | undefined, formatar: (iso: string) => string): string {
-  return tiradaEm ? `Da galeria · tirada em ${formatar(tiradaEm)}` : "Da galeria";
+  const p = partesDaGaleria(tiradaEm, formatar);
+  return p.data ? `${p.rotulo} ${p.data}` : p.rotulo;
+}
+/**
+ * A linha "Da galeria" em duas partes: a tela quebra a linha antes da data, mas nunca corta a data (ela é a
+ * informação nova). `data` null: a data original não é conhecida.
+ */
+export function partesDaGaleria(tiradaEm: string | null | undefined, formatar: (iso: string) => string): { rotulo: string; data: string | null } {
+  return tiradaEm ? { rotulo: "Da galeria · tirada em", data: formatar(tiradaEm) } : { rotulo: "Da galeria", data: null };
 }
 export const LEGENDA_MIN = 2;
 export const LEGENDA_MAX = 200;

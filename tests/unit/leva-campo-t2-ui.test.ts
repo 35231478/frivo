@@ -216,9 +216,15 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
   it("galeria (várias): a foto primeiro, uma classificação para o lote, legenda opcional; vai com a origem e a data original", async () => {
     await abrir(null);
     await clicar($("[data-abas-os] [data-aba=fotos]"));
-    // Dois botões neutros (sem a borda tracejada): "Tirar foto" (só câmera) e "Escolher da galeria" (várias)
-    expect($$("[data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar foto", "Escolher da galeria"]);
+    // Dois botões neutros (sem a borda tracejada): "Tirar foto" (só câmera) e "Da galeria" (várias), rótulo curto
+    // numa linha só (a 390 px, "Escolher da galeria" quebrava em duas)
+    expect($$("[data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar foto", "Da galeria"]);
     expect($("[data-botoes-foto-os]")!.className).not.toMatch(/dashed/);
+    for (const b of $$("[data-botoes-foto-os] button")) {
+      expect(b.className).toMatch(/\bwhitespace-nowrap\b/);
+      expect(texto(b).length).toBeLessThanOrEqual(10);
+    }
+    expect($("[data-foto-os-galeria]")!.getAttribute("aria-label")).toBe("Escolher fotos da galeria");
     expect($("[data-fotos-servico] input[data-foto-os-camera-input]")!.getAttribute("capture")).toBe("environment");
     const galeria = $<HTMLInputElement>("[data-fotos-servico] input[data-foto-os-galeria-input]")!;
     expect(galeria.multiple).toBe(true);
@@ -228,6 +234,9 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     await escolherArquivos(galeria, [arquivo("a.jpg", ontem), arquivo("b.jpg", ontem + 60_000)]);
     await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "lote de 2");
     expect($$("[data-lote-foto][data-da-galeria]")).toHaveLength(2);
+    // Dentro do lote, os mesmos botões curtos, numa linha só
+    expect($$("[data-modal-foto-servico] [data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar mais", "Da galeria"]);
+    for (const b of $$("[data-modal-foto-servico] [data-botoes-foto-os] button")) expect(b.className).toMatch(/\bwhitespace-nowrap\b/);
     const salvar = () => $<HTMLButtonElement>("[data-salvar-foto-servico]")!;
     expect(salvar().disabled).toBe(true); // falta a referência
     await escolherNoSelect($("[data-modal-foto-servico] [data-referencia]"), "GERAL");
@@ -246,6 +255,13 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     // Na lista: sem legenda, a referência é a linha principal; a origem aparece
     expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => texto(e))).toEqual(["Geral da OS", "Geral da OS"]);
     expect(texto($("[data-foto-servico] [data-foto-da-galeria]"))).toMatch(/^Da galeria · tirada em 11\/11\/2026/);
+    // A data aparece inteira a 390 px: a linha quebra antes dela, nunca a corta
+    const linha = $("[data-foto-servico] [data-foto-da-galeria]")!;
+    expect(linha.className).not.toMatch(/truncate|line-clamp|text-ellipsis|overflow-hidden|whitespace-nowrap/);
+    const data = linha.querySelector("[data-data-galeria]")!;
+    expect(texto(data)).toBe("11/11/2026 às 10:20"); // horário de Brasília
+    expect(data.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(data.className).not.toMatch(/truncate|line-clamp|text-ellipsis|overflow-hidden/);
   });
 
   it("'Tirar foto' com legenda e equipamento; arquivo antigo pela câmera vira foto da galeria (a empresa deixa)", async () => {

@@ -33,7 +33,8 @@ import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
-import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA, textoDaGaleria } from "@/lib/os/galeria";
+import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA } from "@/lib/os/galeria";
+import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { BotoesFotoOs, ModalLoteFotos } from "@/components/tecnico/fotos-os";
 import type { FotoDoLote } from "@/lib/tecnico/fotos-os";
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -45,7 +46,7 @@ import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { horariosDaConclusao, linhasDoResumo, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
-import { formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
@@ -588,7 +589,7 @@ function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; 
                   <span className="min-w-0 flex-1 text-sm">
                     {f.legenda && <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>}
                     <span className={cn("block truncate", f.legenda ? "text-ink-muted" : "font-semibold text-ink")} data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
-                    {f.origem === ORIGEM_GALERIA && <span className="block text-ink-muted truncate" data-foto-da-galeria>{textoDaGaleria(f.tiradaEm, formatarDataHora)}</span>}
+                    {f.origem === ORIGEM_GALERIA && <LinhaDaGaleria tiradaEm={f.tiradaEm} />}
                     {deOutro && <span className="block text-ink-muted truncate" data-lancado-por>{deOutro}</span>}
                   </span>
                   {podeLegenda && minha && (
