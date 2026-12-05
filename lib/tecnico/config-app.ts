@@ -53,6 +53,8 @@ export interface ConfigApp {
   umDispositivo: boolean;
   /** O técnico pode cadastrar equipamento em campo (desligado: o botão nem aparece e o servidor recusa) */
   cadastrarEquipamento: boolean;
+  /** T5: o técnico desvincula da OS o equipamento vinculado em campo (desligado: a ação some e o servidor recusa) */
+  desvincularEquipamento: boolean;
   /** O técnico avisa o cliente ("A caminho" / "Cheguei"); desligado: os botões não aparecem e nada é enviado */
   avisarCliente: boolean;
   /** "O que levar": mostra os materiais previstos das OS (por OS e somados por dia); desligado, nem saem do servidor */
@@ -88,6 +90,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   conclusaoObrigatoria: false,
   umDispositivo: true,
   cadastrarEquipamento: true,
+  desvincularEquipamento: true,
   avisarCliente: true,
   oQueLevar: true,
   rastrearLocalizacao: false,
@@ -113,6 +116,7 @@ export interface ConfiguracaoApp {
   appConclusaoObrigatoria: boolean;
   appUmDispositivo: boolean;
   appCadastrarEquipamento: boolean;
+  appDesvincularEquipamento: boolean;
   appAvisarCliente: boolean;
   appOQueLevar: boolean;
   appRastrearLocalizacao: boolean;
@@ -139,6 +143,7 @@ export const SELECT_CONFIG_APP = {
   appConclusaoObrigatoria: true,
   appUmDispositivo: true,
   appCadastrarEquipamento: true,
+  appDesvincularEquipamento: true,
   appAvisarCliente: true,
   appOQueLevar: true,
   appRastrearLocalizacao: true,
@@ -164,6 +169,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appConclusaoObrigatoria: c.conclusaoObrigatoria,
     appUmDispositivo: c.umDispositivo,
     appCadastrarEquipamento: c.cadastrarEquipamento,
+    appDesvincularEquipamento: c.desvincularEquipamento,
     appAvisarCliente: c.avisarCliente,
     appOQueLevar: c.oQueLevar,
     appRastrearLocalizacao: c.rastrearLocalizacao,
@@ -195,6 +201,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     conclusaoObrigatoria: ou(row.appConclusaoObrigatoria, CONFIG_APP_PADRAO.conclusaoObrigatoria),
     umDispositivo: ou(row.appUmDispositivo, CONFIG_APP_PADRAO.umDispositivo),
     cadastrarEquipamento: ou(row.appCadastrarEquipamento, CONFIG_APP_PADRAO.cadastrarEquipamento),
+    desvincularEquipamento: ou(row.appDesvincularEquipamento, CONFIG_APP_PADRAO.desvincularEquipamento),
     avisarCliente: ou(row.appAvisarCliente, CONFIG_APP_PADRAO.avisarCliente),
     oQueLevar: ou(row.appOQueLevar, CONFIG_APP_PADRAO.oQueLevar),
     rastrearLocalizacao: ou(row.appRastrearLocalizacao, CONFIG_APP_PADRAO.rastrearLocalizacao),

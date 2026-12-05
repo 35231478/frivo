@@ -502,7 +502,9 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
   const { validos, erro: msg } = await equipamentosDoCliente(ctx.empresaId, ctx.atividade.ordemServico.clienteId, equipamentoIds);
   if (msg) return erro(400, msg);
   const ja = op.origem ? new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId: ctx.atividade.id, equipamentoId: { in: validos } }, select: { equipamentoId: true } })).map((v) => v.equipamentoId)) : null;
-  await prisma.atividadeEquipamento.createMany({ data: validos.map((equipamentoId) => ({ atividadeId: ctx.atividade.id, equipamentoId })), skipDuplicates: true });
+  // T5: pelo app (a fila do técnico), o vínculo é "em campo" e guarda quem vinculou; pelo escritório, é previsto
+  const emCampo = ctx.canal === "app" ? { vinculadoEmCampoPorId: ctx.usuarioId } : {};
+  await prisma.atividadeEquipamento.createMany({ data: validos.map((equipamentoId) => ({ atividadeId: ctx.atividade.id, equipamentoId, ...emCampo })), skipDuplicates: true });
   // Pelo QR do Meu dia: o escritório vê no histórico quem incluiu, o quê e em qual atividade (só o que entrou agora)
   const novos = ja ? validos.filter((id) => !ja.has(id)) : [];
   if (novos.length) {
@@ -547,7 +549,7 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   if (!eq.ativo) return erro(409, `O ${nome} está inativo: reative o cadastro dele para usar na OS.`);
   const novo = await prisma.atividadeEquipamento.upsert({
     where: { atividadeId_equipamentoId: { atividadeId, equipamentoId } },
-    create: { atividadeId, equipamentoId, feito: true, feitoEm: new Date() },
+    create: { atividadeId, equipamentoId, feito: true, feitoEm: new Date(), ...(ctx.canal === "app" && { vinculadoEmCampoPorId: ctx.usuarioId }) },
     update: { feito: true },
     select: { id: true },
   });
