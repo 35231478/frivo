@@ -64,7 +64,8 @@ describe("E4 — sugestão da busca sem Equipes › gerenciar vira filtro", () =
 
   it("a rota passa as permissões e o papel da sessão para sugerir", () => {
     const rota = fonte("app/api/listas/sugestoes/route.ts");
-    expect(rota).toMatch(/const quem = \{ permissoes: u\.permissoes as Permissoes, role: u\.role \}/);
+    // D1 (auditoria 05/12): o id também vai, para o escopo "Ver só os próprios" de OS e orçamentos
+    expect(rota).toMatch(/const quem = \{ permissoes: u\.permissoes as Permissoes, role: u\.role, id: u\.id \}/);
     expect(rota).toContain('?? "", quem)');
   });
 });

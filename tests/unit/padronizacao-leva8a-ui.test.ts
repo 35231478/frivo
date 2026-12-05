@@ -5,8 +5,8 @@
  *  - quem só VISUALIZA o financeiro vê a ficha e o histórico, mas não vê registrar pagamento,
  *    editar nem cancelar — nem na ficha, nem no ⋮ da lista;
  *  - com Financeiro › fluxo de caixa os três aparecem;
- *  - cancelar pergunta antes, e quando o servidor recusa (403) a TELA NÃO MUDA: sem refresh, com o
- *    motivo em toast de erro;
+ *  - cancelar pede o motivo (D12), e quando o servidor recusa (403) a TELA NÃO MUDA: sem refresh,
+ *    com o erro no próprio modal;
  *  - pagamento: sucesso vira toast com o valor e o saldo que fica (ou "conta quitada"); o erro de
  *    validação fica na tela, e nada é confirmado.
  */
@@ -106,40 +106,55 @@ describe("o que mexe em dinheiro só aparece para quem pode", () => {
   });
 });
 
-describe("cancelar: pergunta antes e respeita a resposta do servidor", () => {
-  it("403: a tela NÃO muda — sem refresh, com o motivo em toast de erro", async () => {
+// D12 (05/12): cancelar abre um modal que pede o motivo (antes era um confirmar sem motivo).
+// O erro do servidor fica no próprio modal, não em toast.
+describe("cancelar: pede o motivo e respeita a resposta do servidor", () => {
+  const abrirEDigitar = async (motivo: string) => {
+    await clicar($("[data-cancelar-conta]"));
+    const campo = doc<HTMLTextAreaElement>("textarea[data-motivo-cancelamento]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(campo, motivo);
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  it("403: a tela NÃO muda — sem refresh, com o motivo do servidor no modal", async () => {
     await montar(permissoesTotais());
     respostas["/api/contas-pagar/cp1"] = { status: 403, corpo: { erro: "Sem permissão para esta ação" } };
-    await clicar($("[data-cancelar-conta]"));
-    expect(avisos.confirmar).toHaveBeenCalled();
+    await abrirEDigitar("Lançada em duplicidade");
+    await clicar(doc("[data-confirmar-cancelar]"));
     expect(chamadas.at(-1)!.metodo).toBe("DELETE");
+    expect(chamadas.at(-1)!.corpo).toEqual({ motivo: "Lançada em duplicidade" });
     expect(nav.refresh).not.toHaveBeenCalled();
-    expect(avisos.lista).toEqual([["Sem permissão para esta ação", "erro"]]);
+    expect(txt(doc("[data-erro-cancelar]"))).toBe("Sem permissão para esta ação");
+    expect(avisos.lista).toEqual([]);
   });
 
-  it("recusar a confirmação não chama o servidor", async () => {
+  it("sem motivo não chama o servidor", async () => {
     await montar(permissoesTotais());
-    avisos.confirmar.mockImplementation(async () => false);
-    await clicar($("[data-cancelar-conta]"));
+    await abrirEDigitar("   ");
+    await clicar(doc("[data-confirmar-cancelar]"));
     expect(chamadas).toEqual([]);
+    expect(doc("[data-erro-cancelar]")).not.toBeNull();
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
   it("deu certo: toast com o número da conta e a tela atualiza", async () => {
     await montar(permissoesTotais());
     respostas["/api/contas-pagar/cp1"] = { status: 200, corpo: { ok: true } };
-    await clicar($("[data-cancelar-conta]"));
+    await abrirEDigitar("Lançada em duplicidade");
+    await clicar(doc("[data-confirmar-cancelar]"));
     expect(avisos.lista).toEqual([["Conta CP-2026-0118 cancelada.", "sucesso"]]);
     expect(nav.refresh).toHaveBeenCalled();
   });
 
-  it("a confirmação diz o que acontece (fica no histórico; o que foi pago não é desfeito)", async () => {
+  it("o modal diz o que acontece (fica no histórico; o que foi pago não é desfeito)", async () => {
     await montar(permissoesTotais());
     await clicar($("[data-cancelar-conta]"));
-    const o = avisos.confirmar.mock.calls[0][0] as { mensagem: string; perigo?: boolean };
-    expect(o.mensagem).toContain("fica no histórico como cancelada");
-    expect(o.mensagem).toContain("o que já foi pago não é desfeito");
-    expect(o.perigo).toBe(true);
+    const t = txt(doc("[data-cancelar-conta-avulsa]"));
+    expect(t).toContain("fica no histórico como cancelada");
+    expect(t).toContain("O que já foi pago não é desfeito");
+    expect(avisos.confirmar).not.toHaveBeenCalled();
   });
 });
 

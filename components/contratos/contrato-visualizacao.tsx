@@ -20,6 +20,7 @@ import {
 import { chaveDiaCivil, diasAteDiaCivil } from "@/lib/fuso";
 import { passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import { ROTULO_MODO, ROTULO_SEM_MODO, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
+import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 import { PRIORIDADES, textoDaRegra, type RegraAtendimento } from "@/lib/atendimento/prazo";
 import type { ContaResumo } from "@/lib/financeiro/conta-receber-server";
 import type { TomStatus } from "@/components/ui/status-pill";
@@ -177,12 +178,19 @@ function PainelContrato({ contrato: c, veClientes }: ContratoVisualizacaoProps) 
         ["Duração", meses != null ? `${meses} ${meses === 1 ? "mês" : "meses"}` : "Indeterminada"],
         ["Situação", vigencia(c.dataFim).texto],
       ]} />
-      <Secao id="renovacao" titulo="Renovação e alertas" icone={<Repeat className="w-3.5 h-3.5" />} linhas={[
-        ["Renovação automática", c.renovacaoAutomatica ? `Sim${c.renovacaoMeses ? `, por ${c.renovacaoMeses} ${c.renovacaoMeses === 1 ? "mês" : "meses"}` : ""}` : "Não"],
-        ["Avisar o cliente da renovação", c.renovacaoAutomatica && c.notificarClienteRenovacao ? `Sim${c.notificarClienteDias != null ? `, ${c.notificarClienteDias} dias antes` : ""}` : null],
-        ["Alerta de vencimento", c.alertaDias != null ? `${c.alertaDias} dias antes` : null],
-        ["Alerta de vencimento por e-mail ao cliente", c.alertaEmailCliente ? "Sim" : "Não"],
-      ]} />
+      {/* D15: renovação e alertas ainda sem rotina; fora da ficha até existirem (lib/contratos/opcoes-sem-rotina) */}
+      {(CONTRATO_OPCOES_ATIVAS.renovacao || CONTRATO_OPCOES_ATIVAS.alertas) && (
+        <Secao id="renovacao" titulo="Renovação e alertas" icone={<Repeat className="w-3.5 h-3.5" />} linhas={[
+          ...(CONTRATO_OPCOES_ATIVAS.renovacao ? [
+            ["Renovação automática", c.renovacaoAutomatica ? `Sim${c.renovacaoMeses ? `, por ${c.renovacaoMeses} ${c.renovacaoMeses === 1 ? "mês" : "meses"}` : ""}` : "Não"],
+            ["Avisar o cliente da renovação", c.renovacaoAutomatica && c.notificarClienteRenovacao ? `Sim${c.notificarClienteDias != null ? `, ${c.notificarClienteDias} dias antes` : ""}` : null],
+          ] satisfies Linha[] : []),
+          ...(CONTRATO_OPCOES_ATIVAS.alertas ? [
+            ["Alerta de vencimento", c.alertaDias != null ? `${c.alertaDias} dias antes` : null],
+            ["Alerta de vencimento por e-mail ao cliente", c.alertaEmailCliente ? "Sim" : "Não"],
+          ] satisfies Linha[] : []),
+        ]} />
+      )}
       <FormSection title="Reajuste anual" icon={<TrendingUp className="w-3.5 h-3.5" />}>
         {!c.reajusteAtivo ? (
           <p className="text-sm text-ink-muted" data-reajuste-desligado>Sem reajuste anual.</p>
@@ -326,7 +334,8 @@ function PainelRt({ contrato: c, art, veClientes }: ContratoVisualizacaoProps) {
     <>
       <Secao id="rt" titulo="Responsável técnico" icone={<HardHat className="w-3.5 h-3.5" />} linhas={[
         ["Responsável técnico", c.responsavelTecnico ? `${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` · CREA ${c.responsavelTecnico.crea}` : ""}` : "Não definido"],
-        ["RT e ART no PDF da OS", c.exibirRTPDF ? "Sim" : "Não"],
+        // D15: sem efeito no PDF ainda (lib/contratos/opcoes-sem-rotina)
+        ["RT e ART no PDF da OS", CONTRATO_OPCOES_ATIVAS.rtArtNoPdf ? (c.exibirRTPDF ? "Sim" : "Não") : null],
       ]} />
       <FormSection title="ART" icon={<FileSignature className="w-3.5 h-3.5" />}>
         {art ? (

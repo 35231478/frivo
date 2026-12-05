@@ -130,6 +130,9 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
               </span>
             ))}
             {conta.observacao && linha("Observação", <span className="text-ink-muted [overflow-wrap:anywhere]">{conta.observacao}</span>)}
+            {/* D12 (05/12): o motivo digitado ao cancelar (na conta ou em lote). Canceladas antes do campo: sem a linha */}
+            {conta.status === "CANCELADO" && conta.motivoCancelamento && linha("Motivo do cancelamento",
+              <span className="text-atrasado-texto [overflow-wrap:anywhere]">{conta.motivoCancelamento}</span>, "data-motivo-cancelamento")}
           </dl>
         </div>
 
