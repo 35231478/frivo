@@ -19,6 +19,7 @@ import { resumoDasObras } from "@/lib/projetos/alertas-server";
 import { comparaNatural } from "@/lib/utils";
 import { DIAS_FORA_DA_FAIXA } from "@/lib/checklist/faixas";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
+import { condContratoAtivo, condContratoVencido } from "@/lib/contratos/vigencia";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import type { Prisma } from "@prisma/client";
 
@@ -139,15 +140,18 @@ export async function dadosAgenda(empresaId: string, agora = new Date(), eo: Esc
 
 export async function dadosComercial(empresaId: string, ver: { contratos: boolean; orcamentos: boolean }, agora = new Date(), ec: EscopoOrc = {}) {
   const em60 = hojeDiaCivil(agora, 60); // dataFim é dia civil
-  const [ativos, vencendo, orcAbertos, orcEnviadosValor] = await Promise.all([
-    ver.contratos ? prisma.contrato.count({ where: { empresaId, status: "ATIVO" } }) : null,
+  // D14: ativos e vencidos pela regra única da lista de contratos (lib/contratos/vigencia)
+  const [ativos, vencendo, vencidos, orcAbertos, orcEnviadosValor] = await Promise.all([
+    ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoAtivo() } }) : null,
     ver.contratos ? prisma.contrato.count({ where: { empresaId, status: "ATIVO", dataFim: { gte: hojeDiaCivil(agora), lte: em60 } } }) : null,
+    ver.contratos ? prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }) : null,
     ver.orcamentos ? prisma.orcamento.count({ where: comEscopo({ empresaId, status: { in: ["RASCUNHO", "ENVIADO"] } } as EscopoOrc, ec) }) : null,
     ver.orcamentos ? prisma.orcamento.aggregate({ where: comEscopo({ empresaId, status: "ENVIADO" } as EscopoOrc, ec), _sum: { totalGeral: true }, _count: { _all: true } }) : null,
   ]);
   return {
     contratosAtivos: ativos,
     contratosVencendo: vencendo,
+    contratosVencidos: vencidos,
     orcamentosAbertos: orcAbertos,
     orcamentosEnviados: orcEnviadosValor ? { quantidade: orcEnviadosValor._count._all, valor: num(orcEnviadosValor._sum.totalGeral) } : null,
   };

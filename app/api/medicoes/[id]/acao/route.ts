@@ -7,6 +7,8 @@ import { acaoMedicaoSchema } from "@/lib/validations";
 import { buildMedicaoPublicUrl } from "@/lib/medicao-helpers";
 import { desfazerContasDaMedicao } from "@/lib/financeiro-server";
 import { aprovarMedicao, marcarEnviada } from "@/lib/faturamento/aprovar-medicao-server";
+import { motivoNaoRegistrarPagamento } from "@/lib/faturamento/fatura";
+import { MEDICAO_APROVADA } from "@/lib/faturamento/rotina-contratos";
 import { whatsappLink } from "@/lib/utils";
 import { emailCobranca, whatsappCobranca } from "@/lib/cliente/cobranca-destino";
 import { cobrancasDaMedicao, cobrancasQueTravamMedicao, liberarCobrancasDaMedicao, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
@@ -122,9 +124,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     case "REGISTRAR_PAGAMENTO": {
-      if (medicao.status === "CANCELADA") {
-        return NextResponse.json({ erro: "Medição cancelada" }, { status: 400 });
-      }
+      // D7: cancelada não recebe; rascunho e "aguardando aprovação" também não (a conta a receber nasce na aprovação)
+      const naoPaga = motivoNaoRegistrarPagamento(medicao);
+      if (naoPaga) return NextResponse.json({ erro: naoPaga }, { status: 400 });
       // Cobrança em perda: o pagamento entra pelo "Reverter perda" (a recuperação), não marcando a fatura paga.
       // Renegociada: o pagamento entra pelas cobranças da renegociação (quitada ela, a fatura fica PAGA)
       const travadas = await prisma.contaReceber.findMany({
@@ -140,14 +142,16 @@ export async function POST(req: NextRequest, { params }: Params) {
         return NextResponse.json({ erro: `${travadas.map((c) => c.numero).join(", ")} foi renegociada: informe o recebimento na renegociação${r.renegociadaEm ? ` (${r.renegociadaEm.numero})` : ""}. Quitada ela, a fatura fica paga.` }, { status: 409 });
       }
       const dataPg = a.dataPagamento ? new Date(a.dataPagamento) : new Date();
-      await prisma.medicao.update({
-        where: { id },
+      // D7 atômico: só marca paga se, neste instante, a aprovação já passou (outra aba pode ter cancelado)
+      const paga = await prisma.medicao.updateMany({
+        where: { id, empresaId, status: { in: [...MEDICAO_APROVADA] } },
         data: {
           status: "PAGO",
           dataPagamento: dataPg,
           formaPagamento: a.formaPagamento || null,
         },
       });
+      if (paga.count !== 1) return NextResponse.json({ erro: "A medição mudou de status. Atualize a página." }, { status: 409 });
       // Cada cobrança em aberto (conta ou parcela) recebe o que falta, pelo caminho único da baixa
       const abertas = await prisma.contaReceber.findMany({
         where: { ...cobrancasDaMedicao(id), excluidaEm: null, status: { notIn: ["RECEBIDO", "CANCELADO", "PERDA", "RENEGOCIADO"] } },

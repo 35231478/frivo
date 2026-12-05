@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { respostaRefEmpresa, validarRefsEmpresa } from "@/lib/ref-empresa";
 import { medicaoSchema } from "@/lib/validations";
 import { calcularTotaisMedicao } from "@/lib/medicao-helpers";
-import { motivoNaoExcluirMedicao } from "@/lib/cadastros/regras-arquivar";
+import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 import { precosAnterioresDaMedicao, registrarPrecoDeTabelaNaFatura, verificarPrecoDeTabela } from "@/lib/precos/trava-tabela-server";
 import { itensDaMedicaoParaTrava } from "@/lib/precos/trava-tabela";
 
@@ -135,16 +135,26 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   const { id } = await params;
   const empresaId = session.user!.empresaId;
 
-  const existente = await prisma.medicao.findFirst({
-    where: { id, empresaId },
-    select: { status: true, nfNumero: true, _count: { select: { contasReceber: true, notasFiscais: true } } },
-  });
+  const existente = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
   if (!existente) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
 
-  // Excluir de verdade só o rascunho que não gerou conta nem nota; o resto é documento e se cancela
-  const motivo = motivoNaoExcluirMedicao({ status: existente.status, nfNumero: existente.nfNumero, ...existente._count });
+  // D9: excluir de verdade só o rascunho que não gerou conta nem nota; o resto é documento e se cancela
+  const motivo = motivoNaoExcluirMedicao(exclusaoDaMedicao(existente));
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
 
-  await prisma.medicao.delete({ where: { id } });
+  // Atômico: a mesma regra no DELETE (uma conta ou nota que nasceu neste instante segura a exclusão). Apaga a
+  // medição e os itens dela (cascata); nada mais é apagado. Relatório ou execução da rotina que apontavam para
+  // este rascunho continuam existindo, só sem o vínculo (a rotina já trata "a medição foi apagada")
+  const r = await prisma.medicao.deleteMany({
+    where: {
+      id, empresaId, status: "RASCUNHO",
+      contasReceber: { none: {} }, notasFiscais: { none: {} }, nfs: { none: {} },
+    },
+  });
+  if (r.count !== 1) {
+    const agora = await prisma.medicao.findFirst({ where: { id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO });
+    const erro = (agora && motivoNaoExcluirMedicao(exclusaoDaMedicao(agora))) || "A medição mudou de status. Atualize a página.";
+    return NextResponse.json({ erro }, { status: 409 });
+  }
   return NextResponse.json({ ok: true });
 }

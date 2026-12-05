@@ -157,6 +157,12 @@ export async function fecharMes(empresaId: string, competencia: string, criadoPo
   };
 }
 
+/** Os meses já fechados da empresa ("AAAA-MM", do mais recente ao mais antigo): a tela de fechar outro mês avisa o refazer */
+export async function competenciasFechadas(empresaId: string) {
+  const rows = await prisma.folhaSnapshot.findMany({ where: { empresaId }, distinct: ["competencia"], select: { competencia: true }, orderBy: { competencia: "desc" } });
+  return rows.map((r) => r.competencia);
+}
+
 /** Evolução mês a mês (meses fechados), das `meses` competências até `ate` (inclusive). */
 export async function evolucao(empresaId: string, ate: string, meses = 12) {
   const desde = competenciaAnterior(ate, meses - 1);

@@ -13,6 +13,7 @@ import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
+import { condContratoVencido } from "@/lib/contratos/vigencia";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
 export const WHERE_MATERIAL_A_CONFERIR = { itensOrcamento: { some: { conferirCampo: true, materialCampoId: { not: null } } } } as const;
@@ -194,7 +195,8 @@ export function whereContratos(empresaId: string, sp: SP, agora = new Date()) {
   const STATUS_ENUM = ["ATIVO", "SUSPENSO", "ENCERRADO", "CANCELADO", "EM_RENOVACAO", "AGUARDANDO_ASSINATURA"];
   if (sp.status && STATUS_ENUM.includes(sp.status)) where.status = sp.status;
   else if (sp.status === "INATIVO") where.status = { in: ["SUSPENSO", "ENCERRADO", "CANCELADO"] };
-  else if (sp.status === "VENCIDO") { where.status = { notIn: ["ENCERRADO", "CANCELADO"] }; where.dataFim = { lt: hoje }; }
+  // D14: "Vencido" é a regra única de lib/contratos/vigencia (Ativo ou Em renovação com o fim antes de hoje)
+  else if (sp.status === "VENCIDO") Object.assign(where, condContratoVencido(agora));
   else if (sp.status === "VENCENDO") { where.status = "ATIVO"; where.dataFim = { gte: hoje, lte: em30 }; }
   // Cancelado fora da lista padrão (como em OS e orçamentos): o status "Cancelado" ou "Mostrar cancelados" traz
   else if (!mostrarCancelados(sp)) where.status = { not: "CANCELADO" };

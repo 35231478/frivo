@@ -8,6 +8,7 @@ import { whereContratos } from "@/lib/listas/filtros";
 import { janela, lerPaginacao, paginaValida } from "@/lib/listagem";
 import { ContratosListaClient } from "@/components/contratos/contratos-lista-client";
 import { hojeDiaCivil } from "@/lib/fuso";
+import { condContratoAtivo, condContratoVencido, contratoVencido } from "@/lib/contratos/vigencia";
 
 export const metadata: Metadata = { title: "Contratos" };
 
@@ -54,10 +55,11 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
       ...janela(pagina, porPagina),
     }),
     prisma.contrato.groupBy({ by: ["periodicidade"], where, _sum: { valorMensal: true } }),
-    prisma.contrato.count({ where: { empresaId, status: "ATIVO" } }),
-    prisma.contrato.groupBy({ by: ["periodicidade"], where: { empresaId, status: "ATIVO" }, _sum: { valorMensal: true } }),
+    // D14: ativos = Ativo e Em renovação; vencido = ativo com o fim antes de hoje (lib/contratos/vigencia)
+    prisma.contrato.count({ where: { empresaId, ...condContratoAtivo() } }),
+    prisma.contrato.groupBy({ by: ["periodicidade"], where: { empresaId, ...condContratoAtivo() }, _sum: { valorMensal: true } }),
     prisma.contrato.count({ where: { empresaId, status: "ATIVO", dataFim: { gte: hoje, lte: em30 } } }),
-    prisma.contrato.count({ where: { empresaId, status: { not: "ENCERRADO" }, dataFim: { lt: hoje } } }),
+    prisma.contrato.count({ where: { empresaId, ...condContratoVencido(agora) } }),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
   ]);
 
@@ -68,7 +70,7 @@ export default async function ContratosPage({ searchParams }: { searchParams: Pr
 
   const view = contratos.map((c) => {
     const fim = c.dataFim;
-    const vencido = !!fim && fim < hoje && c.status !== "ENCERRADO";
+    const vencido = contratoVencido(c, agora);
     const vencendo = !!fim && fim >= hoje && fim <= em30 && c.status === "ATIVO";
     return {
       id: c.id,
