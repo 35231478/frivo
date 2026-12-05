@@ -14,6 +14,7 @@ import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
 import { TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { TelaCadastroApoio } from "@/components/config/tela-cadastro-apoio";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 import { CampoBusca, ListaVazia, SkeletonLista } from "@/components/listagem/listagem-ui";
 import { ABAS_ATIVOS_INATIVOS, AbasSituacao, type AbaAtivosInativos } from "@/components/listagem/abas-situacao";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
@@ -41,6 +42,23 @@ interface Formulario { id: string; nome: string; descricao?: string; tipoOsId?: 
 interface TipoOs { id: string; nome: string; cor: string; descricao?: string | null; ativo?: boolean }
 
 const porNome = (a: { nome: string }, b: { nome: string }) => a.nome.localeCompare(b.nome, "pt-BR");
+
+/** Lê uma lista da API; falha (rede, status ou resposta que não é lista) vira erro com a mensagem a mostrar (C4) */
+async function lerLista<T>(url: string, reserva: string): Promise<T[]> {
+  const r = await fetch(url).catch(() => null);
+  if (!r) throw new Error("Erro de conexão ao carregar. Tente de novo.");
+  if (!r.ok) throw new Error(await erroDaResposta(r, reserva));
+  const d = await r.json().catch(() => null);
+  if (!Array.isArray(d)) throw new Error(reserva);
+  return d as T[];
+}
+
+/** Erro de leitura das abas da gaveta + "Tentar de novo" (muda `tentativa`, que refaz a leitura) */
+function useErroCarga() {
+  const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
+  return { erro, tentativa, tentar: { falhou: setErro, denovo: () => { setErro(""); setTentativa((n) => n + 1); } } };
+}
 /** A escolha grava só as opções preenchidas; o resto do `opcoes` vai como veio (campo não mexido não muda) */
 const opcoesParaGravar = (c: Campo) => (c.tipo === "MULTIPLA_ESCOLHA" && Array.isArray(c.opcoes)
   ? (c.opcoes as unknown[]).map((o) => String(o).trim()).filter(Boolean)
@@ -68,9 +86,18 @@ export function TelaFormularios() {
   const [aba, setAba] = useState<AbaAtivosInativos>("ativos");
   const [inativos, setInativos] = useState<Formulario[] | null>(null);
 
+  // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "Nenhum formulário cadastrado"
+  const [erroLista, setErroLista] = useState("");
+  async function carregarLista() {
+    setErroLista(""); setFormularios(null); setInativos(null);
+    const reserva = "Não foi possível carregar os formulários.";
+    try {
+      const [at, inat] = await Promise.all([lerLista<Formulario>("/api/formularios", reserva), lerLista<Formulario>("/api/formularios?inativos=1", reserva)]);
+      setFormularios(at); setInativos(inat);
+    } catch (e) { setErroLista((e as Error).message); }
+  }
   useEffect(() => {
-    fetch("/api/formularios").then((r) => (r.ok ? r.json() : [])).then((d) => setFormularios(Array.isArray(d) ? d : [])).catch(() => setFormularios([]));
-    fetch("/api/formularios?inativos=1").then((r) => (r.ok ? r.json() : [])).then((d) => setInativos(Array.isArray(d) ? d : [])).catch(() => setInativos([]));
+    void carregarLista();
     fetch("/api/tipos-os").then((r) => (r.ok ? r.json() : [])).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
@@ -194,7 +221,9 @@ export function TelaFormularios() {
           )}
         </div>
 
-        {daAba === null ? (
+        {erroLista ? (
+          <ErroAoCarregar mensagem={erroLista} onTentar={() => void carregarLista()} />
+        ) : daAba === null ? (
           <div className="border border-surface-border rounded-lg"><SkeletonLista linhas={4} /></div>
         ) : filtrados.length === 0 ? (
           <div className="border border-surface-border rounded-lg">
@@ -333,17 +362,19 @@ interface Vinculo {
 
 function FormularioVinculos({ formId }: { formId: string }) {
   const [vinculos, setVinculos] = useState<Vinculo[] | null>(null);
+  const { erro, tentar, tentativa } = useErroCarga();
 
   useEffect(() => {
     let cancelado = false;
-    setVinculos(null);
-    fetch(`/api/formularios/${formId}/vinculos`)
-      .then((r) => r.json())
-      .then((d) => { if (!cancelado) setVinculos(Array.isArray(d) ? d : []); })
-      .catch(() => { if (!cancelado) setVinculos([]); });
+    setVinculos(null); tentar.falhou("");
+    lerLista<Vinculo>(`/api/formularios/${formId}/vinculos`, "Não foi possível carregar os vínculos.")
+      .then((d) => { if (!cancelado) setVinculos(d); })
+      .catch((e: Error) => { if (!cancelado) tentar.falhou(e.message); });
     return () => { cancelado = true; };
-  }, [formId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formId, tentativa]);
 
+  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={tentar.denovo} />;
   if (vinculos === null) return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando vínculos…</div>;
   if (vinculos.length === 0) {
     return (
@@ -386,17 +417,19 @@ interface RespostaSessao {
 
 function FormularioHistorico({ formId }: { formId: string }) {
   const [sessoes, setSessoes] = useState<RespostaSessao[] | null>(null);
+  const { erro, tentar, tentativa } = useErroCarga();
 
   useEffect(() => {
     let cancelado = false;
-    setSessoes(null);
-    fetch(`/api/formularios/${formId}/historico`)
-      .then((r) => r.json())
-      .then((d) => { if (!cancelado) setSessoes(Array.isArray(d) ? d : []); })
-      .catch(() => { if (!cancelado) setSessoes([]); });
+    setSessoes(null); tentar.falhou("");
+    lerLista<RespostaSessao>(`/api/formularios/${formId}/historico`, "Não foi possível carregar o histórico.")
+      .then((d) => { if (!cancelado) setSessoes(d); })
+      .catch((e: Error) => { if (!cancelado) tentar.falhou(e.message); });
     return () => { cancelado = true; };
-  }, [formId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formId, tentativa]);
 
+  if (erro) return <ErroAoCarregar mensagem={erro} onTentar={tentar.denovo} />;
   if (sessoes === null) return <div className="flex items-center gap-2 text-sm text-ink-muted py-3"><Loader2 className="w-4 h-4 animate-spin" /> Carregando histórico…</div>;
   if (sessoes.length === 0) {
     return (

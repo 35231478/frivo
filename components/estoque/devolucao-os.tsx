@@ -12,6 +12,7 @@ import { formatarQtd } from "@/lib/estoque/regras";
 import { LABEL_SITUACAO_MATERIAL } from "@/lib/estoque/separacao";
 import type { MaterialSeparacaoTela, SeparacaoDaOs } from "@/lib/estoque/separacao-server";
 import { TOM_SITUACAO_MATERIAL } from "@/components/os/os-separacao";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 
 /**
  * Estoque E4.3 — a tela de devolução de UMA OS: o material com algo a devolver (a sobra depois do consumo, ou o reservado
@@ -21,6 +22,7 @@ import { TOM_SITUACAO_MATERIAL } from "@/components/os/os-separacao";
 export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
   const [dados, setDados] = useState<SeparacaoDaOs>(inicial);
   const { os, materiais, resumo } = dados;
+  const podeVerOs = usePermissoes().pode("ordens", "visualizar");
   const cancelada = os.status === "CANCELADA";
   const aDevolver = materiais.filter((m) => m.aDevolver > 0);
   const [marcados, setMarcados] = useState<Set<string>>(() => new Set(aDevolver.map((m) => m.id)));
@@ -87,7 +89,10 @@ export function DevolucaoOs({ inicial }: { inicial: SeparacaoDaOs }) {
           <div className="p-2 bg-surface-alt rounded-lg"><PackageMinus className="w-5 h-5 text-ink-muted" /></div>
           <div className="min-w-0">
             <h1 className="page-title flex flex-wrap items-center gap-2">
-              Devolver material · <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
+              {/* auditoria 05/12, E6: sem Ordens › visualizar, o número fica sem link para a OS */}
+              Devolver material · {podeVerOs
+                ? <Link href={`/ordens/${os.id}?aba=materiais`} className="text-primary-600 hover:underline" data-link-os>{os.chamadoNumero ?? os.numero}</Link>
+                : <span data-os-sem-link>{os.chamadoNumero ?? os.numero}</span>}
             </h1>
             <p className="text-sm text-ink-muted truncate">{os.cliente}{os.unidade ? ` · ${os.unidade}` : ""} — {os.descricao}</p>
           </div>

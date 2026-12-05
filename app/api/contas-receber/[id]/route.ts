@@ -11,6 +11,7 @@ import {
   descreverAlteracoes, motivoNaoCancelar, motivoNaoExcluir, motivoNaoReceber, motivoNaoTrocarCliente, travasDaConta,
 } from "@/lib/financeiro/conta-receber-gestao";
 import { detalhesDaConta, registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
+import { statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { ErroConta, registrarRecebimento } from "@/lib/financeiro/parcelas-server";
 
 type Params = { params: Promise<{ id: string }> };
@@ -106,6 +107,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
   // Baixa total: o saldo que falta, com a conta trancada (dois cliques não recebem 2×); grava o
   // recebimento, o evento e quita a medição de origem
   const recebendo = mudaStatus && d.status === "RECEBIDO";
+  const novoVencimento = d.dataVencimento ? new Date(d.dataVencimento) : d.dataVencimento === null && !travas.vencimento ? null : undefined;
+  // auditoria 05/12, F3: vencimento trocado → A_RECEBER/ATRASADO acompanha a data nova (como em contas a pagar)
+  const status = recebendo ? undefined
+    : novoVencimento !== undefined ? statusReceberPeloVencimento(d.status ?? existente.status, novoVencimento) : d.status;
   if (recebendo) {
     try {
       await prisma.$transaction((tx) => registrarRecebimento(tx, {
@@ -131,7 +136,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id },
     data: {
       // A baixa já gravou status/data (registrarRecebimento)
-      status: recebendo ? undefined : d.status,
+      status,
       descricao: d.descricao ?? undefined,
       // Sem categoriaId no corpo, nada muda (inclusive o texto antigo de contas ainda sem categoria ligada)
       categoriaId: categoria.categoriaId,
@@ -142,7 +147,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       formaPagamento: d.formaPagamento === undefined ? undefined : d.formaPagamento,
       banco,
       observacao: d.observacao === undefined ? undefined : d.observacao || null,
-      dataVencimento: d.dataVencimento ? new Date(d.dataVencimento) : d.dataVencimento === null && !travas.vencimento ? null : undefined,
+      dataVencimento: novoVencimento,
       dataRecebimento: recebendo ? undefined : dataRecebimento,
       ...(novoCliente && { clienteId: novoCliente.id, clienteCnpj: novoCliente.cpfCnpj }),
       ...(mudaStatus && d.status === "CANCELADO" && { canceladaEm: new Date(), motivoCancelamento: d.motivoCancelamento }),

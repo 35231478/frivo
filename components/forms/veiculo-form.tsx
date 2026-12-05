@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmar, toast } from "@/components/ui/avisos";
-import { SelectCadastroRapido } from "@/components/ui/select-cadastro-rapido";
+import { SelectCadastroRapido, usePodeCriar } from "@/components/ui/select-cadastro-rapido";
 import { COLABORADOR, EQUIPE } from "@/components/cadastro-rapido/definicoes";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -21,7 +21,7 @@ import { COMBUSTIVEIS } from "@/lib/veiculo-campos";
 import { organizarFotosVeiculo, type RotuloFotoVeiculo } from "@/lib/veiculo-fotos";
 import {
   Truck, UserCog, FileText, Wrench, ClipboardCheck, AlertCircle, Plus, Trash2, Upload, X, ChevronLeft, CheckCircle2, Circle, ChevronDown, Lock,
-  ExternalLink,
+  ExternalLink, Pencil,
 } from "lucide-react";
 import { InputData } from "@/components/ui/input-data";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -202,6 +202,9 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
   // Responsável e equipe: escolher ou cadastrar na hora; para corrigir o cadastro, o nome abre o cadastro dele em
   // outra aba (Leva I: sem o "editar no contexto" aqui — o veículo não perde o que está sendo preenchido)
   const porNome = (a: Opt, b: Opt) => a.nome.localeCompare(b.nome, "pt-BR");
+  // auditoria 05/12, E5: o link só aparece para quem pode abrir o cadastro (a mesma permissão do cadastro rápido)
+  const podeAbrirColaborador = usePodeCriar(COLABORADOR.permissao);
+  const podeAbrirEquipe = usePodeCriar(EQUIPE.permissao);
   const seletorResponsavel = (
     <div data-responsavel-veiculo={form.responsavelId}>
       <SelectCadastroRapido
@@ -216,7 +219,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           return { value: c.id, label: c.nome };
         }}
       />
-      {form.responsavelId && <LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`} nome={colaboradores.find((c) => c.id === form.responsavelId)?.nome} tipo="colaborador" />}
+      {form.responsavelId && podeAbrirColaborador && <LinkDoCadastro href={`/colaboradores/${form.responsavelId}/editar`} nome={colaboradores.find((c) => c.id === form.responsavelId)?.nome} tipo="colaborador" />}
     </div>
   );
   const seletorEquipe = (
@@ -233,7 +236,7 @@ export function VeiculoForm({ initialData, ocorrencias, somenteLeitura = false, 
           return { value: e.id, label: e.nome };
         }}
       />
-      {form.equipeId && <LinkDoCadastro href={`/equipes/${form.equipeId}/editar`} nome={equipes.find((e) => e.id === form.equipeId)?.nome} tipo="equipe" />}
+      {form.equipeId && podeAbrirEquipe && <LinkDoCadastro href={`/equipes/${form.equipeId}/editar`} nome={equipes.find((e) => e.id === form.equipeId)?.nome} tipo="equipe" />}
     </div>
   );
 
@@ -599,6 +602,35 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
     } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
   }
 
+  // auditoria 05/12, E8: corrigir uma manutenção já registrada (o mesmo formulário, PUT na rota)
+  const [editando, setEditando] = useState<string | null>(null);
+  const dia = (v: unknown) => (v ? String(v).slice(0, 10) : "");
+  function editar(mn: any) {
+    setM({ tipo: mn.tipo, descricao: mn.descricao ?? "", quilometragem: mn.quilometragem?.toString() ?? "", custo: mn.custo != null ? String(Number(mn.custo)) : "",
+      dataRealizacao: dia(mn.dataRealizacao), proximaData: dia(mn.proximaData), proximaKm: mn.proximaKm?.toString() ?? "" });
+    setEditando(mn.id);
+    setMostra(true);
+  }
+  // Fechar o formulário sai da edição e não deixa os dados dela para o próximo registro
+  useEffect(() => {
+    if (!mostra && editando) { setEditando(null); setM({ tipo: "PREVENTIVA", descricao: "", quilometragem: "", custo: "", dataRealizacao: "", proximaData: "", proximaKm: "" }); }
+  }, [mostra, editando]);
+  async function salvarEdicao() {
+    if (!m.descricao.trim() || !m.dataRealizacao) { toast("Informe a data e a descrição da manutenção.", "erro"); return; }
+    setSalvando(true);
+    try {
+      const res = await fetch(`/api/veiculos/${veiculoId}/manutencoes?manutencaoId=${editando}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...m, quilometragem: m.quilometragem || null, custo: m.custo || null, proximaData: m.proximaData || null, proximaKm: m.proximaKm || null }),
+      });
+      if (!res.ok) { toast(await erroDa(res, "Não foi possível salvar a manutenção."), "erro"); return; }
+      const salva = await res.json();
+      setManutencoes(manutencoes.map((x) => (x.id === salva.id ? salva : x)));
+      setMostra(false);
+      toast("Manutenção salva.");
+    } catch { toast("Sem conexão. Tente de novo.", "erro"); } finally { setSalvando(false); }
+  }
+
   async function remover(id: string) {
     if (!(await confirmar({ titulo: "Excluir esta manutenção?", mensagem: "O registro sai do histórico do veículo. Não dá para desfazer.", perigo: true, confirmarTexto: "Excluir" }))) return;
     try {
@@ -630,6 +662,9 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
                 </p>
               </div>
               {!somenteLeitura && (
+                <button type="button" onClick={() => editar(mn)} aria-label={`Editar a manutenção ${mn.descricao}`} title="Editar" className="ml-auto text-ink-muted hover:text-ink p-1.5 shrink-0" data-editar-manutencao={mn.id}><Pencil className="w-4 h-4" aria-hidden /></button>
+              )}
+              {!somenteLeitura && (
                 <button type="button" onClick={() => remover(mn.id)} aria-label={`Excluir a manutenção ${mn.descricao}`} title="Excluir" className="text-atrasado hover:text-atrasado-texto p-1.5 shrink-0" data-excluir-manutencao={mn.id}><Trash2 className="w-4 h-4" aria-hidden /></button>
               )}
             </div>
@@ -640,7 +675,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
       {mostra ? (
         <div className="border border-surface-border bg-surface-alt/60 rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold text-ink">Registrar manutenção</h4>
+            <h4 className="text-sm font-semibold text-ink">{editando ? "Editar manutenção" : "Registrar manutenção"}</h4>
             <button type="button" onClick={() => setMostra(false)} className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
           </div>
           <FormGrid cols={3}>
@@ -656,7 +691,7 @@ function ManutencoesPanel({ veiculoId, manutencoes, setManutencoes, somenteLeitu
           </FormGrid>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setMostra(false)}>Cancelar</Button>
-            <Button type="button" loading={salvando} onClick={registrar} data-registrar-manutencao>Registrar</Button>
+            <Button type="button" loading={salvando} onClick={editando ? salvarEdicao : registrar} data-registrar-manutencao>{editando ? "Salvar" : "Registrar"}</Button>
           </div>
         </div>
       ) : !somenteLeitura && (

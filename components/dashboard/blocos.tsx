@@ -11,6 +11,8 @@ import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import type { DadosBloco } from "@/lib/dashboard/dados";
 import { DIAS_FORA_DA_FAIXA, textoFaixa } from "@/lib/checklist/faixas";
 import { Bloco, GradeKpi, Kpi, Vazio } from "@/components/dashboard/ui";
+import { diaMais, hojeBR } from "@/lib/periodo";
+import { hrefDocumentosVencendo } from "@/lib/alertas/destinos-sino";
 
 /** Blocos do dashboard (Server Components). Cada um recebe só os agregados do seu bloco. */
 
@@ -175,17 +177,37 @@ export function BlocoComercial({ d }: { d: DadosBloco["comercial"] }) {
   );
 }
 
+/**
+ * auditoria 05/12, N8: cada indicador abre Contas a receber com o filtro que a lista já aceita
+ * (lib/listas/filtros › whereListaReceber; período pelo vencimento, lib/periodo › lerPeriodo):
+ *  - Faturado no mês: o mês corrente (padrão da lista) no card "Total do período";
+ *  - A receber: os títulos em aberto (Vencido, Vence hoje, A vencer) em todo o período;
+ *  - Vencidos: o card "Vencidos" em todo o período;
+ *  - Próximos 7 dias: de hoje a hoje + 7 (a mesma janela de lib/dashboard/dados), Vence hoje e A vencer.
+ */
+export function destinosFinanceiro(agora = new Date()) {
+  const base = "/financeiro/contas-receber";
+  const hoje = hojeBR(agora);
+  return {
+    faturadoMes: `${base}?card=TOTAL`,
+    aReceber: `${base}?status=VENCIDO,VENCE_HOJE,A_VENCER&periodo=todos`,
+    vencidos: `${base}?card=VENCIDO&periodo=todos`,
+    proximos7: `${base}?de=${hoje}&ate=${diaMais(hoje, 7)}&status=VENCE_HOJE,A_VENCER`,
+  };
+}
+
 export function BlocoFinanceiro({ d }: { d: DadosBloco["financeiro"] }) {
+  const destino = destinosFinanceiro();
   return (
     <Bloco id="financeiro" titulo="Financeiro" icone={Wallet} href="/financeiro/contas-receber" link="Contas a receber">
       <GradeKpi colunas={2} valores>
-        <Kpi rotulo="Faturado no mês" valor={d.faturadoMes} moeda icone={TrendingUp} tom="info" href="/financeiro/contas-receber"
+        <Kpi rotulo="Faturado no mês" valor={d.faturadoMes} moeda icone={TrendingUp} tom="info" href={destino.faturadoMes}
           detalhe={`recebido: ${d.recebidoMes.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`} />
-        <Kpi rotulo="A receber" valor={d.aReceber.valor} moeda icone={Banknote} tom="neutro" href="/financeiro/contas-receber"
+        <Kpi rotulo="A receber" valor={d.aReceber.valor} moeda icone={Banknote} tom="neutro" href={destino.aReceber}
           detalhe={plural(d.aReceber.quantidade, "título em aberto", "títulos em aberto")} />
-        <Kpi rotulo="Vencidos" valor={d.vencidos.valor} moeda icone={AlertTriangle} tom={d.vencidos.quantidade ? "critico" : "ok"} href="/financeiro/contas-receber"
+        <Kpi rotulo="Vencidos" valor={d.vencidos.valor} moeda icone={AlertTriangle} tom={d.vencidos.quantidade ? "critico" : "ok"} href={destino.vencidos}
           detalhe={d.vencidos.quantidade ? `${plural(d.vencidos.quantidade, "título", "títulos")} · ${plural(d.vencidos.clientes, "cliente", "clientes")}` : "nenhum vencido"} />
-        <Kpi rotulo="Próximos 7 dias" valor={d.proximos7.valor} moeda icone={Clock} tom={d.proximos7.quantidade ? "atencao" : "neutro"} href="/financeiro/contas-receber"
+        <Kpi rotulo="Próximos 7 dias" valor={d.proximos7.valor} moeda icone={Clock} tom={d.proximos7.quantidade ? "atencao" : "neutro"} href={destino.proximos7}
           detalhe={plural(d.proximos7.quantidade, "título a vencer", "títulos a vencer")} />
       </GradeKpi>
     </Bloco>
@@ -197,7 +219,8 @@ export function BlocoEquipamentos({ d, temQr = true }: { d: DadosBloco["equipame
     <Bloco id="equipamentos" titulo="Equipamentos" icone={Thermometer} href="/equipamentos" link="Ver equipamentos">
       <GradeKpi colunas={2}>
         <Kpi rotulo="Cadastrados" valor={d.total} icone={Thermometer} tom="info" href="/equipamentos" />
-        <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} icone={ShieldCheck} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos"
+        {/* auditoria 05/12, N8: a lista com o filtro de garantia (lib/equipamento-listagem › lerFiltros) */}
+        <Kpi rotulo="Garantia vencendo" valor={d.garantiaVencendo} icone={ShieldCheck} tom={d.garantiaVencendo ? "atencao" : "ok"} href="/equipamentos?garantia=vencendo"
           detalhe={d.garantiaVencendo ? "nos próximos 60 dias" : `${d.garantiaVigente} em garantia`} />
         {/* Campo-ponte: a contagem "Sem QR Code" só faz sentido para quem usa o módulo QR Codes */}
         {temQr && <Kpi rotulo="Sem QR Code" valor={d.semQr} icone={QrCode} tom={d.semQr ? "atencao" : "ok"} href="/qrcodes" detalhe="sem etiqueta vinculada" />}
@@ -258,10 +281,12 @@ export function BlocoFrota({ d }: { d: DadosBloco["frota"] }) {
   return (
     <Bloco id="frota" titulo="Frota" icone={Truck} href="/veiculos" link="Ver veículos">
       <GradeKpi colunas={2}>
-        <Kpi rotulo="Em manutenção" valor={d.veiculosManutencao} icone={Wrench} tom={d.veiculosManutencao ? "atencao" : "ok"} href="/veiculos" />
+        {/* auditoria 05/12, N8: a frota com o filtro do número (lib/veiculo-listagem › lerFiltrosVeiculos); os
+            números contam todo status, então os avisos abrem com "todos"; documentos: a mesma regra do sino */}
+        <Kpi rotulo="Em manutenção" valor={d.veiculosManutencao} icone={Wrench} tom={d.veiculosManutencao ? "atencao" : "ok"} href="/veiculos?status=manutencao" />
         <Kpi rotulo="Checklist pendente" valor={d.checklistPendente} icone={ClipboardCheck} tom={d.checklistPendente ? "atencao" : "ok"} href="/veiculos/checklist" detalhe="hoje" />
-        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} icone={AlertTriangle} tom={d.documentosVencendo ? "critico" : "ok"} href="/veiculos" detalhe="próximos 30 dias" />
-        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} icone={PlayCircle} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos" detalhe="próximos 30 dias" />
+        <Kpi rotulo="Documentos vencendo" valor={d.documentosVencendo} icone={AlertTriangle} tom={d.documentosVencendo ? "critico" : "ok"} href={hrefDocumentosVencendo(d.documentosVencendo, d.documentoVencendoVeiculoId)} detalhe="próximos 30 dias" />
+        <Kpi rotulo="Revisões chegando" valor={d.revisaoChegando} icone={PlayCircle} tom={d.revisaoChegando ? "atencao" : "ok"} href="/veiculos?aviso=revisao_proxima&status=todos" detalhe="próximos 30 dias" />
       </GradeKpi>
     </Bloco>
   );

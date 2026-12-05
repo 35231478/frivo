@@ -23,6 +23,7 @@ import { MaterialCampoConferir } from "@/components/os/material-campo-conferir";
 import { MateriaisDoContrato } from "@/components/os/materiais-do-contrato";
 import type { ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
 import { ETIQUETA_CAMPO, travaDoCampo } from "@/lib/os/material-campo-cobranca";
+import { confirmar } from "@/components/ui/avisos";
 
 type Tipo = "SERVICO" | "PRODUTO";
 interface ItemOs {
@@ -155,6 +156,14 @@ export function OsOrcamento({ osId, itens: iniciais, clienteId = null, situacao 
     setEdicao(null); setModo(null);
   }
   async function remover(item: ItemOs) {
+    // auditoria 05/12, N10: confirmação da casa antes de excluir (as peças derivadas saem junto)
+    const pecas = itens.filter((i) => i.material?.osItemId === item.id).length;
+    const ok = await confirmar({
+      titulo: "Excluir item da OS?",
+      mensagem: `${item.descricao} sai dos itens desta OS${pecas ? `, com ${pecas === 1 ? "a peça cobrada à parte que veio dele" : `as ${pecas} peças cobradas à parte que vieram dele`}` : ""}.`,
+      confirmarTexto: "Excluir", perigo: true,
+    });
+    if (!ok) return;
     const d = await chamar(`/api/ordens/${osId}/orcamento/${item.id}`, { method: "DELETE" });
     if (d) setItens((prev) => prev.filter((i) => i.id !== item.id && i.material?.osItemId !== item.id));
   }

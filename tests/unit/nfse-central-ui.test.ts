@@ -98,7 +98,8 @@ describe("cards e cabeçalho", () => {
     expect(card("falha")).toEqual(["R$ 300,00", "1 nota"]);
     expect(card("canceladas")).toEqual(["R$ 40,00", "1 nota"]);
     expect(card("total")).toEqual(["R$ 1.630,00", "5 notas no período"]);
-    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/medicoes?status=PC_RECEBIDO");
+    // auditoria 05/12, F10: o link leva o período que a central mostra (sem período na URL: o mês dela)
+    expect($('[data-card="aberto"]')!.getAttribute("href")).toBe("/financeiro/medicoes?status=PC_RECEBIDO&mes=2026-03");
     expect($('[data-card="total"]')!.tagName).toBe("DIV"); // não clicável
   });
 

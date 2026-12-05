@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PARAMS_PERIODO } from "@/lib/periodo";
 import {
   AlertTriangle, Ban, CheckCircle2, Download, ExternalLink, Eye, FileText,
   Loader2, RefreshCw, RotateCcw, Search, Send, Sigma, XCircle, FileClock,
@@ -41,6 +42,23 @@ export function NotasCentralView({ dados }: { dados: DadosCentral }) {
   return <SelecaoLinhasProvider idsPagina={dados.notas.map((n) => n.id)}><NotasCentralCorpo dados={dados} /></SelecaoLinhasProvider>;
 }
 
+/**
+ * Link do card "Em aberto" (auditoria 05/12, F10): a lista de medições aprovadas no MESMO período da
+ * central. As duas telas leem o período da URL com lerPeriodo e filtram a medição pela data de criação;
+ * só o padrão muda (a central abre no mês corrente, as medições em "todo o período"). Por isso os
+ * parâmetros de período da URL vão como estão e, sem nenhum, vai o mês que a central está mostrando.
+ */
+export function hrefMedicoesEmAberto(sp: Pick<URLSearchParams, "get">, mesDaCentral: string | null) {
+  const q = new URLSearchParams({ status: "PC_RECEBIDO" });
+  let comPeriodo = false;
+  for (const chave of Object.keys(PARAMS_PERIODO)) {
+    const v = sp.get(chave);
+    if (v) { q.set(chave, v); comPeriodo = true; }
+  }
+  if (!comPeriodo && mesDaCentral) q.set("mes", mesDaCentral);
+  return `/financeiro/medicoes?${q.toString()}`;
+}
+
 function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
   const router = useRouter();
   const { filtros, resumo } = dados;
@@ -48,6 +66,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
   const selecionadas = useMemo(() => dados.notas.filter((n) => selecionados.has(n.id)), [dados.notas, selecionados]);
   const totaisSelecao = useMemo(() => totaisNotas(selecionadas), [selecionadas]);
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "notas-fiscais", qAtual: filtros.q, paramBusca: "q" });
+  const searchParams = useSearchParams();
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [consultando, setConsultando] = useState<string | null>(null);
   const [versaoDetalhe, setVersaoDetalhe] = useState(0);
@@ -100,7 +119,7 @@ function NotasCentralCorpo({ dados }: { dados: DadosCentral }) {
       <GradeCards colunas={6}>
         <CardResumo id="aberto" rotulo="Em aberto" icone={FileClock} cor="text-previsto-texto" q={resumo.aberto.q} v={resumo.aberto.v}
           unidade={["medição", "medições"]}
-          dica="Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href="/financeiro/medicoes?status=PC_RECEBIDO" />
+          dica="Medições aprovadas no período (pedido de compra recebido) ainda sem NFS-e." href={hrefMedicoesEmAberto(searchParams, filtros.periodo.mes)} />
         <CardResumo id="transmissao" rotulo="Em transmissão" icone={Send} cor="text-atencao-texto" q={resumo.transmissao.q} v={resumo.transmissao.v} {...cardSituacao("transmissao")} />
         <CardResumo id="emitidas" rotulo="Emitidas" icone={CheckCircle2} cor="text-ok-texto" q={resumo.emitidas.q} v={resumo.emitidas.v} {...cardSituacao("emitidas")} />
         <CardResumo id="falha" rotulo="Com falha" icone={XCircle} cor="text-atrasado-texto" q={resumo.falha.q} v={resumo.falha.v} {...cardSituacao("falha")} />

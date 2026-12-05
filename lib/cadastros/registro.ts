@@ -215,6 +215,17 @@ function schemas<T extends z.ZodRawShape>(shape: T, padroes: Partial<Record<keyo
   return { schemaCriar: criar, schemaEditar: editar };
 }
 
+/**
+ * O valor que o servidor grava num campo quando a criação não o manda: lido do próprio `schemaCriar` (os padrões de
+ * `schemas()` e os preprocess como `booleanoPadraoVerdadeiro`). O formulário novo começa com ele — um jeito só de
+ * dizer o padrão (auditoria 05/12, C5: "O técnico escreve o motivo" nascia Sim com o schema em Não).
+ */
+export function padraoAoCriar(def: Pick<DefCadastro, "schemaCriar">, key: string): unknown {
+  const campo = (def.schemaCriar as z.AnyZodObject).shape?.[key] as z.ZodTypeAny | undefined;
+  const r = campo?.safeParse(undefined);
+  return r?.success ? r.data : undefined;
+}
+
 /* ───────── Dados fiscais do serviço (NFS-e) ───────── */
 /** Texto passado por uma normalização que devolve { valor | erro } (a normalização já trata o vazio = null) */
 const normalizado = (fn: (v: unknown) => { valor: string | null; erro?: string }) =>

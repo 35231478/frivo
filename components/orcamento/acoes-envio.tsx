@@ -115,11 +115,14 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etap
     }
   }
 
-  const podeEnviar = e === "RASCUNHO" || e === "ENVIADO" || e === "VISUALIZADO" || e === "RECUSADO";
-  const aguardando = e === "ENVIADO" || e === "VISUALIZADO";
-  const podeVoltarRascunho = aguardando || e === "EXPIRADO" || e === "RECUSADO";
-  // "Cliente aprovou" (espelho do "Cliente recusou"): aguardando o cliente ou ainda em rascunho; quem aprova orçamentos
+  // Enviar, recusar e voltar para rascunho: a API exige "Orçamentos › editar" (auditoria 05/12, O3)
   const { pode } = usePermissoes();
+  const editaOrcamentos = pode("orcamentos", "editar");
+  const podeEnviar = editaOrcamentos && (e === "RASCUNHO" || e === "ENVIADO" || e === "VISUALIZADO" || e === "RECUSADO");
+  const aguardando = e === "ENVIADO" || e === "VISUALIZADO";
+  const podeRecusarPorFora = editaOrcamentos && aguardando;
+  const podeVoltarRascunho = editaOrcamentos && (aguardando || e === "EXPIRADO" || e === "RECUSADO");
+  // "Cliente aprovou" (espelho do "Cliente recusou"): aguardando o cliente ou ainda em rascunho; quem aprova orçamentos
   const podeAprovarPorFora = (aguardando || e === "RASCUNHO") && pode("orcamentos", "aprovar");
 
   return (
@@ -171,10 +174,10 @@ export function AcoesEnvio({ orcamentoId, tokenPublico, status, podeEditar, etap
         )}
       </div>
 
-      {(aguardando || podeVoltarRascunho || podeAprovarPorFora) && (
+      {(podeRecusarPorFora || podeVoltarRascunho || podeAprovarPorFora) && (
         <div className="flex flex-wrap gap-2">
           {podeAprovarPorFora && <BotaoClienteAprovou orcamentoId={orcamentoId} />}
-          {aguardando && (
+          {podeRecusarPorFora && (
             <Button
               variant="ghost"
               size="sm"

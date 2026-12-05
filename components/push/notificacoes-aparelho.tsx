@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, BellOff, ChevronDown, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { ativarNesteAparelho, desativarNesteAparelho, estadoDoAparelho, type EstadoPush } from "@/lib/push";
@@ -81,10 +81,18 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
     if (!r?.ok) { setTipos((ts) => ts?.map((t) => (t.id === id ? { ...t, ligado: !ligado } : t)) ?? ts); toast("Não foi possível salvar a preferência.", "erro"); }
   }
   async function revogar(a: Aparelho) {
+    // auditoria 05/12, N10: confirmação da casa antes de revogar (o aparelho deixa de receber; se for este, desliga aqui)
+    const este = estado?.situacao === "ativo" && estado.endpoint.endsWith(a.final);
+    const ok = await confirmar({
+      titulo: "Revogar este aparelho?",
+      mensagem: `${a.aparelho} deixa de receber notificações${este ? ". É o aparelho que você está usando agora" : ""}. Para voltar a receber, ative as notificações nele de novo.`,
+      confirmarTexto: "Revogar", perigo: true,
+    });
+    if (!ok) return;
     const r = await fetch(`/api/push/aparelhos/${encodeURIComponent(a.id)}`, { method: "DELETE" }).catch(() => null);
     if (!r?.ok) { toast("Não foi possível revogar o aparelho.", "erro"); return; }
     toast(`${a.aparelho}: não recebe mais notificações.`);
-    if (estado?.situacao === "ativo" && estado.endpoint.endsWith(a.final)) await desativarNesteAparelho();
+    if (este) await desativarNesteAparelho();
     await carregar();
   }
 

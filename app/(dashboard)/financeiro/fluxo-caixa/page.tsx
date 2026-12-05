@@ -198,12 +198,14 @@ export default async function FluxoCaixaPage({
         ) : (
           <div className="space-y-5">
             {semanasOrdenadas.map(([semana, contas]) => {
-              const totalSemana = contas.reduce((acc, c) => acc + Number(c.valor), 0);
+              // auditoria 05/12, F9: a mesma regra do card "Previsto no mês" (perda e renegociação descontadas):
+              // a soma das semanas é o previsto do mês
+              const totalSemana = contas.reduce((acc, c) => acc + previstoDaConta(c), 0);
               return (
                 <div key={semana}>
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-xs font-bold text-ink-muted uppercase tracking-wider">Semana {semana}</h3>
-                    <span className="text-sm font-semibold text-ink">{formatarMoeda(totalSemana)}</span>
+                    <span className="text-sm font-semibold text-ink" data-total-semana={semana}>{formatarMoeda(totalSemana)}</span>
                   </div>
                   <div className="divide-y divide-surface-border border border-surface-border rounded-lg">
                     {contas.map((c) => (
