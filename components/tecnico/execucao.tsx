@@ -107,7 +107,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
-    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)} />;
+    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)} daUnidade={retrato.equipamentosUnidade} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 

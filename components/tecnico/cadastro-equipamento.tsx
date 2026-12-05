@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2, QrCode, ScanLine, WifiOff, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, QrCode, ScanLine, WifiOff, X } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
@@ -10,14 +10,49 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { novoId } from "@/lib/tecnico/offline/motor";
 import {
-  MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, UNIDADES_CAPACIDADE, apresentarCadastro, montarCapacidade, seriesNoAparelho,
+  MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, UNIDADES_CAPACIDADE, apresentarCadastro, mesmaSerie, montarCapacidade, seriesNoAparelho,
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
+import { condensadorasParaLigar, destinoDaEtiqueta, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import type { EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const campo = "w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base text-ink";
 const rotulo = "text-sm font-semibold text-ink";
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
+
+/** A etiqueta fotografada no equipamento era da unidade externa: os dados foram para a seção dela */
+export const MSG_LIDA_NA_EXTERNA = "Etiqueta da unidade externa: os dados foram para a seção Unidade externa.";
+
+/** Item 11: o que o leitor "Ler etiqueta ou QR" entrega ao cadastro quando não acha o equipamento */
+export interface InicialCadastro {
+  /** Campos lidos da etiqueta (mesmo formato da leitura do servidor) */
+  campos?: Record<string, unknown> | null;
+  unidade?: LadoEtiqueta | null;
+  /** Nº de série lido como código de barras (sem leitura da etiqueta) */
+  serie?: string | null;
+  /** A foto da etiqueta já tirada no leitor (vai como foto do equipamento) */
+  fotoEtiqueta?: string | null;
+}
+
+export interface LeituraDaEtiqueta { campos: Record<string, unknown>; unidade: LadoEtiqueta | null }
+
+/**
+ * A leitura da etiqueta no servidor (a mesma do cadastro pela foto do painel) — UM caminho só, para o cadastro e para
+ * o leitor "Ler etiqueta ou QR". A foto original é reduzida no aparelho (1600 px, orientação da câmera respeitada)
+ * antes de subir. Devolve null se a foto não deu para ler; falha de rede vira exceção (quem chama diz "sem sinal").
+ */
+export async function lerEtiquetaNoServidor(atividadeId: string, arquivo: File): Promise<LeituraDaEtiqueta | null> {
+  let imagem: string;
+  try {
+    const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
+    imagem = (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
+  } catch { return null; }
+  const res = await fetch(`/api/tecnico/atividades/${atividadeId}/etiqueta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
+  const d = await res.json().catch(() => null);
+  if (!res.ok || !d?.legivel) return null;
+  const unidade = d.unidade === "INTERNA" || d.unidade === "EXTERNA" ? d.unidade : null;
+  return { campos: (d.campos ?? {}) as Record<string, unknown>, unidade };
+}
 
 type SerieServidor = { doCliente: { id: string; titulo: string; fabricante: string; local: string | null; ativo: boolean }[]; outrosClientes: number };
 
@@ -101,17 +136,28 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
   );
 }
 
+function StatusLeitura({ lendo, leitura }: { lendo: boolean; leitura: { tipo: "ok" | "aviso"; texto: string } | null }) {
+  return (
+    <>
+      {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
+      {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-atencao-texto"}>{leitura.texto}</p>}
+    </>
+  );
+}
+
 /**
  * Cadastro de equipamento EM CAMPO, dentro da OS: para o equipamento que não está na unidade (nem
  * pelo QR, nem na lista). Enxuto, de dedão — cliente e unidade vêm da OS, não se pede de novo. Ao
  * salvar, o equipamento já fica vinculado à atividade e o técnico segue a execução nele. Funciona
  * sem sinal: fica na fila do aparelho e sobe sozinho.
  */
-export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, aoCadastrar }: {
+export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, qrInicial, inicial, aoCadastrar }: {
   r: RetratoAtividade; x: ExecucaoTela; /** Endereço da OS para a marca d'água */ endereco?: string | null;
   onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void>;
   /** Etiqueta QR já lida (ex.: fotografada na câmera rápida): o equipamento novo nasce com ela */
   qrInicial?: string | null;
+  /** Item 11: o que o leitor "Ler etiqueta ou QR" já tem (campos lidos, a série, a foto da etiqueta) */
+  inicial?: InicialCadastro | null;
   /** Quem abriu quer o equipamento novo (ex.: para pôr as fotos nele) em vez de ir para a tela dele */
   aoCadastrar?: (equipamentoId: string) => void | Promise<void>;
 }) {
@@ -128,9 +174,15 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [setor, setSetor] = useState("");
   const [ambiente, setAmbiente] = useState("");
   const [fotoEquip, setFotoEquip] = useState<string | null>(null);
-  const [fotoEtiqueta, setFotoEtiqueta] = useState<string | null>(null);
-  const [lendo, setLendo] = useState(false);
-  const [leitura, setLeitura] = useState<{ tipo: "ok" | "aviso"; texto: string } | null>(null);
+  const [fotoEtiqueta, setFotoEtiqueta] = useState<string | null>(() => inicial?.fotoEtiqueta ?? null);
+  // Qual etiqueta está sendo lida agora (a do equipamento ou a da unidade externa)
+  const [lendo, setLendo] = useState<"equipamento" | "externa" | null>(null);
+  const [leitura, setLeitura] = useState<{ tipo: "ok" | "aviso"; texto: string; onde: "equipamento" | "externa" } | null>(null);
+  // T3 (17): a unidade externa, sempre opcional — recolhida até o técnico abrir (ou a leitura achar uma etiqueta externa)
+  const [abertaExterna, setAbertaExterna] = useState(false);
+  const [externa, setExterna] = useState({ marca: "", modelo: "", numeroSerie: "", local: "" });
+  const [ligadaAId, setLigadaAId] = useState("");
+  const [fotoExterna, setFotoExterna] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
   const [qrLido, setQrLido] = useState<string | null>(() => qrInicial?.trim() || null);
   const [qrDeOutro, setQrDeOutro] = useState<EquipamentoUnidade | null>(null);
@@ -147,49 +199,74 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   }
 
   // O que está nos campos AGORA: a leitura volta depois de alguns segundos e não pode trocar o que o técnico digitou
-  const atual = useRef({ tipo, marca, modelo, serie, capacidade });
-  atual.current = { tipo, marca, modelo, serie, capacidade };
+  const atual = useRef({ tipo, marca, modelo, serie, capacidade, externa });
+  atual.current = { tipo, marca, modelo, serie, capacidade, externa };
+  // O equipamento É a externa (condensadora/VRF): a seção some e a etiqueta externa vai para os campos dele
+  const tipoEscolhido = tipos.find((t) => t.valor === tipo);
+  const ehExterno = ehUnidadeExterna({ chave: tipo.startsWith("custom:") ? null : tipo, nome: tipoEscolhido?.nome });
+  // "Ligada a": as condensadoras da unidade e as cadastradas agora nesta OS (a já cadastrada solta liga sem duplicar)
+  const ligaveis = useMemo(() => {
+    const vistos = new Set<string>();
+    return condensadorasParaLigar([...x.equipamentos.map((e) => e.equipamento), ...r.equipamentosUnidade].filter((e) => !vistos.has(e.id) && vistos.add(e.id)), id);
+  }, [x.equipamentos, r.equipamentosUnidade, id]);
+  // A série da externa digitada (ou lida) é a de uma condensadora que já está cadastrada: liga a ela em vez de repetir
+  const externaJaCadastrada = !ligadaAId ? ligaveis.find((c) => mesmaSerie(externa.numeroSerie, c.numeroSerie)) ?? null : null;
 
-  /** Preenche com o que a etiqueta trouxe — só o que está vazio: o que o técnico já digitou vale. Devolve quantos entraram. */
-  function aplicarCampos(c: Record<string, unknown>): number {
+  /**
+   * Preenche com o que a etiqueta trouxe — só o que está vazio: o que o técnico já digitou vale. A etiqueta de unidade
+   * EXTERNA vai para a seção da externa; a de interna, para os campos do equipamento (lib/equipamento-externa ›
+   * destinoDaEtiqueta). Devolve quantos campos entraram e onde.
+   */
+  function aplicarCampos(c: Record<string, unknown>, lado: LadoEtiqueta | null, onde: "equipamento" | "externa"): { n: number; destino: "equipamento" | "externa" } {
     const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
     const a = atual.current;
+    const destino = destinoDaEtiqueta(lado, onde, ehUnidadeExterna({ chave: a.tipo.startsWith("custom:") ? null : a.tipo, nome: tipos.find((t) => t.valor === a.tipo)?.nome }));
     let n = 0;
     const por = (agora: string, novo: string, set: (v: string) => void) => { if (!agora.trim() && novo) { set(novo); n++; } };
+    if (destino === "externa") {
+      const ext = (k: keyof typeof a.externa) => (v: string) => setExterna((x0) => ({ ...x0, [k]: v }));
+      por(a.externa.numeroSerie, lido("numero_serie"), ext("numeroSerie"));
+      por(a.externa.marca, lido("marca"), ext("marca"));
+      por(a.externa.modelo, lido("modelo"), ext("modelo"));
+      setAbertaExterna(true);
+      return { n, destino };
+    }
     por(a.serie, lido("numero_serie"), setSerie);
     por(a.marca, lido("marca"), setMarca);
     por(a.modelo, lido("modelo"), setModelo);
     por(a.capacidade, lido("capacidade_valor"), setCapacidade);
     if (!a.capacidade.trim() && UNIDADES_CAPACIDADE.includes(lido("capacidade_unidade") as never)) setUnidadeCap(lido("capacidade_unidade"));
     if (!a.tipo && tipos.some((t) => t.valor === lido("tipo"))) { setTipo(lido("tipo")); n++; }
-    return n;
+    return { n, destino };
   }
+
+  // Item 11: o leitor já leu a etiqueta (ou só tirou a foto, sem sinal) e abriu o cadastro: começa preenchido
+  useEffect(() => {
+    if (!inicial) return;
+    if (inicial.campos) aplicarCampos(inicial.campos, inicial.unidade ?? null, "equipamento");
+    else if (inicial.serie) setSerie(inicial.serie);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Item 6 (campo 05/12): a leitura começa ASSIM que a foto é escolhida — com a foto original reduzida no aparelho
    * (1600 px, orientação da câmera respeitada), sem esperar a marca d'água nem a localização da foto guardada — e os
    * campos aparecem assim que a resposta volta. Sem sinal, digita-se.
    */
-  async function lerEtiquetaDoArquivo(arquivo: File) {
+  async function lerEtiquetaDoArquivo(arquivo: File, onde: "equipamento" | "externa" = "equipamento") {
+    const aviso = (texto: string) => setLeitura({ tipo: "aviso", texto, onde });
     setLeitura(null);
-    if (semSinal()) { setLeitura({ tipo: "aviso", texto: "Sem sinal: digite os dados da etiqueta." }); return; }
-    setLendo(true);
-    let imagem: string;
+    if (semSinal()) { aviso("Sem sinal: digite os dados da etiqueta."); return; }
+    setLendo(onde);
     try {
-      const { reduzirImagem, FOTO_ETIQUETA } = await import("@/lib/imagem-cliente");
-      imagem = (await reduzirImagem(arquivo, FOTO_ETIQUETA.ladoMax, FOTO_ETIQUETA.qualidade)).imagem.dataUrl;
+      const d = await lerEtiquetaNoServidor(atividadeId, arquivo);
+      if (!d) { aviso("Não deu para ler a etiqueta: digite os dados."); return; }
+      const { n, destino } = aplicarCampos(d.campos, d.unidade, onde);
+      const naExterna = destino === "externa" && onde === "equipamento";
+      setLeitura(!n ? { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados.", onde }
+        : { tipo: "ok", texto: naExterna ? MSG_LIDA_NA_EXTERNA : "Lido da etiqueta: confira os campos.", onde });
     } catch {
-      setLendo(false); setLeitura({ tipo: "aviso", texto: "Não deu para ler a etiqueta: digite os dados." }); return;
-    }
-    try {
-      const res = await fetch(`/api/tecnico/atividades/${atividadeId}/etiqueta`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagem }) });
-      const d = await res.json().catch(() => null);
-      if (!res.ok || !d?.legivel) { setLeitura({ tipo: "aviso", texto: "Não deu para ler a etiqueta: digite os dados." }); return; }
-      const n = aplicarCampos((d.campos ?? {}) as Record<string, unknown>);
-      setLeitura(n ? { tipo: "ok", texto: "Lido da etiqueta: confira os campos." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." });
-    } catch {
-      setLeitura({ tipo: "aviso", texto: "Sem sinal: digite os dados da etiqueta." });
-    } finally { setLendo(false); }
+      aviso("Sem sinal: digite os dados da etiqueta.");
+    } finally { setLendo(null); }
   }
 
   function aoLerQr(valor: string) {
@@ -203,10 +280,15 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     if (!tipo) { setErro(MSG_TIPO_OBRIGATORIO); return; }
     setErro(""); setSalvando(true);
     const ou = (v: string) => v.trim() || undefined;
-    const fotos = [fotoEquip, fotoEtiqueta].filter((f): f is string => !!f);
+    const fotos = [fotoEquip, fotoEtiqueta, ehExterno ? null : fotoExterna].filter((f): f is string => !!f);
+    // A unidade externa só vai se tiver algo (e nunca no equipamento que já É a externa); ligada a uma condensadora, vale a ligação
+    const dadosExterna = ehExterno || ligadaAId ? undefined
+      : Object.fromEntries(Object.entries(externa).map(([k, v]) => [k, ou(v)]).filter(([, v]) => v)) as CadastroEquipamento["externa"];
     const dados: CadastroEquipamento = {
       id, tipo, marca: ou(marca), modelo: ou(modelo), numeroSerie: ou(serie), capacidade: montarCapacidade(capacidade, unidadeCap),
       setor: ou(setor), ambiente: ou(ambiente), ...(fotos.length && { fotos }), ...(qrLido && { qrLido }),
+      ...(dadosExterna && Object.keys(dadosExterna).length && { externa: dadosExterna }),
+      ...(!ehExterno && ligadaAId && { ligadaAId }),
     };
     try {
       await registrar([{ tipo: "cadastrarEquipamento", atividadeId, dados }]);
@@ -235,8 +317,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           {fotoEtiqueta
             ? <Miniatura src={fotoEtiqueta} alt="foto da etiqueta" pendente onRemover={() => { setFotoEtiqueta(null); setLeitura(null); }} />
             : <BotaoFoto grande rotulo="Fotografar a etiqueta" marca={marcaFoto} onFoto={setFotoEtiqueta} aoEscolher={lerEtiquetaDoArquivo} />}
-          {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
-          {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-atencao-texto"}>{leitura.texto}</p>}
+          <StatusLeitura lendo={lendo === "equipamento"} leitura={leitura?.onde === "equipamento" ? leitura : null} />
         </div>
 
         <label className="block space-y-1">
@@ -286,6 +367,65 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
             : <BotaoFoto grande rotulo="Fotografar o equipamento" marca={marcaFoto} onFoto={setFotoEquip} />}
         </div>
 
+        {/* T3 (17): a unidade externa — opcional, recolhida; some quando o equipamento JÁ É a externa */}
+        {!ehExterno && (
+          <div className="rounded-card border border-surface-border" data-secao-externa-campo>
+            <button type="button" aria-expanded={abertaExterna} onClick={() => setAbertaExterna((v) => !v)} data-abrir-externa
+              className="w-full flex items-center justify-between gap-2 px-3 py-3 text-sm font-semibold text-ink touch-target">
+              <span>Unidade externa <span className="font-normal text-ink-muted">(opcional)</span></span>
+              <ChevronDown className={`w-5 h-5 shrink-0 transition-transform ${abertaExterna ? "rotate-180" : ""}`} />
+            </button>
+            {abertaExterna && (
+              <div className="space-y-3 border-t border-surface-border px-3 py-3">
+                {ligaveis.length > 0 && (
+                  <label className="block space-y-1">
+                    <span className={rotulo}>Ligada a</span>
+                    <select value={ligadaAId} onChange={(e) => setLigadaAId(e.target.value)} aria-label="Ligada a" data-ligada-a-campo className={campo}>
+                      <option value="">Nenhuma (split 1 para 1)</option>
+                      {ligaveis.map((c) => <option key={c.id} value={c.id}>{[c.titulo, c.local].filter(Boolean).join(" — ")}</option>)}
+                    </select>
+                  </label>
+                )}
+                {!ligadaAId && (
+                  <>
+                    <div className="space-y-2">
+                      {fotoExterna
+                        ? <Miniatura src={fotoExterna} alt="foto da etiqueta da unidade externa" pendente onRemover={() => { setFotoExterna(null); setLeitura(null); }} />
+                        : <BotaoFoto rotulo="Fotografar a etiqueta da externa" marca={marcaFoto} onFoto={setFotoExterna} aoEscolher={(f) => lerEtiquetaDoArquivo(f, "externa")} />}
+                      <StatusLeitura lendo={lendo === "externa"} leitura={leitura?.onde === "externa" ? leitura : null} />
+                    </div>
+                    {externaJaCadastrada && (
+                      <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-externa-ja-cadastrada>
+                        <p className="font-semibold">Esta série já é de {externaJaCadastrada.titulo}.</p>
+                        <button type="button" onClick={() => setLigadaAId(externaJaCadastrada.id)} data-ligar-existente={externaJaCadastrada.id}
+                          className="inline-flex items-center rounded-card border border-atencao/40 bg-white px-3 text-sm font-semibold text-ink touch-target">Ligar a esta condensadora</button>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block space-y-1">
+                        <span className={rotulo}>Marca</span>
+                        <input value={externa.marca} onChange={(e) => setExterna((v) => ({ ...v, marca: e.target.value }))} maxLength={80} aria-label="Marca da unidade externa" data-externa-marca className={campo} />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className={rotulo}>Modelo</span>
+                        <input value={externa.modelo} onChange={(e) => setExterna((v) => ({ ...v, modelo: e.target.value }))} maxLength={120} aria-label="Modelo da unidade externa" data-externa-modelo className={campo} />
+                      </label>
+                    </div>
+                    <label className="block space-y-1">
+                      <span className={rotulo}>Nº de série</span>
+                      <input value={externa.numeroSerie} onChange={(e) => setExterna((v) => ({ ...v, numeroSerie: e.target.value }))} maxLength={80} autoCapitalize="characters" aria-label="Número de série da unidade externa" data-externa-serie className={campo} />
+                    </label>
+                    <label className="block space-y-1">
+                      <span className={rotulo}>Local</span>
+                      <input value={externa.local} onChange={(e) => setExterna((v) => ({ ...v, local: e.target.value }))} maxLength={120} aria-label="Local da unidade externa" data-externa-local placeholder="Ex.: Telhado" className={campo} />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="space-y-2" data-qr-cadastro>
           <span className={rotulo}>QR Code</span>
           {qrLido ? (
@@ -311,7 +451,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
         </div>
 
         {erro && <p role="alert" className="rounded-card bg-atrasado-claro px-3 py-2 text-sm text-atrasado-texto" data-erro-cadastro>{erro}</p>}
-        <button type="button" disabled={salvando || lendo} onClick={salvar} data-salvar-equipamento
+        <button type="button" disabled={salvando || !!lendo} onClick={salvar} data-salvar-equipamento
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">Cadastrar e vincular à OS</button>
       </div>
       {scan && <ScannerQR onFechar={() => setScan(false)} onLer={aoLerQr} />}

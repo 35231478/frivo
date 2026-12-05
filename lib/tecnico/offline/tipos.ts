@@ -6,6 +6,7 @@
 import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
 import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
+import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import type { AceiteRetrato } from "@/lib/os/aceite";
 import type { MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
@@ -66,6 +67,11 @@ export interface EquipamentoInfo {
   capacidade?: string | null;
   setor?: string | null;
   ambiente?: string | null;
+  /** Tipo do sistema (enum): reconhece a condensadora */
+  tipoChave?: string | null;
+  /** T3 (17): a unidade externa no mesmo cadastro (split 1 para 1) e a condensadora a que ele está ligado */
+  externa?: UnidadeExterna | null;
+  ligadaAId?: string | null;
 }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;

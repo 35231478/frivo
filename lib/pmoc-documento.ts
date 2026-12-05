@@ -35,6 +35,8 @@ export interface EquipamentoDoDocumento {
   tipo: string; tipoEquipamentoId: string | null; tipoNome: string | null;
   capacidade: string | null; setor: string | null; localizacao: string | null;
   unidadeId: string; unidadeNome: string | null;
+  /** T3 (17): a unidade externa em texto ("LG ABUW12, série 7A1234, telhado" ou a condensadora ligada); ausente/null = sem */
+  unidadeExterna?: string | null;
 }
 /** O que o item do cronograma tem além das datas: os nomes para mostrar */
 export interface ItemDoDocumento { id: string; tipoOsNome: string; tipoEquipamentoNome: string | null; equipamentoRotulo: string | null }
@@ -180,6 +182,9 @@ export function localDoc(e: Pick<EquipamentoDoDocumento, "unidadeNome" | "setor"
 
 export const tipoDoc = (e: Pick<EquipamentoDoDocumento, "tipo" | "tipoNome">) => txt(e.tipoNome) || LABELS_TIPO_EQUIPAMENTO[e.tipo] || e.tipo;
 export const descricaoEquipamento = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo">) => txt(e.nome) || [e.marca, e.modelo].map(txt).filter(Boolean).join(" ") || "Equipamento";
+/** T3 (17): a descrição na lista "Equipamentos cobertos" — o equipamento e, quando há, a unidade externa dele */
+export const descricaoComExterna = (e: Pick<EquipamentoDoDocumento, "nome" | "marca" | "modelo" | "unidadeExterna">) =>
+  [descricaoEquipamento(e), txt(e.unidadeExterna) && `unidade externa: ${txt(e.unidadeExterna)}`].filter(Boolean).join(" · ");
 
 /** Endereço da unidade numa linha: "Rua X, 100 — Sala 2 — Centro — São Paulo/SP — 01000-000" */
 export function enderecoDoc(u: DadosDocumento["unidade"]): string {
@@ -430,7 +435,7 @@ export function montarDocumento(d: DadosDocumento): ModeloDocumento {
     rt: { nome: txt(d.pmoc.rtNome), crea: txt(d.pmoc.rtCrea) },
     art: { numero: txt(d.pmoc.artNumero), arquivo: d.pmoc.artArquivoNome },
     texto: paragrafos(textoTecnico(d.pmoc.descricao, d.textoPadrao)),
-    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoEquipamento(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: localDoc(e) })),
+    equipamentos: emOrdem.map((e) => ({ tag: txt(e.patrimonio) || "—", descricao: descricaoComExterna(e), tipo: tipoDoc(e), capacidade: capacidadeDoc(e.capacidade), local: localDoc(e) })),
     inativos: d.equipamentos.length - ativos.length,
     servicos, itens, meses, cronograma, totalExecucoes, observacoes, planejamento,
     ocorrencias, resumoOcorrencias: resumoDasOcorrencias(contarOcorrencias(registradas)),

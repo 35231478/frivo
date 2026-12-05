@@ -235,6 +235,13 @@ export const equipamentoSchema = z.object({
   observacoes: z.string().optional(),
   observacoesTecnicas: z.string().optional(),
   fotos: z.array(z.string()).max(5, "Máximo de 5 imagens").optional(),
+  /** T3 (17): a unidade externa, sempre opcional — split 1 para 1 (os dados aqui) ou multi-split/VRF ("Ligada a") */
+  externaMarca: z.string().max(80).optional(),
+  externaModelo: z.string().max(120).optional(),
+  externaNumeroSerie: z.string().max(80).optional(),
+  externaLocal: z.string().max(120).optional(),
+  /** Vazio = solta; o id = a condensadora do mesmo cliente (conferida na rota) */
+  ligadaAId: z.string().max(64).optional(),
 });
 
 /** Limite da descrição dos serviços do contrato (contador "x/1000" no formulário). */

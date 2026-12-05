@@ -28,7 +28,7 @@ import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
-import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
 
@@ -59,6 +59,8 @@ interface Props {
   comissao?: ComissaoRetrato | null;
   /** A23: a legenda das fotos se corrige (lib/tecnico/offline/estado › podeEditarLegenda); ausente = só pela OS encerrada */
   podeLegenda?: boolean;
+  /** T3 (17): os equipamentos da unidade — a ficha mostra a condensadora a que ele está ligado e as internas dela */
+  daUnidade?: readonly EquipamentoInfo[];
 }
 
 /**
@@ -67,7 +69,7 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const so = x.bloqueada;
@@ -442,7 +444,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
         </Modal>
       )}
-      {ficha && <ModalFichaEquipamento e={e.equipamento} qr={qr} onFechar={() => setFicha(false)} />}
+      {ficha && <ModalFichaEquipamento e={e.equipamento} qr={qr} conhecidos={[...x.equipamentos.map((q) => q.equipamento), ...(daUnidade ?? [])]} onFechar={() => setFicha(false)} />}
 
       {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
 

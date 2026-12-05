@@ -1626,12 +1626,23 @@ model Equipamento {
   /// Projetos O-5 (PR C): a obra que instalou o equipamento (cadastro em lote na entrega, ou o equipamento cadastrado em
   /// campo ligado a ela). Apagar a obra deixa o equipamento sem obra. A garantia da obra vem daqui.
   projetoId           String?         @map("projeto_id")
+  /// Leva de campo 05/12 (T3 17): a UNIDADE EXTERNA, sempre opcional (prisma/sql/2027-04-11_equipamento_unidade_externa.sql).
+  /// Split 1 para 1: os dados da externa no mesmo cadastro da interna
+  externaMarca        String?         @map("externa_marca")
+  externaModelo       String?         @map("externa_modelo")
+  externaNumeroSerie  String?         @map("externa_numero_serie")
+  externaLocal        String?         @map("externa_local")
+  /// Multi-split / VRF: a condensadora é um equipamento próprio e a evaporadora aponta para ela ("Ligada a")
+  ligadaAId           String?         @map("ligada_a_id")
   criadoEm            DateTime        @default(now()) @map("criado_em")
   atualizadoEm        DateTime        @updatedAt @map("atualizado_em")
 
   empresa             Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   unidade             Unidade                         @relation(fields: [unidadeId], references: [id])
   projeto             Projeto?                        @relation(fields: [projetoId], references: [id], onDelete: SetNull)
+  ligadaA             Equipamento?                    @relation("EquipamentoLigado", fields: [ligadaAId], references: [id], onDelete: SetNull)
+  /// As internas ligadas a esta condensadora
+  internas            Equipamento[]                   @relation("EquipamentoLigado")
   tipoEquipamento     TipoEquipamentoCustom?          @relation(fields: [tipoEquipamentoId], references: [id])
   ordensServico       OrdemServico[]
   qrcode              Qrcode?
@@ -1656,6 +1667,7 @@ model Equipamento {
   @@index([unidadeId])
   @@index([tipoEquipamentoId])
   @@index([projetoId])
+  @@index([ligadaAId])
   @@map("equipamentos")
 }
 

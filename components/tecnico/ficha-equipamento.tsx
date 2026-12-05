@@ -9,8 +9,11 @@ import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
  * T3 (7, campo 05/12): a ficha do equipamento EM LEITURA, aberta pelo nome no topo do equipamento. Mostra o que o
  * aparelho já tem (funciona sem sinal): rótulo e valor, uma linha por dado, nada editável.
  */
-export function ModalFichaEquipamento({ e, qr, onFechar }: { e: EquipamentoInfo; qr?: string | null; onFechar: () => void }) {
-  const linhas = linhasDaFicha(e, qr);
+export function ModalFichaEquipamento({ e, qr, conhecidos, onFechar }: {
+  e: EquipamentoInfo; qr?: string | null; /** T3 (17): os equipamentos da unidade e da OS (a condensadora e as internas) */ conhecidos?: readonly EquipamentoInfo[];
+  onFechar: () => void;
+}) {
+  const linhas = linhasDaFicha(e, qr, conhecidos);
   return (
     <Modal aberto titulo={semTravessao(e.titulo)} onFechar={onFechar}>
       <dl className="divide-y divide-surface-border" data-ficha-leitura={e.id}>

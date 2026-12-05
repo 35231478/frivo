@@ -185,3 +185,128 @@ describe("(7) a marca na lista e no equipamento; o nome abre a ficha em leitura"
     expect(pedidos.filter((p) => p.metodo !== "GET")).toEqual([]);
   });
 });
+
+/* ═════════════════════════ (17) unidade externa ═════════════════════════ */
+const modal = () => $("[data-modal-cadastro-equipamento]");
+async function abrirCadastro() {
+  await abrirOs();
+  await clicar($("[data-abrir-lista-unidade]"));
+  await clicar($("[data-cadastrar-equipamento]"));
+  expect(modal()).toBeTruthy();
+}
+const fotoDe = (sel: string) => $(`${sel} [data-foto-input]`) ?? $(`${sel}`)?.querySelector("[data-foto-input]") ?? null;
+const etiquetaPrincipal = () => $$("[data-modal-cadastro-equipamento] [data-foto-input]")[0];
+const CONDENSADORA = { ...info("cond1", "Condensadora VRF", { local: "Telhado", ambiente: "Telhado", tipo: { id: "teCond", nome: "Condensadora" }, tipoChave: "CONDENSADORA", numeroSerie: "COND-777" }), tipoEquipamentoId: "teCond", qr: null };
+const leituraDe = (unidade: string | null, campos: Record<string, string>) => ({ status: 200, corpo: { legivel: true, unidade, campos } });
+
+describe("(17) a unidade externa no cadastro em campo — opcional, recolhida, nunca trava", () => {
+  it("começa recolhida (sem borda tracejada); abrir mostra marca, modelo, série, local e a foto da etiqueta; salva junto do cadastro", async () => {
+    await abrirCadastro();
+    const secao = $("[data-secao-externa-campo]")!;
+    expect(secao).toBeTruthy();
+    expect(secao.className).not.toMatch(/dashed/);
+    expect($("[data-abrir-externa]")!.getAttribute("aria-expanded")).toBe("false");
+    expect($("[data-externa-marca]")).toBeNull();
+    // salvar sem abrir: nada da externa vai (opcional)
+    await clicar($("[data-abrir-externa]"));
+    expect($("[data-abrir-externa]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(fotoDe("[data-secao-externa-campo]")).toBeTruthy();
+    expect($("[data-ligada-a-campo]")).toBeNull(); // nenhuma condensadora na unidade: sem "Ligada a"
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await digitar($("[data-externa-marca]"), "LG");
+    await digitar($("[data-externa-serie]"), "EXT-9");
+    await digitar($("[data-externa-local]"), "Telhado");
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados.externa).toEqual({ marca: "LG", numeroSerie: "EXT-9", local: "Telhado" });
+    expect(c.dados.ligadaAId).toBeUndefined();
+  });
+
+  it("sem abrir a seção, o cadastro sai como antes (sem externa, sem ligação)", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados.externa).toBeUndefined();
+    expect(c.dados.ligadaAId).toBeUndefined();
+  });
+
+  it("a etiqueta fotografada no equipamento era da EXTERNA: os dados vão para a seção dela (que abre), não para o equipamento", async () => {
+    respostaEtiqueta = leituraDe("EXTERNA", { marca: "LG", modelo: "ABUW12", numero_serie: "7A1234" });
+    await abrirCadastro();
+    await fotografar(etiquetaPrincipal(), "etiqueta.jpg");
+    await esperarAte(() => !!$("[data-leitura]"), "leitura");
+    expect(($("[data-marca]") as HTMLInputElement).value).toBe("");
+    expect(($("[data-serie]") as HTMLInputElement).value).toBe("");
+    expect($("[data-abrir-externa]")!.getAttribute("aria-expanded")).toBe("true");
+    expect(($("[data-externa-marca]") as HTMLInputElement).value).toBe("LG");
+    expect(($("[data-externa-modelo]") as HTMLInputElement).value).toBe("ABUW12");
+    expect(($("[data-externa-serie]") as HTMLInputElement).value).toBe("7A1234");
+    expect(texto($("[data-leitura]"))).toMatch(/unidade externa/i);
+  });
+
+  it("a etiqueta fotografada na seção da externa era da INTERNA: vai para os campos do equipamento", async () => {
+    respostaEtiqueta = leituraDe("INTERNA", { marca: "Daikin", numero_serie: "IN-55" });
+    await abrirCadastro();
+    await clicar($("[data-abrir-externa]"));
+    await fotografar(fotoDe("[data-secao-externa-campo]"), "externa.jpg");
+    await esperarAte(() => (($("[data-serie]") as HTMLInputElement)?.value ?? "") !== "", "série preenchida");
+    expect(($("[data-marca]") as HTMLInputElement).value).toBe("Daikin");
+    expect(($("[data-externa-marca]") as HTMLInputElement).value).toBe("");
+    // a foto pedida foi reduzida a 1600 px (o mesmo caminho do item 6)
+    expect(imagem.reduzir.mock.calls.some(([f, lado]) => f.name === "externa.jpg" && lado === 1600)).toBe(true);
+  });
+
+  it("o equipamento que JÁ É a condensadora: a seção some e a etiqueta externa vai para os campos dele", async () => {
+    respostaEtiqueta = leituraDe("EXTERNA", { marca: "LG", numero_serie: "C-1" });
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "CONDENSADORA");
+    expect($("[data-secao-externa-campo]")).toBeNull();
+    await fotografar(etiquetaPrincipal(), "etiqueta.jpg");
+    await esperarAte(() => (($("[data-serie]") as HTMLInputElement)?.value ?? "") !== "", "série preenchida");
+    expect(($("[data-marca]") as HTMLInputElement).value).toBe("LG");
+  });
+
+  it("multi-split: \"Ligada a\" oferece a condensadora da unidade; ligada, os campos da externa somem e vai só a ligação", async () => {
+    ajustar = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, CONDENSADORA] });
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await clicar($("[data-abrir-externa]"));
+    const sel = $("[data-ligada-a-campo]") as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(["Nenhuma (split 1 para 1)", "Condensadora VRF — Telhado"]);
+    await digitar($("[data-externa-marca]"), "esquecido");
+    await digitar(sel, "cond1");
+    expect($("[data-externa-marca]")).toBeNull();
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados.ligadaAId).toBe("cond1");
+    expect(c.dados.externa).toBeUndefined();
+  });
+
+  it("a série da externa é a de uma condensadora já cadastrada: oferece ligar a ela em vez de duplicar", async () => {
+    ajustar = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, CONDENSADORA] });
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await clicar($("[data-abrir-externa]"));
+    await digitar($("[data-externa-serie]"), " cond-777 "); // a regra de sempre: sem ligar para maiúsculas e espaços nas pontas
+    expect($("[data-externa-ja-cadastrada]")).toBeTruthy();
+    await clicar($('[data-ligar-existente="cond1"]'));
+    expect(($("[data-ligada-a-campo]") as HTMLSelectElement).value).toBe("cond1");
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados).toMatchObject({ ligadaAId: "cond1" });
+    expect(c.dados.externa).toBeUndefined();
+  });
+
+  it("a ficha em leitura mostra a unidade externa, a condensadora ligada e, na condensadora, as internas", async () => {
+    ajustar = (r) => ({
+      ...r,
+      execucao: { ...r.execucao, equipamentos: r.execucao.equipamentos.map((q: any) => ({ ...q, equipamento: { ...q.equipamento, externa: { marca: "LG", modelo: "ABUW12", numeroSerie: null, local: "Fachada" }, ligadaAId: "cond1" } })) },
+      equipamentosUnidade: [...r.equipamentosUnidade, CONDENSADORA],
+    });
+    await abrirOs("eqA");
+    await clicar($("[data-abrir-ficha]"));
+    expect(texto($('[data-ficha-linha="externa"] dd'))).toBe("LG ABUW12, Fachada");
+    expect(texto($('[data-ficha-linha="ligadaA"] dd'))).toBe("Condensadora VRF, Telhado");
+  });
+});
