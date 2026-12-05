@@ -171,6 +171,19 @@ export function aceiteNoApp(d: { atividadeConcluida: boolean; retrato: AceiteRet
   return d.retrato.osConcluida || d.retrato.ultimaDaOs ? "OFERECE" : "NAO_OFERECE";
 }
 
+/** N11: o toque em "Refazer assinatura" chegou tarde — a primeira já subiu (o servidor mantém a primeira) */
+export const MSG_ASSINATURA_JA_SUBIU = "A assinatura já foi enviada: o servidor mantém a primeira e não dá mais para refazer.";
+
+/**
+ * N11: as gravações da assinatura colhida neste aparelho que AINDA NÃO SUBIRAM (pendentes ou recusadas) — enquanto
+ * houver alguma e nenhuma tiver subido, "Refazer assinatura" as troca por uma nova. Uma que já subiu: nada (o servidor
+ * fica com a primeira).
+ */
+export function aceitesParaRefazer<T extends { tipo: string; atividadeId: string; estado: string }>(fila: readonly T[], atividadeId: string): T[] {
+  const doAceite = fila.filter((o) => o.tipo === "aceite" && o.atividadeId === atividadeId);
+  return doAceite.some((o) => o.estado === "enviada") ? [] : doAceite;
+}
+
 /* ───────── textos ───────── */
 
 const dataHoraBR = (d: Date | string) => {

@@ -108,7 +108,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
     qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
-    ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} />;
+    ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -319,7 +319,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
 
       {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
-      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
+      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} fila={fila} />
       {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
       <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
       {/* Concluída: a próxima OS do dia, a um toque (a lista do Meu dia guardada no aparelho) */}

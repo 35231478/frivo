@@ -95,6 +95,11 @@ export interface EquipamentoTela {
   pendente?: boolean;
   /** N8: outra pessoa gravou no checklist dele depois da última gravação de quem está com o aparelho; ausente em retratos antigos */
   colega?: ColegaNoEquipamento | null;
+  /**
+   * N6: cadastrado em campo por QUEM ESTÁ COM O APARELHO nesta OS (pelo histórico da OS): ele pode desfazer o cadastro
+   * antes de concluir. Ausente em retratos antigos (= não)
+   */
+  cadastradoPorMim?: boolean;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;

@@ -23,6 +23,8 @@ import {
 
 import { cadastroEquipamentoSchema } from "@/lib/tecnico/cadastro-equipamento";
 import { cadastrarEquipamentoEmCampo } from "@/lib/execucao/cadastro-campo";
+import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
+import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
 import { aceiteLocalSchema } from "@/lib/os/aceite";
@@ -73,6 +75,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("scan"), valor: z.string().min(1).max(500) }).strict(),
   // Cadastro em campo: o id do equipamento novo vai DENTRO de `dados` (ainda não há vínculo para conferir)
   z.object({ ...base, tipo: z.literal("cadastrarEquipamento"), dados: cadastroEquipamentoSchema }).strict(),
+  // N6: o técnico desfaz o PRÓPRIO cadastro em campo (já no servidor), antes de concluir. O equipamento vai em `dados`
+  // (não no topo): ele sai da tela na hora, e o que ficou na fila "de um equipamento fora da OS" (A17) não o conta
+  z.object({ ...base, tipo: z.literal("desfazerCadastroEquipamento"), dados: desfazerCadastroSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -201,6 +206,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem });
     case "scan": return vincularPorQr(ctx, op.valor);
     case "cadastrarEquipamento": return cadastrarEquipamentoEmCampo(ctx, op.dados);
+    case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);

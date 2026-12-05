@@ -12,6 +12,7 @@ import { aplicarPrivacidade } from "@/lib/tecnico/cartao";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
 import { temModulo } from "@/lib/modulos/servidor";
 import { cadastroParaRetrato } from "@/lib/execucao/cadastro-campo";
+import { cadastradosEmCampoPor } from "@/lib/execucao/desfazer-cadastro";
 import { avisoParaRetrato, avisosDeHoje, whatsappDoCliente } from "@/lib/execucao/aviso-cliente";
 import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
@@ -109,6 +110,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   const naoConcluida = await naoConcluidaParaRetrato(atividadeId);
   // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
   const autoria = await autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId });
+  // N6: os equipamentos desta OS que quem está com o aparelho cadastrou em campo (ele pode desfazer antes de concluir)
+  const meusCadastros = await cadastradosEmCampoPor(empresaId, cartao.osId, guard.session.user.id, execucao.equipamentos.map((q) => q.equipamento.id));
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
@@ -119,7 +122,7 @@ export async function GET(_: NextRequest, { params }: Params) {
       // encerrada como não concluída
       bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
       naoConcluida,
-      equipamentos: autoria.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
+      equipamentos: autoria.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento), ...(meusCadastros.has(q.equipamento.id) && { cadastradoPorMim: true }) })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição
       adicionais: autoria.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
