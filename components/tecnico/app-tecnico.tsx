@@ -155,8 +155,11 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             rolar, sincronização em ícone e o chat); a marca fica só nas telas da barra de baixo */}
         {interna ? <div ref={setSlot} className="min-h-12" data-lugar-barra-interna /> : (
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
-          <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-2 rounded-lg font-display font-bold text-ink min-w-0 touch-target">
-            <FrivoMark size={28} /> <span className="truncate">Frivo <span className="font-sans font-medium text-ink-muted">· Técnico</span></span>
+          {/* Prints 05/12: a 390 px, "Frivo · Técnico" saía cortado ("Frivo · Téc…") ao lado da localização, da
+              sincronização e do avatar. A marca fica só "Frivo" com o ícone, inteira (nada com reticências) */}
+          <button type="button" onClick={() => irPara({ ver: "dia" })} aria-label="Frivo Técnico, Meu dia"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg font-display font-bold text-ink touch-target" data-marca-topo>
+            <FrivoMark size={28} /> <span>Frivo</span>
           </button>
           <div className="flex items-center gap-1 shrink-0">
             {/* T1 (3): a localização compartilhada é um ícone no topo (o detalhe fica em Perfil › Localização) */}

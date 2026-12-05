@@ -141,6 +141,20 @@ describe("a barra em cápsula: o desenho", () => {
     expect($("[data-topo-app]")!.hasAttribute("data-topo-interno")).toBe(false);
     expect($("[data-topo-app]")!.textContent).toContain("Frivo");
   });
+
+  it("prints 05/12: no Meu dia a 390 px a marca não sai cortada — só 'Frivo' com o ícone, sem reticências, ao lado da localização, da sincronização e do avatar", async () => {
+    await abrirApp();
+    const topo = $("[data-topo-app]")!;
+    const marca = topo.querySelector("[data-marca-topo]")!;
+    expect(marca.textContent!.trim()).toBe("Frivo");
+    expect(marca.className).toMatch(/\bshrink-0\b/);
+    expect(marca.className).toMatch(/\bwhitespace-nowrap\b/);
+    expect(marca.getAttribute("aria-label")).toBe("Frivo Técnico, Meu dia");
+    // nada no topo do Meu dia corta com reticências
+    expect(topo.querySelectorAll(".truncate, [class*='line-clamp']").length).toBe(0);
+    expect(topo.querySelector("[data-sync]")).not.toBeNull();
+    expect(topo.querySelector("[data-avatar-topo]")).not.toBeNull();
+  });
 });
 
 describe("as barras de ação da OS e a câmera, com a cápsula", () => {
