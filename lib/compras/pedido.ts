@@ -174,6 +174,29 @@ export function textoUltimaCompra(u: UltimaCompra, fmt: { moeda: (n: number) => 
 export const valorSugerido = (u: UltimaCompra | null | undefined): string =>
   u && Number.isFinite(u.valorUnitario) && u.valorUnitario > 0 ? (Math.round(u.valorUnitario * 100) / 100).toFixed(2).replace(".", ",") : "";
 
+// ───────────────────────── Números dos campos do pedido ─────────────────────────
+// Um jeito só de escrever e de ler quantidade e valor no editor (auditoria 05/12, E2): a sugestão de compra
+// entrava como "1.500" (milhar) e o salvar lia 1,5.
+
+/** Número para o campo: sem separador de milhar, vírgula decimal, até 3 casas. 1500 → "1500"; 2.5 → "2,5" */
+export const numeroParaCampo = (n: number): string => String(Math.round(n * 1000) / 1000).replace(".", ",");
+
+/**
+ * Campo digitado → número, no jeito brasileiro: "1.500" e "1.500,25" (milhar com ponto), "2,5" e "2.5". Vazio ou
+ * inválido = null (quem salva recusa com mensagem, em vez de gravar NaN).
+ */
+export function lerNumeroCampo(v: string): number | null {
+  const t = v.trim().replace(/\s/g, "");
+  if (!t) return null;
+  let normal: string;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) normal = t.replace(/\./g, "").replace(",", ".");
+  else if (t.includes(",")) normal = t.replace(/\./g, "").replace(",", ".");
+  else normal = t;
+  if (!/^-?\d+(\.\d+)?$/.test(normal)) return null;
+  const n = Number(normal);
+  return Number.isFinite(n) ? n : null;
+}
+
 // ───────────────────────── Envio ao fornecedor ─────────────────────────
 
 export type CanalEnvioPedido = "BAIXAR" | "EMAIL" | "WHATSAPP";

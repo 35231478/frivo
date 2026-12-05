@@ -520,12 +520,12 @@ export async function marcarAdmitido(
 
 /* ───────────────────────── RH: listar e acompanhar ───────────────────────── */
 
-export interface FiltroAdmissoes { situacao?: string | null; busca?: string | null; take?: number }
+export interface FiltroAdmissoes { situacao?: string | null; busca?: string | null; take?: number; skip?: number }
 
-/** A lista do RH, da mais recente para a mais antiga. */
-export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes = {}, agora: Date = new Date()): Promise<AdmissaoDoRh[]> {
+/** O filtro da lista do RH (busca por nome ou CPF, situação): o mesmo para listar e para contar. */
+function whereAdmissoes(empresaId: string, f: FiltroAdmissoes): Prisma.AdmissaoWhereInput {
   const busca = limpo(f.busca);
-  const where: Prisma.AdmissaoWhereInput = {
+  return {
     empresaId,
     ...(f.situacao && { situacao: f.situacao }),
     ...(busca && {
@@ -537,8 +537,18 @@ export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes =
       },
     }),
   };
+}
+
+/** Quantas admissões o filtro acha (auditoria 05/12, E7: o contador e as páginas contam no banco, sem corte). */
+export async function contarAdmissoes(empresaId: string, f: FiltroAdmissoes = {}): Promise<number> {
+  return prisma.admissao.count({ where: whereAdmissoes(empresaId, f) });
+}
+
+/** A lista do RH, da mais recente para a mais antiga (`skip`/`take` = uma página; no máximo 200 por vez). */
+export async function admissoesDaEmpresa(empresaId: string, f: FiltroAdmissoes = {}, agora: Date = new Date()): Promise<AdmissaoDoRh[]> {
   const linhas = await prisma.admissao.findMany({
-    where, orderBy: { criadoEm: "desc" }, take: Math.min(200, Math.max(1, f.take ?? 100)), select: SELECT_RH,
+    where: whereAdmissoes(empresaId, f), orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+    skip: Math.max(0, Math.floor(f.skip ?? 0)), take: Math.min(200, Math.max(1, f.take ?? 100)), select: SELECT_RH,
   });
   const cfg = await configDaEmpresa(empresaId);
   const obrigatorios = obrigatoriosDa(cfg.documentos);

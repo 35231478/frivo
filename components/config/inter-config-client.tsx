@@ -10,6 +10,7 @@ import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Landmark, CheckCircle2, XCircle, Upload, AlertTriangle, Plug } from "lucide-react";
 import { Dica } from "@/components/ui/dica";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
+import { ErroAoCarregar } from "@/components/cadastros/cadastro-padrao";
 
 const COMO_OBTER = "Em developers.inter.co, crie uma aplicação na conta PJ com os escopos Cobrança (boleto) e Webhook. Copie o Client ID e o Client Secret e baixe o certificado e a chave. Teste em Sandbox antes de Produção.";
 
@@ -47,14 +48,22 @@ export function InterConfigClient() {
   const certRef = useRef<HTMLInputElement>(null);
   const chaveRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    fetch("/api/integracoes/inter").then((r) => r.json()).then((d) => {
+  // auditoria 05/12, C4: falha na leitura é ERRO (mensagem + Tentar de novo), não "integração não configurada" —
+  // com o formulário no padrão, o Salvar gravaria por cima da configuração real
+  const [erroCarga, setErroCarga] = useState("");
+  async function carregar() {
+    setCarregando(true); setErroCarga("");
+    try {
+      const r = await fetch("/api/integracoes/inter");
+      if (!r.ok) { setErroCarga(await erroDaResposta(r, "Não foi possível carregar a configuração do Banco Inter.")); return; }
+      const d = await r.json();
       setAtivo(d.ativo); setAmbiente(d.ambiente); setClientId(d.clientId ?? "");
       setContaCorrente(d.contaCorrente ?? "");
       setTemSecret(d.temClientSecret); setTemCert(d.temCertificado); setTemChave(d.temChavePrivada);
       setTemWebhook(!!d.temWebhookSecret);
-    }).catch(() => {}).finally(() => setCarregando(false));
-  }, []);
+    } catch { setErroCarga("Erro de conexão ao carregar a configuração do Banco Inter."); } finally { setCarregando(false); }
+  }
+  useEffect(() => { void carregar(); }, []);
 
   function lerArquivo(e: React.ChangeEvent<HTMLInputElement>, set: (v: string) => void) {
     const file = e.target.files?.[0];
@@ -116,6 +125,7 @@ export function InterConfigClient() {
   }
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
+  if (erroCarga) return <ErroAoCarregar mensagem={erroCarga} onTentar={() => void carregar()} />;
 
   const StatusArquivo = ({ tem, novo }: { tem: boolean; novo: string }) =>
     novo ? <span className="text-xs text-success-600">Novo arquivo carregado</span>

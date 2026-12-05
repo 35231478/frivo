@@ -118,7 +118,10 @@ async function montar() {
   caixa = document.createElement("div");
   document.body.appendChild(caixa);
   root = createRoot(caixa);
-  await act(async () => { root.render(createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "RASCUNHO", etapa: "RASCUNHO", podeEditar: true } as any)); });
+  // Enviar exige "Orçamentos › editar" (auditoria 05/12, O3): a tela monta com a sessão de quem edita
+  const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+  const { permissoesTotais } = await import("@/lib/permissoes");
+  await act(async () => { root.render(createElement(PermissoesProvider, { role: "OPERADOR", permissoes: permissoesTotais(), children: createElement(AcoesEnvio, { orcamentoId: "o1", codigo: "ORC-2026-0147", tokenPublico: "tk1", status: "RASCUNHO", etapa: "RASCUNHO", podeEditar: true } as any) })); });
   await esperar();
 }
 const clicarCopiar = async () => { await act(async () => { $("[data-copiar-link]")!.click(); }); await esperar(); };

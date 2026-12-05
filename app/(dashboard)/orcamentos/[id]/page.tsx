@@ -78,7 +78,8 @@ export default async function OrcamentoDetalhePage({
     select: { id: true, tipo: true, detalhe: true, ip: true, criadoEm: true, usuario: { select: { nome: true } } },
   });
 
-  const podeEditar = orcamento.status === "RASCUNHO";
+  // auditoria 05/12, O3: editar (e o "Editar" das ações) só com "Orçamentos › Editar", a mesma exigência da API
+  const podeEditar = orcamento.status === "RASCUNHO" && pode(session!.user!.permissoes, "orcamentos", "editar", session!.user!.role);
   const [pedidos, precosTabela] = await Promise.all([
     pedidoDosOrcamentos(empresaId, [orcamento.id]),
     // O lápis da linha: sem "Alterar preço de tabela", o item da tabela do cliente não mostra o campo de preço
@@ -236,7 +237,7 @@ export default async function OrcamentoDetalhePage({
         <div className="card-padded">
           <AnexosProposta
             orcamentoId={orcamento.id}
-            editavel={podeEditar && pode(session!.user!.permissoes, "orcamentos", "editar", session!.user!.role)}
+            editavel={podeEditar}
             temOs={orcamento.ordensServico.length > 0}
             podeVerOs={pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role)}
           />

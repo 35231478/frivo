@@ -1132,6 +1132,17 @@ describe("App do colaborador: o que o técnico vê e pode fazer (por empresa)", 
     expect((($("[data-confirmar-conclusao]")) as HTMLButtonElement).disabled).toBe(false);
     expect($("[data-falta-resumo]")).toBeNull();
   });
+
+  it("B9 (auditoria 05/12): 'Concluir sem equipamento — justificar' espera a fila desta OS (vai fora da fila e concluía antes das fotos e materiais)", async () => {
+    const { ModalConcluir, MSG_JUSTIFICAR_ESPERA } = await import("@/components/tecnico/execucao");
+    const x: any = { atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "os", numero: "OS-1" }, adicionais: [], conclusao: { ok: false, semEquipamento: true, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: "Vincule um equipamento." } };
+    await montar(createElement(ModalConcluir, { x, aEnviar: 2, onFechar() {}, onConcluir() {}, onJustificado() {} }));
+    expect($("[data-justificar-espera]")!.textContent).toBe(MSG_JUSTIFICAR_ESPERA);
+    expect($("[data-concluir-sem-equipamento]")).toBeNull();
+    act(() => root.unmount()); caixa.remove();
+    await montar(createElement(ModalConcluir, { x, aEnviar: 0, onFechar() {}, onConcluir() {}, onJustificado() {} }));
+    expect($("[data-justificar-espera]")).toBeNull();
+  });
 });
 
 /* ═════════════════════════ escritório ═════════════════════════ */

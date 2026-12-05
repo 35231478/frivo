@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,9 +54,20 @@ export function EmailConfigClient() {
   });
   const set = (k: string, v: any) => setC((p) => ({ ...p, [k]: v }));
 
-  useEffect(() => {
-    fetch("/api/email/config").then((r) => r.json()).then((d) => { setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d })); }).catch(() => {}).finally(() => setCarregando(false));
+  // Erro de leitura: a tela não abre o formulário com os padrões (o Salvar gravaria por cima do que está guardado).
+  const [erroLeitura, setErroLeitura] = useState("");
+
+  const carregar = useCallback(async () => {
+    setCarregando(true); setErroLeitura("");
+    try {
+      const r = await fetch("/api/email/config");
+      if (!r.ok) { setErroLeitura(await erroDaResposta(r, "Não foi possível carregar a configuração de e-mail.")); return; }
+      const d = await r.json();
+      setTemApiKey(!!d.temApiKey); setC((p) => ({ ...p, ...d }));
+    } catch { setErroLeitura("Sem conexão. Tente de novo."); } finally { setCarregando(false); }
   }, []);
+
+  useEffect(() => { void carregar(); }, [carregar]);
 
   async function salvar() {
     setSalvando(true); setMsg("");
@@ -78,6 +89,14 @@ export function EmailConfigClient() {
   }
 
   if (carregando) return <p className="text-sm text-ink-subtle text-center py-8">Carregando…</p>;
+  if (erroLeitura) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-8 text-center" data-email-config-erro>
+        <p className="flex items-start gap-2 text-sm text-atrasado-texto"><XCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden /> {erroLeitura}</p>
+        <Button type="button" variant="secondary" onClick={() => void carregar()} data-tentar-de-novo>Tentar de novo</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8" data-email-config>

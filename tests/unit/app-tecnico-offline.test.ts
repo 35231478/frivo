@@ -297,7 +297,9 @@ describe("motor de sincronização + IndexedDB", () => {
     await motor.registrar([resposta("i1", { status: "OK" })]);
     await motor.aguardar();
     expect((await fila()).map((o) => o.estado)).toEqual(["pendente"]);
-    expect(motor.atual.situacao).toBe("offline");
+    // B3 (auditoria 05/12): o servidor respondeu (com erro dele) — não é falta de sinal: "Não enviado", com o porquê
+    expect(motor.atual.situacao).toBe("recusado");
+    expect(motor.atual.recusaEnvio).toContain("erro 503");
     const espera = (motor as any).proximaTentativa;
     expect(espera).toBeGreaterThan(relogio);
     await motor.sincronizar(); // sem forçar: ainda na espera, nem tenta

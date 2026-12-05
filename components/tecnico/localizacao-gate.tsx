@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MapPin, Loader2, Ban } from "lucide-react";
 
 export type EstadoLoc = "verificando" | "ok" | "negada" | "sem-suporte";
@@ -9,18 +9,29 @@ export type EstadoLoc = "verificando" | "ok" | "negada" | "sem-suporte";
  * "Exigir localização ativa": enquanto não há posição do GPS, o app fica travado. Observa a posição
  * (watchPosition) para destravar assim que a localização volta. Desligada, devolve "ok" (sem travar).
  */
+/**
+ * B12 (auditoria 05/12): o estado depois de um erro do GPS. Só a permissão NEGADA trava de novo: depois da primeira
+ * posição, a falta de sinal do GPS (casa de máquinas, subsolo: TIMEOUT) não tira o técnico do serviço — antes, a tela
+ * inteira trocava para "Procurando sua localização…" no meio do trabalho, e o que estava aberto e digitado se perdia.
+ */
+export function estadoAposErroGps(negada: boolean, jaTevePosicao: boolean): EstadoLoc {
+  if (negada) return "negada";
+  return jaTevePosicao ? "ok" : "verificando";
+}
+
 export function useLocalizacaoObrigatoria(ativa: boolean): { estado: EstadoLoc; tentar: () => void } {
   const [estado, setEstado] = useState<EstadoLoc>(ativa ? "verificando" : "ok");
   const [tentativa, setTentativa] = useState(0);
   const tentar = useCallback(() => setTentativa((n) => n + 1), []);
+  const jaTeve = useRef(false);
 
   useEffect(() => {
     if (!ativa) { setEstado("ok"); return; }
     if (typeof navigator === "undefined" || !navigator.geolocation) { setEstado("sem-suporte"); return; }
-    setEstado("verificando");
+    if (!jaTeve.current) setEstado("verificando");
     const id = navigator.geolocation.watchPosition(
-      () => setEstado("ok"),
-      (err) => setEstado(err.code === err.PERMISSION_DENIED ? "negada" : "verificando"),
+      () => { jaTeve.current = true; setEstado("ok"); },
+      (err) => setEstado(estadoAposErroGps(err.code === err.PERMISSION_DENIED, jaTeve.current)),
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 },
     );
     return () => navigator.geolocation.clearWatch(id);

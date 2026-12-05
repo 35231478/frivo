@@ -26,8 +26,8 @@ import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
-import { adicionalAvaliado, equipamentoDoQr, proximoEquipamento } from "@/lib/tecnico/offline/estado";
-import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoFaltas } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
@@ -185,7 +185,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
     encerrada: x.bloqueada, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
   });
-  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar });
+  const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
+  // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
+  // não seguram: têm a saída deles no Chat, na Sincronização e em Despesas)
+  const recusadasOs = fila.filter((o) => o.atividadeId === atividadeId && travaAtividade(o));
+  const recusada = recusadasOs.length
+    ? { n: recusadasOs.length, motivo: recusadasOs[0].erro ?? null, conclusao: recusadasOs.length === 1 && recusadasOs[0].tipo === "concluir" }
+    : undefined;
+  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: recusadasOs.length });
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
     if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
@@ -284,7 +291,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   return (
     <div className="space-y-4 pb-32" data-vista={previa ? "os-antes-de-chegar" : "os"}>
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa} />
-      <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} />
+      <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} recusada={recusada} />
 
       {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
       <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
@@ -394,9 +401,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
       {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar} />}
       {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
-      {adicional && <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicional} onFechar={() => setAdicional(null)} registrar={registrar} />}
+      {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
+      {adicional && (adicional === "novo" || adicionalAberto) && (
+        <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
+      )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
-        obra={r.cartao.obra ?? null}
+        obra={r.cartao.obra ?? null} aEnviar={aEnviar}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra) => {
         await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } }]);
         setConcluir(false);
@@ -728,11 +738,16 @@ export function lerQuantidadeObra(texto: string): number | null {
   return Number(t.replace(",", "."));
 }
 
-export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustificado }: {
+/** B9: a justificativa (fora da fila) espera o que desta OS ainda está no aparelho */
+export const MSG_JUSTIFICAR_ESPERA = "Para concluir sem equipamento, aguarde as gravações desta OS subirem (o motivo vai direto ao escritório, e o que ainda está no aparelho seria recusado).";
+
+export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustificado, aEnviar = 0 }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
   onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
+  /** B9: gravações desta OS ainda no aparelho (a justificativa vai direto ao servidor, fora da fila) */
+  aEnviar?: number;
 }) {
   // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
@@ -765,11 +780,15 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
             ? (
               <div className="space-y-3">
                 <p className="text-sm text-ink">{c.mensagem}</p>
-                {/* Exceção justificada: precisa de sinal (o motivo vai direto para o escritório) */}
-                {typeof navigator !== "undefined" && navigator.onLine && (
-                  <ConcluirSemEquipamento osId={x.os.id} atividadeId={x.atividade.id} onConcluido={onJustificado}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target" />
-                )}
+                {/* Exceção justificada: precisa de sinal (o motivo vai direto para o escritório). B9 (auditoria 05/12): e
+                    só com a fila desta OS vazia — vai FORA da fila: concluía antes das fotos, materiais e extras que ainda
+                    estavam no aparelho, e eles voltavam recusados ("atividade concluída") */}
+                {aEnviar > 0
+                  ? <p className="text-sm text-atencao-texto" data-justificar-espera>{MSG_JUSTIFICAR_ESPERA}</p>
+                  : typeof navigator !== "undefined" && navigator.onLine && (
+                    <ConcluirSemEquipamento osId={x.os.id} atividadeId={x.atividade.id} onConcluido={onJustificado}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target" />
+                  )}
               </div>
             )
             : (

@@ -206,6 +206,13 @@ describe("avisos por tipo e aparelhos", () => {
     expect(txt($('[data-aparelho="s2"]'))).toContain("Android · Chrome");
     expect(txt($('[data-aparelho="s2"]'))).toContain("último aviso 25/11/2026");
     respostas["GET /api/push/aparelhos"] = { status: 200, corpo: [APARELHOS[0]] };
+    // auditoria 05/12, N10: a confirmação da casa antes (sem o host, o confirm nativo); "não" não revoga
+    const pergunta = vi.fn(() => false);
+    vi.stubGlobal("confirm", pergunta);
+    await clicar($('[data-revogar-aparelho="s2"]'));
+    expect(pergunta).toHaveBeenCalledWith(expect.stringContaining("Android · Chrome deixa de receber notificações"));
+    expect(gravacoes()).toEqual([]);
+    pergunta.mockReturnValue(true);
     await clicar($('[data-revogar-aparelho="s2"]'));
     expect(gravacoes()).toEqual([{ url: "/api/push/aparelhos/s2", metodo: "DELETE", corpo: null }]);
     expect(await toasts()).toEqual([["Android · Chrome: não recebe mais notificações.", "sucesso"]]);

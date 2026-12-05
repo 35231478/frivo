@@ -6,6 +6,10 @@ import { BuscaUrl, FiltroSelectUrl, useListaUrl } from "@/components/listagem/li
 import { FILTRO_AGUARDANDO_PEDIDO } from "@/lib/pedido-cliente/where";
 import { DICA_FILTRO_AGUARDANDO } from "@/lib/pedido-cliente/regra";
 import type { Opcao } from "@/components/listagem/listagem-ui";
+import { FILTRO_SEM_NOTA } from "@/lib/nfse/nota";
+
+/** "Sem nota fiscal": a mesma condição do card "Em aberto" da central de notas (auditoria 05/12, F10) */
+const OPCOES_NOTA: Opcao[] = [{ value: FILTRO_SEM_NOTA, label: "Sem nota fiscal" }];
 
 /**
  * Medições (Faturas) na barra enxuta do padrão da casa: período pela DATA DE CRIAÇÃO (por padrão
@@ -29,6 +33,7 @@ export function FiltrosMedicoes({ periodo, opcoes, resumoPedido = null }: {
         { id: "status", label: "Status", params: ["status"], render: () => <FiltroSelectUrl param="status" vazio="Todos status" opcoes={opcoes.status} rotulo="Status" className="w-full" /> },
         { id: "tipo", label: "Tipo", params: ["tipo"], render: () => <FiltroSelectUrl param="tipo" vazio="Todos tipos" opcoes={opcoes.tipos} rotulo="Tipo" className="w-full" /> },
         ...(opcoes.origens?.length ? [{ id: "origem", label: "Origem", params: ["origem"], render: () => <FiltroSelectUrl param="origem" vazio="Todas as origens" opcoes={opcoes.origens!} rotulo="Origem" className="w-full" /> }] : []),
+        { id: "nota", label: "Nota fiscal", params: ["nota"], render: () => <FiltroSelectUrl param="nota" vazio="Com ou sem nota" opcoes={OPCOES_NOTA} rotulo="Nota fiscal" className="w-full" /> },
         { id: "clienteId", label: "Cliente", params: ["clienteId"], render: () => <FiltroSelectUrl param="clienteId" vazio="Todos clientes" opcoes={opcoes.clientes} rotulo="Cliente" className="w-full" /> },
         filtroCancelados(navegar, "Mostrar canceladas"),
       ]}

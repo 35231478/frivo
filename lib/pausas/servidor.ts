@@ -135,6 +135,19 @@ export async function pausaParaRetrato(atividadeId: string) {
 }
 
 /**
+ * B10 (auditoria 05/12): a visita encerrada como "Não concluída", no formato do app (retrato) — null = não está assim.
+ * Vale enquanto o escritório não deu nova data (o "não concluir" volta a atividade para AGENDADA sem data). Antes, isso
+ * só existia no aparelho: o retrato novo reabria a OS editável e o próximo toque mandava "iniciar", desfazendo o
+ * "reagendar" do escritório.
+ */
+export async function naoConcluidaParaRetrato(atividadeId: string): Promise<{ motivo: string; em: string } | null> {
+  const a = await prisma.atividadeOs.findUnique({ where: { id: atividadeId }, select: { status: true, dataAgendada: true } });
+  if (!a || a.status !== "AGENDADA" || a.dataAgendada) return null;
+  const p = await prisma.atividadePausa.findFirst({ where: { atividadeId, naoConcluida: true }, orderBy: { inicio: "desc" }, select: { motivo: true, fim: true, inicio: true } });
+  return p ? { motivo: p.motivo, em: (p.fim ?? p.inicio).toISOString() } : null;
+}
+
+/**
  * Sino / Pendências (D1): impedimentos em aberto (pausa de impedimento sem retomar, atividade em andamento) e visitas
  * encerradas como "Não concluída" esperando nova data. A OS mais antiga vai no link quando é uma só.
  */

@@ -1,0 +1,57 @@
+/**
+ * As páginas do painel (app/(dashboard)/**\/page.tsx), com todo parâmetro de rota escrito como "[id]".
+ *
+ * Uso: a trilha do topo só faz link de um segmento que tem página (auditoria 05/12, N1). Sem isso, "/compras",
+ * "/veiculos/<id>" e "/ordens/<id>/atividades" viravam link para 404.
+ *
+ * A lista é conferida contra os arquivos reais em tests/unit/pontas-soltas-pr1.test.ts: página nova sem entrada aqui
+ * (ou entrada sem página) quebra o teste.
+ */
+export const PAGINAS_DO_PAINEL: readonly string[] = [
+  "/admin/empresas", "/admissoes", "/anotacoes", "/arts", "/atendimento", "/calendario",
+  "/clientes", "/clientes/[id]", "/clientes/[id]/editar", "/clientes/novo",
+  "/colaboradores", "/colaboradores/[id]/editar", "/colaboradores/novo",
+  "/compras/pedidos", "/compras/pedidos/[id]", "/compras/pedidos/novo",
+  "/configuracoes", "/configuracoes/admissao", "/configuracoes/cargos", "/configuracoes/categorias-produto",
+  "/configuracoes/checklists-veiculo", "/configuracoes/conta", "/configuracoes/dados-fiscais", "/configuracoes/email",
+  "/configuracoes/email/templates", "/configuracoes/financeiras", "/configuracoes/financeiro/categorias",
+  "/configuracoes/financeiro/centros-custo", "/configuracoes/formularios", "/configuracoes/formularios-por-tipo",
+  "/configuracoes/horario-comercial", "/configuracoes/impressao-os", "/configuracoes/integracoes/inter",
+  "/configuracoes/kits-material", "/configuracoes/modelos-documento", "/configuracoes/motivos-pausa",
+  "/configuracoes/numeracao", "/configuracoes/operacionais", "/configuracoes/orcamento", "/configuracoes/perfis",
+  "/configuracoes/portal", "/configuracoes/prazos", "/configuracoes/produtos", "/configuracoes/qr-code",
+  "/configuracoes/servicos", "/configuracoes/tabelas-preco", "/configuracoes/termos", "/configuracoes/tipos-equipamento",
+  "/configuracoes/tipos-os", "/configuracoes/usuarios", "/configuracoes/whatsapp",
+  "/contratos", "/contratos/[id]", "/contratos/[id]/editar", "/contratos/novo", "/contratos/reajustes", "/contratos/relatorio",
+  "/conversas", "/dashboard",
+  "/desempenho", "/desempenho/colaborador/[id]", "/desempenho/configuracao", "/desempenho/fechamento",
+  "/desempenho/premiacoes", "/desempenho/revisao",
+  "/documentacao-equipe", "/documentacao-equipe/novo",
+  "/equipamentos", "/equipamentos/[id]", "/equipamentos/[id]/editar", "/equipamentos/novo", "/equipamentos/novo/foto",
+  "/equipes", "/equipes/[id]/editar", "/equipes/app-colaborador", "/equipes/montador", "/equipes/novo",
+  "/estoque", "/estoque/[id]", "/estoque/contagens", "/estoque/contagens/[id]", "/estoque/contagens/[id]/contar",
+  "/estoque/devolucao", "/estoque/devolucao/[id]", "/estoque/notas", "/estoque/notas/[id]", "/estoque/separacao",
+  "/estoque/separacao/[id]",
+  "/financeiro", "/financeiro/contas-bancarias", "/financeiro/contas-pagar", "/financeiro/contas-pagar/[id]",
+  "/financeiro/contas-pagar/[id]/editar", "/financeiro/contas-pagar/nova", "/financeiro/contas-receber",
+  "/financeiro/contas-receber/nova", "/financeiro/custo-pessoal", "/financeiro/custo-pessoal/colaborador",
+  "/financeiro/custo-pessoal/colaborador/[id]", "/financeiro/custo-pessoal/encargos", "/financeiro/custo-pessoal/importar",
+  "/financeiro/despesas-campo", "/financeiro/faturamento-contratos", "/financeiro/faturas", "/financeiro/faturas/[id]",
+  "/financeiro/fiscal", "/financeiro/fluxo-caixa", "/financeiro/fornecedores", "/financeiro/medicoes",
+  "/financeiro/medicoes/[id]", "/financeiro/medicoes/[id]/editar", "/financeiro/medicoes/nova", "/financeiro/notas-fiscais",
+  "/instalar", "/leads-site", "/mapa",
+  "/orcamentos", "/orcamentos/[id]", "/orcamentos/[id]/editar", "/orcamentos/novo",
+  "/ordens", "/ordens/[id]", "/ordens/[id]/atividades/[id]/executar", "/ordens/cumprimento", "/ordens/etapas", "/ordens/nova",
+  "/pendencias", "/perfil", "/pmoc", "/pmoc/[id]", "/pmoc/novo", "/prazos", "/projetos", "/projetos/[id]",
+  "/qrcodes", "/qrcodes/imprimir", "/sem-permissao",
+  "/tecnicos", "/tecnicos/[id]/editar", "/tecnicos/novo",
+  "/veiculos", "/veiculos/[id]/editar", "/veiculos/checklist", "/veiculos/novo",
+];
+
+const PAGINAS = new Set(PAGINAS_DO_PAINEL);
+
+/** O caminho (com ids de verdade) tem página no painel? `ehId` diz quais segmentos são id de registro. */
+export function temPaginaNoPainel(caminho: string, ehId: (seg: string) => boolean): boolean {
+  const padrao = "/" + caminho.split("/").filter(Boolean).map((s) => (ehId(s) ? "[id]" : s)).join("/");
+  return PAGINAS.has(padrao);
+}

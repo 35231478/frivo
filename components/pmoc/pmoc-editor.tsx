@@ -24,7 +24,7 @@ import { ErrosDoFormulario, ResumoDeErros, useErrosDoFormulario } from "@/compon
 import { camposDoZod } from "@/lib/forms/erros";
 import { SelectCadastroRapido, type OpcaoCadastro } from "@/components/ui/select-cadastro-rapido";
 import { CLIENTE, RESPONSAVEL_TECNICO, UNIDADE, type OpcaoRt } from "@/components/cadastro-rapido/definicoes";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { useModulos } from "@/components/providers/modulos-provider";
 import { InativarRegistro } from "@/components/ui/inativar-registro";
@@ -642,10 +642,17 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
       onAtualizar(d); setSelecionados(new Set());
     } catch { onErro("Erro de conexão."); } finally { setOcupado(false); }
   }
-  async function remover(equipamentoId: string) {
+  async function remover(e: EquipamentoPmoc) {
+    // auditoria 05/12, N10: confirmação da casa antes de excluir do plano
+    const ok = await confirmar({
+      titulo: "Excluir do PMOC?",
+      mensagem: `${rotuloEquip(e) || "O equipamento"} deixa de ser coberto por este plano. O cadastro do equipamento continua.`,
+      confirmarTexto: "Excluir", perigo: true,
+    });
+    if (!ok) return;
     setOcupado(true);
     try {
-      const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${equipamentoId}`, { method: "DELETE" });
+      const res = await fetch(`/api/pmocs/${pmoc.id}/equipamentos?equipamentoId=${e.id}`, { method: "DELETE" });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) { onErro(d.erro ?? "Não foi possível remover."); return; }
       onAtualizar(d);
@@ -708,7 +715,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
                 capacidade: <span className={PLANILHA.apagado}>{capacidadeEquip(e) || "—"}</span>,
                 local: <span className={PLANILHA.apagado}>{localEquip(e)}{e.unidade && e.unidadeId !== pmoc.unidadeId ? ` (${e.unidade.nome})` : ""}</span>,
                 acoes: somenteLeitura ? null : (
-                  <button type="button" title="Excluir do PMOC" aria-label="Excluir do PMOC" disabled={ocupado} onClick={() => remover(e.id)}
+                  <button type="button" title="Excluir do PMOC" aria-label="Excluir do PMOC" disabled={ocupado} onClick={() => remover(e)}
                     className="p-1.5 rounded-md text-ink-muted hover:text-atrasado hover:bg-atrasado-claro disabled:opacity-50"><X className="w-4 h-4" aria-hidden /></button>
                 ),
               },
@@ -718,7 +725,7 @@ function EquipamentosPmoc({ pmoc, somenteLeitura, onAtualizar, onErro }: {
                 {pmoc.equipamentos.map(({ equipamento: e }) => (
                   <li key={e.id} data-coberto-card={e.id} className="flex items-center gap-3 px-4 py-3">
                     {linhaEquip(e, !somenteLeitura && (
-                      <button type="button" title="Excluir do PMOC" aria-label="Excluir do PMOC" disabled={ocupado} onClick={() => remover(e.id)} className="p-1.5 rounded-md text-ink-muted hover:text-atrasado shrink-0"><X className="w-4 h-4" aria-hidden /></button>
+                      <button type="button" title="Excluir do PMOC" aria-label="Excluir do PMOC" disabled={ocupado} onClick={() => remover(e)} className="p-1.5 rounded-md text-ink-muted hover:text-atrasado shrink-0"><X className="w-4 h-4" aria-hidden /></button>
                     ))}
                   </li>
                 ))}

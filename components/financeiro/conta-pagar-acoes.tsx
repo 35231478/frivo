@@ -1,7 +1,7 @@
 "use client";
 
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { formatarMoeda, formatarData, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
-import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat } from "lucide-react";
+import { DollarSign, History, Pencil, Ban, Upload, Eye, Repeat, Paperclip } from "lucide-react";
 import { ItemMenu, MenuAcoes, SeparadorMenu } from "@/components/ui/menu-acoes";
 import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
@@ -216,22 +216,55 @@ function PagamentoParcial({ conta, onPronto }: { conta: Conta; onPronto: () => v
   );
 }
 
+/** Extensão do arquivo do comprovante (gravado como data URL), para o nome no download */
+const EXT_COMPROVANTE: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic" };
+export function arquivoDoComprovante(comprovante: string, nome: string) {
+  const tipo = /^data:([^;,]+)/.exec(comprovante)?.[1] ?? "";
+  const ext = EXT_COMPROVANTE[tipo] ?? tipo.split("/")[1]?.replace(/[^a-z0-9]/gi, "");
+  return ext ? `${nome}.${ext}` : nome;
+}
+
 function Historico({ contaId }: { contaId: string }) {
   const [pagamentos, setPagamentos] = useState<any[] | null>(null);
-  if (pagamentos === null) {
-    fetch(`/api/contas-pagar/${contaId}/pagamentos`).then((r) => r.json()).then((d) => setPagamentos(Array.isArray(d) ? d : [])).catch(() => setPagamentos([]));
-    return <p className="text-sm text-ink-subtle text-center py-6">Carregando…</p>;
+  const [erro, setErro] = useState("");
+
+  // auditoria 05/12, F4: falha na busca é erro (com "Tentar de novo"), não "Nenhum pagamento registrado"
+  const carregar = useCallback(async () => {
+    setErro(""); setPagamentos(null);
+    try {
+      const r = await fetch(`/api/contas-pagar/${contaId}/pagamentos`);
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !Array.isArray(d)) { setErro(d?.erro ?? "Não foi possível carregar os pagamentos."); return; }
+      setPagamentos(d);
+    } catch { setErro("Erro de conexão. Não foi possível carregar os pagamentos."); }
+  }, [contaId]);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  if (erro) {
+    return (
+      <p className="text-sm text-atrasado-texto text-center py-6" role="alert" data-erro-historico-pagamentos>
+        {erro} <button type="button" onClick={() => void carregar()} className="font-semibold underline">Tentar de novo</button>
+      </p>
+    );
   }
-  if (pagamentos.length === 0) return <p className="text-sm text-ink-subtle text-center py-6">Nenhum pagamento registrado.</p>;
+  if (pagamentos === null) return <p className="text-sm text-ink-subtle text-center py-6">Carregando…</p>;
+  if (pagamentos.length === 0) return <p className="text-sm text-ink-subtle text-center py-6" data-historico-vazio>Nenhum pagamento registrado.</p>;
   return (
     <ul className="divide-y divide-surface-border">
-      {pagamentos.map((p) => (
-        <li key={p.id} className="flex items-center justify-between py-2.5">
-          <div>
+      {pagamentos.map((p, i) => (
+        <li key={p.id} className="flex items-center justify-between gap-3 py-2.5" data-pagamento={p.id}>
+          <div className="min-w-0">
             <p className="text-sm font-semibold text-ink">{formatarMoeda(Number(p.valor))}</p>
             <p className="text-xs text-ink-muted">{formatarData(p.dataPagamento)}{p.formaPagamento ? ` · ${LABELS_FORMA_PAGAMENTO[p.formaPagamento]}` : ""}{p.banco ? ` · ${p.banco}` : ""}</p>
+            {p.observacao && <p className="text-xs text-ink-subtle truncate">{p.observacao}</p>}
           </div>
-          {p.observacao && <span className="text-xs text-ink-subtle max-w-[200px] truncate">{p.observacao}</span>}
+          {/* auditoria 05/12, F5: o comprovante anexado no pagamento (gravado como arquivo embutido) */}
+          {p.comprovante && (
+            <a href={p.comprovante} target="_blank" rel="noreferrer" download={arquivoDoComprovante(p.comprovante, `comprovante-${pagamentos.length - i}`)}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-acento hover:underline shrink-0" data-comprovante-pagamento>
+              <Paperclip className="w-3.5 h-3.5" aria-hidden /> Comprovante
+            </a>
+          )}
         </li>
       ))}
     </ul>

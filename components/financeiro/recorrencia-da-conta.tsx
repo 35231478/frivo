@@ -5,7 +5,7 @@ import { Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { CamposRecorrencia } from "@/components/financeiro/campos-recorrencia";
-import { chaveHojeBR } from "@/lib/fuso";
+import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import {
   ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaInicial, validarRegra,
   type EscopoEdicao, type FormRecorrencia,
@@ -23,12 +23,15 @@ interface Conta { id: string; numero: string; descricao: string; valorTotal: num
 export function TornarRecorrente({ conta, onPronto, onCancelar }: {
   conta: Conta; onPronto: () => void; onCancelar: () => void;
 }) {
-  const base = conta.dataVencimento ? new Date(conta.dataVencimento) : null;
+  // auditoria 05/12, F6: o vencimento é dia civil (meia-noite UTC); lido no fuso do navegador, no Brasil
+  // caía no dia anterior. chaveDiaCivil devolve o dia gravado
+  const base = conta.dataVencimento ? chaveDiaCivil(conta.dataVencimento).split("-").map(Number) : null;
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [rec, setRec] = useState<FormRecorrencia>(() => {
-    const inicial = formRecorrenciaInicial(hojeBR(), base ? base.getDate() : null);
-    return base ? { ...inicial, inicioAno: String(base.getFullYear()), inicioMes: String(base.getMonth() + 1) } : inicial;
+    if (!base) return formRecorrenciaInicial(hojeBR(), null);
+    const [ano, mes, dia] = base;
+    return { ...formRecorrenciaInicial(hojeBR(), dia), inicioAno: String(ano), inicioMes: String(mes) };
   });
 
   async function salvar() {

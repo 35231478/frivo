@@ -2,7 +2,7 @@ import type { FormaPagamento } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilDeChave } from "@/lib/fuso";
-import { recalcularContaPagar } from "@/lib/financeiro-server";
+import { recalcularContaPagar, statusReceberPeloVencimento } from "@/lib/financeiro-server";
 import { ehRenegociacao } from "@/lib/financeiro/renegociacao-server";
 import { ErroConta, registrarRecebimento, travarConta } from "@/lib/financeiro/parcelas-server";
 import { registrarEventoCR } from "@/lib/financeiro/conta-receber-server";
@@ -97,7 +97,9 @@ export async function executarLoteReceber(p: PedidoLote): Promise<ResultadoLote>
       } else if (p.acao === "vencimento") {
         const antes = chaveDoVencimento(c.dataVencimento);
         const depois = novoVencimento(c.dataVencimento, p.vencimento!)!;
-        await tx.contaReceber.update({ where: { id: c.id }, data: { dataVencimento: diaCivilDeChave(depois)! } });
+        // auditoria 05/12, F3: A_RECEBER ↔ ATRASADO acompanha a data nova (como em contas a pagar, abaixo)
+        const dataNova = diaCivilDeChave(depois)!;
+        await tx.contaReceber.update({ where: { id: c.id }, data: { dataVencimento: dataNova, status: statusReceberPeloVencimento(c.status, dataNova) } });
         const texto = `Vencimento: ${antes ? formatarData(diaCivilDeChave(antes)!) : "—"} → ${formatarData(diaCivilDeChave(depois)!)}`;
         await registrarEventoCR({ empresaId: p.empresaId, contaReceberId: c.id, tipo: "EDITADA", detalhe: texto + SUFIXO, usuarioId: p.usuarioId }, tx);
         feitas.push({ id: c.id, numero: c.numero, detalhe: texto });

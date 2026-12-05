@@ -11,10 +11,9 @@ import { InputData } from "@/components/ui/input-data";
 import { SeletorCadastro, useCadastro } from "@/components/cadastros/seletor-cadastro";
 import { SugestoesCompra, useSugestoesCompra } from "@/components/compras/sugestoes-compra";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { formatarQtd } from "@/lib/estoque/regras";
 import { PLANILHA } from "@/lib/planilha";
 import type { SugestaoCompra } from "@/lib/compras/sugestao-compra";
-import { MOTIVO_AVULSO_PADRAO, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
+import { lerNumeroCampo, MOTIVO_AVULSO_PADRAO, numeroParaCampo, textoUltimaCompra, valorSugerido, type PedidoTela, type UltimaCompra } from "@/lib/compras/pedido";
 
 interface ItemForm {
   _k: string;
@@ -31,7 +30,7 @@ interface ItemForm {
 let seq = 0;
 const novoItem = (): ItemForm => ({ _k: `n${++seq}`, id: null, produtoId: "", descricao: "", quantidade: "1", unidade: "un", valorEstimado: "", _auto: false });
 const doPedido = (i: PedidoTela["itens"][number]): ItemForm => ({
-  _k: i.id, id: i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: String(i.quantidade).replace(".", ","), unidade: i.unidade,
+  _k: i.id, id: i.id, produtoId: i.produtoId ?? "", descricao: i.descricao, quantidade: numeroParaCampo(Number(i.quantidade)), unidade: i.unidade,
   valorEstimado: i.valorEstimado == null ? "" : i.valorEstimado.toFixed(2).replace(".", ","), _auto: false,
 });
 
@@ -128,7 +127,7 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
       produtoId: sg.produtoId,
       descricao: sg.nome,
       unidade: sg.unidade,
-      quantidade: sg.faltam > 0 ? formatarQtd(sg.faltam) : "1",
+      quantidade: sg.faltam > 0 ? numeroParaCampo(sg.faltam) : "1",
       valorEstimado: sg.valorUnitario == null ? "" : sg.valorUnitario.toFixed(2).replace(".", ","),
     };
     // Aproveita a primeira linha ainda em branco, em vez de deixar uma linha vazia sobrando
@@ -145,7 +144,10 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
     setErro("");
     const validos = itens.filter((i) => i.descricao.trim());
     if (!validos.length) return setErro("Adicione ao menos um item com descrição.");
-    if (validos.some((i) => !(Number(i.quantidade.replace(",", ".")) > 0))) return setErro("A quantidade de cada item precisa ser maior que zero.");
+    const qtdRuim = validos.findIndex((i) => !((lerNumeroCampo(i.quantidade) ?? 0) > 0));
+    if (qtdRuim >= 0) return setErro(`Item ${qtdRuim + 1}: a quantidade precisa ser um número maior que zero.`);
+    const valorRuim = validos.findIndex((i) => i.valorEstimado.trim() !== "" && !((lerNumeroCampo(i.valorEstimado) ?? -1) >= 0));
+    if (valorRuim >= 0) return setErro(`Item ${valorRuim + 1}: o valor estimado não é um número válido.`);
     const corpo = {
       ...(editando ? {} : { ordemServicoId: ordemServicoId ?? null, orcamentoId: orcamentoId ?? null, projetoId: projetoId ?? null }),
       compradorId: compradorId || null,
@@ -155,8 +157,8 @@ export function EditorPedido({ pedido, ordemServicoId, orcamentoId, projetoId, a
       motivo: ehAvulso ? motivo.trim() || MOTIVO_AVULSO_PADRAO : null,
       itens: validos.map((i) => ({
         id: i.id, produtoId: i.produtoId || null, descricao: i.descricao.trim(),
-        quantidade: Number(i.quantidade.replace(",", ".")), unidade: i.unidade.trim() || "un",
-        valorEstimado: i.valorEstimado === "" ? null : Number(i.valorEstimado.replace(",", ".")),
+        quantidade: lerNumeroCampo(i.quantidade)!, unidade: i.unidade.trim() || "un",
+        valorEstimado: i.valorEstimado.trim() === "" ? null : lerNumeroCampo(i.valorEstimado),
       })),
     };
     setSalvando(true);

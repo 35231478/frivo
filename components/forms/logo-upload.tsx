@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Upload, Trash2, ImageIcon } from "lucide-react";
+import { confirmar } from "@/components/ui/avisos";
 
 interface LogoUploadProps {
   clienteId: string;
@@ -47,11 +48,17 @@ export function LogoUpload({ clienteId, logoInicial, compacto }: LogoUploadProps
   }
 
   async function removerLogo() {
+    // auditoria 05/12, N10: confirmação da casa antes de excluir; a falha aparece (antes era silenciosa)
+    const ok = await confirmar({ titulo: "Excluir o logo?", mensagem: "O logo sai do cadastro do cliente.", confirmarTexto: "Excluir", perigo: true });
+    if (!ok) return;
+    setErro("");
     try {
       const res = await fetch(`/api/clientes/${clienteId}/logo`, { method: "DELETE" });
-      if (!res.ok) return;
+      if (!res.ok) { setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível excluir o logo."); return; }
       setLogo(null);
-    } catch {}
+    } catch {
+      setErro("Erro de conexão.");
+    }
   }
 
   return (

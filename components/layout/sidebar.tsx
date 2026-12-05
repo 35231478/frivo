@@ -141,7 +141,8 @@ const FINANCEIRO: Secao[] = [
     titulo: "Visão geral",
     entries: [
       { href: "/financeiro", icone: Wallet, label: "Dashboard financeiro", modulo: "financeiro" },
-      { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro" },
+      // auditoria 05/12, N3: a mesma ação que a página exige (fluxo-caixa/page.tsx)
+      { href: "/financeiro/fluxo-caixa", icone: TrendingUp, label: "Fluxo de caixa", modulo: "financeiro", acao: "fluxoCaixa" },
     ],
   },
   {
@@ -149,7 +150,8 @@ const FINANCEIRO: Secao[] = [
     entries: [
       {
         tipo: "grupo", label: "Recebimentos", icone: Receipt, itens: [
-          { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro" },
+          // auditoria 05/12, N3: a mesma ação que a página exige (contas-receber/page.tsx)
+          { href: "/financeiro/contas-receber", icone: Receipt, label: "Contas a receber", modulo: "financeiro", acao: "contasReceber" },
           { href: "/financeiro/medicoes", icone: FileBarChart, label: "Medições", modulo: "financeiro", acao: "medicoes" },
           { href: "/financeiro/faturamento-contratos", icone: CalendarClock, label: "Faturamento de contratos", modulo: "financeiro", acao: "medicoes" },
           // "Perdas" saiu daqui: ver perdas = filtro de status "Perda" em Contas a receber; marcar/desmarcar
@@ -205,15 +207,27 @@ const BASES_POR_VISTA: { base: string; vista: Vista }[] = (Object.keys(VISTAS) a
   VISTAS[vista].flatMap((s) => s.entries.flatMap((e) => (ehGrupo(e) ? e.itens : [e]).map((i) => ({ base: baseHref(i), vista })))),
 );
 
-/** Descobre a vista (módulo) de uma rota pelo prefixo mais longo; null se não pertencer a nenhuma. */
-function vistaDaRota(pathname: string): Vista | null {
-  let melhor: { base: string; vista: Vista } | null = null;
+/**
+ * As vistas (módulos) de uma rota pelo prefixo mais longo; vazio se não pertencer a nenhuma. Uma rota pode
+ * estar nas duas (Pedidos de compra): aí a vista atual fica como está.
+ */
+function vistasDaRota(pathname: string): Vista[] {
+  let tamanho = -1;
+  let vistas: Vista[] = [];
   for (const b of BASES_POR_VISTA) {
     if (pathname === b.base || pathname.startsWith(b.base + "/")) {
-      if (!melhor || b.base.length > melhor.base.length) melhor = b;
+      if (b.base.length > tamanho) { tamanho = b.base.length; vistas = [b.vista]; }
+      else if (b.base.length === tamanho && !vistas.includes(b.vista)) vistas.push(b.vista);
     }
   }
-  return melhor?.vista ?? null;
+  return vistas;
+}
+
+/** O primeiro item que a pessoa vê numa vista já filtrada (o destino do seletor Operacional/Financeiro) */
+function primeiroHref(secoes: Secao[]): string | null {
+  const e = secoes[0]?.entries[0];
+  if (!e) return null;
+  return ehGrupo(e) ? e.itens[0]?.href ?? null : e.href;
 }
 
 interface SidebarProps {
@@ -248,10 +262,10 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
     setMontado(true);
   }, []);
 
-  // Troca automática de vista conforme a rota atual (o menu segue a página).
+  // Troca automática de vista conforme a rota atual (o menu segue a página). Rota das duas vistas: fica a atual.
   useEffect(() => {
-    const v = vistaDaRota(pathname);
-    if (v) setModulo(v);
+    const vs = vistasDaRota(pathname);
+    if (vs.length) setModulo((m) => (vs.includes(m) ? m : vs[0]));
   }, [pathname]);
 
   // Persiste o módulo escolhido
@@ -357,9 +371,12 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
     setAbertos(alvo ? new Set([alvo]) : new Set());
   }, [ativoHref, vistaAtiva]);
 
+  // auditoria 05/12, N5: o seletor leva ao primeiro item que a pessoa vê na vista (quem tem Compras sem o
+  // Financeiro cai em Pedidos de compra, não no portão de /financeiro)
   const escolherModulo = (m: Modulo) => {
     setModulo(m);
-    router.push(m === "financeiro" ? "/financeiro" : "/dashboard");
+    const destino = primeiroHref(filtrar(VISTAS[m]));
+    if (destino) router.push(destino);
   };
 
   return (

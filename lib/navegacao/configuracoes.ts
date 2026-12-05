@@ -145,7 +145,9 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
       {
         titulo: "Acesso e pessoas",
         itens: [
-          { id: "usuarios", href: "/configuracoes/usuarios", icone: UserCog, label: "Usuários", dica: "Pessoas com acesso ao sistema" },
+          // Mesma exigência da lista (lib/cadastros/registro.ts, usuarios: só quem gerencia). Antes o cartão aparecia para quem
+          // só visualiza e a gaveta abria em "Sem permissão" (auditoria 05/12, C1)
+          { id: "usuarios", href: "/configuracoes/usuarios", modulo: "configuracoes", acao: "gerenciar", icone: UserCog, label: "Usuários", dica: "Pessoas com acesso ao sistema" },
           { id: "perfis", href: "/configuracoes/perfis", icone: ShieldCheck, label: "Perfis de acesso", dica: "Permissões de cada perfil" },
           { id: "cargos", href: "/configuracoes/cargos", icone: IdCard, label: "Cargos", dica: "Cargo do funcionário (usado no Custo de Pessoal)" },
           { id: "admissao", href: "/configuracoes/admissao", icone: UserPlus, label: "Admissão digital", dica: "Modelo de contrato, documentos pedidos e orientações do link", modulo: "admissao", acao: "gerenciar" },
