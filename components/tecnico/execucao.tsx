@@ -28,6 +28,9 @@ import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAvaliado, equipamentoDoQr, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
+import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
@@ -213,8 +216,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       toast(`QR não é de um equipamento desta unidade (ou o cadastro é novo): ${saida}`, "erro"); return;
     }
     await registrar([{ tipo: "scan", atividadeId, valor }]);
-    if (u) { toast(`${u.titulo}: vinculado e marcado como atendido.`); irPara({ ver: "os", a: atividadeId, e: u.id }); }
-    else toast("QR enviado: o escritório confere o equipamento ao sincronizar.", "info");
+    if (u) { toast(`${u.titulo}: vinculado e marcado como atendido.`); irPara({ ver: "os", a: atividadeId, e: u.id }); return; }
+    // A21 (auditoria 05/12): com sinal, espera a resposta do servidor — antes, "QR enviado" aparecia mesmo quando ele
+    // recusava (etiqueta desconhecida, equipamento de outro cliente) e o técnico só descobria no Perfil
+    if (!motor) { toast(...textoDoScan(null)); return; }
+    toast("Conferindo o QR…", "info");
+    toast(...textoDoScan(await respostaDoScan(motor, atividadeId, valor)));
   }
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
@@ -396,7 +403,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
       {adicional && <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicional} onFechar={() => setAdicional(null)} registrar={registrar} />}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
-        obra={r.cartao.obra ?? null}
+        obra={r.cartao.obra ?? null} modulos={r.modulos}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra) => {
         await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } }]);
         setConcluir(false);
@@ -728,10 +735,12 @@ export function lerQuantidadeObra(texto: string): number | null {
   return Number(t.replace(",", "."));
 }
 
-export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustificado }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, onJustificado }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
+  /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
+  modulos?: RetratoAtividade["modulos"];
   onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
 }) {
   // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
@@ -756,6 +765,12 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
   const faltaTermino = suspeito && escolha === "outro" && !outroOk;
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
+  const { pode } = usePermissoes();
+  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const semEquip = textoSemEquipamentoNoApp({
+    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false,
+    podeJustificar: pode("ordens", "concluir"), online,
+  });
   return (
     <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
       {!c.ok ? (
@@ -763,10 +778,12 @@ export function ModalConcluir({ x, tempo, obra, onFechar, onConcluir, onJustific
           <p className="text-sm font-semibold text-atrasado-texto">Ainda não dá para concluir:</p>
           {c.semEquipamento
             ? (
-              <div className="space-y-3">
-                <p className="text-sm text-ink">{c.mensagem}</p>
+              <div className="space-y-3" data-trava-sem-equipamento>
+                {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}
+                <p className="text-sm text-ink" data-o-que-fazer>{semEquip.oQueFazer}</p>
+                <p className="text-sm text-ink-muted" data-saida-sem-equipamento>{semEquip.saida}</p>
                 {/* Exceção justificada: precisa de sinal (o motivo vai direto para o escritório) */}
-                {typeof navigator !== "undefined" && navigator.onLine && (
+                {online && (
                   <ConcluirSemEquipamento osId={x.os.id} atividadeId={x.atividade.id} onConcluido={onJustificado}
                     className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target" />
                 )}

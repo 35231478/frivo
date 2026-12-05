@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
 import { cn, formatarMoeda } from "@/lib/utils";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import type { VendaNoExtrato } from "@/lib/comissoes/servidor";
 import { textoSemComissao, type PapeisDaPessoa } from "@/lib/comissoes/frase";
 
@@ -20,18 +21,34 @@ const SITUACOES = [
  * COM-1 — "Minhas comissões" (Meu perfil e app do técnico): o extrato da PRÓPRIA pessoa por orçamento/OS —
  * prevista, liberada e paga. Só valores de comissão: nunca custo, margem nem a base em reais.
  */
-export function MinhasComissoes() {
+export function MinhasComissoes({ recarregar = 0 }: {
+  /** A12: muda quando um envio do app foi confirmado — o extrato é pedido de novo (o que estava "aguardando" já conta) */
+  recarregar?: number;
+}) {
   const [dados, setDados] = useState<Extrato | null>(null);
   const [erro, setErro] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
-    fetch("/api/perfil/comissoes").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) setDados(d); }).catch(() => { if (vivo) setErro(true); });
+    // A13: com prazo (sinal ruim não deixa o "Carregando…" rodando minutos)
+    buscarComPrazo("/api/perfil/comissoes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => { if (vivo) { setDados(d); setErro(false); } }).catch(() => { if (vivo) setErro(true); });
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa, recarregar]);
 
-  if (erro) return <p className="text-sm text-atrasado-texto" role="alert">Não foi possível carregar as comissões.</p>;
+  // A12: o erro diz o que fazer e tem "Tentar de novo" (antes, a tela parava aqui)
+  if (erro && !dados) {
+    return (
+      <div className="space-y-1" data-erro-comissoes>
+        <p className="text-sm text-atrasado-texto" role="alert">Não foi possível carregar as comissões. Confira o sinal e tente de novo.</p>
+        <button type="button" onClick={() => { setErro(false); setTentativa((n) => n + 1); }} data-tentar-comissoes
+          className="text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
+          <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
+        </button>
+      </div>
+    );
+  }
   if (!dados) return <p className="text-sm text-ink-muted flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando…</p>;
 
   return (

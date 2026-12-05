@@ -14,7 +14,7 @@ import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { irPara, useTecnico, useVista, voltarPara, type SecaoPerfil } from "@/components/tecnico/contexto";
 import { PreferenciaRota, useNomeAppRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
-import { useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
+import { useEnviosConfirmados, useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despesas";
 import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/components/tecnico/grade";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
@@ -86,10 +86,16 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null }: {
   return <ListaPerfil perfilInicial={perfilInicial} />;
 }
 
+/** A12: o extrato é pedido de novo quando um envio do aparelho é confirmado (o "aguardando" passa a contar) */
+function ComissoesDoApp() {
+  const envios = useEnviosConfirmados();
+  return <div data-comissoes-app><MinhasComissoes recarregar={envios} /></div>;
+}
+
 function TelaDaSecao({ sec, perfilInicial, erroChecklist }: { sec: SecaoPerfil; perfilInicial: PerfilInicial; erroChecklist: string | null }) {
   const { avatar, definirAvatar } = useTecnico();
   switch (sec) {
-    case "comissoes": return <div data-comissoes-app><MinhasComissoes /></div>;
+    case "comissoes": return <ComissoesDoApp />;
     case "pagamento": return <DadosPagamentoApp />;
     case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;

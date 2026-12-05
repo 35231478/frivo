@@ -14,7 +14,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
-import { CHAVE_TOTAIS, type ComissaoRetrato } from "@/lib/tecnico/comissao";
+import { CHAVE_TOTAIS, chaveTotais, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,6 +28,8 @@ let comissao: ComissaoRetrato | null = null;
 /** O que o servidor já tem como feito e completo (o retrato baixado reflete) */
 let feitosNoServidor: string[] = [];
 let extrato: unknown = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 0 }, vendas: [] };
+/** O servidor do extrato fora (503) */
+let extratoFora = false;
 const info = (id: string, titulo: string) => ({ id, titulo, descricao: titulo, fabricante: "Daikin", tag: null, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" }, garantiaAte: null });
 const EQS = [info("eqA", "Split Sala 1"), info("eqB", "Split Sala 2")];
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
@@ -52,7 +54,7 @@ const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "João" }, dia: HOJE, atividades: [cartao()], anteriores: [] });
   if (url === "/api/tecnico/catalogo") return json({ produtos: [] });
   if (url.startsWith("/api/tecnico/atividades/")) return json(retrato());
-  if (url === "/api/perfil/comissoes") return json(extrato);
+  if (url === "/api/perfil/comissoes") return extratoFora ? json({}, 503) : json(extrato);
   if (url === "/api/tecnico/sync") {
     const corpo = JSON.parse(String(init!.body));
     return json({ resultados: corpo.operacoes.map((o: any) => ({ id: o.id, ok: true, status: 200, dados: {} })) });
@@ -71,6 +73,7 @@ beforeEach(async () => {
   online = true;
   comissao = { porEquipamento: { eqA: 15, eqB: 12.5 }, confirmadas: {} };
   feitosNoServidor = [];
+  extratoFora = false;
   extrato = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 0 }, vendas: [] };
   localStorage.clear();
   vi.stubGlobal("fetch", fetchFalso);
@@ -155,7 +158,7 @@ describe("COM-2B — a comissão ao vivo no app", () => {
     // R$ 30 prevista + R$ 105 liberada (a paga não entra): concluir a OS libera a comissão e o card NÃO volta a zero
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
     expect($("[data-comissoes-dia]")!.getAttribute("aria-label")).toMatch(/^Minhas comissões: R\$\s135,00 a receber\. Atualizado às \d{2}:\d{2}$/);
-    expect(JSON.parse(localStorage.getItem(CHAVE_TOTAIS)!)).toMatchObject({ ativo: true, prevista: 30, liberada: 105 });
+    expect(JSON.parse(localStorage.getItem(chaveTotais(USUARIO.id))!)).toMatchObject({ ativo: true, prevista: 30, liberada: 105 });
     expect($("[data-aguardando-envio]")).toBeNull();
     // sem sinal: conclui o eqB e volta ao Meu dia — o card soma o aguardando envio
     await irPara("/tecnico?ver=os&a=aA&e=eqB");
@@ -172,12 +175,49 @@ describe("COM-2B — a comissão ao vivo no app", () => {
   });
 
   it("o extrato só é buscado de novo depois de 5 minutos (o Meu dia abre muitas vezes)", async () => {
-    localStorage.setItem(CHAVE_TOTAIS, JSON.stringify({ ativo: true, prevista: 1, liberada: 2, paga: 3, em: new Date(MEIO_DIA - 60_000).toISOString() }));
+    localStorage.setItem(chaveTotais(USUARIO.id), JSON.stringify({ ativo: true, prevista: 1, liberada: 2, paga: 3, em: new Date(MEIO_DIA - 60_000).toISOString() }));
     fetchFalso.mockClear();
     await abrirApp("/tecnico");
     await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
     expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(false);
     expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 3,00"); // o guardado (prevista 1 + liberada 2)
+  });
+
+  it("A11 (auditoria 05/12): o extrato guardado é DE CADA PESSOA — outro técnico no mesmo celular, sem sinal, não vê o valor do anterior; a cópia antiga sem dono é apagada", async () => {
+    // o anterior (outro usuário) deixou o extrato dele, e uma versão antiga deixou a chave fixa
+    localStorage.setItem(chaveTotais("outro-tecnico"), JSON.stringify({ ativo: true, prevista: 900, liberada: 99, paga: 0, em: new Date(MEIO_DIA - 60_000).toISOString() }));
+    localStorage.setItem(CHAVE_TOTAIS, JSON.stringify({ ativo: true, prevista: 700, liberada: 0, paga: 0, em: new Date(MEIO_DIA - 60_000).toISOString() }));
+    // o extrato não vem (servidor fora): o card só teria o guardado — e nada guardado é dele
+    extratoFora = true;
+    await abrirApp("/tecnico");
+    await esperarAte(() => !!$("[data-atalhos-dia]"), "Meu dia com os atalhos");
+    await esperar(10);
+    expect(fetchFalso.mock.calls.some(([u]) => u === "/api/perfil/comissoes")).toBe(true);
+    expect($("[data-comissoes-dia]")).toBeNull(); // não mostra o do outro
+    expect(document.body.textContent).not.toContain("999,00");
+    expect(document.body.textContent).not.toContain("700,00");
+    expect(localStorage.getItem(CHAVE_TOTAIS)).toBeNull();
+  });
+
+  it("A12 (auditoria 05/12): depois de um envio confirmado, o extrato é pedido de novo na hora (o 'aguardando' vira 'a receber', o valor não parece cair)", async () => {
+    await abrirApp("/tecnico");
+    await esperarAte(() => !!$("[data-comissoes-dia]"), "atalho");
+    expect(texto($("[data-total-comissao='a-receber']"))).toBe("R$ 135,00");
+    // sem sinal: conclui o eqB (aguardando envio)
+    await irPara("/tecnico?ver=os&a=aA&e=eqB");
+    online = false;
+    await esperarAte(() => !!$("[data-concluir-equipamento]"), "equipamento");
+    await clicar($("[data-concluir-equipamento]"));
+    await irPara("/tecnico");
+    await esperarAte(() => !!$("[data-aguardando-envio]"), "aguardando");
+    // o sinal volta: o servidor recebe, o retrato novo chega e o extrato (dentro dos 5 minutos) já é pedido de novo
+    extrato = { ativo: true, totais: { prevista: 42.5, liberada: 105, paga: 0 }, vendas: [] };
+    feitosNoServidor = ["eqB"];
+    comissao = { porEquipamento: { eqA: 15, eqB: 12.5 }, confirmadas: { eqB: 12.5 } };
+    online = true;
+    await act(async () => { await motor.sincronizar(true); });
+    await esperarAte(() => texto($("[data-total-comissao='a-receber']")) === "R$ 147,50", "a receber atualizado");
+    expect($("[data-aguardando-envio]")).toBeNull();
   });
 
   it("o servidor confirmou (retrato novo, com o equipamento feito lá): 'Prevista'", async () => {

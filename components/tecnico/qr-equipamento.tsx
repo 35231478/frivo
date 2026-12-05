@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { BotaoVoltar } from "@/components/tecnico/grade";
-import { AlertTriangle, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode, RefreshCw, WifiOff } from "lucide-react";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
@@ -60,27 +61,31 @@ export function BotaoQrEquipamento({ atividadeIds }: { atividadeIds: string[] })
   );
 }
 
-type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } | { fase: "erro"; texto: string; semSinal?: boolean };
+type Estado = { fase: "carregando" } | { fase: "ok"; ficha: FichaEquipamento } | { fase: "erro"; texto: string; semSinal?: boolean; tentar?: boolean };
 
 /** A FICHA do equipamento (fora das OS de hoje): identificação e histórico, só leitura, sem valores. */
 export function VistaFichaEquipamento({ valor }: { valor: string }) {
   const [e, setE] = useState<Estado>({ fase: "carregando" });
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
-    if (typeof navigator !== "undefined" && navigator.onLine === false) { setE({ fase: "erro", texto: MSG_FICHA_SEM_SINAL, semSinal: true }); return; }
-    fetch(`/api/tecnico/equipamentos/qr?valor=${encodeURIComponent(valor)}`, { cache: "no-store" })
+    setE({ fase: "carregando" });
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { setE({ fase: "erro", texto: MSG_FICHA_SEM_SINAL, semSinal: true, tentar: true }); return; }
+    // A13 (auditoria 05/12): com prazo — sinal ruim não deixa o spinner rodando minutos
+    buscarComPrazo(`/api/tecnico/equipamentos/qr?valor=${encodeURIComponent(valor)}`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => null);
         if (!vivo) return;
-        if (!r.ok) { setE({ fase: "erro", texto: j?.erro ?? "Não foi possível abrir a ficha agora." }); return; }
+        // Erro do servidor (5xx) passa: "Tentar de novo". Recusa (QR desconhecido, sem permissão) não muda tentando
+        if (!r.ok) { setE({ fase: "erro", texto: j?.erro ?? "Não foi possível abrir a ficha agora.", tentar: r.status >= 500 }); return; }
         const ficha = j as FichaEquipamento;
         // Está numa OS dele hoje (o aparelho não sabia): abre o equipamento dentro dela
         if (ficha.atividadeHoje) { irPara({ ver: "os", a: ficha.atividadeHoje.atividadeId, e: ficha.equipamento.id }, true); return; }
         setE({ fase: "ok", ficha });
       })
-      .catch(() => { if (vivo) setE({ fase: "erro", texto: MSG_FICHA_SEM_SINAL, semSinal: true }); });
+      .catch(() => { if (vivo) setE({ fase: "erro", texto: MSG_FICHA_SEM_SINAL, semSinal: true, tentar: true }); });
     return () => { vivo = false; };
-  }, [valor]);
+  }, [valor, tentativa]);
 
   return (
     <div className="space-y-4" data-vista="ficha-equipamento">
@@ -90,6 +95,12 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"}>
           {e.semSinal ? <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" /> : <AlertTriangle className="w-8 h-8 text-atencao mx-auto" />}
           <p className="font-semibold text-ink">{e.texto}</p>
+          {e.tentar && (
+            <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-ficha
+              className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target">
+              <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
+            </button>
+          )}
         </div>
       )}
       {e.fase === "ok" && <Ficha f={e.ficha} />}

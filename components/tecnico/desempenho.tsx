@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Trophy } from "lucide-react";
+import { Loader2, RefreshCw, Trophy } from "lucide-react";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { formatarData, formatarMoeda } from "@/lib/utils";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { BarraEscore, SeletorDeMes, SeloFaixa, posicaoTexto } from "@/components/desempenho/comum";
@@ -26,18 +27,20 @@ export function DesempenhoTecnico() {
   const [mes, setMes] = useState(mesAtual);
   const [dados, setDados] = useState<Resposta | null>(null);
   const [erro, setErro] = useState("");
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     let vivo = true;
     setErro(""); setDados(null);
-    fetch(`/api/tecnico/desempenho?mes=${mes}`).then(async (r) => {
+    // A13 (auditoria 05/12): com prazo — sinal ruim não deixa o spinner rodando minutos
+    buscarComPrazo(`/api/tecnico/desempenho?mes=${mes}`).then(async (r) => {
       const d = await r.json().catch(() => null);
       if (!vivo) return;
       if (!r.ok || !d) { setErro("Não foi possível carregar o desempenho."); return; }
       setDados(d);
     }).catch(() => { if (vivo) setErro("Sem conexão. O desempenho aparece quando o sinal voltar."); });
     return () => { vivo = false; };
-  }, [mes]);
+  }, [mes, tentativa]);
 
   return (
     <div className="space-y-4" data-desempenho-tecnico data-mes={mes}>
@@ -45,7 +48,15 @@ export function DesempenhoTecnico() {
         <h1 className="text-2xl font-bold text-ink leading-tight flex items-center gap-2"><Trophy className="w-5 h-5 text-acento" aria-hidden /> Desempenho</h1>
         <SeletorDeMes mes={mes} aoMudar={setMes} max={mesAtual} />
       </div>
-      {erro ? <p role="alert" className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-6 text-center" data-erro-desempenho>{erro}</p>
+      {erro ? (
+        <div role="alert" className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-6 text-center space-y-2">
+          <p data-erro-desempenho>{erro}</p>
+          <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-desempenho
+            className="text-sm font-semibold text-primary-700 inline-flex items-center justify-center gap-1 px-3 touch-target">
+            <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
+          </button>
+        </div>
+      )
         : !dados ? <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
         : !dados.ficha ? (
           <p className="rounded-card border border-surface-border bg-white text-sm text-ink-muted px-4 py-8 text-center" data-nao-participa>

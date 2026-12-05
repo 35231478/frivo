@@ -177,6 +177,24 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       comoTecnico("t1", "uT", "joao@clima.com", semEquip);
       expect((await ficha("QR-P")).status).toBe(403);
     });
+    it("A14 (auditoria 05/12): perfil só de OS lê o QR de um equipamento da OS DELE de hoje → a OS (só o caminho, sem a ficha); fora dela, 403; sem ver OS nem equipamentos, 403", async () => {
+      const soOs = montarPermissoes({ ordens: ["visualizar", "editar"] } as never);
+      comoTecnico("t1", "uT", "joao@clima.com", soOs);
+      // eqA está na aM (composição) e na aA (dele): o aparelho ainda não tinha a OS, o servidor manda abrir
+      const r = await ficha("QR-A");
+      expect(r.status).toBe(200);
+      expect(r.json).toEqual({ equipamento: { id: "eqA" }, atividadeHoje: { atividadeId: "aM", vinculado: true } });
+      // nada da ficha (identificação, histórico) sem Equipamentos › Visualizar
+      expect(JSON.stringify(r.json)).not.toMatch(/Split|historico|Hospital|Matriz/);
+      // fora das OS dele de hoje: a ficha continua exigindo a permissão
+      expect((await ficha("QR-B")).status).toBe(403);
+      expect((await ficha("QR-P")).status).toBe(403);
+      // de outra empresa continua "não reconhecido"
+      expect((await ficha("QR-E2")).status).toBe(404);
+      // sem ver OS nem equipamentos: barrado na porta
+      comoTecnico("t1", "uT", "joao@clima.com", montarPermissoes({ clientes: ["visualizar"] } as never));
+      expect((await ficha("QR-A")).status).toBe(403);
+    });
     it("'Exibir dados do cliente' desligado: nem o cliente nem a unidade saem do servidor", async () => {
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appExibirDadosCliente: false } });
       comoTecnico();
