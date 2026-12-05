@@ -13,7 +13,10 @@ import { ancorarElemento, pontoDoPin, reencontrar } from "@/lib/anotacoes/ancora
 import { IMAGENS_MAX, MSG_IMAGENS_LIMITE, ROTULO_PRECISAO, TEXTO_MAX, telaDaRota, type Ancora, type Precisao } from "@/lib/anotacoes/regras";
 import { anexarNaAnotacao, enviarImagem, imagensDoColar, prepararImagem, urlDaImagem, type ImagemPronta } from "@/lib/anotacoes/imagem-cliente";
 import { BotaoAnexarImagem, MiniaturasAnotacao } from "@/components/anotacoes/imagens";
-import { chavePosicaoBotao, ehArraste, lerPosicao, limitarPosicao, posicaoArrastada, posicaoDoVoltar, type Ponto } from "@/lib/anotacoes/posicao-botao";
+import {
+  alturaPadraoBotao, BASE_BOTAO, chavePosicaoBotao, ehArraste, lerPosicao, limitarPosicao, posicaoArrastada, posicaoDoVoltar, reservaNoFim,
+  SELETOR_BARRA_ACOES, VAR_RESERVA, type Ponto,
+} from "@/lib/anotacoes/posicao-botao";
 
 /* Camadas (lib/ui/camadas): a ferramenta fica em 84…89 — acima da gaveta (60), do modal (70) e dos menus (80),
    abaixo da confirmação (95) e do toast (100). Os números ficam literais aqui por causa do Tailwind. */
@@ -141,6 +144,40 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
     gravarPosicao(final);
   };
   const voltarAoPadrao = () => { setPosicao(null); gravarPosicao(null); };
+
+  /* ── na posição padrão, o botão não cobre a barra de ações (rodapé da gaveta, barra presa do formulário):
+        sobe acima dela, e o fim da página/gaveta reserva o espaço dele (a variável CSS lida pelo layout e pelo Drawer) ── */
+  const [base, setBase] = useState(BASE_BOTAO);
+  useEffect(() => {
+    const raiz = document.documentElement;
+    if (posicao) { raiz.style.removeProperty(VAR_RESERVA); return; }
+    let quadro = 0;
+    const medir = () => {
+      cancelAnimationFrame(quadro);
+      quadro = requestAnimationFrame(() => {
+        const barras = [...document.querySelectorAll(SELETOR_BARRA_ACOES)].map((el) => el.getBoundingClientRect());
+        const b = alturaPadraoBotao(barras, tamanhoBotao(), janela());
+        setBase(b);
+        raiz.style.setProperty(VAR_RESERVA, `${reservaNoFim(b, tamanhoBotao().h)}px`);
+      });
+    };
+    medir();
+    // Gaveta abrindo/fechando (portal), barra presa rolando, janela mudando
+    const vigia = new MutationObserver(medir);
+    vigia.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", medir);
+    document.addEventListener("scroll", medir, true);
+    document.addEventListener("transitionend", medir, true);
+    return () => {
+      cancelAnimationFrame(quadro);
+      vigia.disconnect();
+      window.removeEventListener("resize", medir);
+      document.removeEventListener("scroll", medir, true);
+      document.removeEventListener("transitionend", medir, true);
+      raiz.style.removeProperty(VAR_RESERVA);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [posicao]);
 
   /* ── o atalho: o único ouvinte que vive fora do modo ── */
   useEffect(() => {
@@ -345,7 +382,8 @@ export function AnotacoesFerramenta({ usuarioId = "" }: { usuarioId?: string }) 
         data-movido={posicao ? "" : undefined}
         aria-pressed={modo}
         title={modo ? "Sair do modo anotação (Alt+A)" : "Anotar nesta tela (Alt+A). Arraste para mudar de lugar."}
-        style={posicao ? { left: posicao.x, top: posicao.y } : undefined}
+        style={posicao ? { left: posicao.x, top: posicao.y } : base !== BASE_BOTAO ? { bottom: base } : undefined}
+        data-acima-da-barra={!posicao && base !== BASE_BOTAO ? "" : undefined}
         className={cn(
           "fixed z-[87] hidden lg:inline-flex items-center gap-2 rounded-full border px-3 py-2 shadow-sm transition-colors touch-none select-none",
           !posicao && "right-4 bottom-[5rem]",

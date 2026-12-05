@@ -18,6 +18,8 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import {
   MSG_CADASTRO_DESLIGADO, MSG_SEM_UNIDADE, SERIE_MIN, apresentarCadastro, type CadastroCampo, type CadastroEquipamento, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
+import { colunasDaExterna } from "@/lib/equipamento-externa";
+import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
@@ -144,6 +146,10 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   if (!fotos.ok) return erro(400, fotos.erro);
 
   const numeroSerie = limpo(d.numeroSerie);
+  // T3 (17): "Ligada a" — só uma condensadora do MESMO cliente da OS (na mesma empresa). Não achou (apagada, de outro
+  // cliente, cadastro que não subiu): o equipamento nasce solto, com aviso — nunca trava
+  const ligadaAId = d.ligadaAId ? await condensadoraDoCliente(empresaId, os.clienteId, d.ligadaAId, d.id) : null;
+  const avisoLigacao = d.ligadaAId && !ligadaAId ? "A unidade externa escolhida não foi encontrada neste cliente: o equipamento ficou sem a ligação." : null;
   const vinculo = await criarComArquivo(fotos.guardados, () => prisma.$transaction(async (tx) => {
     await tx.equipamento.create({
       data: {
@@ -152,6 +158,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         marca: limpo(d.marca) ?? "", modelo: limpo(d.modelo) ?? "",
         numeroSerie, capacidade: limpo(d.capacidade), setor: limpo(d.setor), localizacao: limpo(d.ambiente),
         fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO,
+        ...colunasDaExterna(d.externa), ligadaAId,
       },
     });
     return tx.atividadeEquipamento.create({ data: { atividadeId, equipamentoId: d.id }, select: { id: true } });
@@ -176,6 +183,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   const avisos = [
     repetidos.length ? `O nº de série ${numeroSerie} já existia em ${repetidos.length === 1 ? "outro equipamento" : `${repetidos.length} equipamentos`}.` : null,
     motivoQr && qr ? `QR ${qr} gerado: ${motivoQr}.` : null,
+    avisoLigacao,
   ].filter(Boolean);
 
   const titulo = apresentarCadastro(d, await tiposParaCadastro(empresaId)).titulo;

@@ -82,6 +82,8 @@ export default function NovaOrdemPage() {
   const [tiposOs, setTiposOs] = useState<{ id: string; nome: string; ativo: boolean; prazoExecucaoDias?: number | null }[]>([]);
   const [tipoOsId, setTipoOsId] = useState("");
   const [agendarPara, setAgendarPara] = useState("");
+  // Teste de campo 05/12: o dia sem hora = a atividade nasce "sem horário" (nada de 08:00 posto sozinho)
+  const [agendarSemHorario, setAgendarSemHorario] = useState(false);
   // PRAZO SUGERIDO pelo tipo de OS: o dia agendado + os dias do tipo. Enquanto a pessoa não mexe no
   // campo, ele acompanha o tipo e o agendamento; depois que ela digita (ou apaga), vale o que ela pôs.
   const [prazoMexido, setPrazoMexido] = useState(false);
@@ -247,7 +249,7 @@ export default function NovaOrdemPage() {
           ...(chamado && form.contratoId ? { chamadoDoCliente: true } : {}),
           ...(atendidos.length ? { equipamentoIds: atendidos.map((e) => e.id) } : {}),
           // dataAgendada: instante (ISO) da hora de Brasília escolhida
-          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, ...corpoExecucao(execucao) },
+          execucao: { tipoOsId: tipoOsId || null, dataAgendada: agendarPara || null, semHorario: !!agendarPara && agendarSemHorario, ...corpoExecucao(execucao) },
         }),
       });
       if (!res.ok) { erros.erroDaApi(await res.json().catch(() => ({})), "Erro ao criar OS."); return; }
@@ -360,8 +362,9 @@ export default function NovaOrdemPage() {
               </FormField>
             ) : (
               // Data e hora da 1ª atividade (é ela que aparece no calendário)
-              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data e hora da primeira atividade, exibida no calendário.">
-                <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara} onProblema={aoProblemaHora} />
+              <FormField label="Agendar para" name="agendarPara" valor={agendarPara} dica="Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.">
+                <InputDataHora aria-label="Agendar para" value={agendarPara} permiteSemHorario semHorario={agendarSemHorario}
+                  onChange={(iso, sem) => { setAgendarPara(iso); setAgendarSemHorario(!!sem); }} onProblema={aoProblemaHora} />
               </FormField>
             )}
           </FormGrid>

@@ -24,10 +24,14 @@ import { MSG_SEM_SINAL_SERIE, MSG_SEM_UNIDADE, MSG_TIPO_OBRIGATORIO } from "@/li
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const imagem = vi.hoisted(() => ({ marca: vi.fn(async (dataUrl: string, _linhas: string[]) => dataUrl) }));
+const imagem = vi.hoisted(() => ({
+  marca: vi.fn(async (dataUrl: string, _linhas: string[]) => dataUrl),
+  reduzir: vi.fn(async (f: File, _lado: number, _q: number) => ({ imagem: { dataUrl: `data:image/jpeg;base64,/9j/${f.name}`, largura: 10, altura: 10, bytes: 9 }, qualidade: {} })),
+}));
 vi.mock("@/lib/imagem-cliente", () => ({
   FOTO_GALERIA: { ladoMax: 1280, qualidade: 0.8 },
-  reduzirImagem: vi.fn(async (f: File) => ({ imagem: { dataUrl: `data:image/jpeg;base64,/9j/${f.name}`, largura: 10, altura: 10, bytes: 9 }, qualidade: {} })),
+  FOTO_ETIQUETA: { ladoMax: 1600, qualidade: 0.82 },
+  reduzirImagem: imagem.reduzir,
   aplicarMarcaDagua: imagem.marca,
 }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
@@ -99,7 +103,7 @@ beforeAll(async () => {
 }, 120_000);
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; imagem.marca.mockClear(); fetchFalso.mockClear();
+  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; imagem.marca.mockClear(); imagem.reduzir.mockClear(); fetchFalso.mockClear();
   respostaSerie = { doCliente: [], outrosClientes: 0 }; respostaEtiqueta = { status: 200, corpo: { legivel: true, campos: {} } };
   vi.stubGlobal("fetch", fetchFalso);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
@@ -172,9 +176,9 @@ const salvar = () => clicar($("[data-salvar-equipamento]"));
 
 /* ═════════════════════════ onde aparece ═════════════════════════ */
 describe("'Cadastrar novo equipamento' no passo de vincular", () => {
-  it("com a permissão ligada: fica dentro de 'Da lista' (ao lado de 'Ler QR Code'), com alvo de toque de 44 px", async () => {
+  it("com a permissão ligada: fica dentro de 'Da lista' (ao lado de 'Ler etiqueta ou QR'), com alvo de toque de 44 px", async () => {
     await abrirOs();
-    expect(texto()).toContain("Ler QR Code");
+    expect(texto()).toContain("Ler etiqueta ou QR"); // T3 (11): o leitor único substituiu o "Ler QR Code"
     expect(texto()).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull(); // na tela da OS, só QR e Da lista
     await abrirDaLista();
@@ -432,7 +436,45 @@ describe("COM sinal", () => {
     expect(($("[data-modelo]") as HTMLInputElement).value).toBe("S4-W12JA3AA");
     expect(($("[data-capacidade]") as HTMLInputElement).value).toBe("12000");
     expect(($("[data-tipo]") as HTMLSelectElement).value).toBe("AR_CONDICIONADO_SPLIT");
-    expect(texto($("[data-aviso-privacidade]"))).toBe("Com sinal, a foto da etiqueta é enviada à Anthropic (IA) só para ler o texto.");
+    // Item 6 (campo 05/12): o aviso sobre a IA saiu da tela
+    expect($("[data-aviso-privacidade]")).toBeNull();
+    expect(texto(modal())).not.toMatch(/Anthropic|IA\)/);
+  });
+
+  it("item 6: a leitura sai com a foto reduzida a 1600 px ANTES da marca d'água terminar, e os campos aparecem assim que ela volta", async () => {
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, campos: { numero_serie: "LG24K8891X", marca: "LG" } } };
+    let soltar: () => void = () => {};
+    imagem.marca.mockImplementationOnce((d: string) => new Promise<string>((ok) => { soltar = () => ok(d); })); // a marca d'água "demora"
+    await abrirCadastro();
+    await fotografar(secao("Etiqueta do equipamento"), "etiqueta.jpg");
+    await esperarAte(() => !!$("[data-leitura]"), "leitura");
+    // a foto guardada (com a marca d'água) ainda não ficou pronta, mas a leitura já voltou e preencheu
+    expect(secao("Etiqueta do equipamento")!.querySelector("[data-miniatura]")).toBeNull();
+    expect(($("[data-serie]") as HTMLInputElement).value).toBe("LG24K8891X");
+    expect(($("[data-marca]") as HTMLInputElement).value).toBe("LG");
+    expect(imagem.reduzir.mock.calls.some(([, lado, q]) => lado === 1600 && q === 0.82)).toBe(true);
+    expect(pedidos.filter((p) => p.url.endsWith("/etiqueta"))).toHaveLength(1);
+    await act(async () => soltar());
+    await esperar();
+    expect(secao("Etiqueta do equipamento")!.querySelector("[data-miniatura]")).toBeTruthy();
+  });
+
+  it("item 6: o que o técnico digita ENQUANTO a leitura está a caminho não é trocado quando ela volta", async () => {
+    let soltar: () => void = () => {};
+    const segura = new Promise<void>((ok) => { soltar = ok; });
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, campos: { marca: "LG", modelo: "S4-W12JA3AA" } } };
+    await abrirCadastro();
+    const original = fetchFalso.getMockImplementation()!;
+    fetchFalso.mockImplementation(async (url: string, init?: RequestInit) => { if (url.endsWith("/etiqueta")) await segura; return original(url, init); });
+    try {
+      await fotografar(secao("Etiqueta do equipamento"), "etiqueta.jpg");
+      expect($("[data-lendo-etiqueta]")).toBeTruthy();
+      await digitar($("[data-marca]"), "Elgin");
+      await act(async () => soltar());
+      await esperarAte(() => !!$("[data-leitura]"), "leitura");
+      expect(($("[data-marca]") as HTMLInputElement).value).toBe("Elgin");
+      expect(($("[data-modelo]") as HTMLInputElement).value).toBe("S4-W12JA3AA");
+    } finally { fetchFalso.mockImplementation(original); }
   });
 
   it("etiqueta ilegível ou leitura recusada: não trava — pede para digitar; a foto continua guardada", async () => {

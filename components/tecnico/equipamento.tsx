@@ -25,14 +25,16 @@ import {
 } from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
+import { ModalFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
+import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
-import { progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
+import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
-import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoInfo, EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** O que o "N de M" do topo conta (o mesmo número do "Faltam N" do rodapé) */
 export const DICA_PROGRESSO_EQUIPAMENTO = "Itens prontos: com resposta e, quando pedidas, a foto e a observação.";
@@ -66,6 +68,8 @@ interface Props {
   comissao?: ComissaoRetrato | null;
   /** A23: a legenda das fotos se corrige (lib/tecnico/offline/estado › podeEditarLegenda); ausente = só pela OS encerrada */
   podeLegenda?: boolean;
+  /** T3 (17): os equipamentos da unidade — a ficha mostra a condensadora a que ele está ligado e as internas dela */
+  daUnidade?: readonly EquipamentoInfo[];
   /** N8: a última gravação deste aparelho neste equipamento (lib/tecnico/autoria › ultimoToqueNoAparelho); null = nenhuma */
   ultimoToque?: number | null;
   /** N6: o retrato e a fila desta atividade (desfazer o próprio cadastro em campo); ausentes = sem a ação */
@@ -79,7 +83,7 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, ultimoToque = null, r, fila }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const { motor } = useTecnico();
@@ -107,6 +111,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const marcadoNaoAtendido = ehNaoAtendido(e);
   const [menu, setMenu] = useState(false);
   const [materiais, setMateriais] = useState(false);
+  const [ficha, setFicha] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
   // T1: o fim da tela fica acima do rodapé fixo (a última linha não some atrás dele)
   const medirRodape = useMedirRodape();
@@ -265,11 +270,16 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {/* O topo sem cartão (docs/padrao-visual-app-tecnico.md, "Equipamento (PR D)"): o nome, a TAG e o ambiente na
           frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
       <header className="space-y-1.5" data-topo-equipamento>
-        <h1 className="text-xl font-bold text-ink leading-tight line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{semTravessao(e.equipamento.titulo)}</h1>
+        {/* T3 (7): tocar no nome abre a ficha do equipamento em leitura (o que o aparelho tem; vale sem sinal) */}
+        <h1 className="text-xl font-bold text-ink leading-tight">
+          <button type="button" onClick={() => setFicha(true)} data-abrir-ficha aria-haspopup="dialog"
+            className="w-full text-left touch-target active:text-primary-700 line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{semTravessao(e.equipamento.titulo)}</button>
+        </h1>
         <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-ident-equip>
           {e.equipamento.tag && <span className="font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
           {e.equipamento.local && <span data-local-equip>{e.equipamento.local}</span>}
           {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
+          {marcaDoEquipamento(e.equipamento) && <span data-marca-equip>{marcaDoEquipamento(e.equipamento)}</span>}
           {qr && <span className="tabular-nums" data-qr-equip>{textoQr(qr)}</span>}
         </p>
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
@@ -482,6 +492,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
         </Modal>
       )}
+      {ficha && <ModalFichaEquipamento e={e.equipamento} qr={qr} conhecidos={[...x.equipamentos.map((q) => q.equipamento), ...(daUnidade ?? [])]} onFechar={() => setFicha(false)} />}
 
       {sequencia && <CameraSequencia passos={sequencia} titulo={e.equipamento.titulo} marca={marca} onFechar={(completou) => { setSequencia(null); if (completou) rolarAteMedicaoVazia(); }} />}
 

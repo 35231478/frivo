@@ -193,14 +193,16 @@ describe("busca de equipamentos (OS grandes)", () => {
 });
 
 describe("QR / Da lista / Cadastrar", () => {
-  it("na OS só 'Ler QR Code' e 'Da lista'; o 'Cadastrar novo' está dentro da lista", async () => {
+  it("na OS só 'Ler etiqueta ou QR' e 'Da lista'; o 'Cadastrar novo' está dentro da lista", async () => {
     await abrir();
     const painelEq = painel("equipamentos");
-    expect(texto(painelEq)).toContain("Ler QR Code");
+    expect(texto(painelEq)).toContain("Ler etiqueta ou QR"); // T3 (11): o leitor único substituiu o "Ler QR Code"
     expect(texto(painelEq)).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull();
     await clicar($("[data-abrir-lista-unidade]"));
-    expect(texto($("[data-lista-unidade]"))).toContain("Split Depósito");
+    // Leva de campo 05/12 (T3): a linha da lista mostra a SALA no título e tipo · capacidade · marca · TAG embaixo
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-titulo-unidade]'))).toBe("Depósito");
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-detalhe-unidade]'))).toContain("TAG EQ-X");
     expect(texto($("[data-lista-unidade] [data-cadastrar-equipamento]"))).toBe("Cadastrar novo equipamento");
   });
 });
@@ -280,10 +282,11 @@ describe("lista de equipamentos: linha com a barra do estado", () => {
     expect(situacao(base)).toMatchObject({ chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" });
   });
 
-  it("'Ler QR Code' e 'Da lista' numa barra só, dividida, com alvo de 44 px", async () => {
+  it("'Ler etiqueta ou QR' e 'Da lista' numa barra só, dividida, com alvo de 44 px", async () => {
     await abrir();
     const barra = $("[data-painel='equipamentos'] [data-incluir-equipamento]")!;
-    expect([...barra.children].map((b) => texto(b))).toEqual(["Ler QR Code", "Da lista"]);
+    // T3 (11): o leitor único "Ler etiqueta ou QR" substituiu o "Ler QR Code"
+    expect([...barra.children].map((b) => texto(b))).toEqual(["Ler etiqueta ou QR", "Da lista"]);
     expect(barra.className).toContain("[&>*~*]:border-l");
     for (const b of [...barra.children]) expect(b.className).toContain("touch-target");
   });

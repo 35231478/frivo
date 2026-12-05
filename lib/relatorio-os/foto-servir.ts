@@ -1,0 +1,144 @@
+/**
+ * FOTOS DO RELATÓRIO PELO LINK — a rota (servidor). Teste de campo 05/12, PR R1.
+ *
+ * A página pública aponta cada foto para a rota de foto do próprio link (lib/relatorio-os/foto-link). Aqui:
+ *  1. o ESCOPO sai do token do link (o mesmo segredo da página): a atividade (relatório da atividade) ou a OS (relatório
+ *     da OS; o de escopo ATIVIDADE fica só na atividade dele). Sem token certo: null → a mesma 404 da página;
+ *  2. a foto pedida (`ref`) só é lida se for DAQUELE escopo e da empresa dele (foto de outra atividade, de outra OS ou
+ *     de outra empresa: a mesma 404). Na OS inteira, atividade cancelada não entra (ela não sai no relatório);
+ *  3. a foto é lida de onde mora (armazenamento, quando tem chave; senão, o banco) e reduzida: `mini` (~320 px) ou
+ *     `cheia` (o tamanho de impressão, `reduzirFoto`). Orientação do celular aplicada e metadados retirados.
+ * A URL leva o token: cache privado e imutável, sem referrer, fora dos buscadores.
+ */
+import { prisma } from "@/lib/prisma";
+import { decodificarDataUrl } from "@/lib/anexos-server";
+import { chaveDaEmpresa } from "@/lib/arquivos/chave";
+import { lerBytes } from "@/lib/arquivos/servidor";
+import { lerFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
+import { reduzirFoto, reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
+import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
+import { lerRefFoto, tamanhoFoto, type TamanhoFoto } from "@/lib/relatorio-os/foto-link";
+import { SELECT_FOTOS_CHAT } from "@/lib/relatorio-os/dados";
+
+/** De onde o link pode ler fotos: a empresa, a OS e, no relatório de uma atividade, só ela */
+export interface EscopoFotoLink { empresaId: string; ordemServicoId: string; atividadeId: string | null }
+
+/** Link do relatório da atividade (/relatorio/atividade/<id>?t=<token>): procura pelo token, confere o id */
+export async function escopoDaAtividade(atividadeId: string, token: unknown): Promise<EscopoFotoLink | null> {
+  if (!tokenRelatorioNoFormato(token)) return null;
+  const a = await prisma.atividadeOs.findUnique({ where: { tokenRelatorio: token }, select: { id: true, empresaId: true, ordemServicoId: true } });
+  if (!a || a.id !== atividadeId) return null;
+  return { empresaId: a.empresaId, ordemServicoId: a.ordemServicoId, atividadeId: a.id };
+}
+
+const FORMATO_TOKEN_RELATORIO = /^[A-Za-z0-9_-]{8,80}$/;
+
+/**
+ * Link do relatório pelo token público (/relatorio/os/<token> e /relatorio/<token>): a OS do relatório, na empresa
+ * dele. A OS toda porque as duas páginas mostram fotos de todas as atividades dela (o /relatorio/<token> de uma
+ * atividade também lista o "Relatório técnico" de cada atividade da OS).
+ */
+export async function escopoDoRelatorio(token: unknown): Promise<EscopoFotoLink | null> {
+  if (typeof token !== "string" || !FORMATO_TOKEN_RELATORIO.test(token)) return null;
+  const r = await prisma.relatorioOs.findUnique({ where: { tokenPublico: token }, select: { empresaId: true, ordemServicoId: true } });
+  return r ? { empresaId: r.empresaId, ordemServicoId: r.ordemServicoId, atividadeId: null } : null;
+}
+
+/** A atividade da foto tem de ser do escopo (e, na OS inteira, não cancelada) */
+const ondeAtividade = (e: EscopoFotoLink) => ({
+  empresaId: e.empresaId, ordemServicoId: e.ordemServicoId,
+  ...(e.atividadeId ? { id: e.atividadeId } : { status: { not: "CANCELADA" as const } }),
+});
+
+type Fonte = { ok: true; bytes: Uint8Array; miniaturaPronta?: boolean } | { ok: false; motivo: "sem-foto" | "indisponivel" };
+const SEM_FOTO: Fonte = { ok: false, motivo: "sem-foto" };
+const doDataUrl = (url: string | null | undefined): Fonte => {
+  const bytes = url ? decodificarDataUrl(url) : null;
+  return bytes?.length ? { ok: true, bytes } : SEM_FOTO;
+};
+/** Linha com arquivo no armazenamento (só chave desta empresa) ou no banco */
+async function doArquivo(e: EscopoFotoLink, l: { conteudo: string; chaveArquivo: string | null; tipo: string }): Promise<Fonte> {
+  if (l.chaveArquivo && !chaveDaEmpresa(l.chaveArquivo, e.empresaId)) return SEM_FOTO;
+  const bytes = await lerBytes(l);
+  return bytes?.length ? { ok: true, bytes } : l.chaveArquivo ? { ok: false, motivo: "indisponivel" } : SEM_FOTO;
+}
+
+/** Os bytes ORIGINAIS da foto `ref`, só se ela for do escopo; a miniatura já pronta no armazenamento quando há */
+export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFoto): Promise<Fonte> {
+  const r = lerRefFoto(ref);
+  if (!r) return SEM_FOTO;
+  const atividade = ondeAtividade(e);
+  switch (r.origem) {
+    case "fa": {
+      const l = await prisma.fotoAtendimento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade }, select: SELECT_LEITURA_FOTO_ATENDIMENTO });
+      if (!l) return SEM_FOTO;
+      // miniatura: a do armazenamento quando existe (servida como está); senão, a foto, reduzida aqui
+      const pronta = tam === "mini" && !!l.chaveMiniatura;
+      const lida = await lerFotoAtendimento(e.empresaId, pronta ? l : { ...l, chaveMiniatura: null }, { miniatura: pronta });
+      return lida.ok ? { ok: true, bytes: lida.bytes, miniaturaPronta: pronta && lida.tipo === "image/jpeg" } : lida;
+    }
+    case "re": {
+      const l = await prisma.respostaFormularioEquipamento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividade }, select: { arquivoUrl: true } });
+      return doDataUrl(l?.arquivoUrl);
+    }
+    case "ra": {
+      const l = await prisma.atividadeResposta.findFirst({ where: { id: r.id, atividade }, select: { arquivoUrl: true } });
+      return doDataUrl(l?.arquivoUrl);
+    }
+    case "ax": {
+      const l = await prisma.osAnexo.findFirst({
+        where: { id: r.id, ordemServicoId: e.ordemServicoId, ordemServico: { empresaId: e.empresaId }, tipo: { startsWith: "image/" }, atividade: { is: atividade } },
+        select: { conteudo: true, chaveArquivo: true, tipo: true },
+      });
+      return l ? doArquivo(e, l) : SEM_FOTO;
+    }
+    case "cf": {
+      // Pela atividade, com o MESMO filtro do relatório (SELECT_FOTOS_CHAT: só a conversa principal e só a foto posta
+      // no relatório): o relatório nunca lê o chat por conta própria (tests/unit/app-campo-leva2-pg)
+      const daFoto = { ...SELECT_FOTOS_CHAT.where, foto: { is: { ...SELECT_FOTOS_CHAT.where.foto.is, id: r.id, empresaId: e.empresaId } } };
+      const a = await prisma.atividadeOs.findFirst({
+        where: { ...atividade, comentarios: { some: daFoto } },
+        select: { comentarios: { where: daFoto, take: 1, select: { foto: { select: { conteudo: true, chaveArquivo: true, tipo: true } } } } },
+      });
+      const l = a?.comentarios[0]?.foto;
+      return l ? doArquivo(e, l) : SEM_FOTO;
+    }
+    case "sa": {
+      const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade } }, select: { url: true } });
+      return doDataUrl(l?.url);
+    }
+  }
+}
+
+/** Um ano: a URL leva o token e a foto da ref não muda */
+const CACHE_FOTO_LINK = "private, max-age=31536000, immutable";
+const CABECALHOS_LINK = { "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
+
+/** A 404 do link (a mesma para token errado, foto de outro escopo e foto que não existe) */
+export const naoEncontrada = () =>
+  new Response("Não encontrado", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", ...CABECALHOS_LINK } });
+
+/** A resposta da rota de foto do link. `escopo` null (token errado) → 404 */
+export async function respostaFotoLink(escopo: EscopoFotoLink | null, ref: string, tamParam: string | null): Promise<Response> {
+  if (!escopo) return naoEncontrada();
+  const tam = tamanhoFoto(tamParam);
+  const fonte = await fonteDaFoto(ref, escopo, tam);
+  if (!fonte.ok) {
+    return fonte.motivo === "indisponivel"
+      ? new Response("Foto indisponível no momento", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "30", ...CABECALHOS_LINK } })
+      : naoEncontrada();
+  }
+  const bytes = fonte.miniaturaPronta ? fonte.bytes : await (tam === "mini" ? reduzirMiniatura : reduzirFoto)(fonte.bytes);
+  if (!bytes) return naoEncontrada(); // imagem que o servidor não abre (ou corrompida)
+  return new Response(Buffer.from(bytes), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Content-Length": String(bytes.length),
+      "Content-Disposition": "inline",
+      "Cache-Control": CACHE_FOTO_LINK,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      ...CABECALHOS_LINK,
+    },
+  });
+}

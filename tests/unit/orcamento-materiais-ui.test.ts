@@ -152,7 +152,8 @@ describe("materiais e peças no construtor", () => {
     // A origem e o padrão foram para o ⓘ da quantidade (linhas estreitas, estilo planilha)
     expect($("[data-material='tubo'] [data-qtd-padrao]")!.getAttribute("data-texto-padrao")).toBe("3 m");
     expect(txt($("[data-material='tubo']"))).not.toContain("Kit instalação");
-    expect(txt($("[data-material='tubo'] [data-custo-material]"))).toMatch(/R\$\s?36,00/); // 3 × 12 — só no painel interno
+    // o custo só aparece depois da busca de "ver custo" (assíncrona); espera por ela, sem contar ticks
+    await vi.waitFor(() => expect(txt($("[data-material='tubo'] [data-custo-material]"))).toMatch(/R\$\s?36,00/)); // 3 × 12 — só no painel interno
     expect(txt($("[data-material='suporte']"))).toContain("sem custo");
     // Sem troca Material ⇄ Peça; a peça da composição aparece marcada "em Produtos"
     expect($("[data-trocar-uso]")).toBeNull();
@@ -175,7 +176,7 @@ describe("materiais e peças no construtor", () => {
     expect(campo(linhasServico()[0], "total").value).toBe("840,00");
     expect(txt($("[data-resumo-materiais]"))).toMatch(/1 peça vai como linha de produto, cobrada à parte: R\$\s?160,00/);
     // o "porquê" (último custo de compra; não entra no preço) foi para o ⓘ ao lado — leva A do orçamento
-    expect(txt($("[data-resumo-materiais]"))).toMatch(/Custo interno: R\$\s?170,00 · 1 sem custo/); // tubo 5 × 12 + filtro 20 + cap 2 × 45; suporte sem custo
+    await vi.waitFor(() => expect(txt($("[data-resumo-materiais]"))).toMatch(/Custo interno: R\$\s?170,00 · 1 sem custo/)); // tubo 5 × 12 + filtro 20 + cap 2 × 45; suporte sem custo
     expect(txt($("[data-resumo-materiais]"))).not.toContain("não entra no preço");
     expect($("[data-custo-interno] button[aria-label='Ajuda: Custo interno']")).toBeTruthy();
     // a orientação "Interno: o cliente vê só…" virou o ⓘ ao lado do título "Materiais e peças" (sem a linha inteira)

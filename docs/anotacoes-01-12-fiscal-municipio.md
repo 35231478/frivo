@@ -89,3 +89,38 @@ padrão de hoje).
   `padronizacao-leva8c` (a emissão da NFS-e e o agrupamento das notas mudaram de propósito; registrado na lista).
 
 Prints: não foram gerados neste PR.
+
+---
+
+## Teste de campo 05/12 (R3): local dos equipamentos
+
+Caso: OS aberta sem escolher o local, com os equipamentos de uma unidade em outra cidade. O local de prestação caía na
+cidade do cliente.
+
+**Ordem do local de prestação agora** (`locaisDasLinhas`, em `lib/fiscal/iss-municipio-server.ts`):
+
+1. local da OS;
+2. local dos equipamentos da OS (os vinculados às visitas não canceladas e o equipamento principal), só quando todos
+   ficam na mesma cidade;
+3. local do orçamento (o da linha ou o que gerou a OS);
+4. local do contrato (só quando todos os locais dele ficam na mesma cidade);
+5. cidade do cliente.
+
+- O **tomador** da nota continua com o endereço do cliente.
+- A tela "Emitir NFS-e" mostra em cada nota "Local da prestação: Cidade/UF". Quando a cidade não está na tabela, diz
+  "ISS do cadastro do serviço".
+- Continua valendo a decisão 7: o município de incidência não vai ao PlugNotas, e a tributação continua a do serviço.
+
+**O que o sistema NÃO decide** (fica com o dono e o contador):
+
+- Quais itens da LC 116 têm o ISS devido no local da prestação (art. 3º, ex.: 7.02, 7.05, 7.10, 7.11, 7.12, 7.16,
+  7.17, 7.18, 7.19, 11.02, 16.01) e quais ficam no estabelecimento do prestador (regra geral do art. 3º, caput, ex.:
+  14.01 e 14.06). A tabela "ISS por município" vale para todo serviço com local na cidade; o sistema não separa por
+  item.
+- Cadastrar cada cidade atendida na tabela, com alíquota e retenção.
+- Mandar ou não o município de incidência e a tributação "fora do município" ao PlugNotas (precisa confirmar o campo
+  com o PlugNotas e a prefeitura do emitente).
+
+Testes: `tests/unit/r3-iss.test.ts` (ordem e cidades de cada nota), `tests/unit/r3-iss-ui.test.ts` (o texto no modal)
+e `tests/unit/r3-iss-pg.test.ts` (Postgres real: cada degrau da ordem, equipamentos em cidades diferentes, visita
+cancelada, multiempresa, tomador sem mudança).

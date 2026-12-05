@@ -142,23 +142,26 @@ describe("o PDF da atividade", () => {
     expect(Buffer.from(sem.bytes).toString("latin1")).not.toMatch(/\/Subtype\s*\/Image/);
   });
 
-  it("fotos: as que abrem entram; passou do teto, sai o aviso de que estão no link", async () => {
+  // R1 (teste de campo 05/12): o teto deixou de ser 3,5 MB de fotos ORIGINAIS (cabiam ~10); as fotos entram reduzidas
+  // e o que ficar de fora é avisado no TOPO da primeira página (tests/unit/r1-pdf.test.ts cobre os 99 casos)
+  it("fotos: as que abrem entram (reduzidas); a que não abre fica de fora com o aviso no topo de que está no link", async () => {
     const pequena = { url: dataUrl(PNG, "image/png"), legenda: "Antes do serviço" };
     const ok = await gerarRelatorioAtividadePdf(dados({ equipamentos: [bloco({ fotos: [pequena] })] }));
     expect(await textoDoPdf(ok.bytes)).toContain("Antes do serviço");
-    expect(await textoDoPdf(ok.bytes)).not.toContain("não couberam");
+    expect(await textoDoPdf(ok.bytes)).not.toContain("ficaram de fora");
     const enorme = { url: `data:image/png;base64,${"A".repeat(Math.ceil(MAX_BYTES_FOTOS / 0.75) + 10)}`, legenda: "Grande demais" };
     const corte = await gerarRelatorioAtividadePdf(dados({ equipamentos: [bloco({ fotos: [pequena, enorme] })] }));
     const t = await textoDoPdf(corte.bytes);
-    expect(t).toContain("1 foto(s) não couberam neste PDF e estão no link do relatório.");
+    expect(t).toContain("1 foto ficou de fora deste PDF.");
+    expect(t).toContain("O PDF traz 1 de 2. Todas as fotos estão no link do relatório.");
     expect(t).toContain("Antes do serviço");
     expect(t).not.toContain("Grande demais");
     expect(corte.bytes.length).toBeLessThan(MAX_BYTES_FOTOS);
   });
 
-  it("foto que não é data URL (link externo) não derruba o PDF: só fica de fora", async () => {
+  it("foto que não é data URL (link externo) não derruba o PDF: fica de fora e entra no aviso", async () => {
     const t = await textoDoPdf((await gerarRelatorioAtividadePdf(dados({ fotosServico: [{ url: "https://exemplo.invalid/f.jpg", legenda: "Externa" }] }))).bytes);
-    expect(t).toContain("Fotos do serviço");
+    expect(t).toContain("1 foto ficou de fora deste PDF.");
     expect(t).not.toContain("Externa");
   });
 });

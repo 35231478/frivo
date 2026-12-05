@@ -388,9 +388,10 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
 
     // do equipamento ATENDIDO: dentro do bloco dele, com a legenda que o técnico escreveu
     const eqA = dados.equipamentos.find((b: any) => b.id === "eqA")!;
-    expect(eqA.fotos.find((f: any) => f.url === doEquip)).toEqual({ url: doEquip, legenda: "Dreno desobstruído" });
+    // R1: com a ref do anexo ("ax:<id>"), para a rota de foto do link
+    expect(eqA.fotos.find((f: any) => f.url === doEquip)).toEqual({ url: doEquip, legenda: "Dreno desobstruído", ref: "ax:appEq" });
     // geral da OS e a de equipamento que não foi atendido: na seção "Fotos do serviço" (a do equipamento leva o nome dele)
-    expect(dados.fotosServico.find((f: any) => f.url === geral)).toEqual({ url: geral, legenda: "Quadro elétrico" });
+    expect(dados.fotosServico.find((f: any) => f.url === geral)).toEqual({ url: geral, legenda: "Quadro elétrico", ref: expect.stringMatching(/^ax:/) });
     expect(dados.fotosServico.find((f: any) => f.url === deNaoAtendido)!.legenda).toMatch(/^Condensadora sem acesso — /);
     expect(dados.equipamentos.some((b: any) => b.id === "eqB")).toBe(false);
     // cada foto sai uma vez só

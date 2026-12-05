@@ -12,7 +12,7 @@ import { normalizarCodigoProduto, normalizarCodigoServico } from "@/lib/cadastro
 import {
   chaveNome, numero, opcao, texto, tipoChave, type ColunaImportacao, type ContextoImportacao, type DefImportacao, type LinhaAnalisada, type OpcaoRef, type ResultadoLinha,
 } from "@/lib/importacao/motor";
-import { padronizarNome, padronizarEmail, apararTextoLivre } from "@/lib/texto/normalizar";
+import { padronizarNome, padronizarEndereco, padronizarEmail, apararTextoLivre } from "@/lib/texto/normalizar";
 import { cpfValido } from "@/lib/documento";
 import { arred } from "@/lib/estoque/regras";
 import { podeVerCustoDeCompra } from "@/lib/estoque/custo-acesso";
@@ -22,6 +22,8 @@ import { especialidadesSchema } from "@/lib/validations";
 
 /** Padroniza um texto opcional da planilha; mantém undefined quando ausente. */
 const pNome = (s: string | undefined) => (s ? padronizarNome(s) : s);
+/** Endereço e cidade: preserva siglas e o que veio na planilha (só conserta texto todo em CAPS ou todo minúsculo) */
+const pEnd = (s: string | undefined) => (s ? padronizarEndereco(s) : s);
 const pLivre = (s: string | undefined) => (s ? apararTextoLivre(s) : s);
 
 export const ENTIDADES_IMPORTACAO = ["clientes", "unidades", "contatos", "equipamentos", "fornecedores", "servicos", "produtos", "estoque", "colaboradores", "veiculos", "contratos", "pmocs"] as const;
@@ -192,8 +194,8 @@ const clientes: DefImportacao = {
         nomeFantasia: pNome(texto(v.nome_fantasia)), inscricaoEstadual: texto(v.inscricao_estadual),
         email: email ? padronizarEmail(email) : undefined, telefone: texto(v.telefone), celular: texto(v.celular), contato: pNome(texto(v.contato)),
         cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
-        endereco: pNome(texto(v.endereco)), numero: texto(v.numero), complemento: pNome(texto(v.complemento)), bairro: pNome(texto(v.bairro)),
-        cidade: pNome(texto(v.cidade)), estado: uf.valor, segmento: seg.valor, origem: ori.valor, tabelaPrecoId: tab.valor,
+        endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
+        cidade: pEnd(texto(v.cidade)), estado: uf.valor, segmento: seg.valor, origem: ori.valor, tabelaPrecoId: tab.valor,
         observacoes: pLivre(texto(v.observacoes)),
       },
     };
@@ -278,10 +280,10 @@ const unidades: DefImportacao = {
     return {
       ok: true, rotulo, chaves: [...(id ? [`id:${id}`] : []), `un:${clienteId}|${chaveNome(rotulo)}`],
       dados: {
-        clienteId, nome: padronizarNome(rotulo), principal,
+        clienteId, nome: padronizarEndereco(rotulo), principal,
         cep: cep ? digitos(cep).replace(/(\d{5})(\d{3})/, "$1-$2") : undefined,
-        logradouro: pNome(texto(v.endereco)), numero: texto(v.numero), complemento: pNome(texto(v.complemento)), bairro: pNome(texto(v.bairro)),
-        cidade: pNome(texto(v.cidade)), estado: uf.valor, telefone: texto(v.telefone), observacoes: pLivre(texto(v.observacoes)),
+        logradouro: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: pEnd(texto(v.complemento)), bairro: pEnd(texto(v.bairro)),
+        cidade: pEnd(texto(v.cidade)), estado: uf.valor, telefone: texto(v.telefone), observacoes: pLivre(texto(v.observacoes)),
       },
     };
   },
@@ -864,8 +866,8 @@ const colaboradores: DefImportacao = {
         nome: pNome(nome), cpf: formatarCpf(cpf!), telefone, email: email ? padronizarEmail(email) : undefined,
         ...("tipo" in fn ? { tipo: fn.tipo, tipoEquipe: fn.tipoEquipe as TipoEquipe | undefined } : {}),
         cargoId: cargo.valor, cargoNovo, crea, especialidades,
-        endereco: pNome(texto(v.endereco)), numero: texto(v.numero), complemento: livre(v.complemento), bairro: pNome(texto(v.bairro)),
-        cidade: pNome(texto(v.cidade)), estado: uf, cep: texto(v.cep), observacoes: pLivre(texto(v.observacoes)),
+        endereco: pEnd(texto(v.endereco)), numero: texto(v.numero), complemento: livre(v.complemento), bairro: pEnd(texto(v.bairro)),
+        cidade: pEnd(texto(v.cidade)), estado: uf, cep: texto(v.cep), observacoes: pLivre(texto(v.observacoes)),
       },
     };
   },

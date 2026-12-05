@@ -7,6 +7,7 @@ import {
 import { hrefAlerta, LABEL_ALERTA, TOM_ALERTA } from "@/lib/projetos/alertas";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { chaveDiaBR, horaBR, partesBR } from "@/lib/fuso";
+import { textoDaHora } from "@/lib/calendario/grid";
 import { URL_SOLICITACOES } from "@/lib/solicitacoes";
 import type { DadosBloco } from "@/lib/dashboard/dados";
 import { DIAS_FORA_DA_FAIXA, textoFaixa } from "@/lib/checklist/faixas";
@@ -21,14 +22,15 @@ const DIAS_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 
-function dataCurta(iso: string) {
+/** "Hoje, 14:30" ou, na visita sem hora marcada, "Hoje, sem horário" (nunca o meio-dia gravado) */
+export function dataCurta(iso: string, semHorario = false) {
   const d = new Date(iso);
   const { mes, dia } = partesBR(d);
   const hoje = chaveDiaBR(new Date());
   const amanha = chaveDiaBR(new Date(Date.now() + 864e5));
   const chave = chaveDiaBR(d);
   const rotulo = chave === hoje ? "Hoje" : chave === amanha ? "Amanhã" : `${String(dia).padStart(2, "0")} ${MESES[mes]}`;
-  return `${rotulo}, ${horaBR(d)}`;
+  return `${rotulo}, ${textoDaHora(semHorario ? null : horaBR(d))}`;
 }
 
 export function BlocoOperacional({ d }: { d: DadosBloco["operacional"] }) {
@@ -145,7 +147,7 @@ export function BlocoAgenda({ d }: { d: DadosBloco["agenda"] }) {
           {d.proximas.map((a) => (
             <li key={a.id} className="border-b border-surface-border min-w-0">
               <Link href={`/ordens/${a.osId}`} className="py-2 flex items-center gap-3 hover:bg-surface-alt -mx-2 px-2 rounded-lg">
-                <span className="text-xs font-semibold text-ink-muted w-20 sm:w-24 shrink-0 tabular-nums">{dataCurta(a.quando)}</span>
+                <span className="text-xs font-semibold text-ink-muted w-24 sm:w-28 shrink-0 tabular-nums">{dataCurta(a.quando, a.semHorario)}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-ink truncate"><span className="font-mono text-xs font-semibold text-primary-600 mr-1.5">{a.numero}</span>{a.cliente}</p>
                   <p className="text-xs text-ink-subtle truncate">{a.titulo}{a.tecnico ? ` · ${a.tecnico}` : " · sem técnico"}</p>

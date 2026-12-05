@@ -41,6 +41,17 @@ export function instanteBR(ano: number, mes: number, dia: number, hora = 0, minu
   return new Date(Date.UTC(ano, mes, dia, hora, minuto) + OFFSET_MS);
 }
 
+/**
+ * O meio-dia de Brasília do DIA (em Brasília) de um instante, ou de uma chave "AAAA-MM-DD": o instante que a visita
+ * "sem horário" grava só para ter um dia (a tela mostra "sem horário", nunca "12:00").
+ */
+export function meioDiaBR(d: Date | string | number): Date {
+  const chave = typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+  if (chave) { const [a, m, dia] = chave.split("-").map(Number); return instanteBR(a, m - 1, dia, 12, 0); }
+  const { ano, mes, dia } = partesBR(d);
+  return instanteBR(ano, mes, dia, 12, 0);
+}
+
 /** Início do dia de hoje em Brasília (+ `deslocDias`). */
 export function inicioHojeBR(agora: Date = new Date(), deslocDias = 0): Date {
   const { ano, mes, dia } = partesBR(agora);

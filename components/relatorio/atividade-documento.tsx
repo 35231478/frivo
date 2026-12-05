@@ -7,6 +7,8 @@ import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
+import { ExecutadoPor } from "./executado-por";
+import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 
 export interface MaterialRelatorio { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
 export interface AceiteRelatorio { nome: string | null; assinatura: string | null; confirmadoEm: Date | string | null; noLocal: boolean }
@@ -26,9 +28,11 @@ export interface AtividadeDocumentoProps {
   materiais?: MaterialRelatorio[];
   /** O aceite do cliente na OS, quando já confirmou (com a assinatura colhida no local) */
   aceite?: AceiteRelatorio | null;
+  /** R1 "Executado por": um bloco por técnico, com a assinatura congelada na conclusão (vazio: a linha do técnico de antes) */
+  executadoPor?: ExecutorRelatorio[];
 }
 
-export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null }: AtividadeDocumentoProps) {
+export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [] }: AtividadeDocumentoProps) {
   return (
     <div className="bg-white text-ink">
       <CabecalhoEmpresa empresa={empresa} titulo="RELATÓRIO DE ATIVIDADE" numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
@@ -65,16 +69,21 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         <SecaoAtividade atividade={atividade} />
       </div>
 
-      <div className={`pt-10 grid grid-cols-1 gap-8 ${aceite ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        <div className="border-t border-ink/40 pt-1 text-sm text-center">
-          <p className="text-ink-muted">{atividade.tecnico?.nome ?? "Técnico executor"}</p>
-          <p className="text-xs text-ink-subtle">Técnico responsável</p>
-          {(atividade.tecnicosEquipe?.length ?? 0) > 0 && (
-            <p data-membros-relatorio className="text-xs text-ink-subtle mt-1">
-              {atividade.equipe ? `Equipe ${atividade.equipe.nome}: ` : "Com: "}{atividade.tecnicosEquipe!.map((t) => t.tecnico.nome).join(", ")}
-            </p>
-          )}
-        </div>
+      {/* R1: "Executado por" (assinatura de cada técnico) no lugar da linha do técnico; desligado, a linha volta */}
+      <ExecutadoPor executores={executadoPor} />
+
+      <div className={`pt-10 grid grid-cols-1 gap-8 ${aceite && !executadoPor.length ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {!executadoPor.length && (
+          <div className="border-t border-ink/40 pt-1 text-sm text-center">
+            <p className="text-ink-muted">{atividade.tecnico?.nome ?? "Técnico executor"}</p>
+            <p className="text-xs text-ink-subtle">Técnico responsável</p>
+            {(atividade.tecnicosEquipe?.length ?? 0) > 0 && (
+              <p data-membros-relatorio className="text-xs text-ink-subtle mt-1">
+                {atividade.equipe ? `Equipe ${atividade.equipe.nome}: ` : "Com: "}{atividade.tecnicosEquipe!.map((t) => t.tecnico.nome).join(", ")}
+              </p>
+            )}
+          </div>
+        )}
         {aceite && (
           <div className="text-sm text-center" data-aceite-atividade>
             {aceite.assinatura && (

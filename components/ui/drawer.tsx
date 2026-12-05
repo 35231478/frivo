@@ -175,12 +175,15 @@ export function Drawer({ aberto, onFechar, titulo, children, largura, rodape, ab
           </nav>
         )}
 
-        {/* Conteúdo (rolável) */}
-        <div className="flex-1 overflow-y-auto p-5"><PainelGavetaCtx.Provider value={painel}>{children}</PainelGavetaCtx.Provider></div>
+        {/* Conteúdo (rolável). No desktop, o fim reserva o espaço do botão "Anotar" (--folga-anotacoes, só existe com
+            a ferramenta do dono montada): a última linha rola até acima dele. Com rodapé, desconta a altura do rodapé. */}
+        <div className={cn("flex-1 overflow-y-auto p-5", rodape ? "lg:pb-[max(1.25rem,calc(var(--folga-anotacoes,0px)-4.5rem))]" : "lg:pb-[max(1.25rem,var(--folga-anotacoes,0px))]")}>
+          <PainelGavetaCtx.Provider value={painel}>{children}</PainelGavetaCtx.Provider>
+        </div>
 
-        {/* Rodapé de ações */}
+        {/* Rodapé de ações (data-rodape-acoes: o botão "Anotar" sobe acima dele, sem cobrir Salvar/Inativar) */}
         {rodape && (
-          <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0">
+          <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-surface-border bg-white shrink-0" data-rodape-acoes>
             {rodape}
           </div>
         )}
