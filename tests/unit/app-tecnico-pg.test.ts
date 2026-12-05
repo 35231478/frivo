@@ -431,10 +431,11 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
       op("concluir", "aB", { dados: {} }),
     ]);
     expect(r2.json.resultados.map((x: any) => x.ok)).toEqual([true, true, true]);
-    // Concluir de novo (reenvio de outro aparelho) não é erro; mexer depois de concluída é (reabra)
-    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("resposta", "aB", { equipamentoId: "eqC", itemId: "i1", dados: { status: "ATENCAO" } })]);
-    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [false, 409]]);
-    expect(r3.json.resultados[1].erro).toBe("Atividade concluída: reabra a atividade para alterar a execução.");
+    // Concluir de novo (reenvio de outro aparelho) não é erro; mexer depois de concluída é. Ajustado pela decisão N9: a
+    // resposta do checklist que chega depois da conclusão ENTRA (era 409); o resto (aqui o "Tudo OK") volta com quem concluiu
+    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("tudoOk", "aB", { equipamentoId: "eqC" })]);
+    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [false, 410]]);
+    expect(r3.json.resultados[1].erro).toMatch(/^Atividade concluída por você às \d\d:\d\d: o “Tudo OK” não entra mais\. Fotos e respostas do checklist entram\.$/);
   });
 
   it("áudio: tipo conferido pelos bytes (imagem disfarçada é recusada), servido como áudio só para a empresa; tirar o áudio", async () => {

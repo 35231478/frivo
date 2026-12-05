@@ -414,7 +414,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(fora).toMatchObject({ ok: false, status: 403 });
     const feita = await atividade("osA", { status: "CONCLUIDA" });
     const [bloqueada] = await sync([toque("CHEGOU", feita)]);
-    expect(bloqueada).toMatchObject({ ok: false, status: 409 });
+    // N9: a recusa da gravação que chega depois da conclusão tem código próprio (410) e diz o que não entrou (era 409)
+    expect(bloqueada).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("o aviso ao cliente não entra mais") });
     expect(resend.enviados).toHaveLength(0);
     expect(await registros(doOutro)).toHaveLength(0);
     expect(await registros(feita)).toHaveLength(0);

@@ -17,7 +17,8 @@ import { relatorioParaRetrato } from "@/lib/execucao/relatorio-envio";
 import { andamentoParaRetrato } from "@/lib/execucao/andamento-server";
 import { comentariosDaOs, ondeTecnicoVe, principalParaMim } from "@/lib/execucao/comentarios";
 import { aceiteParaRetrato } from "@/lib/os/aceite-server";
-import { pode, type Permissoes } from "@/lib/permissoes";
+import type { Permissoes } from "@/lib/permissoes";
+import { podeColherAceite } from "@/lib/os/aceite";
 import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
@@ -63,9 +64,9 @@ export async function GET(_: NextRequest, { params }: Params) {
   // Aviso ao cliente ("A caminho" / "Cheguei"), se a empresa permite: o nome da empresa para a mensagem,
   // o WhatsApp do cliente (só com "Exibir contatos do cliente") e o que já foi registrado hoje
   const [avisoCliente, avisos] = await Promise.all([osCancelada ? null : avisoParaRetrato(empresaId, config, cartao.osId), avisosDeHoje(atividadeId)]);
-  // Aceite do cliente na conclusão da OS: só vai para quem pode colher (OS › Editar)
+  // Aceite do cliente na conclusão da OS: só vai para quem pode colher (N12: OS › Editar ou OS › Concluir)
   const { permissoes, role } = guard.session.user;
-  const aceite = pode(permissoes as Permissoes, "ordens", "editar", role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
+  const aceite = podeColherAceite(permissoes as Permissoes, role) ? await aceiteParaRetrato(empresaId, cartao.osId, atividadeId) : null;
   // Checklist de cada tipo da unidade — e, com o cadastro em campo, de cada tipo que dá para escolher:
   // vincular ou cadastrar sem sinal já mostra o checklist do equipamento novo
   const tipoIds = [...new Set([...daUnidade.map((e) => e.tipoEquipamentoId), ...(cadastro?.tipos ?? []).map((t) => t.tipoEquipamentoId)].filter((x): x is string => !!x))];

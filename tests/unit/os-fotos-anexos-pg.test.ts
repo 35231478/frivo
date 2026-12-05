@@ -283,9 +283,10 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     expect(r.json.resultados[1]).toMatchObject({ ok: false, adiada: true });
     const fora = await sync([op("fotoOs", "a1", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: "eqC", legenda: "Auditório", clientId: "aparelho-foto-0005" } })]);
     expect(fora.json.resultados[0]).toMatchObject({ ok: false, status: 400, erro: MSG_EQUIPAMENTO_FORA });
-    // Atividade concluída: só leitura
+    // Atividade concluída: só leitura. N9: a foto do serviço (fora do equipamento) continua recusada — só fotos de
+    // equipamento e respostas do checklist entram depois da conclusão; o código agora é 410 (gravação atrasada)
     const fechada = await sync([op("fotoOs", "a2", { dados: { dataUrl: dataUrl("image/png", PNG), equipamentoId: null, legenda: "Tarde demais", clientId: "aparelho-foto-0006" } })]);
-    expect(fechada.json.resultados[0]).toMatchObject({ ok: false, status: 409 });
+    expect(fechada.json.resultados[0]).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("não entra mais") });
     expect(await prisma.osAnexo.count({ where: { clientId: { in: ["aparelho-foto-0003", "aparelho-foto-0004", "aparelho-foto-0005", "aparelho-foto-0006"] } } })).toBe(0);
   });
 

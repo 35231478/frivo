@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { relogioBR } from "@/lib/fuso";
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 
 export const SITUACOES_ACEITE = ["PENDENTE", "CONFIRMADO"] as const;
 export type SituacaoAceite = (typeof SITUACOES_ACEITE)[number];
@@ -148,6 +149,15 @@ export interface AceiteRetrato {
   /** A empresa pede a avaliação do cliente no aceite (ausente em retratos antigos = não pede) */
   pedirAvaliacao?: boolean;
 }
+
+/**
+ * N12 — quem COLHE o aceite do cliente (vê o cartão no app, colhe a assinatura no local e manda o link): quem edita
+ * OU quem conclui OS. Um jeito só para o retrato do app, a fila (operação "aceite") e o "Enviar ao cliente". O resto
+ * do aceite (ver: visualizar; registrar pelo escritório e o "visto": editar) não muda.
+ */
+export const PERMISSOES_COLHER_ACEITE: readonly (readonly ["ordens", Acao])[] = [["ordens", "editar"], ["ordens", "concluir"]];
+export const podeColherAceite = (permissoes: Permissoes | null | undefined, role?: string) =>
+  PERMISSOES_COLHER_ACEITE.some(([m, a]) => pode(permissoes, m, a, role));
 
 /**
  * O app oferece o aceite? Só com a atividade concluída no aparelho, quando ela fecha a OS (ou a OS já

@@ -22,7 +22,7 @@ import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
-import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
+import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipamento";
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
@@ -428,11 +428,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
-        obra={r.cartao.obra ?? null} modulos={r.modulos} aEnviar={aEnviar}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra) => {
-        await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } }]);
+        obra={r.cartao.obra ?? null} modulos={r.modulos}
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo) => {
+        await registrar([{ tipo: "concluir", atividadeId, dados: {
+          ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}),
+          ...(semEquipamentoMotivo ? { semEquipamentoMotivo } : {}),
+        } }]);
         setConcluir(false);
-      }} onJustificado={async () => { setConcluir(false); await motor?.baixarRetrato(atividadeId); }} />}
+      }} />}
     </div>
   );
 }
@@ -793,18 +796,17 @@ export function lerQuantidadeObra(texto: string): number | null {
   return Number(t.replace(",", "."));
 }
 
-/** B9: a justificativa (fora da fila) espera o que desta OS ainda está no aparelho */
-export const MSG_JUSTIFICAR_ESPERA = "Para concluir sem equipamento, aguarde as gravações desta OS subirem (o motivo vai direto ao escritório, e o que ainda está no aparelho seria recusado).";
+/** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
+export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, onJustificado, aEnviar = 0 }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
   /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
   modulos?: RetratoAtividade["modulos"];
-  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
-  /** B9: gravações desta OS ainda no aparelho (a justificativa vai direto ao servidor, fora da fila) */
-  aEnviar?: number;
+  /** N13: `semEquipamentoMotivo` = concluiu sem equipamento, justificando (vai junto do "concluir", na fila) */
+  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string) => void;
 }) {
   // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
@@ -829,14 +831,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
   const { pode } = usePermissoes();
-  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const podeJustificar = pode("ordens", "concluir");
   const semEquip = textoSemEquipamentoNoApp({
-    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false,
-    podeJustificar: pode("ordens", "concluir"), online,
+    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false, podeJustificar,
   });
+  // N13: sem equipamento atendido, quem conclui OS justifica aqui e segue para a conclusão de sempre (resumo, término,
+  // quantidade): o motivo vai JUNTO do "concluir", na fila — sem sinal também, depois do que já está no aparelho
+  const [motivo, setMotivo] = useState("");
+  const [justificado, setJustificado] = useState<string | null>(null);
+  const liberada = c.ok || (c.semEquipamento && podeJustificar && !!justificado);
   return (
     <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
-      {!c.ok ? (
+      {!liberada ? (
         <div className="space-y-3" data-pendencias>
           <p className="text-sm font-semibold text-atrasado-texto">Ainda não dá para concluir:</p>
           {c.semEquipamento
@@ -845,15 +851,22 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
                 {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}
                 <p className="text-sm text-ink" data-o-que-fazer>{semEquip.oQueFazer}</p>
                 <p className="text-sm text-ink-muted" data-saida-sem-equipamento>{semEquip.saida}</p>
-                {/* Exceção justificada: precisa de sinal (o motivo vai direto para o escritório). B9 (auditoria 05/12): e
-                    só com a fila desta OS vazia — vai FORA da fila: concluía antes das fotos, materiais e extras que ainda
-                    estavam no aparelho, e eles voltavam recusados ("atividade concluída") */}
-                {aEnviar > 0
-                  ? <p className="text-sm text-atencao-texto" data-justificar-espera>{MSG_JUSTIFICAR_ESPERA}</p>
-                  : online && (
-                    <ConcluirSemEquipamento osId={x.os.id} atividadeId={x.atividade.id} onConcluido={onJustificado}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target" />
-                  )}
+                {/* Exceção justificada (N13): o motivo vai na fila, junto do "concluir" — sobe DEPOIS das fotos, materiais e
+                    extras que ainda estão no aparelho, em ordem (B9: antes ia fora da fila, só com sinal e com a fila vazia) */}
+                {podeJustificar && (
+                  <div className="space-y-2" data-justificar-sem-equipamento>
+                    <label className="block space-y-1">
+                      <span className="text-sm font-semibold text-ink">Motivo da conclusão sem equipamento</span>
+                      <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_MAXIMO} data-motivo-sem-equipamento
+                        placeholder="Ex.: visita de avaliação do local, sem intervenção em equipamento" className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+                    </label>
+                    <p className="text-xs text-ink-muted">{MSG_MOTIVO_NA_FILA}</p>
+                    <button type="button" disabled={!motivoValido(motivo)} onClick={() => setJustificado(motivo.trim())} data-justificar-continuar
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target disabled:opacity-40">
+                      Justificar e continuar
+                    </button>
+                  </div>
+                )}
               </div>
             )
             : (
@@ -873,6 +886,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
         </div>
       ) : (
         <div className="space-y-4">
+          {justificado && (
+            <div className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-equipamento-justificado>
+              <span className="font-semibold">Sem equipamento:</span> {justificado}
+              <button type="button" onClick={() => setJustificado(null)} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
+            </div>
+          )}
           {/* O resumo em números e os horários: nada a digitar */}
           <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 space-y-1" data-resumo-conclusao>
             <p className="text-sm font-semibold text-ink" data-numeros-conclusao>{numerosDaConclusao(base).join(" · ")}</p>
@@ -915,7 +934,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>

@@ -15,7 +15,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
-import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
+import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao" | "recusado";
 export interface EstadoSync {
@@ -84,9 +84,10 @@ export const travaAtividade = (o: Pick<OperacaoFila, "estado" | "tipo">) => o.es
  * (NAO_TRAVAM), nada: antes, o descarte apagava TUDO o que não tinha subido da atividade — inclusive mensagens do chat e,
  * no grupo "sem OS", despesas e mensagens sem relação com a recusada.
  */
-export function queEsperam<T extends Pick<OperacaoFila, "seq" | "atividadeId" | "tipo" | "estado">>(fila: readonly T[], recusada: T): T[] {
+// N9: a recusa por "atividade já concluída" (STATUS_JA_CONCLUIDA) não segura a foto e a resposta — elas não esperam
+export function queEsperam<T extends Pick<OperacaoFila, "seq" | "atividadeId" | "tipo" | "estado"> & { status?: number | null }>(fila: readonly T[], recusada: T): T[] {
   if (recusada.atividadeId === SEM_OS || !travaAtividade(recusada)) return [];
-  return fila.filter((o) => o.atividadeId === recusada.atividadeId && o.seq! > recusada.seq! && o.estado !== "enviada" && !NAO_ESPERAM.has(o.tipo));
+  return fila.filter((o) => o.atividadeId === recusada.atividadeId && o.seq! > recusada.seq! && o.estado !== "enviada" && esperaRecusada(o.tipo, recusada.status));
 }
 
 /**
@@ -405,10 +406,17 @@ export class MotorSync {
     const toda = (await this.banco.fila()).sort((a, b) => a.seq! - b.seq!);
     // Em ordem POR ATIVIDADE: depois de uma recusada, as seguintes da mesma atividade esperam o técnico
     // resolver (tentar de novo ou descartar) — não se conclui por cima de uma resposta que não entrou
+    // N9: a recusa por "atividade já concluída" trava à parte — a foto e a resposta gravadas depois dela ainda sobem
     const travada = new Map<string, number>();
-    const travar = (atividadeId: string, seq: number) => { if (!(travada.get(atividadeId)! <= seq)) travada.set(atividadeId, seq); };
-    for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!);
-    const espera = (o: OperacaoFila) => !NAO_ESPERAM.has(o.tipo) && travada.has(o.atividadeId) && o.seq! > travada.get(o.atividadeId)!;
+    const travadaConcluida = new Map<string, number>();
+    const travar = (atividadeId: string, seq: number, status?: number | null) => {
+      const m = status === STATUS_JA_CONCLUIDA ? travadaConcluida : travada;
+      if (!(m.get(atividadeId)! <= seq)) m.set(atividadeId, seq);
+    };
+    for (const o of toda) if (travaAtividade(o)) travar(o.atividadeId, o.seq!, o.status);
+    const passou = (m: Map<string, number>, o: OperacaoFila) => m.has(o.atividadeId) && o.seq! > m.get(o.atividadeId)!;
+    const espera = (o: OperacaoFila) => (esperaRecusada(o.tipo) && passou(travada, o))
+      || (esperaRecusada(o.tipo, STATUS_JA_CONCLUIDA) && passou(travadaConcluida, o));
     const fila = toda.filter((o) => o.estado === "pendente" && !espera(o));
     const daFila = new Map(fila.map((o) => [o.id, o]));
     const enviadas = new Set<string>();
@@ -440,10 +448,13 @@ export class MotorSync {
       try { ({ resultados } = (await res.json()) as { resultados: ResultadoServidor[] }); } catch { falhouRede = true; break; }
       const porId = new Map(resultados.map((r) => [r.id, r]));
       const mudadas: OperacaoFila[] = [];
+      const recusouNoLote = new Set<string>();
       for (const op of fila.filter((o) => lote.some((l) => l.id === o.id))) {
         const r = porId.get(op.id);
-        // B4: o que não entrou (recusado, adiado, erro do servidor) segura o resto da atividade nos próximos lotes
-        if (!r?.ok && !NAO_TRAVAM.has(op.tipo)) travar(op.atividadeId, op.seq!);
+        // B4: o que não entrou (recusado, adiado, erro do servidor) segura o resto da atividade nos próximos lotes. N9: a
+        // adiada espera uma recusada DESTE envio, que já travou do jeito dela (a "já concluída" não segura foto e resposta)
+        if (!r?.ok && !NAO_TRAVAM.has(op.tipo) && !(r?.adiada && recusouNoLote.has(op.atividadeId))) travar(op.atividadeId, op.seq!, r?.status);
+        if (r && !r.ok && !r.adiada && !NAO_TRAVAM.has(op.tipo)) recusouNoLote.add(op.atividadeId);
         if (!r || r.adiada) continue;
         if (r.ok) {
           mudadas.push({ ...op, estado: "enviada", enviadaEm: this.agora(), erro: null, status: r.status }); enviadas.add(op.atividadeId);

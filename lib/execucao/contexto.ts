@@ -11,8 +11,9 @@ import { exigirAlgumaPermissao } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
 import { STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import { MSG_FORA_DO_ESCOPO, escopoDaSessao, filtroEscopo, type EscopoTecnico } from "@/lib/tecnico/escopo";
-import { chaveDiaBR } from "@/lib/fuso";
 import { ehDiaFuturo, msgDiaFuturo } from "@/lib/tecnico/aviso-cliente";
+import { STATUS_JA_CONCLUIDA } from "@/lib/tecnico/offline/trava";
+import { chaveDiaBR, horaBR } from "@/lib/fuso";
 
 export const MSG_BLOQUEADA = "Atividade concluída: reabra a atividade para alterar a execução.";
 export const MSG_CANCELADA = "Atividade cancelada: a execução não pode ser alterada.";
@@ -38,6 +39,35 @@ export interface ContextoExecucao {
 
 export const falha = (status: number, erro: string): Falha => ({ ok: false, status, erro, resposta: NextResponse.json({ erro }, { status }) });
 
+/** N9: o que ainda entra numa atividade já concluída (gravação atrasada do app) */
+export const MSG_ENTRAM_DEPOIS = "Fotos e respostas do checklist entram.";
+
+/**
+ * N9: a recusa da gravação atrasada (a atividade foi concluída enquanto o técnico estava sem sinal) diz quem concluiu
+ * e quando — "Atividade concluída por Ana às 14:32: o serviço extra não entra mais. Fotos e respostas do checklist
+ * entram." Outro dia: "em 03/12 às 14:32". Sem o registro de quem foi, só a hora.
+ */
+export function textoConcluidaAntes(p: { quem: string | null; em: Date | null; oque: string; agora?: Date }): string {
+  const agora = p.agora ?? new Date();
+  const quando = !p.em ? ""
+    : chaveDiaBR(p.em) === chaveDiaBR(agora) ? ` às ${horaBR(p.em)}`
+      : ` em ${chaveDiaBR(p.em).split("-").reverse().slice(0, 2).join("/")} às ${horaBR(p.em)}`;
+  return `Atividade concluída${p.quem ? ` por ${p.quem}` : ""}${quando}: ${p.oque} não entra mais. ${MSG_ENTRAM_DEPOIS}`;
+}
+
+/** Quem concluiu a atividade (a última conclusão no histórico da OS) e quando — para a mensagem da gravação atrasada */
+async function recusaConcluidaAntes(ator: Ator, a: { id: string; titulo: string; ordemServico: { id: string } }, oque: string): Promise<Falha> {
+  const [atividade, registro] = await Promise.all([
+    prisma.atividadeOs.findUnique({ where: { id: a.id }, select: { concluidaEm: true } }),
+    prisma.osHistorico.findFirst({
+      where: { ordemServicoId: a.ordemServico.id, acao: "Status da atividade alterado", detalhes: { startsWith: `"${a.titulo}":`, endsWith: "→ CONCLUIDA" } },
+      orderBy: { criadoEm: "desc" }, select: { usuarioId: true, criadoEm: true, usuario: { select: { nome: true } } },
+    }),
+  ]);
+  const quem = !registro ? null : registro.usuarioId === ator.usuarioId ? "você" : registro.usuario.nome;
+  return falha(STATUS_JA_CONCLUIDA, textoConcluidaAntes({ quem, em: atividade?.concluidaEm ?? registro?.criadoEm ?? null, oque }));
+}
+
 export const atorDaSessao = (session: Session): Ator => ({
   empresaId: session.user.empresaId, usuarioId: session.user.id, escopo: escopoDaSessao(session),
 });
@@ -47,10 +77,15 @@ export const atorDaSessao = (session: Session): Ator => ({
  * daquela OS; `permitirBloqueada` deixa passar atividade concluída/cancelada (quem decide é a ação).
  * OS CANCELADA recusa toda gravação da execução (`MSG_OS_CANCELADA`), também com `permitirBloqueada`; só passa com
  * `permitirOsCancelada` — o que não é execução e tem regra própria (a despesa que o técnico já pagou, o comentário).
+ * `depoisDeConcluida` (N9, só o app): a gravação atrasada numa atividade CONCLUÍDA — a que `entra` (foto, resposta do
+ * checklist) passa; a outra volta com STATUS_JA_CONCLUIDA e quem concluiu (`oque` = o que não entrou). Cancelada não.
  */
 export async function carregarContexto(
   ator: Ator, atividadeId: string,
-  op: { osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; permitirOsCancelada?: boolean; canal?: "app" | "escritorio" } = {},
+  op: {
+    osId?: string; equipamentoId?: string; permitirBloqueada?: boolean; permitirOsCancelada?: boolean; canal?: "app" | "escritorio";
+    depoisDeConcluida?: { entra: boolean; oque: string };
+  } = {},
 ): Promise<ContextoExecucao | Falha> {
   const select = {
     id: true, titulo: true, status: true, tipoOsId: true, tecnicoId: true,
@@ -66,7 +101,9 @@ export async function carregarContexto(
   const { ordemServico: { status: statusOs, ...ordemServico }, ...resto } = achada;
   if (statusOs === "CANCELADA" && !op.permitirOsCancelada) return falha(409, MSG_OS_CANCELADA);
   const atividade = { ...resto, ordemServico };
-  if (!op.permitirBloqueada && STATUS_BLOQUEADOS.includes(atividade.status))
+  const atrasada = atividade.status === "CONCLUIDA" && op.depoisDeConcluida;
+  if (atrasada && !atrasada.entra) return recusaConcluidaAntes(ator, atividade, atrasada.oque);
+  if (!op.permitirBloqueada && !atrasada && STATUS_BLOQUEADOS.includes(atividade.status))
     return falha(409, atividade.status === "CANCELADA" ? MSG_CANCELADA : MSG_BLOQUEADA);
   let vinculo: ContextoExecucao["vinculo"] = null;
   if (op.equipamentoId) {
