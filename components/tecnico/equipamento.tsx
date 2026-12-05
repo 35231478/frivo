@@ -4,7 +4,8 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/li
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, UserX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
+import { useDesvincular } from "@/components/tecnico/desvincular";
 import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
@@ -118,6 +119,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     toast(plano.onde === "aparelho" ? MSG_DESFEITO_APARELHO : MSG_DESFEITO_SERVIDOR);
     irPara({ ver: "os", a: atividadeId }, true);
   }
+  // T5: tirar da OS o equipamento vinculado em campo (por ele, ou ele é o responsável)
+  const desvincular = useDesvincular({ r, x, registrar });
+  const desvinculavel = desvincular.regra(e).pode;
   const so = x.bloqueada;
   const marca = { osNumero: x.os.numero, endereco };
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
@@ -530,6 +534,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                 <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
               </button>
             )}
+            {/* T5: tirar da OS (o equipamento continua no local) × N6: apagar o cadastro feito por engano */}
+            {desvinculavel && (
+              <button type="button" onClick={() => { setMenu(false); void desvincular.pedir(e, () => irPara({ ver: "os", a: atividadeId }, true)); }} data-desvincular-equipamento className={ITEM_MENU_OS}>
+                <Unlink className="w-5 h-5 text-ink-muted" aria-hidden />
+                <span className="flex flex-col items-start leading-tight">
+                  Desvincular desta OS<span className="text-sm font-normal text-ink-muted">Continua cadastrado no local</span>
+                </span>
+              </button>
+            )}
             {desfazivel && (
               <button type="button" onClick={() => void desfazerCadastro()} data-desfazer-cadastro className={ITEM_MENU_OS}>
                 <Undo2 className="w-5 h-5 text-ink-muted" aria-hidden /> Desfazer cadastro
@@ -554,6 +567,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           onAudio={(a) => registrar([op({ tipo: "audio", itemId: atencao.id, dataUrl: a })])}
           onSalvar={async (obs) => { await responder(atencao.id, { status: "ATENCAO", observacao: obs }); setAtencao(null); }} />
       )}
+      {desvincular.modal}
       {naoAtendido && (
         <ModalNaoAtendido motivoAtual={e.observacao ?? ""} onFechar={() => setNaoAtendido(false)}
           onMarcar={async (motivo) => {
@@ -570,7 +584,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 }
 
 /** Não atendido: o motivo é obrigatório (sem ele, marcar não mudaria nada visível) e grava junto com a marcação */
-function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAtual: string; onFechar: () => void; onMarcar: (motivo: string) => Promise<void> }) {
+export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAtual: string; onFechar: () => void; onMarcar: (motivo: string) => Promise<void> }) {
   const [motivo, setMotivo] = useState(motivoAtual);
   const [gravando, setGravando] = useState(false);
   const pronto = motivo.trim().length > 0;

@@ -27,6 +27,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       conclusaoObrigatoria: false,
       umDispositivo: true,
       cadastrarEquipamento: true, // cadastro de equipamento em campo: nasce LIGADO
+      desvincularEquipamento: true, // T5: desvincular da OS o equipamento vinculado em campo: nasce LIGADO
       avisarCliente: true, // "A caminho" / "Cheguei": nasce LIGADO
       oQueLevar: true, // "O que levar" (materiais previstos): nasce LIGADO
       rastrearLocalizacao: false, // mapa dos técnicos: dado sensível, nasce DESLIGADO
@@ -40,9 +41,9 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 19 colunas app* (+ a regra das notificações)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 20 colunas app* (+ a regra das notificações)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
-      "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
+      "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
       "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
     ]);

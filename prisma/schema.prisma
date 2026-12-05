@@ -634,6 +634,8 @@ model Empresa {
   /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
   relatorioLinks  RelatorioLink[]
   relatorioEnvios RelatorioEnvio[]
+  /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
+  osEquipamentosRemovidos OsEquipamentoRemovido[]
   @@map("empresas")
 }
 
@@ -762,6 +764,9 @@ model Configuracao {
   appUmDispositivo         Boolean @default(true) @map("app_um_dispositivo")
   /// Execução: o técnico pode CADASTRAR equipamento em campo, pelo app (desligado = só vincula os que já existem)
   appCadastrarEquipamento  Boolean @default(true) @map("app_cadastrar_equipamento")
+  /// Execução (T5, leva de campo 05/12): o técnico desvincula da OS o equipamento que ele (ou a equipe) vinculou em
+  /// campo. O previsto pelo escritório nunca sai pelo app. Desligado = o "Desvincular" some e o servidor recusa
+  appDesvincularEquipamento Boolean @default(true) @map("app_desvincular_equipamento")
   /// Execução: o técnico avisa o cliente pelo app ("A caminho" / "Cheguei"). Desligado = os botões não aparecem
   appAvisarCliente         Boolean @default(true) @map("app_avisar_cliente")
   /// "O que levar": o app mostra ao técnico os materiais previstos das OS (o que foi lançado na OS e a
@@ -1722,6 +1727,8 @@ model Equipamento {
   pmocOcorrencias PmocOcorrencia[]
 
   desempenhoPenalidades DesempenhoPenalidade[]
+  /// T5 (leva de campo 05/12): o que foi apagado ao desvincular este equipamento de uma OS (recuperável)
+  removidosDeOs         OsEquipamentoRemovido[]
 
   @@index([empresaId, ativo])
   @@index([unidadeId])
@@ -2582,6 +2589,8 @@ model OrdemServico {
   whatsappVinculos         WhatsappVinculo[]
   /// Leva 05/12 (R2): os envios do relatório ao cliente
   relatorioEnvios          RelatorioEnvio[]
+  /// T5 (leva de campo 05/12): equipamentos desvinculados com o que foi apagado (recuperável até concluir a OS)
+  equipamentosRemovidos    OsEquipamentoRemovido[]
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -2712,6 +2721,8 @@ model AtividadeOs {
   relatorioPdf         RelatorioPdf?
   /// R5: a pendência "Orçamento a fazer" que esta atividade pediu ("Precisa de orçamento" do técnico)
   pendenciasOrcamento  OsPendenciaOrcamento[]
+  /// T5 (leva de campo 05/12): equipamentos desvinculados desta atividade com o que foi apagado (recuperável)
+  equipamentosRemovidos OsEquipamentoRemovido[]
 
   @@index([ordemServicoId])
   @@index([tecnicoId])
@@ -2940,6 +2951,9 @@ model AtividadeEquipamento {
   /// R4: o que o equipamento precisa ("troca do capacitor"), texto curto. Sai na tabela do resumo do relatório
   necessidade   String?   @db.Text
   criadoEm      DateTime  @default(now()) @map("criado_em")
+  /// T5 (leva de campo 05/12): o USUÁRIO que vinculou pelo app (lista da unidade, QR, cadastro em campo). Vazio = previsto
+  /// na OS (escritório, contrato, PMOC) ou vínculo de antes desta coluna: o app não desvincula, só "não atendido"
+  vinculadoEmCampoPorId String? @map("vinculado_em_campo_por_id")
 
   atividade   AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
   equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
@@ -2948,6 +2962,40 @@ model AtividadeEquipamento {
   @@unique([atividadeId, equipamentoId])
   @@index([equipamentoId])
   @@map("atividade_equipamentos")
+}
+
+/// T5 (leva de campo 05/12) — o equipamento DESVINCULADO de uma atividade com "Desvincular e apagar" (app ou escritório):
+/// o que ele tinha nela (o vínculo com a observação, as respostas do checklist, as fotos, o formulário e os materiais que
+/// saíram dele) sai das tabelas da execução — então nunca entra no relatório — e fica guardado aqui, em `dados`, para o
+/// escritório recuperar enquanto a OS não for concluída. Regras: lib/execucao/desvincular-equipamento.ts
+model OsEquipamentoRemovido {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  ordemServicoId  String    @map("ordem_servico_id")
+  atividadeId     String    @map("atividade_id")
+  equipamentoId   String    @map("equipamento_id")
+  /// O que havia (para a lista do escritório, sem abrir `dados`)
+  fotos           Int       @default(0)
+  respostas       Int       @default(0)
+  materiais       Int       @default(0)
+  /// As linhas como estavam (vínculo, respostas, fotos, formulário, ids dos materiais): a recuperação as devolve
+  dados           Json
+  /// De onde veio: "app" (fila do técnico) ou "escritorio" (tela da OS)
+  canal           String    @default("app")
+  removidoPorId   String    @map("removido_por_id")
+  removidoEm      DateTime  @default(now()) @map("removido_em")
+  recuperadoPorId String?   @map("recuperado_por_id")
+  recuperadoEm    DateTime? @map("recuperado_em")
+
+  empresa      Empresa      @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  atividade    AtividadeOs  @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  equipamento  Equipamento  @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, ordemServicoId])
+  @@index([atividadeId])
+  @@index([equipamentoId])
+  @@map("os_equipamentos_removidos")
 }
 
 /// Tipo de resposta de um item do checklist (por ora só OK / Atenção / Não se aplica).

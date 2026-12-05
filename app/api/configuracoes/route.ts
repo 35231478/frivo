@@ -47,6 +47,7 @@ const configuracaoSchema = z.object({
   appConclusaoObrigatoria: z.boolean().optional(),
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),
+  appDesvincularEquipamento: z.boolean().optional(),
   appAvisarCliente: z.boolean().optional(),
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),

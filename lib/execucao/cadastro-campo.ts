@@ -128,7 +128,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   if (ja) {
     if (ja.empresaId !== empresaId || ja.unidade.clienteId !== os.clienteId) return erro(409, "Identificador de equipamento já usado em outro cadastro.");
     const vinculo = await prisma.atividadeEquipamento.upsert({
-      where: { atividadeId_equipamentoId: { atividadeId, equipamentoId: d.id } }, create: { atividadeId, equipamentoId: d.id }, update: {}, select: { id: true },
+      where: { atividadeId_equipamentoId: { atividadeId, equipamentoId: d.id } }, create: { atividadeId, equipamentoId: d.id, vinculadoEmCampoPorId: ctx.usuarioId }, update: {}, select: { id: true },
     });
     return ok({ equipamentoId: d.id, vinculoId: vinculo.id, qr: ja.qrcode?.codigo ?? null, serieRepetida: 0, jaExistia: true, aviso: null });
   }
@@ -171,7 +171,8 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         ...colunasDaExterna(d.externa), ligadaAId,
       },
     });
-    return tx.atividadeEquipamento.create({ data: { atividadeId, equipamentoId: d.id }, select: { id: true } });
+    // T5: vinculado em campo, por quem cadastrou (ele desvincula; o previsto pelo escritório, não)
+    return tx.atividadeEquipamento.create({ data: { atividadeId, equipamentoId: d.id, vinculadoEmCampoPorId: ctx.usuarioId }, select: { id: true } });
   }));
 
   // QR: a etiqueta que já estava no equipamento, ou um número novo do contador da empresa.
