@@ -923,8 +923,8 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     expect($("[data-novo-adicional]")!.className).toContain("touch-target");
     await clicar($("[data-novo-adicional]"));
     const modal = () => $("[data-modal-adicional]")!;
-    expect(modal().textContent).toContain("Não cria outra OS");
-    expect(modal().textContent).toContain("o escritório decide a cobrança");
+    expect(modal().textContent).toContain("sem criar outra OS");
+    expect(modal().textContent).toContain("O escritório decide a cobrança");
     // nada de preço/cobrança para o técnico preencher
     expect(modal().querySelectorAll("input[type=number], input[inputmode=decimal], [data-preco-adicional], [data-cobranca]").length).toBe(0);
     expect(modal().textContent).not.toMatch(/R\$|preço|valor/i);
