@@ -74,6 +74,16 @@ Este arquivo guarda o pedido inteiro (partes 1 e 2 e o acréscimo do ponto 23), 
       um botão de câmera só na tela;
     - reduzir a foto no aparelho antes de enviar (alvo ~1600 px, ~200 KB) respeitando a orientação EXIF;
     - aviso (sem travar) ao concluir equipamento sem foto antes ou depois quando o tipo de OS tem essas abas.
+    - **Detalhe (5 e 20, pedido do Edione em campo, depois da parte 1):** nas FOTOS GERAIS a câmera fica aberta e
+      ele tira várias em sequência, até 60 por OS, sem voltar para a tela a cada foto (contador "12 de 60" na
+      câmera, botão Concluir). Só DEPOIS de concluir aparece, uma vez, a classificação do lote, já com "Geral da OS"
+      escolhido e legenda OPCIONAL (hoje exige "A que esta foto se refere" + legenda antes de cada foto, e ele
+      digita "Fotos gerais" só para passar).
+      - Tirar o texto "Para adicionar: escolha a que a foto se refere..." e o botão desabilitado "Adicionar à OS":
+        as fotos entram ao concluir a câmera.
+      - Reduzir no aparelho e enviar em fila, sem travar a tela; se cair o sinal, continuam na fila.
+      - Limite configurável no servidor (padrão 60 gerais por OS), com aviso ao chegar no limite.
+      - No relatório as gerais saem em grade pequena (a sessão do Escritório cuida do relatório).
 22. **Assinatura do técnico:** ele NÃO assina a cada OS.
     - No Perfil do app, "Minha assinatura": desenha uma vez, pode refazer.
     - Grava no cadastro do colaborador, no MESMO campo que a sessão do Escritório está criando para o bloco
