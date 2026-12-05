@@ -6,7 +6,7 @@ import { AlertTriangle, CheckCircle2, ClipboardList, HardDrive, Loader2, QrCode,
 import { cn, formatarData } from "@/lib/utils";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 import { toqueLeve } from "@/lib/haptico";
@@ -84,7 +84,7 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
 
   return (
     <div className="space-y-4" data-vista="ficha-equipamento">
-      <BotaoVoltar rotulo="Meu dia" onClick={() => irPara({ ver: "dia" })} />
+      <BotaoVoltar rotulo="Meu dia" onClick={() => voltarPara({ ver: "dia" })} />
       {e.fase === "carregando" && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {e.fase === "erro" && (
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"}>

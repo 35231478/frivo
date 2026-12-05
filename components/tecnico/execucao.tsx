@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
-import { irPara, useAtividade, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useAtividade, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
@@ -110,7 +110,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
 
 function Voltar() {
   return (
-    <BotaoVoltar rotulo="Meu dia" onClick={() => irPara({ ver: "dia" })} />
+    <BotaoVoltar rotulo="Meu dia" onClick={() => voltarPara({ ver: "dia" })} />
   );
 }
 

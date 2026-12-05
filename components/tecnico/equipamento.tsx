@@ -18,7 +18,7 @@ import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fot
 import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
 import { ETAPAS_EQUIPAMENTO, etapaInicial, etapasFeitas, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
-import { irPara } from "@/components/tecnico/contexto";
+import { irPara, voltarPara } from "@/components/tecnico/contexto";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
@@ -195,7 +195,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
       <FaixaPausa x={x} registrar={registrar} />
       {/* Uma linha só para voltar, a posição e as setas: a tela fica curta e o "Tudo normal" sobe para o dedão */}
       <div ref={topo} className="flex items-center justify-between gap-2 -mt-1">
-        <BotaoVoltar rotulo="Equipamentos da OS" onClick={() => irPara({ ver: "os", a: atividadeId })} />
+        <BotaoVoltar rotulo="Equipamentos da OS" onClick={() => voltarPara({ ver: "os", a: atividadeId })} />
         <div className="flex items-center gap-0.5 -mr-2">
           {total > 1 && (
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
@@ -369,7 +369,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
             <MoreHorizontal className="w-6 h-6" aria-hidden />
           </button>
           {so ? (
-            <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId })} className="flex-1 rounded-card bg-white text-ink border border-surface-border py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
+            <button type="button" onClick={() => voltarPara({ ver: "os", a: atividadeId })} className="flex-1 rounded-card bg-white text-ink border border-surface-border py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
               <ArrowLeft className="w-5 h-5" /> Equipamentos da OS
             </button>
           ) : (

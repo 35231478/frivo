@@ -3,14 +3,15 @@
 import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { PerfilClient } from "@/components/perfil/perfil-client";
 import { MinhasComissoes } from "@/components/perfil/minhas-comissoes";
 import { rotuloSync } from "@/components/tecnico/indicador-sync";
-import { irPara, useTecnico, useVista, type SecaoPerfil } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, useVista, voltarPara, type SecaoPerfil } from "@/components/tecnico/contexto";
 import { PreferenciaRota, useNomeAppRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
 import { useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
@@ -77,7 +78,7 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null }: {
   if (sec) {
     return (
       <div className={PILHA} data-vista="perfil" data-perfil-sub={sec}>
-        <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
+        <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo={TITULO_SECAO[sec]} />
         <TelaDaSecao sec={sec} perfilInicial={perfilInicial} erroChecklist={erroChecklist} />
       </div>
     );
@@ -246,11 +247,22 @@ function TelaSincronizacao({ erroChecklist }: { erroChecklist: string | null }) 
         {armazenamento === "comum" && aEnviar.length > 0 && (
           <p className={LEGENDA} data-armazenamento-comum>Instale o app na tela inicial para o navegador não limpar o que está guardado.</p>
         )}
-        <button type="button" disabled={!motor || sincronizando} data-sincronizar
-          onClick={async () => { setSincronizando(true); await motor!.tentarDeNovo(); setSincronizando(false); }}
-          className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target">
-          <RefreshCw className={cn("w-4 h-4", sincronizando && "animate-spin")} aria-hidden /> Sincronizar agora
-        </button>
+        {/* A18 (auditoria 05/12): sessão vencida — "Sincronizar agora" daria 401 de novo; a saída é entrar de novo */}
+        {estado.situacao === "sessao" ? (
+          <>
+            <p className={LEGENDA} data-explica-entrar>{MSG_ENTRAR_DE_NOVO}</p>
+            <button type="button" data-entrar-de-novo onClick={() => void signOut({ callbackUrl: URL_ENTRAR_DE_NOVO })}
+              className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 touch-target">
+              <LogIn className="w-4 h-4" aria-hidden /> Entrar de novo
+            </button>
+          </>
+        ) : (
+          <button type="button" disabled={!motor || sincronizando} data-sincronizar
+            onClick={async () => { setSincronizando(true); await motor!.tentarDeNovo(); setSincronizando(false); }}
+            className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target">
+            <RefreshCw className={cn("w-4 h-4", sincronizando && "animate-spin")} aria-hidden /> Sincronizar agora
+          </button>
+        )}
       </section>
       {recusadas.length > 0 && (
         <section className="space-y-2" data-recusadas>

@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, 
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { BARRA_DIVIDIDA } from "@/components/tecnico/grade";
 import { ACAO_VERTICAL, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
@@ -69,7 +69,7 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
   return (
     <header className="-mx-4 -mt-4 px-4 pt-1 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <div className="flex items-center justify-between -mx-2">
-        <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
+        <button type="button" onClick={() => voltarPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
           <ArrowLeft className="w-5 h-5" aria-hidden /> Meu dia
         </button>
         <BotaoComentarios x={x} registrar={registrar} className="w-12 h-12" />

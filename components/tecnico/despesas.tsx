@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
@@ -148,7 +148,7 @@ export function VistaDespesas() {
 
   return (
     <div className="space-y-4" data-vista="despesas">
-      <TopoSubtela voltar="Perfil" onVoltar={() => irPara({ ver: "perfil" })} titulo="Minhas despesas"
+      <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo="Minhas despesas"
         extra={<Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />} />
       {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
       {config.lancarDespesas && !aviso && (
