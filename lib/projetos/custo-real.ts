@@ -132,9 +132,17 @@ export interface Intervalo { inicio: Date; fim: Date | null }
  */
 export function horasDaAtividade(inicio: Date | null, fim: Date | null, pausas: readonly Intervalo[], tempoExecucaoMs: (i: Date, f: Date, p: readonly Intervalo[]) => number): number {
   if (!inicio || !fim || fim <= inicio) return 0;
-  const ms = Math.max(0, tempoExecucaoMs(inicio, fim, pausas));
+  return limitarJornada(inicio, fim, tempoExecucaoMs(inicio, fim, pausas));
+}
+
+/**
+ * `ms` de trabalho numa atividade de `inicio` a `fim`, em horas, no máximo a jornada de cada dia de Brasília que ela
+ * atravessa. Serve também às horas já partilhadas entre OS simultâneas (lib/projetos/horas-simultaneas-server).
+ */
+export function limitarJornada(inicio: Date, fim: Date, ms: number): number {
+  if (fim <= inicio) return 0;
   // Os dias de Brasília (UTC−3) que a atividade atravessa
   const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / 86_400_000);
   const dias = Math.max(1, diaBR(fim) - diaBR(inicio) + 1);
-  return r4(Math.min(ms / 3_600_000, dias * JORNADA_MAXIMA_DIA));
+  return r4(Math.min(Math.max(0, ms) / 3_600_000, dias * JORNADA_MAXIMA_DIA));
 }

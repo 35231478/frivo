@@ -125,6 +125,11 @@ export function useTecnico() {
   return c;
 }
 
+/** O mesmo contexto, ou null fora do ProvedorTecnico (peças do app que também aparecem soltas, como a faixa da pausa) */
+export function useTecnicoOpcional() {
+  return useContext(Ctx);
+}
+
 /* ───────── Vistas (uma página só: abre sem sinal; a vista vem da query) ───────── */
 
 export type Vista =

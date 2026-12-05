@@ -767,6 +767,9 @@ model Configuracao {
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
   appLancarDespesas        Boolean @default(true) @map("app_lancar_despesas")
+  /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
+  /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
+  appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
   appPushRegras            Json?   @map("app_push_regras")

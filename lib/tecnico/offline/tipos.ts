@@ -13,6 +13,7 @@ import type { MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
+import type { LocalOs } from "@/lib/tecnico/simultaneas";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -45,6 +46,8 @@ export interface CartaoTela {
   origem?: string;
   /** Projetos (O-1, PR B): a obra e a etapa desta OS. Ausente em listas antigas; null = OS fora de obra */
   obra?: { numero: string; titulo: string; etapa: string | null; quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null } | null;
+  /** OS simultâneas: o local de atendimento (chave opaca; nome null sem "Exibir dados do cliente"). Ausente em listas antigas */
+  local?: LocalOs | null;
 }
 
 /** Atividade esquecida em andamento: o limite da empresa e a jornada (para o "fim do expediente"), no aparelho */

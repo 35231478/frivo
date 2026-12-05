@@ -16,6 +16,7 @@ import { ProvedorTecnico, irPara, useTecnico, useVista, type UsuarioApp, type Vi
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
 import { VistaOs } from "@/components/tecnico/execucao";
+import { HostSimultaneas } from "@/components/tecnico/simultaneas";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
 import { VistaDespesas } from "@/components/tecnico/despesas";
 import { VistaOQueLevar } from "@/components/tecnico/o-que-levar";
@@ -142,6 +143,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     // campo-sol: contraste de leitura no sol (texto de apoio, alertas e botões principais ≥ 7:1), só no app do técnico
     <div className="min-h-screen bg-surface-page campo-sol">
       <Avisos />
+      {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
+      <HostSimultaneas />
       <header ref={topo} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top" data-topo-app>
         <div className="flex items-center justify-between gap-2 px-4 h-14 max-w-2xl mx-auto">
           <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-2 rounded-lg font-display font-bold text-ink min-w-0 touch-target">

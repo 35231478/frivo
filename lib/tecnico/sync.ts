@@ -33,6 +33,7 @@ import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
+import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -155,6 +156,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa",
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
+  // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
+  // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
+  if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
+    const recusa = await conferirSimultanea(ctx);
+    if (recusa) return { ok: false, status: 409, erro: recusa };
+  }
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "pausar": return pausarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });

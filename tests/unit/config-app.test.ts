@@ -31,6 +31,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       rastrearLocalizacao: false, // mapa dos técnicos: dado sensível, nasce DESLIGADO
       alertaAndamentoHoras: 4, // atividade esquecida em andamento: avisa depois de 4 h
       lancarDespesas: true, // despesas de campo pelo app: nasce LIGADO
+      osSimultaneas: "MESMO_LOCAL", // OS simultâneas (leva campo, item 18): mais de uma só no mesmo local
       // Notificações do colaborador definidas pela gestão: o chat, a OS nova/reagendada/cancelada e a esquecida obrigatórias
       pushRegras: { OS_NOVA: "OBRIGATORIO", OS_REAGENDADA: "OBRIGATORIO", OS_CANCELADA: "OBRIGATORIO", ATIVIDADE_ESQUECIDA: "OBRIGATORIO", OS_COMENTARIO: "OBRIGATORIO", ACEITE: "OPCIONAL", DESPESA: "OPCIONAL" },
       // REEMBOLSO: a política das despesas no lançamento — o padrão é o de sempre (sem limites, foto obrigatória, sem exigir OS)
@@ -38,11 +39,11 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 18 colunas app* (+ a regra das notificações)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 19 colunas app* (+ a regra das notificações)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });

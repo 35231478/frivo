@@ -1,0 +1,65 @@
+/**
+ * Leva campo 05/12 — T4 REGRAS: o SQL de produção (prisma/sql/2027-04-12_app_regras_os_simultaneas_material_padrao.sql)
+ * rodado de verdade num PostgreSQL descartável: aditivo, idempotente, não mexe no que existe, as linhas que já existem
+ * ficam com o padrão pedido e o resultado é EXATAMENTE o que o Prisma espera.
+ *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/sql-app-regras-os-simultaneas-material-padrao
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const URL = process.env.PG_TESTE_URL;
+const RAIZ = path.resolve(__dirname, "../..");
+const ARQUIVO = path.join(RAIZ, "prisma/sql/2027-04-12_app_regras_os_simultaneas_material_padrao.sql");
+const SCHEMA = `teste_t4_regras_${process.pid}`;
+const PRISMA = `teste_t4_regras_prisma_${process.pid}`;
+
+function psql(args: string[], schema = SCHEMA) {
+  return execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-At", ...args], {
+    env: { ...process.env, PGOPTIONS: `--search_path=${schema} --client_min_messages=warning` }, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"],
+  }).trim();
+}
+const sql = (q: string) => psql(["-c", q]);
+const coluna = (schema: string, tabela: string, nome: string) => sql(`SELECT data_type || ':' || is_nullable || ':' || coalesce(column_default, '-')
+  FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = '${tabela}' AND column_name = '${nome}'`);
+const fonte = () => fs.readFileSync(ARQUIVO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+
+describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", () => {
+  beforeAll(() => {
+    execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA};`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]);
+    sql(`
+      CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL UNIQUE);
+      INSERT INTO "configuracoes" VALUES ('c1', 'e1'), ('c2', 'e2');
+    `);
+    psql(["-f", ARQUIVO]);
+    psql(["-f", ARQUIVO]); // 2ª vez: idempotente
+    const url = `${URL}${URL!.includes("?") ? "&" : "?"}schema=${PRISMA}`;
+    execFileSync(path.join(RAIZ, "node_modules/.bin/prisma"), ["db", "push", "--skip-generate", "--schema", "prisma/schema.prisma"], { cwd: RAIZ, env: { ...process.env, DATABASE_URL: url }, stdio: "pipe" });
+  }, 180_000);
+  afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
+
+  it("item 18: a coluna da empresa é IDÊNTICA à do Prisma e as empresas que já existem ficam com 'MESMO_LOCAL'", () => {
+    expect(coluna(SCHEMA, "configuracoes", "app_os_simultaneas")).toBe("text:NO:'MESMO_LOCAL'::text");
+    expect(coluna(SCHEMA, "configuracoes", "app_os_simultaneas")).toBe(coluna(PRISMA, "configuracoes", "app_os_simultaneas"));
+    expect(sql(`SELECT string_agg("app_os_simultaneas", ',' ORDER BY "id") FROM "configuracoes"`)).toBe("MESMO_LOCAL,MESMO_LOCAL");
+  });
+
+  it("rodar de novo não desfaz o que a empresa configurou", () => {
+    sql(`UPDATE "configuracoes" SET "app_os_simultaneas" = 'UMA' WHERE "id" = 'c1'`);
+    psql(["-f", ARQUIVO]);
+    expect(sql(`SELECT "app_os_simultaneas" FROM "configuracoes" WHERE "id" = 'c1'`)).toBe("UMA");
+  });
+
+  it("é só aditivo: numa transação, sem DROP/DELETE/UPDATE/TRUNCATE/ALTER COLUMN, sem enum", () => {
+    const f = fonte();
+    expect(f).toMatch(/BEGIN;[\s\S]*COMMIT;/);
+    expect(f).not.toMatch(/\b(DROP|DELETE|UPDATE|TRUNCATE|ALTER COLUMN|CREATE TYPE|ENUM)\b/i);
+    for (const linha of f.split(";").map((l) => l.trim()).filter((l) => /^ALTER TABLE/i.test(l))) expect(linha).toMatch(/ADD COLUMN IF NOT EXISTS/);
+  });
+
+  it("o schema do Prisma aponta para as mesmas colunas", () => {
+    const schema = fs.readFileSync(path.join(RAIZ, "prisma/schema.prisma"), "utf8");
+    expect(schema).toMatch(/appOsSimultaneas\s+String\s+@default\("MESMO_LOCAL"\)\s+@map\("app_os_simultaneas"\)/);
+  });
+});

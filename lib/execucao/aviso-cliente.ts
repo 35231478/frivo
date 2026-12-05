@@ -25,6 +25,7 @@ import {
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
+import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
@@ -188,6 +189,12 @@ export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relo
       detalhes: `"${atividade.titulo}": ${status === "ENVIADO" ? `cliente avisado por e-mail (${para})` : `horário registrado; cliente não avisado — ${detalhe}`} (app do técnico)`.slice(0, 1000),
     },
   });
+  // Leva campo (item 18): "Cheguei" longe do endereço da OS, confirmado no app — fica para o escritório conferir
+  if (d.evento === "CHEGOU" && d.longe) {
+    await prisma.osHistorico.create({
+      data: { ordemServicoId: atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: ACAO_LONGE, criadoEm: registradoEm, detalhes: detalheLonge(atividade.titulo, d.longe).slice(0, 1000) },
+    });
+  }
 
   return ok({ evento: d.evento, em: registradoEm.toISOString(), status, jaEstava: false, aviso: recadoAviso(d.evento, status) }, 201);
 }

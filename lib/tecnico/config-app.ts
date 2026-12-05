@@ -11,6 +11,7 @@ import { ALERTA_HORAS_PADRAO, limiteHoras } from "@/lib/tecnico/andamento";
 
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
+import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
 
 /**
  * REEMBOLSO — a parte da política das despesas de campo que o app usa ao lançar: o limite por categoria (só avisa),
@@ -62,6 +63,8 @@ export interface ConfigApp {
   alertaAndamentoHoras: number;
   /** O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Desligado: o botão some e o servidor recusa */
   lancarDespesas: boolean;
+  /** OS simultâneas (lib/tecnico/simultaneas): uma por vez, mais de uma só no mesmo local (padrão) ou sem restrição */
+  osSimultaneas: ModoSimultaneas;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
   pushRegras: RegrasApp;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
@@ -86,6 +89,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   rastrearLocalizacao: false,
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
+  osSimultaneas: SIMULTANEAS_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   politicaDespesas: politicaDoApp(null),
 };
@@ -109,6 +113,7 @@ export interface ConfiguracaoApp {
   appRastrearLocalizacao: boolean;
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
+  appOsSimultaneas: string;
   appPushRegras: unknown;
   /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
   reembolsoConfig?: unknown;
@@ -133,6 +138,7 @@ export const SELECT_CONFIG_APP = {
   appRastrearLocalizacao: true,
   appAlertaAndamentoHoras: true,
   appLancarDespesas: true,
+  appOsSimultaneas: true,
   appPushRegras: true,
 } as const;
 
@@ -156,6 +162,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appRastrearLocalizacao: c.rastrearLocalizacao,
     appAlertaAndamentoHoras: limiteHoras(c.alertaAndamentoHoras),
     appLancarDespesas: c.lancarDespesas,
+    appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
     appPushRegras: lerRegrasApp(c.pushRegras),
   };
 }
@@ -185,6 +192,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     rastrearLocalizacao: ou(row.appRastrearLocalizacao, CONFIG_APP_PADRAO.rastrearLocalizacao),
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
+    osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
     pushRegras: lerRegrasApp(row.appPushRegras),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
   };

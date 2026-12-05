@@ -4,6 +4,7 @@
  * para o fim; empate pelo número da OS). Usado pelo servidor e testado à parte.
  */
 import { horaBR } from "@/lib/fuso";
+import { chaveDoLocal, nomeDoLocal, type LocalOs } from "@/lib/tecnico/simultaneas";
 
 export interface EnderecoLocal {
   logradouro?: string | null; numero?: string | null; complemento?: string | null; bairro?: string | null;
@@ -11,6 +12,29 @@ export interface EnderecoLocal {
 }
 
 const limpo = (v: string | null | undefined) => (v ?? "").trim();
+
+type UnidadeDaOs = EnderecoLocal & { nome?: string | null };
+type ClienteDaOs = { nome: string; nomeFantasia?: string | null; endereco?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; estado?: string | null; cep?: string | null };
+
+/**
+ * O LOCAL DE ATENDIMENTO da OS: o endereço da unidade (onde o serviço acontece); sem ele, o do cliente. É o mesmo
+ * endereço do cartão e da rota, e é por ele que vale a regra de OS simultâneas (lib/tecnico/simultaneas).
+ */
+export function localDoAtendimento(os: { unidadeId?: string | null; clienteId?: string | null; unidade: UnidadeDaOs | null; cliente: ClienteDaOs }): { endereco: EnderecoLocal; local: LocalOs } {
+  const u = os.unidade;
+  const c = os.cliente;
+  const endereco: EnderecoLocal = u && (u.logradouro || u.cidade || u.latitude !== null)
+    ? u
+    : { logradouro: c.endereco, numero: c.numero, bairro: c.bairro, cidade: c.cidade, estado: c.estado, cep: c.cep };
+  const linha = enderecoEmLinha(endereco);
+  return {
+    endereco,
+    local: {
+      chave: chaveDoLocal({ endereco: linha, unidadeId: os.unidadeId, clienteId: os.clienteId }),
+      nome: nomeDoLocal({ unidade: u?.nome, endereco: linha, cliente: limpo(c.nomeFantasia) || c.nome }),
+    },
+  };
+}
 
 /** "Rua X, 123 (sala 2) — Bairro, Cidade/UF". Vazio = sem endereço. */
 export function enderecoEmLinha(e: EnderecoLocal | null | undefined): string {
@@ -65,7 +89,7 @@ export const ehAparelhoApple = (userAgent: string | null | undefined) => /iPhone
 export const appsDeRota = (aparelhoApple: boolean) => APPS_ROTA.filter((a) => a.id !== "apple" || aparelhoApple);
 
 /** O destino (coordenadas ou endereço escrito) que o cartão guardou na rota do Google. */
-function destinoDaRota(rotaGoogle: string | null | undefined): string | null {
+export function destinoDaRota(rotaGoogle: string | null | undefined): string | null {
   if (!rotaGoogle) return null;
   try { return new URL(rotaGoogle).searchParams.get("destination") || null; } catch { return null; }
 }
@@ -122,11 +146,13 @@ export function descricaoParaApp(descricao: string | null | undefined, config: P
  * fica); "Exibir contatos" desligado tira o telefone. Aplicado NO SERVIDOR (o dado nem chega ao
  * aparelho); a tela confere de novo para o que já estava guardado.
  */
-export function aplicarPrivacidade<T extends DadosDoCliente>(c: T, config: Privacidade): T {
+export function aplicarPrivacidade<T extends DadosDoCliente & { local?: LocalOs | null }>(c: T, config: Privacidade): T {
   return {
     ...c,
     descricao: descricaoParaApp(c.descricao, config),
     ...(!config.exibirDadosCliente && { cliente: "", unidade: null, endereco: "", rota: null }),
+    // OS simultâneas: a chave do local fica (é opaca); o nome do local, não
+    ...(!config.exibirDadosCliente && c.local && { local: { ...c.local, nome: null } }),
     ...(!config.exibirContatosCliente && { telefone: null }),
   };
 }
