@@ -15,6 +15,8 @@
  * somente leitura > gravações a enviar. Antes de chegar, a faixa diz o que libera a execução (ou que falta o pedido do cliente).
  */
 
+import type { AbaOs } from "@/lib/tecnico/abas-os";
+
 export type AcaoOs =
   /** `aCaminho`: o "A caminho" ainda por tocar hoje (botão discreto ao lado do "Cheguei") */
   | { tipo: "cheguei"; aCaminho?: true }
@@ -45,6 +47,11 @@ export interface EntradaAcaoOs {
   proximoEquipamento: string | null;
   /** A conclusão já passa na trava (todos os atendidos completos) */
   podeConcluir: boolean;
+  /**
+   * T1: a aba aberta da OS. "Próximo equipamento" é da aba Equipamentos; em Materiais, Fotos e Extras o rodapé fica
+   * só com o "Mais ações" (ausente = a OS sem abas, antes de chegar)
+   */
+  aba?: AbaOs;
 }
 
 export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
@@ -55,7 +62,7 @@ export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   }
   if (e.pausada) return { tipo: "retomar" };
   if (e.aConferir > 0) return { tipo: "conferir", fotos: e.aConferir };
-  if (e.proximoEquipamento) return { tipo: "proximo", equipamentoId: e.proximoEquipamento };
+  if (e.proximoEquipamento) return e.aba && e.aba !== "equipamentos" ? { tipo: "nenhuma" } : { tipo: "proximo", equipamentoId: e.proximoEquipamento };
   return { tipo: "concluir", pronto: e.podeConcluir };
 }
 

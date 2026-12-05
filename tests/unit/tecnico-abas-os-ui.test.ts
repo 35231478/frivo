@@ -258,7 +258,8 @@ describe("lista de equipamentos: linha com a barra do estado", () => {
     n = 3;
     const { situacao } = await import("@/components/tecnico/execucao");
     const base = retrato().execucao.equipamentos[0];
-    expect(situacao({ ...base, feito: true, completo: true })).toMatchObject({ chave: "completo", rotulo: "Completo", tom: "concluida" });
+    // T1 (10): "Concluído" (antes "Completo")
+    expect(situacao({ ...base, feito: true, completo: true })).toMatchObject({ chave: "completo", rotulo: "Concluído", tom: "concluida" });
     expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semResposta: ["a"], semFoto: ["b"] } })).toMatchObject({ chave: "pendente", rotulo: "Faltam 2", tom: "andamento" });
     expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semFoto: ["b"] } })).toMatchObject({ rotulo: "Falta 1", tom: "andamento" });
     expect(situacao({ ...base, feito: false, observacao: "Cliente sem a chave da casa de máquinas" })).toMatchObject({ chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" });

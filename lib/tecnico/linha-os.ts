@@ -85,5 +85,39 @@ export function progressoDoDia(oss: readonly Parameters<typeof progressoDaOs>[0]
 /** O endereço numa linha sem travessão: "Av. Paulista, 1000 — São Paulo/SP" → "Av. Paulista, 1000, São Paulo/SP". */
 export const semTravessao = (t: string) => t.replace(/\s*[—–]\s*/g, ", ");
 
+/** T1: o código do QR com o rótulo uma vez só ("QR-0012" fica como está; "0012" vira "QR 0012" — nada de "QR QR-0012") */
+export const textoQr = (codigo: string) => (/^qr\b/i.test(codigo.trim()) ? codigo.trim() : `QR ${codigo.trim()}`);
+
 /** A contagem de equipamentos em texto curto: "1 equip.", "3 equip." (sem equipamento, nada). */
 export const textoEquipamentos = (n: number) => (n > 0 ? `${n} equip.` : null);
+
+/**
+ * Defeito (05/12): o prazo saía de 3 jeitos ("Vence hoje", "Prazo 07/12", "Vence hoje 05/12"). Um formato só, desta
+ * função: com folga, "Prazo 07/12" (a data é o que importa); no dia e depois, só o rótulo ("Vence hoje",
+ * "Atrasada 2 dias"). Usado pela linha do Meu dia e da Agenda e pelo topo da OS.
+ */
+export function textoPrazoApp(p: { dia: string; situacao: "NO_PRAZO" | "VENCE_HOJE" | "ATRASADO"; texto: string }): string {
+  if (p.situacao !== "NO_PRAZO") return p.texto;
+  const [, mes, dia] = p.dia.split("-");
+  return `Prazo ${dia}/${mes}`;
+}
+
+/** A cor do tipo de OS vem do cadastro (texto livre no banco): só hexadecimal vira cor na tela */
+export const corDoTipo = (cor: string | null | undefined) => (cor && /^#[0-9a-f]{3}([0-9a-f]{3})?([0-9a-f]{2})?$/i.test(cor.trim()) ? cor.trim() : null);
+
+/**
+ * T1 (14) — a identidade da OS, igual na linha do Meu dia/Agenda e no topo da OS:
+ *  1ª linha: o TIPO de OS (com o ponto na cor do tipo, a do cadastro Tipos de OS); sem tipo cadastrado, o título;
+ *  2ª: o nome da LOCALIZAÇÃO inteiro (a unidade; sem unidade, o endereço) — antes saía cortado ("Colegio Estad...");
+ *  3ª, menor: o cliente (inteiro, sempre o mesmo tratamento) e a quantidade de equipamentos.
+ * "Exibir dados do cliente" desligado: sem local nem cliente (privacidade; lib/tecnico/cartao).
+ */
+export function identidadeDaOs(
+  c: { tipoOs?: { nome: string; cor?: string | null } | null; titulo: string; cliente: string; unidade: string | null; endereco: string; equipamentos: number },
+  op: { verDados: boolean },
+): { tipo: string; cor: string | null; local: string | null; cliente: string | null; equip: string | null } {
+  const tipo = (c.tipoOs?.nome ?? "").trim() || c.titulo.trim();
+  const local = op.verDados ? ((c.unidade ?? "").trim() || semTravessao(c.endereco ?? "").trim() || null) : null;
+  const cliente = op.verDados ? semTravessao(c.cliente ?? "").trim() || null : null;
+  return { tipo, cor: corDoTipo(c.tipoOs?.cor), local, cliente: cliente && cliente !== local ? cliente : null, equip: textoEquipamentos(c.equipamentos) };
+}

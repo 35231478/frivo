@@ -128,6 +128,19 @@ describe("a barra em cápsula: o desenho", () => {
     expect(bolha()!.getAttribute("data-bolha-barra")).toBe("dia");
     expect(bolha()!.style.transform).toBe("translateX(0%)");
   });
+
+  it("T1 (19): na OS o cabeçalho é o lugar da barra fina (sem a marca); o \"Meu dia\" de baixo volta à lista e a marca reaparece", async () => {
+    await abrirApp(USUARIO, "/tecnico?ver=os&a=a1");
+    await esperar();
+    const topo = $("[data-topo-app]")!;
+    expect(topo.hasAttribute("data-topo-interno")).toBe(true);
+    expect(topo.querySelector("[data-lugar-barra-interna]")).not.toBeNull();
+    expect(topo.textContent).not.toContain("Técnico");
+    await tocar("dia");
+    expect(new URL(window.location.href).searchParams.get("ver")).toBeNull();
+    expect($("[data-topo-app]")!.hasAttribute("data-topo-interno")).toBe(false);
+    expect($("[data-topo-app]")!.textContent).toContain("Frivo");
+  });
 });
 
 describe("as barras de ação da OS e a câmera, com a cápsula", () => {

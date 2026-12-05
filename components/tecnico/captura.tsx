@@ -205,7 +205,10 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   useEffect(() => { setTexto(valor); }, [valor]);
   useEffect(() => () => { gravador.current?.parar(); }, []);
 
-  const salvar = (t: string) => { if (t.trim() !== (valor ?? "").trim()) onSalvar(t.trim()); };
+  // T1 (19): o último texto entregue para gravar (até o valor novo voltar do aparelho, ele não conta como "não salvo")
+  const [entregue, setEntregue] = useState<string | null>(null);
+  const salvar = (t: string) => { if (t.trim() !== (valor ?? "").trim()) { setEntregue(t.trim()); onSalvar(t.trim()); } };
+  const rascunho = !desabilitado && texto.trim() !== (valor ?? "").trim() && texto.trim() !== entregue;
   const gravar = onAudio && podeGravar() && !desabilitado;
   const voz = useDitado({ texto, aoMudar: (t) => { setTexto(t); aoDigitar?.(t); }, aoFim: salvar, desabilitado,
     semSinal: gravar ? "Sem sinal para ditar: grave um áudio ou digite." : undefined });
@@ -238,7 +241,8 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   }
 
   return (
-    <div className="space-y-2" data-observacao-voz>
+    // T1 (19): digitado e ainda não gravado (a saída da tela pergunta antes)
+    <div className="space-y-2" data-observacao-voz data-rascunho={rascunho || undefined}>
       <label className="block text-sm font-semibold text-ink">
         {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
       </label>

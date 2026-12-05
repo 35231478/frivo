@@ -29,13 +29,20 @@ export interface Guardado {
   salvoEm: number;
   /** T1 (4): equipamentos da atividade e quantos já estão resolvidos (retrato + fila do aparelho) */
   equipamentos?: { total: number; resolvidos: number };
+  /** T1 (2): os equipamentos da atividade (nome, TAG e ambiente) para os detalhes na linha */
+  listaEquipamentos?: { id: string; titulo: string; tag: string | null; local: string | null }[];
 }
 
 /** O que o card aproveita de um retrato guardado. */
 export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: OperacaoFila[]): Guardado {
   const g: Guardado = { status: r.execucao.atividade.status, avisos: r.execucao.avisos, avisoCliente: r.avisoCliente, salvoEm };
-  // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
-  if (fila) g.equipamentos = equipamentosResolvidos(estadoDaAtividade(r, fila).equipamentos);
+  if (fila) {
+    const lista = estadoDaAtividade(r, fila).equipamentos;
+    // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
+    g.equipamentos = equipamentosResolvidos(lista);
+    // T1 (2): os equipamentos da OS, para os detalhes abertos na própria linha do Meu dia
+    g.listaEquipamentos = lista.map((e) => ({ id: e.equipamento.id, titulo: e.equipamento.titulo, tag: e.equipamento.tag, local: e.equipamento.local }));
+  }
   return g;
 }
 

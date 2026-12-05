@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BARRA_DIVIDIDA, BotaoVoltar, CARTAO } from "@/components/tecnico/grade";
+import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
+import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
+import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { ListPlus, Loader2, Pencil, Plus, QrCode, Search, Trash2, WifiOff, Camera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { BotaoFoto, Miniatura, ObservacaoVoz } from "@/components/tecnico/captura";
-import { irPara, useAtividade, useTecnico, voltarPara } from "@/components/tecnico/contexto";
+import { irPara, useAtividade, useRestaurarRolagem, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
@@ -46,7 +48,7 @@ import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
-import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 
@@ -63,9 +65,18 @@ export function situacao(e: EquipamentoTela): { chave: string; rotulo: string; t
     // Marcado como não atendido (com o motivo) ou já mexido: "Não atendido"; senão ainda "A fazer"
     return naoAtendido(e) ? { chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" } : { chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" };
   }
-  if (e.completo) return { chave: "completo", rotulo: "Completo", tom: "concluida" };
-  const n = e.faltas.semResposta.length + e.faltas.semFoto.length + e.faltas.semObservacao.length + (e.faltas.formulario ? 1 : 0);
-  return { chave: "pendente", rotulo: n === 1 ? "Falta 1" : `Faltam ${n}`, tom: "andamento" };
+  // T1 (10): "Concluído" (a palavra do resto do app); o "Faltam N" é a MESMA conta da tela do equipamento
+  if (e.completo) return { chave: "completo", rotulo: "Concluído", tom: "concluida" };
+  return { chave: "pendente", rotulo: textoFaltam(contagemDoEquipamento(e).faltam), tom: "andamento" };
+}
+
+/**
+ * T1 (10): a ordem da lista de equipamentos da OS — o que ainda é trabalho em cima (a fazer e com falta, na ordem da
+ * OS) e o que acabou embaixo (concluídos, depois os não atendidos). A posição "N de M" do equipamento segue a da OS.
+ */
+export function ordemDaLista<T extends EquipamentoTela>(lista: readonly T[]): T[] {
+  const peso = (e: T) => { const c = situacao(e).chave; return c === "completo" ? 1 : c === "nao-atendido" ? 2 : 0; };
+  return lista.map((e, i) => ({ e, i, p: peso(e) })).sort((a, b) => a.p - b.p || a.i - b.i).map((x) => x.e);
 }
 
 /** A OS no app: local, equipamentos (com o que falta), serviço extra e a conclusão (com a trava da Etapa 1). */
@@ -86,7 +97,7 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
     if (id) irPara({ ver: "os", a: atividadeId, e: id });
   }, [primeiro, pronta]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (carregando) return <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>;
+  if (carregando) return <><Voltar /><div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div></>;
   if (!retrato || !tela) {
     return (
       <div className="space-y-4" data-vista="os-indisponivel">
@@ -110,10 +121,9 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 
+/** T1 (19): a OS ainda carregando (ou fora do aparelho) também tem a barra fina, com o voltar para o Meu dia */
 function Voltar() {
-  return (
-    <BotaoVoltar rotulo="Meu dia" onClick={() => voltarPara({ ver: "dia" })} />
-  );
+  return <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo="" data-voltar-os />;
 }
 
 /**
@@ -147,6 +157,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
   const [aba, setAba] = useAbaOs(atividadeId);
   const [busca, setBusca] = useState("");
+  // T1 (19): voltar de um equipamento reabre a lista da OS onde ela estava
+  useRestaurarRolagem(true);
   // Câmera rápida: fotos em rajada que o app organiza pelo QR; as sem equipamento esperam a conferência
   const { guarda: guardaRapida, sessao: rapida } = useRapida(atividadeId);
   const [cameraAberta, setCameraAberta] = useState(false);
@@ -186,6 +198,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const acao = acaoPrincipalDaOs({
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
     encerrada: x.bloqueada, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
+    aba: previa ? undefined : aba,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
@@ -235,13 +248,18 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   }
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
-  const visiveis = previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca));
+  // T1 (10): os pendentes em cima, os concluídos descem para o fim
+  const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca)));
   const progresso = (
     <>
           {x.equipamentos.length > 0 && (
-            <div className="h-2 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
-              aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
-              <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
+            <div className="flex items-center gap-2">
+              <div className="h-2 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
+                aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
+                <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
+              </div>
+              {/* T1 (10): a barra com o número (antes de chegar, o número já está no título da lista) */}
+              {!previa && <span className="shrink-0 text-sm font-semibold text-ink tabular-nums" data-progresso-equipamentos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
             </div>
           )}
     </>
@@ -251,32 +269,42 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         {!x.equipamentos.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-sem-equipamentos>Nenhum equipamento nesta OS</p>}
         {busca.trim() && !visiveis.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-busca-vazia>Nenhum equipamento encontrado</p>}
         {/* Uma caixa, uma linha por equipamento, com a barra do estado (docs/padrao-visual-app-tecnico.md): o nome, a
-            TAG e o ambiente na frente (vocabulário do ofício), e o estado em texto. Sem ícone de enfeite nem pílula. */}
+            TAG e o ambiente na frente (vocabulário do ofício), e o estado em texto à direita — T1 (10): o "Concluído"
+            num rótulo verde-claro suave, o "Faltam N" em âmbar. */}
         {visiveis.length > 0 && (
           <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")} data-lista-equipamentos>
             {visiveis.map((e) => {
               const s = situacao(e);
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
               const com = comissoes.get(e.equipamento.id);
+              const garantia = !!e.equipamento.garantiaAte;
               const corpo = (
-                <span className="min-w-0 flex-1 leading-snug">
-                  <span className="block text-base font-semibold text-ink truncate" data-nome-equip>{semTravessao(e.equipamento.titulo)}</span>
-                  <span className="flex gap-x-3 min-w-0 text-sm text-ink-muted" data-ident-equip>
-                    {e.equipamento.tag && <span className="shrink-0 font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
-                    {e.equipamento.local && <span className="min-w-0 truncate" data-local-equip>{e.equipamento.local}</span>}
-                    {e.equipamento.tipo?.nome && <span className="min-w-0 truncate">{e.equipamento.tipo.nome}</span>}
-                  </span>
-                  <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-                    <span className={cn("font-semibold", TEXTO_TOM[s.tom])} data-situacao-texto>{s.rotulo}</span>
-                    <SeloGarantia fim={e.equipamento.garantiaAte} texto />
-                    {com && (
-                      <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao} className="anim-comissao inline-flex gap-x-1.5">
-                        <span className="font-semibold text-ink tabular-nums">{formatarMoeda(com.valor)}</span>{" "}
-                        <span className="text-ink-muted">{ROTULO_SITUACAO_APP[com.situacao]}</span>
+                <>
+                  <span className="min-w-0 flex-1 leading-snug">
+                    <span className="block text-base font-semibold text-ink truncate" data-nome-equip>{semTravessao(e.equipamento.titulo)}</span>
+                    <span className="flex gap-x-3 min-w-0 text-sm text-ink-muted" data-ident-equip>
+                      {e.equipamento.tag && <span className="shrink-0 font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
+                      {e.equipamento.local && <span className="min-w-0 truncate" data-local-equip>{e.equipamento.local}</span>}
+                      {e.equipamento.tipo?.nome && <span className="min-w-0 truncate">{e.equipamento.tipo.nome}</span>}
+                    </span>
+                    {(garantia || com) && (
+                      <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
+                        <SeloGarantia fim={e.equipamento.garantiaAte} texto />
+                        {com && (
+                          <span key={com.situacao} data-comissao-equip={e.equipamento.id} data-situacao-comissao={com.situacao} className="anim-comissao inline-flex gap-x-1.5">
+                            <span className="font-semibold text-ink tabular-nums">{formatarMoeda(com.valor)}</span>{" "}
+                            <span className="text-ink-muted">{ROTULO_SITUACAO_APP[com.situacao]}</span>
+                          </span>
+                        )}
                       </span>
                     )}
                   </span>
-                </span>
+                  {" "}
+                  <span data-situacao-texto
+                    className={cn("shrink-0 self-center ml-3 text-sm font-semibold tabular-nums", TEXTO_TOM[s.tom], s.chave === "completo" && "rounded-full bg-success-50 px-2.5 py-0.5")}>
+                    {s.rotulo}
+                  </span>
+                </>
               );
               return (
                 <li key={e.equipamento.id} className="relative" data-tom={s.tom}>
@@ -299,7 +327,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   );
 
   return (
-    <div className="space-y-4 pb-32" data-vista={previa ? "os-antes-de-chegar" : "os"}>
+    <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista={previa ? "os-antes-de-chegar" : "os"}>
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa} />
       <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} origem={origem} recusada={recusada} />
       {/* A17: equipamento tirado da OS pelo escritório com gravações deste aparelho por subir: avisa e descarta de uma vez */}
@@ -403,11 +431,11 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         </>
       )}
 
-      {/* Câmera rápida: flutuante, à mão em qualquer ponto da OS (fotos com a etiqueta QR vão para o equipamento certo) */}
-      {!so && <BotaoCameraRapida onClick={() => setCameraAberta(true)} />}
-
+      {/* Câmera rápida: à mão em qualquer ponto da OS (fotos com a etiqueta QR vão para o equipamento certo) — T1: no
+          rodapé, ao lado do botão principal (flutuando, cobria o estado da linha do equipamento) */}
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximoTitulo={nomeProximo} onAcao={aoAcao}
-        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null} />
+        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null}
+        camera={so ? undefined : () => setCameraAberta(true)} />
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} />}
       {cameraAberta && (
@@ -551,7 +579,8 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
             <li key={f.clientId ?? f.id ?? i} className="rounded-card border border-surface-border bg-white p-2.5 flex gap-3 items-center" data-foto-servico>
               <Miniatura src={srcFotoServico(x.os.id, f)} alt={f.legenda ?? `foto ${i + 1}`} pendente={f.pendente} onRemover={so ? undefined : () => remover(f)} jaConfirma />
               {editando === chaveDe(f) ? (
-                <span className="min-w-0 flex-1 space-y-2">
+                // T1 (19): a legenda em edição e diferente da gravada: sair da tela pergunta antes
+                <span className="min-w-0 flex-1 space-y-2" data-rascunho={texto.trim() !== (f.legenda ?? "").trim() || undefined}>
                   <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" data-legenda-editar autoFocus
                     className="w-full rounded-lg border border-surface-border px-3 py-2 text-base" />
                   <span className="flex gap-2">

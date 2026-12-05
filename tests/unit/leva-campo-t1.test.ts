@@ -6,9 +6,16 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null }) }));
 
 import { localizacaoNoTopo } from "@/lib/tecnico/localizacao-topo";
-import { progressoDaOs, progressoDoDia } from "@/lib/tecnico/linha-os";
+import { corDoTipo, identidadeDaOs, progressoDaOs, progressoDoDia, textoPrazoApp, textoQr } from "@/lib/tecnico/linha-os";
 import { equipamentosResolvidos } from "@/lib/tecnico/chegada";
 import { barraDoDia } from "@/components/tecnico/meu-dia";
+import { CHAVE_DE, estadoAoEmpilhar, estadoAoTrocar, passosAte, pilhaDoEstado, PILHA_MAX } from "@/lib/tecnico/historico-app";
+import { CHAVE_VISTA_DE_BAIXO } from "@/components/tecnico/voltar-raiz";
+import { tituloDaBarra } from "@/components/tecnico/barra-interna";
+import { rotaNoTopo } from "@/components/tecnico/os-moldura";
+import { ordemDaLista, situacao } from "@/components/tecnico/execucao";
+import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { acaoPrincipalDaOs, type EntradaAcaoOs } from "@/lib/tecnico/acao-os";
 import type { CartaoTela, EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 
 describe("T1 (4): a barra do dia conta de verdade (antes: só as concluídas, vazia com 2 OS em andamento)", () => {
@@ -64,5 +71,144 @@ describe("T1 (3): localização vira ícone no topo; a faixa só volta com probl
   it("permissão negada ou GPS sem posição: a faixa volta", () => {
     expect(localizacaoNoTopo({ desligado: false, leitura: "sem-permissao" })).toEqual({ icone: true, faixa: "bloqueada" });
     expect(localizacaoNoTopo({ desligado: false, leitura: "sem-gps" })).toEqual({ icone: true, faixa: "sem-gps" });
+  });
+});
+
+describe("T1 (14): a identidade da OS — tipo com a cor do cadastro, o local inteiro, o cliente e os equipamentos", () => {
+  const base = { tipoOs: { nome: "Preventiva", cor: "#16a34a" }, titulo: "Manutenção mensal", cliente: "Secretaria de Educação", unidade: "Colegio Estadual Professor Joao Batista de Oliveira", endereco: "Rua A, 10", equipamentos: 3 };
+  it("1ª linha o tipo (sem tipo, o título); 2ª o local inteiro; 3ª o cliente e a quantidade", () => {
+    expect(identidadeDaOs(base, { verDados: true })).toEqual({
+      tipo: "Preventiva", cor: "#16a34a", local: "Colegio Estadual Professor Joao Batista de Oliveira", cliente: "Secretaria de Educação", equip: "3 equip.",
+    });
+    expect(identidadeDaOs({ ...base, tipoOs: null }, { verDados: true }).tipo).toBe("Manutenção mensal");
+  });
+  it("sem unidade, o endereço é o local; cliente igual ao local não repete; sem os dados do cliente, nem local nem cliente", () => {
+    expect(identidadeDaOs({ ...base, unidade: null, endereco: "Av. Brasil — 500" }, { verDados: true }).local).toBe("Av. Brasil, 500");
+    expect(identidadeDaOs({ ...base, cliente: base.unidade }, { verDados: true }).cliente).toBeNull();
+    expect(identidadeDaOs(base, { verDados: false })).toMatchObject({ local: null, cliente: null, tipo: "Preventiva" });
+  });
+  it("a cor do tipo só vale em hexadecimal (o cadastro é texto livre)", () => {
+    expect(corDoTipo("#3B82F6")).toBe("#3B82F6");
+    expect(corDoTipo("#abc")).toBe("#abc");
+    expect(corDoTipo("red; background:url(x)")).toBeNull();
+    expect(corDoTipo(null)).toBeNull();
+  });
+});
+
+describe("T1 (defeito): o prazo escrito de um jeito só", () => {
+  it("com folga, a data ('Prazo dd/mm'); no dia e depois, só o rótulo (sem a data repetida)", () => {
+    expect(textoPrazoApp({ dia: "2026-12-07", situacao: "NO_PRAZO", texto: "No prazo" })).toBe("Prazo 07/12");
+    expect(textoPrazoApp({ dia: "2026-12-05", situacao: "VENCE_HOJE", texto: "Vence hoje" })).toBe("Vence hoje");
+    expect(textoPrazoApp({ dia: "2026-12-03", situacao: "ATRASADO", texto: "Atrasada 2 dias" })).toBe("Atrasada 2 dias");
+  });
+});
+
+describe("T1 (1): a Rota só antes de começar", () => {
+  it("agendada tem Rota; em andamento, concluída ou cancelada, não", () => {
+    expect(rotaNoTopo("AGENDADA")).toBe(true);
+    for (const s of ["EM_ANDAMENTO", "CONCLUIDA", "CANCELADA"]) expect(rotaNoTopo(s), s).toBe(false);
+  });
+});
+
+describe("T1 (19): o histórico do app — cada tela interna empilha uma entrada e sabe as de baixo", () => {
+  it("empilhar guarda a vista de baixo (a mesma chave do voltar da raiz) e a pilha inteira", () => {
+    expect(CHAVE_DE).toBe(CHAVE_VISTA_DE_BAIXO);
+    const naOs = estadoAoEmpilhar("/tecnico", { frivoRaiz: true });
+    expect(naOs).toEqual({ frivoDe: "/tecnico", frivoPilha: ["/tecnico"] });
+    const noEquip = estadoAoEmpilhar("/tecnico?ver=os&a=a1", naOs);
+    expect(pilhaDoEstado(noEquip)).toEqual(["/tecnico", "/tecnico?ver=os&a=a1"]);
+    // "Meu dia" de um equipamento: dois passos para trás (o equipamento e a OS), sem empilhar o Meu dia por cima
+    expect(passosAte(pilhaDoEstado(noEquip), "/tecnico")).toBe(2);
+    expect(passosAte(pilhaDoEstado(noEquip), "/tecnico?ver=os&a=a1")).toBe(1);
+    expect(passosAte(pilhaDoEstado(noEquip), "/tecnico?ver=agenda")).toBeNull();
+  });
+  it("trocar (o app ajustando o endereço) mantém o lugar na pilha; entrada antiga só com o 'de' ainda funciona", () => {
+    const noEquip = { frivoDe: "/tecnico?ver=os&a=a1", frivoPilha: ["/tecnico", "/tecnico?ver=os&a=a1"] };
+    expect(estadoAoTrocar(noEquip)).toEqual(noEquip);
+    expect(estadoAoTrocar(null)).toBeNull();
+    expect(pilhaDoEstado({ frivoDe: "/tecnico" })).toEqual(["/tecnico"]);
+    expect(pilhaDoEstado({ frivoPilha: [1, 2] })).toEqual([]);
+  });
+  it("a pilha não cresce sem fim", () => {
+    let s: Record<string, unknown> | null = null;
+    for (let i = 0; i < PILHA_MAX + 10; i++) s = estadoAoEmpilhar(`/tecnico?ver=os&a=${i}`, s);
+    expect(pilhaDoEstado(s)).toHaveLength(PILHA_MAX);
+  });
+  it("o meio da barra fina: 'Tipo de OS · OS-0000' (sem tipo, só o número)", () => {
+    expect(tituloDaBarra("Preventiva", "OS-0412")).toBe("Preventiva · OS-0412");
+    expect(tituloDaBarra("  ", "OS-0412")).toBe("OS-0412");
+  });
+});
+
+/** Um equipamento da tela com as faltas dadas (o resto mínimo) */
+type ItemLeve = { texto: string; ativo?: boolean; tipoResposta?: string; grandeza?: string | null };
+function equip(id: string, o: Omit<Partial<EquipamentoTela>, "itens"> & { itens?: ItemLeve[] } = {}): EquipamentoTela {
+  const itens = (o.itens ?? []).map((it, i) => Object.assign({ id: `${id}-i${i}`, pedirFoto: false, pedirObservacao: false, unidade: null, ativo: true, tipoResposta: "OK_ATENCAO_NA" }, it));
+  return {
+    vinculoId: id, feito: false, observacao: null, equipamento: { id, titulo: `Equip ${id}` }, respostas: {}, fotos: [], formulario: null,
+    faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false, ...o, itens,
+  } as unknown as EquipamentoTela;
+}
+
+describe("T1 (defeito): UMA conta do que falta no equipamento", () => {
+  it("o caso do campo: 4 itens respondidos, um em Atenção sem foto e sem observação — 3 de 4, Falta 1 (antes: '4 de 4', 'Tudo respondido' e 'Faltam 2')", () => {
+    const e = equip("e1", {
+      feito: true, itens: [{ texto: "Filtro" }, { texto: "Dreno" }, { texto: "Pressão", tipoResposta: "MEDICAO" }, { texto: "Ruído" }],
+      faltas: { semResposta: [], semFoto: ["Dreno"], semObservacao: ["Dreno"], formulario: null },
+    });
+    const c = contagemDoEquipamento(e);
+    expect(c).toMatchObject({ total: 4, prontos: 3, faltam: 1 });
+    expect(c.pendencias.map((p) => p.rotulo)).toEqual(["Foto e observação: Dreno"]);
+    expect(textoFaltam(c.faltam)).toBe("Falta 1");
+    // a lista da OS diz o mesmo número
+    expect(situacao(e).rotulo).toBe("Falta 1");
+  });
+  it("uma linha por item, na ordem do checklist; o calculado (ΔT) e o inativo não contam; o formulário obrigatório conta um", () => {
+    const e = equip("e2", {
+      feito: true,
+      itens: [{ texto: "A" }, { texto: "B" }, { texto: "ΔT", tipoResposta: "MEDICAO", grandeza: "DELTA_T" }, { texto: "Velho", ativo: false }, { texto: "C" }],
+      formulario: { obrigatorioConcluir: true } as never,
+      faltas: { semResposta: ["C"], semFoto: ["A"], semObservacao: [], formulario: { nome: "PMOC", campos: ["Assinatura"] } },
+    });
+    const c = contagemDoEquipamento(e);
+    expect(c).toMatchObject({ total: 4, prontos: 1, faltam: 3 });
+    expect(c.pendencias.map((p) => p.rotulo)).toEqual(["Foto: A", "Responder: C", "Formulário “PMOC”: “Assinatura”"]);
+    expect(c.pendencias.map((p) => p.item)).toEqual(["A", "C", null]);
+  });
+});
+
+describe("T1 (10): a lista de equipamentos — 'Concluído', pendentes em cima, concluídos no fim", () => {
+  it("o estado pronto se chama 'Concluído' (antes 'Completo')", () => {
+    expect(situacao(equip("x", { feito: true, completo: true }))).toMatchObject({ chave: "completo", rotulo: "Concluído", tom: "concluida" });
+  });
+  it("a fazer e com falta em cima (na ordem da OS), concluídos depois e os não atendidos por último", () => {
+    const lista = [
+      equip("pronto1", { feito: true, completo: true }),
+      equip("afazer", {}),
+      equip("naoAtendido", { observacao: "cliente fechado" }),
+      equip("falta", { feito: true, faltas: { semResposta: ["X"], semFoto: [], semObservacao: [], formulario: null }, itens: [{ texto: "X" }] }),
+      equip("pronto2", { feito: true, completo: true }),
+    ];
+    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["afazer", "falta", "pronto1", "pronto2", "naoAtendido"]);
+  });
+});
+
+describe("T1 (defeito): 'Próximo equipamento' só na aba Equipamentos", () => {
+  const entrada: EntradaAcaoOs = { previa: false, aCaminho: false, avisarCliente: false, aguardandoPedido: false, encerrada: false, naoConcluida: false, pausada: false, aConferir: 0, proximoEquipamento: "e2", podeConcluir: false };
+  it("na aba Equipamentos (ou sem aba), o próximo; em Materiais, Fotos e Extras, nenhum botão principal", () => {
+    expect(acaoPrincipalDaOs(entrada)).toEqual({ tipo: "proximo", equipamentoId: "e2" });
+    expect(acaoPrincipalDaOs({ ...entrada, aba: "equipamentos" })).toEqual({ tipo: "proximo", equipamentoId: "e2" });
+    for (const aba of ["materiais", "fotos", "extras"] as const) expect(acaoPrincipalDaOs({ ...entrada, aba }), aba).toEqual({ tipo: "nenhuma" });
+    // as outras ações não dependem da aba
+    expect(acaoPrincipalDaOs({ ...entrada, aba: "fotos", proximoEquipamento: null, podeConcluir: true })).toEqual({ tipo: "concluir", pronto: true });
+    expect(acaoPrincipalDaOs({ ...entrada, aba: "materiais", pausada: true })).toEqual({ tipo: "retomar" });
+  });
+});
+
+describe("T1 (defeito): o QR sem o rótulo repetido", () => {
+  it("'QR-0012' fica como está; só o número ganha o 'QR'", () => {
+    expect(textoQr("QR-0012")).toBe("QR-0012");
+    expect(textoQr("qr 77")).toBe("qr 77");
+    expect(textoQr("0012")).toBe("QR 0012");
   });
 });

@@ -23,9 +23,22 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string; cla
 const ICONE = { offline: CloudOff, sincronizando: Loader2, pendente: CloudUpload, erro: AlertTriangle, sessao: LogIn, sincronizado: CheckCircle2, recusado: AlertTriangle } as const;
 
 /** O indicador sempre visível no topo do app: o técnico sabe se o que gravou já subiu. */
-export function IndicadorSync({ estado, onClick }: { estado: EstadoSync; onClick?: () => void }) {
+export function IndicadorSync({ estado, onClick, compacto }: { estado: EstadoSync; onClick?: () => void;
+  /** T1 (19): na barra fina das telas internas, só o ícone na cor do estado (o texto vai no aria-label) */ compacto?: boolean }) {
   const r = rotuloSync(estado);
   const Icone = ICONE[estado.situacao];
+  if (compacto) {
+    // Sincronizado: o ícone discreto; o que pede atenção leva a cor do estado (e o número, quando há fila)
+    const tom = estado.situacao === "sincronizado" ? "text-ink-subtle" : estado.situacao === "sincronizando" ? "text-acento" : estado.situacao === "offline" ? "text-previsto-texto" : estado.situacao === "pendente" ? "text-atencao-texto" : "text-atrasado-texto";
+    const n = estado.situacao === "erro" ? estado.erros : estado.pendentes;
+    return (
+      <button type="button" onClick={onClick} title={r.detalhe} aria-label={`${r.texto}. ${r.detalhe}`} data-sync={estado.situacao} data-sync-compacto
+        className={cn("relative inline-flex items-center justify-center gap-0.5 rounded-full px-1 touch-target", tom)}>
+        <Icone className={cn("w-5 h-5", estado.situacao === "sincronizando" && "animate-spin")} aria-hidden />
+        {estado.situacao !== "sincronizado" && n > 0 && <span className="text-xs font-bold tabular-nums">{n}</span>}
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={onClick} title={r.detalhe} aria-label={`${r.texto}. ${r.detalhe}`} data-sync={estado.situacao}
       className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold touch-target", r.classe)}>

@@ -143,9 +143,14 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     // PR C: o cartão antigo saiu; Meu dia e Agenda usam a LinhaOs (padrão do app): o cliente em até 2 linhas, com
     // reticências e o nome inteiro no title (como no topo da OS); a contagem em texto, que some sem equipamento
     expect(m).not.toContain("function CartaoAtividade");
-    expect(m).toContain('<span className={cn("block line-clamp-2 break-words", recuoIcones, proxima ? "text-base font-bold" : "text-[15px] font-semibold", apagada ? "text-ink-muted" : "text-ink")} data-cliente-cartao title={cliente || c.titulo}>');
-    expect(m).not.toMatch(/"block truncate"[^\n]*data-cliente-cartao/);
-    expect(m).toContain("const equip = textoEquipamentos(c.equipamentos);");
+    // T1 (14): a identidade da OS (tipo, local, cliente e equipamentos) é um desenho só, o mesmo do topo da OS; o
+    // cliente e o local saem INTEIROS (antes, até 2 linhas aqui e cortado no topo — o defeito do "um tratamento só")
+    expect(m).toContain("<LinhasIdentidadeOs id={id} destaque={proxima} apagada={apagada} recuo={recuoIcones} titulo={c.titulo} />");
+    const ident = ler("components/tecnico/identidade-os.tsx");
+    expect(ident).toMatch(/className="min-w-0 break-words" data-cliente-os/);
+    expect(ident).not.toMatch(/truncate|line-clamp/);
+    // a contagem em texto, que some sem equipamento
+    expect(ler("lib/tecnico/linha-os.ts")).toContain("equip: textoEquipamentos(c.equipamentos)");
   });
   it("OS e equipamento: a faixa de só leitura vem do status (cancelada ≠ concluída)", () => {
     // Na OS, a faixa (uma só) fica na moldura da tela (components/tecnico/os-moldura.tsx)
