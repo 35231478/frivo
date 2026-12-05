@@ -2,6 +2,7 @@
 
 import { useState, type MouseEvent } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
+import { neutro } from "@/lib/ui/tokens";
 
 const comParametro = (url: string, p: string) => `${url}${url.includes("?") ? "&" : "?"}${p}`;
 
@@ -25,7 +26,7 @@ function abaComAviso(): Window | null {
   if (!w) return null;
   try {
     w.document.title = TEXTO_PREPARANDO;
-    w.document.body.innerHTML = `<p style="font:16px system-ui,sans-serif;color:#334;margin:40px;text-align:center">${TEXTO_PREPARANDO}</p>`;
+    w.document.body.innerHTML = `<p style="font:16px system-ui,sans-serif;color:${neutro.secundario};margin:40px;text-align:center">${TEXTO_PREPARANDO}</p>`;
   } catch {
     // aba sem acesso ao documento: segue só com o endereço depois
   }
