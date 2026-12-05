@@ -208,7 +208,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "fotoOs": return adicionarFotoOs(ctx, op.dados);
     case "fotoOsRemover": return removerFotoOs(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoOsLegenda": return editarLegendaFoto({ ...ator, podeEditarOs: lote.podeEditarOs ?? true }, ctx.atividade.ordemServico.id, {
-      origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id,
+      origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id, doApp: ctx,
     });
     case "fotoLegenda": {
       const p = { origem: "EXECUCAO" as const, fotoId: op.dados.id, clientId: op.dados.clientId, atividadeId: ctx.atividade.id };

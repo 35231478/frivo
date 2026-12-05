@@ -23,6 +23,7 @@ import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
+import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -106,6 +107,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   ]);
   // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
   const naoConcluida = await naoConcluidaParaRetrato(atividadeId);
+  // N8/N10: quem mexe no quê (o sinal `podeMexer`, sem o id do autor) e o colega que mexeu no equipamento depois
+  const autoria = await autoriaParaRetrato(execucao, { empresaId, usuarioId: guard.session.user.id, tecnicoId: escopo.tecnicoId });
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
@@ -116,10 +119,11 @@ export async function GET(_: NextRequest, { params }: Params) {
       // encerrada como não concluída
       bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
       naoConcluida,
-      equipamentos: execucao.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
+      equipamentos: autoria.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição
-      adicionais: execucao.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
+      adicionais: autoria.adicionais.map(({ statusCobranca, ...a }) => ({ ...a, cobrancaDecidida: statusCobranca !== "A_AVALIAR" })),
+      fotosServico: autoria.fotosServico,
       avisos,
       materiais,
       separado,

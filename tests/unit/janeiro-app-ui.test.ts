@@ -62,7 +62,8 @@ describe("excluir foto pergunta antes", () => {
   it("a das fotos do serviço é a que já pergunta; as outras perguntam na miniatura", () => {
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex.match(/jaConfirma \/>/g)?.length).toBe(1);
-    expect(ex).toContain("onRemover={so ? undefined : () => remover(f)} jaConfirma />");
+    // N10: a foto do serviço de outro (e eu não sou o líder) não tem o X
+    expect(ex).toContain("onRemover={so || !minha ? undefined : () => remover(f)} jaConfirma />");
   });
 });
 

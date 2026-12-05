@@ -23,6 +23,7 @@ import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
@@ -57,6 +58,8 @@ interface Props {
   comissao?: ComissaoRetrato | null;
   /** A23: a legenda das fotos se corrige (lib/tecnico/offline/estado › podeEditarLegenda); ausente = só pela OS encerrada */
   podeLegenda?: boolean;
+  /** N8: a última gravação deste aparelho neste equipamento (lib/tecnico/autoria › ultimoToqueNoAparelho); null = nenhuma */
+  ultimoToque?: number | null;
 }
 
 /**
@@ -65,7 +68,7 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, ultimoToque = null }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const so = x.bloqueada;
@@ -129,7 +132,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const ultimaResposta = useRef<{ itemId: string; valor: unknown } | null>(null);
   const ultimo = useRef(e);
   ultimo.current = e;
+  // N8: outra pessoa gravou neste equipamento depois da última vez que este técnico mexeu — avisa ao abrir e ao gravar
+  // uma resposta por cima (o retrato pode ter chegado com a tela aberta). Só avisa: a última gravação continua valendo
+  const meuUltimo = useRef(ultimoToque);
+  meuUltimo.current = ultimoToque;
+  const [aviso, setAviso] = useState(() => avisoColega(e.colega, ultimoToque));
   const responder = (itemId: string, dados: Record<string, unknown>) => {
+    const agora = avisoColega(ultimo.current.colega, meuUltimo.current);
+    if (agora) setAviso(agora);
     const p = registrar([op({ tipo: "resposta", itemId, dados })]);
     gravacao.current = p;
     ultimaResposta.current = "valor" in dados ? { itemId, valor: dados.valor ?? null } : null;
@@ -232,6 +242,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
           {qr && <span className="tabular-nums" data-qr-equip>QR {qr}</span>}
         </p>
+        {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
             <SeloGarantia fim={e.equipamento.garantiaAte} texto />

@@ -27,6 +27,7 @@ import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -106,7 +107,8 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
-    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)} />;
+    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
+    ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -388,6 +390,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                             <span>{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
                             <span>{eq?.titulo ?? "Sem equipamento"}</span>
                             {a.fotos.length > 0 && <span>{`${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}`}</span>}
+                            {/* N10: o de outro (e eu não sou o líder) só se consulta: diz quem lançou */}
+                            {!podeMexerNaTela(a) && textoLancadoPor(a.criadoPor) && <span data-lancado-por>{textoLancadoPor(a.criadoPor)}</span>}
                           </span>
                         </button>
                       </li>
@@ -552,9 +556,13 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
 
       {fotos.length > 0 && (
         <ul className="space-y-2">
-          {fotos.map((f, i) => (
-            <li key={f.clientId ?? f.id ?? i} className="rounded-card border border-surface-border bg-white p-2.5 flex gap-3 items-center" data-foto-servico>
-              <Miniatura src={srcFotoServico(x.os.id, f)} alt={f.legenda ?? `foto ${i + 1}`} pendente={f.pendente} onRemover={so ? undefined : () => remover(f)} jaConfirma />
+          {fotos.map((f, i) => {
+            // N10: apaga e corrige a legenda quem tirou ou o líder da atividade; a de outro mostra quem lançou
+            const minha = podeMexerNaTela(f);
+            const deOutro = minha ? null : textoLancadoPor(f.criadoPor);
+            return (
+            <li key={f.clientId ?? f.id ?? i} className="rounded-card border border-surface-border bg-white p-2.5 flex gap-3 items-center" data-foto-servico data-de-outro={!minha || undefined}>
+              <Miniatura src={srcFotoServico(x.os.id, f)} alt={f.legenda ?? `foto ${i + 1}`} pendente={f.pendente} onRemover={so || !minha ? undefined : () => remover(f)} jaConfirma />
               {editando === chaveDe(f) ? (
                 <span className="min-w-0 flex-1 space-y-2">
                   <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" data-legenda-editar autoFocus
@@ -569,8 +577,9 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>
                     <span className="block text-ink-muted truncate" data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
+                    {deOutro && <span className="block text-ink-muted truncate" data-lancado-por>{deOutro}</span>}
                   </span>
-                  {podeLegenda && (
+                  {podeLegenda && minha && (
                     <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(chaveDe(f)); }} aria-label="Editar legenda" data-legenda-editar-abrir
                       className="shrink-0 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-alt touch-target">
                       <Pencil className="w-4 h-4" />
@@ -579,7 +588,8 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
                 </>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {!so && (
@@ -716,15 +726,20 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
     await registrar(ops);
     onFechar();
   }
-  // O escritório já avaliou a cobrança: o técnico só consulta (não altera nem tira o que tem decisão do escritório)
-  if (a && adicionalAvaliado(a)) {
+  // O escritório já avaliou a cobrança: o técnico só consulta (não altera nem tira o que tem decisão do escritório).
+  // N10: o lançado por outro (e eu não sou o líder da atividade) também só se consulta
+  if (a && (adicionalAvaliado(a) || !podeMexerNaTela(a))) {
     const eq = opcoes.find((o) => o.id === a.equipamentoId);
     return (
       <Modal aberto titulo="Serviço extra" onFechar={onFechar}>
         <div className="space-y-4" data-modal-adicional data-somente-leitura>
-          <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
-            O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
-          </p>
+          {adicionalAvaliado(a) ? (
+            <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
+              O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted" data-lancado-por>{textoLancadoPor(a.criadoPor) ?? "Lançado por outro técnico"}</p>
+          )}
           <div className="space-y-1">
             <p className="text-xs font-semibold text-ink-muted">O que foi feito / pedido</p>
             <p className="text-base text-ink whitespace-pre-line">{a.descricao}</p>
@@ -756,7 +771,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
           <span className="text-sm font-semibold text-ink">Fotos</span>
           <div className="flex flex-wrap gap-2">
             {a?.fotos.map((f, i) => <Miniatura key={f.clientId ?? f.id ?? i} src={srcFotoAdicional(f)} alt={`foto ${i + 1}`} pendente={!f.id}
-              onRemover={() => registrar([{ tipo: "adicionalFotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }])} />)}
+              onRemover={podeMexerNaTela(f) ? () => registrar([{ tipo: "adicionalFotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]) : undefined} />)}
             {fotosNovas.map((d, i) => <Miniatura key={`n${i}`} src={d} alt={`foto nova ${i + 1}`} pendente onRemover={() => setFotosNovas((l) => l.filter((_, j) => j !== i))} />)}
           </div>
           <BotaoFoto rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />

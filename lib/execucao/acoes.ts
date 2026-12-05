@@ -35,6 +35,8 @@ import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
 import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto } from "@/lib/os/galeria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
+import { podeApagarFotoEquipamentoNoApp, podeMexerNoApp } from "@/lib/execucao/autoria";
+import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -302,10 +304,15 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
   }
 }
 
-/** Tira UMA foto (por id ou pelo id do aparelho), com a atividade aberta. Nada mais é apagado. */
+/**
+ * Tira UMA foto (por id ou pelo id do aparelho), com a atividade aberta. Nada mais é apagado. N8: pelo app, só quem
+ * tirou (o escritório segue com a permissão da OS).
+ */
 export async function removerFoto(ctx: ContextoExecucao, ref: { fotoId?: string; clientId?: string }) {
   if (!ref.fotoId && !ref.clientId) return erro(400, "Diga qual foto.");
   const onde = { atividadeId: ctx.atividade.id, empresaId: ctx.empresaId, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
+  const autores = await prisma.fotoAtendimento.findMany({ where: onde, select: { criadoPorId: true } });
+  if (autores.some((f) => !podeApagarFotoEquipamentoNoApp(ctx, f.criadoPorId))) return erro(403, MSG_SO_QUEM_TIROU);
   const deItem = await prisma.fotoAtendimento.findMany({ where: { ...onde, itemId: { not: null } }, select: { equipamentoId: true, itemId: true } });
   const { count } = await prisma.fotoAtendimento.deleteMany({ where: onde });
   // PMOC: a ocorrência automática do item acompanha (a foto que sobrou, ou nenhuma)
@@ -373,13 +380,17 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
   }
 }
 
-/** Tira UMA foto do serviço tirada NESTA atividade (pelo id ou pelo id do aparelho), com a atividade aberta. */
+/**
+ * Tira UMA foto do serviço tirada NESTA atividade (pelo id ou pelo id do aparelho), com a atividade aberta. N10: pelo
+ * app, só quem tirou ou o líder da atividade.
+ */
 export async function removerFotoOs(ctx: ContextoExecucao, ref: { fotoId?: string; clientId?: string }) {
   if (!ref.fotoId && !ref.clientId) return erro(400, "Diga qual foto.");
   const where = { atividadeId: ctx.atividade.id, ordemServicoId: ctx.atividade.ordemServico.id, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
-  const foto = await prisma.osAnexo.findFirst({ where, select: { id: true, legenda: true } });
+  const foto = await prisma.osAnexo.findFirst({ where, select: { id: true, legenda: true, criadoPorId: true } });
   // Pelo id do aparelho, "não achei" = já foi tirada (repetir não é erro)
   if (!foto) return ref.fotoId ? erro(404, "Foto não encontrada") : ok({ removidas: 0 });
+  if (!(await podeMexerNoApp(ctx, foto.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   await prisma.osAnexo.delete({ where: { id: foto.id } });
   await prisma.osHistorico.create({
     data: { ordemServicoId: ctx.atividade.ordemServico.id, usuarioId: ctx.usuarioId, acao: "Foto excluída", detalhes: `${foto.legenda ?? "Foto"} (app do técnico)` },
@@ -501,14 +512,15 @@ async function acharAdicional(ctx: ContextoExecucao, ref: { id?: string; clientI
   if (!ref.id && !ref.clientId) return null;
   return prisma.servicoAdicional.findFirst({
     where: { atividadeId: ctx.atividade.id, empresaId: ctx.empresaId, ...(ref.id ? { id: ref.id } : { clientId: ref.clientId }) },
-    select: { id: true, statusCobranca: true, descricao: true, equipamentoId: true },
+    select: { id: true, statusCobranca: true, descricao: true, equipamentoId: true, criadoPorId: true },
   });
 }
 
 /**
  * Serviço a mais pedido na visita: entra na MESMA OS/atividade (nunca cria OS), com descrição,
  * equipamento (opcional, do cliente da OS) e fotos; sai destacado como "Adicional" no relatório e
- * fica "A avaliar" para o adm decidir a cobrança. Mesmo `clientId` = o mesmo serviço (edita).
+ * fica "A avaliar" para o adm decidir a cobrança. Mesmo `clientId` = o mesmo serviço (edita). N10: pelo app, edita
+ * quem lançou ou o líder da atividade (o reenvio que não muda nada passa, como na avaliação do escritório).
  */
 export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof adicionalSchema>) {
   if (d.equipamentoId) {
@@ -523,10 +535,9 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
   }
   const dados = { descricao: d.descricao, ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId }) };
   // Já avaliado pelo escritório: só passa o reenvio que não muda nada (o app repete a gravação sem prejuízo)
-  if (existente && avaliado(existente)) {
-    const mudou = existente.descricao !== d.descricao || (d.equipamentoId !== undefined && existente.equipamentoId !== d.equipamentoId);
-    if (mudou) return erro(409, MSG_ADICIONAL_AVALIADO);
-  }
+  const mudou = !!existente && (existente.descricao !== d.descricao || (d.equipamentoId !== undefined && existente.equipamentoId !== d.equipamentoId));
+  if (existente && mudou && avaliado(existente)) return erro(409, MSG_ADICIONAL_AVALIADO);
+  if (existente && mudou && !(await podeMexerNoApp(ctx, existente.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   try {
     const s = existente
       ? await prisma.servicoAdicional.update({ where: { id: existente.id }, data: dados, select: selectAdicional })
@@ -544,11 +555,12 @@ export async function salvarAdicional(ctx: ContextoExecucao, d: z.infer<typeof a
   }
 }
 
-/** Tira um serviço adicional lançado por engano (atividade aberta). As fotos dele vão junto. */
+/** Tira um serviço adicional lançado por engano (atividade aberta). As fotos dele vão junto. N10: pelo app, quem lançou ou o líder. */
 export async function removerAdicional(ctx: ContextoExecucao, ref: { id?: string; clientId?: string }) {
   const s = await acharAdicional(ctx, ref);
   if (!s) return ref.id ? erro(404, "Serviço adicional não encontrado.") : ok({ removidos: 0 });
   if (avaliado(s)) return erro(409, MSG_ADICIONAL_AVALIADO);
+  if (!(await podeMexerNoApp(ctx, s.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   await prisma.servicoAdicional.delete({ where: { id: s.id } });
   return ok({ removidos: 1 });
 }
@@ -568,6 +580,8 @@ export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fot
     const ja = await prisma.servicoAdicionalFoto.findUnique({ where: { clientId: d.clientId }, select: { ...select, servicoId: true } });
     if (ja) return ja.servicoId === s.id ? ok({ id: ja.id, clientId: ja.clientId, servicoId: s.id }) : erro(409, "Esta foto já foi enviada para outro serviço.");
   }
+  // N10: pôr foto no serviço extra é mexer nele — pelo app, quem lançou o serviço ou o líder
+  if (!(await podeMexerNoApp(ctx, s.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   const v = validarDataUrl(d.dataUrl, "foto.jpg", { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
   if (!v.ok) return erro(400, v.erro);
   if ((await prisma.servicoAdicionalFoto.count({ where: { servicoId: s.id } })) >= MAX_FOTOS_ADICIONAL)
@@ -584,12 +598,14 @@ export async function fotoAdicional(ctx: ContextoExecucao, d: z.infer<typeof fot
   }
 }
 
+/** Tira UMA foto de serviço adicional. N10: pelo app, quem tirou, quem lançou o serviço ou o líder da atividade. */
 export async function removerFotoAdicional(ctx: ContextoExecucao, ref: { fotoId?: string; clientId?: string }) {
   if (!ref.fotoId && !ref.clientId) return erro(400, "Diga qual foto.");
   const onde = { empresaId: ctx.empresaId, servico: { atividadeId: ctx.atividade.id }, ...(ref.fotoId ? { id: ref.fotoId } : { clientId: ref.clientId }) };
   // A foto é a prova do adicional: depois da avaliação do escritório, não sai pelo app
-  const foto = await prisma.servicoAdicionalFoto.findFirst({ where: onde, select: { servico: { select: { statusCobranca: true } } } });
+  const foto = await prisma.servicoAdicionalFoto.findFirst({ where: onde, select: { criadoPorId: true, servico: { select: { statusCobranca: true, criadoPorId: true } } } });
   if (foto && avaliado(foto.servico)) return erro(409, MSG_ADICIONAL_AVALIADO);
+  if (foto && !(await podeMexerNoApp(ctx, foto.criadoPorId, foto.servico.criadoPorId))) return erro(403, MSG_SO_QUEM_LANCOU);
   const { count } = await prisma.servicoAdicionalFoto.deleteMany({ where: onde });
   if (!count && ref.fotoId) return erro(404, "Foto não encontrada");
   return ok({ removidas: count });
