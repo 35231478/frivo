@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { horasDaAtividade } from "@/lib/projetos/custo-real";
 import { custosPorHora } from "@/lib/projetos/custo-real-server";
+import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 import { ErroProjeto, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 
@@ -31,13 +32,16 @@ const pessoasDa = (a: Pick<AtividadeLida, "tecnicoId" | "tecnicosEquipe">) =>
 /** Grava (ou sobrescreve) os apontamentos das atividades concluídas, com o custo por hora de agora. Devolve horas e valor */
 async function gravar(db: Db, empresaId: string, projetoId: string, atividades: readonly AtividadeLida[], origem: OrigemApontamento, usuarioId: string | null) {
   const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap(pessoasDa))]);
+  // OS simultâneas (leva campo, item 18): as horas de cada pessoa sem contar em dobro com as outras OS dela na mesma hora
+  const partilhadas = await horasSemDobra(db, empresaId, atividades);
   let horasTotal = 0, valor = 0;
   for (const a of atividades) {
-    const horas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
+    const todas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
     const pessoas = pessoasDa(a);
     // Quem saiu da atividade antes de reconcluir não fica com apontamento
     await db.projetoApontamento.deleteMany({ where: { empresaId, atividadeId: a.id, tecnicoId: { notIn: pessoas } } });
     for (const tecnicoId of pessoas) {
+      const horas = partilhadas.get(`${a.id}|${tecnicoId}`) ?? todas;
       const custoHora = r4(custos.get(tecnicoId)?.custoHora ?? 0);
       const dados = { projetoId, horas: r4(horas), custoHora, origem, usuarioId };
       await db.projetoApontamento.upsert({
@@ -107,11 +111,13 @@ export async function recalcularMaoDeObra(empresaId: string, projetoId: string, 
 /** Como `gravar`, mas só para as pessoas da atividade sem apontamento (o congelado de antes não muda) */
 async function gravarSoFaltantes(db: Db, empresaId: string, projetoId: string, atividades: readonly (AtividadeLida & { apontamentosObra: { tecnicoId: string }[] })[], usuarioId: string) {
   const custos = await custosPorHora(db, empresaId, [...new Set(atividades.flatMap(pessoasDa))]);
+  const partilhadas = await horasSemDobra(db, empresaId, atividades);
   let horasTotal = 0, valor = 0;
   for (const a of atividades) {
-    const horas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
+    const todas = horasDaAtividade(a.iniciadaEm, a.concluidaEm, a.pausas, (i, f, p) => tempoDeExecucaoMs(i, f, p));
     const congeladas = new Set(a.apontamentosObra.map((x) => x.tecnicoId));
     for (const tecnicoId of pessoasDa(a).filter((t) => !congeladas.has(t))) {
+      const horas = partilhadas.get(`${a.id}|${tecnicoId}`) ?? todas;
       const custoHora = r4(custos.get(tecnicoId)?.custoHora ?? 0);
       await db.projetoApontamento.create({ data: { empresaId, projetoId, atividadeId: a.id, tecnicoId, horas: r4(horas), custoHora, origem: "RECALCULO", usuarioId } });
       horasTotal += horas;

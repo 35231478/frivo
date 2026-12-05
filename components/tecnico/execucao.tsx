@@ -46,7 +46,9 @@ import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
 import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
-import { horariosDaConclusao, linhasDoResumo, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import {
+  RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, numerosDaConclusao, resumoAutomatico, resumoLongo,
+} from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
@@ -54,6 +56,10 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
+import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
+import { MaterialPadraoNaConclusao } from "@/components/tecnico/material-padrao";
+import type { LinhaSugerida, MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -243,7 +249,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   }
   // "Mais ações": concluir (quando o principal é outro), pausar e a despesa desta OS
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
-  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas;
+  // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
+  const orcamentoNoMenu = !so;
+  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas || orcamentoNoMenu;
   const nomeProximo = proximo ? x.equipamentos.find((q) => q.equipamento.id === proximo)?.equipamento.titulo ?? null : null;
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
@@ -440,7 +448,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* Câmera rápida: à mão em qualquer ponto da OS (fotos com a etiqueta QR vão para o equipamento certo) — T1: no
           rodapé, ao lado do botão principal (flutuando, cobria o estado da linha do equipamento) */}
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximoTitulo={nomeProximo} onAcao={aoAcao}
-        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null}
+        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
         camera={so ? undefined : naAbaFotos ? gerais.tirar : () => setCameraAberta(true)}
         cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />
       {!so && gerais.telas}
@@ -465,11 +473,20 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo) => {
-        await registrar([{ tipo: "concluir", atividadeId, dados: {
-          ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}),
-          ...(semEquipamentoMotivo ? { semEquipamentoMotivo } : {}),
-        } }]);
+        // Item 16: a lista pronta vira o lançamento de material de sempre (um por produto e equipamento; baixa no servidor)
+        materialPadrao={r.materialPadrao} onLancarMaterial={(linhas) => registrar(linhas.map((l) => ({
+          tipo: "material" as const, atividadeId,
+          dados: { clientId: novoClientId(), quantidade: l.quantidade, equipamentoId: l.equipamentoId, produtoId: l.produtoId, descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12) },
+        })))}
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento) => {
+        // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
+        await registrar([
+          ...(orcamento ? [{ tipo: "precisaOrcamento" as const, atividadeId, dados: orcamento }] : []),
+          { tipo: "concluir", atividadeId, dados: {
+            ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}),
+            ...(semEquipamentoMotivo ? { semEquipamentoMotivo } : {}),
+          } },
+        ]);
         setConcluir(false);
       }} />}
     </div>
@@ -820,19 +837,34 @@ export function lerQuantidadeObra(texto: string): number | null {
 /** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
 export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, onLancarMaterial }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
   /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
   modulos?: RetratoAtividade["modulos"];
-  /** N13: `semEquipamentoMotivo` = concluiu sem equipamento, justificando (vai junto do "concluir", na fila) */
-  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string) => void;
+  /** N13: `semEquipamentoMotivo` = concluiu sem equipamento, justificando (vai junto do "concluir", na fila).
+   *  Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
+  onFechar: () => void;
+  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null) => void;
+  /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
+  materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
 }) {
-  // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
+  // O resumo AUTOMÁTICO (Detalhe do T4): o resumo dos serviços por equipamento, montado no aparelho com o que está
+  // gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
+  // o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
-  const [automatico] = useState(() => (x.conclusao.ok ? resumoAutomatico(base) : ""));
-  const [resumo, setResumo] = useState(automatico);
+  const automatico = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.materiais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
+  const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  const resumo = editado ?? automatico;
+  const setResumo = (t: string) => {
+    const proprio = t === automatico ? null : t;
+    setEditado(proprio);
+    guardarRascunhoResumo(chaveRascunho, proprio);
+  };
+  const [verTudo, setVerTudo] = useState(false);
   const pedeQuantidade = !!obra && obra.quantidadePrevista != null && obra.quantidadePrevista > 0;
   const [quantidade, setQuantidade] = useState(() => (pedeQuantidade && obra?.quantidadeExecutada != null ? String(obra.quantidadeExecutada).replace(".", ",") : ""));
   const quantidadeObra = pedeQuantidade ? lerQuantidadeObra(quantidade) : null;
@@ -851,6 +883,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir }:
   const faltaTermino = suspeito && escolha === "outro" && !outroOk;
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
+  const [orcamento, setOrcamento] = useState(() => escolhaInicial(x));
   const { pode } = usePermissoes();
   const podeJustificar = pode("ordens", "concluir");
   const semEquip = textoSemEquipamentoNoApp({
@@ -921,8 +954,16 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir }:
               return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
             })()}
           </div>
-          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} linhas={linhasDoResumo(automatico)} />
-          {!!automatico && resumo === automatico && <p className="text-xs text-ink-muted" data-resumo-automatico>O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou teclado.</p>}
+          {onLancarMaterial && <MaterialPadraoNaConclusao x={x} mp={materialPadrao} onLancar={onLancarMaterial} />}
+          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
+            <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
+              linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
+            {resumoLongo(resumo) && (
+              <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}
+                className="mt-1 text-sm font-semibold text-primary-700 min-h-[44px] touch-target">{verTudo ? "Recolher" : "Ver tudo"}</button>
+            )}
+          </div>
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
           {pedeQuantidade && (
             <div className="space-y-1" data-quantidade-obra>
@@ -955,7 +996,14 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir }:
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => {
+            // Item 23: a marcação do orçamento só entra quando mudou algo (sem ela, a conclusão é a de sempre)
+            const marcacao = orcamentoDaConclusao(x, orcamento);
+            guardarRascunhoResumo(chaveRascunho, null);
+            if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
+            else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
+          }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>
