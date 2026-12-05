@@ -241,6 +241,8 @@ describe("Configurações › Orçamentos e propostas", () => {
       orcamentoCobrancaMateriais: "INCLUSO",
       // PC-1: o prazo do aviso do pedido do cliente (intocado = 7 dias, o padrão)
       pedidoClienteDiasAlerta: "7",
+      // R5: o prazo do orçamento a fazer (intocado = 2 dias úteis, o padrão)
+      orcamentoPendenciaDias: "2",
       // PC-2: os lembretes do pedido do cliente (intocado = ligado, régua 3, 7 e 15)
       pedidoLembretesAtivo: true, pedidoLembretesDias: [3, 7, 15],
     });

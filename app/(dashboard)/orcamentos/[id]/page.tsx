@@ -57,6 +57,8 @@ export default async function OrcamentoDetalhePage({
         vendedor: { select: { id: true, nome: true } },
         contratoGerado: { select: { id: true, numero: true } },
         osGerada: { select: { id: true, numero: true } },
+        // R5: a OS de onde o orçamento nasceu (a vistoria)
+        osOrigem: { select: { id: true, numero: true, status: true } },
         ordensServico: {
           include: {
             ordemServico: { select: { id: true, numero: true, status: true, descricao: true, criadoEm: true, empresaId: true, relatorios: SELECT_RELATORIO_CLIENTE_OS } },
@@ -167,6 +169,24 @@ export default async function OrcamentoDetalhePage({
         )}
       </div>
 
+      {/* R5: o rastro de volta: a OS (a vistoria) de onde este orçamento nasceu */}
+      {orcamento.osOrigem && (
+        <div className="card-padded flex flex-wrap items-center gap-2 text-sm" data-os-origem={orcamento.osOrigem.id}>
+          <ClipboardList className="w-4 h-4 text-primary-600 shrink-0" aria-hidden />
+          <span className="text-ink-muted">Nasceu da OS</span>
+          {pode(u.permissoes, "ordens", "visualizar", u.role) ? (
+            <Link href={`/ordens/${orcamento.osOrigem.id}`} className="font-mono font-semibold text-primary-600 hover:underline inline-flex items-center gap-1">
+              {orcamento.osOrigem.numero} <ExternalLink className="w-3.5 h-3.5" aria-hidden />
+            </Link>
+          ) : (
+            <span className="font-mono font-semibold text-ink">{orcamento.osOrigem.numero}</span>
+          )}
+          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-surface-alt text-ink-muted">
+            {LABELS_STATUS_OS[orcamento.osOrigem.status] ?? orcamento.osOrigem.status}
+          </span>
+        </div>
+      )}
+
       {/* Faturamento avulso, caminho inverso: orçamento aprovado → OS */}
       {orcamento.tipo === "COMUM" && (orcamento.status === "APROVADO" || osDoOrcamento) && (
         <div className="card-padded" data-secao-gerar-os>
@@ -238,7 +258,7 @@ export default async function OrcamentoDetalhePage({
           <AnexosProposta
             orcamentoId={orcamento.id}
             editavel={podeEditar}
-            temOs={orcamento.ordensServico.length > 0}
+            temOs={orcamento.ordensServico.length > 0 || !!orcamento.osOrigem}
             podeVerOs={pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role)}
           />
         </div>

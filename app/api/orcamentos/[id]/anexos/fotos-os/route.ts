@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { carregarGaleria } from "@/lib/os/galeria-server";
 import {
   MAX_ANEXOS_ORCAMENTO, MSG_LIMITE_ANEXOS, MSG_SO_RASCUNHO, SELECT_ANEXO_ORCAMENTO,
-  fotoDaOsParaCopiar, orcamentoParaAnexos, proximaOrdem,
+  fotoDaOsParaCopiar, orcamentoParaAnexos, osIdsDoOrcamento, proximaOrdem,
 } from "@/lib/orcamentos/anexos-server";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 
@@ -26,7 +26,7 @@ export async function GET(_: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const orc = await orcamentoParaAnexos(empresaId, id);
   if (!orc) return NextResponse.json({ erro: "Orçamento não encontrado" }, { status: 404 });
-  const osIds = orc.ordensServico.map((o) => o.ordemServicoId);
+  const osIds = osIdsDoOrcamento(orc);
   const ordens = await prisma.ordemServico.findMany({ where: { id: { in: osIds }, empresaId }, select: { id: true, numero: true }, orderBy: { numero: "asc" } });
   const grupos = await Promise.all(ordens.map(async (os) => {
     const g = await carregarGaleria(empresaId, os.id);
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const pedidas = [...new Map(parsed.data.fotos.map((f) => [`${f.origem}:${f.id}`, f])).values()];
   if (orc._count.anexos + pedidas.length > MAX_ANEXOS_ORCAMENTO) return NextResponse.json({ erro: MSG_LIMITE_ANEXOS }, { status: 400 });
 
-  const osIds = orc.ordensServico.map((o) => o.ordemServicoId);
+  const osIds = osIdsDoOrcamento(orc);
   const copias = [];
   for (const f of pedidas) {
     const foto = await fotoDaOsParaCopiar(empresaId, osIds, f.origem, f.id);

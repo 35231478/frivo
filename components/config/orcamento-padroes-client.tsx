@@ -10,6 +10,7 @@ import { EscolhaCobrancaMateriais } from "@/components/orcamento/escolha-cobranc
 import { regraDeCobranca, type CobrancaMateriais } from "@/lib/orcamentos/materiais";
 import { FormField, FormGrid, FormSection } from "@/components/ui/form-field";
 import { DIAS_ALERTA_PEDIDO_PADRAO } from "@/lib/pedido-cliente/regra";
+import { DIAS_PENDENCIA_MAX, DIAS_PENDENCIA_PADRAO } from "@/lib/orcamentos/pendencia";
 import { MSG_REGUA, lerRegua, reguaEfetiva, textoRegua } from "@/lib/pedido-cliente/lembretes";
 import {
   GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
@@ -30,6 +31,8 @@ export interface PadroesOrcamentoTela {
   /** PC-2: lembretes por e-mail ao contato de compras e a régua (dias) */
   pedidoLembretesAtivo?: boolean;
   pedidoLembretesDias?: number[];
+  /** R5: o prazo do "Orçamento a fazer" (dias úteis) */
+  orcamentoPendenciaDias?: number;
 }
 
 /**
@@ -49,6 +52,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
   const [lembretes, setLembretes] = useState(inicial.pedidoLembretesAtivo !== false);
   const [regua, setRegua] = useState(reguaEfetiva(inicial.pedidoLembretesDias).join(", "));
   const reguaLida = lerRegua(regua);
+  const [diasAFazer, setDiasAFazer] = useState(String(inicial.orcamentoPendenciaDias ?? DIAS_PENDENCIA_PADRAO));
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const mudou = <T,>(f: (v: T) => void) => (v: T) => { f(v); setMsg(null); };
@@ -71,6 +75,7 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
           pedidoClienteDiasAlerta: diasPedido,
           pedidoLembretesAtivo: lembretes,
           ...(reguaLida ? { pedidoLembretesDias: reguaLida } : {}),
+          orcamentoPendenciaDias: diasAFazer,
         }),
       });
       const j = await r.json().catch(() => ({}));
@@ -146,6 +151,14 @@ export function OrcamentoPadroesClient({ inicial, podeEditar }: { inicial: Padro
               </FormGrid>
             )}
           </div>
+        </FormSection>
+
+        <FormSection title="Orçamento a fazer" dica="Quando uma OS que pede orçamento é concluída (o tipo de OS marcado em Configurações › Tipos de OS, ou o técnico pediu no app), nasce o aviso para quem faz orçamento. Ele aparece no sino, nas Pendências e por e-mail. Ao vencer o prazo, um novo aviso sai por e-mail.">
+          <FormGrid cols={3}>
+            <FormField label="Prazo (dias úteis)" dica="Contados no horário comercial da empresa (Configurações › Horário comercial). Feriados não são descontados.">
+              <Input type="number" inputMode="numeric" min={1} max={DIAS_PENDENCIA_MAX} value={diasAFazer} onChange={(e) => mudou(setDiasAFazer)(e.target.value)} data-dias-orcamento-a-fazer />
+            </FormField>
+          </FormGrid>
         </FormSection>
 
         <FormSection title="Normas atendidas" dica="As normas marcadas vêm selecionadas em cada novo orçamento. Para orçamentos simples, deixe-as desmarcadas e selecione no orçamento quando necessário.">

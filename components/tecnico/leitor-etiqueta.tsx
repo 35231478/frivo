@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AlertTriangle, Camera, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
@@ -11,9 +11,10 @@ import { lerEtiquetaNoServidor, type InicialCadastro } from "@/components/tecnic
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { respostaDoScan, textoDoScan, MSG_SCAN_ENVIAR } from "@/lib/tecnico/resposta-scan";
 import {
-  MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, avisoDoServidor, ehQrFrivo, porEtiqueta, porSerie, type AvisoServidor,
+  MSG_NAO_ENCONTRADO, MSG_OUTRO_CLIENTE, MSG_OUTRO_LOCAL, avisoDoServidor, ehQrFrivo, podeGravarSerie, porEtiqueta, porSerie, textoCandidatos,
+  type AvisoServidor,
 } from "@/lib/tecnico/leitor-etiqueta";
-import { detalheNaLista, tituloNaLista } from "@/lib/tecnico/lista-unidade";
+import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
 import type { EquipamentoInfo, EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
@@ -22,15 +23,27 @@ const PRIMARIO = "w-full rounded-card bg-primary-600 text-white min-h-[52px] py-
 
 export const TITULO_LEITOR = "Ler etiqueta ou QR";
 const ROTULO_MANUAL = "Ou digite o código do QR ou o nº de série";
-const MSG_SEM_SINAL_FOTO = "Sem sinal: a etiqueta não foi lida. Digite os dados.";
-const MSG_NAO_LEU = "Não deu para ler a etiqueta: digite os dados.";
+const MSG_SEM_SINAL_FOTO = "Sem sinal: a etiqueta não foi lida no aparelho.";
+const MSG_NAO_LEU = "Não deu para ler a etiqueta.";
+const msgSemSerie = (serie: string) => `Etiqueta com nº de série ${serie}; o cadastro está sem série.`;
 
 /** O equipamento como na lista da unidade: a sala no título; tipo, capacidade, marca, TAG (e o setor) embaixo */
-function Linha({ e }: { e: EquipamentoUnidade }) {
+function Linha({ e }: { e: EquipamentoInfo }) {
   return (
     <span className="min-w-0 text-left">
       <span className="block font-semibold text-ink truncate" data-titulo-unidade>{tituloNaLista(e)}</span>
       <span className="block text-xs text-ink-muted truncate">{[detalheNaLista(e), e.setor].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+/** A linha do candidato: a sala no título; embaixo, só o que diferencia, quebrando a linha (nunca cortado) */
+function LinhaCandidato({ e }: { e: EquipamentoInfo }) {
+  const sub = subtituloCandidato(e);
+  return (
+    <span className="min-w-0 flex-1 text-left">
+      <span className="block font-semibold text-ink break-words" data-titulo-unidade>{tituloNaLista(e)}</span>
+      {sub && <span className="block text-xs text-ink-muted break-words" data-subtitulo-candidato>{sub}</span>}
     </span>
   );
 }
@@ -41,14 +54,16 @@ export interface AbrirCadastro { inicial?: InicialCadastro | null; qr?: string |
 type Fase =
   | { tipo: "scanner" }
   | { tipo: "lendo" }
-  | { tipo: "daUnidade"; equipamento: EquipamentoUnidade; via: "qr" | "serie"; valor: string }
-  | { tipo: "candidatos"; lista: EquipamentoUnidade[]; inicial: InicialCadastro }
-  | { tipo: "aviso"; aviso: NonNullable<AvisoServidor>; inicial: InicialCadastro };
+  // O equipamento achado: da localização (fora da OS) → "Vincular a esta OS"; da OS → só quando dá para gravar a série
+  | { tipo: "achado"; equipamento: EquipamentoInfo; naOs: boolean; via: "qr" | "serie"; valor: string; serie: string | null }
+  | { tipo: "candidatos"; daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoUnidade[]; serie: string | null; inicial: InicialCadastro }
+  | { tipo: "naoAchou"; aviso: AvisoServidor; inicial: InicialCadastro; motivo?: string };
 
 /**
  * Leva de campo 05/12 — T3 (11): o leitor ÚNICO da OS. Tenta o QR da Frivo, o código de barras / nº de série e a foto
- * da etiqueta (leitura automática). Já na OS → abre; do cliente fora da OS → "Vincular a esta OS"; outro local ou
- * cliente → avisa; não achou → "Novo equipamento" pré-preenchido. Nada trava. Regras em lib/tecnico/leitor-etiqueta.
+ * da etiqueta (leitura automática + código de barras da mesma foto). Já na OS → abre; da localização fora da OS →
+ * "Vincular a esta OS"; vários que combinam → escolher pela sala (os da OS primeiro); NADA combina → "Cadastrar este
+ * equipamento" já preenchido (com sinal, avisa se a série é de outro local/cliente). Regras em lib/tecnico/leitor-etiqueta.
  */
 export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFechar, onCadastrar }: {
   r: RetratoAtividade; x: ExecucaoTela; endereco?: string | null;
@@ -61,31 +76,48 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   const { motor, config } = useTecnico();
   const atividadeId = x.atividade.id;
   const [fase, setFase] = useState<Fase>({ tipo: "scanner" });
-  const naOs = useMemo<EquipamentoInfo[]>(() => x.equipamentos.map((e) => e.equipamento), [x.equipamentos]);
   const fotoRef = useRef<HTMLInputElement>(null);
 
   function abrirNaOs(e: EquipamentoInfo) {
-    toast(`${e.titulo}: já está nesta OS.`, "info");
     onFechar();
     irPara({ ver: "os", a: atividadeId, e: e.id });
   }
 
+  /**
+   * O equipamento escolhido (ou o único que combina). Cadastro sem série e etiqueta com série: oferece "Gravar a série
+   * no cadastro" (nunca grava sozinho). Senão: o da OS abre; o da localização, escolhido na lista, já vincula.
+   */
+  function irAoEquipamento(e: EquipamentoInfo, naOs: boolean, via: "qr" | "serie", valor: string, serie: string | null, escolhido: boolean) {
+    const gravar = config.cadastrarEquipamento && podeGravarSerie(e, serie);
+    if (naOs && !gravar) { abrirNaOs(e); return; }
+    if (!naOs && escolhido && !gravar) { void vincular(e as EquipamentoUnidade, via, valor); return; }
+    setFase({ tipo: "achado", equipamento: e, naOs, via, valor, serie });
+  }
+
   function cadastrar(inicial: InicialCadastro | null, qr?: string | null) {
-    if (!podeCadastrar) { toast("Equipamento não encontrado nesta unidade: vincule pela lista.", "erro"); onFechar(); return; }
+    if (!podeCadastrar) { toast("Equipamento não encontrado nesta localização: vincule pela lista.", "erro"); onFechar(); return; }
     onFechar();
     onCadastrar({ inicial, qr });
   }
 
-  /** Não está no aparelho: com sinal, a empresa inteira diz se é de outro local/cliente (só aviso); senão, cadastra */
-  async function conferirOuCadastrar(serie: string | null, inicial: InicialCadastro) {
+  /** NADA combina no aparelho: com sinal e série, a empresa inteira diz se ela é de outro local/cliente (só aviso) */
+  async function naoAchou(serie: string | null, inicial: InicialCadastro, motivo?: string) {
+    let aviso: AvisoServidor = null;
     if (serie && !semSinal()) {
       setFase({ tipo: "lendo" });
       const qs = new URLSearchParams({ numero: serie });
-      const aviso = await fetch(`/api/tecnico/atividades/${atividadeId}/serie?${qs}`, { cache: "no-store" })
+      aviso = await fetch(`/api/tecnico/atividades/${atividadeId}/serie?${qs}`, { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null)).then(avisoDoServidor).catch(() => null);
-      if (aviso) { setFase({ tipo: "aviso", aviso, inicial }); return; }
     }
-    cadastrar(inicial);
+    setFase({ tipo: "naoAchou", aviso, inicial, motivo });
+  }
+
+  /** O resultado da leitura (QR, série digitada/código de barras ou foto) vira a próxima tela */
+  async function mostrar(res: ReturnType<typeof porEtiqueta>, valor: string, inicial: InicialCadastro) {
+    if (res.tipo === "naOs") { irAoEquipamento(res.equipamento, true, "serie", valor, res.serie, false); return; }
+    if (res.tipo === "daUnidade") { irAoEquipamento(res.equipamento, false, res.via, valor, res.serie, false); return; }
+    if (res.tipo === "candidatos") { setFase({ tipo: "candidatos", daOs: res.daOs, daLocalizacao: res.daLocalizacao, serie: res.serie, inicial }); return; }
+    await naoAchou(res.serie, inicial);
   }
 
   async function aoLer(valorLido: string) {
@@ -94,9 +126,9 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     // 1) O QR da Frivo, no que o aparelho tem
     const u = equipamentoDoQr(r, valor);
     if (u) {
-      const daOs = naOs.find((e) => e.id === u.id);
-      if (daOs) { abrirNaOs(daOs); return; }
-      setFase({ tipo: "daUnidade", equipamento: u, via: "qr", valor });
+      const daOs = x.equipamentos.find((e) => e.equipamento.id === u.id);
+      if (daOs) { abrirNaOs(daOs.equipamento); return; }
+      setFase({ tipo: "achado", equipamento: u, naOs: false, via: "qr", valor, serie: null });
       return;
     }
     if (ehQrFrivo(valor)) {
@@ -109,44 +141,50 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
       return;
     }
     // 2) Código de barras / nº de série
-    const achado = porSerie(r, naOs, valor);
-    if (achado.tipo === "naOs") { abrirNaOs(achado.equipamento); return; }
-    if (achado.tipo === "daUnidade") { setFase({ tipo: "daUnidade", equipamento: achado.equipamento, via: "serie", valor }); return; }
-    await conferirOuCadastrar(valor, { serie: valor });
+    await mostrar({ ...porSerie(r, x.equipamentos, valor), serie: valor }, valor, { serie: valor });
   }
 
-  /** 3) A foto da etiqueta: um QR na foto vale primeiro; senão, a leitura automática (com sinal) */
+  /** 3) A foto da etiqueta: um QR na foto vale primeiro; os códigos de barras dela são séries candidatas; e a leitura do texto */
   async function aoFotografar(ev: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = ev.target.files?.[0];
     ev.target.value = "";
     if (!arquivo) return;
     setFase({ tipo: "lendo" });
     const foto = processarFoto(arquivo, config, { osNumero: x.os.numero, endereco }).catch(() => null);
-    const qr = await import("@/lib/qr/leitor").then(({ lerQrDaFoto }) => lerQrDaFoto(arquivo)).catch(() => null);
-    if (qr) { await aoLer(qr); return; }
-    if (semSinal()) { toast(MSG_SEM_SINAL_FOTO, "info"); cadastrar({ fotoEtiqueta: await foto }); return; }
-    const lida = await lerEtiquetaNoServidor(atividadeId, arquivo).catch(() => null);
+    const codigos = await import("@/lib/qr/leitor").then(({ lerCodigosDaFoto }) => lerCodigosDaFoto(arquivo)).catch(() => ({ qr: null, barras: [] as string[] }));
+    if (codigos.qr && (equipamentoDoQr(r, codigos.qr) || ehQrFrivo(codigos.qr))) { await aoLer(codigos.qr); return; }
+    const barras = [...(codigos.qr ? [codigos.qr] : []), ...codigos.barras];
+    const lida = semSinal() ? null : await lerEtiquetaNoServidor(atividadeId, arquivo).catch(() => null);
     const fotoEtiqueta = await foto;
-    if (!lida) { toast(MSG_NAO_LEU, "info"); cadastrar({ fotoEtiqueta }); return; }
-    const res = porEtiqueta(r, naOs, lida.campos);
-    const inicial: InicialCadastro = { campos: lida.campos, unidade: lida.unidade, fotoEtiqueta };
-    if (res.tipo === "naOs") { abrirNaOs(res.equipamento); return; }
-    if (res.tipo === "daUnidade") { setFase({ tipo: "daUnidade", equipamento: res.equipamento, via: "serie", valor: res.serie ?? "" }); return; }
-    if (res.tipo === "candidatos") { setFase({ tipo: "candidatos", lista: res.lista, inicial }); return; }
-    await conferirOuCadastrar(res.serie, inicial);
+    const res = porEtiqueta(r, x.equipamentos, lida?.campos ?? {}, barras);
+    const inicial: InicialCadastro = { campos: lida?.campos ?? null, unidade: lida?.unidade ?? null, serie: res.serie, fotoEtiqueta };
+    // Sem a leitura do texto (sem sinal, ou a foto não deu): a série do código de barras ainda acha; o resto não diz
+    // "não encontrado" — não dá para saber
+    if (!lida && res.tipo === "naoAchou") {
+      setFase({ tipo: "naoAchou", aviso: null, inicial, motivo: semSinal() ? MSG_SEM_SINAL_FOTO : MSG_NAO_LEU });
+      return;
+    }
+    await mostrar(res, res.serie ?? "", inicial);
   }
 
-  async function vincular(e: EquipamentoUnidade, via: "qr" | "serie", valor: string) {
+  /** A série da etiqueta no cadastro sem série: vai pela fila (sem sinal também); o servidor confere de novo */
+  const opSerie = (e: EquipamentoInfo, serie: string): NovaOperacao => ({ tipo: "gravarSerie", atividadeId, equipamentoId: e.id, dados: { numeroSerie: serie } });
+
+  async function vincular(e: EquipamentoUnidade, via: "qr" | "serie", valor: string, serie?: string | null) {
     onFechar();
     // Pelo QR, a mesma operação de sempre (vincula e marca atendido); pela série ou pela escolha, o vínculo da lista
-    await registrar(via === "qr" ? [{ tipo: "scan", atividadeId, valor }] : [{ tipo: "vincular", atividadeId, equipamentoIds: [e.id] }]);
-    toast(`${e.titulo}: vinculado a esta OS.`);
+    const ops: NovaOperacao[] = via === "qr" && valor ? [{ tipo: "scan", atividadeId, valor }] : [{ tipo: "vincular", atividadeId, equipamentoIds: [e.id] }];
+    await registrar(serie ? [...ops, opSerie(e, serie)] : ops);
+    toast(serie ? `${e.titulo}: vinculado a esta OS, com a série no cadastro.` : `${e.titulo}: vinculado a esta OS.`);
     irPara({ ver: "os", a: atividadeId, e: e.id });
   }
 
-  const botaoCadastrar = (inicial: InicialCadastro) => podeCadastrar && (
-    <button type="button" onClick={() => cadastrar(inicial)} data-leitor-cadastrar className={SECUNDARIO}>Cadastrar novo equipamento</button>
-  );
+  async function gravarEAbrir(e: EquipamentoInfo, serie: string) {
+    onFechar();
+    await registrar([opSerie(e, serie)]);
+    toast(`${e.titulo}: série ${serie} gravada no cadastro.`);
+    irPara({ ver: "os", a: atividadeId, e: e.id });
+  }
 
   if (fase.tipo === "scanner") {
     return (
@@ -171,14 +209,26 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     );
   }
 
-  if (fase.tipo === "daUnidade") {
+  if (fase.tipo === "achado") {
     const e = fase.equipamento;
+    const serie = config.cadastrarEquipamento && fase.serie && podeGravarSerie(e, fase.serie) ? fase.serie : null;
     return (
-      <Modal aberto titulo="Equipamento do cliente" onFechar={onFechar}>
-        <div className="space-y-4" data-leitor-resultado="daUnidade">
+      <Modal aberto titulo={fase.naOs ? "Equipamento desta OS" : "Equipamento desta localização"} onFechar={onFechar}>
+        <div className="space-y-4" data-leitor-resultado={fase.naOs ? "naOs" : "daUnidade"}>
           <div className="rounded-card border border-surface-border px-3 py-3"><Linha e={e} /></div>
-          <p className="text-sm text-ink-muted">Ainda não está nesta OS.</p>
-          <button type="button" onClick={() => vincular(e, fase.via, fase.valor)} data-leitor-vincular className={PRIMARIO}>Vincular a esta OS</button>
+          {!fase.naOs && <p className="text-sm text-ink-muted">Ainda não está nesta OS.</p>}
+          {serie && <p className="text-sm text-ink" data-leitor-serie-lida>{msgSemSerie(serie)}</p>}
+          {fase.naOs ? (
+            <>
+              <button type="button" onClick={() => gravarEAbrir(e, serie!)} data-leitor-gravar-serie className={PRIMARIO}>Gravar a série no cadastro</button>
+              <button type="button" onClick={() => abrirNaOs(e)} data-leitor-abrir className={SECUNDARIO}>Abrir sem gravar a série</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor)} data-leitor-vincular className={PRIMARIO}>Vincular a esta OS</button>
+              {serie && <button type="button" onClick={() => vincular(e as EquipamentoUnidade, fase.via, fase.valor, serie)} data-leitor-gravar-serie className={SECUNDARIO}>Vincular e gravar a série no cadastro</button>}
+            </>
+          )}
           <button type="button" onClick={onFechar} className={SECUNDARIO}>Cancelar</button>
         </div>
       </Modal>
@@ -186,36 +236,60 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   }
 
   if (fase.tipo === "candidatos") {
+    const escolher = (e: EquipamentoInfo, naOs: boolean) => irAoEquipamento(e, naOs, "serie", "", fase.serie, true);
+    const lista = (itens: EquipamentoInfo[], naOs: boolean) => (
+      <ul className="divide-y divide-surface-border rounded-card border border-surface-border">
+        {itens.map((e) => {
+          const feito = naOs && x.equipamentos.find((q) => q.equipamento.id === e.id)?.feito;
+          return (
+            <li key={e.id}>
+              <button type="button" onClick={() => escolher(e, naOs)} data-leitor-candidato={e.id} data-candidato-onde={naOs ? "os" : "localizacao"}
+                className="w-full flex items-center justify-between gap-3 px-3 py-3 active:bg-surface-alt touch-target">
+                <LinhaCandidato e={e} />
+                <span className="shrink-0 text-sm font-semibold text-primary-700">{naOs ? (feito ? "Atendido" : "Abrir") : "Vincular"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
     return (
       <Modal aberto titulo="Qual equipamento?" onFechar={onFechar}>
         <div className="space-y-3" data-leitor-resultado="candidatos">
-          <p className="text-sm text-ink-muted">Mesma marca e modelo nesta unidade. Escolha pela sala.</p>
-          <ul className="divide-y divide-surface-border rounded-card border border-surface-border">
-            {fase.lista.map((e) => (
-              <li key={e.id}>
-                <button type="button" onClick={() => vincular(e, "serie", "")} data-leitor-candidato={e.id}
-                  className="w-full flex items-center justify-between gap-3 px-3 py-3 active:bg-surface-alt touch-target">
-                  <Linha e={e} />
-                  <span className="shrink-0 text-sm font-semibold text-primary-700">Vincular</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {botaoCadastrar(fase.inicial)}
+          {fase.daOs.length > 0 && (
+            <section className="space-y-2" data-candidatos-os>
+              <h3 className="text-sm font-semibold text-ink" data-candidatos-titulo>{textoCandidatos(fase.daOs.length, "os")}</h3>
+              {lista(fase.daOs, true)}
+            </section>
+          )}
+          {fase.daLocalizacao.length > 0 && (
+            <section className="space-y-2" data-candidatos-localizacao>
+              <h3 className="text-sm font-semibold text-ink">{textoCandidatos(fase.daLocalizacao.length, "localizacao")}</h3>
+              {lista(fase.daLocalizacao, false)}
+            </section>
+          )}
+          {podeCadastrar && <button type="button" onClick={() => cadastrar(fase.inicial)} data-leitor-cadastrar className={SECUNDARIO}>Cadastrar outro equipamento</button>}
         </div>
       </Modal>
     );
   }
 
   const a = fase.aviso;
+  const lidos = fase.inicial.campos ?? {};
+  const txt = (k: string) => (typeof lidos[k] === "string" ? (lidos[k] as string).trim() : "");
+  const resumo = [txt("marca"), txt("modelo"), txt("capacidade_valor") && `${txt("capacidade_valor")} ${txt("capacidade_unidade") || "BTU/h"}`, fase.inicial.serie && `série ${fase.inicial.serie}`].filter(Boolean).join(" · ");
   return (
-    <Modal aberto titulo="Confira antes de cadastrar" onFechar={onFechar}>
-      <div className="space-y-4" data-leitor-resultado={a.tipo}>
-        <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5">
-          <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {a.tipo === "outroLocal" ? MSG_OUTRO_LOCAL : MSG_OUTRO_CLIENTE}</p>
-          {a.tipo === "outroLocal" && <ul className="space-y-1">{a.itens.map((i, n) => <li key={n}>{[i.titulo, i.local].filter(Boolean).join(" — ")}</li>)}</ul>}
-        </div>
-        {botaoCadastrar(fase.inicial)}
+    <Modal aberto titulo={fase.motivo ? "Etiqueta não lida" : "Equipamento não encontrado"} onFechar={onFechar}>
+      <div className="space-y-4" data-leitor-resultado={a ? a.tipo : "naoAchou"}>
+        <p className="text-sm text-ink" data-leitor-motivo>{fase.motivo ?? MSG_NAO_ENCONTRADO}</p>
+        {resumo && <p className="text-sm text-ink-muted" data-leitor-lido>{resumo}</p>}
+        {a && (
+          <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-leitor-aviso={a.tipo}>
+            <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {a.tipo === "outroLocal" ? MSG_OUTRO_LOCAL : MSG_OUTRO_CLIENTE}</p>
+            {a.tipo === "outroLocal" && <ul className="space-y-1">{a.itens.map((i, n) => <li key={n}>{[i.titulo, i.local].filter(Boolean).join(" — ")}</li>)}</ul>}
+          </div>
+        )}
+        {podeCadastrar && <button type="button" onClick={() => cadastrar(fase.inicial)} data-leitor-cadastrar className={PRIMARIO}>Cadastrar este equipamento</button>}
         <button type="button" onClick={onFechar} className={SECUNDARIO}>Cancelar</button>
       </div>
     </Modal>

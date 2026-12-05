@@ -68,7 +68,9 @@ describe("a recusa: o porquê e o que fazer", () => {
     // + a correção/exclusão da despesa (D7, janeiro 2): recusada porque o escritório já decidiu, não segura o serviço
     // B5 (auditoria 05/12): o lançamento da despesa também
     // varredura do chat: a correção do equipamento da foto também; N6: o "desfazer cadastro" recusado (o equipamento só fica)
-    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "fotoChatEquipamento", "scan"]);
+    // correção T3: "Gravar a série no cadastro" recusada (o escritório já preencheu) também não segura o serviço
+    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "fotoChatEquipamento", "gravarSerie", "scan"]);
+    expect(travaAtividade({ estado: "erro", tipo: "gravarSerie" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "despesaEditar" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "comentario" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "scan" })).toBe(false);

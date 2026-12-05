@@ -203,8 +203,8 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                     <div className="grid grid-cols-2 gap-2">
                       {temChecklist && (
                         <button type="button" disabled={!semResposta} onClick={() => registrar([{ tipo: "tudoOk", atividadeId, equipamentoId: eq.equipamento.id }])} data-tudo-ok-rapido
-                          className="rounded-card bg-success-600 text-white py-3 text-sm font-extrabold inline-flex items-center justify-center gap-1.5 touch-target disabled:bg-success-200 disabled:text-success-700">
-                          <CheckCheck className="w-4 h-4" /> {semResposta ? "Tudo normal" : "Checklist OK"}
+                          className="rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-bold inline-flex items-center justify-center gap-1.5 touch-target active:bg-surface-alt disabled:bg-surface-alt disabled:text-ink-muted">
+                          <CheckCheck className="w-4 h-4" aria-hidden /> {semResposta ? "Tudo normal" : "Checklist OK"}
                         </button>
                       )}
                       <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: atividadeId, e: eq.equipamento.id }); }} data-abrir-equipamento

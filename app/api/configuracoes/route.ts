@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
+import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
@@ -11,6 +12,7 @@ import { COBRANCAS_MATERIAIS } from "@/lib/orcamentos/materiais";
 import { MSG_REGUA, lerRegua } from "@/lib/pedido-cliente/lembretes";
 import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
+import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
@@ -40,6 +42,7 @@ const configuracaoSchema = z.object({
   appMarcaDaguaCoordenadas: z.boolean().optional(),
   appExigirLocalizacao: z.boolean().optional(),
   appFotoSomenteCamera: z.boolean().optional(),
+  appFotosGeraisLimite: limiteFotosGeraisSchema.optional(),
   appConclusaoObrigatoria: z.boolean().optional(),
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),
@@ -88,6 +91,12 @@ const configuracaoSchema = z.object({
     (v) => (v === "" || v == null ? undefined : Number(v)),
     z.number({ invalid_type_error: "Prazo do aviso inválido" }).int("O prazo do aviso é em dias inteiros")
       .min(1, "O aviso vai de 1 a 90 dias").max(90, "O aviso vai de 1 a 90 dias").optional()
+  ),
+  // R5: o prazo do "Orçamento a fazer" (dias úteis depois da conclusão da OS; padrão 2)
+  orcamentoPendenciaDias: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : Number(v)),
+    z.number({ invalid_type_error: "Prazo do orçamento a fazer inválido" }).int("O prazo é em dias úteis inteiros")
+      .min(1, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).max(DIAS_PENDENCIA_MAX, `O prazo vai de 1 a ${DIAS_PENDENCIA_MAX} dias úteis`).optional()
   ),
   // PC-2: os lembretes por e-mail ao contato de compras e a régua (dias desde a conclusão; padrão 3, 7 e 15)
   pedidoLembretesAtivo: z.boolean().optional(),
@@ -181,7 +190,7 @@ export async function PUT(req: NextRequest) {
   const parsed = configuracaoSchema.safeParse(entrada);
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
-    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0];
+    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
   const dados = parsed.data;

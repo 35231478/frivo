@@ -202,6 +202,27 @@ export function somarHoras(inicio: Date, horas: number, soHorarioComercial = fal
  */
 export const somarMinutosUteis = (inicio: Date, minutos: number, jornada: Jornada = JORNADA_PADRAO): Date => somarHoras(inicio, minutos / 60, true, jornada);
 
+/**
+ * `n` DIAS ÚTEIS depois de `inicio`: o fim do expediente do n-ésimo dia com expediente na jornada da empresa,
+ * contando do dia SEGUINTE (concluída segunda, 2 dias úteis = quarta, no fim do expediente; sexta = terça na
+ * jornada padrão). O mesmo relógio dos prazos (a jornada de Configurações › Horário comercial). Feriados não
+ * entram: o sistema não tem cadastro de feriados.
+ */
+export function fimDoDiaUtil(inicio: Date, n: number, jornada: Jornada = JORNADA_PADRAO): Date {
+  const j = temExpediente(jornada) ? jornada : JORNADA_PADRAO;
+  const p = partesBR(inicio);
+  const alvo = Math.max(1, Math.floor(n));
+  let contados = 0;
+  for (let i = 1; i <= 7 * (alvo + 1); i++) {
+    const d = partesBR(instanteBR(p.ano, p.mes, p.dia + i, 12));
+    const e = j[d.diaSemana];
+    if (!e || e.fim <= e.inicio) continue;
+    contados++;
+    if (contados === alvo) return instanteBR(d.ano, d.mes, d.dia, Math.floor(e.fim / 60), e.fim % 60);
+  }
+  return new Date(inicio.getTime() + alvo * 86_400_000);
+}
+
 /** Os dois limites de um chamado aberto em `abertoEm`, pela regra da prioridade dele. */
 export function limitesDoAtendimento(abertoEm: Date, regra: RegraAtendimento | null, jornada: Jornada = JORNADA_PADRAO): { comparecerAte: Date | null; resolverAte: Date | null } {
   if (!regra) return { comparecerAte: null, resolverAte: null };

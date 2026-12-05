@@ -17,6 +17,10 @@ import { FILTRO_AGUARDANDO_PEDIDO, FILTRO_CONFERIR_PEDIDO } from "@/lib/pedido-c
 import { reais } from "@/lib/pedido-cliente/regra";
 import { FILTRO_VENCENDO } from "@/lib/orcamentos/ciclo";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
+import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
+
+/** R5: a lista das OS com orçamento a fazer (o filtro da lista de OS) */
+export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FAZER}&periodo=todos`;
 
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
@@ -39,6 +43,9 @@ export interface DadosPendencias {
   /** PMOC: ocorrência automática nova, Alta ou Crítica (a mais recente e o plano dela) */
   ocorrenciasNovas?: number; ocorrenciaNovaId?: string | null; ocorrenciaNovaPmocId?: string | null;
   orcamentosVencendo: number; orcamentoVencendoId: string | null;
+  /** R5: orçamento a fazer (OS concluída que pede orçamento), no prazo e vencido; a OS mais urgente de cada */
+  orcamentosAFazer?: number; orcamentoAFazerOsId?: string | null;
+  orcamentosAFazerVencidos?: number; orcamentoAFazerVencidoOsId?: string | null;
   despesasCampo: number;
   estoqueNegativoCampo: number;
   /** PJ4.2 (item 17): material de campo esperando a conferência do escritório (e a OS, se for uma só) */
@@ -226,6 +233,16 @@ export const PENDENCIAS = {
     area: "comercial", rotulo: "Orçamentos vencendo", tom: "atencao", icone: "orcamento", escopo: "orcamentosVencendo",
     valor: (d) => d.orcamentosVencendo,
     href: (d) => umOuLista(d.orcamentosVencendo, d.orcamentoVencendoId, (id) => `/orcamentos/${id}`, `/orcamentos?validade=${FILTRO_VENCENDO}&periodo=todos`),
+  },
+  orcamentosAFazerVencidos: {
+    area: "comercial", rotulo: "Orçamento a fazer com prazo vencido", tom: "atrasado", icone: "orcamento", escopo: "orcamentosAFazer",
+    valor: (d) => d.orcamentosAFazerVencidos ?? 0,
+    href: (d) => umOuLista(d.orcamentosAFazerVencidos ?? 0, d.orcamentoAFazerVencidoOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
+  },
+  orcamentosAFazer: {
+    area: "comercial", rotulo: "Orçamento a fazer", tom: "atencao", icone: "orcamento", escopo: "orcamentosAFazer",
+    valor: (d) => d.orcamentosAFazer ?? 0,
+    href: (d) => umOuLista(d.orcamentosAFazer ?? 0, d.orcamentoAFazerOsId ?? null, (id) => `/ordens/${id}`, URL_ORCAMENTOS_A_FAZER),
   },
   pedidosCliente: {
     area: "financeiro", rotulo: "Aguardando pedido do cliente", tom: "atencao", icone: "pedidoCliente", escopo: "pedidosCliente",

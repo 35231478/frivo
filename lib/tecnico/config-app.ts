@@ -8,6 +8,7 @@
  */
 
 import { ALERTA_HORAS_PADRAO, limiteHoras } from "@/lib/tecnico/andamento";
+import { FOTOS_GERAIS_PADRAO, limiteFotosGerais } from "@/lib/tecnico/fotos-gerais";
 
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
@@ -43,6 +44,8 @@ export interface ConfigApp {
   exigirLocalizacao: boolean;
   /** Foto somente pela câmera (bloqueia a galeria) */
   fotoSomenteCamera: boolean;
+  /** T2: quantas fotos GERAIS (sem equipamento) o app envia por OS; as do equipamento não contam */
+  fotosGeraisLimite: number;
   /** Exige preencher o campo de conclusão (resumo) para concluir */
   conclusaoObrigatoria: boolean;
   /** Apenas um dispositivo ativo por colaborador */
@@ -78,6 +81,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   marcaDaguaCoordenadas: false,
   exigirLocalizacao: false,
   fotoSomenteCamera: false,
+  fotosGeraisLimite: FOTOS_GERAIS_PADRAO,
   conclusaoObrigatoria: false,
   umDispositivo: true,
   cadastrarEquipamento: true,
@@ -101,6 +105,7 @@ export interface ConfiguracaoApp {
   appMarcaDaguaCoordenadas: boolean;
   appExigirLocalizacao: boolean;
   appFotoSomenteCamera: boolean;
+  appFotosGeraisLimite: number;
   appConclusaoObrigatoria: boolean;
   appUmDispositivo: boolean;
   appCadastrarEquipamento: boolean;
@@ -125,6 +130,7 @@ export const SELECT_CONFIG_APP = {
   appMarcaDaguaCoordenadas: true,
   appExigirLocalizacao: true,
   appFotoSomenteCamera: true,
+  appFotosGeraisLimite: true,
   appConclusaoObrigatoria: true,
   appUmDispositivo: true,
   appCadastrarEquipamento: true,
@@ -148,6 +154,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appMarcaDaguaCoordenadas: c.marcaDaguaCoordenadas,
     appExigirLocalizacao: c.exigirLocalizacao,
     appFotoSomenteCamera: c.fotoSomenteCamera,
+    appFotosGeraisLimite: limiteFotosGerais(c.fotosGeraisLimite),
     appConclusaoObrigatoria: c.conclusaoObrigatoria,
     appUmDispositivo: c.umDispositivo,
     appCadastrarEquipamento: c.cadastrarEquipamento,
@@ -177,6 +184,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     marcaDaguaCoordenadas: ou(row.appMarcaDaguaCoordenadas, CONFIG_APP_PADRAO.marcaDaguaCoordenadas),
     exigirLocalizacao: ou(row.appExigirLocalizacao, CONFIG_APP_PADRAO.exigirLocalizacao),
     fotoSomenteCamera: ou(row.appFotoSomenteCamera, CONFIG_APP_PADRAO.fotoSomenteCamera),
+    fotosGeraisLimite: limiteFotosGerais(row.appFotosGeraisLimite),
     conclusaoObrigatoria: ou(row.appConclusaoObrigatoria, CONFIG_APP_PADRAO.conclusaoObrigatoria),
     umDispositivo: ou(row.appUmDispositivo, CONFIG_APP_PADRAO.umDispositivo),
     cadastrarEquipamento: ou(row.appCadastrarEquipamento, CONFIG_APP_PADRAO.cadastrarEquipamento),

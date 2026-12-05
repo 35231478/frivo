@@ -1,0 +1,21 @@
+import { NextRequest, NextResponse } from "next/server";
+import { processarAvisosPendencias } from "@/lib/orcamentos/pendencia-server";
+
+/**
+ * R5 — rotina diária do "ORÇAMENTO A FAZER" (vercel.json, 1×/dia de manhã em Brasília): o e-mail de prazo vencido a
+ * quem faz orçamento (Orçamentos › Criar) e o da pendência nova que não saiu na hora. SÓ autoriza por
+ * `Authorization: Bearer <CRON_SECRET>`. Liberada no middleware (rota de cron). Idempotente: cada aviso sai uma vez.
+ */
+export const maxDuration = 300;
+
+function autorizado(req: NextRequest): boolean {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return false;
+  return req.headers.get("authorization") === `Bearer ${secret}`;
+}
+
+export async function GET(req: NextRequest) {
+  if (!autorizado(req)) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const resumo = await processarAvisosPendencias();
+  return NextResponse.json({ ok: true, ...resumo });
+}

@@ -23,6 +23,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       marcaDaguaCoordenadas: false,
       exigirLocalizacao: false,
       fotoSomenteCamera: false,
+      fotosGeraisLimite: 60, // T2: fotos gerais (sem equipamento) por OS
       conclusaoObrigatoria: false,
       umDispositivo: true,
       cadastrarEquipamento: true, // cadastro de equipamento em campo: nasce LIGADO
@@ -38,10 +39,10 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 18 colunas app* (+ a regra das notificações)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 19 colunas app* (+ a regra das notificações)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
-      "appExigirLocalizacao", "appFotoSomenteCamera", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
+      "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appMarcaDagua", "appMarcaDaguaCoordenadas",
       "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appPushRegras", "appRastrearLocalizacao", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);

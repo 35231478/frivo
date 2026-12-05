@@ -66,7 +66,7 @@ export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { 
   if (o.tiposOs) {
     const existentes = await db.tipoOs.findMany({ where: { empresaId }, select: { nome: true } });
     for (const t of faltando(TIPOS_OS_PADRAO, existentes)) {
-      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento } });
+      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento } });
       tiposOs++;
     }
   }

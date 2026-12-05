@@ -8,6 +8,7 @@ import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
+import { FOTOS_GERAIS_MAX, FOTOS_GERAIS_MIN, limiteFotosGeraisValido } from "@/lib/tecnico/fotos-gerais";
 import { cn } from "@/lib/utils";
 import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
 import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
@@ -153,6 +154,19 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             dica="Ligado: bloqueia enviar foto da galeria — só a câmera do aparelho (no celular)."
             checked={cfg.fotoSomenteCamera} onChange={set("fotoSomenteCamera")}
           />
+          <div className="py-2" data-fotos-gerais-limite>
+            <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink">
+              <span className="font-medium inline-flex items-center gap-1.5">Fotos gerais por OS
+                <Dica texto="Quantas fotos sem equipamento (Geral da OS) o app envia por OS. As fotos do equipamento não contam." rotulo="Fotos gerais por OS" />
+              </span>
+              <input type="number" min={FOTOS_GERAIS_MIN} max={FOTOS_GERAIS_MAX} step={1} inputMode="numeric" value={cfg.fotosGeraisLimite}
+                onChange={(e) => setCfg((c) => ({ ...c, fotosGeraisLimite: Number(e.target.value) }))} aria-label="Limite de fotos gerais por OS"
+                className="w-20 rounded-lg border border-surface-border px-3 py-2 text-sm tabular-nums" data-input-fotos-gerais />
+            </label>
+            {!limiteFotosGeraisValido(cfg.fotosGeraisLimite) && (
+              <p className="text-xs text-atrasado-texto mt-1" data-fotos-gerais-invalido>Use de {FOTOS_GERAIS_MIN} a {FOTOS_GERAIS_MAX} fotos.</p>
+            )}
+          </div>
           <ToggleSwitch
             label="Campo de conclusão obrigatório"
             dica="Ligado: o colaborador precisa preencher o resumo da conclusão para concluir a atividade."
@@ -276,7 +290,10 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
       </section>}
 
       <div className="flex justify-end">
-        <Button onClick={salvar} loading={salvando} disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24)} data-salvar>Salvar preferências</Button>
+        <Button onClick={salvar} loading={salvando} data-salvar
+          disabled={!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) || !limiteFotosGeraisValido(cfg.fotosGeraisLimite)}>
+          Salvar preferências
+        </Button>
       </div>
     </div>
   );

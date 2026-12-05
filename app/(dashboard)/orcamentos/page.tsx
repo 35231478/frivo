@@ -1,5 +1,7 @@
 import { SelecaoMassaProvider, CheckboxLinha, CheckboxPagina } from "@/components/acoes-massa/selecao";
-import { comEscopo, filtroOrcamentos } from "@/lib/escopo/proprios";
+import { comEscopo, filtroOrcamentos, filtroOrdens } from "@/lib/escopo/proprios";
+import { indicadorVistorias } from "@/lib/orcamentos/pendencia-server";
+import { IndicadorVistoriasOrcamento } from "@/components/orcamento/indicador-vistorias";
 import { BarraAcoesMassa } from "@/components/acoes-massa/barra";
 import { temAcaoMassa } from "@/lib/acoes-massa/acoes";
 import type { Metadata } from "next";
@@ -65,7 +67,9 @@ export default async function OrcamentosPage({
     _sum: { totalGeral: true }, _count: true,
   });
 
-  const [total, clientes, aggCards, usaPedido, resumoPedido] = await Promise.all([
+  // R5: vistorias concluídas x orçamentos enviados x aprovados, no mesmo período (só para quem vê OS; COM-1: no escopo das OS)
+  const verVistorias = pode(session!.user!.permissoes, "ordens", "visualizar", session!.user!.role);
+  const [total, clientes, aggCards, usaPedido, resumoPedido, vistorias] = await Promise.all([
     prisma.orcamento.count({ where }),
     prisma.cliente.findMany({
       where: { empresaId, ativo: true },
@@ -76,6 +80,7 @@ export default async function OrcamentosPage({
     // Pedido do cliente (lib/pedido-cliente): a empresa usa? e o filtro rápido "Aguardando pedido"
     usaPedidoCliente(empresaId),
     usaPedidoCliente(empresaId).then((u) => (u ? resumoOrcamentosAguardando(where) : null)),
+    verVistorias ? indicadorVistorias(empresaId, { gte: periodo.gte ?? undefined, lt: periodo.lt ?? undefined }, filtroOrdens(session!.user)) : Promise.resolve(null),
   ]);
   const resumo = Object.fromEntries(CARDS_PERIODO_ORCAMENTOS.map((k, i) => {
     const a = aggCards[i] as { _sum?: { totalGeral?: unknown }; _count: number };
@@ -127,6 +132,8 @@ export default async function OrcamentosPage({
           clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
         }}
       />
+
+      {vistorias && <IndicadorVistoriasOrcamento dados={vistorias} rotuloPeriodo={periodo.rotulo} />}
 
       <div className="card overflow-hidden">
         <ConteudoUrl>

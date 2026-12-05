@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { checklistSugerido } from "@/lib/checklist/padrao";
-import { checklistSchema, planejarChecklist } from "@/lib/checklist/tipo";
+import { checklistSchema, planejarChecklist, tipoDoItem } from "@/lib/checklist/tipo";
 import { grandezaDoItem } from "@/lib/checklist/faixas";
 import { NOME_GERAL } from "@/lib/checklist/modelos";
 
@@ -37,7 +37,7 @@ async function carregar(empresaId: string, id: string, modeloId: string | null =
     where: { tipoEquipamentoId: id, ativo: true, modeloId },
     orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
     select: {
-      id: true, texto: true, tipoResposta: true, unidade: true, pedirFoto: true, pedirObservacao: true, ordem: true, grandeza: true, valorMin: true, valorMax: true,
+      id: true, texto: true, tipoResposta: true, formatoResposta: true, unidade: true, pedirFoto: true, pedirObservacao: true, ordem: true, grandeza: true, valorMin: true, valorMax: true,
       _count: { select: { respostas: true } },
     },
   });
@@ -50,7 +50,8 @@ async function carregar(empresaId: string, id: string, modeloId: string | null =
     ],
     tiposOs,
     // A grandeza dos itens antigos vem do texto ("Pressão de sucção" → SUCCAO): a tela já mostra e grava ao salvar
-    itens: itens.map(({ _count, valorMin, valorMax, ...i }) => ({ ...i, grandeza: grandezaDoItem(i), valorMin: n(valorMin), valorMax: n(valorMax), respostas: _count.respostas })),
+    // T2 (12): o texto longo sai como o terceiro tipo de resposta (no banco, o formato ao lado do enum)
+    itens: itens.map(({ _count, valorMin, valorMax, formatoResposta, ...i }) => ({ ...i, tipoResposta: tipoDoItem({ tipoResposta: i.tipoResposta, formatoResposta }), grandeza: grandezaDoItem(i), valorMin: n(valorMin), valorMax: n(valorMax), respostas: _count.respostas })),
     // A sugestão de fábrica é só para o checklist geral (um modelo extra começa vazio ou com a cópia do geral)
     sugestao: modeloId ? [] : checklistSugerido(tipo.chaveEnum).map((i) => ({
       texto: i.texto, pedirFoto: !!i.pedirFoto, pedirObservacao: !!i.pedirObservacao, tipoResposta: i.tipoResposta ?? "OK_ATENCAO_NA", unidade: i.unidade ?? null,
@@ -92,9 +93,9 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const atuais = await prisma.checklistTipoItem.findMany({
     where: { tipoEquipamentoId: id, ativo: true, modeloId },
-    select: { id: true, texto: true, pedirFoto: true, pedirObservacao: true, ordem: true, tipoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
+    select: { id: true, texto: true, pedirFoto: true, pedirObservacao: true, ordem: true, tipoResposta: true, formatoResposta: true, unidade: true, grandeza: true, valorMin: true, valorMax: true },
   });
-  const r = planejarChecklist(atuais.map((a) => ({ ...a, valorMin: n(a.valorMin), valorMax: n(a.valorMax) })), parsed.data.itens);
+  const r = planejarChecklist(atuais.map(({ formatoResposta, ...a }) => ({ ...a, tipoResposta: tipoDoItem({ tipoResposta: a.tipoResposta, formatoResposta }), valorMin: n(a.valorMin), valorMax: n(a.valorMax) })), parsed.data.itens);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: 400 });
 
   const { plano } = r;

@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (copiarDoGeral) {
       const geral = await tx.checklistTipoItem.findMany({
         where: { tipoEquipamentoId: id, empresaId, ativo: true, modeloId: null }, orderBy: [{ ordem: "asc" }, { criadoEm: "asc" }],
-        select: { texto: true, tipoResposta: true, pedirFoto: true, pedirObservacao: true, unidade: true, grandeza: true, valorMin: true, valorMax: true, ordem: true },
+        select: { texto: true, tipoResposta: true, formatoResposta: true, pedirFoto: true, pedirObservacao: true, unidade: true, grandeza: true, valorMin: true, valorMax: true, ordem: true },
       });
       if (geral.length) await tx.checklistTipoItem.createMany({ data: geral.map((i) => ({ ...i, empresaId, tipoEquipamentoId: id, modeloId: m.id })) });
     }

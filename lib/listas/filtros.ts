@@ -13,6 +13,7 @@ import { wherePrazo } from "@/lib/os/prazo-execucao";
 import { FILTRO_AGUARDANDO_PEDIDO, whereMedicaoAguardando, whereOrcamentoAguardando, whereOsAguardando } from "@/lib/pedido-cliente/where";
 import { FILTRO_SEM_NOTA, whereMedicaoSemNota } from "@/lib/nfse/nota";
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
+import { FILTRO_ORCAMENTO_A_FAZER, WHERE_OS_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { condContratoVencido } from "@/lib/contratos/vigencia";
 
 /** As OS com material de campo esperando a conferência do escritório (PJ4.2, item 17) */
@@ -104,6 +105,8 @@ export function whereOrdens(empresaId: string, sp: SP, agora = new Date(), idsAt
   if (sp.pedido === FILTRO_AGUARDANDO_PEDIDO) e.push(whereOsAguardando());
   // PJ4.2 (item 17): material de campo esperando a conferência (filtro rápido, sino e painel de pendências)
   if (sp.material === FILTRO_MATERIAL_CONFERIR) e.push(WHERE_MATERIAL_A_CONFERIR);
+  // R5: orçamento a fazer (filtro rápido, sino e painel de pendências): a regra única de lib/orcamentos/pendencia
+  if (sp.orcamento === FILTRO_ORCAMENTO_A_FAZER) e.push(WHERE_OS_ORCAMENTO_A_FAZER);
   if (idsAtendimento) e.push({ id: { in: idsAtendimento } });
   if (e.length) where.AND = e;
   if (sp.busca) {

@@ -31,7 +31,7 @@ const eq = (id: string, extra: Partial<EquipamentoInfo> = {}): EquipamentoInfo =
 describe("T3 (11): o leitor único 'Ler etiqueta ou QR' — QR, série, foto da etiqueta", () => {
   const u = (id: string, extra: Partial<EquipamentoInfo> = {}) => ({ ...eq(id, extra), tipoEquipamentoId: null, qr: null });
   const retrato = (unidade: ReturnType<typeof u>[]) => ({ equipamentosUnidade: unidade }) as unknown as RetratoAtividade;
-  const naOs = [eq("o1", { numeroSerie: "OS-SERIE-1" })];
+  const naOs = [{ equipamento: eq("o1", { numeroSerie: "OS-SERIE-1" }), feito: false }];
   const R = retrato([
     u("o1", { numeroSerie: "OS-SERIE-1" }),
     u("u1", { numeroSerie: "UN-777", marca: "LG", modelo: "S4", capacidade: "12000 BTU/h", ambiente: "Sala 9" }),
@@ -57,18 +57,23 @@ describe("T3 (11): o leitor único 'Ler etiqueta ou QR' — QR, série, foto da 
     expect(porSerie(R, naOs, "  ")).toEqual({ tipo: "naoAchou" });
   });
 
-  it("sem série que bata: filtra por marca, modelo e capacidade (o campo vazio no cadastro não exclui) e ordena pela sala", () => {
-    expect(candidatosPorDados(R, naOs, { marca: "lg", modelo: "s4", capacidade: "12000 BTU/h" }).map((e) => e.id)).toEqual(["u1", "u2"]);
-    expect(candidatosPorDados(R, naOs, { marca: "LG" }).map((e) => e.id)).toEqual(["u3", "u1", "u2"]); // u5: LG só na externa
-    expect(candidatosPorDados(R, naOs, { modelo: "S4" }).map((e) => e.id)).toEqual(["u4", "u3", "u1", "u2"]);
-    expect(candidatosPorDados(R, naOs, {})).toEqual([]);
-    expect(candidatosPorDados(R, naOs, { marca: "Gree" })).toEqual([]);
+  // Ajustado na correção (campo 05/12): a regra passou a ser "marca + modelo; sem modelo, marca + capacidade" (pedido
+  // do coordenador). Com modelo dos dois lados, a capacidade não exclui (u3, 18000, entra); só a marca não basta.
+  const ids = (c: { daOs: EquipamentoInfo[]; daLocalizacao: EquipamentoInfo[] }) => [...c.daOs, ...c.daLocalizacao].map((e) => e.id);
+  it("sem série que bata: marca + modelo (sem modelo, marca + capacidade) e ordena pela sala", () => {
+    expect(ids(candidatosPorDados(R, naOs, { marca: "lg", modelo: "s4", capacidade: "12000 BTU/h" }))).toEqual(["u3", "u1", "u2"]);
+    expect(ids(candidatosPorDados(R, naOs, { marca: "LG", capacidade: "12000 BTU/h" }))).toEqual(["u1", "u2"]); // u5: LG só na externa
+    expect(ids(candidatosPorDados(R, naOs, { marca: "LG" }))).toEqual([]); // só a marca: não dá para dizer qual
+    expect(ids(candidatosPorDados(R, naOs, { modelo: "S4" }))).toEqual(["u4", "u3", "u1", "u2"]);
+    expect(ids(candidatosPorDados(R, naOs, {}))).toEqual([]);
+    expect(ids(candidatosPorDados(R, naOs, { marca: "Gree" }))).toEqual([]);
   });
 
-  it("a leitura da foto: série primeiro; sem ela, os candidatos; nada, não achou (com a série para o cadastro)", () => {
+  it("a leitura da foto: série primeiro; sem ela, os candidatos; um só abre direto; nada, não achou (com a série para o cadastro)", () => {
     expect(porEtiqueta(R, naOs, { numero_serie: "UN-777", marca: "LG" })).toMatchObject({ tipo: "daUnidade", equipamento: { id: "u1" }, serie: "UN-777" });
     expect(porEtiqueta(R, naOs, { numero_serie: "NOVA-1", marca: "LG", modelo: "S4", capacidade_valor: "18000", capacidade_unidade: "BTU/h" }))
-      .toMatchObject({ tipo: "candidatos", lista: [{ id: "u3" }], serie: "NOVA-1" });
+      .toMatchObject({ tipo: "candidatos", daOs: [], daLocalizacao: [{ id: "u3" }, { id: "u1" }, { id: "u2" }], serie: "NOVA-1" });
+    expect(porEtiqueta(R, naOs, { numero_serie: "NOVA-2", marca: "Daikin", modelo: "S4" })).toMatchObject({ tipo: "daUnidade", equipamento: { id: "u4" }, serie: "NOVA-2" });
     expect(porEtiqueta(R, naOs, { marca: "Gree" })).toEqual({ tipo: "naoAchou", serie: null });
   });
 

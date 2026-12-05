@@ -108,6 +108,8 @@ describe("Perfis e tipos de OS padrão (regra pura)", () => {
   it("6 tipos de OS; só PMOC e Manutenção Preventiva exigem equipamento", () => {
     expect(TIPOS_OS_PADRAO.map((t) => t.nome)).toEqual(["Instalação", "Manutenção Preventiva", "Manutenção Corretiva", "Visita Técnica", "PMOC", "Orçamento/Vistoria"]);
     expect(TIPOS_OS_PADRAO.filter((t) => t.exigeEquipamento).map((t) => t.nome)).toEqual(["Manutenção Preventiva", "PMOC"]);
+    // R5: "Ao concluir, pedir orçamento" já escolhido na empresa nova
+    expect(TIPOS_OS_PADRAO.filter((t) => t.pedirOrcamento).map((t) => t.nome)).toEqual(["Visita Técnica", "Orçamento/Vistoria"]);
   });
 
   it("faltando: compara sem acento, caixa e espaços extras", () => {
