@@ -219,7 +219,8 @@ async function voltarOSinal() {
   await act(async () => { await motor.sincronizar(true); });
   await esperar();
 }
-const voltarAoMeuDia = async () => { await clicar([...$$("button")].find((b) => texto(b) === "Meu dia")); await esperarAte(() => vista() === "dia" && $$("[data-cartao]").length === 3, "Meu dia"); await esperar(); };
+// T1 (19): o voltar da OS é o ícone da barra fina do topo ("Voltar para Meu dia")
+const voltarAoMeuDia = async () => { await clicar([...$$("button")].find((b) => b.getAttribute("aria-label") === "Voltar para Meu dia")); await esperarAte(() => vista() === "dia" && $$("[data-cartao]").length === 3, "Meu dia"); await esperar(); };
 
 /* ═════════════════════════ antes de chegar ═════════════════════════ */
 describe("card ANTES de chegar: só se lê", () => {
@@ -246,12 +247,12 @@ describe("card ANTES de chegar: só se lê", () => {
     await abrirMeuDia();
     expect($$("[data-cartao][data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aA"]);
     // destaque pelo peso do texto, não por moldura nem selo (docs/padrao-visual-app-tecnico.md)
-    expect(card()!.querySelector("[data-cliente-cartao]")!.className).toContain("font-bold");
+    expect(card()!.querySelector("[data-tipo-os-texto]")!.className).toContain("font-bold");
     expect(card()!.querySelector("[data-hora]")!.className).toContain("font-bold");
     expect(card()!.className).not.toMatch(/border-|ring-/);
     expect($("[data-selo-proxima]")).toBeNull();
     for (const outra of ["aB", "aC"]) {
-      expect(card(outra)!.querySelector("[data-cliente-cartao]")!.className, outra).not.toContain("font-bold");
+      expect(card(outra)!.querySelector("[data-tipo-os-texto]")!.className, outra).not.toContain("font-bold");
       expect(botao("CHEGOU", outra), outra).toBeNull();
     }
   });

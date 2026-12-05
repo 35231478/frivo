@@ -51,6 +51,15 @@ class Historico {
       window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }));
     }, 0);
   }
+  /** T1 (19): voltar várias entradas de uma vez (o "Meu dia" de dentro de um equipamento) — um popstate só, no fim */
+  go(n: number) {
+    const alvo = this.i + n;
+    setTimeout(() => {
+      if (alvo < 0) { this.saiu = true; return; }
+      this.i = Math.min(alvo, this.entradas.length - 1);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }));
+    }, 0);
+  }
 }
 let h: Historico;
 let root: Root | null = null; let caixa: HTMLDivElement;
@@ -174,12 +183,22 @@ describe("A2 (auditoria 05/12): o voltar DA TELA não empilha (o voltar do apare
     expect([h.i, h.url]).toEqual([1, "/tecnico?ver=os&a=a1"]);
   });
 
-  it("sem a vista de destino logo abaixo (ex.: OS aberta pela Agenda, 'Meu dia'): vai para ela como antes", async () => {
+  // T1 (19) mudou este caso: antes o "Meu dia" de uma OS aberta pela Agenda empilhava outro Meu dia (o voltar do
+  // aparelho caía de novo na OS); agora ele VOLTA até o Meu dia que está mais embaixo (a pilha de cada entrada sabe)
+  it("o Meu dia mais embaixo (ex.: OS aberta pela Agenda, 'Meu dia'): volta até ele, sem empilhar outro", async () => {
     const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
     await ir(() => irPara({ ver: "agenda" }));
     await ir(() => irPara({ ver: "os", a: "a1" }));
     await ir(() => voltarPara({ ver: "dia" }));
-    expect([h.i, h.url]).toEqual([3, "/tecnico"]);
+    expect([h.i, h.url]).toEqual([0, "/tecnico"]);
+  });
+
+  it("sem a vista de destino embaixo (ex.: o histórico começou na Agenda): vai para ela como antes", async () => {
+    const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
+    h.entradas = [{ state: null, url: "/tecnico?ver=agenda" }];
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    await ir(() => voltarPara({ ver: "dia" }));
+    expect([h.i, h.url]).toEqual([2, "/tecnico"]);
   });
 
   it("app aberto direto numa OS: o 'Meu dia' da tela volta para a raiz (não empilha outra)", async () => {
@@ -190,6 +209,85 @@ describe("A2 (auditoria 05/12): o voltar DA TELA não empilha (o voltar do apare
     expect([h.i, h.length]).toEqual([2, 3]);
     await ir(() => voltarPara({ ver: "dia" }));
     expect([h.i, h.url, h.state?.frivoRaiz]).toEqual([1, "/tecnico", true]);
+  });
+});
+
+/** A vista atual na tela (o que o app desenha a partir do endereço) */
+let usarVista: () => unknown = () => null;
+function VistaNaTela() {
+  const v = usarVista();
+  return createElement("p", { "data-vista-atual": v ? JSON.stringify(v) : "" });
+}
+
+describe("T1 (19): 'Meu dia' de qualquer tela, o gesto de voltar, a posição da lista e o digitado não salvo", () => {
+  const ir = async (f: () => void) => { await act(async () => { f(); }); await esperar(); };
+
+  it("do equipamento, o 'Meu dia' volta DUAS entradas (o equipamento e a OS) — o voltar do aparelho não cai de novo na OS", async () => {
+    const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    await ir(() => irPara({ ver: "os", a: "a1", e: "e1" }));
+    expect([h.i, h.length]).toEqual([2, 3]);
+    await ir(() => voltarPara({ ver: "dia" }));
+    expect([h.i, h.url]).toEqual([0, "/tecnico"]);
+    // e abrir outra OS depois corta o que estava à frente (o histórico segue coerente)
+    await ir(() => irPara({ ver: "os", a: "a2" }));
+    expect([h.i, h.length, h.url]).toEqual([1, 2, "/tecnico?ver=os&a=a2"]);
+  });
+
+  it("a lista guarda onde estava rolada ao sair (para reabrir na mesma posição)", async () => {
+    const { irPara, rolagemGuardada } = await import("@/components/tecnico/contexto");
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 640 });
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    expect(rolagemGuardada("/tecnico")).toBe(640);
+    Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+  });
+
+  it("com algo digitado e não salvo, o voltar da tela pergunta; 'Continuar' fica, 'Sair' vai", async () => {
+    const { irPara, voltarPara, PERGUNTA_RASCUNHO } = await import("@/components/tecnico/contexto");
+    await montar(createElement("textarea", { "data-rascunho": "" }));
+    await ir(() => irPara({ ver: "os", a: "a1" }) );
+    // irPara também pergunta (a navegação do técnico) — sai sem o campo: aqui só o voltar
+    await clicar($("[data-confirmar-sim]"));
+    expect(h.url).toBe("/tecnico?ver=os&a=a1");
+    await ir(() => voltarPara({ ver: "dia" }));
+    expect(texto($("[data-confirmacao]"))).toContain(PERGUNTA_RASCUNHO.titulo);
+    await clicar($("[data-confirmar-nao]"));
+    expect(h.url).toBe("/tecnico?ver=os&a=a1");
+    await ir(() => voltarPara({ ver: "dia" }));
+    await clicar($("[data-confirmar-sim]"));
+    await esperar();
+    expect(h.url).toBe("/tecnico");
+  });
+
+  it("sem nada digitado, nada é perguntado; a troca do próprio app (substituir) nunca pergunta", async () => {
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await montar(createElement("p", null, "sem campo"));
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    expect($("[data-confirmacao]")).toBeNull();
+    const campo = document.body.appendChild(document.createElement("input"));
+    campo.setAttribute("data-rascunho", "");
+    await ir(() => irPara({ ver: "os", a: "a1", e: "e1" }, true));
+    expect($("[data-confirmacao]")).toBeNull();
+    expect(h.url).toBe("/tecnico?ver=os&a=a1&e=e1");
+  });
+
+  it("o GESTO de voltar (popstate) com algo digitado: a tela fica e o app pergunta; 'Sair' completa o voltar", async () => {
+    const { irPara, useVista } = await import("@/components/tecnico/contexto");
+    usarVista = useVista;
+    await montar(createElement(VistaNaTela));
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    expect($("[data-vista-atual]")!.getAttribute("data-vista-atual")).toContain("\"a\":\"a1\"");
+    const campo = document.body.appendChild(document.createElement("input"));
+    campo.setAttribute("data-rascunho", "");
+    await voltar();
+    // a entrada da OS voltou para o topo (e, por cima, a da pergunta) e a tela continua na OS
+    expect(h.url).toMatch(/\/tecnico\?ver=os&a=a1$/);
+    expect($("[data-vista-atual]")!.getAttribute("data-vista-atual")).toContain("\"a\":\"a1\"");
+    expect(texto($("[data-confirmacao]"))).toContain("Sair sem salvar?");
+    await clicar($("[data-confirmar-sim]"));
+    await esperar();
+    expect(h.url).toBe("/tecnico");
+    expect($("[data-vista-atual]")!.getAttribute("data-vista-atual")).toContain("\"ver\":\"dia\"");
   });
 });
 

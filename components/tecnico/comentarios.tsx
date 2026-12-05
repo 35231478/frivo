@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { MessageCircle, MessageSquare, Send } from "lucide-react";
 import { cn, formatarDataHora } from "@/lib/utils";
 import { Dica } from "@/components/ui/dica";
@@ -51,10 +52,13 @@ export function BotaoComentarios({ x, registrar, className }: { x: ExecucaoTela;
             data-contador-comentarios={n}>{n > 99 ? "99+" : n}</span>
         )}
       </button>
-      {aberto && (
+      {/* T1 (19): o botão mora na barra fina do topo (dentro do cabeçalho fixo, que tem camada própria): a folha vai
+          para o fim da página, senão ficaria presa na camada do cabeçalho, sob a barra de baixo */}
+      {aberto && createPortal(
         <Modal aberto folha titulo="Comentários" onFechar={() => setAberto(false)}>
           <ComentariosDaOs x={x} registrar={registrar} semTitulo />
-        </Modal>
+        </Modal>,
+        document.body,
       )}
     </>
   );
