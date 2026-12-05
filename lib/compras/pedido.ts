@@ -3,8 +3,8 @@
  * ciclo de status automático, quando dá para editar, número, histórico das edições, origem
  * (OS/orçamento/avulso), quem pode ver/editar e o texto da última compra do produto.
  *
- *   Solicitado → Em cotação (ao baixar OU enviar o PC) → Parcial / Concluída (a NF casou parte /
- *   todos os itens) | Cancelada. "Comprado" e "Entregue" são legados (o SQL migra).
+ *   Solicitado → Em cotação (ao baixar OU enviar o PC) → Parcial / Concluído (a NF casou parte /
+ *   todos os itens) | Cancelado. "Comprado" e "Entregue" são legados (o SQL migra).
  */
 import { pode, type Permissoes } from "@/lib/permissoes";
 
