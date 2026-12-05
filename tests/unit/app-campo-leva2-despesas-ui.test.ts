@@ -526,7 +526,7 @@ describe("auditoria 05/12 — despesas sem beco", () => {
     await esperarAte(() => !!$("[data-erro-envio]"), "não enviada");
     expect($$("[data-resolver-sync]")).toHaveLength(1);
     const botao = $("[data-erro-envio]")!.closest("[data-despesa]")!.querySelector("[data-resolver-sync]");
-    expect(texto(botao)).toBe("Resolver em Sincronização");
+    expect(texto(botao)).toBe("Resolver na sincronização");
     await clicar(botao);
     expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
   });

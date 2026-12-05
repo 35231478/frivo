@@ -194,7 +194,7 @@ export function VistaDespesas() {
                 {/* A4 (auditoria 05/12): o que não subiu se resolve na Sincronização (Tentar de novo ou Descartar) */}
                 {(d.erroEnvio || d.erroCorrecao) && (
                   <button type="button" onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} data-resolver-sync={d.clientId}
-                    className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Resolver em Sincronização</button>
+                    className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Resolver na sincronização</button>
                 )}
                 {podeCorrigirDespesa(d) && !d.erroCorrecao && (
                   <div className={cn(BARRA_DIVIDIDA, "mt-2")} data-acoes-despesa>
