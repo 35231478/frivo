@@ -17,6 +17,7 @@ import { NextRequest } from "next/server";
 import { renderToStaticMarkup } from "react-dom/server";
 import { permissoesVazias, type Permissoes } from "@/lib/permissoes";
 import { textoDoPdf } from "./pmoc-pdf-util";
+import { comoDataUrl, fotoFicticia, imagensDoPdf } from "./r1-pdf-util";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_r4_relatorio_${process.pid}`;
@@ -86,6 +87,9 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     await prisma.unidade.create({ data: { id: "un2", empresaId: "e2", clienteId: "c2", nome: "Sede" } });
     const eq = (id: string, e: string, nome: string, marca = "AGRATTO") => ({ id, empresaId: e, unidadeId: e === "e1" ? "un1" : "un2", tipo: "AR_CONDICIONADO_SPLIT", marca, modelo: "X", nome, localizacao: `Sala ${id}` });
     await prisma.equipamento.createMany({ data: [eq("q1", "e1", "Split recepção"), eq("q2", "e1", "Split auditório"), eq("q3", "e1", "Split copa"), eq("qB", "e2", "Split da outra")] });
+    // R4: a foto do cadastro (a capa) do q2, do q3 e do da outra empresa; o q1 fica sem foto (vai o ícone)
+    const capa = comoDataUrl(await fotoFicticia(800, 600, 1));
+    await prisma.equipamento.updateMany({ where: { id: { in: ["q2", "q3", "qB"] } }, data: { fotos: [capa] } });
     await prisma.qrcode.create({ data: { id: "qr1", empresaId: "e1", codigo: "QR-7781", equipamentoId: "q1" } });
     await prisma.ordemServico.create({ data: { id: "os1", empresaId: "e1", numero: "OS-4471", clienteId: "c1", unidadeId: "un1", criadoPorId: "u-e1", descricao: "Vistoria", status: "CONCLUIDA" } });
     await prisma.ordemServico.create({ data: { id: "os2", empresaId: "e2", numero: "OS-1", clienteId: "c2", criadoPorId: "u-e2", descricao: "Vistoria", status: "CONCLUIDA" } });
@@ -127,7 +131,7 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     expect(html).toMatch(/data-hora="Início"[^]*?09:10/);
     expect(html).toMatch(/data-hora="Fim"[^]*?11:40/);
     expect(html).toMatch(/data-hora="Duração"[^]*?2 h 30 min/);
-    expect(html).toContain("2 equipamentos atendidos · 1 com defeito · 1 parado");
+    expect(html).toContain("2 equipamentos vistoriados · 1 com defeito · 1 parado");
     expect(html).toContain("Atendidos 2 de 3 equipamentos da localização");
     expect(html).toContain("Marta Nunes");
     expect(html).toContain("QR QR-7781");
@@ -138,6 +142,31 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     expect(html).not.toMatch(/>0 OK</);
     expect(html).toMatch(/data-codigo-verificacao[^]*?[0-9A-F]{4}-[0-9A-F]{4}/);
     expect(html).toContain('data-entrar-portal');
+    // O parado primeiro, no resumo e nos blocos; a sala é o título
+    expect([...html.matchAll(/data-linha-resumo="([^"]+)"/g)].map((m) => m[1])).toEqual(["q2", "q1"]);
+    expect([...html.matchAll(/data-equipamento="([^"]+)"/g)].map((m) => m[1])).toEqual(["q2", "q1"]);
+    // A miniatura: a foto do cadastro pela rota do link; sem foto, o ícone do tipo (split: hi-wall)
+    const blocoQ2 = html.slice(html.indexOf('data-equipamento="q2"'), html.indexOf('data-equipamento="q1"'));
+    expect(blocoQ2).toContain('data-miniatura="foto"');
+    expect(blocoQ2).toContain("/relatorio/atividade/a1/foto/eq.q2?");
+    const blocoQ1 = html.slice(html.indexOf('data-equipamento="q1"'));
+    expect(blocoQ1).toContain('data-miniatura="icone"');
+    expect(blocoQ1).toContain('data-icone-equipamento="hiwall"');
+    // No fim, só a observação geral do técnico
+    expect(html).toMatch(/data-observacao-tecnico[^]*?Dois equipamentos com problema\./);
+    expect(html).not.toContain("data-relato-tecnico");
+  });
+
+  it("a foto do cadastro pela rota do link: só de equipamento atendido NESTA atividade", async () => {
+    const { GET } = await import("@/app/(publico)/relatorio/atividade/[id]/foto/[ref]/route");
+    const foto = (id: string, ref: string, t = tk[id]) => GET(new NextRequest(`http://frivo.test/relatorio/atividade/${id}/foto/${ref}?t=${t}&tam=mini`), { params: Promise.resolve({ id, ref }) });
+    const ok = await foto("a1", "eq.q2");
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("content-type")).toBe("image/jpeg");
+    // q1 sem foto; q3 é da outra atividade da mesma OS; qB é de outra empresa; token errado
+    for (const [id, ref, t] of [["a1", "eq.q1"], ["a1", "eq.q3"], ["a1", "eq.qB"], ["a1", "eq.q2", "x".repeat(43)]] as const) {
+      expect((await foto(id, ref, t)).status, `${id} ${ref}`).toBe(404);
+    }
   });
 
   it("sem o portal ligado, a página não oferece a entrada", async () => {
@@ -151,10 +180,15 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
   it("o PDF: o mesmo conteúdo, só as horas reais, o código e o endereço do original", async () => {
     const t = await pdf("a1");
     const { codigoVerificacao } = await import("@/lib/relatorio-atividade-link");
-    for (const s of ["RELATÓRIO DE VISTORIA", "CNPJ", "LOCALIZAÇÃO", "Av. da Localização", "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "2 h 30 min", "Resumo", "2 equipamentos atendidos · 1 com defeito · 1 parado",
-      "Atendidos 2 de 3 equipamentos da localização", "Marta Nunes (Zeladora)", "Resumo de defeitos", "Precisa: Troca do compressor", "QR QR-7781", "Conclusão",
+    for (const s of ["RELATÓRIO DE VISTORIA", "CNPJ", "LOCALIZAÇÃO", "Av. da Localização", "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "2 h 30 min", "Resumo", "2 equipamentos vistoriados · 1 com defeito · 1 parado",
+      "Atendidos 2 de 3 equipamentos da localização", "Marta Nunes (Zeladora)", "Precisa: Troca do compressor", "QR QR-7781", "Conclusão",
+      "Observação do técnico", "Dois equipamentos com problema.",
       "Próximo passo: Orçamento até 20/12.", `Código de verificação ${codigoVerificacao(tk.a1)}`, `/relatorio/atividade/a1?t=${tk.a1}`]) expect(t, s).toContain(s);
-    for (const s of ["Agendada para", "Duração prevista", "0 OK", "RELATÓRIO DE ATIVIDADE", "2 equipamentos, 0 fotos"]) expect(t, s).not.toContain(s);
+    for (const s of ["Agendada para", "Duração prevista", "0 OK", "RELATÓRIO DE ATIVIDADE", "2 equipamentos, 0 fotos", "Resumo de defeitos"]) expect(t, s).not.toContain(s);
+    // A foto do cadastro do q2 entra como miniatura (a única imagem: a atividade não tem fotos)
+    const { GET } = await import("@/app/(publico)/relatorio/atividade/[id]/pdf/route");
+    const r = await GET(new NextRequest(`http://frivo.test/relatorio/atividade/a1/pdf?t=${tk.a1}`), { params: Promise.resolve({ id: "a1" }) });
+    expect(await imagensDoPdf(new Uint8Array(await r.arrayBuffer()))).toHaveLength(1);
   });
 
   it("editor da OS: ver pede 'ver OS', gravar pede 'editar OS' (por perfil, não pelo nome)", async () => {

@@ -4,7 +4,9 @@ import { conformeEspecialidades } from "@/lib/atividade-equipe";
 /** Campos do equipamento no relatório da OS (ambiente/setor separados do tipo + capacidade). */
 const SELECT_EQUIP_RELATORIO = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, localizacao: true,
-  setor: true, capacidade: true, patrimonio: true, nome: true, tipoEquipamento: { select: { nome: true } },
+  setor: true, capacidade: true, patrimonio: true, nome: true,
+  // R4: o ícone do tipo (o escolhido no cadastro do tipo; vazio, pelo tipo base)
+  tipoEquipamento: { select: { nome: true, icone: true, chaveEnum: true } },
   // R4: a etiqueta QR do equipamento (o código sai junto da TAG)
   qrcode: { select: { codigo: true, ativo: true, canceladoEm: true } },
 } as const;
@@ -19,6 +21,7 @@ import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-ativ
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
+import { comFotoCadastro } from "@/lib/relatorio-os/foto-cadastro";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
@@ -221,10 +224,12 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
 
   const os = { ...atividade.ordemServico, pmoc: pmocDaOs(atividade.ordemServico) };
   // SÓ os equipamentos atendidos nesta atividade, cada um com o checklist, as fotos e a observação dele
-  const { blocos: equipamentos, fotosServico } = blocosAtendidos([atividade], os.unidade?.nome ?? null);
+  const { blocos: atendidos, fotosServico } = blocosAtendidos([atividade], os.unidade?.nome ?? null);
   const adicionais = adicionaisDe([atividade]);
 
   const empresaId = atividade.empresaId;
+  // R4: a foto do cadastro na miniatura do cabeçalho de cada equipamento (sem ela, o ícone do tipo)
+  const equipamentos = await comFotoCadastro(empresaId, atendidos, carga);
   const [rel, materiais, aceite, config, cfgHigienizacao, totalDaLocalizacao, portal] = await Promise.all([
     prisma.relatorioOs.findFirst({ where: { atividadeId, escopo: "ATIVIDADE" }, select: { numero: true } }),
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)

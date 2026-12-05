@@ -49,7 +49,8 @@ function fotosDoEquipamento(): FotoRelatorio[] {
 }
 
 const bloco = (titulo: string, fotos: FotoRelatorio[], x: Partial<BlocoEquipamento> = {}): BlocoEquipamento => ({
-  id: titulo, local: { principal: "Sala", complemento: null, unidade: "Matriz" }, titulo, descricao: titulo, fabricante: "Daikin FTXS",
+  // R4: o título do bloco é a sala; aqui cada equipamento numa sala com o nome dele
+  id: titulo, local: { principal: titulo, complemento: null, unidade: "Matriz" }, titulo, descricao: titulo, fabricante: "Daikin FTXS",
   tag: null, numeroSerie: null, checklist: [], observacoes: [], fotos,
   resumoChecklist: { ok: 2, atencao: 0, naoSeAplica: 0, medicoes: 0, foraDaFaixa: 0 },
   checklistTipo: [{ atividade: "a1", itens: [

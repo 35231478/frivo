@@ -3,15 +3,19 @@
  * Puro: servidor, tela, PDF e testes.
  *
  * Gravada em atividade_equipamentos.situacao (texto, sem enum): o app do técnico grava, o escritório preenche ou corrige
- * na OS. Vazio = não informada (nunca é deduzida do checklist).
+ * na OS. Para o cliente, três palavras: Normal, Atenção, Parado.
+ *
+ * Revisão do Edione (vistoria OS-4474): o resumo mostra a situação de TODO equipamento atendido. A gravada vale; sem
+ * ela, sai do checklist (`situacaoEfetiva`): algum item em Atenção ou medição fora do esperado = Atenção; senão,
+ * Normal. "Parado" só quando alguém informou (o checklist não diz que o aparelho parou).
  */
 
 export type SituacaoEquipamento = "FUNCIONANDO" | "COM_RESTRICAO" | "PARADO";
 export const SITUACOES_EQUIPAMENTO: readonly SituacaoEquipamento[] = ["FUNCIONANDO", "COM_RESTRICAO", "PARADO"];
 
 export const ROTULO_SITUACAO: Record<SituacaoEquipamento, string> = {
-  FUNCIONANDO: "Funcionando",
-  COM_RESTRICAO: "Com restrição",
+  FUNCIONANDO: "Normal",
+  COM_RESTRICAO: "Atenção",
   PARADO: "Parado",
 };
 
@@ -19,19 +23,30 @@ export const ROTULO_SITUACAO: Record<SituacaoEquipamento, string> = {
 export const situacaoValida = (v: unknown): SituacaoEquipamento | null =>
   typeof v === "string" && (SITUACOES_EQUIPAMENTO as readonly string[]).includes(v) ? (v as SituacaoEquipamento) : null;
 
-/** Com defeito = com restrição ou parado */
+/** Com defeito = atenção ou parado */
 export const comDefeito = (s: SituacaoEquipamento | null) => s === "COM_RESTRICAO" || s === "PARADO";
+
+/** A situação que o relatório mostra: a informada; sem ela, pelo checklist (algo em atenção = Atenção; senão, Normal) */
+export const situacaoEfetiva = (informada: SituacaoEquipamento | null | undefined, algoEmAtencao: boolean): SituacaoEquipamento =>
+  informada ?? (algoEmAtencao ? "COM_RESTRICAO" : "FUNCIONANDO");
+
+/** A ordem do resumo: parados, depois em atenção, depois os normais */
+export const PESO_SITUACAO: Record<SituacaoEquipamento, number> = { PARADO: 0, COM_RESTRICAO: 1, FUNCIONANDO: 2 };
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
+/** O particípio da linha de totais pelo serviço: ["equipamento vistoriado", "equipamentos vistoriados"] */
+export type Participio = readonly [string, string];
+export const PARTICIPIO_PADRAO: Participio = ["equipamento atendido", "equipamentos atendidos"];
+
 /**
- * A linha de contagem do resumo: "3 equipamentos atendidos · 1 com defeito · 1 parado". NUNCA mostra contagem
+ * A linha de totais do resumo: "3 equipamentos vistoriados · 2 com defeito · 1 parado". NUNCA mostra contagem
  * zerada: o que é zero não entra (sem nenhum atendido, a linha fica vazia).
  */
-export function textoContagem(c: { atendidos: number; comDefeito: number; parados: number }): string {
+export function textoContagem(c: { atendidos: number; comDefeito: number; parados: number }, participio: Participio = PARTICIPIO_PADRAO): string {
   if (c.atendidos <= 0) return "";
   return [
-    plural(c.atendidos, "equipamento atendido", "equipamentos atendidos"),
+    plural(c.atendidos, participio[0], participio[1]),
     c.comDefeito > 0 && `${c.comDefeito} com defeito`,
     c.parados > 0 && plural(c.parados, "parado", "parados"),
   ].filter(Boolean).join(" · ");

@@ -29,10 +29,11 @@ function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onMod
   onModelo: (tipoId: string, modelo: string | null) => void; onSecao: (id: SecaoAtividadeId, ativo: boolean) => void;
   onHig: (campo: keyof DadosHigienizacao, valor: string) => void;
 }) {
+  // O modelo sem seção própria para ligar (a vistoria usa só as de todos os tipos) não ganha um título vazio
   const grupos = [
     { chave: "todos", titulo: "Todos os tipos de OS", secoes: SECOES_ATIVIDADE.filter((s) => s.modelo === null) },
     ...MODELOS_NA_TELA.map((m) => ({ chave: m.id, titulo: m.nome, secoes: SECOES_ATIVIDADE.filter((s) => s.modelo === m.id) })),
-  ];
+  ].filter((g) => g.secoes.length > 0);
   return (
     <div className="card overflow-hidden" data-relatorio-atividade-tipos>
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">

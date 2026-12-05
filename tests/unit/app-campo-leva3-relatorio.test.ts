@@ -116,8 +116,10 @@ describe("o PDF da atividade", () => {
     expect(nomeArquivo).toBe("Relatório REL-7 - OS-1301.pdf");
     const t = await textoDoPdf(bytes);
     for (const s of ["RELATÓRIO DE ATIVIDADE", "REL-7", "Clínica Exemplo", "OS-1301", "Split consultório 1", "Limpeza dos filtros de ar",
-      "95 psi - FORA DO ESPERADO (115–140 psi)", "Diferença de temperatura do ar (delta T)", "11,6 °C (esperado 8–14 °C)", "1 fora do esperado", "Rafael Moura"]) {
+      "95 psi - FORA DO ESPERADO (115–140 psi)", "Diferença de temperatura do ar (delta T)", "11,6 °C (esperado 8–14 °C)", "Rafael Moura"]) {
       expect(t, s).toContain(s);
+      // R4: sem as etiquetas de contagem do checklist no cabeçalho do equipamento (o "fora do esperado" fica no item)
+      expect(t).not.toContain("1 fora do esperado");
     }
     expect(t).not.toContain("Materiais usados");
     expect(t).not.toContain("Cliente ·");

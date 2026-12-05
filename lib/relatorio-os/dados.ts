@@ -31,6 +31,7 @@ import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
+import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
 
 /* ───────── Tipos do documento ───────── */
 export interface ItemChecklist { label: string; tipo: string; valor: string }
@@ -69,6 +70,10 @@ export interface BlocoEquipamento {
   numeroSerie: string | null;
   /** R4: o código da etiqueta QR do equipamento (a ativa); null/ausente = sem etiqueta */
   qr?: string | null;
+  /** R4: o ícone do tipo de equipamento (lib/equipamento/icones › iconeDoTipo), na miniatura quando não há foto do cadastro */
+  icone?: IconeEquipamento;
+  /** R4: a foto do cadastro (a capa, equipamentos.fotos[0]) na miniatura do cabeçalho; ref "eq:<id>"; ausente = sem foto */
+  fotoCadastro?: FotoRelatorio | null;
   /** R4: a situação ao fim do atendimento (a da última atividade que informou); null/ausente = não informada */
   situacao?: SituacaoEquipamento | null;
   /** R4: o que o equipamento precisa (da mesma atividade da situação, ou a última que escreveu) */
@@ -142,7 +147,8 @@ type Campo = { label: string; tipo: string; ordem?: number | null };
 type Resposta = { id?: string; resposta: string | null; arquivoUrl: string | null; campo: Campo; formulario?: { nome: string } | null; formularioId?: string };
 type Equip = {
   id: string; tipo: string; marca: string; modelo: string; numeroSerie: string | null; patrimonio: string | null; nome: string | null;
-  capacidade: string | null; setor: string | null; localizacao: string | null; tipoEquipamento?: { nome: string } | null;
+  capacidade: string | null; setor: string | null; localizacao: string | null;
+  tipoEquipamento?: { nome: string; icone?: string | null; chaveEnum?: string | null } | null;
   /** R4: a etiqueta QR (ausente em quem monta sem carregá-la) */
   qrcode?: { codigo: string; ativo: boolean; canceladoEm?: Date | null } | null;
 };
@@ -244,10 +250,10 @@ function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamen
     numeroSerie: (e.numeroSerie ?? "").trim() || null,
     // R4: a etiqueta QR que vale (ativa e não cancelada)
     qr: e.qrcode && e.qrcode.ativo && !e.qrcode.canceladoEm ? e.qrcode.codigo : null,
+    icone: iconeDoTipo(e.tipoEquipamento, e.tipo),
   };
 }
 const localTexto = (l: BlocoEquipamento["local"]) => [l.principal, l.complemento].filter(Boolean).join(" · ") || null;
-
 const STATUS_VALIDOS: StatusItem[] = ["OK", "ATENCAO", "NAO_SE_APLICA"];
 const numero = (v: { toNumber(): number } | number | null | undefined) => (v === null || v === undefined ? null : typeof v === "number" ? v : v.toNumber());
 /** Antes do serviço → fotos dos itens/gerais → depois do serviço */

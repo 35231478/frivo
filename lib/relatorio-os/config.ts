@@ -40,10 +40,9 @@ export const SECOES_RELATORIO = [
  * com aquele modelo. Os modelos ainda não implementados (preventiva, corretiva, instalação) não têm seção aqui.
  */
 export const SECOES_ATIVIDADE = [
-  { id: "situacaoEquipamento", modelo: null, label: "Situação por equipamento", dica: "Funcionando, com restrição ou parado, e o que cada equipamento precisa. Vai no resumo do topo e no bloco do equipamento." },
+  { id: "situacaoEquipamento", modelo: null, label: "Situação por equipamento", dica: "Normal, atenção ou parado, com o que foi encontrado e o que cada equipamento precisa. Vai no resumo do topo e no bloco do equipamento." },
   { id: "acompanhante", modelo: null, label: "Quem acompanhou no local", dica: "Nome e função de quem acompanhou o serviço pelo cliente." },
   { id: "conclusao", modelo: null, label: "Conclusão e próximo passo", dica: "Texto do escritório, escrito na OS (aba Relatórios). Ex.: orçamento será enviado até 20/12." },
-  { id: "vistoriaDefeitos", modelo: "VISTORIA", label: "Resumo de defeitos", dica: "Os equipamentos com restrição ou parados, com os itens em atenção e o que precisam." },
   { id: "higienizacaoProduto", modelo: "HIGIENIZACAO", label: "Produto usado", dica: "Produto, fabricante e registro. O padrão da empresa vale quando a OS não informa outro." },
   { id: "higienizacaoMetodo", modelo: "HIGIENIZACAO", label: "Método", dica: "Como a higienização foi feita." },
 ] as const satisfies readonly { id: string; modelo: ModeloRelatorioId | null; label: string; dica: string }[];
@@ -74,7 +73,6 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   situacaoEquipamento: { ativo: true, cliente: true },
   acompanhante: { ativo: true, cliente: true },
   conclusao: { ativo: true, cliente: true },
-  vistoriaDefeitos: { ativo: true, cliente: true },
   higienizacaoProduto: { ativo: true, cliente: true },
   higienizacaoMetodo: { ativo: true, cliente: true },
 };

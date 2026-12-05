@@ -150,7 +150,7 @@ describe.skipIf(!URL_PG)("app de campo, leva 3 (PR B): relatório ao cliente (Po
       const bytes = new Uint8Array(await res.arrayBuffer());
       expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
       const t = await textoDoPdf(bytes);
-      for (const s of ["Clínica Exemplo", "OS-1301", "Split consultório 1", "Split consultório 2", "95 psi - FORA DO ESPERADO (115–140 psi)", "1 fora do esperado",
+      for (const s of ["Clínica Exemplo", "OS-1301", "Split consultório 1", "Split consultório 2", "95 psi - FORA DO ESPERADO (115–140 psi)",
         "Fluido refrigerante R-410A", "0,8 kg", "Filtro de ar lavável", "Carla Mendes", "Cliente · assinou no local", "João Silva"]) expect(t, s).toContain(s);
       for (const s of ["Lançado por engano", "De outra atividade"]) expect(t, s).not.toContain(s);
     });

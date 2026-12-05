@@ -2029,6 +2029,9 @@ model TipoEquipamentoCustom {
   // Chave estável p/ ancorar tipos padrão ao antigo enum TipoEquipamento
   // (mantém compatibilidade com telas legadas e a coluna Equipamento.tipo).
   chaveEnum String?  @map("chave_enum")
+  /// O ícone escolhido para o tipo (lib/equipamento/icones.ts: hiwall, cassete, pisoTeto, duto, janela, condensadora,
+  /// vrf, generico). Vazio = automático, pelo tipo base (iconeDoTipo). Usado no app, no escritório e no relatório.
+  icone     String?  @map("icone")
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
 

@@ -14,6 +14,7 @@ import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
+import { iconeValido } from "@/lib/equipamento/icones";
 
 const OPCOES_URGENCIA = URGENCIAS.map((u) => ({ value: u, label: URGENCIA_INFO[u].rotulo }));
 const ROTULO_URGENCIA: Record<string, string> = Object.fromEntries(URGENCIAS.map((u) => [u, URGENCIA_INFO[u].rotulo]));
@@ -198,6 +199,9 @@ const numero = (o: { inteiro?: boolean; min?: number } = {}) => z.preprocess((v)
 /** Unidade: vazia ("Selecione") vira "un" na criação. */
 const unidade = z.preprocess((v) => (vazio(v) ? "un" : v), z.string().trim().min(1).max(20));
 const cor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida (use #RRGGBB).");
+/** Ícone do tipo de equipamento: um do conjunto (lib/equipamento/icones.ts) ou vazio (null = automático pelo tipo base) */
+const iconeTipo = z.preprocess((v) => (vazio(v) ? null : v),
+  z.unknown().refine((v) => v === null || iconeValido(v) !== null, "Ícone inválido.").transform((v) => (v === null ? null : iconeValido(v))));
 
 /**
  * Monta os dois schemas a partir dos campos:
@@ -593,7 +597,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     ],
     colunas: [{ key: "nome", label: "Tipo", ordenar: "nome" }, { key: "descricao", label: "Observações", ordenar: "descricao" }, { key: "uso", label: "Em uso", ordenar: (dir) => ({ equipamentos: { _count: dir } }) }],
     // chaveEnum (âncora dos tipos padrão) nunca entra pelo corpo
-    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000) }, { descricao: null }),
+    // icone: um do conjunto (lib/equipamento/icones.ts) ou vazio (= automático pelo tipo base)
+    ...schemas({ nome: nome.max(120), descricao: textoOpcional(1000), icone: iconeTipo }, { descricao: null, icone: null }),
   },
   "tabelas-preco": {
     entidade: "tabelas-preco", modelo: "tabelaPreco", massa: true, singular: "tabela de preços", plural: "tabelas de preços", feminino: true, perguntarAoFechar: true,

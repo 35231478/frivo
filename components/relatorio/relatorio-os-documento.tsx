@@ -15,6 +15,8 @@ import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { rotuloDocumento } from "@/lib/documento";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { identificacaoEquipamento, tituloDoEquipamento } from "@/lib/relatorio-os/conteudo-atividade";
+import { MiniaturaEquipamento } from "@/components/relatorio/miniatura-equipamento";
 
 /**
  * Relatório da OS — layout por equipamento. Mesmo componente para as duas versões:
@@ -124,7 +126,7 @@ export function RelatorioOsDocumento({ dados: d, config, versao, executadoPor = 
       {mostraBlocos && (
         <section className="mt-5" data-secao="equipamentos">
           <Titulo icone={<ClipboardCheck className="w-3.5 h-3.5" />}>Equipamentos atendidos ({d.equipamentos.length})</Titulo>
-          <div className="space-y-3">
+          <div>
             {d.equipamentos.map((b) => (
               <BlocoEquip key={b.id} b={b} checklist={ve("equipamentos")} fotos={ve("fotos")} interna={versao === "interna"} />
             ))}
@@ -297,7 +299,7 @@ export function BlocosEquipamentos({ blocos, contagem = true }: { blocos: BlocoE
   return (
     <div className="py-4 border-b border-surface-border" data-equipamentos-relatorio>
       <p className="text-xs uppercase tracking-wider text-ink-muted mb-2" style={PRESO_AO_SEGUINTE}>Equipamentos atendidos ({blocos.length})</p>
-      <div className="space-y-3">
+      <div>
         {blocos.map((b) => <BlocoEquip key={b.id} b={b} checklist fotos contagem={contagem} />)}
       </div>
     </div>
@@ -310,9 +312,16 @@ const COR_SITUACAO: Record<SituacaoEquipamento, string> = {
   PARADO: "bg-atrasado-claro text-atrasado-texto border-atrasado/20",
 };
 
-/** R4: a etiqueta da situação do equipamento (funcionando / com restrição / parado) */
-export function EtiquetaSituacao({ situacao }: { situacao: SituacaoEquipamento }) {
-  return <span className={cn("inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap", COR_SITUACAO[situacao])} data-situacao={situacao}>{ROTULO_SITUACAO[situacao]}</span>;
+/** A etiqueta discreta (cabeçalho do equipamento): só o texto e a borda na cor da situação, fundo branco */
+const COR_SITUACAO_DISCRETA: Record<SituacaoEquipamento, string> = {
+  FUNCIONANDO: "bg-white text-ok-texto border-ok/30",
+  COM_RESTRICAO: "bg-white text-atencao-texto border-atencao/40",
+  PARADO: "bg-white text-atrasado-texto border-atrasado/40",
+};
+
+/** R4: a etiqueta da situação do equipamento (Normal / Atenção / Parado); `discreta` no cabeçalho do bloco */
+export function EtiquetaSituacao({ situacao, discreta = false }: { situacao: SituacaoEquipamento; discreta?: boolean }) {
+  return <span className={cn("inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap", (discreta ? COR_SITUACAO_DISCRETA : COR_SITUACAO)[situacao])} data-situacao={situacao}>{ROTULO_SITUACAO[situacao]}</span>;
 }
 
 /**
@@ -360,20 +369,22 @@ const ITENS_COM_CABECALHO = 3;
  * do conteúdo (os primeiros itens do checklist, ou a primeira linha de fotos), cada item e cada linha de fotos.
  */
 export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = true }: { b: BlocoEquipamento; checklist: boolean; fotos: boolean; interna?: boolean; contagem?: boolean }) {
-  const local = [b.local.principal, b.local.complemento].filter(Boolean).join(" · ");
   const r = b.resumoChecklist;
   const temChecklist = b.checklistTipo.length > 0 || b.checklist.length > 0;
   const comFotos = fotos && b.fotos.length > 0;
+  // R4 (pedido do Edione): a miniatura (foto do cadastro ou ícone do tipo), a SALA como título, o setor menor, a
+  // identificação embaixo e a situação como etiqueta discreta. A unidade não se repete aqui (já está no topo)
+  const setor = b.local.principal ? b.local.complemento : null;
   const cabecalho = (
-    <div className="-mx-3 -mt-2 mb-2 px-3 py-2 bg-surface-alt/70 border-b border-surface-border" style={PRESO_AO_SEGUINTE} data-cabecalho-equipamento>
-        <p className="text-xs text-ink-muted flex items-center gap-1" data-local><MapPin className="w-3.5 h-3.5" /> {local || "Ambiente não informado"}{b.local.unidade && ` — ${b.local.unidade}`}</p>
-        <p className="font-semibold text-ink flex flex-wrap items-center gap-2">
-          {b.titulo}
-          {b.tag && <span className="font-mono text-[11px] font-semibold bg-white border border-surface-border px-1.5 py-0.5 rounded" data-tag>TAG {b.tag}</span>}
-          {b.qr && <span className="font-mono text-[11px] font-semibold bg-white border border-surface-border px-1.5 py-0.5 rounded" data-qr>QR {b.qr}</span>}
-          {b.situacao && <EtiquetaSituacao situacao={b.situacao} />}
+    <div className="flex items-start gap-3 mb-2" style={PRESO_AO_SEGUINTE} data-cabecalho-equipamento>
+      <MiniaturaEquipamento b={b} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1" data-local>
+          <span className="font-semibold text-ink text-base" data-sala>{tituloDoEquipamento(b)}</span>
+          {setor && <span className="text-xs text-ink-muted" data-setor>{setor}</span>}
+          {b.situacao && <EtiquetaSituacao situacao={b.situacao} discreta />}
         </p>
-        <p className="text-xs text-ink-muted">{[b.titulo !== b.descricao ? b.descricao : null, b.fabricante, b.numeroSerie && `S/N ${b.numeroSerie}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-xs text-ink-muted break-words" data-identificacao>{identificacaoEquipamento(b, { qr: true })}</p>
         {b.necessidade && <p className="text-xs text-ink mt-0.5" data-necessidade><span className="font-semibold">Precisa:</span> {b.necessidade}</p>}
         {/* R4: nunca uma contagem zerada (só o que tem) e, na vistoria, sem as etiquetas */}
         {checklist && contagem && r.ok + r.atencao + r.naoSeAplica + (r.medicoes ?? 0) > 0 && (
@@ -385,6 +396,7 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
             {(r.medicoes ?? 0) > 0 && <span className="px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 font-semibold">{r.medicoes} {r.medicoes === 1 ? "medição" : "medições"}</span>}
           </p>
         )}
+      </div>
     </div>
   );
   // A primeira parte do conteúdo, que vai presa ao cabeçalho num bloco só
@@ -394,7 +406,8 @@ export function BlocoEquip({ b, checklist, fotos, interna = false, contagem = tr
     : formPrimeiro ? <Checklist grupos={b.checklist} parte="inicio" />
       : checklist ? <p className="text-xs text-ink-subtle">Sem checklist preenchido.</p> : null;
   return (
-    <div id={`equipamento-${b.id}`} className="rounded-lg border border-surface-border overflow-hidden px-3 py-2 space-y-2 scroll-mt-4" data-equipamento={b.id}>
+    // Separação entre um equipamento e o outro: espaço e uma linha, sem caixa (R4)
+    <div id={`equipamento-${b.id}`} className="pt-4 pb-2 border-t-2 border-surface-border first:border-t-0 first:pt-1 space-y-2 scroll-mt-4" data-equipamento={b.id}>
       {inicio || !comFotos
         ? <div style={SEM_QUEBRA} data-inicio-equipamento>{cabecalho}{inicio}</div>
         : <FotosRelatorio fotos={b.fotos} cabeca={cabecalho} />}

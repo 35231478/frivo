@@ -33,6 +33,8 @@ const COLUNAS: [string, string][] = [
   ["atividades_os", "relatorio_texto"], ["atividades_os", "relatorio_texto_por"], ["atividades_os", "relatorio_texto_em"],
   ["atividade_equipamentos", "situacao"], ["atividade_equipamentos", "necessidade"],
   ["tipos_os", "modelo_relatorio"], ["configuracoes", "relatorio_higienizacao"],
+  // o ícone do tipo de equipamento (vazio = automático pelo tipo base)
+  ["tipos_equipamento_custom", "icone"],
 ];
 
 describe("SQL de produção R4: só aditivo (leitura do arquivo)", () => {
@@ -57,11 +59,13 @@ describe.skipIf(!URL)("SQL de produção R4: conteúdo do relatório (PostgreSQL
       INSERT INTO empresas (id, nome, cnpj, email, atualizado_em) VALUES ('e1', 'Refrigeração Teste (fictícia)', '45.723.174/0001-10', 'e@ficticio.test', now());
       INSERT INTO configuracoes (id, empresa_id, portal_aceite_obrigatorio) VALUES ('cf1', 'e1', true);
       INSERT INTO tipos_os (id, empresa_id, nome, cor) VALUES ('t1', 'e1', 'Vistoria técnica', '#123456');
+      INSERT INTO tipos_equipamento_custom (id, empresa_id, nome, chave_enum) VALUES ('te1', 'e1', 'Split Hi-Wall (parede)', 'AR_CONDICIONADO_SPLIT'), ('te2', 'e1', 'Chiller', 'CHILLER');
     `);
     rodar();
     // entre uma rodada e outra o sistema gravou o modelo do tipo e o padrão da higienização
     sql(`UPDATE tipos_os SET modelo_relatorio = 'VISTORIA' WHERE id = 't1';`);
     sql(`UPDATE configuracoes SET relatorio_higienizacao = '{"produto":"Bactericida X"}' WHERE id = 'cf1';`);
+    sql(`UPDATE tipos_equipamento_custom SET icone = 'cassete' WHERE id = 'te1';`);
     rodar();
   });
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
@@ -69,6 +73,9 @@ describe.skipIf(!URL)("SQL de produção R4: conteúdo do relatório (PostgreSQL
   it("as linhas que já existiam ficam como estavam; rodar de novo não desfaz o que foi gravado", () => {
     expect(sql(`SELECT nome || ' ' || cor || ' ' || modelo_relatorio FROM tipos_os WHERE id = 't1'`)).toBe("Vistoria técnica #123456 VISTORIA");
     expect(sql(`SELECT portal_aceite_obrigatorio || ' ' || (relatorio_higienizacao->>'produto') FROM configuracoes WHERE id = 'cf1'`)).toBe("true Bactericida X");
+    // tipo de equipamento: o ícone escolhido fica; o outro tipo segue vazio (automático); nome e âncora não mudam
+    expect(sql(`SELECT id || ' ' || nome || ' ' || chave_enum || ' ' || COALESCE(icone, '(vazio)') FROM tipos_equipamento_custom ORDER BY id`).split("\n"))
+      .toEqual(["te1 Split Hi-Wall (parede) AR_CONDICIONADO_SPLIT cassete", "te2 Chiller CHILLER (vazio)"]);
   });
 
   it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", () => {

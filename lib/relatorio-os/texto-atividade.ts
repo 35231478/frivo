@@ -10,6 +10,30 @@ export function textoDoTecnico(a: { observacao?: string | null; relatorioTexto?:
   return (a.relatorioTexto ?? "").trim() || (a.observacao ?? "").trim() || null;
 }
 
+/**
+ * As linhas que o APP monta sozinho no relato da conclusão (lib/tecnico/conclusao-os › resumoAutomatico) e que o
+ * relatório já mostra organizadas em outro lugar: a contagem e o que pediu atenção (no resumo do topo, por
+ * equipamento), os serviços extras e os materiais (nas seções deles). "Não atendido: ..." fica: não sai em outro lugar.
+ */
+const LINHAS_DO_APP: readonly RegExp[] = [
+  /^\d+ (de \d+ )?equipamentos? atendidos?\.$/i,
+  /^Serviço sem equipamento\.$/i,
+  /^Fora da faixa em .+: .+\.$/,
+  /^Atenção em .+: .+\.$/,
+  /^Serviços? extras?: .+\.$/,
+  /^Materiais: .+\.$/,
+];
+
+/**
+ * A OBSERVAÇÃO GERAL do técnico no fim do relatório (revisão do Edione, vistoria OS-4474): o texto do técnico sem as
+ * linhas montadas pelo app, que já estão no resumo organizado. Sobrou nada: null (a seção não sai).
+ */
+export function observacaoGeral(texto: string | null | undefined): string | null {
+  const linhas = (texto ?? "").split("\n").map((l) => l.trim());
+  const ficam = linhas.filter((l) => !LINHAS_DO_APP.some((r) => r.test(l)));
+  return ficam.join("\n").replace(/\n{3,}/g, "\n\n").trim() || null;
+}
+
 /** O tamanho máximo do texto corrigido (o mesmo do relato do técnico no app) */
 export const MAX_TEXTO_RELATORIO = 4000;
 

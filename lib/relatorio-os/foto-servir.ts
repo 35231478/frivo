@@ -15,6 +15,7 @@ import { decodificarDataUrl } from "@/lib/anexos-server";
 import { chaveDaEmpresa } from "@/lib/arquivos/chave";
 import { lerBytes } from "@/lib/arquivos/servidor";
 import { lerFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
+import { lerFotoEquipamento } from "@/lib/arquivos/foto-equipamento";
 import { reduzirFoto, reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { lerRefFoto, tamanhoFoto, type TamanhoFoto } from "@/lib/relatorio-os/foto-link";
@@ -106,6 +107,12 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
     case "sa": {
       const l = await prisma.servicoAdicionalFoto.findFirst({ where: { id: r.id, empresaId: e.empresaId, servico: { atividade } }, select: { url: true } });
       return doDataUrl(l?.url);
+    }
+    case "eq": {
+      // R4: a foto do cadastro (a capa) só de equipamento ATENDIDO numa atividade do escopo
+      const l = await prisma.equipamento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividades: { some: { atividade } } }, select: { fotos: true } });
+      const lida = await lerFotoEquipamento(e.empresaId, l?.fotos[0]);
+      return lida.ok ? { ok: true, bytes: lida.bytes } : lida;
     }
   }
 }

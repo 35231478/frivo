@@ -9,11 +9,11 @@
  *
  * Refs: "fa:<id>" fotos_atendimento · "re:<id>" resposta do formulário do equipamento · "ra:<id>" resposta do
  * formulário da atividade · "ax:<id>" foto do serviço (anexo da OS) · "cf:<id>" foto do chat posta no relatório ·
- * "sa:<id>" foto de serviço adicional.
+ * "sa:<id>" foto de serviço adicional · "eq:<id>" a foto do cadastro do equipamento (a capa; R4, miniatura do cabeçalho).
  */
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 
-export const ORIGENS_FOTO = ["fa", "re", "ra", "ax", "cf", "sa"] as const;
+export const ORIGENS_FOTO = ["fa", "re", "ra", "ax", "cf", "sa", "eq"] as const;
 export type OrigemFoto = (typeof ORIGENS_FOTO)[number];
 export type TamanhoFoto = "mini" | "cheia";
 
@@ -56,14 +56,17 @@ export const linkarFotos = (fs: FotoRelatorio[], l: LinkFotos, impressao = false
 
 /** Os blocos, os adicionais e as demais listas de fotos de um documento, todos pela rota */
 export function linkarDocumento<T extends {
-  equipamentos?: { fotos: FotoRelatorio[] }[]; blocos?: { fotos: FotoRelatorio[] }[] | null; adicionais?: { fotos: FotoRelatorio[] }[];
-  fotosServico?: FotoRelatorio[]; geral?: { fotos: FotoRelatorio[] };
+  equipamentos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[]; blocos?: { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }[] | null;
+  adicionais?: { fotos: FotoRelatorio[] }[]; fotosServico?: FotoRelatorio[]; geral?: { fotos: FotoRelatorio[] };
 }>(d: T, l: LinkFotos, impressao = false): T {
   const fs = (x: FotoRelatorio[]) => linkarFotos(x, l, impressao);
+  // O bloco do equipamento: as fotos e a do cadastro (a miniatura do cabeçalho), todas pela rota
+  const bloco = <B extends { fotos: FotoRelatorio[]; fotoCadastro?: FotoRelatorio | null }>(b: B): B =>
+    ({ ...b, fotos: fs(b.fotos), ...(b.fotoCadastro && { fotoCadastro: linkarFoto(b.fotoCadastro, l, impressao) }) });
   return {
     ...d,
-    ...(d.equipamentos && { equipamentos: d.equipamentos.map((b) => ({ ...b, fotos: fs(b.fotos) })) }),
-    ...(d.blocos && { blocos: d.blocos.map((b) => ({ ...b, fotos: fs(b.fotos) })) }),
+    ...(d.equipamentos && { equipamentos: d.equipamentos.map(bloco) }),
+    ...(d.blocos && { blocos: d.blocos.map(bloco) }),
     ...(d.adicionais && { adicionais: d.adicionais.map((a) => ({ ...a, fotos: fs(a.fotos) })) }),
     ...(d.fotosServico && { fotosServico: fs(d.fotosServico) }),
     ...(d.geral && { geral: { ...d.geral, fotos: fs(d.geral.fotos) } }),

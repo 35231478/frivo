@@ -5,11 +5,15 @@
  * modelo dá o título do relatório e as seções próprias daquele serviço; as seções ligam e desligam na mesma
  * configuração de impressão (lib/relatorio-os/config › SECOES_ATIVIDADE). Sem modelo, o relatório padrão.
  *
- *  - VISTORIA: resumo de defeitos + situação por equipamento; sem as faixas "Antes/Depois do serviço" e sem as
- *    etiquetas de contagem do checklist (OK / Atenção).
+ *  - VISTORIA: situação por equipamento ("3 equipamentos vistoriados · 2 com defeito"); sem as faixas
+ *    "Antes/Depois do serviço".
  *  - HIGIENIZAÇÃO: produto usado (fabricante e registro), método, fotos de antes e depois.
  *  - PREVENTIVA/PMOC, CORRETIVA e INSTALAÇÃO: só no modelo (o tipo e o nome das seções), sem tela nem conteúdo ainda.
+ *
+ * O resumo do topo (totais e a tabela por equipamento, com defeitos primeiro) vale para TODOS os tipos de OS
+ * (lib/relatorio-os/conteudo-atividade); o modelo só dá a palavra da linha de totais (`participio`).
  */
+import { PARTICIPIO_PADRAO, type Participio } from "@/lib/relatorio-os/situacao";
 
 export type ModeloRelatorioId = "VISTORIA" | "HIGIENIZACAO" | "PREVENTIVA" | "CORRETIVA" | "INSTALACAO";
 
@@ -23,35 +27,40 @@ export interface ModeloRelatorio {
   implementado: boolean;
   /** As fotos saem nas faixas "Antes do serviço" e "Depois do serviço" */
   antesDepois: boolean;
-  /** As etiquetas de contagem do checklist (OK, Atenção, Não se aplica) no cabeçalho do equipamento */
-  contagemChecklist: boolean;
+  /** A linha de totais do resumo: ["equipamento vistoriado", "equipamentos vistoriados"] */
+  participio: Participio;
   /** As seções próprias do modelo (os nomes; as implementadas ligam e desligam em SECOES_ATIVIDADE) */
   secoes: readonly { id: string; nome: string }[];
 }
 
 export const MODELOS_RELATORIO: Record<ModeloRelatorioId, ModeloRelatorio> = {
   VISTORIA: {
-    id: "VISTORIA", nome: "Vistoria", titulo: "Relatório de vistoria", implementado: true, antesDepois: false, contagemChecklist: false,
-    secoes: [{ id: "vistoriaDefeitos", nome: "Resumo de defeitos" }, { id: "situacaoEquipamento", nome: "Situação por equipamento" }],
+    id: "VISTORIA", nome: "Vistoria", titulo: "Relatório de vistoria", implementado: true, antesDepois: false,
+    participio: ["equipamento vistoriado", "equipamentos vistoriados"],
+    secoes: [{ id: "situacaoEquipamento", nome: "Situação por equipamento" }],
   },
   HIGIENIZACAO: {
-    id: "HIGIENIZACAO", nome: "Higienização", titulo: "Relatório de higienização", implementado: true, antesDepois: true, contagemChecklist: true,
+    id: "HIGIENIZACAO", nome: "Higienização", titulo: "Relatório de higienização", implementado: true, antesDepois: true,
+    participio: ["equipamento higienizado", "equipamentos higienizados"],
     secoes: [{ id: "higienizacaoProduto", nome: "Produto usado" }, { id: "higienizacaoMetodo", nome: "Método" }, { id: "antesDepois", nome: "Antes e depois" }],
   },
   // Reservados: só o tipo e o nome das seções (sem tela nem conteúdo nesta etapa)
   PREVENTIVA: {
-    id: "PREVENTIVA", nome: "Preventiva / PMOC", titulo: "Relatório de manutenção preventiva", implementado: false, antesDepois: true, contagemChecklist: true,
+    id: "PREVENTIVA", nome: "Preventiva / PMOC", titulo: "Relatório de manutenção preventiva", implementado: false, antesDepois: true,
+    participio: PARTICIPIO_PADRAO,
     secoes: [{ id: "preventivaMedicoes", nome: "Medições com faixa esperada" }],
   },
   CORRETIVA: {
-    id: "CORRETIVA", nome: "Corretiva", titulo: "Relatório de manutenção corretiva", implementado: false, antesDepois: true, contagemChecklist: true,
+    id: "CORRETIVA", nome: "Corretiva", titulo: "Relatório de manutenção corretiva", implementado: false, antesDepois: true,
+    participio: PARTICIPIO_PADRAO,
     secoes: [
       { id: "corretivaDefeito", nome: "Defeito" }, { id: "corretivaCausa", nome: "Causa" }, { id: "corretivaSolucao", nome: "Solução" },
       { id: "corretivaPecas", nome: "Peças trocadas" }, { id: "corretivaGarantia", nome: "Garantia" },
     ],
   },
   INSTALACAO: {
-    id: "INSTALACAO", nome: "Instalação", titulo: "Relatório de instalação", implementado: false, antesDepois: true, contagemChecklist: true,
+    id: "INSTALACAO", nome: "Instalação", titulo: "Relatório de instalação", implementado: false, antesDepois: true,
+    participio: PARTICIPIO_PADRAO,
     secoes: [{ id: "instalacaoDados", nome: "Dados da instalação" }, { id: "instalacaoTeste", nome: "Teste de funcionamento" }, { id: "instalacaoGarantia", nome: "Garantia" }],
   },
 };

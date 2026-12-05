@@ -23,6 +23,11 @@
 --     - "relatorio_higienizacao": JSON { produto, fabricante, registro, metodo }, o padrão da empresa para o relatório
 --       de higienização. Vazio = sem padrão.
 --
+--   "tipos_equipamento_custom" (tabela existente) ganha:
+--     - "icone": o ícone escolhido para o tipo de equipamento (hiwall, cassete, pisoTeto, duto, janela, condensadora,
+--       vrf, generico; lib/equipamento/icones.ts). Vazio = automático, pelo tipo base. Escolhido em
+--       Configurações › Tipos de equipamento; aparece no relatório, no app e no escritório.
+--
 -- ADITIVO e IDEMPOTENTE (pode rodar mais de uma vez). Só ADD COLUMN IF NOT EXISTS, todas anuláveis e sem padrão.
 -- Nenhum UPDATE, nenhum DELETE, nenhum enum. Nenhum dado existente muda: as colunas novas nascem vazias.
 -- Não usa `prisma migrate`.
@@ -50,5 +55,7 @@ ALTER TABLE "atividade_equipamentos" ADD COLUMN IF NOT EXISTS "necessidade" TEXT
 ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "modelo_relatorio" TEXT;
 
 ALTER TABLE "configuracoes" ADD COLUMN IF NOT EXISTS "relatorio_higienizacao" JSONB;
+
+ALTER TABLE "tipos_equipamento_custom" ADD COLUMN IF NOT EXISTS "icone" TEXT;
 
 COMMIT;

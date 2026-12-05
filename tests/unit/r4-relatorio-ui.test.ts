@@ -3,8 +3,10 @@
  * R4 (teste de campo 05/12): o relatório da atividade na TELA, num DOM de verdade (dados fictícios):
  *  - título pelo tipo ("RELATÓRIO DE VISTORIA"), CNPJ ou CPF conforme o caso, a LOCALIZAÇÃO com o endereço dela;
  *  - horas reais (chegada, início, fim, duração) e nada de hora agendada como início;
- *  - resumo no topo: contagem sem zeros, escopo, quem acompanhou, a tabela que é o índice (link para cada bloco);
- *  - vistoria: sem as etiquetas "0 OK / 1 Atenção", resumo de defeitos; situação, "Precisa" e QR no bloco;
+ *  - resumo no topo: totais sem zeros, escopo, quem acompanhou, a tabela por equipamento (com defeito primeiro, por
+ *    setor) que é o índice (link para cada bloco); no fim, só a observação geral do técnico;
+ *  - o cabeçalho do bloco: miniatura (foto do cadastro ou ícone), a sala, o setor, a identificação e a situação;
+ *    sem as etiquetas "0 OK / 1 Atenção";
  *  - higienização: produto (fabricante, registro) e método; conclusão; código de verificação; entrada do portal;
  *  - o editor da OS (aba Relatórios) e o cartão por tipo de OS em Configurações › Impressão da OS.
  */
@@ -81,31 +83,60 @@ describe("relatório de vistoria", () => {
     expect(texto()).not.toMatch(/CNPJ\b(?! 11)/);
   });
 
-  it("resumo no topo: contagem sem zeros, escopo, quem acompanhou e a tabela que leva a cada equipamento", () => {
+  it("resumo no topo: totais, escopo, quem acompanhou e a tabela (com defeito primeiro) que leva a cada equipamento", () => {
     documento();
-    // a situação informada manda: o "Funcionando" com um item em atenção não conta como defeito
-    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos atendidos · 1 com defeito · 1 parado");
+    // a situação informada manda: o "Normal" com um item em atenção não conta como defeito
+    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos vistoriados · 1 com defeito · 1 parado");
     expect($("[data-escopo]")!.textContent).toBe("Atendidos 2 de 8 equipamentos da localização");
     expect($("[data-acompanhante]")!.textContent).toContain("Marta Nunes (Zeladora)");
     const linhas = $$("[data-indice-equipamentos] [data-linha-resumo]");
-    expect(linhas.map((l) => l.querySelector("a")!.getAttribute("href"))).toEqual(["#equipamento-1", "#equipamento-2"]);
+    expect(linhas.map((l) => l.querySelector("a")!.getAttribute("href"))).toEqual(["#equipamento-2", "#equipamento-1"]);
     for (const l of linhas) expect($(`${l.querySelector("a")!.getAttribute("href")}`)).not.toBeNull();
-    expect(linhas[1].textContent).toContain("Parado");
-    expect(linhas[1].textContent).toContain("Troca do compressor");
-    // o relato é o texto do técnico, nunca a descrição montada pela máquina
-    expect($("[data-relato-tecnico]")!.textContent).toBe("Dois equipamentos da ala sul com problema.");
+    expect(linhas.map((l) => l.querySelector("[data-sala]")!.textContent)).toEqual(["Sala 2", "Sala 1"]);
+    expect(linhas[0].querySelector("[data-equipamento-resumo]")!.textContent).toBe("Split sala 2 · Agratto · TAG AC-02");
+    expect(linhas[0].querySelector("[data-situacao]")!.textContent).toBe("Parado");
+    expect(linhas[0].querySelector("[data-precisa]")!.textContent).toBe("Precisa: Troca do compressor");
+    expect(linhas[1].querySelector("[data-situacao]")!.textContent).toBe("Normal");
+    // o que foi encontrado: o texto do técnico, sem o nome do item na frente
+    expect(linhas[1].querySelector("[data-encontrado]")!.textContent).toBe("entupido");
+    // um setor só: sem título de setor
+    expect($("[data-setor-grupo]")).toBeNull();
+    // no fim, só a observação geral do técnico; nada da descrição montada pela máquina
+    expect($("[data-resumo-topo] [data-observacao-tecnico]")).toBeNull();
+    expect($("[data-execucao-com-fecho] [data-observacao-tecnico]")!.textContent).toContain("Dois equipamentos da ala sul com problema.");
+    expect($("[data-relato-tecnico]")).toBeNull();
     expect(texto()).not.toContain("2 equipamentos, 0 fotos");
     expect(texto()).not.toContain("Descrição da atividade");
   });
 
-  it("sem as etiquetas de contagem do checklist; situação, QR e 'Precisa' no bloco; resumo de defeitos", () => {
-    documento();
+  it("com mais de um setor, a tabela sai por setor (com o título do setor) e a linha não repete o setor", () => {
+    documento({ blocos: [
+      bloco("1", { local: { principal: "Sala 1", complemento: "Bloco A", unidade: null } }),
+      bloco("2", { local: { principal: "Sala 2", complemento: "Bloco B", unidade: null }, situacao: "PARADO" }),
+    ] });
+    expect($$("[data-setor-grupo]").map((s) => s.textContent)).toEqual(["Bloco B", "Bloco A"]);
+    expect($("[data-linha-resumo] [data-setor]")).toBeNull();
+  });
+
+  it("o cabeçalho do bloco: miniatura, a sala como título, o setor menor, a identificação e a situação; sem contagem nem unidade", () => {
+    documento({ blocos: [
+      bloco("1", { situacao: "FUNCIONANDO", qr: "QR-7781", icone: "cassete", local: { principal: "Sala diretoria", complemento: "Bloco administrativo", unidade: "Escola Exemplo" } }),
+      bloco("2", { situacao: "PARADO", necessidade: "Troca do compressor", fotoCadastro: { url: "/foto/eq.2?tam=mini", legenda: "Foto do cadastro", ref: "eq:2" } }),
+    ] });
     expect($("[data-resumo-checklist]")).toBeNull();
     expect(texto()).not.toMatch(/\b0 OK\b/);
-    expect($("[data-equipamento='1'] [data-qr]")!.textContent).toBe("QR QR-7781");
-    expect($("[data-equipamento='2'] [data-situacao]")!.textContent).toBe("Parado");
-    expect($("[data-equipamento='2'] [data-necessidade]")!.textContent).toContain("Troca do compressor");
-    expect($$("[data-secao-atividade='vistoriaDefeitos'] [data-defeito]").map((d) => d.dataset.defeito)).toEqual(["2"]);
+    const c1 = $("[data-equipamento='1'] [data-cabecalho-equipamento]")!;
+    expect(c1.querySelector("[data-sala]")!.textContent).toBe("Sala diretoria");
+    expect(c1.querySelector("[data-setor]")!.textContent).toBe("Bloco administrativo");
+    expect(c1.querySelector("[data-identificacao]")!.textContent).toBe("Split sala 1 · Agratto · TAG AC-01 · QR QR-7781");
+    expect(c1.querySelector("[data-situacao]")!.textContent).toBe("Normal");
+    expect(c1.querySelector("[data-miniatura='icone'] [data-icone-equipamento='cassete']")).not.toBeNull();
+    expect(c1.textContent).not.toContain("Escola Exemplo");
+    const c2 = $("[data-equipamento='2'] [data-cabecalho-equipamento]")!;
+    expect(c2.querySelector("[data-miniatura='foto']")!.getAttribute("src")).toBe("/foto/eq.2?tam=mini");
+    expect(c2.querySelector("[data-situacao]")!.textContent).toBe("Parado");
+    expect(c2.querySelector("[data-necessidade]")!.textContent).toContain("Troca do compressor");
+    expect($("[data-secao-atividade='vistoriaDefeitos']")).toBeNull();
   });
 
   it("conclusão e próximo passo do escritório; código de verificação no rodapé", () => {
@@ -137,9 +168,9 @@ describe("relatório de higienização", () => {
     expect(p).toContain("Fabricante: Química Exemplo");
     expect(p).toContain("Registro: MS 0.0000.0000");
     expect($("[data-higienizacao-metodo]")!.textContent).toContain("Pulverização e enxágue.");
-    expect($("[data-secao-atividade='vistoriaDefeitos']")).toBeNull();
-    // fora da vistoria, as etiquetas voltam (só as que não são zero)
-    expect($("[data-resumo-checklist]")!.textContent).toBe("1 Atenção");
+    // em todo tipo de OS, o mesmo resumo e nenhuma etiqueta de contagem do checklist no bloco
+    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos higienizados · 1 com defeito · 1 parado");
+    expect($("[data-resumo-checklist]")).toBeNull();
   });
 });
 
@@ -247,19 +278,21 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
       tiposOs: [{ id: "t1", nome: "Vistoria técnica", modeloRelatorio: null }, { id: "t2", nome: "Higienização", modeloRelatorio: "HIGIENIZACAO" }],
       higienizacaoInicial: { produto: null, fabricante: null, registro: null, metodo: null },
     }));
-    expect($$("[data-grupo-secoes]").map((g) => g.dataset.grupoSecoes)).toEqual(["todos", "VISTORIA", "HIGIENIZACAO"]);
-    expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "acompanhante", "conclusao", "vistoriaDefeitos", "higienizacaoProduto", "higienizacaoMetodo"]);
+    // R4 (revisão do Edione): o "Resumo de defeitos" da vistoria saiu; o resumo organizado vale para todo tipo de OS
+    expect($$("[data-grupo-secoes]").map((g) => g.dataset.grupoSecoes)).toEqual(["todos", "HIGIENIZACAO"]);
+    expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "acompanhante", "conclusao", "higienizacaoProduto", "higienizacaoMetodo"]);
     // o contador das seções da OS não muda com as seções novas
     expect($("[data-conta='cliente']")!.textContent).toBe("10");
     const sel = $("[data-tipo-os='t1'] select") as HTMLSelectElement;
     expect([...sel.options].map((o) => o.textContent)).toEqual(["Padrão", "Vistoria", "Higienização"]);
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(sel, "VISTORIA"); sel.dispatchEvent(new Event("change", { bubbles: true })); });
-    await act(async () => { $("[data-secao-atividade='vistoriaDefeitos'] [role='switch'], [data-secao-atividade='vistoriaDefeitos'] input")!.click(); });
+    await act(async () => { $("[data-secao-atividade='acompanhante'] [role='switch'], [data-secao-atividade='acompanhante'] input")!.click(); });
     const prod = $("[data-higienizacao-padrao] input") as HTMLInputElement;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(prod, "Bactericida Fictício"); prod.dispatchEvent(new Event("input", { bubbles: true })); });
     await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === "Salvar")!.click(); });
     expect(corpo.modelosPorTipo).toEqual({ t1: "VISTORIA", t2: "HIGIENIZACAO" });
-    expect(corpo.vistoriaDefeitos).toEqual({ ativo: false, cliente: true });
+    expect(corpo.acompanhante).toEqual({ ativo: false, cliente: true });
+    expect("vistoriaDefeitos" in corpo).toBe(false);
     expect(corpo.higienizacao).toMatchObject({ produto: "Bactericida Fictício" });
   });
 

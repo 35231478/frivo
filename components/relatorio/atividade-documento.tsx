@@ -10,7 +10,7 @@ import { PRESO_AO_SEGUINTE, SEM_QUEBRA } from "./fotos-relatorio";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { ExecutadoPor } from "./executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
-import { montarConteudoAtividade, type ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
+import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
 import { textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
 
 export interface MaterialRelatorio { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
@@ -68,22 +68,39 @@ function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; c
 }
 
 /** As colunas da tabela do resumo (classes inteiras: o Tailwind só gera o que aparece escrito) */
-const COLUNAS_RESUMO: Record<string, string> = {
-  "": "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]",
-  s: "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]",
-  n: "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.2fr)]",
-  sn: "sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto_minmax(0,1.2fr)]",
+const COLUNAS_RESUMO = {
+  comSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_auto_minmax(0,1.5fr)]",
+  semSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.5fr)]",
 };
 
+/** Uma linha da tabela: a sala em destaque (leva ao bloco), o setor, o equipamento, a situação e o que foi encontrado */
+function LinhaDoResumo({ l, colunas, comSituacao, agrupado }: { l: LinhaResumo; colunas: string; comSituacao: boolean; agrupado: boolean }) {
+  return (
+    <li className={`grid grid-cols-1 ${colunas} gap-x-3 gap-y-1 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
+      <span className="break-words">
+        <a href={`#equipamento-${l.id}`} className="font-semibold text-ink hover:underline" data-sala>{l.sala ?? "Ambiente não informado"}</a>
+        {l.setor && !agrupado && <span className="block text-xs text-ink-muted" data-setor>{l.setor}</span>}
+      </span>
+      <span className="text-sm text-ink-muted break-words" data-equipamento-resumo>{l.equipamento}</span>
+      {comSituacao && <span>{l.situacao && <EtiquetaSituacao situacao={l.situacao} />}</span>}
+      <span className="text-sm text-ink break-words space-y-0.5" data-encontrado>
+        {l.encontrado.map((t, i) => <span key={i} className="block whitespace-pre-wrap">{t}</span>)}
+        {l.precisa && <span className="block" data-precisa><span className="font-semibold">Precisa:</span> {l.precisa}</span>}
+      </span>
+    </li>
+  );
+}
+
 /**
- * R4: o RESUMO NO TOPO (no lugar da descrição montada pela máquina): a contagem (nunca zerada), o escopo da
- * localização, quem acompanhou, a tabela curta por equipamento (que é também o índice do link: cada linha leva ao
- * bloco do equipamento) e o relato do técnico.
+ * R4: o RESUMO NO TOPO (revisão do Edione, vistoria OS-4474; no lugar do texto corrido montado pela máquina): a linha
+ * de totais, o escopo da localização, quem acompanhou e a TABELA com uma linha por equipamento (com defeito primeiro;
+ * por setor quando há mais de um), que é também o índice do link: cada sala leva ao bloco do equipamento.
  */
 export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
-  const temAlgo = c.contagem || c.escopo || c.acompanhante || c.linhas.length || c.relato;
+  const temAlgo = c.contagem || c.escopo || c.acompanhante || c.linhas.length;
   if (!temAlgo) return null;
-  const colunas = COLUNAS_RESUMO[`${c.mostrarSituacao ? "s" : ""}${c.mostrarNecessidade ? "n" : ""}`];
+  const colunas = c.mostrarSituacao ? COLUNAS_RESUMO.comSituacao : COLUNAS_RESUMO.semSituacao;
+  const agrupado = c.grupos.some((g) => g.setor);
   return (
     <section className="py-4 border-b border-surface-border space-y-3" data-resumo-topo>
       <Titulo>Resumo</Titulo>
@@ -101,53 +118,34 @@ export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
       {c.linhas.length > 0 && (
         <nav aria-label="Equipamentos do relatório" className="text-sm" data-indice-equipamentos>
           <div className={`hidden sm:grid ${colunas} gap-x-3 px-2 py-1.5 bg-surface-alt border-b border-surface-border text-xs uppercase font-semibold text-ink-muted`}>
-            <span>Ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}{c.mostrarNecessidade && <span>O que precisa</span>}
+            <span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}<span>Encontrado e o que precisa</span>
           </div>
-          <ul className="divide-y divide-surface-border">
-            {c.linhas.map((l) => (
-              <li key={l.id} className={`grid grid-cols-1 ${colunas} gap-x-3 gap-y-0.5 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
-                <span className="text-xs sm:text-sm text-ink-muted sm:text-ink break-words">{l.ambiente ?? "Ambiente não informado"}</span>
-                <a href={`#equipamento-${l.id}`} className="font-semibold text-primary-700 hover:underline break-words">
-                  {l.equipamento}{l.tag && <span className="font-mono text-xs font-normal text-ink-muted"> · TAG {l.tag}</span>}
-                </a>
-                {c.mostrarSituacao && <span>{l.situacao ? <EtiquetaSituacao situacao={l.situacao} /> : <span className="text-xs text-ink-subtle">Não informada</span>}</span>}
-                {c.mostrarNecessidade && <span className="text-sm text-ink break-words">{l.necessidade ?? ""}</span>}
-              </li>
-            ))}
-          </ul>
+          {c.grupos.map((g, i) => (
+            <div key={g.setor ?? `g${i}`} data-grupo-resumo={g.setor ?? ""}>
+              {agrupado && (
+                <p className="px-2 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted border-b border-surface-border" style={PRESO_AO_SEGUINTE} data-setor-grupo>
+                  {g.setor ?? "Sem setor informado"}
+                </p>
+              )}
+              <ul className="divide-y divide-surface-border">
+                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} />)}
+              </ul>
+            </div>
+          ))}
         </nav>
-      )}
-      {c.relato && (
-        <div>
-          <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Relato do técnico</p>
-          <p className="text-sm text-ink whitespace-pre-wrap" data-relato-tecnico>{c.relato}</p>
-        </div>
       )}
     </section>
   );
 }
 
-/** R4, vistoria: o resumo de defeitos (situação com restrição ou parado; sem situação, os itens em atenção) */
-function DefeitosVistoria({ conteudo: c }: { conteudo: ConteudoAtividade }) {
-  if (!c.defeitos?.length) return null;
+/** R4: no fim da "Execução técnica", só a observação geral do técnico (o que o app monta já está no resumo do topo) */
+function ObservacaoTecnico({ conteudo: c }: { conteudo: ConteudoAtividade }) {
+  if (!c.observacao) return null;
   return (
-    <section className="py-4 border-b border-surface-border" data-secao-atividade="vistoriaDefeitos">
-      <Titulo>Resumo de defeitos</Titulo>
-      <ul className="space-y-3">
-        {c.defeitos.map((d) => (
-          <li key={d.id} style={SEM_QUEBRA} data-defeito={d.id}>
-            <p className="text-sm font-semibold text-ink flex flex-wrap items-center gap-2">
-              <a href={`#equipamento-${d.id}`} className="hover:underline">{d.equipamento}</a>
-              {d.situacao && <EtiquetaSituacao situacao={d.situacao} />}
-            </p>
-            {d.ambiente && <p className="text-xs text-ink-muted">{d.ambiente}</p>}
-            {d.itens.length > 0 && <ul className="list-disc pl-5 text-sm text-ink mt-1">{d.itens.map((t, i) => <li key={i}>{t}</li>)}</ul>}
-            {d.observacoes.map((o, i) => <p key={i} className="text-sm text-ink-muted whitespace-pre-wrap mt-1">{o}</p>)}
-            {d.necessidade && <p className="text-sm text-ink mt-1"><span className="font-semibold">Precisa:</span> {d.necessidade}</p>}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="mt-3" data-observacao-tecnico>
+      <p className="text-xs uppercase tracking-wider text-ink-muted mb-1">Observação do técnico</p>
+      <p className="text-sm text-ink whitespace-pre-wrap">{c.observacao}</p>
+    </div>
   );
 }
 
@@ -187,7 +185,10 @@ function Conclusao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
 }
 
 export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adicionais = [], fotosServico = [], numero, materiais = [], aceite = null, executadoPor = [], conteudo: pronto, verificacao = null }: AtividadeDocumentoProps) {
-  const conteudo = pronto ?? montarConteudoAtividade({ tipoOs: atividade.tipoOs ?? null, atividade, cliente: os.cliente, unidade: os.unidade ?? null, blocos: equipamentos });
+  // Sem o conteúdo pronto, o mesmo cálculo (e os blocos na ordem do resumo); com ele, os blocos já vêm na ordem
+  const montado = pronto ? null : montarConteudoAtividade({ tipoOs: atividade.tipoOs ?? null, atividade, cliente: os.cliente, unidade: os.unidade ?? null, blocos: equipamentos });
+  const conteudo: ConteudoAtividade = pronto ?? montado!;
+  const blocos = montado?.blocos ?? equipamentos;
   return (
     <div className="bg-white text-ink">
       <CabecalhoEmpresa empresa={empresa} titulo={conteudo.titulo.toLocaleUpperCase("pt-BR")} numero={numero} subtitulo={`Emitido em ${formatarData(new Date(), "dd/MM/yyyy")}`} />
@@ -197,10 +198,9 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       <DadosVisita os={os} conteudo={conteudo} />
 
       <ResumoTopo conteudo={conteudo} />
-      <DefeitosVistoria conteudo={conteudo} />
       <Higienizacao conteudo={conteudo} />
 
-      <BlocosEquipamentos blocos={equipamentos} contagem={conteudo.modelo?.contagemChecklist ?? true} />
+      <BlocosEquipamentos blocos={blocos} contagem={false} />
       <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
       <SecaoFotosServico fotos={fotosServico} />
 
@@ -223,6 +223,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         <div className="py-4 border-b border-surface-border">
           <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Execução técnica</p>
           <SecaoAtividade atividade={atividade} semHorasERelato />
+          <ObservacaoTecnico conteudo={conteudo} />
         </div>
 
         <Conclusao conteudo={conteudo} />
