@@ -46,6 +46,7 @@ import { contarPedidosAtrasados, resumoAguardandoEmpresa, usaPedidoCliente } fro
 import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
+import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
 import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 
 export interface EntradaSino {
@@ -107,6 +108,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     : [{ quantidade: 0, total: 0 }, { pedidosAtrasados: 0, pedidoAtrasadoOsId: null, diasAlertaPedido: 0 }, { pedidosConferir: 0, pedidoConferirId: null, pedidoConferirOsId: null, pedidoConferirOrcamentoId: null }] as const);
   const whereLeads = comEscopo({ empresaId, nome: { startsWith: "Lead do site" }, criadoEm: { gte: desde24h } } as Prisma.OrcamentoWhereInput, ec);
   const whereRespondidos = comEscopo({ empresaId, status: { in: ["APROVADO" as const, "REPROVADO" as const] }, respostaVistaEm: null } as Prisma.OrcamentoWhereInput, ec);
+  // R5: orçamento a fazer (no prazo e vencido), junto com as outras contagens; COM-1: no escopo das OS
+  const aFazer = e.orcamentosAFazer && temOrcamentos
+    ? contarOrcamentosAFazer(empresaId, agora, eo).catch((err) => { console.error("[sino] orçamento a fazer", err); return SEM_ORCAMENTOS_A_FAZER; })
+    : Promise.resolve(SEM_ORCAMENTOS_A_FAZER);
 
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
@@ -249,6 +254,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     pedidoConferirOrcamentoId: pedidosConferir.pedidoConferirOrcamentoId,
     ...materiaisCampo,
     ...whatsapp,
+    ...(await aFazer),
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
   const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };

@@ -845,6 +845,9 @@ model Configuracao {
   /// ausente = segunda a sexta, das 8h às 18h (lib/atendimento/prazo.ts). Feriados ficam à parte.
   horarioComercial Json? @map("horario_comercial")
 
+  /// R5 (teste de campo 05/12): prazo da pendência "Orçamento a fazer", em dias úteis (os dias com expediente no
+  /// horário comercial da empresa), contados do dia seguinte ao da conclusão da OS (ou do pedido do técnico)
+  orcamentoPendenciaDias           Int               @default(2) @map("orcamento_pendencia_dias")
   /// Padrões do orçamento novo (cada orçamento grava os seus e pode editar)
   orcamentoValidadeDias            Int               @default(10) @map("orcamento_validade_dias")
   /// Pedido do cliente: o sino avisa depois de tantos dias esperando (lib/pedido-cliente)
@@ -1019,6 +1022,8 @@ model Usuario {
 
   empresa                Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistsDiarios      ChecklistDiario[]
+  /// R5: as pendências "Orçamento a fazer" que esta pessoa dispensou (com o motivo)
+  pendenciasOrcamentoDispensadas OsPendenciaOrcamento[]
   pausasFeitas           AtividadePausa[]            @relation("PausaPausadoPor")
   pausasRetomadas        AtividadePausa[]            @relation("PausaRetomadoPor")
   ordensEmitidas         OrdemServico[]              @relation("UsuarioCriador")
@@ -2350,6 +2355,10 @@ model TipoOs {
   abaMateriais      Boolean  @default(true) @map("aba_materiais")
   /// T2: sem modelo de checklist próprio, usa o checklist GERAL do tipo de equipamento (true, o de sempre); false = sem checklist
   checklistGeral    Boolean  @default(true) @map("checklist_geral")
+  /// R5 (teste de campo 05/12): "Ao concluir, pedir orçamento". Vazio = o padrão do tipo: pede quando o tipo
+  /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
+  /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
+  pedirOrcamento    Boolean? @map("pedir_orcamento")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -2545,6 +2554,10 @@ model OrdemServico {
   aceite                    OsAceite?
   /// Projetos (O-1, PR B): a obra e a etapa desta OS (uma OS está em uma obra só)
   projetoVinculo            ProjetoOs?
+  /// R5 (teste de campo 05/12): a pendência "Orçamento a fazer" desta OS (uma por OS) e os orçamentos que nasceram
+  /// dela (a vistoria). Não é o vínculo de `orcamentos` (o orçamento que esta OS executa)
+  pendenciaOrcamento        OsPendenciaOrcamento?
+  orcamentosNascidos        Orcamento[]       @relation("OrcamentoOsOrigem")
 
   /// Desempenho: itens da lista "a revisar" ligados a esta OS (o serviço avaliado / a OS corretiva do retorno)
   desempenhoPenalidades DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOs")
@@ -2614,6 +2627,12 @@ model AtividadeOs {
   resumo         String?         @db.Text
   /// Esta atividade é uma VISITA do plano de visitas da OS (vazio = atividade comum)
   planoVisitasId String?         @map("plano_visitas_id")
+  /// R5 (teste de campo 05/12): o técnico marcou "Precisa de orçamento" no app (o botão é da sessão do App). Com
+  /// isto ligado nasce a pendência "Orçamento a fazer" da OS (lib/orcamentos/pendencia-server); o texto é o que
+  /// ele escreveu sobre o que orçar; `precisaOrcamentoEm`, quando marcou.
+  precisaOrcamento    Boolean   @default(false) @map("precisa_orcamento")
+  precisaOrcamentoObs String?   @map("precisa_orcamento_obs") @db.Text
+  precisaOrcamentoEm  DateTime? @map("precisa_orcamento_em")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):
   /// 32 bytes aleatórios em base64url (43 caracteres). O banco gera ao criar a atividade (SQL
   /// 2026-10-20_relatorio_atividade_token); "Gerar novo link" troca e o link antigo para de abrir.
@@ -2657,6 +2676,8 @@ model AtividadeOs {
   relatorioEnvios      RelatorioEnvio[]
   /// R1 (teste de campo 05/12): o PDF do relatório desta atividade guardado no armazenamento
   relatorioPdf         RelatorioPdf?
+  /// R5: a pendência "Orçamento a fazer" que esta atividade pediu ("Precisa de orçamento" do técnico)
+  pendenciasOrcamento  OsPendenciaOrcamento[]
 
   @@index([ordemServicoId])
   @@index([tecnicoId])
@@ -3874,6 +3895,15 @@ model Orcamento {
   /// Anotações 01/12 (D): a ART do cadastro único (artNumero vira espelho)
   artId String? @map("art_id")
   art   Art?    @relation("OrcamentoArt", fields: [artId], references: [id], onDelete: SetNull)
+
+  /// R5 (teste de campo 05/12): a OS de onde o orçamento NASCEU (a vistoria: "Criar orçamento" da pendência).
+  /// Não entra em `ordensServico` (o vínculo das OS que o orçamento cobre): assim "Gerar OS" no aprovado cria a OS
+  /// de execução, sem confundir com a vistoria. Apagar a OS só limpa o campo.
+  osOrigemId          String?                @map("os_origem_id")
+  osOrigem            OrdemServico?          @relation("OrcamentoOsOrigem", fields: [osOrigemId], references: [id], onDelete: SetNull)
+  /// R5: as pendências "Orçamento a fazer" que este orçamento fechou
+  pendenciasFechadas  OsPendenciaOrcamento[]
+  @@index([osOrigemId])
 
   whatsappVinculos WhatsappVinculo[]
   @@index([artId])
@@ -8769,4 +8799,44 @@ model RelatorioPdf {
   @@index([empresaId])
   @@index([chaveArquivo])
   @@map("relatorio_pdfs")
+}
+
+/// R5 (teste de campo 05/12): a pendência "ORÇAMENTO A FAZER" de uma OS. UMA por OS (`ordemServicoId` único).
+/// Nasce quando a OS conclui com um tipo de atividade que pede orçamento (TipoOs.pedirOrcamento) ou quando o técnico
+/// marca "Precisa de orçamento" (AtividadeOs.precisaOrcamento). Não trava a OS nem o faturamento.
+/// Fecha sozinha quando o orçamento nasce da OS (ORCADA, com o orçamento) ou é DISPENSADA com motivo (quem e quando).
+/// Situação e origem são TEXTO (sem enum): lib/orcamentos/pendencia.
+model OsPendenciaOrcamento {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  ordemServicoId  String    @unique @map("ordem_servico_id")
+  /// "CONCLUSAO" (o tipo da OS pede orçamento) | "TECNICO" (o técnico marcou "Precisa de orçamento")
+  origem          String
+  /// A atividade em que o técnico marcou (origem TECNICO)
+  atividadeId     String?   @map("atividade_id")
+  /// Até quando: o fim do expediente do N-ésimo dia útil (Configuracao.orcamentoPendenciaDias), fixado ao nascer
+  prazoEm         DateTime  @map("prazo_em")
+  /// "ABERTA" | "ORCADA" | "DISPENSADA"
+  situacao        String    @default("ABERTA")
+  /// O orçamento que fechou a pendência (situação ORCADA)
+  orcamentoId     String?   @map("orcamento_id")
+  resolvidaEm     DateTime? @map("resolvida_em")
+  dispensadaPorId String?   @map("dispensada_por_id")
+  dispensaMotivo  String?   @map("dispensa_motivo") @db.Text
+  /// Os avisos por e-mail a quem faz orçamento: o da pendência nova e o do prazo vencido (cada um uma vez)
+  avisoEm         DateTime? @map("aviso_em")
+  avisoVencidaEm  DateTime? @map("aviso_vencida_em")
+  criadoEm        DateTime  @default(now()) @map("criado_em")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  ordemServico  OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  atividade     AtividadeOs? @relation(fields: [atividadeId], references: [id], onDelete: SetNull)
+  orcamento     Orcamento?   @relation(fields: [orcamentoId], references: [id], onDelete: SetNull)
+  dispensadaPor Usuario?     @relation(fields: [dispensadaPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, situacao, prazoEm])
+  @@index([atividadeId])
+  @@index([orcamentoId])
+  @@index([dispensadaPorId])
+  @@map("os_pendencias_orcamento")
 }

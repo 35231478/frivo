@@ -43,6 +43,8 @@ export interface ItemTabela {
   derivada?: { deServico: string; material?: boolean };
   /** Só na peça derivada: o custo copiado no material (vem só para quem tem "Ver custo e margem"; não é gravado) */
   custoUnit?: number | null;
+  /** R5: a linha entrou sugerida pelo que foi visto na OS de origem; o motivo (não é gravado) */
+  sugeridaDaOs?: string;
 }
 
 export interface CatalogoItem {

@@ -23,7 +23,7 @@ import { CampoArt } from "@/components/arts/campo-art";
 import { PropostaCampos, PROPOSTA_VAZIA, type PropostaState } from "@/components/orcamento/proposta-campos";
 import { cn } from "@/lib/utils";
 import type { TipoDesconto, TipoOrcamento } from "@prisma/client";
-import { Sparkles, RefreshCw, MessageCircle } from "lucide-react";
+import { Sparkles, RefreshCw, MessageCircle, ClipboardList } from "lucide-react";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import { calcularOrcamento, DIAS_VALIDADE_PADRAO, totalDoItem, validadePadrao } from "@/lib/orcamentos/calculo";
 import { pecasDosMateriais, regraDeCobranca, valorDaLinha } from "@/lib/orcamentos/materiais";
@@ -36,7 +36,9 @@ import { MotivoPrecoTabela, SeloTabelaCliente } from "@/components/orcamento/pre
 import { confirmar, toast } from "@/components/ui/avisos";
 import { nomeAutomaticoOrcamento, type ContextoNomeOrcamento } from "@/lib/orcamentos/nome";
 import { Select } from "@/components/ui/select";
-import { NOTA_ART_APOS_APROVACAO } from "@/lib/orcamentos/proposta";
+import { NOTA_ART_APOS_APROVACAO, descricaoDoCatalogo } from "@/lib/orcamentos/proposta";
+import type { ItemSugeridoDaOs } from "@/lib/orcamentos/sugestoes-os";
+import { ItensSugeridosDaOs } from "@/components/orcamento/itens-sugeridos-da-os";
 import { rotuloEquipamentoCoberto } from "@/lib/equipamento-descricao";
 import {
   FormaPagamentoCampo, GARANTIAS_PECAS_SUGERIDAS, GARANTIAS_SERVICO_SUGERIDAS, NaoInclusoCampo, NormasCampo,
@@ -154,6 +156,14 @@ interface OrcamentoFormProps {
   destinatarioInicial?: { unidadeId: string | null; contatoClienteId: string | null };
   /** Atendimento WhatsApp (PR 4): a conversa que pediu o orçamento; ao salvar, ele fica ligado a ela */
   conversaWhatsapp?: { id: string; titulo: string } | null;
+  /** R5: o orçamento nasce desta OS (a vistoria): ao salvar, fica ligado a ela como origem e a pendência fecha */
+  osOrigem?: { id: string; numero: string };
+  /** R5: a descrição com que o orçamento novo abre (os equipamentos da OS de origem) */
+  descricaoInicial?: string | null;
+  /** R5: o nome já escrito do contexto da OS de origem (editável) */
+  nomeInicial?: string;
+  /** R5: os itens do catálogo que o que foi visto na OS pede (entram como linhas editáveis, com o motivo) */
+  itensDaOs?: ItemSugeridoDaOs[];
 }
 
 export interface PadroesOrcamentoForm {
@@ -231,6 +241,10 @@ export function OrcamentoForm({
   padroes,
   destinatarioInicial,
   conversaWhatsapp,
+  osOrigem,
+  descricaoInicial,
+  nomeInicial,
+  itensDaOs,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -267,7 +281,7 @@ export function OrcamentoForm({
   const [equipamentos, setEquipamentos] = useState<EquipamentoOpt[]>([]);
   const patchProposta = (patch: Partial<PropostaState>) => setProposta((p) => ({ ...p, ...patch }));
 
-  const [nome, setNome] = useState(inicial?.nome ?? "");
+  const [nome, setNome] = useState(inicial?.nome ?? nomeInicial ?? "");
   const [clienteId, setClienteId] = useState(inicial?.clienteId ?? clienteIdInicial ?? "");
   // Anotações 01/12 (D): trocou o cliente — a ART escolhida era do outro (o efeito fica depois do estado da proposta)
   const clienteDaArt = useRef(clienteId);
@@ -276,7 +290,7 @@ export function OrcamentoForm({
     clienteDaArt.current = clienteId;
     setProposta((p) => (p.artId ? { ...p, artId: "", artNumero: "" } : p));
   }, [clienteId]);
-  const [descricao, setDescricao] = useState(inicial?.descricao ?? "");
+  const [descricao, setDescricao] = useState(inicial ? inicial.descricao ?? "" : descricaoInicial ?? "");
   const [prazoExecucao, setPrazoExecucao] = useState(inicial?.prazoExecucao ?? "");
   const [formaPagamento, setFormaPagamento] = useState(inicial?.formaPagamento ?? "");
   const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
@@ -305,12 +319,20 @@ export function OrcamentoForm({
   // IA: texto sugerido aguardando decisão (nunca substitui a descrição sem o usuário pedir)
   const [gerandoIa, setGerandoIa] = useState(false);
   const [sugestaoIa, setSugestaoIa] = useState<string | null>(null);
+  // R5: no orçamento que nasce da OS, os itens que ela pede entram como linhas do catálogo (o mesmo que escolher na
+  // busca: preço padrão, e a tabela do cliente vale quando chega), marcados com o motivo
+  const linhasDaOs = (tipo: ItemSugeridoDaOs["tipo"], catalogo: CatalogoItem[]): ItemTabela[] => (inicial ? [] : (itensDaOs ?? []).flatMap((s) => {
+    const c = s.tipo === tipo ? catalogo.find((x) => x.id === s.catalogoId) : undefined;
+    if (!c) return [];
+    const padrao = c.valorPadrao == null ? 0 : Number(c.valorPadrao);
+    return [{ id: novoId(), catalogoId: c.id, descricao: descricaoDoCatalogo(c.nome, c.descricao), quantidade: s.quantidade, valorUnitario: padrao, valorPadraoCadastro: padrao, sugeridaDaOs: s.motivo }];
+  }));
   const [servicos, setServicos] = useState<ItemTabela[]>(
     // valorGravado: o preço já salvo (a tabela do cliente não o troca ao abrir; ver lib/precos/trava-tabela)
-    inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: Number(s.valorUnitario) })) ?? [],
+    inicial?.servicos.map((s) => ({ ...s, id: s.id || novoId(), valorGravado: Number(s.valorUnitario) })) ?? linhasDaOs("SERVICO", servicosIniciais),
   );
   const [produtos, setProdutos] = useState<ItemTabela[]>(
-    inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: Number(p.valorUnitario) })) ?? [],
+    inicial?.produtos.map((p) => ({ ...p, id: p.id || novoId(), valorGravado: Number(p.valorUnitario) })) ?? linhasDaOs("PRODUTO", produtosIniciais),
   );
   const [ordensIds, setOrdensIds] = useState<string[]>(
     inicial?.ordensServicoIds ?? (osInicialId ? [osInicialId] : []),
@@ -433,6 +455,17 @@ export function OrcamentoForm({
       setServicos((prev) => prev.map((s) => (s.id === item.id ? { ...s, materiais, ...metros } : s)));
     } catch { toast("Erro de conexão ao carregar os materiais do serviço.", "erro"); }
   }
+  // R5: o serviço sugerido pela OS que tem composição traz os materiais dele, como quando é escolhido na busca (uma vez)
+  const materializouSugeridos = useRef(false);
+  useEffect(() => {
+    if (materializouSugeridos.current) return;
+    materializouSugeridos.current = true;
+    for (const s of servicos) {
+      const c = s.sugeridaDaOs && s.catalogoId ? catalogoServicos.find((x) => x.id === s.catalogoId) : undefined;
+      if (c) void materializarServico(s, c);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Prévia do nome automático: tipo da OS, equipamento, cliente/unidade ou os itens
   const clienteSel = clientes.find((c) => c.id === clienteId);
@@ -562,8 +595,10 @@ export function OrcamentoForm({
       atualizarIss,
       servicos: servPayload,
       produtos: prodPayload,
-      // Embutido na OS: a OS de origem vai sempre (desmarcar na lista não a tira)
-      ordensServicoIds: embutido && !ordensIds.includes(embutido.osId) ? [...ordensIds, embutido.osId] : ordensIds,
+      // Embutido na OS: a OS de origem vai sempre (desmarcar na lista não a tira). R5: o orçamento que NASCE da OS
+      // (a vistoria) a leva como origem, fora da lista de OS do orçamento ("Gerar OS" no aprovado cria a de execução)
+      ordensServicoIds: embutido && !osOrigem && !ordensIds.includes(embutido.osId) ? [...ordensIds, embutido.osId] : ordensIds,
+      ...(mode === "novo" && osOrigem ? { osOrigemId: osOrigem.id } : {}),
       // Atendimento WhatsApp (PR 4): o servidor liga à conversa (só com o mesmo cliente)
       ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
     };
@@ -654,6 +689,13 @@ export function OrcamentoForm({
         </p>
       )}
 
+      {mode === "novo" && osOrigem && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-os={osOrigem.id}>
+          <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          Orçamento da OS {osOrigem.numero}. Ao criar, o orçamento a fazer da OS é fechado.
+        </p>
+      )}
+
       {tabelaPreco && <SeloTabelaCliente nome={tabelaPreco.nome} podeAlterar={podeAlterarPrecoTabela} />}
       {tabelaInativa && (
         <p className="text-xs text-atencao-texto" data-aviso-tabela-inativa>A tabela do cliente (“{tabelaInativa.nome}”) está inativa: valem os preços padrão do catálogo.</p>
@@ -696,17 +738,21 @@ export function OrcamentoForm({
           {tipo !== "PROPOSTA_CONTRATO" && clienteId && (
             <div data-destinatario>
               <FormGrid cols={2}>
-                <FormField label="Unidade (endereço do “Para:”)" dica="Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente.">
+                <FormField label="Unidade (endereço do “Para:”)" dica={osOrigem
+                  ? `O endereço onde a OS ${osOrigem.numero} foi feita. O orçamento que nasce da OS é para o mesmo local.`
+                  : "Endereço exibido no campo “Para:” do documento. Em branco, é usado o endereço do cadastro do cliente."}>
                   <div className="flex items-center gap-1.5" data-campo-com-edicao="unidade">
                     <div className="flex-1 min-w-0">
-                      <Select value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} placeholder="Endereço do cliente" data-unidade-orcamento>
+                      {/* R5: no orçamento que nasce da OS, a unidade é a da OS e não muda (o servidor também grava a dela) */}
+                      <Select value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)} placeholder="Endereço do cliente" data-unidade-orcamento
+                        disabled={!!osOrigem} data-unidade-da-os={osOrigem ? "" : undefined}>
                         {unidadeId && !destinos.unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade atual</option>}
                         {destinos.unidades.map((u) => (
                           <option key={u.id} value={u.id}>{u.nome}{u.cidade ? ` — ${u.cidade}${u.estado ? `/${u.estado}` : ""}` : ""}</option>
                         ))}
                       </Select>
                     </div>
-                    {unidadeId && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
+                    {unidadeId && !osOrigem && <EditarNoContexto comMoldura id={unidadeId} rotulo="Editar a unidade selecionada" edicao={UNIDADE.edicao(clienteId, recarregarDestinos)} />}
                   </div>
                 </FormField>
                 <FormField label="A/C (aos cuidados de)" dica="Contato do cliente que recebe a proposta.">
@@ -769,6 +815,13 @@ export function OrcamentoForm({
           </FormField>
         </FormSection>
       </div>
+
+      {osOrigem && (
+        <ItensSugeridosDaOs linhas={[...servicos, ...produtos]} onTirar={() => {
+          setServicos((prev) => prev.filter((s) => !s.sugeridaDaOs));
+          setProdutos((prev) => prev.filter((p) => !p.sugeridaDaOs));
+        }} />
+      )}
 
       <div className="card-padded">
         <SugestoesItens

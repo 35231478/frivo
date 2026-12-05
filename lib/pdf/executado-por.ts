@@ -39,6 +39,10 @@ export async function fonteRubrica(doc: PDFDocument): Promise<PDFFont> {
 const AREA = 42;
 /** Altura de uma linha de blocos (assinatura + linha + nome + função + conclusão + respiro) */
 export const ALTURA_BLOCO = AREA + 4 + 12 + 11 + 11 + 16;
+/** O título "EXECUTADO POR" e a primeira linha de blocos: o mínimo que nunca fica separado */
+export const alturaInicioExecutadoPor = (executores: readonly unknown[]) => (executores.length ? 16 + ALTURA_BLOCO : 0);
+/** O "Executado por" inteiro (título e todas as linhas de dois blocos) */
+export const alturaExecutadoPor = (executores: readonly unknown[]) => (executores.length ? 16 + Math.ceil(executores.length / 2) * ALTURA_BLOCO : 0);
 
 /**
  * Desenha "Executado por" a partir de `d.y`. Lista vazia (seção desligada): nada. Uma linha de blocos nunca é partida
@@ -50,7 +54,7 @@ export async function desenharExecutadoPor(d: Desenho, executores: ExecutorRelat
   const imagens = await Promise.all(executores.map((e) => embutirFoto(d.doc, e.assinatura)));
   const vao = 30, meia = (d.util - vao) / 2;
 
-  d.garantir(16 + ALTURA_BLOCO);
+  d.garantir(alturaInicioExecutadoPor(executores));
   d.escrever("EXECUTADO POR", MARGEM, d.y, { tamanho: 7.5, fonte: d.negrito, cor: C.apoio });
   d.y += 16;
 

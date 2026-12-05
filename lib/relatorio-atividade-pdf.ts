@@ -21,7 +21,7 @@ import { embutirFoto } from "@/lib/pdf/imagem";
 import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf, type LerBytesFoto } from "@/lib/pdf/fotos-pdf";
 import { emLinhas, faixasDeFotos, legendaNaFaixa } from "@/lib/relatorio-os/fotos";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
-import { desenharExecutadoPor } from "@/lib/pdf/executado-por";
+import { alturaExecutadoPor, desenharExecutadoPor } from "@/lib/pdf/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 
 /** Teto de fotos do PDF guardado no armazenamento: a visita grande do teste de campo (99 fotos) cabe com folga */
@@ -131,31 +131,45 @@ function avisoFotos(d: Desenho, c: ContagemFotos) {
 /* ───────── Grade de fotos ───────── */
 
 const POR_LINHA = 3, VAO = 8, ALTURA_TITULO_FAIXA = 16;
+/** O título de seção (Desenho.secao), o tamanho do relato e quantas linhas do fim dele descem junto com o fecho */
+const ALTURA_SECAO = 36, TAM_TEXTO = 9.5, LINHAS_COM_O_FECHO = 2;
+/** A linha do técnico e a do cliente (com a assinatura colhida, a altura dela acima da linha) */
+const alturaAssinaturas = (assinatura: unknown) => (assinatura ? 116 : 110);
 const larguraFoto = (d: Desenho) => (d.util - VAO * (POR_LINHA - 1)) / POR_LINHA;
 
-/** A altura de uma linha de fotos: a da foto mais alta, proporcional (de paisagem 4:3 até retrato 3:4), mais a legenda */
-function alturaLinha(d: Desenho, linha: FotoPdf[]): { caixa: number; total: number } {
-  const l = larguraFoto(d);
-  const prop = Math.max(...linha.map((f) => (l * f.img.height) / f.img.width));
-  const caixa = Math.min(Math.max(prop, l * 0.75), l * (4 / 3));
-  return { caixa, total: caixa + (linha.some((f) => legendaNaFaixa(f)) ? 18 : 8) };
+/**
+ * O tamanho de cada foto na grade: a largura da coluna, a altura proporcional (de paisagem até retrato 3:4; a mais
+ * alta que isso estreita). A moldura é do tamanho da própria foto: a deitada não ganha vão de sobra.
+ */
+export function tamanhoNaGrade(largura: number, img: { width: number; height: number }): { w: number; h: number } {
+  const esc = Math.min(largura / img.width, (largura * (4 / 3)) / img.height);
+  return { w: img.width * esc, h: img.height * esc };
 }
-const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[]) => (fotos.length ? alturaLinha(d, fotos.slice(0, POR_LINHA)).total : 0);
+const LEGENDA = 10, RESPIRO = 8;
 
-/** Fotos em linhas de 3, cada linha inteira na mesma folha; a foto inteira (proporcional) e a legenda embaixo */
+/** A altura de uma linha de fotos: a da foto mais alta mais a legenda (as fotos saem alinhadas pelo topo) */
+export function alturaLinha(largura: number, linha: { img: { width: number; height: number }; legenda: string | null }[]): number {
+  return Math.max(...linha.map((f) => tamanhoNaGrade(largura, f.img).h + (f.legenda ? 4 + LEGENDA : 0))) + RESPIRO;
+}
+const alturaDaLinha = (d: Desenho, linha: FotoPdf[]) => alturaLinha(larguraFoto(d), linha.map((f) => ({ img: f.img, legenda: legendaNaFaixa(f) })));
+const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[]) => (fotos.length ? alturaDaLinha(d, fotos.slice(0, POR_LINHA)) : 0);
+
+/**
+ * Fotos em linhas de 3, cada linha inteira na mesma folha. Todas ALINHADAS PELO TOPO (teste de campo, ponta do R1):
+ * a deitada ao lado de uma em pé não fica com um vão em branco em cima; a moldura e a legenda acompanham cada foto.
+ */
 function gradeFotos(d: Desenho, fotos: FotoPdf[]) {
   const l = larguraFoto(d);
   for (const linha of emLinhas(fotos, POR_LINHA)) {
-    const { caixa, total } = alturaLinha(d, linha);
+    const total = alturaDaLinha(d, linha);
     d.garantir(total);
     linha.forEach((f, k) => {
       const esq = MARGEM + k * (l + VAO);
-      const esc = Math.min(l / f.img.width, caixa / f.img.height);
-      const [w, h] = [f.img.width * esc, f.img.height * esc];
-      d.caixa(esq, d.y, l, caixa, C.fundo);
-      d.pagina.drawImage(f.img, { x: esq + (l - w) / 2, y: d.altura - d.y - caixa + (caixa - h) / 2, width: w, height: h });
+      const { w, h } = tamanhoNaGrade(l, f.img);
+      d.caixa(esq, d.y, l, h, C.fundo);
+      d.pagina.drawImage(f.img, { x: esq + (l - w) / 2, y: d.altura - d.y - h, width: w, height: h });
       const legenda = legendaNaFaixa(f);
-      if (legenda) d.escrever(d.caber(legenda, l, 7.5), esq, d.y + caixa + 4, { tamanho: 7.5, cor: C.apoio });
+      if (legenda) d.escrever(d.caber(legenda, l, 7.5), esq, d.y + h + 4, { tamanho: 7.5, cor: C.apoio });
     });
     d.y += total;
   }
@@ -272,28 +286,42 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
       x.materiais.map((m) => [m.descricao, m.equipamento ?? "-", `${num(m.quantidade)} ${m.unidade}`]), { tamanho: 9 });
   }
 
-  d.secao(n++, "Execução técnica");
   const a = x.atividade;
   const equipe = (a.tecnicosEquipe ?? []).map((t) => t.tecnico.nome);
-  d.campos([
+  const campos = [
     { rotulo: "Técnico", valor: a.tecnico?.nome ?? "-" },
     ...(equipe.length ? [{ rotulo: "Equipe", valor: equipe.join(", ") }] : []),
     { rotulo: "Agendada para", valor: a.dataAgendada ? formatarData(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm") : "-" },
     { rotulo: "Duração prevista", valor: a.duracaoMin ? `${Math.floor(a.duracaoMin / 60)}h${String(a.duracaoMin % 60).padStart(2, "0")}` : "-" },
-  ], { colunas: 2 });
+  ];
   const texto = (a.observacao || a.resumo || "").trim();
-  if (texto) d.paragrafo(texto, { tamanho: 9.5, depois: 6 });
-
+  const linhasTexto = texto ? d.linhas(texto, d.util, TAM_TEXTO) : [];
   // R1 "Executado por" (Configurações › Impressão da OS), no lugar da linha do técnico; a do cliente segue abaixo, como
   // estava. Desligado: lista vazia, e a linha "Técnico responsável" segue como antes
   const executores = x.executadoPor ?? [];
+  const assinaturaCliente = x.aceite?.assinatura ? await embutirFoto(pdf, x.aceite.assinatura) : null;
+  // O fecho (o "Executado por", ou a linha do técnico e a do cliente) nunca cai sozinho na última folha: a seção
+  // "Execução técnica" desce junto quando cabe numa folha; com um relato longo, as últimas linhas dele descem junto
+  const fecho = alturaExecutadoPor(executores) + (!executores.length || x.aceite ? alturaAssinaturas(assinaturaCliente) : 0);
+  const alturaTexto = (nLinhas: number) => (nLinhas ? nLinhas * TAM_TEXTO * 1.45 + 6 : 0);
+  d.manterJunto(ALTURA_SECAO + d.alturaCampos(campos, { colunas: 2 }) + alturaTexto(linhasTexto.length) + fecho);
+
+  d.secao(n++, "Execução técnica");
+  d.campos(campos, { colunas: 2 });
+  if (linhasTexto.length) {
+    const cauda = linhasTexto.slice(-LINHAS_COM_O_FECHO);
+    const corpo = linhasTexto.slice(0, linhasTexto.length - cauda.length);
+    if (corpo.length) d.paragrafo(corpo.join("\n"), { tamanho: TAM_TEXTO });
+    d.manterJunto(alturaTexto(cauda.length) + fecho);
+    d.paragrafo(cauda.join("\n"), { tamanho: TAM_TEXTO, depois: 6 });
+  }
   await desenharExecutadoPor(d, executores);
 
   // Assinaturas: técnico (sem o "Executado por") e, quando o cliente já confirmou, o cliente (com a assinatura colhida no local)
   if (!executores.length || x.aceite) {
-    const assinatura = x.aceite?.assinatura ? await embutirFoto(pdf, x.aceite.assinatura) : null;
+    const assinatura = assinaturaCliente;
     // A assinatura salva é recortada (sem sobra em branco): reserva a altura dela acima da linha
-    d.garantir(assinatura ? 116 : 110);
+    d.garantir(alturaAssinaturas(assinatura));
     d.y += assinatura ? 46 : 30;
     const meia = (d.util - 30) / 2;
     if (assinatura) {

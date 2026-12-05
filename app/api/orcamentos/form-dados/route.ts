@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao } from "@/lib/permissoes-server";
 import { dadosNovoOrcamento } from "@/lib/orcamentos/form-dados";
+import { escopoBarra } from "@/lib/escopo/proprios-server";
 
 /**
  * Dados do construtor de orçamento para abrir FORA da página /orcamentos/novo — a gaveta
  * "Criar orçamento" da OS. Mesma permissão de criar orçamento; OS de outra empresa = 404.
+ * R5: `origemOsId` abre o orçamento que NASCE da OS (o cartão "Orçamento a fazer"); fora do escopo = 404.
  */
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("orcamentos", "criar");
@@ -12,7 +14,12 @@ export async function GET(req: NextRequest) {
   const empresaId = guard.session.user!.empresaId;
   const { searchParams } = new URL(req.url);
   const osId = searchParams.get("osId");
-  const dados = await dadosNovoOrcamento(empresaId, { clienteId: searchParams.get("clienteId"), osId });
-  if (osId && !dados.osInicial) return NextResponse.json({ erro: "OS não encontrada." }, { status: 404 });
+  const origemOsId = searchParams.get("origemOsId");
+  if (origemOsId) {
+    const foraDoEscopo = await escopoBarra("ordem", origemOsId); // COM-1: "Ver só os próprios" → 404
+    if (foraDoEscopo) return foraDoEscopo;
+  }
+  const dados = await dadosNovoOrcamento(empresaId, { clienteId: searchParams.get("clienteId"), osId, origemOsId });
+  if ((osId && !dados.osInicial) || (origemOsId && !dados.osOrigem)) return NextResponse.json({ erro: "OS não encontrada." }, { status: 404 });
   return NextResponse.json(dados);
 }
