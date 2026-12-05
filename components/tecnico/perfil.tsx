@@ -97,6 +97,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   material: "Material usado", materialRemover: "Material excluído", comentario: "Mensagem do chat", despesa: "Despesa de campo",
   despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
+  gravarSerie: "Nº de série gravado no cadastro",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {

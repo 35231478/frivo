@@ -35,9 +35,13 @@ vi.mock("@/components/os/scanner-qr", async () => {
   };
 });
 
-// A foto da etiqueta pode ter um QR: o teste escolhe o que a leitura no aparelho acha nela
-const fotoQr = vi.hoisted(() => ({ valor: null as string | null }));
-vi.mock("@/lib/qr/leitor", async (orig) => ({ ...(await orig<typeof import("@/lib/qr/leitor")>()), lerQrDaFoto: vi.fn(async () => fotoQr.valor) }));
+// A foto da etiqueta pode ter um QR e códigos de barras: o teste escolhe o que a leitura no aparelho acha nela
+const fotoQr = vi.hoisted(() => ({ valor: null as string | null, barras: [] as string[] }));
+vi.mock("@/lib/qr/leitor", async (orig) => ({
+  ...(await orig<typeof import("@/lib/qr/leitor")>()),
+  lerQrDaFoto: vi.fn(async () => fotoQr.valor),
+  lerCodigosDaFoto: vi.fn(async () => ({ qr: fotoQr.valor, barras: fotoQr.barras })),
+}));
 
 /* ───────── dados ───────── */
 const item = (id: string, texto: string) => ({ id, texto, pedirFoto: false, pedirObservacao: false, ativo: true, ordem: 1, tipoResposta: "OK_ATENCAO_NA" as const, unidade: null });
@@ -104,7 +108,7 @@ beforeAll(async () => {
 }, 120_000);
 beforeEach(async () => {
   (globalThis as any).indexedDB = new IDBFactory();
-  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; fotoQr.valor = null; fetchFalso.mockClear(); imagem.reduzir.mockClear();
+  online = true; enviadas = []; pedidos = []; ajustar = (r) => r; qr.valor = ""; fotoQr.valor = null; fotoQr.barras = []; fetchFalso.mockClear(); imagem.reduzir.mockClear();
   respostaSerie = { doCliente: [], outrosClientes: 0 }; respostaEtiqueta = { status: 200, corpo: { legivel: true, campos: {} } };
   respostaSync = () => ({ ok: true, status: 200, dados: {} });
   vi.stubGlobal("fetch", fetchFalso);
@@ -306,10 +310,16 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     expect(texto($('[data-leitor-resultado="outroLocal"]'))).toContain("Split antigo — Loja Norte");
   });
 
-  it("sem sinal: série desconhecida abre o cadastro pré-preenchido (o servidor confere ao sincronizar); QR desconhecido vai para a fila", async () => {
+  // Ajustado na correção: série desconhecida mostra "não encontrado" com "Cadastrar este equipamento" (antes abria o
+  // cadastro direto). O cadastro continua pré-preenchido e o servidor confere ao sincronizar.
+  it("sem sinal: série desconhecida diz que nada combina e oferece o cadastro pré-preenchido; QR desconhecido vai para a fila", async () => {
     await abrirLeitor();
     online = false;
     await ler("SEM-SINAL-1");
+    expect($('[data-leitor-resultado="naoAchou"]')).toBeTruthy();
+    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta localização combina com a etiqueta.");
+    expect($("[data-modal-cadastro-equipamento]")).toBeNull();
+    await clicar($("[data-leitor-cadastrar]"));
     expect($("[data-modal-cadastro-equipamento]")).toBeTruthy();
     expect(($("[data-serie]") as HTMLInputElement).value).toBe("SEM-SINAL-1");
     expect(pedidos.some((p) => p.url.includes("/serie?"))).toBe(false);
@@ -320,21 +330,31 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     expect(s).toMatchObject({ valor: "QR-2026-4321" });
   });
 
-  it("foto da etiqueta sem série que bata: os da unidade com a mesma marca/modelo, para escolher pela sala", async () => {
-    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "LG", modelo: "S4", numero_serie: null } } };
+  // Ajustado na correção: com UM só que combina, abre direto (aqui, o da localização: "Vincular a esta OS"); a lista
+  // para escolher ficou para quando há mais de um (testes da correção, abaixo)
+  it("foto da etiqueta sem série que bata e um só da mesma marca/modelo na unidade: abre direto o 'Vincular a esta OS'", async () => {
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "lg", modelo: "s-4", numero_serie: null } } };
     await abrirLeitor();
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
-    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    await esperarAte(() => !!$('[data-leitor-resultado="daUnidade"]'), "o único que combina");
     expect(imagem.reduzir.mock.calls.some(([f, lado]) => f.name === "etiqueta.jpg" && lado === 1600)).toBe(true);
-    await clicar($('[data-leitor-candidato="eqN"]'));
+    expect(texto($('[data-leitor-resultado="daUnidade"] [data-titulo-unidade]'))).toBe("Auditório");
+    expect($("[data-leitor-gravar-serie]")).toBeNull(); // a etiqueta não tinha série
+    await clicar($("[data-leitor-vincular]"));
     const [v] = await gravadas("vincular");
     expect(v.equipamentoIds).toEqual(["eqN"]);
+    expect(await gravadas("gravarSerie")).toEqual([]);
   });
 
-  it("foto da etiqueta que não acha nada: abre o 'Novo equipamento' pré-preenchido, com a foto da etiqueta", async () => {
-    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "Gree", modelo: "GWC", numero_serie: "GR-1" } } };
+  // Ajustado na correção: antes abria o cadastro direto; agora diz que nada combina e oferece "Cadastrar este equipamento"
+  it("foto da etiqueta que não acha nada: 'não encontrado' com os dados lidos e o cadastro pré-preenchido, com a foto da etiqueta", async () => {
+    respostaEtiqueta = { status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "Gree", modelo: "GWC", numero_serie: "GR-1", capacidade_valor: "9000", capacidade_unidade: "BTU/h" } } };
     await abrirLeitor();
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "não encontrado");
+    expect(texto($("[data-leitor-lido]"))).toBe("Gree · GWC · 9000 BTU/h · série GR-1");
+    expect(texto($("[data-leitor-cadastrar]"))).toBe("Cadastrar este equipamento");
+    await clicar($("[data-leitor-cadastrar]"));
     await esperarAte(() => !!$("[data-modal-cadastro-equipamento]"), "cadastro aberto");
     expect(($("[data-marca]") as HTMLInputElement).value).toBe("Gree");
     expect(($("[data-modelo]") as HTMLInputElement).value).toBe("GWC");
@@ -348,6 +368,184 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
     await esperarAte(() => !!$('[data-leitor-resultado="daUnidade"]'), "achou pelo QR da foto");
     expect(pedidos.some((p) => p.url.endsWith("/etiqueta"))).toBe(false);
+  });
+});
+
+/* ═════════════════════════ correção: a OS do defeito de campo ═════════════════════════ */
+describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGIN HEFI18B2FB 18000)", () => {
+  const tela = (e: any, feito = false) => ({ vinculoId: `v-${e.id}`, feito, observacao: null, equipamento: e, itens: [item("i1", "Limpeza dos filtros")], respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false });
+  const elgin = (n: number) => info(`el${n}`, `Split ${n}`, {
+    marca: "ELGIN", modelo: "HEFI18B2FB", capacidade: "18000 BTU/h", fabricante: "ELGIN HEFI18B2FB", local: `Sala ${n}`, ambiente: `Sala ${n}`, setor: "Bloco Administrativo",
+  });
+  const NA_OS = [
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map(elgin),
+    info("sp1", "Split copa", { marca: "Springer", modelo: "42MACA12S5", local: "Copa", ambiente: "Copa" }),
+    info("lg1", "Split recepção", { marca: "LG", modelo: "S4-Q12", local: "Recepção", ambiente: "Recepção" }),
+    info("gr1", "Split arquivo", { marca: "Gree", modelo: "GWC09", capacidade: "9000", local: "Arquivo", ambiente: "Arquivo" }),
+    info("ca1", "Split diretoria", { marca: "Carrier", modelo: "42LVCA18", numeroSerie: "CAR-0001", local: "Diretoria", ambiente: "Diretoria" }),
+    info("ca2", "Split RH", { marca: "Carrier", modelo: "42LVCA18", numeroSerie: "CAR-0002", local: "RH", ambiente: "RH" }),
+    info("dk1", "Split TI", { numeroSerie: "DK-77", local: "TI", ambiente: "TI" }),
+    info("md1", "Split compras", { marca: "Midea", modelo: "42AFCB", numeroSerie: "MD-99", local: "Compras", ambiente: "Compras" }),
+  ];
+  const FORA = info("lf1", "Split sala 20", { marca: "Elgin", modelo: "HEFI-18B2FB", capacidade: "18000", local: "Sala 20", ambiente: "Sala 20", setor: "Bloco Administrativo" });
+  const OS_DEFEITO = (r: any) => ({
+    ...r,
+    cartao: { ...r.cartao, equipamentos: 15 },
+    execucao: { ...r.execucao, equipamentos: NA_OS.map((e) => tela(e, e.id === "el2" || e.id === "el5")) },
+    equipamentosUnidade: [...NA_OS, FORA].map((e) => ({ ...e, tipoEquipamentoId: "te1", qr: null })),
+  });
+  const ETIQUETA = (extra: Record<string, unknown> = {}) => ({ status: 200, corpo: { legivel: true, unidade: "INTERNA", campos: { marca: "Elgin", modelo: "HEFI-18B2FB", capacidade_valor: "18000", capacidade_unidade: "BTU/h", numero_serie: null, ...extra } } });
+  const naUrl = () => new URLSearchParams(window.location.search);
+  const fotografarEtiqueta = async () => {
+    ajustar = OS_DEFEITO;
+    await abrirOs();
+    expect(NA_OS.filter((e) => !e.numeroSerie)).toHaveLength(11);
+    await clicar($("[data-ler-etiqueta]"));
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta-elgin.jpg");
+  };
+
+  it("etiqueta sem série: '8 equipamentos deste modelo nesta OS' pela sala, pendentes primeiro; depois os da localização", async () => {
+    respostaEtiqueta = ETIQUETA();
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    expect(texto($("[data-candidatos-os] h3"))).toBe("8 equipamentos deste modelo nesta OS");
+    expect($$("[data-candidatos-os] [data-titulo-unidade]").map((t) => texto(t))).toEqual(["Sala 1", "Sala 3", "Sala 4", "Sala 6", "Sala 7", "Sala 8", "Sala 2", "Sala 5"]);
+    expect(texto($('[data-leitor-candidato="el2"]'))).toContain("Atendido");
+    expect(texto($("[data-candidatos-localizacao] h3"))).toBe("1 equipamento deste modelo nesta localização, fora da OS");
+    expect($$("[data-candidatos-localizacao] [data-leitor-candidato]").map((b) => b.getAttribute("data-leitor-candidato"))).toEqual(["lf1"]);
+    expect(texto(document.body)).not.toContain("Nenhum equipamento desta localização");
+    // escolher um da OS abre o equipamento — sem série na etiqueta, nada é gravado
+    await clicar($('[data-leitor-candidato="el4"]'));
+    await esperarAte(() => naUrl().get("e") === "el4", "abriu o equipamento escolhido");
+    expect(await gravadas("gravarSerie")).toEqual([]);
+    expect(await gravadas("vincular")).toEqual([]);
+  });
+
+  it("escolher um da localização (fora da OS) vincula pelo fluxo de sempre", async () => {
+    respostaEtiqueta = ETIQUETA();
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    await clicar($('[data-leitor-candidato="lf1"]'));
+    const [v] = await gravadas("vincular");
+    expect(v.equipamentoIds).toEqual(["lf1"]);
+    await esperarAte(() => naUrl().get("e") === "lf1", "abriu o vinculado");
+  });
+
+  it("etiqueta com série que não bate: escolhido o equipamento sem série, oferece 'Gravar a série no cadastro' (um toque, pela fila)", async () => {
+    respostaEtiqueta = ETIQUETA({ numero_serie: "2206HEFI00123" });
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    await clicar($('[data-leitor-candidato="el3"]'));
+    // nada gravado sozinho: a escolha só mostra a oferta
+    expect($('[data-leitor-resultado="naOs"]')).toBeTruthy();
+    expect(texto($("[data-leitor-serie-lida]"))).toBe("Etiqueta com nº de série 2206HEFI00123; o cadastro está sem série.");
+    expect(await gravadas("gravarSerie")).toEqual([]);
+    await clicar($("[data-leitor-gravar-serie]"));
+    const [g] = await gravadas("gravarSerie");
+    expect(g).toMatchObject({ atividadeId: "aA", equipamentoId: "el3", dados: { numeroSerie: "2206HEFI00123" } });
+    await esperarAte(() => naUrl().get("e") === "el3", "abriu o equipamento");
+  });
+
+  it("'Abrir sem gravar a série' abre e não grava nada", async () => {
+    respostaEtiqueta = ETIQUETA({ numero_serie: "2206HEFI00123" });
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    await clicar($('[data-leitor-candidato="el1"]'));
+    await clicar($("[data-leitor-abrir]"));
+    await esperarAte(() => naUrl().get("e") === "el1", "abriu");
+    expect(await gravadas("gravarSerie")).toEqual([]);
+  });
+
+  it("da localização, com série: 'Vincular e gravar a série no cadastro' vai na fila, o vínculo antes da série", async () => {
+    respostaEtiqueta = ETIQUETA({ numero_serie: "2206HEFI00999" });
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    await clicar($('[data-leitor-candidato="lf1"]'));
+    expect($('[data-leitor-resultado="daUnidade"]')).toBeTruthy();
+    expect(texto($("[data-leitor-gravar-serie]"))).toBe("Vincular e gravar a série no cadastro");
+    await clicar($("[data-leitor-gravar-serie]"));
+    const fila = [...(await banco.fila()), ...enviadas].filter((o: any) => o.tipo === "vincular" || o.tipo === "gravarSerie");
+    expect(fila.map((o: any) => o.tipo)).toEqual(["vincular", "gravarSerie"]);
+    expect(fila[1]).toMatchObject({ equipamentoId: "lf1", dados: { numeroSerie: "2206HEFI00999" } });
+  });
+
+  it("sem sinal na hora de gravar: a série fica na fila do aparelho e a tela já a mostra", async () => {
+    respostaEtiqueta = ETIQUETA({ numero_serie: "2206HEFI00123" });
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="candidatos"]'), "candidatos");
+    online = false;
+    await clicar($('[data-leitor-candidato="el6"]'));
+    await clicar($("[data-leitor-gravar-serie]"));
+    const fila = (await banco.fila()).filter((o: any) => o.tipo === "gravarSerie");
+    expect(fila).toHaveLength(1);
+    expect(enviadas.filter((o) => o.tipo === "gravarSerie")).toEqual([]);
+    await esperarAte(() => naUrl().get("e") === "el6", "abriu");
+    // o equipamento aberto, ainda sem sinal: o que o aparelho tem (retrato + fila)
+    act(() => root.unmount()); caixa.remove();
+    await abrirOs("el6");
+    await clicar($("[data-abrir-ficha]"));
+    expect(texto($('[data-ficha-leitura="el6"] [data-ficha-linha="serie"] dd'))).toBe("2206HEFI00123");
+  });
+
+  it("sem sinal, a foto: o código de barras da etiqueta acha o equipamento; sem ele, 'etiqueta não lida' (não 'não encontrado')", async () => {
+    ajustar = OS_DEFEITO;
+    await abrirOs();
+    online = false;
+    fotoQr.barras = ["car0002"];
+    await clicar($("[data-ler-etiqueta]"));
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => naUrl().get("e") === "ca2", "achou pela barra");
+    expect(pedidos.some((p) => p.url.endsWith("/etiqueta"))).toBe(false);
+    fotoQr.barras = [];
+    await clicar($("[data-ler-etiqueta]"));
+    await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
+    await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "sem leitura");
+    expect(texto($("[data-leitor-motivo]"))).toBe("Sem sinal: a etiqueta não foi lida no aparelho.");
+    expect(texto(document.body)).not.toContain("Nenhum equipamento desta localização");
+    expect(texto($("[data-leitor-cadastrar]"))).toBe("Cadastrar este equipamento");
+  });
+
+  it("com sinal, o código de barras da MESMA foto vale como série (a do texto não bateu)", async () => {
+    respostaEtiqueta = ETIQUETA({ marca: "Midea", modelo: "OUTRO", numero_serie: "NAO-BATE" });
+    fotoQr.barras = ["MD 99"];
+    await fotografarEtiqueta();
+    await esperarAte(() => naUrl().get("e") === "md1", "achou pela barra");
+  });
+
+  it("um só candidato na OS: abre direto", async () => {
+    respostaEtiqueta = ETIQUETA({ marca: "SPRINGER", modelo: "42-maca-12s5" });
+    await fotografarEtiqueta();
+    await esperarAte(() => naUrl().get("e") === "sp1", "abriu o único");
+    expect($('[data-leitor-resultado="candidatos"]')).toBeNull();
+  });
+
+  it("'não encontrado' só quando nada da localização combina (mesma marca, outro modelo)", async () => {
+    respostaEtiqueta = ETIQUETA({ modelo: "HEFI09B2FB", capacidade_valor: "9000" });
+    await fotografarEtiqueta();
+    await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "não encontrado");
+    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta localização combina com a etiqueta.");
+  });
+});
+
+describe("correção T3: setor e ambiente — a grafia que a localização já tem", () => {
+  it("'bloco administrativo' grava 'Bloco Administrativo'; 'auditorio' grava 'Auditório'; o novo fica como digitado", async () => {
+    ajustar = (r) => ({ ...r, cadastro: { ...r.cadastro, setores: ["Bloco Administrativo", "Bloco B"], ambientes: [] } });
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await digitar($("[data-setor]"), "  bloco   administrativo ");
+    await digitar($("[data-ambiente]"), "auditorio"); // o ambiente vem da lista da unidade (eqN, "Auditório")
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados).toMatchObject({ setor: "Bloco Administrativo", ambiente: "Auditório" });
+  });
+  it("setor que a localização não tem: o digitado, aparado", async () => {
+    await abrirCadastro();
+    await digitar($("[data-tipo]"), "AR_CONDICIONADO_SPLIT");
+    await digitar($("[data-setor]"), " Bloco  C ");
+    await clicar($("[data-salvar-equipamento]"));
+    const [c] = await gravadas("cadastrarEquipamento");
+    expect(c.dados.setor).toBe("Bloco C");
+    expect(c.dados.ambiente).toBeUndefined();
   });
 });
 

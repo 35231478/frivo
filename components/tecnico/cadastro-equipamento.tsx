@@ -13,6 +13,7 @@ import {
   MSG_SEM_SINAL_SERIE, MSG_TIPO_OBRIGATORIO, SERIE_MIN, UNIDADES_CAPACIDADE, apresentarCadastro, mesmaSerie, montarCapacidade, seriesNoAparelho,
   type CadastroEquipamento, type SerieNoAparelho, type TipoCadastro,
 } from "@/lib/tecnico/cadastro-equipamento";
+import { grafiaExistente } from "@/lib/texto/comparar";
 import { condensadorasParaLigar, destinoDaEtiqueta, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
 import type { EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -289,7 +290,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
       : Object.fromEntries(Object.entries(externa).map(([k, v]) => [k, ou(v)]).filter(([, v]) => v)) as CadastroEquipamento["externa"];
     const dados: CadastroEquipamento = {
       id, tipo, marca: ou(marca), modelo: ou(modelo), numeroSerie: ou(serie), capacidade: montarCapacidade(capacidade, unidadeCap),
-      setor: ou(setor), ambiente: ou(ambiente), ...(fotos.length && { fotos }), ...(qrLido && { qrLido }),
+      // Correção T3: setor/ambiente igual a um que a localização já tem (maiúscula, acento, espaço) → a grafia que já existe
+      setor: grafiaExistente(setor, [...(cadastro?.setores ?? []), ...r.equipamentosUnidade.map((e) => e.setor)]) ?? undefined,
+      ambiente: grafiaExistente(ambiente, [...(cadastro?.ambientes ?? []), ...r.equipamentosUnidade.map((e) => e.ambiente)]) ?? undefined,
+      ...(fotos.length && { fotos }), ...(qrLido && { qrLido }),
       ...(dadosExterna && Object.keys(dadosExterna).length && { externa: dadosExterna }),
       ...(!ehExterno && ligadaAId && { ligadaAId }),
     };

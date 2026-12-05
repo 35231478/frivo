@@ -25,6 +25,7 @@ import { cadastroEquipamentoSchema } from "@/lib/tecnico/cadastro-equipamento";
 import { cadastrarEquipamentoEmCampo } from "@/lib/execucao/cadastro-campo";
 import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
 import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
+import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
 import { aceiteLocalSchema } from "@/lib/os/aceite";
@@ -78,6 +79,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // N6: o técnico desfaz o PRÓPRIO cadastro em campo (já no servidor), antes de concluir. O equipamento vai em `dados`
   // (não no topo): ele sai da tela na hora, e o que ficou na fila "de um equipamento fora da OS" (A17) não o conta
   z.object({ ...base, tipo: z.literal("desfazerCadastroEquipamento"), dados: desfazerCadastroSchema }).strict(),
+  // Correção T3: a série lida na etiqueta vai para o cadastro SEM série (um toque; só preenche o vazio — servidor confere)
+  z.object({ ...base, tipo: z.literal("gravarSerie"), equipamentoId: id, dados: z.object({ numeroSerie: z.string().trim().min(1).max(80) }).strict() }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -144,7 +147,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
   fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
-  desfazerCadastroEquipamento: "o cadastro desfeito",
+  desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
@@ -208,6 +211,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "scan": return vincularPorQr(ctx, op.valor);
     case "cadastrarEquipamento": return cadastrarEquipamentoEmCampo(ctx, op.dados);
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
+    case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);

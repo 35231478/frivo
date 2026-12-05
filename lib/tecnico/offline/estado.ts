@@ -6,6 +6,7 @@
  */
 import { completo, faltasEquipamento, paraPendencia, verificarConclusao, type StatusItem } from "@/lib/execucao/pendencias";
 import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
+import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
@@ -226,6 +227,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     // N6: o técnico desfez o próprio cadastro (já no servidor): o equipamento sai da OS na hora (sem sinal também)
     case "desfazerCadastroEquipamento":
       return { ...x, equipamentos: x.equipamentos.filter((e) => e.equipamento.id !== op.dados.equipamentoId) };
+
+    // Correção T3: a série da etiqueta no cadastro SEM série (só preenche o vazio; o servidor confere de novo)
+    case "gravarSerie":
+      return mudarEquip(op.equipamentoId, (e) => (podeGravarSerie(e.equipamento, op.dados.numeroSerie)
+        ? { ...e, equipamento: { ...e.equipamento, numeroSerie: op.dados.numeroSerie.trim() } } : e));
 
     case "scan": {
       const u = equipamentoDoQr(r, op.valor);
