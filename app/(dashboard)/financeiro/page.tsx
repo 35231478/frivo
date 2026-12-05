@@ -16,7 +16,12 @@ export const metadata: Metadata = { title: "Dashboard financeiro" };
 /** "1 conta" / "3 contas": o plural escrito do manifesto, nunca a forma abreviada entre parênteses. */
 const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
 
-const AJUDA = "O mês corrente em números: o que entrou, o que saiu e o que ainda está em aberto. Cada card leva para a lista que o explica, com os mesmos filtros. O fechamento do caixa, dia a dia, fica em Fluxo de caixa.";
+const AJUDA = "O mês corrente em números: o que entrou, o que saiu e o que ainda está em aberto. Os cards de contas levam para a lista que os explica, com os mesmos filtros; o saldo previsto é a conta entre eles. O fechamento do caixa, dia a dia, fica em Fluxo de caixa.";
+
+/** O card leva à lista que o explica; sem lista própria (Saldo previsto), fica sem link em vez de apontar para esta página */
+function CaixaCard({ href, className, children }: { href?: string; className: string; children: React.ReactNode }) {
+  return href ? <Link href={href} className={className}>{children}</Link> : <div className={className} data-card-sem-link>{children}</div>;
+}
 
 export default async function FinanceiroDashboardPage() {
   const session = await exigirModuloNaPagina("financeiro");
@@ -33,9 +38,10 @@ export default async function FinanceiroDashboardPage() {
     { titulo: "Vencido (a receber)", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-receber?card=VENCIDO&periodo=todos", alerta: r.vencidoReceber.qtd > 0 },
     { titulo: "A pagar este mês", valor: r.aPagarMes.valor, qtd: r.aPagarMes.qtd, icone: Upload, cor: "text-atencao", bg: "bg-atencao-claro", href: "/financeiro/contas-pagar" },
     { titulo: "Contas a pagar vencidas", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
-    { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro", href: "/financeiro",
+    { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro",
+      // Sem link: é uma conta sobre os outros cards (não há uma lista que a explique)
       dica: "Contas a receber em aberto do mês + orçamentos aprovados a faturar − contas a pagar do mês." },
-  ] as { titulo: string; valor: number; qtd?: number; icone: typeof Wallet; cor: string; bg: string; href: string; alerta?: boolean; aFaturar?: { valor: number; qtd: number }; dica?: string }[];
+  ] as { titulo: string; valor: number; qtd?: number; icone: typeof Wallet; cor: string; bg: string; href?: string; alerta?: boolean; aFaturar?: { valor: number; qtd: number }; dica?: string }[];
 
 
   return (
@@ -50,7 +56,7 @@ export default async function FinanceiroDashboardPage() {
         {cards.map((c) => (
           // O ⓘ fica FORA do link (botão dentro de link é HTML inválido)
           <div key={c.titulo} className="relative" data-card-financeiro={c.titulo}>
-            <Link href={c.href} className={cn("block h-full bg-white rounded-card border p-5 shadow-card hover:shadow-card-hover transition-all", c.alerta ? "border-atrasado/20" : "border-surface-border hover:border-primary-200")}>
+            <CaixaCard href={c.href} className={cn("block h-full bg-white rounded-card border p-5 shadow-card", c.href && "hover:shadow-card-hover transition-all", c.alerta ? "border-atrasado/20" : cn("border-surface-border", c.href && "hover:border-primary-200"))}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{c.titulo}</p>
@@ -64,7 +70,7 @@ export default async function FinanceiroDashboardPage() {
                 </div>
                 <div className={cn("p-3 rounded-card shrink-0", c.bg)}><c.icone className={cn("w-6 h-6", c.cor)} /></div>
               </div>
-            </Link>
+            </CaixaCard>
             {c.aFaturar && c.aFaturar.qtd > 0 && (
               <span className="absolute bottom-4 right-4">
                 <Dica rotulo="A faturar" texto="Orçamentos aprovados ainda sem fatura, previstos para este mês (pela previsão de conclusão da OS; sem OS, o mês corrente). Viram conta a receber no Faturar." />

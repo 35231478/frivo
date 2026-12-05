@@ -17,8 +17,8 @@ export const LABEL_STATUS_PEDIDO: Record<StatusPedido, string> = {
   SOLICITADO: "Solicitado",
   COTANDO: "Em cotação",
   PARCIAL: "Parcial",
-  CONCLUIDO: "Concluída",
-  CANCELADO: "Cancelada",
+  CONCLUIDO: "Concluído",
+  CANCELADO: "Cancelado",
   COMPRADO: "Comprado",
   ENTREGUE: "Entregue",
 };

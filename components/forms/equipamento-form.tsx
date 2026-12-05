@@ -29,6 +29,7 @@ import { hrefSecaoConfig } from "@/lib/navegacao/configuracoes";
 import { toast } from "@/components/ui/avisos";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
+import { rotaInternaSegura } from "@/lib/permissoes";
 
 
 /** Tipos personalizados (sem `chaveEnum`) entram no select como "custom:<id>". */
@@ -80,13 +81,18 @@ interface EquipamentoFormProps {
   initialData?: any;
   unidadeIdFixo?: string;
   abaInicial?: string;
+  /** De onde a pessoa veio (?de= da página, como nas equipes: o PMOC, a ficha, a lista). Só caminho interno vale. */
+  voltar?: string | null;
 }
 
 const ABAS_VALIDAS: Aba[] = ["identificacao", "localizacao", "tecnicos", "qrcode", "historico"];
 
-export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: EquipamentoFormProps) {
+export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar }: EquipamentoFormProps) {
   const router = useRouter();
   const isEditing = !!initialData;
+  // Salvar (e a seta de voltar) leva de volta à origem; sem origem, a ficha na edição e a lista no cadastro.
+  // Endereço de fora do sistema (//site, https:, barra invertida) não é aceito (rotaInternaSegura)
+  const destino = rotaInternaSegura(voltar) ?? (isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos");
   const temQr = useModulos().tem("qrcodes");
 
   const abaInicialValida =
@@ -311,7 +317,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
       const salvo = await res.json().catch(() => ({}));
       toast(isEditing ? "Equipamento atualizado." : "Equipamento cadastrado.");
       if (salvo?.pmoc) toast(salvo.pmoc, "info");
-      router.push("/equipamentos");
+      router.push(destino);
       router.refresh();
     } catch { setErroGlobal("Sem conexão. Tente de novo."); } finally { setSalvando(false); }
   }
@@ -349,7 +355,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
       <div className="space-y-6" data-cadastro-novo>
         {/* Título */}
         <div className="flex items-start gap-3">
-          <Link href="/equipamentos" title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
+          <Link href={destino} title="Voltar" className="mt-1 p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt"><ChevronLeft className="w-5 h-5" /></Link>
           <div>
             <h1 className="text-2xl font-bold text-ink tracking-tight">Novo equipamento</h1>
             <p className="text-sm text-ink-muted mt-0.5">Cinco campos obrigatórios; os demais podem ser preenchidos depois.</p>
@@ -533,7 +539,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial }: Equi
       {/* Cabeçalho fixo — mesmo vocabulário visual da ficha (ícone do tipo, selos, local) */}
       <div className="sticky top-0 z-20 bg-white border border-surface-border rounded-card shadow-sm px-3 sm:px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href={isEditing ? `/equipamentos/${initialData.id}` : "/equipamentos"} title="Voltar" className="p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt">
+          <Link href={destino} title="Voltar" className="p-1.5 -ml-1 rounded-lg text-ink-muted hover:text-primary-600 hover:bg-surface-alt">
             <ChevronLeft className="w-5 h-5" />
           </Link>
           {fotos[0] && srcFoto(fotos[0])

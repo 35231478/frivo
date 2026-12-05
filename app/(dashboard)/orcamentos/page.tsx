@@ -30,7 +30,7 @@ import { Dica } from "@/components/ui/dica";
 
 export const metadata: Metadata = { title: "Orçamentos" };
 
-const AJUDA = "Proposta com itens e valores, do rascunho ao envio e à aprovação. Os cartões de cima são do período escolhido e filtram a lista ao clicar. Cancelar não apaga nada: o orçamento sai da lista padrão e pode ser reaberto. Aprovado vira OS ou contrato pelas ações da linha.";
+const AJUDA = "Proposta com itens e valores, do rascunho ao envio e à aprovação. Os cartões de cima são do período escolhido e filtram a lista ao clicar. Cancelar não apaga nada: o orçamento sai da lista padrão e pode ser reaberto. Aprovado vira OS ou contrato na página do orçamento, em Gerar OS ou Converter em contrato.";
 
 export default async function OrcamentosPage({
   searchParams,

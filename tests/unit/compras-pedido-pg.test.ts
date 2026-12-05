@@ -341,7 +341,7 @@ describe.skipIf(!URL_PG)("Pedido de Compra completo (PostgreSQL real)", () => {
     const c = await chamar("pedidos-compra/[id]/cancelar", "POST", { motivo: "Cliente desistiu" }, { id });
     expect(c.json).toMatchObject({ ok: true, status: "CANCELADO" });
     expect((await prisma.pedidoCompraEvento.findFirst({ where: { pedidoId: id, tipo: "CANCELADO" } })).detalhe).toBe("Cliente desistiu");
-    expect((await chamar("pedidos-compra/[id]/cancelar", "POST", {}, { id })).json.erro).toBe("Pedido já cancelada.");
+    expect((await chamar("pedidos-compra/[id]/cancelar", "POST", {}, { id })).json.erro).toBe("Pedido já cancelado.");
   });
 
   it("última compra: a mais recente (entrada com a NF ou item de NF convertido); sem histórico não vem", async () => {

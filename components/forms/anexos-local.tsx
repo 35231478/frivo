@@ -2,7 +2,8 @@
 
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Upload, FileText, Image, File, Trash2, Eye, X } from "lucide-react";
+import { Modal } from "@/components/ui/modal";
+import { Upload, FileText, Image, File, Trash2, Eye } from "lucide-react";
 
 export interface AnexoLocal {
   _tempId: string;
@@ -114,20 +115,14 @@ export function AnexosLocal({ anexos, onChange }: AnexosLocalProps) {
       </Button>
       <p className="text-xs text-ink-muted text-center">PDF, DOC, XLS ou imagens — máx. 5 MB</p>
 
-      {previewUrl && (
-        <div className="fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4" onClick={() => setPreviewUrl(null)}>
-          <div className="relative bg-white rounded-card max-w-4xl max-h-[90vh] overflow-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <button type="button" onClick={() => setPreviewUrl(null)} className="absolute top-3 right-3 bg-white/90 rounded-full p-1.5 shadow hover:bg-surface-linha z-10">
-              <X className="w-4 h-4" />
-            </button>
-            {previewUrl.startsWith("data:image/") ? (
-              <img src={previewUrl} alt="Preview" className="max-w-full max-h-[85vh] rounded-card" />
-            ) : (
-              <iframe src={previewUrl} className="w-[800px] h-[80vh] rounded-card" />
-            )}
-          </div>
-        </div>
-      )}
+      {/* Modal da casa (Esc, X, foco); o PDF ocupa a largura do modal (cabe no celular) */}
+      <Modal aberto={!!previewUrl} onFechar={() => setPreviewUrl(null)} titulo="Visualizar anexo" tamanho="lg">
+        {previewUrl && (previewUrl.startsWith("data:image/") ? (
+          <img src={previewUrl} alt="Anexo" className="max-w-full max-h-[75vh] mx-auto rounded-card" />
+        ) : (
+          <iframe src={previewUrl} title="Visualizar anexo" className="w-full h-[75vh] rounded-card" data-previa-anexo />
+        ))}
+      </Modal>
     </div>
   );
 }

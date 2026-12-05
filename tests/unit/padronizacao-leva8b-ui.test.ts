@@ -144,7 +144,8 @@ describe("cancelar pergunta antes", () => {
     await clicar($("[data-cancelar-medicao]"));
     const o = avisos.confirmar.mock.calls[0][0] as { mensagem: string; perigo?: boolean };
     expect(o.mensagem).toContain("MED-2026-0042");
-    expect(o.mensagem).toContain("As contas a receber geradas voltam a previsto.");
+    // F19 (pontas soltas PR 3): o texto segue o servidor (contrato/orçamento voltam a previsto; as demais, canceladas)
+    expect(o.mensagem).toContain("A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.");
     expect(o.perigo).toBe(true);
   });
 

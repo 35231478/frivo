@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useListagemUrl } from "@/components/listagem/use-listagem-url";
 import { CampoBusca, ListaVazia, Paginacao, SelectFiltro, sugerirPorUrl } from "@/components/listagem/listagem-ui";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,9 @@ export function EquipesView({ aba, q, grupos, colaboradores, perfis, contagens, 
   const podeGerenciar = pode("equipes", "gerenciar");
   const router = useRouter();
   const sp = useSearchParams();
+  // A ficha da equipe (nova ou editada) volta para esta lista como estava, com busca e filtros (?de=)
+  const caminho = usePathname();
+  const de = `?de=${encodeURIComponent(sp.toString() ? `${caminho}?${sp.toString()}` : caminho)}`;
   const { busca, setBusca, navegar, pendente } = useListagemUrl({ chave: "equipes", qAtual: q });
   const sugerir = useMemo(() => sugerirPorUrl(aba === "grupos" ? "/api/listas/sugestoes?lista=equipes" : "/api/listas/sugestoes?lista=colaboradores"), [aba]);
   const ordem = sp.get("ordem") ?? "nome";
@@ -64,7 +67,7 @@ export function EquipesView({ aba, q, grupos, colaboradores, perfis, contagens, 
             <LayoutDashboard className="w-4 h-4" /> Montar equipes
           </Link>
           {aba === "grupos" && podeGerenciar && (
-            <Link href="/equipes/novo" className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
+            <Link href={`/equipes/novo${de}`} data-nova-equipe className="inline-flex items-center gap-2 bg-primary-500 hover:bg-primary-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold transition-all shadow-sm hover:shadow">
               <Plus className="w-4 h-4" aria-hidden /> Nova equipe
             </Link>
           )}
@@ -127,7 +130,7 @@ export function EquipesView({ aba, q, grupos, colaboradores, perfis, contagens, 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {grupos.map((e) => (
               <div key={e.id} data-card-id={e.id} className="relative">
-              <Caixa href={`/equipes/${e.id}/editar`} className={cn("block h-full bg-white border border-surface-border rounded-card p-4 pb-10 transition-all", podeGerenciar && "hover:border-primary-300 hover:shadow-card-hover", e.status !== "ATIVA" && "opacity-70")}>
+              <Caixa href={`/equipes/${e.id}/editar${de}`} className={cn("block h-full bg-white border border-surface-border rounded-card p-4 pb-10 transition-all", podeGerenciar && "hover:border-primary-300 hover:shadow-card-hover", e.status !== "ATIVA" && "opacity-70")}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ backgroundColor: e.cor }} />

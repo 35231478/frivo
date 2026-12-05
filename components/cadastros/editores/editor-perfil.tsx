@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
+import { confirmar } from "@/components/ui/avisos";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { ACOES_LABEL, PRESETS, ehRestritiva, TIPOS_PERFIL_LABEL, permissoesVazias, podeEntrarNoModulo, type Permissoes, type Acao, type IconeModulo, type ModuloDef } from "@/lib/permissoes";
 import { COLUNAS_MATRIZ, especiais, estadoColuna, estadoLinha, filtrarMatriz, guardadasEmModuloDesligado, marcarAcao, marcarColuna, marcarLinha, resumoDoPerfil, secoesVisiveis, type Estado } from "@/lib/perfis/matriz";
@@ -27,6 +28,20 @@ const COR_PADRAO = corDado.roxo;
 
 /** COM-1: "Ver só os próprios" LIMITA (ao contrário das outras marcas): fica de fora do marcar em massa */
 const DICA_SO_PROPRIOS = "Limita: vê só os orçamentos em que é o vendedor e as OS ligadas a eles (ou criadas pela pessoa).";
+
+/** As permissões concedidas ("modulo.acao" marcadas), para comparar matrizes sem ligar para chave ausente x false */
+const marcadas = (p: Permissoes) => Object.entries(p ?? {}).flatMap(([m, acoes]) => Object.entries(acoes ?? {}).filter(([, v]) => v === true).map(([a]) => `${m}.${a}`)).sort().join(",");
+
+/**
+ * Trocar o tipo carrega o modelo dele por cima da matriz. Perde ajustes quando a matriz atual difere do modelo do tipo
+ * atual (alguém mexeu nela) e também do modelo novo (a troca muda alguma coisa).
+ */
+export function trocaPerdeAjustes(atual: Permissoes, tipoAtual: string, tipoNovo: string): boolean {
+  const novo = PRESETS[tipoNovo];
+  if (!novo || marcadas(atual) === marcadas(novo)) return false;
+  const modeloAtual = PRESETS[tipoAtual];
+  return !modeloAtual || marcadas(atual) !== marcadas(modeloAtual);
+}
 
 const CAIXA = "w-4 h-4 rounded border-surface-border text-primary-600 accent-primary-600 focus:ring-primary-500 cursor-pointer";
 
@@ -64,7 +79,13 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     setPermissoes({ ...permissoesVazias(), ...(item?.permissoes ?? {}) });
   }, [aberto, item]);
 
-  function aplicarPreset(novo: string) {
+  async function aplicarPreset(novo: string) {
+    // A matriz ajustada à mão (diferente do modelo do tipo atual) só é trocada pelo modelo novo com confirmação
+    if (PRESETS[novo] && trocaPerdeAjustes(permissoes, tipo, novo) && !(await confirmar({
+      titulo: "Trocar o tipo do perfil",
+      mensagem: `As permissões marcadas são diferentes do modelo do tipo atual. Trocar para "${TIPOS_PERFIL_LABEL[novo] ?? novo}" substitui todas elas pelo modelo desse tipo.`,
+      confirmarTexto: "Trocar e carregar o modelo", perigo: true,
+    }))) return;
     setTipo(novo);
     if (PRESETS[novo]) setPermissoes(JSON.parse(JSON.stringify(PRESETS[novo])));
   }

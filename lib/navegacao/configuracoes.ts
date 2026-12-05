@@ -174,10 +174,10 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
 
 /**
  * Telas que abrem na gaveta sem cartão próprio: chegam por um link de dentro de outra tela
- * (ex.: "Editar templates de e-mail", dentro de E-mail transacional).
+ * (ex.: "Modelos de e-mail", dentro de E-mail transacional). `origem`: a tela de onde se chega, com link de volta na gaveta.
  */
-export const ITENS_SEM_CARTAO: (ItemConfig & { aba: SecaoConfigId })[] = [
-  { id: "email-templates", aba: "conta", href: "/configuracoes/email/templates", icone: Mail, label: "Templates de e-mail", dica: "Assunto e corpo dos e-mails automáticos" },
+export const ITENS_SEM_CARTAO: (ItemConfig & { aba: SecaoConfigId; origem: string })[] = [
+  { id: "email-templates", aba: "conta", href: "/configuracoes/email/templates", icone: Mail, label: "Modelos de e-mail", dica: "Assunto e corpo dos e-mails automáticos", origem: "email" },
 ];
 
 export const secaoConfig = (id: SecaoConfigId) => SECOES_CONFIGURACOES.find((s) => s.id === id)!;

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -36,6 +38,9 @@ export function ChecklistPreenchimento({ veiculos, templates, colaboradores, vei
   const [concluido, setConcluido] = useState<null | "CONCLUIDO" | "COM_ALERTAS">(null);
 
   const modelo = templates.find((t) => t.id === templateId);
+  // Sem modelo ativo: o caminho para cadastrar, para quem grava os modelos (a mesma regra da tela de modelos)
+  const { pode } = usePermissoes();
+  const podeCadastrarModelo = pode("veiculos") && (pode("configuracoes", "gerenciar") || pode("veiculos", "gerenciar"));
 
   async function enviar() {
     setErro("");
@@ -104,6 +109,9 @@ export function ChecklistPreenchimento({ veiculos, templates, colaboradores, vei
                 {templates.length === 0 && <option value="">Nenhum modelo ativo</option>}
                 {templates.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </Select>
+              {templates.length === 0 && podeCadastrarModelo && (
+                <Link href="/configuracoes/checklists-veiculo" className="mt-1 inline-block text-xs font-semibold text-primary-600 hover:underline" data-link-modelos-checklist>Cadastrar modelo de checklist</Link>
+              )}
             </FormField>
             <FormField label="Colaborador">
               <Select value={colaboradorId} onChange={(e) => setColaboradorId(e.target.value)} data-colaborador-checklist>

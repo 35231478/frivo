@@ -29,7 +29,7 @@ export default async function NovoEnvioPage({ searchParams }: { searchParams?: P
   const empresaId = user.empresaId;
 
   const [equipes, colaboradores] = await Promise.all([
-    prisma.equipe.findMany({ where: { empresaId }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.equipe.findMany({ where: { empresaId, status: "ATIVA" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
     prisma.tecnico.findMany({ where: { empresaId, ativo: true }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
   ]);
 
