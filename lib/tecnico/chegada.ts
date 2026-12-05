@@ -14,7 +14,8 @@
  * A trava vale para a atividade AGENDADA: é o "Cheguei" de HOJE que abre a porta.
  */
 import { aplicarToque, avisoDoDia, juntarAvisos, type AvisoClienteRetrato, type AvisosTela } from "@/lib/tecnico/aviso-cliente";
-import type { CartaoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { estadoDaAtividade, naoAtendido } from "@/lib/tecnico/offline/estado";
+import type { CartaoTela, EquipamentoTela, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 export type EstadoCartao = "antes" | "a-caminho" | "chegou" | "em-andamento" | "concluida" | "cancelada";
 
@@ -26,11 +27,21 @@ export interface Guardado {
   avisoCliente?: AvisoClienteRetrato | null;
   /** Quando o retrato foi guardado (relógio do aparelho) */
   salvoEm: number;
+  /** T1 (4): equipamentos da atividade e quantos já estão resolvidos (retrato + fila do aparelho) */
+  equipamentos?: { total: number; resolvidos: number };
 }
 
 /** O que o card aproveita de um retrato guardado. */
-export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number): Guardado {
-  return { status: r.execucao.atividade.status, avisos: r.execucao.avisos, avisoCliente: r.avisoCliente, salvoEm };
+export function guardadoDoRetrato(r: RetratoAtividade, salvoEm: number, fila?: OperacaoFila[]): Guardado {
+  const g: Guardado = { status: r.execucao.atividade.status, avisos: r.execucao.avisos, avisoCliente: r.avisoCliente, salvoEm };
+  // T1 (4): o andamento dos equipamentos (com o que está no aparelho, sem sinal também) para a barra do dia
+  if (fila) g.equipamentos = equipamentosResolvidos(estadoDaAtividade(r, fila).equipamentos);
+  return g;
+}
+
+/** T1 (4): resolvido = atendido e completo, ou marcado como não atendido (o técnico já decidiu) */
+export function equipamentosResolvidos(lista: readonly EquipamentoTela[]): { total: number; resolvidos: number } {
+  return { total: lista.length, resolvidos: lista.filter((e) => (e.feito && e.completo) || naoAtendido(e)).length };
 }
 
 /** A execução da OS abre? Agendada só depois do "Cheguei" de hoje; qualquer outra situação, sim. */

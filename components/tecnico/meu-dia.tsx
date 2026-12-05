@@ -12,7 +12,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { BARRA_ATALHOS } from "@/components/tecnico/atalho-dia";
 import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
-import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, semTravessao, textoEquipamentos } from "@/lib/tecnico/linha-os";
+import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, progressoDoDia, semTravessao, textoEquipamentos } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -236,8 +236,12 @@ function useGuardados(ids: string[]): Map<string, Guardado> {
   useEffect(() => {
     if (!motor || !chave) return;
     let vivo = true;
-    void Promise.all(chave.split(",").map((id) => motor.banco.retrato(id))).then((lista) => {
-      if (vivo) setGuardados(new Map(lista.flatMap((g) => (g ? [[g.atividadeId, guardadoDoRetrato(g.retrato, g.salvoEm)] as const] : []))));
+    // T1 (4): com a fila de cada OS, o card sabe também quantos equipamentos já estão resolvidos (a barra do dia)
+    void Promise.all(chave.split(",").map(async (id) => {
+      const [g, fila] = await Promise.all([motor.banco.retrato(id), motor.banco.filaDaAtividade(id)]);
+      return g ? [g.atividadeId, guardadoDoRetrato(g.retrato, g.salvoEm, fila)] as const : null;
+    })).then((lista) => {
+      if (vivo) setGuardados(new Map(lista.filter((x): x is NonNullable<typeof x> => !!x)));
     });
     return () => { vivo = false; };
   }, [motor, chave, estado.versao]);
@@ -297,6 +301,19 @@ function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
     document.addEventListener("visibilitychange", aoVoltar);
     return () => { window.removeEventListener("online", aoVoltar); document.removeEventListener("visibilitychange", aoVoltar); };
   }, [carregar]);
+}
+
+/**
+ * T1 (4): a barra do dia conta de verdade — a concluída inteira e a em andamento pelo progresso dos equipamentos
+ * (lib/tecnico/linha-os › progressoDaOs). O estado de cada OS é o mesmo da linha (lista + retrato + fila do aparelho).
+ */
+export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guardados: Map<string, Guardado>, listaEm: number | null, agora: number = Date.now()) {
+  return progressoDoDia(atividades.map((c) => {
+    const g = guardados.get(c.atividadeId);
+    const { estado } = situacaoDoCartao(c, fila, { guardado: g, listaEm, agora });
+    const eq = g?.equipamentos ?? { total: c.equipamentos, resolvidos: c.atendidos };
+    return { estado, equipamentos: eq.total, resolvidos: eq.resolvidos };
+  }));
 }
 
 /** Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho). */
@@ -366,17 +383,23 @@ export function MeuDia() {
   const comentarios = useComentariosNovos([...(d?.anteriores ?? []), ...(d?.atividades ?? [])]);
   const resumo = resumoDoDia(d?.atividades ?? [], fila);
   const contador = d && d.tecnico ? contadorDoDia(resumo.total, resumo.concluidas) : null;
+  const barra = barraDoDia(d?.atividades ?? [], fila, guardados, r?.baixadoEm ?? null);
+  const pct = Math.round(barra.fracao * 100);
   return (
     <div className="space-y-3" data-vista="dia">
-      {/* O cabeçalho: a data curta e o contador, a barra de progresso e, discreta, a hora da lista (sem saudação nem frase) */}
-      <header className="space-y-1.5">
+      {/* T1 (4): o cabeçalho mais baixo — a data curta e o contador numa linha; a barra (só com algo a contar) e, discreta,
+          a hora da lista (sem saudação nem frase) */}
+      <header className="space-y-1">
         <div className="flex items-baseline justify-between gap-3">
-          <h1 className="text-2xl font-bold text-ink" data-data-dia>{dataCurtaBR()}</h1>
+          <h1 className="text-xl font-bold text-ink leading-tight" data-data-dia>{dataCurtaBR()}</h1>
           {contador && <p className="text-sm font-semibold text-ink tabular-nums" data-resumo-dia>{contador}</p>}
         </div>
-        {resumo.total > 0 && (
-          <div className="h-1.5 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="OS concluídas hoje" aria-valuemin={0} aria-valuemax={resumo.total} aria-valuenow={resumo.concluidas} data-progresso-dia={`${resumo.concluidas}/${resumo.total}`}>
-            <div className="h-full bg-success-600 rounded-full transition-all" style={{ width: `${(resumo.concluidas / resumo.total) * 100}%` }} />
+        {barra.mostrar && (
+          <div className="flex items-center gap-2">
+            <div className="h-1.5 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-label="Andamento das OS de hoje" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-progresso-dia={pct}>
+              <div className="h-full bg-success-600 rounded-full transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums" data-progresso-dia-numero>{pct}%</span>
           </div>
         )}
         <AvisoAparelho baixadoEm={r?.baixadoEm ?? null} doAparelho={r?.doAparelho} onAtualizar={carregar} atualizando={atualizando} />

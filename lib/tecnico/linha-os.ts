@@ -55,6 +55,33 @@ export function estadoDaLinha(p: {
   return { tom: p.estado === "antes" ? "a-fazer" : p.estado === "a-caminho" ? "deslocamento" : "andamento", rotulo };
 }
 
+/**
+ * T1 (4) — quanto uma OS já andou, de 0 a 1, para a barra do dia. Antes a barra contava só as CONCLUÍDAS: com 2 OS
+ * em andamento ela ficava vazia o dia inteiro. Decisão: a OS é uma sequência de passos — chegar (ou começar), cada
+ * equipamento resolvido (atendido e completo, ou marcado como não atendido) e concluir. Assim a OS em andamento
+ * conta parcial pelo progresso dos equipamentos, nunca chega a 100% antes do "Concluir" (o contador diz "concluída"
+ * só então) e a OS sem equipamento em andamento vale meia. Antes de chegar (a fazer, a caminho), nada; cancelada
+ * sai da conta (null).
+ */
+export function progressoDaOs(p: { estado: EstadoCartao; equipamentos: number; resolvidos: number }): number | null {
+  if (p.estado === "cancelada") return null;
+  if (p.estado === "concluida") return 1;
+  if (p.estado === "antes" || p.estado === "a-caminho") return 0;
+  const n = Math.max(0, p.equipamentos);
+  return (1 + Math.min(Math.max(0, p.resolvidos), n)) / (n + 2);
+}
+
+/**
+ * A barra do dia: a média do andamento das OS (a cancelada fica de fora). `mostrar` = há o que contar — sem nada
+ * começado, a barra vazia não aparece (pedido do Edione, 05/12).
+ */
+export function progressoDoDia(oss: readonly Parameters<typeof progressoDaOs>[0][]): { fracao: number; mostrar: boolean } {
+  const partes = oss.map(progressoDaOs).filter((v): v is number => v !== null);
+  if (!partes.length) return { fracao: 0, mostrar: false };
+  const fracao = partes.reduce((s, v) => s + v, 0) / partes.length;
+  return { fracao, mostrar: fracao > 0 };
+}
+
 /** O endereço numa linha sem travessão: "Av. Paulista, 1000 — São Paulo/SP" → "Av. Paulista, 1000, São Paulo/SP". */
 export const semTravessao = (t: string) => t.replace(/\s*[—–]\s*/g, ", ");
 

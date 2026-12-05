@@ -397,7 +397,8 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
   it("progresso do dia e a PRÓXIMA: conta o que ele já concluiu no aparelho (sem sinal) e diz que a lista é a guardada", async () => {
     await abrirMeuDia();
     // de início: nada concluído, a primeira do horário é a próxima
-    expect($("[data-progresso-dia]")!.getAttribute("data-progresso-dia")).toBe("0/3");
+    // T1 (4): sem nada começado, a barra vazia não aparece (antes: "0/3")
+    expect($("[data-progresso-dia]")).toBeNull();
     expect($("[data-resumo-dia]")!.textContent).toBe("3 OS");
     expect($$("[data-proxima]").map((c) => c.getAttribute("data-cartao"))).toEqual(["aB"]);
     expect($("[data-cartao=aB] [data-cliente-cartao]")!.className).toContain("font-bold"); // destaque pelo peso
@@ -407,8 +408,10 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     online = false;
     await motor.registrar([{ tipo: "concluir", atividadeId: "aB", dados: {} }]);
     await abrirMeuDia();
-    expect($("[data-progresso-dia]")!.getAttribute("data-progresso-dia")).toBe("1/3");
-    expect($("[data-progresso-dia]")!.getAttribute("aria-valuenow")).toBe("1");
+    // T1 (4): a barra agora é o andamento em % (a concluída vale 1 das 3)
+    expect($("[data-progresso-dia]")!.getAttribute("data-progresso-dia")).toBe("33");
+    expect($("[data-progresso-dia]")!.getAttribute("aria-valuenow")).toBe("33");
+    expect($("[data-progresso-dia-numero]")!.textContent).toBe("33%");
     expect($("[data-resumo-dia]")!.textContent).toBe("3 OS, 1 concluída");
     expect($("[data-cartao=aB] [data-status]")!.textContent).toBe("Concluída");
     expect($("[data-cartao=aB]")!.getAttribute("data-tom")).toBe("concluida");
