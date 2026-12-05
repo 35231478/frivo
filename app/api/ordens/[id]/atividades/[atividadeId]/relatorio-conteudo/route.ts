@@ -6,6 +6,7 @@ import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ambienteEquipamento, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SITUACOES_EQUIPAMENTO, situacaoValida } from "@/lib/relatorio-os/situacao";
 import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, higienizacaoSalva, modeloDoTipo } from "@/lib/relatorio-os/modelos";
+import { MAX_TEXTO_RELATORIO, correcaoDoTexto } from "@/lib/relatorio-os/texto-atividade";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
 
@@ -23,6 +24,8 @@ const corpoSchema = z.object({
   higienizacaoFabricante: texto(MAX_TEXTO_HIGIENIZACAO),
   higienizacaoRegistro: texto(MAX_TEXTO_HIGIENIZACAO),
   higienizacaoMetodo: texto(MAX_METODO_HIGIENIZACAO),
+  /** O texto do técnico corrigido ("Conferir e enviar"). Vazio ou igual ao original: volta a valer o original */
+  relatorioTexto: texto(MAX_TEXTO_RELATORIO),
   equipamentos: z.array(z.object({
     equipamentoId: z.string().min(1),
     situacao: z.enum(SITUACOES_EQUIPAMENTO as [string, ...string[]]).nullable(),
@@ -33,6 +36,8 @@ const corpoSchema = z.object({
 const SELECT_CONTEUDO = {
   id: true, acompanhanteNome: true, acompanhanteFuncao: true, relatorioConclusao: true, relatorioProximoPasso: true,
   higienizacaoProduto: true, higienizacaoFabricante: true, higienizacaoRegistro: true, higienizacaoMetodo: true,
+  // o texto do técnico: o original (nunca muda) e a correção do escritório, com quem e quando
+  observacao: true, relatorioTexto: true, relatorioTextoPor: true, relatorioTextoEm: true,
   tipoOs: { select: { nome: true, modeloRelatorio: true } },
   equipamentos: {
     select: {
@@ -68,7 +73,8 @@ async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typ
 /**
  * R4 (teste de campo 05/12): o que o ESCRITÓRIO escreve ou corrige no relatório da atividade (aba Relatórios da OS):
  * quem acompanhou no local, a situação e o que precisa de cada equipamento atendido, a higienização (produto,
- * fabricante, registro, método), a conclusão e o próximo passo. Ler pede "ver OS"; gravar pede "editar OS".
+ * fabricante, registro, método), a conclusão e o próximo passo. E, no "Conferir e enviar", o texto do técnico
+ * corrigido (o original fica guardado). Ler pede "ver OS"; gravar pede "editar OS".
  */
 export async function GET(_: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
@@ -92,7 +98,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
   const lido = corpoSchema.safeParse(await req.json().catch(() => null));
   if (!lido.success) return NextResponse.json({ erro: "Dados inválidos." }, { status: 400 });
-  const { equipamentos, ...campos } = lido.data;
+  const { equipamentos, relatorioTexto, ...campos } = lido.data;
 
   const atual = await daEmpresa(empresaId, id, atividadeId);
   if (!atual) return NextResponse.json({ erro: "Não encontrado" }, { status: 404 });
@@ -101,7 +107,17 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (equipamentos?.some((e) => !atendidos.has(e.equipamentoId)))
     return NextResponse.json({ erro: "Equipamento fora desta atividade." }, { status: 400 });
 
-  const dados = Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== undefined));
+  const dados: Record<string, unknown> = Object.fromEntries(Object.entries(campos).filter(([, v]) => v !== undefined));
+  // O texto do técnico: o original (observacao) nunca muda; a correção fica ao lado, com quem e quando. Sem mudança
+  // no texto, nada grava (nem troca o "quem corrigiu")
+  if (relatorioTexto !== undefined) {
+    const correcao = correcaoDoTexto(atual.observacao, relatorioTexto);
+    if (correcao !== (atual.relatorioTexto ?? null)) {
+      Object.assign(dados, correcao
+        ? { relatorioTexto: correcao, relatorioTextoPor: guard.session.user!.name ?? null, relatorioTextoEm: new Date() }
+        : { relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null });
+    }
+  }
   await prisma.$transaction([
     ...(Object.keys(dados).length ? [prisma.atividadeOs.updateMany({ where: { id: atividadeId, ordemServicoId: id, empresaId }, data: dados })] : []),
     ...(equipamentos ?? []).map((e) => prisma.atividadeEquipamento.updateMany({

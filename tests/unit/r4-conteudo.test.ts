@@ -13,7 +13,7 @@ import { montarConteudoAtividade, type EntradaConteudoAtividade } from "@/lib/re
 import { modeloDoTipo, tituloDoRelatorio, higienizacaoDoRelatorio, higienizacaoSalva, valorModeloValido, MODELOS_RELATORIO, MODELOS_NA_TELA } from "@/lib/relatorio-os/modelos";
 import { textoContagem, textoEscopo, situacaoValida } from "@/lib/relatorio-os/situacao";
 import { horasReais, textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
-import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
+import { correcaoDoTexto, textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { faixasDeFotos, legendaNaFaixa, semAntesDepois } from "@/lib/relatorio-os/fotos";
 import { CONFIG_RELATORIO_PADRAO, SECOES_ATIVIDADE, configRelatorioSchema, mesclarConfigRelatorio } from "@/lib/relatorio-os/config";
 import { rotuloDocumento } from "@/lib/documento";
@@ -147,6 +147,14 @@ describe("resumo no topo", () => {
   it("o texto do técnico sai por uma função só (o resumo montado pela máquina não entra)", () => {
     expect(textoDoTecnico({ observacao: "  Feito.  " })).toBe("Feito.");
     expect(textoDoTecnico({ observacao: null, resumo: "3 equipamentos, 13 fotos" } as never)).toBeNull();
+  });
+  it("o texto corrigido pelo escritório vale no lugar do original; igual ao original ou vazio não é correção", () => {
+    expect(textoDoTecnico({ observacao: "Feito", relatorioTexto: " Feito o serviço. " })).toBe("Feito o serviço.");
+    expect(textoDoTecnico({ observacao: "Feito", relatorioTexto: "  " })).toBe("Feito");
+    expect(correcaoDoTexto("Feito", " Feito o serviço. ")).toBe("Feito o serviço.");
+    expect(correcaoDoTexto(" Feito ", "Feito")).toBeNull();
+    expect(correcaoDoTexto("Feito", "")).toBeNull();
+    expect(correcaoDoTexto(null, "Escrito pelo escritório")).toBe("Escrito pelo escritório");
   });
 });
 

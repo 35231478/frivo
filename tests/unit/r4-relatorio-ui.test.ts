@@ -187,6 +187,56 @@ describe("OS › Relatórios: o editor do conteúdo", () => {
   });
 });
 
+describe("Conferir e enviar: o texto do técnico corrigível, com o original guardado", () => {
+  const digitar = async (e: HTMLTextAreaElement, v: string) => {
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(e, v); e.dispatchEvent(new Event("input", { bubbles: true })); });
+  };
+  async function texto(role: "ADMIN" | "OPERADOR", gravado: Record<string, unknown>) {
+    const { TextoTecnicoConferir } = await import("@/components/os/texto-tecnico-conferir");
+    const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
+    const { permissoesVazias } = await import("@/lib/permissoes");
+    const chamadas: { metodo: string; corpo: any }[] = [];
+    let atual = { observacao: "Feito a limpeza dos split.", relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null, ...gravado };
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
+      const corpo = init?.body ? JSON.parse(String(init.body)) : null;
+      chamadas.push({ metodo: init?.method ?? "GET", corpo });
+      if (corpo) atual = { ...atual, ...(corpo.relatorioTexto ? { relatorioTexto: corpo.relatorioTexto, relatorioTextoPor: "Ana", relatorioTextoEm: "2026-12-05T15:00:00Z" } : { relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null }) };
+      return new Response(JSON.stringify(atual), { status: 200 });
+    }));
+    const onSalvo = vi.fn();
+    await montar(createElement(PermissoesProvider, { role, permissoes: permissoesVazias(), usuarioId: "u1", empresaId: "e1" } as never,
+      createElement(TextoTecnicoConferir, { osId: "os1", atividadeId: "a1", onSalvo })));
+    return { chamadas, onSalvo };
+  }
+
+  it("mostra o texto, corrige, salva e recarrega a prévia; o original fica à vista e dá para voltar a ele", async () => {
+    const { chamadas, onSalvo } = await texto("ADMIN", {});
+    expect($("[data-texto-atual]")!.textContent).toBe("Feito a limpeza dos split.");
+    expect($("[data-texto-correcao]")).toBeNull();
+    await act(async () => { $("[data-corrigir-texto]")!.click(); });
+    await digitar($("[data-texto-corrigido]") as HTMLTextAreaElement, "Feita a limpeza dos splits.");
+    await act(async () => { $("[data-salvar-texto]")!.click(); });
+    expect(chamadas.at(-1)).toEqual({ metodo: "PUT", corpo: { relatorioTexto: "Feita a limpeza dos splits." } });
+    expect(onSalvo).toHaveBeenCalledTimes(1);
+    expect($("[data-texto-atual]")!.textContent).toBe("Feita a limpeza dos splits.");
+    expect($("[data-texto-correcao]")!.textContent).toContain("Corrigido por Ana");
+    await act(async () => { $("[data-ver-original]")!.click(); });
+    expect($("[data-texto-original]")!.textContent).toBe("Feito a limpeza dos split.");
+    await act(async () => { $("[data-voltar-original]")!.click(); });
+    expect(chamadas.at(-1)).toEqual({ metodo: "PUT", corpo: { relatorioTexto: null } });
+    expect($("[data-texto-atual]")!.textContent).toBe("Feito a limpeza dos split.");
+    expect($("[data-texto-correcao]")).toBeNull();
+  });
+
+  it("sem OS › Editar: vê o texto e o original, sem corrigir nem voltar", async () => {
+    await texto("OPERADOR", { relatorioTexto: "Texto corrigido.", relatorioTextoPor: "Ana", relatorioTextoEm: "2026-12-05T15:00:00Z" });
+    expect($("[data-texto-atual]")!.textContent).toBe("Texto corrigido.");
+    expect($("[data-corrigir-texto]")).toBeNull();
+    expect($("[data-voltar-original]")).toBeNull();
+    expect($("[data-ver-original]")).not.toBeNull();
+  });
+});
+
 describe("Configurações › Impressão da OS: relatório da atividade por tipo de OS", () => {
   it("o modelo de cada tipo, as seções por modelo e o padrão da higienização vão no mesmo salvar", async () => {
     const { ImpressaoOsClient } = await import("@/components/config/impressao-os-client");

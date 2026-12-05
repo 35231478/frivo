@@ -32,6 +32,7 @@ import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import type { ConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
 import { textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
 import { ROTULO_SITUACAO } from "@/lib/relatorio-os/situacao";
+import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 
 /** Teto de fotos do PDF guardado no armazenamento: a visita grande do teste de campo (99 fotos) cabe com folga */
 export const MAX_FOTOS_PDF = 400;
@@ -43,7 +44,7 @@ export interface DadosRelatorioAtividadePdf {
   os: { numero: string; criadoEm: Date | string; dataConclusao?: Date | string | null; cliente: { nome: string; nomeFantasia?: string | null }; unidade?: { nome: string } | null };
   atividade: {
     titulo: string; tipoOs?: { nome: string } | null; tecnico?: { nome: string } | null; tecnicosEquipe?: { tecnico: { nome: string } }[];
-    dataAgendada?: Date | string | null; duracaoMin?: number | null; observacao?: string | null; resumo?: string | null;
+    dataAgendada?: Date | string | null; duracaoMin?: number | null; observacao?: string | null; relatorioTexto?: string | null; resumo?: string | null;
   };
   equipamentos: BlocoEquipamento[];
   adicionais: AdicionalRelatorio[];
@@ -446,7 +447,7 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
       { rotulo: "Agendada para", valor: a.dataAgendada ? formatarData(a.dataAgendada, "dd/MM/yyyy 'às' HH:mm") : "-" },
       { rotulo: "Duração prevista", valor: a.duracaoMin ? `${Math.floor(a.duracaoMin / 60)}h${String(a.duracaoMin % 60).padStart(2, "0")}` : "-" },
     ], { colunas: 2 });
-    const texto = (a.observacao || a.resumo || "").trim();
+    const texto = textoDoTecnico(a) ?? (a.resumo ?? "").trim();
     if (texto) d.paragrafo(texto, { tamanho: 9.5, depois: 6 });
   }
 

@@ -29,7 +29,7 @@ type Data = Date | string;
 export interface EntradaConteudoAtividade {
   tipoOs: { nome: string; modeloRelatorio?: string | null } | null;
   atividade: {
-    observacao?: string | null; iniciadaEm?: Data | null; concluidaEm?: Data | null; dataAgendada?: Data | null;
+    observacao?: string | null; relatorioTexto?: string | null; iniciadaEm?: Data | null; concluidaEm?: Data | null; dataAgendada?: Data | null;
     avisosCliente?: { evento: string; registradoEm: Data }[]; pausas?: Intervalo[];
     acompanhanteNome?: string | null; acompanhanteFuncao?: string | null;
     relatorioConclusao?: string | null; relatorioProximoPasso?: string | null;

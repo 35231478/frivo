@@ -7,6 +7,8 @@
 --       (ex.: "orçamento será enviado até 20/12");
 --     - "higienizacao_produto", "higienizacao_fabricante", "higienizacao_registro", "higienizacao_metodo": o produto
 --       usado (com fabricante e registro) e o método, no relatório de higienização. Vazio: vale o padrão da empresa.
+--     - "relatorio_texto", "relatorio_texto_por", "relatorio_texto_em": o texto do técnico CORRIGIDO pelo escritório
+--       no "Conferir e enviar", com quem corrigiu e quando. O original ("observacao") não muda. Vazio: vale o original.
 --
 --   "atividade_equipamentos" (tabela existente) ganha:
 --     - "situacao": FUNCIONANDO | COM_RESTRICAO | PARADO (texto, sem enum; vazio = não informada);
@@ -38,6 +40,9 @@ ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "higienizacao_produto" TEXT
 ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "higienizacao_fabricante" TEXT;
 ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "higienizacao_registro" TEXT;
 ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "higienizacao_metodo" TEXT;
+ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "relatorio_texto" TEXT;
+ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "relatorio_texto_por" TEXT;
+ALTER TABLE "atividades_os" ADD COLUMN IF NOT EXISTS "relatorio_texto_em" TIMESTAMP(3);
 
 ALTER TABLE "atividade_equipamentos" ADD COLUMN IF NOT EXISTS "situacao" TEXT;
 ALTER TABLE "atividade_equipamentos" ADD COLUMN IF NOT EXISTS "necessidade" TEXT;

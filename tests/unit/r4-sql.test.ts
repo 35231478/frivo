@@ -30,6 +30,7 @@ const COLUNAS: [string, string][] = [
   ["atividades_os", "acompanhante_nome"], ["atividades_os", "acompanhante_funcao"], ["atividades_os", "relatorio_conclusao"],
   ["atividades_os", "relatorio_proximo_passo"], ["atividades_os", "higienizacao_produto"], ["atividades_os", "higienizacao_fabricante"],
   ["atividades_os", "higienizacao_registro"], ["atividades_os", "higienizacao_metodo"],
+  ["atividades_os", "relatorio_texto"], ["atividades_os", "relatorio_texto_por"], ["atividades_os", "relatorio_texto_em"],
   ["atividade_equipamentos", "situacao"], ["atividade_equipamentos", "necessidade"],
   ["tipos_os", "modelo_relatorio"], ["configuracoes", "relatorio_higienizacao"],
 ];
@@ -37,7 +38,7 @@ const COLUNAS: [string, string][] = [
 describe("SQL de produção R4: só aditivo (leitura do arquivo)", () => {
   const corpo = readFileSync(ARQUIVO, "utf8").split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
   it("cada coluna nova com ADD COLUMN IF NOT EXISTS, dentro de BEGIN/COMMIT; nenhum UPDATE, DELETE, DROP ou enum", () => {
-    for (const [t, c] of COLUNAS) expect(corpo, `${t}.${c}`).toMatch(new RegExp(`ALTER TABLE "${t}" ADD COLUMN IF NOT EXISTS "${c}" (TEXT|JSONB);`));
+    for (const [t, c] of COLUNAS) expect(corpo, `${t}.${c}`).toMatch(new RegExp(`ALTER TABLE "${t}" ADD COLUMN IF NOT EXISTS "${c}" (TEXT|JSONB|TIMESTAMP\\(3\\));`));
     expect(corpo.match(/ALTER TABLE/g)).toHaveLength(COLUNAS.length);
     expect(corpo).toMatch(/^\s*BEGIN;[\s\S]*COMMIT;\s*$/);
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|CREATE TYPE|ALTER TYPE|NOT NULL)\b/i);

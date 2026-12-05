@@ -2622,6 +2622,11 @@ model AtividadeOs {
   higienizacaoFabricante String? @map("higienizacao_fabricante")
   higienizacaoRegistro   String? @map("higienizacao_registro")
   higienizacaoMetodo     String? @map("higienizacao_metodo") @db.Text
+  /// R4: o texto do técnico CORRIGIDO pelo escritório no "Conferir e enviar". Vazio = vale o original
+  /// (`observacao`, que nunca é alterado). Quem corrigiu (nome) e quando
+  relatorioTexto         String?   @map("relatorio_texto") @db.Text
+  relatorioTextoPor      String?   @map("relatorio_texto_por")
+  relatorioTextoEm       DateTime? @map("relatorio_texto_em")
   /// Esta atividade é uma VISITA do plano de visitas da OS (vazio = atividade comum)
   planoVisitasId String?         @map("plano_visitas_id")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):

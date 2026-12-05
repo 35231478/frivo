@@ -23,6 +23,8 @@ export interface AtividadeSecao {
   avisosCliente?: { evento: string; registradoEm: Date | string }[];
   pausas?: Intervalo[];
   observacao?: string | null;
+  /** R4: o texto do técnico corrigido pelo escritório (vale no lugar da observação) */
+  relatorioTexto?: string | null;
   resumo?: string | null;
   tipoOs?: { nome: string; cor?: string | null } | null;
   // PJ4.2 (decisão 8): as especialidades já chegam conforme a empresa (desligada: vazias) — o carregador decide

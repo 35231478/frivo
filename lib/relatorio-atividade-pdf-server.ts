@@ -39,7 +39,7 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
     atividade: {
       titulo: a.titulo, tipoOs: a.tipoOs ? { nome: a.tipoOs.nome } : null, tecnico: a.tecnico ? { nome: a.tecnico.nome } : null,
       tecnicosEquipe: a.tecnicosEquipe.map((t) => ({ tecnico: { nome: t.tecnico.nome } })),
-      dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, observacao: a.observacao, resumo: a.resumo,
+      dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
     },
     equipamentos: d.equipamentos, adicionais: d.adicionais, fotosServico: d.fotosServico, materiais: d.materiais, aceite: d.aceite, numero: d.numero, geradoEm,
     // R4: o mesmo conteúdo da página (título, localização, horas reais, resumo, seções do modelo, conclusão) e a verificação

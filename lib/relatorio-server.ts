@@ -19,6 +19,7 @@ import { codigoVerificacao, tokenRelatorioNoFormato } from "@/lib/relatorio-ativ
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { higienizacaoSalva } from "@/lib/relatorio-os/modelos";
 import { montarConteudoAtividade } from "@/lib/relatorio-os/conteudo-atividade";
+import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import { temModulo } from "@/lib/modulos/servidor";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
@@ -38,8 +39,8 @@ const includeAtendimento = (carga: CargaFotos) => ({
 } as const);
 
 /** Resumo automático de uma atividade: descrição/observação ou 1ª resposta do questionário. */
-function resumoAtividade(a: { observacao?: string | null; resumo?: string | null; respostas: { resposta: string | null; campo: { label: string } }[] }): string {
-  const base = (a.observacao || a.resumo || "").trim();
+function resumoAtividade(a: { observacao?: string | null; relatorioTexto?: string | null; resumo?: string | null; respostas: { resposta: string | null; campo: { label: string } }[] }): string {
+  const base = textoDoTecnico(a) ?? (a.resumo ?? "").trim();
   if (base) return base.slice(0, 150);
   const primeira = a.respostas.find((r) => (r.resposta ?? "").trim());
   if (primeira) return `${primeira.campo.label}: ${primeira.resposta}`.slice(0, 150);

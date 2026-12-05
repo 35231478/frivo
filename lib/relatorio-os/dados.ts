@@ -151,7 +151,7 @@ type Atividade = {
   /** D1: pausas do técnico (opcional: chamadas antigas/testes sem o include) */
   pausas?: { motivo: string; impedimento: boolean; inicio: Date; fim: Date | null; naoConcluida: boolean; observacao: string | null }[];
   id: string; titulo: string; status: string; criadoEm: Date; dataAgendada: Date | null; duracaoMin: number | null;
-  observacao: string | null; resumo: string | null;
+  observacao: string | null; relatorioTexto?: string | null; resumo: string | null;
   tipoOs?: { nome: string } | null; tecnico?: { nome: string; especialidades?: string[] } | null; equipe?: { nome: string } | null;
   tecnicosEquipe?: { tecnico: { nome: string; especialidades?: string[] } }[];
   veiculo?: { placa: string; modelo: string; marca: string | null } | null;

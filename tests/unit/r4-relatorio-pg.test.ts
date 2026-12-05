@@ -202,6 +202,39 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     expect((await prisma.atividadeOs.findUnique({ where: { id: "b1" } })).acompanhanteNome).toBeNull();
   });
 
+  it("texto do técnico corrigido no Conferir e enviar: o original fica guardado, o relatório usa a correção", async () => {
+    logar("e1", com("ordens", "visualizar"));
+    expect((await conteudo("PUT", "os1", "a1", { relatorioTexto: "Outro texto." })).status).toBe(403);
+
+    logar("e1", com("ordens", "visualizar", "editar"));
+    const r = await conteudo("PUT", "os1", "a1", { relatorioTexto: "  Dois equipamentos com defeito: compressor e dreno.  " });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ observacao: "Dois equipamentos com problema.", relatorioTexto: "Dois equipamentos com defeito: compressor e dreno.", relatorioTextoPor: "Ana" });
+    const a = await prisma.atividadeOs.findUnique({ where: { id: "a1" } });
+    expect(a.observacao).toBe("Dois equipamentos com problema.");
+    expect(a.relatorioTextoEm).toBeInstanceOf(Date);
+    // o mesmo texto de novo: nada muda (nem quem, nem quando)
+    await conteudo("PUT", "os1", "a1", { relatorioTexto: "Dois equipamentos com defeito: compressor e dreno." });
+    expect((await prisma.atividadeOs.findUnique({ where: { id: "a1" } })).relatorioTextoEm).toEqual(a.relatorioTextoEm);
+    // salvar o conteúdo do relatório (sem o texto) não toca a correção
+    await conteudo("PUT", "os1", "a1", { relatorioConclusao: "Reparo necessário." });
+    expect((await prisma.atividadeOs.findUnique({ where: { id: "a1" } })).relatorioTexto).toBe("Dois equipamentos com defeito: compressor e dreno.");
+
+    const html = (await pagina("a1")).replace(/<!-- -->/g, "");
+    expect(html).toContain("Dois equipamentos com defeito: compressor e dreno.");
+    expect(html).not.toContain("Dois equipamentos com problema.");
+    expect(await pdf("a1")).toContain("compressor e dreno.");
+
+    // igual ao original, ou vazio: volta a valer o original e limpa quem e quando
+    for (const volta of ["Dois equipamentos com problema.", null]) {
+      await conteudo("PUT", "os1", "a1", { relatorioTexto: "Correção." });
+      expect((await conteudo("PUT", "os1", "a1", { relatorioTexto: volta })).json).toMatchObject({ relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null });
+    }
+    expect(await pagina("a1")).toContain("Dois equipamentos com problema.");
+    // texto longo demais: 400, nada grava
+    expect((await conteudo("PUT", "os1", "a1", { relatorioTexto: "x".repeat(4001) })).status).toBe(400);
+  });
+
   it("Impressão da OS: modelo por tipo e padrão da higienização; tipo de outra empresa recusa tudo", async () => {
     logar("e1", com("configuracoes", "visualizar", "gerenciar"));
     const outra = await impressao({ modelosPorTipo: { th: "HIGIENIZACAO", tB: "VISTORIA" }, higienizacao: { produto: "P", fabricante: null, registro: null, metodo: null } });
