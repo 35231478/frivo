@@ -109,7 +109,10 @@ describe.skipIf(!URL_PG)("Material padrão por equipamento (PostgreSQL real)", (
     await prisma.osItemOrcamento.createMany({ data: ["osA", "osB"].map((ordemServicoId) => ({ ordemServicoId, descricao: "Limpeza de split", quantidade: 3, valorUnitario: 100, valorTotal: 300, servicoId })) });
     const a = (id: string, ordemServicoId: string) => ({ id, empresaId: "e1", ordemServicoId, titulo: "Preventiva", tipoOsId: "tPrev", tecnicoId: "t1", dataAgendada: new Date(), status: "EM_ANDAMENTO", iniciadaEm: new Date(Date.now() - 3_600_000) });
     await prisma.atividadeOs.createMany({ data: [a("aA", "osA"), a("aB", "osB")] });
-    await prisma.atividadeEquipamento.createMany({ data: ["aA", "aB"].flatMap((atividadeId) => ["eq9", "eq24", "eqSem"].map((equipamentoId) => ({ atividadeId, equipamentoId, feito: true, feitoEm: new Date() }))) });
+    // criadoEm distinto e crescente: a sugestão segue a ordem de entrada dos equipamentos (createMany daria o mesmo
+    // instante a todos, e o empate no banco não tem ordem garantida)
+    const base = Date.now() - 60_000;
+    await prisma.atividadeEquipamento.createMany({ data: ["aA", "aB"].flatMap((atividadeId) => ["eq9", "eq24", "eqSem"].map((equipamentoId, i) => ({ atividadeId, equipamentoId, feito: true, feitoEm: new Date(), criadoEm: new Date(base + i * 1000) }))) });
     comoTecnico();
     const r = await retrato("aA");
     expect(r.materialPadrao.capacidades).toEqual({ eq9: 9000, eq24: 24000, eqSem: null });
