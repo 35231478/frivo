@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing } from "lucide-react";
+import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { configAppParaPayload, type ConfigApp } from "@/lib/tecnico/config-app";
 import { FOTOS_GERAIS_MAX, FOTOS_GERAIS_MIN, limiteFotosGeraisValido } from "@/lib/tecnico/fotos-gerais";
 import { cn } from "@/lib/utils";
+import { DICA_SIMULTANEAS, MODOS_SIMULTANEAS, ROTULO_SIMULTANEAS } from "@/lib/tecnico/simultaneas";
 import { REGRAS, ROTULO_NA_GESTAO, ROTULO_REGRA, TIPOS_DO_APP, type RegraAviso, type TipoApp } from "@/lib/push/regras-app";
 import { ConversaConfigSecao, type ConversaConfig } from "@/components/equipes/conversa-config";
 import { SetoresConfigSecao } from "@/components/equipes/setores-config";
@@ -218,6 +219,26 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
         {!(Number.isInteger(cfg.alertaAndamentoHoras) && cfg.alertaAndamentoHoras >= 1 && cfg.alertaAndamentoHoras <= 24) && (
           <p className="text-xs text-atrasado-texto mt-2" data-alerta-horas-invalido>Use de 1 a 24 horas.</p>
         )}
+      </section>
+
+      {/* ========== OS simultâneas (leva campo, item 18) ========== */}
+      <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-simultaneas>
+        <div className="flex items-center gap-2 mb-4">
+          <Layers className="w-5 h-5 text-frivo-600" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">OS simultâneas
+            <Dica texto={DICA_SIMULTANEAS} rotulo="OS simultâneas" lado="direita" />
+          </h2>
+        </div>
+        <span className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1" role="radiogroup" aria-label="OS simultâneas">
+          {MODOS_SIMULTANEAS.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={cfg.osSimultaneas === m} data-modo-simultaneas={m}
+              onClick={() => setCfg((c) => ({ ...c, osSimultaneas: m }))}
+              className={cn("min-h-[44px] rounded-md px-2 text-sm font-semibold transition-colors",
+                cfg.osSimultaneas === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+              {ROTULO_SIMULTANEAS[m]}
+            </button>
+          ))}
+        </span>
       </section>
 
       {/* ========== Localização (dado sensível) ========== */}

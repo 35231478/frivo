@@ -266,6 +266,12 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     limpar();
     expect(await ev.verificarEsquecidas("e1", new Date("2026-11-27T16:00:00Z"))).toBe(1);
     expect(recebidos()).toEqual([]); // push_envios: a mesma atividade, o mesmo início — não repete
+    // Leva campo (item 18): passou a noite em andamento — no dia seguinte avisa de novo o técnico e o escritório (uma vez)
+    expect(await ev.verificarEsquecidas("e1", new Date("2026-11-28T12:00:00Z"))).toBe(1);
+    expect(recebidos().map((x) => x[0]).sort()).toEqual(["admin", "carlos-cel", "carlos-tab"]);
+    limpar();
+    expect(await ev.verificarEsquecidas("e1", new Date("2026-11-28T18:00:00Z"))).toBe(1);
+    expect(recebidos()).toEqual([]);
     // o sino confere no máximo a cada 5 min por empresa
     expect(ev.conferirEsquecidasPeloSino("e9", 1_000_000)).toBe(true);
     expect(ev.conferirEsquecidasPeloSino("e9", 1_000_000 + 60_000)).toBe(false);
@@ -279,8 +285,9 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     expect((await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer errado" })).status).toBe(401);
     const r = await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer segredo-teste" });
     expect(r).toMatchObject({ status: 200, json: { ok: true, ligado: true, empresas: 2 } });
-    // a da outra empresa saiu (para o técnico e o dono dela); a da e1 já tinha saído no teste anterior
-    expect(recebidos().map((x) => x[0]).sort()).toEqual(["carlos-e2", "outra"]);
+    // a da outra empresa saiu (para o técnico e o dono dela); a da e1 já tinha saído no teste anterior, mas HOJE é outro
+    // dia (o agendador usa o relógio de verdade): a que passou a noite em andamento avisa de novo (leva campo, item 18)
+    expect(recebidos().map((x) => x[0]).sort()).toEqual(["admin", "carlos-cel", "carlos-e2", "carlos-tab", "outra"]);
     limpar();
     await rota("api/cron/push", "GET", undefined, {}, { authorization: "Bearer segredo-teste" });
     expect(recebidos()).toEqual([]);

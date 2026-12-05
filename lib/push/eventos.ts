@@ -114,7 +114,10 @@ export async function verificarEsquecidas(empresaId: string, agora: Date = new D
   let n = 0;
   for (const a of atividades) {
     const desde = a.iniciadaEm ?? a.dataAgendada ?? agora;
-    const chave = `esquecida:${a.id}:${desde.toISOString()}`;
+    // Leva campo (item 18): a que passou a noite em andamento avisa de novo, uma vez por dia (técnico e escritório); no
+    // dia em que começou, um aviso só
+    const hoje = chaveDiaBR(agora);
+    const chave = `esquecida:${a.id}:${desde.toISOString()}${chaveDiaBR(desde) !== hoje ? `:dia:${hoje}` : ""}`;
     const base = { osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), desde, tecnico: a.tecnico?.nome ?? null };
     const tecnicos = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
     await enviarPush({ empresaId, tipo: "ATIVIDADE_ESQUECIDA", alcance: "pessoal", usuarios: tecnicos, chave,

@@ -114,7 +114,12 @@ async function abrir(e = "", config = CONFIG_APP_PADRAO) {
 
 const cartao = (atividadeId: string, hora: string, cliente: string) => ({ ...retrato().cartao, atividadeId, osId: `os-${atividadeId}`, osNumero: `OS-${atividadeId}`, hora, cliente, status: "AGENDADA" });
 const guardarDia = (...cartoes: unknown[]) => banco.gravar("meuDia", { dados: { tecnico: { id: "uT", nome: "Técnico" }, dia: HOJE, atividades: cartoes, anteriores: [] }, baixadoEm: Date.now() });
-const AUTOMATICO = "2 equipamentos atendidos.\nFora da faixa em Split Sala 1: Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).";
+// Detalhe do T4: o resumo dos serviços (totais; uma linha por equipamento: onde, o quê, a situação e o que foi encontrado)
+const AUTOMATICO = [
+  "2 equipamentos atendidos · 1 com atenção",
+  "Sala: Split Marca. Atenção: Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
+  "Sala: Split Marca. Normal.",
+].join("\n");
 const area = () => $<HTMLTextAreaElement>("[role=dialog] textarea")!;
 async function escrever(el: HTMLTextAreaElement, v: string) {
   await act(async () => { el.focus(); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -129,18 +134,21 @@ describe("tela Concluir", () => {
     expect(texto($("[data-numeros-conclusao]"))).toBe("2 atendidos");
     expect(texto($("[data-horarios-conclusao]"))).toBe("Início 10:00 · Término 12:00 (agora) · 2h");
     expect(area().value).toBe(AUTOMATICO);
-    expect(Number(area().rows)).toBe(5); // o resumo inteiro à vista para conferir
-    expect($("[data-resumo-automatico]")).toBeTruthy();
+    expect(Number(area().rows)).toBe(7); // o resumo inteiro à vista para conferir
+    // Sem o parágrafo "O app escreveu o resumo…": só o rótulo do campo
+    expect($("[data-resumo-automatico]")).toBeNull();
+    expect(texto($("[data-resumo-escritorio]"))).not.toMatch(/O app escreveu|Confira/);
+    expect($("[data-resumo-escritorio]")!.hasAttribute("data-resumo-editado")).toBe(false);
     expect($("[data-termino]")).toBeNull(); // tempo normal: nada a escolher
     await clicar($("[data-confirmar-conclusao]"));
     expect(await concluir()).toEqual([{ resumo: AUTOMATICO }]);
   });
 
-  it("o técnico corrige o resumo: vale o dele (e o aviso de 'escrito pelo app' some)", async () => {
+  it("o técnico corrige o resumo: vale o dele (marcado como editado)", async () => {
     await abrir();
     await clicar($("[data-concluir-atividade]"));
     await escrever(area(), "Pressão baixa no Split Sala 1: avisar o cliente sobre o vazamento.");
-    expect($("[data-resumo-automatico]")).toBeNull();
+    expect($("[data-resumo-escritorio]")!.hasAttribute("data-resumo-editado")).toBe(true);
     await clicar($("[data-confirmar-conclusao]"));
     expect(await concluir()).toEqual([{ resumo: "Pressão baixa no Split Sala 1: avisar o cliente sobre o vazamento." }]);
   });

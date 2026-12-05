@@ -123,6 +123,9 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     resend.enviados.length = 0; resend.falhar = false;
     comoTecnico();
     await permitir({ appAvisarCliente: true, appExibirContatosCliente: true, appExibirDadosCliente: true });
+    // Aqui o mesmo técnico toca "Cheguei" em OS de vários clientes só para testar o aviso: as OS simultâneas (leva campo,
+    // item 18; padrão "mesmo local") têm o próprio teste (leva-campo-t4-simultaneas-pg)
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appOsSimultaneas: "LIVRE" } });
   });
 
   /* ───────── com sinal ───────── */

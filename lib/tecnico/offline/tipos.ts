@@ -14,6 +14,9 @@ import type { MaterialTela } from "@/lib/tecnico/materiais";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
+import type { LocalOs } from "@/lib/tecnico/simultaneas";
+import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
+import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
@@ -49,6 +52,8 @@ export interface CartaoTela {
   origem?: string;
   /** Projetos (O-1, PR B): a obra e a etapa desta OS. Ausente em listas antigas; null = OS fora de obra */
   obra?: { numero: string; titulo: string; etapa: string | null; quantidadePrevista?: number | null; unidade?: string | null; quantidadeExecutada?: number | null } | null;
+  /** OS simultâneas: o local de atendimento (chave opaca; nome null sem "Exibir dados do cliente"). Ausente em listas antigas */
+  local?: LocalOs | null;
 }
 
 /** Atividade esquecida em andamento: o limite da empresa e a jornada (para o "fim do expediente"), no aparelho */
@@ -170,6 +175,8 @@ export interface ExecucaoTela {
   pausa?: PausaTela | null;
   /** D1: a visita foi encerrada como "Não concluída — precisa voltar" neste aparelho (ainda na fila ou já enviada) */
   naoConcluida?: { motivo: string; em: string } | null;
+  /** Leva campo (item 23): "Precisa de orçamento" (com a fila deste aparelho aplicada); ausente em retratos antigos */
+  orcamento?: OrcamentoTela;
 }
 
 /** A pausa aberta da atividade (D1) */
@@ -201,6 +208,8 @@ export interface RetratoAtividade {
   comissao?: ComissaoRetrato | null;
   /** T5: quem está com o aparelho é o responsável (líder) da atividade — desvincula o que a equipe vinculou; ausente = não */
   desvincular?: { lider: boolean } | null;
+  /** Leva campo (item 16): o material padrão por equipamento dos serviços da OS; null/ausente = nada a sugerir */
+  materialPadrao?: MaterialPadraoRetrato | null;
   geradoEm: string;
 }
 

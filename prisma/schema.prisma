@@ -522,6 +522,7 @@ model Empresa {
   fotosAdicionais         ServicoAdicionalFoto[]
   syncOperacoes           SyncOperacao[]
   servicos                Servico[]
+  servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -778,6 +779,9 @@ model Configuracao {
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
   appLancarDespesas        Boolean @default(true) @map("app_lancar_despesas")
+  /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
+  /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
+  appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
   appPushRegras            Json?   @map("app_push_regras")
@@ -2121,6 +2125,8 @@ model Servico {
   osItens           OsItemOrcamento[]
   /// Materiais padrão (E3.2): produto solto ou kit + quantidade (+ override do comportamento). Vazio = como sempre
   materiais         ServicoMaterial[]
+  /// Leva campo (item 16): material padrão POR EQUIPAMENTO no app (pode variar pela capacidade). Vazio = o app não sugere
+  materiaisEquipamento ServicoMaterialEquipamento[]
 
   @@unique([empresaId, codigo])
   @@index([tabelaExclusivaId])
@@ -2196,6 +2202,7 @@ model Produto {
   tabelaExclusiva    TabelaPreco?              @relation("ProdutoTabelaExclusiva", fields: [tabelaExclusivaId], references: [id], onDelete: SetNull)
   kitItens           KitMaterialItem[]
   servicoMateriais   ServicoMaterial[]
+  servicoMateriaisEquipamento ServicoMaterialEquipamento[]
   orcamentoMateriais OrcamentoMaterial[]
   osItens            OsItemOrcamento[]
   osMateriais        OsMaterial[]
@@ -4593,6 +4600,32 @@ model ServicoMaterial {
   @@index([produtoId])
   @@index([kitId])
   @@map("servico_materiais")
+}
+
+/// Leva campo 05/12 (item 16) — MATERIAL PADRÃO POR EQUIPAMENTO de um serviço (cadastro do escritório). Ao concluir a
+/// atividade sem material lançado, o app sugere: cada linha × cada equipamento concluído da OS que tem o serviço. Faixa
+/// de capacidade (BTU/h) opcional: vazia = vale para qualquer capacidade. Só sugestão: a baixa é a do material lançado.
+/// Diferente da composição (ServicoMaterial), que é por unidade do serviço no orçamento/OS. Regra: lib/tecnico/material-padrao
+model ServicoMaterialEquipamento {
+  id                String   @id @default(cuid())
+  empresaId         String   @map("empresa_id")
+  servicoId         String   @map("servico_id")
+  produtoId         String   @map("produto_id")
+  /// Por equipamento (na unidade do produto)
+  quantidade        Decimal  @db.Decimal(12, 3)
+  /// Faixa de capacidade em BTU/h (inclusiva); nula = sem limite daquele lado
+  capacidadeMinBtuh Int?     @map("capacidade_min_btuh")
+  capacidadeMaxBtuh Int?     @map("capacidade_max_btuh")
+  ordem             Int      @default(0)
+  criadoEm          DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  servico Servico @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+  produto Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, servicoId])
+  @@index([produtoId])
+  @@map("servico_materiais_equipamento")
 }
 
 model CentroCusto {

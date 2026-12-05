@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { chaveDiaBR, inicioHojeBR } from "@/lib/fuso";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { statusNoApp } from "@/lib/tecnico/somente-leitura";
-import { enderecoEmLinha, horaMarcada, linkRota, ordenarDoDia } from "@/lib/tecnico/cartao";
+import { enderecoEmLinha, horaMarcada, linkRota, localDoAtendimento, ordenarDoDia } from "@/lib/tecnico/cartao";
+import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import { avisosDeHojePorAtividade } from "@/lib/execucao/aviso-cliente";
 import type { AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import { numerosDasVisitas } from "@/lib/os/visitas-server";
@@ -23,6 +24,7 @@ const SELECT_CARTAO = {
   ordemServico: {
     select: {
       id: true, numero: true, status: true, prioridade: true, descricao: true, origem: true, observacoes: true, prazoExecucao: true,
+      clienteId: true, unidadeId: true,
       criadoPor: { select: { nome: true } },
       // Projetos (O-1, PR B): a obra e a etapa da OS (o cartão e "Detalhes" mostram)
       projetoVinculo: { select: { quantidadeExecutada: true, projeto: { select: { numero: true, titulo: true } }, etapa: { select: { nome: true, quantidadePrevista: true, unidadeQuantidade: true } } } },
@@ -89,6 +91,8 @@ export interface CartaoAtividade {
   /** Projetos (O-1, PR B): a obra e a etapa desta OS (null = OS fora de obra). O-2: a quantidade da etapa, para o técnico
    *  informar o executado ao concluir (só quando a etapa tem quantidade prevista) */
   obra: ObraDoCartao | null;
+  /** OS simultâneas: o local de atendimento (chave opaca + nome para a pergunta do app) */
+  local: LocalOs;
 }
 
 export type ObraDoCartao = {
@@ -104,11 +108,10 @@ export function montarCartao(a: AtividadeCartao): CartaoAtividade {
   const os = a.ordemServico;
   const u = os.unidade;
   const c = os.cliente;
-  // Endereço da unidade (onde o serviço acontece); sem ele, o do cliente
-  const local = u && (u.logradouro || u.cidade || u.latitude !== null)
-    ? u
-    : { logradouro: c.endereco, numero: c.numero, bairro: c.bairro, cidade: c.cidade, estado: c.estado, cep: c.cep };
+  // Endereço da unidade (onde o serviço acontece); sem ele, o do cliente — e a chave do local (OS simultâneas)
+  const { endereco: local, local: localOs } = localDoAtendimento(os);
   return {
+    local: localOs,
     atividadeId: a.id, osId: os.id, osNumero: os.numero, titulo: a.titulo, tipoOs: a.tipoOs, status: statusNoApp(a.status, os.status), prioridade: os.prioridade,
     dataAgendada: a.dataAgendada, dia: a.dataAgendada ? chaveDiaBR(a.dataAgendada) : null, hora: horaMarcada(a.dataAgendada, a.semHorario), duracaoMin: a.duracaoMin,
     cliente: (c.nomeFantasia ?? "").trim() || c.nome, telefone: (u?.telefone ?? c.telefone ?? "").trim() || null, unidade: u?.nome ?? null,

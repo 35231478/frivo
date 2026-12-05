@@ -2,6 +2,7 @@ import { z } from "zod";
 import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
+import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
 import type { Acao } from "@/lib/permissoes";
 import { REGIMES, REGIME_LABEL } from "@/lib/folha/calculo";
 import { itensEncargoSchema } from "@/lib/folha/validacao";
@@ -294,6 +295,8 @@ export const CAMPOS_RETENCAO_SERVICO: CampoCadastro[] = RETENCOES_FEDERAIS_SERVI
 
 /** Seção "Materiais padrão" do serviço (E3.2): desenho próprio (components/servicos/secao-materiais-servico.tsx) */
 export const GRUPO_MATERIAIS = "Materiais padrão";
+/** Leva campo (item 16): "Material por equipamento (app)" do serviço (components/servicos/secao-material-equipamento.tsx) */
+export const GRUPO_MATERIAL_EQUIPAMENTO = "Material por equipamento (app)";
 /** O que a composição precisa saber do produto (nome, unidade, categoria → comportamento) */
 export const PRODUTO_DA_COMPOSICAO = { id: true, nome: true, unidade: true, unidadeUso: true, fatorUso: true, ativo: true, uso: true, categoriaProduto: { select: { id: true, nome: true, comportamento: true } } } as const;
 const ITENS_DO_KIT = { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, escalaComprimento: true, arredondaCima: true, produto: { select: PRODUTO_DA_COMPOSICAO } } } as const;
@@ -355,6 +358,20 @@ export const linhaComposicaoSchema = z.object({
   comportamento: z.preprocess((v) => (vazio(v) ? null : v), z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Comportamento de faturamento inválido." }) }).nullable()).optional(),
 }).strict();
 export const materiaisSchema = z.preprocess(listaOuJson, z.array(linhaComposicaoSchema, { invalid_type_error: "Materiais padrão inválidos." }).max(500, "A composição vai até 500 linhas.").superRefine(comRegra(erroDasLinhas)));
+/* Leva campo (item 16): material padrão POR EQUIPAMENTO do serviço (o app sugere ao concluir), com faixa de capacidade opcional */
+const capacidadeBtuhCampo = z.preprocess((v) => {
+  if (vazio(v)) return null;
+  if (typeof v === "string") { const n = Number(v.trim().replace(/\./g, "")); return Number.isFinite(n) ? n : v; }
+  return v;
+}, z.number({ invalid_type_error: "Capacidade inválida (em BTU/h, como 12000)." }).int("Capacidade em BTU/h, sem casas decimais.").min(0).max(10_000_000).nullable());
+export const linhaMaterialEquipamentoSchema = z.object({
+  produtoId: z.string().trim().min(1, "Cada linha precisa de um produto.").max(40),
+  quantidade: quantidadeMaterial,
+  capacidadeMin: capacidadeBtuhCampo.optional().default(null),
+  capacidadeMax: capacidadeBtuhCampo.optional().default(null),
+}).strict().refine((l) => faixaValida(l.capacidadeMin, l.capacidadeMax), { message: MSG_FAIXA_INVALIDA });
+export const materiaisEquipamentoSchema = z.preprocess(listaOuJson, z.array(linhaMaterialEquipamentoSchema, { invalid_type_error: "Material por equipamento inválido." })
+  .max(MAX_LINHAS_MATERIAL_EQUIPAMENTO, `O material padrão por equipamento vai até ${MAX_LINHAS_MATERIAL_EQUIPAMENTO} linhas.`));
 
 export const etapaPrazoSchema = z.object({
   nome: z.string().trim().min(1, "Toda etapa precisa de um nome.").max(120),
@@ -467,6 +484,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // E3.2: composição (produto solto ou kit + quantidade; override opcional). Viaja como JSON; serviço sem composição = como sempre
       { key: "materiais", label: "Materiais padrão", tipo: "estruturado", grupo: GRUPO_MATERIAIS,
         ajuda: "Produtos e kits que este serviço costuma consumir. No orçamento/OS eles entram pré-preenchidos (e editáveis). Peça (venda à parte) é cobrada do cliente; material (incluso) só baixa o estoque." },
+      // Leva campo (item 16): por equipamento, com faixa de capacidade opcional. Viaja como JSON; vazio = o app não sugere
+      { key: "materiaisEquipamento", label: "Material por equipamento (app)", tipo: "estruturado", grupo: GRUPO_MATERIAL_EQUIPAMENTO, ajuda: AJUDA_MATERIAL_EQUIPAMENTO },
       ...CAMPOS_NFSE_SERVICO,
       ...CAMPOS_RETENCAO_SERVICO,
       { key: "observacaoFiscal", label: "Observação fiscal", tipo: "textarea", grupo: "Outros tributos" },
@@ -482,10 +501,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     filtros: [{ param: "disponivel", campo: "tabelaExclusivaId", rotulo: "Disponível para", opcoesDe: "tabelas-preco", semValor: "Todos os clientes" }],
     incluirItem: {
       materiais: { orderBy: { ordem: "asc" }, include: { produto: { select: PRODUTO_DA_COMPOSICAO }, kit: { select: { id: true, nome: true, ativo: true, comprimentoPadrao: true, valorMetroAdicional: true, itens: ITENS_DO_KIT } } } },
+      materiaisEquipamento: { orderBy: { ordem: "asc" }, select: { produtoId: true, quantidade: true, capacidadeMinBtuh: true, capacidadeMaxBtuh: true, produto: { select: { id: true, nome: true, unidade: true, ativo: true } } } },
     },
     ...schemas({
       // Código: normalizado e conferido (único na empresa) pela regra do cadastro (especificos.ts)
       nome, codigo: textoOpcional(40), descricao: textoOpcional(), unidade, valorPadrao: numero(), categoria: textoOpcional(60), materiais: materiaisSchema,
+      materiaisEquipamento: materiaisEquipamentoSchema,
       tabelaExclusivaId: textoOpcional(40),
       codigoMunicipal: textoOpcional(50), codigoLc116: lc116,
       aliquotaISS: aliquotaIss, aliquotaPIS: aliquota("PIS"), aliquotaCOFINS: aliquota("COFINS"), aliquotaCSLL: aliquota("CSLL"),
@@ -494,7 +515,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       observacaoFiscal: textoOpcional(),
       nfseTributacao, issRetido: booleano, cnae, discriminacaoPadrao: textoOpcional(),
     }, {
-      codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
+      codigo: null, descricao: null, unidade: "un", valorPadrao: null, categoria: null, materiais: [], materiaisEquipamento: [], tabelaExclusivaId: null, codigoMunicipal: null, codigoLc116: null,
       aliquotaISS: null, aliquotaPIS: null, aliquotaCOFINS: null, aliquotaCSLL: null, aliquotaIR: null, aliquotaINSS: null, observacaoFiscal: null,
       nfseTributacao: null, cnae: null, discriminacaoPadrao: null,
     }),
