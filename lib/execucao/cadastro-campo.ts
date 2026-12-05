@@ -23,6 +23,7 @@ import { condensadoraDoCliente } from "@/lib/equipamento-externa-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
+import { grafiaExistente } from "@/lib/texto/comparar";
 
 /** A observação técnica com que o equipamento cadastrado em campo nasce (N6: marca o que nasceu aqui) */
 export const MARCA_CADASTRO_CAMPO = "Cadastrado em campo, pelo app do colaborador.";
@@ -146,6 +147,15 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   if (!fotos.ok) return erro(400, fotos.erro);
 
   const numeroSerie = limpo(d.numeroSerie);
+  // Correção T3: "Bloco Administrativo" × "Bloco administrativo" viravam dois setores. Igual (maiúscula, acento, espaço)
+  // a um setor/ambiente que a unidade JÁ tem → grava a grafia que já existe (o aparelho faz o mesmo; aqui vale a
+  // unidade inteira, não só a lista do retrato). Os duplicados antigos ficam como estão.
+  const existentes = await prisma.equipamento.findMany({
+    where: { empresaId, unidadeId, OR: [{ setor: { not: null } }, { localizacao: { not: null } }] },
+    select: { setor: true, localizacao: true }, distinct: ["setor", "localizacao"], orderBy: { criadoEm: "asc" }, take: 2000,
+  });
+  const setor = grafiaExistente(d.setor, existentes.map((e) => e.setor));
+  const localizacao = grafiaExistente(d.ambiente, existentes.map((e) => e.localizacao));
   // T3 (17): "Ligada a" — só uma condensadora do MESMO cliente da OS (na mesma empresa). Não achou (apagada, de outro
   // cliente, cadastro que não subiu): o equipamento nasce solto, com aviso — nunca trava
   const ligadaAId = d.ligadaAId ? await condensadoraDoCliente(empresaId, os.clienteId, d.ligadaAId, d.id) : null;
@@ -156,7 +166,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         id: d.id, empresaId, unidadeId, tipo: tipo.tipo as never, tipoEquipamentoId: tipo.tipoEquipamentoId,
         // Marca e modelo são opcionais em campo (nem toda etiqueta está legível): ficam em branco
         marca: limpo(d.marca) ?? "", modelo: limpo(d.modelo) ?? "",
-        numeroSerie, capacidade: limpo(d.capacidade), setor: limpo(d.setor), localizacao: limpo(d.ambiente),
+        numeroSerie, capacidade: limpo(d.capacidade), setor, localizacao,
         fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO,
         ...colunasDaExterna(d.externa), ligadaAId,
       },

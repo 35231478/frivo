@@ -20,6 +20,17 @@ export function detalheNaLista(u: Pick<EquipamentoInfo, "tipo" | "capacidade" | 
   return [txt(u.tipo?.nome), txt(formatarCapacidade(u.capacidade)), txt(u.marca), txt(u.tag) && `TAG ${txt(u.tag)}`].filter(Boolean).join(" · ");
 }
 
+/**
+ * Correção T3 (prints): a 2ª linha do candidato no leitor ("Qual equipamento?") — só o que diferencia um do outro: o
+ * setor (sem ele, o local, quando não repete a sala do título) e a TAG. Tipo e marca/modelo são iguais em todos e já
+ * estão no cabeçalho "N equipamentos deste modelo…".
+ */
+export function subtituloCandidato(u: Pick<EquipamentoInfo, "setor" | "local" | "tag" | "ambiente" | "titulo">): string {
+  const local = txt(u.local);
+  const onde = txt(u.setor) || (local && local !== tituloNaLista(u) ? local : "");
+  return [onde, txt(u.tag) && `TAG ${txt(u.tag)}`].filter(Boolean).join(" · ");
+}
+
 export interface GrupoDaLista<T> { setor: string | null; itens: T[] }
 
 /** Agrupa por setor/bloco (na ordem natural: "Bloco 2" antes de "Bloco 10"); sem setor, no fim */
