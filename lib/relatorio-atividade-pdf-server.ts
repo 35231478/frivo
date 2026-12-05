@@ -8,7 +8,9 @@
  * Dois pedidos ao mesmo tempo: a troca é condicional (só quem viu a chave atual troca); quem perdeu apaga o que
  * gravou. Nenhum arquivo fica órfão.
  *   - até o limite de resposta (LIMITE_REPASSAR_BYTES), os bytes vão na própria resposta, com o nome do relatório;
- *   - acima, a rota manda ao endereço assinado de poucos minutos.
+ *   - acima, vão em FLUXO pelo NOSSO domínio, com o tamanho (Content-Length): o celular mostra o progresso e o cliente
+ *     nunca vê o endereço do armazenamento. O endereço assinado de poucos minutos (302) fica só de reserva, quando a
+ *     leitura do arquivo guardado falha.
  * DESLIGADO (local, CI) ou com FALHA: o PDF vai direto na resposta, como antes, e aí o teto é o tamanho da resposta
  * (fotos reduzidas até MAX_BYTES_FOTOS, divisão justa e o aviso no topo do PDF).
  */
@@ -22,8 +24,12 @@ import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { linkRelatorioAtividade } from "@/lib/relatorio-atividade-link";
 import type { carregarAtividade } from "@/lib/relatorio-server";
 
-/** Muda quando o desenho do PDF muda: os PDFs guardados com a versão anterior são gerados de novo */
-export const VERSAO_GERADOR = "r4-1";
+/**
+ * Muda quando o desenho do PDF muda: os PDFs guardados com a versão anterior são gerados de novo.
+ * r1-2: fotos de 600 px e qualidade ~60 (o PDF de 215 fotos tinha 7,2 MB).
+ * r4-2: o conteúdo do R4 (resumo organizado, cabeçalho do equipamento com miniatura) sobre as fotos leves do r1-2.
+ */
+export const VERSAO_GERADOR = "r4-2";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
@@ -54,20 +60,53 @@ export function versaoDoPdf(x: DadosRelatorioAtividadePdf): string {
   return createHash("sha256").update(VERSAO_GERADOR).update(JSON.stringify(conteudo)).digest("hex");
 }
 
-/** O que a rota entrega: os bytes (com o nome do relatório) ou o endereço assinado do arquivo guardado */
-export type EntregaPdf = { tipo: "bytes"; bytes: Uint8Array; nomeArquivo: string } | { tipo: "endereco"; url: string };
+/**
+ * O que a rota entrega: os bytes (até o limite de resposta), o FLUXO com o tamanho (acima dele, pelo nosso domínio)
+ * ou, só de reserva, o endereço assinado do arquivo guardado
+ */
+export type EntregaPdf =
+  | { tipo: "bytes"; bytes: Uint8Array; nomeArquivo: string }
+  | { tipo: "fluxo"; fluxo: ReadableStream<Uint8Array>; tamanho: number; nomeArquivo: string }
+  | { tipo: "endereco"; url: string };
+
+/** Pedaços do fluxo feito de bytes já na memória */
+const PEDACO_FLUXO = 256 * 1024;
+
+/** Os bytes em fluxo, em pedaços (a resposta em fluxo não tem o teto de tamanho da resposta comum) */
+export function fluxoDeBytes(bytes: Uint8Array): ReadableStream<Uint8Array> {
+  let i = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (i >= bytes.length) return c.close();
+      c.enqueue(bytes.subarray(i, i + PEDACO_FLUXO));
+      i += PEDACO_FLUXO;
+    },
+  });
+}
+
+/** Os bytes recém-gerados: na resposta até o limite; acima, em fluxo */
+const entregaDeBytes = (bytes: Uint8Array, nomeArquivo: string): EntregaPdf =>
+  bytes.length <= LIMITE_REPASSAR_BYTES ? { tipo: "bytes", bytes, nomeArquivo } : { tipo: "fluxo", fluxo: fluxoDeBytes(bytes), tamanho: bytes.length, nomeArquivo };
 
 type LinhaPdf = { id: string; chaveArquivo: string; versao: string; tamanho: number };
 
-/** O PDF já guardado: os bytes (até o limite de resposta) ou o endereço assinado. null = indisponível agora */
+/**
+ * O PDF já guardado: os bytes (até o limite de resposta) ou o fluxo lido do armazenamento (acima dele); a leitura
+ * falhou: o endereço assinado, de reserva. null = indisponível agora
+ */
 async function entregarGuardado(empresaId: string, l: LinhaPdf, nomeArquivo: string): Promise<EntregaPdf | null> {
   if (!chaveDaEmpresa(l.chaveArquivo, empresaId)) return null;
+  const a = await armazenamento();
+  if (!a) return null;
   if (l.tamanho > LIMITE_REPASSAR_BYTES) {
+    const fluxo = a.lerFluxo
+      ? await a.lerFluxo(l.chaveArquivo).catch(() => null)
+      : await a.ler(l.chaveArquivo).then((b) => (b ? fluxoDeBytes(b) : null), () => null);
+    if (fluxo) return { tipo: "fluxo", fluxo, tamanho: l.tamanho, nomeArquivo };
     const url = await enderecoAssinado(empresaId, l.chaveArquivo);
     return url ? { tipo: "endereco", url } : null;
   }
-  const a = await armazenamento();
-  const bytes = a ? await a.ler(l.chaveArquivo).catch(() => null) : null;
+  const bytes = await a.ler(l.chaveArquivo).catch(() => null);
   return bytes ? { tipo: "bytes", bytes, nomeArquivo } : null;
 }
 
@@ -110,18 +149,37 @@ export async function pdfDaAtividade(empresaId: string, atividadeId: string, x: 
   }
 
   const gerado = await gerarRelatorioAtividadePdf(x, { maxFotos: MAX_FOTOS_PDF, reduzidas });
-  const cabe: EntregaPdf | null = gerado.bytes.length <= LIMITE_REPASSAR_BYTES ? { tipo: "bytes", bytes: gerado.bytes, nomeArquivo } : null;
+  // O que acabou de ser gerado já está na memória: vai dela (bytes ou fluxo), sem ler de volta do armazenamento
+  const daMemoria = entregaDeBytes(gerado.bytes, nomeArquivo);
   const g = await guardar(empresaId, "relatorio-pdf", gerado.bytes, "application/pdf");
-  if (!g.ok) return cabe ?? direto();
+  if (!g.ok) return daMemoria;
 
   if (!(await registrar(empresaId, atividadeId, atual, g, versao))) {
-    // Outro pedido trocou antes: o que gravamos nunca foi referenciado (apaga) e vale o dele
+    // Outro pedido trocou antes: o que gravamos nunca foi referenciado (apaga); o conteúdo é o mesmo, vai o da memória
     await apagarNuncaReferenciado(g.chave);
-    const outro = await linhaDa(empresaId, atividadeId);
-    return (outro && (await entregarGuardado(empresaId, outro, nomeArquivo))) ?? cabe ?? direto();
+    return daMemoria;
   }
   if (atual && atual.chaveArquivo !== g.chave) await apagarNuncaReferenciado(atual.chaveArquivo);
-  if (cabe) return cabe;
-  const url = await enderecoAssinado(empresaId, g.chave);
-  return url ? { tipo: "endereco", url } : direto();
+  return daMemoria;
+}
+
+/**
+ * O PDF já está guardado na versão atual? (o botão avisa que a primeira geração leva alguns segundos). Armazenamento
+ * desligado: false (cada pedido gera o seu).
+ */
+export async function pdfJaGuardado(empresaId: string, atividadeId: string, x: DadosRelatorioAtividadePdf): Promise<boolean> {
+  if (!(await armazenamento())) return false;
+  const atual = await linhaDa(empresaId, atividadeId);
+  return atual?.versao === versaoDoPdf(x);
+}
+
+/**
+ * PREPARA o PDF (gera e guarda quando falta), sem entregar: o botão "Baixar PDF"/"Imprimir" espera esta etapa com
+ * "Preparando o PDF..." e só então abre o arquivo, que já sai pronto. Armazenamento desligado: nada a preparar.
+ */
+export async function prepararPdf(empresaId: string, atividadeId: string, x: DadosRelatorioAtividadePdf): Promise<void> {
+  if (await pdfJaGuardado(empresaId, atividadeId, x)) return;
+  if (!(await armazenamento())) return;
+  const e = await pdfDaAtividade(empresaId, atividadeId, x);
+  if (e.tipo === "fluxo") await e.fluxo.cancel().catch(() => {});
 }

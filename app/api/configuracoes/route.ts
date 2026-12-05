@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
+import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
 import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
@@ -50,6 +51,8 @@ const configuracaoSchema = z.object({
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),
   appLancarDespesas: z.boolean().optional(),
+  // Leva campo 05/12 (item 18): OS simultâneas do técnico — só as 3 opções (texto no banco, sem enum)
+  appOsSimultaneas: modoSimultaneasSchema.optional(),
   // Notificações do colaborador definidas pela gestão: só os avisos do app e só os 3 estados (o resto é recusado)
   // (nula = o padrão do código: a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
   appPushRegras: z.record(z.enum(TIPOS_DO_APP), z.enum(["OBRIGATORIO", "OPCIONAL", "DESLIGADO"])).nullable().optional()

@@ -38,6 +38,10 @@ import { ENTRAM_DEPOIS_DE_CONCLUIDA, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecu
 import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
 import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
+import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
+import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
+import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
+import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -112,6 +116,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
   z.object({ ...base, tipo: z.literal("retomar"), dados: retomarSchema.strict() }).strict(),
   z.object({ ...base, tipo: z.literal("naoConcluida"), dados: naoConcluidaSchema.strict() }).strict(),
+  // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
+  z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
@@ -155,6 +161,8 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   fotoOsClassificar: "a classificação das fotos do serviço",
   material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
   naoConcluida: "o encerramento da visita",
+  // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
+  precisaOrcamento: "o pedido de orçamento",
 };
 /** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
 const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
@@ -197,6 +205,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
+  // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
+  // empresa é conferida aqui de novo (o aparelho decidiu com o que sabia sem sinal)
+  if (op.tipo === "avisoCliente" || op.tipo === "retomar") {
+    const recusa = await conferirSimultanea(ctx);
+    if (recusa) return { ok: false, status: 409, erro: recusa };
+  }
   switch (op.tipo) {
     case "iniciar": return iniciarAtividade(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "pausar": return pausarAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
@@ -243,6 +257,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       podeVer: ondeTecnicoVe(ctx.usuarioId, ctx.escopo.tecnicoId), osId: ctx.atividade.ordemServico.id, doApp: true,
     });
     case "despesa": return lancarDespesa(ator, op.dados, ctx, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
+    case "precisaOrcamento": return marcarPrecisaOrcamento(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "concluir": {
       // "Campo de conclusão obrigatório" (Configuracao.appConclusaoObrigatoria): sem resumo, não conclui.
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {
@@ -250,13 +265,22 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       }
       const { semEquipamentoMotivo, ...dados } = op.dados;
       const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };
-      if (semEquipamentoMotivo === undefined) return concluirAtividade(ctx, dados, relogio);
+      let r: ResultadoAcao<unknown>;
+      if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
       // N13: justificou a falta de equipamento no Concluir — o mesmo núcleo da rota da OS (grava o motivo e conclui)
-      if (lote.podeConcluirOs === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_JUSTIFICAR };
-      return concluirSemEquipamento({
-        empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: ctx.atividade.ordemServico.id, motivo: semEquipamentoMotivo,
-        contexto: async () => ctx, dados, relogio,
-      });
+      else if (lote.podeConcluirOs === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_JUSTIFICAR };
+      else {
+        r = await concluirSemEquipamento({
+          empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: ctx.atividade.ordemServico.id, motivo: semEquipamentoMotivo,
+          contexto: async () => ctx, dados, relogio,
+        });
+      }
+      // Leva campo (item 16): concluída sem material lançado → "Material sugerido, a conferir" no histórico da OS (sem
+      // baixar estoque). Sem travar a conclusão: se falhar, só não registra
+      if (r.ok && !(r.dados as { jaEstava?: boolean } | null)?.jaEstava) {
+        await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
+      }
+      return r;
     }
     case "aceite":
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };

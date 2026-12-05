@@ -1,11 +1,11 @@
 /**
  * FOTOS DENTRO DOS PDFs (teste de campo 05/12, PR R1): um jeito só. Cada foto é reduzida no servidor com
- * `reduzirFoto` (lib/arquivos/foto-reduzir: lado maior 800 px, JPEG ~60 KB, orientação do celular aplicada, sem
- * metadados) antes de entrar no PDF, em paralelo com limite (99 fotos de celular não estouram a memória da função).
+ * `reduzirFotoPdf` (lib/arquivos/foto-reduzir: lado maior 600 px, qualidade ~60, ~14 KB, orientação do celular
+ * aplicada, sem metadados) antes de entrar no PDF, em paralelo com limite (99 fotos de celular não estouram a memória da função).
  * A foto que não abre fica de fora e é contada por quem chamou; nunca derruba o PDF.
  */
 import { decodificarDataUrl } from "@/lib/anexos-server";
-import { reduzirFoto } from "@/lib/arquivos/foto-reduzir";
+import { reduzirFotoPdf } from "@/lib/arquivos/foto-reduzir";
 import { divisaoJusta } from "@/lib/relatorio-os/fotos";
 import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 
@@ -36,7 +36,7 @@ export async function reduzirParaPdf<T>(itens: readonly T[], ler: LerBytesFoto<T
   return emParalelo(itens, limite, async (x) => {
     let bytes: Uint8Array | null;
     try { bytes = await ler(x); } catch { return null; }
-    return bytes?.length ? reduzirFoto(bytes) : null;
+    return bytes?.length ? reduzirFotoPdf(bytes) : null;
   });
 }
 

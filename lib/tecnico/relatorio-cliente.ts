@@ -26,6 +26,16 @@ export function linkPdfRelatorio(link: string): string {
   return `${caminho.replace(/\/$/, "")}/pdf${busca ? `?${busca}` : ""}`;
 }
 
+/**
+ * Os botões do relatório na OS concluída (leva campo 05/12, item 21). O envio pelo WhatsApp do aparelho é permissão do
+ * perfil ("OS › Enviar relatório ao cliente", desligada para o técnico); o PDF é para todos. Com gravação no aparelho,
+ * só a espera (nem o WhatsApp nem o PDF de um relatório incompleto).
+ */
+export function botoesRelatorio(s: Exclude<SituacaoEnvio, "nao-concluida">, podeEnviar: boolean): { aguardando: boolean; whatsapp: boolean; pdf: boolean } {
+  if (s === "aguardando") return { aguardando: true, whatsapp: false, pdf: false };
+  return { aguardando: false, whatsapp: podeEnviar, pdf: true };
+}
+
 export type SituacaoEnvio = "nao-concluida" | "aguardando" | "pronto";
 /** Pode mandar? Só concluída e com tudo desta OS já enviado ao servidor. */
 export function situacaoEnvio(p: { concluida: boolean; noAparelho: number; temRelatorio: boolean }): SituacaoEnvio | null {

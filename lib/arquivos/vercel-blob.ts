@@ -17,6 +17,17 @@ async function bytesDoFluxo(fluxo: ReadableStream<Uint8Array>): Promise<Uint8Arr
   return new Uint8Array(Buffer.concat(partes));
 }
 
+async function lerFluxo(chave: string): Promise<ReadableStream<Uint8Array> | null> {
+  try {
+    const r = await get(chave, { access: "private" });
+    if (!r || !("stream" in r) || !r.stream) return null;
+    return r.stream as ReadableStream<Uint8Array>;
+  } catch (e) {
+    if (e instanceof Error && /not.?found/i.test(e.name + e.message)) return null;
+    throw e;
+  }
+}
+
 export const vercelBlob: Armazenamento = {
   async gravar(chave, bytes, mime, op) {
     await put(chave, Buffer.from(bytes), {
@@ -27,15 +38,10 @@ export const vercelBlob: Armazenamento = {
     });
   },
   async ler(chave) {
-    try {
-      const r = await get(chave, { access: "private" });
-      if (!r || !("stream" in r) || !r.stream) return null;
-      return await bytesDoFluxo(r.stream as ReadableStream<Uint8Array>);
-    } catch (e) {
-      if (e instanceof Error && /not.?found/i.test(e.name + e.message)) return null;
-      throw e;
-    }
+    const fluxo = await lerFluxo(chave);
+    return fluxo ? bytesDoFluxo(fluxo) : null;
   },
+  lerFluxo,
   async enderecoAssinado(chave, validoAteMs) {
     // A delegação vale só para ESTA chave e só para leitura, e expira junto com o endereço
     const token = await issueSignedToken({ pathname: chave, operations: ["get"], validUntil: validoAteMs });

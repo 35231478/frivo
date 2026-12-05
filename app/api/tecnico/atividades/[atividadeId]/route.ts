@@ -26,6 +26,8 @@ import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
+import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
+import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 
 type Params = { params: Promise<{ atividadeId: string }> };
@@ -138,6 +140,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       comentarios,
       // D1: a pausa aberta (o app mostra "Pausada — motivo" e Retomar)
       pausa: await pausaParaRetrato(atividadeId),
+      // Leva campo (item 23): "Precisa de orçamento" (a marca e se o tipo da OS já pede ao concluir)
+      orcamento: await orcamentoParaRetrato(empresaId, atividadeId),
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),
@@ -159,6 +163,9 @@ export async function GET(_: NextRequest, { params }: Params) {
     comissao: await sincronizarExecutor(empresaId, { osIds: [cartao.osId] })
       .then(async () => ((await temModulo(empresaId, "desempenho")) ? comissaoParaRetrato(empresaId, atividadeId, guard.session.user.id) : null))
       .catch(() => null),
+    // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
+    // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
+    materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

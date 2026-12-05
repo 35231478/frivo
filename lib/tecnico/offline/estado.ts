@@ -10,6 +10,7 @@ import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
+import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
@@ -101,6 +102,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return x.pausa?.clientId === op.dados.pausaClientId
         ? { ...x, pausa: null, atividade: { ...x.atividade, status: "AGENDADA" }, bloqueada: true, naoConcluida: { motivo: x.pausa.motivo, em: op.em ?? op.criadoEm } }
         : x;
+
+    // Leva campo (item 23): "Precisa de orçamento" vale já na tela (sem sinal também); recusada no servidor, não vale
+    case "precisaOrcamento":
+      return op.estado === "erro" ? x : { ...x, orcamento: orcamentoNaTela(x.orcamento, [op]) };
 
     case "aceite":
       // O cliente assinou no aparelho: vale já na tela (sem sinal também); a assinatura sobe pela fila

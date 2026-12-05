@@ -17,9 +17,11 @@ const eq = (id: string, titulo: string, extra: object = {}) => ({
 const conclusao = (atendidos: number, naoAtendidos = 0) => ({ ok: true, semEquipamento: false, dispensa: null, pendencias: [], atendidos, naoAtendidos, mensagem: null });
 
 describe("resumo automático da OS", () => {
-  it("todos atendidos e nada fora do normal: uma linha só", () => {
+  // Detalhe do T4: o resumo dos serviços por equipamento (lib/relatorio-os/resumo-servicos): totais e uma linha por
+  // equipamento com a situação, mesmo quando está tudo normal
+  it("todos atendidos e nada fora do normal: os totais e uma linha por equipamento (Normal)", () => {
     const x: any = { equipamentos: [eq("a", "Split Sala 1"), eq("b", "Split Sala 2")], adicionais: [], materiais: [], conclusao: conclusao(2) };
-    expect(resumoAutomatico(x)).toBe("2 equipamentos atendidos.");
+    expect(resumoAutomatico(x).split("\n")).toEqual(["2 equipamentos atendidos", "Split Sala 1. Normal.", "Split Sala 2. Normal."]);
   });
 
   it("junta o que o escritório precisa saber: não atendido com o motivo, fora da faixa, Atenção, extras e materiais", () => {
@@ -34,10 +36,11 @@ describe("resumo automático da OS", () => {
       conclusao: conclusao(2, 1),
     };
     expect(resumoAutomatico(x).split("\n")).toEqual([
-      "2 de 3 equipamentos atendidos.",
-      "Não atendido: Split Sala 3 — sala trancada.",
-      "Fora da faixa em Split Sala 1: Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
-      "Atenção em Split Sala 1: Dreno e bandeja: bandeja com lodo.",
+      "2 equipamentos atendidos · 1 com atenção · 1 não atendido",
+      // atenção primeiro: o texto do técnico (sem "Atenção em" e sem o nome do item) e a medição fora da faixa
+      "Split Sala 1. Atenção: bandeja com lodo; Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
+      "Split Sala 2. Normal.",
+      "Split Sala 3. Não atendido: sala trancada.",
       "Serviço extra: Troca do capacitor.",
       "Materiais: 2 un Filtro G4; 1,5 kg Gás R410A.",
     ]);
@@ -63,10 +66,11 @@ describe("resumo em números e horários", () => {
     expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
   });
 
-  it("o campo do resumo cresce para mostrar o texto inteiro (de 3 a 8 linhas)", () => {
+  // Detalhe do T4: uma linha por equipamento ocupa mais: recolhido em até 14 linhas (antes 8); passou, "Ver tudo"
+  it("o campo do resumo cresce para mostrar o texto inteiro (de 3 a 14 linhas recolhido)", () => {
     expect(linhasDoResumo("")).toBe(3);
     expect(linhasDoResumo("2 equipamentos atendidos.\n" + "x".repeat(100))).toBe(5);
-    expect(linhasDoResumo("x\n".repeat(20))).toBe(8);
+    expect(linhasDoResumo("x\n".repeat(20))).toBe(14);
   });
 });
 

@@ -14,6 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
 import { MOTIVOS_PADRAO, OBSERVACAO_MAX, problemaDaPausa, textoPausada, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -35,10 +36,13 @@ function useMinuto() {
 /** Retomar a atividade pausada (a faixa do equipamento e o botão principal da OS usam o mesmo). */
 export function useRetomar(x: ExecucaoTela, registrar: Registrar) {
   const [gravando, setGravando] = useState(false);
+  // OS simultâneas: retomar é voltar a ocupar o técnico (a regra da empresa confere antes)
+  const liberar = useLiberarParaIniciar();
   async function retomar() {
     if (!x.pausa) return;
     setGravando(true);
-    try { await registrar([{ tipo: "retomar", atividadeId: x.atividade.id, dados: { pausaClientId: x.pausa.clientId } }]); toast("Atividade retomada."); }
+    try {
+      if (!(await liberar(x.atividade.id))) return; await registrar([{ tipo: "retomar", atividadeId: x.atividade.id, dados: { pausaClientId: x.pausa.clientId } }]); toast("Atividade retomada."); }
     finally { setGravando(false); }
   }
   return { retomar, gravando };
@@ -116,7 +120,14 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
   );
 }
 
-export function ModalPausar({ r, x, registrar, onFechar }: { r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; onFechar: () => void }) {
+/**
+ * O modal do motivo da pausa. Também serve à pergunta das OS simultâneas ("Pausar e iniciar esta?"): aí pausa a OUTRA
+ * OS (só o id dela e os motivos da empresa) e `aoPausar` segue com o toque que esperava.
+ */
+export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
+  r: Pick<RetratoAtividade, "motivosPausa">; x: { atividade: Pick<ExecucaoTela["atividade"], "id"> }; registrar: Registrar; onFechar: () => void;
+  aoPausar?: () => void;
+}) {
   const motivos = motivosDoRetrato(r);
   const [escolhido, setEscolhido] = useState<MotivoPausaTela | null>(null);
   const [observacao, setObservacao] = useState("");
@@ -138,6 +149,7 @@ export function ModalPausar({ r, x, registrar, onFechar }: { r: RetratoAtividade
       await registrar(ops);
       toast(escolhido.tipo === "IMPEDIMENTO" ? "Atividade pausada. O escritório vai ser avisado." : "Atividade pausada.");
       if (semSinal()) toast("Sem sinal agora: a pausa ficou no aparelho e sobe sozinha quando o sinal voltar.", "info");
+      aoPausar?.();
       onFechar();
     } finally { setGravando(false); }
   }

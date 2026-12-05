@@ -20,6 +20,7 @@ import { ProvedorTecnico, irPara, useTecnico, useVista, voltarPara, type Usuario
 import type { ConfigApp } from "@/lib/tecnico/config-app";
 import { Agenda, MeuDia } from "@/components/tecnico/meu-dia";
 import { VistaOs } from "@/components/tecnico/execucao";
+import { HostSimultaneas } from "@/components/tecnico/simultaneas";
 import { VistaFichaEquipamento } from "@/components/tecnico/qr-equipamento";
 import { VistaDespesas } from "@/components/tecnico/despesas";
 import { VistaOQueLevar } from "@/components/tecnico/o-que-levar";
@@ -150,6 +151,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     // campo-sol: contraste de leitura no sol (texto de apoio, alertas e botões principais ≥ 7:1), só no app do técnico
     <div className="min-h-screen bg-surface-page campo-sol">
       <Avisos />
+      {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
+      <HostSimultaneas />
       <header ref={topo} className="sticky top-0 z-30 bg-white border-b border-surface-border safe-top" data-topo-app data-topo-interno={interna || undefined}>
         {/* T1 (19): nas telas internas (OS, equipamento, checklist) o cabeçalho é a barra fina da tela (voltar, título ao
             rolar, sincronização em ícone e o chat); a marca fica só nas telas da barra de baixo */}
