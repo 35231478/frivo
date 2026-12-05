@@ -10,8 +10,24 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 
-/** Uma foto da sequência: o que fotografar e para onde ela vai */
-export interface PassoFoto { chave: string; rotulo: string; onFoto: (dataUrl: string) => void | Promise<void> }
+/**
+ * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
+ * passo e tira quantas fotos o técnico quiser, sem voltar à tela a cada uma; ele segue com "Próxima" ou "Concluir".
+ * Sem `varias` (a foto pedida de um item), a câmera segue sozinha para o passo seguinte depois de uma foto.
+ */
+export interface PassoFoto { chave: string; rotulo: string; onFoto: (dataUrl: string) => void | Promise<void>; varias?: boolean }
+
+/**
+ * T2 (5): o que a câmera faz depois de uma foto guardada — fica no passo (`varias`), segue para o próximo ou fecha
+ * (a última foto de uma sequência só de fotos pedidas). Regra pura: a tela só desenha.
+ */
+export function depoisDaFoto(passos: readonly Pick<PassoFoto, "varias">[], i: number): "fica" | "segue" | "fecha" {
+  if (passos[i]?.varias) return "fica";
+  return i + 1 >= passos.length ? "fecha" : "segue";
+}
+
+/** "1 foto", "3 fotos" (a contagem do passo, em texto) */
+export const textoFotos = (n: number) => (n === 1 ? "1 foto" : `${n} fotos`);
 
 /** A câmera ao vivo foi recusada neste aparelho (nesta sessão): as próximas fotos vão direto à câmera do sistema */
 const CHAVE_RECUSADA = "frivo:camera-ao-vivo-recusada";
@@ -30,7 +46,8 @@ const paraBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, falha) =>
 /**
  * CÂMERA DO EQUIPAMENTO: a câmera ao vivo dentro do app. 1 toque abre, 1 toque fotografa — sem a tela
  * "Usar foto" da câmera do sistema. Com várias fotos pedidas, ela segue para a próxima sozinha ("2 de 3")
- * e fecha na última. Cada foto passa pelo MESMO caminho de toda foto do app (`processarFoto`). Se a câmera
+ * e fecha na última. No passo de várias fotos (Antes, Depois, Fotos) ela fica aberta: o técnico tira quantas quiser
+ * e toca "Concluir" (T2, leva de campo 05/12). Cada foto passa pelo MESMO caminho de toda foto do app (`processarFoto`). Se a câmera
  * ao vivo não abrir (bloqueada, sem câmera, navegador antigo), a câmera do sistema assume, sem perder a foto.
  */
 export function CameraSequencia({ passos, titulo, marca, onFechar }: {
@@ -44,7 +61,12 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
   const [motivo, setMotivo] = useState("");
   const [i, setI] = useState(0);
   const [salvando, setSalvando] = useState(false);
+  // T2 (5): quantas fotos neste passo e na câmera toda (o "Concluir" fecha como sequência feita)
+  const [noPasso, setNoPasso] = useState(0);
+  const [total, setTotal] = useState(0);
   const passo = passos[Math.min(i, passos.length - 1)];
+  const ultimo = i + 1 >= passos.length;
+  const avancar = () => { setI(i + 1); setNoPasso(0); };
   // D15: o voltar do aparelho fecha a câmera (o mesmo que o X: as fotos já tiradas ficam)
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
@@ -71,7 +93,11 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
 
   async function guardar(dataUrl: string) {
     await passo.onFoto(dataUrl);
-    if (i + 1 >= passos.length) onFechar(true); else setI(i + 1);
+    setTotal((n) => n + 1);
+    const depois = depoisDaFoto(passos, i);
+    if (depois === "fecha") onFechar(true);
+    else if (depois === "segue") avancar();
+    else setNoPasso((n) => n + 1);
   }
 
   async function disparar() {
@@ -110,8 +136,11 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
       </div>
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black">
-        {/* Galeria só quando a empresa deixa ("Foto somente pela câmera" desligado) */}
-        {!config.fotoSomenteCamera && fase === "pronta" ? (
+        {/* Galeria só quando a empresa deixa ("Foto somente pela câmera" desligado); na câmera que junta várias
+            fotos, a contagem do passo fica no lugar */}
+        {passo.varias && noPasso > 0 ? (
+          <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
+        ) : !config.fotoSomenteCamera && fase === "pronta" ? (
           <BotaoFoto rotulo="Galeria" marca={marca} onFoto={guardar} icone={Images}
             className="justify-self-start border-0 bg-transparent text-white px-2" />
         ) : <span />}
@@ -119,9 +148,16 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
           className="w-20 h-20 rounded-full border-4 border-white bg-white/20 active:bg-white/40 disabled:opacity-40 inline-flex items-center justify-center">
           {salvando ? <Loader2 className="w-7 h-7 animate-spin" /> : <Camera className="w-7 h-7" />}
         </button>
-        {passos.length > 1 && i + 1 < passos.length ? (
-          <button type="button" onClick={() => setI(i + 1)} data-pular-passo className={cn("justify-self-end inline-flex items-center gap-1 text-sm font-semibold touch-target px-2")}>
-            Pular <SkipForward className="w-4 h-4" />
+        {!ultimo ? (
+          // Passo com fotos tiradas: "Próxima"; sem foto ainda: "Pular"
+          <button type="button" onClick={avancar} data-pular-passo data-proximo-passo={noPasso > 0 || undefined} className={cn("justify-self-end inline-flex items-center gap-1 text-sm font-semibold touch-target px-2")}>
+            {noPasso > 0 ? "Próxima" : "Pular"} <SkipForward className="w-4 h-4" />
+          </button>
+        ) : passo.varias ? (
+          // T2 (5): a câmera junta várias fotos; "Concluir" fecha (as fotos já estão guardadas, uma a uma)
+          <button type="button" onClick={() => onFechar(total > 0)} data-concluir-camera
+            className="justify-self-end rounded-full bg-white text-ink text-sm font-bold touch-target px-4 py-2">
+            Concluir
           </button>
         ) : <span />}
       </div>

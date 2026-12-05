@@ -153,19 +153,38 @@ describe("endereço das vistas: os atalhos novos", () => {
 });
 
 describe("câmera ao vivo no equipamento", () => {
-  it("'Foto antes': 1 toque abre a câmera do app, 1 toque fotografa — a foto vai para a fila e a câmera fecha", async () => {
+  // T2 (5, leva de campo 05/12): a câmera do "Foto antes" fica aberta para várias fotos e fecha no "Concluir" (antes,
+  // fechava sozinha depois de uma)
+  it("'Foto antes': 1 toque abre a câmera do app, 1 toque fotografa — a foto vai para a fila e o 'Concluir' fecha", async () => {
     await abrirEquipamento();
     await clicar(botao("Foto antes"));
     await cameraPronta();
     expect(getUserMedia).toHaveBeenCalledWith({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes do serviço");
-    expect($("[data-contagem-passo]")).toBeNull(); // uma foto só
+    expect($("[data-contagem-passo]")).toBeNull(); // um passo só
     expect($("[data-pular-passo]")).toBeNull();
     await disparar();
+    expect(texto($("[data-fotos-passo]"))).toBe("1 foto");
+    await clicar($("[data-concluir-camera]"));
     await esperarAte(() => !camera(), "câmera fechou");
     expect(await fotosNaFila()).toEqual([{ itemId: null, momento: "ANTES", eq: "eqA" }]);
     expect(faixas.every((f) => f.stop.mock.calls.length > 0)).toBe(true); // a câmera desliga ao fechar
     expect($("[data-secao=antes] [data-contagem-fotos]")!.textContent).toBe("1");
+  });
+
+  it("T2 (5): várias fotos antes sem voltar à tela — a câmera fica aberta, conta as fotos e só fecha no 'Concluir'", async () => {
+    await abrirEquipamento();
+    await clicar(botao("Foto antes"));
+    await cameraPronta();
+    for (let k = 0; k < 3; k++) await disparar();
+    expect(camera()).toBeTruthy();
+    expect(texto($("[data-rotulo-passo]"))).toBe("Foto antes do serviço");
+    expect(texto($("[data-fotos-passo]"))).toBe("3 fotos");
+    expect(await fotosNaFila()).toEqual([1, 2, 3].map(() => ({ itemId: null, momento: "ANTES", eq: "eqA" })));
+    await clicar($("[data-concluir-camera]"));
+    await esperarAte(() => !camera(), "câmera fechou");
+    expect($("[data-secao=antes] [data-contagem-fotos]")!.textContent).toBe("3");
+    expect(getUserMedia).toHaveBeenCalledTimes(1); // uma câmera só para as três
   });
 
   it("TUDO OK com fotos pedidas faltando: a câmera já abre nelas e segue sozinha até a foto depois; no fim, desce até a 1ª medição", async () => {
@@ -183,6 +202,8 @@ describe("câmera ao vivo no equipamento", () => {
     expect($("[data-pular-passo]")).toBeNull(); // a última não tem "Pular"
     rolou = [];
     await disparar();
+    // T2 (5): a foto depois junta várias; o "Concluir" fecha a sequência
+    await clicar($("[data-concluir-camera]"));
     await esperarAte(() => !camera(), "câmera fechou");
     expect(await fotosNaFila()).toEqual([
       { itemId: "iFiltro", momento: null, eq: "eqA" }, { itemId: "iSerp", momento: null, eq: "eqA" }, { itemId: null, momento: "DEPOIS", eq: "eqA" },
@@ -237,6 +258,8 @@ describe("câmera ao vivo no equipamento", () => {
       Object.defineProperty(input, "files", { configurable: true, value: [new File([new Uint8Array([1])], "f.jpg", { type: "image/jpeg", lastModified: Date.now() })] });
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    await esperarAte(() => !!$("[data-concluir-camera]"), "foto guardada");
+    await clicar($("[data-concluir-camera]"));
     await esperarAte(() => !camera(), "câmera fechou");
     expect(await fotosNaFila()).toEqual([{ itemId: null, momento: "ANTES", eq: "eqA" }]);
     // Outra tela (ou o mesmo app depois): o botão já é o da câmera do sistema — nada de pedir a câmera de novo
@@ -263,6 +286,7 @@ describe("câmera ao vivo no equipamento", () => {
     await abrirEquipamento();
     await clicar($("[data-secao=depois] [data-botao-camera]"));
     await cameraPronta(); await disparar();
+    await clicar($("[data-concluir-camera]"));
     await esperarAte(() => !camera(), "foto depois tirada");
     await clicar($("[data-item=iFiltro] [data-botao-camera]"));
     await cameraPronta();
@@ -281,6 +305,7 @@ describe("câmera ao vivo no equipamento", () => {
     await cameraPronta();
     rolou = [];
     for (let k = 0; k < 3; k++) await disparar();
+    await clicar($("[data-concluir-camera]"));
     await esperarAte(() => rolou.length > 0, "desceu");
     expect(rolou.map((el) => el.closest("[data-item]")?.getAttribute("data-item"))).toEqual(["iDes"]);
   });

@@ -151,7 +151,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const passosDesde = (it: ItemTela): PassoFoto[] => {
     const passo = (q: ItemTela): PassoFoto => ({ chave: q.id, rotulo: q.texto, onFoto: (d) => foto(d, { itemId: q.id }) });
     const depois = e.itens.slice(e.itens.indexOf(it) + 1).filter((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
-    const fotoDepois: PassoFoto[] = fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }];
+    const fotoDepois: PassoFoto[] = fotosDe(null, "DEPOIS").length ? [] : [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }];
     return [passo(it), ...depois.map(passo), ...fotoDepois];
   };
   /**
@@ -298,7 +298,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       <div role="tabpanel" id="painel-etapa-antes" aria-labelledby="etapa-antes" hidden={etapa !== "antes"} className="space-y-4" data-painel-etapa="antes">
         <Secao titulo="Fotos antes" contagem={fotosDe(null, "ANTES").length} chave="antes"
-          acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }) }]} />}>
+          acao={!so && <BotaoCamera rotulo="Foto antes" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "antes", rotulo: "Foto antes do serviço", onFoto: (d) => foto(d, { momento: "ANTES" }), varias: true }]} />}>
           <FotosDoEquipamento fotos={fotosDe(null, "ANTES")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
         </Secao>
       </div>
@@ -357,7 +357,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       <div role="tabpanel" id="painel-etapa-depois" aria-labelledby="etapa-depois" hidden={etapa !== "depois"} className="space-y-4" data-painel-etapa="depois">
         <Secao titulo="Fotos depois" contagem={fotosDe(null, "DEPOIS").length} chave="depois"
-          acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }]} />}>
+          acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }), varias: true }]} />}>
           <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
         </Secao>
         {/* A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido" */}
