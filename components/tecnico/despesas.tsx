@@ -32,7 +32,7 @@ export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa de
 /** A dica de "Minhas despesas" (o "?" do topo) */
 export const DICA_DESPESAS = "Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado).";
 /** N2: com o lançamento desligado, a dica diz o que a tela ainda mostra */
-export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui você acompanha as que já lançou: a aprovação do escritório e o reembolso.";
+export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui ficam as já lançadas, com a aprovação do escritório e o reembolso.";
 
 /** O estado da despesa no tom da linha (o mesmo ponto e texto do Meu dia): esperando = andamento, decidida = concluída */
 const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
