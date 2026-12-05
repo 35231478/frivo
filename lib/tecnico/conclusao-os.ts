@@ -8,6 +8,7 @@
 import { avaliarFaixa, avisoFaixa, faixaNaUnidade } from "@/lib/checklist/faixas";
 import { horaBR } from "@/lib/fuso";
 import type { CartaoTela, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import { LIMITE_RESUMO, resumoDosServicos, type EquipamentoNoResumo } from "@/lib/relatorio-os/resumo-servicos";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -27,46 +28,66 @@ export function foraDaFaixaDoEquipamento(e: EquipamentoTela): string[] {
   return linhas;
 }
 
-/** Itens marcados "Atenção" (com a observação, quando há) */
-function atencoesDoEquipamento(e: EquipamentoTela): string[] {
-  return e.itens.filter((it) => e.respostas[it.id]?.status === "ATENCAO").map((it) => {
-    const obs = e.respostas[it.id]?.observacao?.trim();
-    return obs ? `${it.texto}: ${obs}` : it.texto;
-  });
+/** Um equipamento da OS como o resumo dos serviços lê (lib/relatorio-os/resumo-servicos): com o que está no aparelho */
+export function equipamentoNoResumo(e: EquipamentoTela): EquipamentoNoResumo {
+  const q = e.equipamento;
+  return {
+    id: q.id, nome: q.titulo, ambiente: q.ambiente ?? q.local, setor: q.setor ?? null,
+    tipo: q.tipo?.nome ?? null, capacidade: q.capacidade ?? null, marca: q.marca ?? (q.fabricante || null),
+    atendido: e.feito,
+    atencoes: e.itens.filter((it) => e.respostas[it.id]?.status === "ATENCAO").map((it) => ({ item: it.texto, observacao: e.respostas[it.id]?.observacao ?? null })),
+    foraDaFaixa: e.feito ? foraDaFaixaDoEquipamento(e) : [],
+    observacao: e.observacao,
+  };
 }
 
 /**
- * O resumo que o app escreve para o escritório. Só fatos registrados na OS, uma linha por assunto; o técnico
- * pode corrigir ou completar (por voz ou teclado) antes de concluir.
+ * O resumo que o app escreve para o escritório, montado NO APARELHO (sem sinal também): o resumo dos serviços por
+ * equipamento (a MESMA função do relatório da OS: totais, uma linha por equipamento com a situação, atenção primeiro,
+ * agrupado por setor, não atendidos com o motivo) e, depois, os extras e os materiais. O técnico pode corrigir ou
+ * completar antes de concluir; o que ele editou não é sobrescrito (a tela cuida disso).
  */
 export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "materiais" | "conclusao">): string {
-  const linhas: string[] = [];
-  const total = x.equipamentos.length;
-  const atendidos = x.equipamentos.filter((e) => e.feito);
-  const naoAtendidos = x.equipamentos.filter((e) => !e.feito);
-  if (total) linhas.push(`${atendidos.length === total ? `${plural(total, "equipamento atendido", "equipamentos atendidos")}` : `${atendidos.length} de ${plural(total, "equipamento atendido", "equipamentos atendidos")}`}.`);
-  else if (x.conclusao.dispensa) linhas.push("Serviço sem equipamento.");
-  for (const e of naoAtendidos) {
-    const motivo = e.observacao?.trim();
-    linhas.push(`Não atendido: ${e.equipamento.titulo}${motivo ? ` — ${motivo}` : ""}.`);
-  }
-  for (const e of atendidos) {
-    const fora = foraDaFaixaDoEquipamento(e);
-    if (fora.length) linhas.push(`Fora da faixa em ${e.equipamento.titulo}: ${fora.join("; ")}.`);
-    const atencao = atencoesDoEquipamento(e);
-    if (atencao.length) linhas.push(`Atenção em ${e.equipamento.titulo}: ${atencao.join("; ")}.`);
-  }
-  if (x.adicionais.length) linhas.push(`${x.adicionais.length === 1 ? "Serviço extra" : "Serviços extras"}: ${x.adicionais.map((a) => a.descricao.trim()).filter(Boolean).join("; ")}.`);
+  const fim: string[] = [];
+  if (x.adicionais.length) fim.push(`${x.adicionais.length === 1 ? "Serviço extra" : "Serviços extras"}: ${x.adicionais.map((a) => a.descricao.trim()).filter(Boolean).join("; ")}.`);
   const materiais = x.materiais ?? [];
-  if (materiais.length) linhas.push(`Materiais: ${materiais.map((m) => `${qtd(m.quantidade)} ${m.unidade} ${m.descricao}`.trim()).join("; ")}.`);
-  return linhas.join("\n");
+  if (materiais.length) fim.push(`Materiais: ${materiais.map((m) => `${qtd(m.quantidade)} ${m.unidade} ${m.descricao}`.trim()).join("; ")}.`);
+  const resto = fim.join("\n");
+  const inicio = x.equipamentos.length
+    ? resumoDosServicos(x.equipamentos.map(equipamentoNoResumo), { limite: Math.max(500, LIMITE_RESUMO - resto.length - 1) }).texto
+    : x.conclusao.dispensa ? "Serviço sem equipamento." : "";
+  return [inicio, resto].filter(Boolean).join("\n");
 }
 
-/** Quantas linhas o campo precisa para mostrar o resumo inteiro no celular (~34 letras por linha) e mais uma para
- * completar, de 3 a 8 */
+/** Quantas linhas o texto ocupa no celular (~34 letras por linha) */
+const linhasDoTexto = (texto: string) => texto.split("\n").reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 34)), 0);
+/**
+ * Recolhido, o campo do resumo mostra até tantas linhas ("Ver tudo" abre o resto): cada equipamento ocupa 2 a 3
+ * linhas no celular, então uma OS de até uns 4 equipamentos aparece inteira; com mais, recolhido.
+ */
+export const LINHAS_RESUMO_RECOLHIDO = 14;
+
+/** Quantas linhas o campo precisa para mostrar o resumo e mais uma para completar, de 3 a 14 (recolhido) */
 export function linhasDoResumo(texto: string): number {
-  const n = texto.split("\n").reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 34)), 0);
-  return Math.min(8, Math.max(3, n + 1));
+  return Math.min(LINHAS_RESUMO_RECOLHIDO, Math.max(3, linhasDoTexto(texto) + 1));
+}
+
+/** Aberto ("Ver tudo"): o texto inteiro e mais uma linha */
+export const linhasDoResumoAberto = (texto: string) => Math.max(3, linhasDoTexto(texto) + 1);
+
+/** O resumo passa do recolhido? (mostra o "Ver tudo") */
+export const resumoLongo = (texto: string) => linhasDoTexto(texto) + 1 > LINHAS_RESUMO_RECOLHIDO;
+
+/**
+ * O resumo que o TÉCNICO editou fica guardado no aparelho (por atividade) até concluir: reabrir o Concluir não o troca
+ * pelo automático. Conveniência do aparelho (sem armazenamento = vale só enquanto a tela está aberta).
+ */
+export const RASCUNHO_RESUMO = "frivo:resumo-conclusao:";
+export function lerRascunhoResumo(chave: string): string | null {
+  try { return globalThis.localStorage?.getItem(chave) ?? null; } catch { return null; }
+}
+export function guardarRascunhoResumo(chave: string, texto: string | null): void {
+  try { if (texto === null) globalThis.localStorage?.removeItem(chave); else globalThis.localStorage?.setItem(chave, texto); } catch { /* sem armazenamento */ }
 }
 
 /** O resumo em números, numa linha: "7 atendidos · 1 não atendido · 1 serviço extra · 3 materiais · 4 fotos" */

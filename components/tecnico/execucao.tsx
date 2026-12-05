@@ -44,7 +44,9 @@ import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
 import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
-import { horariosDaConclusao, linhasDoResumo, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import {
+  RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, numerosDaConclusao, resumoAutomatico, resumoLongo,
+} from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { formatarMoeda } from "@/lib/utils";
@@ -883,10 +885,21 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
   materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
 }) {
-  // O resumo AUTOMÁTICO: o app escreve com o que foi registrado; o técnico confere (e corrige por voz ou teclado)
+  // O resumo AUTOMÁTICO (Detalhe do T4): o resumo dos serviços por equipamento, montado no aparelho com o que está
+  // gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
+  // o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
-  const [automatico] = useState(() => (x.conclusao.ok ? resumoAutomatico(base) : ""));
-  const [resumo, setResumo] = useState(automatico);
+  const automatico = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),
+    [x.conclusao.ok, x.equipamentos, x.adicionais, x.materiais, x.conclusao.dispensa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chaveRascunho = `${RASCUNHO_RESUMO}${x.atividade.id}`;
+  const [editado, setEditado] = useState<string | null>(() => lerRascunhoResumo(chaveRascunho));
+  const resumo = editado ?? automatico;
+  const setResumo = (t: string) => {
+    const proprio = t === automatico ? null : t;
+    setEditado(proprio);
+    guardarRascunhoResumo(chaveRascunho, proprio);
+  };
+  const [verTudo, setVerTudo] = useState(false);
   const pedeQuantidade = !!obra && obra.quantidadePrevista != null && obra.quantidadePrevista > 0;
   const [quantidade, setQuantidade] = useState(() => (pedeQuantidade && obra?.quantidadeExecutada != null ? String(obra.quantidadeExecutada).replace(".", ",") : ""));
   const quantidadeObra = pedeQuantidade ? lerQuantidadeObra(quantidade) : null;
@@ -977,8 +990,15 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             })()}
           </div>
           {onLancarMaterial && <MaterialPadraoNaConclusao x={x} mp={materialPadrao} onLancar={onLancarMaterial} />}
-          <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo} linhas={linhasDoResumo(automatico)} />
-          {!!automatico && resumo === automatico && <p className="text-xs text-ink-muted" data-resumo-automatico>O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou teclado.</p>}
+          <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
+            <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
+              linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
+            {/* Muitos equipamentos: o campo abre recolhido; "Ver tudo" mostra o resumo inteiro */}
+            {resumoLongo(resumo) && (
+              <button type="button" onClick={() => setVerTudo((v) => !v)} data-ver-tudo-resumo aria-expanded={verTudo}
+                className="mt-1 text-sm font-semibold text-primary-700 min-h-[44px] touch-target">{verTudo ? "Recolher" : "Ver tudo"}</button>
+            )}
+          </div>
           {faltaResumo && <p className="text-xs text-ink-muted" data-falta-resumo>Preencha o resumo da conclusão para concluir a atividade.</p>}
           {pedeQuantidade && (
             <div className="space-y-1" data-quantidade-obra>
@@ -1015,6 +1035,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
           <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => {
             // Item 23: a marcação do orçamento só entra quando mudou algo (sem ela, a conclusão é a de sempre)
             const marcacao = orcamentoDaConclusao(x, orcamento);
+            guardarRascunhoResumo(chaveRascunho, null);
             if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
           }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
