@@ -835,7 +835,9 @@ function EmitirBoleto({ conta, onEmitido }: { conta: ContaAcoes; onEmitido: (b: 
 export function mensagemDoBoleto(conta: Pick<ContaAcoes, "clienteNome" | "valor" | "valorRecebido" | "status" | "boletoVencimento">, linha: string) {
   // Conta já quitada por fora com o boleto ainda emitido: sem saldo, vale o valor da conta (nunca "R$ 0,00")
   const saldo = saldoDaConta(conta);
-  return `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
+  // Corpo da mensagem que vai ao cliente (não é texto da tela), no mesmo formato da cobrança acima
+  const corpo = `Prezado(a) ${conta.clienteNome}, segue o boleto no valor de ${formatarMoeda(saldo > 0 ? saldo : Number(conta.valor))} com vencimento em ${formatarData(conta.boletoVencimento)}.\nLinha digitável: ${linha}`;
+  return corpo;
 }
 
 function BoletoEmitido({ conta, boleto, onAlterado }: { conta: ContaAcoes; boleto: { linhaDigitavel: string | null; codigoBarras: string | null }; onAlterado: () => void }) {

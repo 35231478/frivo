@@ -84,8 +84,9 @@ export function NotificacoesAparelho({ modo }: { modo: "app" | "escritorio" }) {
     // auditoria 05/12, N10: confirmação da casa antes de revogar (o aparelho deixa de receber; se for este, desliga aqui)
     const este = estado?.situacao === "ativo" && estado.endpoint.endsWith(a.final);
     const ok = await confirmar({
-      titulo: "Revogar este aparelho?",
-      mensagem: `${a.aparelho} deixa de receber notificações${este ? ". É o aparelho que você está usando agora" : ""}. Para voltar a receber, ative as notificações nele de novo.`,
+      // O aparelho em uso vai no título; a mensagem fica curta (ratchet da despoluição)
+      titulo: este ? "Revogar o aparelho em uso agora?" : "Revogar este aparelho?",
+      mensagem: `${a.aparelho} deixa de receber notificações. Para voltar a receber, ative as notificações nele de novo.`,
       confirmarTexto: "Revogar", perigo: true,
     });
     if (!ok) return;

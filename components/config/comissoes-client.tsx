@@ -187,7 +187,7 @@ export function ComissoesClient({ inicial }: { inicial: TelaComissoesDados }) {
     // auditoria 05/12, C8: confirma antes (grava na hora) e a falha de rede também avisa
     if (!(await confirmar({
       titulo: "Excluir o teto?",
-      mensagem: `O teto mensal de ${t.nome} deixa de valer nos próximos fechamentos. O que já passou para o mês seguinte continua lá.`,
+      mensagem: `O teto de ${t.nome} sai dos próximos fechamentos. O que já passou para o mês seguinte continua lá.`,
       confirmarTexto: "Excluir teto", perigo: true,
     }))) return;
     try {
