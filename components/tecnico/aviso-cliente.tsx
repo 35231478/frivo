@@ -12,7 +12,7 @@ import { TITULO_LONGE, coordDaRota, distanciaLonge, textoLonge, type Longe } fro
 import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
-import { EVENTOS_AVISO, avisoDoDia, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
+import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const TOM: Record<TomAviso, string> = {
@@ -77,15 +77,18 @@ async function chegadaLonge(rota: string | null | undefined): Promise<Longe | nu
 
 /**
  * "A caminho" e "Cheguei" — os mesmos toques no card do Meu dia/Agenda e no rodapé da OS aberta antes de chegar.
- * OS marcada para outro dia pergunta antes (um toque por engano avisaria o cliente). "Cheguei" registra a chegada
- * e entra na OS: sem destino do QR, segue direto para o primeiro equipamento a fazer.
+ * N4 (decisão do Edione): OS de DIA FUTURO não tem os dois (`futuro`: a tela não mostra os botões; o toque, se vier,
+ * não grava nada; o servidor também recusa). OS de dia passado (atrasada) pergunta antes (um toque por engano avisaria
+ * o cliente). "Cheguei" registra a chegada e entra na OS: sem destino do QR, segue direto para o primeiro equipamento.
  */
 export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null; rota?: string | null }, depoisDeChegar?: { e?: string | null; inc?: string | null }) {
   const agora = useAgora();
   const { tocar, tocando } = useToqueAviso(c.atividadeId);
   // OS simultâneas (leva campo, item 18): "A caminho" já conta — a regra da empresa confere antes do toque
   const liberar = useLiberarParaIniciar();
+  const futuro = ehDiaFuturo(c.dia, agora);
   async function confirmarOutroDia(pergunta: string) {
+    if (futuro) return false;
     if (!c.dia || c.dia === chaveDiaBR(agora)) return true;
     return confirmar({ titulo: `OS agendada para ${diaMes(c.dia)}`, mensagem: pergunta, confirmarTexto: "Sim" });
   }
@@ -105,7 +108,7 @@ export function useAcoesDeChegada(c: { atividadeId: string; dia?: string | null;
     toqueLeve();
     await tocar("A_CAMINHO");
   }
-  return { chegar, aCaminho, tocando };
+  return { chegar, aCaminho, tocando, futuro };
 }
 
 /** O link que abre o WhatsApp do técnico com a mensagem pronta (o sistema não envia WhatsApp sozinho). */

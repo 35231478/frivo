@@ -23,6 +23,8 @@ import {
 
 import { cadastroEquipamentoSchema } from "@/lib/tecnico/cadastro-equipamento";
 import { cadastrarEquipamentoEmCampo } from "@/lib/execucao/cadastro-campo";
+import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
+import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
 import { avisarCliente } from "@/lib/execucao/aviso-cliente";
 import { aceiteLocalSchema } from "@/lib/os/aceite";
@@ -31,7 +33,9 @@ import { materialRemoverSchema, materialSchema } from "@/lib/tecnico/materiais";
 import { gravarMaterial, removerMaterial } from "@/lib/execucao/materiais-campo";
 import { comentarioSchema } from "@/lib/tecnico/comentarios";
 import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecnicoVe } from "@/lib/execucao/comentarios";
-import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
+import { ENTRAM_DEPOIS_DE_CONCLUIDA, NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import { concluirSemEquipamento } from "@/lib/execucao/concluir-sem-equipamento";
+import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
@@ -75,6 +79,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("scan"), valor: z.string().min(1).max(500) }).strict(),
   // Cadastro em campo: o id do equipamento novo vai DENTRO de `dados` (ainda não há vínculo para conferir)
   z.object({ ...base, tipo: z.literal("cadastrarEquipamento"), dados: cadastroEquipamentoSchema }).strict(),
+  // N6: o técnico desfaz o PRÓPRIO cadastro em campo (já no servidor), antes de concluir. O equipamento vai em `dados`
+  // (não no topo): ele sai da tela na hora, e o que ficou na fila "de um equipamento fora da OS" (A17) não o conta
+  z.object({ ...base, tipo: z.literal("desfazerCadastroEquipamento"), dados: desfazerCadastroSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -106,7 +113,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("naoConcluida"), dados: naoConcluidaSchema.strict() }).strict(),
   // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
   z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
-  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema }).strict(),
+  // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
+  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
 ]);
@@ -124,7 +132,34 @@ export interface OpcoesLote {
   ip?: string | null; userAgent?: string | null;
   /** Quem manda o lote tem "OS › Editar" (ausente = sim: chamadas internas e testes antigos) */
   podeEditarOs?: boolean;
+  /** N12: pode colher o aceite do cliente — OS › Editar ou OS › Concluir (podeColherAceite; ausente = sim) */
+  podeColherAceite?: boolean;
+  /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
+  podeConcluirOs?: boolean;
 }
+
+export const MSG_SEM_PERMISSAO_ACEITE = "Sem permissão para registrar o aceite do cliente.";
+export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem equipamento: fale com o escritório.";
+
+/**
+ * N9: o que a gravação atrasada era, na recusa ("Atividade concluída por Ana às 14:32: o serviço extra não entra
+ * mais."). A foto e a resposta do checklist entram (ENTRAM_DEPOIS_DE_CONCLUIDA); o que passa a atividade concluída por
+ * regra própria (concluir, aceite, chat, despesa, legendas) não chega aqui.
+ */
+const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
+  iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
+  fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", formulario: "o formulário",
+  vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
+  desfazerCadastroEquipamento: "o cadastro desfeito",
+  adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
+  adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
+  material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
+  naoConcluida: "o encerramento da visita",
+  // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
+  precisaOrcamento: "o pedido de orçamento",
+};
+/** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -156,9 +191,12 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   const equipamentoId = "equipamentoId" in op ? op.equipamentoId : undefined;
   // OS cancelada: só o que não é execução passa (o comentário tem a regra dele — conversa só para leitura; a despesa
   // que o técnico já pagou vai para o escritório decidir); o resto volta com MSG_OS_CANCELADA
+  const permitirBloqueada = PASSAM_BLOQUEADA.has(op.tipo);
   const ctx = await carregarContexto(ator, op.atividadeId, {
-    equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "precisaOrcamento" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda",
+    equipamentoId, permitirBloqueada,
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa",
+    // N9: a gravação atrasada numa atividade já concluída — a foto e a resposta entram; o resto diz quem concluiu
+    ...(!permitirBloqueada && { depoisDeConcluida: { entra: ENTRAM_DEPOIS_DE_CONCLUIDA.has(op.tipo), oque: OQUE_ATRASADA[op.tipo] ?? "esta gravação" } }),
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
   // OS simultâneas (leva campo, item 18): "A caminho", "Cheguei" e "Retomar" voltam a ocupar o técnico — a regra da
@@ -183,6 +221,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem });
     case "scan": return vincularPorQr(ctx, op.valor);
     case "cadastrarEquipamento": return cadastrarEquipamentoEmCampo(ctx, op.dados);
+    case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);
@@ -190,7 +229,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "fotoOs": return adicionarFotoOs(ctx, op.dados);
     case "fotoOsRemover": return removerFotoOs(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoOsLegenda": return editarLegendaFoto({ ...ator, podeEditarOs: lote.podeEditarOs ?? true }, ctx.atividade.ordemServico.id, {
-      origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id,
+      origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id, doApp: ctx,
     });
     case "fotoLegenda": {
       const p = { origem: "EXECUCAO" as const, fotoId: op.dados.id, clientId: op.dados.clientId, atividadeId: ctx.atividade.id };
@@ -216,16 +255,27 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {
         return { ok: false, status: 422, erro: "Preencha o resumo da conclusão para concluir a atividade." };
       }
-      const r = await concluirAtividade(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
+      const { semEquipamentoMotivo, ...dados } = op.dados;
+      const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };
+      let r: ResultadoAcao<unknown>;
+      if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
+      // N13: justificou a falta de equipamento no Concluir — o mesmo núcleo da rota da OS (grava o motivo e conclui)
+      else if (lote.podeConcluirOs === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_JUSTIFICAR };
+      else {
+        r = await concluirSemEquipamento({
+          empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, osId: ctx.atividade.ordemServico.id, motivo: semEquipamentoMotivo,
+          contexto: async () => ctx, dados, relogio,
+        });
+      }
       // Leva campo (item 16): concluída sem material lançado → "Material sugerido, a conferir" no histórico da OS (sem
       // baixar estoque). Sem travar a conclusão: se falhar, só não registra
-      if (r.ok && !(r.dados as { jaEstava?: boolean }).jaEstava) {
+      if (r.ok && !(r.dados as { jaEstava?: boolean } | null)?.jaEstava) {
         await registrarMaterialSugerido(ctx).catch((e) => { console.error("[material padrão] sugestão não registrada", e); return false; });
       }
       return r;
     }
     case "aceite":
-      if (lote.podeEditarOs === false) return { ok: false, status: 403, erro: "Sem permissão para registrar o aceite do cliente." };
+      if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
   }
 }
@@ -237,6 +287,8 @@ const json = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
 export async function processarLote(ator: Ator, operacoes: unknown[], lote: OpcoesLote = {}): Promise<ResultadoOperacao[]> {
   const resultados: ResultadoOperacao[] = [];
   const travadas = new Set<string>();
+  // N9: travadas pela recusa "atividade já concluída" — a foto e a resposta seguintes ainda entram (esperaRecusada)
+  const concluidas = new Set<string>();
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
@@ -264,7 +316,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       }
       continue;
     }
-    if (travadas.has(op.atividadeId) && !NAO_ESPERAM.has(op.tipo)) {
+    if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))) {
       resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
       continue;
     }
@@ -285,7 +337,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       resultados.push({ id: op.id, ok: true, status: r.status, dados: resultado });
     } else {
       // A mensagem do chat e o QR recusados não seguram o resto da atividade (o mesmo do aparelho: NAO_TRAVAM)
-      if (!NAO_TRAVAM.has(op.tipo)) travadas.add(op.atividadeId);
+      if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : travadas).add(op.atividadeId);
       resultados.push({ id: op.id, ok: false, status: r.status, erro: r.erro, ...(r.extra && { extra: json(r.extra) }) });
     }
   }

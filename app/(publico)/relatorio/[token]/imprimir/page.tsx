@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { carregarRelatorioPorToken } from "@/lib/relatorio-server";
+import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
 import { RelatorioDocumento } from "@/components/relatorio/relatorio-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 
@@ -8,9 +9,13 @@ export const metadata = { title: "Imprimir relatório", robots: { index: false, 
 
 export default async function ImprimirRelatorioPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const dados = await carregarRelatorioPorToken(token);
+  // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
+  const dados = await carregarRelatorioPorToken(token, { fotos: "referencia" });
   if (!dados) notFound();
-  const { relatorio, empresa, os, equipamentos, blocos } = dados;
+  const link = { base: `/relatorio/${encodeURIComponent(token)}/foto` };
+  const { relatorio, empresa, equipamentos } = dados;
+  const { blocos, adicionais, fotosServico } = linkarDocumento({ blocos: dados.blocos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link, true);
+  const os = { ...dados.os, atividades: dados.os.atividades.map((a) => ({ ...a, respostas: linkarRespostas(a.respostas, link, true) })) };
 
   return (
     <>
@@ -23,7 +28,7 @@ export default async function ImprimirRelatorioPage({ params }: { params: Promis
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={dados.adicionais} fotosServico={dados.fotosServico} />
+          <RelatorioDocumento relatorio={relatorio} empresa={empresa} os={os} equipamentos={equipamentos} blocos={blocos} adicionais={adicionais} fotosServico={fotosServico} />
         </div>
         <AutoPrint />
       </div>

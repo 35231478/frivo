@@ -127,8 +127,9 @@ describe.skipIf(!URL_PG)("pontas soltas de cadastro (PostgreSQL real)", () => {
 
     // a conta em aberto continua editável e cancelável; a parcial cancela pela tela dela (o lote é mais rígido)
     expect((await rota("api/contas-pagar/[id]", "PUT", { descricao: "Gás R410A" }, { id: "cpAberta" })).status).toBe(200);
-    expect((await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpAberta" })).status).toBe(200);
-    expect((await rota("api/contas-pagar/[id]", "DELETE", undefined, { id: "cpParcial" })).status).toBe(200);
+    // D12 (05/12): cancelar pede o motivo
+    expect((await rota("api/contas-pagar/[id]", "DELETE", { motivo: "Lançada em duplicidade" }, { id: "cpAberta" })).status).toBe(200);
+    expect((await rota("api/contas-pagar/[id]", "DELETE", { motivo: "Lançada em duplicidade" }, { id: "cpParcial" })).status).toBe(200);
     expect((await prisma.contaPagar.findMany({ where: { id: { in: ["cpAberta", "cpParcial"] } }, select: { status: true } })).map((c: any) => c.status)).toEqual(["CANCELADO", "CANCELADO"]);
   });
 

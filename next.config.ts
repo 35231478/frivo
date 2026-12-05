@@ -84,6 +84,9 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: naVercel },
   eslint: { ignoreDuringBuilds: naVercel },
   experimental: { webpackBuildWorker: true, webpackMemoryOptimizations: true },
+  // A letra de rubrica do bloco "Executado por" é lida do disco ao gerar o PDF (lib/pdf/executado-por.ts):
+  // sem esta linha a função na Vercel não leva o arquivo e o PDF cai para a itálica padrão
+  outputFileTracingIncludes: { "/relatorio/atividade/[id]/pdf": ["./lib/pdf/fontes/allura-latim.ttf"] },
   async headers() {
     return [
       {

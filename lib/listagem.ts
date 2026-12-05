@@ -11,6 +11,8 @@
 export const TAMANHOS_PAGINA = [25, 50, 100] as const;
 export const TAMANHO_PADRAO = 50;
 export const MAX_SUGESTOES = 5;
+/** Menos letras que isso não busca sugestão (nem consulta o banco) */
+export const MIN_LETRAS_BUSCA = 2;
 /** Preferência de itens por página do usuário (vale para todas as listas, neste navegador) */
 export const CHAVE_TAMANHO_PAGINA = "frivo:listas:por";
 

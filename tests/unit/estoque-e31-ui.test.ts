@@ -4,8 +4,8 @@
  *  - Produtos: coluna "Categoria" (só o nome; sem categoria = "Sem categoria"; desde o "Orçamento E" Material × Peça
  *    é a coluna Uso), filtro por categoria no topo (Todas / Sem categoria / as cadastradas,
  *    na URL e na consulta à API), e o seletor de categoria no formulário (vai como categoriaProdutoId);
- *  - Categorias de produto: lista com a pílula do comportamento e o uso; formulário com o select do
- *    comportamento (obrigatório) e o ⓘ fora de botão.
+ *  - Categorias de produto: lista com o nome e o uso; formulário só com o nome (D3, 05/12: a categoria só agrupa,
+ *    o comportamento de faturamento saiu da tela).
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
@@ -147,7 +147,7 @@ describe("Produtos", () => {
     expect(opcoes).toEqual(["Peças de reposição", "Materiais de instalação/consumo"]); // a inativa não é escolha nova
     // cadastro rápido inline (Princípio 1): é o pé da lista, com o ícone de mais
     expect(txt(raiz.querySelector("[data-acao-busca]"))).toBe("Nova categoria de produto…");
-    // pronto-janeiro-3: a categoria só sugere o Uso do produto novo; quem decide a cobrança é o Uso
+    // D3 (05/12): a categoria só agrupa; quem decide a cobrança é o Uso
     expect(document.body.textContent).toContain("Quem decide a cobrança é o campo Uso");
     await digitar($('input[id]:not([type=checkbox])'), "Válvula de expansão");
     await escolher(sel, "cMat");
@@ -158,22 +158,19 @@ describe("Produtos", () => {
 });
 
 describe("Categorias de produto", () => {
-  it("lista: nome, pílula do comportamento e uso; formulário com o select do comportamento (obrigatório) e o ⓘ fora de botão", async () => {
+  // D3 (05/12): a categoria só agrupa. Sem a coluna "Faturamento", sem a pílula e sem o select do comportamento
+  it("lista: nome e uso (sem faturamento); formulário só com o nome", async () => {
     const { CategoriasProdutoTela } = await import("@/components/cadastros/telas/categorias-produto");
     await montar(createElement(CategoriasProdutoTela));
-    expect($$("[data-cadastro=categorias-produto] thead th").map(txt).filter((t) => t !== "Selecionar a página").slice(0, 3)).toEqual(["Categoria", "Faturamento", "Produtos"]);
+    expect($$("[data-cadastro=categorias-produto] thead th").map(txt).filter((t) => t !== "Selecionar a página").slice(0, 2)).toEqual(["Categoria", "Produtos"]);
     const linhas = $$("[data-cadastro=categorias-produto] tbody tr");
-    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*Peça\s*1 produto\(s\)/);
-    expect(txt(linhas[1])).toMatch(/^Materiais de instalação\/consumo\s*Material\s*—/);
-    expect(linhas[0].querySelector("[data-comportamento]")!.getAttribute("data-comportamento")).toBe("VENDA_A_PARTE");
+    expect(txt(linhas[0])).toMatch(/^Peças de reposição\s*1 produto\(s\)/);
+    expect(txt(linhas[1])).toMatch(/^Materiais de instalação\/consumo\s*—/);
+    expect(linhas.some((l) => l.querySelector("[data-comportamento]"))).toBe(false);
     await clicar($("[data-acao=novo-cadastro]"));
-    const sel = $<HTMLSelectElement>('select[id]')!;
-    expect([...sel.options].map((o) => o.value)).toEqual(["VENDA_A_PARTE", "INCLUSO_NO_SERVICO"]);
-    expect([...sel.options][0].textContent).toMatch(/^Peça — Vendida à parte/);
-    expect($("[data-dica]")!.parentElement!.closest("button, a")).toBeNull(); // ⓘ do campo fora de qualquer botão
+    expect($('select[id]')).toBeNull();
     await digitar($('input[id]'), "Consumíveis");
-    await escolher(sel, "INCLUSO_NO_SERVICO");
     await clicar([...document.querySelectorAll("button")].find((b) => txt(b) === "Salvar") ?? null);
-    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ nome: "Consumíveis", comportamento: "INCLUSO_NO_SERVICO" });
+    expect(chamadas.find((c) => c.metodo === "POST")!.corpo).toEqual({ nome: "Consumíveis" });
   });
 });

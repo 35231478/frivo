@@ -8,15 +8,16 @@ import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch, ToggleGroup } from "@/components/ui/toggle-switch";
 import { toast } from "@/components/ui/avisos";
 import { SomenteLeitura, erroDaResposta, usePodeGerenciarConfig } from "@/components/config/permissao-config";
-import type { QrConfig } from "@/lib/qr-config";
+import type { ContatoQr, QrConfig } from "@/lib/qr-config";
 
 type BoolKey = { [K in keyof QrConfig]: QrConfig[K] extends boolean ? K : never }[keyof QrConfig];
+const SEM_CONTATO: ContatoQr = { whatsapp: "", site: "" };
 
 /**
  * Configurações › QR Code: o que a página pública do equipamento mostra. Só quem tem Configurações ›
  * gerenciar grava (o servidor recusa de qualquer jeito); sem ela, tudo fica travado e sem o botão Salvar.
  */
-export function QrConfigClient({ inicial }: { inicial: QrConfig }) {
+export function QrConfigClient({ inicial, contatoEmpresa = SEM_CONTATO }: { inicial: QrConfig; contatoEmpresa?: ContatoQr }) {
   const podeEditar = usePodeGerenciarConfig();
   const [cfg, setCfg] = useState<QrConfig>(inicial);
   const [salvando, setSalvando] = useState(false);
@@ -63,12 +64,13 @@ export function QrConfigClient({ inicial }: { inicial: QrConfig }) {
         <ToggleSwitch label='Botão "Abrir chamado"' checked={cfg.botaoChamado} onChange={() => toggle("botaoChamado")} />
       </ToggleGroup>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <FormField label="WhatsApp para contato">
-          <Input value={cfg.whatsappNumero} onChange={(e) => campo("whatsappNumero", e.target.value)} placeholder="(11) 99999-9999" />
+      {/* D5 (05/12): vazio = o celular e o site dos Dados da empresa (o valor da empresa aparece como padrão) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" data-contato-qr>
+        <FormField label="WhatsApp para contato" hint={contatoEmpresa.whatsapp ? `Vazio: usa o celular da empresa, ${contatoEmpresa.whatsapp}.` : "Vazio e sem celular em Dados da empresa: sem o botão."}>
+          <Input value={cfg.whatsappNumero} onChange={(e) => campo("whatsappNumero", e.target.value)} placeholder={contatoEmpresa.whatsapp || "(11) 99999-9999"} data-qr-whatsapp />
         </FormField>
-        <FormField label="Link do site">
-          <Input value={cfg.linkSite} onChange={(e) => campo("linkSite", e.target.value)} placeholder="https://..." />
+        <FormField label="Link do site" hint={contatoEmpresa.site ? `Vazio: usa o site da empresa, ${contatoEmpresa.site}.` : "Vazio e sem site em Dados da empresa: sem o botão."}>
+          <Input value={cfg.linkSite} onChange={(e) => campo("linkSite", e.target.value)} placeholder={contatoEmpresa.site || "https://..."} data-qr-site />
         </FormField>
       </div>
       <FormField label="Mensagem de boas-vindas personalizada">

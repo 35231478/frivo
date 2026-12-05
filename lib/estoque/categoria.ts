@@ -6,7 +6,9 @@
  * Produto SEM categoria = INCLUSO por padrão: nunca cobra o cliente sozinho sem o Zé definir.
  *
  * "Orçamento E": o comportamento passou a vir do USO do próprio produto (Material = incluso, Peça = à parte),
- * e os termos na tela são só "Material" e "Peça". A categoria fica como sugestão do Uso de um produto novo.
+ * e os termos na tela são só "Material" e "Peça".
+ * Decisão D3 (05/12): a categoria só AGRUPA. O comportamento dela saiu da tela e não sugere mais o Uso do produto novo
+ * (que começa em Material); a coluna continua no banco, com o que já está gravado.
  */
 export const COMPORTAMENTOS = ["VENDA_A_PARTE", "INCLUSO_NO_SERVICO"] as const;
 export type Comportamento = (typeof COMPORTAMENTOS)[number];
@@ -39,9 +41,6 @@ export const ehUso = (v: unknown): v is Uso => (USOS as readonly string[]).inclu
 /** Uso → comportamento no orçamento/OS (o snapshot do material guarda o comportamento) */
 export const comportamentoDoUso = (u: Uso): Comportamento => (u === "PECA" ? "VENDA_A_PARTE" : "INCLUSO_NO_SERVICO");
 export const usoDoComportamento = (c: Comportamento): Uso => (c === "VENDA_A_PARTE" ? "PECA" : "MATERIAL");
-/** O Uso que um produto NOVO recebe quando o cadastro não diz: o que a categoria sugere; sem categoria, Material */
-export const usoSugeridoPelaCategoria = (comportamentoDaCategoria: unknown): Uso =>
-  ehComportamento(comportamentoDaCategoria) ? usoDoComportamento(comportamentoDaCategoria) : USO_PADRAO;
 /** Opções do select do cadastro: rótulo + o que significa */
 export const OPCOES_USO = USOS.map((value) => ({ value, label: `${LABEL_USO[value]} — ${DESCRICAO_COMPORTAMENTO[comportamentoDoUso(value)]}` }));
 

@@ -1034,6 +1034,7 @@ model Usuario {
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
+  estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -1271,11 +1272,20 @@ model Tecnico {
   observacoes       String?
   /// Veículo "padrão" do colaborador (opcional) — puxado automaticamente na OS quando ele executa sozinho
   veiculoId         String?   @map("veiculo_id")
+  /// R1 "Executado por": a assinatura do colaborador, desenhada uma vez (ficha no escritório ou Perfil do app, o MESMO
+  /// campo). Armazenamento desligado: o PNG recortado em data URL aqui; ligado: a chave ("assinatura-tecnico"), e a url
+  /// vazia. Cada troca entra sozinha em `tecnico_assinaturas` (gatilho do banco, SQL 2027-04-12_tecnico_assinatura),
+  /// e o banco preenche `assinaturaEm`. Gravar: lib/colaborador/assinatura-server › gravarAssinaturaTecnico.
+  assinaturaUrl     String?   @map("assinatura_url") @db.Text
+  assinaturaChave   String?   @map("assinatura_chave")
+  assinaturaEm      DateTime? @map("assinatura_em")
   ativo             Boolean   @default(true)
   criadoEm          DateTime  @default(now()) @map("criado_em")
   atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
 
   empresa               Empresa                         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  /// R1: o histórico da assinatura (só inserção; o relatório usa a vigente na conclusão)
+  assinaturas           TecnicoAssinatura[]
   veiculoPadrao         Veiculo?                        @relation("VeiculoPadraoColaborador", fields: [veiculoId], references: [id], onDelete: SetNull)
   checklistsDiarios     ChecklistDiario[]
   cargo                 Cargo?                          @relation(fields: [cargoId], references: [id])
@@ -1324,6 +1334,26 @@ model Tecnico {
   @@index([empresaId, ativo])
   @@index([veiculoId])
   @@map("tecnicos")
+}
+
+/// R1 "Executado por": o histórico da assinatura do colaborador, SÓ DE INSERÇÃO. Quem insere é o gatilho do banco
+/// (a cada troca ou remoção em `tecnicos`); url e chave vazias = ficou sem assinatura a partir dali. O relatório usa a
+/// linha mais recente com `criadoEm` <= a conclusão: a assinatura fica congelada no relatório.
+model TecnicoAssinatura {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  empresaId String   @map("empresa_id")
+  tecnicoId String   @map("tecnico_id")
+  /// O PNG em data URL (armazenamento desligado)
+  url       String?  @db.Text
+  /// A chave do PNG no armazenamento (ligado). Nunca é apagada: relatório antigo aponta para ela
+  chave     String?
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  tecnico Tecnico @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
+
+  @@index([tecnicoId, criadoEm])
+  @@index([empresaId])
+  @@map("tecnico_assinaturas")
 }
 
 // ─────────────────────────────────────────────
@@ -2598,6 +2628,8 @@ model AtividadeOs {
   pmocOcorrencias      PmocOcorrencia[]
   /// Aceites do cliente colhidos no local nesta atividade
   aceitesColhidos      OsAceite[]
+  /// R1 (teste de campo 05/12): o PDF do relatório desta atividade guardado no armazenamento
+  relatorioPdf         RelatorioPdf?
 
   @@index([ordemServicoId])
   @@index([tecnicoId])
@@ -2994,7 +3026,8 @@ model FotoAtendimento {
   atividadeId   String       @map("atividade_id")
   equipamentoId String       @map("equipamento_id")
   itemId        String?      @map("item_id")
-  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload
+  /// Imagem em data URL (base64), tipo conferido pelo conteúdo no upload. Com `chaveArquivo`, fica VAZIA ('') e a
+  /// foto mora no armazenamento: leia sempre por lib/arquivos/foto-atendimento
   url           String       @db.Text
   /// Antes / depois do serviço (fotos do equipamento); nulo = foto do item ou geral
   momento       MomentoFoto?
@@ -3004,6 +3037,17 @@ model FotoAtendimento {
   clientId      String?      @unique @map("client_id")
   criadoPorId   String?      @map("criado_por_id")
   criadoEm      DateTime     @default(now()) @map("criado_em")
+  /// R1 (teste de campo 05/12): a foto no armazenamento de arquivos (privado). Com chave, `url` fica vazia; sem
+  /// chave, a foto continua em `url` (como antes)
+  chaveArquivo    String?    @map("chave_arquivo")
+  /// A miniatura no armazenamento (página do relatório, listas). Nula: gerada na hora a partir da foto
+  chaveMiniatura  String?    @map("chave_miniatura")
+  /// sha256 (hex) da foto gravada no armazenamento — conferido ao gravar
+  sha256          String?
+  /// Bytes da foto (linhas novas, no banco ou no armazenamento; nula nas antigas até a migração)
+  tamanho         Int?
+  /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
+  arquivoPendente Boolean    @default(false) @map("arquivo_pendente")
 
   empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   atividade   AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
@@ -3014,6 +3058,7 @@ model FotoAtendimento {
   @@index([atividadeId, equipamentoId])
   @@index([equipamentoId])
   @@index([itemId])
+  @@index([chaveArquivo])
   @@map("fotos_atendimento")
 }
 
@@ -4567,6 +4612,9 @@ model ContaPagar {
   linhaDigitavel     String?          @map("linha_digitavel")
   codigoBarrasBoleto String?          @map("codigo_barras_boleto")
   observacao         String?
+  /// Decisão D12 (05/12): o motivo do cancelamento (na conta e em lote). Nulo nas contas canceladas antes
+  /// desta coluna (prisma/sql/2027-04-10_conta_pagar_motivo_cancelamento.sql)
+  motivoCancelamento String?          @map("motivo_cancelamento")
   criadoEm           DateTime         @default(now()) @map("criado_em")
   atualizadoEm       DateTime         @updatedAt @map("atualizado_em")
 
@@ -4667,9 +4715,18 @@ model PagamentoContaPagar {
   banco          String?
   comprovante    String?         @db.Text
   observacao     String?
+  /// D11 (05/12): a parte deste pagamento que passou do saldo, lançada como juros ou multa. Ela foi SOMADA ao total
+  /// da conta (valor_total) no mesmo momento; o estorno deste pagamento tira de novo. Nula = pagou até o saldo.
+  jurosMulta     Decimal?        @map("juros_multa") @db.Decimal(12, 2)
+  /// D10 (05/12): estorno (pagamento errado desfeito). O pagamento fica no histórico, riscado, com quem, quando e
+  /// o motivo, e sai de todas as somas (valor pago, saldo, status, saídas do mês).
+  estornadoEm    DateTime?       @map("estornado_em")
+  motivoEstorno  String?         @map("motivo_estorno")
+  estornadoPorId String?         @map("estornado_por_id")
   criadoEm       DateTime        @default(now()) @map("criado_em")
 
-  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  estornadoPor Usuario?   @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
 
   @@map("pagamentos_conta_pagar")
 }
@@ -8618,4 +8675,26 @@ model WhatsappModelo {
   @@unique([contaId, nome, idioma])
   @@index([empresaId])
   @@map("whatsapp_modelos")
+}
+
+/// R1 (teste de campo 05/12): o PDF do relatório da ATIVIDADE guardado no armazenamento de arquivos
+/// (lib/relatorio-atividade-pdf-server). Um por atividade: mesma `versao` (o sha256 do que entra no PDF), o arquivo
+/// guardado é entregue de novo; mudou, gera outro, troca a chave aqui e apaga o anterior (que deixou de ser referenciado).
+model RelatorioPdf {
+  id           String   @id @default(cuid())
+  /// A empresa da atividade (a chave do arquivo começa por ela; toda leitura confere)
+  empresaId    String   @map("empresa_id")
+  atividadeId  String   @unique @map("atividade_id")
+  chaveArquivo String   @map("chave_arquivo")
+  /// sha256 do conteúdo que entrou no PDF (dados, fotos, respostas, aceite) e da versão do gerador
+  versao       String
+  tamanho      Int
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  atividade AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId])
+  @@index([chaveArquivo])
+  @@map("relatorio_pdfs")
 }

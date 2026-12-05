@@ -15,7 +15,6 @@ import { normalizarCodigoServico } from "@/lib/cadastros/codigos";
 import { colisaoDeCodigo, criarProdutoComCodigo, criarServicoComCodigo, servicoComCodigo } from "@/lib/cadastros/codigos-server";
 import { motivoRetencaoServicoInvalida, type RetencoesDoServico } from "@/lib/financeiro/retencoes";
 import { categoriaProdutoComNome, garantirCategoriasProdutoPadrao } from "@/lib/estoque/categoria-server";
-import { usoSugeridoPelaCategoria } from "@/lib/estoque/categoria";
 import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
@@ -466,13 +465,7 @@ const produtos: RegrasCadastro = {
     if (erroUso) return falha(400, erroUso, dados.unidadeUso ? "fatorUso" : "unidadeUso");
     const erro = await validarCategoriaProduto(dados.categoriaProdutoId, ator.empresaId) ?? await validarTabelaExclusiva(dados.tabelaExclusivaId, ator.empresaId);
     if (erro) return falha(400, erro, erro.startsWith("Tabela") ? "tabelaExclusivaId" : undefined);
-    // "Orçamento E": sem Uso escolhido, vale o que a categoria sugere (Peças de reposição = Peça); sem categoria, Material
-    if (!dados.uso) {
-      const cat = typeof dados.categoriaProdutoId === "string" && dados.categoriaProdutoId
-        ? await prisma.categoriaProduto.findFirst({ where: { id: dados.categoriaProdutoId, empresaId: ator.empresaId }, select: { comportamento: true } })
-        : null;
-      dados = { ...dados, uso: usoSugeridoPelaCategoria(cat?.comportamento) };
-    }
+    // D3 (05/12): a categoria só agrupa. Sem Uso escolhido, vale o padrão (Material: schema e coluna), qualquer que seja a categoria
     const item = await criarProdutoComCodigo(ator.empresaId, (codigo, tx) =>
       tx.produto.create({ data: { ...(dados as any), codigo, empresaId: ator.empresaId, ativo: true }, include: INCLUIR_PRODUTO }));
     return { ok: true, item };
@@ -674,7 +667,7 @@ const categoriasProduto: RegrasCadastro = {
     const produtos = await prisma.produto.count({ where: { empresaId, categoriaProdutoId: c.id } });
     const ativos = produtos ? await prisma.produto.count({ where: { empresaId, categoriaProdutoId: c.id, ativo: true } }) : 0;
     const avisos: string[] = [];
-    if (produtos) avisos.push(`Usada em ${pl(produtos, "produto", "produtos")}${ativos !== produtos ? ` (${pl(ativos, "ativo", "ativos")})` : ""}. Eles continuam com esta categoria e com o comportamento dela (aparece como “inativa”); ela só deixa de ser oferecida nos produtos novos.`);
+    if (produtos) avisos.push(`Usada em ${pl(produtos, "produto", "produtos")}${ativos !== produtos ? ` (${pl(ativos, "ativo", "ativos")})` : ""}. Eles continuam com esta categoria (aparece como “inativa”); ela só deixa de ser oferecida nos produtos novos.`);
     return { usos: [{ rotulo: pl(produtos, "produto", "produtos"), total: produtos }], avisos };
   },
 };

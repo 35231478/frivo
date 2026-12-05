@@ -10,6 +10,7 @@ import {
   SlidersHorizontal, UserX, Users, UsersRound, Wrench, X, Ban,
 } from "lucide-react";
 import { GavetaEquipes } from "@/components/equipes/gaveta-equipes";
+import { PARAMS_GAVETA, inicioDaGaveta } from "@/lib/equipes/endereco";
 import { cn, formatarData, formatarTelefone } from "@/lib/utils";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
@@ -75,11 +76,14 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
   // Anotações 01/12 (C): as equipes abrem aqui, numa gaveta (?equipes=1 abre direto: o endereço antigo do montador)
   const sp = useSearchParams();
   const caminho = usePathname();
-  const [equipesAberta, setEquipesAberta] = useState(sp?.get("equipes") === "1");
+  const [equipesAberta, setEquipesAberta] = useState(sp?.get(PARAMS_GAVETA.abrir) === "1");
+  // Decisão D19: /equipes redireciona para cá com a busca (e as inativas) que a lista antiga tinha
+  const [inicioEquipes] = useState(() => inicioDaGaveta(sp));
   function fecharEquipes() {
     setEquipesAberta(false);
-    if (sp?.get("equipes")) {
-      const q = new URLSearchParams(sp.toString()); q.delete("equipes");
+    if (sp?.get(PARAMS_GAVETA.abrir)) {
+      const q = new URLSearchParams(sp.toString());
+      for (const p of Object.values(PARAMS_GAVETA)) q.delete(p);
       roteador.replace(q.size ? `${caminho}?${q}` : caminho, { scroll: false });
     }
   }
@@ -204,7 +208,7 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
 
       <Paginacao total={total} pagina={f.pagina} porPagina={f.porPagina} onNavegar={navegar} />
 
-      <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} />
+      <GavetaEquipes aberto={equipesAberta} onFechar={fecharEquipes} podeGerenciar={podeGerenciar} inicio={inicioEquipes} />
       {podeGerenciar && (
         <CadastroRapidoModal
           aberto={novoAberto} onFechar={() => setNovoAberto(false)} titulo="Novo colaborador"

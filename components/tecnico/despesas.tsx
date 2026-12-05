@@ -17,7 +17,7 @@ import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { chaveHojeBR } from "@/lib/fuso";
 import {
-  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, PAGAMENTOS, podeCorrigirDespesa, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
+  CATEGORIAS_DESPESA, dataDespesaValida, DESCRICAO_MAX, lerValor, NOME_CATEGORIA, PAGAMENTOS, podeCorrigirDespesa, ROTULO_DESPESAS_SO_LEITURA, ROTULO_SITUACAO, SEM_OS, VALOR_MAX,
   type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type Pagamento, type SituacaoDespesa,
   faltaNaDespesa, textoFaltaDespesa,
 } from "@/lib/tecnico/despesas";
@@ -28,6 +28,11 @@ import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 
 /** A5 (auditoria 05/12): o caminho para lançar quando a empresa pede a OS em toda despesa */
 export const CAMINHO_DESPESA_DA_OS = "Na OS: Mais ações › Lançar despesa desta OS.";
+
+/** A dica de "Minhas despesas" (o "?" do topo) */
+export const DICA_DESPESAS = "Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado).";
+/** N2: com o lançamento desligado, a dica diz o que a tela ainda mostra */
+export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de despesas pelo app. Aqui ficam as já lançadas, com a aprovação do escritório e o reembolso.";
 
 /** O estado da despesa no tom da linha (o mesmo ponto e texto do Meu dia): esperando = andamento, decidida = concluída */
 const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
@@ -141,6 +146,8 @@ export function VistaDespesas() {
   }, [motor, estado.versao]);
   useEffect(() => { motor?.banco.fila().then(setFila); }, [motor, estado.versao]);
   const lista = useMemo(() => minhasDespesas(fila, servidor ?? []), [fila, servidor]);
+  // N2 (decisão do Edione): lançamento desligado = só leitura (vê situação, aprovação e reembolso; sem Lançar, Corrigir e Excluir)
+  const soLeitura = !config.lancarDespesas;
   // D7: excluir (a sua, enquanto o escritório não decidiu) — vai pela fila, atrás do lançamento
   async function excluir(d: DespesaTela) {
     if (!motor) return;
@@ -155,9 +162,10 @@ export function VistaDespesas() {
   return (
     <div className="space-y-4" data-vista="despesas">
       <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo="Minhas despesas"
-        extra={<Dica rotulo="Minhas despesas" texto="Despesas de campo com a foto do cupom. O escritório aprova: a paga do seu bolso vira reembolso; a paga pela empresa fica só registrada. Até a decisão do escritório, dá para corrigir ou excluir (o que mudou fica registrado)." />} />
+        extra={<Dica rotulo="Minhas despesas" texto={soLeitura ? DICA_DESPESAS_SO_LEITURA : DICA_DESPESAS} />} />
       {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
-      {config.lancarDespesas && usuario.podeGravar && !aviso && (
+      {soLeitura && <p className="px-1 text-sm text-ink-muted" data-despesas-so-leitura>{ROTULO_DESPESAS_SO_LEITURA}</p>}
+      {!soLeitura && usuario.podeGravar && !aviso && (
         <button type="button" onClick={() => setLancando(true)} data-lancar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
           <Plus className="w-5 h-5" /> Lançar despesa
@@ -196,7 +204,7 @@ export function VistaDespesas() {
                   <button type="button" onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} data-resolver-sync={d.clientId}
                     className="text-sm font-semibold text-primary-700 underline underline-offset-2 touch-target">Resolver na sincronização</button>
                 )}
-                {podeCorrigirDespesa(d) && !d.erroCorrecao && (
+                {podeCorrigirDespesa(d, !soLeitura) && !d.erroCorrecao && (
                   <div className={cn(BARRA_DIVIDIDA, "mt-2")} data-acoes-despesa>
                     <button type="button" onClick={() => setCorrigindo(d)} data-corrigir-despesa={d.clientId} className={ACAO_DESPESA}>
                       <Pencil className="w-4 h-4" aria-hidden /> Corrigir

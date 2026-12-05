@@ -699,35 +699,56 @@ describe("a EXECUÇÃO só abre depois do 'Cheguei' — por nenhum outro caminho
 });
 
 /* ═════════════════════════ outro dia ═════════════════════════ */
-describe("OS marcada para OUTRO dia (Agenda): o toque avisaria o cliente — confirma antes", () => {
-  it("'Cheguei' pergunta; cancelar não grava nada; confirmar registra e entra. A de hoje não pergunta", async () => {
+// N4 (decisão do Edione): antes, a OS de DIA FUTURO tinha "Cheguei" e "A caminho" com uma confirmação ("OS agendada
+// para 13/11 — Registrar a chegada agora?"). Agora o dia futuro não tem os dois; a confirmação ficou só para a OS de
+// dia PASSADO (atrasada), que segue como era.
+describe("N4: OS de DIA FUTURO não tem 'Cheguei' nem 'A caminho'; a de hoje vai direto; a atrasada confirma antes", () => {
+  it("Agenda: a próxima do dia futuro fica sem os dois (o dia está no rótulo do grupo); a de hoje tem os dois, sem pergunta", async () => {
     await abrirApp(undefined, "/tecnico?ver=agenda");
     await esperarAte(() => $$("[data-cartao]").length === 2, "agenda");
-    await clicar(botao("CHEGOU", "aD"));
-    expect(texto($("[data-confirmacao]"))).toContain("OS agendada para 13/11");
+    expect(card("aD")!.hasAttribute("data-proxima")).toBe(true);
+    expect(botao("CHEGOU", "aD")).toBeNull();
+    expect(botao("A_CAMINHO", "aD")).toBeNull();
+    expect(acoes("aD")).toEqual(["Como chegar"]);
+    expect(acoes("aA")).toEqual(["Como chegar", "Cheguei", "A caminho"]);
+    await clicar(botao("A_CAMINHO", "aA"));
+    expect($("[data-confirmacao]")).toBeNull();
+    await esperarAte(() => avisosEnviados().length === 1, "a caminho de hoje enviado");
+    expect(avisosEnviados().map((o) => o.atividadeId)).toEqual(["aA"]);
+  });
+
+  it("a OS de dia futuro aberta: sem botão principal, a data no lugar ('Agendada para sex, 13 nov'), sem a faixa do 'Cheguei'; nada na fila", async () => {
+    await abrirApp(undefined, "/tecnico?ver=os&a=aD");
+    await esperarAte(() => vista() === "os-antes-de-chegar", "OS antes de chegar");
+    expect(acoesRodape()).toEqual([]);
+    expect(botaoRodape("CHEGOU")).toBeNull();
+    expect(botaoRodape("A_CAMINHO")).toBeNull();
+    expect(texto($("[data-rodape-os] [data-acao-principal='agendada']"))).toBe("Agendada para sex, 13 nov");
+    expect($("[data-trava-chegada]")).toBeNull();
+    expect(await banco.fila()).toEqual([]);
+  });
+
+  it("OS de dia PASSADO (atrasada) segue como era: 'Cheguei' pergunta; cancelar não grava nada; confirmar registra e entra", async () => {
+    ajustarCartao = (c) => (c.atividadeId === "aD" ? { ...c, dia: "2026-11-11" } : c);
+    await abrirApp(undefined, "/tecnico?ver=os&a=aD");
+    await esperarAte(() => vista() === "os-antes-de-chegar", "OS antes de chegar");
+    expect(acoesRodape()).toEqual(["Cheguei", "A caminho"]);
+    await clicar(botaoRodape("CHEGOU"));
+    expect(texto($("[data-confirmacao]"))).toContain("OS agendada para 11/11");
     expect(texto($("[data-confirmacao]"))).toContain("Registrar a chegada agora?");
     await clicar($("[data-confirmar-nao]"));
     expect(await banco.fila()).toEqual([]);
-    expect(vista()).toBe("agenda");
+    await clicar(botaoRodape("A_CAMINHO"));
+    expect(texto($("[data-confirmacao]"))).toContain("Avisar o cliente agora?");
+    await clicar($("[data-confirmar-nao]"));
+    expect(await banco.fila()).toEqual([]);
 
-    await clicar(botao("CHEGOU", "aD"));
+    await clicar(botaoRodape("CHEGOU"));
     await clicar($("[data-confirmar-sim]"));
     await esperarAte(() => vista() === "os", "entrou na OS");
     // App-campo 3 (PR C): o "Cheguei" pede à OS que siga para o 1º equipamento a fazer (a OS decide; aqui o roteador do teste só abre a OS)
     expect(window.location.search).toBe("?ver=os&a=aD&primeiro=1");
     expect(avisosEnviados().map((o) => o.atividadeId)).toEqual(["aD"]);
-  });
-
-  it("'A caminho' de outro dia também pergunta; a OS de hoje vai direto", async () => {
-    await abrirApp(undefined, "/tecnico?ver=agenda");
-    await esperarAte(() => $$("[data-cartao]").length === 2, "agenda");
-    await clicar(botao("A_CAMINHO", "aD"));
-    expect(texto($("[data-confirmacao]"))).toContain("Avisar o cliente agora?");
-    await clicar($("[data-confirmar-nao]"));
-    expect(await banco.fila()).toEqual([]);
-    await clicar(botao("A_CAMINHO", "aA"));
-    expect($("[data-confirmacao]")).toBeNull();
-    await esperarAte(() => avisosEnviados().length === 1, "a caminho de hoje enviado");
   });
 });
 

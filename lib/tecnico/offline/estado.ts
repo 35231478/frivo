@@ -18,8 +18,11 @@ import type { ItemTela,
 
 const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unidade: null, audio: false, audioId: null };
 
-/** B7 (auditoria 05/12): o que, RECUSADO pelo servidor, não vale na tela (encerraria a atividade só no aparelho) */
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida"]);
+/**
+ * B7 (auditoria 05/12): o que, RECUSADO pelo servidor, não vale na tela (encerraria a atividade só no aparelho). N6: o
+ * "desfazer cadastro" recusado também — o equipamento continua na OS, e a tela o mostra.
+ */
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -224,6 +227,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       };
       return { ...x, equipamentos: [...x.equipamentos, novo] };
     }
+
+    // N6: o técnico desfez o próprio cadastro (já no servidor): o equipamento sai da OS na hora (sem sinal também)
+    case "desfazerCadastroEquipamento":
+      return { ...x, equipamentos: x.equipamentos.filter((e) => e.equipamento.id !== op.dados.equipamentoId) };
 
     case "scan": {
       const u = equipamentoDoQr(r, op.valor);

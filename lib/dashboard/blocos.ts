@@ -47,7 +47,7 @@ export const BLOCOS: BlocoDef[] = [
   },
   {
     id: "comercial", titulo: "Comercial",
-    descricao: "Contratos ativos e vencendo, orçamentos em aberto", algumModulo: ["orcamentos", "contratos"],
+    descricao: "Contratos ativos, vencendo e vencidos, orçamentos em aberto", algumModulo: ["orcamentos", "contratos"],
     visivel: (p, r) => pode(p, "contratos", "visualizar", r) || pode(p, "orcamentos", "visualizar", r),
   },
   {

@@ -166,10 +166,10 @@ describe("A21 — o QR lido na OS, com sinal, espera a resposta do servidor", ()
 });
 
 describe("A22 — a trava sem equipamento, dita para o técnico", () => {
-  const base = { naoAtendidos: 0, temEquipamentos: true, temQr: true, podeJustificar: true, online: true };
+  const base = { naoAtendidos: 0, temEquipamentos: true, temQr: true, podeJustificar: true };
 
   it("nunca manda 'usar um tipo de OS' (é do escritório)", () => {
-    for (const s of [base, { ...base, podeJustificar: false }, { ...base, online: false }, { ...base, temQr: false }, { ...base, naoAtendidos: 2 }]) {
+    for (const s of [base, { ...base, podeJustificar: false }, { ...base, temQr: false }, { ...base, naoAtendidos: 2 }]) {
       const t = textoSemEquipamentoNoApp(s);
       expect(`${t.oQueFazer} ${t.saida}`).not.toContain("tipo de OS");
     }
@@ -182,9 +182,13 @@ describe("A22 — a trava sem equipamento, dita para o técnico", () => {
     expect(semQr).toContain("escolha na lista");
   });
 
-  it("sem sinal: diz que justificar precisa de sinal (antes, o botão sumia calado)", () => {
-    expect(textoSemEquipamentoNoApp({ ...base, online: false }).saida).toBe(MSG_JUSTIFICAR_SEM_SINAL);
-    expect(textoSemEquipamentoNoApp(base).saida).toContain("Conclua justificando o motivo");
+  // Ajustado pela decisão N13: antes dizia que justificar "precisa de sinal" (o motivo ia fora da fila); agora o motivo
+  // vai NA FILA, junto do "Concluir" — o texto diz que dá para justificar também sem sinal (e não depende mais do sinal)
+  it("N13: diz que dá para justificar mesmo sem sinal (vai na fila); antes, sem sinal, o botão sumia calado", () => {
+    expect(textoSemEquipamentoNoApp(base).saida).toBe(MSG_JUSTIFICAR_SEM_SINAL);
+    expect(MSG_JUSTIFICAR_SEM_SINAL).toContain("Conclua justificando o motivo");
+    expect(MSG_JUSTIFICAR_SEM_SINAL).toContain("mesmo sem sinal");
+    expect(MSG_JUSTIFICAR_SEM_SINAL).not.toContain("precisa de sinal");
   });
 
   it("sem permissão de concluir OS: o caminho é o escritório; com vinculados por fazer: abrir e responder", () => {

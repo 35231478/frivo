@@ -143,7 +143,7 @@ export function erroDasLinhas(linhas: readonly { produtoId?: string | null; kitI
     const temProduto = !!l.produtoId, temKit = !!l.kitId;
     if (temProduto === temKit) return "Cada material é um produto OU um kit.";
     if (!(qtd(l.quantidade) > 0)) return "A quantidade de cada material precisa ser maior que zero.";
-    if (temKit && l.comportamento != null && l.comportamento !== "") return "O comportamento de um kit vem da categoria de cada produto dele. Para mudar, adicione o produto solto.";
+    if (temKit && l.comportamento != null && l.comportamento !== "") return "O comportamento de um kit vem do Uso de cada produto dele. Para mudar, adicione o produto solto.";
     if (temProduto && l.comportamento != null && l.comportamento !== "" && !ehComportamento(l.comportamento)) return "Comportamento de faturamento inválido.";
     if (temProduto) { if (produtos.has(l.produtoId!)) return "O mesmo produto aparece duas vezes: some as quantidades numa linha só."; produtos.add(l.produtoId!); }
     if (temKit) { if (kits.has(l.kitId!)) return "O mesmo kit aparece duas vezes: aumente a quantidade numa linha só."; kits.add(l.kitId!); }

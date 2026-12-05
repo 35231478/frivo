@@ -7,7 +7,7 @@ import { horaBR } from "@/lib/fuso";
 import { useTecnico, irPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
-import { CHAVE_TOTAIS, aReceber, chaveTotais, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
+import { CHAVE_TOTAIS, PEDIDO_DO_APP, aReceber, chaveTotais, totalAguardandoEnvio, type TotaisGuardados } from "@/lib/tecnico/comissao";
 
 export const INTERVALO_EXTRATO_MS = 5 * 60_000;
 
@@ -55,7 +55,8 @@ export function useTotaisComissao(): (TotaisGuardados & { ativo: boolean }) | nu
     const ultimo = lerGuardados(chave);
     if (!depoisDeEnvio && ultimo && Date.now() - new Date(ultimo.em).getTime() < INTERVALO_EXTRATO_MS) return;
     let vivo = true;
-    buscarComPrazo("/api/perfil/comissoes", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    // N1: pedido do app — com "Exibir dados do cliente" desligado, o extrato chega ao aparelho sem o cliente
+    buscarComPrazo("/api/perfil/comissoes", PEDIDO_DO_APP).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!vivo || !d) return;
       const t = { ativo: !!d.ativo, prevista: d.totais?.prevista ?? 0, liberada: d.totais?.liberada ?? 0, paga: d.totais?.paga ?? 0, em: new Date().toISOString() };
       setTotais(t);

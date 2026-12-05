@@ -7,6 +7,7 @@ import { formatarData, formatarMoeda } from "@/lib/utils";
 import { diaCivilPassou, hojeDiaCivil, inicioMesDiaCivil, partesBR } from "@/lib/fuso";
 import { calcularVencimento } from "@/lib/medicao-helpers";
 import { condCardPeriodoPagar } from "@/lib/listas/filtros";
+import { PAGAMENTO_VALENDO } from "@/lib/financeiro/pagamento-pagar";
 import { linhasMedicaoCompleta, rotuloMedicao } from "@/lib/faturamento/fatura";
 import { cancelarParcelas, reajustarParcelas, recebidoNoPeriodo, saldoDoAgregado } from "@/lib/financeiro/parcelas-server";
 import { proximoNumero } from "@/lib/numeracao-server";
@@ -713,11 +714,14 @@ export function proximoNumeroContaPagar(empresaId: string, db: Db = prisma) {
   return db === prisma ? prisma.$transaction((tx) => proximoNumero(tx, empresaId, "conta_pagar")) : proximoNumero(db as Prisma.TransactionClient, empresaId, "conta_pagar");
 }
 
-/** Recalcula valorPago, saldoRestante, status e dataPagamento a partir dos pagamentos (dentro de uma transação, passe o `db`). */
+/**
+ * Recalcula valorPago, saldoRestante, status e dataPagamento a partir dos pagamentos (dentro de uma transação, passe o `db`).
+ * O pagamento estornado (D10) fica fora: é como se não tivesse sido feito.
+ */
 export async function recalcularContaPagar(contaPagarId: string, db: Db = prisma) {
   const conta = await db.contaPagar.findUnique({
     where: { id: contaPagarId },
-    include: { pagamentos: { orderBy: { dataPagamento: "desc" } } },
+    include: { pagamentos: { where: PAGAMENTO_VALENDO, orderBy: { dataPagamento: "desc" } } },
   });
   if (!conta) return null;
   if (conta.status === "CANCELADO") return conta;
@@ -821,7 +825,7 @@ export async function resumoFinanceiro(empresaId: string) {
     const fim = new Date(inicioMesDiaCivil(agora, -i + 1).getTime() - 1);
     const [ent, sai] = await Promise.all([
       recebidoNoPeriodo(empresaId, { gte: ini, lte: fim }),
-      prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim } }, _sum: { valor: true } }),
+      prisma.pagamentoContaPagar.aggregate({ where: { contaPagar: { empresaId }, dataPagamento: { gte: ini, lte: fim }, ...PAGAMENTO_VALENDO }, _sum: { valor: true } }),
     ]);
     meses.push({
       mes: formatarData(ini, "MMM"),

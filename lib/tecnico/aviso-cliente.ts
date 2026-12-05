@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { longeSchema } from "@/lib/tecnico/chegada-longe";
+import { dataCurtaDaChave } from "@/lib/tecnico/linha-os";
 
 export const EVENTOS_AVISO = ["A_CAMINHO", "CHEGOU"] as const;
 export type EventoAviso = (typeof EVENTOS_AVISO)[number];
@@ -99,6 +100,19 @@ export interface AvisoClienteRetrato {
 }
 
 export const mesmoDia = (a: string | number | Date, b: string | number | Date) => chaveDiaBR(a) === chaveDiaBR(b);
+
+/**
+ * N4 (decisão do Edione): a OS é de um DIA FUTURO? (o dia agendado, chave "AAAA-MM-DD" de Brasília, depois de hoje em
+ * Brasília). Dia futuro não tem "Cheguei" nem "A caminho" no app (nem o servidor aceita); hoje e os dias passados
+ * (atrasadas) seguem como sempre. Sem dia agendado: não é futuro.
+ */
+export const ehDiaFuturo = (dia: string | null | undefined, agora: string | number | Date = Date.now()): boolean => !!dia && dia > chaveDiaBR(agora);
+
+/** N4: o que a OS de dia futuro mostra no lugar do botão principal ("Agendada para sex, 12 dez") */
+export const textoAgendadaPara = (dia: string) => `Agendada para ${dataCurtaDaChave(dia).toLowerCase()}`;
+
+/** N4: a recusa do servidor ao "Cheguei"/"A caminho"/início de uma OS de dia futuro */
+export const msgDiaFuturo = (dia: string) => `${textoAgendadaPara(dia)}: “Cheguei” e “A caminho” só no dia dela.`;
 
 /**
  * Um toque entra nos avisos da tela: vale o horário do toque, já (sem sinal também). Um por evento,

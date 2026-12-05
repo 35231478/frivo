@@ -29,6 +29,7 @@ import type { PerfilClient } from "@/components/perfil/perfil-client";
 import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/tecnico/porteiro";
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
+import { SaidasDaTrava } from "@/components/tecnico/sair";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -166,11 +167,19 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
       {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: "calc(var(--tec-barra, 6rem) + 1rem)" }}>
-        {travadoLoc
-          ? <BloqueioLocalizacao estado={loc.estado} onTentar={loc.tentar} />
+        {/* N3 (decisão do Edione): com a trava na frente, Perfil › Sincronização abre por cima dela (o indicador do topo
+            e o botão da trava levam para lá); o voltar da Sincronização devolve à trava */}
+        {(travadoLoc || travadoPorteiro) && vista?.ver === "perfil" && vista.sec === "sincronizacao"
+          ? <Conteudo vista={vista} perfilInicial={perfilInicial} erroChecklist={checklist.erro} pendentesChecklist={checklist.pendentes} dispensarErroChecklist={porteiro.dispensarErro} />
+          : travadoLoc
+          ? <BloqueioLocalizacao estado={loc.estado} onTentar={loc.tentar}><SaidasDaTrava estado={estadoApp} className="mt-3" /></BloqueioLocalizacao>
           : travadoPorteiro
             ? (porteiro.carregando ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
-              : <PorteiroChecklist resumo={resumoPorteiro!} porteiro={porteiro} trocando={porteiro.situacaoHoje === "NAO_VAI_USAR"} />)
+              : <>
+                <PorteiroChecklist resumo={resumoPorteiro!} porteiro={porteiro} trocando={porteiro.situacaoHoje === "NAO_VAI_USAR"} />
+                {/* N3: a saída da trava do checklist do veículo (Sincronização e Sair), no fim, discreta */}
+                <SaidasDaTrava estado={estadoApp} className="mt-6" />
+              </>)
             // B11 (auditoria 05/12): sem o banco do aparelho o motor nunca liga — antes, o "carregando" ficava para sempre
             : semBanco && !motor ? <SemArmazenamento />
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (

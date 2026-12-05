@@ -56,6 +56,16 @@ export const passoDoFluxo = (situacao: string) => FLUXO.indexOf(situacao as Situ
 /** Situação encerrada: não aceita mais mudança pelo link. */
 export const ENCERRADAS: readonly SituacaoAdmissao[] = ["ADMITIDO", "CANCELADA"];
 
+/**
+ * Decisão D18 (auditoria 05/12, E7): a fila do RH mostra o que está em andamento. Admitidas e
+ * canceladas (ENCERRADAS) ficam fora por padrão; "Mostrar admitidas e canceladas" (`?concluidas=1`)
+ * ou escolher a situação no filtro as traz de volta. O contador e as páginas seguem o mesmo filtro.
+ */
+export function filtroDaFila(situacao: string | null | undefined, concluidas: boolean): { situacao: SituacaoAdmissao | null; semEncerradas: boolean } {
+  const escolhida = SITUACOES.includes(situacao as SituacaoAdmissao) ? (situacao as SituacaoAdmissao) : null;
+  return { situacao: escolhida, semEncerradas: !escolhida && !concluidas };
+}
+
 /** O colaborador ainda mexe no formulário nestas situações. */
 export const ABERTAS_AO_COLABORADOR: readonly SituacaoAdmissao[] = [
   "CONVIDADO", "PREENCHENDO", "AGUARDANDO_ASSINATURA",

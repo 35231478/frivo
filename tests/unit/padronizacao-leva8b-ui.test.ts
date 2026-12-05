@@ -77,7 +77,9 @@ describe("faturar só para quem pode", () => {
   it("com Financeiro › medições, o passo do status aparece", async () => {
     await montar(permissoesTotais());
     expect($("[data-aprovar-manual]")).not.toBeNull();
-    expect($("[data-registrar-pagamento]")).not.toBeNull();
+    // D7: aguardando aprovação, o pagamento aparece indisponível (só depois da aprovação do cliente)
+    expect($("[data-registrar-pagamento]")).toBeNull();
+    expect($("[data-pagamento-indisponivel]")).not.toBeNull();
     expect($("[data-cancelar-medicao]")).not.toBeNull();
   });
 

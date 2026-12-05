@@ -9,14 +9,22 @@ import { whereClientes, whereContratos, whereOrcamentos, whereOrdens, wherePedid
 import { lerFiltros, montarWhere } from "@/lib/equipamento-listagem";
 import { lerFiltrosVeiculos, montarWhereVeiculos } from "@/lib/veiculo-listagem";
 import { lerFiltrosColaboradores, montarWhereColaboradores } from "@/lib/colaborador-listagem";
-import { ranquearSugestoes, type Sugestao } from "@/lib/listagem";
+import { MIN_LETRAS_BUSCA, ranquearSugestoes, type Sugestao } from "@/lib/listagem";
 import { whereEstoque } from "@/lib/estoque/servidor";
 import { dataBR, lerFiltrosPmoc, wherePmoc } from "@/lib/pmoc";
 import { formatarQtd } from "@/lib/estoque/regras";
 import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
+import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 
 /** Quantos candidatos o banco devolve antes de ranquear (os 5 melhores saem daqui) */
 const CANDIDATOS = 50;
+
+/**
+ * Quem busca e de onde (auditoria 05/12, D1):
+ *  - `quem`: o escopo "Ver só os próprios" (COM-1) de OS e de orçamentos, a mesma regra da lista;
+ *  - `todoPeriodo`: a busca do topo acha a OS de qualquer período (a lista de OS abre no mês corrente).
+ */
+export interface ContextoBusca { quem?: QuemVe | null; todoPeriodo?: boolean }
 
 interface DefSugestao {
   /** Módulo da permissão "visualizar" */
@@ -26,7 +34,7 @@ interface DefSugestao {
    * sem link e a tela a usa só como filtro (auditoria 05/12, E4).
    */
   abrir?: { modulo: string; acao: Acao };
-  buscar: (empresaId: string, q: string) => Promise<Sugestao[]>;
+  buscar: (empresaId: string, q: string, ctx?: ContextoBusca) => Promise<Sugestao[]>;
 }
 
 const p = prisma as any;
@@ -41,15 +49,15 @@ export const SUGESTOES: Record<string, DefSugestao> = {
   },
   ordens: {
     modulo: "ordens",
-    buscar: async (empresaId, q) => (await p.ordemServico.findMany({
-      where: whereOrdens(empresaId, { busca: q }), select: { id: true, numero: true, cliente: { select: { nome: true } } },
+    buscar: async (empresaId, q, ctx) => (await p.ordemServico.findMany({
+      where: comEscopo(whereOrdens(empresaId, { busca: q, ...(ctx?.todoPeriodo ? { periodo: "todos" } : {}) }), filtroOrdens(ctx?.quem)), select: { id: true, numero: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: `OS ${o.numero}`, detalhe: o.cliente?.nome ?? null, href: `/ordens/${o.id}` })),
   },
   orcamentos: {
     modulo: "orcamentos",
-    buscar: async (empresaId, q) => (await p.orcamento.findMany({
-      where: whereOrcamentos(empresaId, { busca: q }), select: { id: true, codigo: true, nome: true, cliente: { select: { nome: true } } },
+    buscar: async (empresaId, q, ctx) => (await p.orcamento.findMany({
+      where: comEscopo(whereOrcamentos(empresaId, { busca: q }), filtroOrcamentos(ctx?.quem)), select: { id: true, codigo: true, nome: true, cliente: { select: { nome: true } } },
       orderBy: [{ criadoEm: "desc" }, { id: "asc" }], take: CANDIDATOS,
     })).map((o: any) => ({ id: o.id, rotulo: `${o.codigo} · ${o.nome}`, detalhe: o.cliente?.nome ?? null, href: `/orcamentos/${o.id}` })),
   },
@@ -132,14 +140,17 @@ export const SUGESTOES: Record<string, DefSugestao> = {
 
 export const ehListaSugestao = (v: string) => Object.prototype.hasOwnProperty.call(SUGESTOES, v);
 
-/** Quem pergunta: o link de cada sugestão só vai se ele puder abrir a página (`abrir`) */
-export interface QuemSugere { permissoes: Permissoes | null | undefined; role?: string }
+/**
+ * Quem pergunta: o link de cada sugestão só vai se ele puder abrir a página (`abrir`); o `id` limita OS e
+ * orçamentos ao escopo "Ver só os próprios" (com a marca e sem id, nada aparece).
+ */
+export interface QuemSugere { permissoes: Permissoes | null | undefined; role?: string; id?: string | null }
 
-export async function sugerir(lista: string, empresaId: string, q: string, quem: QuemSugere): Promise<Sugestao[]> {
+export async function sugerir(lista: string, empresaId: string, q: string, quem: QuemSugere, opcoes: { todoPeriodo?: boolean } = {}): Promise<Sugestao[]> {
   const termo = q.trim().slice(0, 100);
-  if (termo.length < 2) return [];
+  if (termo.length < MIN_LETRAS_BUSCA) return [];
   const def = SUGESTOES[lista];
-  const sugestoes = ranquearSugestoes(await def.buscar(empresaId, termo), termo);
+  const sugestoes = ranquearSugestoes(await def.buscar(empresaId, termo, { quem, todoPeriodo: opcoes.todoPeriodo }), termo);
   if (!def.abrir || pode(quem.permissoes, def.abrir.modulo, def.abrir.acao, quem.role)) return sugestoes;
   return sugestoes.map((s) => ({ ...s, href: null }));
 }

@@ -27,6 +27,7 @@ export const SECOES_RELATORIO = [
   { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade." },
   { id: "observacoes", label: "Observações", dica: "Observações da OS e do relatório." },
   { id: "assinaturas", label: "Assinaturas", dica: "Assinaturas coletadas e campos para assinatura do responsável e do cliente." },
+  { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. Vale também para o relatório da atividade e o PDF." },
 ] as const;
 
 export type SecaoRelatorioId = (typeof SECOES_RELATORIO)[number]["id"];
@@ -46,6 +47,7 @@ export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   tempos: { ativo: true, cliente: false },
   observacoes: { ativo: true, cliente: true },
   assinaturas: { ativo: true, cliente: true },
+  executadoPor: { ativo: true, cliente: true },
 };
 
 const ehSecao = (k: string): k is SecaoRelatorioId => SECOES_RELATORIO.some((s) => s.id === k);

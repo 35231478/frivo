@@ -1,0 +1,33 @@
+/**
+ * Busca do topo (auditoria 05/12, D1): o campo "Pesquisar..." do cabeçalho acha clientes, OS, equipamentos e
+ * orçamentos numa rota só (/api/busca). Regra pura, sem banco: a tela e o servidor decidem pelos mesmos grupos.
+ *
+ * Cada grupo é a sugestão da LISTA dele (lib/listas/sugestoes): o mesmo `where`, o mesmo escopo "Ver só os
+ * próprios" e o mesmo link da ficha. O grupo só aparece para quem pode visualizar o módulo E com o módulo ligado
+ * para a empresa (a regra do sino e do menu: `pode` + `permissaoDeModuloDesligado`).
+ */
+import { MODULOS, pode, type Permissoes } from "@/lib/permissoes";
+import { permissaoDeModuloDesligado, type ModulosDesligados } from "@/lib/modulos/catalogo";
+import type { Sugestao } from "@/lib/listagem";
+
+/** Os grupos, na ordem em que aparecem. O id é a lista de sugestões e o módulo do RBAC (os nomes coincidem). */
+export const GRUPOS_BUSCA = ["clientes", "ordens", "equipamentos", "orcamentos"] as const;
+export type GrupoBusca = (typeof GRUPOS_BUSCA)[number];
+
+/** Poucos por grupo: a busca do topo leva à ficha; a lista completa fica na tela de cada módulo */
+export const LIMITE_POR_GRUPO = 4;
+
+/** O título do grupo é o nome do módulo nos Perfis de acesso (um rótulo só) */
+export const tituloDoGrupo = (g: GrupoBusca) => MODULOS.find((m) => m.id === g)?.label ?? g;
+
+export interface QuemBusca { permissoes: Permissoes | null | undefined; role?: string | null }
+
+/** Os grupos que a pessoa pode ver: permissão de visualizar o módulo e o módulo ligado para a empresa */
+export function gruposDaBusca(quem: QuemBusca, desligados: ModulosDesligados | null | undefined): GrupoBusca[] {
+  return GRUPOS_BUSCA.filter((g) =>
+    pode(quem.permissoes, g, "visualizar", quem.role ?? undefined) && !permissaoDeModuloDesligado(desligados, g, "visualizar"));
+}
+
+/** Um grupo da resposta: só os que acharam algo, cada item com rótulo, detalhe curto e link da ficha */
+export interface GrupoResultado { id: GrupoBusca; titulo: string; itens: (Sugestao & { href: string })[] }
+export interface RespostaBusca { grupos: GrupoResultado[] }

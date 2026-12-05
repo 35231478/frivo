@@ -103,11 +103,12 @@ describe("prioridade 1: o que mexe em dinheiro só aparece para quem pode", () =
 describe("quando o servidor recusa, a tela não muda", () => {
   it("cancelar lê a resposta antes de atualizar a tela (403 não vira refresh)", () => {
     const src = ler(ACOES);
-    const cancelar = src.slice(src.indexOf("async function cancelar"), src.indexOf("return (\n    <>"));
+    // D12 (05/12): o cancelamento virou um modal com o motivo (CancelarConta); o erro do servidor fica nele
+    const cancelar = src.slice(src.indexOf("function CancelarConta"), src.indexOf("function PagamentoParcial"));
     expect(cancelar).toMatch(/if \(!res\.ok\)/);
-    // o refresh vem DEPOIS do if, nunca antes
-    expect(cancelar.indexOf("if (!res.ok)")).toBeLessThan(cancelar.indexOf("router.refresh()"));
-    expect(cancelar).toMatch(/toast\(d\.erro \?\? "Não foi possível cancelar a conta\.", "erro"\)/);
+    // a atualização (onPronto → refresh) vem DEPOIS do if, nunca antes
+    expect(cancelar.indexOf("if (!res.ok)")).toBeLessThan(cancelar.indexOf("onPronto()"));
+    expect(cancelar).toMatch(/setErro\(d\.erro \?\? "Não foi possível cancelar a conta\."\)/);
   });
 
   it("o pagamento mostra o erro na tela e não confirma nada", () => {
@@ -119,7 +120,7 @@ describe("quando o servidor recusa, a tela não muda", () => {
 describe("toda gravação confirma por toast", () => {
   it("pagamento: toast com o valor e o saldo que fica", () => {
     const src = ler(ACOES);
-    expect(src).toContain('import { confirmar, toast } from "@/components/ui/avisos";');
+    expect(src).toContain('import { toast } from "@/components/ui/avisos";');
     expect(src).toMatch(/Pagamento de \$\{formatarMoeda\(valorNum\)\} registrado\./);
     expect(src).toMatch(/Conta quitada\./);
   });
@@ -137,7 +138,7 @@ describe("toda gravação confirma por toast", () => {
 describe("conta é razão: não há porta de saída", () => {
   it("cancelar não apaga: a rota faz update de status, e nenhuma rota tem DELETE de pagamento", () => {
     const conta = ler(ROTA_CONTA);
-    expect(conta).toMatch(/data: \{ status: "CANCELADO" \}/);
+    expect(conta).toMatch(/data: \{ status: "CANCELADO", motivoCancelamento \}|data: \{ status: "CANCELADO", motivoCancelamento: lido\.motivo \}/);
     expect(conta).not.toMatch(/contaPagar\.delete/);
     const pag = ler(ROTA_PAGAMENTOS);
     expect(pag).not.toMatch(/export async function (DELETE|PUT|PATCH)/);

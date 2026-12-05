@@ -3,7 +3,7 @@
 import { useNomesDaTrilha } from "@/components/layout/nome-na-trilha";
 import { signOut } from "next-auth/react";
 import { IconeConversas } from "@/components/chat/icone-conversas";
-import { Bell, ShieldX, ChevronRight, LogOut, Search, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
+import { Bell, ShieldX, ChevronRight, LogOut, AlertTriangle, Clock, ShoppingCart, Headset, ClipboardCheck, FileWarning, Wrench, Menu, Barcode, MessageSquareReply, PackageCheck, FileCheck2, FileX2, Hourglass, CalendarX2, TrendingUp, PackageOpen, PackageMinus, Globe, BadgeCheck, MessageSquareWarning, StarOff, UserPlus, FileSignature } from "lucide-react";
 import Link from "next/link";
 import { hrefChecklistsComAlertas, hrefDocumentosVencendo, hrefLeadsSite, umOuLista } from "@/lib/alertas/destinos-sino";
 import { usePathname } from "next/navigation";
@@ -23,6 +23,8 @@ import { escopoDoSino } from "@/lib/alertas/sino";
 import { COR_TOM, ICONE_PENDENCIA } from "@/components/alertas/icones-pendencia";
 import type { GrupoSituacao } from "@/lib/nfse/central";
 import { temPaginaNoPainel } from "@/lib/navegacao/paginas-painel";
+import { gruposDaBusca } from "@/lib/busca/global";
+import { BuscaGlobal } from "@/components/layout/busca-global";
 
 /**
  * A resposta de /api/alertas: a contagem do sino (lib/alertas/sino-server), sem as contas do dia (só o painel).
@@ -274,15 +276,8 @@ export function Header({ session, avatarUrl }: HeaderProps) {
       </nav>
 
       <div className="flex items-center gap-3">
-        {/* Busca global */}
-        <div className="relative hidden md:block">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle" />
-          <input
-            type="search"
-            placeholder="Pesquisar..."
-            className="w-64 bg-surface-page border border-surface-border rounded-lg pl-9 pr-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:bg-white focus:border-acento focus:ring-4 focus:ring-acento/15 transition-colors"
-          />
-        </div>
+        {/* Busca do topo (auditoria 05/12, D1): só para quem vê ao menos um dos grupos (permissão e módulo ligado) */}
+        {gruposDaBusca(usuario, new Set(desligados)).length > 0 && <BuscaGlobal />}
 
         {/* CHAT-1: Conversas (quem vê OS), com as conversas por ler */}
         {(pode(usuario.permissoes, "ordens", "visualizar", usuario.role) || pode(usuario.permissoes, "conversas", "visualizar", usuario.role)) && <IconeConversas />}

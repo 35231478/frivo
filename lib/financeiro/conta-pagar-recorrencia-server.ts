@@ -146,25 +146,28 @@ const futurasEmAberto = (contas: Awaited<ReturnType<typeof contasDaRecorrencia>>
   contas.filter((c) => c.refAno && c.refMes && competenciaAntes(depois, { ano: c.refAno, mes: c.refMes }) &&
     ocorrenciaEditavel({ id: c.id, refAno: c.refAno, refMes: c.refMes, status: c.status, valorPago: Number(c.valorPago) }));
 
-/** Cancela (não apaga) um conjunto de contas, com o motivo na observação. */
-async function cancelarContas(ids: string[], motivo: string) {
+/**
+ * Cancela (não apaga) um conjunto de contas, com o motivo na observação. `motivoCancelamento` (D12): o motivo digitado
+ * por quem cancelou, no campo próprio.
+ */
+async function cancelarContas(ids: string[], motivo: string, motivoCancelamento?: string) {
   if (ids.length === 0) return 0;
   const { count } = await prisma.contaPagar.updateMany({
     where: { id: { in: ids }, status: { in: ["PENDENTE", "VENCIDO"] }, valorPago: 0 },
-    data: { status: "CANCELADO", observacao: motivo },
+    data: { status: "CANCELADO", observacao: motivo, ...(motivoCancelamento && { motivoCancelamento }) },
   });
   return count;
 }
 
 /** Pular UMA ocorrência: a conta é cancelada (status, nunca delete) e a regra continua valendo. */
-export async function pularOcorrencia(empresaId: string, contaId: string) {
+export async function pularOcorrencia(empresaId: string, contaId: string, motivoCancelamento?: string) {
   const conta = await prisma.contaPagar.findFirst({ where: { id: contaId, empresaId } });
   if (!conta) throw new ErroRecorrencia("Conta não encontrada.", 404);
   if (!conta.recorrenciaId) throw new ErroRecorrencia("Esta conta não é de uma despesa recorrente.", 400);
   if (!ocorrenciaEditavel({ id: conta.id, refAno: conta.refAno, refMes: conta.refMes, status: conta.status, valorPago: Number(conta.valorPago) })) {
     throw new ErroRecorrencia(MSG_CONTA_PAGA, 409);
   }
-  await cancelarContas([conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.");
+  await cancelarContas([conta.id], "Ocorrência pulada: a despesa recorrente continua valendo.", motivoCancelamento);
   return { ok: true };
 }
 

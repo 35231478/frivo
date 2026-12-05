@@ -66,3 +66,16 @@ export const CHAVE_TOTAIS = "frivo:comissoes-totais";
  * (`CHAVE_TOTAIS`, sem dono) é apagada ao ler.
  */
 export const chaveTotais = (usuarioId: string) => `${CHAVE_TOTAIS}:${usuarioId}`;
+
+/**
+ * N1 (decisão do Edione): o extrato de comissões pedido pelo APP do técnico vai com este cabeçalho (a URL fica a mesma,
+ * como o `x-frivo-antes` do Meu dia). Com "Exibir dados do cliente" desligado, o servidor tira o nome do cliente antes
+ * de responder: o nome nem chega ao aparelho. O Perfil web pede sem ele e continua igual.
+ */
+export const CABECALHO_APP = "x-frivo-app";
+export const PEDIDO_DO_APP: RequestInit = { cache: "no-store", headers: { [CABECALHO_APP]: "1" } };
+
+/** N1: o extrato sem o cliente de cada linha (o resto — código, OS, valores — fica) */
+export function extratoSemCliente<T extends { vendas: readonly { cliente: string }[] }>(e: T): T {
+  return { ...e, vendas: e.vendas.map((v) => ({ ...v, cliente: "" })) };
+}

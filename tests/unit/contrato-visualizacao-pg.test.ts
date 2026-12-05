@@ -115,13 +115,15 @@ describe.skipIf(!URL_PG)("Visualização do contrato (PostgreSQL real)", () => {
     expect(h).toContain('data-visualizacao-contrato="ct1"');
     expect(h).toContain("Contrato CT-77");
     for (const aba of ["contrato", "escopo", "faturamento", "planos", "rt", "historico"]) expect(h, aba).toContain(`data-aba-visualizacao="${aba}"`);
-    for (const s of ["dados", "valores", "vigencia", "renovacao", "regra-faturamento", "rt"]) expect(h, s).toContain(`data-secao-contrato="${s}"`);
+    for (const s of ["dados", "valores", "vigencia", "regra-faturamento", "rt"]) expect(h, s).toContain(`data-secao-contrato="${s}"`);
+    // D15: renovação e alertas ainda sem rotina ficam fora da ficha (o dado gravado continua no banco)
+    expect(h).not.toContain('data-secao-contrato="renovacao"');
     // dados, vigência e reajuste
     expect(h).toContain("Hotel Exemplo");
     expect(h).toMatch(/R\$\s?1\.500,00/);
     expect(h).toContain("10/01/2026");
-    expect(h).toContain("Sim, por 12 meses");
-    expect(h).toContain("45 dias antes");
+    expect(h).not.toContain("Sim, por 12 meses");
+    expect(h).not.toContain("45 dias antes");
     expect(h).toContain("data-proximo-reajuste");
     expect(h).toContain("Cláusula fictícia de teste.");
     // escopo, prazo, locais e equipamentos (só os ativos; link para a ficha)

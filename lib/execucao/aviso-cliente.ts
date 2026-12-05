@@ -22,7 +22,7 @@ import {
   ACAO_HISTORICO, EVENTOS_AVISO, TEMPLATE_AVISO, decidirAviso, horarioDoToque, recadoAviso,
   type AvisoCliente, type AvisoClienteRetrato, type AvisosTela, type EventoAviso, type StatusAviso,
 } from "@/lib/tecnico/aviso-cliente";
-import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { travaDiaFuturo, type ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { travaIniciarAtividade } from "@/lib/pedido-cliente/server";
 import { ACAO_LONGE, detalheLonge } from "@/lib/tecnico/chegada-longe";
@@ -122,13 +122,16 @@ export async function avisoParaRetrato(
  */
 export async function avisarCliente(ctx: ContextoExecucao, d: AvisoCliente, relogio: RelogioAparelho = {}, agora: Date = new Date()) {
   const { empresaId, atividade } = ctx;
+  const { registradoEm, atrasoMs } = horarioDoToque(relogio.em, agora.getTime(), relogio.agoraAparelho);
+  // N4 (decisão do Edione): OS de dia futuro não tem "Cheguei" nem "A caminho" no app — nada é gravado, ninguém é avisado
+  const futuro = await travaDiaFuturo(ctx, registradoEm);
+  if (futuro) return { ok: false, status: 409, erro: futuro } as ResultadoAcao<never>;
   // "Cheguei" é começar: o cliente que exige o pedido dele ANTES da execução (lib/pedido-cliente) trava aqui, antes de
   // registrar a chegada — o técnico vê o motivo e o escritório informa o pedido (ou libera)
   if (d.evento === "CHEGOU") {
     const semPedido = await travaIniciarAtividade(empresaId, atividade.id);
     if (semPedido) return { ok: false, status: 409, erro: semPedido } as ResultadoAcao<never>;
   }
-  const { registradoEm, atrasoMs } = horarioDoToque(relogio.em, agora.getTime(), relogio.agoraAparelho);
   const dia = diaCivilDeChave(chaveDiaBR(registradoEm))!;
   const chave = { atividadeId_evento_dia: { atividadeId: atividade.id, evento: d.evento, dia } };
 

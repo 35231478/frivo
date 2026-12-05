@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { corDado } from "@/lib/ui/tokens";
-import { COMPORTAMENTOS, LABEL_USO, OPCOES_COMPORTAMENTO, OPCOES_USO, USOS } from "@/lib/estoque/categoria";
+import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
 import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
 import type { Acao } from "@/lib/permissoes";
@@ -419,7 +419,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       { key: "codigoOrigem", label: "Código de origem", placeholder: "Ex.: 004512", ajuda: "O código deste produto no sistema anterior (ex.: Field Control), para achar pela busca. O código do Frivo continua sendo o número gerado." },
       {
         key: "categoriaProdutoId", label: "Categoria", tipo: "cadastro", cadastro: "categorias-produto", relacao: "categoriaProduto",
-        ajuda: "Agrupa os produtos e sugere o Uso do produto novo (Peças de reposição = Peça; o resto = Material). Quem decide a cobrança é o campo Uso.",
+        // D3 (05/12): só agrupa (listas, filtros, contagens); não sugere mais o Uso
+        ajuda: "Só agrupa os produtos nas listas, filtros e contagens. Quem decide a cobrança é o campo Uso.",
       },
       {
         // Anotações 01/12 (F): o que a caixa faz, dito ao lado dela (e não só na ajuda)
@@ -428,8 +429,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Desmarque para item sob encomenda ou serviço embalado: ele sai da tela Estoque, dos alertas, da sugestão de compra e das contagens. O histórico de movimentações fica.",
       },
       {
-        // 1ª opção vazia: produto NOVO segue a categoria (Peças de reposição = Peça; o resto = Material) se ninguém escolher
-        key: "uso", label: "Uso", tipo: "select", opcoes: [{ value: "", label: "Pela categoria (sugestão)" }, ...OPCOES_USO],
+        // D3 (05/12): a categoria não sugere mais o Uso; o produto novo começa em Material (padrão do schema)
+        key: "uso", label: "Uso", tipo: "select", opcoes: OPCOES_USO,
         ajuda: "Material é consumo do serviço: entra no valor do serviço ou é cobrado à parte, conforme Configurações › Orçamento. Peça é vendida à parte, em linha própria. No orçamento dá para trocar só naquele orçamento.",
       },
     ],
@@ -456,9 +457,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       categoriaProdutoId: textoOpcional(40),
       // Anotações 03/12: tabela de preço da empresa (regra em especificos.ts); vazio = todos os clientes
       tabelaExclusivaId: textoOpcional(40),
-      // "Orçamento E": vazio ao criar = o que a categoria sugere (especificos.ts); vazio ao editar = não muda
+      // D3 (05/12): vazio ao criar = Material (a categoria só agrupa); vazio ao editar = não muda
       uso: z.preprocess((v) => (vazio(v) ? undefined : v), z.enum(USOS, { errorMap: () => ({ message: "Uso inválido: Material ou Peça." }) }).optional()),
-    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, tabelaExclusivaId: null }),
+    }, { descricao: null, unidade: "un", unidadeUso: null, fatorUso: null, valorPadrao: null, estoqueMinimo: null, controlaEstoque: true, categoriaProdutoId: null, localEstoque: null, codigoOrigem: null, tabelaExclusivaId: null, uso: USO_PADRAO }),
   },
   servicos: {
     entidade: "servicos", modelo: "servico", massa: true, singular: "serviço", plural: "serviços", perguntarAoFechar: true,
@@ -624,15 +625,17 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     incluirItem: {
       itens: { include: { servico: { select: { id: true, nome: true, valorPadrao: true, ativo: true } }, produto: { select: { id: true, nome: true, valorPadrao: true, ativo: true } } } },
     },
-    ordem: [{ tipo: "asc" }, { nome: "asc" }],
+    // Decisão D4 (05/12): o "Tipo" (Padrão, Contrato, Personalizada) não tinha efeito em regra nenhuma e saiu da tela
+    // (campo, coluna e ordem da lista). A coluna fica no banco com o que já está gravado.
+    ordem: [{ nome: "asc" }],
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true },
-      { key: "tipo", label: "Tipo", tipo: "select", opcoes: [{ value: "PADRAO", label: "Padrão" }, { value: "CONTRATO", label: "Contrato" }, { value: "PERSONALIZADA", label: "Personalizada" }] },
       { key: "descricao", label: "Descrição", tipo: "textarea" },
     ],
-    colunas: [{ key: "nome", label: "Tabela", ordenar: "nome" }, { key: "tipo", label: "Tipo", ordenar: "tipo" }, { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }) }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) }],
+    colunas: [{ key: "nome", label: "Tabela", ordenar: "nome" }, { key: "itens", label: "Itens", ordenar: (dir) => ({ itens: { _count: dir } }) }, { key: "uso", label: "Clientes", ordenar: (dir) => ({ clientes: { _count: dir } }) }],
     ...schemas({
       nome: z.string().trim().min(2, "Informe o nome da tabela.").max(120), descricao: textoOpcional(1000),
+      // D4: não exigido; a tabela nova grava o padrão da coluna (Personalizada) e a edição sem ele não mexe no gravado
       tipo: z.enum(["PADRAO", "CONTRATO", "PERSONALIZADA"]), precosBloqueados: z.boolean(),
       itens: z.array(itemTabelaSchema).max(2000),
     }, { descricao: null, tipo: "PERSONALIZADA", precosBloqueados: false, itens: [] }),
@@ -721,19 +724,18 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
     modulo: "configuracoes", permissoes: PERMISSOES_CONFIG, chave: "id", rota: "/configuracoes/categorias-produto",
     busca: ["nome"],
     incluir: { _count: { select: { produtos: true } } },
+    // Decisão D3 (05/12): a categoria só AGRUPA. A cobrança é o Uso do produto; o "comportamento de faturamento" saiu da
+    // tela (campo e coluna). A coluna fica no banco, com o que já está gravado; categoria nova grava o padrão dela.
     campos: [
       { key: "nome", label: "Nome", obrigatorio: true, placeholder: "Ex: Peças de reposição, Materiais de instalação/consumo" },
-      {
-        key: "comportamento", label: "Comportamento de faturamento", tipo: "select", opcoes: OPCOES_COMPORTAMENTO, obrigatorio: true,
-        ajuda: "Venda à parte: peça de reposição, cobrada do cliente separado (e baixa o estoque). Incluso no serviço: material de instalação/consumo, embutido no valor do serviço (só baixa o estoque).",
-      },
     ],
     colunas: [
-      { key: "nome", label: "Categoria", ordenar: "nome" }, { key: "comportamento", label: "Faturamento", ordenar: "comportamento" },
+      { key: "nome", label: "Categoria", ordenar: "nome" },
       { key: "uso", label: "Produtos", ordenar: (dir) => ({ produtos: { _count: dir } }) },
     ],
-    // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts; as duas do Zé vêm pré-cadastradas (seed por empresa)
-    ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }) }),
+    // Nome único na empresa (sem diferença de maiúsculas): regra em especificos.ts; as duas do Zé vêm pré-cadastradas (seed por empresa).
+    // `comportamento`: opcional e sem efeito na cobrança (D3); quem ainda manda um valor válido não é recusado
+    ...schemas({ nome: nome.max(120), comportamento: z.enum(COMPORTAMENTOS, { errorMap: () => ({ message: "Escolha o comportamento: venda à parte ou incluso no serviço." }) }).optional() }),
   },
   "kits-material": {
     entidade: "kits-material", modelo: "kitMaterial", massa: true, singular: "kit de material", plural: "kits de material",

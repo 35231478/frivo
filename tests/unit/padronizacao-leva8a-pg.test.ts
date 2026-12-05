@@ -42,9 +42,10 @@ async function editarConta(contaId: string, corpo: unknown) {
   const res: Response = await mod.PUT(req(corpo, "PUT"), { params: Promise.resolve({ id: contaId }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
-async function cancelarConta(contaId: string) {
+// D12 (05/12): cancelar a conta a pagar pede o motivo (sem ele, 400; ver tests/unit/decisoes-config-pg.test.ts)
+async function cancelarConta(contaId: string, motivo = "Lançada em duplicidade") {
   const mod = await import("@/app/api/contas-pagar/[id]/route");
-  const res: Response = await mod.DELETE(req(undefined, "DELETE"), { params: Promise.resolve({ id: contaId }) });
+  const res: Response = await mod.DELETE(req({ motivo }, "DELETE"), { params: Promise.resolve({ id: contaId }) });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 async function criarConta(corpo: unknown) {

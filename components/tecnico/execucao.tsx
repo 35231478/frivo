@@ -22,11 +22,12 @@ import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
-import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
+import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipamento";
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
 import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
@@ -110,7 +111,8 @@ export function VistaOs({ atividadeId, equipamentoId, camera, incluir, fim, prim
   }
   const e = equipamentoId ? tela.equipamentos.find((q) => q.equipamento.id === equipamentoId) : null;
   if (e) return <TelaEquipamento key={e.equipamento.id} x={tela} e={e} registrar={registrar} endereco={retrato.cartao.endereco}
-    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)} />;
+    qr={retrato.equipamentosUnidade.find((u) => u.id === e.equipamento.id)?.qr?.codigo ?? null} comissao={retrato.comissao} podeLegenda={podeEditarLegenda(retrato, tela)}
+    ultimoToque={ultimoToqueNoAparelho(fila, atividadeId, e.equipamento.id)} r={retrato} fila={fila} />;
   return <ResumoOs r={retrato} x={tela} fila={fila} aEnviar={aEnviar} registrar={registrar} camera={camera} incluir={incluir} fim={fim} />;
 }
 
@@ -190,6 +192,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const acao = acaoPrincipalDaOs({
     previa, aCaminho: !!avisoDoDia(x.avisos, "A_CAMINHO", agora), avisarCliente: config.avisarCliente, aguardandoPedido: !!c.aguardandoPedido,
     encerrada: x.bloqueada, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, aConferir, proximoEquipamento: proximo, podeConcluir: x.conclusao.ok,
+    // N4 (decisão do Edione): OS de dia futuro, sem "Cheguei" nem "A caminho" — a data no lugar do botão
+    diaFuturo: chegada.futuro ? c.dia : null,
   });
   const adicionalAberto = adicional && adicional !== "novo" ? adicionalAtual(x.adicionais, adicional) : null;
   // B7 (auditoria 05/12): o que o servidor não aceitou desta OS e SEGURA as próximas (o chat, o QR e a despesa recusados
@@ -202,7 +206,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // faixa só leitura diz quem concluiu e leva à Sincronização; a do B7 fica para a recusa com a OS ainda aberta
   const origem = origemDaConclusao(fila, atividadeId);
   const concluidaPorOutro = x.bloqueada && x.atividade.status === "CONCLUIDA" && !origem.concluiuAqui;
-  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length });
+  const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
     if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
@@ -321,7 +325,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
 
       {/* Concluiu a atividade que fecha a OS: é a hora do aceite do cliente (assina aqui ou recebe o link) */}
-      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} />
+      <AceiteNaOs r={r} x={x} aEnviar={aEnviar} registrar={registrar} fila={fila} />
       {/* Concluída: o relatório da visita ao cliente, pelo WhatsApp (espera a conclusão subir) */}
       <EnviarRelatorio r={r} x={x} aEnviar={aEnviar} />
       {/* Concluída: a próxima OS do dia, a um toque (a lista do Meu dia guardada no aparelho) */}
@@ -392,6 +396,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                             <span>{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
                             <span>{eq?.titulo ?? "Sem equipamento"}</span>
                             {a.fotos.length > 0 && <span>{`${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}`}</span>}
+                            {/* N10: o de outro (e eu não sou o líder) só se consulta: diz quem lançou */}
+                            {!podeMexerNaTela(a) && textoLancadoPor(a.criadoPor) && <span data-lancado-por>{textoLancadoPor(a.criadoPor)}</span>}
                           </span>
                         </button>
                       </li>
@@ -432,20 +438,23 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
-        obra={r.cartao.obra ?? null} modulos={r.modulos} aEnviar={aEnviar}
+        obra={r.cartao.obra ?? null} modulos={r.modulos}
         // Item 16: a lista pronta vira o lançamento de material de sempre (um por produto e equipamento; baixa no servidor)
         materialPadrao={r.materialPadrao} onLancarMaterial={(linhas) => registrar(linhas.map((l) => ({
           tipo: "material" as const, atividadeId,
           dados: { clientId: novoClientId(), quantidade: l.quantidade, equipamentoId: l.equipamentoId, produtoId: l.produtoId, descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12) },
         })))}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, orcamento) => {
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
           ...(orcamento ? [{ tipo: "precisaOrcamento" as const, atividadeId, dados: orcamento }] : []),
-          { tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } },
+          { tipo: "concluir", atividadeId, dados: {
+            ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}),
+            ...(semEquipamentoMotivo ? { semEquipamentoMotivo } : {}),
+          } },
         ]);
         setConcluir(false);
-      }} onJustificado={async () => { setConcluir(false); await motor?.baixarRetrato(atividadeId); }} />}
+      }} />}
     </div>
   );
 }
@@ -562,9 +571,13 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
 
       {fotos.length > 0 && (
         <ul className="space-y-2">
-          {fotos.map((f, i) => (
-            <li key={f.clientId ?? f.id ?? i} className="rounded-card border border-surface-border bg-white p-2.5 flex gap-3 items-center" data-foto-servico>
-              <Miniatura src={srcFotoServico(x.os.id, f)} alt={f.legenda ?? `foto ${i + 1}`} pendente={f.pendente} onRemover={so ? undefined : () => remover(f)} jaConfirma />
+          {fotos.map((f, i) => {
+            // N10: apaga e corrige a legenda quem tirou ou o líder da atividade; a de outro mostra quem lançou
+            const minha = podeMexerNaTela(f);
+            const deOutro = minha ? null : textoLancadoPor(f.criadoPor);
+            return (
+            <li key={f.clientId ?? f.id ?? i} className="rounded-card border border-surface-border bg-white p-2.5 flex gap-3 items-center" data-foto-servico data-de-outro={!minha || undefined}>
+              <Miniatura src={srcFotoServico(x.os.id, f)} alt={f.legenda ?? `foto ${i + 1}`} pendente={f.pendente} onRemover={so || !minha ? undefined : () => remover(f)} jaConfirma />
               {editando === chaveDe(f) ? (
                 <span className="min-w-0 flex-1 space-y-2">
                   <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" data-legenda-editar autoFocus
@@ -579,8 +592,9 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
                   <span className="min-w-0 flex-1 text-sm">
                     <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>
                     <span className="block text-ink-muted truncate" data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
+                    {deOutro && <span className="block text-ink-muted truncate" data-lancado-por>{deOutro}</span>}
                   </span>
-                  {podeLegenda && (
+                  {podeLegenda && minha && (
                     <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(chaveDe(f)); }} aria-label="Editar legenda" data-legenda-editar-abrir
                       className="shrink-0 p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-alt touch-target">
                       <Pencil className="w-4 h-4" />
@@ -589,7 +603,8 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
                 </>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {!so && (
@@ -726,15 +741,20 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
     await registrar(ops);
     onFechar();
   }
-  // O escritório já avaliou a cobrança: o técnico só consulta (não altera nem tira o que tem decisão do escritório)
-  if (a && adicionalAvaliado(a)) {
+  // O escritório já avaliou a cobrança: o técnico só consulta (não altera nem tira o que tem decisão do escritório).
+  // N10: o lançado por outro (e eu não sou o líder da atividade) também só se consulta
+  if (a && (adicionalAvaliado(a) || !podeMexerNaTela(a))) {
     const eq = opcoes.find((o) => o.id === a.equipamentoId);
     return (
       <Modal aberto titulo="Serviço extra" onFechar={onFechar}>
         <div className="space-y-4" data-modal-adicional data-somente-leitura>
-          <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
-            O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
-          </p>
+          {adicionalAvaliado(a) ? (
+            <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
+              O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
+            </p>
+          ) : (
+            <p className="text-sm text-ink-muted" data-lancado-por>{textoLancadoPor(a.criadoPor) ?? "Lançado por outro técnico"}</p>
+          )}
           <div className="space-y-1">
             <p className="text-xs font-semibold text-ink-muted">O que foi feito / pedido</p>
             <p className="text-base text-ink whitespace-pre-line">{a.descricao}</p>
@@ -766,7 +786,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
           <span className="text-sm font-semibold text-ink">Fotos</span>
           <div className="flex flex-wrap gap-2">
             {a?.fotos.map((f, i) => <Miniatura key={f.clientId ?? f.id ?? i} src={srcFotoAdicional(f)} alt={`foto ${i + 1}`} pendente={!f.id}
-              onRemover={() => registrar([{ tipo: "adicionalFotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }])} />)}
+              onRemover={podeMexerNaTela(f) ? () => registrar([{ tipo: "adicionalFotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]) : undefined} />)}
             {fotosNovas.map((d, i) => <Miniatura key={`n${i}`} src={d} alt={`foto nova ${i + 1}`} pendente onRemover={() => setFotosNovas((l) => l.filter((_, j) => j !== i))} />)}
           </div>
           <BotaoFoto rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />
@@ -806,20 +826,19 @@ export function lerQuantidadeObra(texto: string): number | null {
   return Number(t.replace(",", "."));
 }
 
-/** B9: a justificativa (fora da fila) espera o que desta OS ainda está no aparelho */
-export const MSG_JUSTIFICAR_ESPERA = "Para concluir sem equipamento, aguarde as gravações desta OS subirem (o motivo vai direto ao escritório, e o que ainda está no aparelho seria recusado).";
+/** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
+export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, onJustificado, aEnviar = 0, materialPadrao, onLancarMaterial }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, onLancarMaterial }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
   /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
   modulos?: RetratoAtividade["modulos"];
-  onFechar: () => void; onJustificado: () => void;
-  /** Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
-  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, orcamento?: PrecisaOrcamento | null) => void;
-  /** B9: gravações desta OS ainda no aparelho (a justificativa vai direto ao servidor, fora da fila) */
-  aEnviar?: number;
+  /** N13: `semEquipamentoMotivo` = concluiu sem equipamento, justificando (vai junto do "concluir", na fila).
+   *  Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
+  onFechar: () => void;
+  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null) => void;
   /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
   materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
 }) {
@@ -847,14 +866,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
   const [orcamento, setOrcamento] = useState(() => escolhaInicial(x));
   const { pode } = usePermissoes();
-  const online = typeof navigator === "undefined" || navigator.onLine !== false;
+  const podeJustificar = pode("ordens", "concluir");
   const semEquip = textoSemEquipamentoNoApp({
-    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false,
-    podeJustificar: pode("ordens", "concluir"), online,
+    naoAtendidos: c.naoAtendidos ?? 0, temEquipamentos: modulos?.equipamentos !== false, temQr: modulos?.qrcodes !== false, podeJustificar,
   });
+  // N13: sem equipamento atendido, quem conclui OS justifica aqui e segue para a conclusão de sempre (resumo, término,
+  // quantidade): o motivo vai JUNTO do "concluir", na fila — sem sinal também, depois do que já está no aparelho
+  const [motivo, setMotivo] = useState("");
+  const [justificado, setJustificado] = useState<string | null>(null);
+  const liberada = c.ok || (c.semEquipamento && podeJustificar && !!justificado);
   return (
     <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
-      {!c.ok ? (
+      {!liberada ? (
         <div className="space-y-3" data-pendencias>
           <p className="text-sm font-semibold text-atrasado-texto">Ainda não dá para concluir:</p>
           {c.semEquipamento
@@ -863,15 +886,22 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
                 {/* A22: o que o técnico pode fazer agora (a mensagem do servidor é a do escritório) */}
                 <p className="text-sm text-ink" data-o-que-fazer>{semEquip.oQueFazer}</p>
                 <p className="text-sm text-ink-muted" data-saida-sem-equipamento>{semEquip.saida}</p>
-                {/* Exceção justificada: precisa de sinal (o motivo vai direto para o escritório). B9 (auditoria 05/12): e
-                    só com a fila desta OS vazia — vai FORA da fila: concluía antes das fotos, materiais e extras que ainda
-                    estavam no aparelho, e eles voltavam recusados ("atividade concluída") */}
-                {aEnviar > 0
-                  ? <p className="text-sm text-atencao-texto" data-justificar-espera>{MSG_JUSTIFICAR_ESPERA}</p>
-                  : online && (
-                    <ConcluirSemEquipamento osId={x.os.id} atividadeId={x.atividade.id} onConcluido={onJustificado}
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target" />
-                  )}
+                {/* Exceção justificada (N13): o motivo vai na fila, junto do "concluir" — sobe DEPOIS das fotos, materiais e
+                    extras que ainda estão no aparelho, em ordem (B9: antes ia fora da fila, só com sinal e com a fila vazia) */}
+                {podeJustificar && (
+                  <div className="space-y-2" data-justificar-sem-equipamento>
+                    <label className="block space-y-1">
+                      <span className="text-sm font-semibold text-ink">Motivo da conclusão sem equipamento</span>
+                      <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={MOTIVO_MAXIMO} data-motivo-sem-equipamento
+                        placeholder="Ex.: visita de avaliação do local, sem intervenção em equipamento" className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+                    </label>
+                    <p className="text-xs text-ink-muted">{MSG_MOTIVO_NA_FILA}</p>
+                    <button type="button" disabled={!motivoValido(motivo)} onClick={() => setJustificado(motivo.trim())} data-justificar-continuar
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-card border border-atencao/20 bg-atencao-claro text-atencao-texto py-3 font-semibold touch-target disabled:opacity-40">
+                      Justificar e continuar
+                    </button>
+                  </div>
+                )}
               </div>
             )
             : (
@@ -891,6 +921,12 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
         </div>
       ) : (
         <div className="space-y-4">
+          {justificado && (
+            <div className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto" data-sem-equipamento-justificado>
+              <span className="font-semibold">Sem equipamento:</span> {justificado}
+              <button type="button" onClick={() => setJustificado(null)} className="ml-2 underline font-semibold" data-trocar-motivo>Trocar</button>
+            </div>
+          )}
           {/* O resumo em números e os horários: nada a digitar */}
           <div className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 space-y-1" data-resumo-conclusao>
             <p className="text-sm font-semibold text-ink" data-numeros-conclusao>{numerosDaConclusao(base).join(" · ")}</p>
@@ -935,7 +971,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
             </fieldset>
           )}
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, orcamentoDaConclusao(x, orcamento))} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, orcamentoDaConclusao(x, orcamento))} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>

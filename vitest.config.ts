@@ -4,7 +4,9 @@ import path from "node:path";
 export default defineConfig({
   // Componentes .tsx renderizados nos testes (react-dom/server) usam o JSX automático do Next
   esbuild: { jsx: "automatic" },
-  resolve: { alias: { "@": path.resolve(__dirname) } },
+  // next/font/local só existe na compilação do Next (em tempo de execução lança): nos testes, o substituto devolve a
+  // mesma forma (className/style/variable). Usado pela letra de rubrica do "Executado por" (components/relatorio)
+  resolve: { alias: { "@": path.resolve(__dirname), "next/font/local": path.resolve(__dirname, "tests/unit/helpers/next-font-local.ts") } },
   test: {
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
