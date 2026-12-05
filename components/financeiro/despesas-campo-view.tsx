@@ -97,8 +97,11 @@ export function DespesasCampoView({ podeDecidir, podeAnteciparReembolso = false 
     } catch { setErroLista("Sem conexão. Tente de novo."); }
   }, [consulta]);
   const carregarCats = useCallback(async () => {
-    const r = await fetch("/api/despesas-campo/categorias", { cache: "no-store" });
-    if (r.ok) setCats(await r.json());
+    // Sem categorias a tela segue (a aprovação usa a regra da empresa); a queda de rede não vira erro solto
+    try {
+      const r = await fetch("/api/despesas-campo/categorias", { cache: "no-store" });
+      if (r.ok) setCats(await r.json());
+    } catch { /* segue sem a lista de categorias */ }
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
   useEffect(() => { void carregarCats(); }, [carregarCats]);
