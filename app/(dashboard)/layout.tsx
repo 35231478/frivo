@@ -71,7 +71,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
             <Header session={sessao} avatarUrl={avatarUrl} />
             <InstallBanner />
-            <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-6">
+            {/* lg:pb: o fim da página reserva o espaço do botão "Anotar" quando a ferramenta do dono está montada
+                (--folga-anotacoes; sem ela, os 1.5rem de sempre): o rodapé do formulário rola até acima dele */}
+            <main id="conteudo-scroll" className="relative flex-1 overflow-y-auto scroller-mobile p-4 sm:p-6 pb-24 lg:pb-[max(1.5rem,var(--folga-anotacoes,0px))]">
               <PullToRefresh scrollTargetId="conteudo-scroll" />
               {children}
             </main>

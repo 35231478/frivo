@@ -8,14 +8,29 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ErroTecnicos, MSG_SEM_EXECUTOR, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { proximoNumero } from "@/lib/numeracao-server";
+import { meioDiaBR } from "@/lib/fuso";
 
 /** 1ª atividade da OS — é nela que fica QUEM EXECUTA (obrigatório) e o veículo. */
 export const execucaoSchema = z.object({
   titulo: z.string().optional(),
   tipoOsId: z.string().optional().nullable(),
   dataAgendada: z.string().optional().nullable(),
+  /**
+   * Teste de campo 05/12: o dia foi escolhido SEM hora. A atividade nasce "sem horário" (o meio-dia de Brasília do
+   * dia, só para ter um instante; a tela mostra "sem horário"). Nunca se põe 08:00 sozinho.
+   */
+  semHorario: z.boolean().optional().nullable(),
   duracaoMin: z.number().int().positive().optional().nullable(),
 });
+
+/**
+ * O instante e a marca "sem horário" da 1ª atividade: com `semHorario` e um dia, o meio-dia de Brasília desse dia;
+ * sem `semHorario`, o instante que veio (com a hora escolhida). Sem data, nada.
+ */
+export function agendaDaAbertura(dataAgendada: Date | null, semHorario: boolean | null | undefined): { dataAgendada: Date | null; semHorario: boolean } {
+  if (!dataAgendada) return { dataAgendada: null, semHorario: false };
+  return semHorario ? { dataAgendada: meioDiaBR(dataAgendada), semHorario: true } : { dataAgendada, semHorario: false };
+}
 
 export interface ExecucaoPreparada {
   titulo: string;
@@ -23,6 +38,8 @@ export interface ExecucaoPreparada {
   /** Prazo de execução padrão do tipo de OS, em dias a partir do dia agendado (null = sem padrão) */
   prazoExecucaoDias: number | null;
   dataAgendada: Date | null;
+  /** O dia sem hora marcada (a atividade nasce "sem horário"). Ausente = com a hora de `dataAgendada`. */
+  semHorario?: boolean;
   duracaoMin: number | null;
   tecnicos: Awaited<ReturnType<typeof resolverTecnicos>>;
   veiculoId: string | null;
@@ -36,15 +53,16 @@ export async function prepararExecucao(empresaId: string, exec: unknown): Promis
   const tipoOsId = parsed.data.tipoOsId || null;
   const tipoOs = tipoOsId ? await prisma.tipoOs.findFirst({ where: { id: tipoOsId, empresaId }, select: { id: true, nome: true, prazoExecucaoDias: true } }) : null;
   if (tipoOsId && !tipoOs) return { erro: "Tipo de OS inválido." };
-  const dataAgendada = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
-  if (dataAgendada && Number.isNaN(dataAgendada.getTime())) return { erro: "Data agendada inválida." };
+  const lida = parsed.data.dataAgendada ? new Date(parsed.data.dataAgendada) : null;
+  if (lida && Number.isNaN(lida.getTime())) return { erro: "Data agendada inválida." };
+  const { dataAgendada, semHorario } = agendaDaAbertura(lida, parsed.data.semHorario);
   try {
     const tecnicos = await resolverTecnicos(empresaId, def, tipoOsId, { exigir: true });
     const veiculoId = await resolverVeiculo(empresaId, lerVeiculo(exec), tecnicos);
     return {
       execucao: {
         titulo: parsed.data.titulo?.trim() || tipoOs?.nome || "Atendimento",
-        tipoOsId, prazoExecucaoDias: tipoOs?.prazoExecucaoDias ?? null, dataAgendada, duracaoMin: parsed.data.duracaoMin ?? null, tecnicos, veiculoId,
+        tipoOsId, prazoExecucaoDias: tipoOs?.prazoExecucaoDias ?? null, dataAgendada, semHorario, duracaoMin: parsed.data.duracaoMin ?? null, tecnicos, veiculoId,
       },
     };
   } catch (e) {
@@ -66,6 +84,8 @@ export async function criarPrimeiraAtividade(tx: Prisma.TransactionClient, empre
     data: {
       empresaId, ordemServicoId, tipoOsId: e.tipoOsId, titulo: e.titulo,
       tecnicoId: e.tecnicos.responsavel, veiculoId: e.veiculoId, dataAgendada: e.dataAgendada, duracaoMin: e.duracaoMin,
+      // só o dia, sem hora escolhida: a tela mostra "sem horário" (nunca uma hora inventada)
+      semHorario: !!e.semHorario && !!e.dataAgendada,
       status: "AGENDADA",
     },
     select: { id: true },

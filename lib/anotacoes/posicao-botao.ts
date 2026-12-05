@@ -42,6 +42,51 @@ export function posicaoArrastada(origemBotao: Ponto, inicioPonteiro: Ponto, pont
   return limitarPosicao({ x: origemBotao.x + ponteiro.x - inicioPonteiro.x, y: origemBotao.y + ponteiro.y - inicioPonteiro.y }, botao, janela);
 }
 
+/* ───────── a posição PADRÃO desvia das barras de ações (Teste de campo 05/12) ───────── */
+
+/** Distância padrão do botão até o pé da janela (o `bottom-[5rem]` de sempre) */
+export const BASE_BOTAO = 80;
+/** Distância da borda direita (o `right-4`) */
+export const DIREITA_BOTAO = 16;
+/** Folga entre o botão e a barra que ele deixa livre */
+export const FOLGA_BARRA = 8;
+/**
+ * Onde as telas marcam a barra de ações fixa (rodapé da gaveta, barra presa do formulário): o botão sobe e não cobre
+ * "Salvar"/"Inativar". Uma marca só, posta pelo Drawer e pelas barras presas dos formulários.
+ */
+export const SELETOR_BARRA_ACOES = "[data-rodape-acoes], [data-barra-acoes]";
+
+export interface Retangulo { top: number; bottom: number; left: number; right: number }
+
+/**
+ * A distância (px) do pé da janela ao botão na posição padrão: 80 px, ou logo acima da barra de ações que estiver
+ * embaixo dele (no canto de baixo, à direita). Barras empilhadas: sobe acima de todas. Barra invisível (tamanho 0 ou
+ * fora da janela) não conta.
+ */
+export function alturaPadraoBotao(barras: readonly Retangulo[], botao: Tamanho, janela: Tamanho): number {
+  const direita = janela.w - DIREITA_BOTAO;
+  const esquerda = direita - botao.w;
+  const visiveis = barras.filter((b) => b.bottom > b.top && b.right > b.left && b.bottom > 0 && b.top < janela.h
+    && b.right > esquerda && b.left < direita);
+  let bottom = BASE_BOTAO;
+  // Repete até assentar: subir acima de uma barra pode encostar em outra mais alta
+  for (let i = 0; i <= visiveis.length; i++) {
+    const baixo = janela.h - bottom, alto = baixo - botao.h;
+    const cobre = visiveis.filter((b) => b.top < baixo + FOLGA_BARRA && b.bottom > alto);
+    if (!cobre.length) break;
+    bottom = Math.max(bottom, Math.round(janela.h - Math.min(...cobre.map((b) => b.top)) + FOLGA_BARRA));
+  }
+  return bottom;
+}
+
+/**
+ * O espaço que o fim da página e da gaveta reservam (a variável CSS VAR_RESERVA) para a última linha (o rodapé
+ * "Cancelar / Salvar" que não é preso, o "Inativar" da última linha) rolar até acima do botão: a altura do botão
+ * na posição padrão + folga.
+ */
+export const reservaNoFim = (bottom: number, alturaBotao: number) => Math.round(bottom + alturaBotao + FOLGA_BARRA);
+export const VAR_RESERVA = "--folga-anotacoes";
+
 /**
  * Onde fica o botão "voltar à posição padrão": à esquerda do botão de anotações (40 px antes); encostado na borda
  * esquerda (não cabe), à direita dele — nunca por cima.

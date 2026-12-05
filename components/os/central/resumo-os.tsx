@@ -19,6 +19,7 @@ import { prazoEfetivo } from "@/lib/os/prazo-execucao";
 import { AtrasoJustificado } from "@/components/os/central/atraso-justificado";
 import { PrazoDeAtendimento } from "@/components/os/central/prazo-atendimento";
 import { ObraDaOsInfo } from "@/components/projetos/obra-da-os";
+import { PrevistoExecutado } from "@/components/os/central/previsto-executado";
 
 function Cartao({ titulo, icone, children, dado, className }: {
   titulo: string; icone: React.ComponentType<{ className?: string }>; children: React.ReactNode; dado?: string; className?: string;
@@ -114,6 +115,9 @@ export function ResumoOs({ os, central, onAba, onAtualizado }: {
             </>
           )}
         </Cartao>
+
+        {/* Conferência: o que estava previsto (equipamentos e orçamento de origem) e o que foi executado */}
+        <PrevistoExecutado os={os} />
 
         <div className="os-pares">
         <div className="space-y-5 min-w-0">
