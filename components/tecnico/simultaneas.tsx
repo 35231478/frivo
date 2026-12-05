@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { confirmar, toast } from "@/components/ui/avisos";
-import { useTecnicoOpcional } from "@/components/tecnico/contexto";
+import { useTecnico } from "@/components/tecnico/contexto";
 import { ModalPausar } from "@/components/tecnico/pausa";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { conflitoSimultanea, textoConflito, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
@@ -51,17 +51,25 @@ export async function liberarParaIniciar(motor: MotorSync, modo: ModoSimultaneas
   return pedirPausa({ atividadeId: conflito.atividadeId, motivos });
 }
 
+/**
+ * O contexto do app, ou null fora do ProvedorTecnico (peças soltas, como a faixa da pausa). Usa só o `useTecnico` de
+ * sempre (a mesma chamada de hook, sempre): os testes que trocam o contexto por um falso continuam valendo.
+ */
+function useTecnicoSeHouver(): Partial<ReturnType<typeof useTecnico>> | null {
+  try { return useTecnico(); } catch { return null; }
+}
+
 /** O conferidor das telas: fora do app (peças soltas nos testes) ou sem o aparelho pronto, libera */
 export function useLiberarParaIniciar() {
-  const t = useTecnicoOpcional();
+  const t = useTecnicoSeHouver();
   const motor = t?.motor ?? null;
-  const modo = t?.config.osSimultaneas ?? "LIVRE";
+  const modo = t?.config?.osSimultaneas ?? "LIVRE";
   return useCallback(async (atividadeId: string) => (motor ? liberarParaIniciar(motor, modo, atividadeId) : true), [motor, modo]);
 }
 
 /** O modal da pausa da OUTRA OS (montado uma vez no app, ao lado dos avisos) */
 export function HostSimultaneas() {
-  const t = useTecnicoOpcional();
+  const t = useTecnicoSeHouver();
   const motor = t?.motor ?? null;
   const [pedido, setPedido] = useState<PedidoPausa | null>(null);
   const pausou = useRef(false);
