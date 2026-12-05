@@ -204,14 +204,14 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
     if (row.id) {
       // auditoria 05/12, C7: o vínculo gravado só sai com confirmação; a recusa da API aparece
       if (!(await confirmar({
-        titulo: "Remover vínculo?",
+        titulo: "Excluir vínculo?",
         mensagem: `“${row.formulario.nome}” deixa de ser pedido neste tipo de equipamento${row.tipoOs ? ` nas OS de ${row.tipoOs.nome}` : ""}. O formulário continua cadastrado e as respostas já dadas ficam no histórico.`,
-        confirmarTexto: "Remover vínculo", perigo: true,
+        confirmarTexto: "Excluir vínculo", perigo: true,
       }))) return;
       setErro("");
       const falha = await gravarVinculo(`${base}/${row.id}`, "DELETE", null, "Não foi possível remover o vínculo.");
       if (falha) { setErro(falha); return; }
-      toast("Vínculo removido.");
+      toast("Vínculo excluído.");
     }
     setVinculos((v) => (v ?? []).filter((x) => keyOf(x) !== chave));
   }
@@ -267,7 +267,7 @@ function FormulariosVinculados({ equipId, formOpts, tiposOs }: { equipId: string
                   {v.formulario.nome}
                   <span className="text-xs font-normal text-ink-subtle">({v.formulario.qtdPerguntas} pergunta{v.formulario.qtdPerguntas === 1 ? "" : "s"})</span>
                 </p>
-                <button type="button" onClick={() => remover(v)} title="Remover vínculo" aria-label={`Remover o vínculo com ${v.formulario.nome}`} data-remover-vinculo
+                <button type="button" onClick={() => remover(v)} title="Excluir vínculo" aria-label={`Excluir o vínculo com ${v.formulario.nome}`} data-remover-vinculo
                   className="p-1 text-ink-subtle hover:text-atrasado shrink-0"><X className="w-4 h-4" aria-hidden /></button>
               </div>
 

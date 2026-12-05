@@ -58,9 +58,9 @@ describe("estrutura das telas", () => {
     expect(src.match(/router\.refresh\(\)/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("C7: o X do vínculo diz “Remover vínculo” e não “Excluir formulário”", () => {
+  it("C7: o X do vínculo diz “Excluir vínculo” e não “Excluir formulário”", () => {
     const src = ler("components/cadastros/editores/editor-tipo-equipamento.tsx");
-    expect(src).toContain('title="Remover vínculo"');
+    expect(src).toContain('title="Excluir vínculo"');
     expect(src).not.toContain("Excluir formulário");
   });
 

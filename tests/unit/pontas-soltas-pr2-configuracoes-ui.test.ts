@@ -6,7 +6,7 @@
  *    tela "não configurada"/"nenhum cadastrado"), e o Tentar de novo lê de novo;
  *  - C5: motivo de pausa novo nasce com "O técnico escreve o motivo" em Não (o padrão do cadastro);
  *  - C6: criar modelo de checklist refaz a página (o "Checklist obrigatório no app" enxerga o modelo novo);
- *  - C7: remover o vínculo de formulário pede confirmação ("Remover vínculo"), e a recusa da API aparece;
+ *  - C7: remover o vínculo de formulário pede confirmação ("Excluir vínculo"), e a recusa da API aparece;
  *    a chave "Obrigatório…" que falha também avisa;
  *  - C8: excluir o teto pede confirmação e a falha de rede avisa; o teto pode ser editado (PATCH).
  */
@@ -193,14 +193,14 @@ async function abrirVinculos() {
 }
 
 describe("C7 — Tipos de equipamento › aba Formulários", () => {
-  it("o X diz “Remover vínculo”; pede confirmação; cancelar não chama a API", async () => {
+  it("o X diz “Excluir vínculo” (glossário: Excluir, nunca Remover); pede confirmação; cancelar não chama a API", async () => {
     await abrirVinculos();
     const x = $("[data-remover-vinculo]");
-    expect(x?.getAttribute("title")).toBe("Remover vínculo");
+    expect(x?.getAttribute("title")).toBe("Excluir vínculo");
     (await avisos()).confirmar.mockImplementation(async () => false);
     await clicar(x);
     const conf = (await avisos()).confirmar.mock.calls[0][0] as any;
-    expect(conf.titulo).toBe("Remover vínculo?");
+    expect(conf.titulo).toBe("Excluir vínculo?");
     expect(conf.perigo).toBe(true);
     expect(conf.mensagem).toContain("Checklist preventiva fictício");
     expect(chamadas.some((c) => c.metodo === "DELETE")).toBe(false);
@@ -221,7 +221,7 @@ describe("C7 — Tipos de equipamento › aba Formulários", () => {
     respostas["DELETE /api/tipos-equipamento/te1/formularios/v1"] = { status: 200, corpo: { ok: true } };
     await clicar($("[data-remover-vinculo]"));
     expect($("[data-remover-vinculo]")).toBeNull();
-    expect((await avisos()).toast).toHaveBeenCalledWith("Vínculo removido.");
+    expect((await avisos()).toast).toHaveBeenCalledWith("Vínculo excluído.");
   });
 
   it("a chave “Obrigatório para concluir” que falha volta e mostra o erro (antes revertia calada)", async () => {

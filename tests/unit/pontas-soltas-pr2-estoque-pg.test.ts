@@ -123,4 +123,46 @@ describe.skipIf(!URL_PG)("E8 — editar manutenção de veículo (PostgreSQL rea
     expect((await put("v1", "m1", { ...CORRECAO, descricao: "" })).status).toBe(400);
     expect((await prisma.veiculoManutencao.findUnique({ where: { id: "m1" } })).descricao).toBe("Troca de óleo");
   });
+
+  /* ───────── E7: admissões contadas e paginadas no banco ───────── */
+  describe("E7 — admissões: contagem e página no servidor, sem o corte de 200", () => {
+    const N = 230;
+    beforeAll(async () => {
+      const base = Date.parse("2026-01-01T12:00:00Z");
+      const pessoas = Array.from({ length: N }, (_, i) => ({ id: `tc${i}`, empresaId: "e1", nome: `Pessoa Teste ${String(i).padStart(3, "0")}`, cpf: `000000${String(i).padStart(5, "0")}`, telefone: "1" }));
+      pessoas.push({ id: "tcE2", empresaId: "e2", nome: "Pessoa da Outra", cpf: "99999999999", telefone: "1" });
+      await prisma.tecnico.createMany({ data: pessoas });
+      await prisma.admissao.createMany({ data: [
+        // a i-ésima é criada i horas depois da primeira; uma a cada 10 está cancelada
+        ...Array.from({ length: N }, (_, i) => ({ id: `ad${String(i).padStart(3, "0")}`, empresaId: "e1", colaboradorId: `tc${i}`, token: `tok${i}`,
+          expiraEm: new Date("2027-01-01T12:00:00Z"), criadoEm: new Date(base + i * 3600_000), situacao: i % 10 === 0 ? "CANCELADA" : "CONVIDADO" })),
+        { id: "adE2", empresaId: "e2", colaboradorId: "tcE2", token: "tokE2", expiraEm: new Date("2027-01-01T12:00:00Z") },
+      ] });
+    }, 60_000);
+
+    it("o total conta todas (acima de 200) e só da empresa; as páginas cobrem tudo, sem repetir, da mais nova para a mais antiga", async () => {
+      const { admissoesDaEmpresa, contarAdmissoes } = await import("@/lib/admissao/admissao-server");
+      expect(await contarAdmissoes("e1")).toBe(N);
+      const vistas: string[] = [];
+      for (let pagina = 1; pagina <= Math.ceil(N / 25); pagina++) {
+        vistas.push(...(await admissoesDaEmpresa("e1", { skip: (pagina - 1) * 25, take: 25 })).map((a) => a.id));
+      }
+      expect(vistas).toHaveLength(N);
+      expect(new Set(vistas).size).toBe(N);
+      expect(vistas[0]).toBe("ad229");
+      expect(vistas.at(-1)).toBe("ad000"); // a mais antiga não some mais
+      // a última página tem o resto (230 = 9 × 25 + 5)
+      expect(await admissoesDaEmpresa("e1", { skip: 225, take: 25 })).toHaveLength(5);
+    });
+
+    it("contar e listar usam o mesmo filtro (situação e busca por nome ou CPF)", async () => {
+      const { admissoesDaEmpresa, contarAdmissoes } = await import("@/lib/admissao/admissao-server");
+      expect(await contarAdmissoes("e1", { situacao: "CANCELADA" })).toBe(23);
+      expect((await admissoesDaEmpresa("e1", { situacao: "CANCELADA", take: 200 })).every((a) => a.situacao === "CANCELADA")).toBe(true);
+      expect(await contarAdmissoes("e1", { busca: "pessoa teste 01" })).toBe(10); // 010 a 019
+      expect((await admissoesDaEmpresa("e1", { busca: "pessoa teste 01", take: 200 })).map((a) => a.id)).toHaveLength(10);
+      expect(await contarAdmissoes("e1", { busca: "00000000123" })).toBe(1);
+      expect(await contarAdmissoes("e2")).toBe(1);
+    });
+  });
 });
