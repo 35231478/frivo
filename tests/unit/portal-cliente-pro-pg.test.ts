@@ -125,7 +125,9 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     const a = lista.find((e) => e.id === "eqA")!;
     expect(a).toMatchObject({
       nome: "Split Recepção", modelo: null, marca: "Frescor", capacidade: "12.000 BTU/h", numeroSerie: "SN-001", local: "Sede", setor: "Térreo · Recepção",
-      ultima: "2027-01-10", proxima: "2027-02-01", situacao: "ATRASADA", ocorrenciasAbertas: 0, etiqueta: null,
+      // Rodada 3 (PR 3): a preventiva de fevereiro passou do mês sem OS: "A agendar", sem data que ainda vem
+      ultima: "2027-01-10", proxima: null, situacao: "A_AGENDAR", ocorrenciasAbertas: 0, etiqueta: null,
+      pmoc: { estado: "A_AGENDAR", competencia: "2027-02", reagendadaPara: null, motivo: null, proxima: null },
     });
     expect(a.foto).toMatch(/^\/api\/portal\/equipamentos\/eqA\/foto\?i=0&v=\d+$/);
     const b = lista.find((e) => e.id === "eqB")!;

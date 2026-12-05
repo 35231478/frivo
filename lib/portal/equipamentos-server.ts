@@ -6,8 +6,10 @@
  * O que vem de onde:
  *  - última manutenção: a OS concluída do equipamento ou o equipamento marcado como atendido numa atividade
  *    (lib/equipamento-indicadores, a mesma regra da lista do escritório), só deste cliente;
- *  - próxima prevista: o que está previsto e ainda não foi feito — a execução do PMOC publicado, a atividade agendada que
- *    tem o equipamento e a OS aberta para ele;
+ *  - conformidade do PMOC (rodada 3, PR 3): as execuções do PMOC publicado, medidas pelo mês de competência
+ *    (lib/portal/conformidade, lib/portal/conformidade-server);
+ *  - próxima prevista: de hoje em diante, a preventiva do PMOC, a atividade agendada que tem o equipamento e a OS
+ *    aberta para ele;
  *  - ocorrências: as do PMOC publicado do cliente (o mesmo plano que o portal já mostra em Documentos).
  *
  * Quem vê o quê (decidido na página com as permissões do contato): a lista e a situação pedem "Ver equipamentos"; o
@@ -23,6 +25,8 @@ import { LABELS_GRAVIDADE, LABELS_SITUACAO, type GravidadeOcorrencia, type Situa
 import { LABELS_STATUS_OS } from "@/lib/utils";
 import { marcaInformada, proximaPrevista, situacaoDoEquipamento, type EquipamentoPortal } from "@/lib/portal/equipamentos";
 import { mapaDeModulos, temModulo } from "@/lib/modulos/servidor";
+import { conformidadeDoEquipamento } from "@/lib/portal/conformidade";
+import { carregarPreventivas, toleranciaPreventiva, type PreventivaCarregada } from "@/lib/portal/conformidade-server";
 
 export interface ContatoPortal { empresaId: string; clienteId: string }
 
@@ -51,18 +55,16 @@ function buscar(c: ContatoPortal, id?: string) {
   });
 }
 
-/** Os dias ("AAAA-MM-DD") da manutenção prevista e não feita, por equipamento */
-async function pendentesPorEquipamento(c: ContatoPortal, ids: string[], temPmoc = true): Promise<Map<string, string[]>> {
+/**
+ * Os dias ("AAAA-MM-DD") da manutenção marcada FORA do PMOC e não feita, por equipamento: a atividade agendada e a OS
+ * aberta com previsão. A OS do cronograma do PMOC fica de fora: ela é medida pela competência (lib/portal/conformidade).
+ */
+async function pendentesForaDoPmoc(c: ContatoPortal, ids: string[]): Promise<Map<string, string[]>> {
   const mapa = new Map<string, string[]>();
   if (!ids.length) return mapa;
   const add = (eq: string, quando: Date | null) => { if (quando) mapa.set(eq, [...(mapa.get(eq) ?? []), chaveDiaBR(quando)]); };
-  const osAberta = { clienteId: c.clienteId, empresaId: c.empresaId, status: { notIn: [...OS_ENCERRADA] } };
-  const [execucoes, atividades, diretas] = await Promise.all([
-    // Loja de Módulos: PMOC desligado = o cronograma do plano não conta como manutenção prevista (as OS, sim)
-    temPmoc ? prisma.pmocExecucao.findMany({
-      where: { equipamentoId: { in: ids }, pmoc: planoDoCliente(c), OR: [{ ordemServicoId: null }, { ordemServico: osAberta }] },
-      select: { equipamentoId: true, dataPrevista: true, ordemServicoId: true },
-    }) : Promise.resolve([] as { equipamentoId: string; dataPrevista: Date | null; ordemServicoId: string | null }[]),
+  const osAberta = { clienteId: c.clienteId, empresaId: c.empresaId, status: { notIn: [...OS_ENCERRADA] }, pmocExecucoes: { none: {} } };
+  const [atividades, diretas] = await Promise.all([
     prisma.atividadeEquipamento.findMany({
       where: { equipamentoId: { in: ids }, feito: false, atividade: { empresaId: c.empresaId, status: { in: ["AGENDADA", "EM_ANDAMENTO"] }, dataAgendada: { not: null }, ordemServico: osAberta } },
       select: { equipamentoId: true, atividade: { select: { dataAgendada: true } } },
@@ -72,15 +74,18 @@ async function pendentesPorEquipamento(c: ContatoPortal, ids: string[], temPmoc 
       select: { equipamentoId: true, previsaoConclusao: true },
     }),
   ]);
-  // A execução do PMOC cuja OS já atendeu o equipamento não está mais pendente
-  const osDasExecucoes = [...new Set(execucoes.map((x) => x.ordemServicoId).filter((x): x is string => !!x))];
-  const feitos = new Set(osDasExecucoes.length ? (await prisma.atividadeEquipamento.findMany({
-    where: { feito: true, equipamentoId: { in: ids }, atividade: { ordemServicoId: { in: osDasExecucoes } } },
-    select: { equipamentoId: true, atividade: { select: { ordemServicoId: true } } },
-  })).map((f) => `${f.atividade.ordemServicoId}:${f.equipamentoId}`) : []);
-  for (const x of execucoes) if (!(x.ordemServicoId && feitos.has(`${x.ordemServicoId}:${x.equipamentoId}`))) add(x.equipamentoId, x.dataPrevista);
   for (const a of atividades) add(a.equipamentoId, a.atividade.dataAgendada);
   for (const o of diretas) if (o.equipamentoId) add(o.equipamentoId, o.previsaoConclusao);
+  return mapa;
+}
+
+/** As preventivas do PMOC publicado do cliente, por equipamento (vazio com o módulo PMOC desligado) */
+async function preventivasPorEquipamento(c: ContatoPortal, ids: string[], temPmoc: boolean): Promise<Map<string, PreventivaCarregada[]>> {
+  const mapa = new Map<string, PreventivaCarregada[]>();
+  if (!ids.length || !temPmoc) return mapa;
+  for (const p of await carregarPreventivas({ equipamentoId: { in: ids }, pmoc: planoDoCliente(c) }, c)) {
+    mapa.set(p.equipamentoId, [...(mapa.get(p.equipamentoId) ?? []), p]);
+  }
   return mapa;
 }
 
@@ -89,9 +94,12 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
   if (!ids.length) return [];
   // Loja de Módulos: sem PMOC, nem cronograma nem ocorrência do plano; sem QR Codes, nem o código da etiqueta
   const mods = await mapaDeModulos(c.empresaId, ["pmoc", "qrcodes"]);
-  const [ultimos, pendentes, ocorrencias, comFoto] = await Promise.all([
+  const [ultimos, pendentes, preventivas, tolerancia, ocorrencias, comFoto] = await Promise.all([
     ultimosAtendimentos(c.empresaId, ids, c.clienteId),
-    pendentesPorEquipamento(c, ids, mods.pmoc),
+    pendentesForaDoPmoc(c, ids),
+    // Loja de Módulos: PMOC desligado = o cronograma do plano não conta (as OS avulsas, sim)
+    preventivasPorEquipamento(c, ids, mods.pmoc),
+    toleranciaPreventiva(c.empresaId),
     mods.pmoc ? prisma.pmocOcorrencia.groupBy({
       by: ["equipamentoId"],
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: { in: ids }, situacao: { in: OCORRENCIA_ABERTA }, pmoc: planoDoCliente(c) },
@@ -107,6 +115,8 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
   return linhas.map((e) => {
     const ultima = ultimos.get(e.id) ? chaveDiaBR(ultimos.get(e.id)!) : null;
     const pend = pendentes.get(e.id) ?? [];
+    const doPmoc = preventivas.get(e.id);
+    const pmoc = doPmoc?.length ? conformidadeDoEquipamento(doPmoc, hoje, tolerancia) : null;
     const nAbertas = abertas.get(e.id) ?? 0;
     const setor = [e.setor, e.localizacao].map((v) => (v ?? "").trim()).filter(Boolean);
     return {
@@ -124,9 +134,10 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
       etiqueta: mods.qrcodes && e.qrcode?.ativo ? e.qrcode.codigo : null,
       foto: fotoDoEquipamentoPortal(e.id, fotos.get(e.id), e.atualizadoEm),
       ultima,
-      proxima: proximaPrevista(pend),
+      proxima: proximaPrevista([pmoc?.proxima ?? null, ...pend], hoje),
       ocorrenciasAbertas: nAbertas,
-      situacao: situacaoDoEquipamento({ pendentes: pend, ultima, ocorrenciasAbertas: nAbertas }, hoje),
+      situacao: situacaoDoEquipamento({ pmoc, pendentes: pend, ultima, ocorrenciasAbertas: nAbertas }, hoje),
+      pmoc,
     };
   });
 }

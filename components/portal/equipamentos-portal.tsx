@@ -6,9 +6,11 @@ import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, CircleDashed,
 import { cn } from "@/lib/utils";
 import { TabelaPro, type ColunaPro, type LinhaPro } from "@/components/listagem/tabela-pro";
 import { CampoBusca, ChipResumo, ListaVazia, SelectFiltro } from "@/components/listagem/listagem-ui";
-import { StatusPill } from "@/components/ui/status-pill";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { PortalVazio, diaBR } from "@/components/portal/portal-ui";
+import { hojeISO } from "@/lib/pmoc";
+import { resumoDoPmoc, textoDaConformidade } from "@/lib/portal/conformidade";
 import {
   LABEL_SITUACAO_EQUIP, TOM_SITUACAO_EQUIP, abreviarRotulo, agruparPorLocal, contarSituacoes, filtrarEquipamentosPortal,
   marcaEscondidaPorPadrao, opcoesFiltrosPortal, temProgramacao,
@@ -38,7 +40,8 @@ export function colunasEquipamentosPortal(o: { marcaOculta: boolean; programacao
     ...(o.programacao ? [
       { id: "proxima", titulo: "Próxima prevista", cabecalho: <span title="Próxima manutenção prevista">Próxima</span>, largura: 100, minimo: 90 },
       // A situação fica sempre à vista (presa à direita se a tabela rolar)
-      { id: "situacao", titulo: "Situação", largura: 150, minimo: 120, grudada: true },
+      // Rodada 3 (PR 3): cabe "Preventiva de novembro, reagendada para 12/12" em 2 linhas
+      { id: "situacao", titulo: "Situação", largura: 190, minimo: 150, grudada: true },
     ] satisfies ColunaPro[] : []),
   ];
 }
@@ -47,25 +50,57 @@ export function colunasEquipamentosPortal(o: { marcaOculta: boolean; programacao
 const DUAS_LINHAS = "line-clamp-2 break-words [overflow-wrap:anywhere]";
 
 const ICONE_SITUACAO: Record<SituacaoEquipPortal, { icone: typeof CheckCircle2; cor: string }> = {
-  ATRASADA: { icone: CalendarClock, cor: "text-atrasado" },
+  A_AGENDAR: { icone: CalendarClock, cor: "text-atencao" },
+  REAGENDADA: { icone: CalendarClock, cor: "text-atencao" },
   OCORRENCIA: { icone: AlertTriangle, cor: "text-atencao" },
   EM_DIA: { icone: CheckCircle2, cor: "text-ok" },
   SEM_PROGRAMACAO: { icone: CircleDashed, cor: "text-ink-subtle" },
 };
 
-/** A pílula da situação. "Sem programação" não vira pílula (não ajuda o cliente): a tela mostra a última manutenção */
-export function Situacao({ e, tamanho = "md" }: { e: Pick<EquipamentoPortal, "situacao">; tamanho?: "sm" | "md" }) {
+/**
+ * A situação: o ponto de estado e o rótulo, nunca o vermelho de atrasada (rodada 3, PR 3). Fora do mês de competência,
+ * o texto diz qual preventiva e o que houve ("Preventiva de novembro, reagendada para 12/12"; "A agendar" com
+ * "Preventiva de novembro" embaixo) e o motivo quando a causa é do cliente. "Sem programação" não aparece (não ajuda o
+ * cliente): a tela mostra a última manutenção.
+ */
+export function Situacao({ e, hoje, tamanho = "md" }: { e: Pick<EquipamentoPortal, "situacao" | "pmoc">; hoje: string; tamanho?: "sm" | "md" }) {
   if (e.situacao === "SEM_PROGRAMACAO") return null;
-  return <StatusPill tom={TOM_SITUACAO_EQUIP[e.situacao]} tamanho={tamanho} data-situacao-equipamento={e.situacao}>{LABEL_SITUACAO_EQUIP[e.situacao]}</StatusPill>;
+  const doPmoc = e.pmoc && e.pmoc.estado === e.situacao ? e.pmoc : null;
+  const texto = doPmoc ? textoDaConformidade(doPmoc, hoje) : { principal: LABEL_SITUACAO_EQUIP[e.situacao], apoio: null };
+  return (
+    <span className="inline-flex flex-col min-w-0 leading-snug" data-situacao-equipamento={e.situacao}>
+      <PontoEstado tom={TOM_SITUACAO_EQUIP[e.situacao]} rotulo={texto.principal} className={cn("items-start [&>[data-ponto-estado]]:mt-1.5", tamanho === "sm" ? "text-xs" : "text-sm")} />
+      {texto.apoio && <span className="text-xs text-ink-muted pl-3.5" data-situacao-apoio>{texto.apoio}</span>}
+      {doPmoc?.motivo && <span className="text-xs text-ink-muted pl-3.5" data-situacao-motivo>{doPmoc.motivo}</span>}
+    </span>
+  );
 }
 
-/** "12/12/2026" — a data atrasada vai em vermelho (a palavra "Atrasada" está na situação) */
+/** "12/12/2026"; no PMOC, sem data que ainda vem: "A agendar" (sem cor: a cor está na situação) */
 function Proxima({ e }: { e: EquipamentoPortal }) {
-  if (!e.proxima) return <span className="text-ink-muted">—</span>;
-  return <span className={cn("tabular-nums", e.situacao === "ATRASADA" && "text-atrasado-texto font-medium")}>{diaBR(e.proxima)}</span>;
+  if (!e.proxima) return <span className="text-ink-muted">{e.pmoc ? "A agendar" : "—"}</span>;
+  return <span className="tabular-nums">{diaBR(e.proxima)}</span>;
 }
 
-function linha(e: EquipamentoPortal): LinhaPro {
+/** O topo da lista: "PMOC em dia 8 de 16" e a próxima preventiva. Só com equipamento no PMOC */
+export function ResumoPmoc({ equipamentos }: { equipamentos: readonly Pick<EquipamentoPortal, "pmoc">[] }) {
+  const r = resumoDoPmoc(equipamentos);
+  if (!r.total) return null;
+  return (
+    <dl className="flex flex-wrap gap-x-10 gap-y-2" data-resumo-pmoc>
+      <div>
+        <dt className="text-xs text-ink-muted">PMOC em dia</dt>
+        <dd className="text-lg font-semibold text-ink tabular-nums" data-pmoc-em-dia>{r.emDia} de {r.total}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-ink-muted">Próxima preventiva</dt>
+        <dd className="text-lg font-semibold text-ink tabular-nums" data-proxima-preventiva>{r.proxima ? diaBR(r.proxima) : "A agendar"}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function linha(e: EquipamentoPortal, hoje: string): LinhaPro {
   const local = abreviarRotulo(e.local);
   const tipo = abreviarRotulo(e.tipo, 18);
   return {
@@ -96,13 +131,13 @@ function linha(e: EquipamentoPortal): LinhaPro {
       serie: e.numeroSerie ? <span className="font-mono text-xs">{e.numeroSerie}</span> : <span className="text-ink-muted">—</span>,
       ultima: e.ultima ? <span className="tabular-nums">{diaBR(e.ultima)}</span> : <span className="text-ink-muted">—</span>,
       proxima: <Proxima e={e} />,
-      situacao: e.situacao === "SEM_PROGRAMACAO" ? <span className="text-ink-muted" title="Sem manutenção prevista">—</span> : <Situacao e={e} />,
+      situacao: e.situacao === "SEM_PROGRAMACAO" ? <span className="text-ink-muted" title="Sem manutenção prevista">—</span> : <Situacao e={e} hoje={hoje} />,
     },
   };
 }
 
 /** No celular: lista compacta (foto, nome, local, situação e a próxima) */
-function Cartoes({ itens }: { itens: EquipamentoPortal[] }) {
+function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) {
   return (
     <ul className="divide-y divide-surface-linha" data-cartoes-equipamentos>
       {itens.map((e) => (
@@ -112,9 +147,9 @@ function Cartoes({ itens }: { itens: EquipamentoPortal[] }) {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink truncate" data-nome-equipamento>{e.nome}</p>
               <p className="text-xs text-ink-muted truncate">{[e.setor ?? e.local, e.tipo].filter(Boolean).join(" · ")}</p>
-              <div className="mt-1 flex items-center gap-2 flex-wrap">
-                <Situacao e={e} tamanho="sm" />
-                {e.proxima ? <span className="text-[11px] text-ink-muted">Próxima <Proxima e={e} /></span>
+              <div className="mt-1 flex items-start gap-x-3 gap-y-1 flex-wrap">
+                <Situacao e={e} hoje={hoje} tamanho="sm" />
+                {e.proxima ? <span className="text-[11px] text-ink-muted leading-5">Próxima <Proxima e={e} /></span>
                   : <span className="text-[11px] text-ink-muted" data-ultima-cartao>Última manutenção {e.ultima ? diaBR(e.ultima) : "—"}</span>}
               </div>
             </div>
@@ -126,16 +161,17 @@ function Cartoes({ itens }: { itens: EquipamentoPortal[] }) {
   );
 }
 
-function Tabela({ itens, barra, colunas }: { itens: EquipamentoPortal[]; barra?: React.ReactNode; colunas: ColunaPro[] }) {
+function Tabela({ itens, barra, colunas, hoje }: { itens: EquipamentoPortal[]; barra?: React.ReactNode; colunas: ColunaPro[]; hoje: string }) {
   return (
     <TabelaPro
-      tela={TELA} preferencia="navegador" colunas={colunas} linhas={itens.map(linha)} barra={barra}
-      cartoes={<Cartoes itens={itens} />} atributos={{ "data-tabela-equipamentos-portal": true }}
+      tela={TELA} preferencia="navegador" colunas={colunas} linhas={itens.map((e) => linha(e, hoje))} barra={barra}
+      cartoes={<Cartoes itens={itens} hoje={hoje} />} atributos={{ "data-tabela-equipamentos-portal": true }}
     />
   );
 }
 
-export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos: EquipamentoPortal[]; empresaNome: string }) {
+/** `hoje` ("AAAA-MM-DD", o dia em Brasília) vem do servidor: o ano da competência só aparece quando não é o de hoje */
+export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO() }: { equipamentos: EquipamentoPortal[]; empresaNome: string; hoje?: string }) {
   const [busca, setBusca] = useState("");
   const [local, setLocal] = useState("");
   const [tipo, setTipo] = useState("");
@@ -166,10 +202,11 @@ export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos
 
   return (
     <div className="space-y-4" data-equipamentos-portal>
+      <ResumoPmoc equipamentos={equipamentos} />
       {/* Resumo por situação (clicar filtra; clicar de novo solta) */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-resumo-situacao>
         {/* "Sem programação" não entra no resumo (não ajuda o cliente); sem programação nenhuma, não há resumo */}
-        {programacao && (["ATRASADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0).map((s) => (
+        {programacao && (["A_AGENDAR", "REAGENDADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0).map((s) => (
           <ChipResumo key={s} id={s} ativo={situacao === s} onClick={() => setSituacao(situacao === s ? "" : s)}
             icone={ICONE_SITUACAO[s].icone} cor={ICONE_SITUACAO[s].cor} rotulo={LABEL_SITUACAO_EQUIP[s]} valor={contagem[s]} />
         ))}
@@ -201,12 +238,12 @@ export function EquipamentosPortal({ equipamentos, empresaNome }: { equipamentos
                 <h2 className="px-4 py-2.5 bg-surface-page border-b border-surface-border text-xs font-semibold text-ink-muted uppercase tracking-wider">
                   {g.local} <span className="font-normal normal-case tracking-normal">· {g.itens.length}</span>
                 </h2>
-                <Tabela itens={g.itens} colunas={colunas} />
+                <Tabela itens={g.itens} colunas={colunas} hoje={hoje} />
               </section>
             ))}
           </div>
         ) : (
-          <Tabela itens={filtrados} barra={contador} colunas={colunas} />
+          <Tabela itens={filtrados} barra={contador} colunas={colunas} hoje={hoje} />
         )}
         {filtrando && filtrados.length > 0 && (
           <div className="px-4 py-2 border-t border-surface-border text-xs text-ink-muted flex items-center justify-between">

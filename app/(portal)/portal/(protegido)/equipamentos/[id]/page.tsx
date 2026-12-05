@@ -10,7 +10,7 @@ import { FotoEquipamento } from "@/components/portal/foto-equipamento";
 import { Situacao } from "@/components/portal/equipamentos-portal";
 import { TabelaPro, type ColunaPro } from "@/components/listagem/tabela-pro";
 import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
-import { cn } from "@/lib/utils";
+import { hojeISO } from "@/lib/pmoc";
 
 export const metadata: Metadata = { title: "Portal — Equipamento" };
 export const dynamic = "force-dynamic";
@@ -53,12 +53,13 @@ export default async function PortalEquipamento({ params }: { params: Promise<{ 
         <FotoEquipamento src={e.foto} nome={e.nome} tamanho="lg" />
         <div className="space-y-5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <Situacao e={e} />
+            <Situacao e={e} hoje={hojeISO()} />
             {e.etiqueta && <StatusPill tom="previsto" data-etiqueta-equipamento>Etiqueta {e.etiqueta}</StatusPill>}
           </div>
           <PortalDados itens={[
             { rotulo: "Última manutenção", valor: e.ultima ? diaBR(e.ultima) : "Nenhuma registrada" },
-            { rotulo: "Próxima prevista", valor: e.proxima ? <span className={cn(e.situacao === "ATRASADA" && "text-atrasado-texto font-medium")}>{diaBR(e.proxima)}</span> : "Sem previsão" },
+            // Rodada 3 (PR 3): sem o vermelho de atrasada; no PMOC, sem data que ainda vem, "A agendar"
+            { rotulo: "Próxima prevista", valor: e.proxima ? <span className="tabular-nums">{diaBR(e.proxima)}</span> : e.pmoc ? "A agendar" : "Sem previsão" },
             { rotulo: "Tipo", valor: e.tipo },
             { rotulo: "Marca", valor: e.marca },
             { rotulo: "Modelo", valor: e.modelo },

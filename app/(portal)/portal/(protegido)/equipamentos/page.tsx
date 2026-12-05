@@ -6,6 +6,7 @@ import { PortalTitulo } from "@/components/portal/portal-ui";
 import { EquipamentosPortal } from "@/components/portal/equipamentos-portal";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
+import { hojeISO } from "@/lib/pmoc";
 
 export const metadata: Metadata = { title: "Portal — Equipamentos" };
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ export default async function PortalEquipamentos() {
   return (
     <div className="space-y-6">
       <PortalTitulo titulo="Equipamentos" descricao="Situação, manutenções e histórico de cada equipamento." />
-      <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} />
+      <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} hoje={hojeISO()} />
     </div>
   );
 }

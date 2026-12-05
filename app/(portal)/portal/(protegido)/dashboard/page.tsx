@@ -19,7 +19,9 @@ import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/component
 import { AguardandoVoce } from "@/components/portal/aguardando-voce";
 import { LinhaOsPortal } from "@/components/portal/linha-os-portal";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { Situacao } from "@/components/portal/equipamentos-portal";
+import { ResumoPmoc, Situacao } from "@/components/portal/equipamentos-portal";
+import { resumoDoPmoc } from "@/lib/portal/conformidade";
+import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
 
 export const metadata: Metadata = { title: "Portal — Início" };
@@ -103,10 +105,14 @@ export default async function PortalDashboard() {
   const chamados = oss.filter((o) => o.natureza === "chamado");
   const visitas = permissoes.verOS ? ordenarVisitas(oss.filter((o) => o.natureza === "visita")) : [];
 
-  const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "ATRASADA" || e.situacao === "OCORRENCIA") : [];
+  // Rodada 3 (PR 3): a conformidade do PMOC ("PMOC em dia 8 de 16", a próxima preventiva) e o que pede atenção
+  const atencao = equipamentos ? equipamentos.filter((e) => e.situacao === "A_AGENDAR" || e.situacao === "REAGENDADA" || e.situacao === "OCORRENCIA") : [];
+  const comPmoc = equipamentos ? resumoDoPmoc(equipamentos).total > 0 : false;
+  const blocoEquipamentos = comPmoc || atencao.length > 0;
+  const hojeBR = hojeISO();
   const verTodos = (href: string, rotulo: string) => <Link href={href} className="text-acento hover:underline font-medium">{rotulo}</Link>;
   const temDocumentos = planos.length > 0 || relatorios.length > 0;
-  const nada = !aguardando.length && !chamados.length && !visitas.length && !temDocumentos && !atencao.length;
+  const nada = !aguardando.length && !chamados.length && !visitas.length && !temDocumentos && !blocoEquipamentos;
 
   return (
     <div className="space-y-6">
@@ -140,7 +146,7 @@ export default async function PortalDashboard() {
         </div>
       )}
 
-      {(temDocumentos || atencao.length > 0) && (
+      {(temDocumentos || blocoEquipamentos) && (
         <div className="grid gap-6 lg:grid-cols-2 items-start">
           {temDocumentos && (
             <PortalSecao titulo="Documentos e PMOC" corpo="lista" acao={verTodos("/portal/documentos", "Documentos")} data-inicio-documentos>
@@ -156,13 +162,13 @@ export default async function PortalDashboard() {
               ))}
             </PortalSecao>
           )}
-          {/* A linguagem de conformidade dos equipamentos é do PR 3 desta rodada; aqui, só o bloco vazio que some */}
-          {equipamentos && atencao.length > 0 && (
+          {equipamentos && blocoEquipamentos && (
             <PortalSecao titulo="Equipamentos" apoio={equipamentos.length} corpo="lista" acao={verTodos("/portal/equipamentos", "Equipamentos")} data-inicio-equipamentos>
+              {comPmoc && <div className="px-5 py-3.5"><ResumoPmoc equipamentos={equipamentos} /></div>}
               {atencao.slice(0, 4).map((e) => (
                 <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
                   apoio={<span className="flex flex-wrap gap-x-3">{[e.local, e.setor].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</span>}
-                  direita={<Situacao e={e} tamanho="sm" />} />
+                  direita={<Situacao e={e} hoje={hojeBR} tamanho="sm" />} />
               ))}
             </PortalSecao>
           )}

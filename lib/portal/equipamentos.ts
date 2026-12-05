@@ -2,25 +2,32 @@
  * Portal do cliente — os EQUIPAMENTOS do cliente: a situação de cada um, a busca, os filtros e o agrupamento por local.
  * Regra pura (servidor e navegador); quem busca no banco é lib/portal/equipamentos-server.
  *
- * Situação (uma só por equipamento, a mais urgente vence):
- *  - ATRASADA: há manutenção prevista (OS/PMOC) de um dia que já passou e ainda não feita;
+ * Situação (uma só por equipamento, a mais urgente vence). Rodada 3 (PR 3): a língua da conformidade, sem o vermelho de
+ * "Atrasada" (a regra do PMOC está em lib/portal/conformidade):
+ *  - A_AGENDAR: a preventiva do PMOC passou do mês de competência (mais a tolerância) sem data nova, ou a visita marcada
+ *    fora do PMOC passou do dia sem ser feita;
+ *  - REAGENDADA: a preventiva do PMOC passou do mês, mas a OS já tem data nova ("Preventiva de novembro, reagendada
+ *    para 12/12");
  *  - OCORRENCIA: há ocorrência do PMOC aberta ou em andamento;
- *  - EM_DIA: tem manutenção feita ou prevista e nada atrasado;
+ *  - EM_DIA: tem manutenção feita ou prevista e nada fora do prazo;
  *  - SEM_PROGRAMACAO: nenhum atendimento nem previsão (dizer "em dia" de quem nunca foi atendido enganaria).
  */
-import type { TomStatus } from "@/components/ui/status-pill";
+import type { TomLinha } from "@/lib/tecnico/linha-os";
+import type { ConformidadeEquipamento } from "@/lib/portal/conformidade";
 
-export const SITUACOES_EQUIP_PORTAL = ["ATRASADA", "OCORRENCIA", "EM_DIA", "SEM_PROGRAMACAO"] as const;
+export const SITUACOES_EQUIP_PORTAL = ["A_AGENDAR", "REAGENDADA", "OCORRENCIA", "EM_DIA", "SEM_PROGRAMACAO"] as const;
 export type SituacaoEquipPortal = (typeof SITUACOES_EQUIP_PORTAL)[number];
 
 export const LABEL_SITUACAO_EQUIP: Record<SituacaoEquipPortal, string> = {
-  ATRASADA: "Atrasada",
+  A_AGENDAR: "A agendar",
+  REAGENDADA: "Reagendada",
   OCORRENCIA: "Com ocorrência aberta",
   EM_DIA: "Em dia",
   SEM_PROGRAMACAO: "Sem programação",
 };
-export const TOM_SITUACAO_EQUIP: Record<SituacaoEquipPortal, TomStatus> = {
-  ATRASADA: "atrasado", OCORRENCIA: "atencao", EM_DIA: "ok", SEM_PROGRAMACAO: "previsto",
+/** O ponto de estado (components/tecnico/estado-linha): âmbar para o que pede atenção, verde para em dia. Nunca vermelho */
+export const TOM_SITUACAO_EQUIP: Record<SituacaoEquipPortal, TomLinha> = {
+  A_AGENDAR: "andamento", REAGENDADA: "andamento", OCORRENCIA: "andamento", EM_DIA: "concluida", SEM_PROGRAMACAO: "a-fazer",
 };
 
 /** A linha da lista do portal (já pronta para a tela: datas em "AAAA-MM-DD", textos formatados) */
@@ -43,21 +50,31 @@ export interface EquipamentoPortal {
   /** Endereço da miniatura (null: sem foto) */
   foto: string | null;
   ultima: string | null;
+  /** A próxima manutenção prevista, de hoje em diante (a preventiva do PMOC ou a visita marcada) */
   proxima: string | null;
   ocorrenciasAbertas: number;
   situacao: SituacaoEquipPortal;
+  /** A conformidade do PMOC (null: o equipamento não está em plano publicado do cliente) */
+  pmoc: ConformidadeEquipamento | null;
 }
 
-/** A situação pela regra do topo. `pendentes`: os dias ("AAAA-MM-DD") da manutenção prevista e não feita. */
-export function situacaoDoEquipamento(x: { pendentes: readonly string[]; ultima: string | null; ocorrenciasAbertas: number }, hoje: string): SituacaoEquipPortal {
-  if (x.pendentes.some((d) => d < hoje)) return "ATRASADA";
+/**
+ * A situação pela regra do topo. `pmoc`: a conformidade do PMOC; `pendentes`: os dias ("AAAA-MM-DD") da manutenção
+ * marcada FORA do PMOC e não feita (atividade agendada ou OS aberta com previsão).
+ */
+export function situacaoDoEquipamento(
+  x: { pmoc?: Pick<ConformidadeEquipamento, "estado"> | null; pendentes: readonly string[]; ultima: string | null; ocorrenciasAbertas: number }, hoje: string,
+): SituacaoEquipPortal {
+  if (x.pmoc && x.pmoc.estado !== "EM_DIA") return x.pmoc.estado;
+  if (x.pendentes.some((d) => d < hoje)) return "A_AGENDAR";
   if (x.ocorrenciasAbertas > 0) return "OCORRENCIA";
-  if (x.pendentes.length || x.ultima) return "EM_DIA";
+  if (x.pmoc || x.pendentes.length || x.ultima) return "EM_DIA";
   return "SEM_PROGRAMACAO";
 }
 
-/** A próxima prevista: o dia pendente mais antigo (o atrasado aparece no lugar da próxima, que é o que falta fazer) */
-export const proximaPrevista = (pendentes: readonly string[]): string | null => (pendentes.length ? [...pendentes].sort()[0] : null);
+/** A próxima prevista: o dia mais cedo de hoje em diante, entre a preventiva do PMOC e as visitas marcadas fora dele */
+export const proximaPrevista = (pendentes: readonly (string | null)[], hoje: string): string | null =>
+  pendentes.filter((d): d is string => !!d && d >= hoje).sort()[0] ?? null;
 
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -106,7 +123,7 @@ export function opcoesFiltrosPortal(lista: readonly EquipamentoPortal[]) {
 
 /** Resumo para o topo da lista e o início: quantos em cada situação */
 export function contarSituacoes(lista: readonly EquipamentoPortal[]): Record<SituacaoEquipPortal, number> {
-  const r = { ATRASADA: 0, OCORRENCIA: 0, EM_DIA: 0, SEM_PROGRAMACAO: 0 } as Record<SituacaoEquipPortal, number>;
+  const r = { A_AGENDAR: 0, REAGENDADA: 0, OCORRENCIA: 0, EM_DIA: 0, SEM_PROGRAMACAO: 0 } as Record<SituacaoEquipPortal, number>;
   for (const e of lista) r[e.situacao] += 1;
   return r;
 }
