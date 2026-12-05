@@ -1,0 +1,223 @@
+/**
+ * PORTAL DO CLIENTE, RODADA 3 (PR 1): o Início e os Chamados nas palavras do cliente. Regras puras, sem banco:
+ *  - a NATUREZA da OS: CHAMADO (o que o cliente abriu e a corretiva) ou VISITA programada (preventiva, PMOC,
+ *    recorrente de contrato). Cada OS é uma das duas, nunca as duas: não aparece duas vezes no Início;
+ *  - o TÍTULO: o tipo de serviço, o local e o equipamento; o número da OS fica secundário;
+ *  - o ESTADO para o cliente: ponto de cor e rótulo (docs/padrao-visual-app-tecnico.md, regra 3);
+ *  - "Aguardando você": o que pede uma ação do cliente, uma linha por item.
+ * Nada fixo por empresa: os tipos de OS de visita vêm da configuração da própria empresa (contrato e PMOC).
+ */
+import { ehPreventivaDoCronograma } from "@/lib/pmoc-ocorrencias-auto";
+import type { TomLinha } from "@/lib/tecnico/linha-os";
+
+/* ───────── natureza: chamado ou visita programada ───────── */
+
+export type NaturezaOs = "chamado" | "visita";
+
+export interface OsParaNatureza {
+  origem: string;
+  periodoRecorrencia: string | null;
+  /** A OS executa o cronograma do PMOC (tem execução do plano) */
+  temExecucaoPmoc: boolean;
+  /** Os tipos de OS das atividades (não canceladas) */
+  tipoOsIds: string[];
+}
+
+/**
+ * Chamado ou visita programada:
+ *  1. aberto pelo cliente (portal, QR Code, WhatsApp): chamado, seja qual for o tipo de OS;
+ *  2. recorrente de contrato ou preventiva do PMOC: visita;
+ *  3. todas as atividades com um tipo de OS que a empresa usa na recorrência do contrato ou no cronograma do PMOC
+ *     (`tiposDeVisita`): visita (a preventiva avulsa lançada pelo escritório);
+ *  4. o resto (a corretiva, a instalação, a OS sem tipo): chamado.
+ */
+export function naturezaDaOs(os: OsParaNatureza, tiposDeVisita: ReadonlySet<string>): NaturezaOs {
+  if (os.origem === "PORTAL_CLIENTE" || os.origem === "WHATSAPP") return "chamado";
+  if (os.origem === "RECORRENTE" || ehPreventivaDoCronograma(os)) return "visita";
+  if (os.tipoOsIds.length > 0 && os.tipoOsIds.every((t) => tiposDeVisita.has(t))) return "visita";
+  return "chamado";
+}
+
+/* ───────── título: serviço, local, equipamento ───────── */
+
+const LIMITE_SERVICO = 60;
+
+/**
+ * O tipo de serviço, como o cliente entende:
+ *  1. os tipos de OS das atividades ("Manutenção preventiva");
+ *  2. sem tipo ainda (o chamado à espera do aceite): o tipo do problema que o próprio cliente escolheu;
+ *  3. sem os dois: a 1ª linha da descrição, sem a etiqueta "[tipo do problema]" e até o primeiro travessão
+ *     (a OS do plano é escrita "Serviço — Plano — Cliente").
+ * Nunca inventa: sem nada disso, null (a tela mostra o número).
+ */
+export function servicoParaOCliente(o: { tipos: (string | null | undefined)[]; tipoProblema?: string | null; descricao?: string | null }): string | null {
+  const nomes = [...new Set(o.tipos.map((t) => (t ?? "").trim()).filter(Boolean))];
+  if (nomes.length) return nomes.join(", ");
+  const problema = o.tipoProblema?.trim();
+  if (problema) return problema;
+  const linha = (o.descricao ?? "").split("\n")[0].replace(/^\s*\[[^\]]*\]\s*/, "");
+  const texto = linha.split(/\s+[—–]\s+/)[0].replace(/\s+/g, " ").trim();
+  if (!texto) return null;
+  return texto.length > LIMITE_SERVICO ? `${texto.slice(0, LIMITE_SERVICO - 1).trimEnd()}…` : texto;
+}
+
+/**
+ * Onde: o local (a unidade) e o equipamento, cada um no seu espaço (sem "·"). O equipamento é o do chamado; na
+ * visita com vários equipamentos, a contagem ("8 equip.").
+ */
+export function ondeDoServico(o: { unidade: string | null; equipamento: string | null; equipamentos: number }): string[] {
+  const equip = o.equipamento ?? (o.equipamentos > 0 ? `${o.equipamentos} equip.` : null);
+  return [o.unidade, equip].map((t) => t?.trim()).filter((t): t is string => !!t);
+}
+
+/* ───────── estado para o cliente ───────── */
+
+const ROTULO_STATUS: Record<string, string> = {
+  ABERTA: "Aberta",
+  AGUARDANDO_ATENDIMENTO: "Aguardando atendimento",
+  AGENDADA: "Agendada",
+  EM_ANDAMENTO: "Em execução",
+  PAUSADA: "Pausada",
+  AGUARDANDO_PECA: "Aguardando peça",
+  CONCLUIDA: "Concluída",
+  CANCELADA: "Cancelada",
+};
+
+export const STATUS_ENCERRADOS: ReadonlySet<string> = new Set(["CONCLUIDA", "CANCELADA"]);
+const EM_EXECUCAO: ReadonlySet<string> = new Set(["EM_ANDAMENTO", "PAUSADA", "AGUARDANDO_PECA"]);
+
+/**
+ * O estado em ponto de cor e rótulo. A visita marcada que ficou para trás (agendada ou aguardando atendimento, com o
+ * dia previsto já passado) é "A reagendar", em âmbar: o atraso não some, mas não é o vermelho de "atrasada" (que é
+ * prazo do escritório, não agenda).
+ */
+export function estadoParaOCliente(status: string, visitaPassou: boolean): { tom: TomLinha; rotulo: string } {
+  if (visitaPassou && (status === "AGENDADA" || status === "AGUARDANDO_ATENDIMENTO")) return { tom: "andamento", rotulo: "A reagendar" };
+  const rotulo = ROTULO_STATUS[status] ?? status;
+  if (status === "CONCLUIDA") return { tom: "concluida", rotulo };
+  if (status === "CANCELADA") return { tom: "cancelada", rotulo };
+  if (EM_EXECUCAO.has(status)) return { tom: "andamento", rotulo };
+  return { tom: "a-fazer", rotulo };
+}
+
+/* ───────── a OS como o portal mostra ───────── */
+
+export interface OsDoPortal {
+  id: string;
+  /** O número que o cliente conhece: o do chamado (CHM-2) ou o da OS */
+  numero: string;
+  natureza: NaturezaOs;
+  servico: string | null;
+  onde: string[];
+  status: string;
+  estado: { tom: TomLinha; rotulo: string };
+  /** O dia da visita ("AAAA-MM-DD", dia civil de Brasília) */
+  visita: string | null;
+  visitaPassou: boolean;
+  /** O dia da abertura ("AAAA-MM-DD") */
+  aberto: string;
+  /** A 1ª linha da descrição (pesquisa e apoio) */
+  descricao: string;
+}
+
+/**
+ * A ordem das visitas no Início: a em execução, a que ficou para trás (a reagendar), as próximas pela data e, por
+ * último, a sem data.
+ */
+export function ordenarVisitas<T extends Pick<OsDoPortal, "status" | "visita" | "visitaPassou">>(visitas: T[]): T[] {
+  const peso = (v: T) => (EM_EXECUCAO.has(v.status) ? 0 : v.visitaPassou ? 1 : v.visita ? 2 : 3);
+  return [...visitas].sort((a, b) => peso(a) - peso(b) || (a.visita ?? "").localeCompare(b.visita ?? ""));
+}
+
+/* ───────── "Aguardando você" ───────── */
+
+export type TipoAguardando = "orcamento" | "fatura-aprovar" | "faturas" | "confirmar" | "pedido" | "contrato";
+
+export interface ItemAguardando {
+  chave: string;
+  tipo: TipoAguardando;
+  principal: string;
+  /** Os dados de apoio, cada um no seu espaço (sem vírgula nem "·" entre eles) */
+  apoio: string[];
+  /** Valor em reais, já formatado (só com "ver valores") */
+  valor: string | null;
+  /** Estado que pede cor (a fatura vencida) */
+  estado: { tom: TomLinha; rotulo: string } | null;
+  href: string | null;
+  externo: boolean;
+  /** O nome do link à direita ("Aprovar", "Confirmar", "Ver") */
+  acao: string | null;
+}
+
+export interface DadosAguardando {
+  verValores: boolean;
+  orcamentos: { id: string; codigo: string; nome: string; proposta: boolean; total: number; validade: string | null; href: string }[];
+  /** Medições aguardando aprovação; `podeAprovar` = a permissão "aprovar medições" */
+  faturasAprovar: { id: string; mes: number | null; ano: number | null; valor: number }[];
+  podeAprovarFaturas: boolean;
+  /** Faturas em aberto (boletos a receber e atrasados), já com o saldo */
+  faturasAbertas: { vencimento: string | null; vencida: boolean; saldo: number }[];
+  confirmar: { osId: string; numero: string; servico: string; concluidaEm: string | null; href: string }[];
+  pedidosSemCompra: number;
+  contratosVencendo: { numero: string; fim: string; dias: number }[];
+}
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const dia = (chave: string | null) => (chave ? chave.slice(0, 10).split("-").reverse().join("/") : null);
+const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/**
+ * Os itens, na ordem pedida: orçamento para aprovar, fatura (para aprovar e em aberto), serviço concluído para
+ * confirmar, pedido de compra e, por último, o contrato perto do fim. Rótulo e número, sem frase.
+ */
+export function itensAguardando(d: DadosAguardando): ItemAguardando[] {
+  const valor = (v: number) => (d.verValores ? reais(v) : null);
+  const itens: ItemAguardando[] = [];
+  for (const o of d.orcamentos) {
+    itens.push({
+      chave: `orc:${o.id}`, tipo: "orcamento", principal: `${o.proposta ? "Proposta" : "Orçamento"} ${o.codigo}`,
+      apoio: [o.nome.trim(), o.validade ? `Validade ${dia(o.validade)}` : ""].filter(Boolean),
+      valor: valor(o.total), estado: null, href: o.href, externo: true, acao: "Aprovar",
+    });
+  }
+  for (const f of d.faturasAprovar) {
+    itens.push({
+      chave: `med:${f.id}`, tipo: "fatura-aprovar", principal: f.mes && f.ano ? `Fatura de ${MESES[f.mes - 1]}/${f.ano}` : "Fatura",
+      apoio: ["Medição para aprovar"], valor: valor(f.valor), estado: null, href: "/portal/financeiro", externo: false, acao: d.podeAprovarFaturas ? "Aprovar" : "Ver",
+    });
+  }
+  if (d.faturasAbertas.length) {
+    const n = d.faturasAbertas.length;
+    const vencidas = d.faturasAbertas.filter((f) => f.vencida).length;
+    const proxima = d.faturasAbertas.filter((f) => !f.vencida && f.vencimento).map((f) => f.vencimento!).sort()[0] ?? null;
+    itens.push({
+      chave: "faturas", tipo: "faturas", principal: n === 1 ? "Fatura em aberto" : `${n} faturas em aberto`,
+      apoio: proxima ? [`Vencimento ${dia(proxima)}`] : [],
+      valor: valor(d.faturasAbertas.reduce((s, f) => s + f.saldo, 0)),
+      estado: vencidas ? { tom: "atrasada", rotulo: vencidas === 1 ? "1 vencida" : `${vencidas} vencidas` } : null,
+      href: "/portal/financeiro", externo: false, acao: "Ver",
+    });
+  }
+  for (const c of d.confirmar) {
+    itens.push({
+      chave: `aceite:${c.osId}`, tipo: "confirmar", principal: c.servico || c.numero,
+      apoio: [c.numero, c.concluidaEm ? `Concluída ${dia(c.concluidaEm)}` : ""].filter(Boolean),
+      valor: null, estado: null, href: c.href, externo: false, acao: "Confirmar",
+    });
+  }
+  if (d.pedidosSemCompra > 0) {
+    const n = d.pedidosSemCompra;
+    itens.push({
+      chave: "pedido", tipo: "pedido", principal: "Pedido de compra", apoio: [n === 1 ? "1 serviço sem pedido" : `${n} serviços sem pedido`],
+      valor: null, estado: null, href: "/portal/pedidos-compra", externo: false, acao: "Enviar",
+    });
+  }
+  for (const c of d.contratosVencendo) {
+    itens.push({
+      chave: `ct:${c.numero}`, tipo: "contrato", principal: `Contrato ${c.numero}`, apoio: [`Fim da vigência ${dia(c.fim)}`],
+      valor: null, estado: { tom: "andamento", rotulo: c.dias <= 0 ? "Hoje" : c.dias === 1 ? "1 dia" : `${c.dias} dias` },
+      href: null, externo: false, acao: null,
+    });
+  }
+  return itens;
+}

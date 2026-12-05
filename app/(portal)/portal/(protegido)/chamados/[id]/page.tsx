@@ -7,10 +7,12 @@ import { prisma } from "@/lib/prisma";
 import { comConteudo } from "@/lib/arquivos/servidor";
 import { requirePortalSession, podeVerChamados } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, formatarDataHora, LABELS_STATUS_OS, LABELS_PRIORIDADE } from "@/lib/utils";
+import { formatarData, formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
-import { StatusPill, TOM_ESTAGIO_OS } from "@/components/ui/status-pill";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
+import { diaCivilPassou } from "@/lib/fuso";
+import { estadoParaOCliente, ondeDoServico, servicoParaOCliente } from "@/lib/portal/inicio";
 import { CheckCircle2, ClipboardCheck, FileText } from "lucide-react";
 import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
@@ -32,8 +34,14 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       // Leva J: quem executou (as atividades), com as especialidades quando a empresa mostra
       atividades: {
         where: { status: { not: "CANCELADA" } }, orderBy: { criadoEm: "asc" },
-        select: { tecnico: { select: { nome: true, especialidades: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } } },
+        select: {
+          tecnico: { select: { nome: true, especialidades: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
+          // Rodada 3 (PR 1): o tipo de serviço e os equipamentos dão o título
+          tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
+        },
       },
+      pmocExecucoes: { select: { equipamentoId: true } },
+      tipoProblema: { select: { nome: true } },
       unidade: { select: { nome: true } },
       equipamento: { select: { id: true, nome: true, tipo: true, marca: true, modelo: true, capacidade: true, tipoEquipamento: { select: { nome: true } } } },
       relatorios: { where: { escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, take: 1, select: { tokenPublico: true } },
@@ -50,6 +58,12 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
   const relatorio = os.relatorios[0]?.tokenPublico ?? null;
   // Loja de Módulos: com Equipamentos desligado, o nome fica (histórico da OS), sem o link para a seção
   const verEquipamentos = !!user.permissoes?.verEquipamentos && (await temModulo(user.empresaId, "equipamentos"));
+  // Rodada 3 (PR 1): o título que o cliente entende (serviço, local, equipamento); o número fica secundário
+  const numero = os.chamadoNumero ?? os.numero;
+  const servico = servicoParaOCliente({ tipos: os.atividades.map((a) => a.tipoOs?.nome), tipoProblema: os.tipoProblema?.nome, descricao: os.descricao });
+  const qtdEquipamentos = new Set([...os.pmocExecucoes.map((e) => e.equipamentoId), ...os.atividades.flatMap((a) => a.equipamentos.map((e) => e.equipamentoId))]).size;
+  const onde = ondeDoServico({ unidade: os.unidade?.nome ?? null, equipamento: os.equipamento ? nomeDoEquipamento(os.equipamento) : null, equipamentos: qtdEquipamentos });
+  const estado = estadoParaOCliente(os.status, !!os.previsaoConclusao && diaCivilPassou(os.previsaoConclusao));
 
   // Só as fotos enviadas pelo cliente ao abrir o chamado (criadas junto com a OS).
   // Anexos que a equipe sobe depois são material interno e não aparecem no portal.
@@ -76,9 +90,15 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
     <div className="space-y-6">
       <PortalTitulo
         voltar={{ href: "/portal/chamados", rotulo: "Chamados" }}
-        titulo={`Chamado ${os.chamadoNumero ?? os.numero}`}
-        descricao={`Aberto em ${formatarDataHora(os.criadoEm)}`}
-        acoes={<StatusPill tom={TOM_ESTAGIO_OS[os.status] ?? "previsto"} data-status-chamado={os.status}>{LABELS_STATUS_OS[os.status] ?? os.status}</StatusPill>}
+        titulo={servico ?? `Chamado ${numero}`}
+        descricao={
+          <span className="flex flex-wrap gap-x-4 gap-y-0.5" data-chamado-subtitulo>
+            {onde.map((o, i) => <span key={o} className={i === 0 ? "font-medium text-ink" : undefined}>{o}</span>)}
+            <span className="font-mono text-xs self-center" data-numero-os>{numero}</span>
+            <span className="tabular-nums">Abertura {formatarDataHora(os.criadoEm)}</span>
+          </span>
+        }
+        acoes={<PontoEstado tom={estado.tom} rotulo={estado.rotulo} className="text-sm" data-status-chamado={os.status} />}
       />
 
       {aceite === "AGUARDANDO" && (
