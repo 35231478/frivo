@@ -189,7 +189,8 @@ describe("cara de planilha (desktop) e cartões (celular)", () => {
     // da conta paga (ela mantém número, pagamentos e histórico e vira a primeira ocorrência).
     // (leva 4 de cadastros) Quitada também não CANCELA: o dinheiro já saiu, e cancelar sumiria com a
     // saída do caixa. Antes o menu oferecia "Cancelar" e a rota aceitava; agora os dois recusam.
-    expect(await itens("cp3")).toEqual(["detalhes", "historico", "tornar-recorrente"]);
+    // D10 (decisões 05/12): a quitada tem pagamento, então oferece "Estornar pagamento" (mesma permissão de pagar)
+    expect(await itens("cp3")).toEqual(["detalhes", "historico", "estornar", "tornar-recorrente"]);
     await clicar($("[data-linha-conta=cp1] [data-acao=menu]"));
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=detalhes]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1");
     expect($<HTMLAnchorElement>("[data-menu-acoes] [data-item=editar]")!.getAttribute("href")).toBe("/financeiro/contas-pagar/cp1/editar");

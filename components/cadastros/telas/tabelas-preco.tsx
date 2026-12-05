@@ -3,9 +3,11 @@
 import { Tags } from "lucide-react";
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
 import { EditorTabelaPreco } from "@/components/cadastros/editores/editor-tabela-preco";
-import { LABELS_TIPO_TABELA_PRECO } from "@/lib/utils";
 
-/** Tabelas de preço no padrão: inativar/reativar, impacto (clientes que voltam para a Padrão). */
+/**
+ * Tabelas de preço no padrão: inativar/reativar, impacto (clientes que voltam aos preços do catálogo).
+ * D4 (05/12): sem a coluna Tipo (não tinha efeito em regra nenhuma).
+ */
 export function TabelasPrecoTela() {
   return (
     <CadastroPadrao
@@ -21,7 +23,6 @@ export function TabelasPrecoTela() {
             {t.descricao && <span className="text-xs text-ink-subtle font-normal mt-0.5">{t.descricao}</span>}
           </span>
         );
-        if (col === "tipo") return <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-surface-alt text-ink-muted">{LABELS_TIPO_TABELA_PRECO[t.tipo] ?? t.tipo}</span>;
         if (col === "itens") return <span className="tabular-nums">{t._count?.itens ?? 0}</span>;
         if (col === "uso") return t._count?.clientes ? `${t._count.clientes} cliente(s)` : "—";
         return undefined;

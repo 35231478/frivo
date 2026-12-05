@@ -9,6 +9,7 @@ import { categoriaParaGravar, centroCustoParaGravar, fornecedorParaGravar, respo
 import { boletoParaGravar } from "@/lib/financeiro/boleto-conta";
 import { editarOcorrenciaComEscopo, ErroRecorrencia } from "@/lib/financeiro/conta-pagar-recorrencia-server";
 import { motivoNaoCancelarContaPagar, motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
+import { lerMotivoCancelamento } from "@/lib/financeiro/motivo-cancelamento";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -104,7 +105,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
   return NextResponse.json(alcance ? { ...conta, ...alcance } : conta);
 }
 
-export async function DELETE(_: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("financeiro", "fluxoCaixa");
   if (guard.erro) return guard.resposta;
   const { id } = await params;
@@ -116,6 +117,9 @@ export async function DELETE(_: NextRequest, { params }: Params) {
   // Cancelar (não excluir) para preservar histórico; paga não cancela (sumiria com a saída do caixa)
   const motivo = motivoNaoCancelarContaPagar(existente);
   if (motivo) return NextResponse.json({ erro: motivo }, { status: 409 });
-  await prisma.contaPagar.update({ where: { id }, data: { status: "CANCELADO" } });
+  // D12 (05/12): o motivo é pedido e fica na conta, com a mesma regra do cancelamento em lote
+  const lido = lerMotivoCancelamento(await req.json().catch(() => null));
+  if (lido.erro !== undefined) return NextResponse.json({ erro: lido.erro, campo: "motivo" }, { status: 400 });
+  await prisma.contaPagar.update({ where: { id }, data: { status: "CANCELADO", motivoCancelamento: lido.motivo } });
   return NextResponse.json({ ok: true });
 }

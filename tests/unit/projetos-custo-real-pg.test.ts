@@ -150,7 +150,8 @@ describe.skipIf(!URL_PG)("Projetos O-3, PR B — o custo real da obra (PostgreSQ
     const cp = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "Içamento das condensadoras (fictício)", valorTotal: 4800, projetoId: obra } });
     expect(cp.status, JSON.stringify(cp.json)).toBe(201);
     const cancelada = await chamar("contas", "POST", { corpo: { fornecedorId: "f1", descricao: "Andaime (fictício)", valorTotal: 900, projetoId: obra } });
-    expect((await chamar("conta", "DELETE", { id: cancelada.json.id })).status).toBe(200);
+    // D12 (05/12): cancelar pede o motivo
+    expect((await chamar("conta", "DELETE", { id: cancelada.json.id, corpo: { motivo: "Lançada em duplicidade" } })).status).toBe(200);
     await prisma.contaPagar.create({ data: { empresaId: "e1", numero: "CP-NF-1", fornecedor: "Frio Sul", descricao: "NF 1", valorTotal: 360, saldoRestante: 360, status: "PENDENTE", notaCompraId: n1.id, projetoId: obra } });
     return { cp: cp.json };
   }

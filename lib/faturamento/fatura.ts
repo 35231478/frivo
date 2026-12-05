@@ -5,6 +5,7 @@
  */
 import { textoPedidoNaNota } from "@/lib/pedido-cliente/regra";
 import { round2, versaoCliente, type EntradaCalculo } from "@/lib/orcamentos/calculo";
+import { medicaoJaAprovada } from "@/lib/faturamento/rotina-contratos";
 
 /** "MED-21" → "21" (formato novo); "MED-2026-0012" → "2026-0012" (antigo) */
 export const numeroFatura = (numero: string) => numero.replace(/^MED-/, "");
@@ -39,6 +40,18 @@ export function motivoNaoFaturarOs(os: { status: string; contratoId?: string | n
   if (os.contratoId) return "OS de contrato: fature pela medição do contrato.";
   if (os.status !== "CONCLUIDA") return "Conclua a OS antes de faturar.";
   return null;
+}
+
+/**
+ * D7 (F13): o pagamento da medição só entra DEPOIS da aprovação do cliente. É a aprovação que gera a conta a
+ * receber (lib/faturamento/aprovar-medicao-server); paga antes, a medição ficava PAGO sem conta nem recebimento.
+ * Rascunho e "aguardando aprovação" não recebem pagamento; a fatura avulsa já nasce aprovada. A mesma frase na
+ * tela (botão indisponível) e na rota (recusa). null = pode registrar (a aprovação já passou).
+ */
+export const MSG_PAGAMENTO_ANTES_DA_APROVACAO = "O pagamento entra depois da aprovação do cliente. Registre a aprovação antes.";
+export function motivoNaoRegistrarPagamento(m: { status: string }): string | null {
+  if (m.status === "CANCELADA") return "Medição cancelada";
+  return medicaoJaAprovada(m.status) ? null : MSG_PAGAMENTO_ANTES_DA_APROVACAO;
 }
 
 /**

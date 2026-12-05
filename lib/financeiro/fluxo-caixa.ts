@@ -1,0 +1,150 @@
+/**
+ * Fluxo de caixa (auditoria 05/12, D6 / F12): duas abas, a escolhida fica na URL (`?aba=`).
+ *  - PREVISTO (padrão, sem `aba`): as contas a receber do mês pelo VENCIMENTO, como a tela sempre fez.
+ *  - REALIZADO (`aba=realizado`): o dinheiro que entrou e saiu no período, pela DATA DO DINHEIRO: cada recebimento
+ *    de conta a receber e cada pagamento de conta a pagar pela data dele (parcial também), com o saldo do período.
+ *
+ * Regras puras (sem Prisma): a página e os testes usam as MESMAS. O servidor (fluxo-caixa-server) filtra no banco e
+ * passa por aqui de novo, então os cards somam exatamente a lista mostrada.
+ */
+import { chaveDiaCivil } from "@/lib/fuso";
+import { hrefContaReceber } from "@/lib/financeiro/conta-receber-gestao";
+
+export type AbaFluxo = "previsto" | "realizado";
+export const ABAS_FLUXO: readonly { id: AbaFluxo; label: string }[] = [
+  { id: "previsto", label: "Previsto" },
+  { id: "realizado", label: "Realizado" },
+];
+/** A aba da URL: só "realizado" muda; qualquer outro valor (ou nenhum) é o Previsto de sempre */
+export const abaFluxoCaixa = (v: unknown): AbaFluxo => (v === "realizado" ? "realizado" : "previsto");
+
+/** Link da tela numa aba, guardando o mês escolhido (o Previsto fica sem `aba`, como os links antigos) */
+export function hrefFluxoCaixa(aba: AbaFluxo, mes: number, ano: number) {
+  return `/financeiro/fluxo-caixa?${aba === "realizado" ? "aba=realizado&" : ""}mes=${mes}&ano=${ano}`;
+}
+
+/**
+ * Previsto da conta (card "Previsto no mês", soma de cada semana e gráfico): a perda sai do previsto (da conta em
+ * perda só conta o que entrou de fato). Da renegociada também: o saldo dela foi para as cobranças da renegociação,
+ * que entram cada uma no seu mês.
+ */
+export const previstoDaConta = (c: { valor: unknown; valorPerda?: unknown; valorRecebido?: unknown; status: string }) =>
+  c.status === "RENEGOCIADO" ? Number(c.valorRecebido ?? 0) : Number(c.valor) - (c.status === "PERDA" ? Number(c.valorPerda ?? 0) : 0);
+
+// ── Realizado ──────────────────────────────────────────────────────────────────────────────
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100);
+const reais = (c: number) => c / 100;
+
+/** Um recebimento de conta a receber (ContaReceberRecebimento) */
+export interface RecebimentoCaixa {
+  id: string;
+  valor: unknown;
+  /** Dia do recebimento (dia civil gravado à meia-noite UTC; com hora, vale o dia em Brasília) */
+  data: Date | string;
+  estornadoEm?: Date | string | null;
+  conta: { id: string; numero: string; descricao: string; valor: unknown; status: string; excluidaEm?: Date | string | null; nome: string };
+}
+/** Conta RECEBIDA antiga (antes dos recebimentos: valorRecebido 0): o recebido é o valor, na data de recebimento */
+export interface RecebidaAntigaCaixa {
+  id: string; numero: string; descricao: string; valor: unknown; status: string; valorRecebido: unknown;
+  dataRecebimento: Date | string | null; excluidaEm?: Date | string | null; nome: string;
+}
+/** Um pagamento de conta a pagar (PagamentoContaPagar) */
+export interface PagamentoCaixa {
+  id: string;
+  valor: unknown;
+  dataPagamento: Date | string;
+  estornadoEm?: Date | string | null;
+  conta: { id: string; numero: string; descricao: string; valorTotal: unknown; status: string; nome: string };
+}
+
+export interface MovimentoCaixa {
+  id: string;
+  tipo: "ENTRADA" | "SAIDA";
+  /** "AAAA-MM-DD": o dia em que o dinheiro se mexeu */
+  dia: string;
+  valor: number;
+  /** Pagou ou recebeu só parte da conta */
+  parcial: boolean;
+  contaId: string;
+  numero: string;
+  descricao: string;
+  /** Cliente (entrada) ou fornecedor (saída) */
+  nome: string;
+  href: string;
+}
+
+export interface Realizado {
+  movimentos: MovimentoCaixa[];
+  entradas: number;
+  saidas: number;
+  /** Entradas menos saídas */
+  saldo: number;
+}
+
+/** Dias civis inclusivos do período ("AAAA-MM-DD"); null = sem limite */
+export type DiasPeriodo = { de: string | null; ate: string | null } | null;
+
+const noPeriodo = (dia: string, dias: DiasPeriodo) => !dias || ((!dias.de || dia >= dias.de) && (!dias.ate || dia <= dias.ate));
+
+/** O recebimento entra no caixa? Estornado não entrou; conta cancelada ou excluída fica fora */
+export const recebimentoValendo = (r: Pick<RecebimentoCaixa, "estornadoEm" | "conta">) =>
+  !r.estornadoEm && r.conta.status !== "CANCELADO" && !r.conta.excluidaEm;
+/** A recebida antiga entra no caixa? Só RECEBIDO sem recebimento gravado, com data, não excluída */
+export const recebidaAntigaValendo = (c: RecebidaAntigaCaixa) =>
+  c.status === "RECEBIDO" && cent(c.valorRecebido) === 0 && !!c.dataRecebimento && !c.excluidaEm;
+/** O pagamento sai do caixa? Estornado não saiu; conta cancelada fica fora */
+export const pagamentoValendo = (p: Pick<PagamentoCaixa, "estornadoEm" | "conta">) => !p.estornadoEm && p.conta.status !== "CANCELADO";
+
+export const hrefContaPagar = (id: string) => `/financeiro/contas-pagar/${id}`;
+
+/**
+ * Monta o Realizado do período: cada recebimento e pagamento pelo dia do dinheiro (em Brasília), na ordem do dia
+ * (entradas antes das saídas no mesmo dia). Os totais somam exatamente os movimentos da lista (em centavos).
+ */
+export function montarRealizado(
+  e: { recebimentos: RecebimentoCaixa[]; antigas: RecebidaAntigaCaixa[]; pagamentos: PagamentoCaixa[] },
+  dias: DiasPeriodo,
+): Realizado {
+  const movimentos: MovimentoCaixa[] = [];
+  for (const r of e.recebimentos) {
+    if (!recebimentoValendo(r)) continue;
+    const dia = chaveDiaCivil(r.data);
+    if (!noPeriodo(dia, dias)) continue;
+    movimentos.push({
+      id: `r-${r.id}`, tipo: "ENTRADA", dia, valor: reais(cent(r.valor)), parcial: cent(r.valor) < cent(r.conta.valor),
+      contaId: r.conta.id, numero: r.conta.numero, descricao: r.conta.descricao, nome: r.conta.nome, href: hrefContaReceber(r.conta.id),
+    });
+  }
+  for (const c of e.antigas) {
+    if (!recebidaAntigaValendo(c)) continue;
+    const dia = chaveDiaCivil(c.dataRecebimento!);
+    if (!noPeriodo(dia, dias)) continue;
+    movimentos.push({
+      id: `a-${c.id}`, tipo: "ENTRADA", dia, valor: reais(cent(c.valor)), parcial: false,
+      contaId: c.id, numero: c.numero, descricao: c.descricao, nome: c.nome, href: hrefContaReceber(c.id),
+    });
+  }
+  for (const p of e.pagamentos) {
+    if (!pagamentoValendo(p)) continue;
+    const dia = chaveDiaCivil(p.dataPagamento);
+    if (!noPeriodo(dia, dias)) continue;
+    movimentos.push({
+      id: `p-${p.id}`, tipo: "SAIDA", dia, valor: reais(cent(p.valor)), parcial: cent(p.valor) < cent(p.conta.valorTotal),
+      contaId: p.conta.id, numero: p.conta.numero, descricao: p.conta.descricao, nome: p.conta.nome, href: hrefContaPagar(p.conta.id),
+    });
+  }
+  movimentos.sort((a, b) => a.dia.localeCompare(b.dia) || (a.tipo === b.tipo ? 0 : a.tipo === "ENTRADA" ? -1 : 1) || a.numero.localeCompare(b.numero));
+  return { movimentos, ...totaisDoRealizado(movimentos) };
+}
+
+/** Entradas, saídas e saldo de uma lista de movimentos (em centavos: a soma bate com a lista) */
+export function totaisDoRealizado(movimentos: Pick<MovimentoCaixa, "tipo" | "valor">[]) {
+  let ent = 0, sai = 0;
+  for (const m of movimentos) {
+    if (m.tipo === "ENTRADA") ent += cent(m.valor);
+    else sai += cent(m.valor);
+  }
+  return { entradas: reais(ent), saidas: reais(sai), saldo: reais(ent - sai) };
+}

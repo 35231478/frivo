@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
   // exigirPermissao: a permissão e o MÓDULO da empresa (lista de módulo desligado = 403 com o módulo)
   const g = await exigirPermissao(SUGESTOES[lista].modulo, "visualizar");
   if (g.erro) return g.resposta;
-  const quem = { permissoes: u.permissoes as Permissoes, role: u.role };
+  // id: OS e orçamentos com "Ver só os próprios" (COM-1) sugerem só os da pessoa, como a lista
+  const quem = { permissoes: u.permissoes as Permissoes, role: u.role, id: u.id };
   return NextResponse.json({ sugestoes: await sugerir(lista, u.empresaId, req.nextUrl.searchParams.get("q") ?? "", quem) });
 }

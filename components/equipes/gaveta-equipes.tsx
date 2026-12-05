@@ -2,19 +2,26 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { MontadorEquipes, type ColabMontador, type EquipeMontador } from "@/components/equipes/montador-equipes";
+import type { EquipeInativa } from "@/lib/equipes/montador-dados";
+import { cn } from "@/lib/utils";
+
+/** O que a gaveta abre já preenchido (decisão D19: vem do endereço antigo `/equipes`, ver lib/equipes/endereco). */
+export interface InicioGaveta { buscaEquipe: string; buscaPessoa: string; inativas: boolean }
 
 /**
  * Anotações 01/12 (C): as equipes moram na tela de Colaboradores, numa gaveta lateral (saiu do menu). Dentro, o
  * montador de sempre: arrastar pessoas entre as equipes, definir o líder, criar equipe — também pelo teclado.
- * A ficha da equipe (veículos, observações) e a lista com as inativas continuam em /equipes (link no rodapé).
+ * Decisão D19 (auditoria 05/12, E12): a gaveta é o único lugar das equipes; `/equipes` redireciona para cá. As
+ * equipes inativas aparecem aqui (abrir a ficha para reativar), e veículos e observações ficam na ficha de cada equipe.
  */
-export function GavetaEquipes({ aberto, onFechar, podeGerenciar }: { aberto: boolean; onFechar: () => void; podeGerenciar: boolean }) {
-  const [dados, setDados] = useState<{ equipes: EquipeMontador[]; colaboradores: ColabMontador[] } | null>(null);
+export function GavetaEquipes({ aberto, onFechar, podeGerenciar, inicio }: { aberto: boolean; onFechar: () => void; podeGerenciar: boolean; inicio?: InicioGaveta }) {
+  const [dados, setDados] = useState<{ equipes: EquipeMontador[]; colaboradores: ColabMontador[]; inativas?: EquipeInativa[] } | null>(null);
   const [erro, setErro] = useState("");
   const [alterado, setAlterado] = useState(false);
+  const [verInativas, setVerInativas] = useState(!!inicio?.inativas);
 
   useEffect(() => {
     if (!aberto) { setDados(null); setAlterado(false); return; }
@@ -31,6 +38,7 @@ export function GavetaEquipes({ aberto, onFechar, podeGerenciar }: { aberto: boo
     return () => { vivo = false; };
   }, [aberto]);
   const aoAlterar = useCallback((a: boolean) => setAlterado(a), []);
+  const inativas = dados?.inativas ?? [];
 
   return (
     <Drawer
@@ -38,15 +46,50 @@ export function GavetaEquipes({ aberto, onFechar, podeGerenciar }: { aberto: boo
       largura="w-full sm:w-[88vw] sm:min-w-[520px] sm:max-w-[1100px]"
       rodape={(
         <p className="text-xs text-ink-muted w-full" data-rodape-equipes>
-          Veículos, observações e equipes inativas ficam na{" "}
-          <Link href="/equipes" className="font-medium text-primary-600 underline" data-lista-equipes>lista de equipes</Link>.
+          Veículos e observações ficam na ficha de cada equipe.
         </p>
       )}
     >
       <div data-gaveta-equipes>
         {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-equipes>{erro}</p>}
         {!erro && !dados && <p className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="w-4 h-4 animate-spin" /> Carregando equipes…</p>}
-        {dados && <MontadorEquipes equipesIniciais={dados.equipes} colaboradores={dados.colaboradores} podeGerenciar={podeGerenciar} onAlterado={aoAlterar} />}
+        {dados && (
+          <MontadorEquipes
+            equipesIniciais={dados.equipes} colaboradores={dados.colaboradores} podeGerenciar={podeGerenciar} onAlterado={aoAlterar}
+            buscaInicial={inicio?.buscaPessoa} buscaEquipeInicial={inicio?.buscaEquipe}
+          />
+        )}
+        {dados && inativas.length > 0 && (
+          <section className="mt-6 border-t border-surface-border pt-4" data-equipes-inativas>
+            <button
+              type="button" onClick={() => setVerInativas((v) => !v)} aria-expanded={verInativas} data-ver-inativas
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:text-primary-600"
+            >
+              <ChevronDown className={cn("w-4 h-4 transition-transform", !verInativas && "-rotate-90")} aria-hidden />
+              Equipes inativas ({inativas.length})
+            </button>
+            {verInativas && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {inativas.map((e) => (
+                  <li key={e.id} data-equipe-inativa={e.id}>
+                    {podeGerenciar ? (
+                      <Link
+                        href={`/equipes/${e.id}/editar`} title="Abrir a ficha para reativar" data-ficha-equipe={e.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-surface-border text-sm text-ink-muted hover:border-primary-300 hover:text-primary-600"
+                      >
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: e.cor }} aria-hidden />{e.nome}
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-surface-border text-sm text-ink-muted">
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: e.cor }} aria-hidden />{e.nome}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </Drawer>
   );

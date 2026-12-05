@@ -1030,6 +1030,7 @@ model Usuario {
   contaReceberEventos    ContaReceberEvento[]        @relation("ContaReceberEventoUsuario")
   recebimentosReceber    ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoUsuario")
   estornosReceber        ContaReceberRecebimento[]   @relation("ContaReceberRecebimentoEstorno")
+  estornosPagar          PagamentoContaPagar[]       @relation("PagamentoContaPagarEstorno")
   perdasReceber          ContaReceber[]              @relation("ContaReceberPerdaPor")
   pedidoCompraEventos    PedidoCompraEvento[]        @relation("PedidoCompraEventoAutor")
   pedidoCompraVinculos   PedidoCompraVinculo[]       @relation("PedidoCompraVinculoAutor")
@@ -4570,6 +4571,9 @@ model ContaPagar {
   linhaDigitavel     String?          @map("linha_digitavel")
   codigoBarrasBoleto String?          @map("codigo_barras_boleto")
   observacao         String?
+  /// Decisão D12 (05/12): o motivo do cancelamento (na conta e em lote). Nulo nas contas canceladas antes
+  /// desta coluna (prisma/sql/2027-04-10_conta_pagar_motivo_cancelamento.sql)
+  motivoCancelamento String?          @map("motivo_cancelamento")
   criadoEm           DateTime         @default(now()) @map("criado_em")
   atualizadoEm       DateTime         @updatedAt @map("atualizado_em")
 
@@ -4670,9 +4674,18 @@ model PagamentoContaPagar {
   banco          String?
   comprovante    String?         @db.Text
   observacao     String?
+  /// D11 (05/12): a parte deste pagamento que passou do saldo, lançada como juros ou multa. Ela foi SOMADA ao total
+  /// da conta (valor_total) no mesmo momento; o estorno deste pagamento tira de novo. Nula = pagou até o saldo.
+  jurosMulta     Decimal?        @map("juros_multa") @db.Decimal(12, 2)
+  /// D10 (05/12): estorno (pagamento errado desfeito). O pagamento fica no histórico, riscado, com quem, quando e
+  /// o motivo, e sai de todas as somas (valor pago, saldo, status, saídas do mês).
+  estornadoEm    DateTime?       @map("estornado_em")
+  motivoEstorno  String?         @map("motivo_estorno")
+  estornadoPorId String?         @map("estornado_por_id")
   criadoEm       DateTime        @default(now()) @map("criado_em")
 
-  contaPagar ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  contaPagar   ContaPagar @relation(fields: [contaPagarId], references: [id], onDelete: Cascade)
+  estornadoPor Usuario?   @relation("PagamentoContaPagarEstorno", fields: [estornadoPorId], references: [id], onDelete: SetNull)
 
   @@map("pagamentos_conta_pagar")
 }
