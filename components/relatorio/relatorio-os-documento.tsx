@@ -10,6 +10,7 @@ import { ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
 import { provaDoAceite, textoDoAceite } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { FotosRelatorio, PRESO_AO_SEGUINTE, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
+import { TITULO_FOTOS_GERAIS } from "@/lib/relatorio-os/fotos";
 import { ExecutadoPor } from "@/components/relatorio/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { rotuloDocumento } from "@/lib/documento";
@@ -490,16 +491,16 @@ function Checklist({ grupos, parte }: { grupos: GrupoChecklist[]; parte?: Parte 
 }
 
 /**
- * "Fotos do serviço": as que o técnico tirou no app com legenda e que não são de um equipamento
- * atendido (as "Geral da OS" e as de equipamento não atendido). As de equipamento atendido saem
- * no bloco dele. Sem foto, a seção não aparece.
+ * "Fotos gerais da OS": as que o técnico tirou no app e que não são de um equipamento atendido (as "Geral da OS" e
+ * as de equipamento não atendido). As de equipamento atendido saem no bloco dele. Em GRADE PEQUENA (o app permite até
+ * 60 por OS), ampliando no toque com a legenda. Sem foto, a seção não aparece.
  */
 export function SecaoFotosServico({ fotos }: { fotos: FotoRelatorio[] }) {
   if (!fotos.length) return null;
   return (
     <section className="mt-5" data-secao="fotosServico">
       {/* o título da seção vai no bloco da primeira linha de fotos */}
-      <FotosRelatorio fotos={fotos} tituloUnico={false} cabeca={<Titulo icone={<Camera className="w-3.5 h-3.5" />}>Fotos do serviço ({fotos.length})</Titulo>} />
+      <FotosRelatorio fotos={fotos} tituloUnico={false} pequena cabeca={<Titulo icone={<Camera className="w-3.5 h-3.5" />}>{TITULO_FOTOS_GERAIS} ({fotos.length})</Titulo>} />
     </section>
   );
 }

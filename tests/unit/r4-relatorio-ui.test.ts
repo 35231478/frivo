@@ -196,7 +196,7 @@ describe("Conferir e enviar: o texto do técnico corrigível, com o original gua
     const { PermissoesProvider } = await import("@/components/providers/permissoes-provider");
     const { permissoesVazias } = await import("@/lib/permissoes");
     const chamadas: { metodo: string; corpo: any }[] = [];
-    let atual = { observacao: "Feito a limpeza dos split.", relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null, ...gravado };
+    let atual: Record<string, unknown> = { observacao: "Feito a limpeza dos split.", relatorioTexto: null, relatorioTextoPor: null, relatorioTextoEm: null, ...gravado };
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
       const corpo = init?.body ? JSON.parse(String(init.body)) : null;
       chamadas.push({ metodo: init?.method ?? "GET", corpo });

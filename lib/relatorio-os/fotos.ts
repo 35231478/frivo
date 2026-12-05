@@ -18,6 +18,9 @@ export const TITULO_FAIXA: Record<"antes" | "depois" | "outras", string> = {
   outras: "Outras fotos",
 };
 
+/** A seção das fotos que não são de um equipamento atendido ("Geral da OS" no app), em grade pequena: página e PDF */
+export const TITULO_FOTOS_GERAIS = "Fotos gerais da OS";
+
 const itemDa = (f: FotoRelatorio) => (f.momento ? null : (f.item ?? "").trim() || null);
 
 /**

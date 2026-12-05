@@ -193,8 +193,24 @@ describe("o PDF da visita grande (99 fotos em 11 equipamentos)", () => {
     }));
     expect(r.fotos).toEqual({ total: 3, noPdf: 3, foraDoPdf: 0, naoAbriram: 0 });
     const t = await textoDoPdf(r.bytes);
-    for (const s of ["Fotos", "Bandeja", "Troca do capacitor · Split sala 1", "Capacitor", "Fotos do serviço", "Quadro elétrico"]) expect(t, s).toContain(s);
+    for (const s of ["Fotos", "Bandeja", "Troca do capacitor · Split sala 1", "Capacitor", "Fotos gerais da OS (1)", "Quadro elétrico"]) expect(t, s).toContain(s);
     expect(t).not.toContain("Antes do serviço");
+  });
+
+  it("R4: as 60 fotos gerais da OS entram todas, em grade pequena de 6 por linha", async () => {
+    const gerais = Array.from({ length: 60 }, (_, i) => ({ url: FOTOS.paisagem[i % 4], legenda: "Foto do serviço" }));
+    const r = await gerarRelatorioAtividadePdf(dados({ equipamentos: [], fotosServico: gerais }));
+    expect(r.fotos).toEqual({ total: 60, noPdf: 60, foraDoPdf: 0, naoAbriram: 0 });
+    expect(await textoDoPdf(r.bytes)).toContain("Fotos gerais da OS (60)");
+    const imgs = (await pecasPorPagina(r.bytes)).flat().filter((p): p is Extract<Peca, { imagem: string }> => "imagem" in p);
+    expect(imgs).toHaveLength(60);
+    const largura = (595.28 - 2 * 42 - 5 * 8) / 6;
+    expect(imgs.every((f) => Math.abs(f.w - largura) < 0.5)).toBe(true);
+    // 6 por linha: 10 alturas de linha diferentes, no máximo 6 fotos em cada
+    const porLinha = new Map<string, number>();
+    (await pecasPorPagina(r.bytes)).forEach((pag, p) => pag.forEach((x) => { if ("imagem" in x) { const k = `${p}:${Math.round(x.y)}`; porLinha.set(k, (porLinha.get(k) ?? 0) + 1); } }));
+    expect(porLinha.size).toBe(10);
+    expect([...porLinha.values()].every((n) => n === 6)).toBe(true);
   });
 });
 

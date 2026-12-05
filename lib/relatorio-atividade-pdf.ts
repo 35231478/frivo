@@ -25,7 +25,7 @@ import { ROTULO_STATUS } from "@/lib/execucao/pendencias";
 import { C, Desenho, MARGEM } from "@/lib/pdf/desenho";
 import { embutirFoto } from "@/lib/pdf/imagem";
 import { bytesDeDataUrl, escolherNoTeto, reduzirParaPdf, type LerBytesFoto } from "@/lib/pdf/fotos-pdf";
-import { emLinhas, faixasDeFotos, legendaNaFaixa } from "@/lib/relatorio-os/fotos";
+import { TITULO_FOTOS_GERAIS, emLinhas, faixasDeFotos, legendaNaFaixa } from "@/lib/relatorio-os/fotos";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { desenharExecutadoPor } from "@/lib/pdf/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
@@ -147,23 +147,24 @@ function avisoFotos(d: Desenho, c: ContagemFotos) {
 
 /* ───────── Grade de fotos ───────── */
 
-const POR_LINHA = 3, VAO = 8, ALTURA_TITULO_FAIXA = 16;
-const larguraFoto = (d: Desenho) => (d.util - VAO * (POR_LINHA - 1)) / POR_LINHA;
+/** 3 por linha; a grade pequena (as fotos gerais da OS, até 60) leva 6, como na página */
+const POR_LINHA = 3, POR_LINHA_PEQUENA = 6, VAO = 8, ALTURA_TITULO_FAIXA = 16;
+const larguraFoto = (d: Desenho, n = POR_LINHA) => (d.util - VAO * (n - 1)) / n;
 
 /** A altura de uma linha de fotos: a da foto mais alta, proporcional (de paisagem 4:3 até retrato 3:4), mais a legenda */
-function alturaLinha(d: Desenho, linha: FotoPdf[]): { caixa: number; total: number } {
-  const l = larguraFoto(d);
+function alturaLinha(d: Desenho, linha: FotoPdf[], n = POR_LINHA): { caixa: number; total: number } {
+  const l = larguraFoto(d, n);
   const prop = Math.max(...linha.map((f) => (l * f.img.height) / f.img.width));
   const caixa = Math.min(Math.max(prop, l * 0.75), l * (4 / 3));
   return { caixa, total: caixa + (linha.some((f) => legendaNaFaixa(f)) ? 18 : 8) };
 }
-const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[]) => (fotos.length ? alturaLinha(d, fotos.slice(0, POR_LINHA)).total : 0);
+const alturaPrimeiraLinha = (d: Desenho, fotos: FotoPdf[], n = POR_LINHA) => (fotos.length ? alturaLinha(d, fotos.slice(0, n), n).total : 0);
 
-/** Fotos em linhas de 3, cada linha inteira na mesma folha; a foto inteira (proporcional) e a legenda embaixo */
-function gradeFotos(d: Desenho, fotos: FotoPdf[]) {
-  const l = larguraFoto(d);
-  for (const linha of emLinhas(fotos, POR_LINHA)) {
-    const { caixa, total } = alturaLinha(d, linha);
+/** Fotos em linhas de `n` (3; 6 na grade pequena), cada linha inteira na mesma folha; a foto inteira (proporcional) e a legenda embaixo */
+function gradeFotos(d: Desenho, fotos: FotoPdf[], n = POR_LINHA) {
+  const l = larguraFoto(d, n);
+  for (const linha of emLinhas(fotos, n)) {
+    const { caixa, total } = alturaLinha(d, linha, n);
     d.garantir(total);
     linha.forEach((f, k) => {
       const esq = MARGEM + k * (l + VAO);
@@ -420,9 +421,9 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   }
   if (fotosServico.length) {
     // O título da seção desce junto com a primeira linha de fotos
-    d.garantir(36 + alturaPrimeiraLinha(d, fotosServico));
-    d.secao(n++, "Fotos do serviço");
-    gradeFotos(d, fotosServico);
+    d.garantir(36 + alturaPrimeiraLinha(d, fotosServico, POR_LINHA_PEQUENA));
+    d.secao(n++, `${TITULO_FOTOS_GERAIS} (${fotosServico.length})`);
+    gradeFotos(d, fotosServico, POR_LINHA_PEQUENA);
   }
   if (x.materiais.length) {
     d.secao(n++, "Materiais usados");

@@ -18,16 +18,24 @@ import type { FotoRelatorio } from "@/lib/relatorio-os/dados";
 export const SEM_QUEBRA: CSSProperties = { breakInside: "avoid", pageBreakInside: "avoid" };
 export const PRESO_AO_SEGUINTE: CSSProperties = { breakAfter: "avoid", pageBreakAfter: "avoid" };
 export const FOTOS_POR_LINHA = 3;
+/** Grade pequena (fotos gerais da OS, até 60): 6 por linha, a legenda só no visualizador */
+export const FOTOS_POR_LINHA_PEQUENA = 6;
 
 type Aberta = { foto: FotoRelatorio; faixa: string };
 
-export function FotosRelatorio({ fotos, cabeca, tituloUnico = true }: {
+/** A moldura de cada foto: a largura da coluna descontados os vãos (gap-2 = 0,5rem; gap-1.5 = 0,375rem) */
+const LARGURA = { 3: "w-[calc((100%-1rem)/3)]", 6: "w-[calc((100%-1.875rem)/6)]" } as const;
+
+export function FotosRelatorio({ fotos, cabeca, tituloUnico = true, pequena = false }: {
   fotos: FotoRelatorio[];
   /** Vai no primeiro bloco, junto da primeira linha (ex.: o cabeçalho do equipamento) */
   cabeca?: ReactNode;
   /** Com uma faixa só, sem antes nem depois ("Fotos"): mostra o título? (a seção que já se chama "Fotos" não repete) */
   tituloUnico?: boolean;
+  /** Grade pequena: 6 por linha (a miniatura leve do link), a legenda ao ampliar no toque */
+  pequena?: boolean;
 }) {
+  const porLinha = pequena ? FOTOS_POR_LINHA_PEQUENA : FOTOS_POR_LINHA;
   const [aberta, setAberta] = useState<number | null>(null);
   const faixas = faixasDeFotos(fotos);
   // A ordem de navegação do visualizador é a ordem da tela (faixa por faixa)
@@ -54,28 +62,29 @@ export function FotosRelatorio({ fotos, cabeca, tituloUnico = true }: {
   return (
     <div className="space-y-2" data-fotos>
       {faixas.map((f, fi) => {
-        const linhas = emLinhas(f.fotos, FOTOS_POR_LINHA);
+        const linhas = emLinhas(f.fotos, porLinha);
         const titulo = (!soUma || tituloUnico) && (
           <p className="text-[11px] font-semibold text-ink-muted mb-1" style={PRESO_AO_SEGUINTE} data-titulo-faixa>{f.titulo}</p>
         );
         return (
           <div key={f.id} data-faixa={f.id}>
             {linhas.map((linha, li) => (
-              <div key={li} className={li ? "mt-2" : undefined} style={SEM_QUEBRA} data-linha-fotos>
+              <div key={li} className={li ? (pequena ? "mt-1.5" : "mt-2") : undefined} style={SEM_QUEBRA} data-linha-fotos>
                 {li === 0 && fi === 0 && cabeca}
                 {li === 0 && titulo}
-                <div className="flex gap-2">
+                <div className={pequena ? "flex gap-1.5" : "flex gap-2"}>
                   {linha.map((foto) => {
                     const i = n++;
                     const legenda = legendaNaFaixa(foto);
                     return (
-                      <figure key={i} className="w-[calc((100%-1rem)/3)] shrink-0 border border-surface-border rounded overflow-hidden bg-white" data-foto={foto.ref ?? i}>
+                      <figure key={i} className={`${LARGURA[porLinha]} shrink-0 border border-surface-border rounded overflow-hidden bg-white`} data-foto={foto.ref ?? i}>
                         <button type="button" onClick={() => setAberta(i)} aria-label={`Abrir foto ${i + 1} de ${total}${legenda ? `: ${legenda}` : ""}`}
+                          title={pequena && legenda ? legenda : undefined}
                           className="block w-full aspect-[4/3] bg-surface-alt focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={foto.url} alt={legenda ?? f.titulo} className="w-full h-full object-contain" decoding="async" />
                         </button>
-                        {legenda && <figcaption className="text-[10px] text-ink-muted text-center py-0.5 px-1 break-words">{legenda}</figcaption>}
+                        {legenda && !pequena && <figcaption className="text-[10px] text-ink-muted text-center py-0.5 px-1 break-words">{legenda}</figcaption>}
                       </figure>
                     );
                   })}
