@@ -158,7 +158,7 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
         titulo: "Integrações",
         itens: [
           { id: "email", href: "/configuracoes/email", icone: Mail, label: "E-mail transacional", dica: "Envio de e-mails automáticos (remetente e modelos)" },
-          { id: "portal", href: "/configuracoes/portal", icone: Headset, label: "Portal do cliente", dica: "Tipos de problema, aparência e mensagem do portal" },
+          { id: "portal", href: "/configuracoes/portal", icone: Headset, label: "Portal do cliente", dica: "Tipos de problema, aparência, mensagem e tolerância da preventiva" },
           { id: "qr-code", href: "/configuracoes/qr-code", icone: QrCode, label: "QR Code", dica: "Página pública aberta pelo QR dos equipamentos" },
           // Atendimento WhatsApp (Fase 1): só aparece com o módulo ligado (Módulos) — a rota é do módulo "whatsapp"
           { id: "whatsapp", href: "/configuracoes/whatsapp", modulo: "atendimento", acao: "gerenciar", icone: MessageCircle, label: "WhatsApp", dica: "O número de WhatsApp da empresa: conexão com a Meta e o webhook" },

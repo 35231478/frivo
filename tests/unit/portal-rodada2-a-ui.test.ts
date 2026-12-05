@@ -44,7 +44,7 @@ afterEach(async () => { await act(async () => root?.unmount()); root = undefined
 
 const equip = (over: Partial<EquipamentoPortal>): EquipamentoPortal => ({
   id: "e", nome: "Equipamento", modelo: null, marca: null, tipo: "Split", capacidade: null, numeroSerie: null, tag: null,
-  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA",
+  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA", pmoc: null,
   ...over,
 });
 
@@ -78,7 +78,7 @@ describe("regras puras", () => {
 describe("tabela de equipamentos (rodada 2)", () => {
   const LISTA = [
     equip({ id: "a", nome: "Split Hi-Wall Sala de Perícias Papiloscópicas 2º andar", local: "Ic - Instituto de Criminalística", tipo: "Split Hi-Wall (parede)",
-      ultima: "2027-01-10", proxima: "2027-02-01", situacao: "ATRASADA" }),
+      ultima: "2027-01-10", proxima: "2027-02-01", situacao: "A_AGENDAR" }),
     equip({ id: "b", nome: "Cassete Auditório", tipo: "Cassete", ultima: "2026-11-03", situacao: "EM_DIA" }),
     equip({ id: "c", nome: "Bebedouro Copa", tipo: "Bebedouro", marca: "Frescor", situacao: "SEM_PROGRAMACAO" }),
   ];
@@ -100,7 +100,7 @@ describe("tabela de equipamentos (rodada 2)", () => {
     expect($("[data-chip='SEM_PROGRAMACAO']")).toBeNull();
     expect(caixa.textContent).not.toContain("Sem programação");
     expect($("[data-tabela-equipamentos-portal] [data-equipamento-portal='c'] [data-situacao-equipamento]")).toBeNull();
-    expect($("[data-chip='ATRASADA']")).toBeTruthy();
+    expect($("[data-chip='A_AGENDAR']")).toBeTruthy();
   });
 
   it("sem programação nenhuma no cliente: sem Situação, sem Próxima, sem resumo; a última manutenção à vista", async () => {
@@ -114,6 +114,21 @@ describe("tabela de equipamentos (rodada 2)", () => {
     expect(cab).not.toContain("Próxima");
     expect($$("[data-resumo-situacao] [data-chip]")).toHaveLength(0);
     expect(txt($("[data-cartoes-equipamentos] [data-equipamento-portal='a'] [data-ultima-cartao]"))).toBe("Última manutenção 10/01/2027");
+    // Rodada 3 (PR 3): sem data, a linha não aparece (nada de "Última manutenção —")
+    const b = $("[data-cartoes-equipamentos] [data-equipamento-portal='b']")!;
+    expect(b.querySelector("[data-ultima-cartao]")).toBeNull();
+    expect(b.textContent).not.toMatch(/Última manutenção|—/);
+  });
+
+  it("rodada 3 (PR 3): no cartão, o local e o tipo sem '·' (o tipo em cinza); os chips quebram linha em vez de rolar", async () => {
+    const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
+    await montar(createElement(EquipamentosPortal, { equipamentos: LISTA, empresaNome: "Clima Fictício" }));
+    const lt = $("[data-cartoes-equipamentos] [data-equipamento-portal='a'] [data-local-tipo-cartao]")!;
+    expect(lt.textContent).not.toContain("·");
+    expect(lt.querySelector(".text-ink-subtle")!.textContent).toBe("Split Hi-Wall (parede)");
+    const chips = $("[data-resumo-situacao]")!;
+    expect(chips.className).toContain("flex-wrap");
+    expect(chips.className).not.toContain("overflow-x-auto");
   });
 });
 

@@ -6,6 +6,7 @@ import { PortalTitulo } from "@/components/portal/portal-ui";
 import { EquipamentosPortal } from "@/components/portal/equipamentos-portal";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
+import { hojeISO } from "@/lib/pmoc";
 
 export const metadata: Metadata = { title: "Portal — Equipamentos" };
 export const dynamic = "force-dynamic";
@@ -23,8 +24,9 @@ export default async function PortalEquipamentos() {
   const [equipamentos, branding] = await Promise.all([equipamentosDoPortal(sessao.user), getPortalBranding(sessao.user.empresaId)]);
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Equipamentos" descricao="Situação, manutenções e histórico de cada equipamento." />
-      <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} />
+      {/* só o título: a frase de subtítulo saiu (padrão visual: rótulos, sem frase) */}
+      <PortalTitulo titulo="Equipamentos" />
+      <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} hoje={hojeISO()} />
     </div>
   );
 }
