@@ -34,7 +34,8 @@ export const CLASSE_STATUS_PEDIDO: Record<StatusPedido, string> = {
 };
 
 /** Encerrado: não edita, não envia, não cancela */
-export const pedidoEncerrado = (status: string) => status === "CONCLUIDO" || status === "CANCELADO" || status === "ENTREGUE";
+export const STATUS_ENCERRADOS = ["CONCLUIDO", "CANCELADO", "ENTREGUE"] as const satisfies readonly StatusPedido[];
+export const pedidoEncerrado = (status: string) => (STATUS_ENCERRADOS as readonly string[]).includes(status);
 
 /** Editar itens, prazo, comprador, fornecedor e observação: até concluir ou cancelar */
 export const pedidoEditavel = (status: string) => !pedidoEncerrado(status);
@@ -211,7 +212,27 @@ export const ROTULO_EVENTO_PEDIDO: Record<string, string> = {
   CANCELADO: "Pedido cancelado",
   NF_VINCULADA: "NF vinculada",
   NF_DESVINCULADA: "NF desvinculada",
+  CONCLUIDO_SEM_NF: "Concluído sem NF",
 };
+
+// ───────────────────────── Concluir sem NF (decisão D20) ─────────────────────────
+// Auditoria 05/12, E15: a compra de balcão (ou a NF que nunca chega) fecha com "Concluir sem NF". O motivo é
+// obrigatório e vai para o histórico com quem concluiu. Quem pode: o mesmo de editar/cancelar o pedido.
+
+export const MOTIVO_SEM_NF_MIN = 5;
+export const MOTIVO_SEM_NF_MAX = 500;
+export const MSG_MOTIVO_SEM_NF = `Diga o motivo de concluir sem NF (de ${MOTIVO_SEM_NF_MIN} a ${MOTIVO_SEM_NF_MAX} caracteres).`;
+export const motivoSemNfValido = (s: string | null | undefined): boolean => {
+  const t = (s ?? "").trim();
+  return t.length >= MOTIVO_SEM_NF_MIN && t.length <= MOTIVO_SEM_NF_MAX;
+};
+
+/** Por que o pedido não pode ser concluído sem NF (null = pode): só o pedido em aberto e sem NF vinculada. */
+export function impedimentoConcluirSemNf(p: { status: string; temNf: boolean }): string | null {
+  if (pedidoEncerrado(p.status)) return `Pedido em "${LABEL_STATUS_PEDIDO[p.status as StatusPedido] ?? p.status}": não dá para concluir sem NF.`;
+  if (p.temNf) return "Este pedido tem NF vinculada. Ele conclui pela NF.";
+  return null;
+}
 
 /** Vincular/desvincular NF ao pedido (confirmar a sugestão, desfazer): Compras › gerenciar */
 export const podeVincularNf = (user: Pick<UsuarioPedido, "role" | "permissoes">) =>
@@ -253,6 +274,8 @@ export interface PedidoTela {
   podeEnviar: boolean;
   /** Compras › gerenciar: desfazer o vínculo de uma NF */
   podeDesvincular: boolean;
+  /** Decisão D20: quem edita o pedido, com ele em aberto e sem NF vinculada */
+  podeConcluirSemNf?: boolean;
 }
 
 /** Total estimado (quantidade × valor estimado; itens sem estimativa não contam) */

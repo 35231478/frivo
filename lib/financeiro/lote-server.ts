@@ -31,7 +31,7 @@ export interface PedidoLote {
   banco?: string | null;
   /** "vencimento" */
   vencimento?: ParamsVencimento | null;
-  /** "cancelar" (vai para o histórico) */
+  /** "cancelar": vai para o histórico (receber) e para o motivo do cancelamento da conta (receber e pagar) */
   motivo?: string | null;
 }
 
@@ -149,7 +149,8 @@ export async function executarLotePagar(p: PedidoLote): Promise<ResultadoLote> {
         await recalcularContaPagar(c.id, tx); // VENCIDO ↔ PENDENTE acompanha a data nova
         feitas.push({ id: c.id, numero: c.numero, detalhe: `Vencimento: ${antes ? formatarData(diaCivilDeChave(antes)!) : "—"} → ${formatarData(diaCivilDeChave(depois)!)}` });
       } else {
-        await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO" } });
+        // D12: o motivo pedido na tela fica na conta (o mesmo campo do cancelamento na própria conta)
+        await tx.contaPagar.update({ where: { id: c.id }, data: { status: "CANCELADO", motivoCancelamento: p.motivo!.trim() } });
         feitas.push({ id: c.id, numero: c.numero, detalhe: "Cancelada" });
       }
     }

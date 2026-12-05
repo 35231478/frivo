@@ -1,6 +1,6 @@
 "use client";
 
-import { confirmar, toast } from "@/components/ui/avisos";
+import { toast } from "@/components/ui/avisos";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,6 +17,8 @@ import { chaveHojeBR } from "@/lib/fuso";
 import { InputData } from "@/components/ui/input-data";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { CancelarComAlcance, TornarRecorrente } from "@/components/financeiro/recorrencia-da-conta";
+import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
+import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 
 interface Conta {
   id: string; numero: string; fornecedor: string;
@@ -40,25 +42,8 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
   const fechar = () => setModal(null);
   const finalizada = conta.status === "PAGO_TOTAL" || conta.status === "CANCELADO";
 
-  async function cancelar() {
-    // Conta que se repete: a pergunta não é "tem certeza", é até onde vai o cancelamento
-    if (conta.recorrenciaId) { setModal("cancelar"); return; }
-    if (!(await confirmar({
-      mensagem: `Cancelar a conta ${conta.numero}? A conta fica no histórico como cancelada; o que já foi pago não é desfeito.`,
-      perigo: true, confirmarTexto: "Cancelar conta", cancelarTexto: "Voltar",
-    }))) return;
-    try {
-      const res = await fetch(`/api/contas-pagar/${conta.id}`, { method: "DELETE" });
-      // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        toast(d.erro ?? "Não foi possível cancelar a conta.", "erro");
-        return;
-      }
-      toast(`Conta ${conta.numero} cancelada.`);
-      router.refresh();
-    } catch { toast("Erro de conexão.", "erro"); }
-  }
+  // D12 (05/12): cancelar pede o motivo, que fica na conta. Conta que se repete: também até onde vai o cancelamento
+  const cancelar = () => setModal("cancelar");
 
   return (
     <>
@@ -119,12 +104,46 @@ export function ContaPagarAcoes({ conta, menu }: { conta: Conta; menu?: boolean 
       </Modal>
 
       <Modal aberto={modal === "cancelar"} onFechar={fechar} titulo={`Cancelar — ${conta.numero}`}>
-        {conta.recorrenciaId && (
+        {conta.recorrenciaId ? (
           <CancelarComAlcance conta={{ id: conta.id, numero: conta.numero, recorrenciaId: conta.recorrenciaId }}
             onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
+        ) : (
+          <CancelarConta conta={conta} onPronto={() => { fechar(); router.refresh(); }} onCancelar={fechar} />
         )}
       </Modal>
     </>
+  );
+}
+
+/** Cancelar a conta avulsa: pede o motivo (o servidor recusa sem ele) e nada é apagado */
+function CancelarConta({ conta, onPronto, onCancelar }: { conta: Conta; onPronto: () => void; onCancelar: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  async function confirmarCancelamento() {
+    const invalido = motivoPedidoInvalido("cancelar", { motivo });
+    if (invalido) { setErro(invalido); return; }
+    setErro(""); setSalvando(true);
+    try {
+      const res = await fetch(`/api/contas-pagar/${conta.id}`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
+      });
+      // Servidor recusou (403, conta travada…): a tela NÃO muda, e o motivo aparece
+      if (!res.ok) { const d = await res.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível cancelar a conta."); return; }
+      toast(`Conta ${conta.numero} cancelada.`);
+      onPronto();
+    } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
+  }
+  return (
+    <div className="space-y-4" data-cancelar-conta-avulsa>
+      {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2" data-erro-cancelar>{erro}</div>}
+      <p className="text-sm text-ink">A conta fica no histórico como cancelada. O que já foi pago não é desfeito.</p>
+      <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <Button variant="secondary" onClick={onCancelar} disabled={salvando}>Voltar</Button>
+        <Button variant="danger" loading={salvando} onClick={confirmarCancelamento} data-confirmar-cancelar><Ban className="w-4 h-4" /> Cancelar conta</Button>
+      </div>
+    </div>
   );
 }
 

@@ -174,10 +174,13 @@ describe("5 abas com os campos certos", () => {
     await aba("rt");
     const rt = painel("rt").textContent!;
     // Anotações 01/12 (D): a ART vem do cadastro (o vencimento é o dela): um campo só, sem número/vencimento digitados
-    for (const c of ["Responsável técnico", "Do cadastro de ARTs do cliente", "PDF/relatório da OS", "Contrato assinado e anexos"]) expect(rt).toContain(c);
+    for (const c of ["Responsável técnico", "Do cadastro de ARTs do cliente", "Contrato assinado e anexos"]) expect(rt).toContain(c);
+    // D15: "RT e ART no PDF", alertas e renovação ainda sem rotina ficam fora da tela (tests/unit/decisoes-operacao-ui)
+    expect(rt).not.toContain("PDF/relatório da OS");
     await aba("gestao");
     const g = painel("gestao").textContent!;
-    for (const c of ["Reajuste anual", "Alertas de vencimento", "Renovação automática", "Observações", "Histórico de status"]) expect(g).toContain(c);
+    for (const c of ["Reajuste anual", "Observações", "Histórico de status"]) expect(g).toContain(c);
+    for (const c of ["Alertas de vencimento", "Renovação automática"]) expect(g).not.toContain(c);
   });
 
   it("o que saiu não aparece em lugar nenhum (NFS-e, itens inclusos, visitas, RT na NFS-e)", async () => {
