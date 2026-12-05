@@ -168,6 +168,22 @@ série), 8 idênticos (ELGIN HEFI18B2FB 18000 BTU/h).
     - Em tipo de OS configurado com "Ao concluir, pedir orçamento" (ex.: Vistoria), o app só mostra o aviso discreto
       "Esta OS gera pedido de orçamento ao concluir", sem botão.
 
+### Detalhe do T4: resumo dos serviços no "Concluir atividade" (aprovado pelo Edione)
+
+Hoje o "Resumo para o escritório" vem só com "15 equipamentos atendidos.". Quer o resumo no MESMO formato que a sessão
+do Escritório está fazendo no relatório (R4):
+1. linha de totais ("15 equipamentos atendidos · 2 com atenção");
+2. uma linha por equipamento: sala/ambiente + setor primeiro, depois tipo, capacidade e marca; situação (Normal /
+   Atenção / Parado) e o que foi encontrado e o que precisa (texto do técnico nos itens em atenção e na observação do
+   equipamento, sem o prefixo "Atenção em" nem o nome do item repetido);
+3. com atenção primeiro, depois os normais, agrupados por setor; não atendidos listados com o motivo.
+- UMA função só para montar o resumo, compartilhada com o relatório (combinar com a sessão do Escritório pelo PR;
+  se ela já criou, reaproveitar; se não, criar em lib/ e ela reaproveita).
+- O campo continua editável e obrigatório; com muitos equipamentos, recolhido com "ver tudo".
+- Tirar o parágrafo "O app escreveu o resumo com o que foi registrado. Confira; corrija ou complete por voz ou
+  teclado." (no máximo um rótulo curto).
+- Funciona sem sinal (montado no aparelho com o que está gravado nele).
+
 ## PR T5 — Desvincular equipamento da OS pelo app (pedido novo, aprovado pelo Edione)
 
 Ponta solta achada em campo: hoje não existe como desvincular. Fazer depois de T2, T4 e da correção do leitor; PR
