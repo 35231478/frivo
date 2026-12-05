@@ -286,7 +286,7 @@ describe("app › Perfil: dados de pagamento só leitura", () => {
     ];
     await abrirPerfil(); // aparelho novo: a lista vem do servidor ao abrir o Perfil
     await esperarAte(() => !!$("[data-minhas-despesas] [data-valor-linha]"), "pendente");
-    expect(texto($("[data-minhas-despesas] [data-valor-linha]"))).toMatch(/^R\$\s30,50\s?pendente$/);
+    expect(texto($("[data-minhas-despesas] [data-valor-linha]"))).toMatch(/^R\$\s30,50\s?aguardando aprovação$/);
     await clicar($("[data-minhas-despesas]"));
     expect(new URLSearchParams(window.location.search).get("ver")).toBe("despesas");
   });
