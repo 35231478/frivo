@@ -19,6 +19,7 @@ import { OsInativarBotao } from "@/components/os/os-inativar";
 import { OsFotosAnexos } from "@/components/os/os-fotos-anexos";
 import { OsAdicionais } from "@/components/os/os-adicionais";
 import { OsAceite } from "@/components/os/os-aceite";
+import { OsPendenciaOrcamento } from "@/components/os/os-pendencia-orcamento";
 import { CabecalhoOs } from "@/components/os/central/cabecalho-os";
 import { ResumoOs } from "@/components/os/central/resumo-os";
 import { PainelAtividades } from "@/components/os/central/painel-atividades";
@@ -150,6 +151,9 @@ export function OsDetalhe({ os: initialOs, abaInicial, verCusto = false }: {
 
       {/* Serviços adicionais pedidos na visita: decisão de cobrança à vista em qualquer aba */}
       <OsAdicionais osId={os.id} adicionais={os.servicosAdicionais ?? []} />
+
+      {/* R5: orçamento a fazer (a vistoria concluída ou o pedido do técnico) e os orçamentos que nasceram desta OS */}
+      <OsPendenciaOrcamento osId={os.id} numero={os.chamadoNumero ?? os.numero} statusOs={os.status} sinal={os.orcamentos?.length ?? 0} />
 
       {/* DUAS COLUNAS quando há espaço de verdade: as abas à esquerda, o painel de Atividades sempre visível à
           direita. Quem decide é a largura DISPONÍVEL (container query em app/globals.css › .os-central), não a da

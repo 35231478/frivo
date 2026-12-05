@@ -18,6 +18,7 @@ import { periodoInstanteBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
 import { gravarItensOrcamento, validarMateriaisDoOrcamento } from "@/lib/orcamentos/materiais-server";
 import { fixarCustosDosMateriais } from "@/lib/orcamentos/estoque-margem-server";
+import { fecharPendenciasPeloOrcamento, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
 
 export async function GET(req: NextRequest) {
   const guard = await exigirPermissao("orcamentos", "visualizar");
@@ -103,6 +104,15 @@ export async function POST(req: NextRequest) {
       );
     }
   }
+  // R5: a OS de onde o orçamento nasce (a vistoria) também é da empresa e do cliente
+  const osOrigem = data.osOrigemId
+    ? await prisma.ordemServico.findFirst({ where: { id: data.osOrigemId, empresaId, clienteId: data.clienteId }, select: { unidadeId: true } })
+    : null;
+  if (data.osOrigemId && !osOrigem) {
+    return NextResponse.json({ erro: "A OS de origem é inválida ou não pertence a este cliente" }, { status: 400 });
+  }
+  // A OS que dá o contexto (o "Para:" sugerido e o nome automático): as vinculadas ou, sem elas, a de origem
+  const osDoContexto = data.ordensServicoIds.length || !data.osOrigemId ? data.ordensServicoIds : [data.osOrigemId];
 
   const tokenPublico = crypto.randomUUID();
   // ISS: a alíquota da empresa HOJE fica congelada no orçamento
@@ -126,10 +136,10 @@ export async function POST(req: NextRequest) {
     comArt.responsavelTecnicoId === undefined ? { ...comArt, responsavelTecnicoId: padroes.responsavelTecnicoId } : comArt,
   );
   const sugerido = data.unidadeId === undefined || data.contatoClienteId === undefined
-    ? await destinatarioSugerido(empresaId, data.clienteId, data.ordensServicoIds)
+    ? await destinatarioSugerido(empresaId, data.clienteId, osDoContexto)
     : null;
   // Nome em branco = automático (tipo da OS, equipamento, cliente/unidade ou itens)
-  const nome = await nomeDoOrcamento(empresaId, data);
+  const nome = await nomeDoOrcamento(empresaId, { ...data, ordensServicoIds: osDoContexto });
 
   // Número pelo contador da empresa, sob trava, na mesma transação do INSERT (nunca duplica)
   const orcamento = await comNumero(empresaId, "orcamento", async (codigo, tx) => {
@@ -144,7 +154,8 @@ export async function POST(req: NextRequest) {
           // "Orçamento E2": a regra com que o orçamento nasce (mudar a configuração depois não o altera)
           cobrancaMateriais: padroes.cobrancaMateriais,
           clienteId: data.clienteId,
-          unidadeId: data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null,
+          // R5: o orçamento que nasce da OS é para o local onde ela foi feita (a unidade dela, o que vier no corpo não vale)
+          unidadeId: osOrigem ? osOrigem.unidadeId : data.unidadeId === undefined ? sugerido!.unidadeId : data.unidadeId || null,
           contatoClienteId: data.contatoClienteId === undefined ? sugerido!.contatoClienteId : data.contatoClienteId || null,
           criadoPorId: usuarioId,
           // COM-1: o vendedor nasce = quem criou (travado; só "Trocar vendedor" muda, com motivo na trilha)
@@ -155,6 +166,7 @@ export async function POST(req: NextRequest) {
           ...valores.campos,
           tokenPublico,
           ...proposta,
+          osOrigemId: data.osOrigemId || null,
           ordensServico: {
             create: data.ordensServicoIds.map((osId) => ({ ordemServicoId: osId })),
           },
@@ -170,6 +182,8 @@ export async function POST(req: NextRequest) {
 
   // Atendimento WhatsApp (PR 4): criado a partir da conversa → fica ligado a ela (nunca derruba o orçamento)
   if (data.conversaWhatsappId) await vincularOrcamentoCriado(session.user!, empresaId, data.conversaWhatsappId, { id: orcamento.id, codigo: orcamento.codigo, clienteId: orcamento.clienteId });
+  // R5: o orçamento nasceu da OS (origem ou vinculada): a pendência "Orçamento a fazer" dela fecha (nunca derruba o orçamento)
+  await semDerrubarPendencia(() => fecharPendenciasPeloOrcamento(empresaId, orcamento, [data.osOrigemId, ...data.ordensServicoIds], usuarioId!));
 
   return NextResponse.json(orcamento, { status: 201 });
 }
