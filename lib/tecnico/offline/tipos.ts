@@ -60,6 +60,12 @@ export interface EquipamentoInfo {
   local: string | null; unidade: string | null; ativo: boolean; tipo: { id: string; nome: string } | null;
   /** Fim da garantia (ISO); null = sem garantia cadastrada; ausente em retratos antigos */
   garantiaAte?: string | null;
+  /** T3 (campo 05/12) — ausentes em retratos antigos: a marca na lista e no topo; o resto na ficha em leitura */
+  marca?: string | null;
+  modelo?: string | null;
+  capacidade?: string | null;
+  setor?: string | null;
+  ambiente?: string | null;
 }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;

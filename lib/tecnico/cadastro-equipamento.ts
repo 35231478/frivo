@@ -89,6 +89,8 @@ export function apresentarCadastro(d: CadastroEquipamento, tipos: readonly TipoC
     ativo: true,
     tipo: tipo?.tipoEquipamentoId ? { id: tipo.tipoEquipamentoId, nome: tipo.nome } : null,
     tipoEquipamentoId: tipo?.tipoEquipamentoId ?? null,
+    // Os mesmos campos que o servidor manda (lib/execucao/dados › apresentarEquipamento)
+    marca: limpo(d.marca), modelo: limpo(d.modelo), capacidade: limpo(d.capacidade), setor: limpo(d.setor), ambiente: limpo(d.ambiente),
   };
 }
 

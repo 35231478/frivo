@@ -50,6 +50,12 @@ export function apresentarEquipamento(e: EquipBanco) {
     unidade: e.unidade?.nome ?? null,
     ativo: e.ativo,
     tipo: e.tipoEquipamento,
+    /** T3 (7, campo 05/12): a marca na lista e no topo do equipamento; a ficha em leitura mostra o resto */
+    marca: (e.marca ?? "").trim() || null,
+    modelo: (e.modelo ?? "").trim() || null,
+    capacidade: (e.capacidade ?? "").trim() || null,
+    setor: (e.setor ?? "").trim() || null,
+    ambiente: (e.localizacao ?? "").trim() || null,
     /** Até quando o equipamento está em garantia (o app mostra "Em garantia até …"); null = sem garantia cadastrada */
     garantiaAte: e.garantiaAte ? e.garantiaAte.toISOString() : null,
     /** Projetos O-5 (PR C): a obra que instalou (a OS mostra "Obra OBR-N" e a garantia ao lado do equipamento) */

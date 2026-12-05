@@ -22,6 +22,7 @@ import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
+import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
 import { ConcluirSemEquipamento } from "@/components/os/concluir-sem-equipamento";
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
@@ -265,6 +266,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                     {e.equipamento.tag && <span className="shrink-0 font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
                     {e.equipamento.local && <span className="min-w-0 truncate" data-local-equip>{e.equipamento.local}</span>}
                     {e.equipamento.tipo?.nome && <span className="min-w-0 truncate">{e.equipamento.tipo.nome}</span>}
+                    {/* T3 (7): a marca na linha */}
+                    {marcaDoEquipamento(e.equipamento) && <span className="min-w-0 truncate" data-marca-equip>{marcaDoEquipamento(e.equipamento)}</span>}
                   </span>
                   <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                     <span className={cn("font-semibold", TEXTO_TOM[s.tom])} data-situacao-texto>{s.rotulo}</span>
