@@ -5,16 +5,22 @@
  *
  * `reduzirMiniatura`: a mesma redução, menor (lado maior até 320 px, ~20 KB), para a grade de fotos da página do
  * relatório; a foto do tamanho de impressão (`reduzirFoto`) só abre no toque.
+ *
+ * `reduzirFotoPdf`: a foto DENTRO DO PDF do relatório (teste de campo 05/12: 215 fotos davam 7,2 MB, pesado no
+ * celular em 4G): lado maior até 600 px, qualidade ~60, alvo de ~14 KB por foto (200 fotos abaixo de 3 MB).
  */
 export const LADO_MAX_FOTO = 800;
 export const ALVO_BYTES_FOTO = 60 * 1024;
 export const LADO_MINIATURA = 320;
 export const ALVO_BYTES_MINIATURA = 20 * 1024;
+export const LADO_FOTO_PDF = 600;
+export const ALVO_BYTES_FOTO_PDF = 14 * 1024;
 /** Teto de pixels da imagem de ENTRADA (contra "bomba" de descompressão): 40 MP cobre qualquer câmera de celular */
 const MAX_PIXELS_ENTRADA = 40_000_000;
 /** Degraus: [lado maior, qualidade]. Para no primeiro que couber no alvo; nenhum coube → o menor deles */
 const DEGRAUS: [number, number][] = [[LADO_MAX_FOTO, 72], [LADO_MAX_FOTO, 62], [LADO_MAX_FOTO, 52], [640, 50], [560, 42]];
 const DEGRAUS_MINIATURA: [number, number][] = [[LADO_MINIATURA, 72], [LADO_MINIATURA, 60], [LADO_MINIATURA, 50], [240, 45]];
+const DEGRAUS_PDF: [number, number][] = [[LADO_FOTO_PDF, 60], [LADO_FOTO_PDF, 52], [LADO_FOTO_PDF, 45], [520, 42]];
 
 async function reduzir(bytes: Uint8Array, degraus: [number, number][], alvo: number): Promise<Uint8Array | null> {
   try {
@@ -40,6 +46,11 @@ async function reduzir(bytes: Uint8Array, degraus: [number, number][], alvo: num
 /** Reduz para identificação (JPEG). null = não deu para ler a imagem aqui (formato que o servidor não abre, corrompida) */
 export function reduzirFoto(bytes: Uint8Array): Promise<Uint8Array | null> {
   return reduzir(bytes, DEGRAUS, ALVO_BYTES_FOTO);
+}
+
+/** Para dentro do PDF (JPEG, lado maior até 600 px, ~14 KB). null = imagem ilegível */
+export function reduzirFotoPdf(bytes: Uint8Array): Promise<Uint8Array | null> {
+  return reduzir(bytes, DEGRAUS_PDF, ALVO_BYTES_FOTO_PDF);
 }
 
 /** A miniatura (JPEG, lado maior até 320 px), com a mesma orientação e sem metadados. null = imagem ilegível */

@@ -2,10 +2,13 @@
  * Teste de campo 05/12, PR R1 — o PDF do relatório da atividade com a rota real, Prisma real e PostgreSQL real:
  *  - o SQL de produção (prisma/sql/2027-04-12_relatorio_pdfs.sql) rodado DUAS vezes: tabela, índices, FK em cascata;
  *  - a visita grande (99 fotos em 11 equipamentos, com foto em pé e com EXIF de rotação):
- *      · armazenamento LIGADO (simulado): o PDF é gravado (chave "relatorio-pdf" da empresa), vai pelo endereço
- *        assinado (passa do limite de resposta), traz TODAS as fotos e todo equipamento com foto, < 10 MB; o segundo
- *        pedido reaproveita (nada novo gravado); mudou o conteúdo, gera outro e apaga o anterior (nenhum órfão);
- *      · armazenamento DESLIGADO: vai direto na resposta, dentro do limite, com a divisão justa e o aviso no topo;
+ *      · armazenamento LIGADO (simulado): o PDF é gravado (chave "relatorio-pdf" da empresa), vai pelo NOSSO domínio
+ *        (fotos de 600 px: < 3 MB), traz TODAS as fotos e todo equipamento com foto; o segundo pedido reaproveita (nada
+ *        novo gravado); mudou o conteúdo, gera outro e apaga o anterior (nenhum órfão);
+ *      · PDF grande guardado: em fluxo pelo nosso domínio com o tamanho; a leitura falhou: o 302 de reserva;
+ *      · as etapas do botão (estado e preparar) e a versão do gerador que invalida os PDFs guardados antes;
+ *      · armazenamento DESLIGADO: vai direto na resposta, dentro do limite; com as fotos de 600 px, as 99 cabem (o
+ *        corte com a divisão justa e o aviso segue coberto em r1-pdf.test.ts);
  *  - o PDF pequeno vai nos bytes, baixando com o nome do relatório; `imprimir=1` abre no leitor (inline);
  *  - falha ao gravar: entrega direta, nada órfão; dois pedidos ao mesmo tempo: fica um arquivo só;
  *  - token: sem o token certo, 404 (inclusive o token de outra empresa); a chave do arquivo é da empresa da atividade;
@@ -34,6 +37,9 @@ async function pdf(id: string, token: string | null, extra = "") {
   const url = `http://localhost/relatorio/atividade/${id}/pdf${token == null ? "" : `?t=${encodeURIComponent(token)}`}${extra}`;
   return mod.GET(new NextRequest(url), { params: Promise.resolve({ id }) });
 }
+
+/** Arquivos grandes: comparar os bytes direto (o toEqual de Uint8Array de megabytes leva dezenas de segundos) */
+const mesmosBytes = (a: Uint8Array, b: Uint8Array) => Buffer.from(a.buffer, a.byteOffset, a.byteLength).equals(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
 /** Por equipamento, quantas imagens e quantas sob cada faixa (antes/depois) */
 async function fotosPorEquipamento(bytes: Uint8Array) {
@@ -157,7 +163,7 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
     expect(await prisma.relatorioPdf.count()).toBe(0);
   });
 
-  it("armazenamento DESLIGADO: direto na resposta, dentro do limite, divisão justa e o aviso no topo", async () => {
+  it("armazenamento DESLIGADO: direto na resposta, dentro do limite, com as 99 fotos e sem aviso", async () => {
     definirArmazenamento(null);
     const res = await pdf("a1", await token("a1"));
     expect(res.status).toBe(200);
@@ -166,32 +172,33 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(bytes.length).toBeLessThanOrEqual(LIMITE_REPASSAR_BYTES);
-    const imgs = await imagensDoPdf(bytes);
-    expect(imgs.length).toBeLessThan(99);
+    // fotos de 600 px: as 99 cabem no teto da entrega direta (antes, o corte deixava parte de fora)
+    expect(await imagensDoPdf(bytes)).toHaveLength(99);
     const conta = await fotosPorEquipamento(bytes);
     expect([...conta.keys()]).toEqual(NOMES);
-    for (const [n, c] of conta) { expect(c.antes, n).toBeGreaterThanOrEqual(1); expect(c.depois, n).toBeGreaterThanOrEqual(1); }
-    const primeira = (await pecasPorPagina(bytes))[0].flatMap((p) => ("texto" in p ? [p.texto] : []));
-    expect(primeira.indexOf(`${99 - imgs.length} fotos ficaram de fora deste PDF.`)).toBeGreaterThanOrEqual(0);
-    expect(primeira).toContain(`O PDF traz ${imgs.length} de 99. Todas as fotos estão no link do relatório.`);
+    for (const [n, c] of conta) expect(c, n).toEqual({ total: 9, antes: 4, depois: 4 });
+    expect(await textoDoPdf(bytes)).not.toContain("ficaram de fora");
     expect(await prisma.relatorioPdf.count()).toBe(0);
     // imprimir=1: o mesmo PDF, aberto no leitor
     const imp = await pdf("aP", await token("aP"), "&imprimir=1");
     expect(imp.headers.get("content-disposition")).toMatch(/^inline; /);
   });
 
-  it("armazenamento LIGADO: grava, vai pelo endereço assinado com TODAS as fotos, reaproveita e troca quando o conteúdo muda", async () => {
+  it("armazenamento LIGADO: grava, vai pelo nosso domínio com TODAS as fotos, reaproveita e troca quando o conteúdo muda", async () => {
     m = armazenamentoEmMemoria(); definirArmazenamento(m);
     const t = await token("a1");
     const r1 = await pdf("a1", t);
-    expect(r1.status).toBe(302);
+    expect(r1.status).toBe(200);
+    expect(r1.headers.get("location")).toBeNull();
     expect(r1.headers.get("cache-control")).toBe("private, no-store");
     const chave1 = [...m.arquivos.keys()].find((k) => k.includes("/relatorio-pdf/"))!;
     expect(chave1).toMatch(/^e1\/relatorio-pdf\/\d{4}\/\d{2}\/[0-9a-f]{32}\.pdf$/);
     expect(m.arquivos.get(chave1)!.mime).toBe("application/pdf");
-    const bytes = m.abrirEndereco(r1.headers.get("location")!)!;
-    expect(bytes.length).toBeGreaterThan(LIMITE_REPASSAR_BYTES);
-    expect(bytes.length).toBeLessThan(10 * 1024 * 1024);
+    const bytes = new Uint8Array(await r1.arrayBuffer());
+    expect(r1.headers.get("content-length")).toBe(String(bytes.length));
+    // fotos de 600 px: as 99 fotos ficam bem abaixo de 3 MB (antes, mais de 4 MB e o 302 para o armazenamento)
+    expect(bytes.length).toBeLessThan(3 * 1024 * 1024);
+    expect(m.arquivos.get(chave1)!.bytes).toEqual(bytes);
     const imgs = await imagensDoPdf(bytes);
     expect(imgs).toHaveLength(99);
     expect(imgs.filter((i) => i.altura > i.largura)).toHaveLength(22); // em pé + EXIF de rotação, por equipamento
@@ -203,20 +210,91 @@ describe.skipIf(!URL_PG)("rota do PDF da atividade (PostgreSQL real)", () => {
 
     // 2º pedido, nada mudou: o mesmo arquivo (nada gravado de novo)
     const r2 = await pdf("a1", t);
-    expect(r2.status).toBe(302);
-    expect(m.abrirEndereco(r2.headers.get("location")!)).toEqual(bytes);
+    expect(r2.status).toBe(200);
+    expect(new Uint8Array(await r2.arrayBuffer())).toEqual(bytes);
     expect([...m.arquivos.keys()].filter((k) => k.includes("/relatorio-pdf/"))).toEqual([chave1]);
 
     // mudou o conteúdo (a legenda de uma foto): gera outro, troca a chave e apaga o anterior
     await prisma.fotoAtendimento.update({ where: { id: "f0_8" }, data: { legenda: "Dreno limpo e testado" } });
     const r3 = await pdf("a1", t);
-    expect(r3.status).toBe(302);
+    expect(r3.status).toBe(200);
     const pdfs = [...m.arquivos.keys()].filter((k) => k.includes("/relatorio-pdf/"));
     expect(pdfs).toHaveLength(1);
     expect(pdfs[0]).not.toBe(chave1);
     expect(m.apagadas).toContain(chave1);
-    expect(await textoDoPdf(m.abrirEndereco(r3.headers.get("location")!)!)).toContain("Dreno limpo e testado");
+    expect(await textoDoPdf(new Uint8Array(await r3.arrayBuffer()))).toContain("Dreno limpo e testado");
     expect((await prisma.relatorioPdf.findUnique({ where: { atividadeId: "a1" } })).chaveArquivo).toBe(pdfs[0]);
+  });
+
+  it("PDF grande guardado: vai em FLUXO pelo nosso domínio, com o tamanho; a leitura falhou: o endereço assinado é a reserva", async () => {
+    await prisma.relatorioPdf.deleteMany({ where: { atividadeId: "aP" } });
+    m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const t = await token("aP");
+    expect((await pdf("aP", t)).status).toBe(200);
+    // o PDF guardado (na versão atual) passa a ser um arquivo grande, acima do limite da resposta comum
+    const linha = await prisma.relatorioPdf.findUnique({ where: { atividadeId: "aP" } });
+    const grande = new Uint8Array(LIMITE_REPASSAR_BYTES + 1_000_000).map((_, i) => i % 251);
+    const chave = linha.chaveArquivo.replace(/[0-9a-f]{32}\.pdf$/, `${"a".repeat(32)}.pdf`);
+    await m.gravar(chave, grande, "application/pdf");
+    await prisma.relatorioPdf.update({ where: { atividadeId: "aP" }, data: { chaveArquivo: chave, tamanho: grande.length } });
+
+    const r = await pdf("aP", t, "&imprimir=1");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("location")).toBeNull();
+    expect(r.headers.get("content-type")).toBe("application/pdf");
+    expect(r.headers.get("content-length")).toBe(String(grande.length));
+    expect(r.headers.get("content-disposition")).toMatch(/^inline; /);
+    expect(mesmosBytes(new Uint8Array(await r.arrayBuffer()), grande)).toBe(true);
+
+    m.falhar.add("ler");
+    const reserva = await pdf("aP", t);
+    expect(reserva.status).toBe(302);
+    expect(mesmosBytes(m.abrirEndereco(reserva.headers.get("location")!)!, grande)).toBe(true);
+    await prisma.relatorioPdf.deleteMany({ where: { atividadeId: "aP" } });
+  });
+
+  it("PDF gerado agora acima do limite: sai da memória em fluxo, inteiro", async () => {
+    const { fluxoDeBytes } = await import("@/lib/relatorio-atividade-pdf-server");
+    const bytes = new Uint8Array(LIMITE_REPASSAR_BYTES * 2 + 123).map((_, i) => i % 7);
+    expect(mesmosBytes(new Uint8Array(await new Response(fluxoDeBytes(bytes)).arrayBuffer()), bytes)).toBe(true);
+  });
+
+  it("as etapas do botão: estado (já guardado?) e preparar (gera e guarda); desligado: nada a preparar", async () => {
+    await prisma.relatorioPdf.deleteMany({ where: { atividadeId: "aP" } });
+    m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const t = await token("aP");
+    const json = async (etapa: string) => {
+      const r = await pdf("aP", t, `&etapa=${etapa}`);
+      expect(r.headers.get("cache-control")).toBe("private, no-store");
+      return r.json();
+    };
+    expect(await json("estado")).toEqual({ guardado: false });
+    expect(await json("preparar")).toEqual({ pronto: true });
+    expect(await prisma.relatorioPdf.count({ where: { atividadeId: "aP" } })).toBe(1);
+    expect(await json("estado")).toEqual({ guardado: true });
+    const arquivos = m.arquivos.size;
+    expect(await json("preparar")).toEqual({ pronto: true });
+    expect(m.arquivos.size).toBe(arquivos); // já pronto: nada gerado de novo
+    expect((await pdf("aP", "x".repeat(43), "&etapa=estado")).status).toBe(404);
+
+    definirArmazenamento(null);
+    expect(await json("estado")).toEqual({ guardado: false });
+    expect(await json("preparar")).toEqual({ pronto: true });
+  });
+
+  it("a versão do gerador mudou (fotos de 600 px): o PDF guardado antes é gerado de novo", async () => {
+    const { VERSAO_GERADOR } = await import("@/lib/relatorio-atividade-pdf-server");
+    expect(VERSAO_GERADOR).not.toBe("r1-1");
+    await prisma.relatorioPdf.deleteMany({ where: { atividadeId: "aP" } });
+    m = armazenamentoEmMemoria(); definirArmazenamento(m);
+    const t = await token("aP");
+    await pdf("aP", t);
+    await prisma.relatorioPdf.update({ where: { atividadeId: "aP" }, data: { versao: "f".repeat(64) } }); // como um PDF da versão anterior
+    const antes = (await prisma.relatorioPdf.findUnique({ where: { atividadeId: "aP" } })).chaveArquivo;
+    expect(await (await pdf("aP", t, "&etapa=estado")).json()).toEqual({ guardado: false });
+    await pdf("aP", t);
+    expect((await prisma.relatorioPdf.findUnique({ where: { atividadeId: "aP" } })).chaveArquivo).not.toBe(antes);
+    expect(m.apagadas).toContain(antes);
   });
 
   it("PDF pequeno: vai nos bytes, baixando com o nome; fica guardado e é reaproveitado; imprimir=1 abre inline", async () => {

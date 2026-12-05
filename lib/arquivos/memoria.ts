@@ -34,6 +34,12 @@ export function armazenamentoEmMemoria(): ArmazenamentoMemoria {
       passo("ler");
       return arquivos.get(chave)?.bytes ?? null;
     },
+    async lerFluxo(chave) {
+      passo("ler");
+      const b = arquivos.get(chave)?.bytes;
+      if (!b) return null;
+      return new ReadableStream<Uint8Array>({ start(c) { c.enqueue(b); c.close(); } });
+    },
     async enderecoAssinado(chave, validoAteMs) {
       passo("endereco");
       return `https://armazenamento.teste/${encodeURI(chave)}?validoAte=${validoAteMs}&assinatura=teste`;
