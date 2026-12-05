@@ -505,3 +505,88 @@ describe("D7: o escritório vê a trilha", () => {
     expect($("[data-aprovar]")).toBeNull();
   });
 });
+
+/* ───────── auditoria 05/12 (pontas soltas do app): despesas ───────── */
+
+describe("auditoria 05/12 — despesas sem beco", () => {
+  const S = (x: Record<string, unknown>): DespesaTela => ({ id: "1", clientId: "a", categoria: "COMBUSTIVEL", valor: 187.4, data: "2026-11-10", pagamento: "PROPRIO", descricao: "Van", osNumero: null, situacao: "PENDENTE", motivoRecusa: null, ...x } as DespesaTela);
+
+  it("A4: a linha 'Não enviada' leva para a Sincronização (onde se tenta de novo ou descarta); a que aguarda não", async () => {
+    servidor = [S({})];
+    recusarNoServidor = true;
+    await abrirApp("/tecnico?ver=despesas");
+    await esperarAte(() => !!$("[data-corrigir-despesa=a]"), "lista");
+    await clicar($("[data-vista=despesas] > [data-lancar-despesa]"));
+    await clicar($('[data-categoria="ALIMENTACAO"]'));
+    await digitar($("[data-valor-despesa-campo]"), "35");
+    await clicar($('[data-modal-despesa] [data-pagamento="PROPRIO"]'));
+    await clicar($("[data-foto-falsa]"));
+    await clicar(salvar());
+    await act(async () => { await motor.sincronizar(true); });
+    await esperarAte(() => !!$("[data-erro-envio]"), "não enviada");
+    expect($$("[data-resolver-sync]")).toHaveLength(1);
+    const botao = $("[data-erro-envio]")!.closest("[data-despesa]")!.querySelector("[data-resolver-sync]");
+    expect(texto(botao)).toBe("Resolver em Sincronização");
+    await clicar(botao);
+    expect(window.location.search).toBe("?ver=perfil&sec=sincronizacao");
+  });
+
+  it("A4: a correção recusada também tem o caminho", async () => {
+    servidor = [S({})];
+    await abrirApp("/tecnico?ver=despesas");
+    await esperarAte(() => !!$("[data-corrigir-despesa=a]"), "lista");
+    online = false;
+    await clicar($("[data-corrigir-despesa=a]"));
+    await digitar($("[data-valor-despesa-campo]"), "100");
+    await clicar(salvar());
+    decididas.add("a");
+    online = true;
+    await act(async () => { await motor.sincronizar(true); });
+    await esperarAte(() => !!$("[data-erro-correcao]"), "recusada");
+    expect($("[data-resolver-sync=a]")).toBeTruthy();
+  });
+
+  it("A5: com 'exige OS' e sem OS, o lançamento mostra só o aviso e o caminho (nada de preencher à toa); da OS, o formulário", async () => {
+    const config = { ...CONFIG_APP_PADRAO, politicaDespesas: { ...CONFIG_APP_PADRAO.politicaDespesas, exigeOs: true } };
+    await abrirApp("/tecnico", config);
+    await clicar($(`[data-atalhos-dia] [data-lancar-despesa="${SEM_OS}"]`));
+    expect($("[data-so-exige-os]")).toBeTruthy();
+    expect(texto($("[data-exige-os]"))).toBe("A empresa pede a OS em toda despesa: lance de dentro da OS.");
+    expect(texto($("[data-caminho-despesa-os]"))).toBe("Na OS: Mais ações › Lançar despesa desta OS.");
+    expect($("[data-categoria]")).toBeNull();
+    expect($("[data-salvar-despesa]")).toBeNull();
+    await clicar($("[data-entendi-exige-os]"));
+    expect($("[data-modal-despesa]")).toBeNull();
+    fechar();
+    await abrirApp("/tecnico?ver=os&a=aA", config);
+    await maisAcoes();
+    await clicar($('[data-lancar-despesa="aA"]'));
+    expect($("[data-so-exige-os]")).toBeNull();
+    expect($("[data-categoria]")).toBeTruthy();
+  });
+
+  it("A6: sem espaço no aparelho, lançar e excluir avisam (a mesma mensagem da OS) e nada finge que gravou", async () => {
+    const avisos = await import("@/components/ui/avisos");
+    const { MSG_SEM_ESPACO } = await import("@/lib/tecnico/offline/armazenamento");
+    vi.spyOn(avisos, "confirmar").mockResolvedValue(true);
+    servidor = [S({})];
+    await abrirApp("/tecnico?ver=despesas");
+    await esperarAte(() => !!$("[data-excluir-despesa=a]"), "lista");
+    vi.spyOn(motor, "registrar").mockRejectedValue(new DOMException("cheio", "QuotaExceededError"));
+    await clicar($("[data-vista=despesas] > [data-lancar-despesa]"));
+    await clicar($('[data-categoria="ALIMENTACAO"]'));
+    await digitar($("[data-valor-despesa-campo]"), "35");
+    await clicar($('[data-modal-despesa] [data-pagamento="PROPRIO"]'));
+    await clicar($("[data-foto-falsa]"));
+    await clicar(salvar());
+    expect(avisos.toast).toHaveBeenCalledWith(MSG_SEM_ESPACO, "erro");
+    expect(avisos.toast).not.toHaveBeenCalledWith("Despesa lançada.");
+    expect($("[data-modal-despesa]")).toBeTruthy(); // o formulário fica, preenchido, para tocar de novo
+    expect(salvar().disabled).toBe(false);
+    (avisos.toast as any).mockClear();
+    await clicar($("[role=dialog] [aria-label='Fechar']"));
+    await clicar($("[data-excluir-despesa=a]"));
+    expect(avisos.toast).toHaveBeenCalledWith(MSG_SEM_ESPACO, "erro");
+    expect(avisos.toast).not.toHaveBeenCalledWith("Despesa excluída.");
+  });
+});
