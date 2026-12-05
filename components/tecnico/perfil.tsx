@@ -4,7 +4,7 @@ import { confirmar } from "@/components/ui/avisos";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import { MSG_ENTRAR_DE_NOVO, URL_ENTRAR_DE_NOVO } from "@/lib/acesso/sem-sessao";
-import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, Navigation, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Bell, ChevronRight, ClipboardCheck, Landmark, LogIn, LogOut, Navigation, PenLine, Percent, Receipt, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { AvatarTecnico } from "@/components/ui/avatar-tecnico";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -14,6 +14,7 @@ import { rotuloSync } from "@/components/tecnico/indicador-sync";
 import { irPara, useTecnico, useVista, voltarPara, type SecaoPerfil } from "@/components/tecnico/contexto";
 import { PreferenciaRota, useNomeAppRota } from "@/components/tecnico/rota";
 import { DadosPagamentoApp } from "@/components/tecnico/dados-pagamento-app";
+import { MinhaAssinatura } from "@/components/tecnico/minha-assinatura";
 import { useEnviosConfirmados, useTotaisComissao } from "@/components/tecnico/comissoes-do-dia";
 import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despesas";
 import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/components/tecnico/grade";
@@ -101,7 +102,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
-  comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
+  comissoes: "Minhas comissões", pagamento: "Dados de pagamento", dados: "Meus dados", assinatura: "Minha assinatura", avisos: "Avisos", rota: "App de rota", sincronizacao: "Sincronização",
 };
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 /** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
@@ -156,6 +157,7 @@ function TelaDaSecao({ sec, perfilInicial, checklist }: { sec: SecaoPerfil; perf
   switch (sec) {
     case "comissoes": return <ComissoesDoApp />;
     case "pagamento": return <DadosPagamentoApp />;
+    case "assinatura": return <MinhaAssinatura />;
     case "avisos": return <TelaAvisos />;
     case "rota": return <PreferenciaRota />;
     case "sincronizacao": return <TelaSincronizacao checklist={checklist} />;
@@ -256,6 +258,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
 
       <GrupoApp titulo="Conta" data-grupo-perfil="conta">
         <LinhaApp Icone={UserRound} rotulo="Meus dados" onClick={() => abrir("dados")} data-linha-perfil="dados" />
+        {/* T2 (22): a assinatura do colaborador, desenhada uma vez (vai no relatório, em "Executado por") */}
+        <LinhaApp Icone={PenLine} rotulo="Minha assinatura" onClick={() => abrir("assinatura")} data-linha-perfil="assinatura" />
         {/* Avisos (notificações com o app fechado e "Escolher os avisos"): sempre com a linha dela, com o estado neste aparelho */}
         <LinhaApp Icone={Bell} rotulo="Avisos" valor={push ? ROTULO_PUSH[push.situacao] : undefined} onClick={() => abrir("avisos")} data-linha-perfil="avisos" />
         <LinhaApp Icone={Navigation} rotulo="App de rota" valor={nomeRota} onClick={() => abrir("rota")} data-linha-perfil="rota" />

@@ -254,4 +254,26 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
       await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appFotoSomenteCamera: false } });
     }
   });
+
+  it("(22) Minha assinatura: o técnico grava e refaz a DELE (tecnicos.assinatura_url); inválida é recusada; quem não é técnico não grava", async () => {
+    await prisma.tecnico.create({ data: { id: "t2", empresaId: "e2", nome: "Outro", cpf: "2", telefone: "2", email: "outro@x.com" } });
+    const assinatura = (c: string) => `data:image/png;base64,${c.repeat(200)}`;
+    comoTecnico();
+    expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: null });
+    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("A") })).status).toBe(200);
+    expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: assinatura("A") });
+    // Refazer: troca
+    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("B") })).status).toBe(200);
+    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
+    // Inválida (não é o PNG do quadro) e campo a mais: 400, nada muda
+    const ruim = await chamar("tecnico/assinatura", "PUT", {}, { assinatura: "data:image/jpeg;base64,xxx" });
+    expect(ruim).toMatchObject({ status: 400, json: { erro: "Assine no quadro." } });
+    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("C"), tecnicoId: "t2" })).status).toBe(400);
+    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
+    expect((await prisma.tecnico.findUnique({ where: { id: "t2" } })).assinaturaUrl).toBeNull();
+    // Usuário do escritório sem técnico ligado: não há "minha assinatura" para gravar
+    comoEscritorio();
+    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("D") })).status).toBe(404);
+    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
+  });
 });

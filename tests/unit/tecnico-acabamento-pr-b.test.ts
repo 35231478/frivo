@@ -137,7 +137,7 @@ describe("grade do app: um padrão só", () => {
 describe("Perfil: cada linha tem o seu endereço", () => {
   it("lerVista/urlDaVista: ?ver=perfil&sec=… para as telas conhecidas; seção desconhecida cai na lista do Perfil", async () => {
     const { lerVista, urlDaVista, SECOES_PERFIL } = await import("@/components/tecnico/contexto");
-    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "avisos", "rota", "sincronizacao"]);
+    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao"]);
     for (const sec of SECOES_PERFIL) {
       expect(lerVista(`?ver=perfil&sec=${sec}`)).toEqual({ ver: "perfil", sec });
       expect(urlDaVista({ ver: "perfil", sec })).toBe(`/tecnico?ver=perfil&sec=${sec}`);
@@ -159,14 +159,14 @@ describe("Perfil: cada linha tem o seu endereço", () => {
 
 /* ───────── o Perfil por empresa (Loja de Módulos, permissão, configuração) ───────── */
 describe("Perfil: o que a empresa não usa não aparece", () => {
-  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Contagem de estoque (quem conta) · Meus dados, Avisos, App de rota", async () => {
+  it("tudo ligado: Comissões, Despesas, Dados de pagamento · Contagem de estoque (quem conta) · Meus dados, Minha assinatura, Avisos, App de rota", async () => {
     comissao = { ativo: true, totais: { prevista: 30, liberada: 105, paga: 250 } };
     await abrirPerfil();
     await esperar();
     expect(grupos()).toEqual([
       ["dinheiro", ["Comissões", "Despesas", "Dados de pagamento"]],
       ["trabalho", ["Contagem de estoque"]],
-      ["conta", ["Meus dados", "Avisos", "App de rota"]],
+      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
     ]);
     // A receber = prevista + liberada (a paga fica no extrato); o mesmo número do card do Meu dia
     expect(valor("comissoes")).toMatch(/^R\$\s135,00\s?a receber$/);
@@ -181,7 +181,7 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
     await abrirPerfil({ usuario: { estoque: false } });
     expect(grupos()).toEqual([
       ["dinheiro", ["Despesas", "Dados de pagamento"]],
-      ["conta", ["Meus dados", "Avisos", "App de rota"]],
+      ["conta", ["Meus dados", "Minha assinatura", "Avisos", "App de rota"]],
     ]);
     expect($("[data-grupo-perfil='trabalho']")).toBeNull();
     expect(texto(caixa)).not.toContain("Meu trabalho");
