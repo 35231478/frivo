@@ -16,6 +16,14 @@ export type TipoRespostaItem = (typeof TIPOS_RESPOSTA)[number];
 export const UNIDADES_SUGERIDAS = ["psi", "bar", "kgf/cm²", "°C", "K", "A", "V", "Hz", "%", "m³/h", "Pa", "mm", "kW"];
 /** Limite do número da faixa (o mesmo da medição) */
 export const FAIXA_MAX = 1_000_000;
+/**
+ * Limites do que o técnico grava (o servidor recusa acima deles). Aqui, puros, para o app conferir ANTES de pôr na
+ * fila (A27: a recusa só ao subir travava a OS).
+ */
+export const VALOR_MAX_MEDICAO = 999_999_999;
+export const MSG_MEDICAO_GRANDE = "Número grande demais para uma medição.";
+export const MAX_FOTOS_EQUIPAMENTO_ATIVIDADE = 40;
+export const MSG_LIMITE_FOTOS_EQUIPAMENTO = `Limite de ${MAX_FOTOS_EQUIPAMENTO_ATIVIDADE} fotos por equipamento nesta atividade.`;
 const numFaixa = z.number({ invalid_type_error: "Faixa: informe um número." }).finite().refine((n) => Math.abs(n) <= FAIXA_MAX, "Faixa: número grande demais.");
 
 export const itemChecklistSchema = z.object({

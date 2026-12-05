@@ -22,8 +22,8 @@ import { irPara, voltarPara } from "@/components/tecnico/contexto";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { proximoEquipamento } from "@/lib/tecnico/offline/estado";
-import { UNIDADES_SUGERIDAS } from "@/lib/checklist/tipo";
+import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, type StatusItem } from "@/lib/execucao/pendencias";
 import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
@@ -55,6 +55,8 @@ interface Props {
   qr?: string | null;
   /** COM-2B: a comissão de quem está com o aparelho (vem do retrato); null/ausente = não se aplica */
   comissao?: ComissaoRetrato | null;
+  /** A23: a legenda das fotos se corrige (lib/tecnico/offline/estado › podeEditarLegenda); ausente = só pela OS encerrada */
+  podeLegenda?: boolean;
 }
 
 /**
@@ -63,7 +65,7 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
   const so = x.bloqueada;
@@ -71,6 +73,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
   const [mostrarFaltas, setMostrarFaltas] = useState(false);
   const [naoAtendido, setNaoAtendido] = useState(false);
+  const marcadoNaoAtendido = ehNaoAtendido(e);
   const [menu, setMenu] = useState(false);
   const [materiais, setMateriais] = useState(false);
   const topo = useRef<HTMLDivElement>(null);
@@ -79,7 +82,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
   const { feitos, total: totalItens } = progressoDoChecklist(e.itens, e.respostas);
   const semResposta = ativos.filter((i) => i.tipoResposta === "OK_ATENCAO_NA" && !e.respostas[i.id]?.status).length;
   // D4: legenda opcional das fotos antes/depois — enquanto a OS não estiver encerrada (a mesma regra das fotos do serviço)
-  const podeLegenda = !osEncerrada(x.os.status);
+  // A23: quem abre o equipamento (a OS) sabe se a conclusão ainda está só no aparelho; sem isso, a regra da OS
+  const podeLegenda = podeLegendaDaOs ?? !osEncerrada(x.os.status);
   const legendar = (f: FotoTela, legenda: string) =>
     void registrar([{ tipo: "fotoLegenda", atividadeId: x.atividade.id, dados: { ...(f.clientId ? { clientId: f.clientId } : { id: f.id! }), legenda } }]).then(() => toast(legenda ? "Legenda salva." : "Legenda do sistema de volta."));
   const fotosDe = (itemId: string | null, momento: "ANTES" | "DEPOIS" | null) => e.fotos.filter((f) => f.itemId === itemId && (itemId ? true : f.momento === momento));
@@ -131,8 +135,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
     ultimaResposta.current = "valor" in dados ? { itemId, valor: dados.valor ?? null } : null;
     return p;
   };
-  const foto = (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null }) =>
-    registrar([op({ tipo: "foto", dados: { dataUrl, clientId: novoClientId(), ...extra } })]);
+  // A27: o limite de fotos do equipamento é conferido AQUI (antes de pôr na fila); acima dele o servidor recusaria ao
+  // subir e a OS travaria. A câmera em sequência grava uma a uma: conta também as que acabaram de entrar
+  const fotosNaTela = useRef(e.fotos.length);
+  useEffect(() => { fotosNaTela.current = e.fotos.length; }, [e.fotos.length]);
+  const foto = async (dataUrl: string, extra: { itemId?: string | null; momento?: "ANTES" | "DEPOIS" | null }) => {
+    if (fotosNaTela.current >= MAX_FOTOS_EQUIPAMENTO_ATIVIDADE) { toast(MSG_LIMITE_FOTOS_EQUIPAMENTO, "erro"); return; }
+    fotosNaTela.current++;
+    await registrar([op({ tipo: "foto", dados: { dataUrl, clientId: novoClientId(), ...extra } })]);
+  };
   /**
    * A câmera segue sozinha pelas fotos que faltam depois deste item: as PEDIDAS seguintes (na ordem do checklist)
    * e, sem foto "depois" ainda, a do equipamento pronto. "Pular" passa uma; o X fecha.
@@ -313,11 +324,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
                   acaoFoto={!so && !fotosDe(it.id, null).length ? <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} /> : null}
                     onAudio={(a) => registrar([op({ tipo: "audio", itemId: it.id, dataUrl: a })])} audio={srcAudio(e.respostas[it.id])} />
                   : <ItemChips item={it} r={e.respostas[it.id]} so={so} onStatus={(s) => tocarStatus(it, s)} onEditarAtencao={() => setAtencao(it)} />}
-                {(it.pedirFoto || e.respostas[it.id]?.status === "ATENCAO" || fotosDe(it.id, null).length > 0) && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
-                  <div className="flex flex-wrap items-center gap-2">
+                {/* A27: com "Não se aplica", a câmera sai, mas as fotos JÁ tiradas continuam à vista (sobem com o item e
+                    só se apagam daqui) */}
+                {(it.pedirFoto || e.respostas[it.id]?.status === "ATENCAO" || fotosDe(it.id, null).length > 0) && (e.respostas[it.id]?.status !== "NAO_SE_APLICA" || fotosDe(it.id, null).length > 0) && (
+                  <div className="flex flex-wrap items-center gap-2" data-fotos-item={it.id}>
                     <FotosDoEquipamento fotos={fotosDe(it.id, null)} onRemover={so ? undefined : tirarFoto} />
                     {/* Y9: depois de anexar, o rótulo confirma — o técnico não reabre "ver o que falta" à toa */}
-                    {!so && <BotaoCamera rotulo={fotosDe(it.id, null).length ? `Foto registrada (${fotosDe(it.id, null).length})` : it.pedirFoto ? "Foto (pedida)" : "Foto"} titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} />}
+                    {!so && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && <BotaoCamera rotulo={fotosDe(it.id, null).length ? `Foto registrada (${fotosDe(it.id, null).length})` : it.pedirFoto ? "Foto (pedida)" : "Foto"} titulo={e.equipamento.titulo} marca={marca} passos={() => passosDesde(it)} aoCompletar={rolarAteMedicaoVazia} />}
                   </div>
                 )}
                 {it.pedirObservacao && e.respostas[it.id]?.status !== "ATENCAO" && e.respostas[it.id]?.status !== "NAO_SE_APLICA" && (
@@ -347,9 +360,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
           acao={!so && <BotaoCamera rotulo="Foto depois" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "depois", rotulo: "Foto depois do serviço", onFoto: (d) => foto(d, { momento: "DEPOIS" }) }]} />}>
           <FotosDoEquipamento fotos={fotosDe(null, "DEPOIS")} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
         </Secao>
-        <Secao titulo="Observação do equipamento">
-          <ObservacaoVoz rotulo="O que encontrou / fez (opcional)" valor={e.observacao ?? ""} desabilitado={so}
-            onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: { observacao: t } })])} />
+        {/* A16: marcado como não atendido, a observação do vínculo É o motivo: editar aqui não o volta para "atendido" */}
+        <Secao titulo={marcadoNaoAtendido ? "Motivo do não atendido" : "Observação do equipamento"}>
+          <ObservacaoVoz rotulo={marcadoNaoAtendido ? "Por que não deu para atender" : "O que encontrou / fez (opcional)"} valor={e.observacao ?? ""} desabilitado={so}
+            onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
         </Secao>
       </div>
 
@@ -431,21 +445,35 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao }: Pro
           onSalvar={async (obs) => { await responder(atencao.id, { status: "ATENCAO", observacao: obs }); setAtencao(null); }} />
       )}
       {naoAtendido && (
-        <Modal aberto titulo="Não atendido" onFechar={() => setNaoAtendido(false)} tamanho="sm">
-          <div className="space-y-3">
-            <p className="text-sm text-ink-muted">O registrado fica guardado; o equipamento sai como “não atendido” no relatório. Informe o motivo.</p>
-            <ObservacaoVoz rotulo="Motivo" valor={e.observacao ?? ""} onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: { observacao: t } })])} />
-            <button type="button" className="w-full rounded-card bg-ink text-white py-3 font-semibold touch-target"
-              onClick={async () => {
-                await registrar([op({ tipo: "equipamento", dados: { feito: false } })]);
-                setNaoAtendido(false);
-                const prox = proximoEquipamento(x, equipamentoId);
-                irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId }, true);
-              }}>Marcar como não atendido</button>
-          </div>
-        </Modal>
+        <ModalNaoAtendido motivoAtual={e.observacao ?? ""} onFechar={() => setNaoAtendido(false)}
+          onMarcar={async (motivo) => {
+            // A15/A16: o motivo e o "não atendido" vão JUNTOS (uma gravação só). Antes, o motivo subia sozinho e o
+            // servidor (e o aparelho) contavam a observação como "atendido"; fechar sem o botão deixava "Faltam N"
+            await registrar([op({ tipo: "equipamento", dados: { feito: false, observacao: motivo } })]);
+            setNaoAtendido(false);
+            const prox = proximoEquipamento(x, equipamentoId);
+            irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId }, true);
+          }} />
       )}
     </div>
+  );
+}
+
+/** Não atendido: o motivo é obrigatório (sem ele, marcar não mudaria nada visível) e grava junto com a marcação */
+function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAtual: string; onFechar: () => void; onMarcar: (motivo: string) => Promise<void> }) {
+  const [motivo, setMotivo] = useState(motivoAtual);
+  const [gravando, setGravando] = useState(false);
+  const pronto = motivo.trim().length > 0;
+  return (
+    <Modal aberto titulo="Não atendido" onFechar={onFechar} tamanho="sm">
+      <div className="space-y-3" data-modal-nao-atendido>
+        <p className="text-sm text-ink-muted">O registrado fica guardado; o equipamento sai como “não atendido” no relatório.</p>
+        <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo} />
+        <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
+          onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>
+        {!pronto && <p className="text-xs text-ink-muted" data-falta-motivo>Informe o motivo para marcar.</p>}
+      </div>
+    </Modal>
   );
 }
 
@@ -553,6 +581,8 @@ function ItemMedicao({ item, r, so, onResponder, audio, onAudio, acaoFoto }: {
     setFocado(false);
     const n = lerNumero(texto);
     if (Number.isNaN(n)) { setErro("Número inválido (use vírgula para decimais)."); return; }
+    // A27: acima do limite o servidor recusaria ao subir (e a OS travaria): avisa já, sem pôr na fila
+    if (n !== null && Math.abs(n) > VALOR_MAX_MEDICAO) { setErro(MSG_MEDICAO_GRANDE); return; }
     setErro(null);
     if (n === (r?.valor ?? null)) return;
     onResponder({ valor: n });

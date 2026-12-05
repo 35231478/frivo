@@ -232,6 +232,20 @@ export class MotorSync {
     return seqs.length;
   }
 
+  /**
+   * A17: o escritório tirou o equipamento da OS — o que o técnico gravou nele e ainda não subiu daria 404 um a um
+   * (e seguraria a OS). Descarta de uma vez só o DESTE equipamento nesta atividade; o que já subiu fica.
+   */
+  async descartarDoEquipamento(atividadeId: string, equipamentoId: string) {
+    const seqs = (await this.banco.fila())
+      .filter((o) => o.atividadeId === atividadeId && o.estado !== "enviada" && "equipamentoId" in o && o.equipamentoId === equipamentoId)
+      .map((o) => o.seq!);
+    if (!seqs.length) return 0;
+    await this.banco.remover(seqs);
+    await this.recontar(true);
+    return seqs.length;
+  }
+
   /* ── baixar ── */
   async baixarRetrato(atividadeId: string): Promise<RetratoAtividade | null> {
     if (!this.online()) { this.publicar(); return null; }

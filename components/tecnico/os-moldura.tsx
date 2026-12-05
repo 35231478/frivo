@@ -25,7 +25,7 @@ import { estadoDaLinha, semTravessao } from "@/lib/tecnico/linha-os";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
-import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
+import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { rotuloConferir, textoAEnviar, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -151,7 +151,8 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
 /* ═════════════════════════ faixa ═════════════════════════ */
 
 /** UMA faixa de aviso por vez (lib/tecnico/acao-os › faixaDaOs). */
-export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar }: { faixa: FaixaOs; x: ExecucaoTela; registrar: Registrar; andamento: SituacaoAndamento; aEnviar: number }) {
+export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem }: { faixa: FaixaOs; x: ExecucaoTela; registrar: Registrar; andamento: SituacaoAndamento; aEnviar: number;
+  /** A26: de onde veio a conclusão (pela fila deste aparelho) — a faixa diz quem concluiu */ origem?: OrigemConclusao }) {
   if (!faixa) return null;
   if (faixa === "nao-concluida" || faixa === "pausa") return <FaixaPausa x={x} registrar={registrar} semRetomar />;
   if (faixa === "esquecida") return <FaixaAndamento s={andamento} />;
@@ -164,7 +165,7 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar }: { faixa: 
     return <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
   }
   if (faixa === "somente-leitura") {
-    const f = faixaSomenteLeitura(x.atividade.status, aEnviar);
+    const f = faixaSomenteLeitura(x.atividade.status, aEnviar, origem);
     return (
       <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>
         {f.texto}
