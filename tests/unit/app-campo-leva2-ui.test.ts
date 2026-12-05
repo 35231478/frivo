@@ -215,7 +215,7 @@ describe("escritório: a conversa na OS (CHAT-1: a mesma da tela Conversas)", ()
   it("lê (o GET marca como lido) e responde (POST, com o clientId que não deixa duplicar)", async () => {
     await montar();
     expect(pedidos.find((p) => p.url === "/api/conversas/osA")).toEqual({ url: "/api/conversas/osA", metodo: "GET", corpo: null });
-    expect(texto($("[data-origem='APP'] [data-autor]"))).toContain("João Silva · app");
+    expect(texto($("[data-origem='APP'] [data-autor]"))).toBe("João Silva app");
     await digitar($("[data-texto-mensagem]") as HTMLTextAreaElement, "Peça chega amanhã.");
     await clicar($("[data-enviar-mensagem]"));
     await esperarAte(() => !!$("[data-origem='ESCRITORIO']"), "resposta na lista");

@@ -153,8 +153,41 @@ gritadas.
 - **Lista de conversas**: as não lidas em número negrito na cor do acento, sem pílula; a linha inteira é o toque,
   sem a seta. A barra inferior continua com o selo.
 - **Aviso sem sinal**: a frase fica (é bloqueio); o ícone de enfeite sai.
-- Não muda (decisão pendente): os balões, a etiqueta da OS ("OS-4402 · Hospital…") e o seletor de OS são o
-  mesmo componente da tela Conversas do escritório (`components/chat/`). Tirar o "·" ali muda a web também.
+- **Conversa aberta (PR E, decidido: app e web)**: os balões, a etiqueta da OS e o seletor de OS são o mesmo
+  componente da tela Conversas do escritório (`components/chat/`), então a mudança vale nas duas telas:
+  - balão: o nome em destaque e, ao lado, em cinza, de onde escreveu ("Ana Souza escritório", "Bruna Líder
+    encarregado", "Carlos Visita técnica"), sem "·";
+  - etiqueta da OS: o número em destaque e o cliente em cinza ("OS-4402 Hospital Santa Luzia"), sem "·";
+  - seletor de OS: o número e o cliente, cada um no seu espaço, sem "·". O nome lido pelo leitor de tela não muda.
+  - A lista de comentários da OS (`components/tecnico/comentarios.tsx`) não mudou: o papel vem de `NOME_PAPEL`
+    e ali continua com `ROTULO_PAPEL`.
+
+## Barra de baixo (PR E)
+
+Referência: a barra do WhatsApp no iPhone. O vidro de verdade (refração) não existe no navegador; o alvo é o
+desfoque, a transparência e a bolha que desliza.
+
+- **Cápsula flutuante**, não mais a faixa colada na borda:
+  - arredondada, centrada, com largura máxima (`max-w-md`);
+  - margem dos lados (10 px) e do rodapé (8 px + a área do gesto de início, `env(safe-area-inset-bottom)`);
+  - fundo branco a 85% com desfoque e saturação do que passa por trás (`backdrop-filter` e
+    `-webkit-backdrop-filter`); sem suporte ao desfoque, branco sólido;
+  - borda fina clara e sombra suave.
+- **Bolha do ativo**: uma só, cinza translúcido, atrás do ícone e do rótulo. Ela desliza de um item para o outro
+  com uma mola curta (280 ms, passa um pouco e volta) e o item dá um leve aperto ao toque. Com "reduzir movimento"
+  no aparelho, a bolha só troca de lugar, sem deslizar nem apertar.
+- **Cores**: ícone e rótulo do ativo no acento; os outros em cinza.
+- **Não lidas do Chat**: a pílula no canto do ícone, com um anel branco que a separa do vidro.
+- **Toque e rótulos**: cada item tem 52 px de altura (alvo de 44 px garantido). O rótulo nunca corta: 11 px com
+  quatro itens; com cinco (Desempenho), 10,5 px, letras um pouco mais juntas e a borda interna menor, e
+  "Desempenho" cabe em 360 px.
+- **O conteúdo rola por baixo**: a lista passa por trás da cápsula, e o fim da página tem o espaço da barra
+  (`main` com `--tec-barra` + 1 rem), para a última linha não ficar escondida.
+- **Barras de ação da OS e do equipamento** ("Próximo equipamento", "Faltam 3"): os botões ficam logo acima da
+  cápsula, e o fundo da barra desce até a borda por trás dela (`RODAPE_SOBRE_A_BARRA`), sem a faixa por onde a
+  lista apareceria cortada. A câmera flutua acima dos botões (`ACIMA_DA_BARRA` + 5,25 rem).
+- **Teclado aberto**: a barra some, como antes (`--tec-barra` vai a 0).
+- `--tec-barra` mede o envoltório inteiro (cápsula + margens). Tudo o que fica "acima da barra" usa essa medida.
 
 ## Trava do checklist do veículo (PR D)
 
@@ -187,6 +220,10 @@ gritadas.
   Corrigir / Excluir da despesa)
 - Equipamento: `components/tecnico/equipamento.tsx`; Despesas: `components/tecnico/despesas.tsx`; Chat:
   `components/tecnico/chat.tsx`; Trava: `components/tecnico/porteiro.tsx`
+- Barra de baixo: a casca em `components/tecnico/app-tecnico.tsx` (`data-barra-app`, `data-capsula-barra`,
+  `data-bolha-barra`) e o vidro, a mola e o "reduzir movimento" em `app/globals.css` (`.barra-app*`); testes em
+  `tests/unit/barra-capsula-ui.test.ts`
+- Rodapé fixo sobre a barra: `ACIMA_DA_BARRA` e `RODAPE_SOBRE_A_BARRA` em `components/tecnico/os-moldura.tsx`
 
 Nova tela no app: segue as regras acima e entra com prints antes/depois em 390 px. Se usar a barra lateral,
 registra a exceção em `docs/design-system.md` e no teste de design.

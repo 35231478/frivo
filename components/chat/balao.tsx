@@ -8,7 +8,7 @@ import { Citacao } from "@/components/chat/citacao";
 import { EscolhaEquipamento } from "@/components/chat/escolha-equipamento";
 import { MOTIVO_EQUIPAMENTO, ROTULO_SEM_EQUIPAMENTO, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { ARRASTE_RESPONDER_PX, estadoDaMensagem, podeResponder, ROTULO_ESTADO, TOQUE_LONGO_MS, type OsDoDia } from "@/lib/chat/regras";
-import { ROTULO_PAPEL, type ComentarioTela } from "@/lib/tecnico/comentarios";
+import { NOME_PAPEL, type ComentarioTela } from "@/lib/tecnico/comentarios";
 
 /** O espaço que o menu do balão precisa embaixo (três ações); menos que isso, abre para cima */
 const ALTURA_MENU_PX = 150;
@@ -139,7 +139,8 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
         {m.respostaA && <Citacao c={m.respostaA} onIr={onIrParaCitada ? () => onIrParaCitada(m) : undefined} />}
         {mostrarAutor && !m.meu && (
           <p className="text-xs font-semibold text-primary-700" data-autor>
-            {m.autor}<span className="font-normal text-ink-muted">{m.papel ? ROTULO_PAPEL[m.papel] : m.origem === "ESCRITORIO" ? ` · ${rotuloEscritorio ?? "escritório"}` : m.atividade ? ` · ${m.atividade}` : " · app"}</span>
+            {/* Quem e de onde, cada um no seu espaço (sem "·"): o nome em destaque, o papel/origem em cinza */}
+            {m.autor}{" "}<span className="font-normal text-ink-muted">{m.papel ? NOME_PAPEL[m.papel] : m.origem === "ESCRITORIO" ? (rotuloEscritorio ?? "escritório") : m.atividade ? m.atividade : "app"}</span>
           </p>
         )}
         {m.foto && (

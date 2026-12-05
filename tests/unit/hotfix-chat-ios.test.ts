@@ -72,7 +72,7 @@ describe("quem escreveu: todo balão recebido identifica o autor", () => {
     expect(mostraAutor(msg({ meu: true }), undefined, { agora })).toBe(false);
   });
 
-  it("na tela: o \"Opa\" depois de outra OS mostra \"Ana Souza · escritório\"; a seguida, logo depois, agrupa", async () => {
+  it("na tela: o \"Opa\" depois de outra OS mostra \"Ana Souza escritório\"; a seguida, logo depois, agrupa", async () => {
     const { ConversaChat } = await import("@/components/chat/conversa");
     const caixa = document.body.appendChild(document.createElement("div"));
     const root = createRoot(caixa);
@@ -84,9 +84,9 @@ describe("quem escreveu: todo balão recebido identifica o autor", () => {
     ];
     await act(async () => { root.render(createElement(ConversaChat, { mensagens: lista, mostrarOs: true, onEnviar: async () => null, urlFoto: () => "" })); });
     const autor = (id: string) => (document.querySelector(`[data-mensagem='${id}'] [data-autor]`)?.textContent ?? "").replace(/\s+/g, " ").trim();
-    expect(autor("m1")).toBe("Ana Souza · escritório");
+    expect(autor("m1")).toBe("Ana Souza escritório");
     expect(autor("m2")).toBe(""); // sequência imediata: agrupa
-    expect(autor("m3")).toBe("Ana Souza · escritório");
+    expect(autor("m3")).toBe("Ana Souza escritório");
     act(() => root.unmount()); caixa.remove();
   });
 });
