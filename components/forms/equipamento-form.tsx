@@ -30,7 +30,53 @@ import { toast } from "@/components/ui/avisos";
 import { TabelaPro } from "@/components/listagem/tabela-pro";
 import { PLANILHA } from "@/lib/planilha";
 import { rotaInternaSegura } from "@/lib/permissoes";
+import { condensadorasParaLigar, ehUnidadeExterna } from "@/lib/equipamento-externa";
 
+
+type EquipamentoLigavel = { id: string; nome?: string | null; marca?: string | null; modelo?: string | null; localizacao?: string | null; tipoChave?: string | null; tipo?: { nome?: string | null } | null };
+const nomeLigavel = (e: EquipamentoLigavel) =>
+  [(e.nome ?? "").trim() || [e.tipo?.nome, e.marca, e.modelo].filter(Boolean).join(" "), e.localizacao].filter(Boolean).join(", ");
+
+/**
+ * T3 (17, leva de campo 05/12): a unidade externa, sempre OPCIONAL. Split 1 para 1: os dados dela aqui mesmo;
+ * multi-split/VRF: "Ligada a" a condensadora do endereço (equipamento próprio). O equipamento que É a externa
+ * (condensadora/VRF) não mostra a seção.
+ */
+function CamposUnidadeExterna({ form, set, daUnidade, proprioId, atual }: {
+  form: { externaMarca: string; externaModelo: string; externaNumeroSerie: string; externaLocal: string; ligadaAId: string };
+  set: (campo: string, valor: string) => void; daUnidade: EquipamentoLigavel[]; proprioId?: string | null;
+  /** A condensadora gravada (pode não estar na lista: outro endereço do cliente) */
+  atual?: EquipamentoLigavel | null;
+}) {
+  const opcoes = condensadorasParaLigar(daUnidade, proprioId);
+  if (atual && !opcoes.some((o) => o.id === atual.id)) opcoes.unshift(atual);
+  const ligada = !!form.ligadaAId;
+  // Aberta quando já tem dado (a pessoa vê o que está gravado); vazia, recolhida
+  const [aberta] = useState(() => ligada || !!(form.externaMarca || form.externaModelo || form.externaNumeroSerie || form.externaLocal));
+  return (
+    <details className="group/externa" open={aberta} data-secao-externa>
+      <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-sm font-medium text-primary-600 hover:text-primary-700">
+        <ChevronDown className="w-4 h-4 transition-transform group-open/externa:rotate-180" /> Unidade externa
+      </summary>
+      <div className="mt-4 space-y-4">
+        <FormField label="Ligada a" hint="Multi-split ou VRF: a condensadora cadastrada neste endereço">
+          <Select aria-label="Ligada a" value={form.ligadaAId} onChange={(e) => set("ligadaAId", e.target.value)} data-ligada-a>
+            <option value="">Nenhuma (split 1 para 1)</option>
+            {opcoes.map((o) => <option key={o.id} value={o.id}>{nomeLigavel(o)}</option>)}
+          </Select>
+        </FormField>
+        {!ligada && (
+          <FormGrid cols={2}>
+            <FormField label="Marca da externa"><Input aria-label="Marca da externa" value={form.externaMarca} onChange={(e) => set("externaMarca", e.target.value)} maxLength={80} /></FormField>
+            <FormField label="Modelo da externa"><Input aria-label="Modelo da externa" value={form.externaModelo} onChange={(e) => set("externaModelo", e.target.value)} maxLength={120} /></FormField>
+            <FormField label="Nº de série da externa"><Input aria-label="Nº de série da externa" value={form.externaNumeroSerie} onChange={(e) => set("externaNumeroSerie", e.target.value)} maxLength={80} /></FormField>
+            <FormField label="Local da externa"><Input aria-label="Local da externa" value={form.externaLocal} onChange={(e) => set("externaLocal", e.target.value)} maxLength={120} placeholder="Ex: Telhado, Fachada" /></FormField>
+          </FormGrid>
+        )}
+      </div>
+    </details>
+  );
+}
 
 /** Tipos personalizados (sem `chaveEnum`) entram no select como "custom:<id>". */
 const PREFIXO_CUSTOM = PREFIXO_TIPO_CUSTOM;
@@ -144,7 +190,15 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
     garantiaInicio: toDateInput(initialData?.garantiaInicio),
     garantiaAte: toDateInput(initialData?.garantiaAte),
     observacoesTecnicas: initialData?.observacoesTecnicas ?? "",
+    // T3 (17): a unidade externa, sempre opcional
+    externaMarca: initialData?.externaMarca ?? "",
+    externaModelo: initialData?.externaModelo ?? "",
+    externaNumeroSerie: initialData?.externaNumeroSerie ?? "",
+    externaLocal: initialData?.externaLocal ?? "",
+    ligadaAId: initialData?.ligadaAId ?? "",
   });
+  // Os equipamentos do endereço: as condensadoras que dá para escolher em "Ligada a"
+  const [daUnidade, setDaUnidade] = useState<EquipamentoLigavel[]>([]);
 
   function set(campo: string, valor: any) {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -238,6 +292,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
         const unicos = (vals: (string | null | undefined)[]) =>
           [...new Set(vals.map((v) => (v ?? "").trim()).filter(Boolean))].sort(comparaNatural);
         setSugestoesLocal({ setores: unicos(lista.map((e) => e.setor)), ambientes: unicos(lista.map((e) => e.localizacao)) });
+        setDaUnidade(lista.map((e) => ({ id: e.id, nome: e.nome, marca: e.marca, modelo: e.modelo, localizacao: e.localizacao, tipoChave: e.tipo, tipo: e.tipoEquipamento ?? { nome: LABELS_TIPO_EQUIPAMENTO[e.tipo] ?? e.tipo } })));
       })
       .catch(() => {});
   }, [form.unidadeId]);
@@ -302,6 +357,9 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
         garantiaAte: form.garantiaAte || undefined,
         observacoes: form.observacoes || undefined,
         observacoesTecnicas: form.observacoesTecnicas || undefined,
+        // T3 (17): vazio = sem unidade externa / solta (a rota grava como nulo)
+        externaMarca: form.externaMarca, externaModelo: form.externaModelo, externaNumeroSerie: form.externaNumeroSerie, externaLocal: form.externaLocal,
+        ligadaAId: form.ligadaAId,
         // Fotos antigas salvas no tamanho original são recomprimidas antes de enviar
         fotos: await aliviarFotos(fotos),
       };
@@ -323,6 +381,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
   }
 
   const tipoLabel = form.tipo ? (opcoesTipo.find((o) => o.value === form.tipo)?.label ?? LABELS_TIPO_EQUIPAMENTO[form.tipo] ?? null) : null;
+  // T3 (17): a condensadora/VRF É a unidade externa (a ficha dela lista as internas): sem a seção "Unidade externa"
+  const externo = ehUnidadeExterna({ chave: form.tipo.startsWith(PREFIXO_CUSTOM) ? null : form.tipo, nome: tipoLabel });
   // Ícone/cor: tipo personalizado usa o visual de "Outro"
   const tipoVisual = form.tipo.startsWith(PREFIXO_CUSTOM) ? "OUTRO" : form.tipo;
   const nomeExibicao = form.nome || [form.marca, form.modelo].filter(Boolean).join(" ") || "Novo equipamento";
@@ -498,6 +558,7 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
               </FormGrid>
             </div>
           </details>
+          {!externo && <CamposUnidadeExterna form={form} set={set} daUnidade={daUnidade} />}
         </Bloco>
 
         <Bloco numero={4} titulo="Fotos e outros detalhes" descricao="A primeira foto é a capa: use a do equipamento inteiro, não a da etiqueta." opcional>
@@ -736,6 +797,8 @@ export function EquipamentoForm({ initialData, unidadeIdFixo, abaInicial, voltar
                   <InputData value={form.garantiaAte} onChange={(v) => set("garantiaAte", v)} />
                 </FormField>
               </FormGrid>
+              {!externo && <CamposUnidadeExterna form={form} set={set} daUnidade={daUnidade} proprioId={initialData?.id}
+                atual={initialData?.ligadaA ? { ...initialData.ligadaA, tipoChave: initialData.ligadaA.tipo, tipo: initialData.ligadaA.tipoEquipamento } : null} />}
               <FormField label="Observações técnicas">
                 <Textarea value={form.observacoesTecnicas} onChange={(e) => set("observacoesTecnicas", e.target.value)} rows={3} placeholder="Notas técnicas, calibrações, peças trocadas…" />
               </FormField>

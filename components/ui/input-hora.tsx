@@ -15,10 +15,12 @@ export { completarHora };
  * não existe sai como "" (nunca fica valendo, calada, a hora anterior). Ao sair do campo completa o
  * que der ("9" → 09:00) e marca em vermelho o que não é hora.
  */
-export function InputHora({ value, onChange, id, className, disabled, invalido = false, placeholder = "hh:mm", "aria-label": ariaLabel }: {
+export function InputHora({ value, onChange, onTexto, id, className, disabled, invalido = false, placeholder = "hh:mm", "aria-label": ariaLabel }: {
   /** "HH:mm" ou "" */
   value: string;
   onChange: (hora: string) => void;
+  /** O texto como está no campo (já com a máscara): separa "vazio" (hora opcional) de "começada e incompleta" */
+  onTexto?: (texto: string) => void;
   id?: string;
   className?: string;
   disabled?: boolean;
@@ -51,13 +53,13 @@ export function InputHora({ value, onChange, id, className, disabled, invalido =
         value={texto}
         onChange={(e) => {
           const h = mascararHora(e.target.value);
-          setTexto(h); setSaiu(false);
+          setTexto(h); setSaiu(false); onTexto?.(h);
           entregar(horaValida(h) ? h : "");
         }}
         onBlur={() => {
           if (!texto || horaValida(texto)) return;
           const completa = completarHora(texto);
-          if (completa) { setTexto(completa); entregar(completa); } else setSaiu(true);
+          if (completa) { setTexto(completa); onTexto?.(completa); entregar(completa); } else setSaiu(true);
         }}
         className={cn(
           "w-full bg-white border rounded-lg pl-3 pr-8 py-2 text-sm text-ink tabular-nums focus:outline-none focus:ring-4 transition-all disabled:opacity-60",

@@ -20,7 +20,7 @@ import { CLIENTE, TIPO_OS } from "@/components/cadastro-rapido/definicoes";
 import { MSG_SEM_EXECUTOR_TELA } from "@/lib/atividade-equipe";
 import { type OpcaoBusca } from "@/components/ui/busca-select";
 import { Repeat, MapPin, CalendarClock, Wrench, AlertTriangle, X, Plus, Check, Maximize2, Minimize2, GripHorizontal, Car, ListChecks , Building2 } from "lucide-react";
-import { deLocalBR } from "@/lib/fuso";
+import { deLocalBR, meioDiaBR } from "@/lib/fuso";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { GavetaOsCalendario, diaDoCartao } from "@/components/calendario/gaveta-os";
@@ -760,7 +760,10 @@ function CriarOsModal({
   const opcoesExecucao = useOpcoesExecucao();
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
-  const [hora, setHora] = useState("08:00");
+  // Teste de campo 05/12: a hora começa vazia. Vazia = a OS nasce "sem horário" (só o dia); nada de 08:00 sozinho
+  const [hora, setHora] = useState("");
+  // O que está escrito no campo: vazio = sem horário; começado e incompleto = não cria (não é "sem horário")
+  const [textoHora, setTextoHora] = useState("");
   const [faltaHora, setFaltaHora] = useState(false);
   const [prioridade, setPrioridade] = useState("NORMAL");
   const [descricao, setDescricao] = useState("");
@@ -777,12 +780,13 @@ function CriarOsModal({
     if (!clienteId) { setErro("Selecione o cliente."); return; }
     if (descricao.trim().length < 5) { setErro("Descreva o serviço (mínimo 5 caracteres)."); return; }
     if (!temExecutor(execucao)) { setFaltaExecutor(true); setErro(MSG_SEM_EXECUTOR_TELA); return; }
-    // Hora vazia ou que não existe NÃO vira 08:00 escondido: a OS só é agendada com horário válido
-    if (!horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
+    // Hora vazia = sem horário (só o dia). Hora começada ou que não existe NÃO vira 08:00 escondido: não cria
+    const semHorario = textoHora === "";
+    if (!semHorario && !horaValida(hora)) { setFaltaHora(true); setErro(MSG_HORA_INVALIDA); return; }
     setSalvando(true);
     try {
-      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador)
-      const dataAgendada = deLocalBR(`${dateKey}T${hora}`)!.toISOString();
+      // A hora escolhida é de Brasília (qualquer que seja o fuso do navegador); sem hora, o meio-dia do dia, marcado "sem horário"
+      const dataAgendada = (semHorario ? meioDiaBR(dateKey) : deLocalBR(`${dateKey}T${hora}`)!).toISOString();
       // OS + atividade agendada (com quem executa e o veículo) numa única chamada — tudo ou nada
       const titulo = tiposOpcoes.find((t) => t.value === tipoOsId)?.label ?? "Atendimento agendado";
       const resOs = await fetch("/api/ordens", {
@@ -790,7 +794,7 @@ function CriarOsModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clienteId, descricao: descricao.trim(), prioridade, previsaoConclusao: dateKey, // previsão é o dia
-          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, ...corpoExecucao(execucao) },
+          execucao: { titulo, tipoOsId: tipoOsId || null, dataAgendada, semHorario, ...corpoExecucao(execucao) },
         }),
       });
       if (!resOs.ok) {
@@ -870,9 +874,12 @@ function CriarOsModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-[11px] font-semibold text-ink-muted">Hora de agendamento *</label>
-              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento"
+              <label className="text-[11px] font-semibold text-ink-muted">Hora de agendamento</label>
+              <InputHora value={hora} invalido={faltaHora} aria-label="Hora de agendamento" onTexto={(t) => {
+                setTextoHora(t); if (t === "") { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }
+              }}
                 onChange={(h) => { setHora(h); if (horaValida(h)) { setFaltaHora(false); setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); } }} />
+              {textoHora === "" && <p className="mt-1 text-[11px] text-ink-muted" data-sem-horario>Sem hora: a OS fica sem horário, só no dia.</p>}
             </div>
             <div>
               <label className="text-[11px] font-semibold text-ink-muted">Prioridade</label>

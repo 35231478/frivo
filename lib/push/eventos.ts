@@ -45,7 +45,7 @@ const tecnicosDaAtividade = (a: { tecnicoId: string | null; tecnicosEquipe: { te
   [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
 
 const SELECT_ATIVIDADE = {
-  id: true, titulo: true, status: true, dataAgendada: true, tecnicoId: true, iniciadaEm: true,
+  id: true, titulo: true, status: true, dataAgendada: true, semHorario: true, tecnicoId: true, iniciadaEm: true,
   tecnicosEquipe: { select: { tecnicoId: true } },
   ordemServico: { select: { id: true, numero: true, empresaId: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
 } satisfies Prisma.AtividadeOsSelect;
@@ -65,7 +65,8 @@ export async function notificarAtribuicao(atividadeId: string, tecnicoIdsNovos: 
   const usuarios = await usuariosDosTecnicos(empresaId, tecnicoIdsNovos.filter((t) => naAtividade.has(t)));
   const msg = msgOsNova({
     atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
-    titulo: a.titulo, quando: a.dataAgendada, soDia: !!a.dataAgendada && ehDiaCivil(a.dataAgendada),
+    // visita "sem horário": o aviso leva só o dia (nunca "às 12:00")
+    titulo: a.titulo, quando: a.dataAgendada, soDia: !!a.dataAgendada && (a.semHorario || ehDiaCivil(a.dataAgendada)),
   });
   return enviarPush({ empresaId, tipo: "OS_NOVA", alcance: "pessoal", usuarios, chave: `os-nova:${a.id}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
 }
@@ -79,7 +80,7 @@ export async function notificarReagendamento(empresaId: string, atividadeId: str
   const usuarios = await usuariosDosTecnicos(empresaId, tecnicosDaAtividade(a));
   const msg = msgOsReagendada({
     atividadeId: a.id, osId: a.ordemServico.id, osNumero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente),
-    quando: depois, antes, soDia: !!depois && ehDiaCivil(depois),
+    quando: depois, antes, soDia: !!depois && (a.semHorario || ehDiaCivil(depois)),
   });
   return enviarPush({ empresaId, tipo: "OS_REAGENDADA", alcance: "pessoal", usuarios, chave: `reagendada:${a.id}:${depois?.toISOString() ?? "sem-data"}`, mensagem: (q) => paraQuem(q, msg, a.ordemServico.id) });
 }

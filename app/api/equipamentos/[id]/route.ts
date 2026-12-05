@@ -9,6 +9,8 @@ import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { dadosParciais, equipamentoContextoSchema, equipamentoSchema } from "@/lib/validations";
 import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
+import { colunasDaExterna } from "@/lib/equipamento-externa";
+import { ligacaoDoFormulario } from "@/lib/equipamento-externa-server";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -51,9 +53,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
   if (!unidade) return NextResponse.json({ erro: "Unidade não encontrada" }, { status: 404 });
 
 
-  const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, ...resto } = parsed.data;
+  const { dataInstalacao, dataFabricacao, garantiaInicio, garantiaAte, tipoEquipamentoId: tipoCustomId, externaMarca, externaModelo, externaNumeroSerie, externaLocal, ligadaAId: ligadaPedida, ...resto } = parsed.data;
   if (garantiaInicio && garantiaAte && garantiaInicio > garantiaAte)
     return NextResponse.json({ erro: "O início da garantia deve ser anterior ao fim." }, { status: 400 });
+  // T3 (17): a unidade externa (opcional) e o "Ligada a" (condensadora do mesmo cliente, nunca ele mesmo). Quem não manda
+  // esses campos (outra tela) não apaga o que está gravado
+  const ligacao = await ligacaoDoFormulario(empresaId, unidade.clienteId, ligadaPedida, id);
+  if (!ligacao.ok) return NextResponse.json({ erro: ligacao.erro }, { status: 400 });
+  const veioExterna = [externaMarca, externaModelo, externaNumeroSerie, externaLocal].some((v) => v !== undefined);
+  const externa = veioExterna ? colunasDaExterna({ marca: externaMarca, modelo: externaModelo, numeroSerie: externaNumeroSerie, local: externaLocal }) : {};
   const tipoResolvido = await resolverTipoEquipamento(empresaId, resto.tipo, tipoCustomId, existente.tipoEquipamentoId);
   if ("erro" in tipoResolvido) return NextResponse.json({ erro: tipoResolvido.erro }, { status: 400 });
   // Fotos: tipo pelos BYTES (HTML/SVG disfarçado é recusado); as novas são reduzidas e guardadas fora do banco
@@ -64,6 +72,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     where: { id },
     data: {
       ...resto,
+      ...externa,
+      ...(ligacao.ligadaAId !== undefined && { ligadaAId: ligacao.ligadaAId }),
       fotos: fotosValidadas.fotos,
       tipo: tipoResolvido.tipo as any,
       tipoEquipamentoId: tipoResolvido.tipoEquipamentoId,

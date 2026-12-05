@@ -147,7 +147,7 @@ export function UnidadesLocal({ unidades, onChange, principalNoCadastro = false 
 
         <FormGrid>
           <FormField label="Nome do endereço" required>
-            <Input value={form.nome} onChange={(e) => updateField("nome", e.target.value)} caixa="nome" placeholder="Ex: Matriz, Filial, Depósito" />
+            <Input value={form.nome} onChange={(e) => updateField("nome", e.target.value)} caixa="endereco" placeholder="Ex: Matriz, Filial, Depósito" />
           </FormField>
           <FormField label="Telefone">
             <Input value={form.telefone} onChange={(e) => updateField("telefone", e.target.value)} placeholder="(00) 0000-0000" />

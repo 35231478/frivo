@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { ATENCAO, valorSimNao } from "@/lib/formularios/perguntas";
-import { formatarDataHora } from "@/lib/utils";
+import { formatarData, formatarDataHora } from "@/lib/utils";
+import { ROTULO_SEM_HORARIO } from "@/lib/calendario/grid";
 import { acento } from "@/lib/ui/tokens";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { FotosRelatorio, PRESO_AO_SEGUINTE } from "@/components/relatorio/fotos-relatorio";
@@ -10,6 +11,8 @@ export interface AtividadeSecao {
   titulo: string;
   criadoEm: Date | string;
   dataAgendada?: Date | string | null;
+  /** Visita "sem horário": o início sai só com o dia (nunca o meio-dia gravado) */
+  semHorario?: boolean | null;
   duracaoMin?: number | null;
   observacao?: string | null;
   resumo?: string | null;
@@ -49,7 +52,7 @@ export function SecaoAtividade({ atividade, numero }: { atividade: AtividadeSeca
         )}
       </div>
       <p className="text-xs text-ink-muted mb-3">
-        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span> · Início {formatarDataHora(atividade.dataAgendada ?? atividade.criadoEm)} · Duração {duracaoTxt(atividade.duracaoMin)}
+        <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span> · Início {atividade.dataAgendada && atividade.semHorario ? `${formatarData(atividade.dataAgendada)}, ${ROTULO_SEM_HORARIO}` : formatarDataHora(atividade.dataAgendada ?? atividade.criadoEm)} · Duração {duracaoTxt(atividade.duracaoMin)}
       </p>
 
       {(atividade.observacao || atividade.resumo) && (

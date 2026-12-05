@@ -108,6 +108,8 @@ export const NOMES_VINCULO: Record<string, string> = {
   assinaturas: "assinaturas do relatório",
   // ESTOQUE-CONTAGEM: o produto que já entrou numa contagem de estoque não é apagado pelo desfazer
   contagemItens: "contagens de estoque",
+  // T3 (teste de campo 05/12): a condensadora com unidades internas ligadas a ela não é apagada pelo desfazer
+  internas: "unidades internas ligadas",
 };
 
 export const nomeVinculo = (campo: string) =>

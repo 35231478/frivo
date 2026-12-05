@@ -33,6 +33,8 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
   const [aberto, setAberto] = useState(false);
   const [execucao, setExecucao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [agendarPara, setAgendarPara] = useState("");
+  // Teste de campo 05/12: o dia sem hora = a OS nasce "sem horário" (nada de 08:00 posto sozinho)
+  const [semHorario, setSemHorario] = useState(false);
   const [horaRuim, setHoraRuim] = useState<string | null>(null);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erro, setErro] = useState("");
@@ -63,7 +65,7 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
     try {
       const r = await fetch(`/api/orcamentos/${orcamentoId}/gerar-os`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, ...corpoExecucao(execucao) } }),
+        body: JSON.stringify({ execucao: { dataAgendada: agendarPara || null, semHorario: !!agendarPara && semHorario, ...corpoExecucao(execucao) } }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.os) { setErro(d.erro ?? "Não foi possível gerar a OS."); return; }
@@ -96,8 +98,9 @@ export function GerarOs({ orcamentoId, codigo, itens, os, podeCriar, podeVer }: 
             <SeletorExecucao opcoes={opcoes} tipoOsId="" valor={execucao}
               onChange={(v) => { setExecucao(v); if (temExecutor(v)) { setFaltaExecutor(false); setErro(""); } }} erro={faltaExecutor} />
           </FormField>
-          <FormField label="Agendar para" dica="Opcional. Data e hora da primeira atividade, exibida no calendário.">
-            <InputDataHora aria-label="Agendar para" value={agendarPara} onChange={setAgendarPara}
+          <FormField label="Agendar para" dica="Opcional. Data da primeira atividade, exibida no calendário. A hora também é opcional: sem ela, a OS fica sem horário.">
+            <InputDataHora aria-label="Agendar para" value={agendarPara} permiteSemHorario semHorario={semHorario}
+              onChange={(iso, sem) => { setAgendarPara(iso); setSemHorario(!!sem); }}
               onProblema={(p) => { setHoraRuim(p); if (!p) setErro((e) => (e === MSG_HORA_INVALIDA ? "" : e)); }} />
           </FormField>
           {erro && <p role="alert" className="text-sm text-atrasado-texto" data-erro-gerar-os>{erro}</p>}

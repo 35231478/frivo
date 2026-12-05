@@ -28,6 +28,10 @@ interface Nota {
 interface Grupo {
   chave: string; rotulo: string; codigoLc116: string; codigoTributacao: string; aliquota: number; retido: boolean;
   valorServicos: number; valorDesconto: number; discriminacao: string;
+  /** ISS por município: "Cidade/UF" da regra que valeu (null = a do cadastro do serviço) */
+  municipio?: string | null;
+  /** Onde o serviço foi prestado (local da OS, dos equipamentos, do orçamento, do contrato ou do cliente) */
+  locais?: string[];
   itens: { id: string; descricao: string; quantidade: number; valorTotal: number; desconto: number }[];
 }
 interface Previa {
@@ -322,6 +326,11 @@ export function EmitirNfseModal({ medicaoId, origem, ordemServicoId, onFechar, o
                     </p>
                   </div>
                   <p className="text-xs text-ink-muted">ISS {String(g.aliquota).replace(".", ",")}%{g.retido ? " · retido pelo tomador" : ""}</p>
+                  {!!g.locais?.length && (
+                    <p className="text-xs text-ink-muted" data-local-prestacao>
+                      Local da prestação: {g.locais.join(", ")}{g.municipio ? "" : " · ISS do cadastro do serviço"}
+                    </p>
+                  )}
                   <ul className="text-sm space-y-0.5">
                     {g.itens.map((it) => <li key={it.id} className="flex justify-between gap-2"><span>{it.descricao}</span><span className="tabular-nums text-ink-muted">{formatarMoeda(it.valorTotal)}</span></li>)}
                   </ul>

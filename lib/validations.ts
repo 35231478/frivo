@@ -20,7 +20,7 @@ import {
 } from "@prisma/client";
 import { anoBR, mesBR } from "@/lib/fuso";
 import { regrasAtendimentoSchema } from "@/lib/atendimento/prazo";
-import { caixaNome, caixaEmail, caixaLivre } from "@/lib/texto/zod";
+import { caixaNome, caixaEndereco, caixaEmail, caixaLivre } from "@/lib/texto/zod";
 
 const valorOpcional = z.preprocess(
   (v) =>
@@ -138,11 +138,11 @@ export const clienteSchema = z.object({
   contato: z.string().optional().transform(caixaNome),
   artNumero: z.string().optional(),
   responsavelTecnicoId: z.string().optional(),
-  endereco: z.string().optional().transform(caixaNome),
+  endereco: z.string().optional().transform(caixaEndereco),
   numero: z.string().optional(),
-  complemento: z.string().optional().transform(caixaNome),
-  bairro: z.string().optional().transform(caixaNome),
-  cidade: z.string().optional().transform(caixaNome),
+  complemento: z.string().optional().transform(caixaEndereco),
+  bairro: z.string().optional().transform(caixaEndereco),
+  cidade: z.string().optional().transform(caixaEndereco),
   estado: z.string().optional(),
   cep: z.string().optional(),
   observacoes: z.string().optional().transform(caixaLivre),
@@ -185,13 +185,14 @@ export const clienteSchema = z.object({
 
 export const unidadeSchema = z.object({
   clienteId: z.string().min(1, "Cliente é obrigatório"),
-  nome: z.string().min(1, "Nome da unidade é obrigatório").transform(caixaNome),
+  // Nome do local ("C.E. Dom Pedro II", "Bloco JK"): a regra do endereço, que preserva siglas e o digitado
+  nome: z.string().min(1, "Nome da unidade é obrigatório").transform(caixaEndereco),
   principal: z.boolean().default(false),
-  logradouro: z.string().optional().transform(caixaNome),
+  logradouro: z.string().optional().transform(caixaEndereco),
   numero: z.string().optional(),
-  complemento: z.string().optional().transform(caixaNome),
-  bairro: z.string().optional().transform(caixaNome),
-  cidade: z.string().optional().transform(caixaNome),
+  complemento: z.string().optional().transform(caixaEndereco),
+  bairro: z.string().optional().transform(caixaEndereco),
+  cidade: z.string().optional().transform(caixaEndereco),
   estado: z.string().optional(),
   cep: z.string().optional(),
   latitude: z.number().optional().nullable(),
@@ -235,6 +236,13 @@ export const equipamentoSchema = z.object({
   observacoes: z.string().optional(),
   observacoesTecnicas: z.string().optional(),
   fotos: z.array(z.string()).max(5, "Máximo de 5 imagens").optional(),
+  /** T3 (17): a unidade externa, sempre opcional — split 1 para 1 (os dados aqui) ou multi-split/VRF ("Ligada a") */
+  externaMarca: z.string().max(80).optional(),
+  externaModelo: z.string().max(120).optional(),
+  externaNumeroSerie: z.string().max(80).optional(),
+  externaLocal: z.string().max(120).optional(),
+  /** Vazio = solta; o id = a condensadora do mesmo cliente (conferida na rota) */
+  ligadaAId: z.string().max(64).optional(),
 });
 
 /** Limite da descrição dos serviços do contrato (contador "x/1000" no formulário). */
@@ -380,11 +388,11 @@ export const tecnicoSchema = z.object({
   celular: z.string().optional(),
   whatsapp: z.string().optional(),
   avatar: z.string().optional(),
-  endereco: z.string().optional().transform(caixaNome),
+  endereco: z.string().optional().transform(caixaEndereco),
   numero: z.string().optional(),
-  complemento: z.string().optional().transform(caixaNome),
-  bairro: z.string().optional().transform(caixaNome),
-  cidade: z.string().optional().transform(caixaNome),
+  complemento: z.string().optional().transform(caixaEndereco),
+  bairro: z.string().optional().transform(caixaEndereco),
+  cidade: z.string().optional().transform(caixaEndereco),
   estado: z.string().optional(),
   cep: z.string().optional(),
   // Dados profissionais

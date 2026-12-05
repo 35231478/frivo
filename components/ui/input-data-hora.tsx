@@ -5,7 +5,7 @@ import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { InputData } from "@/components/ui/input-data";
 import { useCampo } from "@/components/ui/campo-contexto";
-import { deLocalBR, paraLocalBR } from "@/lib/fuso";
+import { deLocalBR, meioDiaBR, paraLocalBR } from "@/lib/fuso";
 
 /** Máscara "hh:mm" enquanto digita (só números, dois-pontos automático). */
 export function mascararHora(digitado: string): string {
@@ -50,10 +50,18 @@ export function selecionarAoFocar(e: React.FocusEvent<HTMLInputElement>) {
   setTimeout(() => { if (document.activeElement === el) el.select(); }, 0);
 }
 
-export function InputDataHora({ value, onChange, onProblema, id, className, disabled, horaPadrao = "08:00", "aria-label": ariaLabel }: {
+export function InputDataHora({ value, onChange, onProblema, id, className, disabled, horaPadrao = "08:00", permiteSemHorario = false, semHorario = false, "aria-label": ariaLabel }: {
   /** Instante ISO (ex.: "2026-10-30T17:00:00.000Z") ou "" */
   value: string;
-  onChange: (iso: string) => void;
+  /** `semHorario` = true quando o dia foi escolhido sem hora (só com `permiteSemHorario`): o ISO é o meio-dia de Brasília */
+  onChange: (iso: string, semHorario?: boolean) => void;
+  /**
+   * Teste de campo 05/12 (abertura de OS): a hora é opcional. Escolher o dia NÃO preenche 08:00; hora vazia entrega o
+   * dia "sem horário" (o meio-dia de Brasília, marcado). Hora começada ou que não existe continua barrando o salvar.
+   */
+  permiteSemHorario?: boolean;
+  /** O valor de fora é "sem horário" (o campo da hora fica vazio, não "12:00") */
+  semHorario?: boolean;
   /** Avisa o formulário: a mensagem enquanto há data sem hora válida; null quando está tudo certo */
   onProblema?: (mensagem: string | null) => void;
   id?: string;
@@ -63,25 +71,28 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
   "aria-label"?: string;
 }) {
   const local = paraLocalBR(value); // "AAAA-MM-DDTHH:mm" em Brasília
+  const vazioSemHorario = permiteSemHorario && semHorario;
   const [dia, setDia] = useState(local.slice(0, 10));
-  const [hora, setHora] = useState(local.slice(11, 16));
+  const [hora, setHora] = useState(vazioSemHorario ? "" : local.slice(11, 16));
 
   // Valor vindo de fora (reset/edição) prevalece
   useEffect(() => {
     const l = paraLocalBR(value);
     setDia((d) => (l ? l.slice(0, 10) : value === "" ? "" : d));
-    setHora((h) => (l ? l.slice(11, 16) : value === "" ? "" : h));
-  }, [value]);
+    setHora((h) => (l ? (vazioSemHorario ? "" : l.slice(11, 16)) : value === "" ? "" : h));
+  }, [value, vazioSemHorario]);
 
   function emitir(novoDia: string, novaHora: string) {
     if (!novoDia) { onChange(""); return; }
+    // Hora opcional e vazia: o dia "sem horário" (o meio-dia de Brasília só para ter um instante)
+    if (permiteSemHorario && novaHora === "") { onChange(meioDiaBR(novoDia).toISOString(), true); return; }
     // Hora vazia, incompleta ou que não existe: não entrega nada (o formulário é avisado e não salva)
     if (!horaValida(novaHora)) return;
-    onChange(deLocalBR(`${novoDia}T${novaHora}`)!.toISOString());
+    onChange(deLocalBR(`${novoDia}T${novaHora}`)!.toISOString(), false);
   }
 
-  // Com data, a hora é obrigatória e tem de existir
-  const horaFaltando = !!dia && !horaValida(hora);
+  // Com data, a hora tem de existir (obrigatória, ou começada quando é opcional)
+  const horaFaltando = !!dia && !horaValida(hora) && !(permiteSemHorario && hora === "");
   const [saiu, setSaiu] = useState(false);
   // Em vermelho: hora completa que não existe, ou a pessoa já saiu do campo deixando-a vazia/incompleta
   const horaInvalidaPropria = horaFaltando && (hora.length === 5 || saiu);
@@ -103,8 +114,10 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
         value={dia}
         onChange={(d) => {
           setDia(d);
-          const h = d && !hora ? horaPadrao : hora;
-          if (d && !hora) setHora(horaPadrao);
+          // Hora opcional: o dia escolhido NÃO ganha 08:00 sozinho (fica "sem horário" até a pessoa digitar)
+          const sugere = d && !hora && !permiteSemHorario;
+          const h = sugere ? horaPadrao : hora;
+          if (sugere) setHora(horaPadrao);
           emitir(d, h);
         }}
       />
@@ -116,7 +129,7 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
           value={hora}
           onChange={(e) => { const h = mascararHora(e.target.value); setHora(h); setSaiu(false); emitir(dia, h); }}
           onBlur={() => {
-            if (!dia || horaValida(hora)) return;
+            if (!dia || horaValida(hora) || (permiteSemHorario && hora === "")) return;
             const completa = completarHora(hora); // "9" → 09:00
             if (completa) { setHora(completa); emitir(dia, completa); } else setSaiu(true);
           }}
@@ -128,6 +141,7 @@ export function InputDataHora({ value, onChange, onProblema, id, className, disa
         <Clock className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-subtle pointer-events-none" />
       </div>
       {horaInvalidaPropria && !campo?.invalido && <p data-hora-erro className="basis-full text-xs text-atrasado">Informe um horário válido (hh:mm).</p>}
+      {permiteSemHorario && !!dia && hora === "" && <p data-sem-horario className="basis-full text-xs text-ink-muted">Sem horário: fica só o dia.</p>}
     </div>
   );
 }
