@@ -618,7 +618,8 @@ describe("execução guiada", () => {
       await esperar();
     };
     const salvar = () => $<HTMLButtonElement>("[data-salvar-foto-servico]")!;
-    const tirar = () => foto($("[data-fotos-servico] input[data-foto-os-camera-input]"));
+    // A câmera das fotos gerais é a do rodapé (sem câmera ao vivo aqui: o campo de arquivo da câmera do sistema)
+    const tirar = () => foto($("input[data-foto-os-camera-input]"));
 
     expect($("[data-modal-foto-servico]")).toBeNull();
     await tirar();
@@ -628,7 +629,7 @@ describe("execução guiada", () => {
     expect($$("[data-modal-foto-servico] [data-lote-foto]")).toHaveLength(1);
     expect($$("[data-modal-foto-servico] [data-referencia] option").map((o) => o.getAttribute("value"))).toEqual(["GERAL", "eqA", "eqB"]);
     expect($<HTMLSelectElement>("[data-modal-foto-servico] [data-referencia]")!.value).toBe("GERAL");
-    expect($$("[data-modal-foto-servico] [data-referencia] option")[1].textContent).toBe("Split Sala 1 — Daikin FTXS — TAG AC-01 — Sala 1");
+    expect($$("[data-modal-foto-servico] [data-referencia] option")[1].textContent).toBe("Split Sala 1 · Daikin FTXS"); // sem a TAG (o select nativo cortava)
     expect(salvar().disabled).toBe(false);
     await digitar($("[data-modal-foto-servico] [data-legenda]"), "Placa da condensadora");
     await esperar();

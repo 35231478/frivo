@@ -145,13 +145,15 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         )}
       </div>
 
+      {cheia && limite && (
+        // T2: no limite (fotos gerais da OS), a câmera para de aceitar; o que já foi tirado está guardado. Faixa
+        // própria acima dos controles (ao lado do disparo, o aviso quebrava em duas linhas a 390 px)
+        <p className="bg-black px-4 pt-3 text-center text-sm font-semibold" data-limite-camera role="status">{limite.aviso}</p>
+      )}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black">
         {/* T2 (20): a foto do equipamento é só pela câmera (sem galeria aqui); na câmera que junta várias fotos, a
             contagem do passo fica à esquerda */}
-        {cheia && limite ? (
-          // T2: no limite (fotos gerais da OS), a câmera para de aceitar; o que já foi tirado está guardado
-          <span className="justify-self-start text-sm font-semibold px-2" data-limite-camera role="status">{limite.aviso}</span>
-        ) : passo.varias && noPasso > 0 ? (
+        {passo.varias && noPasso > 0 ? (
           <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
         ) : <span />}
         <button type="button" onClick={disparar} disabled={fase !== "pronta" || salvando || cheia} aria-label={`Fotografar: ${passo.rotulo}`} data-disparar

@@ -39,7 +39,7 @@ import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
-import { FotosGeraisOs } from "@/components/tecnico/fotos-os";
+import { FotosGeraisOs, useFotosGerais, type FotosGerais } from "@/components/tecnico/fotos-os";
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
@@ -173,6 +173,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Câmera rápida: fotos em rajada que o app organiza pelo QR; as sem equipamento esperam a conferência
   const { guarda: guardaRapida, sessao: rapida } = useRapida(atividadeId);
   const [cameraAberta, setCameraAberta] = useState(false);
+  // T2 (20): UM botão de câmera na tela — o do rodapé; na aba Fotos ele abre a sequência das fotos gerais (com o limite)
+  const gerais = useFotosGerais({ x, marca: { osNumero: x.os.numero, endereco: c.endereco }, registrar });
+  const naAbaFotos = !previa && aba === "fotos";
   const [conferindo, setConferindo] = useState(false);
   const aConferir = rapida.fotos.length;
   // "A caminho" / "Cheguei" (antes de chegar) e "Retomar" (pausada): os mesmos toques do card e da faixa
@@ -394,7 +397,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           )}
 
           <PainelOs id="fotos" ativa={aba}>
-            <FotosServico r={r} x={x} so={so} endereco={c.endereco} registrar={registrar} />
+            <FotosServico r={r} x={x} so={so} gerais={gerais} registrar={registrar} />
           </PainelOs>
 
           <PainelOs id="extras" ativa={aba}>
@@ -438,7 +441,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           rodapé, ao lado do botão principal (flutuando, cobria o estado da linha do equipamento) */}
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximoTitulo={nomeProximo} onAcao={aoAcao}
         menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null}
-        camera={so ? undefined : () => setCameraAberta(true)} />
+        camera={so ? undefined : naAbaFotos ? gerais.tirar : () => setCameraAberta(true)}
+        cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />
+      {!so && gerais.telas}
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} />}
       {cameraAberta && (
@@ -551,9 +556,8 @@ const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/or
  * T2 (5 e 20): a foto primeiro (câmera em sequência ou galeria, várias), entrando na hora como "Geral da OS"; a
  * classificação do lote depois, opcional (components/tecnico/fotos-os).
  */
-function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** Endereço da OS para a marca d'água */ endereco?: string | null; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** As fotos gerais (a câmera é a do rodapé) */ gerais: FotosGerais; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
-  const marca = { osNumero: x.os.numero, endereco };
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
     const e = x.equipamentos.find((q) => q.equipamento.id === id)?.equipamento;
@@ -608,7 +612,8 @@ function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; 
                 <>
                   <span className="min-w-0 flex-1 text-sm">
                     {f.legenda && <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>}
-                    <span className={cn("block truncate", f.legenda ? "text-ink-muted" : "font-semibold text-ink")} data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
+                    {/* O nome do equipamento quebra a linha em vez de cortar ("Split Sala 2 · Daikin FTKC0…" a 390 px) */}
+                    <span className={cn("block break-words", f.legenda ? "text-ink-muted" : "font-semibold text-ink")} data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
                     {f.origem === ORIGEM_GALERIA && <LinhaDaGaleria tiradaEm={f.tiradaEm} />}
                     {deOutro && <span className="block text-ink-muted truncate" data-lancado-por>{deOutro}</span>}
                   </span>
@@ -625,7 +630,7 @@ function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; 
           })}
         </ul>
       )}
-      {!so && <FotosGeraisOs x={x} marca={marca} registrar={registrar} />}
+      {!so && <FotosGeraisOs g={gerais} />}
     </section>
   );
 }

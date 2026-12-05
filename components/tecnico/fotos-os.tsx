@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * T2 (5 e 20): a aba Fotos da OS no app. "Tirar foto" abre a câmera em sequência (várias, com o contador das fotos
- * gerais e "Concluir"); "Da galeria" escolhe várias. Cada foto ENTRA NA HORA na fila como "Geral da OS", sem legenda:
+ * T2 (5 e 20): as fotos gerais da OS no app. Na aba Fotos, a câmera do rodapé abre a câmera em sequência (várias, com
+ * o contador das fotos gerais e "Concluir"); "Da galeria" escolhe várias. Cada foto ENTRA NA HORA na fila como "Geral da OS", sem legenda:
  * fechar a classificação sem mexer não perde nada. Só depois, uma vez para o lote, aparece a classificação, já com
  * "Geral da OS" escolhido e a legenda opcional. O limite de fotos gerais por OS é da empresa (padrão 60).
  */
 import { useEffect, useRef, useState } from "react";
-import { Camera, Images, Loader2 } from "lucide-react";
+import { Images, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
@@ -27,6 +27,15 @@ const ACAO = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semibold text
 const ROTULO_GALERIA = "Da galeria";
 const MSG_LER = "Não foi possível ler a foto. Tente de novo.";
 
+/**
+ * A opção do equipamento no seletor do lote (select nativo, que corta o texto longo): o nome e a marca/modelo, sem a
+ * TAG nem o local — "Split Sala 2 · Daikin FTKC09". Marca e modelo do cadastro novo (T3); senão, o fabricante.
+ */
+export function rotuloDaOpcao(e: { titulo: string; fabricante?: string | null; marca?: string | null; modelo?: string | null }) {
+  const marcaModelo = [e.marca, e.modelo].filter(Boolean).join(" ") || e.fabricante;
+  return [e.titulo, marcaModelo].filter(Boolean).join(" · ");
+}
+
 /** Lê uma foto escolhida: a da câmera fica com a hora de agora; a da galeria, com a data original (EXIF ou do arquivo) */
 async function lerFoto(f: File, config: ConfigApp, marca: MarcaFoto, daGaleria: boolean): Promise<FotoDoLote> {
   if (!daGaleria) return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca) };
@@ -35,11 +44,15 @@ async function lerFoto(f: File, config: ConfigApp, marca: MarcaFoto, daGaleria: 
   return { id: novoClientId(), dataUrl: await processarFoto(f, config, marca, quando), galeria: { tiradaEm: quando ? quando.toISOString() : null } };
 }
 
+export type FotosGerais = ReturnType<typeof useFotosGerais>;
+
 /**
- * As fotos gerais da OS: os botões, o contador, a câmera em sequência e a classificação do lote. `registrar` põe na
- * fila (MotorSync): sem sinal, as fotos ficam no aparelho e sobem depois; a tela as mostra na hora.
+ * As fotos gerais da OS: a conta do limite, a câmera em sequência, a galeria e a classificação do lote. `registrar` põe
+ * na fila (MotorSync): sem sinal, as fotos ficam no aparelho e sobem depois; a tela as mostra na hora.
+ * Pedido (20): UM botão de câmera na tela — o do rodapé da OS (T1); na aba Fotos, ele chama `tirar` daqui. `telas` (a
+ * câmera, os campos de arquivo e a classificação) vai fora da aba, porque a câmera abre pelo rodapé.
  */
-export function FotosGeraisOs({ x, marca, registrar }: { x: ExecucaoTela; marca: MarcaFoto; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca: MarcaFoto; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const { config } = useTecnico();
   const limite = config.fotosGeraisLimite ?? FOTOS_GERAIS_PADRAO; // config antiga guardada no aparelho: o padrão
   const usadas = fotosGeraisNaOs(x.fotosServico ?? [], x.fotosGeraisOutras);
@@ -89,31 +102,20 @@ export function FotosGeraisOs({ x, marca, registrar }: { x: ExecucaoTela; marca:
     e.target.value = "";
     void ler(arquivos, daGaleria);
   };
-  const tirar = () => (aoVivo ? setCamera({ usadas }) : inputCamera.current?.click());
+  const tirar = () => {
+    if (lendo || !vagas) return;
+    if (aoVivo) setCamera({ usadas });
+    else inputCamera.current?.click();
+  };
+  const escolherDaGaleria = () => inputGaleria.current?.click();
   const fecharClassificacao = () => { setClassificar(false); setLote([]); };
   const doLote = (x.fotosServico ?? []).filter((f) => f.clientId && lote.includes(f.clientId));
+  const galeria = !config.fotoSomenteCamera;
 
-  return (
-    <div className="space-y-1">
-      <div className={BARRA} data-botoes-foto-os>
-        <button type="button" disabled={lendo || !vagas} onClick={tirar} className={ACAO} data-foto-os-camera>
-          {lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Camera className="w-5 h-5 text-primary-700" aria-hidden />} Tirar foto
-        </button>
-        {!config.fotoSomenteCamera && (
-          <button type="button" disabled={lendo || !vagas} onClick={() => inputGaleria.current?.click()} className={ACAO} data-foto-os-galeria
-            aria-label="Escolher fotos da galeria">
-            <Images className="w-5 h-5 text-primary-700" aria-hidden /> {ROTULO_GALERIA}
-          </button>
-        )}
-      </div>
-      {!vagas ? (
-        <p className="text-sm font-semibold text-ink" role="status" data-limite-gerais>{aviso}</p>
-      ) : usadas > 0 && (
-        <p className="text-sm text-ink-muted tabular-nums" data-contador-gerais>{usadas} de {limite} fotos gerais</p>
-      )}
-      {erro && <p className="text-sm text-atrasado" role="alert" data-erro-foto>{erro}</p>}
+  const telas = (
+    <>
       <input ref={inputCamera} type="file" accept="image/*" capture="environment" className="hidden" data-foto-os-camera-input onChange={aoEscolher(false)} />
-      {!config.fotoSomenteCamera && (
+      {galeria && (
         <input ref={inputGaleria} type="file" accept="image/*" multiple className="hidden" data-foto-os-galeria-input onChange={aoEscolher(true)} />
       )}
       {camera && (
@@ -124,6 +126,32 @@ export function FotosGeraisOs({ x, marca, registrar }: { x: ExecucaoTela; marca:
       {classificar && doLote.length > 0 && (
         <ModalClassificarFotos x={x} fotos={doLote} registrar={registrar} onFechar={fecharClassificacao} />
       )}
+    </>
+  );
+  return { limite, usadas, vagas, aviso, lendo, erro, galeria, tirar, escolherDaGaleria, telas };
+}
+
+/**
+ * Na aba Fotos: "Da galeria" e o contador das fotos gerais (a câmera é a do rodapé). No limite, o aviso no lugar do
+ * contador e a galeria desligada.
+ */
+export function FotosGeraisOs({ g }: { g: FotosGerais }) {
+  return (
+    <div className="space-y-1">
+      {g.galeria && (
+        <div className={BARRA} data-botoes-foto-os>
+          <button type="button" disabled={g.lendo || !g.vagas} onClick={g.escolherDaGaleria} className={ACAO} data-foto-os-galeria
+            aria-label="Escolher fotos da galeria">
+            {g.lendo ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden /> : <Images className="w-5 h-5 text-primary-700" aria-hidden />} {ROTULO_GALERIA}
+          </button>
+        </div>
+      )}
+      {!g.vagas ? (
+        <p className="text-sm font-semibold text-ink" role="status" data-limite-gerais>{g.aviso}</p>
+      ) : (
+        <p className="text-sm text-ink-muted tabular-nums" data-contador-gerais>{g.usadas} de {g.limite} fotos gerais</p>
+      )}
+      {g.erro && <p className="text-sm text-atrasado" role="alert" data-erro-foto>{g.erro}</p>}
     </div>
   );
 }
@@ -166,7 +194,7 @@ function ModalClassificarFotos({ x, fotos, registrar, onFechar }: {
             className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
             <option value={REFERENCIA_GERAL}>Geral da OS</option>
             {x.equipamentos.map((e) => (
-              <option key={e.equipamento.id} value={e.equipamento.id}>{[e.equipamento.titulo, e.equipamento.fabricante, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local].filter(Boolean).join(" — ")}</option>
+              <option key={e.equipamento.id} value={e.equipamento.id}>{rotuloDaOpcao(e.equipamento)}</option>
             ))}
           </select>
         </label>

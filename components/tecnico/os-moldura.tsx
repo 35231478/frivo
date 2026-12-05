@@ -235,7 +235,7 @@ const BOTAO = "w-full min-h-[60px] rounded-card px-4 py-3 text-lg font-bold shad
  * O rodapé fixo: "Mais ações" (⋯) e UM botão principal. Antes de chegar, com o "A caminho" ainda por tocar, ele
  * fica ao lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
  */
-export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera }: {
+export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera, cameraGerais }: {
   acao: AcaoOs; tocando: boolean; /** Nome do próximo equipamento (botão "Próximo equipamento") */ proximoTitulo?: string | null;
   onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void; /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
   /**
@@ -243,6 +243,11 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera }:
    * equipamento); ausente = sem câmera (antes de chegar, OS encerrada)
    */
   camera?: () => void;
+  /**
+   * T2 (20): na aba Fotos, a mesma câmera tira as fotos gerais da OS (um botão de câmera só na tela); no limite fica
+   * desligada, com o aviso do limite
+   */
+  cameraGerais?: { desligada: boolean; aviso: string | null };
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
   const medir = useMedirRodape();
@@ -268,10 +273,11 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera }:
           </button>
         )}
         {camera && (
-          <button type="button" onClick={camera} aria-label="Câmera rápida" data-abrir-camera-rapida
-            className={cn("shrink-0 w-14 min-h-[60px] rounded-card inline-flex items-center justify-center touch-target",
+          <button type="button" onClick={camera} aria-label={cameraGerais ? cameraGerais.aviso ?? "Fotos gerais da OS" : "Câmera rápida"}
+            disabled={cameraGerais?.desligada} data-abrir-camera-rapida data-camera-gerais={cameraGerais ? "" : undefined}
+            className={cn("shrink-0 w-14 min-h-[60px] rounded-card inline-flex items-center justify-center touch-target disabled:opacity-50",
               acao.tipo === "nenhuma" ? "ml-auto bg-primary-600 text-white active:bg-primary-700" : "border border-surface-border bg-white text-primary-700 active:bg-surface-alt")}>
-            <Camera className="w-7 h-7" aria-hidden /><span className="sr-only">Câmera rápida</span>
+            <Camera className="w-7 h-7" aria-hidden /><span className="sr-only">{cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}</span>
           </button>
         )}
       </div>
