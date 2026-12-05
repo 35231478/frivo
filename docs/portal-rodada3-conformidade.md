@@ -17,9 +17,15 @@ Itens 5 e 6 da rodada (aprovada pelo Edione em 04/12/2026), com o padrão visual
     - "Aguardando peça do cliente";
     - "Aguardando o cliente" (outros).
 - Atraso nunca escondido e nunca o vermelho "Atrasada": âmbar para Reagendada e A agendar, verde para Em dia.
-- Chips de filtro: A agendar, Reagendada, Com ocorrência aberta, Em dia.
+- Chips de filtro: A agendar, Reagendada, Com ocorrência aberta, Em dia. No celular, quebram em mais de uma linha (rolando para o lado, o terceiro ficava cortado).
 - Próxima prevista no detalhe do equipamento: sem vermelho; "A agendar" no equipamento do PMOC sem data.
 - Início, no celular: a situação embaixo do nome (à direita, espremia o nome).
+- Lista de Equipamentos (revisão de 05/12):
+  - sem a frase de subtítulo, só o título;
+  - no cartão do celular, o local e o tipo sem "·", com o tipo em cinza mais claro;
+  - sem data, a linha "Última manutenção" não aparece (nada de "Última manutenção —");
+  - setor e ambiente com "›" (o separador de hierarquia do escritório), no lugar do "·";
+  - agrupado por local: "Sede 2", sem "·".
 
 ### Regra da preventiva (lib/portal/conformidade.ts, pura)
 
@@ -53,8 +59,15 @@ Itens 5 e 6 da rodada (aprovada pelo Edione em 04/12/2026), com o padrão visual
 - Rota `GET /api/portal/contratos/[id]/relatorio-mensal?mes=AAAA-MM`: 401 sem sessão, 403 sem permissão, 404 contrato de outro cliente ou empresa, 400 mês fora da vigência.
 - Gerador: `lib/pdf/desenho` (o mesmo dos PDFs do PMOC e do orçamento).
 - Conteúdo:
-  - Identificação: cliente, contrato, vigência, plano, mês de referência, situação em (data de emissão).
-  - Números: PMOC em dia, Preventivas do mês feitas, Chamados no prazo, Próxima preventiva. Sem dado: rótulo ("Sem PMOC", "Nenhuma", "Sem medição"), nunca traço.
+  - Identificação: cliente, contrato, vigência, plano, responsável técnico e ART (quando há), mês de referência, situação em (data de emissão).
+  - Responsável técnico e ART, do cadastro único de ARTs:
+    - vale a linha aberta da ART no contrato (`ArtItem` com o contrato, não encerrada); sem ela, a ART de um plano ligado ao contrato;
+    - só ART não encerrada, da empresa e do cliente;
+    - "Responsável técnico": nome e registro (o registro da ART; sem ele, o CREA do técnico, com o prefixo de `registroRt`);
+    - "ART": número e "Validade 06/02/2027" (na múltipla, a validade da linha, como o espelho do contrato);
+    - sem ART ligada, os dois campos não aparecem.
+  - Números: PMOC em dia, Preventivas do mês feitas, Chamados no prazo, Próxima preventiva. Sem dado: rótulo, nunca traço.
+    - Chamados no prazo: "Sem chamados" sem chamado no mês; "Sem prazo definido" com chamado e nenhum prazo medido ("Sem medição" lembrava a medição financeira).
   - 1. Preventivas do mês: equipamento e TAG, local, serviço, OS, situação.
   - 2. Preventivas de meses anteriores fora do prazo (só quando há).
   - Chamados do mês: OS do contrato fora do PMOC abertas, criadas ou concluídas no mês, com o cumprimento de prazo de `relatorioCumprimento`.
@@ -68,7 +81,7 @@ Itens 5 e 6 da rodada (aprovada pelo Edione em 04/12/2026), com o padrão visual
 - `guardaPortalDocumentos` (lib/pmoc-portal-rotas), agora com o módulo da rota ("pmoc" por padrão, "contratos" no relatório).
 - `respostaPdfArquivo`, `Desenho`, `PontoEstado`, `PortalSecao`, `PortalLinha`.
 
-## SQL de produção (aditivo, idempotente)
+## SQL de produção (aditivo, idempotente; já aplicado em produção)
 
 Arquivo `prisma/sql/2027-04-09_preventiva_tolerancia.sql`.
 
@@ -86,15 +99,17 @@ Teste `tests/unit/sql-preventiva-tolerancia.test.ts`: roda duas vezes num Postgr
 
 ## Pontas soltas
 
-1. **Plano sem contrato**: o relatório mensal só lê planos com `contrato_id`. Na demo o plano da Clínica Vitta não tinha; ligado só no banco local para os prints. Em produção, conferir os planos da Termofrio sem contrato antes de divulgar o relatório.
-2. **Fiscal do contrato**: o contrato não tem campo de fiscal; o PDF sai sem destinatário.
+1. **Plano sem contrato**: o relatório mensal só lê planos com `contrato_id`. Na Termofrio, 2 de 57 planos estão sem contrato (tratado pelo Edione). Na demo o plano da Clínica Vitta não tinha; ligado só no banco local para os prints.
+2. **Fiscal do contrato**: o contrato não tem campo de fiscal; o PDF sai sem destinatário (o responsável técnico e a ART já aparecem).
 3. **Escritório sem download**: o relatório mensal só sai pelo portal. Botão no contrato do escritório fica para outro PR.
-4. **Rodapé do PDF**: "Documento eletrônico — Frivo" com travessão, do `Desenho` (compartilhado com os outros PDFs; não mexido aqui).
+4. **Rodapé do PDF**: "Documento eletrônico — Frivo" com travessão, do `Desenho` compartilhado com os outros PDFs. Não mexido aqui: vai para a leva de pontas soltas do escritório.
 5. **Preventiva do mês corrente com dia sugerido já passado** (OS-1263, 28/11, competência dezembro): o equipamento segue Em dia até o fim do mês, e a Próxima preventiva pula para a seguinte. Em Próximas visitas a mesma OS aparece como "A reagendar" (regra do PR 1).
 6. **Dois relatórios mensais por contrato**: o HTML da medição (`lib/relatorio-mensal-contrato.ts`, D1) e este PDF. Vale decidir se o D1 passa a usar este.
 7. **Relatório mensal do PMOC por plano** (C4) continua no escritório; este é por contrato.
 8. **Nome do equipamento com travessão** vindo do cadastro ("Split Hi-Wall (parede) Frescor — 18.000"): o PDF tira o travessão; a lista do portal mostra o nome como cadastrado.
 9. **Ordenação de Visitas programadas** (do PR 2) continua aberta.
+10. **Tabela de Equipamentos no desktop**: a linha de apoio do nome ainda junta "Modelo · TAG · Etiqueta" com "·", e as células vazias mostram "—". Não mexido (fora do pedido da revisão).
+11. **ARTs na seção ARTs de Documentos** do portal: lê o espelho do contrato (`contratos.art_numero`), não o cadastro único. O PDF já lê o cadastro único.
 
 ## Prints
 
@@ -110,4 +125,7 @@ Teste `tests/unit/sql-preventiva-tolerancia.test.ts`: roda duas vezes num Postgr
 | 35-config-tolerancia | Configurações › Portal do cliente |
 | depois-36-relatorio-mensal-pdf-1 e -2 | O PDF de novembro de 2026 do contrato CT-38 |
 
-Dados da demo (só no banco local): plano ligado ao CT-38; novembro de dois equipamentos tirado da OS-1262 e posto na OS-1276 (12/12) e na OS-1277 (24/11, atraso do cliente, acesso negado).
+Dados da demo (só no banco local):
+- plano ligado ao CT-38;
+- novembro de dois equipamentos tirado da OS-1262 e posto na OS-1276 (12/12) e na OS-1277 (24/11, atraso do cliente, acesso negado);
+- ART-1020039 no cadastro único, ligada ao CT-38, RT Eng. Paula Rezende, validade 06/02/2027.

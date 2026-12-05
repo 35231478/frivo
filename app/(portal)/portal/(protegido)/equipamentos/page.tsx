@@ -24,7 +24,8 @@ export default async function PortalEquipamentos() {
   const [equipamentos, branding] = await Promise.all([equipamentosDoPortal(sessao.user), getPortalBranding(sessao.user.empresaId)]);
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Equipamentos" descricao="Situação, manutenções e histórico de cada equipamento." />
+      {/* só o título: a frase de subtítulo saiu (padrão visual: rótulos, sem frase) */}
+      <PortalTitulo titulo="Equipamentos" />
       <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} hoje={hojeISO()} />
     </div>
   );

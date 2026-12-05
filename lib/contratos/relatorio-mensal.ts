@@ -74,6 +74,16 @@ export interface ChamadoDoRelatorio {
   conclusao: string | null;
 }
 
+/** A ART do cadastro único que cobre o contrato (a do contrato; sem ela, a de um plano ligado) */
+export interface ArtDoRelatorio {
+  numero: string;
+  rtNome: string | null;
+  /** "CREA GO-0000123/D" (lib/pmoc-rt-relatorio, registroRt) */
+  rtRegistro: string | null;
+  /** "AAAA-MM-DD" */
+  termino: string | null;
+}
+
 export interface DadosRelatorioMensal {
   empresa: { nome: string; documento: string };
   cliente: { nome: string; documento: string };
@@ -91,6 +101,8 @@ export interface DadosRelatorioMensal {
   chamados: ChamadoDoRelatorio[];
   /** O cumprimento dos prazos dos chamados do mês: o percentual e o texto dos medidos (null: nenhum chamado) */
   prazos: { percentual: string; medidos: string } | null;
+  /** null: nenhuma ART ligada; os campos do RT e da ART não aparecem */
+  art?: ArtDoRelatorio | null;
 }
 
 /* ───────── o que sai ───────── */
@@ -100,13 +112,13 @@ export interface LinhaPreventiva { equipamento: string; local: string; servico: 
 export interface RelatorioMensal {
   titulo: string;
   mesTitulo: string;
-  /** Sem número, um rótulo curto ("Sem PMOC", "Nenhuma", "Sem medição"): nunca o traço */
+  /** Sem número, um rótulo curto ("Sem PMOC", "Nenhuma", "Sem chamados"): nunca o traço */
   numeros: {
     /** "8 de 16" | "Sem PMOC" */
     pmocEmDia: string;
     /** "12 de 16" das preventivas do mês | "Nenhuma" */
     preventivasFeitas: string;
-    /** "87%" | "Sem medição" */
+    /** "87%" | "Sem chamados" | "Sem prazo definido" (chamados sem prazo medido) */
     chamadosNoPrazo: string;
     /** "12/12/2026" | "A agendar" | "Sem PMOC" */
     proximaPreventiva: string;
@@ -187,8 +199,8 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
     numeros: {
       pmocEmDia: semPmoc ? "Sem PMOC" : porEquip.size ? `${emDia} de ${porEquip.size}` : "Sem preventiva",
       preventivasFeitas: contamDoMes ? `${feitasDoMes} de ${contamDoMes}` : "Nenhuma",
-      // o percentual do cumprimento é "—" quando nada foi medido: aqui vira rótulo
-      chamadosNoPrazo: d.prazos && /\d/.test(d.prazos.percentual) ? d.prazos.percentual : "Sem medição",
+      // o percentual do cumprimento é "—" quando nada foi medido: aqui vira rótulo ("medição" lembrava a fatura)
+      chamadosNoPrazo: d.prazos && /\d/.test(d.prazos.percentual) ? d.prazos.percentual : d.chamados.length ? "Sem prazo definido" : "Sem chamados",
       proximaPreventiva: semPmoc ? "Sem PMOC" : proximas[0] ? dataBR(proximas[0]) : "A agendar",
     },
     identificacao: [
@@ -196,6 +208,9 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
       { rotulo: "Contrato", valor: d.contrato.numero },
       { rotulo: "Vigência", valor: `${dataBR(d.contrato.inicio)} a ${d.contrato.fim ? dataBR(d.contrato.fim) : "indeterminado"}` },
       { rotulo: "Plano de manutenção (PMOC)", valor: semPmoc ? "Nenhum plano ligado ao contrato" : d.planos.join("\n") },
+      // o fiscal pede o responsável técnico: só com ART ligada (sem ART, os campos não aparecem)
+      ...(d.art?.rtNome ? [{ rotulo: "Responsável técnico", valor: [d.art.rtNome, d.art.rtRegistro].filter(Boolean).join("\n") }] : []),
+      ...(d.art ? [{ rotulo: "ART", valor: [d.art.numero, d.art.termino ? `Validade ${dataBR(d.art.termino)}` : null].filter(Boolean).join("\n") }] : []),
       { rotulo: "Mês de referência", valor: mesTitulo },
       { rotulo: "Situação em", valor: dataBR(d.hoje) },
     ],

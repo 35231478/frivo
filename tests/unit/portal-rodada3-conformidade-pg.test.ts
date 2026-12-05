@@ -199,6 +199,46 @@ describe.skipIf(!URL_PG)("rodada 3 (PR 3): conformidade do PMOC e relatório men
     }
   });
 
+  it("o responsável técnico e a ART do cadastro único: a do contrato; sem ela, a do plano; sem ART, os campos não aparecem", async () => {
+    const { dadosDoRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal-server");
+    const { montarRelatorioMensal } = await import("@/lib/contratos/relatorio-mensal");
+    const campos = async () => {
+      const r = await dadosDoRelatorioMensal({ empresaId: "e1", contratoId: "ct1", clienteId: "c1" }, "2026-11", AGORA);
+      if (!r.ok) throw new Error("relatório");
+      return Object.fromEntries(montarRelatorioMensal(r.dados).identificacao.map((c) => [c.rotulo, c.valor]));
+    };
+    expect(await campos()).not.toHaveProperty("ART");
+
+    await prisma.tecnico.create({ data: { id: "rt1", empresaId: "e1", nome: "Paula Rezende (fictícia)", cpf: "00000000000", telefone: "0", crea: "GO-0000123/D" } });
+    const art = (id: string, extra: Record<string, unknown>) => ({ id, empresaId: "e1", clienteId: "c1", numero: id.toUpperCase(), responsavelTecnicoId: "rt1", ...extra });
+    await prisma.art.createMany({ data: [
+      art("art-plano", { termino: new Date("2027-09-30") }),
+      art("art-contrato", { tipo: "MULTIPLA", termino: new Date("2027-12-31"), registroRt: "CREA-GO 999" }),
+      art("art-encerrada", { encerradaEm: new Date("2026-11-01T12:00:00Z") }),
+      art("art-outro", { clienteId: "c2" }),
+    ] });
+
+    // sem linha no contrato: a ART do plano ligado ao contrato
+    await prisma.pmoc.update({ where: { id: "p1" }, data: { artId: "art-plano" } });
+    expect(await campos()).toMatchObject({ "Responsável técnico": "Paula Rezende (fictícia)\nCREA GO-0000123/D", ART: "ART-PLANO\nValidade 30/09/2027" });
+
+    // a linha encerrada, a ART encerrada e a de outro cliente não valem
+    await prisma.artItem.createMany({ data: [
+      { id: "it-velho", empresaId: "e1", artId: "art-contrato", contratoId: "ct1", encerradoEm: new Date("2026-10-01T12:00:00Z") },
+      { id: "it-enc", empresaId: "e1", artId: "art-encerrada", contratoId: "ct1" },
+      { id: "it-outro", empresaId: "e1", artId: "art-outro", contratoId: "ct1" },
+    ] });
+    expect((await campos()).ART).toBe("ART-PLANO\nValidade 30/09/2027");
+
+    // a linha aberta do contrato vence o plano; na múltipla, a validade é a da linha
+    await prisma.artItem.create({ data: { id: "it-ok", empresaId: "e1", artId: "art-contrato", contratoId: "ct1", termino: new Date("2027-02-06") } });
+    expect(await campos()).toMatchObject({ "Responsável técnico": "Paula Rezende (fictícia)\nCREA-GO 999", ART: "ART-CONTRATO\nValidade 06/02/2027" });
+
+    await prisma.pmoc.update({ where: { id: "p1" }, data: { artId: null } });
+    await prisma.artItem.deleteMany({});
+    await prisma.art.deleteMany({});
+  });
+
   it("a rota do portal: o PDF do contrato do cliente; sem 'Ver documentos', 403; outro cliente, 404; mês inválido, 400", async () => {
     comHoje();
     const { GET } = await import("@/app/api/portal/contratos/[id]/relatorio-mensal/route");

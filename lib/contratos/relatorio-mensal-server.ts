@@ -3,7 +3,9 @@
  * cliente da sessão), os planos do PMOC ligados a ele, as preventivas (lib/portal/conformidade-server), os chamados do
  * mês e o cumprimento dos prazos (lib/prazos/cumprimento-server), e devolve o PDF. Gerado na hora: não grava nada.
  */
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { registroRt } from "@/lib/pmoc-rt-relatorio";
 import { chaveDiaBR, inicioDiaBR } from "@/lib/fuso";
 import { dataISO, hojeISO } from "@/lib/pmoc";
 import { formatarCpfCnpj, formatarData, LABELS_STATUS_OS } from "@/lib/utils";
@@ -12,7 +14,7 @@ import { semTravessao } from "@/lib/tecnico/linha-os";
 import { carregarPreventivas, toleranciaPreventiva } from "@/lib/portal/conformidade-server";
 import { relatorioCumprimento } from "@/lib/prazos/cumprimento-server";
 import { textoMedidos, textoPercentual } from "@/lib/prazos/cumprimento";
-import { mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, type DadosRelatorioMensal, type RelatorioMensal } from "@/lib/contratos/relatorio-mensal";
+import { mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, type ArtDoRelatorio, type DadosRelatorioMensal, type RelatorioMensal } from "@/lib/contratos/relatorio-mensal";
 import { gerarPdfRelatorioMensalContrato } from "@/lib/contratos/relatorio-mensal-pdf";
 import type { ArquivoGerado } from "@/lib/pdf/resposta";
 
@@ -25,6 +27,34 @@ async function contratoDoRelatorio(empresaId: string, contratoId: string, client
     where: { id: contratoId, empresaId, ...(clienteId ? { clienteId } : {}) },
     select: { id: true, numero: true, clienteId: true, dataInicio: true, dataFim: true, cliente: { select: { nome: true, nomeFantasia: true, cpfCnpj: true } } },
   });
+}
+
+const SELECT_ART = {
+  numero: true, tipo: true, termino: true, registroRt: true, responsavelTecnico: { select: { nome: true, crea: true } },
+} satisfies Prisma.ArtSelect;
+
+/**
+ * A ART do cadastro único que cobre o contrato: a linha (item) aberta do contrato; sem ela, a ART de um plano ligado ao
+ * contrato. Só ART não encerrada, da empresa e do cliente. Validade: a do item na múltipla (como o espelho do contrato).
+ */
+async function artDoRelatorio(c: { empresaId: string; clienteId: string }, contratoId: string, planoIds: string[]): Promise<ArtDoRelatorio | null> {
+  const daArt = { empresaId: c.empresaId, clienteId: c.clienteId, encerradaEm: null } satisfies Prisma.ArtWhereInput;
+  const item = await prisma.artItem.findFirst({
+    where: { empresaId: c.empresaId, contratoId, encerradoEm: null, art: daArt },
+    orderBy: { criadoEm: "desc" }, select: { termino: true, art: { select: SELECT_ART } },
+  });
+  const plano = item || !planoIds.length ? null : await prisma.pmoc.findFirst({
+    where: { id: { in: planoIds }, empresaId: c.empresaId, art: daArt }, orderBy: { nome: "asc" }, select: { art: { select: SELECT_ART } },
+  });
+  const a = item?.art ?? plano?.art;
+  if (!a) return null;
+  const termino = item && a.tipo === "MULTIPLA" ? (item.termino ?? a.termino) : a.termino;
+  return {
+    numero: a.numero.trim(),
+    rtNome: a.responsavelTecnico?.nome.trim() || null,
+    rtRegistro: registroRt(a.registroRt ?? a.responsavelTecnico?.crea),
+    termino: dataISO(termino),
+  };
 }
 
 const vigencia = (c: { dataInicio: Date; dataFim: Date | null }) => ({ inicio: dataISO(c.dataInicio)!, fim: dataISO(c.dataFim) });
@@ -50,7 +80,7 @@ export async function dadosDoRelatorioMensal(
     toleranciaPreventiva(ref.empresaId),
   ]);
 
-  const [execucoes, ordens, cumprimento] = await Promise.all([
+  const [execucoes, ordens, cumprimento, art] = await Promise.all([
     planos.length ? carregarPreventivas({ pmocId: { in: planos.map((p) => p.id) } }, c) : Promise.resolve([]),
     // Os chamados do contrato abertos ou concluídos no mês (a OS do cronograma é preventiva: fica na outra seção)
     prisma.ordemServico.findMany({
@@ -66,6 +96,7 @@ export async function dadosDoRelatorioMensal(
       take: CHAMADOS_NO_RELATORIO,
     }),
     relatorioCumprimento(ref.empresaId, { gte: inicio, lt: fim, clienteId: contrato.clienteId, contratoId: contrato.id }, agora),
+    artDoRelatorio(c, contrato.id, planos.map((p) => p.id)),
   ]);
 
   const equipIds = [...new Set(execucoes.map((x) => x.equipamentoId))];
@@ -97,6 +128,7 @@ export async function dadosDoRelatorioMensal(
         conclusao: o.status === "CONCLUIDA" && o.dataConclusao ? chaveDiaBR(o.dataConclusao) : null,
       })),
       prazos: cumprimento.linhas.length ? { percentual: textoPercentual(cumprimento.resumo.geral), medidos: textoMedidos(cumprimento.resumo.geral) } : null,
+      art,
     },
   };
 }

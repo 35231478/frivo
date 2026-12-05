@@ -35,7 +35,7 @@ function numeros(d: Desenho, r: RelatorioMensal) {
   caixas.forEach(([rotulo, valor], i) => {
     const x = MARGEM + i * (w + 10);
     d.caixa(x, d.y, w, 56, C.fundo, C.borda);
-    // o rótulo no lugar do número ("Sem medição") diminui até caber, em vez de cortar
+    // o rótulo no lugar do número ("Sem prazo definido") diminui até caber, em vez de cortar
     let tam = 18;
     while (tam > 11 && d.negrito.widthOfTextAtSize(valor, tam) > w - 20) tam -= 1;
     d.escrever(d.caber(valor, w - 20, tam, d.negrito), x + 10, d.y + 10 + (18 - tam) / 2, { tamanho: tam, fonte: d.negrito });

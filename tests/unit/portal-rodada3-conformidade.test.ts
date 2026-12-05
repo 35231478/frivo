@@ -126,10 +126,34 @@ describe("o relatório mensal do contrato (regra pura)", () => {
       toleranciaDias: 0, planos: [], preventivas: [], chamados: [], prazos: null,
     };
     const r = montarRelatorioMensal(base);
-    expect(r.numeros).toEqual({ pmocEmDia: "Sem PMOC", preventivasFeitas: "Nenhuma", chamadosNoPrazo: "Sem medição", proximaPreventiva: "Sem PMOC" });
+    expect(r.numeros).toEqual({ pmocEmDia: "Sem PMOC", preventivasFeitas: "Nenhuma", chamadosNoPrazo: "Sem chamados", proximaPreventiva: "Sem PMOC" });
+    expect(JSON.stringify(r)).not.toMatch(/medição/i);
+    // com chamado e nenhum prazo medido
+    const chamado = { numero: "CHM-1", abertura: "2026-11-03", servico: "Corretiva", situacao: "Concluída", conclusao: "2026-11-04" };
+    expect(montarRelatorioMensal({ ...base, chamados: [chamado], prazos: { percentual: "—", medidos: "" } }).numeros.chamadosNoPrazo).toBe("Sem prazo definido");
+    expect(montarRelatorioMensal({ ...base, chamados: [chamado], prazos: { percentual: "100%", medidos: "1 de 1" } }).numeros.chamadosNoPrazo).toBe("100%");
+    // sem ART: nem responsável técnico nem ART na identificação
+    expect(r.identificacao.map((c) => c.rotulo)).not.toContain("ART");
+    expect(r.identificacao.map((c) => c.rotulo)).not.toContain("Responsável técnico");
     expect(r.semPmoc).toBe(true);
     expect(JSON.stringify(r)).not.toMatch(/[—–]/);
     expect(r.legenda[0].valor).toContain("30/11/2026");
     expect(montarRelatorioMensal({ ...base, toleranciaDias: 5 }).legenda[0].valor).toContain("mais 5 dias (05/12/2026");
+  });
+
+  it("com ART ligada: o responsável técnico (nome e registro) e a ART (número e validade) na identificação", () => {
+    const base: DadosRelatorioMensal = {
+      empresa: { nome: "Clima Fictício", documento: "" }, cliente: { nome: "Clínica", documento: "" },
+      contrato: { numero: "CT-1", inicio: "2026-01-01", fim: null }, mes: "2026-11", hoje: HOJE, geradoEm: "05/12/2026 12:00",
+      toleranciaDias: 0, planos: ["PMOC 2026"], preventivas: [], chamados: [], prazos: null,
+      art: { numero: "ART-77", rtNome: "Paula Rezende", rtRegistro: "CREA GO-0000123/D", termino: "2027-02-06" },
+    };
+    const campos = Object.fromEntries(montarRelatorioMensal(base).identificacao.map((c) => [c.rotulo, c.valor]));
+    expect(campos["Responsável técnico"]).toBe("Paula Rezende\nCREA GO-0000123/D");
+    expect(campos.ART).toBe("ART-77\nValidade 06/02/2027");
+    // ART sem RT e sem término: só o número
+    const so = Object.fromEntries(montarRelatorioMensal({ ...base, art: { numero: "ART-77", rtNome: null, rtRegistro: null, termino: null } }).identificacao.map((c) => [c.rotulo, c.valor]));
+    expect(so.ART).toBe("ART-77");
+    expect(so["Responsável técnico"]).toBeUndefined();
   });
 });

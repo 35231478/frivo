@@ -109,7 +109,7 @@ describe("Equipamentos do portal", () => {
     expect(linhasTabela()).toEqual(["a", "b", "c"]);
 
     await clicar($("[data-agrupar-local] input"));
-    expect($$("[data-grupo-local]").map((g) => [g.getAttribute("data-grupo-local"), txt(g.querySelector("h2"))])).toEqual([["u2", "Filial Norte · 1"], ["u1", "Sede · 2"]]);
+    expect($$("[data-grupo-local]").map((g) => [g.getAttribute("data-grupo-local"), txt(g.querySelector("h2"))])).toEqual([["u2", "Filial Norte 1"], ["u1", "Sede 2"]]);
   });
 
   it("sem equipamento: o estado vazio com o nome da empresa", async () => {

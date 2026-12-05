@@ -130,7 +130,8 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
       tag: (e.patrimonio ?? "").trim() || null,
       localId: e.unidade.id,
       local: e.unidade.nome,
-      setor: [...new Set(setor)].join(" · ") || null,
+      // setor › ambiente (o separador de hierarquia do escritório; o padrão visual não usa "·")
+      setor: [...new Set(setor)].join(" › ") || null,
       etiqueta: mods.qrcodes && e.qrcode?.ativo ? e.qrcode.codigo : null,
       foto: fotoDoEquipamentoPortal(e.id, fotos.get(e.id), e.atualizadoEm),
       ultima,

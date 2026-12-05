@@ -104,7 +104,7 @@ describe("busca, filtros, agrupamento e contagem", () => {
   const lista = [
     equip({ id: "a", nome: "Split Recepção", marca: "Frescor", capacidade: "12.000 BTU/h", localId: "u2", local: "Filial Norte", tipo: "Split", situacao: "A_AGENDAR" }),
     equip({ id: "b", nome: "Cassete Auditório", marca: "Ventis", localId: "u1", local: "Sede", tipo: "Cassete", etiqueta: "EQ-0042", situacao: "OCORRENCIA" }),
-    equip({ id: "c", nome: "Bebedouro", localId: "u1", local: "Sede", tipo: "Bebedouro", setor: "Térreo · Copa", situacao: "EM_DIA" }),
+    equip({ id: "c", nome: "Bebedouro", localId: "u1", local: "Sede", tipo: "Bebedouro", setor: "Térreo › Copa", situacao: "EM_DIA" }),
   ];
   it("busca sem acento, por todas as palavras, inclusive etiqueta, setor e capacidade sem ponto", () => {
     expect(combinaBuscaPortal(lista[0], "recepcao frescor")).toBe(true);

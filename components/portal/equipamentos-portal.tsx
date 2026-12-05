@@ -108,7 +108,7 @@ function linha(e: EquipamentoPortal, hoje: string): LinhaPro {
     href: href(e),
     atributos: { "data-equipamento-portal": e.id },
     // O texto inteiro no tooltip (o que aparece pode estar abreviado ou quebrado em 2 linhas)
-    titulos: { nome: e.nome, local: [e.local, e.setor].filter(Boolean).join(" · "), tipo: e.tipo, marca: e.marca ?? undefined },
+    titulos: { nome: e.nome, local: [e.local, e.setor].filter(Boolean).join(" › "), tipo: e.tipo, marca: e.marca ?? undefined },
     celulas: {
       foto: <FotoEquipamento src={e.foto} nome={e.nome} />,
       nome: (
@@ -146,11 +146,16 @@ function Cartoes({ itens, hoje }: { itens: EquipamentoPortal[]; hoje: string }) 
             <FotoEquipamento src={e.foto} nome={e.nome} tamanho="md" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-ink truncate" data-nome-equipamento>{e.nome}</p>
-              <p className="text-xs text-ink-muted truncate">{[e.setor ?? e.local, e.tipo].filter(Boolean).join(" · ")}</p>
+              {/* o local e, ao lado, o tipo em cinza mais claro, sem "·" (padrão visual) */}
+              <p className="text-xs truncate" data-local-tipo-cartao>
+                <span className="text-ink-muted">{e.setor ?? e.local}</span>
+                {e.tipo && <>{(e.setor ?? e.local) ? " " : null}<span className="text-ink-subtle">{e.tipo}</span></>}
+              </p>
               <div className="mt-1 flex items-start gap-x-3 gap-y-1 flex-wrap">
                 <Situacao e={e} hoje={hoje} tamanho="sm" />
+                {/* sem data, a linha não aparece (nada de "Última manutenção —") */}
                 {e.proxima ? <span className="text-[11px] text-ink-muted leading-5">Próxima <Proxima e={e} /></span>
-                  : <span className="text-[11px] text-ink-muted" data-ultima-cartao>Última manutenção {e.ultima ? diaBR(e.ultima) : "—"}</span>}
+                  : e.ultima ? <span className="text-[11px] text-ink-muted" data-ultima-cartao>Última manutenção {diaBR(e.ultima)}</span> : null}
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-ink-subtle shrink-0" aria-hidden />
@@ -204,7 +209,8 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
     <div className="space-y-4" data-equipamentos-portal>
       <ResumoPmoc equipamentos={equipamentos} />
       {/* Resumo por situação (clicar filtra; clicar de novo solta) */}
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" data-resumo-situacao>
+      {/* quebra em mais de uma linha no celular (rolando para o lado, o terceiro chip ficava cortado) */}
+      <div className="flex flex-wrap gap-2" data-resumo-situacao>
         {/* "Sem programação" não entra no resumo (não ajuda o cliente); sem programação nenhuma, não há resumo */}
         {programacao && (["A_AGENDAR", "REAGENDADA", "OCORRENCIA", "EM_DIA"] as const).filter((s) => contagem[s] > 0).map((s) => (
           <ChipResumo key={s} id={s} ativo={situacao === s} onClick={() => setSituacao(situacao === s ? "" : s)}
@@ -236,7 +242,7 @@ export function EquipamentosPortal({ equipamentos, empresaNome, hoje = hojeISO()
             {grupos.map((g) => (
               <section key={g.localId} data-grupo-local={g.localId}>
                 <h2 className="px-4 py-2.5 bg-surface-page border-b border-surface-border text-xs font-semibold text-ink-muted uppercase tracking-wider">
-                  {g.local} <span className="font-normal normal-case tracking-normal">· {g.itens.length}</span>
+                  {g.local} <span className="font-normal normal-case tracking-normal tabular-nums">{g.itens.length}</span>
                 </h2>
                 <Tabela itens={g.itens} colunas={colunas} hoje={hoje} />
               </section>

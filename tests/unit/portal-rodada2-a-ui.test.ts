@@ -114,6 +114,21 @@ describe("tabela de equipamentos (rodada 2)", () => {
     expect(cab).not.toContain("Próxima");
     expect($$("[data-resumo-situacao] [data-chip]")).toHaveLength(0);
     expect(txt($("[data-cartoes-equipamentos] [data-equipamento-portal='a'] [data-ultima-cartao]"))).toBe("Última manutenção 10/01/2027");
+    // Rodada 3 (PR 3): sem data, a linha não aparece (nada de "Última manutenção —")
+    const b = $("[data-cartoes-equipamentos] [data-equipamento-portal='b']")!;
+    expect(b.querySelector("[data-ultima-cartao]")).toBeNull();
+    expect(b.textContent).not.toMatch(/Última manutenção|—/);
+  });
+
+  it("rodada 3 (PR 3): no cartão, o local e o tipo sem '·' (o tipo em cinza); os chips quebram linha em vez de rolar", async () => {
+    const { EquipamentosPortal } = await import("@/components/portal/equipamentos-portal");
+    await montar(createElement(EquipamentosPortal, { equipamentos: LISTA, empresaNome: "Clima Fictício" }));
+    const lt = $("[data-cartoes-equipamentos] [data-equipamento-portal='a'] [data-local-tipo-cartao]")!;
+    expect(lt.textContent).not.toContain("·");
+    expect(lt.querySelector(".text-ink-subtle")!.textContent).toBe("Split Hi-Wall (parede)");
+    const chips = $("[data-resumo-situacao]")!;
+    expect(chips.className).toContain("flex-wrap");
+    expect(chips.className).not.toContain("overflow-x-auto");
   });
 });
 

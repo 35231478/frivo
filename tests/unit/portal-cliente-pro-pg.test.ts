@@ -124,7 +124,7 @@ describe.skipIf(!URL_PG)("portal do cliente profissional — equipamentos (Postg
     expect(lista.map((e) => e.id)).toEqual(["eqB", "eqA"]);
     const a = lista.find((e) => e.id === "eqA")!;
     expect(a).toMatchObject({
-      nome: "Split Recepção", modelo: null, marca: "Frescor", capacidade: "12.000 BTU/h", numeroSerie: "SN-001", local: "Sede", setor: "Térreo · Recepção",
+      nome: "Split Recepção", modelo: null, marca: "Frescor", capacidade: "12.000 BTU/h", numeroSerie: "SN-001", local: "Sede", setor: "Térreo › Recepção",
       // Rodada 3 (PR 3): a preventiva de fevereiro passou do mês sem OS: "A agendar", sem data que ainda vem
       ultima: "2027-01-10", proxima: null, situacao: "A_AGENDAR", ocorrenciasAbertas: 0, etiqueta: null,
       pmoc: { estado: "A_AGENDAR", competencia: "2027-02", reagendadaPara: null, motivo: null, proxima: null },
