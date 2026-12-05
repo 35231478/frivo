@@ -14,6 +14,7 @@ import { CHAVE_VISTA_DE_BAIXO } from "@/components/tecnico/voltar-raiz";
 import { tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { rotaNoTopo } from "@/components/tecnico/os-moldura";
 import { ordemDaLista, situacao } from "@/components/tecnico/execucao";
+import { naoAtendido } from "@/lib/tecnico/offline/estado";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { acaoPrincipalDaOs, type EntradaAcaoOs } from "@/lib/tecnico/acao-os";
 import type { CartaoTela, EquipamentoTela } from "@/lib/tecnico/offline/tipos";
@@ -47,15 +48,30 @@ describe("T1 (4): a barra do dia conta de verdade (antes: só as concluídas, va
     expect(equipamentosResolvidos([eq(true, true), eq(true, false), eq(false, false), eq(false, false, "cliente fechado")])).toEqual({ total: 4, resolvidos: 2 });
   });
 
-  it("barraDoDia: usa a fila do aparelho (iniciar ainda a enviar já conta) e, sem retrato guardado, o número da lista", () => {
+  it("barraDoDia: usa a fila do aparelho (iniciar ainda a enviar já conta) e os equipamentos do retrato guardado", () => {
     const c = (atividadeId: string, status: string, equipamentos: number, atendidos = 0) => ({ atividadeId, status, equipamentos, atendidos, avisos: {} }) as unknown as CartaoTela;
     const fila = [{ tipo: "iniciar", atividadeId: "a1", estado: "pendente", criadoEm: "", tentativas: 0, seq: 1 }] as never;
-    const b = barraDoDia([c("a1", "AGENDADA", 3), c("a2", "EM_ANDAMENTO", 2, 1)], fila, new Map(), null);
+    const g = new Map([
+      ["a1", { status: "AGENDADA", salvoEm: 1, equipamentos: { total: 3, resolvidos: 0 } }],
+      ["a2", { status: "EM_ANDAMENTO", salvoEm: 1, equipamentos: { total: 2, resolvidos: 1 } }],
+    ]);
+    const b = barraDoDia([c("a1", "AGENDADA", 3), c("a2", "EM_ANDAMENTO", 2, 1)], fila, g as never, 0);
     expect(b.mostrar).toBe(true);
     expect(b.fracao).toBeCloseTo((1 / 5 + 2 / 4) / 2);
-    // o retrato guardado (com a fila) vale mais que a lista
-    const g = new Map([["a2", { status: "EM_ANDAMENTO", salvoEm: 1, equipamentos: { total: 2, resolvidos: 2 } }]]);
-    expect(barraDoDia([c("a2", "EM_ANDAMENTO", 2, 1)], [], g, 0).fracao).toBeCloseTo(3 / 4);
+  });
+
+  it("prints 05/12 (13% logo após o login, 20% depois, com os mesmos dados): sem o retrato de uma OS em andamento, a barra espera — o 'atendidos' da lista não entra na conta", () => {
+    const c = (atividadeId: string, status: string, equipamentos: number, atendidos = 0) => ({ atividadeId, status, equipamentos, atendidos, avisos: {} }) as unknown as CartaoTela;
+    const dia = [c("a1", "EM_ANDAMENTO", 3, 2), c("a2", "AGENDADA", 2), c("a3", "CONCLUIDA", 1, 1)];
+    // logo após o login: o retrato da OS em andamento ainda não desceu
+    expect(barraDoDia(dia, [], new Map(), 0).mostrar).toBe(false);
+    // com o retrato: a conta é a dele (1 resolvido de 3), não os 2 "atendidos" da lista
+    const g = new Map([["a1", { status: "EM_ANDAMENTO", salvoEm: 1, equipamentos: { total: 3, resolvidos: 1 } }]]);
+    const b = barraDoDia(dia, [], g as never, 0);
+    expect(b.mostrar).toBe(true);
+    expect(b.fracao).toBeCloseTo((2 / 5 + 0 + 1) / 3);
+    // a agendada e a concluída não precisam do retrato (a conta delas não depende dos equipamentos)
+    expect(barraDoDia([c("a2", "AGENDADA", 2), c("a3", "CONCLUIDA", 1, 1)], [], new Map(), 0)).toEqual({ fracao: 0.5, mostrar: true });
   });
 });
 
@@ -190,6 +206,23 @@ describe("T1 (10): a lista de equipamentos — 'Concluído', pendentes em cima, 
       equip("pronto2", { feito: true, completo: true }),
     ];
     expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["afazer", "falta", "pronto1", "pronto2", "naoAtendido"]);
+  });
+  it("prints 05/12: a resposta 'Atenção' sem foto/observação (mexido, sem o 'atendido') é 'Falta 1' em âmbar entre os pendentes — 'Não atendido' só com a marca (o motivo)", () => {
+    const mexidoSemAtendido = equip("sala2", {
+      itens: [{ texto: "Dreno" }], respostas: { "sala2-i0": { status: "ATENCAO", observacao: null, valor: null } } as never,
+      faltas: { semResposta: [], semFoto: ["Dreno"], semObservacao: ["Dreno"], formulario: null },
+    });
+    expect(naoAtendido(mexidoSemAtendido)).toBe(false);
+    expect(situacao(mexidoSemAtendido)).toMatchObject({ chave: "pendente", rotulo: "Falta 1", tom: "andamento" });
+    const comFoto = equip("sala4", { fotos: [{ id: "f1" }] as never, faltas: { semResposta: ["Filtro"], semFoto: [], semObservacao: [], formulario: null }, itens: [{ texto: "Filtro" }] });
+    expect(situacao(comFoto).chave).toBe("pendente");
+    const marcado = equip("sala5", { observacao: "Casa de máquinas trancada", respostas: { "sala5-i0": { status: "OK", observacao: null, valor: null } } as never });
+    expect(naoAtendido(marcado)).toBe(true);
+    expect(situacao(marcado).rotulo).toBe("Não atendido");
+    const lista = [equip("sala1", { feito: true, completo: true }), mexidoSemAtendido, equip("sala3", {}), marcado];
+    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["sala2", "sala3", "sala1", "sala5"]);
+    // o "próximo" e a barra do dia seguem a mesma regra: o mexido sem o "atendido" ainda é trabalho
+    expect(equipamentosResolvidos([equip("a", { feito: true, completo: true }), mexidoSemAtendido, marcado])).toEqual({ total: 3, resolvidos: 2 });
   });
 });
 

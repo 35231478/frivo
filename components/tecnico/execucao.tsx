@@ -29,7 +29,7 @@ import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipam
 import { TelaEquipamento } from "@/components/tecnico/equipamento";
 import { podeEntrar } from "@/lib/tecnico/chegada";
 import { avisoDoDia } from "@/lib/tecnico/aviso-cliente";
-import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { adicionalAtual, adicionalAvaliado, equipamentoDoQr, equipamentosForaDaOs, mexido, naoAtendido, podeEditarLegenda, proximoEquipamento } from "@/lib/tecnico/offline/estado";
 import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/tecnico/autoria";
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
@@ -63,10 +63,9 @@ const ACAO_INCLUIR = "flex-1 min-w-0 min-h-[52px] px-2 py-3 text-base font-semib
  * a fazer (cinza), com pendência (âmbar), completo (verde), não atendido (apagado).
  */
 export function situacao(e: EquipamentoTela): { chave: string; rotulo: string; tom: TomLinha } {
-  if (!e.feito) {
-    // Marcado como não atendido (com o motivo) ou já mexido: "Não atendido"; senão ainda "A fazer"
-    return naoAtendido(e) ? { chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" } : { chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" };
-  }
+  // Só o marcado como não atendido (com o motivo) é "Não atendido"; o mexido sem o "atendido" segue como os pendentes
+  if (naoAtendido(e)) return { chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" };
+  if (!e.feito && !mexido(e)) return { chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" };
   // T1 (10): "Concluído" (a palavra do resto do app); o "Faltam N" é a MESMA conta da tela do equipamento
   if (e.completo) return { chave: "completo", rotulo: "Concluído", tom: "concluida" };
   return { chave: "pendente", rotulo: textoFaltam(contagemDoEquipamento(e).faltam), tom: "andamento" };

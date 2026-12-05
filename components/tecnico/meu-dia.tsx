@@ -344,14 +344,22 @@ function useAtualizarAoVoltar(carregar: () => void | Promise<void>) {
 /**
  * T1 (4): a barra do dia conta de verdade — a concluída inteira e a em andamento pelo progresso dos equipamentos
  * (lib/tecnico/linha-os › progressoDaOs). O estado de cada OS é o mesmo da linha (lista + retrato + fila do aparelho).
+ *
+ * Os equipamentos resolvidos vêm SÓ do retrato guardado (com a fila do aparelho): o "atendidos" da lista conta outra
+ * coisa (atendido, completo ou não) e, logo depois do login, antes de os retratos descerem, a barra dava um número e
+ * depois outro com os mesmos dados (13% e 20% nos prints de 05/12). Enquanto falta o retrato de uma OS cuja conta
+ * depende dos equipamentos (chegou ou em andamento), a barra espera em vez de mostrar um número que vai mudar.
  */
 export function barraDoDia(atividades: CartaoTela[], fila: OperacaoFila[], guardados: Map<string, Guardado>, listaEm: number | null, agora: number = Date.now()) {
-  return progressoDoDia(atividades.map((c) => {
+  let completa = true;
+  const dia = progressoDoDia(atividades.map((c) => {
     const g = guardados.get(c.atividadeId);
     const { estado } = situacaoDoCartao(c, fila, { guardado: g, listaEm, agora });
-    const eq = g?.equipamentos ?? { total: c.equipamentos, resolvidos: c.atendidos };
+    if (!g?.equipamentos && (estado === "chegou" || estado === "em-andamento")) completa = false;
+    const eq = g?.equipamentos ?? { total: 0, resolvidos: 0 };
     return { estado, equipamentos: eq.total, resolvidos: eq.resolvidos };
   }));
+  return completa ? dia : { ...dia, mostrar: false };
 }
 
 /** Resumo do dia para o cabeçalho: quantas OS e quantas já concluídas (contando o que ele gravou no aparelho). */
