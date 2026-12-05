@@ -14,6 +14,7 @@ import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -77,6 +78,8 @@ export interface FotoTela {
   /** Imagem guardada no aparelho (ainda não enviada) */
   local?: string;
   pendente?: boolean;
+  /** N8: foi quem está com o aparelho que tirou (só ele apaga). Ausente = retrato antigo ou tirada neste aparelho */
+  podeMexer?: boolean;
 }
 export interface EquipamentoTela {
   vinculoId: string | null;
@@ -91,6 +94,13 @@ export interface EquipamentoTela {
   completo: boolean;
   /** Vinculado no aparelho, ainda não confirmado */
   pendente?: boolean;
+  /** N8: outra pessoa gravou no checklist dele depois da última gravação de quem está com o aparelho; ausente em retratos antigos */
+  colega?: ColegaNoEquipamento | null;
+  /**
+   * N6: cadastrado em campo por QUEM ESTÁ COM O APARELHO nesta OS (pelo histórico da OS): ele pode desfazer o cadastro
+   * antes de concluir. Ausente em retratos antigos (= não)
+   */
+  cadastradoPorMim?: boolean;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -98,9 +108,11 @@ export interface AdicionalTela {
   cobrancaDecidida?: boolean;
   /** Só em retratos antigos guardados no aparelho (o servidor não manda mais a decisão) */
   statusCobranca?: "A_AVALIAR" | "COBRAR" | "NAO_COBRAR";
-  fotos: { id: string | null; clientId: string | null; local?: string }[];
+  fotos: { id: string | null; clientId: string | null; local?: string; /** N10: pode apagar esta foto (ausente = pode) */ podeMexer?: boolean }[];
   criadoPor: string | null;
   pendente?: boolean;
+  /** N10: quem está com o aparelho lançou ou é o líder da atividade: edita e tira. Ausente = retrato antigo ou lançado aqui */
+  podeMexer?: boolean;
 }
 /** Foto do serviço (galeria da OS): equipamento da OS ou Geral (null) + legenda */
 export interface FotoServicoTela {
@@ -110,6 +122,10 @@ export interface FotoServicoTela {
   /** Imagem guardada no aparelho (ainda não enviada) */
   local?: string;
   pendente?: boolean;
+  /** N10: quem está com o aparelho tirou ou é o líder da atividade: apaga e corrige a legenda. Ausente = pode */
+  podeMexer?: boolean;
+  /** N10: quem tirou (o nome), para o "Lançado por Fulano" da foto de outro; ausente em retratos antigos */
+  criadoPor?: string | null;
 }
 export interface ExecucaoTela {
   /** T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os) */

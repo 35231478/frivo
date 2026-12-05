@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { Drawer } from "@/components/ui/drawer";
 import { useFecharComPergunta } from "@/components/ui/fechar-com-pergunta";
-import { cn, formatarMoeda, LABELS_TIPO_TABELA_PRECO } from "@/lib/utils";
+import { cn, formatarMoeda } from "@/lib/utils";
 import { calcularValorFinalTabela } from "@/lib/tabela-preco-helpers";
 import { salvarCadastro, type EditorCadastroProps } from "@/components/cadastros/cadastro-padrao";
 import { alternarTodos, escolhidos, estadoDeTodos, filtrarCatalogo, type FiltroTipo } from "@/lib/tabela-preco-selecao";
@@ -50,7 +50,8 @@ function paraEdicao(itens: unknown): ItemEdit[] {
 }
 
 /**
- * Editor de tabela de preços (CadastroPadrao › tabelas-preco): nome, tipo e os itens (adicionados em massa).
+ * Editor de tabela de preços (CadastroPadrao › tabelas-preco): nome, descrição e os itens (adicionados em massa).
+ * D4 (05/12): sem o campo Tipo (não mandado: a tabela nova grava o padrão da coluna; a edição não mexe no gravado).
  * Grava pela rota genérica; o valor final de cada item é recalculado no servidor. Não há mais "bloquear preço"
  * aqui: o preço que vem da tabela fica SEMPRE travado no orçamento e na OS, e quem pode mudar é decidido pela
  * permissão "Alterar preço de tabela" do perfil (lib/precos/trava-tabela).
@@ -60,7 +61,6 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   const [erroCatalogo, setErroCatalogo] = useState(false);
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
-  const [tipo, setTipo] = useState("PERSONALIZADA");
   const [itens, setItens] = useState<ItemEdit[]>([]);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -79,19 +79,19 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
   const [ultimoLote, setUltimoLote] = useState<LoteResumo | null>(null);
   const [recarga, setRecarga] = useState(0);
   const sujo = itensOk && assinatura(itens) !== carregados;
-  // PJ4.2 (decisão 16): fechar com mudança não salva (nome, tipo, descrição ou os preços) pergunta antes
-  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "") || tipo !== (item?.tipo ?? "PERSONALIZADA");
+  // PJ4.2 (decisão 16): fechar com mudança não salva (nome, descrição ou os preços) pergunta antes
+  const mudouCabecalho = nome !== (item?.nome ?? "") || descricao !== ((item?.descricao as string | null) ?? "");
   const fechar = useFecharComPergunta(aberto && (sujo || mudouCabecalho), onFechar);
 
   useEffect(() => {
     if (!aberto) return;
     setErro("");
-    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? ""); setTipo(item?.tipo ?? "PERSONALIZADA");
+    setNome(item?.nome ?? ""); setDescricao((item?.descricao as string | null) ?? "");
     setItens([]); setItensOk(!item); setSelReajuste(new Set()); setUltimoLote(null); setCarregados(assinatura([])); setRecarga(0);
   }, [aberto, item]);
 
   // Os itens (a lista não os traz: busca o registro completo) e o último reajuste. `recarga`: depois de reajustar ou
-  // desfazer, vêm de novo do servidor (nome, tipo e descrição digitados ficam)
+  // desfazer, vêm de novo do servidor (nome e descrição digitados ficam)
   useEffect(() => {
     if (!aberto || !item) return;
     let cancelado = false;
@@ -145,7 +145,7 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
     setSalvando(true); setErro("");
     const r = await salvarCadastro("tabelas-preco", item?.id ?? null, {
       // precosBloqueados/bloqueado vão sempre falsos: a trava agora é a regra do sistema + a permissão do perfil
-      nome: nome.trim(), descricao: descricao.trim() || null, tipo, precosBloqueados: false,
+      nome: nome.trim(), descricao: descricao.trim() || null, precosBloqueados: false,
       itens: itens.map((i) => ({
         servicoId: i.kind === "SERVICO" ? i.catalogoId : null,
         produtoId: i.kind === "PRODUTO" ? i.catalogoId : null,
@@ -172,16 +172,9 @@ export function EditorTabelaPreco({ item, aberto, onFechar, onSalvo }: EditorCad
     >
       <div className="space-y-4">
         {erro && <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2">{erro}</div>}
-        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam a tabela Padrão até ela ser reativada.</p>}
+        {item && item.ativo === false && <p className="text-sm bg-atencao-claro border border-atencao/20 text-atencao-texto rounded-lg px-3 py-2">Tabela inativa: os clientes ligados a ela usam os preços do catálogo até ela ser reativada.</p>}
 
-        <FormGrid cols={2}>
-          <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
-          <FormField label="Tipo">
-            <Select value={tipo} onChange={(e) => setTipo(e.target.value)}>
-              {Object.entries(LABELS_TIPO_TABELA_PRECO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </Select>
-          </FormField>
-        </FormGrid>
+        <FormField label="Nome" required><Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Contrato, Belma" maxLength={120} /></FormField>
         <FormField label="Descrição"><Textarea value={descricao} onChange={(e) => setDescricao(e.target.value)} rows={2} /></FormField>
 
         <div>

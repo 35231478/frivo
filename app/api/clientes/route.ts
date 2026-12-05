@@ -53,13 +53,22 @@ const clienteComUnidadesSchema = clienteSchema.extend({
 /** Quem pode LER a lista básica de clientes: quem vê clientes e quem cria ou edita PMOC */
 // Projetos (O-1): a gaveta da obra escolhe o cliente e o local do mesmo jeito
 const LEITURA_CLIENTES: [string, Acao][] = [["clientes", "visualizar"], ["pmoc", "criar"], ["pmoc", "editar"], ["projetos", "criar"], ["projetos", "editar"]];
+/**
+ * D16 (O9): quem cria OS escolhe o cliente na abertura mesmo sem "Clientes, visualizar". Recebe a lista
+ * mínima (nome, nome fantasia e documento): sem telefone, sem cidade. O corte dos campos é aqui, no servidor.
+ */
+const LEITURA_MINIMA_OS: [string, Acao] = ["ordens", "criar"];
+const CAMPOS_LISTA = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, cidade: true } as const;
+const CAMPOS_LISTA_MINIMA = { id: true, nome: true, nomeFantasia: true, cpfCnpj: true } as const;
 
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ erro: "Não autorizado" }, { status: 401 });
+  const { permissoes, role } = session.user!;
   // PMOC: o editor do plano escolhe o cliente (a lista é só o básico: nome, documento, telefone e cidade)
-  if (!LEITURA_CLIENTES.some(([m, a]) => pode(session.user!.permissoes, m, a, session.user!.role)))
-    return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
+  const listaBasica = LEITURA_CLIENTES.some(([m, a]) => pode(permissoes, m, a, role));
+  const listaMinima = !listaBasica && pode(permissoes, LEITURA_MINIMA_OS[0], LEITURA_MINIMA_OS[1], role);
+  if (!listaBasica && !listaMinima) return NextResponse.json({ erro: "Sem permissão" }, { status: 403 });
 
   const empresaId = session.user!.empresaId;
   const { searchParams } = new URL(req.url);
@@ -79,7 +88,7 @@ export async function GET(req: NextRequest) {
       }),
     },
     orderBy: { nome: "asc" },
-    select: { id: true, nome: true, nomeFantasia: true, cpfCnpj: true, telefone: true, cidade: true },
+    select: listaMinima ? CAMPOS_LISTA_MINIMA : CAMPOS_LISTA,
   });
 
   return NextResponse.json(clientes);

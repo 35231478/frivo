@@ -212,10 +212,14 @@ describe("Perfil: o que a empresa não usa não aparece", () => {
     expect($("[data-erro-envio-checklist]")!.getAttribute("role")).toBe("alert");
   });
 
-  it("empresa que não lança despesas: sem Despesas nem Dados de pagamento; sem comissão também: o grupo Meu dinheiro some", async () => {
-    await abrirPerfil({ config: { lancarDespesas: false } });
-    expect(grupos().map(([g]) => g)).toEqual(["trabalho", "conta"]);
-    expect($("[data-minhas-despesas]")).toBeNull();
+  // N2 (decisão do Edione): com o lançamento desligado, a linha Despesas FICA (a lista é só leitura: aprovação e
+  // reembolso das que ele já lançou). Antes, a linha sumia e com ela o grupo Meu dinheiro.
+  it("empresa que não lança despesas: Despesas fica (só leitura, N2), sem Dados de pagamento; sem comissão, Meu dinheiro só com Despesas", async () => {
+    await abrirPerfil({ config: { lancarDespesas: false }, despesas: [despesa({ valor: 42.5 })] });
+    expect(grupos().map(([g]) => g)).toEqual(["dinheiro", "trabalho", "conta"]);
+    expect(grupos()[0]).toEqual(["dinheiro", ["Despesas"]]);
+    expect($("[data-minhas-despesas]")).toBeTruthy();
+    expect(valor("despesas")).toMatch(/^R\$\s42,50\s?aguardando aprovação$/);
     expect($("[data-abrir-dados-pagamento]")).toBeNull();
   });
 

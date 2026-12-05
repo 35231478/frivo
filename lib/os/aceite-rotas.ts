@@ -3,7 +3,9 @@
  * de serviço, o escopo do técnico do app (só as OS em que ele tem atividade) e a resposta dos erros de regra.
  */
 import { NextResponse } from "next/server";
-import { exigirPermissao } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
+import { PERMISSOES_COLHER_ACEITE } from "@/lib/os/aceite";
+import type { Acao } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
 import { ErroAceite } from "@/lib/os/aceite-server";
@@ -12,9 +14,12 @@ export const MSG_OS_FORA_DO_ESCOPO = "Esta OS não está atribuída a você. Fal
 
 export interface AtorDoAceite { empresaId: string; usuarioId: string; restrito: boolean }
 
-/** Quem pede pode ver (`visualizar`) ou mexer (`editar`) no aceite DESTA OS? */
-export async function guardaDoAceite(osId: string, acao: "visualizar" | "editar"): Promise<{ ator: AtorDoAceite; resposta?: undefined } | { ator?: undefined; resposta: NextResponse }> {
-  const guard = await exigirPermissao("ordens", acao);
+/**
+ * Quem pede pode ver (`visualizar`), mexer (`editar`) ou COLHER (`colher`, N12: editar ou concluir — PERMISSOES_COLHER_ACEITE,
+ * a mesma regra do app) o aceite DESTA OS?
+ */
+export async function guardaDoAceite(osId: string, acao: "visualizar" | "editar" | "colher"): Promise<{ ator: AtorDoAceite; resposta?: undefined } | { ator?: undefined; resposta: NextResponse }> {
+  const guard = acao === "colher" ? await exigirAlgumaPermissao(PERMISSOES_COLHER_ACEITE.map(([m, a]): [string, Acao] => [m, a])) : await exigirPermissao("ordens", acao);
   if (guard.erro) return { resposta: guard.resposta };
   const { empresaId, id: usuarioId } = guard.session.user;
   const escopo = escopoDaSessao(guard.session);

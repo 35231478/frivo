@@ -1,20 +1,17 @@
 "use client";
 
 import { CadastroPadrao } from "@/components/cadastros/cadastro-padrao";
-import { PilulaComportamento } from "@/components/estoque/categoria-produto";
-import { ehComportamento } from "@/lib/estoque/categoria";
 
 /**
- * Categorias de produto no padrão: nome + comportamento de faturamento (venda à parte / incluso no
- * serviço). As duas do Zé vêm pré-cadastradas em toda empresa; ele cria outras à vontade.
+ * Categorias de produto no padrão: só o nome. Decisão D3 (05/12): a categoria só agrupa os produtos (listas, filtros,
+ * contagens); a cobrança é o campo Uso de cada produto. As duas do Zé vêm pré-cadastradas em toda empresa.
  */
 export function CategoriasProdutoTela() {
   return (
     <CadastroPadrao
       entidade="categorias-produto"
-      ajuda="Define como o produto entra na cobrança: “Venda à parte” (peça cobrada separada, baixa estoque) ou “Incluso no serviço” (material embutido no valor, só baixa estoque). Sem categoria, o produto é tratado como incluso."
+      ajuda="Agrupa os produtos nas listas, filtros e contagens. A cobrança segue o campo Uso de cada produto."
       celula={(col, c) => {
-        if (col === "comportamento") return ehComportamento(c.comportamento) ? <PilulaComportamento comportamento={c.comportamento} /> : "—";
         if (col === "uso") return c._count?.produtos ? `${c._count.produtos} produto(s)` : "—";
         return undefined;
       }}

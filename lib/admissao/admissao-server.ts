@@ -39,7 +39,7 @@ import {
   MSG_CODIGO_ERRADO, MSG_CODIGO_FORMATO, MSG_CODIGO_VENCIDO, MSG_EMAIL_NAO_VERIFICADO, MSG_SEM_EMAIL_AGUARDANDO_RH,
   podeConfirmarSemEmail, semEmailAguardandoRh,
   MSG_JA_ASSINADO, MSG_LINK_INVALIDO, MSG_MOTIVO, MSG_SEM_CONSENTIMENTO, MSG_VALIDADE,
-  ROTULO_SITUACAO, VALIDADE_PADRAO, caminhoPublicoAdmissao, codigoValido, documentosDaEmpresa,
+  ENCERRADAS, ROTULO_SITUACAO, VALIDADE_PADRAO, caminhoPublicoAdmissao, codigoValido, documentosDaEmpresa,
   avisoJornadaVazia, emailConfere, enderecoEmLinha, etapaPendente, expiraEm, faltaNaEtapa, linkValido, montarContrato,
   motivoValido, normalizarForm, obrigatoriosDa, podeIr, podeReenviar, validadeValida,
   type DadosContrato, type DocumentoPedido, type Etapa, type FormAdmissao, type SituacaoAdmissao,
@@ -520,14 +520,15 @@ export async function marcarAdmitido(
 
 /* ───────────────────────── RH: listar e acompanhar ───────────────────────── */
 
-export interface FiltroAdmissoes { situacao?: string | null; busca?: string | null; take?: number; skip?: number }
+/** `semEncerradas`: tira admitidas e canceladas (decisão D18, a fila do RH; ver `filtroDaFila`). */
+export interface FiltroAdmissoes { situacao?: string | null; busca?: string | null; semEncerradas?: boolean; take?: number; skip?: number }
 
 /** O filtro da lista do RH (busca por nome ou CPF, situação): o mesmo para listar e para contar. */
 function whereAdmissoes(empresaId: string, f: FiltroAdmissoes): Prisma.AdmissaoWhereInput {
   const busca = limpo(f.busca);
   return {
     empresaId,
-    ...(f.situacao && { situacao: f.situacao }),
+    ...(f.situacao ? { situacao: f.situacao } : f.semEncerradas ? { situacao: { notIn: [...ENCERRADAS] } } : {}),
     ...(busca && {
       colaborador: {
         OR: [

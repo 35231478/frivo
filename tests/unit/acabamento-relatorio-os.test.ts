@@ -39,7 +39,8 @@ describe("fotos do serviço (app) no relatório", () => {
     const { blocos } = blocosAtendidos(ativs, "Matriz");
     expect(blocos.map((b) => b.id)).toEqual(["eqA"]);
     expect(blocos[0].fotos).toEqual([
-      { url: IMG("antes"), legenda: "Antes do serviço" },
+      // R1: a foto do atendimento leva o momento (faixas) e a ref (rota de foto do link)
+      { url: IMG("antes"), legenda: "Antes do serviço", momento: "ANTES", ref: "fa:f1" },
       { url: IMG("dreno"), legenda: "Dreno desobstruído" },
       { url: IMG("outra-atividade"), legenda: "Filtro trocado" }, // tirada em outra atividade da OS: é do mesmo equipamento
     ]);

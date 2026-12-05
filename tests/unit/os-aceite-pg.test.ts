@@ -206,8 +206,11 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await retrato(x.atividades[1])).toMatchObject({ osConcluida: false, ultimaDaOs: true });
     await sync([opConcluir(x.atividades[1])]);
     expect(await retrato(x.atividades[1])).toEqual({ situacao: "PENDENTE", nome: null, confirmadoEm: null, osConcluida: true, ultimaDaOs: true, pedirAvaliacao: true });
-    // Quem só conclui (sem "OS › Editar") não colhe aceite: o retrato não leva nada
+    // N12 (ajustado): quem só conclui (sem "OS › Editar") também colhe o aceite — o retrato leva o cartão. Sem editar e
+    // sem concluir (só visualizar), nada
     comoTecnico("t1", "uT", montarPermissoes({ ordens: ["visualizar", "concluir"] }));
+    expect(await retrato(x.atividades[1])).toMatchObject({ situacao: "PENDENTE", osConcluida: true, ultimaDaOs: true });
+    comoTecnico("t1", "uT", montarPermissoes({ ordens: ["visualizar"] }));
     expect(await retrato(x.atividades[1])).toBeNull();
   });
 
@@ -243,19 +246,18 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await historico(x.id, "Serviço confirmado pelo cliente")).toHaveLength(1);
   });
 
-  it("o que a fila NÃO aceita: aceite antes de concluir, sem assinatura, sem nome, de quem só conclui, ou em atividade de outro técnico", async () => {
+  // N12 (ajustado): "de quem só conclui" saiu da lista do que a fila recusa — quem tem só "OS › Concluir" colhe o aceite
+  it("o que a fila NÃO aceita: aceite antes de concluir, sem assinatura, sem nome, ou em atividade de outro técnico (quem só conclui colhe: N12)", async () => {
     const x = await os();
     comoTecnico();
     expect((await sync([opAceite(x.a)]))[0]).toMatchObject({ ok: false, status: 409, erro: "Conclua a atividade antes de colher o aceite do cliente." });
     await sync([opConcluir(x.a)]);
     expect((await sync([opAceite(x.a, "João Pereira", "")]))[0]).toMatchObject({ ok: false, status: 400, erro: "Peça para o cliente assinar no quadro." });
     expect((await sync([opAceite(x.a, "Jo")]))[0]).toMatchObject({ ok: false, status: 400, erro: "Informe o nome completo de quem confirma." });
-    comoTecnico("t1", "uT", montarPermissoes({ ordens: ["visualizar", "concluir"] }));
-    expect((await sync([opAceite(x.a)]))[0]).toMatchObject({ ok: false, status: 403, erro: "Sem permissão para registrar o aceite do cliente." });
     comoTecnico("t2", "uT2");
     expect((await sync([opAceite(x.a)]))[0]).toMatchObject({ ok: false, status: 403 });
     expect(await aceite(x.id)).toMatchObject({ situacao: "PENDENTE", nome: null, assinatura: null });
-    comoTecnico();
+    comoTecnico("t1", "uT", montarPermissoes({ ordens: ["visualizar", "concluir"] }));
     expect((await sync([opAceite(x.a)]))[0]).toMatchObject({ ok: true, status: 201 });
   });
 
@@ -890,7 +892,9 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
   });
 
   /* ───────── permissões ───────── */
-  it("RBAC: ver = OS › Visualizar; enviar e colher no local = OS › Editar; sem módulo, sem login e outra empresa não passam", async () => {
+  // N12 (ajustado): "tudo menos editar" tinha concluir — agora o "Enviar ao cliente" passa com concluir (teste próprio
+  // abaixo); aqui fica "tudo menos editar e concluir". O registro do aceite pelo escritório continua só com editar
+  it("RBAC: ver = OS › Visualizar; enviar = Editar ou Concluir (N12); colher pelo escritório = Editar; sem módulo, sem login e outra empresa não passam", async () => {
     const x = await concluida();
     const antes = JSON.stringify(await aceite(x.id));
     const todas = async () => [
@@ -899,7 +903,7 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     ];
     comOs(["visualizar"]);
     expect(await todas()).toEqual([200, 403, 403]);
-    comOs(["visualizar", "criar", "concluir", "excluir"]); // tudo menos editar
+    comOs(["visualizar", "criar", "excluir"]); // tudo menos editar e concluir
     expect(await todas()).toEqual([200, 403, 403]);
     comoEscritorio(montarPermissoes({ pmoc: ["visualizar", "editar"], financeiro: ["visualizar"] })); // sem o módulo de OS
     expect(await todas()).toEqual([403, 403, 403]);
@@ -917,5 +921,34 @@ describe.skipIf(!URL_PG)("Aceite do cliente na conclusão da OS (PostgreSQL real
     expect(await todas()).toEqual([200, 200, 200]);
     // O link público não depende de nada disso: só do token (testado acima) — e as rotas da OS nunca devolvem o aceite de outra empresa
     expect((await chamar(R_ACEITE, "GET", { id: x.id })).json.aceite.nome).toBe("Fulano de Tal");
+  });
+
+  it("N12: quem tem só 'OS › Concluir' vê o cartão no app, colhe a assinatura pela fila e manda o link; o resto do aceite continua com Editar", async () => {
+    const { podeColherAceite, PERMISSOES_COLHER_ACEITE } = await import("@/lib/os/aceite");
+    const soConcluir = montarPermissoes({ ordens: ["visualizar", "concluir"] });
+    // A regra (uma só: retrato, fila e "Enviar ao cliente")
+    expect(PERMISSOES_COLHER_ACEITE).toEqual([["ordens", "editar"], ["ordens", "concluir"]]);
+    expect(podeColherAceite(soConcluir, "TECNICO")).toBe(true);
+    expect(podeColherAceite(montarPermissoes({ ordens: ["visualizar", "editar"] }), "TECNICO")).toBe(true);
+    expect(podeColherAceite(montarPermissoes({ ordens: ["visualizar", "criar", "excluir"] }), "TECNICO")).toBe(false);
+    // 1) o retrato do app leva o aceite
+    const x = await os();
+    comoTecnico("t1", "uT", soConcluir);
+    await sync([opConcluir(x.a)]);
+    const retrato = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: x.a })).json.aceite;
+    expect(retrato).toMatchObject({ situacao: "PENDENTE", osConcluida: true, ultimaDaOs: true });
+    // 2) o "Enviar ao cliente" (link) passa
+    const r = await chamar(R_ENVIAR, "POST", { id: x.id });
+    expect(r.status).toBe(200);
+    expect(r.json).toMatchObject({ emailEnviado: true });
+    // 3) a assinatura no local, pela fila
+    expect((await sync([opAceite(x.a)]))[0]).toMatchObject({ ok: true, status: 201 });
+    expect(await aceite(x.id)).toMatchObject({ situacao: "CONFIRMADO", metodo: "LOCAL", colhidoPorId: "uT" });
+    // O resto do RBAC do aceite não muda: registrar pelo escritório e o "visto" continuam exigindo Editar
+    const y = await concluida();
+    comOs(["visualizar", "concluir"]);
+    expect((await chamar(R_ACEITE, "POST", { id: y.id }, { nome: "Fulano de Tal", assinatura: ASSINATURA })).status).toBe(403);
+    expect((await chamar(R_VISTO, "POST", { id: y.id })).status).toBe(403);
+    expect((await chamar(R_ENVIAR, "POST", { id: y.id })).status).toBe(200);
   });
 });

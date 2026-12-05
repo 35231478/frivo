@@ -8,8 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
 import { toast } from "@/components/ui/avisos";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
+import { MOTIVO_MINIMO, MSG_MOTIVO_CURTO } from "@/lib/os/sem-equipamento";
 
-export const MOTIVO_MINIMO = 10;
+// O mínimo é o mesmo do servidor e do app (N13: o motivo também vai pela fila do app)
+export { MOTIVO_MINIMO };
 
 /**
  * Saída pontual da trava de equipamento: "Concluir sem equipamento — justificar". Só para quem pode
@@ -28,7 +30,7 @@ export function ConcluirSemEquipamento({ osId, atividadeId, onConcluido, classNa
 
   async function enviar() {
     const texto = motivo.trim();
-    if (texto.length < MOTIVO_MINIMO) { setErro(`Explique o motivo (pelo menos ${MOTIVO_MINIMO} caracteres).`); return; }
+    if (texto.length < MOTIVO_MINIMO) { setErro(MSG_MOTIVO_CURTO); return; }
     setEnviando(true); setErro("");
     try {
       const r = await fetch(`/api/ordens/${osId}/concluir-sem-equipamento`, {

@@ -113,8 +113,9 @@ describe("gaveta Equipes na tela de Colaboradores", () => {
     expect(chamadas.filter((c) => c.url === "/api/equipes/montador" && c.metodo === "GET")).toHaveLength(1);
     expect($$("[data-equipe]").map((e) => e.getAttribute("data-equipe-nome"))).toEqual(["Alfa", "Beta"]);
     expect(lider("eqA")).toBe("t1");
-    expect(txt($("[data-rodape-equipes]"))).toContain("lista de equipes");
-    expect($<HTMLAnchorElement>("[data-lista-equipes]")!.getAttribute("href")).toBe("/equipes");
+    // Decisão D19 (auditoria 05/12): a gaveta é o lugar das equipes; o rodapé não leva mais à lista /equipes
+    expect(txt($("[data-rodape-equipes]"))).toContain("ficha de cada equipe");
+    expect($("[data-lista-equipes]")).toBeNull();
     expect($<HTMLAnchorElement>('[data-ficha-equipe="eqA"]')!.getAttribute("href")).toBe("/equipes/eqA/editar");
   });
 

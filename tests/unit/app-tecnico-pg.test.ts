@@ -337,7 +337,8 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     expect(b.fotos.map((f) => f.legenda)).toEqual(["Antes do serviço", "Dreno e bandeja", "Limpeza dos filtros de ar", "Depois do serviço"]);
     expect(dados.adicionais).toEqual([{
       id: expect.any(String), descricao: "Troca do controle remoto (pedido do cliente)", atividade: "Preventiva mensal", equipamento: "Split Sala 2",
-      statusCobranca: "A_AVALIAR", criadoPor: "João", fotos: [{ url: FOTO, legenda: "Adicional — foto 1" }],
+      // R1: a foto do adicional leva a ref (rota de foto do link)
+      statusCobranca: "A_AVALIAR", criadoPor: "João", fotos: [{ url: FOTO, legenda: "Adicional — foto 1", ref: expect.stringMatching(/^sa:/) }],
     }]);
     // Histórico do equipamento: medições e áudio no eqA; o adicional no eqB (mesmo não atendido)
     const { carregarHistoricoEquipamento } = await import("@/lib/equipamento-historico");
@@ -389,8 +390,15 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
     expect(r2.json.resultados.map((x: any) => x.ok)).toEqual([true, true]);
     expect(r2.json.resultados[1].dados.marcados.sort()).toEqual(["i1", "i2"]);
     // Operação malformada não derruba o lote
+    // (N4, decisão do Edione: "aF" é de AMANHÃ — o início dela é recusado com a data; antes, começava. A operação válida
+    // continua sendo processada: o lote não cai)
     const r3 = await sync([{ id: "x", tipo: "inventado", atividadeId: "aB" }, op("iniciar", "aF")]);
-    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [true, 200]]);
+    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [false, 409]]);
+    expect(r3.json.resultados[1].erro).toMatch(/^Agendada para .*: “Cheguei” e “A caminho” só no dia dela\.$/);
+    // a de hoje começa (na OS que já está em execução, para não mexer nas outras deste arquivo)
+    await prisma.atividadeOs.create({ data: { id: "aHojeN4", empresaId: "e1", ordemServicoId: "osD", titulo: "Hoje, mais tarde", tecnicoId: "t1", dataAgendada: new Date(hoje.getTime() + 16 * H), status: "AGENDADA" } });
+    const r4 = await sync([{ id: "y", tipo: "inventado", atividadeId: "aB" }, op("iniciar", "aHojeN4")]);
+    expect(r4.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[false, 400], [true, 200]]);
   });
 
   it("medição = só captura: número + unidade; nada de OK/Atenção; N/A limpa o número e medir tira o N/A; item comum não aceita número", async () => {
@@ -424,10 +432,11 @@ describe.skipIf(!URL_PG)("app do técnico: Meu dia, escopo e sincronização off
       op("concluir", "aB", { dados: {} }),
     ]);
     expect(r2.json.resultados.map((x: any) => x.ok)).toEqual([true, true, true]);
-    // Concluir de novo (reenvio de outro aparelho) não é erro; mexer depois de concluída é (reabra)
-    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("resposta", "aB", { equipamentoId: "eqC", itemId: "i1", dados: { status: "ATENCAO" } })]);
-    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [false, 409]]);
-    expect(r3.json.resultados[1].erro).toBe("Atividade concluída: reabra a atividade para alterar a execução.");
+    // Concluir de novo (reenvio de outro aparelho) não é erro; mexer depois de concluída é. Ajustado pela decisão N9: a
+    // resposta do checklist que chega depois da conclusão ENTRA (era 409); o resto (aqui o "Tudo OK") volta com quem concluiu
+    const r3 = await sync([op("concluir", "aB", { dados: {} }), op("tudoOk", "aB", { equipamentoId: "eqC" })]);
+    expect(r3.json.resultados.map((x: any) => [x.ok, x.status])).toEqual([[true, 200], [false, 410]]);
+    expect(r3.json.resultados[1].erro).toMatch(/^Atividade concluída por você às \d\d:\d\d: o “Tudo OK” não entra mais\. Fotos e respostas do checklist entram\.$/);
   });
 
   it("áudio: tipo conferido pelos bytes (imagem disfarçada é recusada), servido como áudio só para a empresa; tirar o áudio", async () => {

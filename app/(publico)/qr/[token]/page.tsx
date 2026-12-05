@@ -8,7 +8,7 @@ import { getPortalBranding } from "@/lib/portal-server";
 import { getPortalSession } from "@/lib/auth-portal";
 import { auth } from "@/lib/auth";
 import { pode } from "@/lib/permissoes";
-import { mesclarQrConfig } from "@/lib/qr-config";
+import { contatoDoQr, getContatoDaEmpresaQr, mesclarQrConfig } from "@/lib/qr-config";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { QrPublicoClient } from "@/components/public/qr-publico-client";
 import { formatarData } from "@/lib/utils";
@@ -58,11 +58,14 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
     && pode(sessaoEquipe.user.permissoes, "equipamentos", "visualizar", sessaoEquipe.user.role)
       ? `/equipamentos/${qrcode.equipamentoId}?aba=atendimentos`
       : null;
-  const [branding, configRow] = await Promise.all([
+  const [branding, configRow, contatoEmpresa] = await Promise.all([
     getPortalBranding(empresaId),
     prisma.configuracao.findUnique({ where: { empresaId }, select: { qrConfig: true } }),
+    getContatoDaEmpresaQr(empresaId),
   ]);
   const cfg = mesclarQrConfig(configRow?.qrConfig);
+  // D5 (05/12): WhatsApp e site vazios no QR usam o celular e o site dos Dados da empresa
+  const contato = contatoDoQr(cfg, contatoEmpresa);
   // "Logado" para as restrições do QR: contato do portal DA MESMA EMPRESA — e, para abrir
   // chamado, do MESMO CLIENTE do equipamento (contato de outro cliente não abre OS aqui).
   const sessao = await getPortalSession();
@@ -72,7 +75,7 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
 
   // ── Página pública desativada → acesso restrito ──
   if (!cfg.paginaPublicaAtiva) {
-    const wpp = soDigitos(cfg.whatsappNumero);
+    const wpp = soDigitos(contato.whatsapp);
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 text-center">
         {branding.logo ? (
@@ -181,8 +184,8 @@ export default async function QrPublicoPage({ params }: { params: Promise<{ toke
           ultima: pmoc.ultima ? dataBRDoPlano(pmoc.ultima) : null, proxima: pmoc.proxima ? dataBRDoPlano(pmoc.proxima) : null }
       : null,
     botoes: {
-      whatsapp: cfg.botaoWhatsapp && soDigitos(cfg.whatsappNumero) ? `https://wa.me/55${soDigitos(cfg.whatsappNumero)}` : null,
-      site: cfg.linkSite || null,
+      whatsapp: cfg.botaoWhatsapp && soDigitos(contato.whatsapp) ? `https://wa.me/55${soDigitos(contato.whatsapp)}` : null,
+      site: contato.site || null,
       chamado: (cfg.botaoChamado ? (cfg.chamadoSomenteLogado && !logado ? "login" : "form") : null) as "login" | "form" | null,
       orcamento: (cfg.botaoOrcamento ? (cfg.orcamentoSomenteLogado && !logado ? "login" : "form") : null) as "login" | "form" | null,
     },

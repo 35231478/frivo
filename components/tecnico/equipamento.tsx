@@ -3,13 +3,13 @@
 import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/lib/tecnico/comissao";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BotaoVoltar } from "@/components/tecnico/grade";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, UserX } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, UserX } from "lucide-react";
 import { semTravessao } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { toast } from "@/components/ui/avisos";
+import { confirmar, toast } from "@/components/ui/avisos";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
@@ -21,15 +21,19 @@ import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
-import { irPara, voltarPara } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
+import {
+  MSG_DESFAZER_GRAVACOES_SUBINDO, MSG_DESFAZER_SUBINDO, MSG_DESFEITO_APARELHO, MSG_DESFEITO_SERVIDOR, planoDesfazer, podeDesfazerCadastro, textoConfirmarDesfazer,
+} from "@/lib/tecnico/desfazer-cadastro";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
 import { listaCurta, progressoDoChecklist, ROTULO_STATUS, type StatusItem } from "@/lib/execucao/pendencias";
-import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, RespostaTela } from "@/lib/tecnico/offline/tipos";
+import type { EquipamentoTela, ExecucaoTela, FotoTela, ItemTela, NovaOperacao, OperacaoFila, RespostaTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const srcAudio = (r?: RespostaTela) => (r?.audioLocal ? r.audioLocal : r?.audioId ? `/api/checklist-respostas/${r.audioId}/audio` : null);
 
@@ -72,6 +76,11 @@ interface Props {
   comissao?: ComissaoRetrato | null;
   /** A23: a legenda das fotos se corrige (lib/tecnico/offline/estado › podeEditarLegenda); ausente = só pela OS encerrada */
   podeLegenda?: boolean;
+  /** N8: a última gravação deste aparelho neste equipamento (lib/tecnico/autoria › ultimoToqueNoAparelho); null = nenhuma */
+  ultimoToque?: number | null;
+  /** N6: o retrato e a fila desta atividade (desfazer o próprio cadastro em campo); ausentes = sem a ação */
+  r?: RetratoAtividade;
+  fila?: OperacaoFila[];
 }
 
 /**
@@ -80,9 +89,26 @@ interface Props {
  * vira "Atenção" com a foto a um toque) › Depois (fotos e observação). "Concluir e ir para o próximo" fica sempre
  * embaixo; materiais do equipamento e "não atendido" ficam no ⋯. Tudo grava no aparelho.
  */
-export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs }: Props) {
+export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, ultimoToque = null, r, fila }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
+  const { motor } = useTecnico();
+  // N6: o equipamento que ELE cadastrou em campo nesta OS se desfaz pelo ⋯, antes de concluir
+  const desfazivel = !!r && !!fila && podeDesfazerCadastro(x, fila, equipamentoId);
+  async function desfazerCadastro() {
+    setMenu(false);
+    if (!motor || !r) return;
+    const plano0 = planoDesfazer(r, await motor.banco.filaDaAtividade(atividadeId), equipamentoId);
+    if (!plano0.ok) { toast(plano0.motivo, "erro"); return; }
+    if (!(await confirmar({ titulo: "Desfazer o cadastro?", mensagem: textoConfirmarDesfazer(plano0), perigo: true, confirmarTexto: "Desfazer cadastro" }))) return;
+    // A fila pode ter andado durante a confirmação (o cadastro subiu): vale o plano de agora
+    const plano = planoDesfazer(r, await motor.banco.filaDaAtividade(atividadeId), equipamentoId);
+    if (!plano.ok) { toast(plano.motivo, "erro"); return; }
+    if (!(await motor.retirarPendentes(plano.retirar))) { toast(plano.onde === "aparelho" ? MSG_DESFAZER_SUBINDO : MSG_DESFAZER_GRAVACOES_SUBINDO, "info"); return; }
+    if (plano.onde === "servidor") await registrar([{ tipo: "desfazerCadastroEquipamento", atividadeId, dados: { equipamentoId } }]);
+    toast(plano.onde === "aparelho" ? MSG_DESFEITO_APARELHO : MSG_DESFEITO_SERVIDOR);
+    irPara({ ver: "os", a: atividadeId }, true);
+  }
   const so = x.bloqueada;
   const marca = { osNumero: x.os.numero, endereco };
   const [atencao, setAtencao] = useState<ItemTela | null>(null);
@@ -150,7 +176,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const ultimaResposta = useRef<{ itemId: string; valor: unknown } | null>(null);
   const ultimo = useRef(e);
   ultimo.current = e;
+  // N8: outra pessoa gravou neste equipamento depois da última vez que este técnico mexeu — avisa ao abrir e ao gravar
+  // uma resposta por cima (o retrato pode ter chegado com a tela aberta). Só avisa: a última gravação continua valendo
+  const meuUltimo = useRef(ultimoToque);
+  meuUltimo.current = ultimoToque;
+  const [aviso, setAviso] = useState(() => avisoColega(e.colega, ultimoToque));
   const responder = (itemId: string, dados: Record<string, unknown>) => {
+    const agora = avisoColega(ultimo.current.colega, meuUltimo.current);
+    if (agora) setAviso(agora);
     const p = registrar([op({ tipo: "resposta", itemId, dados })]);
     gravacao.current = p;
     ultimaResposta.current = "valor" in dados ? { itemId, valor: dados.valor ?? null } : null;
@@ -266,6 +299,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
           {qr && <span className="tabular-nums" data-qr-equip>QR {qr}</span>}
         </p>
+        {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
             <SeloGarantia fim={e.equipamento.garantiaAte} texto />
@@ -475,6 +509,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             {!so && (
               <button type="button" onClick={() => { setMenu(false); setNaoAtendido(true); }} data-nao-atendido className={ITEM_MENU_OS}>
                 <UserX className="w-5 h-5 text-ink-muted" aria-hidden /> {e.feito ? "Não deu para atender este equipamento" : "Marcar como não atendido"}
+              </button>
+            )}
+            {desfazivel && (
+              <button type="button" onClick={() => void desfazerCadastro()} data-desfazer-cadastro className={ITEM_MENU_OS}>
+                <Undo2 className="w-5 h-5 text-ink-muted" aria-hidden /> Desfazer cadastro
               </button>
             )}
           </div>
