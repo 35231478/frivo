@@ -78,7 +78,10 @@ describe("as portas perguntam ao módulo (um jeito só)", () => {
   });
 
   it("as guardas do PMOC e das obras olham o portal (e o PMOC, o dele)", () => {
-    expect(ler("lib/pmoc-portal-rotas.ts")).toContain('exigirPortalNaApi(sessao.user.empresaId, "pmoc")');
+    // Rodada 3 (PR 3): a guarda leva o módulo da rota (o PMOC por padrão; o relatório do contrato pede "contratos")
+    expect(ler("lib/pmoc-portal-rotas.ts")).toContain('modulo: "pmoc" | "contratos" = "pmoc"');
+    expect(ler("lib/pmoc-portal-rotas.ts")).toContain("exigirPortalNaApi(sessao.user.empresaId, modulo)");
+    expect(ler("app/api/portal/contratos/[id]/relatorio-mensal/route.ts")).toContain('guardaPortalDocumentos("contratos")');
     expect(ler("lib/projetos/portal-server.ts")).toContain("exigirPortalNaApi(");
     expect(ler("lib/projetos/portal-server.ts")).toContain("permissoesComModulos(");
   });

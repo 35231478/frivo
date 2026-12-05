@@ -51,12 +51,12 @@ afterEach(async () => { await act(async () => root?.unmount()); root = undefined
 
 const equip = (over: Partial<EquipamentoPortal>): EquipamentoPortal => ({
   id: "e", nome: "Equipamento", modelo: null, marca: null, tipo: "Split", capacidade: null, numeroSerie: null, tag: null,
-  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA",
+  localId: "u1", local: "Sede", setor: null, etiqueta: null, foto: null, ultima: null, proxima: null, ocorrenciasAbertas: 0, situacao: "EM_DIA", pmoc: null,
   ...over,
 });
 const LISTA: EquipamentoPortal[] = [
   equip({ id: "a", nome: "Split Recepção", marca: "Frescor", capacidade: "12.000 BTU/h", numeroSerie: "SN-001", localId: "u2", local: "Filial Norte", setor: "Térreo · Recepção",
-    tipo: "Split Hi-Wall", ultima: "2027-01-10", proxima: "2027-02-01", situacao: "ATRASADA", foto: "/api/portal/equipamentos/a/foto?v=1" }),
+    tipo: "Split Hi-Wall", ultima: "2027-01-10", proxima: "2027-02-01", situacao: "A_AGENDAR", foto: "/api/portal/equipamentos/a/foto?v=1" }),
   equip({ id: "b", nome: "Cassete Auditório", marca: "Ventis", modelo: "VX-48", tipo: "Cassete", etiqueta: "EQ-0042", situacao: "OCORRENCIA", ocorrenciasAbertas: 1 }),
   equip({ id: "c", nome: "Bebedouro Copa", tipo: "Bebedouro", situacao: "SEM_PROGRAMACAO" }),
 ];
@@ -74,7 +74,7 @@ describe("Equipamentos do portal", () => {
     const a = $("[data-tabela-equipamentos-portal] [data-equipamento-portal='a']")!;
     expect(txt(a.querySelector("[data-nome-equipamento]"))).toBe("Split Recepção");
     expect(txt(a)).toContain("Filial Norte");
-    expect(a.querySelector("[data-situacao-equipamento]")!.getAttribute("data-situacao-equipamento")).toBe("ATRASADA");
+    expect(a.querySelector("[data-situacao-equipamento]")!.getAttribute("data-situacao-equipamento")).toBe("A_AGENDAR");
     expect(a.querySelector("img")!.getAttribute("src")).toBe("/api/portal/equipamentos/a/foto?v=1");
     const b = $("[data-tabela-equipamentos-portal] [data-equipamento-portal='b']")!;
     expect(txt(b)).toContain("VX-48");
@@ -103,13 +103,13 @@ describe("Equipamentos do portal", () => {
     expect(linhasTabela()).toEqual(["c"]);
     await clicar($("[data-limpar-filtros]"));
 
-    await clicar($("[data-chip='ATRASADA']"));
+    await clicar($("[data-chip='A_AGENDAR']"));
     expect(linhasTabela()).toEqual(["a"]);
-    await clicar($("[data-chip='ATRASADA']"));
+    await clicar($("[data-chip='A_AGENDAR']"));
     expect(linhasTabela()).toEqual(["a", "b", "c"]);
 
     await clicar($("[data-agrupar-local] input"));
-    expect($$("[data-grupo-local]").map((g) => [g.getAttribute("data-grupo-local"), txt(g.querySelector("h2"))])).toEqual([["u2", "Filial Norte · 1"], ["u1", "Sede · 2"]]);
+    expect($$("[data-grupo-local]").map((g) => [g.getAttribute("data-grupo-local"), txt(g.querySelector("h2"))])).toEqual([["u2", "Filial Norte 1"], ["u1", "Sede 2"]]);
   });
 
   it("sem equipamento: o estado vazio com o nome da empresa", async () => {

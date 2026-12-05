@@ -8,6 +8,8 @@ import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/component
 import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
 import { modulosDoPortal } from "@/lib/portal/modulos-server";
+import { RelatorioMensalContratos } from "@/components/portal/relatorio-mensal-contrato";
+import { mesesDoRelatorioDoContrato } from "@/lib/contratos/relatorio-mensal-server";
 
 export const metadata: Metadata = { title: "Portal — Documentos" };
 export const dynamic = "force-dynamic";
@@ -63,6 +65,9 @@ export default async function PortalDocumentos() {
           />
         ))}
       </PortalSecao>
+
+      {/* Rodada 3 (PR 3): o relatório mensal do contrato para o fiscal (o contrato encerrado mantém os meses da vigência) */}
+      {modulos.contratos && <RelatorioMensalContratos contratos={contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora) }))} />}
 
       {modulos.contratos && <div className="grid gap-6 lg:grid-cols-2">
         <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>

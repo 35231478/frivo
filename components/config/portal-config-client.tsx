@@ -8,14 +8,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField, FormGrid } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Check, Upload, X } from "lucide-react";
+import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 
 export function PortalConfigClient() {
   const [cor, setCor] = useState<string>(acento.DEFAULT);
   const [boasVindas, setBoasVindas] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [aceiteObrigatorio, setAceiteObrigatorio] = useState(false);
+  // Rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como em dia
+  const [tolerancia, setTolerancia] = useState("0");
   const [salvando, setSalvando] = useState(false);
   const [ok, setOk] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/configuracoes").then((r) => r.json()).then((c) => {
@@ -23,6 +27,7 @@ export function PortalConfigClient() {
       if (c?.portalBoasVindas) setBoasVindas(c.portalBoasVindas);
       if (c?.portalLogo) setLogo(c.portalLogo);
       setAceiteObrigatorio(!!c?.portalAceiteObrigatorio);
+      setTolerancia(String(c?.preventivaToleranciaDias ?? 0));
     }).catch(() => {});
   }, []);
 
@@ -33,13 +38,17 @@ export function PortalConfigClient() {
   }
 
   async function salvar() {
-    setSalvando(true); setOk(false);
+    setSalvando(true); setOk(false); setErro(null);
     try {
       const res = await fetch("/api/configuracoes", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ portalCorPrimaria: cor, portalBoasVindas: boasVindas || null, portalLogo: logo, portalAceiteObrigatorio: aceiteObrigatorio }),
+        body: JSON.stringify({
+          portalCorPrimaria: cor, portalBoasVindas: boasVindas || null, portalLogo: logo, portalAceiteObrigatorio: aceiteObrigatorio,
+          preventivaToleranciaDias: tolerancia.trim() === "" ? 0 : Number(tolerancia),
+        }),
       });
       if (res.ok) { setOk(true); setTimeout(() => setOk(false), 2500); }
+      else setErro((await res.json().catch(() => null))?.erro ?? "Não foi possível salvar.");
     } finally { setSalvando(false); }
   }
 
@@ -78,9 +87,18 @@ export function PortalConfigClient() {
           dica="Mesmo ligado, o cliente sempre pode abrir um chamado de emergência sem confirmar: equipamento parado não espera."
         />
       </div>
+      <div className="border-t border-surface-border pt-3" data-config-tolerancia-preventiva>
+        <FormField
+          label="Tolerância da preventiva do PMOC (dias)"
+          dica={`Dias depois do fim do mês de competência em que a preventiva ainda conta como em dia, no portal e no relatório mensal do contrato. 0: só dentro do mês. Até ${TOLERANCIA_MAXIMA_DIAS}.`}
+        >
+          <Input type="number" inputMode="numeric" min={0} max={TOLERANCIA_MAXIMA_DIAS} step={1} value={tolerancia} onChange={(e) => setTolerancia(e.target.value)} className="w-28 tabular-nums" />
+        </FormField>
+      </div>
       <div className="flex items-center gap-3">
         <Button onClick={salvar} loading={salvando}><Check className="w-4 h-4" /> Salvar</Button>
         {ok && <span className="text-sm text-success-700">Alterações salvas.</span>}
+        {erro && <span className="text-sm text-atrasado-texto" role="alert">{erro}</span>}
       </div>
     </div>
   );
