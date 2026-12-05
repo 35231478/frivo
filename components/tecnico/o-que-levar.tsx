@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Package } from "lucide-react";
 import { BotaoVoltar } from "@/components/tecnico/grade";
 import { cn, formatarData } from "@/lib/utils";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
 import { CHAVE_SEPARADO, limparSeparados, marcarSeparado, origensDosMateriais, separadosDoDia, textoSeparados, type SeparadoGuardado } from "@/lib/tecnico/separei";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -84,7 +84,7 @@ interface ListaGuardada { dados: { dia?: string | null; atividades?: CartaoTela[
 export function VistaOQueLevar({ dia }: { dia?: string }) {
   const { motor, config, estado } = useTecnico();
   const { g, guardar } = useSeparado();
-  const [lido, setLido] = useState<{ dia: string; cartoes: CartaoTela[]; fila: OperacaoFila[]; doMeuDia: boolean } | null>(null);
+  const [lido, setLido] = useState<{ dia: string; cartoes: CartaoTela[]; fila: OperacaoFila[]; hoje: boolean } | null>(null);
   useEffect(() => {
     let vivo = true;
     const banco = motor?.banco;
@@ -92,18 +92,20 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
       if (!vivo) return;
       const hoje = meuDia?.dados?.dia ?? chaveDiaBR(new Date());
       const alvo = dia ?? hoje;
-      const doMeuDia = alvo === hoje && !!meuDia?.dados;
-      const cartoes = doMeuDia
-        ? [...(meuDia!.dados!.anteriores ?? []), ...(meuDia!.dados!.atividades ?? [])]
-        : agenda?.dados?.dias?.find((x) => x.dia === alvo)?.atividades ?? [];
-      setLido({ dia: alvo, cartoes, fila, doMeuDia });
-    }).catch(() => { if (vivo) setLido({ dia: dia ?? chaveDiaBR(new Date()), cartoes: [], fila: [], doMeuDia: !dia }); });
+      // A10 (auditoria 05/12): aberta pela Agenda (com `dia`), a lista é a do dia DA AGENDA — a mesma do card tocado,
+      // também quando o dia é hoje. Sem `dia` (o card do Meu dia), a do Meu dia
+      const daAgenda = dia ? agenda?.dados?.dias?.find((x) => x.dia === alvo)?.atividades : undefined;
+      const cartoes = daAgenda
+        ?? (alvo === hoje && meuDia?.dados ? [...(meuDia.dados.anteriores ?? []), ...(meuDia.dados.atividades ?? [])] : []);
+      setLido({ dia: alvo, cartoes, fila, hoje: alvo === hoje });
+    }).catch(() => { if (vivo) setLido({ dia: dia ?? chaveDiaBR(new Date()), cartoes: [], fila: [], hoje: !dia }); });
     return () => { vivo = false; };
   }, [motor, estado.versao, dia]);
 
-  const voltar = dia && !lido?.doMeuDia ? { rotulo: "Agenda", v: { ver: "agenda" } as const } : { rotulo: "Meu dia", v: { ver: "dia" } as const };
+  // A10: volta para onde abriu (a Agenda, com `dia`; o Meu dia, sem)
+  const voltar = dia ? { rotulo: "Agenda", v: { ver: "agenda" } as const } : { rotulo: "Meu dia", v: { ver: "dia" } as const };
   const topo = (
-    <BotaoVoltar rotulo={voltar.rotulo} onClick={() => irPara(voltar.v)} />
+    <BotaoVoltar rotulo={voltar.rotulo} onClick={() => voltarPara(voltar.v)} />
   );
   if (!lido || !g) return <div className="space-y-4" data-vista="levar">{topo}<div className="h-32 rounded-card bg-white border border-surface-border animate-pulse" /></div>;
 
@@ -119,7 +121,7 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2"><Package className="w-6 h-6 text-primary-700" aria-hidden /> O que levar</h1>
         <p className="text-sm text-ink-muted first-letter:uppercase" data-resumo-levar>
-          {lido.doMeuDia ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}{itens.length ? ` · ${resumoDoQueLevar(itens.length, os)}` : ""}
+          {lido.hoje ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}{itens.length ? ` · ${resumoDoQueLevar(itens.length, os)}` : ""}
         </p>
       </header>
       {!itens.length ? (

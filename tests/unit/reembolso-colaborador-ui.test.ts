@@ -361,10 +361,11 @@ describe("app › lançar despesa: a política da empresa", () => {
     servidor = [despesa({ id: "1", clientId: "a" })];
     await abrirDespesas(comPolitica({ exigeOs: true }));
     await esperarAte(() => $$("[data-despesa]").length === 1, "lista");
-    await preencher("COMBUSTIVEL", "50");
-    await clicar($("[data-foto-falsa]"));
+    // A5 (auditoria 05/12): o bloqueio vem ANTES de preencher — só o porquê e o caminho, sem formulário nem "Lançar"
+    await clicar($(`[data-lancar-despesa]`));
     expect(texto($("[data-exige-os]"))).toBe("A empresa pede a OS em toda despesa: lance de dentro da OS.");
-    expect(salvar().disabled).toBe(true);
+    expect($("[data-categoria]")).toBeNull();
+    expect($("[data-salvar-despesa]")).toBeNull();
     expect($("[data-falta-despesa]")).toBeNull();
     act(() => root.unmount()); caixa.remove(); document.body.innerHTML = "";
     await abrirDespesas(comPolitica({ exigeOs: true }));

@@ -41,6 +41,8 @@ const ESPERA_MAX_MS = 5 * 60_000;
 /** Prazo de um envio da fila (um lote) e de uma leitura (retrato, Meu dia): passou disso, é falha de rede */
 export const PRAZO_ENVIO_MS = 90_000;
 export const PRAZO_LEITURA_MS = 30_000;
+/** A20 — com quantos dias o que já subiu (e a cópia da OS fora do dia e da Agenda) sai do aparelho */
+export const DIAS_FAXINA = 3;
 
 export function novoId(): string {
   const c = globalThis.crypto;
@@ -278,6 +280,46 @@ export class MotorSync {
     await this.banco.remover(seqs);
     await this.recontar(true);
     return seqs.length;
+  }
+
+  /**
+   * A17: o escritório tirou o equipamento da OS — o que o técnico gravou nele e ainda não subiu daria 404 um a um
+   * (e seguraria a OS). Descarta de uma vez só o DESTE equipamento nesta atividade; o que já subiu fica.
+   */
+  async descartarDoEquipamento(atividadeId: string, equipamentoId: string) {
+    const seqs = (await this.banco.fila())
+      .filter((o) => o.atividadeId === atividadeId && o.estado !== "enviada" && "equipamentoId" in o && o.equipamentoId === equipamentoId)
+      .map((o) => o.seq!);
+    if (!seqs.length) return 0;
+    await this.banco.remover(seqs);
+    await this.recontar(true);
+    return seqs.length;
+  }
+
+  /**
+   * A20 (auditoria 05/12): o que já não serve no aparelho. A foto enviada só saía da fila quando chegava uma cópia nova
+   * da OS; se a cópia falhava e a OS saía do dia, ficava para sempre (até "sem espaço"). Aqui, com mais de
+   * `DIAS_FAXINA` dias, saem: as gravações JÁ CONFIRMADAS pelo servidor de OS que não estão em `manter` (o dia e a
+   * Agenda), e a cópia dessas OS — só se nada delas ainda espera para subir (pendente ou recusada nunca sai daqui).
+   */
+  async faxina(manter: Iterable<string>, dias = DIAS_FAXINA): Promise<{ gravacoes: number; copias: number }> {
+    const limite = this.agora() - dias * 86_400_000;
+    const fica = new Set(manter);
+    const fila = await this.banco.fila();
+    const vivas = new Set(fila.filter((o) => o.estado !== "enviada").map((o) => o.atividadeId));
+    const fora = (atividadeId: string) => atividadeId !== SEM_OS && !fica.has(atividadeId) && !vivas.has(atividadeId);
+    const velhas = fila.filter((o) => o.estado === "enviada" && fora(o.atividadeId) && (o.enviadaEm ?? Infinity) < limite).map((o) => o.seq!);
+    await this.banco.remover(velhas);
+    let copias = 0;
+    for (const r of await this.banco.retratos()) {
+      if (!fora(r.atividadeId) || r.salvoEm >= limite) continue;
+      // Sem a cópia, as confirmadas que sobraram desta OS não têm sobre o que se mostrar
+      await this.banco.remover(fila.filter((o) => o.atividadeId === r.atividadeId && o.estado === "enviada").map((o) => o.seq!).filter((s) => !velhas.includes(s)));
+      await this.banco.apagarRetrato(r.atividadeId);
+      copias++;
+    }
+    if (velhas.length || copias) await this.recontar(true);
+    return { gravacoes: velhas.length, copias };
   }
 
   /* ── baixar ── */

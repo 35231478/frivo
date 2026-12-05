@@ -44,6 +44,9 @@ describe("C2/C3 — o servidor respondeu com erro: o motivo dele, não 'Sem sina
     const comSinal = textoSemDadosDoDia(undefined, false);
     expect(comSinal.causa).toBe("erro");
     expect(`${comSinal.titulo} ${comSinal.texto}`).not.toMatch(/sem sinal/i);
+    // A Agenda usa o mesmo cartão (A9): a mesma regra, com o nome dela
+    expect(textoSemDadosDoDia("O servidor não respondeu (erro 502).", false, "a sua agenda").titulo).toBe("Não foi possível baixar a sua agenda");
+    expect(textoSemDadosDoDia(undefined, true, "a sua agenda").texto).toBe("Abra o app com internet uma vez para baixar a sua agenda.");
   });
 });
 

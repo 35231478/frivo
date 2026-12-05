@@ -10,7 +10,7 @@ import { ArrowLeft, ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, 
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
-import { irPara, useTecnico } from "@/components/tecnico/contexto";
+import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { BARRA_DIVIDIDA } from "@/components/tecnico/grade";
 import { ACAO_VERTICAL, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { OQueLevarDaOs } from "@/components/tecnico/o-que-levar";
@@ -25,7 +25,7 @@ import { estadoDaLinha, semTravessao } from "@/lib/tecnico/linha-os";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
-import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
+import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
 import { rotuloConferir, textoAEnviar, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -69,7 +69,7 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
   return (
     <header className="-mx-4 -mt-4 px-4 pt-1 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <div className="flex items-center justify-between -mx-2">
-        <button type="button" onClick={() => irPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
+        <button type="button" onClick={() => voltarPara({ ver: "dia" })} className="inline-flex items-center gap-1.5 px-2 text-base font-semibold text-primary-700 touch-target" data-voltar-os>
           <ArrowLeft className="w-5 h-5" aria-hidden /> Meu dia
         </button>
         <BotaoComentarios x={x} registrar={registrar} className="w-12 h-12" />
@@ -151,8 +151,10 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
 /* ═════════════════════════ faixa ═════════════════════════ */
 
 /** UMA faixa de aviso por vez (lib/tecnico/acao-os › faixaDaOs). */
-export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, recusada }: {
+export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, recusada }: {
   faixa: FaixaOs; x: ExecucaoTela; registrar: Registrar; andamento: SituacaoAndamento; aEnviar: number;
+  /** A26: de onde veio a conclusão (pela fila deste aparelho) — a faixa diz quem concluiu */
+  origem?: OrigemConclusao;
   /** B7: as gravações desta OS que o servidor não aceitou (a primeira dá o motivo) */
   recusada?: { n: number; motivo: string | null; conclusao: boolean };
 }) {
@@ -179,7 +181,7 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, recusada }:
     return <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
   }
   if (faixa === "somente-leitura") {
-    const f = faixaSomenteLeitura(x.atividade.status, aEnviar);
+    const f = faixaSomenteLeitura(x.atividade.status, aEnviar, origem);
     return (
       <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>
         {f.texto}

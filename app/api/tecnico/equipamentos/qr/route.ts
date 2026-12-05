@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
+import { exigirAlgumaPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
+import { pode, type Permissoes } from "@/lib/permissoes";
 import { prisma } from "@/lib/prisma";
 import { WHERE_QR_VALIDO } from "@/lib/qrcode-server";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -19,12 +20,18 @@ import { lerValorQr, MSG_QR_NAO_RECONHECIDO, paraFicha, type FichaEquipamento } 
  * cliente, que o aparelho não reconhece sozinho) — aí o app abre a OS em vez da ficha.
  */
 export async function GET(req: NextRequest) {
-  const guard = await exigirPermissao("equipamentos", "visualizar");
+  // A14 (auditoria 05/12): a porta de entrada é ver OS OU ver equipamentos. O técnico com perfil só de OS lê o QR de um
+  // equipamento da OS DELE de hoje (o aparelho ainda não tinha baixado a OS, sinal ruim) e cai nela; a FICHA (fora das
+  // OS de hoje) continua exigindo Equipamentos › Visualizar, conferido mais abaixo — nada além disso fica aberto.
+  const guard = await exigirAlgumaPermissao([["equipamentos", "visualizar"], ["ordens", "visualizar"]]);
   if (guard.erro) return guard.resposta;
+  const user = guard.session.user;
   const semApp = await exigirModuloNaApi(guard.session.user.empresaId, "app-tecnico");
   if (semApp) return semApp;
   const empresaId = guard.session.user.empresaId;
   if (!(await temModulo(empresaId, "qrcodes"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("qrcodes") }, { status: 403 });
+  // A ficha: a permissão do usuário E o módulo Equipamentos da empresa (o mesmo que o exigirPermissao conferia)
+  const veFicha = pode(user.permissoes as Permissoes, "equipamentos", "visualizar", user.role) && (await temModulo(empresaId, "equipamentos"));
   const valor = (req.nextUrl.searchParams.get("valor") ?? "").slice(0, 500);
   const { token, codigo } = lerValorQr(valor);
   if (!token) return NextResponse.json({ erro: MSG_QR_NAO_RECONHECIDO }, { status: 400 });
@@ -52,6 +59,11 @@ export async function GET(req: NextRequest) {
     orderBy: [{ status: "asc" }, { dataAgendada: "asc" }],
     select: { id: true },
   });
+  // Sem Equipamentos › Visualizar: só o caminho para a OS dele de hoje (o id do equipamento e a atividade), sem a ficha
+  if (!veFicha) {
+    if (!hoje) return NextResponse.json({ erro: "Sem permissão para esta ação" }, { status: 403 });
+    return NextResponse.json({ equipamento: { id: eq.id }, atividadeHoje: { atividadeId: hoje.id, vinculado: true } }, { headers: { "Cache-Control": "private, no-store" } });
+  }
 
   const [config, eventos] = await Promise.all([carregarConfigApp(empresaId), carregarHistoricoEquipamento(empresaId, eq.id)]);
   const base = apresentarEquipamento(eq);

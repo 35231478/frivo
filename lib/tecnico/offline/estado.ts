@@ -9,6 +9,7 @@ import { apresentarCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import { aplicarToque } from "@/lib/tecnico/aviso-cliente";
 import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais";
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
+import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
@@ -316,15 +317,51 @@ export function estadoDaAtividade(r: RetratoAtividade, fila: OperacaoFila[]): Ex
 }
 
 /**
+ * Marcado como NÃO ATENDIDO: fora do "atendido" e já mexido — o motivo (a observação do vínculo), respostas ou fotos.
+ * O que nunca foi tocado é "a fazer". (A lista da OS e o "próximo" usam a mesma regra.)
+ */
+export function naoAtendido(e: EquipamentoTela): boolean {
+  if (e.feito) return false;
+  return !!(e.observacao ?? "").trim() || e.fotos.length > 0 || Object.values(e.respostas).some((r) => r.status || r.valor !== null);
+}
+
+/**
  * O próximo equipamento a fazer depois de `atual`: o seguinte na lista que ainda não está atendido e
  * completo; não havendo, um anterior que foi atendido mas ficou incompleto; senão nenhum (volta à OS).
+ * A15: o marcado como não atendido não é "a fazer" (o técnico já decidiu): fica fora do "próximo".
  */
 export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): string | null {
   const lista = x.equipamentos;
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
-  const depois = lista.slice(i + 1).find((e) => !(e.feito && e.completo));
+  const depois = lista.slice(i + 1).find((e) => !(e.feito && e.completo) && !naoAtendido(e));
   if (depois) return depois.equipamento.id;
   return lista.slice(0, Math.max(i, 0)).find((e) => e.feito && !e.completo)?.equipamento.id ?? null;
+}
+
+/**
+ * A23: a atividade foi concluída NESTE aparelho e a conclusão ainda não voltou do servidor. Se ela fecha a OS, o que
+ * subir depois dela é recusado (OS encerrada) — e seguraria a assinatura do cliente na fila: a legenda fica só leitura
+ * até o retrato novo dizer como a OS ficou.
+ */
+export const concluidaSoNoAparelho = (r: RetratoAtividade, x: ExecucaoTela) =>
+  x.atividade.status === "CONCLUIDA" && r.execucao.atividade.status !== "CONCLUIDA";
+
+/** A legenda das fotos (antes/depois e do serviço) se corrige? Enquanto a OS não estiver encerrada (D4) e não na espera do A23 */
+export const podeEditarLegenda = (r: RetratoAtividade, x: ExecucaoTela) =>
+  !osEncerrada(x.os.status) && !concluidaSoNoAparelho(r, x);
+
+/**
+ * A17: equipamentos que SAÍRAM da OS (o escritório tirou) mas ainda têm gravações deste aparelho por subir — a tela
+ * não os mostra mais (o retrato novo não os traz), e cada gravação voltaria recusada. O nome vem da unidade.
+ */
+export function equipamentosForaDaOs(r: RetratoAtividade, x: ExecucaoTela, fila: OperacaoFila[]): { equipamentoId: string; titulo: string | null; gravacoes: number }[] {
+  const naOs = new Set(x.equipamentos.map((e) => e.equipamento.id));
+  const conta = new Map<string, number>();
+  for (const o of fila) {
+    if (o.atividadeId !== x.atividade.id || o.estado === "enviada" || !("equipamentoId" in o) || !o.equipamentoId || naOs.has(o.equipamentoId)) continue;
+    conta.set(o.equipamentoId, (conta.get(o.equipamentoId) ?? 0) + 1);
+  }
+  return [...conta].map(([equipamentoId, gravacoes]) => ({ equipamentoId, gravacoes, titulo: r.equipamentosUnidade.find((u) => u.id === equipamentoId)?.titulo ?? null }));
 }
 
 /**

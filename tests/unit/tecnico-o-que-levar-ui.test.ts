@@ -317,6 +317,23 @@ describe("O que levar — Agenda e dentro da OS", () => {
     expect($$("[data-o-que-levar-dia]").map((b) => b.getAttribute("data-separados"))).toEqual(["0/2", "1/1"]);
   });
 
+  it("A10 (auditoria 05/12): o card de HOJE na Agenda abre a lista DA AGENDA (a mesma do card) e o voltar leva à Agenda", async () => {
+    await abrirMeuDia(); // o Meu dia guardado no aparelho tem mais OS hoje do que a Agenda (a lista não pode vir dele)
+    await reabrir({}, "/tecnico?ver=agenda");
+    await esperarAte(() => $$("[data-cartao]").length === 2, "agenda");
+    const [deHoje] = $$("[data-o-que-levar-dia]");
+    expect(texto(deHoje.querySelector("[data-resumo-o-que-levar]"))).toBe("2 materiais para 1 OS");
+    await abrirTelaLevar(deHoje);
+    expect(window.location.search).toBe(`?ver=levar&dia=${HOJE}`);
+    expect(texto($("[data-resumo-levar]"))).toBe("Hoje · 2 materiais para 1 OS");
+    expect(linhas($("[data-lista-materiais]"))).toEqual(["Filtro G4|2 un", "Gás R410A|1,5 kg"]);
+    const voltar = $("[data-vista='levar'] button")!;
+    expect(texto(voltar)).toBe("Agenda");
+    await clicar(voltar);
+    await esperarAte(() => vista() === "agenda", "de volta à Agenda");
+    expect(window.location.search).toBe("?ver=agenda");
+  });
+
   it("DENTRO DA OS: fora da tela da execução; em 'Detalhes' (um toque), os materiais daquela OS", async () => {
     await abrirApp({}, "/tecnico?ver=os&a=aB");
     await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === "os" && !!$("[data-abrir-detalhes]"), "OS aberta");

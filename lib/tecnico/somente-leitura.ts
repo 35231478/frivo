@@ -16,7 +16,27 @@ export function statusNoApp(statusAtividade: string, statusOs: string | null | u
   return statusOs === "CANCELADA" && statusAtividade !== "CONCLUIDA" ? "CANCELADA" : statusAtividade;
 }
 
-export function faixaSomenteLeitura(status: string, aEnviar = 0): FaixaSomenteLeitura {
+/** De onde veio a conclusão, pela fila deste aparelho (A26) */
+export interface OrigemConclusao {
+  /** A fila deste aparelho tem o "concluir" desta atividade (a conclusão é daqui) */
+  concluiuAqui: boolean;
+  /** Gravações desta atividade que o servidor recusou */
+  recusadas: number;
+}
+
+/** A26: a conclusão é deste aparelho (o "concluir" está na fila) e quantas gravações desta atividade voltaram recusadas */
+export function origemDaConclusao(fila: { atividadeId: string; tipo: string; estado: string }[], atividadeId: string): OrigemConclusao {
+  const daqui = fila.filter((o) => o.atividadeId === atividadeId);
+  return { concluiuAqui: daqui.some((o) => o.tipo === "concluir"), recusadas: daqui.filter((o) => o.estado === "erro").length };
+}
+
+export function faixaSomenteLeitura(status: string, aEnviar = 0, origem?: OrigemConclusao): FaixaSomenteLeitura {
   if (status === "CANCELADA") return { texto: MSG_CANCELADA, tom: "atencao" };
-  return { texto: `Atividade concluída${aEnviar ? " no aparelho (a enviar)" : ""}. Só leitura.`, tom: "ok" };
+  if (!origem || origem.concluiuAqui) return { texto: `Atividade concluída${aEnviar ? " no aparelho (a enviar)" : ""}. Só leitura.`, tom: "ok" };
+  // A26: outro técnico (ou o escritório) concluiu — o que este aparelho tinha na fila volta recusado; não foi ele que concluiu
+  if (origem.recusadas) {
+    const n = origem.recusadas;
+    return { texto: `Atividade concluída por outro técnico ou pelo escritório. ${n === 1 ? "1 gravação deste aparelho não entrou" : `${n} gravações deste aparelho não entraram`}: veja em Perfil › Sincronização.`, tom: "atencao" };
+  }
+  return { texto: `Atividade concluída. Só leitura.${aEnviar ? ` ${aEnviar === 1 ? "1 gravação" : `${aEnviar} gravações`} deste aparelho a enviar.` : ""}`, tom: "ok" };
 }

@@ -16,7 +16,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/lib/qr/leitor", () => ({ abrirCamera: vi.fn(async () => { throw new Error("sem câmera"); }), pararCamera: vi.fn(), causaSemCamera: () => "sem câmera", lerQrDaFoto: vi.fn(), lerQrDoCanvas: vi.fn() }));
+vi.mock("@/lib/qr/leitor", () => ({ abrirCamera: vi.fn(async () => { throw new Error("sem câmera"); }), pararCamera: vi.fn(), causaSemCamera: () => "sem câmera", lerQrDaFoto: vi.fn(), lerQrDoCanvas: vi.fn(),
+  // o leitor de QR (A3)
+  detectorNativo: vi.fn(async () => null), motivoSemCamera: () => "sem câmera", lerQrDoVideo: vi.fn(() => null), MSG_SEM_API_CAMERA: "sem câmera", MSG_FOTO_SEM_QR: "sem QR", MSG_FOTO_INVALIDA: "foto inválida" }));
 vi.mock("react-signature-canvas", async () => {
   const { forwardRef, useImperativeHandle, createElement: el } = await import("react");
   return { default: forwardRef((_p: unknown, ref) => {
@@ -39,10 +41,13 @@ class Historico {
   pushState(state: any, _t: string, url?: string) { this.entradas = this.entradas.slice(0, this.i + 1); this.entradas.push({ state, url: url ?? this.url }); this.i++; }
   replaceState(state: any, _t: string, url?: string) { this.entradas[this.i] = { state, url: url ?? this.url }; }
   get url() { return this.entradas[this.i].url; }
+  /** Como o Chrome: o destino do back() é decidido NA CHAMADA (um pushState no meio não muda para onde ele vai) */
+  alvoNaChamada = false;
   back() {
+    const alvo = this.i - 1;
     setTimeout(() => {
-      if (this.i === 0) { this.saiu = true; return; }
-      this.i--;
+      if (this.i === 0 && !this.alvoNaChamada) { this.saiu = true; return; }
+      if (this.alvoNaChamada) { if (alvo < 0) { this.saiu = true; return; } this.i = alvo; } else this.i--;
       window.dispatchEvent(new PopStateEvent("popstate", { state: this.state }));
     }, 0);
   }
@@ -67,7 +72,8 @@ beforeEach(() => {
   Object.defineProperty(window, "history", { configurable: true, value: h });
   camadas._zerarVoltar();
   camadas.ligarVoltar(true); // o app do técnico
-  Object.defineProperty(window, "location", { configurable: true, value: new URL("http://localhost/tecnico") });
+  // O endereço acompanha o histórico de mentira (como no navegador)
+  Object.defineProperty(window, "location", { configurable: true, get: () => new URL(`http://localhost${h.url}`) });
   try { sessionStorage.clear(); } catch { /* */ }
 });
 afterEach(() => { if (root) act(() => root!.unmount()); caixa?.remove(); document.body.innerHTML = ""; root = null; camadas._zerarVoltar(); vi.useRealTimers(); });
@@ -106,6 +112,121 @@ function Tela() {
       createElement(Modal, { aberto: modalNaGaveta, onFechar: () => setModalNaGaveta(false), titulo: "Dentro" }, createElement("p", null, "dentro"))),
   );
 }
+
+/** "Mais ações › Concluir atividade": o mesmo toque fecha a folha e abre o modal */
+function TrocaDeCamada() {
+  const [folha, setFolha] = useState(false);
+  const [concluir, setConcluir] = useState(false);
+  return createElement("div", null,
+    createElement("button", { "data-abrir-folha": "", onClick: () => setFolha(true) }, "mais ações"),
+    createElement(Modal, { aberto: folha, folha: true, onFechar: () => setFolha(false), titulo: "Mais ações" },
+      createElement("button", { "data-ir-concluir": "", onClick: () => { setFolha(false); setConcluir(true); } }, "Concluir atividade")),
+    createElement(Modal, { aberto: concluir, onFechar: () => setConcluir(false), titulo: "Concluir atividade" }, createElement("p", { "data-concluir": "" }, "resumo")),
+  );
+}
+
+describe("A1 (auditoria 05/12): fechar uma camada e abrir outra no mesmo toque", () => {
+  it("o voltar do aparelho fecha o modal novo (não sai da tela); o histórico volta ao que era", async () => {
+    h.alvoNaChamada = true;
+    await montar(createElement(TrocaDeCamada));
+    await clicar($("[data-abrir-folha]"));
+    expect(h.i).toBe(1);
+    await clicar($("[data-ir-concluir]"));
+    expect($("[data-concluir]")).toBeTruthy();
+    // a entrada do modal novo está no topo (não ficou à frente, fora do caminho do voltar)
+    expect([h.i, h.length]).toEqual([1, 2]);
+    await voltar();
+    expect($("[data-modal]")).toBeNull();
+    expect([h.i, h.url, h.saiu]).toEqual([0, "/tecnico", false]);
+  });
+});
+
+describe("A2 (auditoria 05/12): o voltar DA TELA não empilha (o voltar do aparelho não volta em ciclo)", () => {
+  const ir = async (f: () => void) => { await act(async () => { f(); }); await esperar(); };
+
+  it("Perfil › Sincronização › 'Perfil' volta no histórico: o voltar do aparelho segue para trás, não para a Sincronização", async () => {
+    const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
+    await ir(() => irPara({ ver: "perfil" }));
+    await ir(() => irPara({ ver: "perfil", sec: "sincronizacao" }));
+    expect([h.i, h.url]).toEqual([2, "/tecnico?ver=perfil&sec=sincronizacao"]);
+    await ir(() => voltarPara({ ver: "perfil" }));
+    expect([h.i, h.url]).toEqual([1, "/tecnico?ver=perfil"]);
+    await voltar(); // o voltar do aparelho, no Perfil: volta para onde estava antes (o Meu dia), não para a Sincronização
+    expect([h.i, h.url, h.saiu]).toEqual([0, "/tecnico", false]);
+  });
+
+  it("tocar a aba em que já se está não empilha outra entrada igual", async () => {
+    const { irPara } = await import("@/components/tecnico/contexto");
+    await ir(() => irPara({ ver: "agenda" }));
+    await ir(() => irPara({ ver: "agenda" }));
+    expect([h.i, h.length, h.url]).toEqual([1, 2, "/tecnico?ver=agenda"]);
+    await ir(() => irPara({ ver: "dia" }));
+    await ir(() => irPara({ ver: "dia" }));
+    expect([h.i, h.length]).toEqual([2, 3]);
+  });
+
+  it("'Equipamentos da OS' depois de 'próximo equipamento' (que troca a entrada): volta para a lista da OS", async () => {
+    const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    await ir(() => irPara({ ver: "os", a: "a1", e: "e1" }));
+    await ir(() => irPara({ ver: "os", a: "a1", e: "e2" }, true)); // o "Próximo equipamento"
+    await ir(() => voltarPara({ ver: "os", a: "a1" }));
+    expect([h.i, h.url]).toEqual([1, "/tecnico?ver=os&a=a1"]);
+  });
+
+  it("sem a vista de destino logo abaixo (ex.: OS aberta pela Agenda, 'Meu dia'): vai para ela como antes", async () => {
+    const { irPara, voltarPara } = await import("@/components/tecnico/contexto");
+    await ir(() => irPara({ ver: "agenda" }));
+    await ir(() => irPara({ ver: "os", a: "a1" }));
+    await ir(() => voltarPara({ ver: "dia" }));
+    expect([h.i, h.url]).toEqual([3, "/tecnico"]);
+  });
+
+  it("app aberto direto numa OS: o 'Meu dia' da tela volta para a raiz (não empilha outra)", async () => {
+    const { prepararRaiz } = await import("@/components/tecnico/voltar-raiz");
+    const { voltarPara } = await import("@/components/tecnico/contexto");
+    h.entradas = [{ state: null, url: "/tecnico?ver=os&a=a1" }];
+    prepararRaiz(h as unknown as History, "/tecnico?ver=os&a=a1");
+    expect([h.i, h.length]).toEqual([2, 3]);
+    await ir(() => voltarPara({ ver: "dia" }));
+    expect([h.i, h.url, h.state?.frivoRaiz]).toEqual([1, "/tecnico", true]);
+  });
+});
+
+/** O QR do Meu dia (A3): um botão que abre o leitor */
+function TelaComLeitor({ ScannerQR }: { ScannerQR: any }) {
+  const [aberto, setAberto] = useState(false);
+  return createElement("div", null,
+    createElement("button", { "data-abrir-leitor": "", onClick: () => setAberto(true) }, "Ler QR"),
+    aberto && createElement(ScannerQR, { onFechar: () => setAberto(false), onLer: () => setAberto(false) }));
+}
+
+describe("A3 (auditoria 05/12): o leitor de QR é uma camada", () => {
+  it("o voltar do aparelho fecha só a câmera do QR (não pede 'toque de novo para sair', não sai do app)", async () => {
+    const { ScannerQR } = await import("@/components/os/scanner-qr");
+    await montar(createElement(TelaComLeitor, { ScannerQR }));
+    await clicar($("[data-abrir-leitor]"));
+    expect($("[data-scanner-qr]")).toBeTruthy();
+    expect(h.length).toBe(2);
+    await voltar();
+    expect($("[data-scanner-qr]")).toBeNull();
+    expect([h.i, h.url, h.saiu]).toEqual([0, "/tecnico", false]);
+  });
+
+  it("fechar pelo X tira a entrada do histórico; o Esc também fecha", async () => {
+    const { ScannerQR } = await import("@/components/os/scanner-qr");
+    await montar(createElement(TelaComLeitor, { ScannerQR }));
+    await clicar($("[data-abrir-leitor]"));
+    await clicar($('[data-scanner-qr] button[aria-label="Fechar"]'));
+    expect($("[data-scanner-qr]")).toBeNull();
+    expect(h.i).toBe(0);
+    await clicar($("[data-abrir-leitor]"));
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    await esperar();
+    expect($("[data-scanner-qr]")).toBeNull();
+    expect(h.i).toBe(0);
+  });
+});
 
 describe("D15 — o voltar fecha só a camada de cima", () => {
   it("MODAL: o voltar fecha o modal (e só ele); o endereço não muda; o histórico volta ao que era", async () => {

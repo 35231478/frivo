@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Landmark, Loader2 } from "lucide-react";
+import { Landmark, Loader2, RefreshCw } from "lucide-react";
 import { CARTAO, LEGENDA } from "@/components/tecnico/grade";
+import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,20 +14,31 @@ import { cn } from "@/lib/utils";
  */
 export function DadosPagamentoApp() {
   const [estado, setEstado] = useState<{ carregando: boolean; resumo: string | null; erro: boolean }>({ carregando: true, resumo: null, erro: false });
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
-    fetch("/api/tecnico/pagamento", { cache: "no-store" })
+    setEstado({ carregando: true, resumo: null, erro: false });
+    // A13 (auditoria 05/12): com prazo — sinal ruim não deixa o spinner rodando minutos
+    buscarComPrazo("/api/tecnico/pagamento", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { destino: unknown; resumo: string | null }) => { if (vivo) setEstado({ carregando: false, resumo: d.destino ? d.resumo : null, erro: false }); })
       .catch(() => { if (vivo) setEstado({ carregando: false, resumo: null, erro: true }); });
     return () => { vivo = false; };
-  }, []);
+  }, [tentativa]);
   return (
     <section className={cn(CARTAO, "p-4 flex items-start gap-3")} data-dados-pagamento-app>
       <Landmark className="w-5 h-5 shrink-0 mt-0.5 text-ink-muted" aria-hidden />
       <div className="min-w-0 flex-1 space-y-1">
         {estado.carregando ? <Loader2 className="w-4 h-4 animate-spin text-ink-subtle" aria-label="Carregando" />
-          : estado.erro ? <p className="text-sm text-ink-muted" data-dados-pagamento-erro>Sem conexão para mostrar agora.</p>
+          : estado.erro ? (
+            <>
+              <p className="text-sm text-ink-muted" data-dados-pagamento-erro>Sem conexão para mostrar agora.</p>
+              <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-pagamento
+                className="-ml-1 text-sm font-semibold text-primary-700 inline-flex items-center gap-1 px-1 touch-target">
+                <RefreshCw className="w-4 h-4" aria-hidden /> Tentar de novo
+              </button>
+            </>
+          )
           : estado.resumo ? (
             <>
               <p className="text-base font-semibold text-ink break-words" data-dados-pagamento-resumo>{estado.resumo}</p>

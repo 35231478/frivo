@@ -1,0 +1,33 @@
+/**
+ * A22 (auditoria 05/12): a trava "sem equipamento" dita PARA O TÉCNICO, no app. A mensagem do servidor
+ * (MSG_SEM_EQUIPAMENTO + MSG_SAIDAS_SEM_EQUIPAMENTO, em lib/execucao/pendencias) é a do escritório: manda "usar um tipo de
+ * OS que não exige equipamento" (coisa do escritório) e oferece vincular por QR mesmo com o módulo desligado. Aqui:
+ * o que ele pode fazer AGORA, com o que a empresa usa, e o que precisa de sinal.
+ */
+export interface SituacaoSemEquipamento {
+  /** Equipamentos vinculados ainda não atendidos */
+  naoAtendidos: number;
+  /** Módulos da empresa (retrato antigo, sem a informação: tudo ligado) */
+  temEquipamentos: boolean;
+  temQr: boolean;
+  /** Quem pode concluir OS (Ordens › Concluir) pode concluir sem equipamento, justificando */
+  podeJustificar: boolean;
+  online: boolean;
+}
+
+export const MSG_JUSTIFICAR_SEM_SINAL = "Concluir sem equipamento, justificando, precisa de sinal: o motivo vai direto para o escritório. Tente de novo quando o sinal voltar.";
+
+export function textoSemEquipamentoNoApp(s: SituacaoSemEquipamento): { oQueFazer: string; saida: string } {
+  const n = s.naoAtendidos;
+  const oQueFazer = n > 0
+    ? `${n === 1 ? "O equipamento desta OS ainda não foi atendido" : `Os ${n} equipamentos desta OS ainda não foram atendidos`}: abra ${n === 1 ? "o equipamento" : "um deles"} e responda o checklist.`
+    : !s.temEquipamentos
+      ? "Esta OS precisa de um equipamento atendido para concluir."
+      : `Para concluir, vincule pelo menos 1 equipamento e responda o checklist dele: ${s.temQr ? "leia o QR Code ou escolha na lista" : "escolha na lista"} da unidade.`;
+  const saida = !s.podeJustificar
+    ? "Serviço sem equipamento (visita técnica, vistoria)? Fale com o escritório: ele libera a conclusão."
+    : s.online
+      ? "Serviço sem equipamento (visita técnica, vistoria)? Conclua justificando o motivo."
+      : MSG_JUSTIFICAR_SEM_SINAL;
+  return { oQueFazer, saida };
+}
