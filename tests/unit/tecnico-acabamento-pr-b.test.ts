@@ -269,7 +269,7 @@ describe("Perfil: o valor de cada linha", () => {
       despesa({ id: "3", valor: 50, situacao: "APROVADA" }), despesa({ id: "4", valor: 7, situacao: "PENDENTE", erroEnvio: "Sem OS" } as any),
     ])).toBe(30.3);
     await abrirPerfil({ despesas: [despesa({ id: "1", valor: 18, situacao: "PENDENTE" }), despesa({ id: "2", valor: 40, situacao: "APROVADA" })] });
-    expect(valor("despesas")).toMatch(/^R\$\s18,00\s?pendente$/);
+    expect(valor("despesas")).toMatch(/^R\$\s18,00\s?aguardando aprovação$/);
   });
 
   it("App de rota: o app escolhido neste aparelho (ou Perguntar)", async () => {

@@ -379,8 +379,10 @@ describe("Meu dia — lapidado (Etapa 2a)", () => {
     // o "servidor" não conhece a agenda (erro): antes, a tela ficava em branco
     await montar(createElement(Agenda));
     await esperarAte(() => !!$("[data-sem-dados]"), "aviso sem dados na Agenda");
-    expect($("[data-sem-dados]")!.textContent).toContain("Sem sinal e nada guardado ainda");
-    expect($("[data-sem-dados]")!.textContent).toContain("a sua agenda");
+    // C2 (auditoria 05/12): com sinal e o servidor em erro, o aviso diz isso (não "Sem sinal")
+    expect($("[data-sem-dados]")!.getAttribute("data-sem-dados")).toBe("erro");
+    expect($("[data-sem-dados]")!.textContent).toContain("Não foi possível baixar a sua agenda");
+    expect($("[data-sem-dados]")!.textContent).not.toMatch(/sem sinal/i);
     expect($("[data-carregando]")).toBeNull();
     // o servidor volta a responder e o sinal "volta": a Agenda recarrega sem o técnico tocar
     fetchFalso.mockImplementationOnce(async (url: string) => {
@@ -574,7 +576,9 @@ describe("execução guiada", () => {
     await foto($("[data-modal-adicional] input[data-foto-input]"));
     await clicar(salvar());
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional na lista");
-    expect($("[data-adicional]")!.textContent).toContain("Adicional");
+    // C5 (auditoria 05/12): um nome só no app — a linha fica sob "Serviço extra", sem o rótulo "Adicional"
+    expect($("[data-adicional]")!.textContent).not.toContain("Adicional");
+    expect($("[data-adicionais] h2")!.textContent).toBe("Serviço extra");
     expect($("[data-adicional]")!.textContent).toContain("Troca do controle remoto");
     const ops = await fila();
     expect(ops.map((o) => o.tipo)).toEqual(["iniciar", "adicional", "adicionalFoto"]);
@@ -941,8 +945,8 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     expect($("[data-novo-adicional]")!.className).toContain("touch-target");
     await clicar($("[data-novo-adicional]"));
     const modal = () => $("[data-modal-adicional]")!;
-    expect(modal().textContent).toContain("Não cria outra OS");
-    expect(modal().textContent).toContain("o escritório decide a cobrança");
+    expect(modal().textContent).toContain("sem criar outra OS");
+    expect(modal().textContent).toContain("O escritório decide a cobrança");
     // nada de preço/cobrança para o técnico preencher
     expect(modal().querySelectorAll("input[type=number], input[inputmode=decimal], [data-preco-adicional], [data-cobranca]").length).toBe(0);
     expect(modal().textContent).not.toMatch(/R\$|preço|valor/i);
@@ -953,7 +957,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await esperarAte(() => $$("[data-adicional]").length === 1, "adicional na lista");
     const cartaoAd = $("[data-adicional]")!;
     expect(cartaoAd.className).toContain("touch-target");
-    expect(cartaoAd.textContent).toContain("Adicional");
+    expect(cartaoAd.textContent).not.toContain("Adicional"); // C5: um nome só no app ("Serviço extra", o título)
     expect(cartaoAd.textContent).toContain("Split Sala 2"); // o equipamento vinculado
     expect(cartaoAd.textContent).toContain("1 foto");
     const ops = await fila();

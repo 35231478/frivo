@@ -3,7 +3,8 @@
  * Um botão só e uma faixa só, conforme o momento — regras puras (a tela só desenha o resultado).
  *
  * Botão principal (na ordem do dia de trabalho):
- *   antes de chegar ........ "A caminho" (com o aviso ao cliente ligado e sem toque hoje) → "Cheguei"
+ *   antes de chegar ........ "Cheguei" — com o aviso ao cliente ligado e sem toque hoje, o "A caminho" vai ao lado,
+ *                            discreto (C1, auditoria 05/12: a mesma ordem da linha do Meu dia)
  *   pausada ................ "Retomar"
  *   fotos sem equipamento .. "Conferir N fotos" (concluir espera a conferência)
  *   equipamento a fazer .... "Próximo equipamento"
@@ -15,8 +16,8 @@
  */
 
 export type AcaoOs =
-  | { tipo: "a-caminho" }
-  | { tipo: "cheguei" }
+  /** `aCaminho`: o "A caminho" ainda por tocar hoje (botão discreto ao lado do "Cheguei") */
+  | { tipo: "cheguei"; aCaminho?: true }
   | { tipo: "aguardando-pedido" }
   | { tipo: "retomar" }
   | { tipo: "conferir"; fotos: number }
@@ -50,7 +51,7 @@ export function acaoPrincipalDaOs(e: EntradaAcaoOs): AcaoOs {
   if (e.encerrada || e.naoConcluida) return { tipo: "nenhuma" };
   if (e.previa) {
     if (e.aguardandoPedido) return { tipo: "aguardando-pedido" };
-    return e.avisarCliente && !e.aCaminho ? { tipo: "a-caminho" } : { tipo: "cheguei" };
+    return e.avisarCliente && !e.aCaminho ? { tipo: "cheguei", aCaminho: true } : { tipo: "cheguei" };
   }
   if (e.pausada) return { tipo: "retomar" };
   if (e.aConferir > 0) return { tipo: "conferir", fotos: e.aConferir };

@@ -362,7 +362,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     expect(ops).toEqual([{ tipo: "aceite", atividadeId: "a1", dados: { nome: "João Pereira da Silva", assinatura: ASSINATURA, avaliacao: null, avaliacaoComentario: null } }]);
     expect(escritas()).toEqual([]); // nada vai direto ao servidor: é a fila que leva
     expect($("[data-assinatura-cliente]")).toBeNull();
-    expect(ditos).toEqual([["Aceite do cliente registrado.", "sucesso"]]);
+    expect(ditos).toEqual([["Confirmação do cliente registrada.", "sucesso"]]);
     // Sem sinal: a mesma operação, e o recado diz que sobe depois
     tecnico.valor = { config: { exibirDadosCliente: true }, estado: { situacao: "offline" } };
     await abrir(); ditos.length = 0;
@@ -370,7 +370,7 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     await digitar(NOME, "João Pereira da Silva");
     await clicar($("[data-confirmar-aceite]"));
     expect(ops).toHaveLength(1);
-    expect(ditos).toEqual([["Aceite guardado no aparelho: sobe quando houver sinal.", "sucesso"]]);
+    expect(ditos).toEqual([["Confirmação guardada no aparelho: sobe quando houver sinal.", "sucesso"]]);
   });
 
   it("aparelho sem espaço: a assinatura não some calada — o quadro continua aberto com o motivo; dado do cliente oculto não aparece no resumo", async () => {

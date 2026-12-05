@@ -143,7 +143,7 @@ function Ficha({ f }: { f: FichaEquipamento }) {
               {h.checklist?.itensAtencao.length ? <p className="text-xs text-atencao-texto">{h.checklist.itensAtencao.join(" · ")}</p> : null}
               {h.medicoes.length > 0 && <p className="text-xs text-ink">{h.medicoes.map((m) => `${m.texto}: ${String(m.valor).replace(".", ",")}${m.unidade ? ` ${m.unidade}` : ""}`).join(" · ")}</p>}
               {h.observacao && <p className="text-sm text-ink whitespace-pre-line">{h.observacao}</p>}
-              {h.adicionais.length > 0 && <p className="text-xs text-ink-muted">Adicional: {h.adicionais.join("; ")}</p>}
+              {h.adicionais.length > 0 && <p className="text-xs text-ink-muted">Serviço extra: {h.adicionais.join("; ")}</p>}
             </li>
           ))}
         </ul>

@@ -201,12 +201,12 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
 const BOTAO = "w-full min-h-[60px] rounded-card px-4 py-3 text-lg font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target disabled:opacity-60";
 
 /**
- * O rodapé fixo: "Mais ações" (⋯) e UM botão principal. Antes de chegar, com o "A caminho" ainda por tocar, o
- * "Cheguei" fica ao lado, menor (dá para chegar direto, como no card).
+ * O rodapé fixo: "Mais ações" (⋯) e UM botão principal. Antes de chegar, com o "A caminho" ainda por tocar, ele
+ * fica ao lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
  */
 export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
   acao: AcaoOs; tocando: boolean; /** Nome do próximo equipamento (botão "Próximo equipamento") */ proximoTitulo?: string | null;
-  onAcao: (tipo: AcaoOs["tipo"]) => void; /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
+  onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void; /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
   if (acao.tipo === "nenhuma" && !menu) return null;
@@ -221,15 +221,15 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
             <MoreHorizontal className="w-7 h-7" aria-hidden />
           </button>
         )}
-        {acao.tipo === "a-caminho" && (
-          <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei
-            className="shrink-0 min-h-[60px] rounded-card border border-acento/40 bg-white px-4 text-base font-bold text-acento-hover inline-flex items-center gap-1.5 touch-target disabled:opacity-60">
-            <MapPin className="w-5 h-5" aria-hidden /> Cheguei
-          </button>
-        )}
         <div className="flex-1 min-w-0">
           <BotaoPrincipal acao={acao} tocando={tocando} proximoTitulo={proximoTitulo} onAcao={onAcao} />
         </div>
+        {acao.tipo === "cheguei" && acao.aCaminho && (
+          <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO"
+            className="shrink-0 min-h-[60px] px-3 text-base font-semibold text-ink-muted active:text-ink inline-flex items-center gap-1.5 touch-target disabled:opacity-60">
+            <Car className="w-5 h-5" aria-hidden /> A caminho
+          </button>
+        )}
       </div>
     </div>
       {/* B1 (auditoria 05/12): a folha FORA do rodapé. Dentro dele, o desfoque (backdrop-blur) faz do rodapé a caixa
@@ -246,8 +246,6 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
 
 function BotaoPrincipal({ acao, tocando, proximoTitulo, onAcao }: { acao: AcaoOs; tocando: boolean; proximoTitulo?: string | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
   switch (acao.tipo) {
-    case "a-caminho":
-      return <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO" data-acao-principal="a-caminho" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}><Car className="w-6 h-6" aria-hidden /> A caminho</button>;
     case "cheguei":
       return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}><MapPin className="w-6 h-6" aria-hidden /> Cheguei</button>;
     case "aguardando-pedido":

@@ -12,8 +12,8 @@ const base: EntradaAcaoOs = {
 const acao = (extra: Partial<EntradaAcaoOs>) => acaoPrincipalDaOs({ ...base, ...extra });
 
 describe("botão principal da OS", () => {
-  it("antes de chegar: 'A caminho' (com o aviso ao cliente) → 'Cheguei'", () => {
-    expect(acao({ previa: true })).toEqual({ tipo: "a-caminho" });
+  it("antes de chegar: 'Cheguei' (principal) e, com o aviso ao cliente ainda por tocar, o 'A caminho' ao lado (C1: a ordem do Meu dia)", () => {
+    expect(acao({ previa: true })).toEqual({ tipo: "cheguei", aCaminho: true });
     expect(acao({ previa: true, aCaminho: true })).toEqual({ tipo: "cheguei" });
     // sem o aviso ao cliente, o "A caminho" não existe: direto o "Cheguei"
     expect(acao({ previa: true, avisarCliente: false })).toEqual({ tipo: "cheguei" });

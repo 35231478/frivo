@@ -19,7 +19,8 @@ import { totalPendente, useDespesasConhecidas } from "@/components/tecnico/despe
 import { CARTAO, GrupoApp, LEGENDA, LinhaApp, PILHA, TopoSubtela } from "@/components/tecnico/grade";
 import { NotificacoesAparelho } from "@/components/push/notificacoes-aparelho";
 import { PreferenciaTelaInicial } from "@/components/inicio/preferencia-tela-inicial";
-import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
+import type { OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
+import { toast } from "@/components/ui/avisos";
 import { queEsperam, type EstadoSync } from "@/lib/tecnico/offline/motor";
 import { PorqueDosAvisos } from "@/components/tecnico/primeiros-dias";
 import { estadoDoAparelho, type EstadoPush } from "@/lib/push";
@@ -32,12 +33,44 @@ import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
-/** Como a gravação recusada aparece: o que é (a mensagem do chat diz qual) e o porquê. */
-export function gravacaoRecusada(o: OperacaoFila, osDe: Record<string, string>): { titulo: string; motivo: string } {
+/**
+ * C6 (auditoria 05/12): os mesmos termos das telas de detalhe — o "a receber" é a prevista + a liberada do extrato;
+ * o total das despesas é o que está "aguardando aprovação" (o rótulo de cada linha da lista)
+ */
+export const MSG_A_RECEBER = "A receber = prevista + liberada.";
+export const LEGENDA_DESPESAS_PENDENTES = "aguardando aprovação";
+
+/** C7 (auditoria 05/12): sair pede o servidor — sem sinal, o aviso em vez de um toque que não faz nada */
+export const MSG_SAIR_SEM_SINAL = "Sem sinal: tente sair de novo quando o sinal voltar. Nada foi perdido.";
+export const semSinalParaSair = (situacao: string) => situacao === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false);
+
+/** C8 (auditoria 05/12): os nomes que a cópia das OS no aparelho conhece — o equipamento e o item do checklist */
+export interface NomesDaFila { equipamentos: Record<string, string>; itens: Record<string, string> }
+export function nomesDosRetratos(retratos: { retrato: Pick<RetratoAtividade, "execucao" | "equipamentosUnidade"> }[]): NomesDaFila {
+  const nomes: NomesDaFila = { equipamentos: {}, itens: {} };
+  for (const { retrato } of retratos) {
+    for (const u of retrato.equipamentosUnidade ?? []) nomes.equipamentos[u.id] = u.titulo;
+    for (const e of retrato.execucao?.equipamentos ?? []) {
+      nomes.equipamentos[e.equipamento.id] = e.equipamento.titulo;
+      for (const i of e.itens ?? []) nomes.itens[i.id] = i.texto;
+    }
+  }
+  return nomes;
+}
+
+/**
+ * Como a gravação recusada aparece: o que é (a mensagem do chat diz qual) e o porquê. C8 (auditoria 05/12): com o
+ * equipamento e o item do checklist (o técnico sabe o que refazer depois de descartar) e "sem OS" quando não é de OS.
+ */
+export function gravacaoRecusada(o: OperacaoFila, osDe: Record<string, string>, nomes: NomesDaFila = { equipamentos: {}, itens: {} }): { titulo: string; motivo: string } {
   if (o.tipo === "comentario") {
     return { titulo: rotuloMensagemDaFila(o, osDe[o.atividadeId]), motivo: motivoDaRecusa(o.status ?? null, o.erro ?? null, o.atividadeId !== SEM_OS) };
   }
-  return { titulo: `${ROTULO_OPERACAO[o.tipo] ?? o.tipo}${osDe[o.atividadeId] ? ` — ${osDe[o.atividadeId]}` : ""}`, motivo: o.erro ?? "" };
+  const equipamento = "equipamentoId" in o && typeof o.equipamentoId === "string" ? nomes.equipamentos[o.equipamentoId] : undefined;
+  const item = "itemId" in o && typeof o.itemId === "string" ? nomes.itens[o.itemId] : undefined;
+  const oQue = [equipamento, item && `“${item}”`].filter(Boolean).join(" · ");
+  const onde = o.atividadeId === SEM_OS ? "sem OS" : osDe[o.atividadeId];
+  return { titulo: [ROTULO_OPERACAO[o.tipo] ?? o.tipo, oQue, onde].filter(Boolean).join(" — "), motivo: o.erro ?? "" };
 }
 
 /**
@@ -63,7 +96,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto do serviço", fotoOsRemover: "Foto do serviço retirada", fotoOsLegenda: "Legenda da foto do serviço", concluir: "Conclusão da atividade",
   material: "Material usado", materialRemover: "Material excluído", comentario: "Mensagem do chat", despesa: "Despesa de campo",
-  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Aceite do cliente",
+  despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
 };
 
@@ -111,7 +144,8 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesCh
 /** A12: o extrato é pedido de novo quando um envio do aparelho é confirmado (o "aguardando" passa a contar) */
 function ComissoesDoApp() {
   const envios = useEnviosConfirmados();
-  return <div data-comissoes-app><MinhasComissoes recarregar={envios} /></div>;
+  // C6 (auditoria 05/12): o "a receber" do Meu dia e do Perfil, nos termos do extrato
+  return <div className="space-y-2" data-comissoes-app><p className="text-sm text-ink-muted" data-a-receber-explica>{MSG_A_RECEBER}</p><MinhasComissoes recarregar={envios} /></div>;
 }
 
 /** A8 — o checklist do veículo (fila própria) como o Perfil precisa: o aviso da recusa e o que ainda não subiu */
@@ -170,12 +204,15 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
   const pendenteDespesas = despesas ? totalPendente(despesas) : 0;
 
   async function sair() {
+    // C7 (auditoria 05/12): sem sinal, o Sair falhava sem retorno nenhum — agora diz o que fazer (antes de perguntar)
+    if (semSinalParaSair(estado.situacao)) { toast(MSG_SAIR_SEM_SINAL, "info"); return; }
     if (estado.pendentes && !(await confirmar({
       titulo: "Sair com gravações no aparelho?",
       mensagem: `Há ${estado.pendentes} gravação(ões) no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
       confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
     }))) return;
-    await signOut({ callbackUrl: "/login" });
+    try { await signOut({ callbackUrl: "/login" }); }
+    catch { toast(MSG_SAIR_SEM_SINAL, "info"); }
   }
 
   return (
@@ -205,7 +242,7 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
           <LinhaApp Icone={Percent} rotulo="Comissões" valor={formatarMoeda(aReceber(comissao))} legendaValor="a receber" onClick={() => abrir("comissoes")} data-linha-perfil="comissoes" />
         )}
         {config.lancarDespesas && (
-          <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor="pendente"
+          <LinhaApp Icone={Receipt} rotulo="Despesas" valor={pendenteDespesas > 0 ? formatarMoeda(pendenteDespesas) : undefined} legendaValor={LEGENDA_DESPESAS_PENDENTES}
             onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
         )}
         {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
@@ -254,11 +291,15 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
   const { motor, estado, config, armazenamento } = useTecnico();
   const [fila, setFila] = useState<OperacaoFila[]>([]);
   const [osDe, setOsDe] = useState<Record<string, string>>({});
+  const [nomes, setNomes] = useState<NomesDaFila>({ equipamentos: {}, itens: {} });
   const [sincronizando, setSincronizando] = useState(false);
   useEffect(() => {
     if (!motor) return;
     motor.banco.fila().then(setFila);
-    motor.banco.retratos().then((rs) => setOsDe(Object.fromEntries(rs.map((r) => [r.atividadeId, [r.retrato.cartao.osNumero, config.exibirDadosCliente && r.retrato.cartao.cliente].filter(Boolean).join(" · ")]))));
+    motor.banco.retratos().then((rs) => {
+      setOsDe(Object.fromEntries(rs.map((r) => [r.atividadeId, [r.retrato.cartao.osNumero, config.exibirDadosCliente && r.retrato.cartao.cliente].filter(Boolean).join(" · ")])));
+      setNomes(nomesDosRetratos(rs));
+    });
   }, [motor, estado.versao, config.exibirDadosCliente]);
 
   const r = rotuloSync(comChecklistDoVeiculo(estado, checklist));
@@ -330,7 +371,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
           </div>
           <ul className={PILHA}>
             {recusadas.map((o) => {
-              const g = gravacaoRecusada(o, osDe);
+              const g = gravacaoRecusada(o, osDe, nomes);
               // OS cancelada (ou que saiu dele) com trabalho feito sem sinal: as que esperam esta não têm mais para onde ir
               // B6 (auditoria 05/12): a conta é a MESMA do descarte (fora o chat; sem OS, nenhuma)
               const esperam = queEsperam(fila, o).length;
@@ -342,7 +383,9 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
                     <p className={LEGENDA}>O serviço desta OS sobe normalmente. No Chat: Enviar sem OS, Trocar a OS ou Descartar.{" "}
                       <button type="button" className="font-semibold text-primary-700 underline touch-target" data-abrir-chat onClick={() => irPara({ ver: "chat" })}>Abrir o chat</button>
                     </p>
-                  ) : NAO_TRAVAM.has(o.tipo)
+                  ) : o.atividadeId === SEM_OS
+                    ? <p className={LEGENDA} data-recusada-sem-os>Não é de nenhuma OS: o resto sobe normalmente.</p>
+                    : NAO_TRAVAM.has(o.tipo)
                     ? <p className={LEGENDA}>O resto do serviço desta OS sobe normalmente.</p>
                     : <p className={LEGENDA}>As próximas gravações desta OS esperam esta. Reaberta pelo escritório? Toque em “Sincronizar agora”.</p>}
                   <div className="flex flex-wrap gap-x-3">

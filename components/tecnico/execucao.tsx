@@ -204,7 +204,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
     setConcluir(true);
   }
-  function aoAcao(tipo: AcaoOs["tipo"]) {
+  function aoAcao(tipo: AcaoOs["tipo"] | "a-caminho") {
     if (tipo === "a-caminho") void chegada.aCaminho();
     else if (tipo === "cheguei") void chegada.chegar();
     else if (tipo === "retomar") void retomar();
@@ -382,8 +382,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                           className="w-full text-left px-4 py-2.5 min-h-[56px] leading-snug active:bg-surface-alt disabled:opacity-90 touch-target">
                           <span className="block text-base font-semibold text-ink">{a.descricao}</span>
                           <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
-                            {/* "Adicional": o nome que o relatório usa; o rótulo, em texto (sem maiúsculas nem pílula) */}
-                            <span className="font-semibold text-acento-hover">Adicional</span>
+                            {/* C5 (auditoria 05/12): um nome só no app — "Serviço extra" (o título da seção); sem o rótulo "Adicional" */}
                             <span>{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
                             <span>{eq?.titulo ?? "Sem equipamento"}</span>
                             {a.fotos.length > 0 && <span>{`${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}`}</span>}
@@ -739,7 +738,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
-        <p className="text-sm text-ink-muted">O cliente pediu algo a mais nesta visita? Registre aqui: entra nesta OS e no relatório como <b>Adicional</b>. Não cria outra OS — o escritório decide a cobrança.</p>
+        <p className="text-sm text-ink-muted">Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança.</p>
         <ObservacaoVoz rotulo="O que foi feito / pedido" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Equipamento (opcional)</span>

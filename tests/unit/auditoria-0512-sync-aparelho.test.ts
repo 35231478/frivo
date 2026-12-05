@@ -151,7 +151,7 @@ describe("A19: a Sincronização lista o que espera para subir, com o último er
     expect(texto(itens[0].querySelector("[data-ultimo-erro]"))).toBe("Última tentativa: Servidor indisponível (503).");
     expect(texto(itens[1].querySelector("p"))).toBe("Resposta do checklist — OS-102");
     expect(itens[1].querySelector("[data-ultimo-erro]")).toBeNull();
-    expect(texto(itens[2].querySelector("p"))).toBe("Despesa de campo");
+    expect(texto(itens[2].querySelector("p"))).toBe("Despesa de campo — sem OS"); // C8: o que não é de OS diz isso
     expect(texto($("[data-recusada=material]"))).toContain("Produto inativo.");
   });
 
