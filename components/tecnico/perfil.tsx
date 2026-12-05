@@ -145,7 +145,7 @@ export function PerfilTecnico({ perfilInicial, erroChecklist = null, pendentesCh
 function ComissoesDoApp() {
   const envios = useEnviosConfirmados();
   // C6 (auditoria 05/12): o "a receber" do Meu dia e do Perfil, nos termos do extrato
-  return <div className="space-y-2" data-comissoes-app><p className="text-sm text-ink-muted" data-a-receber-explica>{MSG_A_RECEBER}</p><MinhasComissoes recarregar={envios} /></div>;
+  return <div className="space-y-2" data-comissoes-app><p className="text-sm text-ink-muted" data-a-receber-explica>{MSG_A_RECEBER}</p><MinhasComissoes app recarregar={envios} /></div>;
 }
 
 /** A8 — o checklist do veículo (fila própria) como o Perfil precisa: o aviso da recusa e o que ainda não subiu */

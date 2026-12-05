@@ -170,6 +170,7 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     // (A12, auditoria 05/12: o extrato é pedido de novo depois de um envio confirmado)
     expect(ler("components/tecnico/perfil.tsx")).toContain('case "comissoes": return <ComissoesDoApp />;');
     // C6 (auditoria 05/12): a tela ganha a linha que explica o "a receber" antes do extrato
-    expect(ler("components/tecnico/perfil.tsx")).toMatch(/return <div [^>]*data-comissoes-app>.*<MinhasComissoes recarregar=\{envios\} \/><\/div>;/);
+    // N1 (decisão do Edione): o extrato do app vai com `app` (o servidor esconde o cliente com "Exibir dados do cliente" desligado)
+    expect(ler("components/tecnico/perfil.tsx")).toMatch(/return <div [^>]*data-comissoes-app>.*<MinhasComissoes app recarregar=\{envios\} \/><\/div>;/);
   });
 });
