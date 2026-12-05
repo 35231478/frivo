@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { prisma } from "@/lib/prisma";
 import { conteudoComoDataUrl } from "@/lib/arquivos/servidor";
+import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { ErroIA, MODELO_IA, custoUsd, type ClienteIA, type RespostaIA, type Uso } from "@/lib/ia/assistente";
 
 /**
@@ -118,7 +119,7 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
     }),
     prisma.fotoAtendimento.findMany({
       where: { empresaId, atividade: { ordemServicoId: osId } },
-      select: { url: true, momento: true, equipamentoId: true, item: { select: { texto: true } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, equipamentoId: true, item: { select: { texto: true } } },
       orderBy: { criadoEm: "desc" },
       take: MAX_FOTOS * 3,
     }),
@@ -134,7 +135,9 @@ export async function contextoDaOs(osId: string, empresaId: string): Promise<Con
   }
   for (const f of fotosExec) {
     if (fotos.length >= MAX_FOTOS) break;
-    const p = fotoDeDataUrl(f.url);
+    // R1: no banco ou no armazenamento (lê só as que vão entrar; indisponível: pula)
+    const url = await conteudoFotoAtendimento(empresaId, f);
+    const p = url ? fotoDeDataUrl(url) : null;
     if (!p) continue;
     const eq = equipamentos.get(f.equipamentoId)?.rotulo ?? "equipamento";
     const de = f.item?.texto ? `item "${corta(f.item.texto, 80)}"` : f.momento === "ANTES" ? "antes do serviço" : f.momento === "DEPOIS" ? "depois do serviço" : "geral";

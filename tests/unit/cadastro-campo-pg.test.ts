@@ -293,7 +293,8 @@ describe.skipIf(!URL_PG)("Cadastro de equipamento em campo (PostgreSQL real)", (
     const c = cadastro("a1");
     expect((await sync([c]))[0]).toMatchObject({ ok: false, status: 403 });
     comoTecnico();
-    expect((await sync([cadastro("aFeita")]))[0]).toMatchObject({ ok: false, status: 409 });
+    // N9: cadastrar equipamento não entra depois de concluída (só fotos e respostas); o código agora é 410
+    expect((await sync([cadastro("aFeita")]))[0]).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("não entra mais") });
     expect(await prisma.equipamento.findUnique({ where: { id: (c as any).dados.id } })).toBeNull();
   });
 

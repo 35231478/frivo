@@ -414,8 +414,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
     it("atividade concluída: o técnico não lança, não corrige e não remove", async () => {
       comoTecnico();
       await prisma.atividadeOs.update({ where: { id: "aP" }, data: { status: "CONCLUIDA" } });
-      expect((await sync([op("materialRemover", "aP", { dados: { clientId: "cap-p" } })]))[0]).toMatchObject({ ok: false, status: 409 });
-      expect((await sync([material({ clientId: "novo-p", produtoId: "pCap", quantidade: 1 }, "aP")]))[0]).toMatchObject({ ok: false, status: 409 });
+      // N9: a recusa da gravação que chega depois da conclusão tem código próprio (410) e diz quem concluiu (era 409)
+      expect((await sync([op("materialRemover", "aP", { dados: { clientId: "cap-p" } })]))[0]).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("a exclusão do material não entra mais") });
+      expect((await sync([material({ clientId: "novo-p", produtoId: "pCap", quantidade: 1 }, "aP")]))[0]).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("o material não entra mais") });
       expect((await linha("cap-p")).removidoEm).toBeNull();
       await prisma.atividadeOs.update({ where: { id: "aP" }, data: { status: "EM_ANDAMENTO" } });
     });

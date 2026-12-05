@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { noEscopo } from "@/lib/escopo/proprios-server";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { BarraRelatorioOs } from "@/components/relatorio/barra-relatorio-os";
 
@@ -30,9 +31,10 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
   const r = await relatorioInterno(id, u.empresaId);
   if (!r) notFound();
   const versao = sp.versao === "cliente" ? "cliente" : "interna";
-  const [config, geral] = await Promise.all([
+  const [config, geral, executadoPor] = await Promise.all([
     getConfigRelatorio(u.empresaId),
     prisma.relatorioOs.findFirst({ where: { ordemServicoId: id, empresaId: u.empresaId, escopo: "GERAL" }, orderBy: { criadoEm: "desc" }, select: { tokenPublico: true } }),
+    executadoPorDaOs(id, u.empresaId), // R1: a assinatura de cada técnico, congelada na conclusão
   ]);
 
   return (
@@ -44,7 +46,7 @@ export default async function RelatorioOsInternoPage({ params, searchParams }: {
       <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:bg-white print:py-0">
         <BarraRelatorioOs osId={id} versao={versao} linkCliente={geral ? `/relatorio/os/${geral.tokenPublico}` : null} />
         <div className="max-w-4xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={r.dados} config={config} versao={versao} />
+          <RelatorioOsDocumento dados={r.dados} config={config} versao={versao} executadoPor={executadoPor} />
         </div>
       </div>
     </>

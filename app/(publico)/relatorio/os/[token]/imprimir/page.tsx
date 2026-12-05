@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
 
@@ -10,9 +12,11 @@ export const metadata = { title: "Imprimir Relatório da OS", robots: { index: f
 /** PDF/impressão do link público = VERSÃO DO CLIENTE. */
 export default async function ImprimirRelatorioOsPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const r = await relatorioPorToken(token);
+  // As fotos vêm pela rota de foto do link, já no tamanho de impressão (não dentro do HTML)
+  const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();
-  const config = await getConfigRelatorio(r.empresaId);
+  const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` }, true);
+  const [config, executadoPor] = await Promise.all([getConfigRelatorio(r.empresaId), executadoPorDoToken(token)]);
 
   return (
     <>
@@ -22,7 +26,7 @@ export default async function ImprimirRelatorioOsPage({ params }: { params: Prom
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <RelatorioOsDocumento dados={r.dados} config={config} versao="cliente" />
+          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
         </div>
         <AutoPrint />
       </div>

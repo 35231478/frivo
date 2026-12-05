@@ -101,8 +101,13 @@ export function mudancasDaDespesa(antes: CamposComparados, depois: CamposCompara
 export function resumoDaDespesa(d: CamposComparados): string {
   return [NOME_CATEGORIA[d.categoria] ?? d.categoria, moeda(d.valor), diaBR(d.data), PAGAMENTOS[d.pagamento], (d.descricao ?? "").trim() || null].filter(Boolean).join(" · ");
 }
-/** D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar). */
-export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio">) => d.situacao === "PENDENTE" && !d.erroEnvio;
+/**
+ * D7 — o técnico ainda pode corrigir/excluir? Só a dele que o escritório não decidiu (e que não deu erro ao enviar).
+ * N2 (decisão do Edione): com "lançar despesas" desligado na empresa, a lista fica só para leitura — nem corrigir nem
+ * excluir (`lancamentoLigado` = config.lancarDespesas; o servidor recusa igual, MSG_DESPESAS_DESLIGADAS_CORRIGIR).
+ */
+export const podeCorrigirDespesa = (d: Pick<DespesaTela, "situacao" | "erroEnvio">, lancamentoLigado = true) =>
+  lancamentoLigado && d.situacao === "PENDENTE" && !d.erroEnvio;
 
 /** O dia da despesa vale? Não pode ser no futuro nem mais antiga que DIAS_MAX_ATRAS (dias civis em Brasília). */
 export function dataDespesaValida(dia: string, hoje: string): string | null {
@@ -197,6 +202,10 @@ export function resumoDespesas(l: { status: string; pagamento: string; valor: nu
 }
 
 export const MSG_DESPESAS_DESLIGADAS = "Lançar despesas pelo app está desligado na empresa.";
+/** N2: o lançamento desligado vale também para corrigir e excluir (a lista do app fica só para leitura) */
+export const MSG_DESPESAS_DESLIGADAS_CORRIGIR = "Lançar despesas pelo app está desligado na empresa: a despesa não pode ser corrigida nem excluída pelo app.";
+/** N2: o rótulo discreto de "Minhas despesas" com o lançamento desligado */
+export const ROTULO_DESPESAS_SO_LEITURA = "Lançamento desligado pela empresa: só leitura";
 export const MSG_SEM_COLABORADOR = "Seu usuário não está ligado a um colaborador. Fale com o escritório.";
 export const MSG_JA_DECIDIDA = "Esta despesa já foi decidida.";
 /** Despesa lançada fora de uma OS: a fila agrupa por este id no lugar da atividade */

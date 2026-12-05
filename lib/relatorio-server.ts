@@ -6,24 +6,24 @@ const SELECT_EQUIP_RELATORIO = {
   id: true, tipo: true, marca: true, modelo: true, numeroSerie: true, localizacao: true,
   setor: true, capacidade: true, patrimonio: true, nome: true, tipoEquipamento: { select: { nome: true } },
 } as const;
-import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServico, SELECT_ADICIONAIS, SELECT_CHECKLIST, SELECT_FOTOS, SELECT_FOTOS_CHAT, SELECT_FOTOS_SERVICO } from "@/lib/relatorio-os/dados";
+import { adicionaisDe, blocosAtendidos, mostrarEspecialidades, resolverFotosServico, selectsFotos, SELECT_CHECKLIST, type CargaFotos } from "@/lib/relatorio-os/dados";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { partesBR } from "@/lib/fuso";
 import { comNumero } from "@/lib/numeracao-server";
 import { SELECT_PMOC_DA_OS, pmocDaOs, tipoRelatorioGeral } from "@/lib/pmoc-rt-relatorio";
 
-/** O que o relatório precisa para montar os blocos dos equipamentos ATENDIDOS (checklist, fotos, observação). */
-const INCLUDE_ATENDIMENTO = {
+/**
+ * O que o relatório precisa para montar os blocos dos equipamentos ATENDIDOS (checklist, fotos, observação). As fotos
+ * (do atendimento, dos adicionais, as "Fotos do serviço" tiradas no app e as do chat postas no relatório) vêm conforme
+ * a carga: completa (o arquivo embutido: PDF, impressão antiga) ou por referência (a página do link busca cada foto
+ * pela rota de foto do link; lib/relatorio-os/foto-link).
+ */
+const includeAtendimento = (carga: CargaFotos) => ({
   equipamentos: { orderBy: { criadoEm: "asc" }, include: { equipamento: { select: SELECT_EQUIP_RELATORIO } } },
   respostasEquipamento: { include: { campo: { select: { label: true, tipo: true, ordem: true } }, formulario: { select: { nome: true } } } },
   checklistRespostas: SELECT_CHECKLIST,
-  fotosAtendimento: SELECT_FOTOS,
-  servicosAdicionais: SELECT_ADICIONAIS,
-  // "Fotos do serviço" tiradas no app (as do escritório não têm atividade: não entram)
-  anexosOs: SELECT_FOTOS_SERVICO,
-  // CHAT-1.1: as fotos do chat que o escritório pôs no relatório (por referência)
-  comentarios: SELECT_FOTOS_CHAT,
-} as const;
+  ...selectsFotos(carga),
+} as const);
 
 /** Resumo automático de uma atividade: descrição/observação ou 1ª resposta do questionário. */
 function resumoAtividade(a: { observacao?: string | null; resumo?: string | null; respostas: { resposta: string | null; campo: { label: string } }[] }): string {
@@ -111,8 +111,12 @@ export async function gerarRelatoriosDaOs(osId: string, empresaId: string) {
   return { criados };
 }
 
-/** Carrega um relatório pelo token público com todos os dados para o documento. */
-export async function carregarRelatorioPorToken(token: string) {
+/**
+ * Carrega um relatório pelo token público com todos os dados para o documento. `fotos: "referencia"`: as fotos vêm sem
+ * o arquivo (a página do link aponta para /relatorio/<token>/foto/<ref>); o padrão é a carga completa.
+ */
+export async function carregarRelatorioPorToken(token: string, op: { fotos?: CargaFotos } = {}) {
+  const carga = op.fotos ?? "conteudo";
   const relatorio = await prisma.relatorioOs.findUnique({
     where: { tokenPublico: token },
     include: {
@@ -137,7 +141,7 @@ export async function carregarRelatorioPorToken(token: string) {
               tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
               tipoOs: { select: { nome: true } },
               respostas: { include: { campo: { select: { label: true, tipo: true } } } },
-              ...INCLUDE_ATENDIMENTO,
+              ...includeAtendimento(carga),
             },
           },
         },
@@ -146,7 +150,8 @@ export async function carregarRelatorioPorToken(token: string) {
   });
 
   if (!relatorio) return null;
-  await resolverFotosServico(relatorio.ordemServico.atividades); // fotos que moram no armazenamento (Fase 1)
+  // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
+  if (carga === "conteudo") await resolverFotosServico(relatorio.ordemServico.atividades);
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   const mostrar = await mostrarEspecialidades(relatorio.empresaId);
   relatorio.ordemServico.atividades = relatorio.ordemServico.atividades.map((a) => conformeEspecialidades(a, mostrar));
@@ -164,9 +169,12 @@ export async function carregarRelatorioPorToken(token: string) {
  * Relatório PÚBLICO de uma atividade (/relatorio/atividade/<id>?t=<token>). Procura SÓ pelo token
  * (o segredo) e depois confere o id: sem token, token errado e id inexistente dão o mesmo `null`
  * (→ a mesma 404), e o trabalho no banco não depende do id — trocar o id não revela nada.
+ * `fotos: "referencia"` (a página): as fotos vêm sem o arquivo e a página aponta cada uma para
+ * /relatorio/atividade/<id>/foto/<ref>?t=<token>. O padrão (o PDF) é a carga completa.
  */
-export async function carregarAtividade(atividadeId: string, token: unknown) {
+export async function carregarAtividade(atividadeId: string, token: unknown, op: { fotos?: CargaFotos } = {}) {
   if (!tokenRelatorioNoFormato(token)) return null;
+  const carga = op.fotos ?? "conteudo";
   const atividade = await prisma.atividadeOs.findUnique({
     where: { tokenRelatorio: token },
     include: {
@@ -175,7 +183,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
       tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
       tipoOs: { select: { nome: true, cor: true } },
       respostas: { include: { campo: { select: { label: true, tipo: true } } } },
-      ...INCLUDE_ATENDIMENTO,
+      ...includeAtendimento(carga),
       ordemServico: {
         include: {
           empresa: true,
@@ -190,7 +198,8 @@ export async function carregarAtividade(atividadeId: string, token: unknown) {
     },
   });
   if (!atividade || atividade.id !== atividadeId) return null;
-  await resolverFotosServico([atividade]); // fotos que moram no armazenamento (Fase 1)
+  // fotos que moram no armazenamento (Fase 1); por referência, nenhum arquivo é lido
+  if (carga === "conteudo") await resolverFotosServico([atividade]);
   // PJ4.2 (decisão 8): as especialidades do técnico conforme a configuração da empresa (desligada: saem vazias)
   Object.assign(atividade, conformeEspecialidades(atividade, await mostrarEspecialidades(atividade.empresaId)));
 

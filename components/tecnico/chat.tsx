@@ -24,7 +24,7 @@ import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/li
 import { membroDaChave, MSG_SETOR_INATIVO, NOME_ENCARREGADO, setorDaChave, textoDoAviso, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 import {
   aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
-  filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
+  filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagemPendenteNaFila, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, MSG_MENSAGEM_JA_FOI, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
   precisaRecarregar, rotuloNaoLidas, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
   type OsEtiqueta, type RespostaConversa,
 } from "@/lib/tecnico/chat";
@@ -272,8 +272,10 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
 
   const antes = useRef<ComentarioTela[]>([]);
   const pedidas = useRef(new Set<string>());
+  // N5: as que o técnico cancelou saem da fila sem ter subido: não ficam "Enviando…" nem pedem a conversa de novo
+  const canceladas = useRef(new Set<string>());
   useEffect(() => {
-    const saiu = mensagensSumidas(antes.current, daFila, servidor);
+    const saiu = mensagensSumidas(antes.current, daFila, servidor).filter((m) => !canceladas.current.has(m.clientId!));
     antes.current = daFila;
     const seguram = saiu.filter((m) => !m.falhou);
     if (seguram.length) setSumidas((s) => [...s, ...seguram.map((m) => ({ m, pedido: pedido.current + 1 }))]);
@@ -369,6 +371,22 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
     try { await motor.descartar(op.seq!); } catch { toast("Não foi possível descartar. Tente de novo.", "erro"); }
     setFila(filaDaConversa(await motor.banco.fila(), chave));
   }
+  /**
+   * N5: a mensagem ainda "Enviando…" (pendente no aparelho) é cancelada — some da conversa e da fila. Já subiu ou está
+   * subindo agora (o lote em envio): o toque avisa que já foi, e ela segue.
+   */
+  async function cancelar(m: ComentarioTela) {
+    if (!motor || !m.clientId) return;
+    const clientId = m.clientId;
+    canceladas.current.add(clientId);
+    let ok = false;
+    try {
+      const op = mensagemPendenteNaFila(await motor.banco.fila(), clientId);
+      ok = !!op && await motor.retirarPendentes([op.seq!]);
+    } catch { /* banco fechado: não cancelou */ }
+    if (!ok) { canceladas.current.delete(clientId); toast(MSG_MENSAGEM_JA_FOI, "info"); }
+    setFila(filaDaConversa(await motor.banco.fila().catch(() => []), chave));
+  }
 
   // A etiqueta abre a execução da OS quando há uma atividade dele nela (a do dia; senão a guardada no aparelho)
   const abrirOs = atividades.size
@@ -436,6 +454,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
         onCorrigirEquipamento={corrigirEquipamento}
         recusa={{ opcoesOs: osDoDia, reenviar: (m, osId) => { void reenviar(m, osId); }, descartar: (m) => { void descartar(m); } }}
+        onCancelar={usuario.podeGravar ? (m) => { void cancelar(m); } : undefined}
         acimaDoTexto={<SeletorOs opcoes={opcoes} valor={osEscolhida} onValor={(id) => setEscolha(id)} />} />
     </div>
   );

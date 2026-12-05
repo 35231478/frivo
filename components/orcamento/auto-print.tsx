@@ -3,10 +3,19 @@
 import { useEffect } from "react";
 import { Printer } from "lucide-react";
 
+/** Espera as imagens da página carregarem antes de abrir a impressão (as fotos do relatório vêm por rota), até este teto */
+const ESPERA_MAX_IMAGENS_MS = 20_000;
+
 export function AutoPrint() {
   useEffect(() => {
-    const timer = setTimeout(() => window.print(), 600);
-    return () => clearTimeout(timer);
+    let cancelado = false;
+    const timer = setTimeout(async () => {
+      const pendentes = [...document.images].filter((img) => !img.complete)
+        .map((img) => new Promise<void>((ok) => { img.addEventListener("load", () => ok(), { once: true }); img.addEventListener("error", () => ok(), { once: true }); }));
+      await Promise.race([Promise.all(pendentes), new Promise((ok) => setTimeout(ok, ESPERA_MAX_IMAGENS_MS))]);
+      if (!cancelado) window.print();
+    }, 600);
+    return () => { cancelado = true; clearTimeout(timer); };
   }, []);
 
   return (

@@ -34,7 +34,12 @@ function dicaEstado(m: ComentarioTela): string {
  * Responder (como no WhatsApp): no computador, o ícone ao passar o mouse e o menu do botão direito; no celular, arrastar
  * o balão para a direita ou o toque longo (o mesmo menu). A citação no topo do balão leva até a original.
  */
-export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio }: {
+export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder, onIrParaCitada, destacada, equipamentos, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, onCancelar }: {
+  /**
+   * N5 (app): a minha mensagem ainda "Enviando…" (na fila do aparelho) pode ser cancelada — some da conversa e da fila.
+   * Se ela já estiver subindo, a tela avisa que já foi.
+   */
+  onCancelar?: (m: ComentarioTela) => void;
   m: ComentarioTela;
   /** O nome em cima (1ª de uma sequência do mesmo autor) */
   mostrarAutor: boolean;
@@ -218,6 +223,12 @@ export function Balao({ m, mostrarAutor, onAmpliar, onTentarDeNovo, onResponder,
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 touch-target">
             <RotateCcw className="w-3.5 h-3.5" aria-hidden /> Tentar de novo
           </button>
+        )}
+        {estado === "enviando" && onCancelar && (
+          <div className="flex justify-end">
+            <button type="button" onClick={() => onCancelar(m)} data-cancelar-envio title="Tira do aparelho: a mensagem ainda não subiu."
+              className={cn(ACAO, "text-ink-muted")}>Cancelar envio</button>
+          </div>
         )}
       </div>
       {/* Computador: o ícone Responder aparece ao passar o mouse (no celular, o arraste e o toque longo) */}

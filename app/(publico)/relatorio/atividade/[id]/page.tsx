@@ -1,9 +1,10 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { carregarAtividade } from "@/lib/relatorio-server";
 import { AtividadeDocumento } from "@/components/relatorio/atividade-documento";
-import { AutoPrint } from "@/components/orcamento/auto-print";
 import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
 import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
+import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
+import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 
 export const dynamic = "force-dynamic";
 /** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
@@ -15,9 +16,19 @@ export default async function RelatorioAtividadePage({
 }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string | string[]; imprimir?: string }> }) {
   const { id } = await params;
   const { t, imprimir } = await searchParams;
-  const dados = await carregarAtividade(id, t);
+  const pdf = `/relatorio/atividade/${encodeURIComponent(id)}/pdf?t=${encodeURIComponent(String(t))}`;
+  // R1 (teste de campo 05/12): imprimir é o MESMO PDF do "Baixar PDF", aberto no leitor de PDF (a rota confere o token)
+  if (imprimir === "1") redirect(`${pdf}&imprimir=1`);
+  // As fotos não vão dentro do HTML: cada uma aponta para a rota de foto do link (o mesmo token), a miniatura na grade e
+  // a foto cheia no toque (lib/relatorio-os/foto-link)
+  const dados = await carregarAtividade(id, t, { fotos: "referencia" });
   if (!dados) notFound();
-  const { empresa, os, atividade, equipamentos, numero } = dados;
+  const link = { base: `/relatorio/atividade/${encodeURIComponent(id)}/foto`, t: String(t) };
+  const { empresa, os, numero } = dados;
+  const { equipamentos, adicionais, fotosServico } = linkarDocumento({ equipamentos: dados.equipamentos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link);
+  const atividade = { ...dados.atividade, respostas: linkarRespostas(dados.atividade.respostas, link) };
+  // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou em Impressão da OS)
+  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", () => executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId));
 
   return (
     <>
@@ -27,11 +38,10 @@ export default async function RelatorioAtividadePage({
       `}</style>
       <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
-          <AtividadeDocumento empresa={empresa} os={os} atividade={atividade} equipamentos={equipamentos} adicionais={dados.adicionais} fotosServico={dados.fotosServico} numero={numero}
-            materiais={dados.materiais} aceite={dados.aceite} />
+          <AtividadeDocumento empresa={empresa} os={os} atividade={atividade} equipamentos={equipamentos} adicionais={adicionais} fotosServico={fotosServico} numero={numero}
+            materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} />
         </div>
-        {/* Quem abre pelo WhatsApp não quer a janela de impressão: ela só abre sozinha com ?imprimir=1 */}
-        {imprimir === "1" ? <AutoPrint /> : <AcoesRelatorioAtividade pdf={`/relatorio/atividade/${encodeURIComponent(id)}/pdf?t=${encodeURIComponent(String(t))}`} />}
+        <AcoesRelatorioAtividade pdf={pdf} />
       </div>
     </>
   );
