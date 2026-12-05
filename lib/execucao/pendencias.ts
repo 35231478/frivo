@@ -24,7 +24,8 @@ export type StatusItem = "OK" | "ATENCAO" | "NAO_SE_APLICA";
 export const STATUS_ITEM: StatusItem[] = ["OK", "ATENCAO", "NAO_SE_APLICA"];
 export const ROTULO_STATUS: Record<StatusItem, string> = { OK: "OK", ATENCAO: "Atenção", NAO_SE_APLICA: "Não se aplica" };
 
-export type TipoResposta = "OK_ATENCAO_NA" | "MEDICAO";
+/** T2 (12): TEXTO_LONGO = o item é respondido com um texto (gravado na observação da resposta) */
+export type TipoResposta = "OK_ATENCAO_NA" | "MEDICAO" | "TEXTO_LONGO";
 export interface ItemExecucao {
   id: string; texto: string; pedirFoto: boolean; pedirObservacao: boolean; ativo: boolean;
   /** MEDICAO: o técnico só captura número + unidade (nada de avaliar se está bom ou ruim) */
@@ -86,6 +87,7 @@ export function progressoDoChecklist(itens: readonly ItemExecucao[], respostas: 
 export function respondido(it: Pick<ItemExecucao, "tipoResposta">, r: RespostaItem | undefined): boolean {
   if (!r) return false;
   if (r.status === "NAO_SE_APLICA") return true;
+  if (it.tipoResposta === "TEXTO_LONGO") return preenchido(r.observacao);
   return it.tipoResposta === "MEDICAO" ? r.valor !== null && Number.isFinite(r.valor) : !!r.status;
 }
 
@@ -100,7 +102,8 @@ export function faltasEquipamento(e: EquipamentoParaPendencia): FaltasEquipament
     if (!respondido(it, r)) { f.semResposta.push(it.texto); continue; }
     const atencao = r!.status === "ATENCAO";
     if ((it.pedirFoto || atencao) && !(e.fotosPorItem[it.id] > 0)) f.semFoto.push(it.texto);
-    if ((it.pedirObservacao || atencao) && !preenchido(r!.observacao) && !r!.audio) f.semObservacao.push(it.texto);
+    // Texto longo: a resposta já é o texto (não há observação à parte)
+    if (it.tipoResposta !== "TEXTO_LONGO" && (it.pedirObservacao || atencao) && !preenchido(r!.observacao) && !r!.audio) f.semObservacao.push(it.texto);
   }
   const form = e.formulario;
   if (form?.obrigatorioConcluir) {

@@ -16,7 +16,7 @@ import { prisma } from "@/lib/prisma";
 import { carregarContexto, type Ator } from "@/lib/execucao/contexto";
 import { conclusaoExigeResumo } from "@/lib/tecnico/config-app-server";
 import {
-  adicionalSchema, adicionarFoto, adicionarFotoOs, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
+  adicionalSchema, adicionarFoto, adicionarFotoOs, classificarFotosOs, classificarFotosOsSchema, concluirAtividade, fotoOsSchema, removerFotoOs, concluirSchema, equipamentoSchema, formularioSchema, fotoAdicional, fotoAdicionalSchema, fotoSchema,
   gravarAudio, iniciarAtividade, marcarEquipamento, removerAdicional, removerFoto, removerFotoAdicional, respostaSchema, responderItem,
   responderFormulario, salvarAdicional, tudoOk, vincularEquipamentos, vincularPorQr, type ResultadoAcao,
 } from "@/lib/execucao/acoes";
@@ -87,6 +87,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("adicionalFotoRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("fotoOs"), dados: fotoOsSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoOsRemover"), dados: ref }).strict(),
+  // T2: o lote de fotos do serviço (que entrou como "Geral da OS", sem legenda) ganha o equipamento e a legenda
+  z.object({ ...base, tipo: z.literal("fotoOsClassificar"), dados: classificarFotosOsSchema }).strict(),
   // Legenda de uma foto do serviço (só enquanto a OS não estiver encerrada: lib/os/galeria › motivoSemEditarLegenda)
   z.object({ ...base, tipo: z.literal("fotoOsLegenda"), dados: ref.extend({ legenda: z.string().max(LEGENDA_MAX) }).strict() }).strict(),
   // D4: legenda OPCIONAL da foto antes/depois do equipamento (vazia = volta à do sistema); mesma regra das do serviço
@@ -150,6 +152,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
+  fotoOsClassificar: "a classificação das fotos do serviço",
   material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
   naoConcluida: "o encerramento da visita",
 };
@@ -218,6 +221,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "adicionalFotoRemover": return removerFotoAdicional(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "fotoOs": return adicionarFotoOs(ctx, op.dados);
     case "fotoOsRemover": return removerFotoOs(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
+    case "fotoOsClassificar": return classificarFotosOs(ctx, op.dados);
     case "fotoOsLegenda": return editarLegendaFoto({ ...ator, podeEditarOs: lote.podeEditarOs ?? true }, ctx.atividade.ordemServico.id, {
       origem: "ANEXO", fotoId: op.dados.id, clientId: op.dados.clientId, legenda: op.dados.legenda, atividadeId: ctx.atividade.id, doApp: ctx,
     });

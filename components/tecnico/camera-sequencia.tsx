@@ -2,7 +2,7 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, Images, Loader2, SkipForward, X } from "lucide-react";
+import { AlertCircle, Camera, Loader2, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toqueLeve } from "@/lib/haptico";
 import { toast } from "@/components/ui/avisos";
@@ -10,8 +10,24 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 
-/** Uma foto da sequência: o que fotografar e para onde ela vai */
-export interface PassoFoto { chave: string; rotulo: string; onFoto: (dataUrl: string) => void | Promise<void> }
+/**
+ * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
+ * passo e tira quantas fotos o técnico quiser, sem voltar à tela a cada uma; ele segue com "Próxima" ou "Concluir".
+ * Sem `varias` (a foto pedida de um item), a câmera segue sozinha para o passo seguinte depois de uma foto.
+ */
+export interface PassoFoto { chave: string; rotulo: string; onFoto: (dataUrl: string) => void | Promise<void>; varias?: boolean }
+
+/**
+ * T2 (5): o que a câmera faz depois de uma foto guardada — fica no passo (`varias`), segue para o próximo ou fecha
+ * (a última foto de uma sequência só de fotos pedidas). Regra pura: a tela só desenha.
+ */
+export function depoisDaFoto(passos: readonly Pick<PassoFoto, "varias">[], i: number): "fica" | "segue" | "fecha" {
+  if (passos[i]?.varias) return "fica";
+  return i + 1 >= passos.length ? "fecha" : "segue";
+}
+
+/** "1 foto", "3 fotos" (a contagem do passo, em texto) */
+export const textoFotos = (n: number) => (n === 1 ? "1 foto" : `${n} fotos`);
 
 /** A câmera ao vivo foi recusada neste aparelho (nesta sessão): as próximas fotos vão direto à câmera do sistema */
 const CHAVE_RECUSADA = "frivo:camera-ao-vivo-recusada";
@@ -30,13 +46,19 @@ const paraBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, falha) =>
 /**
  * CÂMERA DO EQUIPAMENTO: a câmera ao vivo dentro do app. 1 toque abre, 1 toque fotografa — sem a tela
  * "Usar foto" da câmera do sistema. Com várias fotos pedidas, ela segue para a próxima sozinha ("2 de 3")
- * e fecha na última. Cada foto passa pelo MESMO caminho de toda foto do app (`processarFoto`). Se a câmera
+ * e fecha na última. No passo de várias fotos (Antes, Depois, Fotos) ela fica aberta: o técnico tira quantas quiser
+ * e toca "Concluir" (T2, leva de campo 05/12). Cada foto passa pelo MESMO caminho de toda foto do app (`processarFoto`). Se a câmera
  * ao vivo não abrir (bloqueada, sem câmera, navegador antigo), a câmera do sistema assume, sem perder a foto.
  */
-export function CameraSequencia({ passos, titulo, marca, onFechar }: {
+export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
   passos: PassoFoto[]; titulo: string; marca?: MarcaFoto;
   /** `completou`: a última foto da sequência foi tirada (não fechou no X) */
   onFechar: (completou: boolean) => void;
+  /**
+   * T2: fotos com limite (as gerais da OS): `usadas` ao abrir a câmera e o `max`. A câmera mostra "12 de 60" e, no
+   * limite, para de aceitar e mostra o `aviso`
+   */
+  limite?: { usadas: number; max: number; aviso: string };
 }) {
   const { config } = useTecnico();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -44,7 +66,14 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
   const [motivo, setMotivo] = useState("");
   const [i, setI] = useState(0);
   const [salvando, setSalvando] = useState(false);
+  // T2 (5): quantas fotos neste passo e na câmera toda (o "Concluir" fecha como sequência feita)
+  const [noPasso, setNoPasso] = useState(0);
+  const [total, setTotal] = useState(0);
   const passo = passos[Math.min(i, passos.length - 1)];
+  const ultimo = i + 1 >= passos.length;
+  const contagem = limite ? limite.usadas + total : 0;
+  const cheia = !!limite && contagem >= limite.max;
+  const avancar = () => { setI(i + 1); setNoPasso(0); };
   // D15: o voltar do aparelho fecha a câmera (o mesmo que o X: as fotos já tiradas ficam)
   const fecharRef = useRef(onFechar);
   fecharRef.current = onFechar;
@@ -70,13 +99,18 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
   }, []);
 
   async function guardar(dataUrl: string) {
+    if (cheia) return;
     await passo.onFoto(dataUrl);
-    if (i + 1 >= passos.length) onFechar(true); else setI(i + 1);
+    setTotal((n) => n + 1);
+    const depois = depoisDaFoto(passos, i);
+    if (depois === "fecha") onFechar(true);
+    else if (depois === "segue") avancar();
+    else setNoPasso((n) => n + 1);
   }
 
   async function disparar() {
     const video = videoRef.current;
-    if (salvando || !video || !video.videoWidth) return;
+    if (salvando || cheia || !video || !video.videoWidth) return;
     toqueLeve();
     const quadro = document.createElement("canvas");
     quadro.width = video.videoWidth; quadro.height = video.videoHeight;
@@ -95,7 +129,9 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
           <p className="text-base font-bold truncate" data-rotulo-passo>{passo.rotulo}</p>
           <p className="text-xs text-white/80 truncate">{titulo}</p>
         </div>
-        {passos.length > 1 && <span className="text-sm font-semibold tabular-nums shrink-0" data-contagem-passo>{i + 1} de {passos.length}</span>}
+        {limite
+          ? <span className="text-sm font-semibold tabular-nums shrink-0" data-contador-camera>{Math.min(contagem, limite.max)} de {limite.max}</span>
+          : passos.length > 1 && <span className="text-sm font-semibold tabular-nums shrink-0" data-contagem-passo>{i + 1} de {passos.length}</span>}
       </div>
 
       <div className="relative flex-1 min-h-0 overflow-hidden">
@@ -104,24 +140,36 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
         {fase === "sem-camera" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-sequencia-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} className="bg-white" /></div>
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} desabilitado={cheia} className="bg-white" /></div>
           </div>
         )}
       </div>
 
+      {cheia && limite && (
+        // T2: no limite (fotos gerais da OS), a câmera para de aceitar; o que já foi tirado está guardado. Faixa
+        // própria acima dos controles (ao lado do disparo, o aviso quebrava em duas linhas a 390 px)
+        <p className="bg-black px-4 pt-3 text-center text-sm font-semibold" data-limite-camera role="status">{limite.aviso}</p>
+      )}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black">
-        {/* Galeria só quando a empresa deixa ("Foto somente pela câmera" desligado) */}
-        {!config.fotoSomenteCamera && fase === "pronta" ? (
-          <BotaoFoto rotulo="Galeria" marca={marca} onFoto={guardar} icone={Images}
-            className="justify-self-start border-0 bg-transparent text-white px-2" />
+        {/* T2 (20): a foto do equipamento é só pela câmera (sem galeria aqui); na câmera que junta várias fotos, a
+            contagem do passo fica à esquerda */}
+        {passo.varias && noPasso > 0 ? (
+          <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
         ) : <span />}
-        <button type="button" onClick={disparar} disabled={fase !== "pronta" || salvando} aria-label={`Fotografar: ${passo.rotulo}`} data-disparar
+        <button type="button" onClick={disparar} disabled={fase !== "pronta" || salvando || cheia} aria-label={`Fotografar: ${passo.rotulo}`} data-disparar
           className="w-20 h-20 rounded-full border-4 border-white bg-white/20 active:bg-white/40 disabled:opacity-40 inline-flex items-center justify-center">
           {salvando ? <Loader2 className="w-7 h-7 animate-spin" /> : <Camera className="w-7 h-7" />}
         </button>
-        {passos.length > 1 && i + 1 < passos.length ? (
-          <button type="button" onClick={() => setI(i + 1)} data-pular-passo className={cn("justify-self-end inline-flex items-center gap-1 text-sm font-semibold touch-target px-2")}>
-            Pular <SkipForward className="w-4 h-4" />
+        {!ultimo ? (
+          // Passo com fotos tiradas: "Próxima"; sem foto ainda: "Pular"
+          <button type="button" onClick={avancar} data-pular-passo data-proximo-passo={noPasso > 0 || undefined} className={cn("justify-self-end inline-flex items-center gap-1 text-sm font-semibold touch-target px-2")}>
+            {noPasso > 0 ? "Próxima" : "Pular"} <SkipForward className="w-4 h-4" />
+          </button>
+        ) : passo.varias ? (
+          // T2 (5): a câmera junta várias fotos; "Concluir" fecha (as fotos já estão guardadas, uma a uma)
+          <button type="button" onClick={() => onFechar(total > 0)} data-concluir-camera
+            className="justify-self-end rounded-full bg-white text-ink text-sm font-bold touch-target px-4 py-2">
+            Concluir
           </button>
         ) : <span />}
       </div>
@@ -142,11 +190,11 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   const [aberta, setAberta] = useState<PassoFoto[] | null>(null);
   const [aoVivo, setAoVivo] = useState(false);
   useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
-  if (!aoVivo) return <BotaoFoto rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
+  if (!aoVivo) return <BotaoFoto soCamera rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
   return (
     <>
       <button type="button" onClick={() => setAberta(passos())} data-botao-camera
-        className={cn("inline-flex items-center justify-center gap-2 rounded-card border-2 border-dashed border-primary-300 bg-primary-50 text-primary-700 font-semibold touch-target px-3 py-2 text-sm", className)}>
+        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-surface-border bg-white text-ink font-semibold touch-target px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>
       {aberta && aberta.length > 0 && <CameraSequencia passos={aberta} titulo={titulo} marca={marca} onFechar={(completou) => { setAberta(null); if (completou) aoCompletar?.(); }} />}

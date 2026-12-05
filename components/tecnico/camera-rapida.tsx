@@ -182,7 +182,7 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-rapida-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
             <p className="text-sm text-white/70">Use a câmera do aparelho: cada foto entra aqui do mesmo jeito.</p>
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande rotulo="Tirar foto" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Tirar foto" marca={marca} onFoto={aoFotoDoSistema} className="bg-white" /></div>
           </div>
         )}
       </div>
