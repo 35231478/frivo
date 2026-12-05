@@ -7,14 +7,16 @@ import { prisma } from "@/lib/prisma";
 import { comConteudo } from "@/lib/arquivos/servidor";
 import { requirePortalSession, podeVerChamados } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, formatarDataHora, LABELS_PRIORIDADE } from "@/lib/utils";
+import { formatarData, LABELS_PRIORIDADE } from "@/lib/utils";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { PortalSecao, PortalTitulo } from "@/components/portal/portal-ui";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { diaCivilPassou } from "@/lib/fuso";
-import { estadoParaOCliente, ondeDoServico, servicoParaOCliente } from "@/lib/portal/inicio";
-import { CheckCircle2, ClipboardCheck, FileText } from "lucide-react";
-import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva, textoDoAceite } from "@/lib/os/aceite";
+import { estadoParaOCliente, naturezaDaOs, ondeDoServico, servicoParaOCliente } from "@/lib/portal/inicio";
+import { tiposDeVisitaProgramada } from "@/lib/portal/inicio-server";
+import { ACAO_INATIVADA, ACOES_DA_LINHA_DO_TEMPO, linhaDoTempoDoChamado, marcosDoHistorico } from "@/lib/portal/linha-do-tempo";
+import { LinhaDoTempoChamado } from "@/components/portal/linha-do-tempo-chamado";
+import { caminhoPublicoAceite, estadoDoAceite, notaDoAceite, temRessalva } from "@/lib/os/aceite";
 import { Estrelas } from "@/components/os/estrelas";
 import { temModulo } from "@/lib/modulos/servidor";
 
@@ -37,8 +39,16 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
         select: {
           tecnico: { select: { nome: true, especialidades: true } }, tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
           // Rodada 3 (PR 1): o tipo de serviço e os equipamentos dão o título
-          tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
+          tipoOsId: true, tipoOs: { select: { nome: true } }, equipamentos: { select: { equipamentoId: true } },
+          // Rodada 3 (PR 2): a linha do tempo (agenda, início e o "A caminho" do app)
+          dataAgendada: true, iniciadaEm: true,
+          avisosCliente: { where: { evento: "A_CAMINHO" }, orderBy: { registradoEm: "desc" }, take: 1, select: { registradoEm: true } },
         },
+      },
+      // Rodada 3 (PR 2): só os registros que viram marco público (nunca o histórico interno inteiro)
+      historico: {
+        where: { OR: [{ acao: { in: [...ACOES_DA_LINHA_DO_TEMPO] } }, { acao: { startsWith: ACAO_INATIVADA } }] },
+        orderBy: { criadoEm: "asc" }, select: { acao: true, criadoEm: true },
       },
       pmocExecucoes: { select: { equipamentoId: true } },
       tipoProblema: { select: { nome: true } },
@@ -76,15 +86,35 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
       (a.tipo.startsWith("image/") || /^data:image\//.test(a.conteudo)),
   ));
 
-  // Linha do tempo pública: só os marcos do atendimento, nunca o histórico interno da OS
-  const marcos: { titulo: string; quando: Date | null }[] = [
-    { titulo: "Chamado aberto", quando: os.criadoEm },
-    ...(os.previsaoConclusao ? [{ titulo: "Visita prevista", quando: os.previsaoConclusao }] : []),
-    ...(os.dataInicio ? [{ titulo: "Atendimento iniciado", quando: os.dataInicio }] : []),
-    ...(os.status === "CONCLUIDA" && os.dataConclusao ? [{ titulo: "Atendimento concluído", quando: os.dataConclusao }] : []),
-    ...(aceite === "CONFIRMADO" ? [{ titulo: "Serviço confirmado pelo cliente", quando: os.aceite!.confirmadoEm }] : []),
-    ...(os.status === "CANCELADA" ? [{ titulo: "Chamado cancelado", quando: os.atualizadoEm ?? null }] : []),
-  ];
+  // Rodada 3 (PR 2): a linha do tempo pública, só com registros de verdade (lib/portal/linha-do-tempo.ts)
+  const tiposDeVisita = await tiposDeVisitaProgramada(user.empresaId);
+  const natureza = naturezaDaOs({
+    origem: os.origem, periodoRecorrencia: os.periodoRecorrencia, temExecucaoPmoc: os.pmocExecucoes.length > 0,
+    tipoOsIds: os.atividades.map((a) => a.tipoOsId).filter((t): t is string => !!t),
+  }, tiposDeVisita);
+  // A visita: a próxima agendada; sem próxima, a última (a que aconteceu)
+  const agendadas = os.atividades.filter((a) => a.dataAgendada).sort((a, b) => a.dataAgendada!.getTime() - b.dataAgendada!.getTime());
+  const agora = Date.now();
+  const visita = agendadas.find((a) => a.dataAgendada!.getTime() >= agora && !a.iniciadaEm) ?? agendadas[agendadas.length - 1] ?? null;
+  const caminhos = os.atividades.flatMap((a) => a.avisosCliente.map((v) => ({ quando: v.registradoEm, tecnico: a.tecnico?.nome ?? null })))
+    .sort((a, b) => b.quando.getTime() - a.quando.getTime());
+  const inicios = os.atividades.map((a) => a.iniciadaEm).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime());
+  const marcos = linhaDoTempoDoChamado({
+    natureza, origem: os.origem, status: os.status, criadoEm: os.criadoEm,
+    ...marcosDoHistorico(os.historico),
+    agendadoPara: visita?.dataAgendada ?? os.previsaoConclusao ?? null,
+    visitaPassou: estado.rotulo === "A reagendar",
+    tecnicoAgendado: visita?.tecnico?.nome ?? null,
+    aCaminho: caminhos[0] ?? null,
+    iniciadoEm: inicios[0] ?? os.dataInicio ?? null,
+    concluidoEm: os.dataConclusao,
+    tecnicos: tecnicos as string[],
+    aceite: os.aceite ? { situacao: os.aceite.situacao, nome: os.aceite.nome, confirmadoEm: os.aceite.confirmadoEm } : null,
+  });
+  const marcosComCancelamento = marcos.map((m) => (m.etapa === "cancelado" && !m.quando ? { ...m, quando: os.atualizadoEm } : m));
+  // O topo acompanha a linha do tempo: com o técnico a caminho, a OS ainda está "Agendada" no sistema, mas o cliente vê o deslocamento
+  const atual = marcos.find((m) => m.situacao === "atual");
+  const estadoTopo = atual?.etapa === "a-caminho" && atual.tom ? { tom: atual.tom, rotulo: atual.rotulo } : estado;
 
   return (
     <div className="space-y-6">
@@ -95,31 +125,32 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
           <span className="flex flex-wrap gap-x-4 gap-y-0.5" data-chamado-subtitulo>
             {onde.map((o, i) => <span key={o} className={i === 0 ? "font-medium text-ink" : undefined}>{o}</span>)}
             <span className="font-mono text-xs self-center" data-numero-os>{numero}</span>
-            <span className="tabular-nums">Abertura {formatarDataHora(os.criadoEm)}</span>
+            <span className="tabular-nums">Abertura {formatarData(os.criadoEm, "dd/MM/yyyy HH:mm")}</span>
           </span>
         }
-        acoes={<PontoEstado tom={estado.tom} rotulo={estado.rotulo} className="text-sm" data-status-chamado={os.status} />}
+        acoes={<PontoEstado tom={estadoTopo.tom} rotulo={estadoTopo.rotulo} className="text-sm" data-status-chamado={os.status} />}
       />
 
+      {/* Rodada 3 (PR 2): a confirmação no padrão visual (rótulo, estado e a ação); a data e quem confirmou ficam na linha do tempo */}
       {aceite === "AGUARDANDO" && (
-        <div className="bg-atencao-claro border border-atencao/30 rounded-card p-5 flex items-center justify-between gap-3 flex-wrap" data-aceite-chamado="AGUARDANDO">
+        <div className="bg-white border border-surface-border rounded-card shadow-card px-5 py-4 flex items-center justify-between gap-3 flex-wrap" data-aceite-chamado="AGUARDANDO">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-atencao-texto flex items-center gap-2"><ClipboardCheck className="w-4 h-4" aria-hidden /> Serviço concluído, aguardando sua confirmação</p>
-            <p className="text-sm text-ink mt-0.5">Veja o relatório do que foi feito e confirme o recebimento.</p>
+            <p className="text-sm font-semibold text-ink">Confirmação do serviço</p>
+            <p className="mt-0.5 text-xs"><PontoEstado tom="andamento" rotulo="Aguardando confirmação" /></p>
           </div>
           <Link href={caminhoPublicoAceite(os.aceite!.token)} className="btn-primary shrink-0" data-confirmar-chamado>
-            Ver e confirmar
+            Confirmar
           </Link>
         </div>
       )}
       {aceite === "CONFIRMADO" && (
-        <div className="bg-ok-claro border border-ok/20 rounded-card p-5 flex items-center justify-between gap-3 flex-wrap" data-aceite-chamado="CONFIRMADO">
-          <div className="min-w-0 space-y-1">
-            <p className="text-sm text-ink flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-ok-texto shrink-0" aria-hidden /> {textoDoAceite(os.aceite!)}</p>
-            {temRessalva(os.aceite) && <p className="text-sm text-ink break-words whitespace-pre-wrap" data-aceite-chamado-ressalva><strong>Ressalva registrada:</strong> {os.aceite!.ressalva}</p>}
-            {notaDoAceite(os.aceite) && <p className="text-sm text-ink flex items-center gap-2 flex-wrap" data-aceite-chamado-avaliacao><strong>Avaliação registrada:</strong> <Estrelas nota={notaDoAceite(os.aceite)!} tamanho="sm" /></p>}
-          </div>
-          <Link href={caminhoPublicoAceite(os.aceite!.token)} className="text-sm font-medium text-acento hover:underline shrink-0">Ver o relatório</Link>
+        <div className="bg-white border border-surface-border rounded-card shadow-card px-5 py-4 flex items-start justify-between gap-3 flex-wrap" data-aceite-chamado="CONFIRMADO">
+          <dl className="min-w-0 space-y-2 text-sm">
+            <div><dt className="text-xs text-ink-muted">Confirmação do serviço</dt><dd className="mt-0.5"><PontoEstado tom="concluida" rotulo={`Confirmado por ${(os.aceite!.nome ?? "").trim() || "cliente"}`} /></dd></div>
+            {temRessalva(os.aceite) && <div data-aceite-chamado-ressalva><dt className="text-xs text-ink-muted">Ressalva</dt><dd className="text-ink mt-0.5 break-words whitespace-pre-wrap">{os.aceite!.ressalva}</dd></div>}
+            {notaDoAceite(os.aceite) && <div data-aceite-chamado-avaliacao><dt className="text-xs text-ink-muted">Avaliação</dt><dd className="mt-0.5"><Estrelas nota={notaDoAceite(os.aceite)!} tamanho="sm" /></dd></div>}
+          </dl>
+          <Link href={caminhoPublicoAceite(os.aceite!.token)} className="text-sm font-medium text-acento hover:underline shrink-0">Relatório</Link>
         </div>
       )}
 
@@ -141,15 +172,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
           )}
 
           <PortalSecao titulo="Acompanhamento">
-            <ol className="relative border-l border-surface-border ml-1.5 space-y-4">
-              {marcos.map((m) => (
-                <li key={m.titulo} className="ml-5">
-                  <span className="absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full bg-acento ring-4 ring-white" aria-hidden />
-                  <p className="text-sm text-ink font-medium">{m.titulo}</p>
-                  {m.quando && <p className="text-xs text-ink-muted tabular-nums">{formatarDataHora(m.quando)}</p>}
-                </li>
-              ))}
-            </ol>
+            <LinhaDoTempoChamado marcos={marcosComCancelamento} />
           </PortalSecao>
         </div>
 
@@ -166,7 +189,7 @@ export default async function PortalChamadoDetalhe({ params }: { params: Promise
               </dd></div>
             )}
             {os.previsaoConclusao && <div><dt className="text-xs text-ink-muted">Visita prevista</dt><dd className="text-ink mt-0.5 tabular-nums">{formatarData(os.previsaoConclusao)}</dd></div>}
-            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={`/relatorio/os/${relatorio}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-acento hover:underline" data-relatorio-chamado><FileText className="w-3.5 h-3.5" aria-hidden /> Ver relatório</a></dd></div>}
+            {relatorio && <div><dt className="text-xs text-ink-muted">Relatório</dt><dd className="mt-0.5"><a href={`/relatorio/os/${relatorio}`} target="_blank" rel="noopener noreferrer" className="text-acento hover:underline" data-relatorio-chamado>Ver</a></dd></div>}
           </dl>
         </PortalSecao>
       </div>

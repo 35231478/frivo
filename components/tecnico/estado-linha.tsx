@@ -14,7 +14,7 @@ export const TEXTO_TOM: Record<TomLinha, string> = {
   "a-fazer": "text-ink-muted", deslocamento: "text-deslocamento-texto", andamento: "text-atencao-texto", concluida: "text-success-700", atrasada: "text-atrasado-texto", cancelada: "text-ink-muted",
 };
 /** O ponto de cor (fora de lista: o topo da OS) — o "a fazer" fica visível sobre o branco */
-const PONTO_TOM: Record<TomLinha, string> = { ...BARRA_TOM, "a-fazer": "bg-ink-subtle", cancelada: "bg-ink-subtle" };
+export const PONTO_TOM: Record<TomLinha, string> = { ...BARRA_TOM, "a-fazer": "bg-ink-subtle", cancelada: "bg-ink-subtle" };
 
 /** A barra de estado da linha (o `li` em volta é `relative`) */
 export function BarraEstado({ tom }: { tom: TomLinha }) {

@@ -280,7 +280,7 @@ describe.skipIf(!URL_PG)("Leva 2 — portal e público (PostgreSQL real)", () =>
     const html = renderToStaticMarkup(await Detalhe({ params: Promise.resolve({ id: os.id }) }) as any);
 
     expect(html).toContain("Chamado aberto");           // marco público
-    expect(html).toContain("Atendimento iniciado");     // marco público
+    expect(html).toContain("Em execução");              // marco público (rodada 3, PR 2: a etapa da linha do tempo)
     expect(html).not.toContain("Nota interna da equipe"); // histórico interno NÃO sai
     expect(html).not.toContain("renegociar contrato");
     const fotos = (html.match(/<img/g) ?? []).length;
