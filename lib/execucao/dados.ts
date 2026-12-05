@@ -76,16 +76,26 @@ export function apresentarEquipamento(e: EquipBanco) {
 
 /** Resposta como a tela recebe: + o id da resposta quando tem áudio (servido à parte) */
 export type RespostaTela = RespostaItem & { audioId: string | null };
-export interface FotoExecucao { id: string; itemId: string | null; momento: "ANTES" | "DEPOIS" | null; clientId: string | null; criadoEm: Date; /** D4: a legenda escrita (null = a do sistema) */ legenda?: string | null }
+export interface FotoExecucao {
+  id: string; itemId: string | null; momento: "ANTES" | "DEPOIS" | null; clientId: string | null; criadoEm: Date; /** D4: a legenda escrita (null = a do sistema) */ legenda?: string | null;
+  /** Quem tirou (N8: no app, só ele apaga — o retrato do app troca por `podeMexer`) */
+  criadoPorId?: string | null;
+}
 export interface ServicoAdicionalTela {
   id: string; clientId: string | null; descricao: string; equipamentoId: string | null;
   statusCobranca: "A_AVALIAR" | "COBRAR" | "NAO_COBRAR";
-  fotos: { id: string; clientId: string | null }[];
+  fotos: { id: string; clientId: string | null; criadoPorId?: string | null }[];
   criadoPor: string | null; criadoEm: Date;
+  /** Quem lançou (N10: no app, ele ou o líder — o retrato do app troca por `podeMexer`) */
+  criadoPorId?: string | null;
 }
 
 /** Fotos do serviço (galeria da OS) tiradas nesta atividade: equipamento da OS ou Geral (null) + legenda */
-export interface FotoServicoTela { id: string; clientId: string | null; equipamentoId: string | null; legenda: string | null }
+export interface FotoServicoTela {
+  id: string; clientId: string | null; equipamentoId: string | null; legenda: string | null;
+  /** Quem tirou (N10: no app, ele ou o líder — o retrato do app troca por `podeMexer`) */
+  criadoPorId?: string | null; criadoPor?: string | null;
+}
 
 export type CampoFormularioTela = { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
 export interface EquipamentoExecucao {
@@ -183,7 +193,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
     prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
-    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true } }),
+    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true } }),
     atividade.tipoOsId && tipoIds.length ? prisma.formTypeMapping.findMany({
       where: { empresaId, tipoOsId: atividade.tipoOsId, tipoEquipamentoId: { in: tipoIds } },
       select: {
@@ -209,14 +219,14 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       where: { atividadeId, empresaId },
       orderBy: { criadoEm: "asc" },
       select: {
-        id: true, clientId: true, descricao: true, equipamentoId: true, statusCobranca: true, criadoEm: true,
-        criadoPor: { select: { nome: true } }, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, clientId: true } },
+        id: true, clientId: true, descricao: true, equipamentoId: true, statusCobranca: true, criadoEm: true, criadoPorId: true,
+        criadoPor: { select: { nome: true } }, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, clientId: true, criadoPorId: true } },
       },
     }),
     prisma.osAnexo.findMany({
       where: { atividadeId, ordemServicoId: osId, tipo: { startsWith: "image/" } },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, clientId: true, equipamentoId: true, legenda: true },
+      select: { id: true, clientId: true, equipamentoId: true, legenda: true, criadoPorId: true, criadoPor: { select: { nome: true } } },
     }),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));
@@ -270,7 +280,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     bloqueada: STATUS_BLOQUEADOS.includes(atividade.status),
     equipamentos,
     adicionais: adicionais.map(({ criadoPor, ...a }) => ({ ...a, criadoPor: criadoPor?.nome ?? null })),
-    fotosServico,
+    fotosServico: fotosServico.map(({ criadoPor, ...f }) => ({ ...f, criadoPor: criadoPor?.nome ?? null })),
     conclusao,
     dispensaEquipamento,
   };

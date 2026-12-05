@@ -14,7 +14,8 @@
 export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // B5 (auditoria 05/12): o LANÇAMENTO da despesa também — recusado (ex.: o escritório desligou despesas ou passou a exigir
 // a foto enquanto o técnico estava sem sinal), ele segurava o "Concluir" da OS e, fora de OS, as despesas seguintes
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir"]);
+// N6: o "desfazer cadastro" recusado (ex.: o escritório já mexeu no equipamento) também: o equipamento só fica na OS
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
@@ -23,3 +24,19 @@ export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "f
  */
 export const NAO_INICIAM: ReadonlySet<string> = new Set(["avisoCliente", "comentario", "fotoChatEquipamento"]);
 export const iniciaAtividade = (ops: readonly { tipo: string }[]) => ops.some((o) => !NAO_INICIAM.has(o.tipo));
+
+/**
+ * Decisão N9 — gravação ATRASADA: a atividade foi concluída (por outro técnico, ou pelo escritório) enquanto este
+ * aparelho estava sem sinal. As FOTOS do equipamento e as RESPOSTAS do checklist ainda entram (o que o técnico fez não
+ * se perde; a atividade continua concluída); o resto volta recusado com este código, e a mensagem diz quem concluiu.
+ */
+export const STATUS_JA_CONCLUIDA = 410;
+export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", "resposta"]);
+
+/**
+ * A gravação `tipo` espera uma recusada da mesma atividade, gravada antes dela? A mensagem do chat nunca espera
+ * (NAO_ESPERAM); a foto e a resposta não esperam a recusa por "atividade já concluída" (N9) — entram mesmo assim.
+ * `statusRecusada` ausente = uma recusa qualquer. A mesma regra no aparelho (a fila) e no servidor (o lote).
+ */
+export const esperaRecusada = (tipo: string, statusRecusada?: number | null) =>
+  !NAO_ESPERAM.has(tipo) && !(statusRecusada === STATUS_JA_CONCLUIDA && ENTRAM_DEPOIS_DE_CONCLUIDA.has(tipo));

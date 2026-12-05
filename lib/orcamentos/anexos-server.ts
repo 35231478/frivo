@@ -6,6 +6,7 @@
 import { prisma } from "@/lib/prisma";
 import { validarFoto } from "@/lib/anexos-server";
 import { conteudoComoDataUrl } from "@/lib/arquivos/servidor";
+import { conteudoFotoAtendimento, SELECT_LEITURA_FOTO_ATENDIMENTO } from "@/lib/arquivos/foto-atendimento";
 import { ehImagem, legendaAdicional, legendaExecucao, limparLegenda } from "@/lib/os/galeria";
 
 export const MAX_ANEXOS_ORCAMENTO = 12;
@@ -57,9 +58,11 @@ export async function fotoDaOsParaCopiar(
   if (origem === "EXECUCAO") {
     const f = await prisma.fotoAtendimento.findFirst({
       where: { id: fotoId, empresaId, atividade: { ordemServico: os } },
-      select: { url: true, momento: true, legenda: true, item: { select: { texto: true } }, atividade: { select: { ordemServico: { select: { numero: true } } } } },
+      select: { ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } }, atividade: { select: { ordemServico: { select: { numero: true } } } } },
     });
-    if (f) bruto = { conteudo: f.url, legenda: f.legenda ?? legendaExecucao({ momento: f.momento ?? null, item: f.item?.texto ?? null }), numero: f.atividade.ordemServico.numero };
+    // R1: no banco ou no armazenamento (a cópia da proposta segue no banco); indisponível agora: não copia
+    const conteudo = f ? await conteudoFotoAtendimento(empresaId, f) : null;
+    if (f && conteudo) bruto = { conteudo, legenda: f.legenda ?? legendaExecucao({ momento: f.momento ?? null, item: f.item?.texto ?? null }), numero: f.atividade.ordemServico.numero };
   } else if (origem === "ADICIONAL") {
     const f = await prisma.servicoAdicionalFoto.findFirst({
       where: { id: fotoId, empresaId, servico: { ordemServico: os } },

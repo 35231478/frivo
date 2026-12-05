@@ -48,6 +48,7 @@ import { AtalhoDocumentacao } from "@/components/documentacao/atalho-documentaca
 import { PERIODICIDADES_COBRANCA, passoCobranca, textoFrequencia } from "@/lib/financeiro/contrato-previsao";
 import Link from "next/link";
 import { DICA_MODO, DICA_SEM_MODO, MODOS_MATERIAIS_CAMPO, ROTULO_CAMPO_CONTRATO, ROTULO_MODO, ROTULO_SEM_MODO, modoPadraoDoContrato, type ModoMateriaisCampo } from "@/lib/contratos/materiais-campo";
+import { CONTRATO_OPCOES_ATIVAS } from "@/lib/contratos/opcoes-sem-rotina";
 
 // Endereço novo no contrato: campos do cadastro rápido de unidade + bairro/complemento (o painel antigo os tinha)
 const CAMPOS_UNIDADE_CONTRATO: CampoRapido[] = [
@@ -237,7 +238,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           reajusteNotificar: initialData.reajusteNotificar ?? false,
           reajusteNotificarDias: initialData.reajusteNotificarDias ?? undefined,
           // Alertas
-          alertaDias: initialData.alertaDias ?? 30,
+          // D15: com o campo fora da tela, o valor gravado volta como está (vazio continua vazio)
+          alertaDias: initialData.alertaDias ?? (CONTRATO_OPCOES_ATIVAS.alertas ? 30 : null),
           renovacaoAutomatica: initialData.renovacaoAutomatica ?? false,
           renovacaoMeses: initialData.renovacaoMeses ?? undefined,
           notificarClienteRenovacao: initialData.notificarClienteRenovacao ?? false,
@@ -984,9 +986,12 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
                 onChange={(id, numero) => setArtSel({ id, numero })} />
             </FormField>
           </FormGrid>
-          <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
-            <ToggleSwitch label="Exibir responsável técnico e ART no PDF/relatório da OS" description="" checked={!!watch("exibirRTPDF")} onChange={(v) => setValue("exibirRTPDF", v)} />
-          </div>
+          {/* D15: sem efeito no PDF ainda; fora da tela até existir (lib/contratos/opcoes-sem-rotina) */}
+          {CONTRATO_OPCOES_ATIVAS.rtArtNoPdf && (
+            <div className="border-t border-surface-linha pt-1 divide-y divide-surface-linha">
+              <ToggleSwitch label="Exibir responsável técnico e ART no PDF/relatório da OS" description="" checked={!!watch("exibirRTPDF")} onChange={(v) => setValue("exibirRTPDF", v)} />
+            </div>
+          )}
         </FormSection>
 
         <FormSection title="Contrato assinado e anexos" icon={<Paperclip className="w-3.5 h-3.5" />}>
@@ -1041,6 +1046,8 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
           {isEditing && !!initialData?.reajustes?.length && <div className="mt-3"><HistoricoReajustes reajustes={initialData.reajustes} /></div>}
         </FormSection>
 
+        {/* D15: alertas e renovação ainda sem rotina; fora da tela até existirem (lib/contratos/opcoes-sem-rotina) */}
+        {CONTRATO_OPCOES_ATIVAS.alertas && (
         <FormSection title="Alertas de vencimento" icon={<BellRing className="w-3.5 h-3.5" />}>
           <FormGrid>
             <FormField label="Alertar antes do vencimento" hint="Gera notificação no sistema">
@@ -1054,7 +1061,9 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             <ToggleSwitch label="Enviar alerta de vencimento por e-mail ao cliente" description="" checked={!!watch("alertaEmailCliente")} onChange={(v) => setValue("alertaEmailCliente", v)} />
           </div>
         </FormSection>
+        )}
 
+        {CONTRATO_OPCOES_ATIVAS.renovacao && (
         <FormSection title="Renovação automática" icon={<Repeat className="w-3.5 h-3.5" />}>
           <ToggleSwitch
             label="Renovação automática"
@@ -1078,6 +1087,7 @@ export function ContratoForm({ initialData, horarioComercial = rotuloDaJornada(J
             </div>
           )}
         </FormSection>
+        )}
 
         <FormSection title="Observações" icon={<StickyNote className="w-3.5 h-3.5" />}>
           <FormField label="Cláusulas especiais, restrições, acordos adicionais">

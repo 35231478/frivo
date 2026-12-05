@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { relatorioPorToken } from "@/lib/relatorio-os/dados";
+import { linkarDocumento } from "@/lib/relatorio-os/foto-link";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { RelatorioEnvio } from "@/components/relatorio/relatorio-envio";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
@@ -12,10 +14,11 @@ export const metadata: Metadata = { title: "Relatório da OS", robots: { index: 
 /** Link público do relatório da OS = VERSÃO DO CLIENTE (só as seções que o cliente vê). */
 export default async function RelatorioOsPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const r = await relatorioPorToken(token);
+  // As fotos não vão dentro do HTML: cada uma aponta para /relatorio/os/<token>/foto/<ref> (miniatura; a cheia no toque)
+  const r = await relatorioPorToken(token, { fotos: "referencia" });
   if (!r) notFound();
-  const { dados } = r;
-  const config = await getConfigRelatorio(r.empresaId);
+  const dados = linkarDocumento(r.dados, { base: `/relatorio/os/${encodeURIComponent(token)}/foto` });
+  const [config, executadoPor] = await Promise.all([getConfigRelatorio(r.empresaId), executadoPorDoToken(token)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
 
   return (
@@ -29,7 +32,7 @@ export default async function RelatorioOsPage({ params }: { params: Promise<{ to
 
       <main className="flex-1 py-6 px-3 sm:px-4">
         <div className="max-w-4xl mx-auto bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10">
-          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" />
+          <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
         </div>
       </main>
 

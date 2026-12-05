@@ -230,7 +230,7 @@ export function CampoBusca({ valor, onChange, placeholder, rotulo, sugerir, onEs
 }
 
 /** Negrito no trecho que combina com a busca (sem acento/maiúsculas). */
-function Destacar({ texto, termo }: { texto: string; termo: string }) {
+export function Destacar({ texto, termo }: { texto: string; termo: string }) {
   const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const i = termo ? norm(texto).indexOf(norm(termo)) : -1;
   if (i < 0) return <>{texto}</>;

@@ -11,7 +11,9 @@
  * automática (lib/os/galeria › legendaDoSistema). Mesmas permissões e a mesma trilha da edição.
  */
 import { prisma } from "@/lib/prisma";
-import { carregarContexto, type Ator } from "@/lib/execucao/contexto";
+import { carregarContexto, type Ator, type ContextoExecucao } from "@/lib/execucao/contexto";
+import { podeMexerNoApp } from "@/lib/execucao/autoria";
+import { MSG_SO_QUEM_LANCOU } from "@/lib/tecnico/autoria";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import {
@@ -26,6 +28,8 @@ export interface PedidoLegenda {
   legenda: unknown;
   /** Só as fotos desta atividade (a operação do app vem de uma atividade) */
   atividadeId?: string;
+  /** N10: o pedido veio da fila do APP (o contexto da atividade): a foto do serviço só se corrige por quem tirou ou pelo líder */
+  doApp?: ContextoExecucao;
 }
 
 /** O mesmo formato das ações da execução (lib/execucao/acoes): a sincronização do app usa direto */
@@ -39,6 +43,8 @@ interface FotoAchada {
   legendaSistema: string | null;
   /** A escrita (null: está na automática) */
   gravada: string | null;
+  /** Quem enviou (só a foto do serviço — ANEXO — usa: N10) */
+  criadoPorId?: string | null;
   atualizar: (legenda: string | null) => Promise<unknown>;
 }
 
@@ -71,10 +77,10 @@ async function acharFoto(empresaId: string, osId: string, p: PedidoLegenda): Pro
   }
   const a = await prisma.osAnexo.findFirst({
     where: { ...qual, ...daAtividade, ordemServicoId: osId, tipo: { startsWith: "image/" } },
-    select: { id: true, atividadeId: true, legenda: true, nome: true },
+    select: { id: true, atividadeId: true, legenda: true, nome: true, criadoPorId: true },
   });
   return a && {
-    atividadeId: a.atividadeId, legendaAtual: a.legenda ?? LEGENDA_ANEXO_SEM, legendaSistema: null, gravada: a.legenda,
+    atividadeId: a.atividadeId, legendaAtual: a.legenda ?? LEGENDA_ANEXO_SEM, legendaSistema: null, gravada: a.legenda, criadoPorId: a.criadoPorId,
     atualizar: (legenda) => prisma.osAnexo.update({ where: { id: a.id }, data: { legenda } }),
   };
 }
@@ -94,6 +100,8 @@ async function conferir(ator: Ator & { podeEditarOs: boolean }, osId: string, p:
     const ctx = await carregarContexto(ator, foto.atividadeId, { osId, permitirBloqueada: true });
     if (!ctx.ok) return falha(ctx.status, ctx.erro);
   }
+  // N10: pelo app, a foto do serviço é de quem tirou (ou do líder da atividade); o escritório segue como sempre
+  if (p.doApp && p.origem === "ANEXO" && !(await podeMexerNoApp(p.doApp, foto.criadoPorId))) return falha(403, MSG_SO_QUEM_LANCOU);
   return { ok: true, foto };
 }
 

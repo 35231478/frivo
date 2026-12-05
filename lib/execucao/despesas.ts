@@ -23,7 +23,7 @@ import { agendarPush, notificarDespesa, URL_DESPESAS_APP, URL_DESPESAS_ESCRITORI
 import type { Ator, ContextoExecucao } from "@/lib/execucao/contexto";
 import {
   categoriaFinanceiraDe, dataDespesaValida, lerMapa, MSG_DESPESA_DECIDIDA_CORRIGIR, MSG_DESPESA_DE_OUTRO, MSG_DESPESA_EXCLUIDA,
-  MSG_DESPESAS_DESLIGADAS, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
+  MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_JA_DECIDIDA, MSG_SEM_COLABORADOR, mudancasDaDespesa, NOME_CATEGORIA, resumoDaDespesa,
   situacaoDespesa, type CategoriaDespesa, type DadosDespesa, type DespesaTela, type EdicaoDespesa, type MapaCategorias, type Pagamento, type StatusDespesa,
 } from "@/lib/tecnico/despesas";
 
@@ -45,12 +45,17 @@ async function colaboradorDoAtor(ator: Ator): Promise<string | null> {
 /** REEMBOLSO: a posição do app vale para a despesa se foi lida até 30 min da hora do lançamento */
 export const POSICAO_JANELA_MS = 30 * 60_000;
 
+/** "Lançar despesas" (Equipes › App do colaborador) desligado na empresa? Sem linha de configuração = ligado (o padrão). */
+async function lancamentoDesligado(empresaId: string): Promise<boolean> {
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { appLancarDespesas: true } });
+  return !!cfg && !cfg.appLancarDespesas;
+}
+
 export async function lancarDespesa(
   ator: Ator, d: DadosDespesa, ctx: ContextoExecucao | null, hoje: string = chaveHojeBR(),
   relogio: { em?: string | null; agoraAparelho?: string | null } = {},
 ): Promise<Resultado<{ id: string; repetida?: boolean }>> {
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId: ator.empresaId }, select: { appLancarDespesas: true } });
-  if (cfg && !cfg.appLancarDespesas) return erro(403, MSG_DESPESAS_DESLIGADAS);
+  if (await lancamentoDesligado(ator.empresaId)) return erro(403, MSG_DESPESAS_DESLIGADAS);
   const tecnicoId = await colaboradorDoAtor(ator);
   if (!tecnicoId) return erro(403, MSG_SEM_COLABORADOR);
   const ja = await prisma.despesaCampo.findUnique({ where: { empresaId_clientId: { empresaId: ator.empresaId, clientId: d.clientId } }, select: { id: true, tecnicoId: true } });
@@ -107,6 +112,8 @@ const comparavel = (d: LinhaComparar) => ({ categoria: d.categoria as CategoriaD
 
 /** A despesa do colaborador da sessão pelo clientId (ou o motivo de não poder mexer nela). */
 async function despesaParaCorrigir(ator: Ator, clientId: string): Promise<{ ok: true; d: LinhaComparar; tecnicoId: string } | { ok: false; r: Resultado<never> } | { ok: "excluida" }> {
+  // N2 (decisão do Edione): com o lançamento desligado, a lista do app é só para leitura — corrigir e excluir também param
+  if (await lancamentoDesligado(ator.empresaId)) return { ok: false, r: erro(403, MSG_DESPESAS_DESLIGADAS_CORRIGIR) };
   const tecnicoId = await colaboradorDoAtor(ator);
   if (!tecnicoId) return { ok: false, r: erro(403, MSG_SEM_COLABORADOR) };
   const d = await prisma.despesaCampo.findUnique({ where: { empresaId_clientId: { empresaId: ator.empresaId, clientId } }, select: SELECT_COMPARAR });

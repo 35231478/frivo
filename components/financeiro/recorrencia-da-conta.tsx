@@ -5,6 +5,8 @@ import { Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/avisos";
 import { CamposRecorrencia } from "@/components/financeiro/campos-recorrencia";
+import { CampoMotivoCancelamento } from "@/components/financeiro/campo-motivo-cancelamento";
+import { motivoPedidoInvalido } from "@/lib/financeiro/acoes-lote";
 import { chaveDiaCivil, chaveHojeBR } from "@/lib/fuso";
 import {
   ESCOPOS, ROTULO_ESCOPO, corpoDaRecorrencia, formRecorrenciaInicial, validarRegra,
@@ -80,6 +82,8 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
   onPronto: () => void; onCancelar: () => void;
 }) {
   const [escopo, setEscopo] = useState<EscopoEdicao>("ESTA");
+  // D12 (05/12): o motivo fica na conta cancelada (o servidor guarda no campo próprio)
+  const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -89,6 +93,8 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
   };
 
   async function confirmar() {
+    const invalido = motivoPedidoInvalido("cancelar", { motivo });
+    if (invalido) { setErro(invalido); return; }
     setErro(""); setSalvando(true);
     try {
       // "esta e as próximas" encerra a regra (o servidor cancela as futuras em aberto)…
@@ -100,7 +106,9 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
         if (!r.ok) { const d = await r.json().catch(() => ({})); setErro(d.erro ?? "Não foi possível encerrar a repetição."); return; }
       }
       // …e em qualquer um dos dois esta conta sai do caminho (cancelada, nunca apagada)
-      const res = await fetch(`/api/contas-pagar/${conta.id}/pular`, { method: "POST" });
+      const res = await fetch(`/api/contas-pagar/${conta.id}/pular`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ motivo: motivo.trim() }),
+      });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         // a regra já foi encerrada: o caso comum aqui é a conta já estar paga
@@ -128,6 +136,7 @@ export function CancelarComAlcance({ conta, onPronto, onCancelar }: {
           </label>
         ))}
       </div>
+      <CampoMotivoCancelamento valor={motivo} onChange={setMotivo} />
       <p className="text-xs text-ink-subtle">Nada é apagado: a conta fica no histórico como cancelada, e o que já foi pago continua registrado.</p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancelar}>Voltar</Button>

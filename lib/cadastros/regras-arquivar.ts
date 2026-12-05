@@ -29,6 +29,17 @@ export function motivoNaoExcluirMedicao(m: MedicaoExclusao): string | null {
   return null;
 }
 
+/** D9: o que a rota de exclusão e a ficha leem da medição (o mesmo select nos dois lugares) */
+export const SELECT_EXCLUSAO_MEDICAO = {
+  status: true, nfNumero: true, _count: { select: { contasReceber: true, notasFiscais: true, nfs: true } },
+} as const;
+/** NFS-e do sistema e NF registrada à mão (medicao_nfs) contam as duas como nota */
+export const exclusaoDaMedicao = (m: {
+  status: string; nfNumero: string | null; _count: { contasReceber: number; notasFiscais: number; nfs: number };
+}): MedicaoExclusao => ({
+  status: m.status, nfNumero: m.nfNumero, contasReceber: m._count.contasReceber, notasFiscais: m._count.notasFiscais + m._count.nfs,
+});
+
 /* ───────── Conta a pagar: cancelar e editar ───────── */
 
 export interface ContaPagarSituacao { status: string }

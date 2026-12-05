@@ -21,6 +21,7 @@ import { faturamentoDaOs, faturamentoDoOrcamento } from "@/lib/faturamento/fatur
 import { FaturasDaVenda } from "@/components/faturamento/faturas-da-venda";
 import Link from "next/link";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { exclusaoDaMedicao, motivoNaoExcluirMedicao, SELECT_EXCLUSAO_MEDICAO } from "@/lib/cadastros/regras-arquivar";
 
 export const metadata: Metadata = { title: "Medição" };
 
@@ -89,6 +90,11 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
   const aConferirCampo = medicao.contrato?.materiaisCampo === "JUNTO_FATURA" && medicao.mes && medicao.ano && medicao.status === "RASCUNHO"
     ? await aConferirDoContrato(prisma, medicao.contrato.id, new Date(medicao.ano, medicao.mes, 0, 23, 59, 59, 999)) : 0;
 
+  // D9: o rascunho com conta a receber ou nota não se exclui; a ficha já diz por quê (a mesma regra da rota)
+  const exclusao = medicao.status === "RASCUNHO"
+    ? await prisma.medicao.findFirst({ where: { id: medicao.id, empresaId }, select: SELECT_EXCLUSAO_MEDICAO }) : null;
+  const motivoNaoExcluir = exclusao ? motivoNaoExcluirMedicao(exclusaoDaMedicao(exclusao)) : null;
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <PageHeader
@@ -129,6 +135,7 @@ export default async function MedicaoDetalhePage({ params, searchParams }: {
           tokenPublico={medicao.tokenPublico}
           status={medicao.status}
           avulsa={medicao.avulsa}
+          motivoNaoExcluir={motivoNaoExcluir}
         />
       </div>
 

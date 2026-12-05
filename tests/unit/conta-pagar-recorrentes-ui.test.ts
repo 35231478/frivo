@@ -431,9 +431,11 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     respostas["POST /api/contas-pagar/recorrencias/r1/acao"] = { status: 200, corpo: { ok: true, canceladas: 3 } };
     respostas["POST /api/contas-pagar/cp9/pular"] = { status: 200, corpo: { ok: true } };
     await clicar("[data-escopo-cancelar='ESTA_E_PROXIMAS'] input");
+    // D12 (05/12): o motivo é pedido e vai junto (fica na conta)
+    await digitar("[data-motivo-cancelamento]", "Mudamos de galpão");
     await clicar("[data-confirmar-cancelar]");
     expect(enviados("POST", "/recorrencias/r1/acao")[0].corpo).toMatchObject({ acao: "ENCERRAR" });
-    expect(enviados("POST", "/cp9/pular")).toHaveLength(1);
+    expect(enviados("POST", "/cp9/pular").map((c) => c.corpo)).toEqual([{ motivo: "Mudamos de galpão" }]);
     expect(toasts().at(-1)).toBe("Conta CP-9 cancelada e repetição encerrada.");
   });
 
@@ -443,6 +445,7 @@ describe("Repetir o lançamento de uma conta que já existe", () => {
     await clicar("button[aria-label^='Ações']");
     await clicarBotao("Cancelar conta");
     respostas["POST /api/contas-pagar/cp9/pular"] = { status: 200, corpo: { ok: true } };
+    await digitar("[data-motivo-cancelamento]", "Mês sem uso do galpão");
     await clicar("[data-confirmar-cancelar]");
     expect(enviados("POST", "/acao"), "a regra não é encerrada").toHaveLength(0);
     expect(enviados("POST", "/cp9/pular")).toHaveLength(1);

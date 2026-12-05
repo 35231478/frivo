@@ -9,7 +9,7 @@ import { chaveDiaCivil } from "@/lib/fuso";
 import { permissoesDoUsuario } from "@/lib/permissoes";
 import { proximoNumero } from "@/lib/numeracao-server";
 import {
-  origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
+  impedimentoConcluirSemNf, origemDoPedido, pedidoEditavel, podeEditarPedido, podeEnviarPedido, podeVincularNf, temAcessoCompras,
   type NotaDoPedidoTela, type PedidoTela, type StatusPedido, type UltimaCompra, type UsuarioPedido,
 } from "@/lib/compras/pedido";
 
@@ -117,6 +117,8 @@ export const INCLUDE_PEDIDO = {
       pedidoItem: { select: { descricao: true, unidade: true } },
     },
   },
+  // Decisão D20: NF ligada ao pedido pelo cabeçalho (além dos vínculos por item) também impede "Concluir sem NF"
+  _count: { select: { notasCompra: true } },
 } satisfies Prisma.PedidoCompraInternoInclude;
 
 export type PedidoCompleto = Prisma.PedidoCompraInternoGetPayload<{ include: typeof INCLUDE_PEDIDO }>;
@@ -170,5 +172,9 @@ export function pedidoParaTela(p: PedidoCompleto, u: UsuarioPedido): PedidoTela 
     podeEditar: podeEditarPedido(u, p) && pedidoEditavel(p.status),
     podeEnviar: podeEnviarPedido(u, p),
     podeDesvincular: podeVincularNf(u),
+    podeConcluirSemNf: podeEditarPedido(u, p) && !impedimentoConcluirSemNf({ status: p.status, temNf: pedidoTemNf(p) }),
   };
 }
+
+/** O pedido tem NF: algum vínculo por item ou uma nota apontando para ele (decisão D20) */
+export const pedidoTemNf = (p: { vinculos: unknown[]; _count?: { notasCompra: number } }) => p.vinculos.length > 0 || (p._count?.notasCompra ?? 0) > 0;

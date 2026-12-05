@@ -30,6 +30,8 @@ import {
   planoAjusteConsumo, separadoParaUso, textoQuantidade, type DadosMaterial, type MaterialTela, type SeparacaoCandidata,
 } from "@/lib/tecnico/materiais";
 import { temModulo } from "@/lib/modulos/servidor";
+// N10: a regra única de quem mexe no que lançou — no material, SEM o líder (só quem lançou: a regra conferida na auditoria)
+import { podeMexerNoQueLancou } from "@/lib/tecnico/autoria";
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 const ok = <T>(dados: T, status = 200): Resultado<T> => ({ ok: true, status, dados });
@@ -121,7 +123,7 @@ const numeroDaOs = async (tx: Prisma.TransactionClient, osId: string) =>
 function apresentar(l: Pick<Linha, "id" | "clientId" | "produtoId" | "descricao" | "unidade" | "quantidade" | "equipamentoId" | "criadoPorId">, usuarioId: string, nome: string | null = null): MaterialTela {
   return {
     id: l.id, clientId: l.clientId, produtoId: l.produtoId, descricao: l.descricao, unidade: l.unidade, quantidade: Number(l.quantidade),
-    equipamentoId: l.equipamentoId, meu: l.criadoPorId === usuarioId, criadoPor: nome,
+    equipamentoId: l.equipamentoId, meu: podeMexerNoQueLancou({ usuarioId }, l.criadoPorId), criadoPor: nome,
   };
 }
 
@@ -155,7 +157,7 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   if (existe) {
     if (existe.atividadeId !== atividadeId) return erro(409, "Identificador de material já usado em outra atividade.");
     if (existe.removidoEm) return erro(409, MSG_MATERIAL_REMOVIDO);
-    if (existe.criadoPorId !== usuarioId) return erro(403, MSG_SO_O_SEU);
+    if (!podeMexerNoQueLancou({ usuarioId }, existe.criadoPorId)) return erro(403, MSG_SO_O_SEU);
   }
   else if (!identificado(d)) return erro(400, MSG_SEM_MATERIAL);
   const veiculoId = existe ? existe.veiculoId : await veiculoDoUso(ctx);
@@ -223,7 +225,7 @@ export async function removerMaterial(ctx: ContextoExecucao, ref: { id?: string;
   });
   if (!l) return erro(404, "Material não encontrado nesta atividade.");
   if (l.removidoEm) return ok({ removido: true }); // reenvio: já está fora
-  if (l.criadoPorId !== usuarioId) return erro(403, MSG_SO_O_SEU);
+  if (!podeMexerNoQueLancou({ usuarioId }, l.criadoPorId)) return erro(403, MSG_SO_O_SEU);
   return retirar(l, usuarioId, null);
 }
 

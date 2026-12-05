@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, ChevronDown, ClipboardCheck } from "lucide-react";
 import { relatorioInterno } from "@/lib/relatorio-os/dados";
 import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
+import { executadoPorDaOs } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AceitePublico } from "@/components/os/aceite-publico";
 import { FrivoLogo } from "@/components/layout/frivo-logo";
@@ -29,7 +30,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
   const r = await relatorioInterno(os.id, aceite.empresaId);
   if (!r) notFound();
   const { dados } = r;
-  const config = await getConfigRelatorio(aceite.empresaId);
+  const [config, executadoPor] = await Promise.all([getConfigRelatorio(aceite.empresaId), executadoPorDaOs(os.id, aceite.empresaId)]);
   const empresaNome = dados.empresa.nomeFantasia ?? dados.empresa.nome;
   // Quem está logado no portal DESTE cliente já vem com o nome e ganha o caminho de volta
   const sessao = await getPortalSession().catch(() => null);
@@ -100,7 +101,7 @@ export default async function AceitePage({ params }: { params: Promise<{ token: 
           </section>
 
           <div className="bg-white rounded-card shadow-card p-4 sm:p-6 md:p-10" data-aceite-relatorio>
-            <RelatorioOsDocumento dados={dados} config={config} versao="cliente" />
+            <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
           </div>
 
           {disponivel && (

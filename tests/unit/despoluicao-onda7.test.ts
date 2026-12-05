@@ -75,6 +75,8 @@ describe("shell", () => {
     for (const f of ["components/layout/header.tsx", "components/layout/sidebar.tsx"]) {
       expect(ler(f), f).not.toMatch(/"(?:Ordens de Serviço|Leads do Site|Checklists de Veículo|Contas Bancárias|Tipos de Equipamento|Tabelas de Preços|Custo de Pessoal)"/);
     }
-    expect(ler("components/layout/header.tsx")).toContain('"Pesquisar..."');
+    // D1 (auditoria 05/12): o campo do topo virou a busca de verdade, em componente próprio
+    expect(ler("components/layout/header.tsx")).toContain("<BuscaGlobal />");
+    expect(ler("components/layout/busca-global.tsx")).toContain('placeholder="Pesquisar..."');
   });
 });

@@ -129,17 +129,19 @@ describe("página pública do relatório da atividade", () => {
     expect(doc()).not.toContain("data-aceite-atividade");
   });
 
-  it("um só botão principal (Baixar PDF) e o imprimir secundário, que chama a impressão", () => {
+  // R1 (teste de campo 05/12): um caminho só de PDF. O imprimir abre o MESMO PDF (no leitor), não a impressão da página
+  it("um só botão principal (Baixar PDF) e o imprimir secundário, que abre o mesmo PDF para imprimir", () => {
     const print = vi.spyOn(window, "print").mockImplementation(() => {});
     act(() => raiz.render(createElement(AcoesRelatorioAtividade, { pdf: "/relatorio/atividade/a1/pdf?t=TOKEN" })));
     const baixar = q("[data-baixar-pdf]") as HTMLAnchorElement;
     expect(baixar.getAttribute("href")).toBe("/relatorio/atividade/a1/pdf?t=TOKEN");
     expect(baixar.className).toContain("bg-acento");
-    const imprimir = q("[data-imprimir-relatorio]") as HTMLButtonElement;
+    const imprimir = q("[data-imprimir-relatorio]") as HTMLAnchorElement;
     expect(imprimir.className).not.toContain("bg-acento");
+    expect(imprimir.getAttribute("href")).toBe("/relatorio/atividade/a1/pdf?t=TOKEN&imprimir=1");
+    expect(imprimir.getAttribute("target")).toBe("_blank");
     expect(q("[data-acoes-relatorio]")!.className).toContain("print-hide");
-    act(() => imprimir.click());
-    expect(print).toHaveBeenCalledTimes(1);
+    expect(print).not.toHaveBeenCalled();
     print.mockRestore();
   });
 });
