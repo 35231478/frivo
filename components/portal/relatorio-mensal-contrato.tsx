@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { PortalSecao } from "@/components/portal/portal-ui";
-import { tituloDoMes } from "@/lib/contratos/relatorio-mensal";
+import { mesPadraoDoRelatorio, tituloDoMes } from "@/lib/contratos/relatorio-mensal";
+import { hojeISO } from "@/lib/pmoc";
 
 export interface ContratoComRelatorio { id: string; numero: string; meses: string[] }
 
@@ -8,7 +9,7 @@ export interface ContratoComRelatorio { id: string; numero: string; meses: strin
  * Portal, rodada 3 (PR 3): o relatório mensal do contrato em PDF, para o fiscal. Um formulário simples por contrato
  * (funciona sem JavaScript): o mês e "Baixar PDF". O PDF é gerado na hora pela rota do portal.
  */
-export function RelatorioMensalContratos({ contratos }: { contratos: ContratoComRelatorio[] }) {
+export function RelatorioMensalContratos({ contratos, hoje = hojeISO() }: { contratos: ContratoComRelatorio[]; hoje?: string }) {
   const comMes = contratos.filter((c) => c.meses.length);
   if (!comMes.length) return null;
   return (
@@ -23,7 +24,7 @@ export function RelatorioMensalContratos({ contratos }: { contratos: ContratoCom
             <div className="flex items-center gap-2">
               <label htmlFor={`mes-${c.id}`} className="sr-only">Mês</label>
               <select
-                id={`mes-${c.id}`} name="mes" defaultValue={c.meses[0]} data-mes-relatorio
+                id={`mes-${c.id}`} name="mes" defaultValue={mesPadraoDoRelatorio(c.meses, hoje)} data-mes-relatorio
                 className="bg-white border border-surface-border rounded-lg px-2.5 h-10 text-sm text-ink focus:outline-none focus:border-primary-500 min-w-0 flex-1 sm:flex-none sm:w-48"
               >
                 {c.meses.map((m) => <option key={m} value={m}>{tituloDoMes(m)}</option>)}

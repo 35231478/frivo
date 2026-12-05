@@ -35,7 +35,10 @@ function numeros(d: Desenho, r: RelatorioMensal) {
   caixas.forEach(([rotulo, valor], i) => {
     const x = MARGEM + i * (w + 10);
     d.caixa(x, d.y, w, 56, C.fundo, C.borda);
-    d.escrever(d.caber(valor, w - 20, 18, d.negrito), x + 10, d.y + 10, { tamanho: 18, fonte: d.negrito });
+    // o rótulo no lugar do número ("Sem medição") diminui até caber, em vez de cortar
+    let tam = 18;
+    while (tam > 11 && d.negrito.widthOfTextAtSize(valor, tam) > w - 20) tam -= 1;
+    d.escrever(d.caber(valor, w - 20, tam, d.negrito), x + 10, d.y + 10 + (18 - tam) / 2, { tamanho: tam, fonte: d.negrito });
     d.escrever(d.caber(rotulo.toUpperCase(), w - 20, 6.5, d.negrito), x + 10, d.y + 38, { tamanho: 6.5, fonte: d.negrito, cor: C.apoio });
   });
   d.y += 72;
@@ -89,6 +92,8 @@ function chamados(d: Desenho, r: RelatorioMensal, numero: number) {
 }
 
 function legenda(d: Desenho, r: RelatorioMensal, numero: number) {
+  // a legenda inteira na mesma página (título e as três linhas de campos), sem quebrar no meio
+  d.garantir(190);
   d.secao(numero, "Como ler este relatório");
   d.campos(r.legenda);
 }

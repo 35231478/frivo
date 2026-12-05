@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MESES_DO_RELATORIO, mesDoContratoValido, mesesDoContrato, montarRelatorioMensal, nomeArquivoRelatorioMensal, textoDaPreventiva, tituloDoMes,
+  MESES_DO_RELATORIO, mesDoContratoValido, mesesDoContrato, mesPadraoDoRelatorio, montarRelatorioMensal, nomeArquivoRelatorioMensal, textoDaPreventiva, tituloDoMes,
   type DadosRelatorioMensal,
 } from "@/lib/contratos/relatorio-mensal";
 import {
@@ -104,6 +104,10 @@ describe("o relatório mensal do contrato (regra pura)", () => {
     expect(mesDoContratoValido("2027-01", { inicio: "2026-09-15", fim: null }, HOJE)).toBe(false);
     expect(mesDoContratoValido(undefined, { inicio: "2026-09-15", fim: null }, HOJE)).toBe(false);
     expect(tituloDoMes("2026-03")).toBe("Março de 2026");
+    // já vem escolhido o último mês fechado; o corrente só quando é o único
+    expect(mesPadraoDoRelatorio(["2026-12", "2026-11", "2026-10"], HOJE)).toBe("2026-11");
+    expect(mesPadraoDoRelatorio(["2026-12"], HOJE)).toBe("2026-12");
+    expect(mesPadraoDoRelatorio(["2026-02", "2026-01"], HOJE)).toBe("2026-02");
     expect(nomeArquivoRelatorioMensal("CT/38", "2026-11")).toBe("Contrato CT 38 - relatorio 2026-11.pdf");
   });
 

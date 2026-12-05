@@ -51,6 +51,10 @@ export function mesesDoContrato(c: { inicio: string; fim: string | null }, hoje:
 export const mesDoContratoValido = (mes: unknown, c: { inicio: string; fim: string | null }, hoje: string): mes is string =>
   typeof mes === "string" && mesesDoContrato(c, hoje).includes(mes);
 
+/** O mês que já vem escolhido: o último mês fechado (o fiscal pede o mês que terminou); o corrente só quando é o único */
+export const mesPadraoDoRelatorio = (meses: string[], hoje: string): string | undefined =>
+  meses.find((m) => m < hoje.slice(0, 7)) ?? meses[0];
+
 /* ───────── o que entra ───────── */
 
 export interface PreventivaDoRelatorio extends PreventivaParaConformidade {
@@ -201,11 +205,11 @@ export function montarRelatorioMensal(d: DadosRelatorioMensal): RelatorioMensal 
     chamados: d.chamados,
     prazosMedidos: d.prazos?.medidos ?? null,
     legenda: [
-      { rotulo: "Em dia", valor: `Preventiva feita até o prazo: ${tolTexto} (${dataBR(prazoDaCompetencia(d.mes, tol))} para ${mesTitulo.toLowerCase()}).` },
-      { rotulo: "Reagendada", valor: "Preventiva fora do prazo, com nova data marcada." },
-      { rotulo: "A agendar", valor: "Preventiva fora do prazo, ainda sem nova data." },
-      { rotulo: "Aguardando", valor: "Motivo do atraso quando a causa é do cliente." },
-      { rotulo: "PMOC em dia", valor: "Equipamentos do plano sem preventiva fora do prazo até o mês de referência, na situação do dia da emissão. A preventiva atrasada deixa de pesar quando uma preventiva posterior do mesmo equipamento é feita." },
+      { rotulo: "Em dia", valor: `Preventiva feita até o prazo: ${tolTexto} (${dataBR(prazoDaCompetencia(d.mes, tol))} para ${mesTitulo.toLowerCase()})` },
+      { rotulo: "Reagendada", valor: "Fora do prazo, com nova data" },
+      { rotulo: "A agendar", valor: "Fora do prazo, sem nova data" },
+      { rotulo: "Aguardando", valor: "Atraso por causa do cliente" },
+      { rotulo: "PMOC em dia", valor: "Equipamentos do plano sem preventiva pendente fora do prazo, na data de emissão" },
     ],
     geradoEm: d.geradoEm,
     empresa: d.empresa.nome,

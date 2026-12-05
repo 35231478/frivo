@@ -167,8 +167,11 @@ export default async function PortalDashboard() {
               {comPmoc && <div className="px-5 py-3.5"><ResumoPmoc equipamentos={equipamentos} /></div>}
               {atencao.slice(0, 4).map((e) => (
                 <PortalLinha key={e.id} href={`/portal/equipamentos/${e.id}`} principal={e.nome}
-                  apoio={<span className="flex flex-wrap gap-x-3">{[e.local, e.setor].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</span>}
-                  direita={<Situacao e={e} hoje={hojeBR} tamanho="sm" />} />
+                  apoio={<>
+                    <span className="flex flex-wrap gap-x-3">{[e.local, e.setor].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</span>
+                    {/* a situação embaixo do nome (no celular, à direita ela espremia o nome) */}
+                    <span className="mt-1.5 block"><Situacao e={e} hoje={hojeBR} tamanho="sm" /></span>
+                  </>} />
               ))}
             </PortalSecao>
           )}
