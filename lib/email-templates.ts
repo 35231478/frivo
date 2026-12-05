@@ -27,6 +27,7 @@ export const VARIAVEIS_DISPONIVEIS = [
   "contato_nome", "quantidade_pendente", "total_pendente", "lista_pendencias", "link_portal",
   "motivo_recusa",
   "rt_nome", "art_numero", "art_termino", "art_situacao", "dados_art", "link_renovacao", "mensagem_escritorio",
+  "mensagem_relatorio",
 ] as const;
 
 export const TEMPLATES_PADRAO: DefTemplate[] = [
@@ -96,6 +97,10 @@ export const TEMPLATES_PADRAO: DefTemplate[] = [
   { tipo: "OS_CONCLUIDA", nome: "OS Concluída", assunto: "Ordem de serviço {{numero_os}} concluída — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>A ordem de serviço <strong>{{numero_os}}</strong> foi concluída. O relatório do serviço está no botão abaixo; se você ainda não confirmou o recebimento, a confirmação fica no fim da página.</p><p>Agradecemos a preferência e ficamos à disposição.</p>",
     botaoLabel: "Ver o relatório", botaoVar: "link_documento" },
+  // Leva 05/12 (R2): o relatório da atividade ao cliente. O corpo é a MENSAGEM da empresa (Configurações › Envio do
+  // relatório), a mesma do WhatsApp, com os campos já preenchidos; aqui ficam o assunto e o botão
+  { tipo: "RELATORIO_SERVICO", nome: "Relatório de serviço ao cliente", assunto: "Relatório de serviço · {{empresa_nome}}",
+    corpo: "{{mensagem_relatorio}}", botaoLabel: "Abrir o relatório", botaoVar: "link_documento" },
   // Aceite do cliente: o link para ler o relatório da OS e confirmar o recebimento do serviço
   { tipo: "OS_CONFIRMACAO", nome: "Confirmação do serviço (aceite do cliente)", assunto: "Confirme o serviço da OS {{numero_os}} — {{empresa_nome}}",
     corpo: "<p>Olá <strong>{{cliente_nome}}</strong>,</p><p>Concluímos o serviço da ordem de serviço <strong>{{numero_os}}</strong>.</p><p>Veja o relatório do que foi feito e confirme o recebimento pelo botão abaixo. A confirmação leva menos de um minuto.</p>",

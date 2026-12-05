@@ -629,6 +629,10 @@ model Empresa {
 
   whatsappVinculos      WhatsappVinculo[]
   whatsappModelos       WhatsappModelo[]
+
+  /// Leva 05/12 (R2): os links curtos e os envios do relatório ao cliente
+  relatorioLinks  RelatorioLink[]
+  relatorioEnvios RelatorioEnvio[]
   @@map("empresas")
 }
 
@@ -800,6 +804,11 @@ model Configuracao {
   /// Portal, rodada 3 (PR 3): dias depois do fim do mês de competência em que a preventiva do PMOC ainda conta como
   /// em dia (no portal e no relatório mensal do contrato). 0 = só dentro do mês de competência (padrão)
   preventivaToleranciaDias Int    @default(0) @map("preventiva_tolerancia_dias")
+  /// Leva 05/12 (R2): o envio do relatório ao cliente. CONFERIR (padrão) = o escritório confere e envia na OS;
+  /// AUTOMATICO = sai por e-mail aos contatos marcados quando a OS conclui (lib/relatorio-envio)
+  relatorioEnvioModo       String  @default("CONFERIR") @map("relatorio_envio_modo")
+  /// Leva 05/12 (R2): o modelo da mensagem do envio, com {{campos}}; vazio = o texto padrão (lib/relatorio-envio/regras)
+  relatorioEnvioMensagem   String? @map("relatorio_envio_mensagem")
 
   // QR Code (acesso público, botões de contato, restrições) — armazenado como JSON
   qrConfig Json? @map("qr_config")
@@ -1115,6 +1124,11 @@ model Usuario {
 
   whatsappVinculosCriados  WhatsappVinculo[]  @relation("WhatsappVinculoCriadoPor")
   whatsappModelosCriados   WhatsappModelo[]   @relation("WhatsappModeloCriadoPor")
+
+  /// Leva 05/12 (R2): links curtos do relatório criados/cancelados e envios feitos por este usuário
+  relatorioLinksCriados    RelatorioLink[]  @relation("RelatorioLinkCriadoPor")
+  relatorioLinksCancelados RelatorioLink[]  @relation("RelatorioLinkCanceladoPor")
+  relatorioEnviosFeitos    RelatorioEnvio[] @relation("RelatorioEnvioEnviadoPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -1507,6 +1521,8 @@ model ContatoCliente {
   comunicacaoPreferencias ComunicacaoPreferencia[]
   aceitesConfirmados      OsAceite[]
   whatsappConversas       WhatsappConversa[]
+  /// Leva 05/12 (R2): os relatórios enviados a este contato
+  relatoriosRecebidos     RelatorioEnvio[]
 
   @@index([clienteId])
   @@index([empresaId])
@@ -2539,6 +2555,8 @@ model OrdemServico {
   desempenhoRetornos    DesempenhoPenalidade[] @relation("DesempenhoPenalidadeOsRetorno")
 
   whatsappVinculos         WhatsappVinculo[]
+  /// Leva 05/12 (R2): os envios do relatório ao cliente
+  relatorioEnvios          RelatorioEnvio[]
   @@unique([numero, empresaId])
   @@index([empresaId, status])
   @@index([empresaId, criadoEm])
@@ -2644,6 +2662,9 @@ model AtividadeOs {
   pmocOcorrencias      PmocOcorrencia[]
   /// Aceites do cliente colhidos no local nesta atividade
   aceitesColhidos      OsAceite[]
+  /// Leva 05/12 (R2): os links curtos (/r/<codigo>) e os envios do relatório desta atividade
+  relatorioLinks       RelatorioLink[]
+  relatorioEnvios      RelatorioEnvio[]
   /// R1 (teste de campo 05/12): o PDF do relatório desta atividade guardado no armazenamento
   relatorioPdf         RelatorioPdf?
   /// R5: a pendência "Orçamento a fazer" que esta atividade pediu ("Precisa de orçamento" do técnico)
@@ -5039,6 +5060,68 @@ model RelatorioOs {
 
   @@unique([numero, empresaId])
   @@map("relatorios_os")
+}
+
+/// Leva 05/12 (R2): o link CURTO do relatório de uma atividade (/r/<codigo>), que leva ao relatório público dela.
+/// Código aleatório, não adivinhável. Cancelar = a mesma 404 do código que não existe; renovar = cancela os
+/// ativos e nasce outro. Cada envio tem o seu (a primeira abertura dele é o "aberto" do envio); o que não é de
+/// nenhum envio é o link de copiar da OS. SQL: prisma/sql/2027-04-14_relatorio_envio.sql
+model RelatorioLink {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  atividadeId    String    @map("atividade_id")
+  codigo         String    @unique
+  criadoPorId    String?   @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  canceladoEm    DateTime? @map("cancelado_em")
+  canceladoPorId String?   @map("cancelado_por_id")
+  /// A primeira abertura por uma pessoa (robô de prévia e quem é da própria empresa não contam)
+  abertoEm       DateTime? @map("aberto_em")
+  aberturas      Int       @default(0)
+
+  empresa      Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  atividade    AtividadeOs     @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  criadoPor    Usuario?        @relation("RelatorioLinkCriadoPor", fields: [criadoPorId], references: [id], onDelete: SetNull)
+  canceladoPor Usuario?        @relation("RelatorioLinkCanceladoPor", fields: [canceladoPorId], references: [id], onDelete: SetNull)
+  envio        RelatorioEnvio?
+
+  @@index([atividadeId])
+  @@index([empresaId])
+  @@map("relatorio_links")
+}
+
+/// Leva 05/12 (R2): o registro de cada envio do relatório de uma atividade ao cliente: a quem, por qual canal
+/// (EMAIL | WHATSAPP), quando, a situação (ENVIANDO | ENVIADO | FALHOU) e quem enviou (vazio = automático).
+/// `chaveAutomatica`: o envio automático é um só por atividade, contato e canal (a chave única decide).
+model RelatorioEnvio {
+  id               String   @id @default(cuid())
+  empresaId        String   @map("empresa_id")
+  ordemServicoId   String   @map("ordem_servico_id")
+  atividadeId      String   @map("atividade_id")
+  linkId           String   @unique @map("link_id")
+  canal            String
+  contatoId        String?  @map("contato_id")
+  destinatarioNome String?  @map("destinatario_nome")
+  /// O e-mail ou o número do WhatsApp, como estava na hora do envio
+  destino          String
+  situacao         String   @default("ENVIANDO")
+  erro             String?
+  automatico       Boolean  @default(false)
+  chaveAutomatica  String?  @unique @map("chave_automatica")
+  enviadoPorId     String?  @map("enviado_por_id")
+  criadoEm         DateTime @default(now()) @map("criado_em")
+
+  empresa      Empresa         @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  ordemServico OrdemServico    @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
+  atividade    AtividadeOs     @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  link         RelatorioLink   @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  contato      ContatoCliente? @relation(fields: [contatoId], references: [id], onDelete: SetNull)
+  enviadoPor   Usuario?        @relation("RelatorioEnvioEnviadoPor", fields: [enviadoPorId], references: [id], onDelete: SetNull)
+
+  @@index([ordemServicoId])
+  @@index([atividadeId])
+  @@index([empresaId, criadoEm])
+  @@map("relatorio_envios")
 }
 
 // ─────────────────────────────────────────────

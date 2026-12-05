@@ -8,6 +8,7 @@
  * camera-sequencia.tsx.
  */
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Miniatura } from "@/components/tecnico/captura";
@@ -35,10 +36,14 @@ export function FotosDoEquipamento({ fotos, onRemover, onLegenda }: { fotos: Fot
       {fotos.map((f, i) => (
         <div key={f.clientId ?? f.id ?? i} className="w-20 space-y-1" data-foto-equip>
           <MiniaturaFotoEquip f={f} i={i} onRemover={onRemover ? () => onRemover(f) : undefined} />
+          {/* T1: a legenda alinhada à foto (centrada na largura dela); sem legenda, a ação discreta com o lápis (sem o "+" solto) */}
           {onLegenda && (
             <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(f); }} data-legenda-foto-equip
-              className={cn("w-full min-h-[44px] text-left text-xs leading-tight line-clamp-3 break-words", f.legenda ? "text-ink" : "text-primary-700 font-semibold")}>
-              {f.legenda || "+ Legenda"}
+              aria-label={f.legenda ? `Legenda: ${f.legenda}` : "Escrever legenda"}
+              className={cn("w-full min-h-[44px] flex items-start justify-center gap-1 pt-0.5 text-center text-xs leading-tight break-words touch-target", f.legenda ? "text-ink" : "text-ink-muted")}>
+              {f.legenda
+                ? <span className="line-clamp-3">{f.legenda}</span>
+                : <><Pencil className="w-3 h-3 mt-px shrink-0" aria-hidden /> Legenda</>}
             </button>
           )}
         </div>

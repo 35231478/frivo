@@ -179,6 +179,8 @@ export async function PUT(req: NextRequest) {
     artRenovacaoAuto: _artAuto, artAvisoDias: _artAviso, artLembreteDias: _artLembrete, artEmailEscritorio: _artEmail,
     // Anotações 02/12 — tela inicial da empresa: rota própria (/api/configuracoes/tela-inicial); a tela geral não sobrescreve
     telaInicialEscritorio: _inicioEscritorio, telaInicialCampo: _inicioCampo,
+    // Leva 05/12 (R2) — envio do relatório ao cliente: rota própria (/api/configuracoes/envio-relatorio); a tela geral não sobrescreve
+    relatorioEnvioModo: _relEnvModo, relatorioEnvioMensagem: _relEnvMsg,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

@@ -38,6 +38,7 @@ const rotasPublicas = [
   "/medicao/",
   "/obra/",          // boletim de medição da obra que o cliente abre e aprova (não libera "/projetos")
   "/relatorio/",
+  "/r/",             // link curto do relatório ao cliente (código aleatório; cancelado = 404)
   "/api/publico/",
   "/art/",           // link da renovação da ART que o RT abre (a barra final não libera "/arts", do escritório)
   "/admissao/",      // link da admissão digital (a barra final não libera "/admissoes", do RH)

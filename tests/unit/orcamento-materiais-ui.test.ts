@@ -71,6 +71,9 @@ beforeEach(() => {
     "POST /api/orcamentos": { status: 201, corpo: { id: "o1" } },
     "GET /api/orcamentos/materiais-padrao?servicoId=s1": { status: 200, corpo: { materiais: MATERIAIS } },
     "GET /api/orcamentos/materiais-padrao?produtoId=fita": { status: 200, corpo: { material: { ...M("fita", "Fita", 1, 15, "INCLUSO_NO_SERVICO", null, "AVULSO"), quantidadePadrao: 0 } } },
+    // A rota da situação dos produtos (quem pode ver custo; Estoque desligado). Sem ela, o fetch simulado respondia
+    // [] e o painel escondia o custo interno quando a resposta chegava antes do fim do teste.
+    "GET /api/orcamentos/situacao-produtos": { status: 200, corpo: { estoque: false, verCusto: true, produtos: {} } },
     "GET /api/cadastros/categorias-produto": { status: 200, corpo: CATEGORIAS },
     "GET /api/cadastros/produtos": { status: 200, corpo: { itens: PRODUTOS, total: 2, pagina: 1, porPagina: 50, contagens: { ativos: 2, inativos: 0, todos: 2 } } },
     "GET /api/preferencias": { status: 200, corpo: { valor: null } },
@@ -175,6 +178,10 @@ describe("materiais e peças no construtor", () => {
     expect(txt(linhasProduto()[0].querySelector("[data-campo='total']"))).toMatch(/160,00/);
     expect(campo(linhasServico()[0], "total").value).toBe("840,00");
     expect(txt($("[data-resumo-materiais]"))).toMatch(/1 peça vai como linha de produto, cobrada à parte: R\$\s?160,00/);
+    // A situação dos produtos (estoque e "ver custo") chega 250 ms depois de o conjunto de produtos mudar: espera por
+    // ela, para a conferência abaixo valer com a resposta do servidor (antes dependia da velocidade da máquina)
+    await vi.waitFor(() => expect(chamadas.some((c) => c.url.startsWith("/api/orcamentos/situacao-produtos"))).toBe(true));
+    await esperar();
     // o "porquê" (último custo de compra; não entra no preço) foi para o ⓘ ao lado — leva A do orçamento
     await vi.waitFor(() => expect(txt($("[data-resumo-materiais]"))).toMatch(/Custo interno: R\$\s?170,00 · 1 sem custo/)); // tubo 5 × 12 + filtro 20 + cap 2 × 45; suporte sem custo
     expect(txt($("[data-resumo-materiais]"))).not.toContain("não entra no preço");

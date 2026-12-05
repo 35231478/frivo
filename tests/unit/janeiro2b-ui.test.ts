@@ -14,8 +14,10 @@ const avisos = vi.hoisted(() => ({ toast: vi.fn(), confirmar: vi.fn(async (_o: u
 vi.mock("@/components/ui/avisos", () => ({ toast: avisos.toast, confirmar: avisos.confirmar }));
 const cat = vi.hoisted(() => ({ produtos: [] as any[] }));
 vi.mock("@/components/tecnico/contexto", () => ({
-  useTecnico: () => ({ motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }) } }),
+  // T1 (19): o equipamento ganhou o chat da OS na barra do topo (o contador lê o "visto" no banco do aparelho)
+  useTecnico: () => ({ motor: { baixarLista: async () => ({ dados: { produtos: cat.produtos } }), banco: { ler: async () => null } } }),
   irPara: vi.fn(),
+  voltarPara: vi.fn(),
 }));
 vi.mock("@/components/tecnico/captura", async () => {
   const { createElement: h } = await import("react");
@@ -133,10 +135,12 @@ describe("D4: legenda opcional nas fotos antes/depois", () => {
     return registrar;
   }
 
-  it("cada foto antes/depois tem '+ Legenda' (alvo de 44 px); salvar grava a operação na fila e a legenda aparece", async () => {
+  // T1 (defeito "+ Legenda" solto): a ação discreta com o lápis, centrada sob a foto (sem o "+")
+  it("cada foto antes/depois tem 'Legenda' (alvo de 44 px); salvar grava a operação na fila e a legenda aparece", async () => {
     const registrar = await abrir([foto({ id: "f1" }), foto({ clientId: "c2", momento: "DEPOIS", pendente: true, local: "data:image/png;base64,AA" })]);
     const botoes = $$("[data-legenda-foto-equip]");
-    expect(botoes.map(texto)).toEqual(["+ Legenda", "+ Legenda"]);
+    expect(botoes.map(texto)).toEqual(["Legenda", "Legenda"]);
+    expect(botoes.every((b) => b.getAttribute("aria-label") === "Escrever legenda" && b.className.includes("justify-center") && b.className.includes("text-ink-muted"))).toBe(true);
     expect(botoes.every((b) => b.className.includes("min-h-[44px]"))).toBe(true);
     await clicar(botoes[1]);
     await digitar($("[data-legenda-foto-input]"), "  Serpentina limpa ");

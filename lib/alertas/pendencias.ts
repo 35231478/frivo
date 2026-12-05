@@ -25,7 +25,7 @@ export const URL_ORCAMENTOS_A_FAZER = `/ordens?orcamento=${FILTRO_ORCAMENTO_A_FA
 export type TomPendencia = "atrasado" | "atencao" | "acento";
 export type AreaPendencia = "operacao" | "comercial" | "financeiro" | "estoque";
 /** A chave do ícone (a tela traduz para o componente: components/alertas/icones-pendencia) */
-export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp";
+export type IconePendencia = "art" | "semTecnico" | "atrasada" | "esquecida" | "impedimento" | "comentario" | "pmoc" | "orcamento" | "despesa" | "pagar" | "receber" | "estoque" | "pedidoCliente" | "semNotificacao" | "obra" | "whatsapp" | "relatorio";
 
 /** Os números que o catálogo usa (o retorno de contarSino tem todos) */
 export interface DadosPendencias {
@@ -76,6 +76,9 @@ export interface DadosPendencias {
     /** Anotações 01/12 (D2): ART individual ou ITEM de ART múltipla vencendo (nos dias de aviso da empresa) e vencida; o mais urgente de cada */
     artsVencendo?: number; artsVencidas?: number;
     artVencendo?: AvisoDaArt | null; artVencida?: AvisoDaArt | null;
+    /** Leva 05/12 (R2): clientes sem contato marcado para receber relatório, com OS concluída esperando o envio
+     * (o primeiro deles, e o nome quando é um só) */
+    relatoriosSemContato?: number; relatorioSemContatoClienteId?: string | null; relatorioSemContatoCliente?: string | null;
   };
 }
 
@@ -166,6 +169,14 @@ export const PENDENCIAS = {
     // CHAT-1: a mensagem do campo abre a conversa da OS (uma só: ela; várias: a lista de Conversas)
     area: "operacao", rotulo: "Mensagens novas do campo", tom: "acento", icone: "comentario", escopo: "comentariosCampo",
     valor: (d) => d.comentariosCampo, href: (d) => urlConversaEscritorio(d.comentariosCampo === 1 ? d.comentarioCampoOsId : null),
+  },
+  relatorioSemContato: {
+    // Leva 05/12 (R2): OS concluída esperando o envio do relatório e o cliente sem contato marcado para receber. O toque
+    // abre a aba Comunicação do cliente (um só: ele; vários: o primeiro, e o número cai a cada um resolvido)
+    area: "operacao", rotulo: "Cliente sem contato para receber relatório", tom: "atencao", icone: "relatorio", escopo: "relatorioSemContato",
+    valor: (d) => d.foraDoNumero?.relatoriosSemContato ?? 0,
+    href: (d) => (d.foraDoNumero?.relatorioSemContatoClienteId ? `/clientes/${d.foraDoNumero.relatorioSemContatoClienteId}?aba=comunicacao` : "/clientes"),
+    detalhe: (d) => d.foraDoNumero?.relatorioSemContatoCliente ?? null,
   },
   semNotificacoes: {
     // Aviso obrigatório (Equipes › App do colaborador) e o celular não recebe: a gestão conversa com o colaborador

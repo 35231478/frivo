@@ -47,6 +47,7 @@ import { contarPedidosConferir } from "@/lib/pedido-cliente/portal-server";
 import { contarAlarmesWhatsapp, SEM_ALARMES_WHATSAPP } from "@/lib/whatsapp/alarmes-server";
 import { papelNoAtendimento } from "@/lib/whatsapp/atendimento";
 import { contarOrcamentosAFazer, SEM_ORCAMENTOS_A_FAZER } from "@/lib/orcamentos/pendencia-server";
+import { SEM_RELATORIOS_SEM_CONTATO, contarRelatoriosSemContato } from "@/lib/relatorio-envio/server";
 
 export interface EntradaSino {
   empresaId: string;
@@ -265,6 +266,8 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const medicoesObra = painel && e.medicoesObra && empresaTemModulo(desligados, "projetos") ? await contarMedicoesPendentes(empresaId, agora) : {};
   // Projetos (O-3, PR C): os avisos de custo da obra — só no painel, fora do número do sino, para quem vê o custo
   const custoObra = painel && e.custoObra && empresaTemModulo(desligados, "projetos") ? await contarAvisosDeCusto(empresaId, agora) : {};
+  // Leva 05/12 (R2): cliente sem contato marcado para receber relatório, com OS concluída esperando o envio (só o painel)
+  const relatorioSemContato = painel && e.relatorioSemContato ? await contarRelatoriosSemContato(empresaId, agora, eo) : SEM_RELATORIOS_SEM_CONTATO;
   // O total do sino (lidos ou não): os avisos de lib/alertas/lidos › AVISOS_DO_NUMERO; as contas do dia
   // ficam fora (são rotina de todo dia; o painel as mostra)
   return {
@@ -279,6 +282,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
       ...custoObra,
       ...semLaudo,
       ...arts,
+      ...relatorioSemContato,
     },
   };
 }
