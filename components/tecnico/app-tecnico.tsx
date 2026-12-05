@@ -2,6 +2,7 @@
 
 import { useVoltarDoApp } from "@/components/tecnico/voltar-raiz";
 import { useEffect, useRef } from "react";
+import { signOut } from "next-auth/react";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
@@ -56,6 +57,25 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null }: 
       <SincronizarPush />
       <Casca perfilInicial={perfilInicial} resumoPorteiro={porteiro} />
     </ProvedorTecnico>
+  );
+}
+
+/** B11 (auditoria 05/12): o texto da tela de quando o navegador não guarda dados no aparelho */
+export const MSG_SEM_ARMAZENAMENTO = "Este navegador não deixa o app guardar dados no aparelho (janela anônima ou privada?). Sem isso, o app não funciona. Abra o app instalado na tela inicial ou uma janela normal do navegador.";
+
+/** B11: a saída quando o banco do aparelho não abre — em vez do "carregando" para sempre */
+function SemArmazenamento() {
+  return (
+    <div className="flex flex-col items-center text-center gap-3 py-16 px-4" data-sem-armazenamento>
+      <h2 className="text-lg font-bold text-ink">Não dá para usar o app neste navegador</h2>
+      <p className="text-base text-ink-muted max-w-sm">{MSG_SEM_ARMAZENAMENTO}</p>
+      <button type="button" onClick={() => window.location.reload()} className="mt-1 w-full max-w-sm rounded-card bg-primary-600 text-white py-3 text-base font-semibold touch-target">
+        Tentar de novo
+      </button>
+      <button type="button" onClick={() => void signOut({ callbackUrl: "/login" })} className="w-full max-w-sm rounded-card border border-surface-border bg-white text-ink py-3 text-base font-semibold touch-target">
+        Sair
+      </button>
+    </div>
   );
 }
 
@@ -140,7 +160,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
         {/* Transparência: com o rastreamento ligado, o técnico vê sempre que a localização é compartilhada */}
         <IndicadorLocalizacao />
       </header>
-      {semBanco &&<p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
+      {semBanco && motor && <p className="bg-atrasado text-white text-sm px-4 py-2">Este navegador não guarda dados no aparelho (modo anônimo?). Sem sinal, nada pode ser gravado.</p>}
       {/* O fim da página fica acima da barra inferior, qualquer que seja a altura dela (safe area do aparelho) */}
       <main className="max-w-2xl mx-auto px-4 pt-4" style={{ paddingBottom: "calc(var(--tec-barra, 6rem) + 1rem)" }}>
         {travadoLoc
@@ -148,6 +168,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
           : travadoPorteiro
             ? (porteiro.carregando ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>
               : <PorteiroChecklist resumo={resumoPorteiro!} porteiro={porteiro} trocando={porteiro.situacaoHoje === "NAO_VAI_USAR"} />)
+            // B11 (auditoria 05/12): sem o banco do aparelho o motor nunca liga — antes, o "carregando" ficava para sempre
+            : semBanco && !motor ? <SemArmazenamento />
             : !vista || !motor ? <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div> : (
               <>
                 {resumoPorteiro && ativa === "dia" && <AtalhoChecklist porteiro={porteiro} />}

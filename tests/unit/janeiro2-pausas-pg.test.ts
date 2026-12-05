@@ -207,6 +207,17 @@ describe.skipIf(!URL_PG)("D1 — pausar / impedimento (PostgreSQL real)", () => 
     ]);
     const hist = await prisma.osHistorico.findMany({ where: { ordemServicoId: "osC", acao: "Visita não concluída — reagendar" } });
     expect(hist).toHaveLength(1);
+    // B10 (auditoria 05/12): o retrato diz que a visita foi encerrada como não concluída (só leitura no app) — antes só o
+    // aparelho sabia, e o retrato novo reabria a OS editável
+    const ret = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aC" })).json;
+    expect(ret.execucao.naoConcluida).toMatchObject({ motivo: "Cliente ausente" });
+    expect(ret.execucao.bloqueada).toBe(true);
+    // reagendada pelo escritório (nova data): volta a ser uma visita normal
+    await prisma.atividadeOs.update({ where: { id: "aC" }, data: { dataAgendada: new Date() } });
+    const reag = (await chamar("tecnico/atividades/[atividadeId]", "GET", { atividadeId: "aC" })).json;
+    expect(reag.execucao.naoConcluida).toBeNull();
+    expect(reag.execucao.bloqueada).toBe(false);
+    await prisma.atividadeOs.update({ where: { id: "aC" }, data: { dataAgendada: null } });
     // atividade sem data que só teve uma pausa comum (não encerrada): não é "não concluída"
     await prisma.atividadeOs.update({ where: { id: "aD" }, data: { status: "AGENDADA", dataAgendada: null } });
     const s = await sino();

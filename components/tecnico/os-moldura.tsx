@@ -26,7 +26,7 @@ import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
 import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
-import { rotuloConferir, textoAEnviar, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
+import { rotuloConferir, textoAEnviar, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -151,9 +151,25 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
 /* ═════════════════════════ faixa ═════════════════════════ */
 
 /** UMA faixa de aviso por vez (lib/tecnico/acao-os › faixaDaOs). */
-export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem }: { faixa: FaixaOs; x: ExecucaoTela; registrar: Registrar; andamento: SituacaoAndamento; aEnviar: number;
-  /** A26: de onde veio a conclusão (pela fila deste aparelho) — a faixa diz quem concluiu */ origem?: OrigemConclusao }) {
+export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, recusada }: {
+  faixa: FaixaOs; x: ExecucaoTela; registrar: Registrar; andamento: SituacaoAndamento; aEnviar: number;
+  /** A26: de onde veio a conclusão (pela fila deste aparelho) — a faixa diz quem concluiu */
+  origem?: OrigemConclusao;
+  /** B7: as gravações desta OS que o servidor não aceitou (a primeira dá o motivo) */
+  recusada?: { n: number; motivo: string | null; conclusao: boolean };
+}) {
   if (!faixa) return null;
+  if (faixa === "recusada" && recusada) {
+    return (
+      <div className="rounded-card border border-atrasado/30 bg-atrasado-claro px-4 py-3 space-y-2" role="alert" data-faixa-recusada>
+        <p className="text-base font-semibold text-atrasado-texto">{textoRecusada(recusada.n, recusada.motivo, recusada.conclusao)}</p>
+        <button type="button" onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} data-ver-recusadas
+          className="w-full rounded-card border border-atrasado/30 bg-white py-3 text-base font-semibold text-atrasado-texto touch-target">
+          Resolver na sincronização
+        </button>
+      </div>
+    );
+  }
   if (faixa === "nao-concluida" || faixa === "pausa") return <FaixaPausa x={x} registrar={registrar} semRetomar />;
   if (faixa === "esquecida") return <FaixaAndamento s={andamento} />;
   // Sem ícone de enfeite (docs/padrao-visual-app-tecnico.md, regra 5): o texto é o bloqueio ou o aviso
@@ -196,6 +212,7 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
   if (acao.tipo === "nenhuma" && !menu) return null;
   const fechar = () => setMaisAberto(false);
   return (
+    <>
     <div className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
         {menu && (
@@ -214,12 +231,16 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu }: {
           <BotaoPrincipal acao={acao} tocando={tocando} proximoTitulo={proximoTitulo} onAcao={onAcao} />
         </div>
       </div>
+    </div>
+      {/* B1 (auditoria 05/12): a folha FORA do rodapé. Dentro dele, o desfoque (backdrop-blur) faz do rodapé a caixa
+          dos filhos "fixed": a folha e os modais que ela abre (Pausar, despesa) ficavam presos na faixa do rodapé, sob a
+          cápsula, com o botão Pausar fora da tela. Como no menu do equipamento. */}
       {maisAberto && menu && (
         <Modal aberto folha titulo="Mais ações" onFechar={fechar}>
           <div className="space-y-2" data-menu-os>{menu(fechar)}</div>
         </Modal>
       )}
-    </div>
+    </>
   );
 }
 

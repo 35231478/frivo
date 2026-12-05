@@ -149,6 +149,29 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     expect(rodape.className).toContain("z-20");
   });
 
+  it("B1 (auditoria 05/12): a folha \"Mais ações\" abre FORA do rodapé — dentro dele, o desfoque prendia a folha e os modais dela sob a cápsula", async () => {
+    const { RodapeOs } = await import("@/components/tecnico/os-moldura");
+    caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
+    await act(async () => {
+      root!.render(createElement(RodapeOs, {
+        acao: { tipo: "concluir", pronto: true }, tocando: false, onAcao: () => {},
+        menu: (fechar: () => void) => createElement("button", { type: "button", onClick: fechar, "data-item-teste": "" }, "Pausar atividade"),
+      }));
+    });
+    await act(async () => { (document.body.querySelector("[data-mais-acoes]") as HTMLButtonElement).click(); });
+    const folha = document.body.querySelector("[data-modal][data-folha]") as HTMLElement;
+    expect(folha).toBeTruthy();
+    expect(folha.querySelector("[data-menu-os] [data-item-teste]")).toBeTruthy();
+    expect(document.body.querySelector("[data-rodape-os]")!.contains(folha)).toBe(false);
+    // nenhum ancestral da folha cria a caixa dos "fixed" (desfoque, transform, filter)
+    for (let el = folha.parentElement; el && el !== document.body; el = el.parentElement) {
+      expect(el.className).not.toMatch(/backdrop-blur|\btransform\b|\bfilter\b/);
+    }
+    // e o item fecha a folha
+    await act(async () => { (document.body.querySelector("[data-item-teste]") as HTMLButtonElement).click(); });
+    expect(document.body.querySelector("[data-modal]")).toBeNull();
+  });
+
   it("o rodapé do equipamento usa a mesma posição, e a câmera flutua acima dos botões (não na cápsula)", async () => {
     const fonte = readFileSync("components/tecnico/equipamento.tsx", "utf8");
     expect(fonte).toMatch(/style=\{RODAPE_SOBRE_A_BARRA\} data-rodape-equipamento/);

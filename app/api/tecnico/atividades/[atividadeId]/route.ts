@@ -1,6 +1,6 @@
 import { filtroItensDosModelos, modelosDaAtividade, SELECT_ATIVIDADE_MODELO } from "@/lib/checklist/modelos-server";
 import { comissaoParaRetrato, sincronizarExecutor } from "@/lib/comissoes/executor-server";
-import { motivosDaEmpresa, pausaParaRetrato } from "@/lib/pausas/servidor";
+import { motivosDaEmpresa, naoConcluidaParaRetrato, pausaParaRetrato } from "@/lib/pausas/servidor";
 import { NextRequest, NextResponse } from "next/server";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { prisma } from "@/lib/prisma";
@@ -103,11 +103,18 @@ export async function GET(_: NextRequest, { params }: Params) {
     })(),
     separadoDaOsParaUso(empresaId, cartao.osId),
   ]);
+  // B10 (auditoria 05/12): a visita encerrada como "Não concluída" (esperando nova data do escritório) vem do servidor
+  const naoConcluida = await naoConcluidaParaRetrato(atividadeId);
   return NextResponse.json({
     cartao: aplicarPrivacidade(comMateriais, config),
     execucao: {
       ...execucao,
       atividade: { ...execucao.atividade, status: statusNoApp(execucao.atividade.status, execucao.os.status) },
+      // B2 (auditoria 05/12): a OS cancelada é SÓ LEITURA no app — a trava vinha só do status da atividade (que cancelar
+      // a OS não mexe): a tela seguia editável e tudo o que o técnico gravava voltava recusado depois. B10: idem a visita
+      // encerrada como não concluída
+      bloqueada: execucao.bloqueada || statusNoApp(execucao.atividade.status, execucao.os.status) === "CANCELADA" || !!naoConcluida,
+      naoConcluida,
       equipamentos: execucao.equipamentos.map((q) => ({ ...q, equipamento: semUnidade(q.equipamento) })),
       // Serviço adicional: a decisão de cobrança (e o preço) é do escritório e não vai para o app —
       // só o sinal de que já foi avaliado, para o app travar a edição
