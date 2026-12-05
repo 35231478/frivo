@@ -31,6 +31,10 @@ describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", (
     sql(`
       CREATE TABLE "configuracoes" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL UNIQUE);
       INSERT INTO "configuracoes" VALUES ('c1', 'e1'), ('c2', 'e2');
+      CREATE TABLE "atividades_os" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "status" TEXT NOT NULL);
+      INSERT INTO "atividades_os" VALUES ('a1', 'e1', 'EM_ANDAMENTO'), ('a2', 'e1', 'CONCLUIDA');
+      CREATE TABLE "tipos_os" ("id" TEXT PRIMARY KEY, "empresa_id" TEXT NOT NULL, "nome" TEXT NOT NULL);
+      INSERT INTO "tipos_os" VALUES ('t1', 'e1', 'Vistoria');
     `);
     psql(["-f", ARQUIVO]);
     psql(["-f", ARQUIVO]); // 2ª vez: idempotente
@@ -43,6 +47,18 @@ describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", (
     expect(coluna(SCHEMA, "configuracoes", "app_os_simultaneas")).toBe("text:NO:'MESMO_LOCAL'::text");
     expect(coluna(SCHEMA, "configuracoes", "app_os_simultaneas")).toBe(coluna(PRISMA, "configuracoes", "app_os_simultaneas"));
     expect(sql(`SELECT string_agg("app_os_simultaneas", ',' ORDER BY "id") FROM "configuracoes"`)).toBe("MESMO_LOCAL,MESMO_LOCAL");
+  });
+
+  it("item 23: as colunas da atividade e do tipo de OS são IDÊNTICAS às do Prisma; o que existe fica desmarcado", () => {
+    expect(coluna(SCHEMA, "atividades_os", "precisa_orcamento")).toBe("boolean:NO:false");
+    expect(coluna(SCHEMA, "atividades_os", "precisa_orcamento_obs")).toBe("text:YES:-");
+    expect(coluna(SCHEMA, "tipos_os", "pedir_orcamento_ao_concluir")).toBe("boolean:NO:false");
+    for (const [t, c] of [["atividades_os", "precisa_orcamento"], ["atividades_os", "precisa_orcamento_obs"], ["tipos_os", "pedir_orcamento_ao_concluir"]]) {
+      expect(coluna(SCHEMA, t, c)).toBe(coluna(PRISMA, t, c));
+    }
+    expect(sql(`SELECT string_agg("id" || ':' || "status" || ':' || "precisa_orcamento" || ':' || coalesce("precisa_orcamento_obs", '-'), ',' ORDER BY "id") FROM "atividades_os"`))
+      .toBe("a1:EM_ANDAMENTO:false:-,a2:CONCLUIDA:false:-");
+    expect(sql(`SELECT "pedir_orcamento_ao_concluir" FROM "tipos_os"`)).toBe("f");
   });
 
   it("rodar de novo não desfaz o que a empresa configurou", () => {
@@ -61,5 +77,8 @@ describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", (
   it("o schema do Prisma aponta para as mesmas colunas", () => {
     const schema = fs.readFileSync(path.join(RAIZ, "prisma/schema.prisma"), "utf8");
     expect(schema).toMatch(/appOsSimultaneas\s+String\s+@default\("MESMO_LOCAL"\)\s+@map\("app_os_simultaneas"\)/);
+    expect(schema).toMatch(/precisaOrcamento\s+Boolean\s+@default\(false\)\s+@map\("precisa_orcamento"\)/);
+    expect(schema).toMatch(/precisaOrcamentoObs\s+String\?\s+@map\("precisa_orcamento_obs"\)/);
+    expect(schema).toMatch(/pedirOrcamentoAoConcluir\s+Boolean\s+@default\(false\)\s+@map\("pedir_orcamento_ao_concluir"\)/);
   });
 });

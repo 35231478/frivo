@@ -778,6 +778,12 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "prazoExecucaoDias", label: "Prazo padrão (dias)", tipo: "inteiro", placeholder: "Sem prazo padrão",
         ajuda: "Quantos dias, a partir do dia agendado, a OS deste tipo tem para ser concluída. Preenche o “Prazo para finalizar” sozinho ao criar a OS — dá para ajustar à mão em cada uma. 0 = no próprio dia agendado. Vazio = sem prazo padrão.",
       },
+      // Leva campo (item 23): o tipo que sempre vira orçamento (ex.: Vistoria). O app não mostra "Precisa de orçamento",
+      // só o aviso "Esta OS gera pedido de orçamento ao concluir"
+      {
+        key: "pedirOrcamentoAoConcluir", label: "Ao concluir, pedir orçamento", tipo: "booleano",
+        ajuda: "Sim: toda OS deste tipo gera pedido de orçamento ao ser concluída (ex.: vistoria). No app, o técnico vê só o aviso, sem o botão “Precisa de orçamento”.",
+      },
     ],
     colunas: [
       { key: "nome", label: "Tipo", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao", larga: true },
@@ -789,7 +795,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       nome: nome.max(120), descricao: textoOpcional(1000), cor, exigeEquipamento: booleanoPadraoVerdadeiro,
       // o formulário manda texto ("3"); a regra (inteiro de 0 a 365, vazio = sem padrão) é a do motor de prazos
       prazoExecucaoDias: z.preprocess((v) => (vazio(v) ? null : typeof v === "string" ? Number(v.trim()) : v), prazoDiasSchema),
-    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null }),
+      pedirOrcamentoAoConcluir: booleano,
+    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamentoAoConcluir: false }),
   },
   /**
    * MODELOS DE DOCUMENTO: o texto da empresa que vira ficha de EPI, termo de responsabilidade,

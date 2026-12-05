@@ -1,0 +1,123 @@
+"use client";
+
+/**
+ * "PRECISA DE ORÇAMENTO" no app do técnico (leva campo 05/12, item 23). No menu "⋯" da OS e no "Concluir atividade":
+ * marca (com observação curta opcional) que a OS precisa de orçamento. Grava na fila (sem sinal também) e o servidor
+ * confere ao sincronizar. Desmarca enquanto a atividade não foi concluída. Tipo de OS com "Ao concluir, pedir
+ * orçamento": sem botão, só o aviso discreto. As regras estão em lib/tecnico/precisa-orcamento.
+ */
+import { useState } from "react";
+import { Calculator } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/avisos";
+import { BotaoDitar } from "@/components/tecnico/captura";
+import {
+  AVISO_ORCAMENTO_AO_CONCLUIR, OBS_ORCAMENTO_MAX, ROTULO_PRECISA_ORCAMENTO, obsOrcamento, type PrecisaOrcamento,
+} from "@/lib/tecnico/precisa-orcamento";
+import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+
+type Registrar = (ops: NovaOperacao[]) => Promise<void>;
+const semSinal = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+export const MSG_ORCAMENTO_SEM_SINAL = "Sem sinal agora: o pedido de orçamento ficou no aparelho e sobe sozinho quando o sinal voltar.";
+
+/** O aviso discreto do tipo de OS que já pede orçamento ao concluir */
+export function AvisoOrcamentoAoConcluir({ className }: { className?: string }) {
+  return (
+    <p className={cn("text-sm text-ink-muted inline-flex items-center gap-2", className)} data-aviso-orcamento-ao-concluir>
+      <Calculator className="w-4 h-4 shrink-0" aria-hidden /> {AVISO_ORCAMENTO_AO_CONCLUIR}
+    </p>
+  );
+}
+
+/** O campo da observação (o mesmo no menu e no concluir) */
+function CampoObservacao({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  return (
+    <>
+      <label className="block space-y-1">
+        <span className="text-sm font-medium text-ink">Observação (opcional)</span>
+        <textarea value={valor} onChange={(e) => onChange(e.target.value.slice(0, OBS_ORCAMENTO_MAX))} rows={2} maxLength={OBS_ORCAMENTO_MAX}
+          data-observacao-orcamento placeholder="Ex.: trocar o compressor da condensadora 2"
+          className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
+      </label>
+      <BotaoDitar valor={valor} onChange={(t) => onChange(t.slice(0, OBS_ORCAMENTO_MAX))} rotulo="observação do orçamento" />
+    </>
+  );
+}
+
+/** O item do menu "⋯": marca, muda a observação ou desmarca. Atividade encerrada: nada (o servidor também recusa) */
+export function BotaoPrecisaOrcamento({ x, registrar, className, aoFechar }: { x: ExecucaoTela; registrar: Registrar; className?: string; aoFechar?: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  if (x.bloqueada) return null;
+  if (x.orcamento?.aoConcluir) return <AvisoOrcamentoAoConcluir className="px-1 py-2" />;
+  const marcado = !!x.orcamento?.precisa;
+  return (
+    <>
+      <button type="button" onClick={() => setAberto(true)} data-precisa-orcamento={marcado ? "marcado" : "desmarcado"}
+        className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
+        <Calculator className="w-5 h-5 text-primary-700" aria-hidden /> {ROTULO_PRECISA_ORCAMENTO}
+        {marcado && <span className="ml-auto text-xs font-semibold rounded-full px-2 py-0.5 bg-primary-50 text-primary-700" data-orcamento-marcado>Marcado</span>}
+      </button>
+      {aberto && <ModalPrecisaOrcamento x={x} registrar={registrar} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
+    </>
+  );
+}
+
+function ModalPrecisaOrcamento({ x, registrar, onFechar }: { x: ExecucaoTela; registrar: Registrar; onFechar: () => void }) {
+  const marcado = !!x.orcamento?.precisa;
+  const [observacao, setObservacao] = useState(x.orcamento?.observacao ?? "");
+  const [gravando, setGravando] = useState(false);
+  async function gravar(d: PrecisaOrcamento) {
+    setGravando(true);
+    try {
+      await registrar([{ tipo: "precisaOrcamento", atividadeId: x.atividade.id, dados: d }]);
+      toast(d.marcado ? "Marcado: a OS precisa de orçamento. O escritório vai ver." : "Pedido de orçamento desmarcado.");
+      if (semSinal()) toast(MSG_ORCAMENTO_SEM_SINAL, "info");
+      onFechar();
+    } finally { setGravando(false); }
+  }
+  return (
+    <Modal aberto titulo={ROTULO_PRECISA_ORCAMENTO} onFechar={onFechar}>
+      <div className="space-y-4" data-modal-orcamento>
+        <p className="text-sm text-ink-muted">O escritório recebe o pedido para fazer o orçamento desta OS.</p>
+        <CampoObservacao valor={observacao} onChange={setObservacao} />
+        <button type="button" disabled={gravando} onClick={() => gravar({ marcado: true, observacao: obsOrcamento(observacao) })} data-confirmar-orcamento
+          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">
+          {marcado ? "Salvar observação" : "Marcar: precisa de orçamento"}
+        </button>
+        {marcado && (
+          <button type="button" disabled={gravando} onClick={() => gravar({ marcado: false, observacao: null })} data-desmarcar-orcamento
+            className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target disabled:opacity-40">Desmarcar</button>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** A escolha no "Concluir atividade" (estado no modal; a gravação vai junto com a conclusão, antes dela) */
+export interface EscolhaOrcamento { marcado: boolean; observacao: string }
+export const escolhaInicial = (x: ExecucaoTela): EscolhaOrcamento => ({ marcado: !!x.orcamento?.precisa, observacao: x.orcamento?.observacao ?? "" });
+
+/** A gravação que a conclusão leva antes do "concluir": só quando a escolha mudou o que a OS já tinha */
+export function orcamentoDaConclusao(x: ExecucaoTela, e: EscolhaOrcamento): PrecisaOrcamento | null {
+  if (x.orcamento?.aoConcluir) return null;
+  const observacao = e.marcado ? obsOrcamento(e.observacao) : null;
+  const antes = { marcado: !!x.orcamento?.precisa, observacao: x.orcamento?.precisa ? obsOrcamento(x.orcamento.observacao) : null };
+  if (antes.marcado === e.marcado && antes.observacao === observacao) return null;
+  return { marcado: e.marcado, observacao };
+}
+
+export function OrcamentoNaConclusao({ x, valor, onChange }: { x: ExecucaoTela; valor: EscolhaOrcamento; onChange: (e: EscolhaOrcamento) => void }) {
+  if (x.orcamento?.aoConcluir) return <AvisoOrcamentoAoConcluir />;
+  return (
+    <div className="space-y-2" data-orcamento-conclusao>
+      <label className="flex items-center gap-3 rounded-card border border-surface-border bg-white px-4 py-3 min-h-[56px] touch-target">
+        <input type="checkbox" checked={valor.marcado} onChange={(e) => onChange({ ...valor, marcado: e.target.checked })} data-marcar-orcamento
+          className="w-5 h-5 accent-primary-600" />
+        <span className="text-base font-semibold text-ink">{ROTULO_PRECISA_ORCAMENTO}</span>
+      </label>
+      {valor.marcado && <CampoObservacao valor={valor.observacao} onChange={(observacao) => onChange({ ...valor, observacao })} />}
+    </div>
+  );
+}

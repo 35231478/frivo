@@ -47,6 +47,8 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { BotaoCameraRapida, FaixaDaOs, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
+import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 
@@ -214,7 +216,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   }
   // "Mais ações": concluir (quando o principal é outro), pausar e a despesa desta OS
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
-  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas;
+  // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
+  const orcamentoNoMenu = !so;
+  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas || orcamentoNoMenu;
   const nomeProximo = proximo ? x.equipamentos.find((q) => q.equipamento.id === proximo)?.equipamento.titulo ?? null : null;
 
   async function lerQr(valor: string) {
@@ -407,7 +411,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {!so && <BotaoCameraRapida onClick={() => setCameraAberta(true)} />}
 
       <RodapeOs acao={acao} tocando={!!chegada.tocando || retomando} proximoTitulo={nomeProximo} onAcao={aoAcao}
-        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} /> : null} />
+        menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null} />
 
       {incluir && !so && <IncluirPeloQr r={r} x={x} equipamentoId={incluir} registrar={registrar} />}
       {cameraAberta && (
@@ -427,8 +431,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos} aEnviar={aEnviar}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra) => {
-        await registrar([{ tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } }]);
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, orcamento) => {
+        // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
+        await registrar([
+          ...(orcamento ? [{ tipo: "precisaOrcamento" as const, atividadeId, dados: orcamento }] : []),
+          { tipo: "concluir", atividadeId, dados: { ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}) } },
+        ]);
         setConcluir(false);
       }} onJustificado={async () => { setConcluir(false); await motor?.baixarRetrato(atividadeId); }} />}
     </div>
@@ -800,7 +808,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
   obra?: CartaoTela["obra"];
   /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
   modulos?: RetratoAtividade["modulos"];
-  onFechar: () => void; onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null) => void; onJustificado: () => void;
+  onFechar: () => void; onJustificado: () => void;
+  /** Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
+  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, orcamento?: PrecisaOrcamento | null) => void;
   /** B9: gravações desta OS ainda no aparelho (a justificativa vai direto ao servidor, fora da fila) */
   aEnviar?: number;
 }) {
@@ -826,6 +836,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
   const faltaTermino = suspeito && escolha === "outro" && !outroOk;
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
+  const [orcamento, setOrcamento] = useState(() => escolhaInicial(x));
   const { pode } = usePermissoes();
   const online = typeof navigator === "undefined" || navigator.onLine !== false;
   const semEquip = textoSemEquipamentoNoApp({
@@ -913,7 +924,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, o
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra)} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
+          <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => onConcluir(resumo.trim(), terminoEm, quantidadeObra, orcamentoDaConclusao(x, orcamento))} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>
       )}
     </Modal>

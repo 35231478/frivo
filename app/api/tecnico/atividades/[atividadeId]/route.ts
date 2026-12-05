@@ -22,6 +22,7 @@ import { comMateriaisPrevistos } from "@/lib/tecnico/o-que-levar-server";
 import { materiaisDaAtividade, separadoDaOsParaUso } from "@/lib/execucao/materiais-campo";
 import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
+import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -125,6 +126,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       comentarios,
       // D1: a pausa aberta (o app mostra "Pausada — motivo" e Retomar)
       pausa: await pausaParaRetrato(atividadeId),
+      // Leva campo (item 23): "Precisa de orçamento" (a marca e se o tipo da OS já pede ao concluir)
+      orcamento: await orcamentoParaRetrato(empresaId, atividadeId),
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),

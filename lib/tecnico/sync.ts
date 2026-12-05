@@ -34,6 +34,8 @@ import { comentarDoApp, comentarSemOsDoApp, corrigirEquipamentoDaFoto, ondeTecni
 import { NAO_ESPERAM, NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
+import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
+import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -101,6 +103,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("pausar"), dados: pausarSchema.strict() }).strict(),
   z.object({ ...base, tipo: z.literal("retomar"), dados: retomarSchema.strict() }).strict(),
   z.object({ ...base, tipo: z.literal("naoConcluida"), dados: naoConcluidaSchema.strict() }).strict(),
+  // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
+  z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
@@ -152,7 +156,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
   // OS cancelada: só o que não é execução passa (o comentário tem a regra dele — conversa só para leitura; a despesa
   // que o técnico já pagou vai para o escritório decidir); o resto volta com MSG_OS_CANCELADA
   const ctx = await carregarContexto(ator, op.atividadeId, {
-    equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda",
+    equipamentoId, permitirBloqueada: op.tipo === "concluir" || op.tipo === "precisaOrcamento" || op.tipo === "aceite" || op.tipo === "comentario" || op.tipo === "fotoChatEquipamento" || op.tipo === "despesa" || op.tipo === "fotoOsLegenda" || op.tipo === "fotoLegenda",
     permitirOsCancelada: op.tipo === "comentario" || op.tipo === "despesa",
   });
   if (!ctx.ok) return { ok: false, status: ctx.status, erro: ctx.erro };
@@ -205,6 +209,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       podeVer: ondeTecnicoVe(ctx.usuarioId, ctx.escopo.tecnicoId), osId: ctx.atividade.ordemServico.id, doApp: true,
     });
     case "despesa": return lancarDespesa(ator, op.dados, ctx, undefined, { em: op.em, agoraAparelho: lote.agoraAparelho });
+    case "precisaOrcamento": return marcarPrecisaOrcamento(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "concluir": {
       // "Campo de conclusão obrigatório" (Configuracao.appConclusaoObrigatoria): sem resumo, não conclui.
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {

@@ -14,6 +14,7 @@ import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { Jornada } from "@/lib/atendimento/prazo";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
+import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -136,6 +137,8 @@ export interface ExecucaoTela {
   pausa?: PausaTela | null;
   /** D1: a visita foi encerrada como "Não concluída — precisa voltar" neste aparelho (ainda na fila ou já enviada) */
   naoConcluida?: { motivo: string; em: string } | null;
+  /** Leva campo (item 23): "Precisa de orçamento" (com a fila deste aparelho aplicada); ausente em retratos antigos */
+  orcamento?: OrcamentoTela;
 }
 
 /** A pausa aberta da atividade (D1) */

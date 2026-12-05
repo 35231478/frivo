@@ -18,6 +18,7 @@ import { ChegadaNaOs } from "@/components/tecnico/aviso-cliente";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { BotaoPausar, FaixaPausa, podePausar } from "@/components/tecnico/pausa";
+import { BotaoPrecisaOrcamento } from "@/components/tecnico/precisa-orcamento";
 import { FaixaAndamento } from "@/components/tecnico/andamento";
 import { SeloPrazo } from "@/components/tecnico/meu-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
@@ -273,8 +274,12 @@ function BotaoPrincipal({ acao, tocando, proximoTitulo, onAcao }: { acao: AcaoOs
 /** Uma linha do menu "Mais ações": alvo grande, ícone à esquerda. */
 export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-card border border-surface-border bg-white px-4 py-3 text-base font-semibold text-ink inline-flex items-center justify-start gap-3 active:bg-surface-alt touch-target";
 
-/** O conteúdo do "Mais ações": pausar, despesa da OS e concluir (quando o botão principal é outro). */
-export function MenuOs({ r, x, registrar, fechar, concluir }: { r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void; /** "Concluir atividade" (null = o botão principal já é ele, ou não cabe) */ concluir: (() => void) | null }) {
+/** O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e concluir (quando o botão principal é outro). */
+export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
+  r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;
+  /** "Concluir atividade" (null = o botão principal já é ele, ou não cabe) */ concluir: (() => void) | null;
+  /** Item 23: "Precisa de orçamento" (não na prévia antes de chegar: marcar iniciaria a atividade) */ orcamento?: boolean;
+}) {
   return (
     <>
       {concluir && (
@@ -283,6 +288,7 @@ export function MenuOs({ r, x, registrar, fechar, concluir }: { r: RetratoAtivid
         </button>
       )}
       {podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
+      {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
     </>
   );
