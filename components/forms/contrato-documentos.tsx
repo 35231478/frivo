@@ -135,7 +135,7 @@ export function ContratoDocumentos({ contratoId, anexosIniciais, somenteLeitura 
       )}
 
       {/* Modal da casa (Esc, X, foco); o PDF ocupa a largura do modal (cabe no celular) */}
-      <Modal aberto={!!preview} onFechar={() => setPreview(null)} titulo="Visualizar documento" tamanho="lg">
+      <Modal aberto={!!preview} onFechar={() => setPreview(null)} titulo="Visualizar documento" tamanho="xl">
         {preview && (preview.ehImagem ? (
           <img src={preview.url} alt="Documento" className="max-w-full max-h-[75vh] mx-auto rounded-card" />
         ) : (

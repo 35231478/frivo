@@ -83,7 +83,7 @@ export function EditorPerfil({ item, aberto, onFechar, onSalvo }: EditorCadastro
     // A matriz ajustada à mão (diferente do modelo do tipo atual) só é trocada pelo modelo novo com confirmação
     if (PRESETS[novo] && trocaPerdeAjustes(permissoes, tipo, novo) && !(await confirmar({
       titulo: "Trocar o tipo do perfil",
-      mensagem: `As permissões marcadas são diferentes do modelo do tipo atual. Trocar para "${TIPOS_PERFIL_LABEL[novo] ?? novo}" substitui todas elas pelo modelo desse tipo.`,
+      mensagem: `Trocar para "${TIPOS_PERFIL_LABEL[novo] ?? novo}" substitui as permissões ajustadas pelo modelo desse tipo.`,
       confirmarTexto: "Trocar e carregar o modelo", perigo: true,
     }))) return;
     setTipo(novo);

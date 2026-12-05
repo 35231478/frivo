@@ -195,7 +195,8 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa }
               if (await confirmar({
                 // O que o servidor faz (desfazerContasDaMedicao): a conta de contrato ou de orçamento volta a ser a
                 // previsão; as demais contas geradas (a medição manual) são canceladas
-                mensagem: `Cancelar ${doc.toLowerCase()} ${numero}? A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.`,
+                titulo: `Cancelar ${doc.toLowerCase()} ${numero}?`,
+                mensagem: "A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.",
                 perigo: true, confirmarTexto: avulsa ? "Cancelar fatura" : "Cancelar medição", cancelarTexto: "Voltar",
               })) executar("CANCELAR");
             }}

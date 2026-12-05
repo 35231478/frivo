@@ -138,8 +138,9 @@ describe("F19: cancelar a medição diz o que acontece com as contas", () => {
       avisos.confirmar.mockClear();
       await montar(createElement(MedicaoAcoes, { medicaoId: "m1", numero: "MED-2026-0007", tokenPublico: "tok", status: "PC_RECEBIDO", avulsa }));
       await clicar($("[data-cancelar-medicao]"));
-      const o = avisos.confirmar.mock.calls[0][0] as { mensagem: string };
-      expect(o.mensagem).toBe(`Cancelar ${doc} MED-2026-0007? A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.`);
+      const o = avisos.confirmar.mock.calls[0][0] as { titulo: string; mensagem: string };
+      expect(o.titulo).toBe(`Cancelar ${doc} MED-2026-0007?`);
+      expect(o.mensagem).toBe("A conta a receber de contrato ou de orçamento volta a previsto; as demais contas geradas são canceladas.");
       expect(o.mensagem).not.toContain("voltam a previsto");
       await desmontar();
     }

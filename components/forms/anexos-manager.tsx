@@ -152,7 +152,7 @@ export function AnexosManager({ clienteId, anexosIniciais, somenteLeitura }: Ane
 
       {/* Modal de preview */}
       {/* Modal da casa (Esc, X, foco); o PDF ocupa a largura do modal (cabe no celular) */}
-      <Modal aberto={!!preview} onFechar={() => setPreview(null)} titulo="Visualizar anexo" tamanho="lg">
+      <Modal aberto={!!preview} onFechar={() => setPreview(null)} titulo="Visualizar anexo" tamanho="xl">
         {preview && (preview.ehImagem ? (
           <img src={preview.url} alt="Anexo" className="max-w-full max-h-[75vh] mx-auto rounded-card" />
         ) : (

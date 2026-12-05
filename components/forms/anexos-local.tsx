@@ -116,7 +116,7 @@ export function AnexosLocal({ anexos, onChange }: AnexosLocalProps) {
       <p className="text-xs text-ink-muted text-center">PDF, DOC, XLS ou imagens — máx. 5 MB</p>
 
       {/* Modal da casa (Esc, X, foco); o PDF ocupa a largura do modal (cabe no celular) */}
-      <Modal aberto={!!previewUrl} onFechar={() => setPreviewUrl(null)} titulo="Visualizar anexo" tamanho="lg">
+      <Modal aberto={!!previewUrl} onFechar={() => setPreviewUrl(null)} titulo="Visualizar anexo" tamanho="xl">
         {previewUrl && (previewUrl.startsWith("data:image/") ? (
           <img src={previewUrl} alt="Anexo" className="max-w-full max-h-[75vh] mx-auto rounded-card" />
         ) : (
