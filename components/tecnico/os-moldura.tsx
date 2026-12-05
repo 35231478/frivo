@@ -163,7 +163,7 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, recusada }:
         <p className="text-base font-semibold text-atrasado-texto">{textoRecusada(recusada.n, recusada.motivo, recusada.conclusao)}</p>
         <button type="button" onClick={() => irPara({ ver: "perfil", sec: "sincronizacao" })} data-ver-recusadas
           className="w-full rounded-card border border-atrasado/30 bg-white py-3 text-base font-semibold text-atrasado-texto touch-target">
-          Resolver em Sincronização
+          Resolver na sincronização
         </button>
       </div>
     );
