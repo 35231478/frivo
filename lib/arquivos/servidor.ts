@@ -48,7 +48,7 @@ export async function guardar(empresaId: string, tipo: TipoArquivo, bytes: Uint8
 
 /** Alguma linha aponta para esta chave? */
 async function chaveReferenciada(chave: string): Promise<boolean> {
-  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp] = await Promise.all([
+  const [anexos, fotos, laudos, trocados, documentosObra, equipamentos, imagensAnotacao, midiasWhatsapp, fotosAtendimento, pdfsRelatorio, assinaturasHistorico, assinaturasAtuais] = await Promise.all([
     prisma.osAnexo.count({ where: { chaveArquivo: chave } }),
     prisma.osComentarioFoto.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
     // PMOC PR C: o arquivo do laudo da qualidade do ar
@@ -63,8 +63,15 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     prisma.anotacaoImagem.count({ where: { chaveArquivo: chave } }),
     // Atendimento WhatsApp: a mídia da conversa
     prisma.whatsappMensagem.count({ where: { chaveArquivo: chave } }),
+    // R1: a foto do atendimento e a miniatura dela
+    prisma.fotoAtendimento.count({ where: { OR: [{ chaveArquivo: chave }, { chaveMiniatura: chave }] } }),
+    // R1: o PDF do relatório da atividade (o anterior deixa de ser referenciado quando o conteúdo muda)
+    prisma.relatorioPdf.count({ where: { chaveArquivo: chave } }),
+    // R1 "Executado por": a assinatura do colaborador (a atual e as do histórico, que relatório antigo usa)
+    prisma.tecnicoAssinatura.count({ where: { chave } }),
+    prisma.tecnico.count({ where: { assinaturaChave: chave } }),
   ]);
-  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp > 0;
+  return anexos + fotos + laudos + trocados + documentosObra + equipamentos + imagensAnotacao + midiasWhatsapp + fotosAtendimento + pdfsRelatorio + assinaturasHistorico + assinaturasAtuais > 0;
 }
 
 /** Apaga o arquivo SÓ se nenhuma linha do banco aponta para ele (o que já foi referenciado nunca se apaga aqui) */

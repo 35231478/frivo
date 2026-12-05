@@ -8,8 +8,10 @@ import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { BlocosEquipamentos, SecaoAdicionais, SecaoFotosServico } from "@/components/relatorio/relatorio-os-documento";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { nomesTecnicosAtividade, textoTecnicosAtividade } from "@/lib/atividade-equipe";
+import { FotosRelatorio, SEM_QUEBRA } from "@/components/relatorio/fotos-relatorio";
 
-interface Resposta { resposta: string | null; arquivoUrl: string | null; campo: { label: string; tipo: string } }
+/** `arquivoCheio`: a foto já apontada para a rota do link (lib/relatorio-os/foto-link › linkarRespostas) */
+interface Resposta { id?: string; resposta: string | null; arquivoUrl: string | null; arquivoCheio?: string | null; campo: { label: string; tipo: string } }
 interface Atividade {
   id: string; titulo: string; criadoEm: Date | string; resumo: string | null;
   tecnico?: { nome: string } | null; tipoOs?: { nome: string } | null; respostas: Resposta[];
@@ -140,11 +142,14 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
         {os.atividades.length === 0 && <p className="text-sm text-ink-subtle italic">Sem atividades registradas.</p>}
         <div className="space-y-4">
           {os.atividades.map((a) => {
-            const fotos = a.respostas.filter((r) => ehImagem(r.arquivoUrl));
-            const textos = a.respostas.filter((r) => !ehImagem(r.arquivoUrl) && (r.resposta ?? "").trim());
+            // a foto já apontada para a rota do link (arquivoCheio) ou a imagem embutida
+            const ehFoto = (r: Resposta) => !!r.arquivoCheio || ehImagem(r.arquivoUrl);
+            const fotos = a.respostas.filter(ehFoto);
+            const textos = a.respostas.filter((r) => !ehFoto(r) && (r.resposta ?? "").trim());
+            // Sem `break-inside: avoid` na atividade inteira (com fotos passa de uma página): o cabeçalho e as linhas de fotos é que não se partem
             return (
-              <div key={a.id} className="border border-surface-border rounded-lg p-3" style={{ breakInside: "avoid" }}>
-                <div className="flex items-center justify-between gap-2 mb-2">
+              <div key={a.id} className="border border-surface-border rounded-lg p-3">
+                <div className="flex items-center justify-between gap-2 mb-2" style={SEM_QUEBRA}>
                   <p className="font-semibold text-ink">{a.titulo}</p>
                   <p className="text-xs text-ink-muted">{formatarDataHora(a.criadoEm)}{textoTecnicosAtividade(a) ? ` · ${textoTecnicosAtividade(a)}` : ""}</p>
                 </div>
@@ -157,14 +162,9 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
                 )}
                 {a.resumo && textos.length === 0 && <pre className="text-sm text-ink whitespace-pre-wrap font-sans">{a.resumo}</pre>}
                 {fotos.length > 0 && (
-                  <div className="grid grid-cols-2 gap-2 mt-3">
-                    {fotos.map((r, i) => (
-                      <figure key={i} className="border border-surface-border rounded overflow-hidden" style={{ breakInside: "avoid" }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={r.arquivoUrl!} alt={r.campo.label} className="w-full h-40 object-cover" />
-                        <figcaption className="text-[10px] text-ink-muted text-center py-1 px-1 truncate">{r.campo.label}</figcaption>
-                      </figure>
-                    ))}
+                  <div className="mt-3">
+                    <FotosRelatorio tituloUnico={false}
+                      fotos={fotos.map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label, ...(r.arquivoCheio && { urlCheia: r.arquivoCheio }) }))} />
                   </div>
                 )}
               </div>

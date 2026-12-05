@@ -138,14 +138,15 @@ describe.skipIf(!URL_PG)("app de campo, leva 3 (PR B): relatório ao cliente (Po
   });
 
   describe("o PDF", () => {
-    it("abre com o token: PDF inline, sem cache, sem índice, com o nome do relatório", async () => {
+    // R1 (teste de campo 05/12): baixa (attachment) com o nome do relatório; o "Imprimir" pede `imprimir=1` e abre inline
+    it("abre com o token: PDF para baixar, sem cache, sem índice, com o nome do relatório", async () => {
       const res = await pdf("a1", await token("a1"));
       expect(res.status).toBe(200);
       expect(res.headers.get("content-type")).toBe("application/pdf");
       expect(res.headers.get("cache-control")).toBe("private, no-store");
       expect(res.headers.get("x-robots-tag")).toBe("noindex");
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-      expect(res.headers.get("content-disposition")).toBe(`inline; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório RELATÓRIO - OS-1301.pdf")}`);
+      expect(res.headers.get("content-disposition")).toBe(`attachment; filename="relatorio.pdf"; filename*=UTF-8''${encodeURIComponent("Relatório RELATÓRIO - OS-1301.pdf")}`);
       const bytes = new Uint8Array(await res.arrayBuffer());
       expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
       const t = await textoDoPdf(bytes);

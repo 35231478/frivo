@@ -152,7 +152,7 @@ const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)
 // ═════════════════════════ Configuração (pura) ═════════════════════════
 describe("configuração de impressão", () => {
   it("padrão: tudo ligado; cliente vê tudo menos 'não atendidos' e 'horários'", () => {
-    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas"]);
+    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]); // R1: "Executado por"
     expect(SECOES_RELATORIO.every((s) => CONFIG_RELATORIO_PADRAO[s.id].ativo)).toBe(true);
     expect(SECOES_RELATORIO.filter((s) => !CONFIG_RELATORIO_PADRAO[s.id].cliente).map((s) => s.id)).toEqual(["naoAtendidos", "tempos"]);
     expect(mesclarConfigRelatorio(null)).toEqual(CONFIG_RELATORIO_PADRAO);
@@ -370,7 +370,7 @@ const interna = async (id: string, versao?: string) => {
   const { default: P } = await import("@/app/(impressao)/ordens/[id]/relatorio/page");
   return renderToStaticMarkup(await P({ params: Promise.resolve({ id }), searchParams: Promise.resolve(versao ? { versao } : {}) }));
 };
-const TODAS = ["cabecalho", "resultado", "clienteLocal", "equipe", "equipamentos", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas"];
+const TODAS = ["cabecalho", "resultado", "clienteLocal", "equipe", "equipamentos", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]; // R1: o técnico que executou assina no fim
 const DO_CLIENTE = TODAS.filter((s) => s !== "naoAtendidos" && s !== "tempos");
 
 describe("versões do relatório", () => {
@@ -408,7 +408,7 @@ describe("versões do relatório", () => {
   it("a configuração da empresa manda: só interno some do cliente; desligada some das duas", async () => {
     salvarConfig(comConfig({ fotos: { ativo: true, cliente: false }, equipe: { ativo: false, cliente: true }, tempos: { ativo: true, cliente: true } }));
     const cli = await publica("tok-1");
-    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "equipamentos", "checklistGeral", "tempos", "observacoes", "assinaturas"]);
+    expect(secoes(cli)).toEqual(["cabecalho", "resultado", "clienteLocal", "equipamentos", "checklistGeral", "tempos", "observacoes", "assinaturas", "executadoPor"]);
     expect(cli).not.toContain(IMG("FOTO_A"));
     expect(cli).not.toContain(IMG("FOTO_GERAL"));
     expect(cli).toContain("Filtro limpo"); // checklist continua
@@ -476,8 +476,8 @@ describe("tela Configurações › Impressão da OS", () => {
     const h = await tela();
     expect(attrs(h, "data-secao")).toEqual(SECOES_RELATORIO.map((s) => s.id));
     expect(h).toMatch(/aria-checked="false" aria-label="Incluir Fotos da execução"/);
-    expect(h).toContain('data-conta="cliente">9<');
-    expect(h).toContain('data-conta="interna">10<');
+    expect(h).toContain('data-conta="cliente">10<'); // R1: + "Executado por"
+    expect(h).toContain('data-conta="interna">11<');
     expect(h).not.toContain("data-somente-leitura");
     logar(so({ configuracoes: { visualizar: true } }));
     const r = await tela();
