@@ -2,11 +2,13 @@ import { notFound, redirect } from "next/navigation";
 import { carregarAtividade } from "@/lib/relatorio-server";
 import { AtividadeDocumento } from "@/components/relatorio/atividade-documento";
 import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
+import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
 import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Relatório de atividade", robots: { index: false, follow: false }, referrer: "no-referrer" as const };
+/** A prévia do link (R2): a empresa assinante, o serviço, o local e a data; sem o token certo, nada */
+export const generateMetadata = metadataDoLinkComprido;
 
 /** Link público: /relatorio/atividade/<id>?t=<token>. Sem o token certo, 404 (a mesma do id inexistente). */
 export default async function RelatorioAtividadePage({
