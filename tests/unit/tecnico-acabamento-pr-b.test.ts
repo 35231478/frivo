@@ -127,9 +127,12 @@ describe("grade do app: um padrão só", () => {
     expect(voltar).toHaveBeenCalledTimes(1);
   });
 
-  it("os voltar das telas do app usam o mesmo botão (OS, equipamento, execução, O que levar, QR, despesas, Perfil)", () => {
-    for (const f of ["equipamento", "execucao", "o-que-levar", "qr-equipamento"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<BotaoVoltar");
+  // T1 (19): as telas internas da OS (a OS, o equipamento e o checklist dele) trocaram o BotaoVoltar pela barra fina
+  // fixa do topo (BarraInterna: voltar, título ao rolar, sincronização e o chat); as demais seguem com o mesmo botão
+  it("os voltar das telas do app usam o mesmo botão (O que levar, QR, despesas, Perfil) e a OS usa a barra fina", () => {
+    for (const f of ["o-que-levar", "qr-equipamento"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<BotaoVoltar");
     for (const f of ["despesas", "perfil"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<TopoSubtela");
+    for (const f of ["equipamento", "execucao", "os-moldura"]) expect(ler(`components/tecnico/${f}.tsx`), f).toContain("<BarraInterna");
   });
 });
 
@@ -137,7 +140,9 @@ describe("grade do app: um padrão só", () => {
 describe("Perfil: cada linha tem o seu endereço", () => {
   it("lerVista/urlDaVista: ?ver=perfil&sec=… para as telas conhecidas; seção desconhecida cai na lista do Perfil", async () => {
     const { lerVista, urlDaVista, SECOES_PERFIL } = await import("@/components/tecnico/contexto");
-    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao"]);
+    // T1 (3): "localizacao" entrou (o detalhe da localização compartilhada, que antes era o modal da faixa do topo);
+    // T2 (22): "assinatura" (Minha assinatura)
+    expect([...SECOES_PERFIL]).toEqual(["comissoes", "pagamento", "dados", "assinatura", "avisos", "rota", "sincronizacao", "localizacao"]);
     for (const sec of SECOES_PERFIL) {
       expect(lerVista(`?ver=perfil&sec=${sec}`)).toEqual({ ver: "perfil", sec });
       expect(urlDaVista({ ver: "perfil", sec })).toBe(`/tecnico?ver=perfil&sec=${sec}`);
@@ -294,8 +299,11 @@ describe("pontas soltas: textos e linhas", () => {
     expect(m).not.toMatch(/\{nomeDia\(g\.dia\)\} · /);
   });
 
-  it("nome do cliente na OS e título do equipamento: no máximo 2 linhas, com reticências (o completo no title)", () => {
-    expect(ler("components/tecnico/os-moldura.tsx")).toMatch(/line-clamp-2 break-words" title=\{[^}]+\} data-cliente-topo/);
+  // T1 (defeito "cliente cortado numa OS e inteiro noutra"): o cliente na OS usa a identidade da OS (inteiro, o mesmo
+  // tratamento da linha do Meu dia); o título do equipamento segue em até 2 linhas
+  it("nome do cliente na OS inteiro (a identidade da OS); título do equipamento: no máximo 2 linhas, com reticências (o completo no title)", () => {
+    expect(ler("components/tecnico/os-moldura.tsx")).toContain("<LinhasIdentidadeOs id={id} grande");
+    expect(ler("components/tecnico/os-moldura.tsx")).not.toContain("data-cliente-topo");
     expect(ler("components/tecnico/equipamento.tsx")).toContain('line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento');
   });
 

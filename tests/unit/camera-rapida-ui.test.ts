@@ -201,14 +201,16 @@ const organizadas = () => $$("[data-grupo-estado='salvo']");
 
 /* ═════════════════════════ 1. o atalho e a rajada ═════════════════════════ */
 describe("atalho grande e câmera em rajada", () => {
-  it("na OS: 'Câmera rápida' flutuante (sempre à mão, acima do rodapé), com alvo de 64 px", async () => {
+  // T1 (defeito): a câmera flutuante cobria a linha do equipamento; agora fica no rodapé fixo, ao lado do botão principal
+  it("na OS: 'Câmera rápida' no rodapé (sempre à mão, sem cobrir a lista), com alvo de 56×60 px", async () => {
     await abrirOs();
     const b = $("[data-abrir-camera-rapida]")!;
     expect(texto(b)).toBe("Câmera rápida");
     expect(b.getAttribute("aria-label")).toBe("Câmera rápida");
     expect(b.className).toContain("touch-target");
-    expect(b.closest(".fixed")).toBeTruthy();
-    expect(b.className).toContain("w-16");
+    expect(b.closest("[data-rodape-os]")).toBeTruthy();
+    expect(b.className).toContain("w-14");
+    expect(b.className).toContain("min-h-[60px]");
   });
 
   it("atividade concluída (só leitura): sem o atalho", async () => {

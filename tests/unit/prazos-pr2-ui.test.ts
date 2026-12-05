@@ -210,10 +210,11 @@ describe("App do técnico — o selo de prazo", () => {
     expect([folga.getAttribute("data-prazo"), txt(folga)]).toEqual(["NO_PRAZO", "Prazo 25/11"]);
     expect(folga.className).toContain("text-ink-muted");
     const hoje = (await montarSelo({ prazo: "2026-11-18", status: "EM_ANDAMENTO" }))!;
-    expect([hoje.getAttribute("data-prazo"), txt(hoje)]).toEqual(["VENCE_HOJE", "Vence hoje 18/11"]);
+    // T1 (defeito: o prazo saía de 3 jeitos): no dia e depois, só o rótulo — a data junto repetia o que o rótulo diz
+    expect([hoje.getAttribute("data-prazo"), txt(hoje)]).toEqual(["VENCE_HOJE", "Vence hoje"]);
     expect(hoje.className).toContain("text-atencao-texto");
     const atrasada = (await montarSelo({ prazo: "2026-11-16", status: "AGENDADA" }))!;
-    expect([atrasada.getAttribute("data-prazo"), txt(atrasada)]).toEqual(["ATRASADO", "Atrasada 2 dias 16/11"]);
+    expect([atrasada.getAttribute("data-prazo"), txt(atrasada)]).toEqual(["ATRASADO", "Atrasada 2 dias"]);
     expect(atrasada.className).toContain("text-atrasado-texto");
     for (const s of [folga, hoje, atrasada]) expect(s.className).not.toMatch(/rounded-full|bg-/);
   });
