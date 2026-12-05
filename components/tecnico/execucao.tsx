@@ -32,7 +32,9 @@ import { respostaDoScan, textoDoScan } from "@/lib/tecnico/resposta-scan";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { textoFaltas } from "@/lib/execucao/pendencias";
-import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, REFERENCIA_GERAL } from "@/lib/os/galeria";
+import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA, textoDaGaleria } from "@/lib/os/galeria";
+import { BotoesFotoOs, ModalLoteFotos } from "@/components/tecnico/fotos-os";
+import type { FotoDoLote } from "@/lib/tecnico/fotos-os";
 import type { AdicionalTela, CartaoTela, EquipamentoTela, ExecucaoTela, FotoServicoTela, NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
@@ -42,7 +44,7 @@ import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
 import { horariosDaConclusao, linhasDoResumo, numerosDaConclusao, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
 import { horarioNoDia, MSG_TERMINO_FORA, situacaoAndamento, sugerirTermino, tempoSuspeito, terminoValido, ultimaDe } from "@/lib/tecnico/andamento";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
-import { formatarMoeda } from "@/lib/utils";
+import { formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
@@ -144,7 +146,6 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const podeCadastrar = !so && config.cadastrarEquipamento && !!r.cadastro;
   const [adicional, setAdicional] = useState<AdicionalTela | "novo" | null>(null);
   const [concluir, setConcluir] = useState(false);
-  const [fotoServico, setFotoServico] = useState(false);
   // As abas da OS (a aberta volta a mesma ao sair do equipamento) e a busca das OS grandes
   // T2 (13): o tipo de OS diz quais abas aparecem (vistoria: sem Materiais); a lembrada que sumiu volta a Equipamentos
   const abas = abasDaOs(perfilDoTipoOs(x.atividade.tipoOs));
@@ -371,7 +372,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           )}
 
           <PainelOs id="fotos" ativa={aba}>
-            <FotosServico r={r} x={x} so={so} onAdicionar={() => setFotoServico(true)} registrar={registrar} />
+            <FotosServico r={r} x={x} so={so} endereco={c.endereco} registrar={registrar} />
           </PainelOs>
 
           <PainelOs id="extras" ativa={aba}>
@@ -426,7 +427,6 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {lista && <ListaUnidade r={r} x={x} onFechar={() => setLista(false)} onVincular={async (ids) => { setLista(false); await registrar([{ tipo: "vincular", atividadeId, equipamentoIds: ids }]); }}
         onCadastrar={podeCadastrar ? () => { setLista(false); setCadastro(true); } : undefined} />}
       {cadastro && <ModalCadastroEquipamento r={r} x={x} endereco={c.endereco} onFechar={() => setCadastro(false)} registrar={registrar} />}
-      {fotoServico && <ModalFotoServico x={x} endereco={c.endereco} onFechar={() => setFotoServico(false)} registrar={registrar} />}
       {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
@@ -512,14 +512,19 @@ function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onC
   );
 }
 
+const DICA_FOTOS_SERVICO = "Cada foto vai com o equipamento (ou “Geral da OS”) e, se quiser, uma legenda. As do checklist e as de antes/depois ficam no equipamento.";
 const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/ordens/${osId}/anexos/${f.id}?inline=1`;
 
 /**
  * Fotos do serviço (fora do checklist): toda foto diz A QUE SE REFERE — um equipamento da OS ou
- * "Geral da OS" — e tem legenda. Vão para "Fotos & Anexos do serviço" da OS (organizadas por equipamento).
+ * "Geral da OS" — e pode ter legenda. Vão para "Fotos & Anexos do serviço" da OS (organizadas por equipamento).
+ * T2 (20): a foto primeiro ("Tirar foto" ou "Escolher da galeria", várias), a classificação depois, uma vez por lote.
  */
-function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; onAdicionar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
+function FotosServico({ r, x, so, endereco, registrar }: { r: RetratoAtividade; x: ExecucaoTela; so: boolean; /** Endereço da OS para a marca d'água */ endereco?: string | null; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
   const fotos = x.fotosServico ?? [];
+  const marca = { osNumero: x.os.numero, endereco };
+  const [lote, setLote] = useState<FotoDoLote[]>([]);
+  const somarAoLote = (novas: FotoDoLote[]) => setLote((l) => [...l, ...novas]);
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
     const e = x.equipamentos.find((q) => q.equipamento.id === id)?.equipamento;
@@ -548,7 +553,7 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
   return (
     <section className="space-y-2" data-fotos-servico>
       <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Camera className="w-4 h-4 text-ink-muted" /> Fotos do serviço
-        <Dica rotulo="Fotos do serviço" texto="Cada foto vai com o equipamento (ou “Geral da OS”) e uma legenda. As do checklist e as de antes/depois ficam no equipamento." />
+        <Dica rotulo="Fotos do serviço" texto={DICA_FOTOS_SERVICO} />
       </h2>
 
       {fotos.length > 0 && (
@@ -568,8 +573,9 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
               ) : (
                 <>
                   <span className="min-w-0 flex-1 text-sm">
-                    <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>
-                    <span className="block text-ink-muted truncate" data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
+                    {f.legenda && <span className="block font-semibold text-ink line-clamp-2">{f.legenda}</span>}
+                    <span className={cn("block truncate", f.legenda ? "text-ink-muted" : "font-semibold text-ink")} data-referencia-foto>{nomeRef(f.equipamentoId)}</span>
+                    {f.origem === ORIGEM_GALERIA && <span className="block text-ink-muted truncate" data-foto-da-galeria>{textoDaGaleria(f.tiradaEm, formatarDataHora)}</span>}
                   </span>
                   {podeLegenda && (
                     <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(chaveDe(f)); }} aria-label="Editar legenda" data-legenda-editar-abrir
@@ -583,59 +589,12 @@ function FotosServico({ r, x, so, onAdicionar, registrar }: { r: RetratoAtividad
           ))}
         </ul>
       )}
-      {!so && (
-        <button type="button" onClick={onAdicionar} data-nova-foto-servico
-          className="w-full rounded-card border-2 border-dashed border-primary-300 bg-primary-50 text-primary-700 py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          <Camera className="w-5 h-5" /> Adicionar foto do serviço
-        </button>
+      {!so && <BotoesFotoOs marca={marca} onLote={somarAoLote} />}
+      {lote.length > 0 && (
+        <ModalLoteFotos x={x} marca={marca} lote={lote} onMais={somarAoLote} registrar={registrar}
+          onTirar={(id) => setLote((l) => l.filter((f) => f.id !== id))} onFechar={() => setLote([])} />
       )}
     </section>
-  );
-}
-
-/** Foto do serviço: a QUE SE REFERE (obrigatório) + legenda (obrigatória) + a foto (comprimida no aparelho). Grava no aparelho. */
-function ModalFotoServico({ x, endereco, onFechar, registrar }: { x: ExecucaoTela; /** Endereço da OS para a marca d'água */ endereco?: string | null; onFechar: () => void; registrar: (ops: NovaOperacao[]) => Promise<void> }) {
-  const [referencia, setReferencia] = useState("");
-  const [legenda, setLegenda] = useState("");
-  const [foto, setFoto] = useState<string | null>(null);
-  const pronta = !!referencia && !!limparLegenda(legenda) && !!foto;
-  async function salvar() {
-    if (!pronta) return;
-    await registrar([{
-      tipo: "fotoOs", atividadeId: x.atividade.id,
-      dados: { dataUrl: foto!, equipamentoId: referencia === REFERENCIA_GERAL ? null : referencia, legenda: legenda.trim(), clientId: novoClientId() },
-    }]);
-    toast(typeof navigator !== "undefined" && !navigator.onLine ? "Foto guardada no aparelho: sobe sozinha quando houver sinal." : "Foto adicionada à OS.");
-    onFechar();
-  }
-  return (
-    <Modal aberto titulo="Foto do serviço" onFechar={onFechar}>
-      <div className="space-y-4" data-modal-foto-servico>
-        <label className="block space-y-1">
-          <span className="text-sm font-semibold text-ink">A que esta foto se refere? <span className="text-atrasado">*</span></span>
-          <select value={referencia} onChange={(e) => setReferencia(e.target.value)} aria-label="A que a foto se refere" data-referencia
-            className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base">
-            <option value="">Escolha…</option>
-            {x.equipamentos.map((e) => (
-              <option key={e.equipamento.id} value={e.equipamento.id}>{[e.equipamento.titulo, e.equipamento.fabricante, e.equipamento.tag && `TAG ${e.equipamento.tag}`, e.equipamento.local].filter(Boolean).join(" — ")}</option>
-            ))}
-            <option value={REFERENCIA_GERAL}>Geral da OS (não é de um equipamento)</option>
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-sm font-semibold text-ink">Legenda <span className="text-atrasado">*</span></span>
-          <input value={legenda} onChange={(e) => setLegenda(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" data-legenda
-            placeholder="Ex.: placa da condensadora" className="w-full rounded-card border border-surface-border px-3 py-3 text-base" />
-        </label>
-        <div className="space-y-2">
-          {foto && <Miniatura src={foto} alt="foto nova" pendente onRemover={() => setFoto(null)} />}
-          {!foto && <BotaoFoto grande rotulo="Tirar a foto" marca={{ osNumero: x.os.numero, endereco }} onFoto={setFoto} />}
-        </div>
-        {!pronta && <p className="text-xs text-ink-muted">Para adicionar: escolha a que a foto se refere, escreva a legenda e tire a foto.</p>}
-        <button type="button" disabled={!pronta} onClick={salvar} data-salvar-foto-servico
-          className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">Adicionar à OS</button>
-      </div>
-    </Modal>
   );
 }
 

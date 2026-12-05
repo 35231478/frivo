@@ -70,7 +70,11 @@ export interface ServicoAdicionalTela {
 }
 
 /** Fotos do serviço (galeria da OS) tiradas nesta atividade: equipamento da OS ou Geral (null) + legenda */
-export interface FotoServicoTela { id: string; clientId: string | null; equipamentoId: string | null; legenda: string | null }
+export interface FotoServicoTela {
+  id: string; clientId: string | null; equipamentoId: string | null; legenda: string | null;
+  /** T2 (20): "GALERIA" = escolhida da galeria do celular (null = câmera) e a data original */
+  origem: string | null; tiradaEm: Date | null;
+}
 
 export type CampoFormularioTela = { id: string; label: string; tipo: string; obrigatorio: boolean; ordem: number; opcoes: unknown; ativo: boolean };
 export interface EquipamentoExecucao {
@@ -205,7 +209,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     prisma.osAnexo.findMany({
       where: { atividadeId, ordemServicoId: osId, tipo: { startsWith: "image/" } },
       orderBy: { criadoEm: "asc" },
-      select: { id: true, clientId: true, equipamentoId: true, legenda: true },
+      select: { id: true, clientId: true, equipamentoId: true, legenda: true, origem: true, tiradaEm: true },
     }),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));

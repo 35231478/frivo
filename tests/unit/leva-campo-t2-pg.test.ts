@@ -213,4 +213,45 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
     const r = await relatoriosDasAtividades("e1", [{ id: "aH", tipoOsId: "toHig", concluidaEm: new Date(Date.now() + 60_000) }]);
     expect(r.get("aH")?.[0]).toMatchObject({ equipamentoId: "eq1", completo: true });
   });
+
+  it("(20) foto da galeria: grava a origem e a data original, legenda opcional; o escritório vê; a empresa que só aceita câmera recusa", async () => {
+    const { PNG, dataUrl } = await import("./arquivos-exemplo");
+    const img = dataUrl("image/png", PNG);
+    const tirada = "2026-11-11T13:20:00.000Z";
+    const res = await sync([
+      op("aV", "iniciar"),
+      op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, legenda: null, clientId: "t2-galeria-0001", origem: "GALERIA", tiradaEm: tirada } }),
+      op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: "eq1", clientId: "t2-camera-0001" } }),
+    ]);
+    expect(res.map((r) => r.ok)).toEqual([true, true, true]);
+    const anexos = await prisma.osAnexo.findMany({ where: { ordemServicoId: "osV" }, orderBy: { clientId: "asc" }, select: { clientId: true, legenda: true, origem: true, tiradaEm: true, equipamentoId: true } });
+    expect(anexos).toEqual([
+      { clientId: "t2-camera-0001", legenda: null, origem: null, tiradaEm: null, equipamentoId: "eq1" },
+      { clientId: "t2-galeria-0001", legenda: null, origem: "GALERIA", tiradaEm: new Date(tirada), equipamentoId: null },
+    ]);
+    // O escritório: a galeria da OS marca a foto da galeria (com a data original); a do app sem legenda tem referência
+    const { carregarGaleria } = await import("@/lib/os/galeria-server");
+    const g = await carregarGaleria("e1", "osV");
+    const porLegenda = g.fotos.filter((f) => f.origem === "ANEXO");
+    expect(porLegenda.map((f) => [f.equipamentoId, f.galeria ?? null, f.semReferencia ?? false]).sort()).toEqual([
+      ["eq1", null, false],
+      [null, { tiradaEm: tirada }, false],
+    ].sort());
+    // O retrato do app traz a origem (a lista da aba Fotos mostra "Da galeria")
+    const app = await doApp("aV");
+    expect(app.json.execucao.fotosServico.find((f: any) => f.clientId === "t2-galeria-0001")).toMatchObject({ origem: "GALERIA", tiradaEm: tirada });
+
+    // "Foto somente pela câmera" (a galeria desligada na empresa): a foto da galeria que chegar é recusada
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appFotoSomenteCamera: true } });
+    try {
+      const [recusada] = await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, clientId: "t2-galeria-0002", origem: "GALERIA", tiradaEm: tirada } })]);
+      expect(recusada).toMatchObject({ ok: false, status: 400 });
+      expect(recusada.erro).toContain("Fotos da galeria ficam bloqueadas");
+      expect(await prisma.osAnexo.count({ where: { clientId: "t2-galeria-0002" } })).toBe(0);
+      // a da câmera segue
+      expect((await sync([op("aV", "fotoOs", { dados: { dataUrl: img, equipamentoId: null, clientId: "t2-camera-0002" } })]))[0]).toMatchObject({ ok: true });
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appFotoSomenteCamera: false } });
+    }
+  });
 });

@@ -593,24 +593,27 @@ describe("execução guiada", () => {
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
   });
 
-  it("foto do serviço: exige a que se refere (equipamento ou Geral) + legenda + foto; vai para a fila e aparece na OS; remover pede confirmação", async () => {
+  it("foto do serviço (T2, item 20): a foto primeiro, depois a que se refere (equipamento ou Geral) + legenda opcional; vai para a fila e aparece na OS; remover pede confirmação", async () => {
     await motor.baixarRetrato("aA");
     online = false;
     await abrirOs("aA");
     // A explicação saiu da tela e foi para a dica (ⓘ) do título — o balão fica no DOM, mesmo fechado
-    expect(document.body.textContent).toContain("Cada foto vai com o equipamento (ou “Geral da OS”) e uma legenda");
+    expect(document.body.textContent).toContain("Cada foto vai com o equipamento (ou “Geral da OS”) e, se quiser, uma legenda");
     expect($("[data-fotos-servico]")!.textContent).not.toContain("Cada foto vai com o equipamento");
     const escolher = async (el: Element | null, v: string) => {
       await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
       await esperar();
     };
     const salvar = () => $<HTMLButtonElement>("[data-salvar-foto-servico]")!;
+    const tirar = () => foto($("[data-fotos-servico] input[data-foto-os-camera-input]"));
 
-    await clicar($("[data-nova-foto-servico]"));
+    expect($("[data-modal-foto-servico]")).toBeNull();
+    await tirar();
+    await esperarAte(() => !!$("[data-modal-foto-servico]"), "classificar a foto");
+    expect($$("[data-modal-foto-servico] [data-lote-foto]")).toHaveLength(1);
     expect($$("[data-modal-foto-servico] [data-referencia] option").map((o) => o.getAttribute("value"))).toEqual(["", "eqA", "eqB", "GERAL"]);
     expect($$("[data-modal-foto-servico] [data-referencia] option")[1].textContent).toBe("Split Sala 1 — Daikin FTXS — TAG AC-01 — Sala 1");
     expect(salvar().disabled).toBe(true);
-    await foto($("[data-modal-foto-servico] input[data-foto-input]"));
     await digitar($("[data-modal-foto-servico] [data-legenda]"), "Placa da condensadora");
     await esperar();
     expect(salvar().disabled).toBe(true); // falta dizer a que se refere
@@ -618,14 +621,15 @@ describe("execução guiada", () => {
     expect(salvar().disabled).toBe(false);
     await clicar(salvar());
     await esperarAte(() => $$("[data-foto-servico]").length === 1, "foto na lista");
+    expect($("[data-modal-foto-servico]")).toBeNull();
     expect($("[data-foto-servico]")!.textContent).toContain("Placa da condensadora");
     expect($("[data-foto-servico] [data-referencia-foto]")!.textContent).toBe("Split Sala 1 · Daikin FTXS · TAG AC-01");
     expect($("[data-foto-servico]")!.textContent).toContain("no aparelho");
 
-    await clicar($("[data-nova-foto-servico]"));
+    await tirar();
+    await esperarAte(() => !!$("[data-modal-foto-servico]"), "classificar a 2ª");
     await escolher($("[data-modal-foto-servico] [data-referencia]"), "GERAL");
     await digitar($("[data-modal-foto-servico] [data-legenda]"), "Quadro elétrico");
-    await foto($("[data-modal-foto-servico] input[data-foto-input]"));
     await clicar(salvar());
     await esperarAte(() => $$("[data-foto-servico]").length === 2, "2ª foto");
     expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => e.textContent)).toEqual(["Split Sala 1 · Daikin FTXS · TAG AC-01", "Geral da OS"]);
@@ -816,10 +820,15 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect($("[data-modal-atencao] [data-miniatura]")).toBeNull();
   });
 
-  it("permissões · com a chave desligada a galeria vale (arquivo antigo é aceito); regra pura da data do arquivo", async () => {
+  it("permissões · com a chave desligada, a foto do EQUIPAMENTO segue só pela câmera (T2, item 20: a galeria fica na aba Fotos da OS); regra pura da data do arquivo", async () => {
     await offline("eqA", cfg({ fotoSomenteCamera: false }));
-    await fotoAntiga($("[data-secao=antes] input[data-foto-input]"));
-    await esperarAte(() => $$("[data-secao=antes] [data-miniatura]").length === 1, "galeria aceita");
+    const campo = () => $("[data-secao=antes] input[data-foto-input]");
+    expect(campo()!.getAttribute("capture")).toBe("environment");
+    await fotoAntiga(campo());
+    expect($("[data-secao=antes] [data-erro-foto]")).not.toBeNull();
+    expect($$("[data-secao=antes] [data-miniatura]")).toEqual([]);
+    await foto(campo());
+    await esperarAte(() => $$("[data-secao=antes] [data-miniatura]").length === 1, "foto da câmera aceita");
     const { fotoTiradaAgora, TOLERANCIA_CAMERA_MS } = await import("@/lib/tecnico/camera");
     const agora = 1_800_000_000_000;
     expect(fotoTiradaAgora({ lastModified: agora - 1000 }, agora)).toBe(true);

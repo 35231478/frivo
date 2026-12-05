@@ -16,7 +16,7 @@ import { cn, formatarDataHora } from "@/lib/utils";
 import { podeVisualizarInline } from "@/lib/anexos";
 import {
   agruparGaleria, LEGENDA_MAX, limparLegenda, MSG_LEGENDA, MSG_REFERENCIA, nomeArquivoFoto, podeRestaurarLegenda, REFERENCIA_GERAL,
-  type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
+  textoDaGaleria, type DocumentoGaleria, type FotoGaleria, type Galeria, type SecaoGaleria,
 } from "@/lib/os/galeria";
 
 const ACCEPT_DOCUMENTO = ".pdf,.doc,.docx,.xls,.xlsx";
@@ -218,6 +218,7 @@ export function OsFotosAnexos({ osId, galeria: inicial, onMudou }: { osId: strin
               secaoAberta.titulo,
               f.atividade ? `Atividade: ${f.atividade.titulo}` : null,
               `Enviada por ${quemQuando(f)}`,
+              f.galeria ? textoDaGaleria(f.galeria.tiradaEm, formatarDataHora) : null,
             ],
           }))}
         />
@@ -279,6 +280,8 @@ function SecaoFotos({ secao: s, podeEditar, onAbrir, onAdicionar, onExcluir, onE
                   </div>
                   {f.atividade && <p className="text-xs text-ink-muted truncate" title={f.atividade.titulo}>{f.atividade.titulo}</p>}
                   <p className="text-[11px] text-ink-subtle truncate" title={quemQuando(f)}>{quemQuando(f)}</p>
+                  {/* T2 (20): a foto que o técnico escolheu da galeria do celular, com a data em que foi tirada */}
+                  {f.galeria && <p className="text-[11px] text-ink-muted truncate" data-foto-da-galeria>{textoDaGaleria(f.galeria.tiradaEm, formatarDataHora)}</p>}
                 </div>
                 {podeEditar && (
                   <button

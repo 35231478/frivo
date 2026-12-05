@@ -2,7 +2,7 @@
 
 import { registrarVoltar } from "@/components/ui/camadas";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Camera, Images, Loader2, SkipForward, X } from "lucide-react";
+import { AlertCircle, Camera, Loader2, SkipForward, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toqueLeve } from "@/lib/haptico";
 import { toast } from "@/components/ui/avisos";
@@ -130,19 +130,16 @@ export function CameraSequencia({ passos, titulo, marca, onFechar }: {
         {fase === "sem-camera" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center" data-sequencia-sem-camera>
             <p role="alert" className="text-sm text-white/90 inline-flex items-start gap-2 text-left"><AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> {motivo}</p>
-            <div className="w-full max-w-xs text-ink"><BotaoFoto grande rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} className="bg-white" /></div>
+            <div className="w-full max-w-xs text-ink"><BotaoFoto grande soCamera rotulo="Usar a câmera do celular" marca={marca} onFoto={guardar} className="bg-white" /></div>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black">
-        {/* Galeria só quando a empresa deixa ("Foto somente pela câmera" desligado); na câmera que junta várias
-            fotos, a contagem do passo fica no lugar */}
+        {/* T2 (20): a foto do equipamento é só pela câmera (sem galeria aqui); na câmera que junta várias fotos, a
+            contagem do passo fica à esquerda */}
         {passo.varias && noPasso > 0 ? (
           <span className="justify-self-start text-sm font-semibold tabular-nums px-2" data-fotos-passo role="status">{textoFotos(noPasso)}</span>
-        ) : !config.fotoSomenteCamera && fase === "pronta" ? (
-          <BotaoFoto rotulo="Galeria" marca={marca} onFoto={guardar} icone={Images}
-            className="justify-self-start border-0 bg-transparent text-white px-2" />
         ) : <span />}
         <button type="button" onClick={disparar} disabled={fase !== "pronta" || salvando} aria-label={`Fotografar: ${passo.rotulo}`} data-disparar
           className="w-20 h-20 rounded-full border-4 border-white bg-white/20 active:bg-white/40 disabled:opacity-40 inline-flex items-center justify-center">
@@ -178,7 +175,7 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   const [aberta, setAberta] = useState<PassoFoto[] | null>(null);
   const [aoVivo, setAoVivo] = useState(false);
   useEffect(() => { setAoVivo(cameraAoVivoDisponivel()); }, []);
-  if (!aoVivo) return <BotaoFoto rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
+  if (!aoVivo) return <BotaoFoto soCamera rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
   return (
     <>
       <button type="button" onClick={() => setAberta(passos())} data-botao-camera

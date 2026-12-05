@@ -94,14 +94,14 @@ const texto = (el: Element | null = document.body) => (el?.textContent ?? "").re
 const clicar = async (el: Element | null | undefined) => { expect(el).toBeTruthy(); await act(async () => { (el as HTMLElement).click(); }); await esperar(); };
 const fila = () => banco.fila();
 
-async function abrir(e: string | null = "eqA") {
+async function abrir(e: string | null = "eqA", config = CONFIG_APP_PADRAO) {
   await banco.guardarRetrato(retrato(), Date.now());
   const { ProvedorTecnico, useVista } = await import("@/components/tecnico/contexto");
   const { VistaOs } = await import("@/components/tecnico/execucao");
   function Vistas() { const v = useVista(); return v?.ver === "os" ? createElement(VistaOs, { key: v.a, atividadeId: v.a, equipamentoId: v.e, fim: v.fim }) : null; }
   window.history.replaceState(null, "", `/tecnico?ver=os&a=aA${e ? `&e=${e}` : ""}`);
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
-  await act(async () => { root!.render(createElement(ProvedorTecnico, { usuario: { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true }, config: CONFIG_APP_PADRAO, motorPronto: motor, children: createElement(Vistas) })); });
+  await act(async () => { root!.render(createElement(ProvedorTecnico, { usuario: { id: "uT", nome: "Técnico", email: "t@x.com", empresaNome: "Empresa", podeGravar: true }, config, motorPronto: motor, children: createElement(Vistas) })); });
   await esperarAte(() => $("[data-vista]")?.getAttribute("data-vista") === (e ? "equipamento" : "os"), "tela aberta");
   await esperar();
 }
@@ -194,5 +194,115 @@ describe("T2 (13): as abas vêm do tipo de OS", () => {
     tipoOs = null;
     await abrir(null);
     expect($$("[data-abas-os] [data-aba]").map((b) => b.getAttribute("data-aba"))).toEqual(["equipamentos", "materiais", "fotos", "extras"]);
+  });
+});
+
+/** Escolhe arquivos num <input type=file> (câmera ou galeria) */
+async function escolherArquivos(input: Element | null, arquivos: File[]) {
+  expect(input).toBeTruthy();
+  await act(async () => {
+    Object.defineProperty(input, "files", { configurable: true, value: arquivos });
+    input!.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await esperar();
+}
+const arquivo = (nome: string, lastModified = Date.now()) => new File([new Uint8Array([1, 2, 3])], nome, { type: "image/jpeg", lastModified });
+const escolherNoSelect = async (el: Element | null, v: string) => {
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
+  await esperar();
+};
+
+describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar depois", () => {
+  it("galeria (várias): a foto primeiro, uma classificação para o lote, legenda opcional; vai com a origem e a data original", async () => {
+    await abrir(null);
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    // Dois botões neutros (sem a borda tracejada): "Tirar foto" (só câmera) e "Escolher da galeria" (várias)
+    expect($$("[data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar foto", "Escolher da galeria"]);
+    expect($("[data-botoes-foto-os]")!.className).not.toMatch(/dashed/);
+    expect($("[data-fotos-servico] input[data-foto-os-camera-input]")!.getAttribute("capture")).toBe("environment");
+    const galeria = $<HTMLInputElement>("[data-fotos-servico] input[data-foto-os-galeria-input]")!;
+    expect(galeria.multiple).toBe(true);
+    expect(galeria.hasAttribute("capture")).toBe(false);
+
+    const ontem = Date.parse("2026-11-11T13:20:00.000Z");
+    await escolherArquivos(galeria, [arquivo("a.jpg", ontem), arquivo("b.jpg", ontem + 60_000)]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "lote de 2");
+    expect($$("[data-lote-foto][data-da-galeria]")).toHaveLength(2);
+    const salvar = () => $<HTMLButtonElement>("[data-salvar-foto-servico]")!;
+    expect(salvar().disabled).toBe(true); // falta a referência
+    await escolherNoSelect($("[data-modal-foto-servico] [data-referencia]"), "GERAL");
+    expect(salvar().disabled).toBe(false); // legenda é opcional
+    expect(texto(salvar())).toBe("Adicionar à OS (2)");
+    await clicar(salvar());
+    await esperarAte(() => $$("[data-foto-servico]").length === 2, "2 fotos na OS");
+    expect($("[data-modal-foto-servico]")).toBeNull();
+
+    const ops = (await fila()).filter((o) => o.tipo === "fotoOs") as any[];
+    expect(ops.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.origem, o.dados.tiradaEm])).toEqual([
+      [null, null, "GALERIA", "2026-11-11T13:20:00.000Z"],
+      [null, null, "GALERIA", "2026-11-11T13:21:00.000Z"],
+    ]);
+    expect(new Set(ops.map((o) => o.dados.clientId)).size).toBe(2);
+    // Na lista: sem legenda, a referência é a linha principal; a origem aparece
+    expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => texto(e))).toEqual(["Geral da OS", "Geral da OS"]);
+    expect(texto($("[data-foto-servico] [data-foto-da-galeria]"))).toMatch(/^Da galeria · tirada em 11\/11\/2026/);
+  });
+
+  it("'Tirar foto' com legenda e equipamento; arquivo antigo pela câmera vira foto da galeria (a empresa deixa)", async () => {
+    await abrir(null);
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    await escolherArquivos($("[data-fotos-servico] input[data-foto-os-camera-input]"), [arquivo("agora.jpg")]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 1, "1 foto");
+    expect($("[data-lote-foto][data-da-galeria]")).toBeNull();
+    // Mais uma no mesmo lote, por dentro da classificação (arquivo antigo: é da galeria)
+    await escolherArquivos($("[data-modal-foto-servico] input[data-foto-os-camera-input]"), [arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
+    await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "2 fotos");
+    expect($$("[data-lote-foto][data-da-galeria]")).toHaveLength(1);
+    await escolherNoSelect($("[data-modal-foto-servico] [data-referencia]"), "eqA");
+    const legenda = $<HTMLInputElement>("[data-modal-foto-servico] [data-legenda]")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(legenda, "x"); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
+    await esperar();
+    expect($("[data-legenda-curta]")).toBeTruthy();
+    expect($<HTMLButtonElement>("[data-salvar-foto-servico]")!.disabled).toBe(true);
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(legenda, "Placa da condensadora"); legenda.dispatchEvent(new Event("input", { bubbles: true })); });
+    await esperar();
+    await clicar($("[data-salvar-foto-servico]"));
+    await esperarAte(() => $$("[data-foto-servico]").length === 2, "2 fotos na OS");
+    const ops = (await fila()).filter((o) => o.tipo === "fotoOs") as any[];
+    expect(ops.map((o) => [o.dados.equipamentoId, o.dados.legenda, o.dados.origem ?? null])).toEqual([
+      ["eqA", "Placa da condensadora", null],
+      ["eqA", "Placa da condensadora", "GALERIA"],
+    ]);
+  });
+
+  it("empresa com 'Foto somente pela câmera': sem o botão da galeria; arquivo antigo pela câmera é recusado", async () => {
+    await abrir(null, { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
+    await clicar($("[data-abas-os] [data-aba=fotos]"));
+    expect($$("[data-botoes-foto-os] button").map((b) => texto(b))).toEqual(["Tirar foto"]);
+    expect($("[data-foto-os-galeria-input]")).toBeNull();
+    await escolherArquivos($("[data-fotos-servico] input[data-foto-os-camera-input]"), [arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
+    expect(texto($("[data-fotos-servico] [data-erro-foto]"))).toContain("Fotos da galeria ficam bloqueadas");
+    expect($("[data-modal-foto-servico]")).toBeNull();
+    expect((await fila()).some((o) => o.tipo === "fotoOs")).toBe(false);
+  });
+
+  it("concluir o equipamento sem foto de depois (tipo com Antes/Depois) avisa sem travar; vistoria não avisa", async () => {
+    const avisos = await import("@/components/ui/avisos");
+    tipoOs = HIGIENIZACAO; itens = []; completoEqA = true;
+    fotosEqA = [{ id: "f1", clientId: null, itemId: null, momento: "ANTES" }];
+    await abrir();
+    expect(texto($("[data-concluir-equipamento] [data-aviso-fotos]"))).toBe("Sem foto de depois");
+    await clicar($("[data-concluir-equipamento]"));
+    await esperarAte(() => (avisos.toast as any).mock.calls.some((c: unknown[]) => c[0] === "Equipamento concluído. Sem foto de depois."), "aviso");
+    expect((await fila()).some((o: any) => o.tipo === "equipamento" && o.dados.feito === true)).toBe(true);
+
+    act(() => root!.unmount()); root = null; caixa.remove();
+    (globalThis as any).indexedDB = new IDBFactory();
+    tipoOs = VISTORIA; fotosEqA = [];
+    banco.fechar(); banco = await BancoTecnico.abrir("uT");
+    motor = new MotorSync(banco, { fetch: fetchApp as unknown as typeof fetch, online: () => false, agora: () => Date.now() });
+    await abrir();
+    expect($("[data-concluir-equipamento]")!.textContent).toMatch(/Concluir/);
+    expect($("[data-aviso-fotos]")).toBeNull();
   });
 });

@@ -35,7 +35,9 @@ import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { semDerrubar, sincronizarOcorrenciaDaResposta } from "@/lib/pmoc-ocorrencias-auto-server";
 import { fecharPausaAoConcluir } from "@/lib/pausas/servidor";
 import { equipamentosDaOs } from "@/lib/os/galeria-server";
-import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto } from "@/lib/os/galeria";
+import { limparLegenda, MSG_EQUIPAMENTO_FORA, MSG_LEGENDA, nomeArquivoFoto, ORIGEM_GALERIA } from "@/lib/os/galeria";
+import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { MSG_SO_CAMERA } from "@/lib/tecnico/camera";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
@@ -329,9 +331,13 @@ export const fotoOsSchema = z.object({
   dataUrl: z.string().min(30),
   /** Equipamento DA OS a que a foto se refere; null = "Geral da OS" (escolha obrigatória: o campo tem de vir) */
   equipamentoId: z.string().min(1).nullable(),
-  legenda: z.string().refine((v) => !!limparLegenda(v), MSG_LEGENDA),
+  // T2 (20): a legenda é opcional (a foto primeiro, a classificação depois); quando vem, de 2 a 200 caracteres
+  legenda: z.string().refine((v) => !v.trim() || !!limparLegenda(v), MSG_LEGENDA).nullable().optional(),
   clientId: clientIdSchema.optional(),
-}).strict();
+  /** T2 (20): escolhida da GALERIA do celular (ausente = câmera) e quando foi tirada (EXIF, senão a data do arquivo) */
+  origem: z.literal(ORIGEM_GALERIA).optional(),
+  tiradaEm: z.string().datetime({ offset: true }).nullable().optional(),
+}).strict().refine((d) => !d.tiradaEm || d.origem === ORIGEM_GALERIA, "Data original só vale para foto da galeria.");
 
 /**
  * Foto do serviço tirada no app (fora do checklist): vai para "Fotos & Anexos do serviço" da OS
@@ -348,14 +354,16 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
       return ok(foto);
     }
   }
-  const legenda = limparLegenda(d.legenda)!;
+  const legenda = limparLegenda(d.legenda ?? "");
+  // T2 (20): a empresa desligou a galeria ("Foto somente pela câmera"): a foto da galeria que chegar é recusada
+  if (d.origem === ORIGEM_GALERIA && (await carregarConfigApp(ctx.empresaId)).fotoSomenteCamera) return erro(400, MSG_SO_CAMERA);
   let referencia = "Geral da OS";
   if (d.equipamentoId) {
     const eq = (await equipamentosDaOs(ctx.empresaId, osId)).find((e) => e.id === d.equipamentoId);
     if (!eq) return erro(400, MSG_EQUIPAMENTO_FORA);
     referencia = eq.titulo;
   }
-  const v = validarDataUrl(d.dataUrl, nomeArquivoFoto(legenda, d.clientId ?? Date.now().toString(36)), { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
+  const v = validarDataUrl(d.dataUrl, nomeArquivoFoto(legenda ?? referencia, d.clientId ?? Date.now().toString(36)), { tipos: TIPOS_IMAGEM, tamanhoMax: TAMANHO_MAX_FOTO, mensagemTipo: MSG_FOTO });
   if (!v.ok) return erro(400, v.erro);
   if ((await prisma.osAnexo.count({ where: { ordemServicoId: osId } })) >= MAX_ANEXOS_OS) return erro(400, `Limite de ${MAX_ANEXOS_OS} fotos e documentos por OS.`);
   // ARQUIVOS FORA DO BANCO: envia e confere (só quando vai mesmo criar); sem armazenamento ou com falha, fica no
@@ -367,11 +375,13 @@ export async function adicionarFotoOs(ctx: ContextoExecucao, d: z.infer<typeof f
         ordemServicoId: osId, atividadeId: ctx.atividade.id, equipamentoId: d.equipamentoId, legenda,
         nome: v.arquivo.nome, tipo: v.arquivo.tipo, tamanho: v.arquivo.tamanho, ...camposDoArquivo(g, v.arquivo.conteudo),
         criadoPorId: ctx.usuarioId, clientId: d.clientId ?? null,
+        ...(d.origem === ORIGEM_GALERIA && { origem: ORIGEM_GALERIA, tiradaEm: d.tiradaEm ? new Date(d.tiradaEm) : null }),
       },
       select,
     }));
+    const daGaleria = d.origem === ORIGEM_GALERIA ? ", da galeria do celular" : "";
     await prisma.osHistorico.create({
-      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda} — ${referencia} (app do técnico)` },
+      data: { ordemServicoId: osId, usuarioId: ctx.usuarioId, acao: "Foto adicionada", detalhes: `${legenda ? `${legenda} — ` : ""}${referencia} (app do técnico${daGaleria})` },
     });
     return ok(foto, 201);
   } catch (e) {

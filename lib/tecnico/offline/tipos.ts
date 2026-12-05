@@ -105,6 +105,8 @@ export interface AdicionalTela {
 /** Foto do serviço (galeria da OS): equipamento da OS ou Geral (null) + legenda */
 export interface FotoServicoTela {
   id: string | null; clientId: string | null; equipamentoId: string | null; legenda: string | null;
+  /** T2 (20): "GALERIA" = escolhida da galeria do celular, com a data original (ISO); ausentes em retratos antigos */
+  origem?: string | null; tiradaEm?: string | null;
   /** Imagem guardada no aparelho (ainda não enviada) */
   local?: string;
   pendente?: boolean;

@@ -252,6 +252,7 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         ...x,
         fotosServico: [...lista, {
           id: null, clientId: op.dados.clientId ?? null, equipamentoId: op.dados.equipamentoId, legenda: limpar(op.dados.legenda), local: op.dados.dataUrl, pendente: true,
+          ...(op.dados.origem && { origem: op.dados.origem, tiradaEm: op.dados.tiradaEm ?? null }),
         }],
       };
     }

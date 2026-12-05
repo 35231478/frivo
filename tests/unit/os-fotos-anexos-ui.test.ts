@@ -135,6 +135,16 @@ describe("galeria por equipamento", () => {
     expect(txt($('[data-foto="ANEXO:an1"]'))).toContain("Escritório");
   });
 
+  it("T2 (20): a foto escolhida da galeria do celular aparece marcada, com a data em que foi tirada", async () => {
+    const g = GALERIA();
+    g.fotos.push(foto("ANEXO:an9", { legenda: "Foto do serviço", atividade: { id: "a1", titulo: "Preventiva mensal", aberta: true }, enviadoPor: "João Silva", galeria: { tiradaEm: "2026-10-19T17:30:00.000Z" } }) as Galeria["fotos"][number]);
+    g.fotos.push(foto("ANEXO:an8", { legenda: "Foto do serviço", atividade: { id: "a1", titulo: "Preventiva mensal", aberta: true }, galeria: { tiradaEm: null } }) as Galeria["fotos"][number]);
+    await montar(g);
+    expect(txt($('[data-foto="ANEXO:an9"] [data-foto-da-galeria]'))).toBe("Da galeria · tirada em 19/10/2026 às 14:30");
+    expect(txt($('[data-foto="ANEXO:an8"] [data-foto-da-galeria]'))).toBe("Da galeria");
+    expect($('[data-foto="ANEXO:an1"] [data-foto-da-galeria]')).toBeNull();
+  });
+
   it("documentos ficam à parte, com ver/baixar/excluir", async () => {
     await montar();
     const d = $('[data-documento="d1"]')!;

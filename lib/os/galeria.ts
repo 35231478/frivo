@@ -10,6 +10,12 @@ export type OrigemFoto = "EXECUCAO" | "ADICIONAL" | "ANEXO";
 
 /** "Geral da OS": a foto não é de um equipamento específico */
 export const REFERENCIA_GERAL = "GERAL";
+/** T2 (20): foto do serviço escolhida da galeria do celular (os_anexos.origem); ausente = câmera ou escritório */
+export const ORIGEM_GALERIA = "GALERIA";
+/** "Da galeria · tirada em 12/11/2026 14:30" (o escritório vê de onde veio e quando foi tirada) */
+export function textoDaGaleria(tiradaEm: string | null | undefined, formatar: (iso: string) => string): string {
+  return tiradaEm ? `Da galeria · tirada em ${formatar(tiradaEm)}` : "Da galeria";
+}
 export const LEGENDA_MIN = 2;
 export const LEGENDA_MAX = 200;
 export const MSG_REFERENCIA = "Escolha a que a foto se refere: um equipamento da OS ou “Geral da OS”.";
@@ -38,6 +44,8 @@ export interface FotoGaleria {
   semReferencia?: boolean;
   /** A legenda automática da foto (legendaDoSistema), para "Restaurar legenda do sistema"; null/ausente: não tem */
   legendaSistema?: string | null;
+  /** T2 (20): escolhida da galeria do celular, com a data/hora original (ISO; null = desconhecida). Ausente = câmera */
+  galeria?: { tiradaEm: string | null };
 }
 export interface DocumentoGaleria {
   id: string; nome: string; tipo: string; tamanho: number; legenda: string | null;

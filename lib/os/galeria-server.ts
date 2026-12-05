@@ -5,7 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO, STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import {
-  ehImagem, LEGENDA_ANEXO_SEM, legendaAdicional, legendaDoSistema, legendaExecucao,
+  ehImagem, LEGENDA_ANEXO_SEM, legendaAdicional, legendaDoSistema, legendaExecucao, ORIGEM_GALERIA,
   type DocumentoGaleria, type EquipamentoGaleria, type FotoGaleria, type Galeria,
 } from "@/lib/os/galeria";
 
@@ -44,6 +44,8 @@ const SELECT_AUTOR = { select: { nome: true } } as const;
 export function fotoDeAnexo(osId: string, a: {
   id: string; legenda: string | null; equipamentoId: string | null; criadoEm: Date;
   atividade: { id: string; titulo: string; status: string } | null; criadoPor: { nome: string } | null;
+  /** T2 (20): "GALERIA" = escolhida da galeria do celular, com a data original */
+  origem?: string | null; tiradaEm?: Date | null;
 }): FotoGaleria {
   const legenda = a.legenda ?? LEGENDA_ANEXO_SEM;
   const src = `/api/ordens/${osId}/anexos/${a.id}`;
@@ -51,7 +53,10 @@ export function fotoDeAnexo(osId: string, a: {
     chave: `ANEXO:${a.id}`, origem: "ANEXO", id: a.id, src: `${src}?inline=1`, baixar: src, legenda,
     equipamentoId: a.equipamentoId, atividade: atividadeInfo(a.atividade), item: null, momento: null,
     enviadoPor: a.criadoPor?.nome ?? null, enviadoEm: a.criadoEm.toISOString(),
-    ...(!a.equipamentoId && !a.legenda && { semReferencia: true }),
+    // Anexo antigo (sem referência): sem equipamento, sem legenda e sem atividade. A foto do app sem legenda (T2) é
+    // "Geral da OS" de uma atividade: tem referência
+    ...(!a.equipamentoId && !a.legenda && !a.atividade && { semReferencia: true }),
+    ...(a.origem === ORIGEM_GALERIA && { galeria: { tiradaEm: a.tiradaEm ? a.tiradaEm.toISOString() : null } }),
   };
 }
 
@@ -66,7 +71,7 @@ export function documentoDeAnexo(osId: string, a: {
 }
 
 export const SELECT_ANEXO_GALERIA = {
-  id: true, nome: true, tipo: true, tamanho: true, legenda: true, equipamentoId: true, criadoEm: true,
+  id: true, nome: true, tipo: true, tamanho: true, legenda: true, equipamentoId: true, criadoEm: true, origem: true, tiradaEm: true,
   atividade: SELECT_ATIVIDADE, criadoPor: SELECT_AUTOR,
 } as const;
 

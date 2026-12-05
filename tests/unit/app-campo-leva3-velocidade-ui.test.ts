@@ -5,7 +5,7 @@
  *  - TUDO OK com fotos PEDIDAS faltando: a câmera já abre nelas e segue sozinha (pedidas → foto depois), com
  *    "Pular" e X; no fim, a tela desce até a primeira medição vazia;
  *  - câmera recusada/sem câmera: a câmera do sistema assume, e o app lembra (não pergunta de novo nesta sessão);
- *  - Galeria só quando a empresa deixa ("Foto somente pela câmera" desligado);
+ *  - a câmera do equipamento não oferece a galeria (T2, item 20: a galeria fica na aba Fotos da OS);
  *  - medições: "Próximo" no teclado grava e vai à seguinte; o último fecha o teclado;
  *  - "Concluir" logo depois de digitar a última medição espera a gravação (não acusa falta à toa);
  *  - "Cheguei" segue para o 1º equipamento a fazer; concluir o último abre a confirmação da conclusão.
@@ -317,11 +317,11 @@ describe("câmera ao vivo no equipamento", () => {
     expect($("[data-secao=antes] input[data-foto-input]")).toBeTruthy();
   });
 
-  it("Galeria só quando a empresa deixa ('Foto somente pela câmera' desligado)", async () => {
+  it("T2 (20): a câmera do equipamento nunca oferece a galeria, qualquer que seja a configuração da empresa", async () => {
     await abrirEquipamento();
     await clicar(botao("Foto antes"));
     await cameraPronta();
-    expect(texto(camera()!)).toContain("Galeria");
+    expect(texto(camera()!)).not.toContain("Galeria");
     await clicar($("[data-fechar-camera]"));
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrirEquipamento("eqA", { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });

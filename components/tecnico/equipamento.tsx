@@ -18,6 +18,7 @@ import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fot
 import { ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA } from "@/components/tecnico/os-moldura";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
+import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
 import { irPara, voltarPara } from "@/components/tecnico/contexto";
@@ -106,6 +107,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const perfil = perfilDoTipoOs(x.atividade.tipoOs);
   const etapas = etapasDoTipo(perfil.etapasEquipamento);
   const temEtapa = (id: EtapaEquipamento) => etapas.some((et) => et.id === id);
+  // T2 (20): sem foto de antes ou de depois — aviso que não trava, no botão de concluir
+  const avisoFotos = avisoFotosAntesDepois(perfil, e.fotos);
   const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
   const [etapa, setEtapa] = useState<EtapaEquipamento>(() => etapaInicial(quadro, etapas));
   const feitasEtapas = etapasFeitas(quadro);
@@ -214,6 +217,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       return;
     }
     if (!e.feito) await registrar([op({ tipo: "equipamento", dados: { feito: true } })]);
+    // T2 (20): sem foto de antes ou de depois (o tipo de OS tem essas abas) avisa, mas não trava
+    const semFotos = avisoFotosAntesDepois(perfil, ultimo.current.fotos);
+    if (semFotos) toast(`Equipamento concluído. ${semFotos}.`, "info");
     const prox = proximoEquipamento(x, equipamentoId);
     // O último: volta à OS já na confirmação da conclusão (quando a atividade pode ser concluída)
     irPara(prox ? { ver: "os", a: atividadeId, e: prox } : { ver: "os", a: atividadeId, fim: true }, true);
@@ -442,6 +448,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                         </span>
                       )
                       : <span className="text-xs font-medium opacity-90" data-destino-concluir>Último equipamento</span>}
+                    {avisoFotos && <span className="text-xs font-medium opacity-90" data-aviso-fotos>{avisoFotos}</span>}
                   </span>
                 )
                 : (
@@ -735,7 +742,7 @@ function ModalAtencao({ item, r, fotos, marca, onFechar, onFoto, onRemoverFoto, 
           <div className="flex flex-wrap gap-2">
             {fotos.map((f, i) => <MiniaturaFotoEquip key={f.clientId ?? f.id ?? i} f={f} i={i} onRemover={() => onRemoverFoto(f)} />)}
           </div>
-          <BotaoFoto grande rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
+          <BotaoFoto grande soCamera rotulo={fotos.length ? "Mais uma foto" : "Tirar foto"} marca={marca} onFoto={onFoto} />
         </div>
         <ObservacaoVoz rotulo="O que está errado" obrigatoria valor={obs} onSalvar={setObs} aoDigitar={setObs} audio={srcAudio(r)} onAudio={onAudio}
           placeholder="Ex.: bandeja com lodo, dreno entupido" />
