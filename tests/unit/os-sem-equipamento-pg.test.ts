@@ -275,6 +275,57 @@ describe.skipIf(!URL_PG)("OS sem equipamento: tipo que não exige, recorrente e 
     expect(await statusOs(os)).toBe("CONCLUIDA");
   });
 
+  it("N13: o técnico justifica no próprio Concluir, pela FILA do app (sem sinal): o mesmo núcleo da rota grava o motivo e conclui", async () => {
+    const { MSG_SEM_PERMISSAO_JUSTIFICAR } = await import("@/lib/tecnico/sync");
+    const fila = async (operacoes: unknown[]) => (await chamar("tecnico/sync", "POST", {}, { operacoes })).json.resultados as any[];
+    const concluir = (at: string, dados: Record<string, unknown>) => ({ id: randomUUID(), tipo: "concluir", atividadeId: at, em: new Date().toISOString(), dados });
+    const motivoDa = async (os: string) => (await prisma.ordemServico.findUnique({ where: { id: os } })).semEquipamentoMotivo;
+    logar();
+    const { os, at } = await novaOs("tManut");
+    comoTecnico("t1", "uT");
+    // sem o motivo, a trava vale como sempre
+    expect((await fila([concluir(at, {})]))[0]).toMatchObject({ ok: false, status: 422, extra: { semEquipamento: true } });
+    // motivo curto: o mesmo mínimo da rota
+    expect((await fila([concluir(at, { semEquipamentoMotivo: "curto" })]))[0]).toMatchObject({ ok: false, status: 400, erro: "Explique o motivo (pelo menos 10 caracteres)." });
+    // a fila do aparelho: o que estava antes sobe antes; o motivo vai junto da conclusão (com o resumo)
+    const r = await fila([
+      { id: randomUUID(), tipo: "iniciar", atividadeId: at, em: new Date().toISOString() },
+      concluir(at, { resumo: "Avaliação do local feita", semEquipamentoMotivo: "  Visita de avaliação do local  " }),
+    ]);
+    expect(r.map((x) => x.ok), JSON.stringify(r)).toEqual([true, true]);
+    expect(await statusAt(at)).toBe("CONCLUIDA");
+    expect((await prisma.atividadeOs.findUnique({ where: { id: at } })).resumo).toBe("Avaliação do local feita");
+    expect(await motivoDa(os)).toBe("Visita de avaliação do local");
+    expect(await historico(os, "Conclusão sem equipamento autorizada")).toEqual([["uT", "Visita de avaliação do local"]]);
+    logar();
+    expect(await statusOs(os)).toBe("CONCLUIDA");
+    expect((await chamar(EXEC, "GET", { id: os, atividadeId: at })).json.dispensaEquipamento).toMatchObject({ motivo: "JUSTIFICADA" });
+    // reenvio de outro aparelho (já concluída): vale como concluída, e o motivo gravado não muda
+    comoTecnico("t1", "uT");
+    expect((await fila([concluir(at, { semEquipamentoMotivo: "Outro motivo qualquer aqui" })]))[0]).toMatchObject({ ok: true, dados: { jaEstava: true } });
+    expect(await motivoDa(os)).toBe("Visita de avaliação do local");
+
+    // Permissão: a mesma de hoje (OS › Concluir) — quem só edita conclui normalmente, mas não justifica
+    logar();
+    const b = await novaOs("tManut");
+    sessao.atual = { user: { id: "uT", name: "João", email: "uT@x.com", empresaId: "e1", role: "TECNICO", permissoes: { ...PRESETS.TECNICO, ordens: { visualizar: true, editar: true } }, tecnicoId: "t1" } };
+    expect((await fila([concluir(b.at, { semEquipamentoMotivo: "Visita de avaliação do local" })]))[0]).toMatchObject({ ok: false, status: 403, erro: MSG_SEM_PERMISSAO_JUSTIFICAR });
+    expect(await motivoDa(b.os)).toBeNull();
+
+    // Trava por OUTRO motivo (equipamento atendido incompleto): recusa e nada fica gravado (o mesmo da rota)
+    logar();
+    const c = await novaOs("tManut");
+    await chamar(EQUIPS, "POST", { id: c.os, atividadeId: c.at }, { equipamentoIds: ["eqA"] });
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: c.at }, data: { feito: true } });
+    comoTecnico("t1", "uT");
+    const t = (await fila([concluir(c.at, { semEquipamentoMotivo: "Tentando passar por cima" })]))[0];
+    expect(t).toMatchObject({ ok: false, status: 422 });
+    expect(t.erro).toMatch(/itens sem resposta/);
+    expect(await motivoDa(c.os)).toBeNull();
+    expect(await historico(c.os, "Conclusão sem equipamento autorizada")).toEqual([]);
+    expect(await statusAt(c.at)).toBe("AGENDADA");
+  });
+
   it("cadastro do tipo de OS: grava 'não exige equipamento' (configurações › gerenciar), padrão exige, isolado por empresa", async () => {
     logar();
     const novo = await chamar("tipos-os", "POST", {}, { nome: "Vistoria" });

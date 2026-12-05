@@ -62,7 +62,8 @@ describe("excluir foto pergunta antes", () => {
   it("a das fotos do serviço é a que já pergunta; as outras perguntam na miniatura", () => {
     const ex = lerArq("components/tecnico/execucao.tsx");
     expect(ex.match(/jaConfirma \/>/g)?.length).toBe(1);
-    expect(ex).toContain("onRemover={so ? undefined : () => remover(f)} jaConfirma />");
+    // N10: a foto do serviço de outro (e eu não sou o líder) não tem o X
+    expect(ex).toContain("onRemover={so || !minha ? undefined : () => remover(f)} jaConfirma />");
   });
 });
 
@@ -170,6 +171,7 @@ describe("telas do app: textos e alvos (os pedaços corrigidos)", () => {
     // (A12, auditoria 05/12: o extrato é pedido de novo depois de um envio confirmado)
     expect(ler("components/tecnico/perfil.tsx")).toContain('case "comissoes": return <ComissoesDoApp />;');
     // C6 (auditoria 05/12): a tela ganha a linha que explica o "a receber" antes do extrato
-    expect(ler("components/tecnico/perfil.tsx")).toMatch(/return <div [^>]*data-comissoes-app>.*<MinhasComissoes recarregar=\{envios\} \/><\/div>;/);
+    // N1 (decisão do Edione): o extrato do app vai com `app` (o servidor esconde o cliente com "Exibir dados do cliente" desligado)
+    expect(ler("components/tecnico/perfil.tsx")).toMatch(/return <div [^>]*data-comissoes-app>.*<MinhasComissoes app recarregar=\{envios\} \/><\/div>;/);
   });
 });

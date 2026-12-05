@@ -20,6 +20,10 @@ import {
 } from "@/lib/tecnico/cadastro-equipamento";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
+
+/** A observação técnica com que o equipamento cadastrado em campo nasce (N6: marca o que nasceu aqui) */
+export const MARCA_CADASTRO_CAMPO = "Cadastrado em campo, pelo app do colaborador.";
 
 const ok = <T>(dados: T, status = 200): ResultadoAcao<T> => ({ ok: true, status, dados });
 const erro = (status: number, mensagem: string): ResultadoAcao<never> => ({ ok: false, status, erro: mensagem });
@@ -147,7 +151,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
         // Marca e modelo são opcionais em campo (nem toda etiqueta está legível): ficam em branco
         marca: limpo(d.marca) ?? "", modelo: limpo(d.modelo) ?? "",
         numeroSerie, capacidade: limpo(d.capacidade), setor: limpo(d.setor), localizacao: limpo(d.ambiente),
-        fotos: fotos.fotos, observacoesTecnicas: "Cadastrado em campo, pelo app do colaborador.",
+        fotos: fotos.fotos, observacoesTecnicas: MARCA_CADASTRO_CAMPO,
       },
     });
     return tx.atividadeEquipamento.create({ data: { atividadeId, equipamentoId: d.id }, select: { id: true } });
@@ -177,7 +181,7 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
   const titulo = apresentarCadastro(d, await tiposParaCadastro(empresaId)).titulo;
   await prisma.osHistorico.create({
     data: {
-      ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: "Equipamento cadastrado em campo",
+      ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: ACAO_CADASTRO_CAMPO,
       detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} (app do técnico)`, ...avisos].join(" "),
     },
   });

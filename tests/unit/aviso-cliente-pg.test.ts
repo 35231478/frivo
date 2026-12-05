@@ -414,7 +414,8 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
     expect(fora).toMatchObject({ ok: false, status: 403 });
     const feita = await atividade("osA", { status: "CONCLUIDA" });
     const [bloqueada] = await sync([toque("CHEGOU", feita)]);
-    expect(bloqueada).toMatchObject({ ok: false, status: 409 });
+    // N9: a recusa da gravação que chega depois da conclusão tem código próprio (410) e diz o que não entrou (era 409)
+    expect(bloqueada).toMatchObject({ ok: false, status: 410, erro: expect.stringContaining("o aviso ao cliente não entra mais") });
     expect(resend.enviados).toHaveLength(0);
     expect(await registros(doOutro)).toHaveLength(0);
     expect(await registros(feita)).toHaveLength(0);
@@ -505,6 +506,56 @@ describe.skipIf(!URL_PG)("Aviso ao cliente: a caminho / cheguei (PostgreSQL real
       expect((await meuDia()).atividades.find((c: any) => c.atividadeId === a).avisos.CHEGOU).toMatchObject({ status: "INDISPONIVEL" });
       const [h] = (await historico("osA")).filter((x: any) => x.detalhes.includes("aviso ao cliente desligado")).slice(-1);
       expect(h.acao).toBe("Técnico chegou ao local");
+    });
+  });
+
+  /* ───────── N4 (decisão do Edione): dia futuro ───────── */
+  describe("N4: OS de DIA FUTURO — o app não registra 'Cheguei', 'A caminho' nem o início (hoje e atrasada seguem)", () => {
+    /** Uma atividade marcada para `desloc` dias a partir de hoje (Brasília), às 14:00 */
+    const noDia = (desloc: number) => {
+      const dia = new Date(Date.now() + desloc * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+      return { dia, criar: () => atividade("osA", { dataAgendada: new Date(`${dia}T17:00:00.000Z`) }) };
+    };
+    const iniciar = (atividadeId: string) => ({ id: randomUUID(), tipo: "iniciar", atividadeId, em: new Date().toISOString() });
+
+    it("amanhã: 'A caminho', 'Cheguei' e o início são recusados com a data; nada é gravado, ninguém é avisado", async () => {
+      const { msgDiaFuturo } = await import("@/lib/tecnico/aviso-cliente");
+      const { dia, criar } = noDia(1);
+      const a = await criar();
+      const r = await sync([toque("A_CAMINHO", a), toque("CHEGOU", a), iniciar(a)]);
+      // a 1ª recusada segura as próximas desta OS (a fila do app): todas voltam sem gravar
+      expect(r[0]).toMatchObject({ ok: false, status: 409, erro: msgDiaFuturo(dia) });
+      expect(r.slice(1).every((x: any) => !x.ok)).toBe(true);
+      for (const op of [toque("CHEGOU", a), iniciar(a)]) expect((await sync([op]))[0]).toMatchObject({ ok: false, status: 409, erro: msgDiaFuturo(dia) });
+      expect(await registros(a)).toEqual([]);
+      expect(resend.enviados).toHaveLength(0);
+      expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("AGENDADA");
+    });
+
+    it("hoje e ontem (atrasada): como sempre — 'Cheguei' registra e começa", async () => {
+      for (const desloc of [0, -1]) {
+        const a = await noDia(desloc).criar();
+        expect((await sync([toque("CHEGOU", a)]))[0]).toMatchObject({ ok: true, dados: { evento: "CHEGOU" } });
+        expect((await prisma.atividadeOs.findUnique({ where: { id: a } })).status).toBe("EM_ANDAMENTO");
+      }
+    });
+
+    it("sem data agendada: nada a travar", async () => {
+      const a = await atividade("osA");
+      expect((await sync([iniciar(a)]))[0]).toMatchObject({ ok: true, dados: { status: "EM_ANDAMENTO" } });
+    });
+
+    it("a trava é só do app: o escritório (canal 'escritorio') não passa por ela", async () => {
+      const { travaDiaFuturo, carregarContexto } = await import("@/lib/execucao/contexto");
+      const { msgDiaFuturo } = await import("@/lib/tecnico/aviso-cliente");
+      const { dia, criar } = noDia(2);
+      const a = await criar();
+      const ator = { empresaId: "e1", usuarioId: "uA", escopo: { restrito: false, tecnicoId: null } } as any;
+      const doApp = await carregarContexto(ator, a);
+      const doEscritorio = await carregarContexto(ator, a, { canal: "escritorio" });
+      if (!doApp.ok || !doEscritorio.ok) throw new Error("contexto");
+      expect(await travaDiaFuturo(doApp, new Date())).toBe(msgDiaFuturo(dia));
+      expect(await travaDiaFuturo(doEscritorio, new Date())).toBeNull();
     });
   });
 });

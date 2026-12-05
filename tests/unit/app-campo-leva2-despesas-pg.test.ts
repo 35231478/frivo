@@ -16,7 +16,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS, montarPermissoes, permissoesTotais, type Permissoes } from "@/lib/permissoes";
 import { chaveHojeBR, inicioHojeBR } from "@/lib/fuso";
-import { MSG_DESPESAS_DESLIGADAS, MSG_SEM_COLABORADOR, SEM_OS } from "@/lib/tecnico/despesas";
+import { MSG_DESPESAS_DESLIGADAS, MSG_DESPESAS_DESLIGADAS_CORRIGIR, MSG_SEM_COLABORADOR, SEM_OS } from "@/lib/tecnico/despesas";
 
 // Relógio fixo ao meio-dia de Brasília (15h UTC) do dia de HOJE no Brasil, andando normalmente (shouldAdvanceTime):
 // as datas do teste são montadas uma vez ("hoje", "agora") e comparadas depois com o relógio. Rodando perto da
@@ -408,6 +408,23 @@ describe.skipIf(!URL_PG)("app de campo, leva 2 (PR B): despesas de campo (Postgr
       // outra empresa não vê
       comoEscritorio(permissoesTotais(), "uE2", "e2");
       expect((await chamar("despesas-campo", "GET", {}, undefined, "?status=EXCLUIDAS")).json.excluidas).toEqual([]);
+    });
+
+    it("N2 (decisão do Edione): com 'Lançar despesas' desligado, o app também não corrige nem exclui (mensagem clara); religado, volta", async () => {
+      comoTecnico();
+      await sync([despesa("sem-os", "n2a", { valor: 50 }), despesa("aA", "n2b", { valor: 60 })]);
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appLancarDespesas: false } });
+      try {
+        expect((await sync([editar("n2a", { valor: 45 })]))[0]).toMatchObject({ ok: false, status: 403, erro: MSG_DESPESAS_DESLIGADAS_CORRIGIR });
+        expect((await sync([excluir("n2b", "aA")]))[0]).toMatchObject({ ok: false, status: 403, erro: MSG_DESPESAS_DESLIGADAS_CORRIGIR });
+        // nada mudou e nada saiu; a lista do app (só leitura) continua com as duas
+        expect((await prisma.despesaCampo.findMany({ where: { clientId: { in: ["n2a", "n2b"] } }, orderBy: { clientId: "asc" } })).map((d: any) => Number(d.valor))).toEqual([50, 60]);
+        expect(await trilha("n2a")).toEqual([]);
+        expect((await minhas()).despesas.filter((d: any) => d.clientId.startsWith("n2")).map((d: any) => d.clientId).sort()).toEqual(["n2a", "n2b"]);
+      } finally {
+        await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appLancarDespesas: true } });
+      }
+      expect((await sync([editar("n2a", { valor: 45 })]))[0]).toMatchObject({ ok: true, dados: { mudou: true } });
     });
 
     it("corrigir e aprovar ao mesmo tempo: uma das duas vale inteira (nunca a conta com um valor e a despesa com outro)", async () => {

@@ -14,6 +14,7 @@
  */
 import { z } from "zod";
 import { relogioBR } from "@/lib/fuso";
+import { pode, type Acao, type Permissoes } from "@/lib/permissoes";
 
 export const SITUACOES_ACEITE = ["PENDENTE", "CONFIRMADO"] as const;
 export type SituacaoAceite = (typeof SITUACOES_ACEITE)[number];
@@ -150,6 +151,15 @@ export interface AceiteRetrato {
 }
 
 /**
+ * N12 — quem COLHE o aceite do cliente (vê o cartão no app, colhe a assinatura no local e manda o link): quem edita
+ * OU quem conclui OS. Um jeito só para o retrato do app, a fila (operação "aceite") e o "Enviar ao cliente". O resto
+ * do aceite (ver: visualizar; registrar pelo escritório e o "visto": editar) não muda.
+ */
+export const PERMISSOES_COLHER_ACEITE: readonly (readonly ["ordens", Acao])[] = [["ordens", "editar"], ["ordens", "concluir"]];
+export const podeColherAceite = (permissoes: Permissoes | null | undefined, role?: string) =>
+  PERMISSOES_COLHER_ACEITE.some(([m, a]) => pode(permissoes, m, a, role));
+
+/**
  * O app oferece o aceite? Só com a atividade concluída no aparelho, quando ela fecha a OS (ou a OS já
  * está concluída), e enquanto ninguém confirmou. `aceiteLocal`: já foi colhido neste aparelho.
  */
@@ -159,6 +169,19 @@ export function aceiteNoApp(d: { atividadeConcluida: boolean; retrato: AceiteRet
   if (d.retrato.situacao === "CONFIRMADO") return "CONFIRMADO";
   if (d.aceiteLocal) return "COLHIDO_NO_APARELHO";
   return d.retrato.osConcluida || d.retrato.ultimaDaOs ? "OFERECE" : "NAO_OFERECE";
+}
+
+/** N11: o toque em "Refazer assinatura" chegou tarde — a primeira já subiu (o servidor mantém a primeira) */
+export const MSG_ASSINATURA_JA_SUBIU = "A assinatura já foi enviada: o servidor mantém a primeira e não dá mais para refazer.";
+
+/**
+ * N11: as gravações da assinatura colhida neste aparelho que AINDA NÃO SUBIRAM (pendentes ou recusadas) — enquanto
+ * houver alguma e nenhuma tiver subido, "Refazer assinatura" as troca por uma nova. Uma que já subiu: nada (o servidor
+ * fica com a primeira).
+ */
+export function aceitesParaRefazer<T extends { tipo: string; atividadeId: string; estado: string }>(fila: readonly T[], atividadeId: string): T[] {
+  const doAceite = fila.filter((o) => o.tipo === "aceite" && o.atividadeId === atividadeId);
+  return doAceite.some((o) => o.estado === "enviada") ? [] : doAceite;
 }
 
 /* ───────── textos ───────── */

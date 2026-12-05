@@ -229,6 +229,18 @@ export function confirmadasForaDaConversa(fila: OperacaoFila[], servidor: Coment
  * tirou (com OS, o retrato novo da atividade; sem OS, na hora), ou o técnico descartou a recusada. Pede recarregar a
  * conversa; até lá, a que estava "Enviando…" segue na tela (a recusada que saiu não: pode ter sido descartada).
  */
+/** N5: o toque em "Cancelar envio" chegou tarde — a mensagem já subiu (ou está subindo agora) */
+export const MSG_MENSAGEM_JA_FOI = "Esta mensagem já foi enviada: não dá mais para cancelar.";
+
+/**
+ * N5: a gravação da mensagem que ainda espera para subir (pendente; a recusada tem o "Descartar" dela). null = já
+ * subiu (ou saiu da fila): não se cancela mais. Quem tira da fila é o motor (retirarPendentes), que confere também o
+ * lote em envio.
+ */
+export function mensagemPendenteNaFila(fila: readonly OperacaoFila[], clientId: string): OperacaoFila | null {
+  return fila.find((o) => o.tipo === "comentario" && o.estado === "pendente" && o.dados.clientId === clientId) ?? null;
+}
+
 export function mensagensSumidas(antes: ComentarioTela[], agora: ComentarioTela[], servidor: ComentarioTela[]): ComentarioTela[] {
   const ficam = new Set([...agora, ...servidor].map((m) => m.clientId).filter(Boolean));
   return antes.filter((m) => !!m.clientId && !ficam.has(m.clientId));
