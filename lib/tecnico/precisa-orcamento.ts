@@ -1,9 +1,9 @@
 /**
  * "PRECISA DE ORÇAMENTO" (leva campo 05/12, item 23) — puro: aparelho (sem sinal) e servidor. O técnico marca, no menu
  * "⋯" da OS ou ao concluir a atividade, que a OS precisa de orçamento, com uma observação curta opcional; vale para
- * qualquer tipo de OS. A marca vai para o escritório (que cria a pendência "Orçamento a fazer"). Desmarca enquanto a
- * atividade não foi concluída; depois, o servidor recusa com a mensagem clara. Tipo de OS com "Ao concluir, pedir
- * orçamento" (ex.: Vistoria): o app não mostra o botão, só o aviso discreto.
+ * qualquer tipo de OS. Marcada, abre a pendência "Orçamento a fazer" do escritório (R5, lib/orcamentos/pendencia*).
+ * Desmarca enquanto a atividade não foi concluída; depois, o servidor recusa com a mensagem clara. Tipo de OS que
+ * pede orçamento ao concluir (R5: `pedeOrcamento(tipo)`, ex.: Vistoria): o app não mostra o botão, só o aviso discreto.
  */
 import { z } from "zod";
 
@@ -21,7 +21,7 @@ export interface OrcamentoTela {
   /** O técnico (ou outro da equipe) marcou */
   precisa: boolean;
   observacao: string | null;
-  /** O tipo da OS gera o pedido de orçamento ao concluir: sem botão, só o aviso */
+  /** O tipo da OS pede orçamento ao concluir (R5: pedeOrcamento): sem botão, só o aviso */
   aoConcluir: boolean;
   /** Marcado neste aparelho, ainda na fila */
   pendente?: boolean;

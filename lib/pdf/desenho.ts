@@ -18,6 +18,8 @@ import { acento, neutro, status } from "@/lib/ui/tokens";
 export const A4: [number, number] = [595.28, 841.89];
 export const MARGEM = 42;
 export const RODAPE = 34;
+/** Onde o conteúdo começa numa folha nova (abaixo do cabeçalho corrido) */
+export const TOPO_CONTEUDO = 58;
 
 export const cor = (hex: string): RGB => {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -84,7 +86,7 @@ export class Desenho {
     const titulo = this.caber(this.m.titulo, this.largura / 2, 8, this.normal);
     this.escrever(titulo, this.largura - MARGEM - this.normal.widthOfTextAtSize(titulo, 8), 30, { tamanho: 8, cor: C.apoio });
     this.reta(MARGEM, 38, this.largura - MARGEM, 38, C.borda);
-    this.y = 58;
+    this.y = TOPO_CONTEUDO;
   }
 
   get util() { return this.largura - 2 * MARGEM; }
@@ -95,6 +97,24 @@ export class Desenho {
     if (this.y + altura <= this.fim) return;
     this.novaPagina(this.paisagem);
     this.aoQuebrar?.();
+  }
+
+  /**
+   * Mantém junto um conjunto de `altura` (ex.: a última seção e o bloco que fecha o documento): quando não cabe no
+   * resto da folha, mas cabe numa folha nova, começa na próxima. Maior que uma folha: segue o fluxo normal.
+   */
+  manterJunto(altura: number) {
+    if (altura <= this.fim - TOPO_CONTEUDO) this.garantir(altura);
+  }
+
+  /** A altura que `campos` vai ocupar (para manter junto o que vem depois) */
+  alturaCampos(linhas: { rotulo: string; valor: string }[], op: { colunas?: number } = {}): number {
+    const colunas = op.colunas ?? 2, largura = (this.util - 16 * (colunas - 1)) / colunas;
+    let total = 8;
+    for (let i = 0; i < linhas.length; i += colunas) {
+      total += Math.max(...linhas.slice(i, i + colunas).map((l) => this.linhas(l.valor, largura, 9.5).length * (9.5 * 1.35))) + 7 + 9;
+    }
+    return total;
   }
 
   escrever(texto: string, x: number, yTopo: number, op: { tamanho?: number; fonte?: PDFFont; cor?: RGB } = {}) {
@@ -238,6 +258,7 @@ export class Desenho {
    * A altura da faixa é a do campo mais alto dela: o par nunca é partido entre duas folhas.
    */
   campos(linhas: { rotulo: string; valor: string }[], op: { colunas?: number } = {}) {
+    // as medidas aqui e em alturaCampos andam juntas
     const colunas = op.colunas ?? 2;
     const vao = 16;
     const largura = (this.util - vao * (colunas - 1)) / colunas;

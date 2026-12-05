@@ -210,13 +210,16 @@ describe("regras puras", () => {
     const ok = operacaoSchema.safeParse({ id: "8a6e0b7e-4f1c-4d7a-9a52-2b1f0c3d4e5f", em: new Date().toISOString(), atividadeId: "aA", tipo: "precisaOrcamento", dados: { marcado: true, observacao: "x" } });
     expect(ok.success).toBe(true);
   });
-  it("escritório: o tipo de OS tem 'Ao concluir, pedir orçamento' (desligado por padrão; o formulário manda texto)", async () => {
+  // Um jeito só com o R5: o campo do tipo é o `pedirOrcamento` dele (o T4 não tem mais o seu)
+  it("escritório: o tipo de OS tem UM 'Ao concluir, pedir orçamento', o do R5 (desligado por padrão; o formulário manda texto)", async () => {
     const { CADASTROS } = await import("@/lib/cadastros/registro");
     const tipo = CADASTROS["tipos-os"];
-    expect(tipo.campos.find((c) => c.key === "pedirOrcamentoAoConcluir")).toMatchObject({ label: "Ao concluir, pedir orçamento", tipo: "booleano" });
+    const campos = tipo.campos.filter((c) => c.label === "Ao concluir, pedir orçamento");
+    expect(campos).toHaveLength(1);
+    expect(campos[0]).toMatchObject({ key: "pedirOrcamento", tipo: "booleano" });
+    expect(tipo.campos.find((c) => c.key === "pedirOrcamentoAoConcluir")).toBeUndefined();
     const criar = (extra: Record<string, unknown>) => tipo.schemaCriar.parse({ nome: "Vistoria", ...extra }) as Record<string, unknown>;
-    expect(criar({}).pedirOrcamentoAoConcluir).toBe(false);
-    expect(criar({ pedirOrcamentoAoConcluir: "true" }).pedirOrcamentoAoConcluir).toBe(true);
-    expect(tipo.schemaEditar.parse({ pedirOrcamentoAoConcluir: "false" })).toEqual({ pedirOrcamentoAoConcluir: false });
+    expect(criar({}).pedirOrcamento).toBe(false);
+    expect(criar({ pedirOrcamento: "true" }).pedirOrcamento).toBe(true);
   });
 });

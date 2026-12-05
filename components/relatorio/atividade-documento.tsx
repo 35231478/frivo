@@ -64,13 +64,16 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
         </div>
       )}
 
-      <div className="py-4 border-b border-surface-border">
-        <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Execução técnica</p>
-        <SecaoAtividade atividade={atividade} />
-      </div>
+      {/* Na impressão, a "Execução técnica" e o "Executado por" vão juntos: o fecho nunca cai sozinho na última folha */}
+      <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
+        <div className="py-4 border-b border-surface-border">
+          <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Execução técnica</p>
+          <SecaoAtividade atividade={atividade} />
+        </div>
 
-      {/* R1: "Executado por" (assinatura de cada técnico) no lugar da linha do técnico; desligado, a linha volta */}
-      <ExecutadoPor executores={executadoPor} />
+        {/* R1: "Executado por" (assinatura de cada técnico) no lugar da linha do técnico; desligado, a linha volta */}
+        <ExecutadoPor executores={executadoPor} />
+      </div>
 
       <div className={`pt-10 grid grid-cols-1 gap-8 ${aceite && !executadoPor.length ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
         {!executadoPor.length && (

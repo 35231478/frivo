@@ -14,6 +14,7 @@
  * O resultado é o mesmo de antes (o teste no PostgreSQL compara linha a linha).
  */
 import { FILTRO_MATERIAL_CONFERIR } from "@/lib/contratos/materiais-campo";
+import { FILTRO_ORCAMENTO_A_FAZER } from "@/lib/orcamentos/pendencia";
 import { pausasAbertas } from "@/lib/pausas/servidor";
 import { FILTRO_SEM_AGENDAMENTO } from "@/lib/listas/filtros";
 import { osEmConferencia } from "@/lib/pedido-cliente/portal-server";
@@ -55,7 +56,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
   const daPagina = (p: number) => prisma.ordemServico.findMany({ where, orderBy, ...janela(p, porPagina) });
 
   // 1ª onda: a contagem e a página pedida juntas (não esperam uma pela outra), e as opções dos filtros
-  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir] = await Promise.all([
+  const [total, paginaPedida, clientes, usuarios, tiposOs, contratos, resumoPedido, semAgendamento, materialConferir, orcamentoAFazer] = await Promise.all([
     prisma.ordemServico.count({ where }),
     daPagina(pedida),
     prisma.cliente.findMany({ where: { empresaId, ativo: true }, select: { id: true, nome: true, nomeFantasia: true }, orderBy: { nome: "asc" } }),
@@ -69,6 +70,8 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     whereOrdensDaLista(empresaId, { ...sp, agenda: FILTRO_SEM_AGENDAMENTO }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
     // PJ4.2 (item 17): quantas OS (no escopo de quem vê) têm material de campo a conferir — o filtro rápido
     whereOrdensDaLista(empresaId, { ...sp, material: FILTRO_MATERIAL_CONFERIR }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
+    // R5: quantas OS (no escopo de quem vê) têm orçamento a fazer — o filtro rápido
+    whereOrdensDaLista(empresaId, { ...sp, orcamento: FILTRO_ORCAMENTO_A_FAZER }, agora, quem).then((w) => prisma.ordemServico.count({ where: w })),
   ]);
   const pagina = paginaValida(pedida, porPagina, total);
   // Página pedida além da última (filtro mudou o total): busca a página válida — o caso raro
@@ -170,6 +173,7 @@ export async function carregarListaOs(empresaId: string, sp: SPOrdens, agora: Da
     resumoPedido,
     semAgendamento,
     materialConferir,
+    orcamentoAFazer,
     opcoes: {
       clientes: clientes.map((c) => ({ value: c.id, label: c.nomeFantasia ?? c.nome })),
       usuarios: usuarios.map((u) => ({ value: u.id, label: u.nome })),

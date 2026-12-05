@@ -68,15 +68,20 @@ export interface TipoOsPadrao {
   descricao: string;
   cor: string;
   exigeEquipamento: boolean;
+  /**
+   * R5 (teste de campo 05/12): "Ao concluir, pedir orçamento" já escolhido no tipo da empresa nova (ligado em
+   * Visita Técnica e Orçamento/Vistoria; desligado nos demais). Tipo que já existe fica como está (faltando).
+   */
+  pedirOrcamento: boolean;
 }
 
 export const TIPOS_OS_PADRAO: readonly TipoOsPadrao[] = [
-  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: "#3b82f6", exigeEquipamento: false },
-  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: "#22c55e", exigeEquipamento: true },
-  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: "#ef4444", exigeEquipamento: false },
-  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: "#8b5cf6", exigeEquipamento: false },
-  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: "#0d9488", exigeEquipamento: true },
-  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: "#f59e0b", exigeEquipamento: false },
+  { nome: "Instalação", descricao: "Instalação de novos equipamentos", cor: "#3b82f6", exigeEquipamento: false, pedirOrcamento: false },
+  { nome: "Manutenção Preventiva", descricao: "Manutenção programada periódica", cor: "#22c55e", exigeEquipamento: true, pedirOrcamento: false },
+  { nome: "Manutenção Corretiva", descricao: "Reparo de falhas e defeitos", cor: "#ef4444", exigeEquipamento: false, pedirOrcamento: false },
+  { nome: "Visita Técnica", descricao: "Diagnóstico e avaliação no local", cor: "#8b5cf6", exigeEquipamento: false, pedirOrcamento: true },
+  { nome: "PMOC", descricao: "Execução do Plano de Manutenção, Operação e Controle", cor: "#0d9488", exigeEquipamento: true, pedirOrcamento: false },
+  { nome: "Orçamento/Vistoria", descricao: "Levantamento para orçamento", cor: "#f59e0b", exigeEquipamento: false, pedirOrcamento: true },
 ];
 
 /** Nome comparável (sem acento, caixa e espaços extras): "Manutenção  preventiva" = "manutencao preventiva" */
