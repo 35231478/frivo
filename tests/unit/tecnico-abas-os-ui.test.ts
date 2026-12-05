@@ -131,6 +131,20 @@ describe("abas da OS", () => {
     expect(visivel("extras")).toBe(true);
   });
 
+  it("T1 (leva de campo): 'Adicionar material' é botão secundário comum — sem borda tracejada, borda fina, texto escuro e o ícone na cor primária", async () => {
+    await abrir();
+    await clicar(aba("materiais"));
+    const b = $("[data-painel='materiais'] [data-novo-material]")!;
+    expect(b.className).not.toMatch(/\bborder-dashed\b|\bborder-2\b/);
+    expect(b.className).toMatch(/\brounded-card\b.*\bborder\b.*\bborder-surface-border\b.*\bbg-white\b.*\btext-ink\b/);
+    expect(b.className).toContain("active:bg-surface-alt");
+    expect(b.className).toContain("touch-target");
+    const icone = b.querySelector("svg")!;
+    expect(icone.getAttribute("class")).toContain("text-primary-700");
+    expect(icone.getAttribute("aria-hidden")).toBe("true");
+    expect(texto(b)).toBe("Adicionar material");
+  });
+
   it("a aba aberta volta a mesma depois de entrar num equipamento e voltar", async () => {
     await abrir();
     await clicar(aba("fotos"));
