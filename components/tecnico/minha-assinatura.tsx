@@ -7,16 +7,18 @@ import { CARTAO, LEGENDA } from "@/components/tecnico/grade";
 import { toast } from "@/components/ui/avisos";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { exportarAssinatura, useAssinaturaPreservada } from "@/lib/assinatura-quadro";
-import { MSG_MINHA_ASSINATURA, MSG_SEM_SINAL_ASSINATURA } from "@/lib/tecnico/assinatura-tecnico";
+import { MSG_ASSINATURA_TECNICO as MSG_MINHA_ASSINATURA } from "@/lib/colaborador/assinatura";
 import { neutro } from "@/lib/ui/tokens";
 import { cn } from "@/lib/utils";
 
 const URL_ASSINATURA = "/api/tecnico/assinatura";
 const LEGENDA_ASSINATURA = "Vai no relatório, em “Executado por”.";
+const MSG_SEM_SINAL_ASSINATURA = "Sem sinal: a assinatura fica para quando o sinal voltar.";
 
 /**
- * T2 (22) — Perfil › "Minha assinatura": o colaborador desenha a assinatura UMA vez (e refaz quando quiser). A conclusão
- * da OS não pede a assinatura dele; o aceite do cliente continua como é.
+ * T2 (22) — Perfil › "Minha assinatura": o colaborador desenha a assinatura UMA vez (e refaz quando quiser). É a mesma
+ * da ficha do escritório e do "Executado por" (R1): cada gravação vira uma linha nova do histórico. A conclusão da OS
+ * não pede a assinatura dele; o aceite do cliente continua como é.
  */
 export function MinhaAssinatura() {
   const [estado, setEstado] = useState<{ carregando: boolean; erro: boolean; atual: string | null }>({ carregando: true, erro: false, atual: null });

@@ -1,17 +1,28 @@
 /**
- * Leva de campo 05/12 (T2, item 22): a ASSINATURA DO COLABORADOR, desenhada uma vez no Perfil do app ("Minha
- * assinatura") e refeita quando ele quiser. Fica em `tecnicos.assinatura_url` (data URL PNG do traço, recortada como a
- * do aceite) e é a do bloco "Executado por" do relatório. A conclusão da OS não pede assinatura do técnico.
+ * Leva de campo 05/12 (T2, item 22): "Minha assinatura" no Perfil do app — a assinatura do PRÓPRIO colaborador, a mesma
+ * do "Executado por" do relatório (R1). Nada de campo próprio: grava pela função do master
+ * (lib/colaborador/assinatura-server › gravarAssinaturaTecnico: armazenamento ligado = chave, desligado = data URL) e o
+ * gatilho do banco põe uma linha nova em `tecnico_assinaturas` a cada troca (refazer = linha nova; nunca se apaga).
+ * A tela lê a mais recente do histórico, do mesmo jeito que o relatório lê a vigente (assinaturaComoDataUrl).
  */
-import { z } from "zod";
-import { ASSINATURA_MAX_BYTES, bytesDoDataUrl } from "@/lib/os/aceite";
+import { prisma } from "@/lib/prisma";
+import { assinaturaComoDataUrl, gravarAssinaturaTecnico, type ResultadoAssinatura } from "@/lib/colaborador/assinatura-server";
 
-export const MSG_MINHA_ASSINATURA = "Assine no quadro.";
-export const MSG_ASSINATURA_GRANDE = "Assinatura grande demais: limpe o quadro e assine de novo.";
-export const MSG_SEM_SINAL_ASSINATURA = "Sem sinal: a assinatura fica para quando o sinal voltar.";
+export { assinaturaTecnicoSchema, MSG_ASSINATURA_TECNICO } from "@/lib/colaborador/assinatura";
 
-export const assinaturaTecnicoSchema = z.object({
-  assinatura: z.string({ required_error: MSG_MINHA_ASSINATURA, invalid_type_error: MSG_MINHA_ASSINATURA })
-    .refine((v) => /^data:image\/png;base64,[A-Za-z0-9+/=]{100,}$/.test(v), MSG_MINHA_ASSINATURA)
-    .refine((v) => bytesDoDataUrl(v) <= ASSINATURA_MAX_BYTES, MSG_ASSINATURA_GRANDE),
-}).strict();
+/** A assinatura atual (a linha mais recente do histórico) como data URL; null = sem assinatura (ou removida) */
+export async function minhaAssinaturaAtual(empresaId: string, tecnicoId: string): Promise<{ url: string; em: Date } | null> {
+  const ultima = await prisma.tecnicoAssinatura.findFirst({
+    where: { empresaId, tecnicoId },
+    orderBy: { criadoEm: "desc" },
+    select: { url: true, chave: true, criadoEm: true },
+  });
+  if (!ultima) return null;
+  const url = await assinaturaComoDataUrl(ultima, empresaId);
+  return url ? { url, em: ultima.criadoEm } : null;
+}
+
+/** Grava (ou refaz) a assinatura do colaborador da sessão — a mesma gravação da ficha do escritório */
+export function gravarMinhaAssinatura(empresaId: string, tecnicoId: string, dataUrl: string): Promise<ResultadoAssinatura> {
+  return gravarAssinaturaTecnico(empresaId, tecnicoId, dataUrl);
+}

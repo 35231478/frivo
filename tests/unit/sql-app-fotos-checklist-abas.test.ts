@@ -3,7 +3,7 @@
  * num PostgreSQL descartável, a partir do banco como ele está HOJE (o Prisma atual sem as colunas novas), com linhas:
  *  - idempotente (roda duas vezes; o que o sistema gravou entre uma rodada e outra não é desfeito);
  *  - o tipo de OS que já existe fica como hoje (Antes/Depois, com Materiais, com o checklist geral) e nada mais muda;
- *  - o item, o anexo, o congelamento e o colaborador que já existem ficam com as colunas novas vazias/padrão;
+ *  - o item, o anexo e o congelamento que já existem ficam com as colunas novas vazias/padrão;
  *  - o resultado é EXATAMENTE o que o Prisma espera (migrate diff vazio).
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/sql-app-fotos-checklist-abas
  */
@@ -32,7 +32,7 @@ describe("SQL de produção: só aditivo (leitura do arquivo)", () => {
     expect(corpo).toMatch(/^\s*BEGIN;/m);
     expect(corpo).toMatch(/^\s*COMMIT;/m);
     const comandos = corpo.split(";").map((c) => c.replace(/\s+/g, " ").trim()).filter((c) => c && c !== "BEGIN" && c !== "COMMIT");
-    expect(comandos.length).toBe(8);
+    expect(comandos.length).toBe(7);
     for (const c of comandos) expect(c).toMatch(/^ALTER TABLE "[a-z_]+" ADD COLUMN IF NOT EXISTS "[a-z_]+" /);
     expect(corpo).not.toMatch(/\b(UPDATE|DELETE|DROP|TRUNCATE|CREATE TYPE|ALTER TYPE)\b/i);
   });
@@ -41,7 +41,8 @@ describe("SQL de produção: só aditivo (leitura do arquivo)", () => {
     expect(corpo).toContain(`ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "aba_materiais" BOOLEAN NOT NULL DEFAULT true;`);
     expect(corpo).toContain(`ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "checklist_geral" BOOLEAN NOT NULL DEFAULT true;`);
     expect(corpo).toContain(`ALTER TABLE "atividade_checklist_modelos" ADD COLUMN IF NOT EXISTS "sem_checklist" BOOLEAN NOT NULL DEFAULT false;`);
-    expect(corpo).toContain(`ALTER TABLE "tecnicos" ADD COLUMN IF NOT EXISTS "assinatura_url" TEXT;`);
+    // T2 (22): a assinatura do colaborador é a do SQL 2027-04-12_tecnico_assinatura (não é criada aqui)
+    expect(corpo).not.toMatch(/tecnicos|assinatura/);
   });
 });
 
@@ -57,7 +58,6 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
       ALTER TABLE checklist_tipo_itens DROP COLUMN formato_resposta;
       ALTER TABLE atividade_checklist_modelos DROP COLUMN sem_checklist;
       ALTER TABLE os_anexos DROP COLUMN origem, DROP COLUMN tirada_em;
-      ALTER TABLE tecnicos DROP COLUMN assinatura_url;
     `);
     sql(`
       INSERT INTO empresas (id, nome, cnpj, email, atualizado_em) VALUES ('e1', 'Refrigeração Teste (fictícia)', '45.723.174/0001-10', 'e@ficticio.test', now());
@@ -68,9 +68,9 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
       INSERT INTO tecnicos (id, empresa_id, nome, cpf, telefone, atualizado_em) VALUES ('c1', 'e1', 'Técnico (fictício)', '000.000.000-00', '0', now());
     `);
     rodar();
-    // entre uma rodada e outra o sistema gravou a configuração de um tipo novo e a assinatura do colaborador
+    // entre uma rodada e outra o sistema gravou a configuração de um tipo novo e um item de texto longo
     sql(`INSERT INTO tipos_os (id, empresa_id, nome, etapas_equipamento, aba_materiais, checklist_geral) VALUES ('t2', 'e1', 'Higienização', 'ANTES_DEPOIS', true, false);`);
-    sql(`UPDATE tecnicos SET assinatura_url = 'data:image/png;base64,AAAA' WHERE id = 'c1';`);
+    sql(`UPDATE checklist_tipo_itens SET formato_resposta = 'TEXTO_LONGO' WHERE id = 'i1';`);
     rodar();
   });
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`], { stdio: "pipe" }); });
@@ -79,12 +79,12 @@ describe.skipIf(!URL)("SQL de produção: fotos, checklist e abas (PostgreSQL re
     expect(sql(`SELECT etapas_equipamento || ' ' || aba_materiais || ' ' || checklist_geral || ' ' || exige_equipamento || ' ' || nome FROM tipos_os WHERE id = 't1'`))
       .toBe("ANTES_DEPOIS true true false Vistoria");
   });
-  it("o modelo provisório criado por SQL (1 item) segue intacto: o item continua no modelo, sem formato novo", () => {
-    expect(sql(`SELECT modelo_id || ' ' || tipo_resposta || ' ' || coalesce(formato_resposta, '-') FROM checklist_tipo_itens WHERE id = 'i1'`)).toBe("m1 OK_ATENCAO_NA -");
+  it("o modelo provisório criado por SQL (1 item) segue intacto: o item continua no modelo, com o tipo de resposta de sempre", () => {
+    expect(sql(`SELECT modelo_id || ' ' || tipo_resposta FROM checklist_tipo_itens WHERE id = 'i1'`)).toBe("m1 OK_ATENCAO_NA");
   });
   it("rodar de novo não desfaz o que foi gravado entre as rodadas", () => {
     expect(sql(`SELECT checklist_geral FROM tipos_os WHERE id = 't2'`)).toBe("f");
-    expect(sql(`SELECT assinatura_url FROM tecnicos WHERE id = 'c1'`)).toBe("data:image/png;base64,AAAA");
+    expect(sql(`SELECT formato_resposta FROM checklist_tipo_itens WHERE id = 'i1'`)).toBe("TEXTO_LONGO");
   });
 
   it("dá exatamente o que o Prisma espera: o migrate diff contra o schema.prisma fica vazio", () => {

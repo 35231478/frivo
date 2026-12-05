@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { MSG_SEM_TECNICO, tecnicoDaSessao } from "@/lib/tecnico/sessao";
-import { assinaturaTecnicoSchema, MSG_MINHA_ASSINATURA } from "@/lib/tecnico/assinatura-tecnico";
+import { assinaturaTecnicoSchema, gravarMinhaAssinatura, minhaAssinaturaAtual, MSG_ASSINATURA_TECNICO } from "@/lib/tecnico/assinatura-tecnico";
 
 /**
  * T2 (22) — "Minha assinatura" no Perfil do app: a assinatura do PRÓPRIO colaborador (o técnico da sessão, da empresa
- * da sessão). GET devolve a atual; PUT grava (desenhar a primeira vez ou refazer). Ninguém grava a de outro por aqui.
+ * da sessão). GET devolve a atual (a mais recente do histórico); PUT grava (desenhar a primeira vez ou refazer) pela
+ * mesma gravação da ficha do escritório — o histórico ganha uma linha nova. Ninguém grava a de outro por aqui.
  */
 async function guarda() {
   const guard = await exigirPermissao("ordens", "visualizar");
@@ -21,17 +21,17 @@ async function guarda() {
 export async function GET() {
   const g = await guarda();
   if ("resposta" in g) return g.resposta;
-  const t = await prisma.tecnico.findFirst({ where: { id: g.tecnicoId, empresaId: g.empresaId }, select: { assinaturaUrl: true } });
-  return NextResponse.json({ assinatura: t?.assinaturaUrl ?? null }, { headers: { "Cache-Control": "private, no-store" } });
+  const atual = await minhaAssinaturaAtual(g.empresaId, g.tecnicoId);
+  return NextResponse.json({ assinatura: atual?.url ?? null }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function PUT(req: NextRequest) {
   const g = await guarda();
   if ("resposta" in g) return g.resposta;
-  const corpo = await req.json().catch(() => null);
-  const d = assinaturaTecnicoSchema.safeParse(corpo);
-  if (!d.success) return NextResponse.json({ erro: d.error.issues[0]?.message ?? MSG_MINHA_ASSINATURA }, { status: 400 });
-  const { count } = await prisma.tecnico.updateMany({ where: { id: g.tecnicoId, empresaId: g.empresaId }, data: { assinaturaUrl: d.data.assinatura } });
-  if (!count) return NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 404 });
-  return NextResponse.json({ ok: true, assinatura: d.data.assinatura });
+  const d = assinaturaTecnicoSchema.safeParse(await req.json().catch(() => null));
+  if (!d.success) return NextResponse.json({ erro: d.error.issues[0]?.message ?? MSG_ASSINATURA_TECNICO }, { status: 400 });
+  const r = await gravarMinhaAssinatura(g.empresaId, g.tecnicoId, d.data.assinatura);
+  if (!r.ok) return r.erro === "nao-encontrado" ? NextResponse.json({ erro: MSG_SEM_TECNICO }, { status: 404 }) : NextResponse.json({ erro: MSG_ASSINATURA_TECNICO }, { status: 400 });
+  const atual = await minhaAssinaturaAtual(g.empresaId, g.tecnicoId);
+  return NextResponse.json({ ok: true, assinatura: atual?.url ?? d.data.assinatura });
 }

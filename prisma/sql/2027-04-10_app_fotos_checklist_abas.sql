@@ -13,8 +13,9 @@
 --      equipamento (o tipo de OS não usa o checklist geral). false = como hoje (o modelo ou o geral).
 --   4. "os_anexos" (fotos da OS): "origem" ('GALERIA' = escolhida da galeria do celular; nula = câmera ou escritório)
 --      e "tirada_em" (data/hora original da foto da galeria: EXIF, senão a data do arquivo).
---   5. "tecnicos"."assinatura_url": a assinatura do colaborador (data URL), desenhada uma vez no Perfil do app;
---      é a do bloco "Executado por" do relatório.
+--
+--   A assinatura do colaborador ("Minha assinatura" no Perfil do app) NÃO está aqui: usa o que o SQL
+--   2027-04-12_tecnico_assinatura.sql já criou (tecnicos.assinatura_url/assinatura_chave e o histórico tecnico_assinaturas).
 --
 -- ADITIVO e IDEMPOTENTE (pode rodar mais de uma vez). Nenhum UPDATE, nenhum DELETE, nenhum enum novo ou alterado.
 -- Não usa `prisma migrate`.
@@ -34,7 +35,5 @@ ALTER TABLE "atividade_checklist_modelos" ADD COLUMN IF NOT EXISTS "sem_checklis
 
 ALTER TABLE "os_anexos" ADD COLUMN IF NOT EXISTS "origem" TEXT;
 ALTER TABLE "os_anexos" ADD COLUMN IF NOT EXISTS "tirada_em" TIMESTAMP(3);
-
-ALTER TABLE "tecnicos" ADD COLUMN IF NOT EXISTS "assinatura_url" TEXT;
 
 COMMIT;

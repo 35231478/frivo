@@ -255,25 +255,43 @@ describe.skipIf(!URL_PG)("T2 — fotos, checklist e abas por tipo de OS (Postgre
     }
   });
 
-  it("(22) Minha assinatura: o técnico grava e refaz a DELE (tecnicos.assinatura_url); inválida é recusada; quem não é técnico não grava", async () => {
+  it("(22) Minha assinatura: a MESMA do Executado por — cada gravação é uma linha nova em tecnico_assinaturas (nada se apaga); a tela lê a mais recente", async () => {
+    // Como em produção: o SQL do R1 (gatilhos do histórico) roda por cima do que o schema criou
+    execFileSync("psql", [URL_PG!, "-v", "ON_ERROR_STOP=1", "-q", "-f", path.join(RAIZ, "prisma/sql/2027-04-12_tecnico_assinatura.sql")],
+      { env: { ...process.env, PGOPTIONS: `--search_path=${SCHEMA}` }, stdio: "pipe" });
+    const { default: sharp } = await import("sharp");
+    const { definirArmazenamento } = await import("@/lib/arquivos/armazenamento");
+    const { armazenamentoEmMemoria } = await import("@/lib/arquivos/memoria");
+    const png = async (r: number) => `data:image/png;base64,${(await sharp({ create: { width: 60, height: 24, channels: 4, background: { r, g: 30, b: 40, alpha: 1 } } }).png().toBuffer()).toString("base64")}`;
+    const [A, B] = [await png(10), await png(200)];
+    const historico = () => prisma.tecnicoAssinatura.findMany({ where: { tecnicoId: "t1" }, orderBy: { criadoEm: "asc" }, select: { empresaId: true, url: true, chave: true } });
     await prisma.tecnico.create({ data: { id: "t2", empresaId: "e2", nome: "Outro", cpf: "2", telefone: "2", email: "outro@x.com" } });
-    const assinatura = (c: string) => `data:image/png;base64,${c.repeat(200)}`;
-    comoTecnico();
-    expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: null });
-    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("A") })).status).toBe(200);
-    expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: assinatura("A") });
-    // Refazer: troca
-    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("B") })).status).toBe(200);
-    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
-    // Inválida (não é o PNG do quadro) e campo a mais: 400, nada muda
-    const ruim = await chamar("tecnico/assinatura", "PUT", {}, { assinatura: "data:image/jpeg;base64,xxx" });
-    expect(ruim).toMatchObject({ status: 400, json: { erro: "Assine no quadro." } });
-    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("C"), tecnicoId: "t2" })).status).toBe(400);
-    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
-    expect((await prisma.tecnico.findUnique({ where: { id: "t2" } })).assinaturaUrl).toBeNull();
-    // Usuário do escritório sem técnico ligado: não há "minha assinatura" para gravar
-    comoEscritorio();
-    expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: assinatura("D") })).status).toBe(404);
-    expect((await prisma.tecnico.findUnique({ where: { id: "t1" } })).assinaturaUrl).toBe(assinatura("B"));
+
+    definirArmazenamento(null); // armazenamento desligado: o data URL na linha
+    try {
+      comoTecnico();
+      expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: null });
+      expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: A })).status).toBe(200);
+      expect(await historico()).toEqual([{ empresaId: "e1", url: A, chave: null }]);
+      expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: A });
+
+      // Refazer com o armazenamento ligado: linha NOVA com a chave; a antiga fica
+      definirArmazenamento(armazenamentoEmMemoria());
+      expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: B })).status).toBe(200);
+      const h = await historico();
+      expect(h).toHaveLength(2);
+      expect(h[0]).toEqual({ empresaId: "e1", url: A, chave: null });
+      expect(h[1]).toMatchObject({ empresaId: "e1", url: null, chave: expect.stringContaining("assinatura-tecnico") });
+      expect((await chamar("tecnico/assinatura", "GET", {})).json).toEqual({ assinatura: B }); // a mais recente, lida como o relatório lê
+
+      // Inválida (não é o PNG do quadro) e campo a mais: 400, nada muda
+      expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: "data:image/jpeg;base64,xxx" })).status).toBe(400);
+      expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: A, tecnicoId: "t2" })).status).toBe(400);
+      // Usuário do escritório sem técnico ligado: não há "minha assinatura" para gravar
+      comoEscritorio();
+      expect((await chamar("tecnico/assinatura", "PUT", {}, { assinatura: A })).status).toBe(404);
+      expect(await historico()).toHaveLength(2);
+      expect(await prisma.tecnicoAssinatura.count({ where: { tecnicoId: "t2" } })).toBe(0);
+    } finally { definirArmazenamento(null); }
   });
 });
