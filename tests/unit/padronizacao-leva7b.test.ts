@@ -65,9 +65,11 @@ describe("o ⓘ e o vocabulário", () => {
 
   it("o ⓘ dos pedidos conta o ciclo e onde a NF entra", () => {
     for (const arq of [PEDIDOS, PEDIDO]) {
-      const ajuda = ler(arq).match(/^const AJUDA = "(.*)";$/m)![1];
-      expect(ajuda, arq).toMatch(/Solicitado/);
-      expect(ajuda, arq).toMatch(/Concluído/);
+      const ajuda = ler(arq).match(/^const AJUDA = ["`](.*)["`];$/m)![1];
+      // O do pedido lê o ciclo da própria lista de status (CICLO_PEDIDO); o texto montado é conferido em pontas-soltas-pr3-estoque
+      if (arq === PEDIDO) expect(ler(arq)).toMatch(/const CICLO = .*CICLO_PEDIDO/);
+      expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{CICLO\}/ : /Solicitado/);
+      expect(ajuda, arq).toMatch(arq === PEDIDO ? /\$\{L\.CONCLUIDO\}/ : /Concluído/);
       expect(ajuda, arq).toMatch(/Notas de compra/);
     }
   });

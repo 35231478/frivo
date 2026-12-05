@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Copy } from "lucide-react";
+import { useRef, useState } from "react";
+import { Copy, Loader2 } from "lucide-react";
+import { toast } from "@/components/ui/avisos";
 import { CadastroPadrao, salvarCadastro } from "@/components/cadastros/cadastro-padrao";
 import { EditorPerfil } from "@/components/cadastros/editores/editor-perfil";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
@@ -11,6 +12,8 @@ import { TIPOS_PERFIL_LABEL } from "@/lib/permissoes";
 export function PerfisAcessoTela() {
   const { pode } = usePermissoes();
   const [erro, setErro] = useState("");
+  const [duplicando, setDuplicando] = useState<string | null>(null);
+  const gravando = useRef(false);
   return (
     <CadastroPadrao
       entidade="perfis-acesso"
@@ -35,14 +38,19 @@ export function PerfisAcessoTela() {
       acoesLinha={(p, recarregar) => pode("configuracoes", "gerenciar") && (
         <button
           type="button" title={`Duplicar ${p.nome}`} aria-label={`Duplicar ${p.nome}`}
-          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded"
+          className="p-1.5 text-ink-muted hover:text-primary-600 hover:bg-primary-50 rounded disabled:opacity-50 disabled:pointer-events-none"
+          // Travado enquanto grava (o clique duplo criava duas cópias); a trava em ref vale já no segundo clique
+          disabled={duplicando !== null} aria-busy={duplicando === p.id || undefined} data-duplicar-perfil={p.id}
           onClick={async () => {
-            setErro("");
-            const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: "PERSONALIZADO", cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
-            if (r.ok) recarregar(); else setErro(r.erro);
+            if (gravando.current) return;
+            gravando.current = true; setDuplicando(p.id); setErro("");
+            try {
+              const r = await salvarCadastro("perfis-acesso", null, { nome: `${p.nome} (cópia)`, tipo: "PERSONALIZADO", cor: p.cor, descricao: p.descricao ?? "", permissoes: p.permissoes ?? {} });
+              if (r.ok) { toast(`Perfil duplicado: "${p.nome} (cópia)".`); recarregar(); } else setErro(r.erro);
+            } finally { gravando.current = false; setDuplicando(null); }
           }}
         >
-          <Copy className="w-4 h-4" />
+          {duplicando === p.id ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Copy className="w-4 h-4" />}
         </button>
       )}
     />

@@ -156,7 +156,8 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
       try {
         const h = renderToStaticMarkup(await Painel());
         expect(h).not.toContain('href="/financeiro/contas-receber');
-        expect(h.match(/data-card-sem-link/g)).toHaveLength(3);
+        // Os três de contas a receber e o Saldo previsto, que não tem lista própria (N9, pontas soltas PR 3)
+        expect(h.match(/data-card-sem-link/g)).toHaveLength(4);
         for (const t of ["A receber este mês", "Recebido este mês", "Vencido (a receber)"]) {
           expect(h).toMatch(new RegExp(`data-card-financeiro="${t.replace(/[()]/g, "\\$&")}"><div class="[^"]*" data-card-sem-link`));
         }
@@ -164,7 +165,9 @@ describe.skipIf(!URL_PG)("Pontas soltas PR 2 — Financeiro (PostgreSQL real)", 
       } finally { entrar(); }
 
       const h = renderToStaticMarkup(await Painel());
-      expect(h).not.toContain("data-card-sem-link");
+      // Com a permissão, só o Saldo previsto fica sem link (N9)
+      expect(h.match(/data-card-sem-link/g)).toHaveLength(1);
+      expect(h).toMatch(/data-card-financeiro="Saldo previsto"><div class="[^"]*" data-card-sem-link/);
       expect(h).toContain('href="/financeiro/contas-receber?card=RECEBIDO"');
       expect(h).toContain('href="/financeiro/contas-receber?card=VENCIDO&amp;periodo=todos"');
     });

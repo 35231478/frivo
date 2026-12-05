@@ -224,7 +224,8 @@ export function InterConfigClient() {
             <p className="text-xs font-semibold text-atencao-texto">Copie agora: esta URL contém o segredo e não será mostrada de novo.</p>
             <code className="block text-xs break-all select-all">{webhookUrl}</code>
             <button type="button" className="text-xs font-semibold text-primary-700 hover:underline"
-              onClick={() => navigator.clipboard?.writeText(webhookUrl)}>Copiar</button>
+              onClick={() => (navigator.clipboard?.writeText(webhookUrl) ?? Promise.reject()).then(() => toast("URL copiada."), () => toast("Não foi possível copiar. Selecione a URL e copie.", "erro"))}
+              data-copiar-webhook>Copiar</button>
           </div>
         )}
         {registroInter?.ok && (

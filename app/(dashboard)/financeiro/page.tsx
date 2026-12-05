@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Dashboard financeiro" };
 /** "1 conta" / "3 contas": o plural escrito do manifesto, nunca a forma abreviada entre parênteses. */
 const plural = (n: number, um: string, muitos: string) => `${n} ${n === 1 ? um : muitos}`;
 
-const AJUDA = "O mês corrente em números: o que entrou, o que saiu e o que ainda está em aberto. Cada card leva para a lista que o explica, com os mesmos filtros. O fechamento do caixa, dia a dia, fica em Fluxo de caixa.";
+const AJUDA = "O mês corrente em números: o que entrou, o que saiu e o que ainda está em aberto. Os cards de contas levam para a lista que os explica, com os mesmos filtros; o saldo previsto é a conta entre eles. O fechamento do caixa, dia a dia, fica em Fluxo de caixa.";
 
 export default async function FinanceiroDashboardPage() {
   const session = await exigirModuloNaPagina("financeiro");
@@ -36,7 +36,8 @@ export default async function FinanceiroDashboardPage() {
     { titulo: "Vencido (a receber)", valor: r.vencidoReceber.valor, qtd: r.vencidoReceber.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: seReceber("/financeiro/contas-receber?card=VENCIDO&periodo=todos"), alerta: r.vencidoReceber.qtd > 0 },
     { titulo: "A pagar este mês", valor: r.aPagarMes.valor, qtd: r.aPagarMes.qtd, icone: Upload, cor: "text-atencao", bg: "bg-atencao-claro", href: "/financeiro/contas-pagar" },
     { titulo: "Contas a pagar vencidas", valor: r.pagasVencidas.valor, qtd: r.pagasVencidas.qtd, icone: AlertTriangle, cor: "text-atrasado", bg: "bg-atrasado-claro", href: "/financeiro/contas-pagar?card=VENCIDO&periodo=todos", alerta: r.pagasVencidas.qtd > 0 },
-    { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro", href: "/financeiro",
+    { titulo: "Saldo previsto", valor: r.saldoPrevisto, icone: Wallet, cor: r.saldoPrevisto >= 0 ? "text-success-600" : "text-atrasado", bg: r.saldoPrevisto >= 0 ? "bg-success-50" : "bg-atrasado-claro",
+      // Sem link: é uma conta sobre os outros cards (não há uma lista que a explique)
       dica: "Contas a receber em aberto do mês + orçamentos aprovados a faturar − contas a pagar do mês." },
   ] as { titulo: string; valor: number; qtd?: number; icone: typeof Wallet; cor: string; bg: string; href?: string; alerta?: boolean; aFaturar?: { valor: number; qtd: number }; dica?: string }[];
 
@@ -73,7 +74,8 @@ export default async function FinanceiroDashboardPage() {
             {c.href ? (
               <Link href={c.href} className={cn(caixa, "hover:shadow-card-hover transition-all", !c.alerta && "hover:border-primary-200")}>{conteudo}</Link>
             ) : (
-              // auditoria 05/12, N4: sem a permissão da lista, o card só mostra o número (sem link para o "sem permissão")
+              // auditoria 05/12: sem a permissão da lista (N4) ou sem lista própria, como o Saldo previsto (N9),
+              // o card só mostra o número, sem link para o "sem permissão" nem para esta mesma página
               <div className={caixa} data-card-sem-link>{conteudo}</div>
             )}
             {c.aFaturar && c.aFaturar.qtd > 0 && (

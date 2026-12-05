@@ -231,7 +231,7 @@ describe("status e valor real", () => {
     expect(textoVinculo({ nota: "4610/1", acao: "vinculada", itens: [{ descricao: "Filtro", quantidade: 4, unidade: "un" }, { descricao: "Gás", quantidade: 2.5, unidade: "kg" }], status: "PARCIAL" }))
       .toBe("NF 4610/1 vinculada: Filtro 4 un; Gás 2,5 kg — status Parcial");
     expect(textoVinculo({ nota: "1/1", acao: "vinculada", automatico: true, itens: [{ descricao: "Gás", quantidade: 1, unidade: "un" }], status: "CONCLUIDO" }))
-      .toBe("NF 1/1 vinculada automaticamente (idêntica ao pedido): Gás 1 un — status Concluída");
+      .toBe("NF 1/1 vinculada automaticamente (idêntica ao pedido): Gás 1 un — status Concluído");
     expect(textoVinculo({ nota: "1/1", acao: "desvinculada", itens: [], status: "COTANDO" })).toBe("NF 1/1 desvinculada:  — status Em cotação");
   });
 });

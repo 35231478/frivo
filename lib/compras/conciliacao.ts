@@ -19,6 +19,7 @@
  * pelo produto + quantidades iguais + nenhum item da NF sobrando + pedido ainda sem NF — e só se
  * houver UM pedido idêntico (dois = ambíguo, só sugere).
  */
+import { LABEL_STATUS_PEDIDO } from "@/lib/compras/pedido";
 
 export const PEDIDO_ABERTO_PARA_NF = ["SOLICITADO", "COTANDO", "PARCIAL"] as const;
 export const LIMIAR_DESCRICAO = 0.5;
@@ -224,6 +225,7 @@ export function textoVinculo(p: {
   itens: readonly { descricao: string; quantidade: number; unidade: string }[]; status: string;
 }): string {
   const itens = p.itens.map((i) => `${i.descricao} ${qtdTexto(i.quantidade)} ${i.unidade}`).join("; ");
-  const rotulo: Record<string, string> = { SOLICITADO: "Solicitado", COTANDO: "Em cotação", PARCIAL: "Parcial", CONCLUIDO: "Concluída" };
-  return `NF ${p.nota} ${p.acao}${p.automatico ? " automaticamente (idêntica ao pedido)" : ""}: ${itens} — status ${rotulo[p.status] ?? p.status}`;
+  // Rótulo do status: o mesmo da lista e da ficha do pedido (lib/compras/pedido)
+  const rotulo = (LABEL_STATUS_PEDIDO as Record<string, string>)[p.status] ?? p.status;
+  return `NF ${p.nota} ${p.acao}${p.automatico ? " automaticamente (idêntica ao pedido)" : ""}: ${itens} — status ${rotulo}`;
 }

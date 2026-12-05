@@ -16,6 +16,7 @@ import { CategoriaBadge } from "@/components/financeiro/categoria-badge";
 import { CopiarCodigo } from "@/components/financeiro/copiar-codigo";
 import { rotuloCompetencia, textoFrequencia } from "@/lib/financeiro/conta-pagar-recorrencia";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { motivoNaoEditarContaPagar } from "@/lib/cadastros/regras-arquivar";
 
 export const metadata: Metadata = { title: "Conta a pagar" };
 
@@ -162,7 +163,10 @@ export default async function ContaPagarPage({ params }: { params: Promise<{ id:
             </>
           ) : (
             <p className="text-sm text-ink-muted" data-sem-boleto>
-              Sem boleto. Cole a linha digitável na <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} className="font-semibold text-primary-600 hover:underline">edição da conta</Link> para tê-la aqui na hora de pagar.
+              {/* Paga ou cancelada não se edita (a mesma regra da edição): só o "Sem boleto", sem o convite */}
+              {motivoNaoEditarContaPagar(conta) ? "Sem boleto." : (
+                <>Sem boleto. Cole a linha digitável na <Link href={`/financeiro/contas-pagar/${conta.id}/editar`} className="font-semibold text-primary-600 hover:underline" data-colar-boleto>edição da conta</Link> para tê-la aqui na hora de pagar.</>
+              )}
             </p>
           )}
         </div>

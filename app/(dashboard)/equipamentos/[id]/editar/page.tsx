@@ -8,9 +8,9 @@ import { EquipamentoForm } from "@/components/forms/equipamento-form";
 
 export const metadata: Metadata = { title: "Editar equipamento" };
 
-export default async function EditarEquipamentoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
+export default async function EditarEquipamentoPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; de?: string }> }) {
   const { id } = await params;
-  const { aba } = await searchParams;
+  const { aba, de } = await searchParams;
   const session = await exigirModuloNaPagina("equipamentos");
   const empresaId = session!.user!.empresaId;
   // Sem permissão de editar: abre o perfil (ficha técnica + histórico), que é somente leitura.
@@ -38,7 +38,7 @@ export default async function EditarEquipamentoPage({ params, searchParams }: { 
 
   return (
     <div className="max-w-4xl mx-auto">
-      <ProtegerSaida><EquipamentoForm initialData={equipamento} abaInicial={aba} /></ProtegerSaida>
+      <ProtegerSaida><EquipamentoForm initialData={equipamento} abaInicial={aba} voltar={de} /></ProtegerSaida>
     </div>
   );
 }

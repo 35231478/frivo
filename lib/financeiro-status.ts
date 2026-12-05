@@ -39,7 +39,8 @@ function badge(chave: StatusVisual["chave"], label: string, diasAtraso = 0): Sta
 }
 
 export function statusVisualReceber(status: string, dataVencimento: Date | string | null, agora: Date = new Date()): StatusVisual {
-  if (status === "RECEBIDO") return badge("PAGO", "Pago");
+  // Conta a receber quitada se diz "Recebido" (o mesmo do card "Recebidos" e do "Recebido em parte")
+  if (status === "RECEBIDO") return badge("PAGO", "Recebido");
   if (status === "CANCELADO") return badge("CANCELADO", "Cancelado");
   // A conta dividida (o lançamento): a situação de cada parcela está na parcela
   if (status === "PARCELADO") return badge("PARCELADO", "Parcelado");

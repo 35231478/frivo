@@ -19,7 +19,7 @@ const pedido = (extra: Partial<{ ordemServicoId: string | null; orcamentoId: str
 
 describe("ciclo e status automático", () => {
   it("a ordem do ciclo e os rótulos", () => {
-    expect(CICLO_PEDIDO.map((s) => LABEL_STATUS_PEDIDO[s])).toEqual(["Solicitado", "Em cotação", "Parcial", "Concluída", "Cancelada"]);
+    expect(CICLO_PEDIDO.map((s) => LABEL_STATUS_PEDIDO[s])).toEqual(["Solicitado", "Em cotação", "Parcial", "Concluído", "Cancelado"]);
   });
   it("baixar/enviar: só Solicitado vira Em cotação; os outros ficam", () => {
     expect(statusAposEnvio("SOLICITADO")).toBe("COTANDO");

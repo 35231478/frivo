@@ -235,12 +235,12 @@ describe("painel do pedido", () => {
   it("WhatsApp recusado: a aba aberta fecha e o erro aparece", async () => {
     const aba = { closed: false, opener: {}, location: { href: "" }, close: vi.fn() };
     vi.stubGlobal("open", vi.fn(() => aba));
-    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelada: não dá mais para enviar ao fornecedor." } };
+    respostas["POST /api/pedidos-compra/pc1/enviar"] = { status: 409, corpo: { erro: "Pedido cancelado: não dá mais para enviar ao fornecedor." } };
     const { PedidoPainel } = await import("@/components/compras/pedido-painel");
     await renderizar(createElement(PedidoPainel, { inicial: PEDIDO }));
     await clicar($("[data-enviar-whatsapp-pc]"));
     expect(aba.close).toHaveBeenCalled();
-    expect(avisos.toasts).toEqual([["Pedido cancelada: não dá mais para enviar ao fornecedor.", "erro"]]);
+    expect(avisos.toasts).toEqual([["Pedido cancelado: não dá mais para enviar ao fornecedor.", "erro"]]);
   });
 
   it("Baixar PDF abre o PC público para imprimir e registra; e-mail enviado avisa", async () => {
@@ -300,7 +300,7 @@ describe("painel do pedido", () => {
     respostas["GET /api/pedidos-compra/pc1"] = { status: 200, corpo: { ...PEDIDO, status: "CANCELADO", podeEditar: false } };
     await clicar($("[data-cancelar-pedido]"));
     expect(chamadas.some((c) => c.metodo === "POST" && c.url === "/api/pedidos-compra/pc1/cancelar")).toBe(true);
-    expect(texto($("[data-status-pedido]"))).toBe("Cancelada");
+    expect(texto($("[data-status-pedido]"))).toBe("Cancelado");
     expect($("[data-cancelar-pedido]")).toBeNull();
   });
 });

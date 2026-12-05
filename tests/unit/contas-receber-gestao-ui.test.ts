@@ -370,8 +370,8 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-card=PERDA]")).toBeNull();
     expect($("[data-link-perdas]")).toBeNull();
     const vencidos = $("[data-card=VENCIDO]")!;
-    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 receita$/);
-    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 receitas$/);
+    expect(txt(vencidos)).toMatch(/^Vencidos.*R\$\s?400,00.*1 cobrança$/);
+    expect(txt($("[data-card=TOTAL]"))).toMatch(/Total do período.*R\$\s?2\.500,00.*5 cobranças$/);
     // ⓘ fora do botão do card (botão dentro de botão quebra a hidratação — React #418)
     expect($("[data-card=A_VENCER] [data-dica]")).toBeNull();
     expect($("[data-card-caixa=A_VENCER] [data-dica]")).not.toBeNull();
@@ -445,7 +445,7 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
 
   it("nada no período: mensagem do mês + \"Ver todo o período\"; em todo o período, só a mensagem", async () => {
     await montarTela({ contas: [], total: 0, totalFiltrado: 0 });
-    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma receita em novembro de 2026");
+    expect(txt($("[data-tabela-receber] [data-lista-vazia]"))).toContain("Nenhuma cobrança em novembro de 2026");
     await clicar($("[data-tabela-receber] [data-ver-todo-periodo]"));
     expect(ultimaUrl()).toBe("/financeiro/contas-receber?periodo=todos");
     await montarTela({ contas: [], total: 0, totalFiltrado: 0, periodo: { tipo: "todos", mes: null, de: null, ate: null, rotulo: "Todo o período" } });
@@ -471,17 +471,17 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($$("[data-painel-linha]").length).toBe(0);
     await clicar($("[data-painel-alternar]"));
     expect($$("[data-painel-linha]").map((l) => l.getAttribute("data-painel-linha"))).toEqual(["VENCIDO", "VENCE_HOJE", "A_VENCER", "RECEBIDO", "PERDA"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 receitas"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 1.300,00", "2 cobranças"]);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr3]"));
     await clicar($("[data-cartoes-receber] [data-selecao-linha=cr6]"));
     expect($("[data-painel-totais]")!.getAttribute("data-modo")).toBe("selecao");
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 receitas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 3 cobranças selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 99.565,40"); // 98.765,40 + 500 + 300 (o valor das receitas)
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 receita"]);
-    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 receita"]);
-    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 receita"]); // em aberto é pelo saldo
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 98.765,40", "1 cobrança"]);
+    expect([valor("VENCE_HOJE"), qtd("VENCE_HOJE")]).toEqual(["R$ 500,00", "1 cobrança"]);
+    expect([valor("A_VENCER"), qtd("A_VENCER")]).toEqual(["R$ 200,00", "1 cobrança"]); // em aberto é pelo saldo
     expect([valor("RECEBIDO"), valor("PERDA")]).toEqual(["R$ 0,00", "R$ 0,00"]);
     expect($$("[data-tabela-receber] tr[data-selecionada]").map((tr) => tr.getAttribute("data-linha-conta"))).toEqual(["cr2", "cr3", "cr6"]);
     expect($$("[data-cartoes-receber] li[data-selecionada]").map((li) => li.getAttribute("data-cartao-conta"))).toEqual(["cr2", "cr3", "cr6"]);
@@ -489,9 +489,9 @@ describe("período + cards do período + cara de planilha (padrão da casa)", ()
     expect($("[data-tabela-receber] [data-linha-conta=cr2]")!.className).not.toMatch(/(^| )bg-atrasado-claro( |$)/);
 
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr2]"));
-    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 receitas selecionadas");
+    expect(txt($("[data-painel-titulo]"))).toBe("Total dos 2 cobranças selecionadas");
     expect(txt($("[data-painel-total]"))).toBe("R$ 800,00");
-    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 receitas"]);
+    expect([valor("VENCIDO"), qtd("VENCIDO")]).toEqual(["R$ 0,00", "0 cobranças"]);
     // A recebida e a perda marcadas entram na quebra delas
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr4]"));
     await clicar($("[data-tabela-receber] [data-selecao-linha=cr5]"));
