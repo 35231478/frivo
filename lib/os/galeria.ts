@@ -54,6 +54,8 @@ export interface FotoGaleria {
   legendaSistema?: string | null;
   /** T2 (20): escolhida da galeria do celular, com a data/hora original (ISO; null = desconhecida). Ausente = câmera */
   galeria?: { tiradaEm: string | null };
+  /** Sai no relatório do cliente (a escolha do escritório; sem ela, a regra de fábrica: lib/relatorio-os/fotos › fotoNoRelatorio) */
+  noRelatorio?: boolean;
 }
 export interface DocumentoGaleria {
   id: string; nome: string; tipo: string; tamanho: number; legenda: string | null;

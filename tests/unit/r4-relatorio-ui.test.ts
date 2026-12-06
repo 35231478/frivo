@@ -73,7 +73,8 @@ describe("relatório de vistoria", () => {
     expect($("[data-localizacao]")!.textContent).toContain("Av. da Localização");
     expect($("[data-localizacao]")!.textContent).not.toContain("Rua do Cliente");
     const horas = Object.fromEntries($$("[data-hora]").map((h) => [h.dataset.hora, h.textContent!.replace(h.dataset.hora!, "")]));
-    expect(horas).toEqual({ OS: "OS-4471", Data: "05/12/2026", Chegada: "09:02", "Início": "09:10", Fim: "11:40", "Duração": "2 h 30 min" });
+    // REL-4453: o tempo em serviço (descontadas as pausas), nunca "Duração" entre o início e o fim
+    expect(horas).toEqual({ OS: "OS-4471", Data: "05/12/2026", Chegada: "09:02", "Início": "09:10", Fim: "11:40", "Tempo em serviço": "2 h 30 min" });
     expect(t).not.toContain("Agendada para");
   });
 
@@ -83,14 +84,25 @@ describe("relatório de vistoria", () => {
     expect(texto()).not.toMatch(/CNPJ\b(?! 11)/);
   });
 
-  it("resumo no topo: totais, escopo, quem acompanhou e a tabela (com defeito primeiro) que leva a cada equipamento", () => {
+  it("resumo no topo: totais, escopo e a tabela numerada (com defeito primeiro) que leva a cada equipamento; quem acompanhou na execução", () => {
     documento();
     // a situação informada manda: o "Normal" com um item em atenção não conta como defeito
-    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos vistoriados · 1 com defeito · 1 parado");
+    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos vistoriados · 1 parado");
     expect($("[data-escopo]")!.textContent).toBe("Atendidos 2 de 8 equipamentos da localização");
-    expect($("[data-acompanhante]")!.textContent).toContain("Marta Nunes (Zeladora)");
+    // REL-4453: quem acompanhou vai na "Execução técnica", com o serviço e a equipe
+    expect($("[data-resumo-topo] [data-acompanhante]")).toBeNull();
+    expect($("[data-execucao='acompanhante']")!.textContent).toContain("Marta Nunes, Zeladora");
+    expect($("[data-execucao='servico']")!.textContent).toContain("Vistoria técnica · Vistoria ala sul");
+    expect($("[data-execucao='equipe']")!.textContent).toContain("Rafael Moura");
+    // o título e o tipo não se repetem embaixo
+    expect($("[data-execucao-tecnica] h3")).toBeNull();
+    expect($("[data-tecnicos-relatorio]")).toBeNull();
     const linhas = $$("[data-indice-equipamentos] [data-linha-resumo]");
     expect(linhas.map((l) => l.querySelector("a")!.getAttribute("href"))).toEqual(["#equipamento-2", "#equipamento-1"]);
+    // numerada: o mesmo número na tabela e no cartão do equipamento
+    expect(linhas.map((l) => l.querySelector("[data-numero-equipamento]")!.textContent)).toEqual(["1", "2"]);
+    expect($("[data-equipamento='2'] [data-numero-equipamento]")!.textContent).toBe("1");
+    expect($("[data-equipamento='1'] [data-numero-equipamento]")!.textContent).toBe("2");
     for (const l of linhas) expect($(`${l.querySelector("a")!.getAttribute("href")}`)).not.toBeNull();
     expect(linhas.map((l) => l.querySelector("[data-sala]")!.textContent)).toEqual(["Sala 2", "Sala 1"]);
     expect(linhas[0].querySelector("[data-equipamento-resumo]")!.textContent).toBe("Split sala 2 · Agratto · TAG AC-02");
@@ -118,7 +130,7 @@ describe("relatório de vistoria", () => {
     expect($("[data-linha-resumo] [data-setor]")).toBeNull();
   });
 
-  it("o cabeçalho do bloco: miniatura, a sala como título, o setor menor, a identificação e a situação; sem contagem nem unidade", () => {
+  it("o cartão do equipamento: número, miniatura, a sala e o setor; nada do que a tabela já diz (identificação, situação, precisa)", () => {
     documento({ blocos: [
       bloco("1", { situacao: "FUNCIONANDO", qr: "QR-7781", icone: "cassete", local: { principal: "Sala diretoria", complemento: "Bloco administrativo", unidade: "Escola Exemplo" } }),
       bloco("2", { situacao: "PARADO", necessidade: "Troca do compressor", fotoCadastro: { url: "/foto/eq.2?tam=mini", legenda: "Foto do cadastro", ref: "eq:2" } }),
@@ -128,14 +140,19 @@ describe("relatório de vistoria", () => {
     const c1 = $("[data-equipamento='1'] [data-cabecalho-equipamento]")!;
     expect(c1.querySelector("[data-sala]")!.textContent).toBe("Sala diretoria");
     expect(c1.querySelector("[data-setor]")!.textContent).toBe("Bloco administrativo");
-    expect(c1.querySelector("[data-identificacao]")!.textContent).toBe("Split sala 1 · Agratto · TAG AC-01 · QR QR-7781");
-    expect(c1.querySelector("[data-situacao]")!.textContent).toBe("Normal");
+    expect(c1.querySelector("[data-identificacao]")).toBeNull();
+    expect(c1.querySelector("[data-situacao]")).toBeNull();
     expect(c1.querySelector("[data-miniatura='icone'] [data-icone-equipamento='cassete']")).not.toBeNull();
     expect(c1.textContent).not.toContain("Escola Exemplo");
     const c2 = $("[data-equipamento='2'] [data-cabecalho-equipamento]")!;
     expect(c2.querySelector("[data-miniatura='foto']")!.getAttribute("src")).toBe("/foto/eq.2?tam=mini");
-    expect(c2.querySelector("[data-situacao]")!.textContent).toBe("Parado");
-    expect(c2.querySelector("[data-necessidade]")!.textContent).toContain("Troca do compressor");
+    expect(c2.querySelector("[data-situacao]")).toBeNull();
+    expect($("[data-equipamento='2'] [data-necessidade]")).toBeNull();
+    // o que precisa e a situação ficam na tabela
+    expect($("[data-linha-resumo='2'] [data-precisa]")!.textContent).toContain("Troca do compressor");
+    // a volta para o resumo (some na impressão)
+    expect($("[data-equipamento='2'] [data-voltar-resumo]")!.getAttribute("href")).toBe("#resumo");
+    expect($("#resumo")).not.toBeNull();
     expect($("[data-secao-atividade='vistoriaDefeitos']")).toBeNull();
   });
 
@@ -169,7 +186,7 @@ describe("relatório de higienização", () => {
     expect(p).toContain("Registro: MS 0.0000.0000");
     expect($("[data-higienizacao-metodo]")!.textContent).toContain("Pulverização e enxágue.");
     // em todo tipo de OS, o mesmo resumo e nenhuma etiqueta de contagem do checklist no bloco
-    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos higienizados · 1 com defeito · 1 parado");
+    expect($("[data-contagem]")!.textContent).toBe("2 equipamentos higienizados · 1 parado");
     expect($("[data-resumo-checklist]")).toBeNull();
   });
 });

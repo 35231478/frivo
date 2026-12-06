@@ -114,7 +114,9 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
     await fotoChat("cf1", "PRINCIPAL", true);
     await fotoChat("cf2", "PRINCIPAL", false);
     await fotoChat("cf3", "SETOR", true);
-    await prisma.osAnexo.create({ data: { id: "ax1", ordemServicoId: "os1", atividadeId: "a1", nome: "quadro.jpg", tipo: "image/jpeg", tamanho: fotos.outra.length, conteudo: dataUrl(fotos.outra), legenda: "Quadro elétrico" } });
+    // A foto geral marcada para o relatório (ax1) entra; a não marcada (ax2, o carro no estacionamento) não (REL-4453)
+    await prisma.osAnexo.create({ data: { id: "ax1", ordemServicoId: "os1", atividadeId: "a1", nome: "quadro.jpg", tipo: "image/jpeg", tamanho: fotos.outra.length, conteudo: dataUrl(fotos.outra), legenda: "Quadro elétrico", noRelatorio: true } });
+    await prisma.osAnexo.create({ data: { id: "ax2", ordemServicoId: "os1", atividadeId: "a1", nome: "carro.jpg", tipo: "image/jpeg", tamanho: fotos.outra.length, conteudo: dataUrl(fotos.outra), legenda: "Veículo no estacionamento" } });
     await prisma.servicoAdicional.create({ data: { id: "sa1", empresaId: "e1", ordemServicoId: "os1", atividadeId: "a1", descricao: "Troca do capacitor", fotos: { create: { id: "saf1", empresaId: "e1", url: dataUrl(fotos.outra) } } } });
     await prisma.relatorioOs.create({ data: { id: "r1", empresaId: "e1", ordemServicoId: "os1", numero: "REL-1", mesReferencia: 12, anoReferencia: 2026, tokenPublico: "tok-relatorio-os1-0001", escopo: "GERAL" } });
     await prisma.relatorioOs.create({ data: { id: "r2", empresaId: "e2", ordemServicoId: "os2", numero: "REL-1", mesReferencia: 12, anoReferencia: 2026, tokenPublico: "tok-relatorio-os2-0001", escopo: "GERAL" } });
@@ -198,6 +200,11 @@ describe.skipIf(!URL_PG)("R1: fotos do link pela rota (PostgreSQL real)", () => 
       expect([ref, r.status, r.headers.get("Content-Type")]).toEqual([ref, 200, "image/jpeg"]);
       expect((await rotaAtividade("b1", ref, `t=${tk.b1}&tam=mini`)).status).toBe(404);
     }
+    // a foto geral que não foi marcada para o relatório não abre pelo link; tirada do relatório também não
+    expect((await rotaAtividade("a1", "ax.ax2", `t=${tk.a1}&tam=mini`)).status).toBe(404);
+    await prisma.servicoAdicionalFoto.update({ where: { id: "saf1" }, data: { noRelatorio: false } });
+    expect((await rotaAtividade("a1", "sa.saf1", `t=${tk.a1}&tam=mini`)).status).toBe(404);
+    await prisma.servicoAdicionalFoto.update({ where: { id: "saf1" }, data: { noRelatorio: null } });
   });
 
   it("foto do chat: só a posta no relatório e da conversa principal; fora do relatório ou de outra conversa, 404", async () => {

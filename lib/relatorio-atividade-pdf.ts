@@ -16,8 +16,14 @@
  * do tipo de serviço, a capa traz o documento rotulado (CPF ou CNPJ), a localização e só as horas reais; depois vêm o
  * resumo no topo, as seções do modelo (vistoria, higienização), a conclusão e, no fim, a verificação (código, endereço
  * clicável e o QR em vetor que abre o original).
+ *
+ * Revisão do relatório ao cliente (REL-4453), o mesmo da página: o tempo em serviço com as pausas; a tabela do resumo
+ * NUMERADA, com o checklist igual em todos numa linha só ("Em todos os 32"); o equipamento com o número, a sala, as
+ * exceções do checklist e as fotos (sem repetir a identificação, a situação, o que precisa e as observações, que já
+ * estão na tabela); as fotos 4 por linha, em pé preenchendo a célula 3:4 (encostadas embaixo, onde fica a marca
+ * d'água) e sem fundo cinza nas laterais; e a "Execução técnica" com o serviço, a equipe e quem acompanhou.
  */
-import { PDFDocument, StandardFonts, type PDFImage, type RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type RGB } from "pdf-lib";
 import QRCode from "qrcode";
 import { formatarData } from "@/lib/utils";
 import { textoFaixa } from "@/lib/checklist/faixas";
@@ -32,7 +38,8 @@ import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/
 import { alturaExecutadoPor, desenharExecutadoPor } from "@/lib/pdf/executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { identificacaoEquipamento, tituloDoEquipamento, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
-import { textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
+import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
+import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
 import { ROTULO_SITUACAO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 
@@ -149,8 +156,8 @@ function avisoFotos(d: Desenho, c: ContagemFotos) {
 
 /* ───────── Grade de fotos ───────── */
 
-/** 3 por linha; a grade pequena (as fotos gerais da OS, até 60) leva 6, como na página */
-const POR_LINHA = 3, POR_LINHA_PEQUENA = 6, VAO = 8, ALTURA_TITULO_FAIXA = 16;
+/** 4 por linha; a grade pequena (as fotos gerais da OS, até 60) leva 6, como na página */
+const POR_LINHA = 4, POR_LINHA_PEQUENA = 6, VAO = 8, ALTURA_TITULO_FAIXA = 16;
 /** O título de seção (Desenho.secao), o tamanho do relato e quantas linhas do fim dele descem junto com o fecho */
 const ALTURA_SECAO = 36, TAM_TEXTO = 9.5, LINHAS_COM_O_FECHO = 2;
 /** A linha do técnico e a do cliente (com a assinatura colhida, a altura dela acima da linha) */
@@ -158,12 +165,21 @@ const alturaAssinaturas = (assinatura: unknown) => (assinatura ? 116 : 110);
 const larguraFoto = (d: Desenho, n = POR_LINHA) => (d.util - VAO * (n - 1)) / n;
 
 /**
- * O tamanho de cada foto na grade: a largura da coluna, a altura proporcional (de paisagem até retrato 3:4; a mais
- * alta que isso estreita). A moldura é do tamanho da própria foto: a deitada não ganha vão de sobra.
+ * A CÉLULA de cada foto na grade: a largura da coluna. Em pé, o retrato 3:4 preenchido (a foto mais alta que isso é
+ * cortada em cima: a marca d'água fica embaixo); deitada, inteira na proporção dela. Sem moldura nem fundo.
  */
 export function tamanhoNaGrade(largura: number, img: { width: number; height: number }): { w: number; h: number } {
-  const esc = Math.min(largura / img.width, (largura * (4 / 3)) / img.height);
-  return { w: img.width * esc, h: img.height * esc };
+  return { w: largura, h: img.height >= img.width ? largura * (4 / 3) : (largura * img.height) / img.width };
+}
+
+/** A foto dentro da célula: cobre a célula (encostada embaixo) e o que sobra é recortado */
+function desenharNaCelula(d: Desenho, img: PDFImage, x: number, yTopo: number, w: number, h: number) {
+  const esc = Math.max(w / img.width, h / img.height);
+  const iw = img.width * esc, ih = img.height * esc;
+  const base = d.altura - yTopo - h;
+  d.pagina.pushOperators(pushGraphicsState(), rectangle(x, base, w, h), clip(), endPath());
+  d.pagina.drawImage(img, { x: x + (w - iw) / 2, y: base, width: iw, height: ih });
+  d.pagina.pushOperators(popGraphicsState());
 }
 const LEGENDA = 10, RESPIRO = 8;
 
@@ -187,8 +203,7 @@ function gradeFotos(d: Desenho, fotos: FotoPdf[], n = POR_LINHA) {
     linha.forEach((f, k) => {
       const esq = MARGEM + k * (l + VAO);
       const { w, h } = tamanhoNaGrade(l, f.img);
-      d.caixa(esq, d.y, l, h, C.fundo);
-      d.pagina.drawImage(f.img, { x: esq + (l - w) / 2, y: d.altura - d.y - h, width: w, height: h });
+      desenharNaCelula(d, f.img, esq, d.y, w, h);
       const legenda = legendaNaFaixa(f);
       if (legenda) d.escrever(d.caber(legenda, l, 7.5), esq, d.y + h + 4, { tamanho: 7.5, cor: C.apoio });
     });
@@ -196,12 +211,14 @@ function gradeFotos(d: Desenho, fotos: FotoPdf[], n = POR_LINHA) {
   }
 }
 
-/** As fotos do equipamento em faixas: "Antes do serviço", "Depois do serviço" e as demais; o título nunca sozinho */
+/** As fotos do equipamento em faixas: "Antes do serviço (3)", "Depois do serviço (3)" e as demais; o título nunca sozinho */
 function faixasEquipamento(d: Desenho, fotos: FotoPdf[]) {
   for (const faixa of faixasDeFotos(fotos)) {
     const daFaixa = faixa.fotos as FotoPdf[];
     d.garantir(ALTURA_TITULO_FAIXA + alturaPrimeiraLinha(d, daFaixa));
     d.escrever(faixa.titulo, MARGEM, d.y, { tamanho: 9.5, fonte: d.negrito });
+    // A quantidade ao lado do título, mais leve
+    d.escrever(`(${daFaixa.length})`, MARGEM + d.negrito.widthOfTextAtSize(d.limpo(faixa.titulo), 9.5) + 4, d.y, { tamanho: 9.5, cor: C.apoio });
     d.y += ALTURA_TITULO_FAIXA;
     gradeFotos(d, daFaixa);
   }
@@ -224,7 +241,7 @@ function camposCapa(x: DadosRelatorioAtividadePdf, c: ConteudoAtividade): { rotu
     ...(h.chegada ? [{ rotulo: "Chegada", valor: textoHora(h.chegada, h.dia) }] : []),
     ...(h.inicio ? [{ rotulo: "Início", valor: textoHora(h.inicio, h.dia) }] : []),
     ...(h.fim ? [{ rotulo: "Fim", valor: textoHora(h.fim, h.dia) }] : []),
-    ...(textoDuracao(h.duracaoMin) ? [{ rotulo: "Duração", valor: textoDuracao(h.duracaoMin)! }] : []),
+    ...(textoTempoEmServico(h) ? [{ rotulo: ROTULO_TEMPO_EM_SERVICO, valor: textoTempoEmServico(h)! }] : []),
   ];
 }
 
@@ -251,9 +268,9 @@ function capa(d: Desenho, x: DadosRelatorioAtividadePdf) {
 
 const TAM_TABELA = 8.5;
 /** O que vem logo depois do cabeçalho do equipamento: a altura que precisa caber junto com o título */
-function alturaPrimeiroConteudo(d: Desenho, b: BlocoEquipamento, fotos: FotoPdf[]): number {
+function alturaPrimeiroConteudo(d: Desenho, b: BlocoEquipamento, fotos: FotoPdf[], enxuto: boolean): number {
   if (b.checklistTipo.length || b.checklist.length) return 18 + TAM_TABELA * 1.35 * 2 + 7;
-  if (b.observacoes.length) return 9 * 1.45;
+  if (!enxuto && b.observacoes.length) return 9 * 1.45;
   const primeira = faixasDeFotos(fotos)[0];
   return primeira ? ALTURA_TITULO_FAIXA + alturaPrimeiraLinha(d, primeira.fotos as FotoPdf[]) : 0;
 }
@@ -268,6 +285,7 @@ const TAM_TITULO_EQ = 11.5, TAM_IDENT = 8.5, VAO_MINIATURA = 10, ESPACO_ENTRE_EQ
  * (tipo, capacidade, marca, modelo, TAG ou número de série, QR) e o que precisa. A unidade não se repete (está na capa).
  */
 function cabecalhoEquipamento(d: Desenho, b: BlocoEquipamento, capa: PDFImage | null, medir = false): number {
+  if (numeroDe.has(b)) return cabecalhoEnxuto(d, b, capa, numeroDe.get(b)!, medir);
   const xt = MARGEM + LADO_MINIATURA_PDF + VAO_MINIATURA, largura = d.util - LADO_MINIATURA_PDF - VAO_MINIATURA;
   const ident = d.linhas(semDelta(identificacaoEquipamento(b, { qr: true })), largura, TAM_IDENT);
   const precisa = b.necessidade ? d.linhas(`Precisa: ${b.necessidade}`, largura, TAM_IDENT, d.negrito) : [];
@@ -299,14 +317,50 @@ function cabecalhoEquipamento(d: Desenho, b: BlocoEquipamento, capa: PDFImage | 
   return altura;
 }
 
+/** Com o conteúdo, o número de cada equipamento (o da tabela do resumo): o cabeçalho enxuto */
+const numeroDe = new WeakMap<BlocoEquipamento, number>();
+const LADO_NUMERO = 20;
+
+/**
+ * Revisão do relatório ao cliente: o cabeçalho ENXUTO (com o conteúdo). A tabela do resumo já diz a identificação, a
+ * situação, o que foi encontrado e o que precisa; aqui só o número da tabela, a miniatura, a sala e o setor.
+ */
+function cabecalhoEnxuto(d: Desenho, b: BlocoEquipamento, capa: PDFImage | null, numero: number, medir: boolean): number {
+  const altura = LADO_MINIATURA_PDF + 8;
+  if (medir) return altura;
+  const topo = d.y;
+  const t = String(numero);
+  d.caixa(MARGEM, topo + (LADO_MINIATURA_PDF - LADO_NUMERO) / 2, LADO_NUMERO, LADO_NUMERO, C.fundo, C.borda);
+  d.escrever(t, MARGEM + (LADO_NUMERO - d.negrito.widthOfTextAtSize(t, 9)) / 2, topo + (LADO_MINIATURA_PDF - LADO_NUMERO) / 2 + 5.5, { tamanho: 9, fonte: d.negrito });
+  const xm = MARGEM + LADO_NUMERO + 8;
+  desenharMiniatura(d, capa, b.icone, xm, topo, LADO_MINIATURA_PDF);
+  const xt = xm + LADO_MINIATURA_PDF + VAO_MINIATURA, largura = MARGEM + d.util - xt;
+  const setor = b.local.principal ? b.local.complemento : null;
+  const yTitulo = topo + (LADO_MINIATURA_PDF - TAM_TITULO_EQ) / 2 - 1;
+  const titulo = d.caber(tituloDoEquipamento(b), largura * (setor ? 0.7 : 1), TAM_TITULO_EQ, d.negrito);
+  d.escrever(titulo, xt, yTitulo, { tamanho: TAM_TITULO_EQ, fonte: d.negrito });
+  if (setor) {
+    const xs = xt + d.negrito.widthOfTextAtSize(d.limpo(titulo), TAM_TITULO_EQ) + 6;
+    d.escrever(d.caber(setor, Math.max(0, MARGEM + d.util - xs), 8.5), xs, yTitulo + 2.5, { tamanho: 8.5, cor: C.apoio });
+  }
+  d.y = topo + altura;
+  return altura;
+}
+
 function equipamentos(d: Desenho, x: DadosRelatorioAtividadePdf, fotos: FotoPdf[][], capas: (PDFImage | null)[], n: number) {
+  const c = x.conteudo;
+  const enxuto = !!c;
+  if (c) x.equipamentos.forEach((b, i) => numeroDe.set(b, c.numeros[b.id] ?? i + 1));
+  // O título da seção nunca sozinho no fim da folha: desce junto com o cabeçalho e o começo do primeiro equipamento
+  const primeiro = x.equipamentos[0];
+  if (primeiro) d.garantir(ALTURA_SECAO + cabecalhoEquipamento(d, primeiro, capas[0], true) + alturaPrimeiroConteudo(d, primeiro, fotos[0], enxuto));
   d.secao(n, `Equipamentos atendidos (${x.equipamentos.length})`);
   if (!x.equipamentos.length) d.paragrafo("Nenhum equipamento atendido nesta atividade.", { tamanho: 9, cor: C.apoio });
   x.equipamentos.forEach((b, i) => {
     // O cabeçalho do equipamento nunca fica sozinho no fim da folha: desce junto com o primeiro conteúdo. Entre um
     // equipamento e o outro, espaço e uma linha (sem caixa)
     const separador = i > 0 ? ESPACO_ENTRE_EQ : 0;
-    d.garantir(separador + cabecalhoEquipamento(d, b, capas[i], true) + alturaPrimeiroConteudo(d, b, fotos[i]));
+    d.garantir(separador + cabecalhoEquipamento(d, b, capas[i], true) + alturaPrimeiroConteudo(d, b, fotos[i], enxuto));
     if (i > 0 && d.y > TOPO_CONTEUDO + 1) {
       d.y += 2;
       d.reta(MARGEM, d.y, MARGEM + d.util, d.y, C.borda, 1);
@@ -320,7 +374,8 @@ function equipamentos(d: Desenho, x: DadosRelatorioAtividadePdf, fotos: FotoPdf[
     for (const g of b.checklist) {
       d.tabela([{ titulo: g.formulario, largura: d.util * 0.58 }, { titulo: "Resposta", largura: d.util * 0.42 }], g.itens.map((it) => [it.label, it.valor || "-"]), { tamanho: TAM_TABELA });
     }
-    for (const o of b.observacoes) d.paragrafo(`Observação: ${o}`, { tamanho: 9, depois: 4 });
+    // Com o conteúdo, a observação do técnico já está na tabela do resumo ("Encontrado e o que precisa")
+    if (!enxuto) for (const o of b.observacoes) d.paragrafo(`Observação: ${o}`, { tamanho: 9, depois: 4 });
     faixasEquipamento(d, fotos[i]);
     d.y += 8;
   });
@@ -332,22 +387,23 @@ function equipamentos(d: Desenho, x: DadosRelatorioAtividadePdf, fotos: FotoPdf[
 export const celulaEncontrado = (l: LinhaResumo) => semDelta([...l.encontrado, ...(l.precisa ? [`Precisa: ${l.precisa}`] : [])].join("\n"));
 
 /**
- * O RESUMO NO TOPO (o mesmo da página): a linha de totais (sem zeros), o escopo, quem acompanhou e a tabela com uma
- * linha por equipamento (com defeito primeiro; com mais de um setor, uma tabela por setor, com o nome dele em cima)
+ * O RESUMO NO TOPO (o mesmo da página): a linha de totais (sem zeros), o escopo, o checklist igual em todos ("Em todos
+ * os 32") e a tabela NUMERADA com uma linha por equipamento (com defeito primeiro; com mais de um setor, uma tabela por
+ * setor, com o nome dele em cima). O número é o do equipamento mais abaixo
  */
 function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
-  if (!(c.contagem || c.escopo || c.acompanhante || c.linhas.length)) return false;
+  if (!(c.contagem || c.escopo || c.checklistComum || c.linhas.length)) return false;
   d.secao(n, "Resumo");
   if (c.contagem) d.paragrafo(c.contagem, { tamanho: 10.5, fonte: d.negrito, depois: 2 });
   if (c.escopo) d.paragrafo(c.escopo, { tamanho: 9, cor: C.apoio, depois: 2 });
-  if (c.acompanhante) d.paragrafo(`Acompanhou no local: ${c.acompanhante.nome}${c.acompanhante.funcao ? ` (${c.acompanhante.funcao})` : ""}`, { tamanho: 9.5, depois: 2 });
+  if (c.checklistComum) d.paragrafo(`${rotuloComum(c.checklistComum)}: ${semDelta(textoItensComuns(c.checklistComum))}`, { tamanho: 9.5, depois: 2 });
   d.y += 6;
   const sit = c.mostrarSituacao;
   const agrupado = c.grupos.some((g) => g.setor);
-  const pesos = [0.95, 1.25, ...(sit ? [0.55] : []), 1.6];
+  const pesos = [0.22, 0.95, 1.25, ...(sit ? [0.55] : []), 1.6];
   const soma = pesos.reduce((s, p) => s + p, 0);
-  const titulos = ["Sala / ambiente", "Equipamento", ...(sit ? ["Situação"] : []), "Encontrado e o que precisa"];
-  const colunas = titulos.map((t, i) => ({ titulo: t, largura: (d.util * pesos[i]) / soma, negrito: i === 0 }));
+  const titulos = ["Nº", "Sala / ambiente", "Equipamento", ...(sit ? ["Situação"] : []), "Encontrado e o que precisa"];
+  const colunas = titulos.map((t, i) => ({ titulo: t, largura: (d.util * pesos[i]) / soma, negrito: i <= 1 }));
   for (const g of c.grupos) {
     if (agrupado) {
       // O nome do setor desce junto com o cabeçalho e a primeira linha da tabela
@@ -355,6 +411,7 @@ function resumoTopo(d: Desenho, c: ConteudoAtividade, n: number): boolean {
       d.paragrafo((g.setor ?? "Sem setor informado").toLocaleUpperCase("pt-BR"), { tamanho: 8.5, fonte: d.negrito, cor: C.apoio, depois: 3 });
     }
     d.tabela(colunas, g.linhas.map((l) => [
+      String(c.numeros[l.id] ?? ""),
       [l.sala ?? "Ambiente não informado", !agrupado && l.setor].filter(Boolean).join("\n"),
       semDelta(l.equipamento),
       ...(sit ? [l.situacao ? ROTULO_SITUACAO[l.situacao] : ""] : []),
@@ -481,8 +538,14 @@ export async function gerarRelatorioAtividadePdf(x: DadosRelatorioAtividadePdf, 
   const a = x.atividade;
   const equipe = (a.tecnicosEquipe ?? []).map((t) => t.tecnico.nome);
   // R4: com o conteúdo, as horas reais já estão na capa (nada de "Agendada para" como se fosse a hora feita) e o
-  // relato, no resumo; sem ele, como antes
-  const campos = [
+  // relato, no resumo; sem ele, como antes. Revisão do relatório ao cliente: com o conteúdo, o serviço executado, a
+  // equipe (nomes) e quem acompanhou no local, como na página
+  const ex = c?.execucao;
+  const campos = c ? [
+    ...(ex?.servico ? [{ rotulo: "Serviço", valor: ex.servico }] : []),
+    ...(ex?.equipe ? [{ rotulo: "Equipe", valor: ex.equipe }] : []),
+    ...(c.acompanhante ? [{ rotulo: "Acompanhou no local", valor: [c.acompanhante.nome, c.acompanhante.funcao].filter(Boolean).join(", ") }] : []),
+  ] : [
     { rotulo: "Técnico", valor: a.tecnico?.nome ?? "-" },
     ...(equipe.length ? [{ rotulo: "Equipe", valor: equipe.join(", ") }] : []),
     // Sem o conteúdo: o agendado e a duração prevista só quando existem (nada de "-")

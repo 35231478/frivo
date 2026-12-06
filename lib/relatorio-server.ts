@@ -198,7 +198,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
       tecnico: { select: { nome: true, especialidades: true } },
       equipe: { select: { nome: true } },
       tecnicosEquipe: { select: { tecnico: { select: { nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
-      tipoOs: { select: { nome: true, cor: true, modeloRelatorio: true } },
+      tipoOs: { select: { nome: true, cor: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true } },
       respostas: { include: { campo: { select: { label: true, tipo: true } } } },
       ...SELECT_HORAS,
       ...includeAtendimento(carga),
