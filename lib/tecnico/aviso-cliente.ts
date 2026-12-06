@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { chaveDiaBR, horaBR } from "@/lib/fuso";
 import { longeSchema } from "@/lib/tecnico/chegada-longe";
+import { posicaoLocalSchema } from "@/lib/tecnico/chegada-gps";
 import { dataCurtaDaChave } from "@/lib/tecnico/linha-os";
 
 export const EVENTOS_AVISO = ["A_CAMINHO", "CHEGOU"] as const;
@@ -23,8 +24,12 @@ export type EventoAviso = (typeof EVENTOS_AVISO)[number];
  */
 export type StatusAviso = "PENDENTE" | "ENVIADO" | "ATRASADO" | "SEM_DESTINO" | "INDISPONIVEL";
 
-/** `longe` (só no "Cheguei"): o técnico confirmou a chegada longe do endereço da OS (lib/tecnico/chegada-longe) */
-export const avisoClienteSchema = z.object({ evento: z.enum(EVENTOS_AVISO), longe: longeSchema.optional() }).strict();
+/**
+ * `longe` (só no "Cheguei"): o técnico confirmou a chegada longe do endereço da OS (lib/tecnico/chegada-longe).
+ * `posicaoLocal` (só no "Cheguei"): a unidade da OS estava sem posição no cadastro — a leitura do aparelho na chegada,
+ * que o servidor grava na unidade se ela ainda estiver sem posição (lib/tecnico/chegada-gps).
+ */
+export const avisoClienteSchema = z.object({ evento: z.enum(EVENTOS_AVISO), longe: longeSchema.optional(), posicaoLocal: posicaoLocalSchema.optional() }).strict();
 export type AvisoCliente = z.infer<typeof avisoClienteSchema>;
 
 /** Quanto o toque pode demorar para chegar ao servidor e o aviso ainda fazer sentido para o cliente */

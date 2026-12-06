@@ -9,6 +9,7 @@
 
 import { ALERTA_HORAS_PADRAO, limiteHoras } from "@/lib/tecnico/andamento";
 import { FOTOS_GERAIS_PADRAO, limiteFotosGerais } from "@/lib/tecnico/fotos-gerais";
+import { RAIO_CHEGADA_PADRAO, limiteRaioChegada } from "@/lib/tecnico/chegada-gps";
 
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
@@ -64,6 +65,11 @@ export interface ConfigApp {
    * desligado, o app não captura nem envia posição e o servidor recusa o que chegar
    */
   rastrearLocalizacao: boolean;
+  /**
+   * Chegada pelo GPS: o raio (m) em que o app pergunta "Chegou a <unidade>?" — só com `rastrearLocalizacao` ligado.
+   * 0 = sem a pergunta; 30 a 1000 (lib/tecnico/chegada-gps). Padrão de fábrica 150
+   */
+  raioChegadaM: number;
   /** Atividade esquecida em andamento: depois de quantas horas o app avisa o técnico e o sino avisa o gestor (1 a 24) */
   alertaAndamentoHoras: number;
   /** O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Desligado: o botão some e o servidor recusa */
@@ -94,6 +100,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   avisarCliente: true,
   oQueLevar: true,
   rastrearLocalizacao: false,
+  raioChegadaM: RAIO_CHEGADA_PADRAO,
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
   osSimultaneas: SIMULTANEAS_PADRAO,
@@ -120,6 +127,7 @@ export interface ConfiguracaoApp {
   appAvisarCliente: boolean;
   appOQueLevar: boolean;
   appRastrearLocalizacao: boolean;
+  appRaioChegadaM: number;
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
   appOsSimultaneas: string;
@@ -147,6 +155,7 @@ export const SELECT_CONFIG_APP = {
   appAvisarCliente: true,
   appOQueLevar: true,
   appRastrearLocalizacao: true,
+  appRaioChegadaM: true,
   appAlertaAndamentoHoras: true,
   appLancarDespesas: true,
   appOsSimultaneas: true,
@@ -173,6 +182,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appAvisarCliente: c.avisarCliente,
     appOQueLevar: c.oQueLevar,
     appRastrearLocalizacao: c.rastrearLocalizacao,
+    appRaioChegadaM: limiteRaioChegada(c.raioChegadaM),
     appAlertaAndamentoHoras: limiteHoras(c.alertaAndamentoHoras),
     appLancarDespesas: c.lancarDespesas,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
@@ -205,6 +215,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     avisarCliente: ou(row.appAvisarCliente, CONFIG_APP_PADRAO.avisarCliente),
     oQueLevar: ou(row.appOQueLevar, CONFIG_APP_PADRAO.oQueLevar),
     rastrearLocalizacao: ou(row.appRastrearLocalizacao, CONFIG_APP_PADRAO.rastrearLocalizacao),
+    raioChegadaM: limiteRaioChegada(row.appRaioChegadaM),
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),

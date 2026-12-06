@@ -50,7 +50,7 @@ export function FaixaLocalizacao() {
 
 /** Perfil › Localização: o que é lido, quando, a última leitura e o último envio (antes, o modal da faixa). */
 export function DetalhesLocalizacao() {
-  const { rastreio } = useTecnico();
+  const { rastreio, config } = useTecnico();
   if (!rastreio || rastreio.desligado) {
     return <p className="text-base text-ink-muted" data-localizacao-desligada>A empresa não acompanha a localização deste aparelho.</p>;
   }
@@ -62,6 +62,13 @@ export function DetalhesLocalizacao() {
       <p>A empresa vê no mapa a última posição deste aparelho, com o horário e o nível da bateria.</p>
       <p className="text-ink-muted">A leitura só acontece com o app aberto. Com o app fechado, nada é lido.</p>
       <p className="text-ink-muted" data-quando-le>Quando: ao abrir, no “Cheguei”, ao iniciar e concluir a OS e a cada 5 minutos.</p>
+      {/* Chegada pelo GPS (segunda rodada, item 5): o que mais a posição faz, dito aqui (e não no meio da tela) */}
+      {config.raioChegadaM > 0 && (
+        <p className="text-ink-muted" data-lgpd-chegada>
+          Chegada: a até {config.raioChegadaM} m do local de uma OS de hoje, o app pergunta se você chegou. A comparação fica no aparelho.
+          Na primeira chegada a um local sem posição no cadastro, a posição do aparelho passa a ser a do local.
+        </p>
+      )}
       <dl className="rounded-card border border-surface-border bg-white divide-y divide-surface-border">
         <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">Última leitura</dt><dd className="font-semibold" data-ultima-leitura>{hora(rastreio.ultimaLeituraEm) ?? "—"}</dd></div>
         <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">Último envio</dt><dd className="font-semibold" data-ultimo-envio>{hora(rastreio.ultimoEnvioEm) ?? "—"}</dd></div>

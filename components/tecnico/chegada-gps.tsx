@@ -1,0 +1,172 @@
+"use client";
+
+/**
+ * CHEGADA PELO GPS (segunda rodada do app, item 5): "Chegou a <unidade>?" com "Registrar chegada" e "Agora não".
+ *
+ * Só existe com "Rastrear localização dos técnicos" ligado na empresa e o raio da pergunta maior que zero (Equipes ›
+ * App do colaborador; lib/tecnico/chegada-gps). Enquanto alguma OS de HOJE espera o "Cheguei", o app acompanha a
+ * posição do aparelho (só com a localização já permitida: não pede permissão aqui) e compara, no próprio aparelho, com
+ * o local da OS. Nada dessa comparação é guardado nem enviado. Sem OS esperando, o GPS nem é lido por aqui.
+ *
+ * Dentro do raio:
+ *  - no app aberto: a folha no rodapé (uma linha com a pergunta e os dois botões);
+ *  - com o app em segundo plano e as notificações do aparelho permitidas: também a notificação do sistema (pelo
+ *    service worker do PWA); o toque nela traz o app, onde a mesma folha está. Sem permissão ou sem suporte: só a folha.
+ * "Registrar chegada" é o MESMO "Cheguei" do card (useAcoesDeChegada): as mesmas perguntas, a mesma fila (sem sinal
+ * também) e a mesma entrada na OS. "Agora não" vale para aquela atividade naquele dia (guardado no aparelho).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTecnico } from "@/components/tecnico/contexto";
+import { useAcoesDeChegada, useAgora } from "@/components/tecnico/aviso-cliente";
+import { chaveDiaBR } from "@/lib/fuso";
+import { situacaoDoCartao, guardadoDoRetrato, type Guardado } from "@/lib/tecnico/chegada";
+import { observarPosicao, permissaoLocalizacao, type Coordenadas } from "@/lib/tecnico/geo";
+import {
+  ACAO_AGORA_NAO, ACAO_REGISTRAR_CHEGADA, CHAVE_RECUSAS_CHEGADA, candidatasChegada, chegadaPerto, recusar, recusasDeHoje, tituloChegada,
+  type RecusasChegada,
+} from "@/lib/tecnico/chegada-gps";
+import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
+
+/** Os testes trocam o GPS, a permissão e a notificação do sistema */
+export interface OpcoesChegada {
+  observar?: (aoLer: (c: Coordenadas) => void) => () => void;
+  permissao?: () => Promise<PermissionState | "indisponivel">;
+  notificar?: (titulo: string, atividadeId: string) => Promise<boolean>;
+  visivel?: () => boolean;
+  /** De quanto em quanto tempo a lista guardada do dia é relida (o Meu dia baixa e guarda; aqui só se lê) */
+  releituraMs?: number;
+}
+
+const ICONE = "/icons/icon-192.png";
+
+/** A notificação do sistema (PWA): só com a permissão JÁ dada e o service worker ativo. Nunca pede permissão. */
+export async function notificarChegada(titulo: string, atividadeId: string): Promise<boolean> {
+  if (typeof window === "undefined" || typeof Notification === "undefined" || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return false;
+  try {
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+    if (!reg) return false;
+    await reg.showNotification(titulo, {
+      body: ACAO_REGISTRAR_CHEGADA, tag: `chegada-${atividadeId}`, icon: ICONE, badge: ICONE, data: { url: "/tecnico" },
+      // o toque (na notificação ou na ação) só traz o app: a pergunta está lá, e o registro é sempre o "Cheguei" do app
+      actions: [{ action: "abrir", title: ACAO_REGISTRAR_CHEGADA }],
+    } as NotificationOptions);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface ListaGuardada { dados: { atividades?: CartaoTela[] } | null; baixadoEm: number }
+
+/** O dia guardado no aparelho (a lista do Meu dia, a fila e os retratos): o mesmo que o card usa para saber se já chegou */
+function useDiaGuardado(ligado: boolean, releituraMs: number) {
+  const { motor, estado } = useTecnico();
+  const [dia, setDia] = useState<{ cartoes: CartaoTela[]; fila: OperacaoFila[]; guardados: Map<string, Guardado>; listaEm: number | null; recusas: RecusasChegada }>(
+    { cartoes: [], fila: [], guardados: new Map(), listaEm: null, recusas: {} },
+  );
+  const [volta, setVolta] = useState(0);
+  useEffect(() => {
+    if (!ligado) return;
+    const t = setInterval(() => setVolta((v) => v + 1), releituraMs);
+    return () => clearInterval(t);
+  }, [ligado, releituraMs]);
+  const reler = useCallback(() => setVolta((v) => v + 1), []);
+  useEffect(() => {
+    if (!ligado || !motor) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        const [lista, fila, recusas] = await Promise.all([
+          motor.banco.ler<ListaGuardada>("meuDia"), motor.banco.fila(), motor.banco.ler<RecusasChegada>(CHAVE_RECUSAS_CHEGADA),
+        ]);
+        const cartoes = lista?.dados?.atividades ?? [];
+        const retratos = await Promise.all(cartoes.map((c) => motor.banco.retrato(c.atividadeId)));
+        const guardados = new Map<string, Guardado>();
+        for (const g of retratos) if (g) guardados.set(g.atividadeId, guardadoDoRetrato(g.retrato, g.salvoEm));
+        if (vivo) setDia({ cartoes, fila, guardados, listaEm: lista?.baixadoEm ?? null, recusas: recusas ?? {} });
+      } catch { /* banco fechado (saindo do app): fica o que havia */ }
+    })();
+    return () => { vivo = false; };
+  }, [ligado, motor, estado.versao, volta]);
+  return { ...dia, reler };
+}
+
+export function HostChegada(op: OpcoesChegada) {
+  const { motor, config } = useTecnico();
+  const ligado = !!motor && config.rastrearLocalizacao && config.raioChegadaM > 0;
+  const agora = useAgora();
+  const hoje = chaveDiaBR(agora);
+  const dia = useDiaGuardado(ligado, op.releituraMs ?? 30_000);
+  const candidatas = useMemo(() => (ligado ? candidatasChegada(dia.cartoes, {
+    hoje, recusadas: recusasDeHoje(dia.recusas, hoje),
+    aindaNaoChegou: (c) => {
+      const { estado } = situacaoDoCartao(c, dia.fila, { guardado: dia.guardados.get(c.atividadeId), listaEm: dia.listaEm, agora });
+      return estado === "antes" || estado === "a-caminho";
+    },
+  }) : []), [ligado, dia, hoje, agora]);
+
+  // O GPS só é acompanhado enquanto há OS de hoje esperando o "Cheguei" (e com a localização já permitida)
+  const [pos, setPos] = useState<Coordenadas | null>(null);
+  const esperando = candidatas.length > 0;
+  const { observar = observarPosicao, permissao = permissaoLocalizacao } = op;
+  useEffect(() => {
+    if (!esperando) { setPos(null); return; }
+    let parar: (() => void) | null = null;
+    let vivo = true;
+    void permissao().catch(() => "indisponivel" as const).then((p) => {
+      // "Localização bloqueada" ou ainda não respondida: aqui não se pede (a faixa do topo cuida disso)
+      if (!vivo || (p !== "granted" && p !== "indisponivel")) return;
+      parar = observar((c) => { if (vivo) setPos(c); });
+    });
+    return () => { vivo = false; parar?.(); };
+  }, [esperando, observar, permissao]);
+
+  const perto = chegadaPerto(candidatas, pos, config.raioChegadaM);
+
+  // App em segundo plano: a notificação do sistema, uma vez por atividade
+  const notificadas = useRef(new Set<string>());
+  const { notificar = notificarChegada, visivel = () => typeof document === "undefined" || document.visibilityState === "visible" } = op;
+  const alvo = perto?.c.atividadeId ?? null;
+  useEffect(() => {
+    if (!perto || visivel() || notificadas.current.has(perto.c.atividadeId)) return;
+    notificadas.current.add(perto.c.atividadeId);
+    void notificar(tituloChegada(perto.nome), perto.c.atividadeId);
+    // só quando muda a OS de que se fala
+  }, [alvo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const agoraNao = useCallback(async (atividadeId: string) => {
+    if (!motor) return;
+    const novas = recusar(dia.recusas, atividadeId, hoje);
+    try { await motor.banco.gravar(CHAVE_RECUSAS_CHEGADA, novas); } catch { /* sem espaço: a pergunta some só agora */ }
+    dia.reler();
+  }, [motor, dia, hoje]);
+  // "Agora não" some na hora, antes de o aparelho reler (o toque não espera o banco)
+  const [dispensada, setDispensada] = useState<string | null>(null);
+
+  if (!perto || perto.c.atividadeId === dispensada) return null;
+  return <FolhaChegada key={perto.c.atividadeId} c={perto.c} nome={perto.nome} onAgoraNao={() => { setDispensada(perto.c.atividadeId); void agoraNao(perto.c.atividadeId); }} />;
+}
+
+/** A pergunta no app: uma linha com o local e os dois botões, presa acima da barra de baixo */
+function FolhaChegada({ c, nome, onAgoraNao }: { c: CartaoTela; nome: string; onAgoraNao: () => void }) {
+  const { chegar, tocando } = useAcoesDeChegada(c);
+  const titulo = tituloChegada(nome);
+  return (
+    <div role="dialog" aria-label={titulo} data-chegada-gps={c.atividadeId}
+      className="fixed inset-x-0 z-40 px-4 pointer-events-none" style={{ bottom: "calc(var(--tec-barra, 6rem) + 0.5rem)" }}>
+      <div className="pointer-events-auto max-w-md mx-auto bg-white rounded-card border border-surface-border shadow-lg p-3 space-y-2">
+        <p className="text-base font-bold text-ink leading-snug line-clamp-2 break-words" data-chegada-titulo>{titulo}</p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => void chegar()} disabled={!!tocando} data-chegada-registrar
+            className="flex-1 min-h-[44px] rounded-card bg-acento text-white text-sm font-bold active:bg-acento-hover disabled:opacity-60 touch-target">
+            {ACAO_REGISTRAR_CHEGADA}
+          </button>
+          <button type="button" onClick={onAgoraNao} disabled={!!tocando} data-chegada-agora-nao
+            className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-ink-muted active:text-ink disabled:opacity-60 touch-target">
+            {ACAO_AGORA_NAO}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

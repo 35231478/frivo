@@ -24,6 +24,24 @@ export function posicaoAtual(timeoutMs = 8000): Promise<Coordenadas | null> {
   });
 }
 
+/**
+ * Acompanha a posição enquanto alguém precisa (a chegada pelo GPS: só enquanto há OS de hoje esperando o "Cheguei").
+ * Nada é guardado aqui: cada leitura vai para `aoLer` e some. Devolve a função que para. Sem suporte: não faz nada.
+ */
+export function observarPosicao(aoLer: (c: Coordenadas) => void): () => void {
+  if (typeof navigator === "undefined" || !navigator.geolocation?.watchPosition) return () => {};
+  try {
+    const id = navigator.geolocation.watchPosition(
+      (p) => aoLer({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy ?? null }),
+      () => { /* sem posição agora: a próxima leitura tenta de novo */ },
+      { enableHighAccuracy: true, maximumAge: 30_000, timeout: 30_000 },
+    );
+    return () => { try { navigator.geolocation.clearWatch(id); } catch { /* já parou */ } };
+  } catch {
+    return () => {};
+  }
+}
+
 export interface Bateria { /** 0–100 */ nivel: number; carregando: boolean }
 
 /**
