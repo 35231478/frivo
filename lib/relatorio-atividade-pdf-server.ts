@@ -29,7 +29,7 @@ import type { carregarAtividade } from "@/lib/relatorio-server";
  * r1-2: fotos de 600 px e qualidade ~60 (o PDF de 215 fotos tinha 7,2 MB).
  * r4-2: o conteúdo do R4 (resumo organizado, cabeçalho do equipamento com miniatura) sobre as fotos leves do r1-2.
  */
-export const VERSAO_GERADOR = "r4-2";
+export const VERSAO_GERADOR = "rel-cliente-1";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 

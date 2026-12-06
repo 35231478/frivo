@@ -2407,6 +2407,10 @@ model TipoOs {
   /// Item 4: no Concluir do app, "Precisa de orçamento" já vem marcado quando algum equipamento ficou em Atenção ou
   /// Parado (o técnico pode desmarcar). false = vem desmarcado, como antes
   orcamentoPelaSituacao  Boolean @default(true) @map("orcamento_pela_situacao")
+  /// Relatório ao cliente (revisão do REL-4453): o limite de fotos POR EQUIPAMENTO no relatório da atividade deste tipo
+  /// (Configurações › Impressão da OS). Vazio = todas (o padrão). Com limite, a divisão justa leva antes e depois
+  /// (lib/relatorio-os/fotos › limitarFotosPorEquipamento)
+  relatorioFotosPorEquipamento Int? @map("relatorio_fotos_por_equipamento")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -3223,6 +3227,8 @@ model FotoAtendimento {
   tamanho         Int?
   /// O armazenamento falhou (ou estava desligado) e a foto ficou no banco: migrar depois
   arquivoPendente Boolean    @default(false) @map("arquivo_pendente")
+  /// Relatório ao cliente: false = o escritório tirou a foto do relatório (aba Relatórios & Anexos). Vazio = entra
+  noRelatorio     Boolean?   @map("no_relatorio")
 
   empresa     Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   atividade   AtividadeOs        @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
@@ -3280,6 +3286,8 @@ model ServicoAdicionalFoto {
   clientId    String?  @unique @map("client_id")
   criadoPorId String?  @map("criado_por_id")
   criadoEm    DateTime @default(now()) @map("criado_em")
+  /// Relatório ao cliente: false = o escritório tirou a foto do relatório. Vazio = entra
+  noRelatorio Boolean? @map("no_relatorio")
 
   empresa   Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   servico   ServicoAdicional @relation(fields: [servicoId], references: [id], onDelete: Cascade)
@@ -3848,6 +3856,9 @@ model OsAnexo {
   sha256          String?
   /// O armazenamento falhou (ou estava desligado) e o arquivo ficou no banco: migrar depois (Fase 2)
   arquivoPendente Boolean  @default(false) @map("arquivo_pendente")
+  /// Relatório ao cliente: true = marcada para o relatório, false = tirada. Vazio = a regra de fábrica: a foto de um
+  /// equipamento entra; a geral da OS (sem equipamento) só marcada (lib/relatorio-os/fotos › fotoNoRelatorio)
+  noRelatorio     Boolean? @map("no_relatorio")
 
   ordemServico OrdemServico @relation(fields: [ordemServicoId], references: [id], onDelete: Cascade)
   equipamento  Equipamento? @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)

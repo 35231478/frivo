@@ -5,7 +5,9 @@
  *  - chegada: o toque "Cheguei" (atividade_avisos, evento CHEGOU; o primeiro);
  *  - início: atividades_os.iniciada_em (a 1ª gravação no app);
  *  - fim: atividades_os.concluida_em (o toque de concluir);
- *  - duração: do início ao fim menos as pausas (lib/pausas/regras › tempoDeExecucaoMs), só com início e fim.
+ *  - tempo em serviço: do início ao fim menos as pausas (lib/pausas/regras › tempoDeExecucaoMs), só com início e fim;
+ *    as pausas somadas saem ao lado ("Tempo em serviço 5 h 43 min (pausas 1 h 38 min)"), para a conta fechar com a
+ *    chegada e o fim que o cliente lê (revisão do REL-4453: "Duração 5 h 43 min" entre 08:10 e 15:31 parecia errado).
  * Sem nenhuma hora real, o relatório mostra só o dia da visita (o agendado, sem a hora).
  */
 import { tempoDeExecucaoMs, type Intervalo } from "@/lib/pausas/regras";
@@ -22,6 +24,8 @@ export interface HorasReais {
   fim: Date | null;
   /** Minutos de execução (sem as pausas); null sem início e fim */
   duracaoMin: number | null;
+  /** Minutos parados entre o início e o fim (as pausas somadas); 0 sem pausa; null sem início e fim */
+  pausasMin: number | null;
 }
 
 export function horasReais(a: {
@@ -33,7 +37,8 @@ export function horasReais(a: {
   // A chegada só vale até o início (um "Cheguei" de outro dia, depois de começar, não é a chegada desta visita)
   const chegada = chegadas.find((c) => !inicio || c.getTime() <= inicio.getTime()) ?? null;
   const duracaoMin = inicio && fim && fim.getTime() > inicio.getTime() ? Math.round(tempoDeExecucaoMs(inicio, fim, a.pausas ?? []) / 60_000) : null;
-  return { dia: inicio ?? chegada ?? instante(a.dataAgendada), chegada, inicio, fim, duracaoMin };
+  const pausasMin = duracaoMin === null ? null : Math.max(0, Math.round((fim!.getTime() - inicio!.getTime()) / 60_000) - duracaoMin);
+  return { dia: inicio ?? chegada ?? instante(a.dataAgendada), chegada, inicio, fim, duracaoMin, pausasMin };
 }
 
 /** A hora no fuso de Brasília ("14:05"); em outro dia que não o da visita, com o dia ("06/12 08:10") */
@@ -48,4 +53,15 @@ export function textoDuracao(min: number | null): string | null {
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60), m = min % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** O rótulo do tempo trabalhado (o mesmo na página, no PDF e no texto das horas) */
+export const ROTULO_TEMPO_EM_SERVICO = "Tempo em serviço";
+
+/** "5 h 43 min (pausas 1 h 38 min)"; sem pausa, só o tempo; sem início e fim, null */
+export function textoTempoEmServico(h: Pick<HorasReais, "duracaoMin" | "pausasMin">): string | null {
+  const t = textoDuracao(h.duracaoMin);
+  if (!t) return null;
+  const p = h.pausasMin ? textoDuracao(h.pausasMin) : null;
+  return p ? `${t} (pausas ${p})` : t;
 }

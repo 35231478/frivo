@@ -11,7 +11,7 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string; cla
   switch (e.situacao) {
     case "offline": return { texto: n ? `Offline · ${n}` : "Offline", detalhe: n ? `${fila} no aparelho — sobe quando o sinal voltar` : "O que for gravado fica no aparelho", classe: "bg-previsto-claro text-previsto-texto" };
     case "sincronizando": return { texto: "Sincronizando…", detalhe: n ? `Enviando ${fila}` : "Conferindo com o escritório", classe: "bg-acento-claro text-acento" };
-    case "pendente": return { texto: `${n} a enviar`, detalhe: "Envia sozinho em instantes", classe: "bg-atencao-claro text-atencao-texto" };
+    case "pendente": return { texto: `${n} a enviar`, detalhe: "Envia sozinho em instantes", classe: "bg-surface-linha text-ink" };
     case "erro": return { texto: e.erros === 1 ? "1 não enviada" : `${e.erros} não enviadas`, detalhe: "Toque para ver o motivo", classe: "bg-atrasado text-white" };
     case "sessao": return { texto: "Entre de novo", detalhe: "Sua sessão expirou — nada foi perdido", classe: "bg-atrasado text-white" };
     // B3 (auditoria 05/12): com sinal, o servidor recusou o envio — o motivo, não "Offline"
@@ -28,8 +28,9 @@ export function IndicadorSync({ estado, onClick, compacto }: { estado: EstadoSyn
   const r = rotuloSync(estado);
   const Icone = ICONE[estado.situacao];
   if (compacto) {
-    // Sincronizado: o ícone discreto; o que pede atenção leva a cor do estado (e o número, quando há fila)
-    const tom = estado.situacao === "sincronizado" ? "text-ink-subtle" : estado.situacao === "sincronizando" ? "text-acento" : estado.situacao === "offline" ? "text-previsto-texto" : estado.situacao === "pendente" ? "text-atencao-texto" : "text-atrasado-texto";
+    // Sincronizado: o ícone discreto; o que pede atenção leva a cor do estado (e o número, quando há fila). A18: a fila
+    // esperando o envio é escura (o âmbar é só do prazo); o vermelho, do que não foi aceito
+    const tom = estado.situacao === "sincronizado" ? "text-ink-subtle" : estado.situacao === "sincronizando" ? "text-acento" : estado.situacao === "offline" ? "text-previsto-texto" : estado.situacao === "pendente" ? "text-ink" : "text-atrasado-texto";
     const n = estado.situacao === "erro" ? estado.erros : estado.pendentes;
     return (
       <button type="button" onClick={onClick} title={r.detalhe} aria-label={`${r.texto}. ${r.detalhe}`} data-sync={estado.situacao} data-sync-compacto

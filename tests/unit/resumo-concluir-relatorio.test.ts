@@ -44,7 +44,7 @@ const NAO = [nao("b3", "Sala 203", "Bloco B", "sala trancada")];
 describe("a função compartilhada (relatório e Concluir do app)", () => {
   it("totais, grupos por bloco (o pior primeiro; sem setor no fim) e a linha de cada equipamento", () => {
     const r = resumoDosEquipamentos(ATENDIDOS, { naoAtendidos: NAO });
-    expect(r.contagem).toBe("7 equipamentos atendidos · 2 com defeito · 1 parado · 1 não atendido");
+    expect(r.contagem).toBe("7 equipamentos atendidos · 1 em atenção · 1 parado · 1 não atendido");
     expect(r.grupos.map((g) => [g.setor, g.linhas.map((l) => l.id)])).toEqual([
       ["Bloco A", ["a3", "a2", "a1"]], ["Bloco B", ["b1", "b2"]], [null, ["c1", "c2"]],
     ]);
@@ -60,7 +60,7 @@ describe("a função compartilhada (relatório e Concluir do app)", () => {
 
   it("o texto: por BLOCO e SALA, a situação e o que precisa; sem sala, o nome do equipamento; não atendidos no fim", () => {
     expect(textoDoResumo(resumoDosEquipamentos(ATENDIDOS, { naoAtendidos: NAO })).split("\n")).toEqual([
-      "7 equipamentos atendidos · 2 com defeito · 1 parado · 1 não atendido",
+      "7 equipamentos atendidos · 1 em atenção · 1 parado · 1 não atendido",
       "",
       "Bloco A",
       "Sala 103: Split Hi-Wall 12.000 BTU/h · LG S4. Parado: Não liga. Precisa: Troca do compressor.",
@@ -110,11 +110,11 @@ describe("a função compartilhada (relatório e Concluir do app)", () => {
   });
 
   it("a linha de totais: zeros somem; só não atendidos também conta; nada, vazio", () => {
-    expect(textoContagem({ atendidos: 3, comDefeito: 1, parados: 0, naoAtendidos: 2 })).toBe("3 equipamentos atendidos · 1 com defeito · 2 não atendidos");
-    expect(textoContagem({ atendidos: 0, comDefeito: 0, parados: 0, naoAtendidos: 1 })).toBe("1 não atendido");
-    expect(textoContagem({ atendidos: 0, comDefeito: 0, parados: 0, naoAtendidos: 0 })).toBe("");
+    expect(textoContagem({ atendidos: 3, emAtencao: 1, parados: 0, naoAtendidos: 2 })).toBe("3 equipamentos atendidos · 1 em atenção · 2 não atendidos");
+    expect(textoContagem({ atendidos: 0, emAtencao: 0, parados: 0, naoAtendidos: 1 })).toBe("1 não atendido");
+    expect(textoContagem({ atendidos: 0, emAtencao: 0, parados: 0, naoAtendidos: 0 })).toBe("");
     // o relatório não passa os não atendidos: igual ao de antes
-    expect(textoContagem({ atendidos: 2, comDefeito: 0, parados: 0 })).toBe("2 equipamentos atendidos");
+    expect(textoContagem({ atendidos: 2, emAtencao: 0, parados: 0 })).toBe("2 equipamentos atendidos");
     expect(textoDoResumo(resumoDosEquipamentos([]))).toBe("");
   });
 });
@@ -131,7 +131,7 @@ describe("limite do campo (4.000 caracteres)", () => {
     const curto = textoDoResumo(r, { limite: 400 });
     expect(curto.length).toBeLessThanOrEqual(400);
     expect(curto.split("\n")).toEqual([
-      "41 equipamentos atendidos · 1 com defeito", "",
+      "41 equipamentos atendidos · 1 em atenção", "",
       "Bloco A", "Sala 1: Split Hi-Wall 12.000 BTU/h · LG S4. Atenção: muito sujo.", "20 equipamentos normais.", "",
       "Bloco B", "20 equipamentos normais.",
     ]);
@@ -145,7 +145,7 @@ describe("limite do campo (4.000 caracteres)", () => {
     const cortado = textoDoResumo(r, { limite: 900 });
     expect(cortado.length).toBeLessThanOrEqual(900);
     const linhas = cortado.split("\n");
-    expect(linhas[0]).toBe("30 equipamentos atendidos · 30 com defeito");
+    expect(linhas[0]).toBe("30 equipamentos atendidos · 30 em atenção");
     const ficaram = linhas.filter((l) => l.startsWith("Sala ")).length;
     expect(ficaram).toBeGreaterThan(0);
     expect(linhas.at(-1)).toBe(`… e mais ${30 - ficaram}.`);
@@ -213,7 +213,7 @@ describe("no aparelho (sem sinal): o retrato basta e chega ao mesmo resumo do re
 
   it("o texto do Concluir: por bloco e sala, com o que precisa e os não atendidos; extras e materiais no fim", () => {
     expect(resumoAutomatico(x).split("\n")).toEqual([
-      "4 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido",
+      "4 equipamentos vistoriados · 1 em atenção · 1 parado · 1 não atendido",
       "",
       // o bloco com o pior caso primeiro (o parado), como no relatório
       "Bloco B",

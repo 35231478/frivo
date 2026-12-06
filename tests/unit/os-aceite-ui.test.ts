@@ -349,8 +349,11 @@ describe("Aceite no app do técnico (depois de concluir)", () => {
     await abrir({ ...PENDENTE, situacao: null, osConcluida: false, ultimaDaOs: true });  // a última: concluiu no aparelho, ainda sem subir
     expect($("[data-aceite-app='OFERECE']")).toBeTruthy();
     await abrir();
-    expect($$("[data-aceite-app] button").map((b) => texto(b))).toEqual(["Cliente assina agora", "Enviar link ao cliente"]);
-    expect(texto($("[data-aceite-app]"))).toContain("Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar.");
+    // A18: a explicação vai para o (i) do título (o primeiro botão da caixa é o da dica, sem texto)
+    expect($$("[data-aceite-app] button:not([data-dica])").map((b) => texto(b))).toEqual(["Cliente assina agora", "Enviar link ao cliente"]);
+    const dica = $("[data-aceite-app] h2 [data-dica]")!;
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar.");
+    expect(texto($("[data-aceite-app]"))).not.toContain("Peça a assinatura");
   });
 
   it("CLIENTE ASSINA AGORA: a assinatura entra na FILA do aparelho (uma operação 'aceite' da atividade) — vale sem sinal", async () => {

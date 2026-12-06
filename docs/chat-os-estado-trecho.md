@@ -47,6 +47,25 @@ atividade com status `EM_ANDAMENTO`, sem olhar a pausa aberta (`AtividadePausa` 
   ("OS-4475 · Henrique Santillo") com o X para voltar à conversa inteira. Arrastar o dedo (rolar) não filtra.
 - Sem "Exibir dados do cliente", o local (a unidade) também não sai do servidor, como o cliente.
 
+## Hotfix do iPhone real (06/12): filtro x OS escolhida e a tela do chat na casca do #441
+
+- **Escolher a OS nos chips de baixo é trocar de conversa.** Com o filtro ligado, escolher outra OS nos chips troca o
+  filtro para ela, e a faixa do topo acompanha. Sem filtro, nada muda. O X do filtro volta a mostrar todas.
+  Ligar o filtro (segurar o título) também escolhe a mesma OS nos chips, quando ela está entre eles. Assim a mensagem
+  escrita não vai para uma OS que a tela não mostra (`filtroAposEscolhaDaOs`, `rotuloDoFiltroOs`, `rotuloDaOpcao`).
+- Com o filtro ligado, o título preso mostra só a data, porque a OS já está na faixa. Continua o mesmo botão, então o
+  toque ao soltar não atravessa para a mensagem de baixo. O leitor de tela ainda ouve a OS.
+- Filtro numa OS sem mensagem: "Sem mensagens nesta OS".
+- **A tela do chat segue a casca do #441.** Sem teclado, o fim da tela do chat é o topo da barra:
+  `bottom: calc(var(--tec-barra) - var(--tec-fundo))`, a mesma conta dos botões que ficam acima da barra nas outras
+  telas (`posicaoDaTelaChat`, em `lib/tecnico/area-visivel.ts`).
+  - Antes, a altura vinha da área visível (`visualViewport`). No app instalado ela termina antes do fim real da tela,
+    então sobrava uma faixa de ~47 pt entre a caixa de escrever e a barra.
+  - Com o teclado aberto, nada muda: a barra some e a tela vai até a área visível.
+- Medição: `scripts/medir-chat-iphone.cjs` (WebKit, iPhone 393x852 instalado, área segura 47/34). Mede a barra até o
+  fim da tela (0), a caixa de escrever até a barra (0, antes 47) e se algum contêiner recorta a barra (nenhum).
+  Prints em `docs/prints/hotfix-chat-filtro-barra/`.
+
 ## Multiempresa
 
 - Nada fixo de uma empresa: o local é a unidade cadastrada de cada cliente, o tipo é o tipo de OS da empresa (sem

@@ -5,7 +5,7 @@ import { ROTULO_SEM_HORARIO } from "@/lib/calendario/grid";
 import { acento } from "@/lib/ui/tokens";
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { FotosRelatorio, PRESO_AO_SEGUINTE } from "@/components/relatorio/fotos-relatorio";
-import { horasReais, textoDuracao, textoHora, type HorasReais } from "@/lib/relatorio-os/horas";
+import { ROTULO_TEMPO_EM_SERVICO, horasReais, textoHora, textoTempoEmServico, type HorasReais } from "@/lib/relatorio-os/horas";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
 import type { Intervalo } from "@/lib/pausas/regras";
 
@@ -40,7 +40,7 @@ type RespostaSecao = AtividadeSecao["respostas"][number];
 const ehFotoAqui = (r: RespostaSecao) => !!r.arquivoCheio || ehImagem(r.arquivoUrl) || (r.campo.tipo === "FOTO" && !!r.arquivoUrl);
 
 /**
- * R4: as horas da visita em texto: as REAIS (chegada, início, fim, duração), só as que existem. Sem nenhuma, o agendado
+ * R4: as horas da visita em texto: as REAIS (chegada, início, fim, tempo em serviço com as pausas), só as que existem. Sem nenhuma, o agendado
  * com o rótulo de agendado (nunca como "Início"); visita sem horário, só o dia.
  */
 export function textoHoras(h: HorasReais, agendada: { dataAgendada?: Date | string | null; semHorario?: boolean | null; criadoEm?: Date | string }): string {
@@ -48,7 +48,7 @@ export function textoHoras(h: HorasReais, agendada: { dataAgendada?: Date | stri
     h.chegada && `Chegada ${textoHora(h.chegada, h.dia)}`,
     h.inicio && `Início ${textoHora(h.inicio, h.dia)}`,
     h.fim && `Fim ${textoHora(h.fim, h.dia)}`,
-    textoDuracao(h.duracaoMin) && `Duração ${textoDuracao(h.duracaoMin)}`,
+    textoTempoEmServico(h) && `${ROTULO_TEMPO_EM_SERVICO} ${textoTempoEmServico(h)}`,
   ].filter(Boolean);
   if (partes.length) return [h.dia && formatarData(h.dia), ...partes].filter(Boolean).join(" · ");
   const quando = agendada.dataAgendada ?? null;
@@ -58,9 +58,10 @@ export function textoHoras(h: HorasReais, agendada: { dataAgendada?: Date | stri
 
 /**
  * Corpo de uma atividade: execução técnica + questionário + registro fotográfico. `semHorasERelato` (R4, relatório
- * da atividade): as horas e o texto do técnico já saem no topo do documento.
+ * da atividade): as horas e o texto do técnico já saem no topo do documento. `semCabecalho` (revisão do relatório ao
+ * cliente): o título, o tipo e os técnicos já saem na "Execução técnica" (serviço e equipe), sem repetir.
  */
-export function SecaoAtividade({ atividade, numero, semHorasERelato = false }: { atividade: AtividadeSecao; numero?: number; semHorasERelato?: boolean }) {
+export function SecaoAtividade({ atividade, numero, semHorasERelato = false, semCabecalho = false }: { atividade: AtividadeSecao; numero?: number; semHorasERelato?: boolean; semCabecalho?: boolean }) {
   const fotos = atividade.respostas.filter(ehFotoAqui);
   const respostas = atividade.respostas.filter((r) => !ehFotoAqui(r) && r.campo.tipo !== "FOTO" && (r.resposta ?? "").trim());
   const horas = semHorasERelato ? "" : textoHoras(horasReais(atividade), atividade);
@@ -68,8 +69,10 @@ export function SecaoAtividade({ atividade, numero, semHorasERelato = false }: {
 
   // Sem `break-inside: avoid` na atividade inteira (com fotos ela passa de uma página): as fotos vão em linhas que não
   // se partem, com o título "Registro fotográfico" preso à primeira (FotosRelatorio)
+  if (semCabecalho && !respostas.length && !fotos.length) return null;
   return (
     <div>
+      {!semCabecalho && <>
       <div className="flex items-center gap-2 flex-wrap mb-2">
         {numero != null && <span className="w-6 h-6 rounded-full bg-acento text-white text-xs font-bold flex items-center justify-center shrink-0">{numero}</span>}
         <h3 className="font-bold text-ink">{atividade.titulo}</h3>
@@ -81,6 +84,7 @@ export function SecaoAtividade({ atividade, numero, semHorasERelato = false }: {
         <span data-tecnicos-relatorio>{textoTecnicosAtividade(atividade, { especialidades: true }) ?? "Sem técnico"}</span>
         {horas && <span data-horas-relatorio> · {horas}</span>}
       </p>
+      </>}
 
       {/* R4: o texto que o técnico escreveu (nunca o resumo montado pela máquina com as respostas do formulário) */}
       {relato && (

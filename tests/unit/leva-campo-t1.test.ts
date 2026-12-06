@@ -197,7 +197,7 @@ describe("T1 (10): a lista de equipamentos — 'Concluído', pendentes em cima, 
   it("o estado pronto se chama 'Concluído' (antes 'Completo')", () => {
     expect(situacao(equip("x", { feito: true, completo: true }))).toMatchObject({ chave: "completo", rotulo: "Concluído", tom: "concluida" });
   });
-  it("a fazer e com falta em cima (na ordem da OS), concluídos depois e os não atendidos por último", () => {
+  it("A18 (pedido do Edione): a ordem é a do relatório (bloco, sala, nome) — o estado não muda o lugar do equipamento", () => {
     const lista = [
       equip("pronto1", { feito: true, completo: true }),
       equip("afazer", {}),
@@ -205,7 +205,13 @@ describe("T1 (10): a lista de equipamentos — 'Concluído', pendentes em cima, 
       equip("falta", { feito: true, faltas: { semResposta: ["X"], semFoto: [], semObservacao: [], formulario: null }, itens: [{ texto: "X" }] }),
       equip("pronto2", { feito: true, completo: true }),
     ];
-    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["afazer", "falta", "pronto1", "pronto2", "naoAtendido"]);
+    // sem sala nem bloco: o nome ("Equip afazer", "Equip falta"…), em ordem natural
+    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["afazer", "falta", "naoAtendido", "pronto1", "pronto2"]);
+    const comSala = (id: string, setor: string | null, ambiente: string | null) =>
+      ({ ...equip(id), equipamento: { id, titulo: "Split", setor, ambiente } }) as unknown as EquipamentoTela;
+    const salas = [comSala("b10", "Bloco B", "Sala 10"), comSala("semBloco", null, "Copa"), comSala("b2", "Bloco B", "Sala 2"), comSala("a1", "Bloco A", "Sala 1")];
+    // por bloco e sala (ordem natural: Sala 2 antes de Sala 10); sem bloco no fim, como o grupo "Sem setor"
+    expect(ordemDaLista(salas).map((e) => e.equipamento.id)).toEqual(["a1", "b2", "b10", "semBloco"]);
   });
   it("prints 05/12: a resposta 'Atenção' sem foto/observação (mexido, sem o 'atendido') é 'Falta 1' em âmbar entre os pendentes — 'Não atendido' só com a marca (o motivo)", () => {
     const mexidoSemAtendido = equip("sala2", {
@@ -213,14 +219,15 @@ describe("T1 (10): a lista de equipamentos — 'Concluído', pendentes em cima, 
       faltas: { semResposta: [], semFoto: ["Dreno"], semObservacao: ["Dreno"], formulario: null },
     });
     expect(naoAtendido(mexidoSemAtendido)).toBe(false);
-    expect(situacao(mexidoSemAtendido)).toMatchObject({ chave: "pendente", rotulo: "Falta 1", tom: "andamento" });
+    // A18: "Falta 1" em texto escuro (o âmbar é só do prazo)
+    expect(situacao(mexidoSemAtendido)).toMatchObject({ chave: "pendente", rotulo: "Falta 1", tom: "pendente" });
     const comFoto = equip("sala4", { fotos: [{ id: "f1" }] as never, faltas: { semResposta: ["Filtro"], semFoto: [], semObservacao: [], formulario: null }, itens: [{ texto: "Filtro" }] });
     expect(situacao(comFoto).chave).toBe("pendente");
     const marcado = equip("sala5", { observacao: "Casa de máquinas trancada", respostas: { "sala5-i0": { status: "OK", observacao: null, valor: null } } as never });
     expect(naoAtendido(marcado)).toBe(true);
     expect(situacao(marcado).rotulo).toBe("Não atendido");
     const lista = [equip("sala1", { feito: true, completo: true }), mexidoSemAtendido, equip("sala3", {}), marcado];
-    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["sala2", "sala3", "sala1", "sala5"]);
+    expect(ordemDaLista(lista).map((e) => e.equipamento.id)).toEqual(["sala1", "sala2", "sala3", "sala5"]); // A18: a ordem do relatório
     // o "próximo" e a barra do dia seguem a mesma regra: o mexido sem o "atendido" ainda é trabalho
     expect(equipamentosResolvidos([equip("a", { feito: true, completo: true }), mexidoSemAtendido, marcado])).toEqual({ total: 3, resolvidos: 2 });
   });

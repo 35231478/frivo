@@ -137,7 +137,9 @@ describe("a tela Chat entre o topo e a barra; com o teclado, a barra some", () =
     await abrirChat();
     expect(chat().className).toContain("fixed");
     expect(chat().style.top).toBe("calc(var(--tec-topo, 0px) + 0px)");
-    expect(chat().style.height).toBe("calc(844px - var(--tec-topo, 0px) - var(--tec-barra, 0px))");
+    // Hotfix do chat (06/12): sem teclado, o fim é a barra da casca (#441), não a área visível
+    expect(chat().style.bottom).toBe("calc(var(--tec-barra, 0px) - var(--tec-fundo, 0px))");
+    expect(chat().style.height).toBe("");
     expect($("[data-barra-app]")).not.toBeNull();
     // o topo e a barra são medidos (nada de conta fixa de 8rem)
     expect(document.documentElement.style.getPropertyValue("--tec-topo")).toMatch(/px$/);

@@ -169,21 +169,33 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     expect(ACIMA_DA_BARRA.bottom).toBe("calc(var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px))) - var(--tec-fundo, 0px))");
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
     await act(async () => {
-      root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, proximoTitulo: "Split Hi-Wall", onAcao: () => {}, menu: null }));
+      root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, onAcao: () => {},
+        proximo: { linha: { sala: "Sala 2", bloco: "Bloco A", nome: null, tipo: "Split Hi-Wall 12.000 BTU/h", tipoCurto: "Split 12.000", marca: "LG", tag: null }, posicao: 2, total: 7 } }));
     });
     const rodape = document.body.querySelector("[data-rodape-os]") as HTMLElement;
     expect(rodape.style.bottom).toBe(RODAPE_SOBRE_A_BARRA.bottom);
     expect(rodape.style.paddingBottom).toBe(RODAPE_SOBRE_A_BARRA.paddingBottom);
     // abaixo da barra (z-30), para a cápsula ficar por cima do fundo do rodapé
     expect(rodape.className).toContain("z-20");
+    // A18: um botão só, na largura toda, plano (sem sombra nem seta)
+    const botoes = rodape.querySelectorAll("button");
+    expect(botoes.length).toBe(1);
+    expect(botoes[0].className).toContain("w-full");
+    expect(botoes[0].className).not.toContain("shadow");
+    expect(botoes[0].querySelector("svg")).toBeNull();
+    expect(rodape.querySelector("[data-contador-proximo]")!.textContent).toBe("2 de 7");
   });
 
-  it("B1 (auditoria 05/12): a folha \"Mais ações\" abre FORA do rodapé — dentro dele, o desfoque prendia a folha e os modais dela sob a cápsula", async () => {
-    const { RodapeOs } = await import("@/components/tecnico/os-moldura");
-    caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
+  it("B1 (auditoria 05/12): a folha \"Mais ações\" abre FORA das barras — A18: o ⋯ fica na barra fina do topo e a folha vai para o body", async () => {
+    const { AcoesDaBarraOs } = await import("@/components/tecnico/os-moldura");
+    caixa = document.body.appendChild(document.createElement("div"));
+    // a barra fina do topo também desfoca (backdrop-blur): a folha não pode nascer dentro dela
+    const barra = caixa.appendChild(document.createElement("div"));
+    barra.className = "sticky backdrop-blur";
+    barra.setAttribute("data-barra-teste", "");
+    root = createRoot(barra);
     await act(async () => {
-      root!.render(createElement(RodapeOs, {
-        acao: { tipo: "concluir", pronto: true }, tocando: false, onAcao: () => {},
+      root!.render(createElement(AcoesDaBarraOs, {
         menu: (fechar: () => void) => createElement("button", { type: "button", onClick: fechar, "data-item-teste": "" }, "Pausar atividade"),
       }));
     });
@@ -191,7 +203,7 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     const folha = document.body.querySelector("[data-modal][data-folha]") as HTMLElement;
     expect(folha).toBeTruthy();
     expect(folha.querySelector("[data-menu-os] [data-item-teste]")).toBeTruthy();
-    expect(document.body.querySelector("[data-rodape-os]")!.contains(folha)).toBe(false);
+    expect(document.body.querySelector("[data-barra-teste]")!.contains(folha)).toBe(false);
     // nenhum ancestral da folha cria a caixa dos "fixed" (desfoque, transform, filter)
     for (let el = folha.parentElement; el && el !== document.body; el = el.parentElement) {
       expect(el.className).not.toMatch(/backdrop-blur|\btransform\b|\bfilter\b/);
@@ -201,14 +213,17 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     expect(document.body.querySelector("[data-modal]")).toBeNull();
   });
 
-  it("o rodapé do equipamento usa a mesma posição, e a câmera flutua acima dos botões (não na cápsula)", async () => {
+  it("o rodapé do equipamento usa a mesma posição; A18: nada flutua — a câmera rápida é um ícone na barra fina", async () => {
     const fonte = readFileSync("components/tecnico/equipamento.tsx", "utf8");
     expect(fonte).toMatch(/style=\{RODAPE_SOBRE_A_BARRA\} data-rodape-equipamento/);
-    const { BotaoCameraRapida, ACIMA_DA_BARRA } = await import("@/components/tecnico/os-moldura");
+    const moldura = await import("@/components/tecnico/os-moldura");
+    expect("BotaoCameraRapida" in moldura).toBe(false);
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
-    await act(async () => { root!.render(createElement(BotaoCameraRapida, { onClick: () => {} })); });
-    const camera = document.body.querySelector("[data-abrir-camera-rapida]")!.parentElement!.parentElement as HTMLElement;
-    expect(camera.style.bottom).toBe(`calc(${ACIMA_DA_BARRA.bottom} + 5.25rem)`);
+    await act(async () => { root!.render(createElement(moldura.AcoesDaBarraOs, { menu: null, camera: () => {} })); });
+    const camera = document.body.querySelector("[data-abrir-camera-rapida]") as HTMLElement;
+    expect(camera.getAttribute("aria-label")).toBe("Câmera rápida");
+    expect(camera.className).toContain("touch-target");
+    for (let el: HTMLElement | null = camera; el && el !== document.body; el = el.parentElement) expect(el.className).not.toMatch(/\bfixed\b|\babsolute\b|shadow/);
   });
 });
 

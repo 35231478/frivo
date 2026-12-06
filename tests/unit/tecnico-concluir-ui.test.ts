@@ -117,7 +117,7 @@ const guardarDia = (...cartoes: unknown[]) => banco.gravar("meuDia", { dados: { 
 // O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): totais; uma linha por equipamento: a
 // sala, a identificação do relatório, a situação e o que foi encontrado (a medição fora da faixa como o relatório escreve)
 const AUTOMATICO = [
-  "2 equipamentos atendidos · 1 com defeito",
+  "2 equipamentos atendidos · 1 em atenção",
   "",
   "Sala: Split · Marca. Atenção: Pressão de sucção fora do esperado.",
   "Sala: Split · Marca. Normal.",

@@ -175,7 +175,8 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             {/* T1 (3): a localização compartilhada é um ícone no topo (o detalhe fica em Perfil › Localização) */}
             <IndicadorLocalizacao />
             {/* "Toque para ver o motivo": abre direto a Sincronização do Perfil (o que subiu e o que não subiu) */}
-            <IndicadorSync estado={estadoApp} onClick={abrirSincronizacao} />
+            {/* A18 (varredura): o ícone na cor do estado, como na barra fina das telas internas (sem a pílula colorida) */}
+            <IndicadorSync estado={estadoApp} onClick={abrirSincronizacao} compacto />
             {/* Quem está logado: a foto de perfil (ou as iniciais); toca e abre o Perfil */}
             <button type="button" onClick={() => irPara({ ver: "perfil" })} aria-label={`Perfil de ${usuario.nome || "técnico"}`} data-avatar-topo data-com-foto={avatar ? "" : undefined}
               className="inline-flex items-center justify-center rounded-full touch-target">

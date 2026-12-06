@@ -33,6 +33,9 @@ para estado.
    - Meta: caber pelo menos 4 OS inteiras em 390x844 sem rolar.
 3. **Cor só para estado.**
    - Sem pílulas: o estado é a barra lateral ou um ponto de cor, com o rótulo em texto simples.
+   - Exceção (item 17, pedido do Edione): no cartão do equipamento o estado é um chip, cor = significado
+     (`ChipEstado`, `components/tecnico/cartao-equipamento.tsx`): A fazer neutro, Em andamento azul, Feito
+     verde com ✓, Atenção âmbar, Parado vermelho, Não atendido cinza.
    - Contagens viram texto ("1 equip.", "2 materiais").
    - Uma cor de destaque só, a do Frivo (`acento`), reservada para a ação principal da tela ("Cheguei",
      "Ativar").
@@ -281,14 +284,55 @@ desfoque, a transparência e a bolha que desliza.
   - a correção do checklist de hoje (D13), com as frases dela;
   - a troca do "não vou usar".
 
+## Lista, Próximo e estados (A18, varredura visual)
+
+Substitui o que acima diz o contrário.
+
+- **Equipamento na lista, no topo do equipamento e no Próximo** (`linhaDoEquipamento`,
+  `lib/tecnico/equipamento-na-lista.ts`; `PartesDoEquipamento` em `components/tecnico/os-moldura.tsx`):
+  - a sala em letra grande;
+  - embaixo: bloco · tipo com a capacidade · marca, e a TAG em negrito. O tipo não se repete;
+  - o nome próprio do equipamento só aparece quando diz mais que a sala e o tipo (ex.: "Split Sala 1");
+  - sem travessão (a capacidade vem depois do tipo, com espaço).
+- **Ordem**: a do relatório (`ordemDosEquipamentos`, `lib/relatorio-os/resumo-equipamentos.ts`): bloco, sala,
+  nome. Os sem bloco vão para o fim. Com dois blocos ou mais, a lista se agrupa por bloco (rótulo do grupo; o
+  bloco sai da linha); o grupo sem bloco é "Sem setor", como na lista da unidade.
+- **Botão do rodapé** (equipamento e OS): um só, na largura toda, plano (sem sombra), sem seta, sem travessão e
+  sem reticências:
+  - completo: "Próximo" e "2 de 7" numa linha; embaixo, a sala do próximo em letra grande e a linha dele;
+  - no último: "Concluir atividade" (abre a conclusão na OS); se ficou um pulado para trás, "Concluir
+    equipamento".
+  - A câmera e o ⋯ ficam na barra fina de cima (`AcoesDaBarraOs`), não flutuam sobre a tela.
+- **Estados** (`estadoDaLinha`, `PontoEstado`):
+
+  | Estado | Ponto | Rótulo |
+  |---|---|---|
+  | Em andamento (cronômetro correndo) | verde, pulsando (`.ponto-pulsando`; parado com "reduzir movimento") | Em andamento |
+  | Pausada | cinza | Pausada, o motivo e há quanto tempo |
+  | No local | cinza | No local |
+  | Prazo (vence hoje, atrasada) | — | o prazo em âmbar ou vermelho, em texto (`textoPrazoApp`) |
+
+  Âmbar só para prazo e para "Atenção" do checklist. Aviso sem perigo fica neutro (fundo cinza claro, texto
+  escuro); falha (erro, recusa, bloqueio) fica vermelha.
+- **Cor do tipo de OS**: uma barra fina à esquerda (`BarraTipo`, `components/tecnico/identidade-os.tsx`), no
+  lugar do ponto. Sem cor no cadastro, sem barra.
+- **Varredura** em todas as telas do app:
+  - nada de pílula: contagens e situações em texto ou com o ponto;
+  - nada de seta em texto ("→", "›") nem de ícone de seta em botão de ação. A seta de voltar e o chevron das
+    linhas de navegação ficam (são o caminho, não enfeite);
+  - frase explicativa no meio da tela vai para o (i) (`Dica`, `components/ui/dica.tsx`);
+  - o que já está dito no topo não se repete na linha.
+
 ## Onde está
 
 - Regras puras: `lib/tecnico/linha-os.ts`
   - `dataCurtaBR`, `dataCurtaDaChave`, `contadorDoDia`, `estadoDaLinha`, `semTravessao`, `textoEquipamentos`
   - testes em `tests/unit/linha-os.test.ts`
-- Barra e ponto de estado: `BarraEstado`, `PontoEstado`, `BARRA_TOM`, `TEXTO_TOM` em
-  `components/tecnico/estado-linha.tsx` (uma definição só, usada pelo Meu dia, pela Agenda e pela lista de
-  equipamentos da OS)
+- Ponto de estado: `PontoEstado`, `BARRA_TOM`, `TEXTO_TOM` em `components/tecnico/estado-linha.tsx` (uma
+  definição só, usada pelo Meu dia e pela Agenda)
+- Equipamento em lista (item 17): `CartaoEquipamento`, `ChipEstado`, `ListaPorBloco` e `SeletorEquipamento` em
+  `components/tecnico/cartao-equipamento.tsx` (a OS, o Concluir, a conferência das fotos e qualquer tela que
+  escolha um equipamento); o estado em `lib/tecnico/estado-do-equipamento.ts`
 - Linha da OS: `LinhaOs` em `components/tecnico/meu-dia.tsx` (Meu dia e Agenda)
 - Topo e ações da OS: `TopoOs` em `components/tecnico/os-moldura.tsx`
 - Lista de equipamentos: `components/tecnico/execucao.tsx` (`situacao` dá o rótulo e o tom)
