@@ -34,6 +34,7 @@ import { AtalhoChecklist, PorteiroChecklist, usePorteiro } from "@/components/te
 import type { ResumoPorteiro } from "@/lib/checklist-diario/regras";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { SaidasDaTrava } from "@/components/tecnico/sair";
+import { faltaNoFundoAgora } from "@/lib/tecnico/fundo-da-tela";
 
 type PerfilInicial = React.ComponentProps<typeof PerfilClient>["initial"];
 
@@ -121,12 +122,16 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
     const medir = () => {
       raiz.style.setProperty("--tec-topo", `${topo.current?.getBoundingClientRect().height ?? 0}px`);
       raiz.style.setProperty("--tec-barra", `${semBarra ? 0 : barra.current?.getBoundingClientRect().height ?? 0}px`);
+      // Hotfix 2 do iPhone: no app instalado, o quanto a área de layout termina antes do fim da tela (lib/tecnico/fundo-da-tela)
+      raiz.style.setProperty("--tec-fundo", `${faltaNoFundoAgora()}px`);
     };
     medir();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(medir) : null;
     if (topo.current) ro?.observe(topo.current);
     if (barra.current) ro?.observe(barra.current);
-    return () => ro?.disconnect();
+    window.addEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", medir); window.removeEventListener("orientationchange", medir); };
   }, [semBarra]);
 
   // Enquanto o checklist do veículo está na tela, o dia já desce (e fica no aparelho): quem abriu o app com sinal e
@@ -212,7 +217,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
           o envoltório só dá as margens (lados, rodapé e a área do gesto de início) e deixa o toque passar; a cápsula
           desfoca o que rola por trás. A bolha atrás do item ativo é uma só e desliza de um item para o outro.
           `--tec-barra` mede o envoltório inteiro: as barras de ação e a câmera da OS ficam acima, com folga. */}
-      {!semBarra && <nav ref={barra} className="fixed bottom-0 inset-x-0 z-30 barra-app" aria-label="Navegação do técnico" data-barra-app>
+      {!semBarra && <nav ref={barra} className="fixed inset-x-0 z-30 barra-app" aria-label="Navegação do técnico" data-barra-app>
         <div className="barra-app-capsula max-w-md mx-auto" data-capsula-barra>
           {/* Com cinco itens (Desempenho), a borda interna é menor e o rótulo um pouco mais junto: "Desempenho" cabe em 360 px */}
           <div className={cn("relative grid", cinco ? "grid-cols-5 p-1" : "grid-cols-4 p-1.5")}>
@@ -222,7 +227,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             )}
             {nav.map(({ ver, rotulo, Icone }) => (
               // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
-              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
+              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else if (ver === "chat" && vista?.ver === "os") irPara({ ver, a: vista.a }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
                 className={cn("barra-app-item relative flex flex-col items-center justify-center gap-0.5 min-w-0 min-h-[52px] px-0.5 py-1.5 rounded-full touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
                 <span className="relative inline-flex">
                   <Icone className="w-6 h-6" aria-hidden />
@@ -250,7 +255,7 @@ function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dis
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
     case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
-    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} />;
+    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} a={vista.a} />;
     default: return <MeuDia />;
   }
 }

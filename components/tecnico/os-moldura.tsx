@@ -43,13 +43,18 @@ const ROTULO_SECAO = "text-sm font-semibold text-ink-muted";
 /** A barra de ações do topo da OS: a barra dividida (grade.tsx), cada ação com toque de 56 px */
 const BARRA_ACOES_OS = BARRA_DIVIDIDA;
 
-/** A posição do rodapé fixo: logo acima da barra de navegação do app (a altura dela é medida na casca). */
-export const ACIMA_DA_BARRA = { bottom: "var(--tec-barra, calc(4rem + env(safe-area-inset-bottom)))" } as const;
+/** A altura da barra de navegação do app inteira (medida na casca), com a área do indicador de início */
+const ALTURA_DA_BARRA = "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))";
 /**
- * O rodapé fixo da OS e do equipamento sobre a barra em cápsula: o FUNDO desce até a borda da tela (por trás da cápsula,
- * sem a faixa por onde a lista apareceria cortada) e os BOTÕES ficam logo acima da barra, como em ACIMA_DA_BARRA.
+ * A posição do que fica logo acima da barra de navegação. Hotfix 2 do iPhone: a barra desce até o fim real da tela no
+ * app instalado (--tec-fundo, lib/tecnico/fundo-da-tela), então o que fica acima dela desce o mesmo tanto.
  */
-export const RODAPE_SOBRE_A_BARRA = { bottom: 0, paddingBottom: ACIMA_DA_BARRA.bottom } as const;
+export const ACIMA_DA_BARRA = { bottom: `calc(${ALTURA_DA_BARRA} - var(--tec-fundo, 0px))` } as const;
+/**
+ * O rodapé fixo da OS e do equipamento sobre a barra em cápsula: o FUNDO desce até o fim real da tela (por trás da
+ * cápsula, sem a faixa por onde a lista apareceria cortada) e os BOTÕES ficam logo acima da barra.
+ */
+export const RODAPE_SOBRE_A_BARRA = { bottom: "calc(-1 * var(--tec-fundo, 0px))", paddingBottom: ALTURA_DA_BARRA } as const;
 
 /**
  * T1 (última linha cortada): o fim da tela com rodapé fixo (OS, equipamento) fica ACIMA dele, qualquer que seja a

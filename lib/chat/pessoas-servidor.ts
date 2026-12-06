@@ -25,7 +25,7 @@ import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
 import { doOutroLado, marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
-import { ordenarPessoas, osPadraoDaMensagem, type OsDoDia, type PessoaResumo } from "@/lib/chat/regras";
+import { estadoOsChat, ordenarOsDoSeletor, ordenarPessoas, osPadraoDaMensagem, type OsDoDia, type PessoaResumo } from "@/lib/chat/regras";
 import type { QuemEscritorio } from "@/lib/chat/servidor";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import { equipamentosDoChat } from "@/lib/chat/equipamentos-servidor";
@@ -98,25 +98,39 @@ export const ondeAtividadesDoDia = (empresaId: string, tecnicoId: string, agora:
 
 /**
  * As OS do técnico no dia (uma por OS; a atividade em andamento dela, se houver). O ponto "em andamento" do seletor vai
- * em UMA OS só — a da atividade iniciada por último —, que também é a OS padrão da mensagem; ela vem primeiro.
+ * em UMA OS só — a da atividade iniciada por último e NÃO pausada (D2: a pausada diz "Pausada") —, que também é a OS
+ * padrão da mensagem. A29: a ordem é a em andamento, as pausadas, as a fazer e as concluídas (`ordenarOsDoSeletor`);
+ * cada OS leva o local (a unidade; sem ela, o cliente) e o tipo (o tipo de OS; sem ele, o título da atividade).
  */
 export async function osDoDiaDoTecnico(empresaId: string, tecnicoId: string, agora: Date = new Date()): Promise<OsDoDia[]> {
   const as = await prisma.atividadeOs.findMany({
     where: ondeAtividadesDoDia(empresaId, tecnicoId, agora),
     orderBy: [{ dataAgendada: "asc" }, { criadoEm: "asc" }],
-    select: { id: true, status: true, iniciadaEm: true, ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } } },
+    select: {
+      id: true, status: true, iniciadaEm: true, titulo: true, tipoOs: { select: { nome: true } },
+      pausas: { where: { fim: null }, take: 1, select: { id: true } },
+      ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
+    },
   });
-  // A atividade em andamento iniciada por último: a única com o ponto
-  const atual = as.filter((a) => a.status === "EM_ANDAMENTO").sort((x, y) => (y.iniciadaEm?.getTime() ?? 0) - (x.iniciadaEm?.getTime() ?? 0))[0]?.id ?? null;
-  const porOs = new Map<string, OsDoDia & { status: string }>();
+  const estadoDe = (a: (typeof as)[number]) => estadoOsChat(a.status, a.pausas.length > 0);
+  // A atividade em andamento (sem pausa) iniciada por último: a única com o ponto
+  const atual = as.filter((a) => estadoDe(a) === "EM_ANDAMENTO").sort((x, y) => (y.iniciadaEm?.getTime() ?? 0) - (x.iniciadaEm?.getTime() ?? 0))[0]?.id ?? null;
+  // Na mesma OS, vale a atividade por onde a mensagem sobe: a em andamento, depois a pausada, depois a agendada
+  const peso = { EM_ANDAMENTO: 0, PAUSADA: 1, A_FAZER: 2, CONCLUIDA: 3 } as const;
+  const porOs = new Map<string, OsDoDia>();
   for (const a of as) {
     const ja = porOs.get(a.ordemServico.id);
     const emAndamento = a.id === atual;
-    // Na mesma OS, a atividade em andamento vale mais que a agendada (é por ela que a mensagem sobe)
-    const melhor = !ja || emAndamento || (a.status === "EM_ANDAMENTO" && !ja.emAndamento && ja.status !== "EM_ANDAMENTO");
-    if (melhor) porOs.set(a.ordemServico.id, { osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), emAndamento, atividadeId: a.id, status: a.status });
+    const estado = estadoDe(a);
+    const melhor = !ja || emAndamento || (!ja.emAndamento && peso[estado] < peso[ja.estadoOs!]);
+    if (melhor) {
+      porOs.set(a.ordemServico.id, {
+        osId: a.ordemServico.id, numero: a.ordemServico.numero, cliente: nomeCliente(a.ordemServico.cliente), emAndamento, atividadeId: a.id, estadoOs: estado,
+        local: (a.ordemServico.unidade?.nome ?? "").trim() || nomeCliente(a.ordemServico.cliente), tipo: (a.tipoOs?.nome ?? "").trim() || a.titulo.trim(),
+      });
+    }
   }
-  return [...porOs.values()].sort((x, y) => Number(y.emAndamento) - Number(x.emAndamento)).map(({ status: _s, ...o }) => o);
+  return ordenarOsDoSeletor([...porOs.values()]);
 }
 
 

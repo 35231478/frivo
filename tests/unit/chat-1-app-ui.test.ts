@@ -233,13 +233,12 @@ describe("a conversa Escritório", () => {
     expect(texto($("[data-chat-titulo]"))).toBe("Escritório");
     // m1 e m2 (mesma OS) agrupam numa etiqueta só; a sem OS, a da OS-2 e a de outro dia têm a sua
     expect(etiquetas()).toEqual(["osA", "sem-os", "osB", "osV"]);
-    // Número e cliente, cada um no seu espaço (o cliente em cinza), sem "·"
-    expect(texto($("[data-etiqueta-os='osA']"))).toBe("OS-1 Hospital Central");
-    expect(texto($("[data-etiqueta-os='osA'] button span"))).toBe("Hospital Central");
-    expect(texto($("[data-etiqueta-os='sem-os']"))).toBe("Sem OS");
-    expect(texto($("[data-etiqueta-os='osB']"))).toBe("OS-2 Mercado Bom Preço");
-    expect($$("[data-etiqueta-os]").map((e) => texto(e)).join(" ")).not.toContain("·");
-    expect($$("[data-dia]").map((d) => texto(d))).toEqual(["Hoje"]);
+    // A28: o título do trecho numa linha só — o dia, o número e o local (sem unidade, o cliente)
+    expect(texto($("[data-etiqueta-os='osA']"))).toBe("Hoje · OS-1 · Hospital Central");
+    expect(texto($("[data-etiqueta-os='sem-os']"))).toBe("Hoje · Sem OS");
+    expect(texto($("[data-etiqueta-os='osB']"))).toBe("Hoje · OS-2 · Mercado Bom Preço");
+    // Um título por trecho: o dia vai junto (não há mais o separador de dia à parte)
+    expect($$("[data-dia]").length).toBe(4);
     // Qualquer pessoa do escritório responde: o balão mostra quem
     // O nome e, em cinza, de onde escreveu: cada um no seu espaço, sem "·"
     expect(texto(balao("a peça atrasou")!.querySelector("[data-autor]"))).toBe("Ana Souza escritório");
@@ -262,8 +261,9 @@ describe("a conversa Escritório", () => {
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => opcoes().length === 3, "seletor");
     expect(opcoes()).toEqual(["osA", "osB", "sem-os"]);
-    expect($$("[data-os-opcao]").map((o) => texto(o))).toEqual(["OS-1 Hospital Central", "OS-2 Mercado Bom Preço", "Sem OS"]);
-    expect($("[data-os-opcao='osA']")!.getAttribute("title")).toBe("Atividade em andamento");
+    // A29: o chip em duas linhas (número e local; o tipo e o cliente embaixo quando há)
+    expect($$("[data-chip-linha1]").map((o) => texto(o))).toEqual(["OS-1 · Hospital Central", "OS-2 · Mercado Bom Preço"]);
+    expect($("[data-os-opcao='osA']")!.getAttribute("data-estado-os")).toBe("EM_ANDAMENTO");
     expect($("[data-outra-os]")).toBeNull();
     expect(marcada()).toEqual(["osB"]);
     await clicar($("[data-os-opcao='osA']"));
@@ -294,7 +294,7 @@ describe("a conversa Escritório", () => {
   it("sem 'Exibir dados do cliente': o nome do cliente não aparece nas etiquetas nem no seletor", async () => {
     await abrirVistas("/tecnico?ver=chat", { ...CONFIG_APP_PADRAO, exibirDadosCliente: false });
     await esperarAte(() => $$("[data-mensagem]").length === 5, "mensagens");
-    expect(texto($("[data-etiqueta-os='osA']"))).toBe("OS-1");
+    expect(texto($("[data-etiqueta-os='osA']"))).toBe("Hoje · OS-1");
     expect($$("[data-os-opcao]").map((o) => texto(o))).toEqual(["OS-1", "OS-2", "Sem OS"]);
     expect(texto(document.body)).not.toContain("Hospital");
   });
@@ -540,10 +540,12 @@ describe("a etiqueta e a execução da OS", () => {
   it("'Abrir a OS' pela etiqueta leva à execução (a atividade dele no dia); OS sem atividade no aparelho não leva a lugar nenhum", async () => {
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => $$("[data-mensagem]").length === 5, "mensagens");
+    // A28: o título do trecho é o botão (toque abre; segurar filtra) — só promete "Abrir a OS" onde abre
     const osV = $("[data-etiqueta-os='osV'] button")!;
-    expect(osV.getAttribute("title")).toBe("Abrir a OS");
+    expect(osV.getAttribute("title")).not.toBe("Abrir a OS");
     await clicar(osV);
     expect(window.location.search).toBe("?ver=chat");
+    expect($("[data-etiqueta-os='osB'] button")!.getAttribute("title")).toBe("Abrir a OS");
     await clicar($("[data-etiqueta-os='osB'] button"));
     expect(window.location.search).toBe("?ver=os&a=aB");
   });
@@ -569,8 +571,10 @@ describe("a etiqueta e a execução da OS", () => {
     expect(texto($("[data-abrir-chat]"))).toBe("Abrir no Chat");
     expect($("[data-abrir-chat]")!.className).toContain("touch-target");
     await clicar($("[data-abrir-chat]"));
-    expect(window.location.search).toBe("?ver=chat&c=principal"); // varredura do chat: a conversa, mesmo com a lista
+    // varredura do chat: a conversa, mesmo com a lista; A29: com a atividade de origem (a OS dela já vem escolhida)
+    expect(window.location.search).toBe("?ver=chat&c=principal&a=aA");
     await esperarAte(() => $$("[data-mensagem]").length === 5, "conversa");
+    await esperarAte(() => marcada()[0] === "osA", "a OS de origem escolhida");
   });
 });
 

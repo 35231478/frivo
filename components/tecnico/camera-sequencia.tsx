@@ -124,8 +124,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
 
   return (
     <TelaCheia>
-    <div className="fixed inset-0 z-[60] h-[100dvh] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
-      <div className="flex items-center gap-2 pl-1 pr-3 pt-[env(safe-area-inset-top)]">
+    <div className="fixed inset-0 z-[60] h-[calc(100dvh+var(--tec-fundo,0px))] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
+      <div className="flex items-center gap-2 pl-1 pr-3 pt-[var(--area-segura-topo)]">
         <button type="button" onClick={() => onFechar(false)} aria-label="Fechar a câmera" data-fechar-camera className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         <div className="min-w-0 flex-1">
           <p className="text-base font-bold truncate" data-rotulo-passo>{passo.rotulo}</p>
@@ -152,7 +152,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         // própria acima dos controles (ao lado do disparo, o aviso quebrava em duas linhas a 390 px)
         <p className="bg-black px-4 pt-3 text-center text-sm font-semibold" data-limite-camera role="status">{limite.aviso}</p>
       )}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-black">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 pt-3 pb-[calc(1rem+var(--area-segura-baixo))] bg-black">
         {/* T2 (20): a foto do equipamento é só pela câmera (sem galeria aqui); na câmera que junta várias fotos, a
             contagem do passo fica à esquerda */}
         {passo.varias && noPasso > 0 ? (
