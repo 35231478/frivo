@@ -23,7 +23,10 @@ de tipos (4,4 GB). Somando o resto do container da Vercel, os 8 GB acabavam. A p
    Fica ligado por ser de graça.
 4. **Heap por lugar** (`scripts/build.mjs`, chamado pelo `npm run build`):
    - na Vercel, **4096 MB**;
-   - no CI e local, **6144 MB**, porque a checagem de tipos sozinha passa de 4 GB.
+   - no CI e local, **8192 MB** (era 6144 MB). Em 06/12 a checagem de tipos chegou a 6,6 GB de RSS na master e um
+     build do CI morreu com "heap out of memory" no teto de 6 GB. O runner do GitHub tem 16 GB, e o processo da
+     compilação já terminou quando os tipos são checados.
+   - O job Typecheck (`tsc --noEmit`, `npm run typecheck`) segue com 6144 MB: o tsc sozinho cabe.
    - Um `--max-old-space-size` já presente no `NODE_OPTIONS` (no painel da Vercel, por exemplo) vale e não é trocado.
    - O CI deixou de fixar o heap por fora: a fonte é o script.
 
