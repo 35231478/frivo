@@ -164,8 +164,10 @@ Substitui o que acima diz o contrário.
 ## Situação do equipamento (ponta solta do R4)
 
 - No fim da aba Checklist e, na vistoria, também na aba Fotos: o rótulo "Situação", a barra dividida
-  "Funcionando / Com restrição / Parado" (a mesma dos botões OK / Atenção / N/A: o escolhido em neutro) e o campo
+  "Normal / Atenção / Parado" (a mesma dos botões OK / Atenção / N/A: o escolhido em neutro) e o campo
   curto "O que precisa" (uma linha, com o Ditar).
+- Um vocabulário só: as mesmas palavras do relatório e do escritório (`ROTULO_SITUACAO`), que combinam com o
+  OK / Atenção do checklist. O valor gravado continua FUNCIONANDO / COM_RESTRICAO / PARADO.
 - Sem escolha, a sugestão pelo checklist fica no botão dela com "Sugestão" embaixo, em cinza (sem borda tracejada,
   sem frase). Tocar na escolhida desmarca e a sugestão volta. "Parado" nunca é sugerido.
 - Opcional: não entra no "Faltam N" nem no Concluir. Não aparece no equipamento marcado como não atendido.

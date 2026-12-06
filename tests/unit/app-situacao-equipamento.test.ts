@@ -1,14 +1,15 @@
 /**
  * App do técnico — a SITUAÇÃO e O QUE PRECISA do equipamento (ponta solta do R4): regras puras.
- *  - a sugestão pelo checklist é a MESMA regra do relatório (algum Atenção / medição fora = Com restrição; senão,
- *    Funcionando; "Parado" nunca é sugerido);
+ *  - um vocabulário só: no app, as palavras do relatório e do escritório (Normal / Atenção / Parado);
+ *  - a sugestão pelo checklist é a MESMA regra do relatório (algum Atenção / medição fora = Atenção; senão,
+ *    Normal; "Parado" nunca é sugerido);
  *  - a gravação na fila (schema), aplicada na tela na hora, pela regra de quem prevalece (o escritório corrigiu depois
  *    do que o técnico via: fica a do escritório);
  *  - recusada, não trava a atividade nem vale na tela.
  */
 import { describe, expect, it } from "vitest";
 import {
-  MAX_NECESSIDADE, MSG_ESCRITORIO_CORRIGIU, ROTULO_SITUACAO_CAMPO, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoEquipamentoSchema,
+  MAX_NECESSIDADE, MSG_ESCRITORIO_CORRIGIU, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoEquipamentoSchema,
   situacaoNaTela, situacaoSugerida,
 } from "@/lib/tecnico/situacao-equipamento";
 import { ROTULO_SITUACAO } from "@/lib/relatorio-os/situacao";
@@ -34,7 +35,7 @@ function equip(id: string, respostas: Record<string, unknown>, extra: Partial<Eq
 }
 
 describe("a sugestão pelo checklist: a mesma regra do relatório", () => {
-  it("algum item em Atenção = Com restrição; medição fora do esperado também; tudo OK = Funcionando; Parado nunca", () => {
+  it("algum item em Atenção = Atenção; medição fora do esperado também; tudo OK = Normal; Parado nunca", () => {
     expect(situacaoSugerida(equip("q1", { iFiltro: resp("OK"), iDreno: resp("OK") }))).toBe("FUNCIONANDO");
     expect(situacaoSugerida(equip("q1", { iFiltro: resp("OK"), iDreno: resp("ATENCAO", { observacao: "bandeja com lodo" }) }))).toBe("COM_RESTRICAO");
     expect(situacaoSugerida(equip("q1", { iFiltro: resp("OK"), iTemp: resp(null, { valor: 25, unidade: "°C" }) }))).toBe("COM_RESTRICAO");
@@ -65,9 +66,13 @@ describe("a sugestão pelo checklist: a mesma regra do relatório", () => {
     expect(situacaoNaTela({ ...e, situacao: "QUEBRADO" as never }).sugestao).toBe(true);
   });
 
-  it("os nomes no app (Funcionando / Com restrição / Parado); o relatório ao cliente continua Normal / Atenção / Parado", () => {
-    expect(ROTULO_SITUACAO_CAMPO).toEqual({ FUNCIONANDO: "Funcionando", COM_RESTRICAO: "Com restrição", PARADO: "Parado" });
+  it("um vocabulário só: o app usa os nomes do relatório e do escritório (Normal / Atenção / Parado); o valor gravado não muda", async () => {
     expect(ROTULO_SITUACAO).toEqual({ FUNCIONANDO: "Normal", COM_RESTRICAO: "Atenção", PARADO: "Parado" });
+    // o módulo do app não tem nome próprio para a situação (um jeito só)
+    const app = await import("@/lib/tecnico/situacao-equipamento");
+    expect(Object.keys(app).filter((k) => k.startsWith("ROTULO"))).toEqual([]);
+    expect(situacaoEquipamentoSchema.safeParse({ situacao: "COM_RESTRICAO", antes: { situacao: null, necessidade: null } }).success).toBe(true);
+    expect(situacaoEquipamentoSchema.safeParse({ situacao: "Atenção", antes: { situacao: null, necessidade: null } }).success).toBe(false);
   });
 
   it("tocar escolhe; tocar na escolhida desmarca (volta à sugestão)", () => {

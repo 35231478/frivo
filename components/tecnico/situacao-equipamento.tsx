@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { ObservacaoVoz } from "@/components/tecnico/captura";
-import { SITUACOES_EQUIPAMENTO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
+import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
-  MAX_NECESSIDADE, ROTULO_SITUACAO_CAMPO, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoNaTela, valorSituacao,
+  MAX_NECESSIDADE, dadosDaSituacao, decidirSituacao, proximaSituacao, situacaoNaTela, valorSituacao,
   type DadosSituacao, type ValorSituacao,
 } from "@/lib/tecnico/situacao-equipamento";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
@@ -32,7 +32,8 @@ export function useGravarSituacao(e: EquipamentoTela, gravar: (dados: DadosSitua
 }
 
 /**
- * "Situação" do equipamento: Funcionando / Com restrição / Parado numa barra dividida (tocar na escolhida desmarca) e
+ * "Situação" do equipamento: Normal / Atenção / Parado (as palavras do relatório e do escritório, ROTULO_SITUACAO)
+ * numa barra dividida (tocar na escolhida desmarca) e
  * "O que precisa", curto, com o Ditar. Sem escolha, a sugestão pelo checklist aparece marcada como sugestão (só na
  * tela: não grava). Opcional: não conta no "falta" nem trava o Concluir.
  */
@@ -49,11 +50,11 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, onde }: {
           const escolhida = t.escolhida === s, sugerida = t.sugestao && t.sugerida === s;
           return (
             <button key={s} type="button" disabled={so} aria-pressed={escolhida} data-situacao={s} data-escolhida={escolhida || undefined} data-sugerida={sugerida || undefined}
-              aria-label={sugerida ? `${ROTULO_SITUACAO_CAMPO[s]}, sugestão pelo checklist` : undefined}
+              aria-label={sugerida ? `${ROTULO_SITUACAO[s]}, sugestão pelo checklist` : undefined}
               onClick={() => void aoMudar({ situacao: proximaSituacao(t.escolhida, s) })}
               className={cn("min-h-[52px] px-1 py-1.5 text-sm leading-tight inline-flex flex-col items-center justify-center touch-target transition-colors",
                 escolhida ? ATIVO : sugerida ? "bg-white text-ink font-semibold" : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
-              <span>{ROTULO_SITUACAO_CAMPO[s]}</span>
+              <span>{ROTULO_SITUACAO[s]}</span>
               {sugerida && <span className="text-[11px] font-medium text-ink-muted" data-rotulo-sugestao>Sugestão</span>}
             </button>
           );

@@ -280,7 +280,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
     </Secao>
   );
-  // A situação (Funcionando / Com restrição / Parado) e o que precisa: no fim do checklist e, na vistoria, também na aba
+  // A situação (Normal / Atenção / Parado, as palavras do relatório) e o que precisa: no fim do checklist e, na vistoria, também na aba
   // Fotos. Opcional; o não atendido não tem (o motivo diz tudo, e o relatório só mostra os atendidos)
   const mudarSituacao = useGravarSituacao(e, (dados) => registrar([op({ tipo: "situacaoEquipamento", dados })]));
   const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} onde={onde} />);

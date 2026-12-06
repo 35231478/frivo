@@ -125,29 +125,33 @@ describe("o seletor no fim do Checklist", () => {
     expect($("[data-painel-etapa=antes] [data-situacao-equip]")).toBeNull();
     expect($("[data-painel-etapa=depois] [data-situacao-equip]")).toBeNull();
     expect(texto(bloco().querySelector("h2"))).toBe("Situação");
-    expect([...bloco().querySelectorAll("[data-situacao]")].map((b) => texto(b.firstElementChild))).toEqual(["Funcionando", "Com restrição", "Parado"]);
-    // nada em atenção: a sugestão é Funcionando, marcada como sugestão (nada escolhido)
+    expect([...bloco().querySelectorAll("[data-situacao]")].map((b) => texto(b.firstElementChild))).toEqual(["Normal", "Atenção", "Parado"]);
+    // um vocabulário só: as palavras do relatório e do escritório, nenhuma outra
+    expect(texto(bloco())).not.toMatch(/Funcionando|Com restrição/);
+    // nada em atenção: a sugestão é Normal, marcada como sugestão (nada escolhido)
     expect(estado()).toEqual([["FUNCIONANDO", "false", true], ["COM_RESTRICAO", "false", false], ["PARADO", "false", false]]);
-    expect([...opcao("FUNCIONANDO").children].map((s) => texto(s))).toEqual(["Funcionando", "Sugestão"]);
-    expect(opcao("FUNCIONANDO").getAttribute("aria-label")).toBe("Funcionando, sugestão pelo checklist");
+    expect([...opcao("FUNCIONANDO").children].map((s) => texto(s))).toEqual(["Normal", "Sugestão"]);
+    expect(opcao("FUNCIONANDO").getAttribute("aria-label")).toBe("Normal, sugestão pelo checklist");
     // padrão visual: sem borda tracejada, sem cor chapada, sem frase de instrução
     expect(bloco().innerHTML).not.toMatch(/dashed|bg-success|bg-atencao\b|text-white/);
     expect(texto(bloco())).not.toMatch(/Selecione|Escolha|Informe/);
     expect((await situacoes())).toEqual([]); // a sugestão só aparece: nada vai para a fila
   });
 
-  it("algum item em Atenção: sugere Com restrição; o técnico troca, desmarca (volta à sugestão) e a fila leva o que ele via", async () => {
+  it("algum item em Atenção: sugere Atenção; o técnico troca, desmarca (volta à sugestão) e a fila leva o que ele via", async () => {
     respostasEqA = { i1: r("OK"), i2: r("ATENCAO", "bandeja com lodo") };
     await abrir();
     await clicar($("[data-etapa=checklist]"));
     expect(estado()).toEqual([["FUNCIONANDO", "false", false], ["COM_RESTRICAO", "false", true], ["PARADO", "false", false]]);
+    expect([...opcao("COM_RESTRICAO").children].map((s) => texto(s))).toEqual(["Atenção", "Sugestão"]);
+    expect(opcao("COM_RESTRICAO").getAttribute("aria-label")).toBe("Atenção, sugestão pelo checklist");
     expect(opcao("PARADO").hasAttribute("data-sugerida")).toBe(false); // Parado nunca é sugerido
     await clicar(opcao("PARADO"));
     await esperarAte(() => opcao("PARADO").getAttribute("aria-pressed") === "true", "Parado escolhido");
     expect(estado()).toEqual([["FUNCIONANDO", "false", false], ["COM_RESTRICAO", "false", false], ["PARADO", "true", false]]);
     expect(bloco().querySelector("[data-rotulo-sugestao]")).toBeNull();
     await clicar(opcao("FUNCIONANDO"));
-    await esperarAte(() => opcao("FUNCIONANDO").getAttribute("aria-pressed") === "true", "Funcionando escolhido");
+    await esperarAte(() => opcao("FUNCIONANDO").getAttribute("aria-pressed") === "true", "Normal escolhido");
     await clicar(opcao("FUNCIONANDO")); // tocar na escolhida desmarca
     await esperarAte(() => opcao("COM_RESTRICAO").hasAttribute("data-sugerida"), "sugestão de volta");
     expect(await situacoes()).toEqual([

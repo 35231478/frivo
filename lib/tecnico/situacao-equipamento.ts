@@ -2,10 +2,11 @@
  * A SITUAÇÃO e O QUE PRECISA de cada equipamento, marcadas pelo técnico no app (ponta solta do R4: as colunas
  * atividade_equipamentos.situacao e necessidade). Puro: aparelho (sem sinal) e servidor.
  *
- *  - No app, três palavras do ofício: Funcionando, Com restrição, Parado (o relatório ao cliente continua com as dele:
- *    Normal, Atenção, Parado — lib/relatorio-os/situacao › ROTULO_SITUACAO). Tocar na escolhida de novo desmarca.
+ *  - Um vocabulário só: no app, as MESMAS palavras do relatório e do escritório — Normal, Atenção, Parado
+ *    (lib/relatorio-os/situacao › ROTULO_SITUACAO; combina com o OK / Atenção do checklist). O valor gravado continua
+ *    FUNCIONANDO / COM_RESTRICAO / PARADO. Tocar na escolhida de novo desmarca.
  *  - A SUGESTÃO pelo checklist é a MESMA regra do relatório (lib/relatorio-os/resumo-equipamentos › situacaoDoBloco,
- *    sem situação informada): algum item em Atenção ou medição fora do esperado = Com restrição; senão, Funcionando.
+ *    sem situação informada): algum item em Atenção ou medição fora do esperado = Atenção; senão, Normal.
  *    "Parado" nunca é sugerido. A sugestão só aparece: o que é GRAVADO é só o que o técnico escolheu (sem escolha, o
  *    relatório já calcula pelo checklist, `situacaoEfetiva` — a regra não se duplica no banco).
  *  - Opcionais: nunca entram no "falta" do equipamento nem travam o Concluir, e não marcam o equipamento como atendido.
@@ -19,13 +20,6 @@ import { SITUACOES_EQUIPAMENTO, situacaoValida, type SituacaoEquipamento } from 
 import { situacaoDoBloco } from "@/lib/relatorio-os/resumo-equipamentos";
 import { equipamentoDoResumo } from "@/lib/tecnico/conclusao-os";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
-
-/** O nome no app (o do relatório ao cliente não muda) */
-export const ROTULO_SITUACAO_CAMPO: Record<SituacaoEquipamento, string> = {
-  FUNCIONANDO: "Funcionando",
-  COM_RESTRICAO: "Com restrição",
-  PARADO: "Parado",
-};
 
 /** "O que precisa" é curto (o mesmo limite do campo do escritório) */
 export const MAX_NECESSIDADE = 300;
@@ -75,7 +69,7 @@ export function decidirSituacao(atualBruto: { situacao?: unknown; necessidade?: 
   return { grava, mantidos };
 }
 
-/** A sugestão pelo checklist (a regra do relatório sem situação informada): Com restrição ou Funcionando */
+/** A sugestão pelo checklist (a regra do relatório sem situação informada): Atenção ou Normal */
 export const situacaoSugerida = (e: EquipamentoTela): SituacaoEquipamento =>
   situacaoDoBloco({ situacao: null, checklistTipo: equipamentoDoResumo(e).checklistTipo });
 

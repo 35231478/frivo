@@ -78,7 +78,7 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("foto"), equipamentoId: id, dados: fotoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("equipamento"), equipamentoId: id, dados: equipamentoSchema }).strict(),
-  // A situação (Funcionando / Com restrição / Parado) e o que o equipamento precisa, com o valor que o técnico via
+  // A situação (Normal / Atenção / Parado) e o que o equipamento precisa, com o valor que o técnico via
   // (`antes`): o que o escritório corrigiu depois prevalece (lib/tecnico/situacao-equipamento)
   z.object({ ...base, tipo: z.literal("situacaoEquipamento"), equipamentoId: id, dados: situacaoEquipamentoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("formulario"), equipamentoId: id, dados: formularioSchema }).strict(),

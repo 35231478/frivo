@@ -140,7 +140,7 @@ describe.skipIf(!URL_PG)("Situação do equipamento pelo app (PostgreSQL real)",
 
   it("quem prevalece: o escritório corrigiu depois do que o técnico via → fica a do escritório (com aviso); depois, cada um corrige por cima", async () => {
     await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "aA", equipamentoId: "eq1" }, data: { situacao: null, necessidade: null } });
-    // o técnico (sem sinal) viu "não informada" e escolheu Parado; antes de subir, o escritório marcou Com restrição
+    // o técnico (sem sinal) viu "não informada" e escolheu Parado; antes de subir, o escritório marcou Atenção
     comoEscritorio();
     expect((await escritorioCorrige([{ equipamentoId: "eq1", situacao: "COM_RESTRICAO", necessidade: null }])).status).toBe(200);
     comoTecnico();
