@@ -9,7 +9,7 @@
  *  - quando o tempo real pede recarregar a conversa;
  *  - o contador da barra inferior.
  */
-import { marcaValida, type OsDoDia } from "@/lib/chat/regras";
+import { estadoDaOpcao, marcaValida, ordenarOsDoSeletor, type EstadoOsChat, type OsDoDia } from "@/lib/chat/regras";
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { refParaCitacao, type ComentarioTela } from "@/lib/tecnico/comentarios";
 import { acharCitada } from "@/lib/chat/regras";
@@ -119,9 +119,10 @@ export function semCliente(r: RespostaConversa, exibir: boolean): RespostaConver
   if (exibir) return r;
   return {
     ...r,
-    mensagens: r.mensagens.map((m) => (m.os?.cliente ? { ...m, os: { ...m.os, cliente: "" } } : m)),
-    osDoDia: r.osDoDia.map((o) => (o.cliente ? { ...o, cliente: "" } : o)),
-    ...(r.atividadesDasOs && { atividadesDasOs: r.atividadesDasOs.map((o) => (o.cliente ? { ...o, cliente: "" } : o)) }),
+    // A28/A29: a unidade (o local) também é dado do cliente
+    mensagens: r.mensagens.map((m) => (m.os?.cliente || m.os?.local ? { ...m, os: { ...m.os, cliente: "", local: "" } } : m)),
+    osDoDia: r.osDoDia.map((o) => (o.cliente || o.local ? { ...o, cliente: "", local: "" } : o)),
+    ...(r.atividadesDasOs && { atividadesDasOs: r.atividadesDasOs.map((o) => (o.cliente || o.local ? { ...o, cliente: "", local: "" } : o)) }),
   };
 }
 
@@ -260,10 +261,52 @@ export function osDoSeletor(escolha: string | null | undefined, osPadrao: string
  * — quando o técnico tem atividade nela (a do dia, a guardada no aparelho ou a que veio com a conversa). Sem atividade
  * dele naquela OS, a resposta vai sem OS (a fila sobe pela atividade).
  */
-export function opcoesDoSeletor(osDoDia: readonly OsDoDia[], herdada: OsEtiqueta | null | undefined, atividades: ReadonlyMap<string, OsEtiqueta>): OsDoDia[] {
-  if (!herdada || osDoDia.some((o) => o.osId === herdada.id)) return [...osDoDia];
-  const atividadeId = atividadeDaOs(herdada.id, osDoDia, atividades);
-  return atividadeId ? [...osDoDia, { osId: herdada.id, numero: herdada.numero, cliente: herdada.cliente, emAndamento: false, atividadeId }] : [...osDoDia];
+export function opcoesDoSeletor(osDoDia: readonly OsDoDia[], herdada: OsEtiqueta | null | undefined, atividades: ReadonlyMap<string, OsEtiqueta>, origem?: OsEtiqueta | null): OsDoDia[] {
+  const lista = [...osDoDia];
+  // A29: aberto de dentro de uma OS de outro dia, ela entra também (é a escolhida)
+  for (const os of [origem, herdada]) {
+    if (!os || lista.some((o) => o.osId === os.id)) continue;
+    const atividadeId = atividadeDaOs(os.id, osDoDia, atividades);
+    if (atividadeId) lista.push({ osId: os.id, numero: os.numero, cliente: os.cliente, ...(os.local && { local: os.local }), emAndamento: false, atividadeId });
+  }
+  return lista;
+}
+
+/**
+ * A29: aberto de dentro de uma OS (`a` = a atividade de lá), ela já vem escolhida no seletor — pela OS daquela
+ * atividade (a do dia ou a de um retrato guardado no aparelho). Sem atividade conhecida: null (vale a OS padrão).
+ */
+export function osDaOrigem(a: string | null | undefined, osDoDia: readonly OsDoDia[], atividades: ReadonlyMap<string, OsEtiqueta>): OsEtiqueta | null {
+  if (!a) return null;
+  const doDia = osDoDia.find((o) => o.atividadeId === a);
+  if (doDia) return { id: doDia.osId, numero: doDia.numero, cliente: doDia.cliente, ...(doDia.local && { local: doDia.local }) };
+  return atividades.get(a) ?? null;
+}
+
+/**
+ * D2: o estado REAL de cada OS do seletor no aparelho — o que o servidor mandou com o que a fila ainda não subiu
+ * (iniciar, pausar, retomar, concluir). Pausou sem sinal: "Pausada" na hora, nunca "em andamento". O ponto de "em
+ * andamento" fica em uma OS só: a do servidor se seguir em andamento; senão a última iniciada ou retomada aqui. Na
+ * ordem da A29.
+ */
+export function estadoComFila(osDoDia: readonly OsDoDia[], fila: readonly OperacaoFila[]): OsDoDia[] {
+  const porAtividade = new Map<string, OsDoDia>();
+  for (const o of osDoDia) if (o.atividadeId) porAtividade.set(o.atividadeId, o);
+  const estado = new Map<string, EstadoOsChat>(osDoDia.map((o) => [o.osId, estadoDaOpcao(o)]));
+  let ultimaRetomada: string | null = null;
+  for (const op of [...fila].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))) {
+    const o = op.estado === "erro" ? undefined : porAtividade.get(op.atividadeId);
+    if (!o) continue;
+    const antes = estado.get(o.osId)!;
+    if (op.tipo === "iniciar" && antes === "A_FAZER") { estado.set(o.osId, "EM_ANDAMENTO"); ultimaRetomada = o.osId; }
+    else if (op.tipo === "pausar" && antes === "EM_ANDAMENTO") estado.set(o.osId, "PAUSADA");
+    else if (op.tipo === "retomar" && antes === "PAUSADA") { estado.set(o.osId, "EM_ANDAMENTO"); ultimaRetomada = o.osId; }
+    else if (op.tipo === "concluir" || op.tipo === "naoConcluida") estado.set(o.osId, "CONCLUIDA");
+  }
+  const doServidor = osDoDia.find((o) => o.emAndamento && estado.get(o.osId) === "EM_ANDAMENTO")?.osId;
+  const ponto = doServidor ?? (ultimaRetomada && estado.get(ultimaRetomada) === "EM_ANDAMENTO" ? ultimaRetomada : null)
+    ?? osDoDia.find((o) => estado.get(o.osId) === "EM_ANDAMENTO")?.osId ?? null;
+  return ordenarOsDoSeletor(osDoDia.map((o) => ({ ...o, estadoOs: estado.get(o.osId)!, emAndamento: o.osId === ponto })));
 }
 
 /** Por qual atividade a mensagem sobe na fila: a da OS escolhida; "Sem OS" = SEM_OS. */
