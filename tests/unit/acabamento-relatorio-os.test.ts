@@ -22,14 +22,16 @@ const ativ = (id: string, status: string, extra: Partial<AtividadeParaBlocos> = 
   id, titulo: `Atividade ${id}`, status, criadoEm: new Date("2026-11-01T12:00:00Z"), dataAgendada: null, duracaoMin: null, observacao: null, resumo: null,
   respostas: [], equipamentos: [], respostasEquipamento: [], ...extra,
 });
-const foto = (marca: string, legenda: string | null, e: typeof A | null) => ({ conteudo: IMG(marca), legenda, equipamentoId: e?.id ?? null, equipamento: e });
+const foto = (marca: string, legenda: string | null, e: typeof A | null, noRelatorio?: boolean | null) => ({ conteudo: IMG(marca), legenda, equipamentoId: e?.id ?? null, equipamento: e, noRelatorio });
 
 describe("fotos do serviço (app) no relatório", () => {
   const ativs = [
     ativ("a1", "CONCLUIDA", {
       equipamentos: [{ feito: true, equipamento: A }, { feito: false, equipamento: B }],
       fotosAtendimento: [{ id: "f1", equipamentoId: "eqA", url: IMG("antes"), momento: "ANTES" }],
-      anexosOs: [foto("dreno", "Dreno desobstruído", A), foto("quadro", "Quadro elétrico", null), foto("semacesso", "Sem acesso", B), foto("semlegenda", "  ", null)],
+      // REL-4453 (R11): a foto geral só entra marcada pelo escritório ("No relatório"); a do equipamento entra sempre
+      anexosOs: [foto("dreno", "Dreno desobstruído", A), foto("quadro", "Quadro elétrico", null, true), foto("semacesso", "Sem acesso", B), foto("semlegenda", "  ", null, true),
+        foto("estacionamento", "Estacionamento", null), foto("tirada", "Tirada pelo escritório", A, false)],
     }),
     ativ("a2", "EM_ANDAMENTO", { anexosOs: [foto("outra-atividade", "Filtro trocado", A)] }),
     ativ("a3", "CANCELADA", { anexosOs: [foto("cancelada", "Não vale", A), foto("cancelada-geral", "Não vale", null)] }),
@@ -53,6 +55,10 @@ describe("fotos do serviço (app) no relatório", () => {
       { url: IMG("semacesso"), legenda: "Sem acesso — Split do auditório" },
       { url: IMG("semlegenda"), legenda: LEGENDA_FOTO_SERVICO }, // foto antiga sem legenda: não sai sem texto
     ]);
+    // a geral sem marcar e a que o escritório tirou não saem
+    const tudo = JSON.stringify(blocosAtendidos(ativs, "Matriz"));
+    expect(tudo).not.toContain(IMG("estacionamento"));
+    expect(tudo).not.toContain(IMG("tirada"));
   });
 
   it("atividade cancelada não leva foto; o que não é imagem (documento) nunca vira foto", () => {

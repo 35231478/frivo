@@ -72,7 +72,7 @@ const OS: Eq[] = [
 // O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos): totais; por BLOCO e SALA, a identificação do
 // relatório (descrição · marca), a situação e o que foi encontrado; não atendidos com o motivo no fim
 const NOVO_FORMATO = [
-  "3 equipamentos atendidos · 1 com defeito · 1 não atendido",
+  "3 equipamentos atendidos · 1 em atenção · 1 não atendido",
   "",
   "Bloco A",
   "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar.",
@@ -167,7 +167,7 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     desmontar();
     const mudou = OS.map((e) => (e.id === "e1" ? { ...e, respostas: { i1: r({ status: "ATENCAO", observacao: "filtro rasgado" }), i2: r({ status: "OK" }) } } : e));
     await abrir(mudou);
-    expect(area().value.split("\n").slice(0, 4)).toEqual(["3 equipamentos atendidos · 2 com defeito · 1 não atendido", "", "Bloco A", "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar."]);
+    expect(area().value.split("\n").slice(0, 4)).toEqual(["3 equipamentos atendidos · 2 em atenção · 1 não atendido", "", "Bloco A", "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar."]);
     expect(area().value).toContain("Bloco B\nSala 101: Split · LG. Atenção: filtro rasgado.\n");
   });
 

@@ -72,16 +72,21 @@ describe("PDF do relatório de vistoria", () => {
     const r = await gerarRelatorioAtividadePdf(dados());
     const t = await textoDoPdf(r.bytes);
     for (const s of ["RELATÓRIO DE VISTORIA", "Relatório de vistoria REL-31", "CNPJ", "45.723.174/0001-10", "LOCALIZAÇÃO", "Av. da Localização",
-      "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "DURAÇÃO", "2 h 30 min",
-      "1. Resumo", "2 equipamentos vistoriados · 2 com defeito · 1 parado", "Atendidos 2 de 5 equipamentos da localização", "Acompanhou no local: Marta Nunes (Zeladora)",
-      "SALA / AMBIENTE", "EQUIPAMENTO", "SITUAÇÃO", "ENCONTRADO E O QUE PRECISA", "Parado", "Atenção", "entupido", "Precisa: Troca do compressor",
-      // o cabeçalho do bloco: a sala, a identificação (com o QR) e a situação
-      "Sala 1", "Split sala 1 · Agratto · QR QR-7781",
+      "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "TEMPO EM SERVIÇO", "2 h 30 min",
+      "1. Resumo", "2 equipamentos vistoriados · 1 em atenção · 1 parado", "Atendidos 2 de 5 equipamentos da localização",
+      "Nº", "SALA / AMBIENTE", "EQUIPAMENTO", "SITUAÇÃO", "ENCONTRADO E O QUE PRECISA", "Parado", "Atenção", "entupido", "Precisa: Troca do compressor",
+      // o cabeçalho do bloco: o número da tabela e a sala (a identificação e a situação ficam só na tabela)
+      "Sala 1", "Split sala 1 · Agratto",
+      // a execução técnica: o serviço, quem acompanhou no local
+      "SERVIÇO", "Vistoria técnica", "ACOMPANHOU NO LOCAL", "Marta Nunes, Zeladora",
       "Bandeja", "Conclusão", "A ala sul precisa de reparo.", "Próximo passo: Orçamento até 20/12.", "Observação do técnico", "Dois equipamentos com problema.",
       "Código de verificação 4F2A-91C3", "https://app.frivo.test/relatorio/atividade/a1?t=TOKEN",
     ]) expect(t, s).toContain(s);
-    for (const s of ["RELATÓRIO DE ATIVIDADE", "Agendada para", "Duração prevista", "Antes do serviço", "Depois do serviço", "1 atenção", "0 OK", "2 equipamentos, 6 fotos", "Higienização",
-      "Resumo de defeitos", "Relato do técnico", "Dreno: entupido", "Situação: Parado", "Bloco Sul ·"]) expect(t, s).not.toContain(s);
+    for (const s of ["RELATÓRIO DE ATIVIDADE", "Agendada para", "Duração prevista", "DURAÇÃO", "Antes do serviço", "Depois do serviço", "1 atenção", "0 OK", "2 equipamentos, 6 fotos", "Higienização",
+      "Resumo de defeitos", "Relato do técnico", "Dreno: entupido", "Situação: Parado", "Bloco Sul ·", "QR QR-", "Acompanhou no local:"]) expect(t, s).not.toContain(s);
+    // o que a tabela diz não se repete no equipamento: "Precisa" e a identificação uma vez só
+    expect(t.split("Precisa: Troca do compressor")).toHaveLength(2);
+    expect(t.split("Split sala 1 · Agratto")).toHaveLength(2);
     // o resumo e os blocos com o defeito primeiro (o parado antes do que está em atenção)
     expect(t.indexOf("Split sala 1 · Agratto")).toBeLessThan(t.indexOf("Split sala 2 · Agratto"));
     expect(t.lastIndexOf("Split sala 1 · Agratto")).toBeLessThan(t.lastIndexOf("Split sala 2 · Agratto"));
@@ -127,7 +132,7 @@ describe("PDF do relatório de higienização", () => {
   it("produto, fabricante, registro e método; antes e depois voltam; o mesmo resumo, sem etiqueta de contagem do checklist", async () => {
     const t = await textoDoPdf((await gerarRelatorioAtividadePdf(dados({ tipoOs: { nome: "Higienização", modeloRelatorio: "HIGIENIZACAO" } }))).bytes);
     for (const s of ["RELATÓRIO DE HIGIENIZAÇÃO", "Higienização", "PRODUTO USADO", "Bactericida Fictício", "FABRICANTE", "Química Exemplo", "REGISTRO", "MS 0.0000.0000", "Método", "Pulverização e enxágue.",
-      "Antes do serviço", "Depois do serviço", "Bandeja", "2 equipamentos higienizados · 2 com defeito · 1 parado"]) expect(t, s).toContain(s);
+      "Antes do serviço", "Depois do serviço", "Bandeja", "2 equipamentos higienizados · 1 em atenção · 1 parado"]) expect(t, s).toContain(s);
     for (const s of ["0 OK", "1 atenção", "Resumo de defeitos"]) expect(t, s).not.toContain(s);
   });
 });

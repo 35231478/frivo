@@ -5,13 +5,15 @@ const quantidadeTexto = (n: number) => n.toLocaleString("pt-BR", { maximumFracti
 import { CabecalhoEmpresa, DadosClienteContrato, type EmpresaInfo, type ClienteInfo, type ContratoInfo } from "./cabecalho-relatorio";
 import type { PmocDaOs } from "@/lib/pmoc-rt-relatorio";
 import { SecaoAtividade, type AtividadeSecao } from "./secao-atividade";
-import { BlocosEquipamentos, EtiquetaSituacao, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
+import { EtiquetaSituacao, SecaoAdicionais, SecaoFotosServico } from "./relatorio-os-documento";
+import { CartoesEquipamentos, NumeroEquipamento } from "./cartao-equipamento";
 import { PRESO_AO_SEGUINTE, SEM_QUEBRA } from "./fotos-relatorio";
 import type { AdicionalRelatorio, BlocoEquipamento, FotoRelatorio } from "@/lib/relatorio-os/dados";
 import { ExecutadoPor } from "./executado-por";
 import type { ExecutorRelatorio } from "@/lib/relatorio-os/executado-por";
 import { montarConteudoAtividade, type ConteudoAtividade, type LinhaResumo } from "@/lib/relatorio-os/conteudo-atividade";
-import { textoDuracao, textoHora } from "@/lib/relatorio-os/horas";
+import { ROTULO_TEMPO_EM_SERVICO, textoHora, textoTempoEmServico } from "@/lib/relatorio-os/horas";
+import { rotuloComum, textoItensComuns } from "@/lib/relatorio-os/checklist-comum";
 
 export interface MaterialRelatorio { id: string; descricao: string; quantidade: number; unidade: string; equipamento: string | null }
 export interface AceiteRelatorio { nome: string | null; assinatura: string | null; confirmadoEm: Date | string | null; noLocal: boolean }
@@ -47,7 +49,10 @@ function Titulo({ children }: { children: React.ReactNode }) {
   return <p className="text-xs uppercase tracking-wider text-ink-muted mb-2" style={PRESO_AO_SEGUINTE}>{children}</p>;
 }
 
-/** R4: as horas reais da visita (só as que o app gravou) e o dia; nada de hora agendada como início */
+/**
+ * R4: as horas reais da visita (só as que o app gravou) e o dia; nada de hora agendada como início. O tempo em serviço
+ * vem com as pausas (das 08:10 às 15:31 com 1 h 38 de almoço: "5 h 43 min (pausas 1 h 38 min)")
+ */
 function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; conteudo: ConteudoAtividade }) {
   const h = c.horas;
   const itens = [
@@ -56,7 +61,7 @@ function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; c
     { rotulo: "Chegada", valor: h.chegada ? textoHora(h.chegada, h.dia) : null },
     { rotulo: "Início", valor: h.inicio ? textoHora(h.inicio, h.dia) : null },
     { rotulo: "Fim", valor: h.fim ? textoHora(h.fim, h.dia) : null },
-    { rotulo: "Duração", valor: textoDuracao(h.duracaoMin) },
+    { rotulo: ROTULO_TEMPO_EM_SERVICO, valor: textoTempoEmServico(h) },
   ].filter((i) => i.valor);
   return (
     <div className="py-4 border-b border-surface-border flex flex-wrap gap-x-8 gap-y-3 text-sm" data-dados-visita>
@@ -69,14 +74,18 @@ function DadosVisita({ os, conteudo: c }: { os: AtividadeDocumentoProps["os"]; c
 
 /** As colunas da tabela do resumo (classes inteiras: o Tailwind só gera o que aparece escrito) */
 const COLUNAS_RESUMO = {
-  comSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_auto_minmax(0,1.5fr)]",
-  semSituacao: "sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.5fr)]",
+  comSituacao: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)_auto_minmax(0,1.5fr)]",
+  semSituacao: "sm:grid-cols-[2rem_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.5fr)]",
 };
 
-/** Uma linha da tabela: a sala em destaque (leva ao bloco), o setor, o equipamento, a situação e o que foi encontrado */
-function LinhaDoResumo({ l, colunas, comSituacao, agrupado }: { l: LinhaResumo; colunas: string; comSituacao: boolean; agrupado: boolean }) {
+/**
+ * Uma linha da tabela (o índice): o número e a sala levam ao cartão do equipamento (que tem o mesmo número); o setor,
+ * o equipamento, a situação e o que foi encontrado só aqui
+ */
+function LinhaDoResumo({ l, numero, colunas, comSituacao, agrupado }: { l: LinhaResumo; numero: number; colunas: string; comSituacao: boolean; agrupado: boolean }) {
   return (
-    <li className={`grid grid-cols-1 ${colunas} gap-x-3 gap-y-1 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
+    <li className={`grid grid-cols-[2rem_minmax(0,1fr)] ${colunas} gap-x-3 gap-y-1 px-2 py-2 items-start`} style={SEM_QUEBRA} data-linha-resumo={l.id}>
+      <a href={`#equipamento-${l.id}`} className="row-span-4 sm:row-span-1" aria-label={`Equipamento ${numero}`}><NumeroEquipamento n={numero} /></a>
       <span className="break-words">
         <a href={`#equipamento-${l.id}`} className="font-semibold text-ink hover:underline" data-sala>{l.sala ?? "Ambiente não informado"}</a>
         {l.setor && !agrupado && <span className="block text-xs text-ink-muted" data-setor>{l.setor}</span>}
@@ -93,16 +102,17 @@ function LinhaDoResumo({ l, colunas, comSituacao, agrupado }: { l: LinhaResumo; 
 
 /**
  * R4: o RESUMO NO TOPO (revisão do Edione, vistoria OS-4474; no lugar do texto corrido montado pela máquina): a linha
- * de totais, o escopo da localização, quem acompanhou e a TABELA com uma linha por equipamento (com defeito primeiro;
- * por setor quando há mais de um), que é também o índice do link: cada sala leva ao bloco do equipamento.
+ * de totais, o escopo da localização, o checklist igual em todos ("Em todos os 32") e a TABELA NUMERADA com uma linha
+ * por equipamento (com defeito primeiro; por setor quando há mais de um), que é também o índice do link: cada linha
+ * leva ao cartão do equipamento, com o mesmo número.
  */
 export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
-  const temAlgo = c.contagem || c.escopo || c.acompanhante || c.linhas.length;
+  const temAlgo = c.contagem || c.escopo || c.checklistComum || c.linhas.length;
   if (!temAlgo) return null;
   const colunas = c.mostrarSituacao ? COLUNAS_RESUMO.comSituacao : COLUNAS_RESUMO.semSituacao;
   const agrupado = c.grupos.some((g) => g.setor);
   return (
-    <section className="py-4 border-b border-surface-border space-y-3" data-resumo-topo>
+    <section id="resumo" className="py-4 border-b border-surface-border space-y-3 scroll-mt-4" data-resumo-topo>
       <Titulo>Resumo</Titulo>
       {(c.contagem || c.escopo) && (
         <div className="space-y-0.5">
@@ -110,15 +120,15 @@ export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
           {c.escopo && <p className="text-xs text-ink-muted" data-escopo>{c.escopo}</p>}
         </div>
       )}
-      {c.acompanhante && (
-        <p className="text-sm text-ink" data-acompanhante>
-          <span className="text-ink-muted">Acompanhou no local:</span> {c.acompanhante.nome}{c.acompanhante.funcao && <span className="text-ink-muted"> ({c.acompanhante.funcao})</span>}
+      {c.checklistComum && (
+        <p className="text-sm text-ink" data-checklist-comum>
+          <span className="font-semibold">{rotuloComum(c.checklistComum)}:</span> {textoItensComuns(c.checklistComum)}
         </p>
       )}
       {c.linhas.length > 0 && (
         <nav aria-label="Equipamentos do relatório" className="text-sm" data-indice-equipamentos>
           <div className={`hidden sm:grid ${colunas} gap-x-3 px-2 py-1.5 bg-surface-alt border-b border-surface-border text-xs uppercase font-semibold text-ink-muted`}>
-            <span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}<span>Encontrado e o que precisa</span>
+            <span>Nº</span><span>Sala / ambiente</span><span>Equipamento</span>{c.mostrarSituacao && <span>Situação</span>}<span>Encontrado e o que precisa</span>
           </div>
           {c.grupos.map((g, i) => (
             <div key={g.setor ?? `g${i}`} data-grupo-resumo={g.setor ?? ""}>
@@ -128,7 +138,7 @@ export function ResumoTopo({ conteudo: c }: { conteudo: ConteudoAtividade }) {
                 </p>
               )}
               <ul className="divide-y divide-surface-border">
-                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} />)}
+                {g.linhas.map((l) => <LinhaDoResumo key={l.id} l={l} numero={c.numeros[l.id]} colunas={colunas} comSituacao={c.mostrarSituacao} agrupado={agrupado} />)}
               </ul>
             </div>
           ))}
@@ -172,6 +182,33 @@ function Higienizacao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   );
 }
 
+/**
+ * Revisão do relatório ao cliente (REL-4453): a "Execução técnica" diz o serviço executado (uma vez), a equipe com os
+ * nomes e quem acompanhou no local; o questionário e as fotos da atividade seguem embaixo, sem repetir o título
+ */
+function ExecucaoTecnica({ atividade, conteudo: c }: { atividade: AtividadeSecao; conteudo: ConteudoAtividade }) {
+  const e = c.execucao;
+  const campos = [
+    { rotulo: "Serviço", valor: e.servico, dado: "servico" },
+    { rotulo: "Equipe", valor: e.equipe, dado: "equipe" },
+    { rotulo: "Acompanhou no local", valor: c.acompanhante && [c.acompanhante.nome, c.acompanhante.funcao].filter(Boolean).join(", "), dado: "acompanhante" },
+  ].filter((x) => x.valor);
+  return (
+    <div className="py-4 border-b border-surface-border" data-execucao-tecnica>
+      <Titulo>Execução técnica</Titulo>
+      {campos.length > 0 && (
+        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2 text-sm mb-3">
+          {campos.map((x) => (
+            <div key={x.dado} data-execucao={x.dado}><dt className="text-xs text-ink-muted">{x.rotulo}</dt><dd className="text-ink">{x.valor}</dd></div>
+          ))}
+        </dl>
+      )}
+      <SecaoAtividade atividade={atividade} semHorasERelato semCabecalho />
+      <ObservacaoTecnico conteudo={c} />
+    </div>
+  );
+}
+
 /** R4: a conclusão e o próximo passo, texto do escritório */
 function Conclusao({ conteudo: c }: { conteudo: ConteudoAtividade }) {
   if (!c.conclusao) return null;
@@ -200,7 +237,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
       <ResumoTopo conteudo={conteudo} />
       <Higienizacao conteudo={conteudo} />
 
-      <BlocosEquipamentos blocos={blocos} contagem={false} />
+      <CartoesEquipamentos blocos={blocos} numeros={conteudo.numeros} />
       <SecaoAdicionais adicionais={adicionais} fotos interna={false} />
       <SecaoFotosServico fotos={fotosServico} />
 
@@ -220,11 +257,7 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
 
       {/* Na impressão, a "Execução técnica" e o "Executado por" vão juntos: o fecho nunca cai sozinho na última folha */}
       <div style={{ breakInside: "avoid", pageBreakInside: "avoid" }} data-execucao-com-fecho>
-        <div className="py-4 border-b border-surface-border">
-          <p className="text-xs uppercase tracking-wider text-ink-muted mb-3">Execução técnica</p>
-          <SecaoAtividade atividade={atividade} semHorasERelato />
-          <ObservacaoTecnico conteudo={conteudo} />
-        </div>
+        <ExecucaoTecnica atividade={atividade} conteudo={conteudo} />
 
         <Conclusao conteudo={conteudo} />
 
@@ -257,8 +290,8 @@ export function AtividadeDocumento({ empresa, os, atividade, equipamentos, adici
           </div>
         )}
         <div className="text-right text-xs text-ink-subtle self-end">
-          <p>Conclusão: {os.dataConclusao ? formatarData(os.dataConclusao, "dd/MM/yyyy 'às' HH:mm") : "—"}</p>
-          {verificacao && <p className="mt-1" data-codigo-verificacao>Código de verificação <span className="font-mono font-semibold text-ink">{verificacao.codigo}</span></p>}
+          {/* Um horário de conclusão só: o da assinatura (o "Executado por"); o rodapé não repete outro */}
+          {verificacao && <p data-codigo-verificacao>Código de verificação <span className="font-mono font-semibold text-ink">{verificacao.codigo}</span></p>}
           <p className="mt-1">{empresa.nomeFantasia ?? empresa.nome} · Documento eletrônico — Frivo</p>
         </div>
       </div>

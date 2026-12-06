@@ -16,17 +16,18 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/ui/form-field";
+import { OPCOES_FOTOS_POR_EQUIPAMENTO } from "@/lib/relatorio-os/fotos";
 
-export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null }
+export interface TipoOsModelo { id: string; nome: string; modeloRelatorio: string | null; relatorioFotosPorEquipamento?: number | null }
 
 /**
  * R4: o relatório da ATIVIDADE (o que o cliente recebe pelo link e no PDF) por tipo de OS. Cada tipo escolhe o
  * modelo (padrão, vistoria, higienização); as seções de todos os tipos e as de cada modelo ligam e desligam aqui; e o
  * padrão da higienização da empresa (a OS que não informa outro usa este).
  */
-function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onModelo, onSecao, onHig }: {
-  tipos: TipoOsModelo[]; modelos: Record<string, string | null>; cfg: ConfigRelatorioOs; hig: DadosHigienizacao; podeEditar: boolean;
-  onModelo: (tipoId: string, modelo: string | null) => void; onSecao: (id: SecaoAtividadeId, ativo: boolean) => void;
+function RelatorioAtividadePorTipo({ tipos, modelos, fotos, cfg, hig, podeEditar, onModelo, onFotos, onSecao, onHig }: {
+  tipos: TipoOsModelo[]; modelos: Record<string, string | null>; fotos: Record<string, number | null>; cfg: ConfigRelatorioOs; hig: DadosHigienizacao; podeEditar: boolean;
+  onModelo: (tipoId: string, modelo: string | null) => void; onFotos: (tipoId: string, limite: number | null) => void; onSecao: (id: SecaoAtividadeId, ativo: boolean) => void;
   onHig: (campo: keyof DadosHigienizacao, valor: string) => void;
 }) {
   // O modelo sem seção própria para ligar (a vistoria usa só as de todos os tipos) não ganha um título vazio
@@ -39,7 +40,7 @@ function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onMod
       <div className="px-4 py-3 border-b border-surface-border bg-surface-alt/40 flex items-center gap-2 text-sm">
         <FileText className="w-4 h-4 text-ink-muted" />
         <span className="font-semibold text-ink">Relatório da atividade por tipo de OS</span>
-        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto usado e método." rotulo="Relatório da atividade" lado="direita" />
+        <Dica texto="O relatório que o cliente recebe pelo link e em PDF. O modelo define o título e as seções. Vistoria: resumo de defeitos e sem fotos de antes e depois. Higienização: produto usado e método. Fotos por equipamento: o padrão é todas; com um limite, cada equipamento leva primeiro uma foto de antes e uma de depois." rotulo="Relatório da atividade" lado="direita" />
       </div>
       <div className="p-4 space-y-5">
         {tipos.length === 0 ? (
@@ -49,12 +50,20 @@ function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onMod
             {tipos.map((t) => (
               <li key={t.id} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2" data-tipo-os={t.id}>
                 <span className="text-sm text-ink break-words min-w-0">{t.nome}</span>
-                <Select aria-label={`Modelo do relatório de ${t.nome}`} className="sm:w-56" disabled={!podeEditar}
-                  value={modelos[t.id] && MODELOS_RELATORIO[modelos[t.id] as keyof typeof MODELOS_RELATORIO]?.implementado ? modelos[t.id]! : ""}
-                  onChange={(e) => onModelo(t.id, e.target.value || null)}>
-                  <option value="">Padrão</option>
-                  {MODELOS_NA_TELA.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-                </Select>
+                <div className="flex flex-col sm:flex-row gap-2 shrink-0">
+                  <Select aria-label={`Modelo do relatório de ${t.nome}`} className="sm:w-48" disabled={!podeEditar}
+                    value={modelos[t.id] && MODELOS_RELATORIO[modelos[t.id] as keyof typeof MODELOS_RELATORIO]?.implementado ? modelos[t.id]! : ""}
+                    onChange={(e) => onModelo(t.id, e.target.value || null)}>
+                    <option value="">Padrão</option>
+                    {MODELOS_NA_TELA.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+                  </Select>
+                  {/* Revisão do relatório ao cliente: o limite de fotos de cada equipamento (padrão: todas) */}
+                  <Select aria-label={`Fotos por equipamento de ${t.nome}`} className="sm:w-44" disabled={!podeEditar} data-fotos-por-equipamento={t.id}
+                    value={fotos[t.id] ? String(fotos[t.id]) : ""} onChange={(e) => onFotos(t.id, e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Todas as fotos</option>
+                    {OPCOES_FOTOS_POR_EQUIPAMENTO.map((n) => <option key={n} value={n}>Até {n} por equipamento</option>)}
+                  </Select>
+                </div>
               </li>
             ))}
           </ul>
@@ -109,6 +118,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   const [especialidades, setEspecialidades] = useState(especialidadesInicial);
   // R4: modelo por tipo de OS e o padrão da higienização
   const [modelos, setModelos] = useState<Record<string, string | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.modeloRelatorio])));
+  const [fotos, setFotos] = useState<Record<string, number | null>>(() => Object.fromEntries((tiposOs ?? []).map((t) => [t.id, t.relatorioFotosPorEquipamento ?? null])));
   const [hig, setHig] = useState<DadosHigienizacao>(higienizacaoInicial ?? { produto: null, fabricante: null, registro: null, metodo: null });
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -122,7 +132,7 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
   async function salvar() {
     setSalvando(true); setMsg(null);
     try {
-      const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, higienizacao: hig }) }) });
+      const r = await fetch("/api/configuracoes/impressao-os", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...cfg, mostrarEspecialidadesTecnico: especialidades, ...(tiposOs && { modelosPorTipo: modelos, fotosPorTipo: fotos, higienizacao: hig }) }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.erro ?? "Não foi possível salvar."); return; }
       toast("Configuração salva. Vale para os próximos relatórios abertos ou impressos.");
@@ -192,8 +202,9 @@ export function ImpressaoOsClient({ inicial, especialidadesInicial = true, podeE
 
       {tiposOs && (
         <RelatorioAtividadePorTipo
-          tipos={tiposOs} modelos={modelos} cfg={cfg} hig={hig} podeEditar={podeEditar}
+          tipos={tiposOs} modelos={modelos} fotos={fotos} cfg={cfg} hig={hig} podeEditar={podeEditar}
           onModelo={(id, m) => { setModelos((x) => ({ ...x, [id]: m })); setMsg(null); }}
+          onFotos={(id, n) => { setFotos((x) => ({ ...x, [id]: n })); setMsg(null); }}
           onSecao={(id, ativo) => mudar(id, { ativo })}
           onHig={(c, v) => { setHig((h) => ({ ...h, [c]: v })); setMsg(null); }}
         />

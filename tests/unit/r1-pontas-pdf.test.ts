@@ -39,8 +39,9 @@ describe("(a) a grade de fotos alinhada pelo topo", () => {
   it("o tamanho de cada foto: a largura da coluna, a altura proporcional (até 3:4); a linha mede a mais alta", () => {
     expect(tamanhoNaGrade(150, { width: 1600, height: 1200 })).toEqual({ w: 150, h: 112.5 });
     expect(tamanhoNaGrade(150, { width: 1200, height: 1600 })).toEqual({ w: 150, h: 200 });
-    // mais alta que 3:4: estreita, nunca passa de 4/3 da largura
-    expect(tamanhoNaGrade(150, { width: 500, height: 2000 })).toEqual({ w: 50, h: 200 });
+    // mais alta que 3:4 (revisão do relatório ao cliente): a célula é a mesma 3:4, PREENCHIDA (a sobra é recortada em
+    // cima; a marca d'água fica embaixo), sem faixas nas laterais
+    expect(tamanhoNaGrade(150, { width: 500, height: 2000 })).toEqual({ w: 150, h: 200 });
     expect(alturaLinha(150, [{ img: { width: 1600, height: 1200 }, legenda: null }, { img: { width: 1200, height: 1600 }, legenda: null }])).toBe(208);
     expect(alturaLinha(150, [{ img: { width: 1600, height: 1200 }, legenda: "Dreno" }])).toBe(112.5 + 14 + 8);
   });
