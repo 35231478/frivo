@@ -195,7 +195,8 @@ describe.skipIf(!URL_PG)("App do técnico: O que levar e Como chegar (PostgreSQL
       expect(texto).not.toMatch(/777\.77|555\.55|333\.33/);
       expect(texto).not.toMatch(/valorVendaUnit|custoUnit|valorUnitario|valorTotal|valorPadrao/);
     }
-    expect(Object.keys(cartaoDe(await meuDia(), "atA").materiais[0]).sort()).toEqual(["chave", "descricao", "quantidade", "unidade"]);
+    // A17: o produto (identidade, para o "Carregado") também vai; valor nenhum
+    expect(Object.keys(cartaoDe(await meuDia(), "atA").materiais[0]).sort()).toEqual(["chave", "descricao", "produtoId", "quantidade", "unidade"]);
   });
 
   it("ESCOPO: o técnico só recebe o das OS DELE; a OS de outro técnico é recusada; outra empresa não existe", async () => {

@@ -16,10 +16,11 @@ describe("heap do next build (scripts/build.mjs)", () => {
     expect(nodeOptionsDoBuild({ VERCEL: "" })).toBe(`--max-old-space-size=${HEAP_COM_TIPOS_MB}`); // vazio = fora da Vercel
   });
 
-  it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos (CI) segue com 6 GB", () => {
+  it("cabe na máquina de 8 GB da Vercel com folga; a checagem de tipos do next build (CI e local) com 8 GB", () => {
     expect(HEAP_VERCEL_MB).toBeLessThanOrEqual(4096);
     expect(HEAP_VERCEL_MB).toBeGreaterThanOrEqual(2048);
-    expect(HEAP_COM_TIPOS_MB).toBe(6144);
+    // 06/12: a checagem de tipos chegou a 6,6 GB de RSS na master e estourou o teto de 6 GB no CI (runner de 16 GB)
+    expect(HEAP_COM_TIPOS_MB).toBe(8192);
   });
 
   it("um --max-old-space-size já no NODE_OPTIONS (painel da Vercel, máquina local) vale; as outras opções ficam", () => {

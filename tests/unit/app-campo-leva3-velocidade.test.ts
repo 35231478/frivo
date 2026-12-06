@@ -36,7 +36,8 @@ const cor = (valor: string | null): string => {
 
 describe("campo-sol: contraste para ler no sol", () => {
   it("a raiz do app do técnico liga o campo-sol", () => {
-    expect(ler("components/tecnico/app-tecnico.tsx")).toMatch(/className="min-h-screen bg-surface-page campo-sol"/);
+    // Hotfix iPhone: a raiz é a área que rola (fixa na tela), com o campo-sol de sempre
+    expect(ler("components/tecnico/app-tecnico.tsx")).toMatch(/className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app/);
   });
 
   it("texto de apoio: 7:1 no branco e no fundo da página (antes: 6:1 e 5,6:1)", () => {

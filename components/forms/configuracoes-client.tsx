@@ -408,6 +408,25 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <ToggleSwitch label="Exigir prestação de contas de material para finalizar a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Materiais &amp; Compras). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
         </ToggleGroup>
 
+        {/* A17: a conferência do material do campo e o estoque do veículo */}
+        <ToggleGroup title="Materiais do campo e estoque do veículo">
+          <div data-cfg-conferir-materiais>
+            <ToggleSwitch label="Conferir materiais das OS concluídas" dica="Ligado: a fila Operacional › Conferir materiais mostra as OS concluídas com material lançado em campo (ou sem material num tipo que usa), com os destaques, para aprovar ou corrigir. Desligado: a fila some do menu."
+              checked={cfg.conferirMateriais} onChange={() => toggleCfg("conferirMateriais")} />
+          </div>
+          {cfg.conferirMateriais && (
+            <FormField label="Destacar quando o lançado passar do previsto em (%)" name="materiaisToleranciaPct" className="max-w-xs"
+              dica="O previsto vem do material do serviço (por OS ou por equipamento). Ex.: 50 = destaca o lançado 50% acima ou abaixo do previsto.">
+              <Input inputMode="numeric" value={String(cfg.materiaisToleranciaPct ?? "")} className="max-w-[140px]" data-campo="materiaisToleranciaPct"
+                onChange={(e) => { const s = e.target.value.replace(/\D/g, ""); setCfg((c) => ({ ...c, materiaisToleranciaPct: (s === "" ? "" : Number(s)) as unknown as number })); }} />
+            </FormField>
+          )}
+          <div data-cfg-estoque-veiculo>
+            <ToggleSwitch label="Controlar estoque do veículo" dica="Ligue depois da primeira contagem de cada veículo (Estoque › Contagens). Ligado: o app mostra o saldo do veículo e avisa quando vai faltar, o “Carregado” do O que levar passa do estoque da empresa para o veículo e a contagem do veículo compara com o saldo dele. Desligado: o app não mostra saldo nem aviso de estoque."
+              checked={cfg.controlarEstoqueVeiculo} onChange={() => toggleCfg("controlarEstoqueVeiculo")} />
+          </div>
+        </ToggleGroup>
+
         <ToggleGroup title="Notificações" dica="Mensagens enviadas automaticamente ao cliente na abertura e na conclusão das ordens de serviço.">
           <ToggleSwitch label="Notificar cliente por e-mail ao abrir OS" checked={cfg.notifEmailAbrirOs} onChange={() => toggleCfg("notifEmailAbrirOs")} />
           <ToggleSwitch label="Notificar cliente por e-mail ao concluir OS" checked={cfg.notifEmailConcluirOs} onChange={() => toggleCfg("notifEmailConcluirOs")} />

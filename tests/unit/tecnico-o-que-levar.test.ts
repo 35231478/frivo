@@ -97,7 +97,8 @@ describe("O que levar — os materiais previstos de UMA OS", () => {
   it("NENHUM valor sai: o material previsto só tem identidade, descrição, unidade e quantidade", () => {
     const comValor = { ...mat("Filtro G4", 2, { produtoId: "pFiltro" }), valorVendaUnit: 89.9, custoUnit: 41.2 };
     const [m] = materiaisPrevistosDaOs([servico({ materiais: [comValor] })]);
-    expect(Object.keys(m).sort()).toEqual(["chave", "descricao", "quantidade", "unidade"]);
+    // A17: o produto (identidade, para o "Carregado") também vai; valor nenhum
+    expect(Object.keys(m).sort()).toEqual(["chave", "descricao", "produtoId", "quantidade", "unidade"]);
     expect(JSON.stringify(m)).not.toMatch(/89|41|valor|custo/i);
   });
 });

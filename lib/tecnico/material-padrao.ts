@@ -19,6 +19,12 @@ export interface RegraMaterialPadrao {
   /** Faixa de capacidade em BTU/h (inclusiva); null = sem limite daquele lado */
   capacidadeMin: number | null; capacidadeMax: number | null;
   /**
+   * A17: "OS" = quantidade fixa uma vez por OS; "EQUIPAMENTO" (ou ausente) = por equipamento. A lista pronta por
+   * equipamento (sugestaoDeMaterial) usa só as por equipamento: a por OS entra no previsto da OS (O que levar,
+   * conferência dos materiais), não na lista do Concluir (uma OS com várias atividades contaria uma vez por atividade).
+   */
+  por?: "OS" | "EQUIPAMENTO";
+  /**
    * A17: de onde veio. Ausente = o material padrão POR EQUIPAMENTO do serviço (servico_materiais_equipamento);
    * "COMPOSICAO" = a composição do serviço (servico_materiais, kit aberto), por unidade do serviço = por equipamento
    * atendido — só para o serviço SEM material por equipamento cadastrado (os dois juntos contariam em dobro)
@@ -47,7 +53,7 @@ export interface LinhaSugerida {
 }
 
 export const ACAO_MATERIAL_SUGERIDO = "Material sugerido, a conferir";
-export const AJUDA_MATERIAL_EQUIPAMENTO = "O que cada equipamento atendido costuma consumir neste serviço. Ao concluir a atividade sem material lançado, o app mostra a lista pronta para o técnico confirmar ou ajustar. Sem faixa de capacidade, vale para qualquer equipamento.";
+export const AJUDA_MATERIAL_EQUIPAMENTO = "O que este serviço costuma consumir em campo, de qualquer produto do cadastro. Por OS: quantidade fixa, uma vez por OS. Por equipamento: quantidade para cada equipamento atendido, com faixa de capacidade opcional (sem faixa, vale para qualquer equipamento). Entra no previsto do \"O que levar\", na conferência dos materiais e na lista pronta do app ao concluir.";
 export const MAX_LINHAS_MATERIAL_EQUIPAMENTO = 200;
 
 /** A capacidade cabe na faixa? Sem faixa: sempre. Com faixa e sem capacidade conhecida: não (não dá para saber) */
@@ -67,7 +73,7 @@ export function sugestaoDeMaterial(mp: MaterialPadraoRetrato | null | undefined,
   for (const e of concluidos) {
     const cap = mp.capacidades[e.id] ?? null;
     for (const r of mp.regras) {
-      if (!(r.quantidade > 0) || !cabeNaFaixa(cap, r.capacidadeMin, r.capacidadeMax)) continue;
+      if (r.por === "OS" || !(r.quantidade > 0) || !cabeNaFaixa(cap, r.capacidadeMin, r.capacidadeMax)) continue;
       const chave = `${e.id}|${r.produtoId}`;
       const ja = saida.find((l) => l.chave === chave);
       if (ja) ja.quantidade = arred(ja.quantidade + r.quantidade);

@@ -28,7 +28,7 @@ import { formatarCpfCnpj } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
 import { enderecoStr } from "@/components/relatorio/cabecalho-relatorio";
 import { CONFIG_RELATORIO_PADRAO, mostraSecao, type ConfigRelatorioOs } from "@/lib/relatorio-os/config";
-import { higienizacaoDoRelatorio, modeloDoTipo, tituloDoRelatorio, type DadosHigienizacao, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
+import { higienizacaoDoRelatorio, modeloDoTipo, tituloDoRelatorio, type DadosHigienizacao, type MaterialComRegistro, type ModeloRelatorioId } from "@/lib/relatorio-os/modelos";
 import { PARTICIPIO_PADRAO, textoEscopo } from "@/lib/relatorio-os/situacao";
 import { resumoDosEquipamentos, situacaoDoBloco, type GrupoResumo, type LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 import { horasReais, type HorasReais } from "@/lib/relatorio-os/horas";
@@ -58,8 +58,10 @@ export interface EntradaConteudoAtividade {
   blocos: BlocoEquipamento[];
   /** Quantos equipamentos ativos a localização tem (null/ausente = sem localização) */
   totalDaLocalizacao?: number | null;
-  /** O padrão da empresa para a higienização (Configurações › Impressão da OS) */
+  /** O padrão da empresa para a higienização (Configurações › Impressão da OS): plano B */
   higienizacaoPadrao?: DadosHigienizacao | null;
+  /** A17: os materiais lançados na OS (sem os estornados), com fabricante e registro do produto */
+  materiaisLancados?: MaterialComRegistro[];
   /** A configuração de impressão (ausente: a padrão) */
   config?: ConfigRelatorioOs;
 }
@@ -136,7 +138,7 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
   const a = x.atividade;
   const higienizacao = modelo?.id === "HIGIENIZACAO" ? higienizacaoDoRelatorio({
     produto: a.higienizacaoProduto, fabricante: a.higienizacaoFabricante, registro: a.higienizacaoRegistro, metodo: a.higienizacaoMetodo,
-  }, x.higienizacaoPadrao ?? null) : null;
+  }, x.higienizacaoPadrao ?? null, x.materiaisLancados ?? []) : null;
   const higienizacaoVisivel = higienizacao && {
     ...(ve("higienizacaoProduto") ? { produto: higienizacao.produto, fabricante: higienizacao.fabricante, registro: higienizacao.registro } : { produto: null, fabricante: null, registro: null }),
     metodo: ve("higienizacaoMetodo") ? higienizacao.metodo : null,

@@ -163,15 +163,17 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 
   it("o rodapé da OS: o fundo desce até a borda (por trás da cápsula) e os botões ficam logo acima da barra medida", async () => {
     const { RodapeOs, RODAPE_SOBRE_A_BARRA, ACIMA_DA_BARRA } = await import("@/components/tecnico/os-moldura");
-    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: 0, paddingBottom: ACIMA_DA_BARRA.bottom });
-    expect(ACIMA_DA_BARRA.bottom).toContain("var(--tec-barra");
+    // Hotfix 2 do iPhone: o fundo desce até o fim REAL da tela (--tec-fundo; 0 fora do app instalado) e os botões ficam
+    // em cima da barra inteira; o que fica "acima da barra" desce o mesmo tanto que ela
+    expect(RODAPE_SOBRE_A_BARRA).toEqual({ bottom: "calc(-1 * var(--tec-fundo, 0px))", paddingBottom: "var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px)))" });
+    expect(ACIMA_DA_BARRA.bottom).toBe("calc(var(--tec-barra, calc(4rem + var(--area-segura-baixo, 0px))) - var(--tec-fundo, 0px))");
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, proximoTitulo: "Split Hi-Wall", onAcao: () => {}, menu: null }));
     });
     const rodape = document.body.querySelector("[data-rodape-os]") as HTMLElement;
-    expect(rodape.style.bottom).toBe("0px");
-    expect(rodape.style.paddingBottom).toBe(ACIMA_DA_BARRA.bottom);
+    expect(rodape.style.bottom).toBe(RODAPE_SOBRE_A_BARRA.bottom);
+    expect(rodape.style.paddingBottom).toBe(RODAPE_SOBRE_A_BARRA.paddingBottom);
     // abaixo da barra (z-30), para a cápsula ficar por cima do fundo do rodapé
     expect(rodape.className).toContain("z-20");
   });
@@ -213,8 +215,11 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
 describe("a barra em cápsula: o CSS", () => {
   it("margem lateral e do rodapé com a área do gesto de início (safe-area); o envoltório não pega o toque", () => {
     const r = regra(".barra-app");
-    expect(r).toContain("env(safe-area-inset-bottom)");
-    expect(r).toMatch(/padding:\s*8px 10px/);
+    // Hotfix 2 do iPhone: a área do indicador de início UMA vez (a variável que é o env()) e no máximo 8 px de margem;
+    // a barra desce até o fim real da tela no app instalado
+    expect(r).toMatch(/padding:\s*8px 10px calc\(var\(--area-segura-baixo\) \+ 8px\);/);
+    expect(r).not.toContain("env(");
+    expect(r).toContain("bottom: calc(-1 * var(--tec-fundo, 0px))");
     expect(r).toContain("pointer-events: none");
   });
 

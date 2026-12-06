@@ -51,6 +51,9 @@ const ITEM_23: [string, string][] = [
   ["atividades_os", "precisa_orcamento"], ["atividades_os", "precisa_orcamento_obs"], ["atividades_os", "precisa_orcamento_em"], ["tipos_os", "pedir_orcamento"],
 ];
 
+/** Colunas da tabela criadas por um SQL POSTERIOR ao do T4 (conferidas no teste daquele SQL) */
+const COLUNAS_DE_DEPOIS = ["por"]; // A17: prisma/sql/2027-04-20_materiais_a17.sql (tests/unit/a17-sql)
+
 describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", () => {
   beforeAll(() => {
     execFileSync("psql", [URL!, "-v", "ON_ERROR_STOP=1", "-q",
@@ -98,7 +101,8 @@ describe.skipIf(!URL)("SQL de produção: T4 regras do app (PostgreSQL real)", (
   it("item 16: a tabela nova nasce vazia, IDÊNTICA à do Prisma (colunas, índices e chaves), com empresa_id", () => {
     const colunas = (schema: string) => sql(`SELECT string_agg(column_name || ':' || data_type || ':' || is_nullable || ':' || coalesce(column_default, '-')
       || ':' || coalesce(numeric_precision::text, '-') || ':' || coalesce(numeric_scale::text, '-'), ',' ORDER BY column_name)
-      FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = 'servico_materiais_equipamento'`);
+      FROM information_schema.columns WHERE table_schema = '${schema}' AND table_name = 'servico_materiais_equipamento'
+      AND column_name NOT IN (${COLUNAS_DE_DEPOIS.map((c) => `'${c}'`).join(", ")})`);
     expect(colunas(SCHEMA)).toContain("empresa_id:text:NO:-");
     expect(colunas(SCHEMA)).toContain("quantidade:numeric:NO:-:12:3");
     expect(colunas(SCHEMA)).toContain("capacidade_min_btuh:integer:YES:-");

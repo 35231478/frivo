@@ -235,7 +235,11 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
     // Materiais usados em campo nesta atividade (sem valores: o relatório vai para o cliente)
     prisma.atividadeMaterial.findMany({
       where: { atividadeId, removidoEm: null }, orderBy: { criadoEm: "asc" },
-      select: { id: true, descricao: true, quantidade: true, unidade: true, equipamento: { select: { nome: true, modelo: true } } },
+      select: {
+        id: true, descricao: true, quantidade: true, unidade: true, equipamento: { select: { nome: true, modelo: true } },
+        // A17: fabricante e registro do produto (o "Produto usado" da higienização)
+        produto: { select: { nome: true, fabricante: true, registro: true } },
+      },
     }),
     // O aceite do cliente (é da OS): quem, quando e a assinatura, quando já confirmou
     prisma.osAceite.findFirst({
@@ -254,6 +258,7 @@ export async function carregarAtividade(atividadeId: string, token: unknown, op:
   const { blocos, ...conteudo } = montarConteudoAtividade({
     tipoOs: atividade.tipoOs, atividade, cliente: os.cliente, unidade: os.unidade, blocos: equipamentos,
     totalDaLocalizacao, higienizacaoPadrao: higienizacaoSalva(cfgHigienizacao?.relatorioHigienizacao), config,
+    materiaisLancados: materiais.flatMap((m) => (m.produto ? [m.produto] : [])),
   });
 
   return {
