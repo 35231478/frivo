@@ -17,6 +17,7 @@ import { Dica } from "@/components/ui/dica";
 import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
+import { SituacaoDoEquipamento, useGravarSituacao } from "@/components/tecnico/situacao-equipamento";
 import { FIM_SOBRE_O_RODAPE, ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -279,6 +280,10 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         onSalvar={(t) => registrar([op({ tipo: "equipamento", dados: marcadoNaoAtendido ? { observacao: t, feito: false } : { observacao: t } })])} />
     </Secao>
   );
+  // A situação (Funcionando / Com restrição / Parado) e o que precisa: no fim do checklist e, na vistoria, também na aba
+  // Fotos. Opcional; o não atendido não tem (o motivo diz tudo, e o relatório só mostra os atendidos)
+  const mudarSituacao = useGravarSituacao(e, (dados) => registrar([op({ tipo: "situacaoEquipamento", dados })]));
+  const situacaoEquip = (onde: "checklist" | "fotos") => (marcadoNaoAtendido ? null : <SituacaoDoEquipamento e={e} so={so} aoMudar={mudarSituacao} onde={onde} />);
 
   return (
     <div className="space-y-4" style={FIM_SOBRE_O_RODAPE} data-vista="equipamento" data-equipamento={equipamentoId}>
@@ -400,6 +405,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             acao={!so && <BotaoCamera rotulo="Foto" titulo={e.equipamento.titulo} marca={marca} passos={() => [{ chave: "fotos", rotulo: "Foto do equipamento", onFoto: (d) => foto(d, {}), varias: true }]} />}>
             <FotosDoEquipamento fotos={fotosDe(null, null)} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           </Secao>
+          {situacaoEquip("fotos")}
         </div>
       )}
 
@@ -459,6 +465,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         )}
         {/* Sem a etapa "Depois" (vistoria), a observação fecha o checklist, a última etapa */}
         {!temEtapa("depois") && observacaoEquip}
+        {situacaoEquip("checklist")}
       </div>
 
       {temEtapa("depois") && (

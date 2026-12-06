@@ -18,7 +18,11 @@ interface ConteudoRelatorio {
   modelo: string | null; higienizacaoPadrao: DadosHigienizacao; equipamentos: EquipamentoConteudo[];
 }
 
-type Campo = "acompanhanteNome" | "acompanhanteFuncao" | "relatorioConclusao" | "relatorioProximoPasso" | "higienizacaoProduto" | "higienizacaoFabricante" | "higienizacaoRegistro" | "higienizacaoMetodo";
+/** O escritório mudou a situação ou o que precisa deste equipamento no editor? */
+const mexido = (e: EquipamentoConteudo, lido: EquipamentoConteudo | undefined) =>
+  !lido || (e.situacao ?? null) !== (lido.situacao ?? null) || (e.necessidade ?? "").trim() !== (lido.necessidade ?? "").trim();
+
+type Campo ="acompanhanteNome" | "acompanhanteFuncao" | "relatorioConclusao" | "relatorioProximoPasso" | "higienizacaoProduto" | "higienizacaoFabricante" | "higienizacaoRegistro" | "higienizacaoMetodo";
 
 /**
  * R4 (teste de campo 05/12): o escritório escreve ou corrige o que sai no relatório da atividade: quem acompanhou no
@@ -28,6 +32,10 @@ type Campo = "acompanhanteNome" | "acompanhanteFuncao" | "relatorioConclusao" | 
 export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string; atividadeId: string }) {
   const [aberto, setAberto] = useState(false);
   const [dados, setDados] = useState<ConteudoRelatorio | null>(null);
+  // A situação como veio do servidor: salvar manda só o equipamento que o escritório mexeu (o que o técnico marcou
+  // pelo app enquanto o editor estava aberto não volta para trás)
+  const [lidos, setLidos] = useState<EquipamentoConteudo[]>([]);
+  const carregar = (d: ConteudoRelatorio) => { setDados(d); setLidos(d.equipamentos); };
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -39,7 +47,7 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
     try {
       const r = await fetch(url);
       if (!r.ok) { setErro("Não foi possível abrir o relatório desta atividade."); return; }
-      setDados(await r.json());
+      carregar(await r.json());
     } catch { setErro("Erro de conexão."); } finally { setCarregando(false); }
   }
 
@@ -62,11 +70,12 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
         body: JSON.stringify({
           acompanhanteNome: dados.acompanhanteNome, acompanhanteFuncao: dados.acompanhanteFuncao,
           relatorioConclusao: dados.relatorioConclusao, relatorioProximoPasso: dados.relatorioProximoPasso, ...higienizacao,
-          equipamentos: dados.equipamentos.map((e) => ({ equipamentoId: e.equipamentoId, situacao: e.situacao, necessidade: e.necessidade })),
+          equipamentos: dados.equipamentos.filter((e) => mexido(e, lidos.find((l) => l.equipamentoId === e.equipamentoId)))
+            .map((e) => ({ equipamentoId: e.equipamentoId, situacao: e.situacao, necessidade: e.necessidade })),
         }),
       });
       if (!r.ok) { const e = await r.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar."); return; }
-      setDados(await r.json()); setSalvo(true);
+      carregar(await r.json()); setSalvo(true);
     } catch { setErro("Erro de conexão."); } finally { setSalvando(false); }
   }
 

@@ -12,6 +12,7 @@ import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
+import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
@@ -23,8 +24,9 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
 /**
  * B7 (auditoria 05/12): o que, RECUSADO pelo servidor, não vale na tela (encerraria a atividade só no aparelho). N6: o
  * "desfazer cadastro" recusado também — o equipamento continua na OS, e a tela o mostra. T5: o desvincular recusado idem.
+ * A situação do equipamento recusada (ex.: a atividade foi concluída) também: a tela mostra a que está no servidor.
  */
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento"]);
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -196,6 +198,14 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
         if (op.dados.feito !== undefined) feito = op.dados.feito;
         else if (obs) feito = true;
         return { ...e, feito, ...(obs !== undefined && { observacao: obs }) };
+      });
+
+    // A situação e o que precisa valem já na tela (sem sinal também), pela mesma regra do servidor: o campo que o
+    // escritório corrigiu depois do que o técnico via fica como o escritório deixou. Não marcam o equipamento atendido
+    case "situacaoEquipamento":
+      return mudarEquip(op.equipamentoId, (e) => {
+        const { grava } = decidirSituacao(e, op.dados);
+        return Object.keys(grava).length ? { ...e, ...grava } : e;
       });
 
     case "formulario":

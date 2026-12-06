@@ -161,6 +161,16 @@ Substitui o que acima diz o contrário.
   - o offline e a fila de envio;
   - a comissão ao vivo.
 
+## Situação do equipamento (ponta solta do R4)
+
+- No fim da aba Checklist e, na vistoria, também na aba Fotos: o rótulo "Situação", a barra dividida
+  "Funcionando / Com restrição / Parado" (a mesma dos botões OK / Atenção / N/A: o escolhido em neutro) e o campo
+  curto "O que precisa" (uma linha, com o Ditar).
+- Sem escolha, a sugestão pelo checklist fica no botão dela com "Sugestão" embaixo, em cinza (sem borda tracejada,
+  sem frase). Tocar na escolhida desmarca e a sugestão volta. "Parado" nunca é sugerido.
+- Opcional: não entra no "Faltam N" nem no Concluir. Não aparece no equipamento marcado como não atendido.
+- Regras: `lib/tecnico/situacao-equipamento.ts`; tela: `components/tecnico/situacao-equipamento.tsx`.
+
 ## Despesas (PR D)
 
 - Uma caixa, uma linha por despesa:
