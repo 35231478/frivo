@@ -16,6 +16,7 @@ import { pode, permissoesDoUsuario, type Permissoes } from "@/lib/permissoes";
 import { arred } from "@/lib/estoque/regras";
 import { movimentar } from "@/lib/estoque/servidor";
 import { ultimosCustos } from "@/lib/estoque/custo";
+import { controlaEstoqueVeiculo, saldosDoVeiculo } from "@/lib/estoque/veiculo";
 import {
   diferencaDoItem, horaDaContagem, numeroContagem, resumoConferencia, rotuloLocal, valorDaDiferenca,
   type AbrirContagem, type DecidirContagem, type LancamentoContagem, type SituacaoContagem, type SituacaoItem,
@@ -40,6 +41,16 @@ export async function saldoEm(db: Tx | typeof prisma, empresaId: string, produto
     orderBy: [{ data: "desc" }, { criadoEm: "desc" }, { id: "desc" }], select: { saldoApos: true },
   });
   return m ? arred(Number(m.saldoApos)) : 0;
+}
+
+/**
+ * A17: o "saldo do sistema" de um produto numa contagem de veículo (com o estoque do veículo ligado): o saldo do
+ * veículo naquele momento (lib/estoque/veiculo). Sem contagem aprovada anterior (a PRIMEIRA contagem do veículo):
+ * a própria quantidade contada, sem diferença; a contagem vira a base e o saldo da empresa não muda.
+ */
+async function saldoSistemaDoVeiculo(db: Tx, empresaId: string, veiculoId: string, produtoId: string, contado: number, quando: Date): Promise<number> {
+  const s = (await saldosDoVeiculo(empresaId, veiculoId, [produtoId], db, quando)).get(produtoId);
+  return s ?? arred(contado);
 }
 
 /* ───────── Quem pode contar (o seletor do "Nova contagem") ───────── */
@@ -170,6 +181,9 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
     conferirAcesso(ator, c, "contar");
     if (c.situacao !== "ABERTA") throw new ErroContagem(c.situacao === "CANCELADA" ? "A contagem foi cancelada." : "A contagem já foi concluída.", 409);
     const custos = await ultimosCustos(ator.empresaId, itens.map((i) => i.produtoId), {}, tx);
+    // A17: contagem de VEÍCULO com "Controlar estoque do veículo" ligado compara com o saldo DO VEÍCULO (desligado: o
+    // de sempre, o saldo do razão)
+    const doVeiculo = c.localTipo === "VEICULO" && !!c.veiculoId && await controlaEstoqueVeiculo(ator.empresaId, tx);
     const gravados: { produtoId: string; quantidade: number; ignorado?: boolean }[] = [];
     for (const l of itens) {
       const quando = horaDaContagem(l.contadoEm, c.criadoEm, agora);
@@ -190,7 +204,8 @@ export async function registrarContagem(ator: AtorContagem, id: string, itens: L
         where: { id: item.id },
         data: {
           quantidade: l.quantidade, contadoEm: quando, contadoPorId: ator.usuarioId, situacao: "PENDENTE",
-          saldoSistema: await saldoEm(tx, ator.empresaId, l.produtoId, quando), custoUnitario: custos.get(l.produtoId) ?? null,
+          saldoSistema: doVeiculo ? await saldoSistemaDoVeiculo(tx, ator.empresaId, c.veiculoId!, l.produtoId, l.quantidade, quando) : await saldoEm(tx, ator.empresaId, l.produtoId, quando),
+          custoUnitario: custos.get(l.produtoId) ?? null,
         },
       });
       gravados.push({ produtoId: l.produtoId, quantidade: arred(l.quantidade) });

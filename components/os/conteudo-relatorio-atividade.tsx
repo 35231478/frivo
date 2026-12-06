@@ -16,6 +16,8 @@ interface ConteudoRelatorio {
   acompanhanteNome: string | null; acompanhanteFuncao: string | null; relatorioConclusao: string | null; relatorioProximoPasso: string | null;
   higienizacaoProduto: string | null; higienizacaoFabricante: string | null; higienizacaoRegistro: string | null; higienizacaoMetodo: string | null;
   modelo: string | null; higienizacaoPadrao: DadosHigienizacao; equipamentos: EquipamentoConteudo[];
+  /** A17: produto, fabricante e registro dos materiais lançados com registro (null = nenhum) */
+  higienizacaoDosMateriais?: Pick<DadosHigienizacao, "produto" | "fabricante" | "registro"> | null;
 }
 
 /** O escritório mudou a situação ou o que precisa deste equipamento no editor? */
@@ -80,7 +82,9 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
   }
 
   const v = (c: Campo) => dados?.[c] ?? "";
-  const padrao = dados?.higienizacaoPadrao;
+  // Em branco: os materiais lançados com registro; sem eles, o padrão da empresa (plano B)
+  const materiais = dados?.higienizacaoDosMateriais ?? null;
+  const padrao = materiais ? { ...materiais, metodo: dados?.higienizacaoPadrao?.metodo ?? null } : dados?.higienizacaoPadrao;
 
   return (
     <>
@@ -130,7 +134,11 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
               {dados.modelo === "HIGIENIZACAO" && (
                 <fieldset className="space-y-3" data-higienizacao-atividade>
                   <legend className="text-sm font-semibold text-ink mb-1">Higienização</legend>
-                  <p className="text-xs text-ink-muted">Em branco, sai o padrão da empresa (Configurações, Impressão da OS).</p>
+                  <p className="text-xs text-ink-muted" data-origem-higienizacao={materiais ? "materiais" : "padrao"}>
+                    {materiais
+                      ? "Em branco, sai o produto com registro lançado nesta atividade."
+                      : "Em branco: o produto com registro lançado nesta atividade; sem nenhum, o padrão da empresa."}
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <FormField label="Produto usado"><Input value={v("higienizacaoProduto")} maxLength={300} placeholder={padrao?.produto ?? ""} onChange={(e) => mudar("higienizacaoProduto", e.target.value)} /></FormField>
                     <FormField label="Fabricante"><Input value={v("higienizacaoFabricante")} maxLength={300} placeholder={padrao?.fabricante ?? ""} onChange={(e) => mudar("higienizacaoFabricante", e.target.value)} /></FormField>

@@ -17,7 +17,7 @@ import { Stamp,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
   PanelLeftClose, PanelLeftOpen, MoreVertical, LogOut, Package, FileBadge,
-  CalendarClock, PackageOpen, PackageMinus, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare,
+  CalendarClock, PackageOpen, PackageMinus, PackageCheck, Trophy, UserPlus, Timer, ReceiptText, ListChecks, MessageCircle, MessagesSquare,
 } from "lucide-react";
 
 type Icone = React.ComponentType<{ className?: string }>;
@@ -82,6 +82,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/projetos", icone: Building2, label: "Projetos" },
           // O relatório do SLA (prazo de atendimento e de execução): Relatórios › Visualizar
           { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
+          // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
+          { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
         ],
