@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Minus, Package, Plus, Search, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Minus, Package, Plus, Search, Trash2 } from "lucide-react";
+import { maisMenos, passoDaUnidade } from "@/lib/tecnico/materiais-concluir";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -59,7 +60,7 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
                   className="w-full text-left px-3 py-3 flex items-center gap-3 disabled:cursor-default active:bg-surface-alt touch-target">
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-ink truncate">{m.descricao}</span>
-                    <span className="block text-xs text-ink-muted truncate">{[equip, !m.meu && m.criadoPor, m.pendente && "no aparelho"].filter(Boolean).join(" · ")}</span>
+                    <span className="block text-xs text-ink-muted truncate">{[equip, m.doCliente && "Do cliente", !m.meu && m.criadoPor, m.pendente && "no aparelho"].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span className="text-base font-bold text-ink tabular-nums shrink-0" data-qtd>{textoQuantidade(m.quantidade, m.unidade)}</span>
                   {pode && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" />}
@@ -77,6 +78,21 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
       )}
       {aberto && <ModalMaterial x={x} registrar={registrar} linha={aberto === "novo" ? null : aberto} equipamentoId={equipamentoId} onFechar={() => setAberto(null)} />}
     </section>
+  );
+}
+
+/**
+ * A17: "Do cliente" — o material era do cliente (não baixa estoque). Botão de alternar, o escolhido em neutro (borda
+ * escura, fundo cinza claro), como o OK / Atenção do checklist.
+ */
+export function BotaoDoCliente({ ativo, onTrocar, chave, compacto = false }: { ativo: boolean; onTrocar: () => void; chave: string; compacto?: boolean }) {
+  return (
+    <button type="button" onClick={onTrocar} aria-pressed={ativo} data-do-cliente={chave}
+      className={cn("inline-flex items-center gap-1.5 rounded-card border font-semibold touch-target",
+        compacto ? "min-h-[36px] px-2 text-xs" : "min-h-[44px] px-3 text-sm",
+        ativo ? "border-ink bg-surface-alt text-ink" : "border-surface-border bg-white text-ink-muted")}>
+      {ativo && <Check className={compacto ? "w-3.5 h-3.5" : "w-4 h-4"} aria-hidden />} Do cliente
+    </button>
   );
 }
 
@@ -100,7 +116,7 @@ export function saldoDoUso(x: ExecucaoTela, catalogo: ProdutoCatalogo[] | null, 
 }
 
 /** Escolher no catálogo (ou descrever) → quantidade → equipamento. Grava no aparelho. */
-function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
+export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
   x: ExecucaoTela; registrar: Registrar; linha: MaterialTela | null; equipamentoId?: string; onFechar: () => void;
 }) {
   const atividadeId = x.atividade.id;
@@ -113,6 +129,8 @@ function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
   const [unidade, setUnidade] = useState("un");
   const [qtd, setQtd] = useState(linha ? String(linha.quantidade).replace(".", ",") : "1");
   const [equip, setEquip] = useState<string>(linha ? (linha.equipamentoId ?? "") : (equipamentoId ?? ""));
+  // A17: o material era do cliente (não baixa estoque nem é cobrado)
+  const [doCliente, setDoCliente] = useState(!!linha?.doCliente);
   const [gravando, setGravando] = useState(false);
   const achados = useMemo(() => buscarNoCatalogo(catalogo ?? [], busca), [catalogo, busca]);
   const escolhido = !!linha || !!produto || (avulso && descricao.trim().length >= 2);
@@ -120,8 +138,11 @@ function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
   const qtdOk = n !== null && Number.isFinite(n) && n > 0 && n <= QTD_MAX;
   const saldo = saldoDoUso(x, catalogo, linha, produto);
   const unid = linha?.unidade ?? produto?.unidade ?? (unidade || "un");
-  const aviso = qtdOk && saldo ? avisoSemSaldo(arred(n! - saldo.jaNoEstoque), saldo.disponivel, unid) : null;
-  const passo = (d: number) => setQtd(String(arred(Math.max(0, (Number.isFinite(n ?? NaN) ? n ?? 0 : 0) + d))).replace(".", ","));
+  // Do cliente: não sai do estoque, então não há saldo a avisar
+  const aviso = qtdOk && saldo && !doCliente ? avisoSemSaldo(arred(n! - saldo.jaNoEstoque), saldo.disponivel, unid) : null;
+  // A17: o − e o + andam de meio em meio nas unidades contínuas (L, m, kg…) e de um em um nas outras
+  const passo = (d: 1 | -1) => setQtd(String(maisMenos(Number.isFinite(n ?? NaN) ? n ?? 0 : 0, unid, d)).replace(".", ","));
+  const rotuloPasso = String(passoDaUnidade(unid)).replace(".", ",");
 
   async function salvar() {
     if (!escolhido || !qtdOk) return;
@@ -131,6 +152,7 @@ function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
         tipo: "material", atividadeId,
         dados: {
           clientId: linha?.clientId ?? novoClientId(), quantidade: arred(n!), equipamentoId: equip || null,
+          ...((linha ? doCliente !== !!linha.doCliente : doCliente) && { doCliente }),
           ...(linha ? {} : produto
             // O nome e a unidade vão junto para o aparelho mostrar já (o servidor usa os do cadastro)
             ? { produtoId: produto.id, descricao: produto.nome.slice(0, 160), unidade: produto.unidade.slice(0, 12) }
@@ -203,11 +225,12 @@ function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: {
             <div className="space-y-1">
               <span className="text-sm font-semibold text-ink">Quantidade ({linha?.unidade ?? produto?.unidade ?? (unidade || "un")})</span>
               <div className="flex items-stretch gap-2">
-                <button type="button" onClick={() => passo(-1)} aria-label="Menos 1" className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Minus className="w-6 h-6" /></button>
+                <button type="button" onClick={() => passo(-1)} aria-label={`Menos ${rotuloPasso}`} className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Minus className="w-6 h-6" /></button>
                 <input value={qtd} onChange={(e) => setQtd(e.target.value)} inputMode="decimal" aria-label="Quantidade" data-qtd-material
                   className={cn("flex-1 min-w-0 rounded-card border px-3 py-3 text-center text-2xl font-bold tabular-nums", qtdOk ? "border-surface-border" : "border-atrasado")} />
-                <button type="button" onClick={() => passo(1)} aria-label="Mais 1" className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Plus className="w-6 h-6" /></button>
+                <button type="button" onClick={() => passo(1)} aria-label={`Mais ${rotuloPasso}`} className="w-16 rounded-card border border-surface-border bg-white inline-flex items-center justify-center touch-target"><Plus className="w-6 h-6" /></button>
               </div>
+              <BotaoDoCliente ativo={doCliente} onTrocar={() => setDoCliente((v) => !v)} chave="material" />
               {!qtdOk && <p className="text-xs text-atrasado-texto" data-qtd-invalida>Informe uma quantidade maior que zero.</p>}
               {saldo && !aviso && <p className="text-sm text-ink-muted" data-saldo-material>{textoSaldo(saldo.disponivel, saldo.separado, unid)}</p>}
               {aviso && <p className="rounded-card bg-surface-alt border border-surface-border text-ink px-3 py-2 text-sm font-semibold" role="status" data-aviso-sem-saldo>{aviso}</p>}

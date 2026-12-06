@@ -15,6 +15,7 @@ import { cnpjValido, digitos } from "@/lib/documento";
 import { problemaSenha } from "@/lib/acesso/senha";
 import { emailDeLoginEmUso, MSG_EMAIL_LOGIN_EM_USO } from "@/lib/acesso/email-unico";
 import { perfisPadrao, TIPOS_OS_PADRAO, faltando } from "@/lib/empresa/padroes";
+import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { detalheNovaSenhaAdmin, diferencasEmpresa, TIPOS_EVENTO_EMPRESA, type DadosEmpresa, type TipoEventoEmpresa } from "@/lib/empresa/eventos";
 import { gerarSenhaProvisoria } from "@/lib/portal/gerar-senha";
 import { limparTentativas } from "@/lib/acesso/limite";
@@ -66,7 +67,8 @@ export async function completarPadroesDaEmpresa(db: Db, empresaId: string, o: { 
   if (o.tiposOs) {
     const existentes = await db.tipoOs.findMany({ where: { empresaId }, select: { nome: true } });
     for (const t of faltando(TIPOS_OS_PADRAO, existentes)) {
-      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento } });
+      // A17: o passo Materiais do Concluir nasce no padrão de fábrica (os tipos padrão têm a aba Materiais: Obrigatório)
+      await db.tipoOs.create({ data: { empresaId, nome: t.nome, descricao: t.descricao, cor: t.cor, exigeEquipamento: t.exigeEquipamento, pedirOrcamento: t.pedirOrcamento, materiaisAoConcluir: materiaisAoConcluirPadrao(true) } });
       tiposOs++;
     }
   }

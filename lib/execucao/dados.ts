@@ -127,7 +127,7 @@ export interface Execucao {
    * T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral). `modeloRelatorio`:
    * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null } & PerfilTipoOs) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; materiaisAoConcluir?: string | null } & PerfilTipoOs) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -178,7 +178,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true } },
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true, materiaisAoConcluir: true } },
       empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -306,6 +306,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const tipoOs = atividade.tipoOs ? {
     id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil,
     ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
+    // A17: o passo Materiais do Concluir (o app trava com a mesma regra do servidor; ausente = Opcional)
+    ...(atividade.tipoOs.materiaisAoConcluir && { materiaisAoConcluir: atividade.tipoOs.materiaisAoConcluir }),
   } : null;
 
   return {

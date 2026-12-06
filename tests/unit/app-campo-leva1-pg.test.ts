@@ -35,6 +35,9 @@ vi.mock("@/lib/push/eventos", async (orig) => ({
   agendarPush: (fn: () => Promise<unknown>) => { void fn(); },
   notificarEstoqueNegativo: vi.fn(async (...a: unknown[]) => { pushes.negativos.push(a); return null; }),
 }));
+// A17: a baixa do material do app (e o saldo no catálogo) só existe com o controle de estoque do veículo LIGADO na
+// empresa (padrão de fábrica: desligado — coberto em app-a17-materiais-concluir-pg). Este arquivo prova a baixa: ligado.
+vi.mock("@/lib/estoque/estoque-veiculo", () => ({ ESTOQUE_VEICULO_PADRAO: false, controlaEstoqueDoVeiculo: async () => true }));
 const comoTecnico = (tecnicoId = "t1", id = "uT", email = "joao@clima.com", permissoes: Permissoes = PRESETS.TECNICO) => {
   sessao.atual = { user: { id, name: "João", email, empresaId: "e1", role: "TECNICO", permissoes, tecnicoId } };
 };
@@ -250,7 +253,9 @@ describe.skipIf(!URL_PG)("app de campo, leva 1: QR e materiais usados (PostgreSQ
       const r = await chamar("tecnico/catalogo", "GET");
       expect(r.status).toBe(200);
       expect(r.json.produtos.map((p: any) => p.id).sort()).toEqual(["pCabo", "pCap", "pGas", "pServ"]);
-      for (const p of r.json.produtos) expect(Object.keys(p).sort()).toEqual(["codigo", "id", "nome", "saldo", "unidade"]);
+      // A17: + o código de barras (GTIN) do cadastro, para o leitor do passo Materiais (sem GTIN: null)
+      for (const p of r.json.produtos) expect(Object.keys(p).sort()).toEqual(["codigo", "gtin", "id", "nome", "saldo", "unidade"]);
+      expect(r.json.produtos.every((p: any) => p.gtin === null)).toBe(true);
       expect(JSON.stringify(r.json)).not.toMatch(/valor|custo|preco|45|90/);
       // D5: o saldo do estoque; quem não controla estoque não tem saldo
       const saldos = Object.fromEntries(r.json.produtos.map((p: any) => [p.id, p.saldo]));
