@@ -59,6 +59,11 @@ import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
+import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
+import { AcompanhanteNaConclusao } from "@/components/tecnico/acompanhante-concluir";
+import {
+  acompanhanteDaConclusao, escolhaAoAbrir, guardarRascunhoAcompanhante, lerRascunhoAcompanhante, type DadosAcompanhante, type EscolhaAcompanhante,
+} from "@/lib/tecnico/acompanhante";
 import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, travaMateriais } from "@/lib/tecnico/materiais-concluir";
@@ -209,6 +214,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   }, [fim]); // eslint-disable-line react-hooks/exhaustive-deps
   // Atividade encerrada e nada a conferir: não sobra nada da câmera rápida no aparelho
   useEffect(() => { if (x.bloqueada && !aConferir && rapida.salvos.length) void guardaRapida?.limpar(atividadeId); }, [x.bloqueada, aConferir, rapida.salvos.length, guardaRapida, atividadeId]);
+  // Item 4 (2ª rodada): o que o Concluir guardou no aparelho (acompanhante, "desmarcou o orçamento") só sai quando o
+  // SERVIDOR confirma a conclusão — recusada, o técnico reabre o Concluir com as escolhas dele (nada é remarcado)
+  const concluidaNoServidor = r.execucao.atividade.status === "CONCLUIDA";
+  useEffect(() => {
+    if (!concluidaNoServidor) return;
+    guardarRascunhoAcompanhante(atividadeId, null);
+    guardarDesmarcouOrcamento(atividadeId, false);
+  }, [concluidaNoServidor, atividadeId]);
   async function fecharCamera() {
     setCameraAberta(false);
     const s = await guardaRapida?.sessao(atividadeId);
@@ -507,13 +520,15 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
         materialPadrao={r.materialPadrao} registrar={registrar}
-        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento) => {
+        onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento, acompanhante) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
           ...(orcamento ? [{ tipo: "precisaOrcamento" as const, atividadeId, dados: orcamento }] : []),
           { tipo: "concluir", atividadeId, dados: {
             ...(resumo ? { resumo } : {}), ...(terminoEm ? { terminoEm } : {}), ...(quantidadeObra != null ? { quantidadeObra } : {}),
             ...(semEquipamentoMotivo ? { semEquipamentoMotivo } : {}),
+            // Item 4 (2ª rodada): "Acompanhado por", só o que o técnico confirmou ou digitou
+            ...(acompanhante ? { acompanhante } : {}),
           } },
         ]);
         setConcluir(false);
@@ -873,9 +888,10 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   /** Os módulos da empresa (retrato): a trava sem equipamento só oferece o que existe (A22) */
   modulos?: RetratoAtividade["modulos"];
   /** N13: `semEquipamentoMotivo` = concluiu sem equipamento, justificando (vai junto do "concluir", na fila).
-   *  Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
+   *  Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou).
+   *  Item 4 (2ª rodada): `acompanhante` = "Acompanhado por" confirmado ou digitado (vai junto do "concluir") */
   onFechar: () => void;
-  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null) => void;
+  onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null, acompanhante?: DadosAcompanhante | null) => void;
   /** A17: o material padrão dos serviços da OS (retrato) e a fila do aparelho (o passo Materiais grava por ela) */
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
 }) {
@@ -913,6 +929,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   // "Campo de conclusão obrigatório": sem o resumo, não conclui
   const faltaResumo = config.conclusaoObrigatoria && !resumo.trim();
   const [orcamento, setOrcamento] = useState(() => escolhaInicial(x));
+  // Item 4 (2ª rodada): "Acompanhado por" — a sugestão do retrato (sem sinal também) ou o que o técnico já fez aqui
+  const [acompanhante, setAcompanhanteNaTela] = useState(() => escolhaAoAbrir(x.acompanhante, lerRascunhoAcompanhante(x.atividade.id)));
+  const setAcompanhante = (e: EscolhaAcompanhante) => { setAcompanhanteNaTela(e); guardarRascunhoAcompanhante(x.atividade.id, e); };
   const { pode } = usePermissoes();
   const podeJustificar = pode("ordens", "concluir");
   const semEquip = textoSemEquipamentoNoApp({
@@ -1027,14 +1046,18 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               {escolha === "outro" && outro && !outroOk && <p className="text-xs text-atrasado-texto" data-termino-invalido>{MSG_TERMINO_FORA}</p>}
             </fieldset>
           )}
+          <AcompanhanteNaConclusao a={x.acompanhante} valor={acompanhante} onChange={setAcompanhante} />
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
           {/* A17: o passo Materiais obrigatório trava aqui com a mesma regra do servidor (é bloqueio: a frase fica) */}
           {travaMat && <p className="text-sm font-semibold text-atrasado-texto" role="status" data-trava-materiais>{travaMat}</p>}
           <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat} onClick={() => {
             // Item 23: a marcação do orçamento só entra quando mudou algo (sem ela, a conclusão é a de sempre)
             const marcacao = orcamentoDaConclusao(x, orcamento);
+            // Item 4: o acompanhante só entra confirmado ou digitado (a sugestão sem toque não sobe)
+            const quem = acompanhanteDaConclusao(x.acompanhante, acompanhante);
             guardarRascunhoResumo(chaveRascunho, null);
-            if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
+            if (quem) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao, quem);
+            else if (marcacao) onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined, marcacao);
             else onConcluir(resumo.trim(), terminoEm, quantidadeObra, justificado ?? undefined);
           }} data-confirmar-conclusao className="w-full rounded-card bg-success-600 text-white py-4 text-base font-bold touch-target disabled:opacity-40">Concluir atividade</button>
         </div>

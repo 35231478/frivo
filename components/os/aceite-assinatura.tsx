@@ -18,18 +18,20 @@ import { MSG_ASSINATURA, MSG_NOME, NOME_MAX, NOME_MIN, aceiteLocalSchema, type A
  * `telaCheia` (D6, app do técnico): "Assinar em tela cheia" — o quadro do tamanho da tela, em paisagem; a assinatura
  * volta para o quadro daqui em escala (sem distorcer) e sai na mesma imagem de sempre.
  */
-export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAvaliacao = false, telaCheia = false }: {
+export function AssinaturaDoCliente({ resumo, aoConfirmar, aoCancelar, pedirAvaliacao = false, telaCheia = false, nomeInicial = "" }: {
   /** De qual serviço se trata, para quem assina ler antes ("OS-123 · Hospital Santa Clara") */
   resumo: string;
   aoConfirmar: (dados: AceiteLocal) => Promise<string | null>;
   aoCancelar: () => void;
   pedirAvaliacao?: boolean;
   telaCheia?: boolean;
+  /** Item 4 do app (2ª rodada): o nome já confirmado em "Acompanhado por" (um campo só; quem assina pode corrigir) */
+  nomeInicial?: string;
 }) {
   const quadro = useRef<SignatureCanvas | null>(null);
   // Girar o celular, abrir o teclado ou a janela mudar de tamanho não apaga nem distorce o traço
   useAssinaturaPreservada(quadro);
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(nomeInicial);
   const [nota, setNota] = useState<number | null>(null);
   const [comentario, setComentario] = useState("");
   const [erro, setErro] = useState("");
