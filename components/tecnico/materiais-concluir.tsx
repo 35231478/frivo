@@ -173,7 +173,7 @@ export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: Mate
         <div className={BARRA_DIVIDIDA} data-acrescentar-material>
           {/* Confirmado: "Adicionar" abre o modal de sempre (escolhe o equipamento); a confirmar: entra na lista */}
           <button type="button" onClick={() => (estado === "confirmado" ? setAberto("novo") : setBusca(true))} data-buscar-material className={ACAO_BARRA}>
-            <Search className="w-5 h-5 text-primary-700" aria-hidden /> Buscar
+            <Search className="w-5 h-5 text-primary-700" aria-hidden /> Pesquisar
           </button>
           <button type="button" onClick={() => setLeitor(true)} data-ler-codigo-material className={ACAO_BARRA}>
             <ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> Ler código
