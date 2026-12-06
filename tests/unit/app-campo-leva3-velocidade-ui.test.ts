@@ -399,6 +399,10 @@ describe("medições e concluir com uma mão", () => {
     await focar(campo("iSuc")); await valor(campo("iSuc"), "128"); await enter(campo("iSuc"));
     await valor(campo("iDes"), "355"); await enter(campo("iDes"));
     await valor(campo("iCor"), "6,8"); await enter(campo("iCor"));
+    // A18: com outro por fazer, o último não promete "Concluir atividade"
+    await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
+    expect(texto($("[data-destino-concluir]"))).toBe("Concluir equipamento");
+    expect($("[data-ultimo-equipamento]")).toBeNull();
     await clicar($("[data-concluir-equipamento]"));
     await esperarAte(() => window.location.search === "?ver=os&a=aA", "voltou à OS");
     await esperarAte(() => !!$("[data-acao-principal]"), "OS");

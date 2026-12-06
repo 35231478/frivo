@@ -3,7 +3,6 @@
  * cabeçalho e da linha da OS. Rótulo e número, sem frase; a cor só diz o estado.
  */
 import { partesBR } from "@/lib/fuso";
-import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 
 const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -33,15 +32,23 @@ export function contadorDoDia(total: number, concluidas: number): string | null 
  * Os estados que a barra da linha mostra: a fazer, em andamento, concluída e atrasada; "em deslocamento" fica com o
  * índigo que o painel do gestor já usa para o técnico a caminho (lib/os/estado-atividade), e a cancelada, apagada.
  */
-export type TomLinha = "a-fazer" | "deslocamento" | "andamento" | "concluida" | "atrasada" | "cancelada";
+export type TomLinha = "a-fazer" | "deslocamento" | "andamento" | "concluida" | "atrasada" | "cancelada"
+  /** A18: em andamento com o cronômetro correndo (verde, o ponto pulsa) */
+  | "em-curso"
+  /** A18: parada sem ser erro — pausada (com o motivo), no local antes de começar (cinza) */
+  | "neutra"
+  /** A18: o equipamento começado com falta ("Faltam 3"): texto escuro e barra cinza-escura, sem cor de alerta */
+  | "pendente";
 
 /**
- * O estado da linha: o rótulo (texto simples) e o tom da barra. "Atrasada" é a regra única do sistema (o prazo
- * DEFINIDO pelo escritório já passou: lib/os/prazo-execucao), nunca um palpite pelo horário.
+ * O estado da OS na linha e no topo: o rótulo (texto simples) e o tom do ponto. A18 (pedido do Edione), uma cor para
+ * cada sentido: "Em andamento" é verde e o ponto pulsa — só com o cronômetro correndo (em andamento e não pausada);
+ * "Pausada" e "No local" são cinza; o âmbar fica só para o prazo ("Vence hoje") e o vermelho para o atrasado, os dois
+ * no texto do prazo ao lado (SeloPrazo), não no estado. `prazo` e `agora` ficam na assinatura (quem chama já passa).
  */
 export function estadoDaLinha(p: {
   estado: EstadoCartao; status: string; pausada: boolean; prazo?: string | null; agora: number;
-}): { tom: TomLinha; rotulo: string } {
+}): { tom: TomLinha; rotulo: string; pulsa: boolean } {
   const rotulo =
     p.estado === "concluida" ? "Concluída"
       : p.estado === "cancelada" ? "Cancelada"
@@ -49,10 +56,12 @@ export function estadoDaLinha(p: {
           : p.estado === "chegou" ? "No local"
             : p.estado === "em-andamento" ? (p.pausada ? "Pausada" : "Em andamento")
               : "A fazer";
-  if (p.estado === "concluida") return { tom: "concluida", rotulo };
-  if (p.estado === "cancelada") return { tom: "cancelada", rotulo };
-  if (prazoParaOTecnico({ statusAtividade: p.status, prazo: p.prazo }, new Date(p.agora))?.situacao === "ATRASADO") return { tom: "atrasada", rotulo };
-  return { tom: p.estado === "antes" ? "a-fazer" : p.estado === "a-caminho" ? "deslocamento" : "andamento", rotulo };
+  const tom: TomLinha = p.estado === "concluida" ? "concluida"
+    : p.estado === "cancelada" ? "cancelada"
+      : p.estado === "a-caminho" ? "deslocamento"
+        : p.estado === "em-andamento" && !p.pausada ? "em-curso"
+          : p.estado === "antes" ? "a-fazer" : "neutra";
+  return { tom, rotulo, pulsa: tom === "em-curso" };
 }
 
 /**

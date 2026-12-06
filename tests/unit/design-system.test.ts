@@ -168,21 +168,25 @@ describe("regras da identidade nas telas varridas", () => {
 
   // EXCEÇÕES REGISTRADAS (pedido de produto, docs/design-system.md): no evento do calendário e na linha da OS
   // do Meu dia o status é uma barra fina à esquerda. Só ali — não vira padrão de card.
-  it("a barra de status à esquerda existe SÓ no evento do calendário e na linha de lista do app (exceções registradas, não padrão)", () => {
+  it("a barra de status à esquerda existe SÓ no evento do calendário (exceção registrada, não padrão); a lista de equipamentos usa o chip", () => {
     const comBarra = casos.map(([, f]) => f).filter((f) => /data-barra-status/.test(ler(f))).sort();
-    expect(comBarra).toEqual(["components/calendario/calendario-grid.tsx", "components/tecnico/estado-linha.tsx"]);
-    // App do técnico: uma definição só (a BarraEstado), a mesma largura fina do calendário, a cor vem do estado
-    const linha = ler("components/tecnico/estado-linha.tsx");
-    expect(linha.match(/data-barra-status/g)).toHaveLength(1);
-    expect(linha).toMatch(/<span className=\{cn\("absolute inset-y-0 left-0", LARGURA_BARRA, BARRA_TOM\[tom\]\)\} aria-hidden="true" data-barra-status \/>/);
-    expect(linha).toContain('import { LARGURA_BARRA } from "@/lib/calendario/cores";');
-    // …e só duas listas a usam: a linha da OS (Meu dia e Agenda) e a lista de equipamentos da OS, uma vez cada
-    const usam = casos.map(([, f]) => f).filter((f) => /<BarraEstado\b/.test(ler(f))).sort();
-    expect(usam).toEqual(["components/tecnico/execucao.tsx", "components/tecnico/meu-dia.tsx"]);
-    expect(ler("components/tecnico/meu-dia.tsx").match(/<BarraEstado tom=\{est\.tom\} \/>/g)).toHaveLength(1);
-    expect(ler("components/tecnico/execucao.tsx").match(/<BarraEstado tom=\{s\.tom\} \/>/g)).toHaveLength(1);
+    expect(comBarra).toEqual(["components/calendario/calendario-grid.tsx"]);
+    // Item 17: a BarraEstado da lista de equipamentos saiu — o estado é o chip do cartão (cor = significado)
+    expect(ler("components/tecnico/estado-linha.tsx")).not.toMatch(/BarraEstado|data-barra-status/);
+    expect(casos.map(([, f]) => f).filter((f) => /<BarraEstado\b/.test(ler(f)))).toEqual([]);
+    expect(ler("components/tecnico/cartao-equipamento.tsx")).toMatch(/data-chip-estado=\{estado\}/);
+    expect(ler("docs/design-system.md")).toMatch(/A lista de equipamentos da OS não tem mais barra/);
+    expect(ler("docs/padrao-visual-app-tecnico.md")).toMatch(/Exceção \(item 17, pedido do Edione\): no cartão do equipamento o estado é um chip/);
+    // A18: a cor do TIPO de OS é a barra fina da linha do Meu dia — uma definição só (BarraTipo), a mesma largura,
+    // a cor vem do cadastro do tipo (nunca solta no código)
+    const tipo = ler("components/tecnico/identidade-os.tsx");
+    expect(tipo.match(/data-barra-tipo/g)).toHaveLength(1);
+    expect(tipo).toMatch(/<span className=\{cn\(LARGURA_BARRA, "shrink-0", solta \? "self-stretch rounded-full" : "absolute inset-y-0 left-0"\)\}\s+style=\{\{ backgroundColor: cor \}\} aria-hidden data-barra-tipo data-cor-tipo=\{cor\} \/>/);
+    const comTipo = casos.map(([, f]) => f).filter((f) => /<BarraTipo\b/.test(ler(f))).sort();
+    expect(comTipo).toEqual(["components/tecnico/meu-dia.tsx", "components/tecnico/os-moldura.tsx"]);
+    expect(ler("components/tecnico/meu-dia.tsx").match(/<BarraTipo cor=\{id\.cor\} \/>/g)).toHaveLength(1);
     expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a linha da OS no Meu dia/);
-    expect(ler("docs/design-system.md")).toContain("`components/tecnico/estado-linha.tsx`");
+    expect(ler("docs/design-system.md")).toContain("`components/tecnico/identidade-os.tsx`");
     const grade = ler("components/calendario/calendario-grid.tsx");
     // uma definição só (o componente BarraStatus), FINA, e a cor vem do status — nunca de técnico/tipo
     expect(grade.match(/data-barra-status/g)).toHaveLength(1);

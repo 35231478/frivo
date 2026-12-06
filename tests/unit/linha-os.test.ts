@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, semTravessao, textoEquipamentos } from "@/lib/tecnico/linha-os";
+import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 
 // Regras puras do Meu dia em lista (piloto do padrão visual, docs/padrao-visual-app-tecnico.md)
 describe("cabeçalho do Meu dia: data curta e contador, sem frase", () => {
@@ -34,25 +35,25 @@ describe("estado da linha: rótulo em texto e o tom da barra", () => {
   const agora = new Date("2026-12-04T13:00:00Z").getTime();
   const base = { status: "AGENDADA", pausada: false, prazo: null, agora };
 
-  it("cada estado com o seu rótulo e tom", () => {
-    expect(estadoDaLinha({ ...base, estado: "antes" })).toEqual({ tom: "a-fazer", rotulo: "A fazer" });
-    expect(estadoDaLinha({ ...base, estado: "a-caminho" })).toEqual({ tom: "deslocamento", rotulo: "Em deslocamento" });
-    expect(estadoDaLinha({ ...base, estado: "chegou" })).toEqual({ tom: "andamento", rotulo: "No local" });
-    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO" })).toEqual({ tom: "andamento", rotulo: "Em andamento" });
-    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO", pausada: true })).toEqual({ tom: "andamento", rotulo: "Pausada" });
-    expect(estadoDaLinha({ ...base, estado: "concluida", status: "CONCLUIDA" })).toEqual({ tom: "concluida", rotulo: "Concluída" });
-    expect(estadoDaLinha({ ...base, estado: "cancelada", status: "CANCELADA" })).toEqual({ tom: "cancelada", rotulo: "Cancelada" });
+  it("cada estado com o seu rótulo e tom (A18: verde e pulsando só com o cronômetro correndo; pausada e no local, cinza)", () => {
+    expect(estadoDaLinha({ ...base, estado: "antes" })).toEqual({ tom: "a-fazer", rotulo: "A fazer", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "a-caminho" })).toEqual({ tom: "deslocamento", rotulo: "Em deslocamento", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "chegou" })).toEqual({ tom: "neutra", rotulo: "No local", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO" })).toEqual({ tom: "em-curso", rotulo: "Em andamento", pulsa: true });
+    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO", pausada: true })).toEqual({ tom: "neutra", rotulo: "Pausada", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "concluida", status: "CONCLUIDA" })).toEqual({ tom: "concluida", rotulo: "Concluída", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "cancelada", status: "CANCELADA" })).toEqual({ tom: "cancelada", rotulo: "Cancelada", pulsa: false });
   });
 
-  it("atrasada é a regra do prazo (lib/os/prazo-execucao), nunca o horário; o rótulo continua dizendo o estado", () => {
-    expect(estadoDaLinha({ ...base, estado: "antes", prazo: "2026-12-01" })).toEqual({ tom: "atrasada", rotulo: "A fazer" });
-    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO", prazo: "2026-12-01" })).toEqual({ tom: "atrasada", rotulo: "Em andamento" });
-    // vence hoje ou depois: não é atrasada
+  it("A18: o prazo não pinta o estado (âmbar e vermelho ficam no texto do prazo, ao lado); o rótulo continua dizendo o estado", () => {
+    expect(estadoDaLinha({ ...base, estado: "antes", prazo: "2026-12-01" })).toEqual({ tom: "a-fazer", rotulo: "A fazer", pulsa: false });
+    expect(estadoDaLinha({ ...base, estado: "em-andamento", status: "EM_ANDAMENTO", prazo: "2026-12-01" })).toEqual({ tom: "em-curso", rotulo: "Em andamento", pulsa: true });
     expect(estadoDaLinha({ ...base, estado: "antes", prazo: "2026-12-04" }).tom).toBe("a-fazer");
-    expect(estadoDaLinha({ ...base, estado: "antes", prazo: "2026-12-10" }).tom).toBe("a-fazer");
-    // concluída ou cancelada com prazo vencido não pinta de atrasada
     expect(estadoDaLinha({ ...base, estado: "concluida", status: "CONCLUIDA", prazo: "2026-12-01" }).tom).toBe("concluida");
     expect(estadoDaLinha({ ...base, estado: "cancelada", status: "CANCELADA", prazo: "2026-12-01" }).tom).toBe("cancelada");
+    // o atrasado continua sendo a regra do prazo (lib/os/prazo-execucao), só que no texto do prazo da linha
+    expect(prazoParaOTecnico({ statusAtividade: "AGENDADA", prazo: "2026-12-01" }, new Date(agora))?.situacao).toBe("ATRASADO");
+    expect(prazoParaOTecnico({ statusAtividade: "AGENDADA", prazo: "2026-12-04" }, new Date(agora))?.situacao).toBe("VENCE_HOJE");
   });
 });
 

@@ -93,7 +93,7 @@ export function VistaFichaEquipamento({ valor }: { valor: string }) {
       {e.fase === "carregando" && <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-ink-subtle" /></div>}
       {e.fase === "erro" && (
         <div className="rounded-card bg-white border border-surface-border p-6 text-center space-y-2" data-ficha-erro={e.semSinal ? "sem-sinal" : "erro"}>
-          {e.semSinal ? <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" /> : <AlertTriangle className="w-8 h-8 text-atencao mx-auto" />}
+          {e.semSinal ? <WifiOff className="w-8 h-8 text-ink-subtle mx-auto" /> : <AlertTriangle className="w-8 h-8 text-ink-subtle mx-auto" />}
           <p className="font-semibold text-ink">{e.texto}</p>
           {e.tentar && (
             <button type="button" onClick={() => setTentativa((n) => n + 1)} data-tentar-ficha
@@ -119,8 +119,12 @@ function Ficha({ f }: { f: FichaEquipamento }) {
         <h1 className="text-xl font-bold text-ink leading-tight">{q.titulo}</h1>
         <p className="text-sm text-ink-muted">{[q.fabricante, q.tag && `TAG ${q.tag}`, q.numeroSerie && `Série ${q.numeroSerie}`].filter(Boolean).join(" · ")}</p>
         {(q.cliente || q.unidade || q.local) && <p className="text-sm text-ink" data-ficha-local>{[q.cliente, q.unidade, q.local].filter(Boolean).join(" · ")}</p>}
-        <SeloGarantia fim={q.garantiaAte} />
-        {!q.ativo && <p className="text-xs font-semibold rounded-full px-2 py-0.5 bg-surface-linha text-ink-muted inline-block">Inativo</p>}
+        {(q.garantiaAte || !q.ativo) && (
+          <p className="text-sm">
+            <SeloGarantia fim={q.garantiaAte} texto />
+            {!q.ativo && <span className="text-ink-muted font-semibold" data-inativo>{q.garantiaAte ? " · " : ""}Inativo</span>}
+          </p>
+        )}
         <p className="text-xs text-ink-muted pt-1" data-fora-das-os>Fora das suas OS de hoje.</p>
       </header>
       <section className="space-y-2" data-ficha-historico>
@@ -131,7 +135,7 @@ function Ficha({ f }: { f: FichaEquipamento }) {
             <li key={h.chave} className="rounded-card bg-white border border-surface-border p-3 space-y-1" data-atendimento>
               <div className="flex items-start justify-between gap-2">
                 <span className="text-sm font-bold text-ink">{formatarData(h.data)} · {h.tipoServico ?? h.titulo}</span>
-                <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5 shrink-0", h.status === "CONCLUIDA" ? "bg-success-100 text-success-700" : "bg-surface-linha text-ink")}>{ROTULO_STATUS[h.status] ?? h.status}</span>
+                <span className={cn("text-xs font-semibold shrink-0", h.status === "CONCLUIDA" ? "text-success-700" : "text-ink-muted")} data-status-atendimento={h.status}>{ROTULO_STATUS[h.status] ?? h.status}</span>
               </div>
               <p className="text-xs text-ink-muted">{[h.osNumero, h.tecnico].filter(Boolean).join(" · ")}</p>
               {h.checklist && (

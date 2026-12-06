@@ -233,7 +233,8 @@ function LinhaDoPasso({ l, x, catalogo, onMudar }: { l: LinhaPasso; x: ExecucaoT
       <div className="flex items-center gap-3">
         <span className="text-sm text-ink-muted tabular-nums" data-unidade-material-padrao>{l.unidade}</span>
         <BotaoDoCliente ativo={l.doCliente} onTrocar={() => onMudar((a) => ({ ...a, doCliente: !a.doCliente }))} chave={l.chave} compacto />
-        {falta && <span className="text-sm font-semibold text-atencao-texto" data-saldo-insuficiente>Saldo {textoQuantidade(Math.max(0, saldo.disponivel), l.unidade)}</span>}
+        {/* A18 (varredura): âmbar é só do prazo; o saldo curto é aviso neutro, como no lançamento de material */}
+        {falta && <span className="text-sm font-semibold text-ink" data-saldo-insuficiente>Saldo {textoQuantidade(Math.max(0, saldo.disponivel), l.unidade)}</span>}
       </div>
     </li>
   );
