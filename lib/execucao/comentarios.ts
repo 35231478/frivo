@@ -19,6 +19,7 @@ import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import { atividadesDoTecnico } from "@/lib/tecnico/escopo";
 import { lerValorQr } from "@/lib/tecnico/qr-campo";
 import { nomeEquipamento } from "@/lib/execucao/vinculos";
+import { rotuloPorSala } from "@/lib/equipamento/rotulo-sala";
 import {
   equipamentoEmAndamento, MSG_EQUIPAMENTO_FORA_DA_OS, MSG_FOTO_NAO_ENCONTRADA, MSG_FOTO_SEM_OS, SEM_VINCULO, trilhaDaCorrecao, vinculoDaFoto,
   type OrigemEquipamentoFoto, type QrDaFoto, type VinculoFoto,
@@ -33,9 +34,13 @@ import { encarregadoDe, setorDe, SO_PRINCIPAL, type Canal } from "@/lib/chat/can
 
 type Resultado<T> = { ok: true; status: number; dados: T } | { ok: false; status: number; erro: string };
 
-const SELECT_NOME_EQUIP = { id: true, nome: true, marca: true, modelo: true } as const;
-type NomeEquip = { id: string; nome: string | null; marca: string; modelo: string };
-const equipTela = (e: NomeEquip | null | undefined) => (e ? { id: e.id, titulo: nomeEquipamento(e) } : null);
+// A27: o equipamento da foto no balão é chamado pela sala ("Diretoria · Split 9.000"); o histórico da OS segue com o nome
+const SELECT_NOME_EQUIP = { id: true, nome: true, marca: true, modelo: true, tipo: true, capacidade: true, localizacao: true, setor: true, tipoEquipamento: { select: { nome: true } } } as const;
+type NomeEquip = {
+  id: string; nome: string | null; marca: string; modelo: string; tipo: string; capacidade: string | null; localizacao: string | null; setor: string | null;
+  tipoEquipamento: { nome: string } | null;
+};
+const equipTela = (e: NomeEquip | null | undefined) => (e ? { id: e.id, titulo: rotuloPorSala(e) } : null);
 
 export const SELECT_MENSAGEM = {
   id: true, clientId: true, texto: true, autorNome: true, origem: true, criadoEm: true, usuarioId: true, lidaEm: true, lidaPorId: true,

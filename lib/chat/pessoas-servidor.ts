@@ -28,7 +28,7 @@ import { doOutroLado, marcarConversaLida, marcarLeituraDaPessoa, marcarRespondid
 import { ordenarPessoas, osPadraoDaMensagem, type OsDoDia, type PessoaResumo } from "@/lib/chat/regras";
 import type { QuemEscritorio } from "@/lib/chat/servidor";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
-import { equipamentosDaOs } from "@/lib/os/galeria-server";
+import { equipamentosDoChat } from "@/lib/chat/equipamentos-servidor";
 import { equipamentoEmAndamento, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 
 /** Quantas mensagens a conversa da pessoa traz (as mais recentes) */
@@ -336,12 +336,12 @@ export async function equipamentosDasOsDaConversa(empresaId: string, osIds: (str
   const ids = [...new Set(osIds.filter((x): x is string => !!x))].slice(0, 40);
   const pares = await Promise.all(ids.map(async (osId) => {
     const [eqs, andamento] = await Promise.all([
-      equipamentosDaOs(empresaId, osId),
+      equipamentosDoChat(empresaId, osId),
       tecnicoId ? prisma.atividadeEquipamento.findMany({
         where: { atividade: { ordemServicoId: osId, empresaId, status: "EM_ANDAMENTO", ...atividadesDoTecnico(tecnicoId) } }, select: { equipamentoId: true, feito: true },
       }) : Promise.resolve([]),
     ]);
-    return [osId, { equipamentos: eqs.map((e) => ({ id: e.id, titulo: e.titulo, detalhe: e.detalhe })), emAndamento: equipamentoEmAndamento(andamento) }] as const;
+    return [osId, { equipamentos: eqs, emAndamento: equipamentoEmAndamento(andamento) }] as const;
   }));
   return Object.fromEntries(pares);
 }

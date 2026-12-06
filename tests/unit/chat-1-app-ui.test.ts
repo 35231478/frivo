@@ -735,7 +735,7 @@ describe("o equipamento da foto (app): corrigir pela fila, sem sinal também", (
     await esperarAte(() => !!balao("Compressor trocado.") && !!$("[data-mensagem-id='m7'] [data-equipamento-foto]"), "a foto");
     online = false; // fica na fila do aparelho para conferir
     await clicar($("[data-mensagem-id='m7'] [data-equipamento-foto]"));
-    await clicar($("[data-mensagem-id='m7'] [data-equipamento-opcao='eB']"));
+    await clicar($("[data-seletor-equipamento] [data-opcao-equipamento='eB']")); // A27: o seletor, em portal no body
     const [op] = (await banco.fila()).filter((o) => o.tipo === "fotoChatEquipamento");
     expect(op).toMatchObject({ atividadeId: "aB", dados: { comentario: { id: "m7" }, equipamentoId: "eB" } });
     await esperarAte(() => texto($("[data-mensagem-id='m7'] [data-equipamento-foto]")) === "Split sala 4", "a correção na tela");
@@ -751,7 +751,7 @@ describe("o equipamento da foto (app): corrigir pela fila, sem sinal também", (
     await abrirVistas("/tecnico?ver=chat");
     await esperarAte(() => !!$("[data-mensagem-id='m7'] [data-equipamento-foto]"), "a foto");
     await clicar($("[data-mensagem-id='m7'] [data-equipamento-foto]"));
-    await clicar($("[data-mensagem-id='m7'] [data-equipamento-opcao='eB']"));
+    await clicar($("[data-seletor-equipamento] [data-opcao-equipamento='eB']")); // A27: o seletor, em portal no body
     expect(texto($("[data-mensagem-id='m7'] [data-aviso-balao]"))).toMatch(/o escritório corrige o equipamento/);
     expect((await banco.fila()).filter((o) => o.tipo === "fotoChatEquipamento")).toEqual([]);
   });

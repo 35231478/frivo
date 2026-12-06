@@ -158,7 +158,8 @@ describe.skipIf(!URL_PG)("CHAT-1.1: a foto do chat e o equipamento (PostgreSQL r
   it("a foto do escritório: regra 1 sim; atividade em andamento e QR não (regra 4)", async () => {
     comoAdmin();
     const um = await chamar("conversas/[osId]", "POST", { osId: "os1" }, { texto: "", ...FOTO });
-    expect(um.json.mensagem.foto).toMatchObject({ equipamento: { id: "eA", titulo: "Split sala 3 — Marca 12000" }, origemEquipamento: "UNICO" });
+    // A27: o equipamento pela sala (sem sala cadastrada, o nome), sem travessão nem marca/modelo
+    expect(um.json.mensagem.foto).toMatchObject({ equipamento: { id: "eA", titulo: "Split sala 3" }, origemEquipamento: "UNICO" });
     const varios = await chamar("conversas/pessoas/[usuarioId]", "POST", { usuarioId: "uT" }, { texto: "", ...FOTO, osId: "os2", qr: "tok-eA" });
     expect(varios.json.mensagem.foto).toMatchObject({ equipamento: null, origemEquipamento: null, sugerido: null });
     const escolhido = await chamar("conversas/pessoas/[usuarioId]", "POST", { usuarioId: "uT" }, { texto: "", ...FOTO, osId: "os3", equipamentoId: "eB" });

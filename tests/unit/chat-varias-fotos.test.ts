@@ -77,7 +77,12 @@ async function escolher(seletor: string, arquivos: File[]) {
   await esperar();
 }
 const naFila = () => $$("[data-foto-escolhida] img").map((i) => i.getAttribute("src")!.replace("data:image/jpeg;base64,M-", ""));
-const marcados = () => $$("[data-equipamento-da-foto] [data-equipamento-opcao]").filter((e) => e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("data-equipamento-opcao"));
+/** O que o chip do equipamento mostra (A27: o chip abre o seletor, em portal no body) */
+const marcados = () => { const v = $("[data-equipamento-da-foto] [data-chip-equipamento]")?.getAttribute("data-chip-equipamento"); return v ? [v] : []; };
+async function escolherNoChip(id: string) {
+  await clicar($("[data-equipamento-da-foto] [data-abrir-seletor-equipamento]"));
+  await clicar($(`[data-seletor-equipamento] [data-opcao-equipamento='${id}']`));
+}
 const A = { id: "eA", titulo: "Split sala 3" }, B = { id: "eB", titulo: "Split sala 4" };
 
 async function caixa(props: Record<string, unknown> = {}) {
@@ -130,18 +135,19 @@ describe("a fila de fotos na caixa de escrever", () => {
       resolverQr: () => ({ equipamentoId: "eA", mesmoCliente: true, titulo: "Split sala 3" }) });
     await escolher("[data-input-foto]", [arquivo("1.jpg"), arquivo("2.jpg"), arquivo("qr.jpg")]);
     expect($("[data-equipamento-da-foto]")!.getAttribute("data-equipamento-do")).toBe("lote");
-    expect(txt($("[data-motivo-equipamento]"))).toMatch(/vários equipamentos/);
+    expect(txt($("[data-equipamento-da-foto] [data-rotulo-chip]"))).toBe("Escolher equipamento");
+    expect(txt($("[data-alvo-equipamento]"))).toBe("Todas");
     expect($("[data-foto-escolhida][data-qr-lido]")).not.toBeNull();
     // o lote: eB
-    await clicar($("[data-equipamento-da-foto] [data-equipamento-opcao='eB']"));
+    await escolherNoChip("eB");
     expect(marcados()).toEqual(["eB"]);
     // a foto 2: "Sem equipamento", só ela
     await clicar($$("[data-foto-escolhida] button[aria-pressed]")[1]);
     expect($("[data-equipamento-da-foto]")!.getAttribute("data-equipamento-do")).toBe("foto");
     expect($("[data-foto-escolhida][data-alvo]")).toBe($$("[data-foto-escolhida]")[1]);
-    expect(txt($("[data-motivo-equipamento]"))).toBe("Equipamento da foto 2:");
+    expect(txt($("[data-alvo-equipamento]"))).toBe("Foto 2");
     expect(marcados()).toEqual(["eB"]); // começa no do lote
-    await clicar($("[data-equipamento-da-foto] [data-equipamento-opcao='sem']"));
+    await escolherNoChip("sem");
     expect(marcados()).toEqual(["sem"]);
     expect($$("[data-foto-escolhida]")[1].hasAttribute("data-equipamento-proprio")).toBe(true);
     // a foto 3 (QR): o do QR marcado, com o porquê
@@ -159,7 +165,7 @@ describe("a fila de fotos na caixa de escrever", () => {
     const onEnviar = await caixa({ osDaMensagem: "os1", equipamentosDaOs: () => ({ equipamentos: [A, B], emAndamento: null }) });
     await escolher("[data-input-foto]", [arquivo("1.jpg")]);
     expect($("[data-foto-escolhida] button[aria-pressed]")).toBeNull(); // uma só: nada a escolher na foto
-    await clicar($("[data-equipamento-da-foto] [data-equipamento-opcao='eA']"));
+    await escolherNoChip("eA");
     await escolher("[data-input-foto]", [arquivo("2.jpg")]);
     expect(marcados()).toEqual(["eA"]);
     await clicar($("[data-enviar-mensagem]"));
