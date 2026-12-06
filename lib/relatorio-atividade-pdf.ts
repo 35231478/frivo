@@ -17,7 +17,7 @@
  * resumo no topo, as seções do modelo (vistoria, higienização), a conclusão e, no fim, a verificação (código, endereço
  * clicável e o QR em vetor que abre o original).
  *
- * Revisão do relatório ao cliente (REL-4453), o mesmo da página: o tempo em serviço com as pausas; a tabela do resumo
+ * Revisão do relatório ao cliente (REL-4453), o mesmo da página: o tempo em serviço (lib/relatorio-os/horas: só o total parado, nunca o motivo); a tabela do resumo
  * NUMERADA, com o checklist igual em todos numa linha só ("Em todos os 32"); o equipamento com o número, a sala, as
  * exceções do checklist e as fotos (sem repetir a identificação, a situação, o que precisa e as observações, que já
  * estão na tabela); as fotos 4 por linha, em pé preenchendo a célula 3:4 (encostadas embaixo, onde fica a marca
