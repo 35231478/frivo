@@ -42,18 +42,6 @@ export function previaMaterial(l: { por: PorMaterial; quantidade: number; unidad
   return `Para ${AMOSTRA_PREVIA} equipamentos${cap != null ? ` de ${btuh(cap)}` : ""}: ${formatarQtd(arred(l.quantidade * AMOSTRA_PREVIA))} ${un}`;
 }
 
-/* ───────── Materiais ao concluir (tipo de OS) ───────── */
-
-export type MateriaisAoConcluir = "OBRIGATORIO" | "OPCIONAL" | "NAO_USA";
-export const MATERIAIS_AO_CONCLUIR: readonly MateriaisAoConcluir[] = ["OBRIGATORIO", "OPCIONAL", "NAO_USA"];
-export const ROTULO_MATERIAIS_AO_CONCLUIR: Record<MateriaisAoConcluir, string> = { OBRIGATORIO: "Obrigatório", OPCIONAL: "Opcional", NAO_USA: "Não usa" };
-/** O padrão de fábrica (vazio no banco): Opcional, o de sempre */
-export const MATERIAIS_AO_CONCLUIR_PADRAO: MateriaisAoConcluir = "OPCIONAL";
-export const materiaisAoConcluirDe = (v: unknown): MateriaisAoConcluir =>
-  (MATERIAIS_AO_CONCLUIR as readonly string[]).includes(v as string) ? (v as MateriaisAoConcluir) : MATERIAIS_AO_CONCLUIR_PADRAO;
-/** O tipo usa material? (Obrigatório ou Opcional) */
-export const tipoUsaMaterial = (v: unknown) => materiaisAoConcluirDe(v) !== "NAO_USA";
-
 /* ───────── Previsto da OS (material do serviço × equipamentos) ───────── */
 
 export interface RegraPrevista {

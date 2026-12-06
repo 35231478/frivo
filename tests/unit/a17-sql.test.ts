@@ -27,7 +27,8 @@ const sql = (q: string) => psql(["-c", q]);
 const rodar = () => psql(["-f", ARQUIVO]);
 
 const COLUNAS: [string, string][] = [
-  ["servico_materiais_equipamento", "por"], ["produtos", "fabricante"], ["produtos", "registro"], ["tipos_os", "materiais_ao_concluir"],
+  // tipos_os.materiais_ao_concluir não está aqui: veio do SQL do app (2027-04-18), já aplicado em produção
+  ["servico_materiais_equipamento", "por"], ["produtos", "fabricante"], ["produtos", "registro"],
   ["ordens_servico", "materiais_conferidos_em"], ["ordens_servico", "materiais_conferidos_por_id"],
   ["configuracoes", "conferir_materiais"], ["configuracoes", "materiais_tolerancia_pct"], ["configuracoes", "controlar_estoque_veiculo"],
 ];

@@ -1,0 +1,273 @@
+"use client";
+
+/**
+ * A17 — o passo "MATERIAIS" do Concluir atividade (o tipo de OS diz se é Obrigatório, Opcional ou se não aparece:
+ * lib/tecnico/materiais-concluir). Três estados:
+ *  - a confirmar: a lista nasce do PREVISTO (material padrão × equipamentos atendidos, cada linha ligada ao
+ *    equipamento), com + e − (meio em meio nas unidades contínuas), tirar, "Do cliente" e acrescentar pela busca ou pelo
+ *    leitor de código. "Confirmar o previsto" grava cada linha como material lançado (o caminho de sempre, com
+ *    client_id; baixa no servidor conforme a empresa); "Não usei material" grava quem e quando;
+ *  - confirmado: o material lançado, que se corrige pelo modal de sempre (toque na linha) e se acrescenta;
+ *  - não usei material: quem e quando, com "Desfazer".
+ * Tudo vai pela fila do aparelho (sem sinal também).
+ */
+import { useMemo, useState } from "react";
+import { ChevronRight, Minus, Plus, ScanLine, Search, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/avisos";
+import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
+import { lerNumero } from "@/components/tecnico/equipamento";
+import { BotaoDoCliente, ModalMaterial, saldoDoUso, useCatalogo } from "@/components/tecnico/materiais";
+import { LeitorCodigo } from "@/components/estoque/contagem/leitor-codigo";
+import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { arred } from "@/lib/estoque/regras";
+import { buscarNoCatalogo, produtoDoCodigo, QTD_MAX, textoQuantidade, type MaterialTela, type ProdutoCatalogo } from "@/lib/tecnico/materiais";
+import {
+  ROTULO_MODO_MATERIAIS, estadoDoPasso, maisMenos, modoMateriais, mostraPassoMateriais, passoDaUnidade, previstoAoConcluir, textoSemMaterial,
+  type LinhaPrevista,
+} from "@/lib/tecnico/materiais-concluir";
+import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+
+type Registrar = (ops: NovaOperacao[]) => Promise<void>;
+/** Uma linha do passo antes de confirmar: a prevista (ou acrescentada) com o texto da quantidade e o "Do cliente" */
+type LinhaPasso = LinhaPrevista & { texto: string; doCliente: boolean };
+
+const mostrarQtd = (n: number) => String(arred(n)).replace(".", ",");
+const lerQtd = (v: string) => lerNumero(v) ?? Number.NaN;
+const qtdOk = (n: number) => Number.isFinite(n) && n > 0 && n <= QTD_MAX;
+const ACAO_BARRA = "flex-1 min-w-0 min-h-[48px] px-2 py-2.5 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target";
+
+/** A lista inicial do passo: o previsto, com o nome de cada equipamento atendido */
+export function linhasIniciais(x: ExecucaoTela, mp: MaterialPadraoRetrato | null | undefined): LinhaPasso[] {
+  const equips = (x.equipamentos ?? []).map((e) => ({ id: e.equipamento.id, titulo: e.equipamento.titulo, feito: e.feito }));
+  return previstoAoConcluir(mp, equips).map((l) => ({ ...l, texto: mostrarQtd(l.quantidade), doCliente: false }));
+}
+
+/** Agrupado por equipamento, na ordem da lista (o geral da atividade por último) */
+function porEquipamento<T extends { equipamentoId: string | null }>(linhas: readonly T[], nome: (id: string | null) => string): { id: string | null; nome: string; linhas: T[] }[] {
+  const grupos: { id: string | null; nome: string; linhas: T[] }[] = [];
+  for (const l of linhas) {
+    const g = grupos.find((x) => x.id === l.equipamentoId);
+    if (g) g.linhas.push(l); else grupos.push({ id: l.equipamentoId, nome: nome(l.equipamentoId), linhas: [l] });
+  }
+  return [...grupos.filter((g) => g.id !== null), ...grupos.filter((g) => g.id === null)];
+}
+
+export function PassoMateriais({ x, mp, registrar }: { x: ExecucaoTela; mp: MaterialPadraoRetrato | null | undefined; registrar: Registrar }) {
+  const modo = modoMateriais(x.atividade.tipoOs);
+  const lancados = x.materiais ?? [];
+  const estado = estadoDoPasso({ materiais: lancados.length, semMaterial: !!x.semMaterial });
+  const [linhas, setLinhas] = useState<LinhaPasso[]>(() => linhasIniciais(x, mp));
+  const [gravando, setGravando] = useState(false);
+  const [busca, setBusca] = useState(false);
+  const [leitor, setLeitor] = useState(false);
+  const [aberto, setAberto] = useState<MaterialTela | "novo" | null>(null);
+  const catalogo = useCatalogo(mostraPassoMateriais(modo) && !x.bloqueada);
+  const nomeEquip = (id: string | null) => (id ? x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? "Equipamento" : "Geral da atividade");
+  if (!mostraPassoMateriais(modo)) return null;
+
+  const invalida = linhas.some((l) => !qtdOk(lerQtd(l.texto)));
+  const mudar = (chave: string, f: (l: LinhaPasso) => LinhaPasso | null) =>
+    setLinhas((ls) => ls.map((l) => (l.chave === chave ? f(l) : l)).filter((l): l is LinhaPasso => !!l));
+
+  /** Acrescenta um produto do catálogo: na lista (a confirmar) ou já lançado (confirmado) */
+  async function acrescentar(p: ProdutoCatalogo) {
+    if (estado === "confirmado") {
+      await registrar([{ tipo: "material", atividadeId: x.atividade.id, dados: { clientId: novoClientId(), quantidade: passoDaUnidade(p.unidade), equipamentoId: null, produtoId: p.id, descricao: p.nome.slice(0, 160), unidade: p.unidade.slice(0, 12) } }]);
+      toast("Material lançado.");
+      return;
+    }
+    setLinhas((ls) => {
+      const chave = `geral|${p.id}`;
+      const ja = ls.find((l) => l.chave === chave);
+      if (ja) return ls.map((l) => (l.chave === chave ? { ...l, texto: mostrarQtd(maisMenos(lerQtd(l.texto), l.unidade, 1)) } : l));
+      const q = passoDaUnidade(p.unidade);
+      return [...ls, { chave, equipamentoId: null, equipamento: null, produtoId: p.id, nome: p.nome, unidade: p.unidade, quantidade: q, texto: mostrarQtd(q), doCliente: false }];
+    });
+  }
+
+  async function confirmar() {
+    if (!linhas.length || invalida) return;
+    setGravando(true);
+    try {
+      await registrar(linhas.map((l) => ({
+        tipo: "material" as const, atividadeId: x.atividade.id,
+        dados: {
+          clientId: novoClientId(), quantidade: arred(lerQtd(l.texto)), equipamentoId: l.equipamentoId, produtoId: l.produtoId,
+          descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12), ...(l.doCliente && { doCliente: true }),
+        },
+      })));
+      toast(linhas.length === 1 ? "Material lançado." : `${linhas.length} materiais lançados.`);
+    } finally { setGravando(false); }
+  }
+
+  const semMaterial = (marcar: boolean) => registrar([{ tipo: "semMaterial", atividadeId: x.atividade.id, dados: { marcar } }]);
+
+  return (
+    <section className="space-y-2" data-passo-materiais={estado} data-modo-materiais={modo}>
+      <div className="flex items-baseline justify-between gap-2 px-1">
+        <h3 className="text-base font-bold text-ink">Materiais</h3>
+        {estado === "a-confirmar"
+          ? <span className="text-sm text-ink-muted" data-rotulo-modo>{ROTULO_MODO_MATERIAIS[modo]}</span>
+          : <span className="text-sm font-semibold text-success-700" data-materiais-ok>Confirmado</span>}
+      </div>
+
+      {estado === "sem-material" && x.semMaterial && (
+        <div className={cn(CARTAO, "flex items-center gap-3 px-3 py-2.5")} data-sem-material>
+          <span className="min-w-0 flex-1 leading-snug">
+            <span className="block text-base font-semibold text-ink">Não usei material</span>
+            <span className="block text-sm text-ink-muted" data-sem-material-quem>{x.semMaterial.pendente ? `${textoSemMaterial(x.semMaterial)} no aparelho` : textoSemMaterial(x.semMaterial)}</span>
+          </span>
+          {!x.bloqueada && (
+            <button type="button" onClick={() => void semMaterial(false)} data-desfazer-sem-material
+              className="shrink-0 min-h-[44px] px-3 text-sm font-semibold text-primary-700 touch-target">Desfazer</button>
+          )}
+        </div>
+      )}
+
+      {estado === "confirmado" && (
+        <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")} data-materiais-lancados>
+          {porEquipamento(lancados, nomeEquip).map((g) => (
+            <li key={g.id ?? "geral"} data-grupo-lancado={g.id ?? "geral"}>
+              <p className="px-3 pt-2 text-sm font-semibold text-ink-muted">{g.nome}</p>
+              <ul>
+                {g.linhas.map((m) => {
+                  const pode = !x.bloqueada && m.meu;
+                  return (
+                    <li key={m.clientId}>
+                      <button type="button" disabled={!pode} onClick={() => setAberto(m)} data-material-lancado={m.clientId}
+                        className="w-full text-left px-3 py-2 min-h-[48px] flex items-center gap-3 disabled:cursor-default active:bg-surface-alt touch-target">
+                        <span className="min-w-0 flex-1 leading-snug">
+                          <span className="block text-base text-ink truncate">{m.descricao}</span>
+                          {(m.doCliente || m.pendente) && <span className="block text-sm text-ink-muted">{[m.doCliente && "Do cliente", m.pendente && "no aparelho"].filter(Boolean).join(" ")}</span>}
+                        </span>
+                        <span className="shrink-0 text-base font-semibold text-ink tabular-nums">{textoQuantidade(m.quantidade, m.unidade)}</span>
+                        {pode && <ChevronRight className="w-5 h-5 text-ink-subtle shrink-0" aria-hidden />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {estado === "a-confirmar" && linhas.length > 0 && (
+        <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")} data-material-padrao>
+          {porEquipamento(linhas, nomeEquip).map((g) => (
+            <li key={g.id ?? "geral"} data-material-padrao-equip={g.id ?? "geral"}>
+              <p className="px-3 pt-2 text-sm font-semibold text-ink-muted">{g.nome}</p>
+              <ul>
+                {g.linhas.map((l) => <LinhaDoPasso key={l.chave} l={l} x={x} catalogo={catalogo} onMudar={(f) => mudar(l.chave, f)} />)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+      {estado === "a-confirmar" && invalida && <p className="px-1 text-sm text-atrasado-texto" data-qtd-material-padrao-invalida>Quantidade maior que zero, como 1 ou 0,5</p>}
+
+      {estado !== "sem-material" && !x.bloqueada && (
+        <div className={BARRA_DIVIDIDA} data-acrescentar-material>
+          {/* Confirmado: "Adicionar" abre o modal de sempre (escolhe o equipamento); a confirmar: entra na lista */}
+          <button type="button" onClick={() => (estado === "confirmado" ? setAberto("novo") : setBusca(true))} data-buscar-material className={ACAO_BARRA}>
+            <Search className="w-5 h-5 text-primary-700" aria-hidden /> Pesquisar
+          </button>
+          <button type="button" onClick={() => setLeitor(true)} data-ler-codigo-material className={ACAO_BARRA}>
+            <ScanLine className="w-5 h-5 text-primary-700" aria-hidden /> Ler código
+          </button>
+        </div>
+      )}
+
+      {estado === "a-confirmar" && !x.bloqueada && (
+        <div className="space-y-2">
+          <button type="button" onClick={confirmar} disabled={gravando || invalida || !linhas.length} data-lancar-material-padrao data-confirmar-previsto
+            className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold disabled:opacity-50 touch-target">
+            Confirmar o previsto{linhas.length ? ` (${linhas.length})` : ""}
+          </button>
+          <button type="button" onClick={() => void semMaterial(true)} data-nao-usei-material
+            className="w-full rounded-card border border-surface-border bg-white text-ink min-h-[48px] py-2.5 text-base font-semibold touch-target">
+            Não usei material
+          </button>
+        </div>
+      )}
+
+      {busca && <BuscaCatalogo catalogo={catalogo} onEscolher={(p) => { setBusca(false); void acrescentar(p); }} onFechar={() => setBusca(false)} />}
+      {leitor && (
+        <LeitorCodigo onFechar={() => setLeitor(false)} onLer={(codigo) => {
+          setLeitor(false);
+          const p = produtoDoCodigo(catalogo ?? [], codigo);
+          if (p) void acrescentar(p);
+          else toast("Código fora do catálogo.", "info");
+        }} />
+      )}
+      {aberto && <ModalMaterial x={x} registrar={registrar} linha={aberto === "novo" ? null : aberto} onFechar={() => setAberto(null)} />}
+    </section>
+  );
+}
+
+/** Uma linha a confirmar: o nome (e "Do cliente"), − quantidade + e tirar */
+function LinhaDoPasso({ l, x, catalogo, onMudar }: { l: LinhaPasso; x: ExecucaoTela; catalogo: ProdutoCatalogo[] | null; onMudar: (f: (l: LinhaPasso) => LinhaPasso | null) => void }) {
+  const n = lerQtd(l.texto);
+  const ruim = !qtdOk(n);
+  const rotulo = mostrarQtd(passoDaUnidade(l.unidade));
+  // O saldo só aparece com o controle de estoque do veículo ligado (o catálogo traz o saldo); do cliente não sai do estoque
+  const saldo = !l.doCliente && !ruim ? saldoDoUso(x, catalogo, null, catalogo?.find((p) => p.id === l.produtoId) ?? null) : null;
+  const falta = saldo && arred(n) > saldo.disponivel;
+  return (
+    <li className="px-3 py-2 space-y-1.5" data-linha-material-padrao={l.chave}>
+      <div className="flex items-center gap-1.5">
+        <span className="min-w-0 flex-1 text-base text-ink line-clamp-2 leading-snug" title={l.nome} data-nome-material-padrao>{l.nome}</span>
+        <button type="button" onClick={() => onMudar((a) => ({ ...a, texto: mostrarQtd(maisMenos(lerQtd(a.texto), a.unidade, -1)) }))} aria-label={`Menos ${rotulo} de ${l.nome}`} data-menos-material
+          className="w-11 h-11 shrink-0 rounded-card border border-surface-border bg-white inline-flex items-center justify-center active:bg-surface-alt touch-target"><Minus className="w-5 h-5" aria-hidden /></button>
+        <input inputMode="decimal" autoComplete="off" value={l.texto} onChange={(e) => onMudar((a) => ({ ...a, texto: e.target.value }))}
+          aria-label={`Quantidade de ${l.nome}${l.equipamento ? ` em ${l.equipamento}` : ""}`} aria-invalid={ruim || undefined} data-qtd-material-padrao
+          className={cn("w-14 shrink-0 rounded-card border bg-white px-1 py-2 text-base font-semibold text-center tabular-nums", ruim ? "border-atrasado ring-1 ring-atrasado" : "border-surface-border")} />
+        <button type="button" onClick={() => onMudar((a) => ({ ...a, texto: mostrarQtd(maisMenos(lerQtd(a.texto), a.unidade, 1)) }))} aria-label={`Mais ${rotulo} de ${l.nome}`} data-mais-material
+          className="w-11 h-11 shrink-0 rounded-card border border-surface-border bg-white inline-flex items-center justify-center active:bg-surface-alt touch-target"><Plus className="w-5 h-5" aria-hidden /></button>
+        <button type="button" onClick={() => onMudar(() => null)} aria-label={`Tirar ${l.nome}${l.equipamento ? ` de ${l.equipamento}` : ""}`} data-tirar-material-padrao
+          className="w-10 h-11 shrink-0 inline-flex items-center justify-center rounded-card text-ink-muted active:bg-surface-alt touch-target"><X className="w-5 h-5" aria-hidden /></button>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="text-sm text-ink-muted tabular-nums" data-unidade-material-padrao>{l.unidade}</span>
+        <BotaoDoCliente ativo={l.doCliente} onTrocar={() => onMudar((a) => ({ ...a, doCliente: !a.doCliente }))} chave={l.chave} compacto />
+        {falta && <span className="text-sm font-semibold text-atencao-texto" data-saldo-insuficiente>Saldo {textoQuantidade(Math.max(0, saldo.disponivel), l.unidade)}</span>}
+      </div>
+    </li>
+  );
+}
+
+/** Busca no catálogo guardado no aparelho (sem sinal também): toque no produto acrescenta */
+function BuscaCatalogo({ catalogo, onEscolher, onFechar }: { catalogo: ProdutoCatalogo[] | null; onEscolher: (p: ProdutoCatalogo) => void; onFechar: () => void }) {
+  const [termo, setTermo] = useState("");
+  const achados = useMemo(() => buscarNoCatalogo(catalogo ?? [], termo), [catalogo, termo]);
+  return (
+    <Modal aberto titulo="Acrescentar material" onFechar={onFechar}>
+      <div className="space-y-3" data-busca-catalogo>
+        <div className="relative">
+          <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden />
+          <input value={termo} onChange={(e) => setTermo(e.target.value)} autoFocus placeholder="Nome ou código" aria-label="Pesquisar no catálogo" data-busca-material
+            className="w-full rounded-card border border-surface-border pl-10 pr-3 py-3.5 text-base" />
+        </div>
+        {catalogo === null && <p className="text-sm text-ink-muted">Carregando o catálogo</p>}
+        {catalogo !== null && !catalogo.length && <p className="text-sm text-ink-muted" data-catalogo-vazio>Catálogo indisponível no aparelho</p>}
+        {termo.trim() && catalogo !== null && !achados.length && <p className="text-sm text-ink-muted">Nada encontrado</p>}
+        <ul className="divide-y divide-surface-border max-h-[45vh] overflow-y-auto" data-resultados-material>
+          {achados.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => onEscolher(p)} data-produto={p.id} className="w-full text-left py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{p.nome}</span>
+                  <span className="flex gap-x-3 text-sm text-ink-muted">{p.codigo != null && <span>Cód. {p.codigo}</span>}<span>{p.unidade}</span></span>
+                </span>
+                <Plus className="w-5 h-5 text-primary-700 shrink-0" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Modal>
+  );
+}

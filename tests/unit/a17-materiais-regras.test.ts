@@ -1,7 +1,7 @@
 /**
  * A17 (segunda rodada, item 1): MATERIAIS NO ESCRITÓRIO, as regras puras.
  *  - material do serviço Por OS / Por equipamento (prévia, previsto da OS, cadastro);
- *  - "Materiais ao concluir" do tipo de OS (Obrigatório / Opcional / Não usa; vazio = Opcional);
+ *  - "Materiais ao concluir" do tipo de OS: um campo só (o do app, lib/tecnico/materiais-concluir);
  *  - destaques da fila "Conferir materiais" (sem material, fora do previsto, estoque negativo; tolerância da empresa);
  *  - "Produto usado" da higienização pelos materiais com registro (o padrão da Impressão da OS vira plano B);
  *  - saldo do veículo (base da contagem + carregados − usados);
@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  MATERIAIS_AO_CONCLUIR_PADRAO, ROTULO_POR, desvioPct, destaquesDaOs, materiaisAoConcluirDe, porDaLinha, previaMaterial, previstoDaOs, tipoUsaMaterial,
+  ROTULO_POR, desvioPct, destaquesDaOs, porDaLinha, previaMaterial, previstoDaOs,
   toleranciaValida, TOLERANCIA_PADRAO_PCT, type RegraPrevista,
 } from "@/lib/materiais/regras";
 import { higienizacaoDoRelatorio, produtoUsadoDosMateriais } from "@/lib/relatorio-os/modelos";
@@ -73,20 +73,13 @@ describe("Por OS / Por equipamento", () => {
 });
 
 describe("Materiais ao concluir (tipo de OS)", () => {
-  it("vazio ou desconhecido = Opcional; Não usa é o único que não usa", () => {
-    expect(MATERIAIS_AO_CONCLUIR_PADRAO).toBe("OPCIONAL");
-    expect(materiaisAoConcluirDe(null)).toBe("OPCIONAL");
-    expect(materiaisAoConcluirDe("OBRIGATORIO")).toBe("OBRIGATORIO");
-    expect(materiaisAoConcluirDe("qualquer")).toBe("OPCIONAL");
-    expect([tipoUsaMaterial(null), tipoUsaMaterial("OBRIGATORIO"), tipoUsaMaterial("NAO_USA")]).toEqual([true, true, false]);
-  });
-
-  it("cadastro do tipo: vazio ou Opcional grava null (o padrão); Obrigatório e Não usa gravam o valor", () => {
+  it("um campo só no cadastro do tipo; vazio vira null (o padrão pela aba Materiais, gravado ao salvar)", () => {
     const def = CADASTROS["tipos-os"];
-    const campo = def.campos.find((c) => c.key === "materiaisAoConcluir");
-    expect(campo).toMatchObject({ label: "Materiais ao concluir", tipo: "select" });
+    const campos = def.campos.filter((c) => c.key === "materiaisAoConcluir");
+    expect(campos).toHaveLength(1);
+    expect(campos[0]).toMatchObject({ label: "Materiais ao concluir", tipo: "select" });
     const criar = (v: unknown) => def.schemaCriar.safeParse({ nome: "Preventiva", materiaisAoConcluir: v });
-    for (const [v, esperado] of [["", null], ["OPCIONAL", null], ["OBRIGATORIO", "OBRIGATORIO"], ["NAO_USA", "NAO_USA"]] as const) {
+    for (const [v, esperado] of [["", null], ["OPCIONAL", "OPCIONAL"], ["OBRIGATORIO", "OBRIGATORIO"], ["NAO_USA", "NAO_USA"]] as const) {
       const r = criar(v);
       expect(r.success && (r.data as any).materiaisAoConcluir, String(v)).toBe(esperado);
     }

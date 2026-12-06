@@ -17,6 +17,7 @@ import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
 import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import type { SemMaterialTela } from "@/lib/tecnico/materiais-concluir";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
@@ -159,7 +160,7 @@ export interface ExecucaoTela {
    * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
    * `modeloRelatorio`: o modelo do relatório do tipo (a palavra da linha de totais do resumo do Concluir); ausente = o padrão
    */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null } & Partial<PerfilTipoOs>) | null };
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null; /** A17: OBRIGATORIO | OPCIONAL | NAO_USA; ausente = Opcional */ materiaisAoConcluir?: string | null } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];
@@ -187,6 +188,8 @@ export interface ExecucaoTela {
   naoConcluida?: { motivo: string; em: string } | null;
   /** Leva campo (item 23): "Precisa de orçamento" (com a fila deste aparelho aplicada); ausente em retratos antigos */
   orcamento?: OrcamentoTela;
+  /** A17: "Não usei material" (quem e quando; null/ausente = não marcado) */
+  semMaterial?: SemMaterialTela | null;
 }
 
 /** A pausa aberta da atividade (D1) */

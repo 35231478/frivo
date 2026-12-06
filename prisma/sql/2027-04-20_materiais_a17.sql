@@ -5,9 +5,6 @@
 --       equipamento atendido (o de sempre). As linhas que já existem continuam por equipamento.
 --     - "produtos"."fabricante" e "produtos"."registro" (anuláveis): fabricante e registro (Anvisa/MAPA) do produto. O
 --       relatório de higienização tira o "Produto usado" dos materiais lançados na OS que têm registro.
---     - "tipos_os"."materiais_ao_concluir" (anulável): "OBRIGATORIO", "OPCIONAL" ou "NAO_USA" (o passo Materiais do
---       Concluir no app). Vazio = OPCIONAL. Mesmo nome e mesmo padrão da sessão do App (ADD COLUMN IF NOT EXISTS: quem
---       rodar primeiro cria, o outro não faz nada).
 --     - "ordens_servico"."materiais_conferidos_em" e "materiais_conferidos_por_id" (anuláveis): a conferência dos
 --       materiais do campo pelo escritório (fila "Conferir materiais"). Nenhuma OS antiga é marcada.
 --     - "configuracoes"."conferir_materiais" (padrão true): a fila "Conferir materiais" ligada.
@@ -31,8 +28,6 @@ ALTER TABLE "servico_materiais_equipamento" ADD COLUMN IF NOT EXISTS "por" TEXT;
 
 ALTER TABLE "produtos" ADD COLUMN IF NOT EXISTS "fabricante" TEXT;
 ALTER TABLE "produtos" ADD COLUMN IF NOT EXISTS "registro" TEXT;
-
-ALTER TABLE "tipos_os" ADD COLUMN IF NOT EXISTS "materiais_ao_concluir" TEXT;
 
 ALTER TABLE "ordens_servico" ADD COLUMN IF NOT EXISTS "materiais_conferidos_em" TIMESTAMP(3);
 ALTER TABLE "ordens_servico" ADD COLUMN IF NOT EXISTS "materiais_conferidos_por_id" TEXT;

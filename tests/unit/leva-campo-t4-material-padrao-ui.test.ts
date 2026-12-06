@@ -15,7 +15,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync } from "@/lib/tecnico/offline/motor";
 import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 import {
-  MSG_FAIXA_INVALIDA, TITULO_MATERIAL_PADRAO, cabeNaFaixa, detalheMaterialSugerido, sugerirAoConcluir, sugestaoDeMaterial, textoDaFaixa, type MaterialPadraoRetrato,
+  MSG_FAIXA_INVALIDA, cabeNaFaixa, detalheMaterialSugerido, sugerirAoConcluir, sugestaoDeMaterial, textoDaFaixa, type MaterialPadraoRetrato,
 } from "@/lib/tecnico/material-padrao";
 import type { RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
@@ -113,11 +113,13 @@ describe("Concluir atividade: material padrão", () => {
     expect($$("[data-material-padrao-equip]").map((g) => g.getAttribute("data-material-padrao-equip"))).toEqual(["eq9", "eq24"]);
     expect(texto($("[data-material-padrao-equip='eq9'] p"))).toBe("Split Sala 1");
     expect(linhasNaTela()).toEqual(["Fita PVC=1", "Gás R410A=0,5", "Fita PVC=1", "Gás R410A=1,2"]);
-    expect(texto($("[data-lancar-material-padrao]"))).toBe("Lançar material (4)");
+    // A17: o material padrão virou o passo "Materiais" (a lista é o previsto; o botão confirma o previsto)
+    expect(texto($("[data-lancar-material-padrao]"))).toBe("Confirmar o previsto (4)");
+    expect($("[data-passo-materiais]")!.getAttribute("data-passo-materiais")).toBe("a-confirmar");
     // Padrão visual do app: rótulo, sem parágrafo de instrução ("Sem lançar, vai ao escritório…")
-    expect(texto($("[data-material-padrao] h3"))).toBe(TITULO_MATERIAL_PADRAO);
-    expect($$("[data-material-padrao] p").filter((p) => !p.closest("[data-material-padrao-equip]")).map((p) => texto(p))).toEqual([]);
-    expect(texto($("[data-material-padrao]"))).not.toMatch(/escritório|estoque|Sem lançar/);
+    expect(texto($("[data-passo-materiais] h3"))).toBe("Materiais");
+    expect($$("[data-passo-materiais] p").filter((p) => !p.closest("[data-material-padrao-equip]")).map((p) => texto(p))).toEqual([]);
+    expect(texto($("[data-passo-materiais]"))).not.toMatch(/escritório|estoque|Sem lançar/);
     // A folha do Concluir rola o que vai à vista para ABAIXO do cabeçalho fixo (o título não fica cortado em cima)
     expect($("[data-painel-modal]")!.className).toMatch(/\bscroll-pt-20\b/);
     expect($("[data-painel-modal]")!.contains($("[data-material-padrao]"))).toBe(true);
@@ -137,6 +139,8 @@ describe("Concluir atividade: material padrão", () => {
     ]);
     expect(new Set(f.map((o) => o.dados.clientId)).size).toBe(3);
     await esperarAte(() => !$("[data-material-padrao]"), "a lista some com o material lançado");
+    expect($("[data-passo-materiais]")!.getAttribute("data-passo-materiais")).toBe("confirmado");
+    expect($$("[data-material-lancado]")).toHaveLength(3);
     await clicar($("[data-confirmar-conclusao]"));
     expect((await fila()).map((o) => o.tipo)).toEqual(["material", "material", "material", "concluir"]);
   });

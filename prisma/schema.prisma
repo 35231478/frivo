@@ -2392,13 +2392,14 @@ model TipoOs {
   abaMateriais      Boolean  @default(true) @map("aba_materiais")
   /// T2: sem modelo de checklist próprio, usa o checklist GERAL do tipo de equipamento (true, o de sempre); false = sem checklist
   checklistGeral    Boolean  @default(true) @map("checklist_geral")
+  /// A17: o passo "Materiais" do Concluir no app — OBRIGATORIO (sem material confirmado nem "Não usei material", não
+  /// conclui), OPCIONAL (mostra sem travar) ou NAO_USA (não mostra). Texto validado em lib/tecnico/materiais-concluir.ts.
+  /// Tipo novo: OBRIGATORIO com a aba Materiais, NAO_USA sem ela. Vazio (só antes do SQL de preenchimento) = OPCIONAL
+  materiaisAoConcluir String? @map("materiais_ao_concluir")
   /// R5 (teste de campo 05/12): "Ao concluir, pedir orçamento". Vazio = o padrão do tipo: pede quando o tipo
   /// NÃO exige equipamento (o serviço sem equipamento: vistoria, visita técnica, orçamento); true/false = escolha
   /// da empresa. A regra é lib/orcamentos/pendencia › pedeOrcamento (nenhum dado antigo foi alterado).
   pedirOrcamento    Boolean? @map("pedir_orcamento")
-  /// A17: o passo Materiais do Concluir no app: OBRIGATORIO, OPCIONAL ou NAO_USA (texto validado em
-  /// lib/materiais/regras). Vazio = OPCIONAL. A coluna é a mesma da sessão do App.
-  materiaisAoConcluir String? @map("materiais_ao_concluir")
   criadoEm          DateTime @default(now()) @map("criado_em")
 
   empresa                  Empresa              @relation(fields: [empresaId], references: [id], onDelete: Cascade)
@@ -2696,6 +2697,10 @@ model AtividadeOs {
   precisaOrcamento    Boolean   @default(false) @map("precisa_orcamento")
   precisaOrcamentoObs String?   @map("precisa_orcamento_obs") @db.Text
   precisaOrcamentoEm  DateTime? @map("precisa_orcamento_em")
+  /// A17 (materiais no Concluir): o técnico tocou "Não usei material" no app — quem (usuário) e quando. Vazio = não
+  /// marcou. Lançar material na atividade desmarca. Regra: lib/tecnico/materiais-concluir.ts
+  semMaterialPorId    String?   @map("sem_material_por_id")
+  semMaterialEm       DateTime? @map("sem_material_em")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):
   /// 32 bytes aleatórios em base64url (43 caracteres). O banco gera ao criar a atividade (SQL
   /// 2026-10-20_relatorio_atividade_token); "Gerar novo link" troca e o link antigo para de abrir.
@@ -3325,6 +3330,8 @@ model AtividadeMaterial {
   osMaterialId   String?   @map("os_material_id")
   /// Quanto desta linha está baixado como SAIDA direta (fora da reserva). Corrigir/estornar lança a diferença
   baixado        Decimal   @default(0) @db.Decimal(12, 3)
+  /// A17: material do CLIENTE (ele já tinha no local): fica registrado na OS, mas não baixa estoque nem é cobrado à parte
+  doCliente      Boolean   @default(false) @map("do_cliente")
   criadoPorId    String?   @map("criado_por_id")
   criadoEm       DateTime  @default(now()) @map("criado_em")
   atualizadoEm   DateTime  @updatedAt @map("atualizado_em")

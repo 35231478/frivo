@@ -3,7 +3,6 @@ import { corDado } from "@/lib/ui/tokens";
 import { COMPORTAMENTOS, LABEL_USO, OPCOES_USO, USO_PADRAO, USOS } from "@/lib/estoque/categoria";
 import { erroDasLinhas, erroDosItensDoKit } from "@/lib/estoque/composicao";
 import { AJUDA_MATERIAL_EQUIPAMENTO, MAX_LINHAS_MATERIAL_EQUIPAMENTO, MSG_FAIXA_INVALIDA, faixaValida } from "@/lib/tecnico/material-padrao";
-import { MATERIAIS_AO_CONCLUIR_PADRAO, ROTULO_MATERIAIS_AO_CONCLUIR } from "@/lib/materiais/regras";
 import type { Acao } from "@/lib/permissoes";
 import { REGIMES, REGIME_LABEL } from "@/lib/folha/calculo";
 import { itensEncargoSchema } from "@/lib/folha/validacao";
@@ -16,6 +15,7 @@ import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
 import { ETAPAS_TIPO_OS, ROTULO_ETAPAS, etapasTipoOsSchema } from "@/lib/os/perfil-tipo-os";
+import { MODOS_MATERIAIS, ROTULO_MODO_MATERIAIS } from "@/lib/tecnico/materiais-concluir";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 
@@ -840,18 +840,15 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         ajuda: "Não: a OS deste tipo não mostra a aba Materiais no app do técnico (ex.: vistoria).",
       },
       {
-        // A17: o passo Materiais do Concluir no app (tipos_os.materiais_ao_concluir); vazio = Opcional
-        key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
-        opcoes: [
-          { value: "", label: ROTULO_MATERIAIS_AO_CONCLUIR.OPCIONAL },
-          { value: "OBRIGATORIO", label: ROTULO_MATERIAIS_AO_CONCLUIR.OBRIGATORIO },
-          { value: "NAO_USA", label: ROTULO_MATERIAIS_AO_CONCLUIR.NAO_USA },
-        ],
-        ajuda: "Obrigatório: o técnico só conclui depois de lançar o material ou marcar \"Não usei material\". Opcional: o passo aparece e pode ser pulado. Não usa: o passo não aparece. Na conferência dos materiais, \"Não usei material\" só vira destaque nos tipos que usam material.",
-      },
-      {
         key: "checklistGeral", label: "Usar o checklist geral", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
         ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
+      },
+      {
+        // A17: o passo "Materiais" do Concluir no app (lib/tecnico/materiais-concluir). Vazio = o padrão pela aba Materiais
+        // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
+        key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
+        opcoes: [{ value: "", label: "Padrão pela aba Materiais" }, ...MODOS_MATERIAIS.map((v) => ({ value: v, label: ROTULO_MODO_MATERIAIS[v] }))],
+        ajuda: "Obrigatório: para concluir no app, o técnico confirma o material usado (a lista vem pronta com o previsto) ou toca em Não usei material. Opcional: o passo aparece, sem travar. Não usa: o passo não aparece. Padrão: Obrigatório com a aba Materiais, Não usa sem ela.",
       },
     ],
     colunas: [
@@ -868,9 +865,8 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // R5: Sim/Não; vazio = Não (só "Sim" pede orçamento ao concluir)
       pedirOrcamento: booleano,
       etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
-      // A17: vazio (ou "OPCIONAL") grava null = Opcional, o padrão de fábrica
-      materiaisAoConcluir: z.preprocess((v) => (vazio(v) || v === MATERIAIS_AO_CONCLUIR_PADRAO ? null : v),
-        z.enum(["OBRIGATORIO", "NAO_USA"], { errorMap: () => ({ message: "Materiais ao concluir: Obrigatório, Opcional ou Não usa." }) }).nullable()),
+      // A17: vazio = null (o padrão pela aba Materiais é gravado ao salvar, em especificos.ts)
+      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir inválido." }) }).nullable()),
     }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null }),
   },
   /**

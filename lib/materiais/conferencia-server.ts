@@ -16,7 +16,8 @@ import { prisma } from "@/lib/prisma";
 import { arred } from "@/lib/estoque/regras";
 import { filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
 import { previstoDasOs } from "@/lib/materiais/previsto-server";
-import { destaquesDaOs, materiaisAoConcluirDe, tipoUsaMaterial, toleranciaValida, type Destaque, type ItemPrevisto } from "@/lib/materiais/regras";
+import { destaquesDaOs, toleranciaValida, type Destaque, type ItemPrevisto } from "@/lib/materiais/regras";
+import { modoMateriais, mostraPassoMateriais } from "@/lib/tecnico/materiais-concluir";
 
 export const POR_PAGINA_CONFERENCIA = 50;
 /** Quantas OS a fila lê de uma vez (a busca acha as outras) */
@@ -110,8 +111,8 @@ async function montarItens(empresaId: string, osIds: string[], toleranciaPct: nu
 
   for (const o of ordens) {
     const lancadas = porOs.get(o.id) ?? [];
-    const modos = o.atividades.map((a) => materiaisAoConcluirDe(a.tipoOs?.materiaisAoConcluir));
-    const tipoUsa = modos.some((m) => tipoUsaMaterial(m));
+    const modos = o.atividades.map((a) => modoMateriais(a.tipoOs));
+    const tipoUsa = modos.some(mostraPassoMateriais);
     const previstosOs = previstos.get(o.id)?.itens ?? [];
     // Sem material: só entra quando era esperado (tipo Obrigatório, ou previsto pelo material do serviço)
     if (!lancadas.length && !(tipoUsa && (modos.includes("OBRIGATORIO") || previstosOs.length))) continue;
