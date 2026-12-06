@@ -262,22 +262,26 @@ describe("lista de equipamentos: linha com a barra do estado", () => {
       expect(li.querySelector(".rounded-full")).toBeNull(); // nem pílula
       expect(li.querySelector("[data-equip-linha]")!.className).toContain("touch-target");
     }
-    const l1 = itens[0];
-    expect(texto(l1.querySelector("[data-nome-equip]"))).toBe("Split Recepção");
-    // a TAG vem primeiro, depois o ambiente (vocabulário do ofício na frente), sem "·"
-    expect([...l1.querySelector("[data-ident-equip]")!.children].map((c) => texto(c))).toEqual(["TAG EQ-1", "Recepção", "Split"]);
-    expect(texto(l1.querySelector("[data-ident-equip]"))).not.toContain("·");
+    // A18 (pedido do Edione): na ordem do relatório (pela sala) — Consultório 1, Consultório 2, Recepção
+    expect(itens.map((li) => li.querySelector("[data-equip-linha]")!.getAttribute("data-equip-linha"))).toEqual(["eq2", "eq3", "eq1"]);
+    const l1 = itens[2];
+    // a sala em letra grande; embaixo o tipo e a TAG (o nome "Split Recepção" não diz nada além da sala e do tipo)
+    expect(texto(l1.querySelector("[data-sala-equip]"))).toBe("Recepção");
+    expect(l1.querySelector("[data-sala-equip]")!.className).toContain("text-lg");
+    expect(texto(l1.querySelector("[data-ident-equip]"))).toBe("Split · TAG EQ-1");
+    expect(texto(l1.querySelector("[data-tipo-equip]"))).toBe("Split");
+    expect(texto(l1.querySelector("[data-ident-equip]"))).not.toMatch(/[—–]|…/);
     expect(texto(l1.querySelector("[data-situacao-texto]"))).toBe("A fazer");
   });
 
-  it("os estados e o tom de cada um: completo (verde), com pendência (âmbar, 'Faltam 2'), não atendido (apagado)", async () => {
+  it("os estados e o tom de cada um: completo (verde), com pendência (A18: escuro, 'Faltam 2' — o âmbar é do prazo), não atendido (apagado)", async () => {
     n = 3;
     const { situacao } = await import("@/components/tecnico/execucao");
     const base = retrato().execucao.equipamentos[0];
     // T1 (10): "Concluído" (antes "Completo")
     expect(situacao({ ...base, feito: true, completo: true })).toMatchObject({ chave: "completo", rotulo: "Concluído", tom: "concluida" });
-    expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semResposta: ["a"], semFoto: ["b"] } })).toMatchObject({ chave: "pendente", rotulo: "Faltam 2", tom: "andamento" });
-    expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semFoto: ["b"] } })).toMatchObject({ rotulo: "Falta 1", tom: "andamento" });
+    expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semResposta: ["a"], semFoto: ["b"] } })).toMatchObject({ chave: "pendente", rotulo: "Faltam 2", tom: "pendente" });
+    expect(situacao({ ...base, feito: true, completo: false, faltas: { ...vazio, semFoto: ["b"] } })).toMatchObject({ rotulo: "Falta 1", tom: "pendente" });
     expect(situacao({ ...base, feito: false, observacao: "Cliente sem a chave da casa de máquinas" })).toMatchObject({ chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" });
     expect(situacao(base)).toMatchObject({ chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" });
   });

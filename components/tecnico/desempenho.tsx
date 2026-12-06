@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Loader2, RefreshCw, Trophy } from "lucide-react";
 import { buscarComPrazo } from "@/lib/tecnico/buscar-com-prazo";
 import { formatarData, formatarMoeda } from "@/lib/utils";
-import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
+import { Dica } from "@/components/ui/dica";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
+import type { TomLinha } from "@/lib/tecnico/linha-os";
 import { BarraEscore, SeletorDeMes, SeloFaixa, posicaoTexto } from "@/components/desempenho/comum";
 import { PremioEmDisputa } from "@/components/desempenho/painel-client";
 import { ListaDeAtrasos, separarAtrasos } from "@/components/desempenho/atrasos";
@@ -13,7 +15,8 @@ import {
 } from "@/lib/desempenho/regras";
 import type { FichaDoColaborador } from "@/lib/desempenho/servidor";
 
-const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
+/** A18: o estado da penalidade em ponto e texto (sem pílula); só o que conta é vermelho */
+const TOM_SITUACAO: Record<SituacaoPenalidade, TomLinha> = { A_REVISAR: "neutra", CONTA: "atrasada", NAO_CONTA: "a-fazer" };
 const pontos = (n: number | null) => (n === null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 type Resposta = { participa: boolean; ficha: FichaDoColaborador | null };
 
@@ -98,13 +101,12 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
             </p>
           </div>
           <div className="rounded-lg bg-surface-alt px-3 py-2" data-meu-bonus-situacao={fechado ? "fechado" : "projetado"}>
-            <p className="text-xs text-ink-muted">{fechado ? "Bônus fechado" : "Bônus projetado"}</p>
+            <p className="text-xs text-ink-muted inline-flex items-center gap-1" data-explica-bonus>{fechado ? "Bônus fechado" : "Bônus projetado"}
+              <Dica rotulo="Bônus" lado="esquerda"
+                texto={fechado ? `Mês fechado em ${formatarData(ficha.fechamento!.fechadoEm)}: o valor é definitivo.` : "Projeção: muda até o escritório fechar o mês."} /></p>
             <p className="text-xl font-bold text-ink tabular-nums" data-meu-bonus>{formatarMoeda(linha.bonus ?? 0)}</p>
           </div>
         </div>
-        <p className="text-xs text-ink-muted" data-explica-bonus>
-          {fechado ? `Mês fechado em ${formatarData(ficha.fechamento!.fechadoEm)}: o valor é definitivo.` : "Projeção: muda até o escritório fechar o mês."}
-        </p>
       </section>
 
       {ficha.premiosGanhos.length > 0 && (
@@ -138,8 +140,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       {justificados.length > 0 && (
         <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-meus-atrasos-justificados>
           <div className="px-4 py-3 border-b border-surface-border">
-            <h2 className="font-semibold text-ink">Atrasos justificados</h2>
-            <p className="text-xs text-ink-muted">O escritório justificou: ficam fora da conta do prazo.</p>
+            <h2 className="font-semibold text-ink inline-flex items-center gap-1.5">Atrasos justificados <Dica rotulo="Atrasos justificados" texto="O escritório justificou: ficam fora da conta do prazo." /></h2>
           </div>
           <ListaDeAtrasos atrasos={justificados} comLink={false} />
         </section>
@@ -147,8 +148,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       {contam.length > 0 && (
         <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-meus-atrasos-que-contam>
           <div className="px-4 py-3 border-b border-surface-border">
-            <h2 className="font-semibold text-ink">Atrasos que contam</h2>
-            <p className="text-xs text-ink-muted">Atividades concluídas depois do prazo.</p>
+            <h2 className="font-semibold text-ink inline-flex items-center gap-1.5">Atrasos que contam <Dica rotulo="Atrasos que contam" texto="Atividades concluídas depois do prazo." /></h2>
           </div>
           <ListaDeAtrasos atrasos={contam} comLink={false} />
         </section>
@@ -157,8 +157,7 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
       {ficha.penalidades.length > 0 && (
         <section className="rounded-card border border-surface-border bg-white overflow-hidden" data-minhas-penalidades>
           <div className="px-4 py-3 border-b border-surface-border">
-            <h2 className="font-semibold text-ink">Retornos e reclamações do mês</h2>
-            <p className="text-xs text-ink-muted">Só pesa o que o escritório marcou “Conta”.</p>
+            <h2 className="font-semibold text-ink inline-flex items-center gap-1.5">Retornos e reclamações do mês <Dica rotulo="Retornos e reclamações" texto="Só pesa o que o escritório marcou “Conta”." /></h2>
           </div>
           <ul className="divide-y divide-surface-border">
             {ficha.penalidades.map((p) => (
@@ -167,7 +166,8 @@ function Ficha({ ficha }: { ficha: FichaDoColaborador }) {
                   <span className="block text-sm font-medium text-ink">{ROTULO_PENALIDADE[p.tipo as TipoPenalidade] ?? p.tipo} · {formatarData(p.dataFato)}</span>
                   {p.descricao && <span className="block text-xs text-ink-muted break-words">{p.descricao}</span>}
                 </span>
-                <StatusPill tom={TOM_SITUACAO[p.situacao as SituacaoPenalidade] ?? "previsto"} tamanho="sm">{ROTULO_SITUACAO[p.situacao as SituacaoPenalidade] ?? p.situacao}</StatusPill>
+                <PontoEstado tom={TOM_SITUACAO[p.situacao as SituacaoPenalidade] ?? "neutra"} rotulo={ROTULO_SITUACAO[p.situacao as SituacaoPenalidade] ?? p.situacao}
+                  className="shrink-0 text-xs" data-situacao-penalidade={p.situacao} />
               </li>
             ))}
           </ul>

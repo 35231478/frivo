@@ -128,7 +128,7 @@ export function ModalDesvincular({ x, e, colegas, onFechar, onEscolher }: {
       {!mover ? (
         <div className="space-y-2" data-pergunta-desvincular={e.equipamento.id}>
           <p className="text-base font-semibold text-ink" data-o-que-existe>{textoOQueExiste(existe)}</p>
-          {colegas.length > 0 && <p className="text-sm text-atencao-texto" data-colegas-desvincular>Inclui registros de {colegas.join(", ")}</p>}
+          {colegas.length > 0 && <p className="text-sm font-semibold text-ink" data-colegas-desvincular>Inclui registros de {colegas.join(", ")}</p>}
           <button type="button" disabled={gravando || !destinos.length} onClick={() => setMover(true)} data-mover-equipamento className={cn(ITEM_MENU_OS, "disabled:opacity-40")}>
             <ArrowLeftRight className="w-5 h-5 text-ink-muted" aria-hidden /> Mover para outro equipamento
           </button>

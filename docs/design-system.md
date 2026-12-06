@@ -18,14 +18,17 @@ Fase 1 entregue: fundação (tokens, fontes, componentes-base), o shell global e
     Calendar, Conta Azul). É pedido de produto e vale só ali (`components/calendario/calendario-grid.tsx`,
     `lib/calendario/cores.ts`); card, linha de lista e painel continuam sem faixa colorida. O teste
     `design-system.test.ts` garante que a barra não aparece em outro lugar.
-  - **Exceção registrada: a linha da OS no Meu dia** (app do técnico, piloto do padrão visual em
-    `docs/padrao-visual-app-tecnico.md`). A OS do dia é uma linha de lista, e o estado dela (a fazer, em
-    deslocamento, em andamento, concluída, atrasada) é a mesma barra fina à esquerda, com a mesma largura
+  - **Exceção registrada: a lista de equipamentos da OS** (app do técnico, piloto do padrão visual em
+    `docs/padrao-visual-app-tecnico.md`). O equipamento é uma linha de lista, e o estado dele (a fazer, com
+    pendência, completo, não atendido) é a mesma barra fina à esquerda, com a mesma largura
     (`LARGURA_BARRA`), e o rótulo do estado em texto ao lado. A barra tem uma definição só, a `BarraEstado`
-    de `components/tecnico/estado-linha.tsx`, e só duas listas a usam: a `LinhaOs` de
-    `components/tecnico/meu-dia.tsx` (Meu dia e Agenda) e a lista de equipamentos da OS em
-    `components/tecnico/execucao.tsx` (a fazer, com pendência, completo, não atendido). O teste trava as
-    duas. Quando a regra descer para outra tela (Equipamento, Chat), ela entra aqui com o seu PR.
+    de `components/tecnico/estado-linha.tsx`, usada só em `components/tecnico/execucao.tsx`. O teste trava.
+  - **Exceção registrada: a linha da OS no Meu dia** (A18, pedido do Edione). Na `LinhaOs` de
+    `components/tecnico/meu-dia.tsx` (Meu dia e Agenda) a barra fina à esquerda é a COR DO TIPO DE OS
+    (Cadastros › Tipos de OS, a mesma cor do calendário), e não mais o estado: o estado vai no ponto com o
+    rótulo (`PontoEstado`; "Em andamento" verde com o ponto pulsando). Uma definição só, a `BarraTipo` de
+    `components/tecnico/identidade-os.tsx`, com a mesma `LARGURA_BARRA`; ela também fica ao lado da
+    identidade no topo da OS. Tipo sem cor cadastrada: sem barra. O teste trava as duas.
 - **Acessível.** Contraste de 4.5:1 no texto, foco visível no teclado e `button`/`a`/`input` reais, com
   rótulo ligado ao campo.
 - **Responsivo.** Toda tela é conferida em 390 px de largura.

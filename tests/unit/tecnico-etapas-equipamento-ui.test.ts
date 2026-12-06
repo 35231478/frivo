@@ -171,7 +171,9 @@ describe("etapas do equipamento", () => {
     const campo = $<HTMLInputElement>("[data-item=m1] input[data-campo-medicao]")!;
     await digitar(campo, "120"); await sair(campo);
     await esperarAte(() => !!$("[data-destino-concluir]"), "completo");
-    expect(texto($("[data-concluir-equipamento]"))).toContain("Concluir e ir para o próximo");
+    // A18: "Próximo" e "2 de 2" numa linha, e o destino (a sala em letra grande)
+    expect([...$("[data-concluir-equipamento] [data-conteudo-proximo] > span")!.children].map((s) => texto(s))).toEqual(["Próximo", "2 de 2"]);
+    expect(texto($("[data-concluir-equipamento] [data-sala-proximo]"))).toBe("Sala");
     expect($("[data-etapa='checklist']")!.hasAttribute("data-feita")).toBe(true);
     await clicar($("[data-concluir-equipamento]"));
     await esperarAte(() => window.location.search === "?ver=os&a=aA&e=eqB", "foi para o próximo");
@@ -237,12 +239,14 @@ describe("⋯ do equipamento", () => {
 });
 
 describe("PR D: o equipamento no padrão do app (docs/padrao-visual-app-tecnico.md)", () => {
-  it("topo sem cartão: nome, ambiente e tipo cada um no seu espaço, sem '·' nem ícone de enfeite", async () => {
+  it("topo sem cartão: A18, a sala em letra grande e o tipo embaixo (sem repetir), sem travessão nem ícone de enfeite", async () => {
     await abrir();
     const topo = $("[data-topo-equipamento]")!;
     expect(topo.className).not.toMatch(/rounded-card|\bborder\b|bg-white/);
-    expect(Array.from($("[data-ident-equip]")!.children).map((s) => texto(s))).toEqual(["Sala", "Split"]);
-    expect(texto(topo)).not.toMatch(/[·—]/);
+    expect(texto(topo.querySelector("h1"))).toBe("Sala");
+    // o nome próprio ("Split Sala 1") só aparece porque diz mais que a sala e o tipo (o número); o tipo não se repete
+    expect(Array.from($("[data-ident-equip]")!.children).map((s) => texto(s))).toEqual(["Split Sala 1", "· Split"]);
+    expect(texto(topo)).not.toMatch(/[—–]|…/);
     expect(topo.querySelector("h1 svg, [data-ident-equip] svg")).toBeNull();
   });
 

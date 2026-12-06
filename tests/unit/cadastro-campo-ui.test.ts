@@ -234,9 +234,13 @@ describe("formulário enxuto", () => {
     await abrirCadastro();
     expect([...$("[data-tipo]")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Escolha…", "Split Hi-Wall", "Câmara fria"]);
     expect(texto(modal())).not.toMatch(/Novo tipo|Cadastrar tipo|Cliente|Unidade \/ endereço/);
-    expect(texto(modal())).toContain("Fica nesta unidade, já vinculado a esta OS.");
+    // A18: a explicação no (i), não no meio do formulário
+    const dica = modal()!.querySelector("[data-dica]")!;
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Fica nesta unidade, já vinculado a esta OS.");
+    expect(texto(modal())).not.toContain("Fica nesta unidade");
     for (const sel of ["[data-salvar-equipamento]", "[data-ler-qr-cadastro]"]) expect($(sel)!.className).toContain("touch-target");
-    expect($$("[data-modal-cadastro-equipamento] button").filter((b) => !b.className.includes("touch-target"))).toEqual([]);
+    // (o (i) tem o alvo de 44 px dele, invisível em volta do ícone: components/ui/dica)
+    expect($$("[data-modal-cadastro-equipamento] button:not([data-dica])").filter((b) => !b.className.includes("touch-target"))).toEqual([]);
   });
 
   it("sem escolher o tipo: não salva e diz o que falta; nada vai para a fila", async () => {
@@ -298,14 +302,17 @@ describe("SEM SINAL", () => {
   it("depois de salvar, vai direto para o equipamento novo, que já está na OS com o checklist do tipo — o técnico segue nele", async () => {
     const op = await cadastrarOffline();
     expect(window.location.search).toBe(`?ver=os&a=aA&e=${op.dados.id}`);
-    expect($("[data-equip-linha]") && $$("[data-equip-linha]").map((l) => l.getAttribute("data-equip-linha"))).toEqual(["eqA", op.dados.id]);
-    // na lista da OS, o nome sem travessão (docs/padrao-visual-app-tecnico.md)
-    expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-nome-equip]`))).toBe("Split Hi-Wall, 12.000 BTU/h");
+    // A18: a ordem do relatório, agrupada por bloco — o novo (no "2º andar") antes do que não tem bloco
+    expect($("[data-equip-linha]") && $$("[data-equip-linha]").map((l) => l.getAttribute("data-equip-linha"))).toEqual([op.dados.id, "eqA"]);
+    expect($$("[data-rotulo-bloco]").map((h) => texto(h))).toEqual(["2º andar", "Sem setor"]);
+    // na lista da OS: a sala em letra grande; embaixo o tipo com a capacidade, sem travessão, e a marca
+    expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-nome-equip]`))).toBe("Sala 201");
+    expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-ident-equip]`))).toBe("Split Hi-Wall 12.000 BTU/h · LG");
     // abrindo a tela dele: checklist do tipo e o aviso de que ainda está no aparelho
     act(() => root.unmount()); document.body.innerHTML = "";
     await abrirOs(undefined, op.dados.id);
-    // PR D: o título sem travessão (o mesmo da lista da OS)
-    expect(texto($("[data-titulo-equipamento]"))).toBe("Split Hi-Wall, 12.000 BTU/h");
+    // o título é o mesmo da lista da OS (a sala)
+    expect(texto($("[data-titulo-equipamento]"))).toBe("Sala 201");
     expect(texto()).toContain("Limpeza dos filtros");
     expect(texto($("[data-equipamento-no-aparelho]"))).toBe("No aparelho, sem envio");
   });

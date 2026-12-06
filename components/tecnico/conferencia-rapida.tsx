@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, CheckCircle2, ChevronRight, HelpCircle, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
+import { Camera, CheckCheck, CheckCircle2, HelpCircle, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
+import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { useRapida } from "@/components/tecnico/camera-rapida";
@@ -122,15 +123,15 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
         {pendentes.length > 0 && (
           <section className="space-y-2" data-conferencia-pendentes>
-            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><HelpCircle className="w-4 h-4 text-atencao" /> A identificar ({pendentes.length})</h3>
-            <p className="text-xs text-ink-muted">Sem etiqueta QR nas fotos, o app não escolhe o equipamento: diga de quem é cada grupo.</p>
+            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><HelpCircle className="w-4 h-4 text-ink-muted" /> A identificar ({pendentes.length})
+              <Dica rotulo="A identificar" texto="Sem etiqueta QR nas fotos, o app não escolhe o equipamento: diga de quem é cada grupo." /></h3>
             {pendentes.map(({ g, identidade }) => (
-              <article key={g.id} className="rounded-card border border-atencao/30 bg-atencao-claro p-3 space-y-2" data-grupo={g.id} data-grupo-estado="a-identificar" data-motivo={identidade.motivo}>
+              <article key={g.id} className="rounded-card border border-surface-border bg-surface-alt p-3 space-y-2" data-grupo={g.id} data-grupo-estado="a-identificar" data-motivo={identidade.motivo}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-ink">{plural(g.fotos.length)} · {resumoMomentos(contarMomentos(g.fotos))}</p>
                   {gravando === g.id && <Loader2 className="w-4 h-4 animate-spin text-ink-muted" />}
                 </div>
-                <p className="text-xs text-atencao-texto" data-grupo-motivo>{MOTIVO_A_IDENTIFICAR[identidade.motivo]}</p>
+                <p className="text-xs text-ink-muted" data-grupo-motivo>{MOTIVO_A_IDENTIFICAR[identidade.motivo]}</p>
                 <ul className="flex gap-2 overflow-x-auto py-1" aria-label="Fotos do grupo">
                   {g.fotos.map((f, i) => (
                     <li key={f.id} className="shrink-0">
@@ -151,7 +152,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setEscolher(g)} disabled={!!gravando} data-escolher-equipamento
                       className="col-span-2 rounded-card bg-primary-600 text-white py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
-                      Escolher o equipamento <ChevronRight className="w-4 h-4" />
+                      Escolher o equipamento
                     </button>
                     {podeCadastrar && (
                       <button type="button" onClick={() => setEtiquetar({ grupo: g, etiqueta: identidade.etiqueta ?? null })} disabled={!!gravando} data-etiquetar
@@ -209,7 +210,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                       )}
                       <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: atividadeId, e: eq.equipamento.id }); }} data-abrir-equipamento
                         className={cn("rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-1 touch-target", !temChecklist && "col-span-2")}>
-                        Abrir <ChevronRight className="w-4 h-4" />
+                        Abrir
                       </button>
                     </div>
                   )}

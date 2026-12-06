@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, PenLine, Send } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { abaPendente } from "@/components/orcamento/envio-proposta";
@@ -102,8 +103,8 @@ export function AceiteNaOs({ r, x, aEnviar, registrar, fila = [] }: {
     <>
       <section className="rounded-card bg-white border-2 border-primary-200 p-3 space-y-3" data-aceite-app="OFERECE">
         <div>
-          <h2 className="text-base font-bold text-ink">Confirmação do cliente</h2>
-          <p className="text-sm text-ink-muted">Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar.</p>
+          <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">Confirmação do cliente
+            <Dica rotulo="Confirmação do cliente" texto="Tem alguém do cliente no local? Peça a assinatura. Se não, envie o link para ele confirmar." /></h2>
         </div>
         <div className="grid gap-2">
           <button type="button" onClick={() => setAssinando(true)} data-aceite-assinar

@@ -4,9 +4,9 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/li
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
 import { useDesvincular } from "@/components/tecnico/desvincular";
-import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
+import { textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
 import { FaixaPausa } from "@/components/tecnico/pausa";
 import { cn, formatarMoeda } from "@/lib/utils";
@@ -18,7 +18,8 @@ import { CampoFormulario } from "@/components/os/execucao-equipamento";
 import { BotaoFoto, ObservacaoVoz, type MarcaFoto } from "@/components/tecnico/captura";
 import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fotos-equipamento";
 import { SituacaoDoEquipamento, useGravarSituacao } from "@/components/tecnico/situacao-equipamento";
-import { FIM_SOBRE_O_RODAPE, ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { ConteudoProximo, FIM_SOBRE_O_RODAPE, ICONE_BARRA, ITEM_MENU_OS, PartesDoEquipamento, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
+import { destinoDoProximo, linhaDoEquipamento, ordemNoApp, textoDaLinha, textoPosicao } from "@/lib/tecnico/equipamento-na-lista";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
@@ -31,9 +32,8 @@ import {
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { ModalFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
-import { marcaDoEquipamento } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
-import { naoAtendido as ehNaoAtendido, proximoEquipamento } from "@/lib/tecnico/offline/estado";
+import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer } from "@/lib/tecnico/offline/estado";
 import { avisoColega } from "@/lib/tecnico/autoria";
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_LIMITE_FOTOS_EQUIPAMENTO, MSG_MEDICAO_GRANDE, UNIDADES_SUGERIDAS, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { avaliarFaixa, avisoFaixa, ehCalculada, faixaNaUnidade, GRANDEZA, grandezaDoItem, textoFaixa } from "@/lib/checklist/faixas";
@@ -159,14 +159,19 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const irParaEtapa = (et: EtapaEquipamento) => { setEtapa(et); topo.current?.scrollIntoView?.({ behavior: "smooth" }); };
   const materiaisDoEquip = (x.materiais ?? []).filter((m) => m.equipamentoId === equipamentoId).length;
   const faltando = useMemo(() => new Set([...e.faltas.semResposta, ...e.faltas.semFoto, ...e.faltas.semObservacao]), [e.faltas]);
-  const posicao = x.equipamentos.findIndex((q) => q.equipamento.id === equipamentoId);
-  const total = x.equipamentos.length;
-  const anterior = posicao > 0 ? x.equipamentos[posicao - 1].equipamento.id : null;
-  const seguinte = posicao >= 0 && posicao < total - 1 ? x.equipamentos[posicao + 1].equipamento.id : null;
+  // A18: a posição e as setas seguem a ordem da lista da OS (por bloco e sala: lib/tecnico/equipamento-na-lista)
+  const ordem = ordemNoApp(x.equipamentos);
+  const posicao = ordem.findIndex((q) => q.equipamento.id === equipamentoId);
+  const total = ordem.length;
+  const anterior = posicao > 0 ? ordem[posicao - 1].equipamento.id : null;
+  const seguinte = posicao >= 0 && posicao < total - 1 ? ordem[posicao + 1].equipamento.id : null;
   // Para onde o "Concluir equipamento" leva: o próximo ainda por fazer (ou a OS, quando acabou)
   const proxId = proximoEquipamento(x, equipamentoId);
-  const prox = proxId ? x.equipamentos.find((q) => q.equipamento.id === proxId) ?? null : null;
-  const proxPosicao = prox ? x.equipamentos.indexOf(prox) + 1 : 0;
+  const destino = destinoDoProximo(x, proxId);
+  // Sem próximo: "Concluir atividade" só quando não sobra outro a fazer (sobrando um pulado, volta à lista da OS)
+  const sobra = !destino && sobraAFazer(x, equipamentoId);
+  // A18: a identidade do equipamento, a mesma da linha da lista (a sala em letra grande; o bloco, o tipo e a marca)
+  const linha = linhaDoEquipamento(e.equipamento);
   const pular = (id: string) => irPara({ ver: "os", a: atividadeId, e: id }, true);
 
   // T1: UMA conta do que falta (o topo "N de M", o banner e o "Faltam N" do rodapé dizem o mesmo número)
@@ -290,9 +295,15 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {/* D1: pausada — a faixa (Retomar) aparece também no equipamento */}
       <FaixaPausa x={x} registrar={registrar} />
       {/* T1 (19): a barra fina fixa no topo — voltar para a OS, "Tipo de OS · OS-0000" ao rolar e o chat da OS */}
+      {/* A18: o "Mais ações" do equipamento na barra fina, ao lado do chat (o rodapé fica com o botão na largura toda) */}
       <BarraInterna voltar={{ rotulo: "Equipamentos da OS", onClick: () => voltarPara({ ver: "os", a: atividadeId }) }}
         titulo={tituloDaBarra(x.atividade.tipoOs?.nome || x.atividade.titulo, x.os.numero)} data-voltar-equipamento
-        direita={<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />} />
+        direita={<>
+          <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" title="Mais ações" data-mais-acoes-equipamento className={cn(ICONE_BARRA, "text-ink")}>
+            <MoreHorizontal className="w-6 h-6" aria-hidden />
+          </button>
+          <BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />
+        </>} />
       {/* A posição e as setas numa linha só: a tela fica curta e o "Tudo normal" sobe para o dedão */}
       <div ref={topo} className="flex items-center justify-end gap-2 -mt-1">
         <div className="flex items-center gap-0.5 -mr-2">
@@ -300,8 +311,8 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
               className="inline-flex items-center justify-center rounded-lg text-primary-700 active:bg-primary-50 disabled:text-ink-subtle disabled:opacity-40 touch-target"><ChevronLeft className="w-6 h-6" /></button>
           )}
-          <p className="text-xs font-semibold text-ink-muted tabular-nums" data-posicao-equipamento aria-label={`Equipamento ${posicao + 1} de ${total}`}>
-            <span className="sr-only">Equipamento </span>{posicao + 1} de {total}
+          <p className="whitespace-nowrap text-xs font-semibold text-ink-muted tabular-nums" data-posicao-equipamento aria-label={`Equipamento ${textoPosicao(posicao + 1, total)}`}>
+            <span className="sr-only">Equipamento </span>{textoPosicao(posicao + 1, total)}
           </p>
           {total > 1 && (
             <button type="button" disabled={!seguinte} onClick={() => seguinte && pular(seguinte)} aria-label="Próximo equipamento" data-nav-equipamento="proximo"
@@ -314,31 +325,31 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           frente (vocabulário do ofício), cada dado no seu espaço (sem "·"); garantia e comissão em texto */}
       <header className="space-y-1.5" data-topo-equipamento>
         {/* T3 (7): tocar no nome abre a ficha do equipamento em leitura (o que o aparelho tem; vale sem sinal) */}
+        {/* A18: o mesmo desenho da linha da lista e do botão "Próximo" — a sala em letra grande (sem sala, o nome) e,
+            embaixo, o bloco, o tipo com a capacidade e a marca, sem repetir o tipo; a TAG e o QR no fim */}
         <h1 className="text-xl font-bold text-ink leading-tight">
           <button type="button" onClick={() => setFicha(true)} data-abrir-ficha aria-haspopup="dialog"
-            className="w-full text-left touch-target active:text-primary-700 line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{semTravessao(e.equipamento.titulo)}</button>
+            className="w-full text-left touch-target active:text-primary-700 break-words" title={e.equipamento.titulo} data-titulo-equipamento>{linha.sala}</button>
         </h1>
-        <p className="flex flex-wrap gap-x-3 text-sm text-ink-muted" data-ident-equip>
-          {e.equipamento.tag && <span className="font-semibold text-ink" data-tag-equip>TAG {e.equipamento.tag}</span>}
-          {e.equipamento.local && <span data-local-equip>{e.equipamento.local}</span>}
-          {e.equipamento.tipo?.nome && <span>{e.equipamento.tipo.nome}</span>}
-          {marcaDoEquipamento(e.equipamento) && <span data-marca-equip>{marcaDoEquipamento(e.equipamento)}</span>}
-          {qr && <span className="tabular-nums" data-qr-equip>{textoQr(qr)}</span>}
+        <p className="text-sm text-ink-muted break-words" data-ident-equip>
+          <PartesDoEquipamento l={linha} classeTag="text-ink" />
+          {qr && <>{textoDaLinha(linha) || linha.tag ? " · " : ""}<span className="tabular-nums" data-qr-equip>{textoQr(qr)}</span></>}
         </p>
         {aviso && <p className="text-sm text-ink-muted" role="status" data-aviso-colega>{aviso}</p>}
         {(e.equipamento.garantiaAte || (e.pendente && !e.vinculoId)) && (
           <p className="flex flex-wrap gap-x-3 text-sm">
             <SeloGarantia fim={e.equipamento.garantiaAte} texto />
-            {e.pendente && !e.vinculoId && <span className="text-atencao-texto" data-equipamento-no-aparelho>No aparelho, sem envio</span>}
+            {e.pendente && !e.vinculoId && <span className="text-ink-muted" data-equipamento-no-aparelho>No aparelho, sem envio</span>}
           </p>
         )}
         <div className="flex items-center gap-2 pt-1">
           <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
             <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${contagem.total ? (contagem.prontos / contagem.total) * 100 : 0}%` }} />
           </div>
-          <span className="text-xs font-semibold text-ink-muted tabular-nums" data-progresso>{contagem.prontos} de {contagem.total}</span>
-          {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o "Tudo normal" sob o dedão) */}
-          <Dica rotulo="Progresso" texto={DICA_PROGRESSO_EQUIPAMENTO} lado="direita" />
+          {/* A18 (varredura): o número dos itens fica na dica — dois "N de M" juntos (a posição e os itens) confundiam, e o
+              que falta já está no rodapé ("Faltam 3") */}
+          <span className="sr-only" data-progresso>{contagem.prontos} de {contagem.total}</span>
+          <Dica rotulo="Progresso" texto={`${contagem.prontos} de ${contagem.total}. ${DICA_PROGRESSO_EQUIPAMENTO}`} lado="direita" />
         </div>
         {/* COM-2B: completou o relatório → a comissão dele aparece na hora (o servidor confirma no envio) */}
         {(() => {
@@ -355,7 +366,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
 
       {so && (() => {
         const f = faixaSomenteLeitura(x.atividade.status);
-        return <p className={cn("rounded-card border p-3 text-sm", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/20 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>{f.texto}</p>;
+        return <p className={cn("rounded-card border p-3 text-sm", f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>{f.texto}</p>;
       })()}
       {mostrarFaltas && !e.completo && (
         <div className="rounded-card bg-atrasado-claro border border-atrasado/20 p-3 text-sm text-atrasado-texto" role="alert" data-faltas>
@@ -365,7 +376,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
               <li key={p.chave}>
                 <button type="button" data-pendencia onClick={() => irAoItem(p.alvo)}
                   className="w-full text-left py-1 underline underline-offset-2 decoration-atrasado-claro active:text-atrasado-texto touch-target">
-                  {p.rotulo} ›
+                  {p.rotulo}
                 </button>
               </li>
             ))}
@@ -482,37 +493,30 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
       {seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          Continuar: {etapas.find((et) => et.id === seguinteEtapa)!.curto} <ArrowRight className="w-5 h-5" />
+          Continuar: {etapas.find((et) => et.id === seguinteEtapa)!.curto}
         </button>
       )}
 
-      {/* Rodapé: ⋯ (materiais deste equipamento e não atendido) + concluir e ir ao próximo */}
+      {/* Rodapé: UM botão, na largura toda e plano (A18; o ⋯ foi para a barra fina): incompleto, "Faltam 3"; completo, o
+          próximo equipamento (a sala em letra grande, o bloco, o tipo e a marca, e "2 de 7" numa linha) — no último,
+          "Concluir atividade" (abre a conclusão na OS) */}
       <div ref={medirRodape} className="fixed inset-x-0 z-20 bg-surface-page/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-equipamento>
         <div className="max-w-2xl mx-auto px-4 py-2 flex items-stretch gap-2">
-          <button type="button" onClick={() => setMenu(true)} aria-label="Mais ações do equipamento" data-mais-acoes-equipamento
-            className="shrink-0 w-14 rounded-card border border-surface-border bg-white text-ink inline-flex items-center justify-center touch-target">
-            <MoreHorizontal className="w-6 h-6" aria-hidden />
-          </button>
           {so ? (
             <button type="button" onClick={() => voltarPara({ ver: "os", a: atividadeId })} className="flex-1 rounded-card bg-white text-ink border border-surface-border py-4 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
-              <ArrowLeft className="w-5 h-5" /> Equipamentos da OS
+              Equipamentos da OS
             </button>
           ) : (
-            <button type="button" onClick={concluirEquipamento} data-concluir-equipamento
-              className={cn("flex-1 min-w-0 rounded-card py-3 min-h-[56px] text-base font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target", e.completo ? "bg-primary-600 text-white active:bg-primary-700" : "bg-white text-ink border border-surface-border")}>
+            <button type="button" onClick={concluirEquipamento} data-concluir-equipamento data-ultimo-equipamento={e.completo && !destino && !sobra ? "" : undefined}
+              className={cn("flex-1 min-w-0 rounded-card min-h-[56px] text-base font-bold inline-flex items-center justify-center gap-2 touch-target",
+                e.completo ? "px-4 py-2.5 bg-primary-600 text-white active:bg-primary-700" : "py-3 bg-white text-ink border border-surface-border")}>
               {e.completo
                 ? (
-                  <span className="flex flex-col items-center leading-tight min-w-0">
-                    <span className="inline-flex items-center gap-2">{prox ? "Concluir e ir para o próximo" : "Concluir equipamento"} <ArrowRight className="w-5 h-5" /></span>
-                    {prox
-                      ? (
-                        <span className="flex gap-x-2 max-w-full text-xs font-medium opacity-90" data-destino-concluir>
-                          <span className="min-w-0 truncate">{semTravessao(prox.equipamento.titulo)}</span>{" "}
-                          <span className="shrink-0 tabular-nums">{proxPosicao} de {total}</span>
-                        </span>
-                      )
-                      : <span className="text-xs font-medium opacity-90" data-destino-concluir>Último equipamento</span>}
-                    {avisoFotos && <span className="text-xs font-medium opacity-90" data-aviso-fotos>{avisoFotos}</span>}
+                  <span className="w-full min-w-0 flex flex-col items-stretch leading-tight gap-0.5">
+                    {destino
+                      ? <span data-destino-concluir><ConteudoProximo rotulo="Próximo" destino={destino} /></span>
+                      : <span className="text-lg text-center" data-destino-concluir>{sobra ? "Concluir equipamento" : "Concluir atividade"}</span>}
+                    {avisoFotos && <span className={cn("text-xs font-medium opacity-90", destino ? "text-left" : "text-center")} data-aviso-fotos>{avisoFotos}</span>}
                   </span>
                 )
                 : (
@@ -559,7 +563,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         </Modal>
       )}
       {materiais && (
-        <Modal aberto folha titulo={`Materiais — ${e.equipamento.titulo}`} onFechar={() => setMateriais(false)}>
+        <Modal aberto folha titulo={`Materiais: ${linha.sala}`} onFechar={() => setMateriais(false)}>
           <MateriaisUsados x={x} registrar={registrar} equipamentoId={equipamentoId} />
         </Modal>
       )}
@@ -598,7 +602,8 @@ export function ModalNaoAtendido({ motivoAtual, onFechar, onMarcar }: { motivoAt
   return (
     <Modal aberto titulo="Não atendido" onFechar={onFechar} tamanho="sm">
       <div className="space-y-3" data-modal-nao-atendido>
-        <p className="text-sm text-ink-muted">O registrado fica guardado; o equipamento sai como “não atendido” no relatório.</p>
+        {/* A18 (varredura): a explicação vai para o (i) */}
+        <p className="flex justify-end -mb-2"><Dica rotulo="Não atendido" texto="O registrado fica guardado; o equipamento sai como “não atendido” no relatório." lado="esquerda" /></p>
         <ObservacaoVoz rotulo="Motivo" obrigatoria valor={motivo} onSalvar={setMotivo} aoDigitar={setMotivo} />
         <button type="button" disabled={!pronto || gravando} data-confirmar-nao-atendido className="w-full rounded-card bg-ink text-white py-3 font-semibold disabled:opacity-40 touch-target"
           onClick={async () => { setGravando(true); try { await onMarcar(motivo.trim()); } finally { setGravando(false); } }}>Marcar como não atendido</button>

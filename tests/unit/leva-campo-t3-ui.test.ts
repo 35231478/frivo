@@ -168,12 +168,15 @@ async function abrirOs(equipamentoId?: string) {
 
 /* ═════════════════════════ (7) marca e ficha ═════════════════════════ */
 describe("(7) a marca na lista e no equipamento; o nome abre a ficha em leitura", () => {
-  it("na lista da OS, a marca entra na 2ª linha (junto da TAG, do local e do tipo)", async () => {
+  it("na lista da OS, a marca entra na 2ª linha (A18: a sala em cima, em letra grande; embaixo o tipo, a marca e a TAG)", async () => {
     await abrirOs();
+    expect(texto($('[data-equip-linha="eqA"] [data-sala-equip]'))).toBe("Sala 1");
     expect(texto($('[data-equip-linha="eqA"] [data-marca-equip]'))).toBe("Daikin");
-    expect([...$('[data-equip-linha="eqA"] [data-ident-equip]')!.children].map((s) => texto(s))).toEqual(["TAG AC-01", "Sala 1", "Split", "Daikin"]);
-    // Com o estado à direita (T1), os quatro não cabem a 390 px: a linha quebra em vez de cortar cada um
-    expect($('[data-equip-linha="eqA"] [data-ident-equip]')!.className).toContain("flex-wrap");
+    // (o nome "Split Sala 1" é o tipo na sala: não se repete)
+    expect(texto($('[data-equip-linha="eqA"] [data-ident-equip]'))).toBe("Split Sala 1 · Daikin · TAG AC-01");
+    // Com o estado à direita (T1), não cabe tudo a 390 px: a linha quebra em vez de cortar com reticências
+    expect($('[data-equip-linha="eqA"] [data-ident-equip]')!.className).toContain("break-words");
+    expect($('[data-equip-linha="eqA"] [data-ident-equip]')!.className).not.toMatch(/truncate|line-clamp/);
   });
 
   it("retrato antigo (sem a marca separada): a linha não inventa nada", async () => {

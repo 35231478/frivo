@@ -6,7 +6,8 @@
  * fica entre eles. As regras do botão e da faixa estão em lib/tecnico/acao-os.
  */
 import { useEffect, useState } from "react";
-import { ArrowRight, Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { Dica } from "@/components/ui/dica";
@@ -23,7 +24,8 @@ import { FaixaAndamento } from "@/components/tecnico/andamento";
 import { SeloPrazo } from "@/components/tecnico/meu-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { estadoDaLinha, identidadeDaOs, semTravessao } from "@/lib/tecnico/linha-os";
-import { LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
+import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
+import { textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
@@ -86,14 +88,19 @@ export const rotaNoTopo = (status: string) => status === "AGENDADA";
  * o nº da OS; o que fazer, inteiro; e as ações de um toque (Rota antes de iniciar, Ligar, WhatsApp). "Detalhes" é um
  * ícone pequeno ao lado do tipo.
  */
-export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean }) {
+export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
+  r: RetratoAtividade; x: ExecucaoTela; agora: number; registrar: Registrar; previa: boolean;
+  /** A18: a câmera rápida e o "Mais ações" na barra fina (o rodapé fica com o botão principal na largura toda) */
+  acoes?: React.ReactNode;
+}) {
   const { config } = useTecnico();
   const [detalhes, setDetalhes] = useState(false);
   const c = r.cartao;
   const status = x.atividade.status;
-  // O estado em texto com o ponto de cor (sem pílula), na mesma regra da linha do Meu dia: "Atrasada" pelo prazo;
-  // D1: pausada diz "Pausada" (o motivo e o tempo estão na faixa logo abaixo)
-  const est = estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada: !!x.pausa && status === "EM_ANDAMENTO", prazo: c.prazo, agora });
+  // O estado em texto com o ponto de cor (sem pílula), na mesma regra da linha do Meu dia. A18: "Em andamento" verde
+  // com o ponto pulsando só com o cronômetro correndo; "Pausada" em cinza com o motivo; o prazo no texto dele
+  const pausada = !!x.pausa && status === "EM_ANDAMENTO";
+  const est = estadoDaLinha({ estado: ESTADO_DO_STATUS[status] ?? "antes", status, pausada, prazo: c.prazo, agora });
   const problema = descricaoParaApp(c.descricao, config);
   const rotaVisivel = config.exibirDadosCliente && (!!c.rota || !!c.cliente) && rotaNoTopo(status);
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
@@ -103,16 +110,21 @@ export function TopoOs({ r, x, agora, registrar, previa }: { r: RetratoAtividade
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
-        direita={<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" />} />
+        direita={<>{acoes}<BotaoComentarios x={x} registrar={registrar} className="w-11 h-11" /></>} />
       <div className="flex items-start gap-1">
-        <div className="min-w-0 flex-1 space-y-1">
+        {/* A18: a cor do tipo de OS é a barra fina ao lado da identidade (não mais o ponto) */}
+        <div className="min-w-0 flex-1 flex gap-3">
+          <BarraTipo cor={id.cor} solta />
+          <div className="min-w-0 flex-1 space-y-1">
           <LinhasIdentidadeOs id={id} grande titulo={x.atividade.titulo || undefined} />
           <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm" data-estado-topo>
-            <PontoEstado tom={est.tom} rotulo={est.rotulo} data-status={status} />
+            <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausada ? x.pausa?.motivo : null} className="self-center" data-status={status} />
             <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
-            {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-atrasado-texto" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
+            {/* A18: a urgência em texto escuro com peso (o vermelho é do atrasado) */}
+            {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-ink" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
             <span className="ml-auto text-ink-muted tabular-nums" data-os-topo>{c.osNumero}</span>
           </p>
+          </div>
         </div>
         {/* T1 (1): "Detalhes" é um ícone pequeno (o resto do dado de escritório continua lá dentro) */}
         <button type="button" onClick={() => setDetalhes(true)} aria-label="Detalhes da OS" title="Detalhes da OS" data-abrir-detalhes
@@ -209,19 +221,20 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
   if (faixa === "antes-de-chegar") {
     return <p className={cn(base, "bg-white border-surface-border text-ink")} data-trava-chegada>Toque em “Cheguei” para começar o atendimento.</p>;
   }
+  // A18 (varredura): o âmbar é só do prazo — esperar o pedido, esperar o envio e a OS encerrada são faixas neutras
   if (faixa === "aguardando-pedido") {
-    return <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
+    return <p className={cn(base, "bg-white border-surface-border text-ink")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
   }
   if (faixa === "somente-leitura") {
     const f = faixaSomenteLeitura(x.atividade.status, aEnviar, origem);
     return (
-      <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-somente-leitura-faixa={f.tom}>
+      <p className={cn(base, f.tom === "ok" ? "bg-success-50 border-success-200 text-success-800" : "bg-surface-alt border-surface-border text-ink")} data-somente-leitura-faixa={f.tom}>
         {f.texto}
       </p>
     );
   }
   return (
-    <p className={cn(base, "bg-atencao-claro border-atencao/30 text-atencao-texto")} data-a-enviar>
+    <p className={cn(base, "bg-surface-alt border-surface-border text-ink")} data-a-enviar>
       <span className="flex-1">{textoAEnviar(aEnviar)}</span>
       <Dica rotulo="Gravações a enviar" texto="O que é gravado fica no aparelho e é enviado automaticamente quando houver sinal." lado="esquerda" />
     </p>
@@ -230,20 +243,61 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
 
 /* ═════════════════════════ rodapé ═════════════════════════ */
 
-const BOTAO = "w-full min-h-[60px] rounded-card px-4 py-3 text-lg font-bold shadow-elevated inline-flex items-center justify-center gap-2 touch-target disabled:opacity-60";
+/** A18: o botão principal do rodapé é PLANO (sem sombra) e ocupa a largura toda (o ⋯ e a câmera foram para a barra fina) */
+const BOTAO = "w-full min-h-[60px] rounded-card px-4 py-3 text-lg font-bold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-60";
+/** O ícone de ação da barra fina (44 px), como o chat ao lado */
+export const ICONE_BARRA = "shrink-0 w-11 h-11 inline-flex items-center justify-center rounded-full active:bg-surface-alt touch-target disabled:opacity-40";
 
 /**
- * O rodapé fixo: "Mais ações" (⋯) e UM botão principal. Antes de chegar, com o "A caminho" ainda por tocar, ele
- * fica ao lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
+ * A18 (pedido do Edione): o conteúdo do botão "Próximo", na OS e no equipamento — o rótulo e o contador "2 de 7" numa
+ * linha; a sala em letra grande; embaixo, o bloco, o tipo com a capacidade e a marca (e a TAG). Sem seta, sem
+ * travessão e sem reticências: o texto quebra a linha.
  */
-export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera, cameraGerais }: {
-  acao: AcaoOs; tocando: boolean; /** Nome do próximo equipamento (botão "Próximo equipamento") */ proximoTitulo?: string | null;
-  onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void; /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
-  /**
-   * T1: a câmera rápida mora no rodapé, à direita do botão principal (flutuando, ela cobria o estado da linha do
-   * equipamento); ausente = sem câmera (antes de chegar, OS encerrada)
-   */
-  camera?: () => void;
+export function ConteudoProximo({ rotulo, destino }: { rotulo: string; destino: DestinoProximo }) {
+  const l = destino.linha;
+  return (
+    <span className="w-full min-w-0 flex flex-col items-stretch gap-0.5 text-left leading-tight" data-conteudo-proximo>
+      <span className="flex items-baseline justify-between gap-3 text-sm font-semibold opacity-90">
+        <span>{rotulo}</span>
+        <span className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>{textoPosicao(destino.posicao, destino.total)}</span>
+      </span>
+      <span className="text-xl font-bold break-words" data-sala-proximo>{l.sala}</span>
+      {(textoDaLinha(l) || l.tag) && (
+        <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo><PartesDoEquipamento l={l} /></span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A18: a linha de baixo do equipamento (lista, topo do equipamento e botão "Próximo"), um jeito só: o bloco, o nome
+ * próprio, o tipo com a capacidade e a marca, separados por " · ", e a TAG em negrito no fim. Cada parte com a sua
+ * marca de dados; nunca corta (a linha quebra).
+ */
+export function PartesDoEquipamento({ l, semBloco, classeTag }: { l: LinhaEquipamento; semBloco?: boolean; classeTag?: string }) {
+  const partes: [string, string][] = [];
+  if (l.bloco && !semBloco) partes.push(["bloco", l.bloco]);
+  if (l.nome) partes.push(["nome", l.nome]);
+  if (l.tipo) partes.push(["tipo", l.tipo]);
+  if (l.marca) partes.push(["marca", l.marca]);
+  return (
+    <>
+      {partes.map(([k, v], i) => (
+        <span key={k}>{i > 0 ? " · " : ""}<span {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>
+      ))}
+      {l.tag && <>{partes.length ? " · " : ""}<span className={cn("font-bold", classeTag)} data-tag-equip>TAG {l.tag}</span></>}
+    </>
+  );
+}
+
+/**
+ * A18: a câmera rápida e o "Mais ações" (⋯) na barra fina da OS, ao lado do chat — o rodapé fica só com o botão
+ * principal, na largura toda. A folha do "Mais ações" vai para o `body` (fora do cabeçalho fixo, como antes fora do
+ * rodapé — B1, auditoria 05/12: os modais que ela abre, Pausar e despesa, não ficam presos).
+ */
+export function AcoesDaBarraOs({ menu, camera, cameraGerais }: {
+  /** Conteúdo do "Mais ações"; null = sem o botão */ menu: ((fechar: () => void) => React.ReactNode) | null;
+  /** A câmera rápida; ausente = sem câmera (antes de chegar, OS encerrada) */ camera?: () => void;
   /**
    * T2 (20): na aba Fotos, a mesma câmera tira as fotos gerais da OS (um botão de câmera só na tela); no limite fica
    * desligada, com o aviso do limite
@@ -251,21 +305,46 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera, c
   cameraGerais?: { desligada: boolean; aviso: string | null };
 }) {
   const [maisAberto, setMaisAberto] = useState(false);
-  const medir = useMedirRodape();
-  if (acao.tipo === "nenhuma" && !menu && !camera) return null;
   const fechar = () => setMaisAberto(false);
   return (
     <>
+      {camera && (
+        <button type="button" onClick={camera} aria-label={cameraGerais ? cameraGerais.aviso ?? "Fotos gerais da OS" : "Câmera rápida"} title={cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}
+          disabled={cameraGerais?.desligada} data-abrir-camera-rapida data-camera-gerais={cameraGerais ? "" : undefined}
+          className={cn(ICONE_BARRA, "text-primary-700")}>
+          <Camera className="w-6 h-6" aria-hidden /><span className="sr-only">{cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}</span>
+        </button>
+      )}
+      {menu && (
+        <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" title="Mais ações" data-mais-acoes className={cn(ICONE_BARRA, "text-ink")}>
+          <MoreHorizontal className="w-6 h-6" aria-hidden />
+        </button>
+      )}
+      {maisAberto && menu && typeof document !== "undefined" && createPortal(
+        <Modal aberto folha titulo="Mais ações" onFechar={fechar}>
+          <div className="space-y-2" data-menu-os>{menu(fechar)}</div>
+        </Modal>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+/**
+ * O rodapé fixo: UM botão principal, na largura toda. Antes de chegar, com o "A caminho" ainda por tocar, ele fica ao
+ * lado do "Cheguei", discreto — C1 (auditoria 05/12): a mesma ordem da linha do Meu dia.
+ */
+export function RodapeOs({ acao, tocando, proximo, onAcao }: {
+  acao: AcaoOs; tocando: boolean; /** A18: o próximo equipamento (sala, bloco, tipo, marca e a posição "2 de 7") */ proximo?: DestinoProximo | null;
+  onAcao: (tipo: AcaoOs["tipo"] | "a-caminho") => void;
+}) {
+  const medir = useMedirRodape();
+  if (acao.tipo === "nenhuma") return null;
+  return (
     <div ref={medir} className="fixed inset-x-0 z-20 bg-white/95 backdrop-blur border-t border-surface-border" style={RODAPE_SOBRE_A_BARRA} data-rodape-os>
       <div className="max-w-2xl mx-auto px-4 py-2 flex items-center gap-2">
-        {menu && (
-          <button type="button" onClick={() => setMaisAberto(true)} aria-label="Mais ações" data-mais-acoes
-            className="shrink-0 w-14 min-h-[60px] rounded-card border border-surface-border bg-white text-ink inline-flex items-center justify-center touch-target">
-            <MoreHorizontal className="w-7 h-7" aria-hidden />
-          </button>
-        )}
         <div className="flex-1 min-w-0">
-          <BotaoPrincipal acao={acao} tocando={tocando} proximoTitulo={proximoTitulo} onAcao={onAcao} />
+          <BotaoPrincipal acao={acao} tocando={tocando} proximo={proximo} onAcao={onAcao} />
         </div>
         {acao.tipo === "cheguei" && acao.aCaminho && (
           <button type="button" onClick={() => onAcao("a-caminho")} disabled={tocando} data-aviso="A_CAMINHO"
@@ -273,29 +352,12 @@ export function RodapeOs({ acao, tocando, proximoTitulo, onAcao, menu, camera, c
             <Car className="w-5 h-5" aria-hidden /> A caminho
           </button>
         )}
-        {camera && (
-          <button type="button" onClick={camera} aria-label={cameraGerais ? cameraGerais.aviso ?? "Fotos gerais da OS" : "Câmera rápida"}
-            disabled={cameraGerais?.desligada} data-abrir-camera-rapida data-camera-gerais={cameraGerais ? "" : undefined}
-            className={cn("shrink-0 w-14 min-h-[60px] rounded-card inline-flex items-center justify-center touch-target disabled:opacity-50",
-              acao.tipo === "nenhuma" ? "ml-auto bg-primary-600 text-white active:bg-primary-700" : "border border-surface-border bg-white text-primary-700 active:bg-surface-alt")}>
-            <Camera className="w-7 h-7" aria-hidden /><span className="sr-only">{cameraGerais ? "Fotos gerais da OS" : "Câmera rápida"}</span>
-          </button>
-        )}
       </div>
     </div>
-      {/* B1 (auditoria 05/12): a folha FORA do rodapé. Dentro dele, o desfoque (backdrop-blur) faz do rodapé a caixa
-          dos filhos "fixed": a folha e os modais que ela abre (Pausar, despesa) ficavam presos na faixa do rodapé, sob a
-          cápsula, com o botão Pausar fora da tela. Como no menu do equipamento. */}
-      {maisAberto && menu && (
-        <Modal aberto folha titulo="Mais ações" onFechar={fechar}>
-          <div className="space-y-2" data-menu-os>{menu(fechar)}</div>
-        </Modal>
-      )}
-    </>
   );
 }
 
-function BotaoPrincipal({ acao, tocando, proximoTitulo, onAcao }: { acao: AcaoOs; tocando: boolean; proximoTitulo?: string | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
+function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; tocando: boolean; proximo?: DestinoProximo | null; onAcao: (tipo: AcaoOs["tipo"]) => void }) {
   switch (acao.tipo) {
     case "cheguei":
       return <button type="button" onClick={() => onAcao("cheguei")} disabled={tocando} data-aviso="CHEGOU" data-cheguei data-acao-principal="cheguei" className={cn(BOTAO, "bg-acento text-white active:bg-acento-hover")}><MapPin className="w-6 h-6" aria-hidden /> Cheguei</button>;
@@ -303,18 +365,19 @@ function BotaoPrincipal({ acao, tocando, proximoTitulo, onAcao }: { acao: AcaoOs
       // N4 (decisão do Edione): dia futuro — sem botão, só a data, discreta
       return <p className="min-h-[60px] px-2 inline-flex w-full items-center justify-center text-base text-ink-muted" data-acao-principal="agendada" data-os-agendada={acao.dia}>{textoAgendadaPara(acao.dia)}</p>;
     case "aguardando-pedido":
-      return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted shadow-none")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
+      return <button type="button" disabled data-acao-principal="aguardando-pedido" className={cn(BOTAO, "bg-surface-linha text-ink-muted")}><Hourglass className="w-6 h-6" aria-hidden /> Aguardando pedido</button>;
     case "retomar":
       return <button type="button" onClick={() => onAcao("retomar")} disabled={tocando} data-retomar data-acao-principal="retomar" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700")}><PlayCircle className="w-6 h-6" aria-hidden /> Retomar</button>;
     case "conferir":
-      return <button type="button" onClick={() => onAcao("conferir")} data-conferir-fotos data-acao-principal="conferir" className={cn(BOTAO, "bg-atencao text-white")} aria-label={`${rotuloConferir(acao.fotos)}: fotos a identificar`}><Images className="w-6 h-6" aria-hidden /> {rotuloConferir(acao.fotos)}</button>;
+      // A18: o âmbar é só do prazo — conferir as fotos é a ação da vez, na cor das ações
+      return <button type="button" onClick={() => onAcao("conferir")} data-conferir-fotos data-acao-principal="conferir" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700")} aria-label={`${rotuloConferir(acao.fotos)}: fotos a identificar`}><Images className="w-6 h-6" aria-hidden /> {rotuloConferir(acao.fotos)}</button>;
     case "proximo":
+      // A18: largura toda, plano, sem seta; a sala do próximo em letra grande e o "2 de 7" numa linha com o rótulo
       return (
-        <button type="button" onClick={() => onAcao("proximo")} data-proximo-equipamento={acao.equipamentoId} data-acao-principal="proximo" className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700 py-2")}>
-          <span className="min-w-0 flex flex-col items-center leading-tight">
-            <span className="inline-flex items-center gap-2">Próximo equipamento <ArrowRight className="w-5 h-5" aria-hidden /></span>
-            {proximoTitulo && <span className="text-sm font-medium opacity-90 max-w-full truncate">{proximoTitulo}</span>}
-          </span>
+        <button type="button" onClick={() => onAcao("proximo")} data-proximo-equipamento={acao.equipamentoId} data-acao-principal="proximo"
+          aria-label={proximo ? `Próximo equipamento: ${proximo.linha.sala}, ${textoPosicao(proximo.posicao, proximo.total)}` : "Próximo equipamento"}
+          className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700 py-2.5")}>
+          {proximo ? <ConteudoProximo rotulo="Próximo equipamento" destino={proximo} /> : "Próximo equipamento"}
         </button>
       );
     case "concluir":
@@ -344,24 +407,5 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }:
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
     </>
-  );
-}
-
-/**
- * Câmera rápida: o botão flutuante, à direita, logo acima do rodapé (ao alcance do polegar). T1: a OS passou a usar a
- * câmera DENTRO do rodapé (RodapeOs › camera), porque o flutuante cobria a linha do equipamento; fica para telas sem
- * rodapé próprio.
- */
-export function BotaoCameraRapida({ onClick }: { onClick: () => void }) {
-  return (
-    // Na tela larga (tablet), fica na borda da coluna de conteúdo, não no canto da tela
-    <div className="fixed inset-x-0 z-20 pointer-events-none" style={{ bottom: `calc(${ACIMA_DA_BARRA.bottom} + 5.25rem)` }}>
-      <div className="max-w-2xl mx-auto px-4 flex justify-end">
-        <button type="button" onClick={onClick} aria-label="Câmera rápida" data-abrir-camera-rapida
-          className="pointer-events-auto w-16 h-16 rounded-full bg-primary-600 text-white shadow-elevated inline-flex items-center justify-center active:bg-primary-700 touch-target">
-          <Camera className="w-7 h-7" aria-hidden /><span className="sr-only">Câmera rápida</span>
-        </button>
-      </div>
-    </div>
   );
 }

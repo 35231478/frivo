@@ -176,13 +176,22 @@ describe("regras da identidade nas telas varridas", () => {
     expect(linha.match(/data-barra-status/g)).toHaveLength(1);
     expect(linha).toMatch(/<span className=\{cn\("absolute inset-y-0 left-0", LARGURA_BARRA, BARRA_TOM\[tom\]\)\} aria-hidden="true" data-barra-status \/>/);
     expect(linha).toContain('import { LARGURA_BARRA } from "@/lib/calendario/cores";');
-    // …e só duas listas a usam: a linha da OS (Meu dia e Agenda) e a lista de equipamentos da OS, uma vez cada
+    // …e só a lista de equipamentos da OS a usa, uma vez (A18: na linha da OS do Meu dia a barra é a cor do tipo)
     const usam = casos.map(([, f]) => f).filter((f) => /<BarraEstado\b/.test(ler(f))).sort();
-    expect(usam).toEqual(["components/tecnico/execucao.tsx", "components/tecnico/meu-dia.tsx"]);
-    expect(ler("components/tecnico/meu-dia.tsx").match(/<BarraEstado tom=\{est\.tom\} \/>/g)).toHaveLength(1);
+    expect(usam).toEqual(["components/tecnico/execucao.tsx"]);
     expect(ler("components/tecnico/execucao.tsx").match(/<BarraEstado tom=\{s\.tom\} \/>/g)).toHaveLength(1);
-    expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a linha da OS no Meu dia/);
+    expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a lista de equipamentos da OS/);
     expect(ler("docs/design-system.md")).toContain("`components/tecnico/estado-linha.tsx`");
+    // A18: a cor do TIPO de OS é a barra fina da linha do Meu dia — uma definição só (BarraTipo), a mesma largura,
+    // a cor vem do cadastro do tipo (nunca solta no código)
+    const tipo = ler("components/tecnico/identidade-os.tsx");
+    expect(tipo.match(/data-barra-tipo/g)).toHaveLength(1);
+    expect(tipo).toMatch(/<span className=\{cn\(LARGURA_BARRA, "shrink-0", solta \? "self-stretch rounded-full" : "absolute inset-y-0 left-0"\)\}\s+style=\{\{ backgroundColor: cor \}\} aria-hidden data-barra-tipo data-cor-tipo=\{cor\} \/>/);
+    const comTipo = casos.map(([, f]) => f).filter((f) => /<BarraTipo\b/.test(ler(f))).sort();
+    expect(comTipo).toEqual(["components/tecnico/meu-dia.tsx", "components/tecnico/os-moldura.tsx"]);
+    expect(ler("components/tecnico/meu-dia.tsx").match(/<BarraTipo cor=\{id\.cor\} \/>/g)).toHaveLength(1);
+    expect(ler("docs/design-system.md")).toMatch(/Exceção registrada: a linha da OS no Meu dia/);
+    expect(ler("docs/design-system.md")).toContain("`components/tecnico/identidade-os.tsx`");
     const grade = ler("components/calendario/calendario-grid.tsx");
     // uma definição só (o componente BarraStatus), FINA, e a cor vem do status — nunca de técnico/tipo
     expect(grade.match(/data-barra-status/g)).toHaveLength(1);

@@ -189,7 +189,7 @@ describe("o seletor no fim do Checklist", () => {
     await abrir();
     await clicar($("[data-etapa=checklist]"));
     const antes = texto($("[data-concluir-equipamento]"));
-    expect(antes).toMatch(/Concluir/);
+    expect(antes).toMatch(/^Próximo\s*2 de 2/); // A18: completo, o botão leva ao próximo (com a posição numa linha)
     await clicar(opcao("PARADO"));
     await esperarAte(() => opcao("PARADO").getAttribute("aria-pressed") === "true", "Parado");
     expect(texto($("[data-concluir-equipamento]"))).toBe(antes);
