@@ -37,7 +37,7 @@ describe("resumo automático da OS", () => {
     };
     expect(resumoAutomatico(x).split("\n")).toEqual([
       // a linha de totais do relatório (com defeito = atenção ou parado), com os não atendidos
-      "2 equipamentos atendidos · 1 com defeito · 1 não atendido",
+      "2 equipamentos atendidos · 1 em atenção · 1 não atendido",
       "",
       // atenção primeiro: na ordem do checklist, a medição fora da faixa (como o relatório escreve) e o texto do
       // técnico (sem "Atenção em" e sem o nome do item)

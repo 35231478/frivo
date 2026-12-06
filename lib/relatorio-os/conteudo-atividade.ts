@@ -17,6 +17,12 @@
  *    técnico (lib/relatorio-os/texto-atividade › observacaoGeral: sem as linhas que o app monta, já organizadas aqui);
  *  - as seções do modelo: vistoria (sem faixas de antes/depois) e higienização (produto com fabricante e registro,
  *    método).
+ *
+ * Revisão do relatório ao cliente (REL-4453): a contagem por situação sem contar o mesmo equipamento duas vezes; a
+ * tabela NUMERADA como índice (o bloco do equipamento leva o mesmo número e não repete o que a tabela diz); o
+ * checklist que se repete em todos sai uma vez ("Em todos os 32", lib/relatorio-os/checklist-comum); a "Execução
+ * técnica" com o serviço, a equipe e quem acompanhou; e o limite de fotos por equipamento do tipo de OS (desligado
+ * por padrão: todas).
  */
 import { formatarCpfCnpj } from "@/lib/utils";
 import { rotuloDocumento } from "@/lib/documento";
@@ -27,15 +33,19 @@ import { PARTICIPIO_PADRAO, textoEscopo } from "@/lib/relatorio-os/situacao";
 import { resumoDosEquipamentos, situacaoDoBloco, type GrupoResumo, type LinhaResumo } from "@/lib/relatorio-os/resumo-equipamentos";
 import { horasReais, type HorasReais } from "@/lib/relatorio-os/horas";
 import { observacaoGeral, textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
-import { semAntesDepois } from "@/lib/relatorio-os/fotos";
+import { limitarFotosPorEquipamento, semAntesDepois } from "@/lib/relatorio-os/fotos";
+import { separarChecklistComum, type ChecklistComum } from "@/lib/relatorio-os/checklist-comum";
+import { textoTecnicosAtividade, type TecnicosAtividadeInfo } from "@/lib/atividade-equipe";
 import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
 import type { Intervalo } from "@/lib/pausas/regras";
 
 type Data = Date | string;
 
 export interface EntradaConteudoAtividade {
-  tipoOs: { nome: string; modeloRelatorio?: string | null } | null;
-  atividade: {
+  /** `relatorioFotosPorEquipamento`: o limite de fotos de cada equipamento (null/ausente: todas, o padrão) */
+  tipoOs: { nome: string; modeloRelatorio?: string | null; relatorioFotosPorEquipamento?: number | null } | null;
+  atividade: TecnicosAtividadeInfo & {
+    titulo?: string | null;
     observacao?: string | null; relatorioTexto?: string | null; iniciadaEm?: Data | null; concluidaEm?: Data | null; dataAgendada?: Data | null;
     avisosCliente?: { evento: string; registradoEm: Data }[]; pausas?: Intervalo[];
     acompanhanteNome?: string | null; acompanhanteFuncao?: string | null;
@@ -68,11 +78,17 @@ export interface ConteudoAtividade {
   documento: { rotulo: string; valor: string };
   localizacao: { nome: string | null; endereco: string | null };
   horas: HorasReais;
-  /** "3 equipamentos vistoriados · 2 com defeito · 1 parado" (sem zeros); vazio sem atendidos */
+  /** "32 equipamentos higienizados · 1 parado" (por situação, sem zeros, cada equipamento uma vez); vazio sem atendidos */
   contagem: string;
   escopo: string | null;
-  /** As linhas na ordem do resumo (com defeito primeiro; por setor quando agrupado) */
+  /** As linhas na ordem do resumo (com defeito primeiro; por setor quando agrupado); o número é a posição + 1 */
   linhas: LinhaResumo[];
+  /** O número de cada equipamento (o mesmo na tabela e no bloco), pelo id */
+  numeros: Record<string, number>;
+  /** O checklist igual em todos os equipamentos, que sai uma vez no topo (os blocos ficam só com as exceções) */
+  checklistComum: ChecklistComum | null;
+  /** A "Execução técnica": o serviço executado, a equipe (nomes) e quem acompanhou no local */
+  execucao: { servico: string | null; equipe: string | null };
   grupos: GrupoResumo[];
   /** A coluna da situação aparece (seção ligada e algum equipamento atendido) */
   mostrarSituacao: boolean;
@@ -96,19 +112,26 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
 
   // Os blocos como saem: a situação efetiva (a mesma da tabela) na etiqueta do cabeçalho, nenhuma com a seção
   // desligada; vistoria sem as faixas de antes e depois
-  const blocosAtendidos = x.blocos.map((b) => ({
-    ...b,
-    situacao: verSituacao ? situacaoDoBloco(b) : null,
-    ...(!verSituacao && { necessidade: null }),
-    ...(modelo && !modelo.antesDepois && { fotos: semAntesDepois(b.fotos) }),
-  }));
+  const limite = x.tipoOs?.relatorioFotosPorEquipamento ?? null;
+  const blocosAtendidos = x.blocos.map((b) => {
+    const fotos = modelo && !modelo.antesDepois ? semAntesDepois(b.fotos) : b.fotos;
+    return {
+      ...b,
+      situacao: verSituacao ? situacaoDoBloco(b) : null,
+      ...(!verSituacao && { necessidade: null }),
+      fotos: limitarFotosPorEquipamento(fotos, limite),
+    };
+  });
 
   // O resumo (linhas, grupos, contagem): a montagem compartilhada com o Concluir do app. A situação efetiva vale para
   // a ordem mesmo com a seção desligada (o defeito vem antes); a coluna e a contagem, não
   const resumo = resumoDosEquipamentos(x.blocos, { verSituacao, participio: modelo?.participio ?? PARTICIPIO_PADRAO });
   const linhas = resumo.linhas;
   const ordem = new Map(linhas.map((l, i) => [l.id, i]));
-  const blocos = [...blocosAtendidos].sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!);
+  const ordenados = [...blocosAtendidos].sort((a, b) => ordem.get(a.id)! - ordem.get(b.id)!);
+  // O checklist igual em todos sai uma vez no topo; os blocos ficam com as exceções
+  const { comum: checklistComum, blocos } = separarChecklistComum(ordenados);
+  const numeros = Object.fromEntries(linhas.map((l, i) => [l.id, i + 1]));
 
   const u = x.unidade;
   const enderecoLocal = u ? enderecoStr({ endereco: u.logradouro, numero: u.numero, bairro: u.bairro, cidade: u.cidade, estado: u.estado, cep: u.cep }) : "";
@@ -122,6 +145,9 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
   };
   const acompanhante = ve("acompanhante") && limpo(a.acompanhanteNome) ? { nome: limpo(a.acompanhanteNome)!, funcao: limpo(a.acompanhanteFuncao) } : null;
   const conclusao = { texto: limpo(a.relatorioConclusao), proximoPasso: limpo(a.relatorioProximoPasso) };
+  // O serviço uma vez: o tipo de OS, e o título da atividade só quando diz outra coisa
+  const tipo = limpo(x.tipoOs?.nome), tituloAt = limpo(a.titulo);
+  const servico = [tipo, tituloAt && tituloAt.toLocaleLowerCase("pt-BR") !== tipo?.toLocaleLowerCase("pt-BR") ? tituloAt : null].filter(Boolean).join(" · ") || null;
 
   return {
     titulo: tituloDoRelatorio(x.tipoOs?.nome, modelo),
@@ -133,6 +159,9 @@ export function montarConteudoAtividade(x: EntradaConteudoAtividade): ConteudoCo
     contagem: resumo.contagem,
     escopo: textoEscopo(linhas.length, x.totalDaLocalizacao ?? null),
     linhas,
+    numeros,
+    checklistComum,
+    execucao: { servico, equipe: textoTecnicosAtividade(a) },
     grupos: resumo.grupos,
     mostrarSituacao: verSituacao && linhas.length > 0,
     higienizacao: higienizacaoVisivel && Object.values(higienizacaoVisivel).some(Boolean) ? higienizacaoVisivel : null,

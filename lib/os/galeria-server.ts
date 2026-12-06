@@ -3,6 +3,7 @@
  * rota de cada origem): leve para abrir junto com a OS. A empresa SEMPRE vem da sessão de quem chama.
  */
 import { prisma } from "@/lib/prisma";
+import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
 import { apresentarEquipamento, SELECT_EQUIP_EXECUCAO, STATUS_BLOQUEADOS } from "@/lib/execucao/dados";
 import {
   ehImagem, LEGENDA_ANEXO_SEM, legendaAdicional, legendaDoSistema, legendaExecucao, ORIGEM_GALERIA,
@@ -46,6 +47,7 @@ export function fotoDeAnexo(osId: string, a: {
   atividade: { id: string; titulo: string; status: string } | null; criadoPor: { nome: string } | null;
   /** T2 (20): "GALERIA" = escolhida da galeria do celular, com a data original */
   origem?: string | null; tiradaEm?: Date | null;
+  noRelatorio?: boolean | null;
 }): FotoGaleria {
   const legenda = a.legenda ?? LEGENDA_ANEXO_SEM;
   const src = `/api/ordens/${osId}/anexos/${a.id}`;
@@ -57,6 +59,7 @@ export function fotoDeAnexo(osId: string, a: {
     // "Geral da OS" de uma atividade: tem referência
     ...(!a.equipamentoId && !a.legenda && !a.atividade && { semReferencia: true }),
     ...(a.origem === ORIGEM_GALERIA && { galeria: { tiradaEm: a.tiradaEm ? a.tiradaEm.toISOString() : null } }),
+    noRelatorio: fotoNoRelatorio(a),
   };
 }
 
@@ -71,7 +74,7 @@ export function documentoDeAnexo(osId: string, a: {
 }
 
 export const SELECT_ANEXO_GALERIA = {
-  id: true, nome: true, tipo: true, tamanho: true, legenda: true, equipamentoId: true, criadoEm: true, origem: true, tiradaEm: true,
+  id: true, nome: true, tipo: true, tamanho: true, legenda: true, equipamentoId: true, criadoEm: true, origem: true, tiradaEm: true, noRelatorio: true,
   atividade: SELECT_ATIVIDADE, criadoPor: SELECT_AUTOR,
 } as const;
 
@@ -81,11 +84,11 @@ export async function carregarGaleria(empresaId: string, osId: string): Promise<
     equipamentosDaOs(empresaId, osId),
     prisma.fotoAtendimento.findMany({
       where: { empresaId, atividade: { ordemServicoId: osId } },
-      select: { id: true, equipamentoId: true, momento: true, legenda: true, criadoEm: true, item: { select: { texto: true } }, atividade: SELECT_ATIVIDADE, criadoPor: SELECT_AUTOR },
+      select: { id: true, equipamentoId: true, momento: true, legenda: true, criadoEm: true, noRelatorio: true, item: { select: { texto: true } }, atividade: SELECT_ATIVIDADE, criadoPor: SELECT_AUTOR },
     }),
     prisma.servicoAdicionalFoto.findMany({
       where: { empresaId, servico: { ordemServicoId: osId } },
-      select: { id: true, legenda: true, criadoEm: true, criadoPor: SELECT_AUTOR, servico: { select: { descricao: true, equipamentoId: true, atividade: SELECT_ATIVIDADE } } },
+      select: { id: true, legenda: true, criadoEm: true, noRelatorio: true, criadoPor: SELECT_AUTOR, servico: { select: { descricao: true, equipamentoId: true, atividade: SELECT_ATIVIDADE } } },
     }),
     prisma.osAnexo.findMany({ where: { ordemServicoId: osId, ordemServico: { empresaId } }, select: SELECT_ANEXO_GALERIA }),
   ]);
@@ -112,6 +115,7 @@ export async function carregarGaleria(empresaId: string, osId: string): Promise<
         chave: `EXECUCAO:${f.id}`, origem: "EXECUCAO", id: f.id, src, baixar: src, legenda, equipamentoId: f.equipamentoId,
         atividade: atividadeInfo(f.atividade), item, momento, enviadoPor: f.criadoPor?.nome ?? null, enviadoEm: f.criadoEm.toISOString(),
         legendaSistema: legendaDoSistema({ origem: "EXECUCAO", momento, item }),
+        noRelatorio: f.noRelatorio ?? true,
       };
     }),
     ...adicionais.map((f): FotoGaleria => {
@@ -121,6 +125,7 @@ export async function carregarGaleria(empresaId: string, osId: string): Promise<
         equipamentoId: f.servico.equipamentoId, atividade: atividadeInfo(f.servico.atividade), item: null, momento: null,
         enviadoPor: f.criadoPor?.nome ?? null, enviadoEm: f.criadoEm.toISOString(),
         legendaSistema: legendaDoSistema({ origem: "ADICIONAL", servico: f.servico.descricao }),
+        noRelatorio: f.noRelatorio ?? true,
       };
     }),
     ...anexos.filter((a) => ehImagem(a.tipo)).map((a) => fotoDeAnexo(osId, a)),

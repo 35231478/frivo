@@ -446,7 +446,7 @@ export const textoMedicao = (m: { valor: number; unidade: string | null }) =>
  * Checklist do tipo de equipamento: item, situação (OK / Atenção / Não se aplica) ou o VALOR medido,
  * e a observação do item. Áudio: só a marca, e só na versão interna (ouve-se na OS).
  */
-function ChecklistTipo({ grupos, interna, parte }: { grupos: ChecklistTipoRelatorio[]; interna: boolean; parte?: Parte }) {
+export function ChecklistTipo({ grupos, interna, parte }: { grupos: ChecklistTipoRelatorio[]; interna: boolean; parte?: Parte }) {
   const ps = partes(grupos, parte);
   if (!ps.length) return null;
   return (
@@ -481,7 +481,7 @@ function ChecklistTipo({ grupos, interna, parte }: { grupos: ChecklistTipoRelato
   );
 }
 
-function Checklist({ grupos, parte }: { grupos: GrupoChecklist[]; parte?: Parte }) {
+export function Checklist({ grupos, parte }: { grupos: GrupoChecklist[]; parte?: Parte }) {
   const ps = partes(grupos, parte);
   if (!ps.length) return null;
   return (
