@@ -117,9 +117,10 @@ describe.skipIf(!URL_PG)("Material padrão por equipamento (PostgreSQL real)", (
     const r = await retrato("aA");
     expect(r.materialPadrao.capacidades).toEqual({ eq9: 9000, eq24: 24000, eqSem: null });
     expect(r.materialPadrao.regras).toEqual([
-      { servicoId, produtoId: "pFita", nome: "Fita PVC", unidade: "un", quantidade: 1, capacidadeMin: null, capacidadeMax: null },
-      { servicoId, produtoId: "pGas", nome: "Gás R410A", unidade: "kg", quantidade: 0.5, capacidadeMin: 9000, capacidadeMax: 12000 },
-      { servicoId, produtoId: "pGas", nome: "Gás R410A", unidade: "kg", quantidade: 1.2, capacidadeMin: 18000, capacidadeMax: 30000 },
+      // A17: cada regra diz se é por equipamento (as de antes) ou por OS
+      { servicoId, produtoId: "pFita", nome: "Fita PVC", unidade: "un", quantidade: 1, capacidadeMin: null, capacidadeMax: null, por: "EQUIPAMENTO" },
+      { servicoId, produtoId: "pGas", nome: "Gás R410A", unidade: "kg", quantidade: 0.5, capacidadeMin: 9000, capacidadeMax: 12000, por: "EQUIPAMENTO" },
+      { servicoId, produtoId: "pGas", nome: "Gás R410A", unidade: "kg", quantidade: 1.2, capacidadeMin: 18000, capacidadeMax: 30000, por: "EQUIPAMENTO" },
     ]);
     expect(JSON.stringify(r.materialPadrao)).not.toMatch(/valor|custo|preco/i);
   });

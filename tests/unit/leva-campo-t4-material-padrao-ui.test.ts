@@ -199,7 +199,7 @@ describe("regras puras", () => {
     expect(s.campos.find((c) => c.key === "materiaisEquipamento")).toMatchObject({ tipo: "estruturado", grupo: GRUPO_MATERIAL_EQUIPAMENTO });
     const criar = (materiaisEquipamento: unknown) => s.schemaCriar.safeParse({ nome: "Limpeza", materiaisEquipamento });
     const ok = criar(JSON.stringify([{ produtoId: "p1", quantidade: "0,5", capacidadeMin: "9.000", capacidadeMax: "" }]));
-    expect(ok.success && (ok.data as any).materiaisEquipamento).toEqual([{ produtoId: "p1", quantidade: 0.5, capacidadeMin: 9000, capacidadeMax: null }]);
+    expect(ok.success && (ok.data as any).materiaisEquipamento).toEqual([{ produtoId: "p1", quantidade: 0.5, por: "EQUIPAMENTO", capacidadeMin: 9000, capacidadeMax: null }]);
     expect(criar([{ produtoId: "p1", quantidade: 1, capacidadeMin: 12000, capacidadeMax: 9000 }]).success).toBe(false);
     expect(criar([{ produtoId: "p1", quantidade: 0 }]).success).toBe(false);
     expect(criar([{ produtoId: "", quantidade: 1 }]).success).toBe(false);
@@ -208,7 +208,7 @@ describe("regras puras", () => {
 
   it("escritório: a seção tem nome que a diferencia dos 'Materiais padrão' (sem frase), e a linha só fala quando há erro", async () => {
     const { GRUPO_MATERIAIS, GRUPO_MATERIAL_EQUIPAMENTO, CADASTROS } = await import("@/lib/cadastros/registro");
-    expect(GRUPO_MATERIAL_EQUIPAMENTO).toBe("Material por equipamento (app)");
+    expect(GRUPO_MATERIAL_EQUIPAMENTO).toBe("Material do campo (por OS ou por equipamento)");
     expect(GRUPO_MATERIAL_EQUIPAMENTO).not.toMatch(/padr[aã]o/i);
     expect(GRUPO_MATERIAL_EQUIPAMENTO).not.toBe(GRUPO_MATERIAIS);
     const campo = CADASTROS.servicos.campos.find((c) => c.key === "materiaisEquipamento")!;

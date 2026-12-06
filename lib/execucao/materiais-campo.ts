@@ -21,6 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { agendarPush, notificarEstoqueNegativo } from "@/lib/push/eventos";
 import { movimentar } from "@/lib/estoque/servidor";
 import { arred } from "@/lib/estoque/regras";
+import { controlaEstoqueVeiculo } from "@/lib/estoque/veiculo";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { medicaoValida } from "@/lib/os/status";
 import { prepararCobrancaCampo, sincronizarItemCampo, type CobrancaCampo } from "@/lib/os/material-campo-cobranca-server";
@@ -213,6 +214,8 @@ export async function gravarMaterial(ctx: ContextoExecucao, d: DadosMaterial): P
   if (ehErro(r)) return r;
   // Consumo informado: o status automático da OS pode destravar (igual ao "Informar consumo" do Estoque)
   if (mexeu) await sincronizarStatusOs(osId, empresaId, usuarioId).catch(() => null);
+  // A17: aviso de estoque no app só com "Controlar estoque do veículo" ligado (o push ao escritório continua)
+  if (r.avisos.length && !(await controlaEstoqueVeiculo(empresaId))) r.avisos = [];
   return ok(r, existe ? 200 : 201);
 }
 

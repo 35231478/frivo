@@ -15,19 +15,25 @@ import {
   ACAO_MATERIAL_SUGERIDO, detalheMaterialSugerido, sugestaoDeMaterial, type MaterialPadraoRetrato, type RegraMaterialPadrao,
 } from "@/lib/tecnico/material-padrao";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
+import { porDaLinha } from "@/lib/materiais/regras";
 
 /**
  * O cadastro (Serviços › "Material padrão por equipamento"): as linhas como vão para o banco, com a empresa. Produto da
  * empresa; produto novo precisa estar ativo (o que o serviço já tinha fica, mesmo inativo — o app não o sugere).
  */
 export async function montarMaterialEquipamento(
-  linhas: readonly { produtoId: string; quantidade: unknown; capacidadeMin?: number | null; capacidadeMax?: number | null }[], empresaId: string,
+  linhas: readonly { produtoId: string; quantidade: unknown; capacidadeMin?: number | null; capacidadeMax?: number | null; por?: string | null }[], empresaId: string,
   jaTinha: readonly { produtoId?: unknown }[] = [],
 ) {
   await validarRefsEmpresa("produto", linhas.map((l) => l.produtoId), empresaId, "Produto", { novoAtivo: true, manter: jaTinha.map((l) => l.produtoId as string) });
-  return linhas.map((l, ordem) => ({
-    empresaId, produtoId: l.produtoId, quantidade: qtd(l.quantidade), capacidadeMinBtuh: l.capacidadeMin ?? null, capacidadeMaxBtuh: l.capacidadeMax ?? null, ordem,
-  }));
+  return linhas.map((l, ordem) => {
+    // A17: "Por OS" não tem faixa (vale uma vez, qualquer que seja o equipamento)
+    const porOs = porDaLinha(l.por) === "OS";
+    return {
+      empresaId, produtoId: l.produtoId, quantidade: qtd(l.quantidade), por: porOs ? "OS" : "EQUIPAMENTO",
+      capacidadeMinBtuh: porOs ? null : l.capacidadeMin ?? null, capacidadeMaxBtuh: porOs ? null : l.capacidadeMax ?? null, ordem,
+    };
+  });
 }
 
 /** As regras dos serviços (do catálogo) que estão nas linhas da OS; só produto ativo, só da empresa */
@@ -40,13 +46,13 @@ export async function regrasDaOs(empresaId: string, osId: string): Promise<Regra
   const regras = await prisma.servicoMaterialEquipamento.findMany({
     where: { empresaId, servicoId: { in: servicoIds }, produto: { ativo: true, empresaId } },
     orderBy: [{ servicoId: "asc" }, { ordem: "asc" }],
-    select: { servicoId: true, produtoId: true, quantidade: true, capacidadeMinBtuh: true, capacidadeMaxBtuh: true, produto: { select: { nome: true, unidade: true } } },
+    select: { servicoId: true, produtoId: true, quantidade: true, por: true, capacidadeMinBtuh: true, capacidadeMaxBtuh: true, produto: { select: { nome: true, unidade: true } } },
   });
   // A ordem das linhas da OS (o primeiro serviço primeiro)
   const pos = new Map(servicoIds.map((id, i) => [id, i]));
   return regras.sort((a, b) => pos.get(a.servicoId)! - pos.get(b.servicoId)!).map((r) => ({
     servicoId: r.servicoId, produtoId: r.produtoId, nome: r.produto.nome, unidade: r.produto.unidade,
-    quantidade: r.quantidade.toNumber(), capacidadeMin: r.capacidadeMinBtuh, capacidadeMax: r.capacidadeMaxBtuh,
+    quantidade: r.quantidade.toNumber(), capacidadeMin: r.capacidadeMinBtuh, capacidadeMax: r.capacidadeMaxBtuh, por: porDaLinha(r.por),
   }));
 }
 
