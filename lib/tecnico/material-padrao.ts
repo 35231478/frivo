@@ -18,13 +18,24 @@ export interface RegraMaterialPadrao {
   quantidade: number;
   /** Faixa de capacidade em BTU/h (inclusiva); null = sem limite daquele lado */
   capacidadeMin: number | null; capacidadeMax: number | null;
+  /**
+   * A17: de onde veio. Ausente = o material padrão POR EQUIPAMENTO do serviço (servico_materiais_equipamento);
+   * "COMPOSICAO" = a composição do serviço (servico_materiais, kit aberto), por unidade do serviço = por equipamento
+   * atendido — só para o serviço SEM material por equipamento cadastrado (os dois juntos contariam em dobro)
+   */
+  origem?: "COMPOSICAO";
 }
+
+/** Um material previsto sem equipamento (a atividade não tem equipamento): composição × quantidade da linha da OS */
+export interface PrevistoSemEquipamento { produtoId: string; nome: string; unidade: string; quantidade: number }
 
 /** O que o retrato da atividade leva: as regras dos serviços da OS e a capacidade (BTU/h) de cada equipamento */
 export interface MaterialPadraoRetrato {
   regras: RegraMaterialPadrao[];
   /** equipamentoId → BTU/h (null = capacidade não informada ou ilegível) */
   capacidades: Record<string, number | null>;
+  /** A17: a atividade sem equipamento nenhum usa este previsto (ausente = nada) */
+  semEquipamento?: PrevistoSemEquipamento[];
 }
 
 /** Uma linha da lista pronta: um produto num equipamento */
@@ -35,7 +46,6 @@ export interface LinhaSugerida {
   quantidade: number;
 }
 
-export const TITULO_MATERIAL_PADRAO = "Material padrão";
 export const ACAO_MATERIAL_SUGERIDO = "Material sugerido, a conferir";
 export const AJUDA_MATERIAL_EQUIPAMENTO = "O que cada equipamento atendido costuma consumir neste serviço. Ao concluir a atividade sem material lançado, o app mostra a lista pronta para o técnico confirmar ou ajustar. Sem faixa de capacidade, vale para qualquer equipamento.";
 export const MAX_LINHAS_MATERIAL_EQUIPAMENTO = 200;
@@ -71,18 +81,20 @@ export function sugestaoDeMaterial(mp: MaterialPadraoRetrato | null | undefined,
 export const sugerirAoConcluir = (materiaisLancados: number, linhas: readonly LinhaSugerida[]) => materiaisLancados === 0 && linhas.length > 0;
 
 /** "Split Sala 1: 0,5 kg Gás R410A; 1 un Fita PVC" — uma linha por equipamento (o histórico da OS e a confirmação) */
-export function textoDaSugestao(linhas: readonly Pick<LinhaSugerida, "equipamentoId" | "equipamento" | "nome" | "unidade" | "quantidade">[]): string[] {
+export function textoDaSugestao(linhas: readonly (Pick<LinhaSugerida, "nome" | "unidade" | "quantidade"> & { equipamentoId: string | null; equipamento: string | null })[]): string[] {
   const porEquip = new Map<string, { nome: string; itens: string[] }>();
   for (const l of linhas) {
-    const g = porEquip.get(l.equipamentoId) ?? { nome: l.equipamento, itens: [] };
+    // A17: sem equipamento (a atividade não tem nenhum), o previsto vale para a atividade
+    const chave = l.equipamentoId ?? "";
+    const g = porEquip.get(chave) ?? { nome: l.equipamento ?? "Geral da atividade", itens: [] };
     g.itens.push(`${formatarQtd(l.quantidade)} ${l.unidade} ${l.nome}`);
-    porEquip.set(l.equipamentoId, g);
+    porEquip.set(chave, g);
   }
   return [...porEquip.values()].map((g) => `${g.nome}: ${g.itens.join("; ")}`);
 }
 
 /** O detalhe do histórico "Material sugerido, a conferir" */
-export const detalheMaterialSugerido = (titulo: string, linhas: readonly LinhaSugerida[]) =>
+export const detalheMaterialSugerido = (titulo: string, linhas: Parameters<typeof textoDaSugestao>[0]) =>
   `"${titulo}": concluída sem material lançado. Material padrão dos equipamentos concluídos (o estoque não baixou): ${textoDaSugestao(linhas).join(" | ")}`;
 
 /** A faixa como o escritório lê ("9.000 a 12.000 BTU/h", "a partir de 18.000 BTU/h", "qualquer capacidade") */

@@ -18,6 +18,7 @@ import { categoriaProdutoComNome, garantirCategoriasProdutoPadrao } from "@/lib/
 import { custoDoKit } from "@/lib/estoque/composicao";
 import { kitMaterialComNome, montarItensKit, montarMateriaisServico } from "@/lib/estoque/composicao-server";
 import { montarMaterialEquipamento } from "@/lib/execucao/material-padrao";
+import { materiaisAoConcluirPadrao } from "@/lib/tecnico/materiais-concluir";
 import { ultimosCustos } from "@/lib/estoque/custo";
 
 /**
@@ -731,6 +732,28 @@ const tiposProblema: RegrasCadastro = {
     return { ok: true, item };
   }),
 };
+/**
+ * A17: tipos de OS — "Materiais ao concluir" vazio vira o padrão pela aba Materiais (com a aba, OBRIGATORIO; sem ela,
+ * NAO_USA), gravado no tipo: a regra do app nunca adivinha (lib/tecnico/materiais-concluir › materiaisAoConcluirPadrao).
+ */
+const tiposOs: RegrasCadastro = {
+  criar: async (dados, ator) => {
+    const abaMateriais = dados.abaMateriais !== false;
+    const item = await prisma.tipoOs.create({ data: {
+      ...(dados as any), empresaId: ator.empresaId, ativo: true,
+      materiaisAoConcluir: (dados.materiaisAoConcluir as string | null | undefined) ?? materiaisAoConcluirPadrao(abaMateriais),
+    } });
+    return { ok: true, item };
+  },
+  editar: async (existente, dados, _ator) => {
+    const data = { ...dados };
+    if ("materiaisAoConcluir" in data && data.materiaisAoConcluir == null) {
+      data.materiaisAoConcluir = materiaisAoConcluirPadrao((data.abaMateriais ?? existente.abaMateriais) !== false);
+    }
+    const item = await prisma.tipoOs.update({ where: { id: existente.id as string }, data: data as any });
+    return { ok: true, item };
+  },
+};
 const motivosUrgencia: RegrasCadastro = {
   antesDeListar: async (empresaId) => { const { motivosUrgenciaDaEmpresa } = await import("@/lib/portal/chamado-urgencia-server"); await motivosUrgenciaDaEmpresa(empresaId); },
 };
@@ -738,6 +761,7 @@ const motivosUrgencia: RegrasCadastro = {
 export const REGRAS: Partial<Record<EntidadeCadastro, RegrasCadastro>> = {
   "motivos-pausa": motivosPausa,
   "tipos-problema": tiposProblema,
+  "tipos-os": tiposOs,
   "motivos-urgencia": motivosUrgencia,
   produtos,
   servicos,

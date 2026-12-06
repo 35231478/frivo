@@ -44,6 +44,8 @@ import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
 import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
+import { modoMateriais, semMaterialSchema, travaMateriais } from "@/lib/tecnico/materiais-concluir";
+import { marcarSemMaterial, situacaoMateriaisDaAtividade } from "@/lib/execucao/sem-material";
 import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 
@@ -107,6 +109,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Material usado em campo (catálogo, sem valores): `clientId` gerado no aparelho; a mesma gravação corrige a quantidade
   z.object({ ...base, tipo: z.literal("material"), dados: materialSchema }).strict(),
   z.object({ ...base, tipo: z.literal("materialRemover"), dados: materialRemoverSchema }).strict(),
+  // A17: "Não usei material" no passo Materiais do Concluir (marca ou desmarca; quem e quando ficam na atividade)
+  z.object({ ...base, tipo: z.literal("semMaterial"), dados: semMaterialSchema }).strict(),
   // Comentário na OS (conversa interna com o escritório): vale também com a atividade concluída
   z.object({ ...base, tipo: z.literal("comentario"), dados: comentarioSchema }).strict(),
   // CHAT-1.1: corrigir (ou tirar) o equipamento de uma foto do chat desta OS — a mensagem pelo id, ou pelo clientId se
@@ -168,7 +172,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   fotoOsClassificar: "a classificação das fotos do serviço",
-  material: "o material", materialRemover: "a exclusão do material", pausar: "a pausa", retomar: "a retomada",
+  material: "o material", materialRemover: "a exclusão do material", semMaterial: "o “Não usei material”", pausar: "a pausa", retomar: "a retomada",
   naoConcluida: "o encerramento da visita", desvincularEquipamento: "o equipamento desvinculado",
   // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
   precisaOrcamento: "o pedido de orçamento",
@@ -258,6 +262,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     }
     case "material": return gravarMaterial(ctx, op.dados);
     case "materialRemover": return removerMaterial(ctx, op.dados);
+    case "semMaterial": return marcarSemMaterial(ctx, op.dados, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "comentario":
       if (op.dados.canal === "ENCARREGADO") return escreverNoEncarregado(ator, ctx, op.dados);
       if (op.dados.canal === "SETOR") return escreverNoSetor({ empresaId: ator.empresaId, usuarioId: ator.usuarioId, origem: "APP", setorId: op.dados.setorId!, paraUsuarioId: null, osId: ctx.atividade.ordemServico.id, atividadeId: ctx.atividade.id, d: op.dados });
@@ -272,6 +277,13 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       // "Campo de conclusão obrigatório" (Configuracao.appConclusaoObrigatoria): sem resumo, não conclui.
       if (!(op.dados.resumo ?? "").trim() && await conclusaoExigeResumo(ator.empresaId)) {
         return { ok: false, status: 422, erro: "Preencha o resumo da conclusão para concluir a atividade." };
+      }
+      // A17: o passo Materiais do tipo de OS (OBRIGATORIO: material confirmado ou "Não usei material") — a mesma regra
+      // do aparelho (lib/tecnico/materiais-concluir). A atividade já concluída (reenvio) segue para o "já estava"
+      if (ctx.atividade.status !== "CONCLUIDA") {
+        const s = await situacaoMateriaisDaAtividade(ctx.empresaId, ctx.atividade.id);
+        const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
+        if (trava) return { ok: false, status: 422, erro: trava };
       }
       const { semEquipamentoMotivo, ...dados } = op.dados;
       const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };

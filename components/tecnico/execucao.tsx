@@ -59,8 +59,9 @@ import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
-import { MaterialPadraoNaConclusao } from "@/components/tecnico/material-padrao";
-import type { LinhaSugerida, MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
+import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
+import { modoMateriais, travaMateriais } from "@/lib/tecnico/materiais-concluir";
 import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
@@ -503,11 +504,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
-        // Item 16: a lista pronta vira o lançamento de material de sempre (um por produto e equipamento; baixa no servidor)
-        materialPadrao={r.materialPadrao} onLancarMaterial={(linhas) => registrar(linhas.map((l) => ({
-          tipo: "material" as const, atividadeId,
-          dados: { clientId: novoClientId(), quantidade: l.quantidade, equipamentoId: l.equipamentoId, produtoId: l.produtoId, descricao: l.nome.slice(0, 160), unidade: l.unidade.slice(0, 12) },
-        })))}
+        // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
+        // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
+        materialPadrao={r.materialPadrao} registrar={registrar}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -867,7 +866,7 @@ export function lerQuantidadeObra(texto: string): number | null {
 /** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
 export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, onLancarMaterial }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -877,8 +876,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
    *  Item 23: `orcamento` = a marcação "Precisa de orçamento" que vai ANTES da conclusão (null = nada mudou) */
   onFechar: () => void;
   onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null) => void;
-  /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
-  materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
+  /** A17: o material padrão dos serviços da OS (retrato) e a fila do aparelho (o passo Materiais grava por ela) */
+  materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
 }) {
   // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
   // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
@@ -924,6 +923,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [motivo, setMotivo] = useState("");
   const [justificado, setJustificado] = useState<string | null>(null);
   const liberada = c.ok || (c.semEquipamento && podeJustificar && !!justificado);
+  // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
+  const travaMat = registrar ? travaMateriais({ modo: modoMateriais(x.atividade.tipoOs), materiais: (x.materiais ?? []).length, semMaterial: !!x.semMaterial }) : null;
   return (
     <Modal aberto titulo="Concluir atividade" onFechar={onFechar} folha>
       {!liberada ? (
@@ -984,7 +985,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               return <p className="text-sm text-ink-muted tabular-nums" data-horarios-conclusao>Início {h.inicio} · Término {h.termino} (agora){h.duracao ? ` · ${h.duracao}` : ""}</p>;
             })()}
           </div>
-          {onLancarMaterial && <MaterialPadraoNaConclusao x={x} mp={materialPadrao} onLancar={onLancarMaterial} />}
+          {registrar && <PassoMateriais x={x} mp={materialPadrao} registrar={registrar} />}
           <div data-resumo-escritorio data-resumo-editado={editado !== null || undefined} data-resumo-aberto={verTudo || undefined}>
             <ObservacaoVoz rotulo={config.conclusaoObrigatoria ? "Resumo para o escritório (obrigatório)" : "Resumo para o escritório"} obrigatoria={config.conclusaoObrigatoria} valor={resumo} onSalvar={setResumo} aoDigitar={setResumo}
               linhas={verTudo ? linhasDoResumoAberto(resumo) : linhasDoResumo(resumo)} />
@@ -1027,7 +1028,9 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             </fieldset>
           )}
           <OrcamentoNaConclusao x={x} valor={orcamento} onChange={setOrcamento} />
-          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida} onClick={() => {
+          {/* A17: o passo Materiais obrigatório trava aqui com a mesma regra do servidor (é bloqueio: a frase fica) */}
+          {travaMat && <p className="text-sm font-semibold text-atrasado-texto" role="status" data-trava-materiais>{travaMat}</p>}
+          <button type="button" disabled={faltaResumo || faltaTermino || quantidadeInvalida || !!travaMat} onClick={() => {
             // Item 23: a marcação do orçamento só entra quando mudou algo (sem ela, a conclusão é a de sempre)
             const marcacao = orcamentoDaConclusao(x, orcamento);
             guardarRascunhoResumo(chaveRascunho, null);
