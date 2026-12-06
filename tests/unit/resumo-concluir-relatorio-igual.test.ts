@@ -97,7 +97,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
             null,
           ],
         ],
-        "contagem": "7 equipamentos vistoriados · 3 com defeito · 1 parado",
+        "contagem": "7 equipamentos vistoriados · 2 em atenção · 1 parado",
         "escopo": "Atendidos 7 de 12 equipamentos da localização",
         "grupos": [
           {
@@ -376,7 +376,7 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
             null,
           ],
         ],
-        "contagem": "3 equipamentos atendidos · 2 com defeito · 1 parado",
+        "contagem": "3 equipamentos atendidos · 1 em atenção · 1 parado",
         "escopo": "Atendidos 3 de 12 equipamentos da localização",
         "grupos": [
           {

@@ -40,19 +40,41 @@ export type Participio = readonly [string, string];
 export const PARTICIPIO_PADRAO: Participio = ["equipamento atendido", "equipamentos atendidos"];
 
 /**
- * A linha de totais do resumo: "3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido". NUNCA mostra
- * contagem zerada: o que é zero não entra (sem nenhum atendido nem não atendido, a linha fica vazia). Os não
- * atendidos só vêm do resumo do Concluir no app (o relatório da atividade não os conta).
+ * A linha de totais do resumo, CONTADA POR SITUAÇÃO (revisão do REL-4453): "32 equipamentos higienizados · 1 parado",
+ * "3 equipamentos vistoriados · 2 em atenção · 1 parado · 1 não atendido". Cada equipamento entra numa situação só (o
+ * parado não conta também como "com defeito"). NUNCA mostra contagem zerada: o que é zero não entra (sem nenhum
+ * atendido nem não atendido, a linha fica vazia). Os não atendidos só vêm do resumo do Concluir no app.
  */
-export function textoContagem(c: { atendidos: number; comDefeito: number; parados: number; naoAtendidos?: number }, participio: Participio = PARTICIPIO_PADRAO): string {
+export function textoContagem(c: { atendidos: number; emAtencao: number; parados: number; naoAtendidos?: number }, participio: Participio = PARTICIPIO_PADRAO): string {
   const nao = c.naoAtendidos ?? 0;
   if (c.atendidos <= 0 && nao <= 0) return "";
   return [
     c.atendidos > 0 && plural(c.atendidos, participio[0], participio[1]),
-    c.comDefeito > 0 && `${c.comDefeito} com defeito`,
+    c.emAtencao > 0 && `${c.emAtencao} em atenção`,
     c.parados > 0 && plural(c.parados, "parado", "parados"),
     nao > 0 && plural(nao, "não atendido", "não atendidos"),
   ].filter(Boolean).join(" · ");
+}
+
+/**
+ * A observação do técnico que SÓ REPETE A SITUAÇÃO do equipamento ("Em funcionamento" num equipamento Normal; "Parado"
+ * num parado) não acrescenta nada à coluna "Encontrado e o que precisa": sai (revisão do REL-4453). Sem acento, sem caixa
+ * e sem pontuação; frases curtas de quem só confirmou o estado.
+ */
+const SO_A_SITUACAO: Record<SituacaoEquipamento, readonly string[]> = {
+  FUNCIONANDO: [
+    "normal", "ok", "funcionando", "em funcionamento", "funcionando normalmente", "funcionando normal", "funcionando ok",
+    "equipamento funcionando", "equipamento em funcionamento", "equipamento funcionando normalmente", "equipamento ok",
+    "equipamento normal", "em perfeito funcionamento", "em perfeito estado", "operando normalmente", "operando", "em operacao",
+    "sem defeito", "sem defeitos", "sem anormalidades", "sem anormalidade", "sem alteracoes", "sem alteracao", "tudo ok",
+  ],
+  COM_RESTRICAO: ["atencao", "em atencao", "com restricao", "funcionando com restricao"],
+  PARADO: ["parado", "equipamento parado", "nao funciona", "nao esta funcionando", "inoperante", "fora de operacao", "desligado"],
+};
+const semMarcas = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export function soRepeteSituacao(texto: string, situacao: SituacaoEquipamento | null): boolean {
+  if (!situacao) return false;
+  return SO_A_SITUACAO[situacao].includes(semMarcas(texto));
 }
 
 /** O escopo: "Atendidos 3 de 11 equipamentos da localização" (só quando o total faz sentido) */

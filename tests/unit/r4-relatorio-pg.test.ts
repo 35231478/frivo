@@ -130,11 +130,12 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
     expect(html).toMatch(/data-hora="Chegada"[^]*?09:02/);
     expect(html).toMatch(/data-hora="Início"[^]*?09:10/);
     expect(html).toMatch(/data-hora="Fim"[^]*?11:40/);
-    expect(html).toMatch(/data-hora="Duração"[^]*?2 h 30 min/);
-    expect(html).toContain("2 equipamentos vistoriados · 1 com defeito · 1 parado");
+    expect(html).toMatch(/data-hora="Tempo em serviço"[^]*?2 h 30 min/);
+    expect(html).not.toContain('data-hora="Duração"');
+    expect(html).toContain("2 equipamentos vistoriados · 1 parado");
     expect(html).toContain("Atendidos 2 de 3 equipamentos da localização");
     expect(html).toContain("Marta Nunes");
-    expect(html).toContain("QR QR-7781");
+    expect(html).not.toContain("QR QR-");
     expect(html).toContain("Agratto");
     expect(html).not.toContain("AGRATTO");
     expect(html).toContain("Troca do compressor");
@@ -180,11 +181,11 @@ describe.skipIf(!URL_PG)("R4: conteúdo do relatório da atividade (PostgreSQL r
   it("o PDF: o mesmo conteúdo, só as horas reais, o código e o endereço do original", async () => {
     const t = await pdf("a1");
     const { codigoVerificacao } = await import("@/lib/relatorio-atividade-link");
-    for (const s of ["RELATÓRIO DE VISTORIA", "CNPJ", "LOCALIZAÇÃO", "Av. da Localização", "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "2 h 30 min", "Resumo", "2 equipamentos vistoriados · 1 com defeito · 1 parado",
-      "Atendidos 2 de 3 equipamentos da localização", "Marta Nunes (Zeladora)", "Precisa: Troca do compressor", "QR QR-7781", "Conclusão",
+    for (const s of ["RELATÓRIO DE VISTORIA", "CNPJ", "LOCALIZAÇÃO", "Av. da Localização", "CHEGADA", "09:02", "INÍCIO", "09:10", "FIM", "11:40", "2 h 30 min", "Resumo", "2 equipamentos vistoriados · 1 parado",
+      "Atendidos 2 de 3 equipamentos da localização", "Marta Nunes, Zeladora", "Precisa: Troca do compressor", "TEMPO EM SERVIÇO", "Conclusão",
       "Observação do técnico", "Dois equipamentos com problema.",
       "Próximo passo: Orçamento até 20/12.", `Código de verificação ${codigoVerificacao(tk.a1)}`, `/relatorio/atividade/a1?t=${tk.a1}`]) expect(t, s).toContain(s);
-    for (const s of ["Agendada para", "Duração prevista", "0 OK", "RELATÓRIO DE ATIVIDADE", "2 equipamentos, 0 fotos", "Resumo de defeitos"]) expect(t, s).not.toContain(s);
+    for (const s of ["Agendada para", "Duração prevista", "DURAÇÃO", "QR QR-", "0 OK", "RELATÓRIO DE ATIVIDADE", "2 equipamentos, 0 fotos", "Resumo de defeitos"]) expect(t, s).not.toContain(s);
     // A foto do cadastro do q2 entra como miniatura (a única imagem: a atividade não tem fotos)
     const { GET } = await import("@/app/(publico)/relatorio/atividade/[id]/pdf/route");
     const r = await GET(new NextRequest(`http://frivo.test/relatorio/atividade/a1/pdf?t=${tk.a1}`), { params: Promise.resolve({ id: "a1" }) });

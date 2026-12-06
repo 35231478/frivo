@@ -14,7 +14,7 @@ export async function TelaImpressaoOs() {
   // R4: os tipos de OS ativos (com o modelo do relatório da atividade) e o padrão da higienização da empresa
   const [config, especialidades, tiposOs, cfg] = await Promise.all([
     getConfigRelatorio(u.empresaId), mostrarEspecialidades(u.empresaId),
-    prisma.tipoOs.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, modeloRelatorio: true }, orderBy: { nome: "asc" } }),
+    prisma.tipoOs.findMany({ where: { empresaId: u.empresaId, ativo: true }, select: { id: true, nome: true, modeloRelatorio: true, relatorioFotosPorEquipamento: true }, orderBy: { nome: "asc" } }),
     prisma.configuracao.findUnique({ where: { empresaId: u.empresaId }, select: { relatorioHigienizacao: true } }),
   ]);
   return (
