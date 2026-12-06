@@ -7,6 +7,10 @@
     /* Raio dos controles (botões, campos). Cards usam rounded-card (14px). As CORES ficam em
        lib/ui/tokens.ts (fonte única) e chegam aqui pelo theme() do Tailwind. */
     --radius: 0.625rem;
+    /* As áreas seguras do aparelho (relógio em cima, indicador de início embaixo), num lugar só: tudo usa estas
+       variáveis, e o teste do iPhone troca por valores simulados (o navegador de teste não tem área segura) */
+    --area-segura-topo: env(safe-area-inset-top, 0px);
+    --area-segura-baixo: env(safe-area-inset-bottom, 0px);
   }
 
   html, body {
@@ -261,8 +265,12 @@
 /* --- App do técnico: a barra de baixo em cápsula flutuante de vidro (referência: WhatsApp no iPhone) ---
    O envoltório só dá as margens (lados, rodapé e a área do gesto de início) e deixa o toque passar para a tela; a
    cápsula desfoca e satura o que rola por trás. Sem suporte ao desfoque, o fundo é branco sólido. */
+/* Embaixo da cápsula: a área do indicador de início UMA vez e no máximo 8 px de margem. Hotfix 2 do iPhone: no app
+   instalado, a área de layout pode terminar antes do fim da tela; a barra desce o que falta (--tec-fundo, medido em
+   lib/tecnico/fundo-da-tela.ts; 0 no navegador e no Android) e fica colada no fim real. */
 .barra-app {
-  padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+  bottom: calc(-1 * var(--tec-fundo, 0px));
+  padding: 8px 10px calc(var(--area-segura-baixo) + 8px);
   pointer-events: none;
 }
 .barra-app-capsula {
@@ -292,7 +300,8 @@ html[data-tela-cheia] .app-tecnico-rolagem { overflow: hidden; }
   left: 0;
   right: 0;
   height: 100vh;
-  height: 100dvh;
+  /* Hotfix 2 do iPhone: até o fim real da tela também no app instalado (--tec-fundo é 0 fora dele) */
+  height: calc(100dvh + var(--tec-fundo, 0px));
   overflow-y: auto;
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
@@ -360,10 +369,10 @@ html:has(.app-tecnico-rolagem) body {
   .campo-sol .text-atrasado-texto { color: #861A12; }
   /* Áreas seguras (notch / barra inferior) */
   .safe-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--area-segura-baixo);
   }
   .safe-top {
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--area-segura-topo);
   }
 }
 
