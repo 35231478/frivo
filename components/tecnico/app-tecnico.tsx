@@ -149,7 +149,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
 
   return (
     // campo-sol: contraste de leitura no sol (texto de apoio, alertas e botões principais ≥ 7:1), só no app do técnico
-    <div className="min-h-screen bg-surface-page campo-sol">
+    // Hotfix iPhone: quem rola é esta área (fixa na tela, sem elástico), não a página — as barras de baixo ficam coladas
+    // embaixo e a lista não passa atrás do relógio (components/tecnico/rolagem.ts, .app-tecnico-rolagem em globals.css)
+    <div className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app>
       <Avisos />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
@@ -221,7 +223,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             )}
             {nav.map(({ ver, rotulo, Icone }) => (
               // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
-              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
+              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else if (ver === "chat" && vista?.ver === "os") irPara({ ver, a: vista.a }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
                 className={cn("barra-app-item relative flex flex-col items-center justify-center gap-0.5 min-w-0 min-h-[52px] px-0.5 py-1.5 rounded-full touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
                 <span className="relative inline-flex">
                   <Icone className="w-6 h-6" aria-hidden />
@@ -249,7 +251,7 @@ function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dis
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
     case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
-    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} />;
+    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} a={vista.a} />;
     default: return <MeuDia />;
   }
 }

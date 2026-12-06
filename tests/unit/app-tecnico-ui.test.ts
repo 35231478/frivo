@@ -1443,6 +1443,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     const titulo = $("[data-titulo-barra]")!;
     expect(texto(titulo)).toBe("Preventiva · OS-aA");
     expect(titulo.hasAttribute("data-visivel")).toBe(false);
+    // A tela montada sozinha (sem a área do app): vale a rolagem da janela (components/tecnico/rolagem.ts)
     Object.defineProperty(window, "scrollY", { configurable: true, value: 200 });
     await act(async () => { window.dispatchEvent(new Event("scroll")); });
     expect($("[data-titulo-barra]")!.hasAttribute("data-visivel")).toBe(true);

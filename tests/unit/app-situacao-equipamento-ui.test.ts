@@ -150,8 +150,18 @@ describe("o seletor no fim do Checklist", () => {
     await esperarAte(() => opcao("PARADO").getAttribute("aria-pressed") === "true", "Parado escolhido");
     expect(estado()).toEqual([["FUNCIONANDO", "false", false], ["COM_RESTRICAO", "false", false], ["PARADO", "true", false]]);
     expect(bloco().querySelector("[data-rotulo-sugestao]")).toBeNull();
+    // Hotfix iPhone: o escolhido com a cor do que significa (Parado vermelho), letra branca e o check; os outros neutros
+    expect(opcao("PARADO").className).toMatch(/\bbg-atrasado\b.*\btext-white\b/);
+    expect(opcao("PARADO").querySelector("[data-check-escolhido]")).not.toBeNull();
+    for (const s of ["FUNCIONANDO", "COM_RESTRICAO"]) {
+      expect(opcao(s).className).toMatch(/\bbg-white\b/);
+      expect(opcao(s).className).not.toMatch(/text-white/);
+      expect(opcao(s).querySelector("[data-check-escolhido]")).toBeNull();
+    }
     await clicar(opcao("FUNCIONANDO"));
     await esperarAte(() => opcao("FUNCIONANDO").getAttribute("aria-pressed") === "true", "Normal escolhido");
+    expect(opcao("FUNCIONANDO").className).toMatch(/\bbg-ok\b.*\btext-white\b/);
+    expect(opcao("PARADO").className).not.toMatch(/bg-atrasado|text-white/);
     await clicar(opcao("FUNCIONANDO")); // tocar na escolhida desmarca
     await esperarAte(() => opcao("COM_RESTRICAO").hasAttribute("data-sugerida"), "sugestão de volta");
     expect(await situacoes()).toEqual([

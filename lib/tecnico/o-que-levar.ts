@@ -24,6 +24,8 @@ import { expandirComposicao, qtd, type LinhaComposicao } from "@/lib/estoque/com
 export interface MaterialPrevisto {
   /** Identidade para somar: o produto do catálogo (ou a descrição, na linha livre) + a unidade */
   chave: string;
+  /** A17: o produto do catálogo (o "Carregado" do app usa); null/ausente = linha livre */
+  produtoId?: string | null;
   descricao: string;
   unidade: string;
   quantidade: number;
@@ -79,7 +81,7 @@ export function materiaisPrevistosDaOs(linhas: readonly LinhaDaOs[]): MaterialPr
   const por = (produtoId: string | null, descricao: string, unidade: string | null | undefined, quantidade: number) => {
     const nome = descricao.trim();
     if (!nome) return; // quantidade zero ("não usado") ou inválida cai na soma, logo abaixo
-    previstos.push({ chave: chaveDoMaterial(produtoId, nome, unidade), descricao: nome, unidade: unidadeDe(unidade), quantidade });
+    previstos.push({ chave: chaveDoMaterial(produtoId, nome, unidade), produtoId, descricao: nome, unidade: unidadeDe(unidade), quantidade });
   };
   for (const l of linhas) {
     if (l.executado) continue; // serviço já feito: o material dele já foi usado

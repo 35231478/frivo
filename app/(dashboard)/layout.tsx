@@ -21,6 +21,7 @@ import { ehDonoDoFrivo } from "@/lib/anotacoes/dono";
 import { AnotacoesCarregador } from "@/components/anotacoes/carregador";
 import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { nomeDaEmpresa } from "@/lib/empresa/nome";
+import { rotasDesligadasPorConfiguracao } from "@/lib/navegacao/rotas-por-configuracao";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
@@ -44,10 +45,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // Avatar vem do banco (fora do JWT, para não estourar o cookie com base64) e, junto, os MÓDULOS
   // que a empresa desligou: a permissão do usuário também é a do cadastro de agora (lib/sessao-ativa),
   // e o que a empresa tem é lido aqui a cada navegação — desligar um módulo vale na hora, sem derrubar sessão de ninguém.
-  const [dbUser, desligados, empresaNome] = await Promise.all([
+  const [dbUser, desligados, empresaNome, rotasDesligadas] = await Promise.all([
     prisma.usuario.findUnique({ where: { id: session.user.id }, select: { avatar: true } }),
     modulosDesligados(session.user.empresaId),
     nomeDaEmpresa(session.user.empresaId),
+    rotasDesligadasPorConfiguracao(session.user.empresaId),
   ]);
   const avatarUrl = dbUser?.avatar ?? null;
   // O nome da empresa no menu e no cabeçalho vem do cadastro (lib/empresa/nome), não do token do login:
@@ -57,7 +59,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <AuthSessionProvider session={sessao}>
       <PermissoesProvider role={session.user.role} permissoes={session.user.permissoes} usuarioId={session.user.id} empresaId={session.user.empresaId}>
-       <ModulosProvider desligados={[...desligados]}>
+       <ModulosProvider desligados={[...desligados]} rotasDesligadas={rotasDesligadas}>
         <div className="flex h-screen overflow-hidden bg-surface-page">
           <Avisos />
           {/* Papel e permissões vêm do cadastro a cada requisição; este mantém o cookie (que o portão

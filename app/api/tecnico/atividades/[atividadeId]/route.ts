@@ -146,7 +146,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       avisos,
       materiais,
       separado,
-      comentarios,
+      // A28: sem "Exibir dados do cliente", o cliente e a unidade da OS não saem nas mensagens
+      comentarios: config.exibirDadosCliente ? comentarios : comentarios.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "", local: "" } } : m)),
       // D1: a pausa aberta (o app mostra "Pausada — motivo" e Retomar)
       pausa: await pausaParaRetrato(atividadeId),
       // Leva campo (item 23): "Precisa de orçamento" (a marca e se o tipo da OS já pede ao concluir)

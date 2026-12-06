@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, lerQrDaFoto, lerQrDoCanvas, pararCamera } from "@/lib/qr/leitor";
+import { TelaCheia } from "@/components/tecnico/tela-cheia";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { EVENTO_RAPIDA, guardaDo } from "@/lib/tecnico/offline/rapida";
@@ -164,7 +165,8 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
   const guardadas = sessao.fotos.length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Câmera rápida" data-camera-rapida data-fase={fase}>
+    <TelaCheia>
+    <div className="fixed inset-0 z-[60] h-[100dvh] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label="Câmera rápida" data-camera-rapida data-fase={fase}>
       <div className="flex items-center justify-between gap-2 pl-1 pr-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={pronto} aria-label="Fechar a câmera" className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         {identidade?.estado === "identificado" ? (
@@ -222,5 +224,6 @@ export function CameraRapida({ atividadeId, marca, resolverQr, nomeDoEquipamento
         </button>
       </div>
     </div>
+    </TelaCheia>
   );
 }
