@@ -46,6 +46,9 @@ describe("a linha do equipamento", () => {
     expect(textoDaLinha(l)).toBe("Bloco A · Evaporadora 2 · Split Hi-Wall 12.000 BTU/h · Springer");
     // o tipo e a sala dentro do nome não contam como nome: "Split Sala 1" com o tipo "Split Sala 1" na "Sala 1"
     expect(linhaDoEquipamento(info("a", { ambiente: "Sala 1", titulo: "Split Sala 1", descricao: "Split Sala 1" }) as never).nome).toBeNull();
+    // nem o tipo sem a capacidade: "Split Sala 110" na "Sala 110", tipo "Split — 18.000 BTU/h" (o cadastro de sempre)
+    expect(linhaDoEquipamento(info("a", { ambiente: "Sala 110", titulo: "Split Sala 110", descricao: "Split — 18.000 BTU/h" }) as never).nome).toBeNull();
+    expect(linhaDoEquipamento(info("a", { ambiente: "Diretoria", titulo: "Split novo da diretoria", descricao: "Split — 24.000 BTU/h" }) as never).nome).toBe("Split novo da diretoria");
     // …mas o número que distingue dois iguais na mesma sala, sim
     expect(linhaDoEquipamento(info("a", { ambiente: "Sala", titulo: "Split Sala 2", descricao: "Split" }) as never).nome).toBe("Split Sala 2");
   });

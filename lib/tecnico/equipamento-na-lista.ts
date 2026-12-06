@@ -66,8 +66,10 @@ export function linhaDoEquipamento(q: Info): LinhaEquipamento {
   // O nome próprio: o título que diz algo além da sala (já no texto grande) e do tipo (já na linha) — "Split Recepção"
   // na Recepção não diz nada novo; "Evaporadora 2", sim
   const titulo = limpo(semTravessao(q.titulo ?? ""));
-  // (tira primeiro o texto mais longo: "Split Sala 1" com o tipo "Split Sala 1" e a sala "Sala 1" não sobra nada)
-  const tirar = [grande, descricao, sala].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
+  // (tira primeiro o texto mais longo: "Split Sala 1" com o tipo "Split Sala 1" e a sala "Sala 1" não sobra nada; o tipo
+  // sem a capacidade também sai: "Split Sala 110" na Sala 110, tipo "Split — 18.000 BTU/h", não diz nada novo)
+  const tipoSemCapacidade = limpo((q.descricao ?? "").split(/\s*[—–]\s*/)[0]);
+  const tirar = [grande, descricao, sala, tipoSemCapacidade].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
   const sobra = titulo ? tirar.reduce((k, t) => (t ? k.replace(t, "") : k), chave(titulo)) : "";
   const nome = titulo && sobra ? titulo : null;
   return { sala: grande, bloco, nome, tipo, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag) };
