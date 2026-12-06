@@ -43,7 +43,7 @@ export const SELECT_MENSAGEM = {
   atividade: { select: { titulo: true } },
   // A foto: só a miniatura (a inteira, `conteudo`, só ao ampliar) e o equipamento dela
   foto: { select: { id: true, miniatura: true, equipamentoOrigem: true, noRelatorio: true, equipamento: { select: SELECT_NOME_EQUIP }, equipamentoSugerido: { select: SELECT_NOME_EQUIP } } },
-  ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } } } },
+  ordemServico: { select: { id: true, numero: true, cliente: { select: { nome: true, nomeFantasia: true } }, unidade: { select: { nome: true } } } },
   respostaA: { select: { id: true, clientId: true, autorNome: true, texto: true, usuarioId: true, foto: { select: { id: true, miniatura: true } } } },
 } as const;
 type Linha = {
@@ -52,7 +52,7 @@ type Linha = {
   foto?: { id: string; miniatura: string; equipamentoOrigem?: string | null; noRelatorio?: boolean; equipamento?: NomeEquip | null; equipamentoSugerido?: NomeEquip | null } | null;
   paraUsuarioId?: string | null;
   canal?: string;
-  ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null } | null;
+  ordemServico?: { id: string; numero: string; cliente: { nome: string; nomeFantasia: string | null } | null; unidade?: { nome: string } | null } | null;
   respostaA?: { id: string; clientId: string | null; autorNome: string; texto: string; usuarioId: string; foto: { id?: string; miniatura: string } | null } | null;
 };
 
@@ -73,7 +73,10 @@ export const apresentar = (c: Linha, usuarioId: string, nomes: Map<string, strin
     sugerido: equipTela(c.foto.equipamentoSugerido), noRelatorio: !!c.foto.noRelatorio,
   } : null,
   lida: c.lidaEm ? { por: (c.lidaPorId && nomes.get(c.lidaPorId)) || "Alguém", em: c.lidaEm.toISOString() } : null,
-  os: c.ordemServico ? { id: c.ordemServico.id, numero: c.ordemServico.numero, cliente: (c.ordemServico.cliente?.nomeFantasia || c.ordemServico.cliente?.nome || "").trim() } : null,
+  os: c.ordemServico ? {
+    id: c.ordemServico.id, numero: c.ordemServico.numero, cliente: (c.ordemServico.cliente?.nomeFantasia || c.ordemServico.cliente?.nome || "").trim(),
+    ...(c.ordemServico.unidade?.nome?.trim() && { local: c.ordemServico.unidade.nome.trim() }),
+  } : null,
   // Nas conversas de canal o destinatário é sempre o técnico dono: o balão diz o papel ou o setor (CHAT-2), não "para Fulano"
   para: c.paraUsuarioId && (c.canal ?? "PRINCIPAL") === "PRINCIPAL" ? nomes.get(c.paraUsuarioId) ?? "Técnico" : null,
   ...(c.canal === "ENCARREGADO" && { canal: "ENCARREGADO" as const, papel: c.paraUsuarioId ? "encarregado" as const : "tecnico" as const }),

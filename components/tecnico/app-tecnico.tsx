@@ -222,7 +222,7 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
             )}
             {nav.map(({ ver, rotulo, Icone }) => (
               // Pulso tátil curtinho no toque (Android; onde não há suporte, nada acontece)
-              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
+              <button key={ver} type="button" onClick={() => { toqueLeve(); if (ver === "dia") voltarPara({ ver }); else if (ver === "chat" && vista?.ver === "os") irPara({ ver, a: vista.a }); else irPara({ ver } as Vista); }} aria-current={ativa === ver ? "page" : undefined} data-nav={ver}
                 className={cn("barra-app-item relative flex flex-col items-center justify-center gap-0.5 min-w-0 min-h-[52px] px-0.5 py-1.5 rounded-full touch-target", ativa === ver ? "text-acento" : "text-ink-muted")}>
                 <span className="relative inline-flex">
                   <Icone className="w-6 h-6" aria-hidden />
@@ -250,7 +250,7 @@ function Conteudo({ vista, perfilInicial, erroChecklist, pendentesChecklist, dis
     case "equipamento": return <VistaFichaEquipamento key={vista.q} valor={vista.q} />;
     case "despesas": return <VistaDespesas />;
     case "levar": return <VistaOQueLevar key={vista.dia ?? "hoje"} dia={vista.dia} />;
-    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} />;
+    case "chat": return <VistaChat key={vista.c ?? ""} c={vista.c} a={vista.a} />;
     default: return <MeuDia />;
   }
 }
