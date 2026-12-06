@@ -114,11 +114,13 @@ async function abrir(e = "", config = CONFIG_APP_PADRAO) {
 
 const cartao = (atividadeId: string, hora: string, cliente: string) => ({ ...retrato().cartao, atividadeId, osId: `os-${atividadeId}`, osNumero: `OS-${atividadeId}`, hora, cliente, status: "AGENDADA" });
 const guardarDia = (...cartoes: unknown[]) => banco.gravar("meuDia", { dados: { tecnico: { id: "uT", nome: "Técnico" }, dia: HOJE, atividades: cartoes, anteriores: [] }, baixadoEm: Date.now() });
-// Detalhe do T4: o resumo dos serviços (totais; uma linha por equipamento: onde, o quê, a situação e o que foi encontrado)
+// O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): totais; uma linha por equipamento: a
+// sala, a identificação do relatório, a situação e o que foi encontrado (a medição fora da faixa como o relatório escreve)
 const AUTOMATICO = [
-  "2 equipamentos atendidos · 1 com atenção",
-  "Sala: Split Marca. Atenção: Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
-  "Sala: Split Marca. Normal.",
+  "2 equipamentos atendidos · 1 com defeito",
+  "",
+  "Sala: Split · Marca. Atenção: Pressão de sucção fora do esperado.",
+  "Sala: Split · Marca. Normal.",
 ].join("\n");
 const area = () => $<HTMLTextAreaElement>("[role=dialog] textarea")!;
 async function escrever(el: HTMLTextAreaElement, v: string) {

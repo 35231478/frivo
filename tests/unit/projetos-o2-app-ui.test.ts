@@ -20,8 +20,9 @@ import { JORNADA_PADRAO } from "@/lib/atendimento/prazo";
 import type { CartaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 /** PR4 (tela Concluir): o resumo que o app escreve com o que foi registrado (1 equipamento atendido, nada fora do normal) */
-// Detalhe do T4 (leva campo 05/12): os totais e uma linha por equipamento (onde, o quê e a situação)
-const RESUMO_AUTOMATICO = "1 equipamento atendido\nSala 1: Split Daikin. Normal.";
+// O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): os totais e uma linha por equipamento
+// (a sala, a identificação do relatório — descrição · fabricante — e a situação)
+const RESUMO_AUTOMATICO = "1 equipamento atendido\n\nSala 1: Split Sala 1 · Daikin. Normal.";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));

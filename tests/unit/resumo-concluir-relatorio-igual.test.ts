@@ -429,6 +429,15 @@ describe("o relatório sai igual ao de antes (resumo do topo e ordem dos blocos)
     `);
   });
 
+  // A única diferença possível, de propósito: quando o TÉCNICO escreveu o nome do item na frente da observação
+  // ("Dreno e bandeja: bandeja com lodo"), o nome repetido sai — a regra do próprio relatório ("sem o nome do item
+  // repetido") que o resumo do app (T4) já seguia. Sem o nome na frente, o texto é o mesmo de antes.
+  it("o nome do item repetido pelo técnico na frente da observação sai; o resto do texto fica igual", () => {
+    const comNome = bloco("d1", "Sala 1", null, { checklistTipo: [{ atividade: "V", itens: [item("Dreno e bandeja", { status: "ATENCAO", observacao: "Dreno e bandeja: bandeja com lodo" })] }] });
+    const semNome = bloco("d2", "Sala 2", null, { checklistTipo: [{ atividade: "V", itens: [item("Dreno e bandeja", { status: "ATENCAO", observacao: "Bandeja com lodo; dreno ok" })] }] });
+    expect(montarConteudoAtividade(entrada({ blocos: [comNome, semNome] })).linhas.map((l) => l.encontrado)).toEqual([["bandeja com lodo"], ["Bandeja com lodo; dreno ok"]]);
+  });
+
   it("sem nenhum atendido: tudo vazio", () => {
     expect(resumo({ blocos: [] })).toMatchInlineSnapshot(`
       {

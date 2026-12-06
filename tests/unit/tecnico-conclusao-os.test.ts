@@ -3,7 +3,7 @@
  * Regras puras: lib/tecnico/conclusao-os.
  */
 import { describe, expect, it } from "vitest";
-import { duracaoCurta, horariosDaConclusao, linhasDoResumo, numerosDaConclusao, proximaParada, resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import { LINHAS_RESUMO_RECOLHIDO, duracaoCurta, horariosDaConclusao, linhasDoResumo, numerosDaConclusao, proximaParada, resumoAutomatico, resumoLongo } from "@/lib/tecnico/conclusao-os";
 
 const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: null };
 const MEDICAO = { id: "m1", texto: "Pressão de sucção", tipoResposta: "MEDICAO", unidade: "psi", ordem: 1, pedirFoto: false, pedirObservacao: false, ativo: true, grandeza: null, valorMin: 115, valorMax: 140 };
@@ -17,11 +17,11 @@ const eq = (id: string, titulo: string, extra: object = {}) => ({
 const conclusao = (atendidos: number, naoAtendidos = 0) => ({ ok: true, semEquipamento: false, dispensa: null, pendencias: [], atendidos, naoAtendidos, mensagem: null });
 
 describe("resumo automático da OS", () => {
-  // Detalhe do T4: o resumo dos serviços por equipamento (lib/relatorio-os/resumo-servicos): totais e uma linha por
-  // equipamento com a situação, mesmo quando está tudo normal
+  // O resumo do relatório escrito em linhas (lib/relatorio-os/resumo-equipamentos): totais e uma linha por
+  // equipamento com a situação, mesmo quando está tudo normal; sem sala (retrato sem local), o nome do equipamento
   it("todos atendidos e nada fora do normal: os totais e uma linha por equipamento (Normal)", () => {
     const x: any = { equipamentos: [eq("a", "Split Sala 1"), eq("b", "Split Sala 2")], adicionais: [], materiais: [], conclusao: conclusao(2) };
-    expect(resumoAutomatico(x).split("\n")).toEqual(["2 equipamentos atendidos", "Split Sala 1. Normal.", "Split Sala 2. Normal."]);
+    expect(resumoAutomatico(x).split("\n")).toEqual(["2 equipamentos atendidos", "", "Split Sala 1. Normal.", "Split Sala 2. Normal."]);
   });
 
   it("junta o que o escritório precisa saber: não atendido com o motivo, fora da faixa, Atenção, extras e materiais", () => {
@@ -36,11 +36,17 @@ describe("resumo automático da OS", () => {
       conclusao: conclusao(2, 1),
     };
     expect(resumoAutomatico(x).split("\n")).toEqual([
-      "2 equipamentos atendidos · 1 com atenção · 1 não atendido",
-      // atenção primeiro: o texto do técnico (sem "Atenção em" e sem o nome do item) e a medição fora da faixa
-      "Split Sala 1. Atenção: bandeja com lodo; Pressão de sucção 95 psi — abaixo do esperado (115–140 psi).",
+      // a linha de totais do relatório (com defeito = atenção ou parado), com os não atendidos
+      "2 equipamentos atendidos · 1 com defeito · 1 não atendido",
+      "",
+      // atenção primeiro: na ordem do checklist, a medição fora da faixa (como o relatório escreve) e o texto do
+      // técnico (sem "Atenção em" e sem o nome do item)
+      "Split Sala 1. Atenção: Pressão de sucção fora do esperado; bandeja com lodo.",
       "Split Sala 2. Normal.",
-      "Split Sala 3. Não atendido: sala trancada.",
+      "",
+      "Não atendido",
+      "Split Sala 3. Motivo: sala trancada.",
+      "",
       "Serviço extra: Troca do capacitor.",
       "Materiais: 2 un Filtro G4; 1,5 kg Gás R410A.",
     ]);
@@ -66,11 +72,16 @@ describe("resumo em números e horários", () => {
     expect([duracaoCurta(45 * 60_000), duracaoCurta(120 * 60_000), duracaoCurta(-5)]).toEqual(["45 min", "2h", "0 min"]);
   });
 
-  // Detalhe do T4: uma linha por equipamento ocupa mais: recolhido em até 14 linhas (antes 8); passou, "Ver tudo"
-  it("o campo do resumo cresce para mostrar o texto inteiro (de 3 a 14 linhas recolhido)", () => {
+  // Detalhe do T4: uma linha por equipamento ocupa mais: recolhido em até 14 linhas (antes 8). Com o título de cada
+  // bloco e a linha em branco entre eles (o formato do relatório), até 16: uma OS de 4 equipamentos em 2 blocos
+  // aparece inteira; passou, "Ver tudo"
+  it("o campo do resumo cresce para mostrar o texto inteiro (de 3 a 16 linhas recolhido)", () => {
+    expect(LINHAS_RESUMO_RECOLHIDO).toBe(16);
     expect(linhasDoResumo("")).toBe(3);
     expect(linhasDoResumo("2 equipamentos atendidos.\n" + "x".repeat(100))).toBe(5);
-    expect(linhasDoResumo("x\n".repeat(20))).toBe(14);
+    expect(linhasDoResumo("x\n".repeat(20))).toBe(16);
+    expect(resumoLongo("x\n".repeat(14))).toBe(false);
+    expect(resumoLongo("x\n".repeat(15))).toBe(true);
   });
 });
 
