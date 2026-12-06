@@ -9,7 +9,8 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais";
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais"
+  | "tratarParado" | "tratarAtencao" | "tratarReclamacao" | "tratarImpedimento";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -17,7 +18,7 @@ export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 export type IconeModulo =
   | "ClipboardList" | "Users" | "Thermometer" | "CalendarDays" | "QrCode" | "Package" | "ShoppingCart" | "Calculator"
   | "FileText" | "Wallet" | "UsersRound" | "Truck" | "Settings" | "BarChart3" | "LayoutDashboard" | "FileBadge" | "Trophy"
-  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2";
+  | "UserPlus" | "FileSignature" | "MessageCircle" | "Building2" | "AlertTriangle";
 export interface ModuloDef { id: string; label: string; icone: IconeModulo; acoes: Acao[] }
 export interface SecaoDef { id: string; label: string; modulos: ModuloDef[] }
 
@@ -53,6 +54,10 @@ export const ACOES_LABEL: Record<Acao, string> = {
   verTodas: "Ver todas as conversas",
   enviarRelatorio: "Enviar relatório ao cliente",
   conferirMateriais: "Conferir materiais do campo",
+  tratarParado: "Tratar equipamento parado",
+  tratarAtencao: "Tratar equipamento em atenção",
+  tratarReclamacao: "Tratar reclamação do cliente",
+  tratarImpedimento: "Tratar impedimento em campo",
 };
 
 /**
@@ -85,6 +90,11 @@ export const SECOES: SecaoDef[] = [
       { id: "clientes", label: "Clientes", icone: "Users", acoes: ["visualizar", "criar", "editar", "excluir"] },
       { id: "equipamentos", label: "Equipamentos", icone: "Thermometer", acoes: ["visualizar", "criar", "editar", "excluir"] },
       { id: "pmoc", label: "PMOC", icone: "FileBadge", acoes: ["visualizar", "criar", "editar", "excluir"] },
+      // OCORRÊNCIAS (A34): tratar cada tipo (o painel Operacional › Ocorrências, as ações e os avisos). Sem
+      // "visualizar": entra quem trata algum tipo e vê só os tipos que trata (podeEntrarNoModulo). Perfil gravado antes
+      // não as tem (nenhum UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem
+      // sempre; o perfil Supervisor novo nasce com as quatro. Sem ninguém com a permissão, o tipo cai no administrador.
+      { id: "ocorrencias", label: "Ocorrências", icone: "AlertTriangle", acoes: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] },
       // PROJETOS / OBRAS (O-1): a obra, as etapas, as OS geradas e os documentos. Perfil gravado antes não a tem (nenhum
       // UPDATE em perfis): o dono liga em Configurações › Perfis de acesso; o administrador tem sempre.
       // verCusto (O-2, PR B): a planilha de custo, os modelos de composição, a mão de obra prevista e o resultado
@@ -295,6 +305,7 @@ const ROTA_MODULO: Record<string, string> = {
   clientes: "clientes",
   equipamentos: "equipamentos",
   pmoc: "pmoc",
+  ocorrencias: "ocorrencias", // A34: sem "visualizar" — entra quem trata algum tipo
   projetos: "projetos",
   ordens: "ordens",
   prazos: "ordens",
@@ -421,6 +432,7 @@ export const PRESETS: Record<string, Permissoes> = {
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],
+    ocorrencias: ["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"],
     calendario: ["visualizar"],
     qrcodes: ["visualizar", "gerenciar"],
     equipes: ["visualizar", "gerenciar"],

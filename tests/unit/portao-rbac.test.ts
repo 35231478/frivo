@@ -64,10 +64,11 @@ describe("o portão do middleware: a regra estrutural", () => {
       }
       expect(portaoBarra(`/${p}`, NADA, "OPERADOR"), `/${p} sem nada do módulo`).toBe(true);
     }
-    expect(semVisualizarNoMapa, "/admissoes, /atendimento e /documentacao-equipe").toBe(3);
+    // A34: /ocorrencias (entra quem trata algum tipo; a página mostra só as abas dos tipos que a pessoa trata)
+    expect(semVisualizarNoMapa, "/admissoes, /atendimento, /documentacao-equipe e /ocorrencias").toBe(4);
     // os módulos sem "visualizar" são exatamente os das telas que se guardam sozinhas — e o Atendimento WhatsApp
     // (atender / ver todas / gerenciar), com a tela /atendimento (a página ainda exige Atender ou Ver todas)
-    expect(MODULOS.filter((m) => !m.acoes.includes("visualizar")).map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos"]);
+    expect(MODULOS.filter((m) => !m.acoes.includes("visualizar")).map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos", "ocorrencias"]);
     for (const a of ["atender", "verTodas", "gerenciar"] as const) {
       expect(portaoBarra("/atendimento", montarPermissoes({ atendimento: [a] }), "OPERADOR"), `/atendimento com só atendimento.${a}`).toBe(false);
     }

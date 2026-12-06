@@ -656,6 +656,8 @@ export const orcamentoSchema = z.object({
   conversaWhatsappId: z.string().max(40).optional().nullable(),
   /** R5: a OS de onde o orçamento nasce (a vistoria; só no POST; mesmo cliente). Fecha a pendência "Orçamento a fazer" */
   osOrigemId: z.string().max(40).optional().nullable(),
+  /** A34: as ocorrências do painel que ficam ligadas ao orçamento (só no POST; mesmo cliente; tipos que a pessoa trata) */
+  ocorrenciaIds: z.array(z.string().max(40)).max(50).optional(),
 
   // Proposta de contrato
   valorMensal: decimalOpcional,
