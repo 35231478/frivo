@@ -55,7 +55,8 @@ export function MioloEquipamento({ equipamento, qr, estado, extra }: {
         <span className="block text-base font-bold text-ink break-words" data-nome-equip data-sala-equip title={equipamento.titulo}>{l.sala}</span>
         {partes.length > 0 && (
           <span className="block text-sm text-ink-muted break-words" data-ident-equip>
-            {partes.map(([k, v], i) => <span key={k}>{i > 0 ? " · " : ""}<span className={k === "qr" || k === "tag" ? "tabular-nums" : undefined} {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>)}
+            {/* o QR e a TAG nunca quebram no meio ("QR-" numa linha e "1513" na outra) */}
+            {partes.map(([k, v], i) => <span key={k}>{i > 0 ? " · " : ""}<span className={k === "qr" || k === "tag" ? "whitespace-nowrap tabular-nums" : undefined} {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>)}
           </span>
         )}
         {extra}

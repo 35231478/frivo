@@ -163,12 +163,15 @@ export function posicaoNoApp(lista: readonly EquipamentoTela[], id: string): { p
 export const textoPosicao = (posicao: number, total: number) => `${posicao} de ${total}`;
 
 /** O destino do botão "Próximo": o equipamento como na lista e a posição dele na ordem do app */
-export interface DestinoProximo { linha: LinhaEquipamento; posicao: number; total: number }
+export interface DestinoProximo { linha: LinhaEquipamento; posicao: number; total: number; /** Item 17: o QR, no lugar da TAG (como no cartão) */ qr?: string | null }
 
-/** O destino do "Próximo" (OS e equipamento); null = não há próximo (no último, o botão é "Concluir atividade") */
-export function destinoDoProximo(x: { equipamentos: readonly EquipamentoTela[] }, id: string | null): DestinoProximo | null {
+/**
+ * O destino do "Próximo" (OS e equipamento); null = não há próximo (no último, o botão é "Concluir atividade").
+ * `qrDe`: o QR de cada equipamento (o aparelho tem o da unidade) — item 17, o QR no lugar da TAG, como no cartão.
+ */
+export function destinoDoProximo(x: { equipamentos: readonly EquipamentoTela[] }, id: string | null, qrDe?: (id: string) => string | null | undefined): DestinoProximo | null {
   const e = id ? x.equipamentos.find((q) => q.equipamento.id === id) : null;
   if (!e) return null;
   const { posicao, total } = posicaoNoApp(x.equipamentos, e.equipamento.id);
-  return { linha: linhaDoEquipamento(e.equipamento), posicao, total };
+  return { linha: linhaDoEquipamento(e.equipamento), posicao, total, qr: qrDe?.(e.equipamento.id) ?? null };
 }

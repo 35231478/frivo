@@ -23,7 +23,7 @@ import { BotaoPrecisaOrcamento } from "@/components/tecnico/precisa-orcamento";
 import { FaixaAndamento } from "@/components/tecnico/andamento";
 import { SeloPrazo } from "@/components/tecnico/meu-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
-import { estadoDaLinha, identidadeDaOs, semTravessao } from "@/lib/tecnico/linha-os";
+import { estadoDaLinha, identidadeDaOs, semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
@@ -262,8 +262,8 @@ export function ConteudoProximo({ rotulo, destino }: { rotulo: string; destino: 
         <span className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>{textoPosicao(destino.posicao, destino.total)}</span>
       </span>
       <span className="text-xl font-bold break-words" data-sala-proximo>{l.sala}</span>
-      {(textoDaLinha(l) || l.tag) && (
-        <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo><PartesDoEquipamento l={l} /></span>
+      {(textoDaLinha(l) || l.tag || destino.qr) && (
+        <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo><PartesDoEquipamento l={l} qr={destino.qr} /></span>
       )}
     </span>
   );
@@ -272,9 +272,10 @@ export function ConteudoProximo({ rotulo, destino }: { rotulo: string; destino: 
 /**
  * A18: a linha de baixo do equipamento (lista, topo do equipamento e botão "Próximo"), um jeito só: o bloco, o nome
  * próprio, o tipo com a capacidade e a marca, separados por " · ", e a TAG em negrito no fim. Cada parte com a sua
- * marca de dados; nunca corta (a linha quebra).
+ * marca de dados; nunca corta (a linha quebra, mas a TAG e o QR ficam inteiros). Item 17: com `qr`, o QR fica no lugar da
+ * TAG (é o que separa duas salas iguais), como no cartão da lista.
  */
-export function PartesDoEquipamento({ l, semBloco, classeTag }: { l: LinhaEquipamento; semBloco?: boolean; classeTag?: string }) {
+export function PartesDoEquipamento({ l, semBloco, classeTag, qr }: { l: LinhaEquipamento; semBloco?: boolean; classeTag?: string; qr?: string | null }) {
   const partes: [string, string][] = [];
   if (l.bloco && !semBloco) partes.push(["bloco", l.bloco]);
   if (l.nome) partes.push(["nome", l.nome]);
@@ -285,7 +286,9 @@ export function PartesDoEquipamento({ l, semBloco, classeTag }: { l: LinhaEquipa
       {partes.map(([k, v], i) => (
         <span key={k}>{i > 0 ? " · " : ""}<span {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>
       ))}
-      {l.tag && <>{partes.length ? " · " : ""}<span className={cn("font-bold", classeTag)} data-tag-equip>TAG {l.tag}</span></>}
+      {qr
+        ? <>{partes.length ? " · " : ""}<span className="whitespace-nowrap tabular-nums" data-qr-equip>{textoQr(qr)}</span></>
+        : l.tag && <>{partes.length ? " · " : ""}<span className={cn("font-bold whitespace-nowrap", classeTag)} data-tag-equip>TAG {l.tag}</span></>}
     </>
   );
 }

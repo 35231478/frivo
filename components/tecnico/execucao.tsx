@@ -274,12 +274,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
   const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas || orcamentoNoMenu;
-  const destinoProximo = destinoDoProximo(x, proximo);
+  // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
+  const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
+  const destinoProximo = destinoDoProximo(x, proximo, qrDe);
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   // T1 (10): os pendentes em cima, os concluídos descem para o fim
-  // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão e na pesquisa
-  const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
   const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca, qrDe(e.equipamento.id))));
   const progresso = (
     <>

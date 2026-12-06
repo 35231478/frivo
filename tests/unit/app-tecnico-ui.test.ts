@@ -1502,6 +1502,21 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(prox.className).not.toContain("shadow");
   });
 
+  it("(item 17) com QR na etiqueta, o cartão e o Próximo mostram o QR no lugar da TAG, sem quebrar no meio", async () => {
+    ajustarRetrato = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, { ...r.execucao.equipamentos[0].equipamento, tipoEquipamentoId: "te1", qr: { codigo: "QR-1513" } }] }) as RetratoAtividade;
+    await abrirOs("aA");
+    const qrCartao = $("[data-equip-linha=eqA] [data-qr-equip]")!;
+    expect(texto(qrCartao)).toBe("QR-1513");
+    expect(qrCartao.className).toContain("whitespace-nowrap");
+    expect($("[data-equip-linha=eqA] [data-tag-equip]")).toBeNull();
+    const prox = $("[data-acao-principal=proximo]")!;
+    expect(texto(prox.querySelector("[data-sala-proximo]"))).toBe("Sala 1");
+    const qrProx = prox.querySelector("[data-linha-proximo] [data-qr-equip]")!;
+    expect(texto(qrProx)).toBe("QR-1513");
+    expect(qrProx.className).toContain("whitespace-nowrap");
+    expect(prox.querySelector("[data-tag-equip]")).toBeNull();
+  });
+
   it("(defeitos) 'Próximo equipamento' só na aba Equipamentos; a câmera na barra fina (A18: nada flutua nem divide o rodapé); o fim da tela acima do rodapé", async () => {
     await abrirOs("aA");
     expect($("[data-acao-principal=proximo]")).not.toBeNull();

@@ -181,7 +181,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const seguinte = posicao >= 0 && posicao < total - 1 ? ordem[posicao + 1].equipamento.id : null;
   // Para onde o "Concluir equipamento" leva: o próximo ainda por fazer (ou a OS, quando acabou)
   const proxId = proximoEquipamento(x, equipamentoId);
-  const destino = destinoDoProximo(x, proxId);
+  const destino = destinoDoProximo(x, proxId, (id) => r?.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo);
   // Sem próximo: "Concluir atividade" só quando não sobra outro a fazer (sobrando um pulado, volta à lista da OS)
   const sobra = !destino && sobraAFazer(x, equipamentoId);
   // A18: a identidade do equipamento, a mesma da linha da lista (a sala em letra grande; o bloco, o tipo e a marca)
