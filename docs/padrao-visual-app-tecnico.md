@@ -186,6 +186,28 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Câmera do equipamento: antes e depois automático (A1)
+
+- Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›
+  Depois, cada aba com a sua câmera) e a vistoria (Fotos › Checklist) continuam como na seção Equipamento.
+- **Etapas**: Fotos › Checklist e medições. A etapa Fotos ganha o ponto quando tem foto antes E depois.
+- **Uma câmera só**, no rodapé, ao lado do Concluir: o ícone da câmera e, embaixo, o grupo que recebe a foto
+  ("Antes" ou "Depois"). O técnico não escolhe aba. Não há câmera dentro dos grupos.
+  - Vai para Antes: equipamento aberto sem foto nenhuma e "Iniciar limpeza" não tocado.
+  - Vai para Depois: depois de "Iniciar limpeza", ou ao voltar ao equipamento que já tinha foto.
+- **Grupos**: "Antes" e "Depois", um embaixo do outro, cada um com a contagem em texto ao lado do nome (sem
+  pílula). Grupo vazio: "Sem fotos", em cinza, sem borda tracejada e sem frase de instrução.
+- **Iniciar limpeza**: o botão principal da aba Fotos (no lugar do "Continuar") enquanto a câmera está em Antes.
+  Grava na fila (funciona sem sinal) e segue para o Checklist. Depois do toque, a aba mostra "Limpeza iniciada
+  14:05" em texto cinza.
+- **Corrigir o grupo**:
+  - arrastando a foto de um grupo para o outro (mouse: arrasta direto; toque: segura um instante e arrasta). A foto
+    segue o dedo e o grupo de destino ganha o fundo e o contorno da cor principal;
+  - sem arrastar (acessível): tocar na foto abre a folha com a foto e "Mover para Depois" (ou "Mover para Antes").
+  - Só quem tirou a foto muda o grupo dela (a mesma regra de excluir, N8). Atividade encerrada: só leitura.
+- Regras: `lib/tecnico/camera-antes-depois.ts`; grupos e arrasto: `components/tecnico/fotos-antes-depois.tsx`;
+  servidor: `lib/execucao/antes-depois.ts`.
+
 ## Despesas (PR D)
 
 - Uma caixa, uma linha por despesa:

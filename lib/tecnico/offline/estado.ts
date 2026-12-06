@@ -28,7 +28,8 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  * A situação do equipamento recusada (ex.: a atividade foi concluída) também: a tela mostra a que está no servidor.
  * A17: o "Não usei material" recusado também — sem ele, o passo Materiais volta a pedir a confirmação.
  */
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial"]);
+// A1: a foto movida de grupo e o "Iniciar limpeza" recusados também (a tela mostra o grupo e o passo do servidor)
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -187,6 +188,20 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
           fotos: e.fotos.map((f) => ((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id) ? { ...f, legenda: op.dados.legenda.trim() || null } : f)),
         })),
       };
+
+    // A1: a foto do equipamento mudou de grupo (Antes ↔ Depois) — vale já na tela; a de item não tem grupo
+    case "fotoMomento":
+      return {
+        ...x,
+        equipamentos: x.equipamentos.map((e) => ({
+          ...e,
+          fotos: e.fotos.map((f) => (!f.itemId && ((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id)) ? { ...f, momento: op.dados.momento } : f)),
+        })),
+      };
+
+    // A1: "Iniciar limpeza" — o primeiro toque vale (o do servidor, se já veio no retrato)
+    case "iniciarLimpeza":
+      return mudarEquip(op.equipamentoId, (e) => (e.limpezaIniciadaEm ? e : { ...e, limpezaIniciadaEm: op.em ?? op.criadoEm }));
 
     case "fotoRemover":
       return {

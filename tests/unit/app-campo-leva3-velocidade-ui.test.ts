@@ -53,10 +53,12 @@ const cartao = (): CartaoTela => ({
 const equip = (id: string, titulo: string) => ({ id, titulo, descricao: "Split", fabricante: "Daikin", tag: null, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" }, garantiaAte: null });
 const blocoEq = (id: string, titulo: string) => ({ vinculoId: `v-${id}`, feito: false, observacao: null, equipamento: equip(id, titulo), itens: ITENS, respostas: {}, fotos: [], formulario: null, faltas: vazio, completo: false });
 let itens = ITENS;
+/** A1: a câmera por etapa (Foto antes / Foto depois em abas) é a opção "em abas" do tipo de OS (o padrão é o automático) */
+const TIPO_EM_ABAS = { id: "toAbas", nome: "Preventiva", cor: "#555555", etapasEquipamento: "ANTES_DEPOIS_ABAS", abaMateriais: true, checklistGeral: true };
 const retrato = (): RetratoAtividade => ({
   cartao: cartao(),
   execucao: {
-    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: TIPO_EM_ABAS }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
     bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [],
     equipamentos: [{ ...blocoEq("eqA", "Split Sala 1"), itens }, { ...blocoEq("eqB", "Split Sala 2"), itens }],
     conclusao: { ok: false, semEquipamento: false, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: null, dispensa: null },
