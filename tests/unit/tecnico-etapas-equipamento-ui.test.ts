@@ -39,13 +39,15 @@ const vazio = { semResposta: [], semFoto: [], semObservacao: [], formulario: nul
 const equip = (id: string, titulo: string) => ({ id, titulo, descricao: "Split", fabricante: "Marca", tag: null, numeroSerie: null, local: "Sala", unidade: "Matriz", ativo: true, tipo: { id: "te1", nome: "Split" }, garantiaAte: null });
 let fotosEqA: unknown[] = [];
 let respostasEqA: Record<string, unknown> = {};
+/** A1: as etapas em abas (Antes › Checklist › Depois) são a opção "em abas" do tipo de OS; o padrão é o automático (app-a1-camera-antes-depois-ui) */
+const TIPO_EM_ABAS = { id: "toAbas", nome: "Preventiva", cor: "#555555", etapasEquipamento: "ANTES_DEPOIS_ABAS", abaMateriais: true, checklistGeral: true };
 const retrato = (): RetratoAtividade => ({
   cartao: {
     atividadeId: "aA", osId: "osA", osNumero: "OS-1", titulo: "Preventiva", tipoOs: null, status: "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
     duracaoMin: 60, cliente: "Cliente Exemplo", telefone: null, unidade: "Matriz", endereco: "Rua Exemplo, 1", rota: null, descricao: "Preventiva", equipamentos: 2, atendidos: 0, adicionais: 0, avisos: {},
   },
   execucao: {
-    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: null }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+    atividade: { id: "aA", titulo: "Preventiva", status: "EM_ANDAMENTO", tipoOs: TIPO_EM_ABAS }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
     bloqueada: false, adicionais: [], avisos: {}, materiais: [], comentarios: [],
     equipamentos: [
       { vinculoId: "v-eqA", feito: false, observacao: null, equipamento: equip("eqA", "Split Sala 1"), itens: ITENS, respostas: respostasEqA, fotos: fotosEqA, formulario: null, faltas: vazio, completo: false },

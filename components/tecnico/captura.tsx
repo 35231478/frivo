@@ -101,7 +101,7 @@ export function Miniatura({ src, alt, pendente, onRemover, jaConfirma }: {
         // Y10: "Excluir" (não "Tirar", que soa como fotografar) e alvo de toque ≥44px (hitbox invisível)
         <button type="button" aria-label={`Excluir ${alt}`} data-excluir-foto
           onClick={async () => { if (jaConfirma || (await confirmar(perguntaExcluirFoto(alt)))) onRemover(); }}
-          className="absolute -top-2 -right-2 rounded-full bg-white border border-surface-border p-1.5 shadow before:absolute before:-inset-2.5 before:content-['']">
+          className="absolute -top-2 -right-2 z-10 rounded-full bg-white border border-surface-border p-1.5 shadow before:absolute before:-inset-2.5 before:content-['']">
           <X className="w-4 h-4 text-ink-muted" />
         </button>
       )}

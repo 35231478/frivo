@@ -1,11 +1,13 @@
 /**
- * App do técnico — o equipamento em ETAPAS: Antes › Checklist e medições › Depois. Regras puras (a tela,
+ * App do técnico — o equipamento em ETAPAS: Fotos (antes e depois automático) › Checklist e medições, ou, conforme o
+ * tipo de OS, Antes › Checklist e medições › Depois (em abas) e a vistoria. Regras puras (a tela,
  * components/tecnico/equipamento.tsx, só desenha). As etapas guiam; nenhuma trava: o técnico pode ir e voltar.
  */
 import type { EtapasTipoOs } from "@/lib/os/perfil-tipo-os";
 
-export type EtapaEquipamento = "antes" | "checklist" | "depois" | "fotos";
+export type EtapaEquipamento = "antes" | "checklist" | "depois" | "fotos" | "antesDepois";
 export interface DefEtapa { id: EtapaEquipamento; rotulo: string; curto: string }
+/** Antes e depois EM ABAS (ANTES_DEPOIS_ABAS): Antes › Checklist e medições › Depois, cada aba com a sua câmera */
 export const ETAPAS_EQUIPAMENTO: readonly DefEtapa[] = [
   { id: "antes", rotulo: "Antes", curto: "fotos antes" },
   { id: "checklist", rotulo: "Checklist e medições", curto: "checklist" },
@@ -16,9 +18,21 @@ export const ETAPAS_VISTORIA: readonly DefEtapa[] = [
   { id: "fotos", rotulo: "Fotos", curto: "fotos" },
   { id: "checklist", rotulo: "Checklist e medições", curto: "checklist" },
 ];
+/**
+ * A1: antes e depois AUTOMÁTICO (o padrão de fábrica) — Fotos (os grupos Antes e Depois, uma câmera só) › Checklist e
+ * medições. O grupo de cada foto vem do passo ("Iniciar limpeza"), não da aba: lib/tecnico/camera-antes-depois
+ */
+export const ETAPAS_ANTES_DEPOIS_AUTO: readonly DefEtapa[] = [
+  { id: "antesDepois", rotulo: "Fotos", curto: "fotos" },
+  { id: "checklist", rotulo: "Checklist e medições", curto: "checklist" },
+];
 
-/** T2 (13): as etapas do equipamento vêm do tipo de OS (sem tipo ou tipo antigo: Antes › Checklist › Depois) */
-export const etapasDoTipo = (etapas: EtapasTipoOs | null | undefined): readonly DefEtapa[] => (etapas === "FOTOS" ? ETAPAS_VISTORIA : ETAPAS_EQUIPAMENTO);
+/**
+ * T2 (13): as etapas do equipamento vêm do tipo de OS. Sem tipo, tipo antigo ou o padrão (ANTES_DEPOIS): o antes e
+ * depois automático (A1); "em abas": Antes › Checklist › Depois; vistoria: Fotos › Checklist.
+ */
+export const etapasDoTipo = (etapas: EtapasTipoOs | null | undefined): readonly DefEtapa[] =>
+  (etapas === "FOTOS" ? ETAPAS_VISTORIA : etapas === "ANTES_DEPOIS_ABAS" ? ETAPAS_EQUIPAMENTO : ETAPAS_ANTES_DEPOIS_AUTO);
 
 export interface QuadroEquipamento {
   fotosAntes: number;
@@ -41,9 +55,12 @@ export function etapaInicial(q: QuadroEquipamento, etapas: readonly DefEtapa[] =
   return "checklist";
 }
 
-/** O visto de cada etapa: Antes, Depois e Fotos com foto; o Checklist quando nada falta. */
+/** O visto de cada etapa: Antes, Depois e Fotos com foto; as Fotos do automático com antes E depois; o Checklist quando nada falta. */
 export function etapasFeitas(q: QuadroEquipamento): Record<EtapaEquipamento, boolean> {
-  return { antes: q.fotosAntes > 0, checklist: q.completo, depois: q.fotosDepois > 0, fotos: (q.fotosGerais ?? 0) > 0 };
+  return {
+    antes: q.fotosAntes > 0, checklist: q.completo, depois: q.fotosDepois > 0, fotos: (q.fotosGerais ?? 0) > 0,
+    antesDepois: q.fotosAntes > 0 && q.fotosDepois > 0,
+  };
 }
 
 /**
