@@ -22,7 +22,7 @@ import { chaveDiaBR } from "@/lib/fuso";
 import { situacaoDoCartao, guardadoDoRetrato, type Guardado } from "@/lib/tecnico/chegada";
 import { observarPosicao, permissaoLocalizacao, type Coordenadas } from "@/lib/tecnico/geo";
 import {
-  ACAO_AGORA_NAO, ACAO_REGISTRAR_CHEGADA, CHAVE_RECUSAS_CHEGADA, candidatasChegada, chegadaPerto, recusar, recusasDeHoje, tituloChegada,
+  ACAO_AGORA_NAO, ACAO_REGISTRAR_CHEGADA, CHAVE_RECUSAS_CHEGADA, EVENTO_DIA_GUARDADO, candidatasChegada, chegadaPerto, recusar, recusasDeHoje, tituloChegada,
   type RecusasChegada,
 } from "@/lib/tecnico/chegada-gps";
 import type { CartaoTela, OperacaoFila } from "@/lib/tecnico/offline/tipos";
@@ -71,6 +71,12 @@ function useDiaGuardado(ligado: boolean, releituraMs: number) {
     return () => clearInterval(t);
   }, [ligado, releituraMs]);
   const reler = useCallback(() => setVolta((v) => v + 1), []);
+  // O Meu dia acabou de guardar a lista nova: relê já (a OS que entrou no dia pergunta sem esperar a próxima volta)
+  useEffect(() => {
+    if (!ligado) return;
+    window.addEventListener(EVENTO_DIA_GUARDADO, reler);
+    return () => window.removeEventListener(EVENTO_DIA_GUARDADO, reler);
+  }, [ligado, reler]);
   useEffect(() => {
     if (!ligado || !motor) return;
     let vivo = true;

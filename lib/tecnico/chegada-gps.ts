@@ -150,6 +150,9 @@ export function chegadaPerto<T extends { local: Coord }>(candidatas: readonly T[
   return melhor?.x ?? null;
 }
 
+/** O Meu dia avisa (evento da janela) que guardou a lista nova no aparelho: a pergunta relê na hora, sem esperar */
+export const EVENTO_DIA_GUARDADO = "frivo:dia-guardado";
+
 /* ───────── "Agora não" (no aparelho; vale para a atividade naquele dia) ───────── */
 
 /** Onde o aparelho guarda os "Agora não" (banco do aparelho, dados soltos) */

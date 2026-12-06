@@ -140,7 +140,8 @@ async function abrir(config: ConfigApp = LIGADO) {
     return v.ver === "os" ? createElement("div", { "data-vista": "os", "data-os": v.a }) : createElement(MeuDia);
   }
   const host = config.rastrearLocalizacao && config.raioChegadaM > 0
-    ? createElement(HostChegada, { key: "chegada", observar, permissao, notificar, visivel: () => visivel, releituraMs: 50 })
+    // a releitura por tempo fica longe (1 min): a lista chega pelo aviso do Meu dia e pela fila, como no app
+    ? createElement(HostChegada, { key: "chegada", observar, permissao, notificar, visivel: () => visivel, releituraMs: 60_000 })
     : null;
   caixa = document.createElement("div"); document.body.appendChild(caixa); root = createRoot(caixa);
   await act(async () => {
