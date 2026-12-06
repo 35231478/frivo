@@ -1,17 +1,25 @@
 /**
- * T1 (14) — a IDENTIDADE da OS (tipo com o ponto na cor do tipo, localização inteira, cliente e equipamentos), um
- * desenho só para a linha do Meu dia/Agenda e para o topo da OS. A regra (o que vai em cada linha) é pura:
- * lib/tecnico/linha-os › identidadeDaOs.
+ * T1 (14) — a IDENTIDADE da OS (tipo, localização inteira, cliente e equipamentos), um desenho só para a linha do Meu
+ * dia/Agenda e para o topo da OS. A regra (o que vai em cada linha) é pura: lib/tecnico/linha-os › identidadeDaOs.
+ * A18 (pedido do Edione): a cor do tipo de OS (Cadastros › Tipos de OS) é uma BARRA FINA à esquerda, não mais o ponto
+ * ao lado do nome — o ponto ficou só para o estado (e o do "Em andamento" pulsa).
  */
 import { cn } from "@/lib/utils";
+import { LARGURA_BARRA } from "@/lib/calendario/cores";
 import type { identidadeDaOs } from "@/lib/tecnico/linha-os";
 
 type Identidade = ReturnType<typeof identidadeDaOs>;
 
-/** O ponto na cor do tipo de OS (a do cadastro Tipos de OS); sem cor válida, nada */
-export function PontoTipo({ cor, className }: { cor: string | null; className?: string }) {
+/**
+ * A barra fina na cor do tipo de OS (a mesma largura da barra do calendário); sem cor válida, nada. `solta`: dentro de
+ * um flex (o topo da OS); sem ela, presa à esquerda do `li` em volta (`relative`), como a linha do Meu dia.
+ */
+export function BarraTipo({ cor, solta }: { cor: string | null; solta?: boolean }) {
   if (!cor) return null;
-  return <span className={cn("inline-block w-2.5 h-2.5 shrink-0 rounded-full", className)} style={{ backgroundColor: cor }} aria-hidden data-cor-tipo={cor} />;
+  return (
+    <span className={cn(LARGURA_BARRA, "shrink-0", solta ? "self-stretch rounded-full" : "absolute inset-y-0 left-0")}
+      style={{ backgroundColor: cor }} aria-hidden data-barra-tipo data-cor-tipo={cor} />
+  );
 }
 
 /**
@@ -26,7 +34,6 @@ export function LinhasIdentidadeOs({ id, grande, destaque, apagada, recuo, titul
   return (
     <span className="block min-w-0 leading-snug" data-identidade-os>
       <span className={cn("flex items-center gap-2 min-w-0", recuo)} data-tipo-os-linha>
-        <PontoTipo cor={id.cor} className={grande ? "w-3 h-3" : undefined} />
         <span className={cn("min-w-0 break-words", grande ? "text-2xl font-bold leading-tight" : destaque ? "text-base font-bold" : "text-[15px] font-semibold", cor)} title={titulo} data-tipo-os-texto>
           {id.tipo}
         </span>

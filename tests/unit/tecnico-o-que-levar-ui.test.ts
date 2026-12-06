@@ -191,7 +191,9 @@ describe("O que levar — Meu dia", () => {
     // de qual OS vem cada material (para carregar na ordem das paradas)
     expect($$("[data-origem-material]").map((o) => texto(o))).toEqual(["OS-aA · OS-aB", "OS-aA"]);
     expect(texto($("[data-resumo-levar]"))).toBe("Hoje · 2 materiais para 2 OS");
-    expect(texto($("[data-nota-previsao]"))).toBe("Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.");
+    // A18: a nota vai para o (i) do título, fora do meio da tela
+    const dica = $("h1 [data-nota-previsao] [data-dica]")!;
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.");
   });
 
   it("SEPAREI: marca por material, fica no aparelho (sem gravar nada na OS), o Meu dia mostra o progresso; 'Desmarcar tudo'", async () => {

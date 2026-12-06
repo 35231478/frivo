@@ -57,7 +57,7 @@ export function BotaoPrecisaOrcamento({ x, registrar, className, aoFechar }: { x
       <button type="button" onClick={() => setAberto(true)} data-precisa-orcamento={marcado ? "marcado" : "desmarcado"}
         className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
         <Calculator className="w-5 h-5 text-primary-700" aria-hidden /> {ROTULO_PRECISA_ORCAMENTO}
-        {marcado && <span className="ml-auto text-xs font-semibold rounded-full px-2 py-0.5 bg-primary-50 text-primary-700" data-orcamento-marcado>Marcado</span>}
+        {marcado && <span className="ml-auto text-sm font-semibold text-primary-700" data-orcamento-marcado>Marcado</span>}
       </button>
       {aberto && <ModalPrecisaOrcamento x={x} registrar={registrar} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>

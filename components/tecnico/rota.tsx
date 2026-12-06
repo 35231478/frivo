@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigation } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { appsDeRota, ehAparelhoApple, ehAppRota, linkDoApp, type AppRota } from "@/lib/tecnico/cartao";
 
@@ -81,7 +82,7 @@ export function BotaoRota({ rota, className, vertical, icone }: {
                 <Navigation className="w-5 h-5 text-primary-700" /> {a.nome}
               </a>
             ))}
-            <p className="text-xs text-ink-muted text-center pt-1">O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.</p>
+            <p className="flex justify-center pt-1"><Dica rotulo="App de rota" texto="O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota." /></p>
           </div>
         </Modal>
       )}

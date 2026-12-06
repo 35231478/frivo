@@ -186,7 +186,8 @@ describe("T2 (12): item de texto longo no app", () => {
     await esperar();
     const resp = (await fila()).filter((o) => o.tipo === "resposta");
     expect(resp.map((o: any) => [o.itemId, o.dados.observacao])).toEqual([["tl", "Piso úmido perto do dreno."]]);
-    await esperarAte(() => /Concluir/.test($("[data-concluir-equipamento]")!.textContent ?? ""), "completo");
+    // A18: completo, o botão mostra o destino (o próximo ou "Concluir atividade")
+    await esperarAte(() => !!$("[data-concluir-equipamento] [data-destino-concluir]"), "completo");
   });
 });
 
@@ -320,7 +321,7 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     const input = $<HTMLInputElement>("input[data-foto-os-camera-input]")!;
     const abriu = vi.fn();
     input.addEventListener("click", abriu);
-    await clicar($("[data-rodape-os] [data-camera-gerais]"));
+    await clicar($("[data-barra-interna] [data-camera-gerais]"));
     expect(abriu).toHaveBeenCalledTimes(1);
     await escolherArquivos(input, [arquivo("agora.jpg"), arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
     await esperarAte(() => $$("[data-modal-foto-servico] [data-lote-foto]").length === 2, "2 fotos");
@@ -367,15 +368,15 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     geraisOutras = 10; // outra atividade da OS já mandou 10 gerais: o limite é por OS
     await abrir(null);
     // Fora da aba Fotos, a câmera do rodapé continua a câmera rápida do T1
-    expect($("[data-rodape-os] [data-abrir-camera-rapida]")!.getAttribute("aria-label")).toBe("Câmera rápida");
-    expect($("[data-rodape-os] [data-camera-gerais]")).toBeNull();
+    expect($("[data-barra-interna] [data-abrir-camera-rapida]")!.getAttribute("aria-label")).toBe("Câmera rápida");
+    expect($("[data-barra-interna] [data-camera-gerais]")).toBeNull();
     await clicar($("[data-abas-os] [data-aba=fotos]"));
     expect(texto($("[data-contador-gerais]"))).toBe("11 de 60 fotos gerais"); // a do equipamento não conta
-    // UM botão de câmera na tela: o do rodapé, que aqui tira as fotos gerais
+    // UM botão de câmera na tela: o da barra fina (A18: saiu do rodapé), que aqui tira as fotos gerais
     const cameras = $$("button").filter((b) => b.querySelector("svg.lucide-camera") || /câmera|tirar foto/i.test(`${b.getAttribute("aria-label") ?? ""} ${texto(b)}`));
     expect(cameras).toHaveLength(1);
     expect(cameras[0].hasAttribute("data-camera-gerais")).toBe(true);
-    expect(cameras[0].closest("[data-rodape-os]")).toBeTruthy();
+    expect(cameras[0].closest("[data-barra-interna]")).toBeTruthy();
     expect(cameras[0].getAttribute("aria-label")).toBe("Fotos gerais da OS");
     await clicar(cameras[0]);
     await esperarAte(() => $("[data-camera-sequencia]")?.getAttribute("data-fase") === "pronta", "câmera pronta");
@@ -417,7 +418,7 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     expect((await fila()).filter((o) => o.tipo === "fotoOs")).toHaveLength(2);
     // No limite: o aviso no lugar do contador e os botões param
     expect(texto($("[data-limite-gerais]"))).toBe("Limite de 4 fotos gerais desta OS");
-    const camera = $<HTMLButtonElement>("[data-rodape-os] [data-camera-gerais]")!;
+    const camera = $<HTMLButtonElement>("[data-barra-interna] [data-camera-gerais]")!;
     expect(camera.disabled).toBe(true);
     expect(camera.getAttribute("aria-label")).toBe("Limite de 4 fotos gerais desta OS");
     expect($<HTMLButtonElement>("[data-foto-os-galeria]")!.disabled).toBe(true);
@@ -425,8 +426,8 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     expect($("[data-camera-sequencia]")).toBeNull();
     // Nas outras abas, a câmera rápida do rodapé continua ligada (fotos do equipamento não contam no limite)
     await clicar($("[data-abas-os] [data-aba=equipamentos]"));
-    expect($<HTMLButtonElement>("[data-rodape-os] [data-abrir-camera-rapida]")!.disabled).toBe(false);
-    expect($("[data-rodape-os] [data-camera-gerais]")).toBeNull();
+    expect($<HTMLButtonElement>("[data-barra-interna] [data-abrir-camera-rapida]")!.disabled).toBe(false);
+    expect($("[data-barra-interna] [data-camera-gerais]")).toBeNull();
   });
 
   it("a câmera em sequência chega no limite: o disparo para e o aviso aparece; o que foi tirado fica", async () => {
@@ -434,7 +435,7 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     geraisOutras = 2;
     await abrir(null, { ...CONFIG_APP_PADRAO, fotosGeraisLimite: 3 });
     await clicar($("[data-abas-os] [data-aba=fotos]"));
-    await clicar($("[data-rodape-os] [data-camera-gerais]"));
+    await clicar($("[data-barra-interna] [data-camera-gerais]"));
     await esperarAte(() => $("[data-camera-sequencia]")?.getAttribute("data-fase") === "pronta", "câmera pronta");
     expect(texto($("[data-contador-camera]"))).toBe("2 de 3");
     expect($("[data-limite-camera]")).toBeNull();
@@ -460,7 +461,7 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     await abrir(null, { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
     await clicar($("[data-abas-os] [data-aba=fotos]"));
     expect($("[data-botoes-foto-os]")).toBeNull(); // sem a galeria, a aba não tem botão: a câmera é a do rodapé
-    expect($("[data-rodape-os] [data-camera-gerais]")).toBeTruthy();
+    expect($("[data-barra-interna] [data-camera-gerais]")).toBeTruthy();
     expect($("[data-foto-os-galeria-input]")).toBeNull();
     await escolherArquivos($("input[data-foto-os-camera-input]"), [arquivo("velha.jpg", Date.now() - 3 * 3_600_000)]);
     expect(texto($("[data-fotos-servico] [data-erro-foto]"))).toContain("Fotos da galeria ficam bloqueadas");
@@ -484,7 +485,7 @@ describe("T2 (20): fotos da OS — tirar ou escolher da galeria, classificar dep
     banco.fechar(); banco = await BancoTecnico.abrir("uT");
     motor = new MotorSync(banco, { fetch: fetchApp as unknown as typeof fetch, online: () => false, agora: () => Date.now() });
     await abrir();
-    expect($("[data-concluir-equipamento]")!.textContent).toMatch(/Concluir/);
+    expect($("[data-concluir-equipamento]")!.textContent).toMatch(/^Próximo/);
     expect($("[data-aviso-fotos]")).toBeNull();
   });
 });
