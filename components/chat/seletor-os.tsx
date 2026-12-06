@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ROTULO_SEM_OS, type OsDoDia } from "@/lib/chat/regras";
+import { estadoDaOpcao, linhasDoChipOs, ROTULO_ESTADO_OS, ROTULO_SEM_OS, type EstadoOsChat, type OsDoDia } from "@/lib/chat/regras";
 
-const ROTULO_EM_ANDAMENTO = "Atividade em andamento";
+/** D2: o ponto do estado — cheio em andamento, vazado na pausada; a fazer e concluída, sem ponto */
+function PontoOs({ estado, className }: { estado: EstadoOsChat; className?: string }) {
+  if (estado !== "EM_ANDAMENTO" && estado !== "PAUSADA") return null;
+  return <span className={cn("inline-block w-2 h-2 shrink-0 rounded-full", estado === "EM_ANDAMENTO" ? "bg-atencao" : "border-2 border-atencao", className)} aria-hidden data-ponto-os={estado} />;
+}
 
 /**
- * CHAT-1 — a OS da mensagem, em 1 toque, acima do campo de texto (escritório e app): as OS da pessoa no dia (a em
- * andamento marcada), "Sem OS" e, quando a tela oferece, "Outra OS" (busca). Começa já na OS padrão; a pessoa troca.
+ * CHAT-1 — a OS da mensagem, em 1 toque, acima do campo de texto (escritório e app): as OS da pessoa no dia, "Sem OS" e,
+ * quando a tela oferece, "Outra OS" (busca). Começa já na OS padrão; a pessoa troca. A29: cada chip em duas linhas, na
+ * ordem em andamento › pausadas › a fazer. D2: o selo embaixo diz o estado real da OS escolhida.
  */
 export function SeletorOs({ opcoes, valor, onValor, buscar }: {
   opcoes: OsDoDia[];
@@ -35,19 +40,42 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
   const lista = extra && !opcoes.some((o) => o.osId === extra.osId) ? [...opcoes, extra] : opcoes;
   const chip = (ativo: boolean) => cn("shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold max-w-[14rem] truncate touch-target",
     ativo ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink-muted border-surface-border hover:border-primary-300");
+  // A29: o chip da OS em duas linhas (número e local; embaixo, menor, o tipo e o cliente)
+  const chipOs = (ativo: boolean) => cn("shrink-0 rounded-2xl border px-2.5 py-1 text-left max-w-[15rem] touch-target",
+    ativo ? "bg-primary-600 text-white border-primary-600" : "bg-white text-ink border-surface-border hover:border-primary-300");
+  // D2: o selo diz o estado REAL da OS escolhida (a pausada não é "em andamento")
+  const escolhida = valor ? lista.find((o) => o.osId === valor) : undefined;
+  const estadoEscolhida = escolhida ? estadoDaOpcao(escolhida) : null;
+  // A29: a escolhida fica à vista na fileira (aberto de dentro de uma OS que não é a 1ª). Só a fileira rola: nada de
+  // scrollIntoView, que rolaria também a conversa e a página
+  const fileira = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const f = fileira.current;
+    const el = f?.querySelector<HTMLElement>(`[data-os-opcao="${valor ?? "sem-os"}"]`);
+    if (!f || !el) return;
+    const esq = el.offsetLeft; // a fileira é `relative`: o deslocamento já é dentro dela
+    if (esq < f.scrollLeft || esq + el.offsetWidth > f.scrollLeft + f.clientWidth) f.scrollLeft = Math.max(0, esq - 8);
+  }, [valor, lista.length]);
 
   return (
     <div className="space-y-1.5" data-seletor-os>
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label="OS da mensagem">
-        {lista.map((o) => (
-          <button key={o.osId} type="button" role="radio" aria-checked={valor === o.osId} onClick={() => onValor(o.osId, o)} className={chip(valor === o.osId)}
-            title={o.emAndamento ? ROTULO_EM_ANDAMENTO : undefined} data-os-opcao={o.osId} data-em-andamento={o.emAndamento || undefined}
-            aria-label={`${o.numero}${o.cliente ? ` · ${o.cliente}` : ""}${o.emAndamento ? ` (${ROTULO_EM_ANDAMENTO.toLowerCase()})` : ""}`}>
-            {o.emAndamento && <span className="inline-block w-1.5 h-1.5 rounded-full bg-acento mr-1 align-middle" aria-hidden />}
-            {/* Número e cliente, cada um no seu espaço (sem "·"); o leitor de tela continua ouvindo o rótulo acima */}
-            {o.numero}{o.cliente && <>{" "}<span className="font-normal">{o.cliente}</span></>}
-          </button>
-        ))}
+      <div ref={fileira} className="relative flex items-stretch gap-1.5 overflow-x-auto pb-0.5" role="radiogroup" aria-label="OS da mensagem">
+        {lista.map((o) => {
+          const { linha1, linha2 } = linhasDoChipOs(o);
+          const estado = estadoDaOpcao(o);
+          const ativo = valor === o.osId;
+          return (
+            <button key={o.osId} type="button" role="radio" aria-checked={ativo} onClick={() => onValor(o.osId, o)} className={chipOs(ativo)}
+              data-os-opcao={o.osId} data-em-andamento={o.emAndamento || undefined} data-estado-os={estado}
+              aria-label={[linha1, linha2, ROTULO_ESTADO_OS[estado].toLowerCase()].filter(Boolean).join(" · ")}>
+              <span className="flex items-center gap-1 min-w-0">
+                <PontoOs estado={estado} />
+                <span className="truncate text-xs font-semibold" data-chip-linha1>{linha1}</span>
+              </span>
+              {linha2 && <span className={cn("block truncate text-[11px] leading-tight", ativo ? "text-white/85" : "text-ink-muted")} data-chip-linha2>{linha2}</span>}
+            </button>
+          );
+        })}
         <button type="button" role="radio" aria-checked={valor === null} onClick={() => onValor(null, null)} className={chip(valor === null)} data-os-opcao="sem-os">
           {ROTULO_SEM_OS}
         </button>
@@ -57,10 +85,9 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
           </button>
         )}
       </div>
-      {/* O ponto: a atividade EM ANDAMENTO (uma OS só tem o ponto — a iniciada por último) */}
-      {lista.some((o) => o.emAndamento) && (
-        <p className="flex items-center gap-1 px-1 text-[11px] text-ink-subtle" data-legenda-em-andamento>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-acento" aria-hidden /> {ROTULO_EM_ANDAMENTO}
+      {estadoEscolhida && estadoEscolhida !== "A_FAZER" && (
+        <p className="flex items-center gap-1 px-1 text-[11px] text-ink-subtle" data-legenda-em-andamento data-selo-estado-os={estadoEscolhida}>
+          <PontoOs estado={estadoEscolhida} /> {ROTULO_ESTADO_OS[estadoEscolhida]}
         </p>
       )}
       {buscando && (
@@ -79,7 +106,7 @@ export function SeletorOs({ opcoes, valor, onValor, buscar }: {
             <div className="flex gap-1.5 flex-wrap">
               {achadas.map((o) => (
                 <button key={o.osId} type="button" onClick={() => { setExtra(o); onValor(o.osId, o); setBuscando(false); setQ(""); }} className={chip(false)} data-os-achada={o.osId}>
-                  {o.numero}{o.cliente ? ` · ${o.cliente}` : ""}
+                  {linhasDoChipOs(o).linha1}
                 </button>
               ))}
             </div>

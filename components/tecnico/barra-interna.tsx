@@ -16,6 +16,7 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { IndicadorSync } from "@/components/tecnico/indicador-sync";
 import { IndicadorLocalizacao } from "@/components/tecnico/indicador-localizacao";
+import { aoRolar, posicaoDaRolagem } from "@/components/tecnico/rolagem";
 import type { EstadoSync } from "@/lib/tecnico/offline/motor";
 
 interface Lugar { slot: HTMLElement | null; estado: EstadoSync; onSync: () => void }
@@ -37,10 +38,9 @@ export const ROLAGEM_TITULO = 64;
 export function useRolou(limite = ROLAGEM_TITULO): boolean {
   const [rolou, setRolou] = useState(false);
   useEffect(() => {
-    const ver = () => setRolou(window.scrollY > limite);
+    const ver = () => setRolou(posicaoDaRolagem() > limite);
     ver();
-    window.addEventListener("scroll", ver, { passive: true });
-    return () => window.removeEventListener("scroll", ver);
+    return aoRolar(ver);
   }, [limite]);
   return rolou;
 }

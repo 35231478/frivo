@@ -111,8 +111,38 @@ export function higienizacaoSalva(valor: unknown): DadosHigienizacao {
   return Object.fromEntries(CAMPOS_HIGIENIZACAO.map((c) => [c, texto(o[c], maximo(c))])) as unknown as DadosHigienizacao;
 }
 
-/** O que sai no relatório: cada campo da atividade; vazio, o padrão da empresa. Tudo vazio: null */
-export function higienizacaoDoRelatorio(daAtividade: Partial<DadosHigienizacao>, padrao: DadosHigienizacao | null): DadosHigienizacao | null {
-  const r = Object.fromEntries(CAMPOS_HIGIENIZACAO.map((c) => [c, texto(daAtividade[c], maximo(c)) ?? padrao?.[c] ?? null])) as unknown as DadosHigienizacao;
+/** Um material lançado na OS, com o que o cadastro do produto tem (A17) */
+export interface MaterialComRegistro { nome: string; fabricante?: string | null; registro?: string | null }
+const juntar = (vs: (string | null)[]) => { const u = [...new Set(vs.filter((v): v is string => !!v))]; return u.length ? u.join("; ").slice(0, MAX_TEXTO_HIGIENIZACAO) : null; };
+
+/**
+ * A17: o "Produto usado" pelos materiais lançados na OS: só os produtos com registro (Anvisa/MAPA); mais de um sai
+ * junto, separado por ";" (sem repetir). Nenhum com registro: null.
+ */
+export function produtoUsadoDosMateriais(materiais: readonly MaterialComRegistro[]): Pick<DadosHigienizacao, "produto" | "fabricante" | "registro"> | null {
+  const com = materiais.filter((m) => texto(m.registro, MAX_TEXTO_HIGIENIZACAO) && texto(m.nome, MAX_TEXTO_HIGIENIZACAO));
+  if (!com.length) return null;
+  return {
+    produto: juntar(com.map((m) => texto(m.nome, MAX_TEXTO_HIGIENIZACAO))),
+    fabricante: juntar(com.map((m) => texto(m.fabricante, MAX_TEXTO_HIGIENIZACAO))),
+    registro: juntar(com.map((m) => texto(m.registro, MAX_TEXTO_HIGIENIZACAO))),
+  };
+}
+
+/**
+ * O que sai no relatório. Produto, fabricante e registro, nesta ordem de prioridade:
+ *  1. o que foi informado na atividade (cada campo; vazio, o padrão da empresa, como antes);
+ *  2. A17: os materiais lançados na OS que têm registro (os três juntos, sem misturar com o padrão);
+ *  3. o padrão da empresa (Configurações › Impressão da OS), plano B.
+ * O método: o da atividade; vazio, o padrão. Tudo vazio: null.
+ */
+export function higienizacaoDoRelatorio(
+  daAtividade: Partial<DadosHigienizacao>, padrao: DadosHigienizacao | null, materiais: readonly MaterialComRegistro[] = [],
+): DadosHigienizacao | null {
+  const informadoNaAtividade = (["produto", "fabricante", "registro"] as const).some((c) => texto(daAtividade[c], maximo(c)));
+  const dosMateriais = informadoNaAtividade ? null : produtoUsadoDosMateriais(materiais);
+  const r = Object.fromEntries(CAMPOS_HIGIENIZACAO.map((c) => [
+    c, c !== "metodo" && dosMateriais ? dosMateriais[c] : texto(daAtividade[c], maximo(c)) ?? padrao?.[c] ?? null,
+  ])) as unknown as DadosHigienizacao;
   return CAMPOS_HIGIENIZACAO.some((c) => r[c]) ? r : null;
 }

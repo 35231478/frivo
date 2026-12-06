@@ -134,7 +134,9 @@ async function abrir(e: string | null = "eqA", config = CONFIG_APP_PADRAO) {
 }
 
 describe("T2 (9): checklist sem cara de IA", () => {
-  it("'Tudo normal' e o botão escolhido sem verde chapado; o estado vira etiqueta discreta ao lado do item", async () => {
+  // Hotfix iPhone (06/12, decisão do Edione): o escolhido neutro não se via no sol. O botão escolhido agora tem a cor do
+  // que significa (OK verde, N/A cinza escuro), letra branca e o check; o "Tudo normal" continua sem verde chapado.
+  it("'Tudo normal' sem verde chapado; o botão escolhido com a cor do que significa e o check; o estado vira etiqueta ao lado do item", async () => {
     await abrir();
     await clicar($("[data-etapa=checklist]"));
     const tudo = $("[data-tudo-ok]")!;
@@ -145,11 +147,19 @@ describe("T2 (9): checklist sem cara de IA", () => {
     expect($$("[data-item] [data-etiqueta-item]").map((e) => texto(e))).toEqual(["OK", "OK"]);
     const escolhido = $("[data-item=i1] [data-chip=OK]")!;
     expect(escolhido.getAttribute("aria-pressed")).toBe("true");
-    expect(escolhido.className).not.toMatch(/bg-success|bg-atencao\b|text-white/);
+    expect(escolhido.className).toMatch(/\bbg-ok\b/);
+    expect(escolhido.className).toMatch(/\btext-white\b/);
+    expect(escolhido.querySelector("[data-check-escolhido]")).not.toBeNull();
+    // os não escolhidos continuam neutros, sem o check
+    const outro = $("[data-item=i1] [data-chip=ATENCAO]")!;
+    expect(outro.className).toMatch(/\bbg-white\b/);
+    expect(outro.className).not.toMatch(/text-white|bg-atencao\b/);
+    expect(outro.querySelector("[data-check-escolhido]")).toBeNull();
     expect($("[data-tudo-ok]")!.className).not.toMatch(/bg-success/);
     await clicar($("[data-item=i2] [data-chip=NAO_SE_APLICA]"));
     await esperarAte(() => texto($("[data-item=i2] [data-etiqueta-item]")) === "Não se aplica", "N/A");
-    expect($("[data-item=i2] [data-chip=NAO_SE_APLICA]")!.className).not.toMatch(/text-white/);
+    expect($("[data-item=i2] [data-chip=NAO_SE_APLICA]")!.className).toMatch(/\bbg-previsto\b.*\btext-white\b/);
+    expect($("[data-item=i2] [data-chip=OK]")!.className).not.toMatch(/text-white/);
   });
 });
 
@@ -212,11 +222,17 @@ describe("T2 (13): as abas vêm do tipo de OS", () => {
     expect($("[data-painel=equipamentos]")!.hidden).toBe(false);
   });
 
-  it("higienização: Antes / Checklist e medições / Depois, e a OS com Materiais", async () => {
-    tipoOs = HIGIENIZACAO;
+  it("higienização em abas: Antes / Checklist e medições / Depois, e a OS com Materiais; no padrão (A1): Fotos / Checklist", async () => {
+    tipoOs = { ...HIGIENIZACAO, etapasEquipamento: "ANTES_DEPOIS_ABAS" };
     await abrir();
     expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antes", "checklist", "depois"]);
     expect(texto($("[data-painel-etapa=depois]"))).toContain("Observação do equipamento");
+    act(() => root!.unmount()); root = null; caixa.remove();
+    // A1: o padrão de fábrica é o antes e depois automático (uma câmera; a observação fica no fim do checklist)
+    tipoOs = HIGIENIZACAO;
+    await abrir();
+    expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antesDepois", "checklist"]);
+    expect(texto($("[data-painel-etapa=checklist]"))).toContain("Observação do equipamento");
     act(() => root!.unmount()); root = null; caixa.remove();
     tipoOs = null;
     await abrir(null);

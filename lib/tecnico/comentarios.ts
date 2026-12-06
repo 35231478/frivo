@@ -96,7 +96,8 @@ export interface ComentarioTela {
    */
   recusa?: { seq: number; status: number | null; comOs: boolean } | null;
   /** CHAT-1 (conversa por pessoa): a OS da mensagem (vazio = sem OS) — a etiqueta discreta que abre a OS */
-  os?: { id: string; numero: string; cliente: string } | null;
+  /** A28: `local` = a unidade da OS (o título do trecho); ausente na conversa guardada de antes */
+  os?: { id: string; numero: string; cliente: string; local?: string } | null;
   /** CHAT-1: o escritório escreveu para UMA pessoa (o nome); vazio = para todos os técnicos da OS */
   para?: string | null;
   /** CHAT-2: a mensagem é da conversa do encarregado (ausente = a principal) */

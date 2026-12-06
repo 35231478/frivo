@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Camera, Loader2, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
@@ -10,9 +10,10 @@ import { EscolhaEquipamento } from "@/components/chat/escolha-equipamento";
 import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
-  acharCitada, citacaoDe, DESTAQUE_MS, intercalarAvisos, type AvisoNaConversa, mostraAutor, mostraEtiquetaOs, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada, rotuloDoDia, ROTULO_SEM_OS,
-  enterEnvia, temTecladoFisico, TEXTO_MAX,
+  acharCitada, citacaoDe, DESTAQUE_MS, filtrarPorOs, intercalarAvisos, type AvisoNaConversa, mostraAutor, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada,
+  enterEnvia, temTecladoFisico, TEXTO_MAX, trechosDaConversa, filtroAposEscolhaDaOs, rotuloDoFiltroOs, MSG_SEM_MENSAGENS_NA_OS, type FiltroOs,
 } from "@/lib/chat/regras";
+import { TituloDoTrecho } from "@/components/chat/titulo-trecho";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
 import type { ComentarioTela, RefCitacao } from "@/lib/tecnico/comentarios";
 
@@ -38,7 +39,7 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
-  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
+  origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
 }: {
   /** N5 (app): cancelar a mensagem que ainda está "Enviando…" no aparelho (ver Balao) */
   onCancelar?: (m: ComentarioTela) => void;
@@ -52,6 +53,10 @@ export function ConversaChat({
   origem?: "APP" | "ESCRITORIO";
   /** A OS da próxima mensagem (a foto se vincula a um equipamento dela) */
   osDaMensagem?: string | null;
+  /** Hotfix do chat: o rótulo da OS escolhida nos chips, para a faixa do filtro ("OS-4476 · Colégio …") */
+  rotuloDaOs?: (osId: string) => string | null | undefined;
+  /** Hotfix do chat: o filtro ligou numa OS (segurar o título): a tela escolhe a mesma OS nos chips */
+  onFiltrarOs?: (osId: string | null) => void;
   equipamentosDaOs?: (osId: string) => InfoEquipamentos | undefined;
   /** App: lê o QR code Frivo na foto escolhida (o leitor que o app já usa) */
   lerQr?: (arquivo: Blob) => Promise<string | null>;
@@ -100,6 +105,8 @@ export function ConversaChat({
   const [destaque, setDestaque] = useState<string | null>(null);
   // Indo até uma citada que não estava carregada: `buscou` = a tela já carregou desde ela
   const [indo, setIndo] = useState<{ c: NonNullable<ComentarioTela["respostaA"]>; buscou: boolean } | null>(null);
+  // A28: segurar o título de um trecho mostra só as mensagens daquela OS (undefined = todas; null = as sem OS)
+  const [filtroOs, setFiltroOs] = useState<FiltroOs | undefined>(undefined);
   const lista = useRef<HTMLDivElement>(null);
   // Está no fim da conversa? Se a área encolher (o teclado abriu), continua no fim — a última mensagem à vista
   const noFim = useRef(true);
@@ -115,6 +122,20 @@ export function ConversaChat({
   const campo = useRef<HTMLTextAreaElement>(null);
   // A fila do aparelho guarda só a referência da citada: a citação vem da própria conversa
   mensagens = useMemo(() => preencherCitacoes(mensagens), [mensagens]);
+  const visiveis = useMemo(() => (filtroOs ? filtrarPorOs(mensagens, filtroOs.id) : mensagens), [mensagens, filtroOs]);
+  // Hotfix do chat (06/12): escolher a OS nos chips é trocar de conversa — com o filtro ligado, ele passa para a OS
+  // escolhida (a faixa acompanha); sem filtro, nada muda. Só a TROCA da escolha conta (ligar o filtro não a desfaz).
+  const osAnterior = useRef(osDaMensagem);
+  useEffect(() => {
+    if (osAnterior.current === osDaMensagem) return;
+    osAnterior.current = osDaMensagem;
+    if (osDaMensagem === undefined) return;
+    const daMensagem = osDaMensagem ? mensagens.find((m) => m.os?.id === osDaMensagem)?.os : null;
+    const rotulo = osDaMensagem === null ? rotuloDoFiltroOs(null) : rotuloDaOs?.(osDaMensagem) ?? (daMensagem ? rotuloDoFiltroOs(daMensagem) : "OS");
+    setFiltroOs((f) => filtroAposEscolhaDaOs(f, osDaMensagem, rotulo));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só a troca da OS escolhida
+  }, [osDaMensagem]);
+  const filtrar = (id: string | null, rotulo: string) => { setFiltroOs({ id, rotulo }); onFiltrarOs?.(id); };
 
   // Rola para o fim quando chega mensagem (e na 1ª vez)
   const ultima = mensagens.at(-1)?.clientId ?? mensagens.at(-1)?.id ?? null;
@@ -214,60 +235,61 @@ export function ConversaChat({
 
   return (
     <div className={cn("flex flex-col min-h-0", className)} data-conversa>
+      {filtroOs && (
+        <div className="flex items-center gap-2 border-b border-surface-border bg-white px-4 py-1.5" data-filtro-os={filtroOs.id ?? "sem-os"}>
+          <span className="flex-1 min-w-0 truncate text-xs font-semibold text-ink" data-filtro-os-rotulo>{filtroOs.rotulo}</span>
+          <button type="button" onClick={() => setFiltroOs(undefined)} aria-label="Ver a conversa inteira" title="Ver a conversa inteira" data-limpar-filtro-os
+            className="shrink-0 rounded-full w-9 h-9 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt touch-target">
+            <X className="w-4 h-4" aria-hidden />
+          </button>
+        </div>
+      )}
       <div ref={lista} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-4 bg-surface-page" data-mensagens
         onScroll={(e) => { const el = e.currentTarget; noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {carregando && !mensagens.length ? (
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
           <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
+        ) : filtroOs && !visiveis.length ? (
+          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens-os>{MSG_SEM_MENSAGENS_NA_OS}</p>
         ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
           <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
         ) : (
+          // A28: um trecho por dia e OS; o título dele fica preso no topo ao rolar e o do trecho seguinte empurra o anterior
+          // (cada título é `sticky` dentro do próprio trecho — nada fixo na tela: o iPhone não prende nada no rodapé)
           <ul className="space-y-1.5">
-            {intercalarAvisos(mensagens, avisos).map((item) => {
-              if (item.tipo === "aviso") {
-                const a = item.a;
-                return (
-                  <li key={`aviso-${a.id}`} className="flex justify-center py-1" data-aviso-transferencia={a.id}>
-                    <span className="max-w-[90%] text-center text-xs text-ink-muted bg-surface-alt border border-surface-border rounded-full px-3 py-1">
-                      {a.texto} · {horaBR(a.criadoEm)}
-                      {a.onAbrir && <> · <button type="button" onClick={a.onAbrir} className="font-semibold text-primary-700 hover:underline" data-abrir-destino>{a.rotuloAbrir ?? "Abrir"}</button></>}
-                    </span>
-                  </li>
-                );
-              }
-              const { m, i } = item;
-              const ant = mensagens[i - 1];
-              const dia = rotuloDoDia(m.criadoEm);
-              const novoDia = !ant || rotuloDoDia(ant.criadoEm) !== dia;
-              const mostrarAutor = mostraAutor(m, ant, { comEtiquetaOs: mostrarOs });
-              return (
-                <Fragment key={m.clientId ?? m.id ?? i}>
-                  {novoDia && (
-                    <li className="flex justify-center py-1" data-dia>
-                      <span className="text-[11px] font-semibold text-ink-muted bg-white border border-surface-border rounded-full px-2.5 py-0.5">{dia}</span>
-                    </li>
-                  )}
-                  {mostrarOs && mostraEtiquetaOs(m, ant) && (
-                    <li className="flex items-center gap-2 pt-2 pb-0.5" data-etiqueta-os={m.os?.id ?? "sem-os"}>
-                      <span className="h-px flex-1 bg-surface-border" aria-hidden />
-                      {m.os ? (
-                        <button type="button" onClick={() => abrirOs?.(m.os!.id)} disabled={!abrirOs || (podeAbrirOs ? !podeAbrirOs(m.os.id) : false)} title="Abrir a OS"
-                          className="text-[11px] font-semibold text-primary-700 hover:underline disabled:no-underline disabled:cursor-default truncate max-w-[80%]">
-                          {m.os.numero}{m.os.cliente && <>{" "}<span className="font-normal text-ink-muted">{m.os.cliente}</span></>}
-                        </button>
-                      ) : <span className="text-[11px] font-semibold text-ink-subtle">{ROTULO_SEM_OS}</span>}
-                      <span className="h-px flex-1 bg-surface-border" aria-hidden />
-                    </li>
-                  )}
-                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
-                    destacada={!!destaque && destaque === chave(m)}
-                    equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
-                    onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
-                    onAmpliar={(x) => { const k = fotos.findIndex((f) => f.foto?.id === x.foto?.id); if (k >= 0) setAmpliar(k); }} />
-                </Fragment>
-              );
-            })}
+            {trechosDaConversa(intercalarAvisos(visiveis, filtroOs ? [] : avisos), visiveis, mostrarOs).map((t) => (
+              <li key={t.chave} className="space-y-1.5" data-trecho>
+                {/* Com o filtro ligado, a OS já está na faixa de cima: o título mostra só a data */}
+                <TituloDoTrecho t={t} soData={!!filtroOs} abrirOs={abrirOs} podeAbrirOs={podeAbrirOs}
+                  onFiltrar={mostrarOs ? filtrar : undefined} />
+                <ul className="space-y-1.5">
+                  {t.itens.map((item) => {
+                    if (item.tipo === "aviso") {
+                      const a = item.a;
+                      return (
+                        <li key={`aviso-${a.id}`} className="flex justify-center py-1" data-aviso-transferencia={a.id}>
+                          <span className="max-w-[90%] text-center text-xs text-ink-muted bg-surface-alt border border-surface-border rounded-full px-3 py-1">
+                            {a.texto} · {horaBR(a.criadoEm)}
+                            {a.onAbrir && <> · <button type="button" onClick={a.onAbrir} className="font-semibold text-primary-700 hover:underline" data-abrir-destino>{a.rotuloAbrir ?? "Abrir"}</button></>}
+                          </span>
+                        </li>
+                      );
+                    }
+                    const { m, i } = item;
+                    const ant = visiveis[i - 1];
+                    const mostrarAutor = mostraAutor(m, ant, { comEtiquetaOs: mostrarOs });
+                    return (
+                      <Balao key={m.clientId ?? m.id ?? i} m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
+                        destacada={!!destaque && destaque === chave(m)}
+                        equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
+                        onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
+                        onAmpliar={(x) => { const k = fotos.findIndex((f) => f.foto?.id === x.foto?.id); if (k >= 0) setAmpliar(k); }} />
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
       </div>

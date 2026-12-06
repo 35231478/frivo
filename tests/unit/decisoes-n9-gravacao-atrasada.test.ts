@@ -19,7 +19,8 @@ const MSG = "Atividade concluída por Maria às 14:32: a marcação do equipamen
 
 describe("N9 — regras puras", () => {
   it("o que entra depois de concluída: só a foto do equipamento e a resposta do checklist", () => {
-    expect([...ENTRAM_DEPOIS_DE_CONCLUIDA].sort()).toEqual(["foto", "resposta"]);
+    // A1: a correção do grupo da foto (Antes/Depois) entra como a própria foto
+    expect([...ENTRAM_DEPOIS_DE_CONCLUIDA].sort()).toEqual(["foto", "fotoMomento", "resposta"]);
     // a recusa por "já concluída" não segura a foto e a resposta; segura o resto
     expect(esperaRecusada("foto", STATUS_JA_CONCLUIDA)).toBe(false);
     expect(esperaRecusada("resposta", STATUS_JA_CONCLUIDA)).toBe(false);

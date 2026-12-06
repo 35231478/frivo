@@ -48,6 +48,8 @@ import { modoMateriais, semMaterialSchema, travaMateriais } from "@/lib/tecnico/
 import { marcarSemMaterial, situacaoMateriaisDaAtividade } from "@/lib/execucao/sem-material";
 import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
+import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
+import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -79,6 +81,10 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("tudoOk"), equipamentoId: id }).strict(),
   z.object({ ...base, tipo: z.literal("foto"), equipamentoId: id, dados: fotoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoRemover"), dados: ref }).strict(),
+  // A1: a foto do equipamento muda de grupo (ANTES ↔ DEPOIS), arrastando ou pelo menu; quem pode é quem pode excluir
+  z.object({ ...base, tipo: z.literal("fotoMomento"), dados: fotoMomentoSchema }).strict(),
+  // A1: "Iniciar limpeza" — dali em diante a câmera do equipamento manda as fotos para DEPOIS (o horário é o do toque)
+  z.object({ ...base, tipo: z.literal("iniciarLimpeza"), equipamentoId: id }).strict(),
   z.object({ ...base, tipo: z.literal("equipamento"), equipamentoId: id, dados: equipamentoSchema }).strict(),
   // A situação (Normal / Atenção / Parado) e o que o equipamento precisa, com o valor que o técnico via
   // (`antes`): o que o escritório corrigiu depois prevalece (lib/tecnico/situacao-equipamento)
@@ -166,7 +172,7 @@ export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem eq
  */
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
-  fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", formulario: "o formulário",
+  fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
@@ -235,6 +241,8 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "tudoOk": return tudoOk(ctx);
     case "foto": return adicionarFoto(ctx, op.dados);
     case "fotoRemover": return removerFoto(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
+    case "fotoMomento": return moverFotoDeGrupo(ctx, op.dados);
+    case "iniciarLimpeza": return iniciarLimpeza(ctx, { em: op.em, agoraAparelho: lote.agoraAparelho });
     case "equipamento": return marcarEquipamento(ctx, op.dados);
     case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
     case "formulario": return responderFormulario(ctx, op.dados);

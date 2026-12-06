@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toqueLeve } from "@/lib/haptico";
+import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_SITUACAO } from "@/components/tecnico/escolha";
 import { ObservacaoVoz } from "@/components/tecnico/captura";
 import { ROTULO_SITUACAO, SITUACOES_EQUIPAMENTO, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import {
@@ -10,8 +13,6 @@ import {
 } from "@/lib/tecnico/situacao-equipamento";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 
-/** O escolhido em neutro, como os botões OK / Atenção / N/A do checklist (sem cor chapada) */
-const ATIVO = "bg-surface-alt text-ink font-bold";
 
 type Mudanca = { situacao: SituacaoEquipamento | null } | { necessidade: string | null };
 
@@ -45,16 +46,16 @@ export function SituacaoDoEquipamento({ e, so, aoMudar, onde }: {
   return (
     <section className="space-y-2" data-secao="situacao" data-situacao-equip={onde}>
       <h2 className="text-sm font-bold text-ink">Situação</h2>
-      <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden divide-x divide-surface-border" role="group" aria-label="Situação do equipamento" data-opcoes-situacao>
+      <div className="grid grid-cols-3 rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border" role="group" aria-label="Situação do equipamento" data-opcoes-situacao>
         {SITUACOES_EQUIPAMENTO.map((s) => {
           const escolhida = t.escolhida === s, sugerida = t.sugestao && t.sugerida === s;
           return (
             <button key={s} type="button" disabled={so} aria-pressed={escolhida} data-situacao={s} data-escolhida={escolhida || undefined} data-sugerida={sugerida || undefined}
               aria-label={sugerida ? `${ROTULO_SITUACAO[s]}, sugestão pelo checklist` : undefined}
-              onClick={() => void aoMudar({ situacao: proximaSituacao(t.escolhida, s) })}
+              onClick={() => { const nova = proximaSituacao(t.escolhida, s); if (nova) toqueLeve(); void aoMudar({ situacao: nova }); }}
               className={cn("min-h-[52px] px-1 py-1.5 text-sm leading-tight inline-flex flex-col items-center justify-center touch-target transition-colors",
-                escolhida ? ATIVO : sugerida ? "bg-white text-ink font-semibold" : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
-              <span>{ROTULO_SITUACAO[s]}</span>
+                escolhida ? cn(ESCOLHIDO[SIGNIFICADO_SITUACAO[s]], "font-bold") : sugerida ? "bg-white text-ink font-semibold" : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
+              <span className="inline-flex items-center gap-1">{escolhida && <Check className="w-4 h-4" aria-hidden data-check-escolhido />}{ROTULO_SITUACAO[s]}</span>
               {sugerida && <span className="text-[11px] font-medium text-ink-muted" data-rotulo-sugestao>Sugestão</span>}
             </button>
           );

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
+import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_ITEM } from "@/components/tecnico/escolha";
+import { toqueLeve } from "@/lib/haptico";
 import { useDesvincular } from "@/components/tecnico/desvincular";
 import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
@@ -20,7 +22,12 @@ import { FotosDoEquipamento, MiniaturaFotoEquip } from "@/components/tecnico/fot
 import { SituacaoDoEquipamento, useGravarSituacao } from "@/components/tecnico/situacao-equipamento";
 import { FIM_SOBRE_O_RODAPE, ITEM_MENU_OS, RODAPE_SOBRE_A_BARRA, useMedirRodape } from "@/components/tecnico/os-moldura";
 import { etapaInicial, etapasDoTipo, etapasFeitas, etiquetaDaResposta, proximaEtapa, type EtapaEquipamento } from "@/lib/tecnico/etapas-equipamento";
-import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
+import { antesDepoisAutomatico, perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
+import { GruposAntesDepois } from "@/components/tecnico/fotos-antes-depois";
+import {
+  ROTULO_GRUPO, ROTULO_INICIAR_LIMPEZA, ROTULO_LIMPEZA_INICIADA, ROTULO_PASSO_CAMERA, contarAoAbrir, momentoDaCamera, mostrarIniciarLimpeza, operacaoMoverFoto,
+} from "@/lib/tecnico/camera-antes-depois";
+import { horaBR } from "@/lib/fuso";
 import { avisoFotosAntesDepois } from "@/lib/tecnico/fotos-os";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
@@ -59,7 +66,8 @@ const mostrarNumero = (v: number | null) => (v === null ? "" : String(v).replace
  * T2 (9): os botões OK / Atenção / N/A sóbrios — o escolhido fica marcado em neutro (borda escura, fundo cinza claro),
  * sem o verde chapado; o estado aparece na etiqueta discreta ao lado do item (`etiquetaDaResposta`).
  */
-const CHIP_ATIVO = "bg-surface-alt border-ink text-ink";
+/** Hotfix iPhone: o N/A escolhido (texto longo e medição) em cinza escuro sólido, como na barra do checklist */
+const CHIP_ATIVO = ESCOLHIDO[SIGNIFICADO_ITEM.NAO_SE_APLICA];
 const CHIP: Record<StatusItem, { rotulo: string; Icone: typeof Check }> = {
   OK: { rotulo: "OK", Icone: Check },
   ATENCAO: { rotulo: "Atenção", Icone: AlertTriangle },
@@ -150,6 +158,12 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const perfil = perfilDoTipoOs(x.atividade.tipoOs);
   const etapas = etapasDoTipo(perfil.etapasEquipamento);
   const temEtapa = (id: EtapaEquipamento) => etapas.some((et) => et.id === id);
+  // A1: antes e depois automático — UMA câmera (no rodapé); o grupo vem do passo: a primeira passagem é ANTES; depois
+  // de "Iniciar limpeza", ou de volta ao equipamento que já tinha fotos (o que havia quando a tela abriu), é DEPOIS
+  const automatico = antesDepoisAutomatico(perfil);
+  const [aoAbrir] = useState(() => contarAoAbrir(e.fotos));
+  const passoCamera = { limpezaIniciada: !!e.limpezaIniciadaEm, aoAbrir };
+  const momentoCamera = momentoDaCamera(passoCamera);
   // T2 (20): sem foto de antes ou de depois — aviso que não trava, no botão de concluir
   const avisoFotos = avisoFotosAntesDepois(perfil, e.fotos);
   const quadro = { fotosAntes: fotosDe(null, "ANTES").length, fotosDepois: fotosDe(null, "DEPOIS").length, fotosGerais: fotosDe(null, null).length, respondidos: feitos, completo: e.completo };
@@ -241,6 +255,21 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     else document.querySelector(`[data-item="${primeira.id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
   }
   const tirarFoto = (f: FotoTela) => registrar([{ tipo: "fotoRemover", atividadeId, dados: f.clientId ? { clientId: f.clientId } : { id: f.id! } }]);
+  // A1: a foto no grupo errado muda de grupo (arrastando ou pelo menu da foto) — gravação na fila, sem sinal também
+  const moverFoto = (f: FotoTela, para: "ANTES" | "DEPOIS") => {
+    const o = operacaoMoverFoto(atividadeId, f, para);
+    if (o) void registrar([o]).then(() => toast(`Foto movida para ${ROTULO_GRUPO[para]}.`));
+  };
+  // A1: a câmera do equipamento (uma só): o passo de agora decide o grupo; fica aberta para quantas fotos quiser
+  const passosCamera = (): PassoFoto[] => [{
+    chave: momentoCamera === "ANTES" ? "antes" : "depois", rotulo: ROTULO_PASSO_CAMERA[momentoCamera], varias: true,
+    onFoto: (d) => foto(d, { momento: momentoCamera }),
+  }];
+  async function iniciarLimpeza() {
+    if (so || e.limpezaIniciadaEm) return;
+    await registrar([op({ tipo: "iniciarLimpeza" })]);
+    irParaEtapa("checklist");
+  }
 
   function tocarStatus(item: ItemTela, s: StatusItem) {
     if (so) return;
@@ -300,7 +329,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
               className="inline-flex items-center justify-center rounded-lg text-primary-700 active:bg-primary-50 disabled:text-ink-subtle disabled:opacity-40 touch-target"><ChevronLeft className="w-6 h-6" /></button>
           )}
-          <p className="text-xs font-semibold text-ink-muted tabular-nums" data-posicao-equipamento aria-label={`Equipamento ${posicao + 1} de ${total}`}>
+          <p className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap shrink-0" data-posicao-equipamento aria-label={`Equipamento ${posicao + 1} de ${total}`}>
             <span className="sr-only">Equipamento </span>{posicao + 1} de {total}
           </p>
           {total > 1 && (
@@ -336,7 +365,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
             <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${contagem.total ? (contagem.prontos / contagem.total) * 100 : 0}%` }} />
           </div>
-          <span className="text-xs font-semibold text-ink-muted tabular-nums" data-progresso>{contagem.prontos} de {contagem.total}</span>
+          <span className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap shrink-0" data-progresso>{contagem.prontos} de {contagem.total}</span>
           {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o "Tudo normal" sob o dedão) */}
           <Dica rotulo="Progresso" texto={DICA_PROGRESSO_EQUIPAMENTO} lado="direita" />
         </div>
@@ -406,6 +435,18 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <FotosDoEquipamento fotos={fotosDe(null, null)} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
           </Secao>
           {situacaoEquip("fotos")}
+        </div>
+      )}
+      {/* A1: antes e depois automático — os dois grupos com a contagem; a foto no grupo errado se arrasta (ou vai pelo
+          menu dela) para o outro. A câmera é a do rodapé; o passo "Iniciar limpeza" troca o grupo das próximas fotos */}
+      {temEtapa("antesDepois") && (
+        <div role="tabpanel" id="painel-etapa-antesDepois" aria-labelledby="etapa-antesDepois" hidden={etapa !== "antesDepois"} className="space-y-4" data-painel-etapa="antesDepois">
+          <GruposAntesDepois fotos={e.fotos} onMover={so ? undefined : moverFoto} onRemover={so ? undefined : tirarFoto} onLegenda={podeLegenda ? legendar : undefined} />
+          {e.limpezaIniciadaEm && (
+            <p className="flex gap-x-2 text-sm" data-limpeza-iniciada>
+              <span className="text-ink-muted">{ROTULO_LIMPEZA_INICIADA}</span>{" "}<span className="font-semibold text-ink tabular-nums">{horaBR(e.limpezaIniciadaEm)}</span>
+            </p>
+          )}
         </div>
       )}
 
@@ -478,8 +519,13 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         </div>
       )}
 
-      {/* Etapa seguinte, no fim da etapa (o principal, embaixo, é sempre concluir) */}
-      {seguinteEtapa && (
+      {/* A1: o passo "Iniciar limpeza" fecha as fotos de antes (as próximas vão para Depois) e segue para o checklist */}
+      {etapa === "antesDepois" && !so && mostrarIniciarLimpeza(passoCamera) ? (
+        <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
+          className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
+          {ROTULO_INICIAR_LIMPEZA} <ArrowRight className="w-5 h-5" />
+        </button>
+      ) : seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
           Continuar: {etapas.find((et) => et.id === seguinteEtapa)!.curto} <ArrowRight className="w-5 h-5" />
@@ -508,7 +554,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                       ? (
                         <span className="flex gap-x-2 max-w-full text-xs font-medium opacity-90" data-destino-concluir>
                           <span className="min-w-0 truncate">{semTravessao(prox.equipamento.titulo)}</span>{" "}
-                          <span className="shrink-0 tabular-nums">{proxPosicao} de {total}</span>
+                          <span className="shrink-0 tabular-nums whitespace-nowrap">{proxPosicao} de {total}</span>
                         </span>
                       )
                       : <span className="text-xs font-medium opacity-90" data-destino-concluir>Último equipamento</span>}
@@ -523,6 +569,14 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                   </span>
                 )}
             </button>
+          )}
+          {/* A1: a câmera do equipamento (uma só, em qualquer aba): embaixo do ícone, o grupo que recebe as fotos */}
+          {automatico && !so && (
+            <span className="shrink-0 flex" data-camera-equipamento={momentoCamera}>
+              <BotaoCamera rotulo={ROTULO_GRUPO[momentoCamera]} rotuloAcessivel={`Câmera: fotos ${ROTULO_GRUPO[momentoCamera].toLowerCase()}`}
+                titulo={e.equipamento.titulo} marca={marca} passos={passosCamera}
+                className="w-16 min-h-[56px] flex-col gap-0.5 px-1 py-1 text-xs text-primary-700" />
+            </span>
           )}
         </div>
       </div>
@@ -639,15 +693,15 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
         </span>
         <EtiquetaItem status={r?.status} />
       </p>
-      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido em neutro, sem cor chapada */}
-      <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
+      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido com a cor do que significa (components/tecnico/escolha) */}
+      <div className="grid grid-cols-3 rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
         {(["OK", "ATENCAO", "NAO_SE_APLICA"] as StatusItem[]).map((s) => {
           const c = CHIP[s];
           const ativo = r?.status === s;
           return (
-            <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => onStatus(s)}
-              className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
-              <c.Icone className="w-4 h-4" aria-hidden /> {c.rotulo}
+            <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => { if (!ativo) toqueLeve(); onStatus(s); }}
+              className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(ESCOLHIDO[SIGNIFICADO_ITEM[s]], "font-bold") : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
+              {ativo ? <Check className="w-4 h-4" aria-hidden data-check-escolhido /> : <c.Icone className="w-4 h-4" aria-hidden />} {c.rotulo}
             </button>
           );
         })}

@@ -73,6 +73,10 @@ function RelatorioAtividadePorTipo({ tipos, modelos, cfg, hig, podeEditar, onMod
             {g.chave === "HIGIENIZACAO" && (
               <div className="mt-2 space-y-3" data-higienizacao-padrao>
                 <p className="text-sm font-semibold text-ink">Padrão da empresa</p>
+                {/* A17: o padrão é o plano B; o produto sai primeiro dos materiais lançados com registro */}
+                <p className="text-xs text-ink-muted" data-higienizacao-plano-b>
+                  Plano B: vale quando a atividade não tem produto com registro nos materiais.
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <FormField label="Produto usado"><Input value={hig.produto ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("produto", e.target.value)} /></FormField>
                   <FormField label="Fabricante"><Input value={hig.fabricante ?? ""} maxLength={MAX_TEXTO_HIGIENIZACAO} disabled={!podeEditar} onChange={(e) => onHig("fabricante", e.target.value)} /></FormField>

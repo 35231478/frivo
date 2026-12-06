@@ -71,7 +71,10 @@ describe("a recusa: o porquê e o que fazer", () => {
     // correção T3: "Gravar a série no cadastro" recusada (o escritório já preencheu) também não segura o serviço
     // T5: "Desvincular desta OS" recusado (outro já mexeu, OS concluída) também não segura o serviço
     // Situação do equipamento (opcional) recusada (ex.: a atividade foi concluída) também não segura o serviço
-    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "fotoChatEquipamento", "gravarSerie", "scan", "situacaoEquipamento"]);
+    // A1: mudar a foto de grupo (Antes/Depois) recusada e "Iniciar limpeza" recusado também não seguram o serviço
+    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "fotoChatEquipamento", "fotoMomento", "gravarSerie", "iniciarLimpeza", "scan", "situacaoEquipamento"]);
+    expect(travaAtividade({ estado: "erro", tipo: "fotoMomento" })).toBe(false);
+    expect(travaAtividade({ estado: "erro", tipo: "iniciarLimpeza" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "gravarSerie" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "situacaoEquipamento" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "despesaEditar" })).toBe(false);
@@ -123,11 +126,12 @@ describe("o ponto do seletor", () => {
       { osId: "osA", numero: "OS-4442", cliente: "Padaria Fictícia", emAndamento: false, atividadeId: "aA" },
     ];
     await montar(createElement(SeletorOs, { opcoes, valor: "osB", onValor: () => {} }));
-    expect(txt($("[data-legenda-em-andamento]"))).toBe("Atividade em andamento");
-    expect($("[data-os-opcao='osB']")!.getAttribute("aria-label")).toBe("OS-4441 · Mercado Exemplo (atividade em andamento)");
-    expect($("[data-os-opcao='osA']")!.getAttribute("aria-label")).toBe("OS-4442 · Padaria Fictícia");
+    // D2: o selo diz o estado da OS ESCOLHIDA (e o estado vai no nome acessível de cada chip)
+    expect(txt($("[data-legenda-em-andamento]"))).toBe("Em andamento");
+    expect($("[data-os-opcao='osB']")!.getAttribute("aria-label")).toBe("OS-4441 · Mercado Exemplo · em andamento");
+    expect($("[data-os-opcao='osA']")!.getAttribute("aria-label")).toBe("OS-4442 · Padaria Fictícia · a fazer");
     act(() => root!.unmount()); root = undefined; document.body.innerHTML = "";
-    await montar(createElement(SeletorOs, { opcoes: [{ ...opcoes[1] }], valor: "osA", onValor: () => {} }));
+    await montar(createElement(SeletorOs, { opcoes, valor: "osA", onValor: () => {} }));
     expect($("[data-legenda-em-andamento]")).toBeNull();
   });
 });

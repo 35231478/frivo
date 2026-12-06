@@ -131,6 +131,8 @@ export interface EquipamentoTela {
    */
   situacao?: SituacaoEquipamento | null;
   necessidade?: string | null;
+  /** A1: quando tocaram "Iniciar limpeza" (ISO); ausente = não tocado (ou retrato antigo): a câmera decide pelas fotos */
+  limpezaIniciadaEm?: string | null;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;

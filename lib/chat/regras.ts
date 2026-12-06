@@ -94,8 +94,50 @@ export function iniciais(nome: string): string {
   return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-/** Uma OS que a pessoa tem no dia (o seletor de 1 toque acima do campo de texto). */
-export interface OsDoDia { osId: string; numero: string; cliente: string; emAndamento: boolean; atividadeId?: string | null }
+/**
+ * Uma OS que a pessoa tem no dia (o seletor de 1 toque acima do campo de texto). D2/A29: `estadoOs` (o real: a pausada não
+ * é "em andamento"), `local` (a unidade; sem ela, o cliente) e `tipo` (o tipo de OS; sem ele, o título) — ausentes na
+ * conversa guardada de antes.
+ */
+export interface OsDoDia {
+  osId: string; numero: string; cliente: string; emAndamento: boolean; atividadeId?: string | null;
+  estadoOs?: EstadoOsChat; local?: string; tipo?: string;
+}
+
+/** D2: o estado da OS no seletor — o mesmo vocabulário do Meu dia (docs/padrao-visual-app-tecnico.md) */
+export type EstadoOsChat = "EM_ANDAMENTO" | "PAUSADA" | "A_FAZER" | "CONCLUIDA";
+export const ROTULO_ESTADO_OS: Record<EstadoOsChat, string> = { EM_ANDAMENTO: "Em andamento", PAUSADA: "Pausada", A_FAZER: "A fazer", CONCLUIDA: "Concluída" };
+/** O estado da atividade como o seletor mostra: a pausa aberta manda sobre o "em andamento" */
+export function estadoOsChat(status: string, pausada: boolean): EstadoOsChat {
+  if (status === "EM_ANDAMENTO") return pausada ? "PAUSADA" : "EM_ANDAMENTO";
+  if (status === "CONCLUIDA" || status === "CANCELADA") return "CONCLUIDA";
+  return "A_FAZER";
+}
+/** O estado de uma OS do seletor (a guardada de antes, sem `estadoOs`: o ponto dizia em andamento) */
+export const estadoDaOpcao = (o: Pick<OsDoDia, "estadoOs" | "emAndamento">): EstadoOsChat => o.estadoOs ?? (o.emAndamento ? "EM_ANDAMENTO" : "A_FAZER");
+
+/**
+ * A29: a ordem dos chips — a em andamento (a do ponto primeiro), as pausadas, as a fazer do dia e, no fim, as
+ * concluídas; dentro de cada grupo, a ordem que veio (a do horário).
+ */
+export function ordenarOsDoSeletor<T extends Pick<OsDoDia, "estadoOs" | "emAndamento">>(lista: readonly T[]): T[] {
+  const peso = (o: T) => (o.emAndamento ? 0 : { EM_ANDAMENTO: 1, PAUSADA: 2, A_FAZER: 3, CONCLUIDA: 4 }[estadoDaOpcao(o)]);
+  return lista.map((o, i) => ({ o, i })).sort((a, b) => peso(a.o) - peso(b.o) || a.i - b.i).map((x) => x.o);
+}
+
+/**
+ * A29: o chip em duas linhas — "OS-4477 · Colégio Militar" (o número e o local) e, pequena, "Higienização · Conselho…"
+ * (o tipo e o cliente; o cliente só quando não é o próprio local). Sem dado do cliente (config do app), só o tipo.
+ */
+export function linhasDoChipOs(o: Pick<OsDoDia, "numero" | "cliente" | "local" | "tipo">): { linha1: string; linha2: string } {
+  const local = (o.local ?? "").trim();
+  const cliente = (o.cliente ?? "").trim();
+  const onde = local || cliente;
+  return {
+    linha1: [o.numero, onde].filter(Boolean).join(" · "),
+    linha2: [(o.tipo ?? "").trim(), cliente && cliente !== onde ? cliente : ""].filter(Boolean).join(" · "),
+  };
+}
 
 /**
  * A OS que a mensagem leva SOZINHA: a da atividade em andamento do técnico; senão a última OS usada na conversa HOJE;
@@ -322,6 +364,81 @@ export function intercalarAvisos<M extends { criadoEm: string }>(mensagens: read
   while (k < fila.length) itens.push({ tipo: "aviso", a: fila[k++] });
   return itens;
 }
+
+// ── A28: o título do trecho (dia e OS), preso no topo ao rolar ────────────────────────────────────────────
+
+/** Um trecho da conversa: o mesmo dia e (na conversa da pessoa) a mesma OS. O título dele fica preso no topo ao rolar. */
+export interface TrechoDaConversa<M> { chave: string; dia: string; os: ComentarioTela["os"] | null; comOs: boolean; itens: ItemDaConversa<M>[] }
+
+/**
+ * A28: a conversa em trechos — um novo a cada dia e, com `mostrarOs`, a cada troca de OS (a mesma regra da etiqueta,
+ * `mostraEtiquetaOs`). O aviso entra no trecho em que caiu; antes da 1ª mensagem, abre um trecho do dia dele.
+ */
+export function trechosDaConversa<M extends Pick<ComentarioTela, "os" | "criadoEm">>(itens: readonly ItemDaConversa<M>[], mensagens: readonly M[], mostrarOs: boolean, agora?: Date): TrechoDaConversa<M>[] {
+  const trechos: TrechoDaConversa<M>[] = [];
+  for (const item of itens) {
+    const atual = trechos.at(-1);
+    if (item.tipo === "aviso") {
+      if (atual) atual.itens.push(item);
+      else trechos.push({ chave: `aviso-${item.a.id}`, dia: rotuloDoDia(item.a.criadoEm, agora), os: null, comOs: false, itens: [item] });
+      continue;
+    }
+    const { m, i } = item;
+    const ant = mensagens[i - 1];
+    const dia = rotuloDoDia(m.criadoEm, agora);
+    // O trecho aberto só por um aviso, no mesmo dia, vira o desta mensagem (o aviso fica embaixo do título)
+    if (atual && !atual.itens.some((x) => x.tipo === "mensagem") && atual.dia === dia) {
+      Object.assign(atual, { chave: `${i}`, os: m.os ?? null, comOs: mostrarOs });
+      atual.itens.push(item);
+      continue;
+    }
+    const novo = !atual || !ant || rotuloDoDia(ant.criadoEm, agora) !== dia || (mostrarOs && mostraEtiquetaOs(m, ant, agora));
+    if (novo) trechos.push({ chave: `${i}`, dia, os: m.os ?? null, comOs: mostrarOs, itens: [item] });
+    else atual!.itens.push(item);
+  }
+  return trechos;
+}
+
+/** A28: o título do trecho numa linha só — "Hoje · OS-4475 · Henrique Santillo" (o local; sem ele, o cliente) */
+export function tituloDoTrecho(t: Pick<TrechoDaConversa<unknown>, "dia" | "os" | "comOs">): string {
+  if (!t.comOs) return t.dia;
+  if (!t.os) return `${t.dia} · ${ROTULO_SEM_OS}`;
+  const onde = (t.os.local ?? "").trim() || (t.os.cliente ?? "").trim();
+  return [t.dia, t.os.numero, onde].filter(Boolean).join(" · ");
+}
+
+/** A28: o rótulo da OS na faixa do filtro — "OS-4475 · Henrique Santillo" (o local; sem ele, o cliente); null = "Sem OS" */
+export function rotuloDoFiltroOs(os: { numero: string; cliente?: string | null; local?: string | null } | null): string {
+  if (!os) return ROTULO_SEM_OS;
+  const onde = (os.local ?? "").trim() || (os.cliente ?? "").trim();
+  return [os.numero, onde].filter(Boolean).join(" · ");
+}
+
+/** Hotfix do chat (06/12): o rótulo de uma OS dos chips (null = não está entre eles) */
+export function rotuloDaOpcao(osId: string, opcoes: readonly OsDoDia[]): string | null {
+  const o = opcoes.find((x) => x.osId === osId);
+  return o ? rotuloDoFiltroOs(o) : null;
+}
+
+/** A28: o filtro de OS ligado (undefined = desligado; id null = as sem OS) */
+export interface FiltroOs { id: string | null; rotulo: string }
+
+/**
+ * Hotfix do chat (06/12): escolher a OS nos chips de baixo é trocar de conversa. Com o filtro ligado, a escolha de
+ * outra OS troca o filtro para ela (a faixa do topo acompanha); sem filtro, nada muda. `osId` undefined = a tela não
+ * escolhe OS (nada muda).
+ */
+export function filtroAposEscolhaDaOs(filtro: FiltroOs | undefined, osId: string | null | undefined, rotulo: string): FiltroOs | undefined {
+  if (!filtro || osId === undefined || filtro.id === osId) return filtro;
+  return { id: osId, rotulo };
+}
+
+/** Hotfix do chat (06/12): o filtro ligado numa OS sem mensagem */
+export const MSG_SEM_MENSAGENS_NA_OS = "Sem mensagens nesta OS";
+
+/** A28: só as mensagens de uma OS (null = as sem OS); os avisos de transferência saem do filtro */
+export const filtrarPorOs = <M extends Pick<ComentarioTela, "os">>(mensagens: readonly M[], osId: string | null): M[] =>
+  mensagens.filter((m) => (m.os?.id ?? null) === osId);
 
 /**
  * Decisão D7 (varredura do chat) — há teclado físico? O computador (mesmo com tela de toque) tem mouse ou trackpad: um

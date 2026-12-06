@@ -124,6 +124,15 @@ const configuracaoSchema = z.object({
   // "Orçamento E2": como a empresa cobra os materiais (vale para os orçamentos e OS que nascerem daqui em diante)
   orcamentoCobrancaMateriais: z.enum(COBRANCAS_MATERIAIS, { errorMap: () => ({ message: "Escolha como os materiais entram na cobrança." }) }).optional(),
   orcamentoMostrarValoresMateriais: z.boolean().optional(),
+  // A17: a fila "Conferir materiais" (padrão ligada), o destaque "Fora do previsto" (%, padrão 50) e o estoque do
+  // veículo (padrão desligado)
+  conferirMateriais: z.boolean().optional(),
+  materiaisToleranciaPct: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : Number(v)),
+    z.number({ invalid_type_error: "Tolerância inválida" }).int("A tolerância é em % inteiro")
+      .min(1, "A tolerância vai de 1 a 1000%").max(1000, "A tolerância vai de 1 a 1000%").optional()
+  ),
+  controlarEstoqueVeiculo: z.boolean().optional(),
 }).strict();
 
 /**
@@ -197,7 +206,7 @@ export async function PUT(req: NextRequest) {
   const parsed = configuracaoSchema.safeParse(entrada);
   if (!parsed.success) {
     const campos = parsed.error.flatten().fieldErrors;
-    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0];
+    const msg = campos.issAliquota?.[0] ?? campos.orcamentoValidadeDias?.[0] ?? campos.pedidoClienteDiasAlerta?.[0] ?? campos.orcamentoPendenciaDias?.[0] ?? campos.pedidoLembretesDias?.[0] ?? campos.orcamentoNaoIncluso?.[0] ?? campos.preventivaToleranciaDias?.[0] ?? campos.materiaisToleranciaPct?.[0];
     return erroDeValidacao(parsed.error, msg ?? "Dados inválidos");
   }
   const dados = parsed.data;
