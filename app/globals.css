@@ -264,6 +264,8 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .barra-app-capsula { background-color: #fff; }
 }
+/* Câmera aberta (components/tecnico/tela-cheia.tsx): a barra de navegação sai da frente do disparo */
+html[data-tela-cheia] .barra-app { display: none; }
 /* A bolha atrás do item ativo: uma só, desliza com uma mola curta (leve passada e volta) */
 .barra-app-bolha {
   background-color: rgb(15 23 42 / 0.07);
