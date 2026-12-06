@@ -18,11 +18,11 @@ Fase 1 entregue: fundação (tokens, fontes, componentes-base), o shell global e
     Calendar, Conta Azul). É pedido de produto e vale só ali (`components/calendario/calendario-grid.tsx`,
     `lib/calendario/cores.ts`); card, linha de lista e painel continuam sem faixa colorida. O teste
     `design-system.test.ts` garante que a barra não aparece em outro lugar.
-  - **Exceção registrada: a lista de equipamentos da OS** (app do técnico, piloto do padrão visual em
-    `docs/padrao-visual-app-tecnico.md`). O equipamento é uma linha de lista, e o estado dele (a fazer, com
-    pendência, completo, não atendido) é a mesma barra fina à esquerda, com a mesma largura
-    (`LARGURA_BARRA`), e o rótulo do estado em texto ao lado. A barra tem uma definição só, a `BarraEstado`
-    de `components/tecnico/estado-linha.tsx`, usada só em `components/tecnico/execucao.tsx`. O teste trava.
+  - **A lista de equipamentos da OS não tem mais barra** (item 17, pedido do Edione). Cada equipamento é um
+    cartão (`components/tecnico/cartao-equipamento.tsx`) com o estado num chip à direita, cor = significado
+    (A fazer neutro, Em andamento azul, Feito verde com ✓, Atenção âmbar, Parado vermelho, Não atendido
+    cinza). A antiga `BarraEstado` de `components/tecnico/estado-linha.tsx` saiu; o teste trava que a barra
+    de estado ficou só no calendário.
   - **Exceção registrada: a linha da OS no Meu dia** (A18, pedido do Edione). Na `LinhaOs` de
     `components/tecnico/meu-dia.tsx` (Meu dia e Agenda) a barra fina à esquerda é a COR DO TIPO DE OS
     (Cadastros › Tipos de OS, a mesma cor do calendário), e não mais o estado: o estado vai no ponto com o

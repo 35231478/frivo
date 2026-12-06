@@ -899,10 +899,13 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     await clicar($("[data-vista=equipamento] button"));
     await esperarAte(() => !!$("[data-vista=os]"), "na OS");
     await concluirAtividade();
-    expect($("[data-pendencias]")!.textContent).toContain("Split Sala 1");
+    // Item 17: a pendência é o cartão do equipamento (a sala como título) com o que falta embaixo
+    const pendencia = $("[data-pendencias] [data-pendencia-concluir=eqA]")!;
+    expect(pendencia.querySelector("[data-sala-equip]")!.textContent).toBe("Sala 1");
+    expect(pendencia.querySelector("[data-falta-concluir]")!.textContent).toContain("item sem resposta");
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
-    await clicar($$("[data-pendencias] button").find((b) => b.textContent!.includes("Split Sala 1"))!);
+    await clicar(pendencia);
     await esperarAte(() => !!$("[data-vista=equipamento]"), "abriu o equipamento pela pendência");
     const campo = $<HTMLInputElement>("[data-item=m1] input")!;
     await digitar(campo, "118,5"); await sair(campo);
@@ -1446,7 +1449,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
   });
 
-  it("(10) equipamentos (A18): na ordem do relatório (bloco, sala, nome), 'Concluído' em texto verde, sem pílula; o número na aba", async () => {
+  it("(10) equipamentos (A18 + item 17): na ordem do relatório (bloco, sala, nome), o chip 'Feito' verde com ✓; o número na aba", async () => {
     ajustarRetrato = (r) => {
       const [a, b] = r.execucao.equipamentos;
       const medicao = (i: { tipoResposta: string }) => i.tipoResposta === "MEDICAO";
@@ -1457,11 +1460,15 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     await abrirOs("aA");
     // A18: a mesma sala, e o nome desempata (Split Sala 1 antes de Split Sala 2) — o concluído não muda de lugar
     expect($$("[data-lista-equipamentos] [data-equip-linha]").map((e) => e.getAttribute("data-equip-linha"))).toEqual(["eqA", "eqB"]);
-    const pronto = $("[data-equip-linha=eqA] [data-situacao-texto]")!;
-    expect(texto(pronto)).toBe("Concluído");
-    expect(pronto.className).toContain("text-success-700");
-    expect(pronto.className).not.toMatch(/bg-|rounded-full/);
-    expect(texto($("[data-equip-linha=eqB] [data-situacao-texto]"))).toBe("A fazer");
+    // Item 17: o chip do estado, cor = significado (Feito verde com ✓, A fazer neutro)
+    const pronto = $("[data-equip-linha=eqA] [data-situacao-texto] [data-chip-estado]")!;
+    expect(texto(pronto)).toBe("Feito");
+    expect(pronto.getAttribute("data-chip-estado")).toBe("feito");
+    expect(pronto.className).toContain("bg-ok-claro text-ok-texto");
+    expect(pronto.querySelector("svg")).not.toBeNull();
+    const aFazer = $("[data-equip-linha=eqB] [data-situacao-texto] [data-chip-estado]")!;
+    expect(texto(aFazer)).toBe("A fazer");
+    expect(aFazer.className).toContain("bg-white border border-surface-border text-ink-muted");
     expect($("[data-progresso-equipamentos]")).toBeNull(); // o número fica só na aba (não se repete na barra)
     expect(texto($("[data-aba=equipamentos]"))).toContain("1 de 2");
   });
@@ -1473,11 +1480,13 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
       return { ...r, execucao: { ...r.execucao, equipamentos: [com(a, "Bloco B", "Sala 3"), com(b, "Bloco A", "Sala 10")] } } as RetratoAtividade;
     };
     await abrirOs("aA");
-    expect($$("[data-grupo-bloco] [data-rotulo-bloco]").map((h) => texto(h))).toEqual(["Bloco A", "Bloco B"]);
+    // Item 17: o cabeçalho do bloco com o progresso dele (feitos de quantos)
+    expect($$("[data-grupo-bloco] [data-rotulo-bloco]").map((h) => texto(h))).toEqual(["BLOCO A · 0 de 1", "BLOCO B · 0 de 1"]);
     expect($$("[data-lista-equipamentos] [data-equip-linha]").map((e) => e.getAttribute("data-equip-linha"))).toEqual(["eqB", "eqA"]);
     const linha = $("[data-equip-linha=eqB]")!;
     expect(texto(linha.querySelector("[data-sala-equip]"))).toBe("Sala 10");
-    expect(texto(linha.querySelector("[data-ident-equip]"))).toBe("Split Sala 2 · Daikin");
+    // Item 17: embaixo da sala, só o tipo curto e a marca (o nome repetiria a sala; sem QR nem TAG no exemplo)
+    expect(texto(linha.querySelector("[data-ident-equip]"))).toBe("Split · Daikin");
     expect(linha.querySelector("[data-bloco-equip]")).toBeNull();
     // o botão da OS: largura toda, a sala do próximo em letra grande e a posição numa linha só
     const prox = $("[data-acao-principal=proximo]")!;

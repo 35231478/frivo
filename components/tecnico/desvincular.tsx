@@ -180,10 +180,12 @@ export const LARGURA_ACAO_PX = 120;
  * Uma linha da lista que, arrastada para a esquerda, revela UM botão (o arrasto não faz a ação). Tocar fora fecha;
  * tocar na linha aberta só fecha (não abre o equipamento). Uma aberta por vez (`aberta` vem da lista).
  */
-export function LinhaArrastavel({ aberta, onAbrir, onFechar, acao, children, id }: {
+export function LinhaArrastavel({ aberta, onAbrir, onFechar, acao, children, id, cartao }: {
   aberta: boolean; onAbrir: () => void; onFechar: () => void; id: string;
   acao: { rotulo: string; perigo?: boolean; onClick: () => void } | null;
   children: React.ReactNode;
+  /** Item 17: a linha é um cartão (cantos arredondados): o botão revelado acompanha os cantos */
+  cartao?: boolean;
 }) {
   const raiz = useRef<HTMLDivElement>(null);
   const toque = useRef<{ x: number; y: number; dx: number; moveu: boolean } | null>(null);
@@ -225,7 +227,7 @@ export function LinhaArrastavel({ aberta, onAbrir, onFechar, acao, children, id 
 
   const deslocamento = arraste ?? base;
   return (
-    <div ref={raiz} className="relative overflow-hidden" data-linha-arrastavel={id} data-aberta={aberta || undefined}>
+    <div ref={raiz} className={cn("relative overflow-hidden", cartao && "rounded-card")} data-linha-arrastavel={id} data-aberta={aberta || undefined}>
       {acao && deslocamento < 0 && (
         <button type="button" onClick={() => { onFechar(); acao.onClick(); }} data-acao-arraste={id}
           className={cn("absolute inset-y-0 right-0 flex items-center justify-center px-3 text-base font-semibold text-white touch-target", acao.perigo ? "bg-atrasado" : "bg-ink-muted")}
@@ -238,7 +240,7 @@ export function LinhaArrastavel({ aberta, onAbrir, onFechar, acao, children, id 
           if (engolirClique.current || aberta) { engolirClique.current = false; ev.preventDefault(); ev.stopPropagation(); if (aberta) onFechar(); }
         }}
         style={deslocamento ? { transform: `translateX(${deslocamento}px)` } : undefined}
-        className={cn("relative bg-white touch-pan-y", arraste === null && "transition-transform duration-150")}>
+        className={cn("relative bg-white touch-pan-y", cartao && "rounded-card", arraste === null && "transition-transform duration-150")}>
         {children}
       </div>
     </div>

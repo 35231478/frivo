@@ -168,7 +168,7 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     caixa = document.body.appendChild(document.createElement("div")); root = createRoot(caixa);
     await act(async () => {
       root!.render(createElement(RodapeOs, { acao: { tipo: "proximo", equipamentoId: "e2" }, tocando: false, onAcao: () => {},
-        proximo: { linha: { sala: "Sala 2", bloco: "Bloco A", nome: null, tipo: "Split Hi-Wall 12.000 BTU/h", marca: "LG", tag: null }, posicao: 2, total: 7 } }));
+        proximo: { linha: { sala: "Sala 2", bloco: "Bloco A", nome: null, tipo: "Split Hi-Wall 12.000 BTU/h", tipoCurto: "Split 12.000", marca: "LG", tag: null }, posicao: 2, total: 7 } }));
     });
     const rodape = document.body.querySelector("[data-rodape-os]") as HTMLElement;
     expect(rodape.style.bottom).toBe("0px");

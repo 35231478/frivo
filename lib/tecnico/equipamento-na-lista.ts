@@ -12,12 +12,12 @@
  * relatório faz quando falta a sala): na lista, quem não tem sala mostra o nome, e o bloco continua sendo o grupo.
  * Puro (sem React): vale no aparelho, sem sinal.
  */
-import { marcaPadronizada } from "@/lib/equipamento-descricao";
+import { formatarCapacidade, marcaPadronizada } from "@/lib/equipamento-descricao";
 import { ordemDosEquipamentos, tituloDoEquipamento } from "@/lib/relatorio-os/resumo-equipamentos";
 import type { EquipamentoInfo, EquipamentoTela } from "@/lib/tecnico/offline/tipos";
-import { semTravessao } from "@/lib/tecnico/linha-os";
+import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 
-type Info = Pick<EquipamentoInfo, "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente">;
+type Info = Pick<EquipamentoInfo, "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade">>;
 
 const limpo = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").trim() || null;
 const chave = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
@@ -50,9 +50,22 @@ export interface LinhaEquipamento {
   nome: string | null;
   /** O tipo com a capacidade, sem travessão ("Split Hi-Wall 12.000 BTU/h"); null quando já é o texto grande */
   tipo: string | null;
+  /**
+   * Item 17: o tipo CURTO com a capacidade, para o cartão da lista ("Split 9.000"): sem o que vem entre parênteses, sem
+   * o "Hi-Wall" (o split de parede é o split comum do ofício) e sem a unidade BTU/h (TR fica). null quando já é o texto grande
+   */
+  tipoCurto: string | null;
   /** A marca, escrita de um jeito só (marcaPadronizada) */
   marca: string | null;
   tag: string | null;
+}
+
+/** O tipo curto com a capacidade ("Split Hi-Wall (parede)" de 9000 BTU/h → "Split 9.000"); null = sem tipo */
+export function tipoCurto(q: Pick<Info, "descricao" | "tipo" | "capacidade">): string | null {
+  const [tipoDaDescricao = "", capDaDescricao = ""] = (q.descricao ?? "").split(/\s*[—–]\s*/);
+  const nome = limpo((q.tipo?.nome || tipoDaDescricao).replace(/\([^)]*\)/g, " ").replace(/\bhi[\s-]?wall\b/gi, " "));
+  const cap = (formatarCapacidade(q.capacidade) ?? limpo(capDaDescricao))?.replace(/\s*BTU\/h$/i, "") || null;
+  return [nome, cap].filter(Boolean).join(" ") || null;
 }
 
 /** As partes da linha do equipamento (a tela junta; `semBloco` quando o grupo da lista já diz o bloco) */
@@ -72,7 +85,27 @@ export function linhaDoEquipamento(q: Info): LinhaEquipamento {
   const tirar = [grande, descricao, sala, tipoSemCapacidade].filter((t): t is string => !!t).map(chave).sort((a, b) => b.length - a.length);
   const sobra = titulo ? tirar.reduce((k, t) => (t ? k.replace(t, "") : k), chave(titulo)) : "";
   const nome = titulo && sobra ? titulo : null;
-  return { sala: grande, bloco, nome, tipo, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag) };
+  return { sala: grande, bloco, nome, tipo, tipoCurto: tipo ? tipoCurto(q) : null, marca: limpo(marcaPadronizada(q.marca)), tag: limpo(q.tag) };
+}
+
+/**
+ * Item 17 — a linha de baixo do CARTÃO da lista, curta e sem repetir: "Split 9.000 · Consul · QR-1522". O bloco não
+ * entra (é o cabeçalho do grupo); o identificador é o QR da etiqueta do Frivo e, sem QR, a TAG — é o que separa duas
+ * salas de mesmo nome no mesmo bloco. Com nome próprio, ele vem primeiro ("Evaporadora 2 · Split 9.000 · LG · TAG 7").
+ */
+export function textoCurto(l: LinhaEquipamento, qr?: string | null): string {
+  return partesCurtas(l, qr).map(([, v]) => v).join(" · ");
+}
+
+/** As partes da linha curta, com a chave de cada uma (a tela marca cada parte: data-tipo-equip, data-qr-equip…) */
+export function partesCurtas(l: LinhaEquipamento, qr?: string | null): ["nome" | "tipo" | "marca" | "qr" | "tag", string][] {
+  const partes: ["nome" | "tipo" | "marca" | "qr" | "tag", string][] = [];
+  if (l.nome) partes.push(["nome", l.nome]);
+  if (l.tipoCurto) partes.push(["tipo", l.tipoCurto]);
+  if (l.marca) partes.push(["marca", l.marca]);
+  if (limpo(qr)) partes.push(["qr", textoQr(qr!)]);
+  else if (l.tag) partes.push(["tag", `TAG ${l.tag}`]);
+  return partes;
 }
 
 /**
@@ -96,28 +129,29 @@ export function ordemNoApp<T extends { equipamento: Info }>(lista: readonly T[])
 export interface GrupoDaLista<T> { bloco: string | null; itens: T[] }
 
 /**
- * A lista agrupada por bloco, na ordem do app. Com um bloco só (ou nenhum), um grupo só, com `bloco` null — o rótulo
- * do grupo não aparece e o bloco vai na linha. Os sem bloco ficam num grupo no fim.
+ * A lista agrupada por bloco, na ordem do app (bloco e sala em ordem natural: "Sala de aula 2" antes de "Sala de aula
+ * 10"). Item 17: SEMPRE agrupada, cada grupo com o cabeçalho e o progresso dele; sem bloco cadastrado, o grupo
+ * "Sem bloco" (no fim, ou o único quando a empresa não usa bloco). Vale para qualquer lista de equipamentos (só
+ * precisa do `equipamento` de cada item).
  */
-export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly T[]): { agrupada: boolean; grupos: GrupoDaLista<T>[] } {
-  const ordem = ordemNoApp(lista);
+export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly T[]): GrupoDaLista<T>[] {
   const mapa = new Map<string, GrupoDaLista<T>>();
-  for (const e of ordem) {
+  for (const e of ordemNoApp(lista)) {
     const bloco = salaEBloco(e.equipamento).bloco;
     const k = bloco ? chave(bloco) : "";
     if (!mapa.has(k)) mapa.set(k, { bloco, itens: [] });
     mapa.get(k)!.itens.push(e);
   }
-  const grupos = [...mapa.entries()].sort(([a], [b]) => (a === "" ? 1 : 0) - (b === "" ? 1 : 0)).map(([, g]) => g);
-  if (grupos.length < 2) return { agrupada: false, grupos: [{ bloco: null, itens: ordem }] };
-  return { agrupada: true, grupos };
+  return [...mapa.entries()].sort(([a], [b]) => (a === "" ? 1 : 0) - (b === "" ? 1 : 0)).map(([, g]) => g);
 }
 
-/**
- * O rótulo do grupo sem bloco (só aparece com a lista agrupada): o mesmo da lista "Equipamentos da unidade", na mesma
- * tela (lib/tecnico/lista-unidade › gruposPorSetor) — o bloco é o setor do cadastro
- */
-export const ROTULO_SEM_BLOCO = "Sem setor";
+/** O rótulo do grupo sem bloco (o bloco é o setor do cadastro; a empresa que não usa bloco tem só este grupo) */
+export const ROTULO_SEM_BLOCO = "Sem bloco";
+
+/** O cabeçalho do grupo: "BLOCO ADM · 2 de 6" (o nome em maiúsculas; o progresso é o do contador da aba) */
+export function cabecalhoDoBloco(bloco: string | null, feitos: number, total: number): string {
+  return `${(bloco ?? ROTULO_SEM_BLOCO).toLocaleUpperCase("pt-BR")} · ${textoPosicao(feitos, total)}`;
+}
 
 /** A posição do equipamento na ordem do app ("2 de 7"); 0 = fora da lista */
 export function posicaoNoApp(lista: readonly EquipamentoTela[], id: string): { posicao: number; total: number } {

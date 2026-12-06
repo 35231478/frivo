@@ -33,6 +33,9 @@ para estado.
    - Meta: caber pelo menos 4 OS inteiras em 390x844 sem rolar.
 3. **Cor só para estado.**
    - Sem pílulas: o estado é a barra lateral ou um ponto de cor, com o rótulo em texto simples.
+   - Exceção (item 17, pedido do Edione): no cartão do equipamento o estado é um chip, cor = significado
+     (`ChipEstado`, `components/tecnico/cartao-equipamento.tsx`): A fazer neutro, Em andamento azul, Feito
+     verde com ✓, Atenção âmbar, Parado vermelho, Não atendido cinza.
    - Contagens viram texto ("1 equip.", "2 materiais").
    - Uma cor de destaque só, a do Frivo (`acento`), reservada para a ação principal da tela ("Cheguei",
      "Ativar").
@@ -310,9 +313,11 @@ Substitui o que acima diz o contrário.
 - Regras puras: `lib/tecnico/linha-os.ts`
   - `dataCurtaBR`, `dataCurtaDaChave`, `contadorDoDia`, `estadoDaLinha`, `semTravessao`, `textoEquipamentos`
   - testes em `tests/unit/linha-os.test.ts`
-- Barra e ponto de estado: `BarraEstado`, `PontoEstado`, `BARRA_TOM`, `TEXTO_TOM` em
-  `components/tecnico/estado-linha.tsx` (uma definição só, usada pelo Meu dia, pela Agenda e pela lista de
-  equipamentos da OS)
+- Ponto de estado: `PontoEstado`, `BARRA_TOM`, `TEXTO_TOM` em `components/tecnico/estado-linha.tsx` (uma
+  definição só, usada pelo Meu dia e pela Agenda)
+- Equipamento em lista (item 17): `CartaoEquipamento`, `ChipEstado`, `ListaPorBloco` e `SeletorEquipamento` em
+  `components/tecnico/cartao-equipamento.tsx` (a OS, o Concluir, a conferência das fotos e qualquer tela que
+  escolha um equipamento); o estado em `lib/tecnico/estado-do-equipamento.ts`
 - Linha da OS: `LinhaOs` em `components/tecnico/meu-dia.tsx` (Meu dia e Agenda)
 - Topo e ações da OS: `TopoOs` em `components/tecnico/os-moldura.tsx`
 - Lista de equipamentos: `components/tecnico/execucao.tsx` (`situacao` dá o rótulo e o tom)

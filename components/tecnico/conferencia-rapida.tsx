@@ -10,6 +10,7 @@ import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { useRapida } from "@/components/tecnico/camera-rapida";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import { srcFoto } from "@/components/tecnico/fotos-equipamento";
+import { SeletorEquipamento } from "@/components/tecnico/cartao-equipamento";
 import {
   MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo, resumoMomentos,
   type Destino, type GrupoRapido, type GrupoSalvo, type Identidade,
@@ -234,24 +235,14 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
       {escolher && (
         <Modal aberto titulo="De qual equipamento são as fotos?" onFechar={() => setEscolher(null)}>
+          {/* Item 17: o seletor de equipamento do app (a pesquisa e os cartões por bloco, um jeito só) */}
           <div className="space-y-3" data-escolha-equipamento>
-            {[{ rotulo: "Nesta OS", lista: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros da unidade", lista: outrosDaUnidade }].filter((b) => b.lista.length).map((bloco) => (
-              <div key={bloco.rotulo} className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{bloco.rotulo}</p>
-                <ul className="space-y-2">
-                  {bloco.lista.map((e) => (
-                    <li key={e.id}>
-                      <button type="button" data-opcao-equipamento={e.id} onClick={() => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: e.id, por: "tecnico" }); }}
-                        className="w-full text-left rounded-card border border-surface-border bg-white p-3 touch-target active:bg-surface-alt">
-                        <span className="block font-semibold text-ink">{e.titulo}</span>
-                        <span className="block text-xs text-ink-muted">{[e.tipo?.nome, e.tag && `TAG ${e.tag}`, e.local].filter(Boolean).join(" · ")}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {!x.equipamentos.length && !outrosDaUnidade.length && <p className="text-sm text-ink-muted">Nenhum equipamento nesta unidade ainda. Use “Etiquetar novo”.</p>}
+            {x.equipamentos.length || outrosDaUnidade.length ? (
+              <SeletorEquipamento
+                secoes={[{ rotulo: "Nesta OS", equipamentos: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros da unidade", equipamentos: outrosDaUnidade }]}
+                qrDe={(id) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo}
+                onEscolher={(id) => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: id, por: "tecnico" }); }} />
+            ) : <p className="text-sm text-ink-muted">Nenhum equipamento nesta unidade ainda. Use “Etiquetar novo”.</p>}
           </div>
         </Modal>
       )}

@@ -200,9 +200,9 @@ describe("QR / Da lista / Cadastrar", () => {
     expect(texto(painelEq)).toContain("Da lista");
     expect($("[data-cadastrar-equipamento]")).toBeNull();
     await clicar($("[data-abrir-lista-unidade]"));
-    // Leva de campo 05/12 (T3): a linha da lista mostra a SALA no título e tipo · capacidade · marca · TAG embaixo
-    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-titulo-unidade]'))).toBe("Depósito");
-    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-detalhe-unidade]'))).toContain("TAG EQ-X");
+    // Item 17: o mesmo cartão da lista da OS — a SALA no título e a linha curta embaixo (sem QR, a TAG)
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-sala-equip]'))).toBe("Depósito");
+    expect(texto($('[data-lista-unidade] [data-item-unidade="eqX"] [data-ident-equip]'))).toContain("TAG EQ-X");
     expect(texto($("[data-lista-unidade] [data-cadastrar-equipamento]"))).toBe("Cadastrar novo equipamento");
   });
 });
@@ -247,31 +247,41 @@ describe("'Usei o previsto' (materiais)", () => {
 });
 
 /* PR C (docs/padrao-visual-app-tecnico.md): a lista de equipamentos em linhas, com a barra do estado */
-describe("lista de equipamentos: linha com a barra do estado", () => {
-  it("uma caixa, uma linha por equipamento: barra do estado, nome, TAG à frente, ambiente; estado em texto, sem pílula, ícone de enfeite nem seta", async () => {
+describe("lista de equipamentos: um cartão por equipamento, por bloco, com o chip do estado", () => {
+  it("item 17: cartões separados (8 px), o grupo com o cabeçalho e o progresso; a sala no título, a linha curta embaixo e o chip à direita", async () => {
     n = 3;
     await abrir();
-    const lista = $("[data-painel='equipamentos'] [data-lista-equipamentos]")!;
+    // sem bloco cadastrado: um grupo só, "Sem bloco", com o progresso do bloco (a mesma conta do contador da aba)
+    const grupos = $$("[data-painel='equipamentos'] [data-grupo-bloco]");
+    expect(grupos).toHaveLength(1);
+    expect(texto(grupos[0].querySelector("[data-rotulo-bloco]"))).toBe("SEM BLOCO · 0 de 3");
+    expect(grupos[0].querySelector("[data-rotulo-bloco]")!.className).toMatch(/\bsticky\b/);
+    const lista = grupos[0].querySelector("[data-lista-equipamentos]")!;
     expect(lista.tagName).toBe("UL");
-    const itens = [...lista.children] as HTMLElement[];
-    expect(itens).toHaveLength(3);
-    for (const li of itens) {
-      expect(li.querySelectorAll("[data-barra-status]")).toHaveLength(1);
-      expect(li.dataset.tom).toBe("a-fazer");
-      expect(li.querySelector("svg")).toBeNull(); // nem o ícone do estado, nem a seta
-      expect(li.querySelector(".rounded-full")).toBeNull(); // nem pílula
-      expect(li.querySelector("[data-equip-linha]")!.className).toContain("touch-target");
+    expect(lista.className).toContain("space-y-2"); // 8 px entre os cartões
+    const cartoes = [...lista.querySelectorAll("[data-equip-linha]")] as HTMLElement[];
+    expect(cartoes).toHaveLength(3);
+    for (const c of cartoes) {
+      expect(c.className).toMatch(/rounded-card/);
+      expect(c.className).toContain("border");
+      expect(c.className).toContain("touch-target");
+      expect(c.dataset.tom).toBe("a-fazer");
+      expect(c.querySelector("[data-barra-status]")).toBeNull(); // o chip diz o estado (a barra à esquerda saiu)
+      const chip = c.querySelector("[data-chip-estado]")!;
+      expect(chip.getAttribute("data-chip-estado")).toBe("a-fazer");
+      expect(texto(chip)).toBe("A fazer");
+      expect(chip.querySelector("svg")).toBeNull(); // o ✓ é só do Feito
     }
-    // A18 (pedido do Edione): na ordem do relatório (pela sala) — Consultório 1, Consultório 2, Recepção
-    expect(itens.map((li) => li.querySelector("[data-equip-linha]")!.getAttribute("data-equip-linha"))).toEqual(["eq2", "eq3", "eq1"]);
-    const l1 = itens[2];
-    // a sala em letra grande; embaixo o tipo e a TAG (o nome "Split Recepção" não diz nada além da sala e do tipo)
+    // na ordem do relatório (pela sala, ordem natural) — Consultório 1, Consultório 2, Recepção
+    expect(cartoes.map((c) => c.getAttribute("data-equip-linha"))).toEqual(["eq2", "eq3", "eq1"]);
+    const l1 = cartoes[2];
+    // a sala é o título; embaixo, em letra menor, o tipo curto e a TAG (o nome "Split Recepção" não diz nada a mais)
     expect(texto(l1.querySelector("[data-sala-equip]"))).toBe("Recepção");
-    expect(l1.querySelector("[data-sala-equip]")!.className).toContain("text-lg");
+    expect(l1.querySelector("[data-sala-equip]")!.className).toContain("font-bold");
+    expect(l1.querySelector("[data-ident-equip]")!.className).toContain("text-sm");
     expect(texto(l1.querySelector("[data-ident-equip]"))).toBe("Split · TAG EQ-1");
     expect(texto(l1.querySelector("[data-tipo-equip]"))).toBe("Split");
-    expect(texto(l1.querySelector("[data-ident-equip]"))).not.toMatch(/[—–]|…/);
-    expect(texto(l1.querySelector("[data-situacao-texto]"))).toBe("A fazer");
+    expect(texto(l1.querySelector("[data-ident-equip]"))).not.toMatch(/[—–]|…|\(/);
   });
 
   it("os estados e o tom de cada um: completo (verde), com pendência (A18: escuro, 'Faltam 2' — o âmbar é do prazo), não atendido (apagado)", async () => {

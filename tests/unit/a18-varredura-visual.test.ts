@@ -10,7 +10,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  destinoDoProximo, gruposPorBloco, linhaDoEquipamento, ordemNoApp, posicaoNoApp, ROTULO_SEM_BLOCO, salaEBloco, textoDaLinha, textoPosicao,
+  cabecalhoDoBloco, destinoDoProximo, gruposPorBloco, linhaDoEquipamento, ordemNoApp, posicaoNoApp, ROTULO_SEM_BLOCO, salaEBloco, textoDaLinha, textoPosicao,
 } from "@/lib/tecnico/equipamento-na-lista";
 import { proximoEquipamento, sobraAFazer } from "@/lib/tecnico/offline/estado";
 import type { EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
@@ -26,7 +26,7 @@ const equip = (id: string, o: Record<string, unknown> = {}, e: Partial<Equipamen
 describe("a linha do equipamento", () => {
   it("a sala em cima; embaixo o bloco, o tipo com a capacidade (sem travessão) e a marca padronizada — o tipo não se repete", () => {
     const l = linhaDoEquipamento(info("a", { setor: "Bloco A", ambiente: "Sala 101", tag: "AC-07" }) as never);
-    expect(l).toEqual({ sala: "Sala 101", bloco: "Bloco A", nome: null, tipo: "Split Hi-Wall 12.000 BTU/h", marca: "Springer", tag: "AC-07" });
+    expect(l).toEqual({ sala: "Sala 101", bloco: "Bloco A", nome: null, tipo: "Split Hi-Wall 12.000 BTU/h", tipoCurto: "Split 12.000", marca: "Springer", tag: "AC-07" });
     expect(textoDaLinha(l)).toBe("Bloco A · Split Hi-Wall 12.000 BTU/h · Springer");
     // na lista agrupada, o bloco já está no título do grupo: não se repete na linha
     expect(textoDaLinha(l, { semBloco: true })).toBe("Split Hi-Wall 12.000 BTU/h · Springer");
@@ -76,14 +76,16 @@ describe("a ordem e os grupos", () => {
     expect(destinoDoProximo(x, "b2")).toMatchObject({ posicao: 2, total: 4, linha: { sala: "Sala 2", bloco: "Bloco B" } });
   });
 
-  it("agrupada por bloco só com mais de um; o grupo sem bloco no fim, com o mesmo rótulo da lista da unidade", () => {
+  it("item 17: sempre agrupada por bloco (ordem natural); o grupo 'Sem bloco' no fim, ou o único quando não há bloco", () => {
     const g = gruposPorBloco(lista);
-    expect(g.agrupada).toBe(true);
-    expect(g.grupos.map((x) => [x.bloco, x.itens.map((e) => e.equipamento.id)])).toEqual([["Bloco A", ["a1"]], ["Bloco B", ["b2", "b10"]], [null, ["copa"]]]);
-    expect(ROTULO_SEM_BLOCO).toBe("Sem setor");
-    const umBloco = gruposPorBloco([lista[0], lista[2]]);
-    expect(umBloco.agrupada).toBe(false);
-    expect(umBloco.grupos).toHaveLength(1);
+    expect(g.map((x) => [x.bloco, x.itens.map((e) => e.equipamento.id)])).toEqual([["Bloco A", ["a1"]], ["Bloco B", ["b2", "b10"]], [null, ["copa"]]]);
+    expect(ROTULO_SEM_BLOCO).toBe("Sem bloco");
+    // um bloco só continua agrupado (o cabeçalho com o progresso aparece igual), em ordem natural (Sala 2 antes de 10)
+    expect(gruposPorBloco([lista[0], lista[2]]).map((x) => [x.bloco, x.itens.map((e) => e.equipamento.id)])).toEqual([["Bloco B", ["b2", "b10"]]]);
+    // a empresa que não usa bloco: um grupo só, "Sem bloco"
+    expect(gruposPorBloco([lista[1]]).map((x) => x.bloco)).toEqual([null]);
+    expect(cabecalhoDoBloco("Bloco ADM", 2, 6)).toBe("BLOCO ADM · 2 de 6");
+    expect(cabecalhoDoBloco(null, 0, 3)).toBe("SEM BLOCO · 0 de 3");
   });
 
   it("no último, 'Concluir atividade' só quando não sobra outro a fazer (o pulado faz voltar à lista)", () => {

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BARRA_DIVIDIDA, CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
+import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
+import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
-import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
 import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff, Camera } from "lucide-react";
@@ -25,7 +26,7 @@ import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
-import { alternarTodos, detalheNaLista, gruposPorSetor, tituloNaLista } from "@/lib/tecnico/lista-unidade";
+import { alternarTodos } from "@/lib/tecnico/lista-unidade";
 import { MOTIVO_MAXIMO, MOTIVO_MINIMO, motivoValido } from "@/lib/os/sem-equipamento";
 import { ModalNaoAtendido, TelaEquipamento } from "@/components/tecnico/equipamento";
 import { FaixaDesfazer, LinhaArrastavel, useDesvincular } from "@/components/tecnico/desvincular";
@@ -36,7 +37,7 @@ import { podeMexerNaTela, textoLancadoPor, ultimoToqueNoAparelho } from "@/lib/t
 import { novoClientId, travaAtividade } from "@/lib/tecnico/offline/motor";
 import { textoSemEquipamentoNoApp } from "@/lib/tecnico/sem-equipamento-app";
 import { usePermissoes } from "@/components/providers/permissoes-provider";
-import { textoFaltas } from "@/lib/execucao/pendencias";
+import { textoFaltas, type PendenciaEquipamento } from "@/lib/execucao/pendencias";
 import { LEGENDA_MAX, limparLegenda, MSG_LEGENDA, ORIGEM_GALERIA } from "@/lib/os/galeria";
 import { LinhaDaGaleria } from "@/components/os/linha-da-galeria";
 import { FotosGeraisOs, useFotosGerais, type FotosGerais } from "@/components/tecnico/fotos-os";
@@ -55,8 +56,8 @@ import { formatarMoeda } from "@/lib/utils";
 import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
-import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, PartesDoEquipamento, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
-import { destinoDoProximo, gruposPorBloco, linhaDoEquipamento, ordemNoApp, ROTULO_SEM_BLOCO, textoDaLinha } from "@/lib/tecnico/equipamento-na-lista";
+import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
+import { destinoDoProximo, ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
@@ -82,6 +83,19 @@ export function situacao(e: EquipamentoTela): { chave: string; rotulo: string; t
   // T1 (10): "Concluído" (a palavra do resto do app); o "Faltam N" é a MESMA conta da tela do equipamento
   if (e.completo) return { chave: "completo", rotulo: "Concluído", tom: "concluida" };
   return { chave: "pendente", rotulo: textoFaltam(contagemDoEquipamento(e).faltam), tom: "pendente" };
+}
+
+/**
+ * Item 17: as pendências do Concluir como itens da lista por bloco — o equipamento como o aparelho guarda (o cartão) e,
+ * se o equipamento saiu da tela, só o nome que a pendência traz
+ */
+export function pendenciasNaTela(x: Pick<ExecucaoTela, "equipamentos">, pendencias: readonly PendenciaEquipamento[]) {
+  return pendencias.map((p) => {
+    const e = x.equipamentos.find((q) => q.equipamento.id === p.equipamentoId) ?? null;
+    const equipamento = e?.equipamento
+      ?? { id: p.equipamentoId, titulo: p.titulo, descricao: "", tag: null, local: null, marca: null, setor: null, ambiente: null };
+    return { equipamento, p, e };
+  });
 }
 
 /**
@@ -264,9 +278,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
 
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   // T1 (10): os pendentes em cima, os concluídos descem para o fim
-  const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca)));
-  // A18: agrupada por bloco (com mais de um); com um bloco só, o bloco vai na linha de cada equipamento
-  const porBloco = gruposPorBloco(visiveis);
+  // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão e na pesquisa
+  const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
+  const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca, qrDe(e.equipamento.id))));
   const progresso = (
     <>
           {x.equipamentos.length > 0 && (
@@ -285,31 +299,18 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
     <>
         {!x.equipamentos.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-sem-equipamentos>Nenhum equipamento nesta OS</p>}
         {busca.trim() && !visiveis.length && <p className={cn(CARTAO, "px-4 py-3 text-base text-ink-muted")} data-busca-vazia>Nenhum equipamento encontrado</p>}
-        {/* Uma caixa por bloco (A18: agrupada quando há mais de um), uma linha por equipamento, com a barra do estado
-            (docs/padrao-visual-app-tecnico.md); o estado em texto à direita: "Concluído" em verde, "Faltam N" escuro. */}
-        {visiveis.length > 0 && porBloco.grupos.map((g) => (
-          <section key={g.bloco ?? ""} className="space-y-1.5" data-grupo-bloco={porBloco.agrupada ? g.bloco ?? "" : undefined}>
-          {porBloco.agrupada && <h3 className={TITULO_GRUPO} data-rotulo-bloco>{g.bloco ?? ROTULO_SEM_BLOCO}</h3>}
-          <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")} data-lista-equipamentos>
-            {g.itens.map((e) => {
+        {/* Item 17: um cartão por equipamento, agrupados por bloco com o cabeçalho preso e o progresso do bloco ("BLOCO
+            ADM · 2 de 6", a mesma conta do contador da aba); a sala como título, a linha curta embaixo ("Split 9.000 ·
+            Consul · QR-1522") e o chip do estado à direita (components/tecnico/cartao-equipamento, um jeito só) */}
+        {visiveis.length > 0 && (
+          <ListaPorBloco itens={visiveis} feitos={(itens) => contarAndamento(itens).completos}>
+            {(e) => {
               const s = situacao(e);
               // COM-2B: a comissão dele no equipamento feito e completo (aguardando envio até o servidor confirmar)
               const com = comissoes.get(e.equipamento.id);
               const garantia = !!e.equipamento.garantiaAte;
-              // A18: a sala em letra grande; embaixo o bloco (quando a lista não está agrupada), o tipo com a capacidade
-              // e a marca, e a TAG — sem repetir o tipo, sem travessão e sem cortar (a linha quebra)
-              const l = linhaDoEquipamento(e.equipamento);
-              const resto = textoDaLinha(l, { semBloco: porBloco.agrupada });
               const corpo = (
-                <>
-                  <span className="min-w-0 flex-1 leading-snug">
-                    <span className="block text-lg font-bold text-ink break-words" data-nome-equip data-sala-equip title={e.equipamento.titulo}>{l.sala}</span>
-                    {(resto || l.tag) && (
-                      <span className="block min-w-0 text-sm text-ink-muted break-words" data-ident-equip>
-                        <PartesDoEquipamento l={l} semBloco={porBloco.agrupada} classeTag="text-ink" />
-                      </span>
-                    )}
-                    {(garantia || com) && (
+                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} extra={(garantia || com) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
                         {com && (
@@ -319,47 +320,30 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                           </span>
                         )}
                       </span>
-                    )}
-                  </span>
-                  {" "}
-                  {/* A18 (varredura): o estado em texto, sem a pílula verde-clara do "Concluído" */}
-                  <span data-situacao-texto className={cn("shrink-0 self-center ml-3 text-sm font-semibold tabular-nums", TEXTO_TOM[s.tom])}>
-                    {s.rotulo}
-                  </span>
-                </>
+                    )} />
               );
-              const conteudo = (
-                <>
-                  <BarraEstado tom={s.tom} />
-                  {previa ? (
-                    // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
-                    <div className="flex pl-4 pr-3 py-2.5" data-equip-previa={e.equipamento.id}>{corpo}</div>
-                  ) : (
-                    <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave}
-                      className="w-full text-left flex pl-4 pr-3 py-2.5 min-h-[64px] active:bg-surface-alt touch-target">
-                      {corpo}
-                    </button>
-                  )}
-                </>
+              // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
+              const conteudo = previa ? (
+                <div className={CAIXA_CARTAO} data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</div>
+              ) : (
+                <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
+                  className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target")}>
+                  {corpo}
+                </button>
               );
               // T5: o arrasto só revela o botão; o vinculado em campo sai da OS, o previsto fica como não atendido
               const acaoArraste = previa || so ? null
                 : desvincular.regra(e).pode ? { rotulo: "Desvincular", perigo: true, onClick: () => void desvincular.pedir(e) }
                   : { rotulo: "Não atendido", onClick: () => setNaoAtendidoDe(e) };
-              return (
-                <li key={e.equipamento.id} className={cn(previa && "relative")} data-tom={s.tom}>
-                  {previa ? conteudo : (
-                    <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id}
-                      onAbrir={() => setArrastada(e.equipamento.id)} onFechar={fecharArrastada}>
-                      {conteudo}
-                    </LinhaArrastavel>
-                  )}
-                </li>
+              return previa ? conteudo : (
+                <LinhaArrastavel id={e.equipamento.id} acao={acaoArraste} aberta={arrastada === e.equipamento.id} cartao
+                  onAbrir={() => setArrastada(e.equipamento.id)} onFechar={fecharArrastada}>
+                  {conteudo}
+                </LinhaArrastavel>
               );
-            })}
-          </ul>
-          </section>
-        ))}
+            }}
+          </ListaPorBloco>
+        )}
     </>
   );
 
@@ -693,14 +677,10 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
   const [busca, setBusca] = useState("");
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const ja = new Set(x.equipamentos.map((e) => e.equipamento.id));
-  const lista = useMemo(() => {
-    const q = busca.trim().toLocaleLowerCase("pt-BR");
-    return r.equipamentosUnidade.filter((u) => !ja.has(u.id)
-      && (!q || [u.titulo, u.tag, u.local, u.ambiente, u.setor, u.marca, u.tipo?.nome, u.fabricante].join(" ").toLocaleLowerCase("pt-BR").includes(q)));
-  }, [busca, r.equipamentosUnidade, ja]);
-  // Leva de campo 05/12: agrupado por setor/bloco; a linha é a sala (título) e tipo · capacidade · marca · TAG
-  const grupos = useMemo(() => gruposPorSetor(lista), [lista]);
-  const comSetor = grupos.some((g) => g.setor);
+  // Item 17: a mesma pesquisa da lista da OS (sala, TAG, QR, bloco, tipo, marca)
+  const lista = useMemo(() => r.equipamentosUnidade.filter((u) => !ja.has(u.id) && equipamentoBateBusca(u, busca, u.qr?.codigo)),
+    [busca, r.equipamentosUnidade, ja]);
+  const itens = useMemo(() => lista.map((u) => ({ equipamento: u })), [lista]);
   const visiveis = lista.map((u) => u.id);
   const todosMarcados = visiveis.length > 0 && visiveis.every((id) => marcados.has(id));
   return (
@@ -708,7 +688,7 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
       <div className="space-y-3" data-lista-unidade>
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" />
-          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por sala, TAG, marca" aria-label="Pesquisar equipamento"
+          <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
             className="w-full rounded-card border border-surface-border pl-9 pr-3 py-3 text-base" />
         </div>
         {!lista.length && <p className="text-sm text-ink-muted">Nenhum outro equipamento ativo nesta unidade.</p>}
@@ -718,25 +698,16 @@ function ListaUnidade({ r, x, onFechar, onVincular, onCadastrar }: { r: RetratoA
             Selecionar todos
           </label>
         )}
-        <div className="max-h-[50vh] overflow-y-auto space-y-3">
-          {grupos.map((g) => (
-            <section key={g.setor ?? ""} data-grupo-setor={g.setor ?? ""}>
-              {comSetor && <h3 className="text-sm font-semibold text-ink-muted pt-1">{g.setor ?? "Sem setor"}</h3>}
-              <ul className="divide-y divide-surface-border">
-                {g.itens.map((u) => (
-                  <li key={u.id} data-item-unidade={u.id}>
-                    <label className="flex items-center gap-3 py-3 touch-target">
-                      <input type="checkbox" className="w-5 h-5" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
-                      <span className="min-w-0">
-                        <span className="block font-semibold text-ink truncate" data-titulo-unidade>{tituloNaLista(u)}</span>
-                        <span className="block text-xs text-ink-muted truncate" data-detalhe-unidade>{detalheNaLista(u)}</span>
-                      </span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        {/* Item 17: os mesmos cartões por bloco da lista da OS, com a caixa de marcar na frente */}
+        <div className="max-h-[50vh] overflow-y-auto">
+          <ListaPorBloco itens={itens} noModal>
+            {({ equipamento: u }) => (
+              <label className={cn(CAIXA_CARTAO, "items-center gap-3 min-h-[56px] touch-target")} data-item-unidade={u.id}>
+                <input type="checkbox" className="w-5 h-5 shrink-0" checked={marcados.has(u.id)} onChange={() => setMarcados((m) => { const n = new Set(m); if (n.has(u.id)) n.delete(u.id); else n.add(u.id); return n; })} />
+                <MioloEquipamento equipamento={u} qr={u.qr?.codigo} />
+              </label>
+            )}
+          </ListaPorBloco>
         </div>
         <button type="button" disabled={!marcados.size} onClick={() => onVincular([...marcados])} className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold disabled:opacity-40 touch-target">
           Vincular {marcados.size || ""}
@@ -963,17 +934,14 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               </div>
             )
             : (
-              <ul className="space-y-2">
-                {c.pendencias.map((p) => (
-                  <li key={p.equipamentoId}>
-                    <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: p.equipamentoId }); }}
-                      className="w-full text-left rounded-card border border-atrasado/20 bg-atrasado-claro p-3 text-sm">
-                      <span className="block font-semibold text-ink">{p.titulo}</span>
-                      <span className="block text-atrasado-texto">{textoFaltas(p)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              // Item 17: os mesmos cartões por bloco da lista da OS; o que falta em cada um, embaixo da linha curta
+              <ListaPorBloco itens={pendenciasNaTela(x, c.pendencias)} noModal>
+                {({ equipamento, p, e }) => (
+                  <CartaoEquipamento equipamento={equipamento} estado={e ? estadoDoEquipamento(e) : null} data-pendencia-concluir={p.equipamentoId}
+                    onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: p.equipamentoId }); }}
+                    extra={<span className="block text-sm font-semibold text-atrasado-texto" data-falta-concluir>{textoFaltas(p)}</span>} />
+                )}
+              </ListaPorBloco>
             )}
           <button type="button" onClick={onFechar} className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target">Voltar</button>
         </div>

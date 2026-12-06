@@ -1,13 +1,12 @@
 /**
- * O ESTADO numa linha de lista do app (docs/padrao-visual-app-tecnico.md, regras 2 e 3): a barra fina à esquerda
- * (exceção registrada em docs/design-system.md, uma definição só, a mesma largura do calendário) ou o ponto de cor,
- * sempre com o rótulo em texto. A cor é só do estado.
+ * O ESTADO numa linha de lista do app (docs/padrao-visual-app-tecnico.md, regras 2 e 3): o ponto de cor, sempre com
+ * o rótulo em texto. A cor é só do estado. (Item 17: a barra fina à esquerda da lista de equipamentos deu lugar ao chip
+ * do estado no cartão, components/tecnico/cartao-equipamento.tsx.)
  * A18: uma cor para cada sentido — verde para "Em andamento" (o ponto pulsa enquanto o cronômetro corre; só CSS, parado
  * com "reduzir movimento": app/globals.css › .ponto-pulsando) e para o concluído; cinza para o que está parado (a
  * fazer, pausada, no local, cancelada) e para o equipamento com falta; âmbar só no prazo; vermelho no atrasado e no erro.
  */
 import { cn } from "@/lib/utils";
-import { LARGURA_BARRA } from "@/lib/calendario/cores";
 import type { TomLinha } from "@/lib/tecnico/linha-os";
 
 export const BARRA_TOM: Record<TomLinha, string> = {
@@ -20,11 +19,6 @@ export const TEXTO_TOM: Record<TomLinha, string> = {
 };
 /** O ponto de cor (fora de lista: o topo da OS) — o "a fazer" fica visível sobre o branco */
 export const PONTO_TOM: Record<TomLinha, string> = { ...BARRA_TOM, "a-fazer": "bg-ink-subtle", cancelada: "bg-ink-subtle" };
-
-/** A barra de estado da linha (o `li` em volta é `relative`) */
-export function BarraEstado({ tom }: { tom: TomLinha }) {
-  return <span className={cn("absolute inset-y-0 left-0", LARGURA_BARRA, BARRA_TOM[tom])} aria-hidden="true" data-barra-status />;
-}
 
 /**
  * O ponto de cor e o rótulo em texto simples (sem pílula). `pulsa`: o ponto verde do "Em andamento" com o cronômetro
