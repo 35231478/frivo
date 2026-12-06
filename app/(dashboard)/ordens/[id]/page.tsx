@@ -24,6 +24,7 @@ import { mesesFechadosEntre } from "@/lib/desempenho/fechamento-estado";
 import { usuarioVeCustoDeCompra } from "@/lib/estoque/custo-acesso";
 import { semCustoNosItensOs } from "@/lib/os/custo";
 import { conversasDaOs } from "@/lib/whatsapp/os-server";
+import { semDecimal } from "@/lib/decimal";
 
 export const metadata: Metadata = { title: "Ordem de serviço" };
 
@@ -164,11 +165,13 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
   const itensOrcamento = verCusto ? os.itensOrcamento : semCustoNosItensOs(os.itensOrcamento);
   // Atendimento WhatsApp (PR 4): as conversas ligadas à OS (o atalho no cabeçalho; só para quem vê a conversa)
   const conversasWhatsapp = await conversasDaOs(u, empresaId, os.id).catch(() => []);
-  return <OsDetalhe verCusto={verCusto} os={{ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
+  // Decimal não atravessa para a tela (lib/decimal): o item de orçamento e os materiais, o valor do serviço adicional,
+  // o total do orçamento ligado e o da medição/conta vão como número. O corte do custo (verCusto) já foi feito acima
+  return <OsDetalhe verCusto={verCusto} os={semDecimal({ ...os, conversasWhatsapp, pedidoClienteSituacao: pedidos.get(os.id) ?? null, itensOrcamento, medicoes: medicoesDaOs, galeria, contasReceber, fatura, faturamento, notaEmitida, pmoc, obra, mesesFechadosDoAtraso, exigirPrestacaoMaterial: cfg?.osExigirPrestacaoMaterial ?? false, comissaoExecutor,
     // "Orçamento E2": a regra de cobrança dos materiais da OS (a dela; sem ainda, a da empresa — fixada no 1º item com materiais)
     // PJ4.2 (item 17): a OS de contrato que escolheu como cobrar o material segue o contrato
     regraMateriais: regraDeCobranca(os.cobrancaMateriais ?? regraDoContrato(os.contrato?.materiaisCampo) ?? cfg?.orcamentoCobrancaMateriais),
     modoMateriaisCampo: os.contrato?.materiaisCampo ?? null, podeFaturarMateriais: pode(u.permissoes, "financeiro", "medicoes", u.role) && (await temModulo(empresaId, "financeiro")), materiaisAFaturar,
     // Previsto x executado: a quantidade dos serviços do orçamento vai como número (Decimal não atravessa para a tela)
-    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null }} abaInicial={aba} />;
+    orcamentoOrigem: os.orcamentoOrigem ? { ...os.orcamentoOrigem, servicos: os.orcamentoOrigem.servicos.map((s) => ({ quantidade: Number(s.quantidade) })) } : null })} abaInicial={aba} />;
 }

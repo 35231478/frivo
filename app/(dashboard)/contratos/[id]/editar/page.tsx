@@ -10,6 +10,7 @@ import { jornadaDaEmpresa } from "@/lib/atendimento/prazo-server";
 import { VendedorTravado } from "@/components/comissoes/vendedor-travado";
 import { PlanosManutencaoDoContrato } from "@/components/pmoc/pmoc-do-contrato";
 import { INCLUIR_CONTRATO, planosDoContrato } from "@/lib/contratos/ficha-server";
+import { semDecimal } from "@/lib/decimal";
 
 export const metadata: Metadata = { title: "Editar contrato" };
 
@@ -42,5 +43,6 @@ export default async function EditarContratoPage({ params }: { params: Promise<{
   const planos = await planosDoContrato(u, contrato);
   const planosManutencao = planos ? <PlanosManutencaoDoContrato {...planos} /> : null;
 
-  return <ProtegerSaida><ContratoForm initialData={dados} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} /></ProtegerSaida>;
+  // Decimal não atravessa para o formulário (lib/decimal): valor mensal/total, % de reajuste e o histórico vão como número
+  return <ProtegerSaida><ContratoForm initialData={semDecimal(dados)} horarioComercial={horarioComercial} vendedor={vendedorNoCabecalho} planosManutencao={planosManutencao} /></ProtegerSaida>;
 }

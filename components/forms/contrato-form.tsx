@@ -29,6 +29,7 @@ import {
   formatarMoeda, cn,
 } from "@/lib/utils";
 import type { Contrato, Tecnico, Unidade } from "@prisma/client";
+import type { SemDecimal } from "@/lib/decimal";
 import {
   FileText, ClipboardList, HardHat, MapPin, TrendingUp, BellRing, Settings2,
   Paperclip, Repeat, StickyNote, Building2, FileCheck, Wand2, DollarSign,
@@ -70,7 +71,8 @@ type ClienteItem = { id: string; nome: string; nomeFantasia?: string | null };
 type ResponsavelItem = Pick<Tecnico, "id" | "nome" | "crea">;
 type AnexoItem = { id: string; nome: string; tipo: string; tamanho: number; categoria?: string | null; criadoEm: string | Date };
 
-interface ContratoComRelacoes extends Contrato {
+/** O contrato como a página entrega (lib/decimal: os Decimal chegam como número) */
+interface ContratoComRelacoes extends SemDecimal<Contrato> {
   unidades?: Array<{ unidade: Unidade }>;
   responsavelTecnico?: ResponsavelItem | null;
   anexos?: AnexoItem[];

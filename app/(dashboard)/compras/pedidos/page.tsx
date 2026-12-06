@@ -14,6 +14,7 @@ import { OrigemPedido, StatusPedidoBadge } from "@/components/compras/pedido-pai
 import { BuscaUrl, ConteudoUrl, FiltroCheckUrl, FiltroSelectUrl, LimparBuscaUrl, ListaUrl, PaginacaoUrl, TabelaProUrl } from "@/components/listagem/lista-url";
 import { Dica } from "@/components/ui/dica";
 import { PLANILHA } from "@/lib/planilha";
+import { semDecimal } from "@/lib/decimal";
 
 export const metadata: Metadata = { title: "Pedidos de compra" };
 
@@ -58,10 +59,11 @@ export default async function PedidosCompraPage({ searchParams }: { searchParams
         ...janela(pagina, porPagina),
       })
     : [];
-  const linhas = pedidos.map((p) => ({
+  // A linha inteira vai ao <OrigemPedido> (cliente): a quantidade dos itens como número (lib/decimal)
+  const linhas = semDecimal(pedidos.map((p) => ({
     ...p, status: statusTela(p.status), origem: origemDoPedidoCompleto(p),
     itensTxt: p.itens.map((i) => `${i.descricao} (${Number(i.quantidade)} ${i.unidade})`).join(", "),
-  }));
+  })));
 
   return (
     <ListaUrl chave="pedidos-compra" paramBusca="q" qAtual={busca}>
