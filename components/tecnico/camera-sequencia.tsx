@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/avisos";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
+import { TelaCheia } from "@/components/tecnico/tela-cheia";
 
 /**
  * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
@@ -122,7 +123,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
+    <TelaCheia>
+    <div className="fixed inset-0 z-[60] h-[100dvh] bg-black text-white flex flex-col" role="dialog" aria-modal="true" aria-label={`Câmera: ${passo.rotulo}`} data-camera-sequencia data-fase={fase} data-passo={passo.chave}>
       <div className="flex items-center gap-2 pl-1 pr-3 pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={() => onFechar(false)} aria-label="Fechar a câmera" data-fechar-camera className="inline-flex items-center justify-center touch-target"><X className="w-6 h-6" /></button>
         <div className="min-w-0 flex-1">
@@ -174,6 +176,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
         ) : <span />}
       </div>
     </div>
+    </TelaCheia>
   );
 }
 

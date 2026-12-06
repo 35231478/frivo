@@ -6,12 +6,13 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { materiaisPrevistosDaOs, type LinhaDaOs, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { chaveDoMaterial, materiaisPrevistosDaOs, somarMateriais, type LinhaDaOs, type MaterialPrevisto } from "@/lib/tecnico/o-que-levar";
+import { previstoDasOs } from "@/lib/materiais/previsto-server";
 
 const PRODUTO = { id: true, nome: true, unidade: true, ativo: true, uso: true, categoriaProduto: { select: { comportamento: true } } } satisfies Prisma.ProdutoSelect;
 
 const SELECT_LINHA = {
-  ordemServicoId: true, tipo: true, executado: true, descricao: true, quantidade: true, materialId: true,
+  ordemServicoId: true, tipo: true, executado: true, descricao: true, quantidade: true, materialId: true, servicoId: true,
   produto: { select: { id: true, nome: true, unidade: true } },
   materiais: { orderBy: { ordem: "asc" }, select: { produtoId: true, descricao: true, unidade: true, quantidade: true, estadoSeparacao: true } },
   // A composição padrão do serviço do catálogo: só vale quando a linha não tem material lançado
@@ -34,21 +35,30 @@ export async function materiaisPorOs(empresaId: string, osIds: readonly string[]
   const ids = [...new Set(osIds)];
   const saida = new Map<string, MaterialPrevisto[]>();
   if (!ids.length) return saida;
-  const linhas = await prisma.osItemOrcamento.findMany({
-    where: { ordemServicoId: { in: ids }, ordemServico: { empresaId, status: { not: "CANCELADA" } } },
-    orderBy: [{ ordemServicoId: "asc" }, { ordem: "asc" }],
-    select: SELECT_LINHA,
-  });
+  const [linhas, doCampo] = await Promise.all([
+    prisma.osItemOrcamento.findMany({
+      where: { ordemServicoId: { in: ids }, ordemServico: { empresaId, status: { not: "CANCELADA" } } },
+      orderBy: [{ ordemServicoId: "asc" }, { ordem: "asc" }],
+      select: SELECT_LINHA,
+    }),
+    // A17: o serviço com material do campo cadastrado (por OS ou por equipamento) prevê por ele, × os equipamentos
+    previstoDasOs(empresaId, ids, { ignorarExecutadas: true }),
+  ]);
   const porOs = new Map<string, LinhaDaOs[]>();
   for (const l of linhas) {
+    // Linha de serviço com material do campo: o previsto dela vem das regras (somado abaixo), não da composição
+    if (l.servicoId && doCampo.get(l.ordemServicoId)?.servicos.has(l.servicoId)) continue;
     const linha: LinhaDaOs = {
       tipo: l.tipo, executado: l.executado, descricao: l.descricao, quantidade: l.quantidade, materialId: l.materialId,
       produto: l.produto, materiais: l.materiais, composicao: l.servico?.materiais ?? null,
     };
     porOs.set(l.ordemServicoId, [...(porOs.get(l.ordemServicoId) ?? []), linha]);
   }
-  for (const [osId, daOs] of porOs) {
-    const previstos = materiaisPrevistosDaOs(daOs);
+  for (const osId of new Set([...porOs.keys(), ...doCampo.keys()])) {
+    const dasRegras: MaterialPrevisto[] = (doCampo.get(osId)?.itens ?? []).map((i) => ({
+      chave: chaveDoMaterial(i.produtoId, i.nome, i.unidade), produtoId: i.produtoId, descricao: i.nome, unidade: i.unidade, quantidade: i.quantidade,
+    }));
+    const previstos = somarMateriais([materiaisPrevistosDaOs(porOs.get(osId) ?? []), dasRegras]);
     if (previstos.length) saida.set(osId, previstos);
   }
   return saida;

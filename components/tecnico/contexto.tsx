@@ -16,6 +16,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
 import { lerChaveConversa, type ChaveConversa } from "@/lib/chat/canais";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
+import { posicaoDaRolagem, rolarAte } from "@/components/tecnico/rolagem";
 
 export interface UsuarioApp {
   id: string; nome: string; email: string; empresaNome: string; podeGravar: boolean;
@@ -190,7 +191,7 @@ const aqui = () => window.location.pathname + window.location.search;
 
 /** Onde cada vista estava rolada quando se saiu dela (a lista reabre na mesma posição) */
 const rolagens = new Map<string, number>();
-const guardarRolagem = (url: string) => { if (typeof window !== "undefined") rolagens.set(url, window.scrollY); };
+const guardarRolagem = (url: string) => { if (typeof window !== "undefined") rolagens.set(url, posicaoDaRolagem()); };
 /** A posição guardada da vista `url` (0 = o alto) */
 export const rolagemGuardada = (url: string) => rolagens.get(url) ?? 0;
 
@@ -204,7 +205,7 @@ export function useRestaurarRolagem(pronto: boolean) {
     if (!pronto || feito.current) return;
     feito.current = true;
     const y = rolagemGuardada(aqui());
-    if (y > 0) window.requestAnimationFrame(() => window.scrollTo({ top: y }));
+    if (y > 0) window.requestAnimationFrame(() => rolarAte(y));
   }, [pronto]);
 }
 
@@ -241,7 +242,7 @@ function navegar(v: Vista, substituir: boolean) {
     else if (substituir) window.history.replaceState(estadoAoTrocar(window.history.state), "", url);
     else window.history.pushState(estadoAoEmpilhar(de, window.history.state), "", url);
     window.dispatchEvent(new Event(EVENTO));
-    window.scrollTo({ top: 0 });
+    rolarAte(0);
   });
 }
 
@@ -290,7 +291,7 @@ export function useVista(): Vista | null {
       liberarSaida = false;
       guardarRolagem(naTela.url);
       ler();
-      window.scrollTo({ top: 0 });
+      rolarAte(0);
     };
     ler();
     window.addEventListener("popstate", aoVoltar);

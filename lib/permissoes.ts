@@ -9,7 +9,7 @@ export type Acao =
   | "visualizar" | "criar" | "editar" | "excluir" | "concluir" | "aprovar"
   | "gerenciar" | "medicoes" | "contasReceber" | "fluxoCaixa" | "folha" | "fiscal" | "perdas" | "checklist" | "exportar"
   | "separar" | "revisar" | "disciplinar" | "enviar" | "verCusto" | "alterarPrecoTabela" | "liberarSemPedido" | "trocarVendedor" | "verSoProprios" | "anteciparReembolso"
-  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio";
+  | "contar" | "aprovarContagem" | "atender" | "verTodas" | "enviarRelatorio" | "conferirMateriais";
 
 export type Permissoes = Record<string, Partial<Record<Acao, boolean>>>;
 
@@ -52,6 +52,7 @@ export const ACOES_LABEL: Record<Acao, string> = {
   atender: "Atender (sem dono e as suas)",
   verTodas: "Ver todas as conversas",
   enviarRelatorio: "Enviar relatório ao cliente",
+  conferirMateriais: "Conferir materiais do campo",
 };
 
 /**
@@ -73,7 +74,10 @@ export const SECOES: SecaoDef[] = [
       // curto (lib/relatorio-envio). Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga em
       // Configurações › Perfis de acesso; o administrador tem sempre. A MESMA permissão vale no app do técnico (leva
       // campo, item 21): sem ela, o "Enviar relatório pelo WhatsApp" some e fica só "Baixar PDF do relatório".
-      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio"] },
+      // conferirMateriais (A17): a fila Operacional › Conferir materiais (aprovar em lote; corrigir pede também "editar").
+      // Perfil gravado antes não a tem (nenhum UPDATE em perfis): o dono liga; o administrador tem sempre; o perfil
+      // Supervisor novo nasce com ela.
+      { id: "ordens", label: "Ordens de serviço", icone: "ClipboardList", acoes: ["visualizar", "criar", "editar", "concluir", "excluir", "liberarSemPedido", "verSoProprios", "enviarRelatorio", "conferirMateriais"] },
       // CHAT-1: a tela Conversas por PESSOA (a conversa com cada técnico, com e sem OS): ver e enviar. As mensagens com
       // OS seguem também a permissão de OS e o "Ver só os próprios"; a visão por OS pede só "OS › Visualizar". Perfil
       // gravado antes não a tem (nenhum UPDATE em perfis): o administrador liga na tela; o administrador tem sempre.
@@ -413,7 +417,7 @@ export const PRESETS: Record<string, Permissoes> = {
   ADMINISTRADOR: permissoesTotais(),
   SUPERVISOR: montarPermissoes({
     dashboard: ["visualizar"],
-    ordens: ["visualizar", "criar", "editar", "concluir", "excluir"],
+    ordens: ["visualizar", "criar", "editar", "concluir", "excluir", "conferirMateriais"],
     clientes: ["visualizar", "criar", "editar"],
     equipamentos: ["visualizar", "criar", "editar"],
     pmoc: ["visualizar", "criar", "editar"],

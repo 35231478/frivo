@@ -523,6 +523,7 @@ model Empresa {
   syncOperacoes           SyncOperacao[]
   servicos                Servico[]
   servicoMateriaisEquipamento ServicoMaterialEquipamento[]
+  estoqueTransferencias   EstoqueTransferencia[]
   produtos                Produto[]
   kitsMaterial            KitMaterial[]
   movimentacoesEstoque    MovimentacaoEstoque[]
@@ -894,6 +895,14 @@ model Configuracao {
   /// Implantação: etapas marcadas "Não se aplica / fazer depois" (contam como concluídas; podem ser reabertas).
   /// Ids de lib/implantacao/etapas (ex.: "contratos"). SQL: prisma/sql/2027-01-29_implantacao_dispensadas.sql
   implantacaoDispensadas String[] @default([]) @map("implantacao_dispensadas")
+
+  /// A17 (materiais): a fila "Conferir materiais" (Operacional) ligada; desligada, o menu e a tela somem
+  conferirMateriais       Boolean @default(true) @map("conferir_materiais")
+  /// A17: o destaque "fora do previsto" na fila, em % (lançado longe do previsto em mais do que isso)
+  materiaisToleranciaPct  Int     @default(50) @map("materiais_tolerancia_pct")
+  /// A17: o saldo do VEÍCULO no app e o "Carregado" do "O que levar". Desligado (padrão), o app não mostra saldo nem
+  /// aviso de estoque. Cada veículo passa a ter saldo a partir da primeira contagem aprovada dele (lib/estoque/veiculo)
+  controlarEstoqueVeiculo Boolean @default(false) @map("controlar_estoque_veiculo")
 
   empresa                 Empresa            @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   checklistDiarioTemplate ChecklistTemplate? @relation(fields: [checklistDiarioTemplateId], references: [id], onDelete: SetNull)
@@ -2193,10 +2202,15 @@ model Produto {
   /// ANOTAÇÕES 03/12 (Orçamento): "Disponível para" — nulo = todos os clientes; preenchido = só os clientes desta
   /// tabela de preço (o mesmo do serviço; regra em lib/precos/catalogo-cliente)
   tabelaExclusivaId  String?    @map("tabela_exclusiva_id")
+  /// A17 (materiais): fabricante e registro (Anvisa/MAPA) do produto, opcionais. O relatório de higienização tira o
+  /// "Produto usado" dos materiais lançados na OS que têm registro (lib/relatorio-os/produto-usado).
+  fabricante         String?
+  registro           String?
   ativo              Boolean    @default(true)
   criadoEm           DateTime   @default(now()) @map("criado_em")
 
   empresa            Empresa                   @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  transferencias     EstoqueTransferencia[]
   orcamentoItens     OrcamentoProduto[]
   medicaoItens       MedicaoItem[]
   pedidoItens        PedidoCompraItem[]
@@ -2534,6 +2548,9 @@ model OrdemServico {
   dataInicio               DateTime?          @map("data_inicio")
   dataConclusao            DateTime?          @map("data_conclusao")
   observacoes              String?
+  /// A17: a conferência dos materiais do campo pelo escritório (fila "Conferir materiais"): quando e quem
+  materiaisConferidosEm    DateTime?          @map("materiais_conferidos_em")
+  materiaisConferidosPorId String?            @map("materiais_conferidos_por_id")
   criadoEm                 DateTime           @default(now()) @map("criado_em")
   atualizadoEm             DateTime           @updatedAt @map("atualizado_em")
 
@@ -4647,6 +4664,31 @@ model ServicoMaterial {
   @@map("servico_materiais")
 }
 
+/// A17 (materiais) — o "Carregado" do "O que levar": material que sai do estoque da EMPRESA para o VEÍCULO. Não muda o
+/// saldo do produto (o material continua da empresa e baixa quando é usado em campo); muda só o saldo do veículo, que
+/// começa na primeira contagem aprovada dele (lib/estoque/veiculo). Só com "Controlar estoque do veículo" ligado.
+model EstoqueTransferencia {
+  id             String   @id @default(cuid())
+  empresaId      String   @map("empresa_id")
+  produtoId      String   @map("produto_id")
+  /// O veículo que recebeu (sem FK, como o local_id do razão)
+  veiculoId      String   @map("veiculo_id")
+  /// Na unidade de estoque do produto; positiva = para o veículo
+  quantidade     Decimal  @db.Decimal(12, 3)
+  /// A OS e a atividade do "O que levar" de onde veio (sem FK: a OS apagada não apaga o registro)
+  ordemServicoId String?  @map("ordem_servico_id")
+  atividadeId    String?  @map("atividade_id")
+  criadoPorId    String?  @map("criado_por_id")
+  criadoEm       DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  produto Produto @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, veiculoId, criadoEm])
+  @@index([produtoId])
+  @@map("estoque_transferencias")
+}
+
 /// Leva campo 05/12 (item 16) — MATERIAL PADRÃO POR EQUIPAMENTO de um serviço (cadastro do escritório). Ao concluir a
 /// atividade sem material lançado, o app sugere: cada linha × cada equipamento concluído da OS que tem o serviço. Faixa
 /// de capacidade (BTU/h) opcional: vazia = vale para qualquer capacidade. Só sugestão: a baixa é a do material lançado.
@@ -4658,6 +4700,8 @@ model ServicoMaterialEquipamento {
   produtoId         String   @map("produto_id")
   /// Por equipamento (na unidade do produto)
   quantidade        Decimal  @db.Decimal(12, 3)
+  /// A17: "OS" = quantidade fixa por OS (sem faixa); "EQUIPAMENTO" ou vazio = por equipamento atendido (o de sempre)
+  por               String?
   /// Faixa de capacidade em BTU/h (inclusiva); nula = sem limite daquele lado
   capacidadeMinBtuh Int?     @map("capacidade_min_btuh")
   capacidadeMaxBtuh Int?     @map("capacidade_max_btuh")

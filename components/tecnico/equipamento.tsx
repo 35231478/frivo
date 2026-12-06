@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
+import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_ITEM } from "@/components/tecnico/escolha";
+import { toqueLeve } from "@/lib/haptico";
 import { useDesvincular } from "@/components/tecnico/desvincular";
 import { semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { faixaSomenteLeitura } from "@/lib/tecnico/somente-leitura";
@@ -64,7 +66,8 @@ const mostrarNumero = (v: number | null) => (v === null ? "" : String(v).replace
  * T2 (9): os botões OK / Atenção / N/A sóbrios — o escolhido fica marcado em neutro (borda escura, fundo cinza claro),
  * sem o verde chapado; o estado aparece na etiqueta discreta ao lado do item (`etiquetaDaResposta`).
  */
-const CHIP_ATIVO = "bg-surface-alt border-ink text-ink";
+/** Hotfix iPhone: o N/A escolhido (texto longo e medição) em cinza escuro sólido, como na barra do checklist */
+const CHIP_ATIVO = ESCOLHIDO[SIGNIFICADO_ITEM.NAO_SE_APLICA];
 const CHIP: Record<StatusItem, { rotulo: string; Icone: typeof Check }> = {
   OK: { rotulo: "OK", Icone: Check },
   ATENCAO: { rotulo: "Atenção", Icone: AlertTriangle },
@@ -326,7 +329,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
             <button type="button" disabled={!anterior} onClick={() => anterior && pular(anterior)} aria-label="Equipamento anterior" data-nav-equipamento="anterior"
               className="inline-flex items-center justify-center rounded-lg text-primary-700 active:bg-primary-50 disabled:text-ink-subtle disabled:opacity-40 touch-target"><ChevronLeft className="w-6 h-6" /></button>
           )}
-          <p className="text-xs font-semibold text-ink-muted tabular-nums" data-posicao-equipamento aria-label={`Equipamento ${posicao + 1} de ${total}`}>
+          <p className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap shrink-0" data-posicao-equipamento aria-label={`Equipamento ${posicao + 1} de ${total}`}>
             <span className="sr-only">Equipamento </span>{posicao + 1} de {total}
           </p>
           {total > 1 && (
@@ -362,7 +365,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
           <div className="h-2.5 flex-1 rounded-full bg-surface-linha overflow-hidden">
             <div className={cn("h-full rounded-full transition-all", e.completo ? "bg-success-500" : "bg-primary-500")} style={{ width: `${contagem.total ? (contagem.prontos / contagem.total) * 100 : 0}%` }} />
           </div>
-          <span className="text-xs font-semibold text-ink-muted tabular-nums" data-progresso>{contagem.prontos} de {contagem.total}</span>
+          <span className="text-xs font-semibold text-ink-muted tabular-nums whitespace-nowrap shrink-0" data-progresso>{contagem.prontos} de {contagem.total}</span>
           {/* G11: o número sozinho não diz O QUE está sendo contado (na dica: a tela fica curta, o "Tudo normal" sob o dedão) */}
           <Dica rotulo="Progresso" texto={DICA_PROGRESSO_EQUIPAMENTO} lado="direita" />
         </div>
@@ -551,7 +554,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                       ? (
                         <span className="flex gap-x-2 max-w-full text-xs font-medium opacity-90" data-destino-concluir>
                           <span className="min-w-0 truncate">{semTravessao(prox.equipamento.titulo)}</span>{" "}
-                          <span className="shrink-0 tabular-nums">{proxPosicao} de {total}</span>
+                          <span className="shrink-0 tabular-nums whitespace-nowrap">{proxPosicao} de {total}</span>
                         </span>
                       )
                       : <span className="text-xs font-medium opacity-90" data-destino-concluir>Último equipamento</span>}
@@ -690,15 +693,15 @@ function ItemChips({ item, r, so, onStatus, onEditarAtencao }: {
         </span>
         <EtiquetaItem status={r?.status} />
       </p>
-      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido em neutro, sem cor chapada */}
-      <div className="grid grid-cols-3 rounded-card border border-surface-border overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
+      {/* Uma barra só, dividida (a mesma das ações do app): o escolhido com a cor do que significa (components/tecnico/escolha) */}
+      <div className="grid grid-cols-3 rounded-card border border-surface-border bg-white overflow-hidden divide-x divide-surface-border" role="group" aria-label={item.texto} data-chips-item>
         {(["OK", "ATENCAO", "NAO_SE_APLICA"] as StatusItem[]).map((s) => {
           const c = CHIP[s];
           const ativo = r?.status === s;
           return (
-            <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => onStatus(s)}
-              className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(CHIP_ATIVO, "font-bold") : "bg-white text-ink-muted font-semibold active:bg-surface-alt")}>
-              <c.Icone className="w-4 h-4" aria-hidden /> {c.rotulo}
+            <button key={s} type="button" disabled={so} aria-pressed={ativo} data-chip={s} onClick={() => { if (!ativo) toqueLeve(); onStatus(s); }}
+              className={cn("min-h-[48px] py-2 text-sm inline-flex items-center justify-center gap-1 touch-target transition-colors", ativo ? cn(ESCOLHIDO[SIGNIFICADO_ITEM[s]], "font-bold") : cn(NAO_ESCOLHIDO, "font-semibold active:bg-surface-alt"))}>
+              {ativo ? <Check className="w-4 h-4" aria-hidden data-check-escolhido /> : <c.Icone className="w-4 h-4" aria-hidden />} {c.rotulo}
             </button>
           );
         })}
