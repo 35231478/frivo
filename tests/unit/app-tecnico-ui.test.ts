@@ -50,11 +50,13 @@ const cartao = (atividadeId: string, hora: string | null, cliente: string, extra
  * manda a chegada de hoje); os do Meu dia começam antes da chegada (`jaChegou = false`).
  */
 let jaChegou = true;
+/** A1: o equipamento em abas (Antes › Checklist › Depois) é a opção "em abas" do tipo de OS (o padrão é o automático) */
+const TIPO_EM_ABAS = { id: "toAbas", nome: "Preventiva", cor: "#0EA5E9", etapasEquipamento: "ANTES_DEPOIS_ABAS", abaMateriais: true, checklistGeral: true };
 function retrato(atividadeId = "aA"): RetratoAtividade {
   return {
     cartao: cartao(atividadeId, "08:30", "Hospital Santa Luzia"),
     execucao: {
-      atividade: { id: atividadeId, titulo: "Preventiva", status: "AGENDADA", tipoOs: null },
+      atividade: { id: atividadeId, titulo: "Preventiva", status: "AGENDADA", tipoOs: TIPO_EM_ABAS },
       os: { id: `os-${atividadeId}`, numero: `OS-${atividadeId}`, status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
       bloqueada: false,
       equipamentos: [

@@ -833,7 +833,7 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       {
         key: "etapasEquipamento", label: "Abas do equipamento no app", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
         opcoes: ETAPAS_TIPO_OS.map((v) => ({ value: v, label: ROTULO_ETAPAS[v] })),
-        ajuda: "Antes, Checklist e Depois: o técnico fotografa o equipamento antes e depois do serviço. Fotos e Checklist: vistoria, sem antes e depois.",
+        ajuda: "Antes e depois automático (padrão): uma câmera por equipamento; as primeiras fotos são de antes e, depois de “Iniciar limpeza”, de depois; o técnico corrige arrastando entre os grupos. Em abas: o técnico escolhe a aba Antes ou Depois. Fotos e Checklist: vistoria, sem antes e depois.",
       },
       {
         key: "abaMateriais", label: "Aba Materiais no app", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,

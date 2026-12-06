@@ -53,10 +53,11 @@ describe("T2 (13): o perfil do tipo de OS", () => {
     expect(sugestaoPorNome("Manutenção preventiva")).toMatchObject({ etapasEquipamento: "ANTES_DEPOIS", checklistGeral: true });
     expect(sugestaoPorNome("Instalação")).toEqual({ etapasEquipamento: "ANTES_DEPOIS", abaMateriais: true, checklistGeral: false });
   });
-  it("as etapas do equipamento: vistoria = Fotos › Checklist; o resto = Antes › Checklist › Depois", () => {
+  it("as etapas do equipamento: vistoria = Fotos › Checklist; em abas = Antes › Checklist › Depois; o padrão (A1) = Fotos (antes e depois automático) › Checklist", () => {
     expect(etapasDoTipo("FOTOS").map((e) => e.rotulo)).toEqual(["Fotos", "Checklist e medições"]);
-    expect(etapasDoTipo("ANTES_DEPOIS")).toBe(ETAPAS_EQUIPAMENTO);
-    expect(etapasDoTipo(undefined)).toBe(ETAPAS_EQUIPAMENTO);
+    expect(etapasDoTipo("ANTES_DEPOIS_ABAS")).toBe(ETAPAS_EQUIPAMENTO);
+    expect(etapasDoTipo("ANTES_DEPOIS").map((e) => e.id)).toEqual(["antesDepois", "checklist"]);
+    expect(etapasDoTipo(undefined)).toBe(etapasDoTipo("ANTES_DEPOIS"));
     const v = etapasDoTipo("FOTOS");
     const q = { fotosAntes: 0, fotosDepois: 0, fotosGerais: 0, respondidos: 0, completo: false };
     expect(etapaInicial(q, v)).toBe("fotos");

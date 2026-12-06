@@ -182,10 +182,12 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
  * fotografar em sequência a partir deste toque. Sem câmera ao vivo no aparelho, é o botão de sempre
  * (câmera do sistema), só para o primeiro passo.
  */
-export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar }: {
+export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoCompletar, rotuloAcessivel }: {
   rotulo: string; titulo: string; passos: () => PassoFoto[]; marca?: MarcaFoto; className?: string;
   /** Depois da última foto da sequência (o guia segue para o próximo passo) */
   aoCompletar?: () => void;
+  /** A1: o nome lido pelo leitor de tela quando o rótulo visível é curto ("Antes" na câmera do rodapé) */
+  rotuloAcessivel?: string;
 }) {
   const [aberta, setAberta] = useState<PassoFoto[] | null>(null);
   const [aoVivo, setAoVivo] = useState(false);
@@ -193,7 +195,7 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   if (!aoVivo) return <BotaoFoto soCamera rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
   return (
     <>
-      <button type="button" onClick={() => setAberta(passos())} data-botao-camera
+      <button type="button" onClick={() => setAberta(passos())} data-botao-camera aria-label={rotuloAcessivel}
         className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-surface-border bg-white text-ink font-semibold touch-target px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>

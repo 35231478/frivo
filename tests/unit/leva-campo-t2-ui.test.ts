@@ -212,11 +212,17 @@ describe("T2 (13): as abas vêm do tipo de OS", () => {
     expect($("[data-painel=equipamentos]")!.hidden).toBe(false);
   });
 
-  it("higienização: Antes / Checklist e medições / Depois, e a OS com Materiais", async () => {
-    tipoOs = HIGIENIZACAO;
+  it("higienização em abas: Antes / Checklist e medições / Depois, e a OS com Materiais; no padrão (A1): Fotos / Checklist", async () => {
+    tipoOs = { ...HIGIENIZACAO, etapasEquipamento: "ANTES_DEPOIS_ABAS" };
     await abrir();
     expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antes", "checklist", "depois"]);
     expect(texto($("[data-painel-etapa=depois]"))).toContain("Observação do equipamento");
+    act(() => root!.unmount()); root = null; caixa.remove();
+    // A1: o padrão de fábrica é o antes e depois automático (uma câmera; a observação fica no fim do checklist)
+    tipoOs = HIGIENIZACAO;
+    await abrir();
+    expect($$("[data-etapa]").map((b) => b.getAttribute("data-etapa"))).toEqual(["antesDepois", "checklist"]);
+    expect(texto($("[data-painel-etapa=checklist]"))).toContain("Observação do equipamento");
     act(() => root!.unmount()); root = null; caixa.remove();
     tipoOs = null;
     await abrir(null);

@@ -45,13 +45,15 @@ const vinculo = (id: string, titulo: string, extra: Record<string, unknown> = {}
 const fotoServidor = (id: string, extra: Record<string, unknown> = {}) => ({ id, clientId: null, itemId: null, momento: "ANTES", legenda: null, ...extra });
 
 interface Opcoes { status?: string; equipamentos?: unknown[]; adicionais?: unknown[] }
+/** A1: o equipamento em abas (Antes › Checklist › Depois) é a opção "em abas" do tipo de OS (o padrão é o automático) */
+const TIPO_EM_ABAS = { id: "toAbas", nome: "Preventiva", cor: "#555555", etapasEquipamento: "ANTES_DEPOIS_ABAS", abaMateriais: true, checklistGeral: true };
 const retrato = (o: Opcoes = {}): RetratoAtividade => ({
   cartao: {
     atividadeId: "aA", osId: "osA", osNumero: "OS-1", titulo: "Preventiva", tipoOs: null, status: o.status ?? "EM_ANDAMENTO", prioridade: "NORMAL", dataAgendada: null, dia: HOJE, hora: "09:00",
     duracaoMin: 60, cliente: "Cliente Exemplo", telefone: null, unidade: "Matriz", endereco: "Rua Exemplo, 1", rota: null, descricao: "Preventiva", equipamentos: 2, atendidos: 0, adicionais: 0, avisos: {},
   },
   execucao: {
-    atividade: { id: "aA", titulo: "Preventiva", status: o.status ?? "EM_ANDAMENTO", tipoOs: null }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
+    atividade: { id: "aA", titulo: "Preventiva", status: o.status ?? "EM_ANDAMENTO", tipoOs: TIPO_EM_ABAS }, os: { id: "osA", numero: "OS-1", status: "ABERTA", clienteId: "c1", unidadeId: "un1" },
     bloqueada: o.status === "CONCLUIDA", adicionais: o.adicionais ?? [], avisos: {}, materiais: [], comentarios: [], fotosServico: [],
     equipamentos: o.equipamentos ?? [vinculo("eqA", "Split Sala 1"), vinculo("eqB", "Split Sala 2")],
     conclusao: { ok: false, semEquipamento: false, pendencias: [], atendidos: 0, naoAtendidos: 0, mensagem: null, dispensa: null },
