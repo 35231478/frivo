@@ -30,6 +30,9 @@ import { CONFIG_APP_PADRAO } from "@/lib/tecnico/config-app";
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ data: null, update: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/tecnico", useSearchParams: () => new URLSearchParams() }));
+// A21: a foto preparada sem canvas (cada arquivo vira uma foto com o nome dele) e o QR lido só na "qr.jpg"
+vi.mock("@/lib/chat/foto-cliente", () => ({ prepararFoto: vi.fn(async (f: File) => ({ ok: true, foto: `data:image/jpeg;base64,F-${f.name}`, miniatura: `data:image/jpeg;base64,M-${f.name}` })) }));
+vi.mock("@/lib/qr/leitor", () => ({ lerQrDaFoto: vi.fn(async (f: File) => (f.name === "qr.jpg" ? "tok-qr" : null)) }));
 
 const MEIO_DIA = Date.parse("2026-11-12T18:00:00.000Z"); // 15:00 em Brasília
 const HOJE = "2026-11-12";
@@ -751,5 +754,54 @@ describe("o equipamento da foto (app): corrigir pela fila, sem sinal também", (
     await clicar($("[data-mensagem-id='m7'] [data-equipamento-opcao='eB']"));
     expect(texto($("[data-mensagem-id='m7'] [data-aviso-balao]"))).toMatch(/o escritório corrige o equipamento/);
     expect((await banco.fila()).filter((o) => o.tipo === "fotoChatEquipamento")).toEqual([]);
+  });
+});
+
+describe("A21: várias fotos de uma vez (app)", () => {
+  const arquivo = (nome: string) => new File(["x"], nome, { type: "image/jpeg", lastModified: Date.now() });
+  async function escolherNaGaleria(nomes: string[]) {
+    const input = $<HTMLInputElement>("[data-input-foto]")!;
+    expect(input).toBeTruthy();
+    Object.defineProperty(input, "files", { configurable: true, value: nomes.map(arquivo) });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await esperar();
+  }
+
+  it("sem sinal: cada foto entra na fila do aparelho como UMA mensagem, na ordem, na OS escolhida (o texto na 1ª); com sinal, sobem na ordem", async () => {
+    await abrirVistas("/tecnico?ver=chat");
+    await esperarAte(() => marcada().length === 1, "seletor");
+    // galeria liberada (padrão): o botão abre o menu com Câmera e Galeria
+    await clicar($("[data-anexar-foto]"));
+    expect($$("[data-menu-acoes] [data-item]").map((i) => i.getAttribute("data-item"))).toEqual(["camera", "galeria"]);
+    await clicar($("[data-menu-acoes]")!.previousElementSibling); // tocar fora fecha
+    expect($("[data-menu-acoes]")).toBeNull();
+    online = false;
+    await escolherNaGaleria(["1.jpg", "qr.jpg", "3.jpg"]);
+    expect($$("[data-foto-escolhida]")).toHaveLength(3);
+    await escrever("Antes da limpeza");
+    const fila = await comentariosNaFila();
+    expect(fila.map((o) => [o.atividadeId, (o.dados as any).texto, (o.dados as any).foto, (o.dados as any).qr])).toEqual([
+      ["aA", "Antes da limpeza", "data:image/jpeg;base64,F-1.jpg", undefined],
+      ["aA", "", "data:image/jpeg;base64,F-qr.jpg", "tok-qr"],
+      ["aA", "", "data:image/jpeg;base64,F-3.jpg", undefined],
+    ]);
+    expect(fila.map((o) => o.seq)).toEqual([...fila.map((o) => o.seq)].sort((x, y) => (x ?? 0) - (y ?? 0)));
+    expect(new Set(fila.map((o) => (o.dados as any).clientId)).size).toBe(3);
+    expect($("[data-fila-fotos]")).toBeNull();
+    await esperarAte(() => $$("[data-mensagem][data-estado='enviando']").length === 3, "três enviando");
+    online = true;
+    await act(async () => { await motor.sincronizar(true); });
+    await esperarAte(() => enviadas.filter((o) => o.tipo === "comentario").length === 3, "subiram");
+    expect(enviadas.filter((o) => o.tipo === "comentario").map((o) => o.dados.foto)).toEqual(["data:image/jpeg;base64,F-1.jpg", "data:image/jpeg;base64,F-qr.jpg", "data:image/jpeg;base64,F-3.jpg"]);
+  });
+
+  it("\"Foto somente pela câmera\" na empresa: o chat não oferece a galeria (o botão vai direto à câmera)", async () => {
+    await abrirVistas("/tecnico?ver=chat", { ...CONFIG_APP_PADRAO, fotoSomenteCamera: true });
+    await esperarAte(() => marcada().length === 1, "seletor");
+    expect($("[data-input-foto]")).toBeNull();
+    const clique = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
+    await clicar($("[data-anexar-foto]"));
+    expect($("[data-menu-acoes]")).toBeNull();
+    expect(clique.mock.contexts[0]).toBe($("[data-input-camera]"));
   });
 });

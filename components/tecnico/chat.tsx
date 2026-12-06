@@ -10,6 +10,7 @@ import { ConversaChat, type EnvioMensagem } from "@/components/chat/conversa";
 import { SeletorOs } from "@/components/chat/seletor-os";
 import { useNovidades } from "@/components/chat/use-novidades";
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
+import { useOrigemFotosChat } from "@/components/tecnico/fotos-chat";
 import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
 import { juntarComFila, osDaResposta, refDaCitada } from "@/lib/chat/regras";
 import { lerQrDaFoto } from "@/lib/qr/leitor";
@@ -291,6 +292,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
 
   const opcoes = useMemo(() => opcoesDoSeletor(osDoDia, herdada, atividades), [osDoDia, herdada, atividades]);
   const osEscolhida = osDoSeletor(escolha, dados?.osPadrao, opcoes);
+  const origemFotos = useOrigemFotosChat(numeroDaOs(osEscolhida, opcoes));
 
   /** Responder: a OS vem da citada (sem atividade dele nela, sem OS); cancelar volta à escolha de antes */
   function aoCitar(m: ComentarioTela | null) {
@@ -452,7 +454,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
         origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
-        onCorrigirEquipamento={corrigirEquipamento}
+        onCorrigirEquipamento={corrigirEquipamento} origemFotos={origemFotos}
         recusa={{ opcoesOs: osDoDia, reenviar: (m, osId) => { void reenviar(m, osId); }, descartar: (m) => { void descartar(m); } }}
         onCancelar={usuario.podeGravar ? (m) => { void cancelar(m); } : undefined}
         acimaDoTexto={<SeletorOs opcoes={opcoes} valor={osEscolhida} onValor={(id) => setEscolha(id)} />} />
