@@ -139,7 +139,8 @@ export type Vista =
   | { ver: "levar"; dia?: string }
   /** CHAT-1: a conversa com o Escritório (uma só; cada mensagem leva a OS dela) — o push abre /tecnico?ver=chat */
   /** CHAT-2: `c` = a conversa aberta (sem ela: a lista curta, ou a principal quando só há ela) */
-  | { ver: "chat"; c?: ChaveConversa }
+  /** A29: `a` = a atividade de onde o chat foi aberto (a OS dela já vem escolhida no seletor) */
+  | { ver: "chat"; c?: ChaveConversa; a?: string }
   | { ver: "os"; a: string; e?: string | null; /** Abre já na câmera rápida (atalho do Meu dia) */ cam?: boolean;
       /** QR lido no Meu dia: equipamento da unidade que o técnico pode incluir nesta atividade (pergunta antes) */ inc?: string | null;
       /** Concluiu o último equipamento: a OS abre já na confirmação da conclusão */ fim?: boolean;
@@ -163,8 +164,11 @@ export function lerVista(search: string): Vista {
   if (ver === "perfil" && (SECOES_PERFIL as readonly string[]).includes(sec ?? "")) return { ver: "perfil", sec: sec as SecaoPerfil };
   if (ver === "levar") { const dia = q.get("dia"); return { ver: "levar", ...(dia && /^\d{4}-\d{2}-\d{2}$/.test(dia) && { dia }) }; }
   // O endereço antigo (…&os=<osId>, de antes da conversa por pessoa) abre a mesma conversa
-  if (ver === "chat" && q.get("c")) return { ver: "chat", c: lerChaveConversa(q.get("c")) };
-  if (ver === "agenda" || ver === "chat" || ver === "perfil" || ver === "desempenho" || ver === "despesas") return { ver };
+  if (ver === "chat") {
+    const origem = q.get("a");
+    return { ver: "chat", ...(q.get("c") && { c: lerChaveConversa(q.get("c")) }), ...(origem && { a: origem }) };
+  }
+  if (ver === "agenda" || ver === "perfil" || ver === "desempenho" || ver === "despesas") return { ver };
   return { ver: "dia" };
 }
 
@@ -174,7 +178,7 @@ export function urlDaVista(v: Vista): string {
   if (v.ver === "equipamento") return `/tecnico?ver=equipamento&q=${encodeURIComponent(v.q)}`;
   if (v.ver === "perfil" && v.sec) return `/tecnico?ver=perfil&sec=${v.sec}`;
   if (v.ver === "levar") return `/tecnico?ver=levar${v.dia ? `&dia=${v.dia}` : ""}`;
-  if (v.ver === "chat") return urlConversaApp(null, v.c);
+  if (v.ver === "chat") return `${urlConversaApp(null, v.c)}${v.a ? `&a=${encodeURIComponent(v.a)}` : ""}`;
   return `/tecnico?ver=${v.ver}`;
 }
 
