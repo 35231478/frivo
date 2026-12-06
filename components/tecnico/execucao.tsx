@@ -880,8 +880,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   /** Item 16: o material padrão dos serviços da OS (retrato) e o lançamento da lista pronta (o caminho do material) */
   materialPadrao?: MaterialPadraoRetrato | null; onLancarMaterial?: (linhas: LinhaSugerida[]) => Promise<void>;
 }) {
-  // O resumo AUTOMÁTICO (Detalhe do T4): o resumo dos serviços por equipamento, montado no aparelho com o que está
-  // gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
+  // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
+  // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
   // o texto que ele editou fica (e volta ao reabrir o Concluir, guardado no aparelho até concluir)
   const base = { ...x, equipamentos: x.equipamentos ?? [], adicionais: x.adicionais ?? [] };
   const automatico = useMemo(() => (x.conclusao.ok ? resumoAutomatico(base) : ""),

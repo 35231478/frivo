@@ -27,6 +27,7 @@ import { ambienteEquipamento, descricaoEquipamento, fabricanteModelo, marcaPadro
 import { textoTecnicosAtividade } from "@/lib/atividade-equipe";
 import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { textoDoTecnico } from "@/lib/relatorio-os/texto-atividade";
+import { ordemDosEquipamentos } from "@/lib/relatorio-os/resumo-equipamentos";
 import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
@@ -404,8 +405,7 @@ export function blocosAtendidos(ativs: Atividade[], unidade: string | null, prin
     // Por último, as "Fotos do serviço" deste equipamento (com a legenda que o técnico escreveu)
     fotos.push(...(servico.doEquipamento.get(e.id) ?? []));
     return { ...blocoEquipamento(e, unidade), checklistTipo, resumoChecklist, checklist, fotos, observacoes, situacao, necessidade };
-  }).sort((a, b) =>
-    comparaNatural(`${a.local.complemento ?? ""}|${a.local.principal ?? ""}|${a.titulo}`, `${b.local.complemento ?? ""}|${b.local.principal ?? ""}|${b.titulo}`));
+  }).sort(ordemDosEquipamentos); // setor, sala e nome (a mesma ordem do resumo do Concluir no app)
 
   const naoAtendidos = [...equips.values()].filter((x) => !x.atividades.size).map(({ e }) => {
     const b = blocoEquipamento(e, unidade);

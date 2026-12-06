@@ -1,8 +1,10 @@
 /**
  * Leva campo 05/12 — "Detalhe do T4", no PostgreSQL real (rotas de verdade): o RESUMO PARA O ESCRITÓRIO.
- *  - o retrato da atividade leva ao aparelho o que o resumo precisa (sala, setor, tipo, capacidade, marca, o item em
- *    atenção com o texto do técnico, o não atendido com o motivo): montado NO APARELHO, sem sinal, pela mesma função;
- *  - a conclusão pela fila (sync) grava o resumo de várias linhas como veio, inteiro, na atividade.
+ *  - o retrato da atividade leva ao aparelho o que o resumo precisa (sala, setor, a identificação do relatório, o item
+ *    em atenção com o texto do técnico, o não atendido com o motivo, a situação e o que precisa quando informados, o
+ *    modelo do relatório): montado NO APARELHO, sem sinal, pela mesma montagem do relatório da atividade;
+ *  - a conclusão pela fila (sync) grava o resumo de várias linhas como veio, inteiro, na atividade;
+ *  - o relatório da atividade (o link) tem as mesmas linhas e grupos que o app montou.
  *   PG_TESTE_URL="postgresql://postgres@localhost:5433/frivo" npx vitest run tests/unit/leva-campo-t4-resumo-pg
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -11,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { PRESETS } from "@/lib/permissoes";
-import { resumoAutomatico } from "@/lib/tecnico/conclusao-os";
+import { resumoAutomatico, resumoDoAparelho } from "@/lib/tecnico/conclusao-os";
 
 const URL_PG = process.env.PG_TESTE_URL;
 const SCHEMA = `teste_resumo_t4_${process.pid}`;
@@ -89,17 +91,53 @@ describe.skipIf(!URL_PG)("Resumo para o escritório na conclusão (PostgreSQL re
     const r = await retrato("aA");
     expect(r.execucao.conclusao.ok).toBe(true);
     const resumo = resumoAutomatico(r.execucao);
+    // O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos), por bloco e sala
     expect(resumo.split("\n")).toEqual([
-      "3 equipamentos atendidos · 1 com atenção · 1 não atendido",
-      "Sala 102, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Atenção: bandeja com lodo, limpar.",
-      "Sala 101, Bloco B: Split Hi-Wall 12.000 BTU/h LG. Normal.",
-      "Recepção: Split Hi-Wall 12.000 BTU/h LG. Normal.",
-      "Sala 104, Bloco B: Split Hi-Wall 12.000 BTU/h LG. Não atendido: sala trancada.",
+      "3 equipamentos atendidos · 1 com defeito · 1 não atendido",
+      "",
+      "Bloco A",
+      "Sala 102: Split Hi-Wall 12.000 BTU/h · LG S4. Atenção: bandeja com lodo, limpar.",
+      "",
+      "Bloco B",
+      "Sala 101: Split Hi-Wall 12.000 BTU/h · LG S4. Normal.",
+      "",
+      "Sem setor informado",
+      "Recepção: Split Hi-Wall 12.000 BTU/h · LG S4. Normal.",
+      "",
+      "Não atendido",
+      "Sala 104, Bloco B: Split Hi-Wall 12.000 BTU/h · LG S4. Motivo: sala trancada.",
     ]);
+    expect(resumo).not.toMatch(/Atenção em|Dreno e bandeja/);
     const [res] = await sync([op("concluir", "aA", { dados: { resumo } })]);
     expect(res).toMatchObject({ ok: true });
     const a = await prisma.atividadeOs.findUnique({ where: { id: "aA" } });
     expect(a.status).toBe("CONCLUIDA");
     expect(a.resumo).toBe(resumo);
+
+    // Um jeito só: o relatório da atividade (o link do cliente), montado no servidor, tem as MESMAS linhas e grupos
+    // que o app montou no aparelho com o retrato
+    const { carregarAtividade } = await import("@/lib/relatorio-server");
+    const rel = await carregarAtividade("aA", a.tokenRelatorio, { fotos: "referencia" });
+    const app = resumoDoAparelho(r.execucao);
+    expect(rel!.conteudo.linhas).toEqual(app.linhas);
+    expect(rel!.conteudo.grupos).toEqual(app.grupos);
+    expect(app.contagem).toBe(`${rel!.conteudo.contagem} · 1 não atendido`);
+  });
+
+  it("a situação e o que precisa informados pelo escritório vão no retrato e no resumo, como no relatório", async () => {
+    comoTecnico();
+    await prisma.atividadeEquipamento.updateMany({ where: { atividadeId: "aA", equipamentoId: "eq1" }, data: { situacao: "PARADO", necessidade: "Troca do compressor" } });
+    await prisma.tipoOs.create({ data: { id: "tVist", empresaId: "e1", nome: "Vistoria", modeloRelatorio: "VISTORIA" } });
+    await prisma.atividadeOs.update({ where: { id: "aA" }, data: { tipoOsId: "tVist" } });
+    const r = await retrato("aA");
+    const e1 = r.execucao.equipamentos.find((e: any) => e.equipamento.id === "eq1");
+    expect([e1.situacao, e1.necessidade]).toEqual(["PARADO", "Troca do compressor"]);
+    // não informado: o campo nem vai (o retrato não cresce à toa)
+    expect(r.execucao.equipamentos.find((e: any) => e.equipamento.id === "eq3")).not.toHaveProperty("situacao");
+    expect(r.execucao.atividade.tipoOs.modeloRelatorio).toBe("VISTORIA");
+    const resumo = resumoAutomatico(r.execucao).split("\n");
+    expect(resumo[0]).toBe("3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido");
+    // o bloco com o parado vem primeiro, como no relatório
+    expect(resumo.slice(2, 4)).toEqual(["Bloco B", "Sala 101: Split Hi-Wall 12.000 BTU/h · LG S4. Parado. Precisa: Troca do compressor."]);
   });
 });

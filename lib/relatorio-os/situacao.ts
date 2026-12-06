@@ -40,15 +40,18 @@ export type Participio = readonly [string, string];
 export const PARTICIPIO_PADRAO: Participio = ["equipamento atendido", "equipamentos atendidos"];
 
 /**
- * A linha de totais do resumo: "3 equipamentos vistoriados · 2 com defeito · 1 parado". NUNCA mostra contagem
- * zerada: o que é zero não entra (sem nenhum atendido, a linha fica vazia).
+ * A linha de totais do resumo: "3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido". NUNCA mostra
+ * contagem zerada: o que é zero não entra (sem nenhum atendido nem não atendido, a linha fica vazia). Os não
+ * atendidos só vêm do resumo do Concluir no app (o relatório da atividade não os conta).
  */
-export function textoContagem(c: { atendidos: number; comDefeito: number; parados: number }, participio: Participio = PARTICIPIO_PADRAO): string {
-  if (c.atendidos <= 0) return "";
+export function textoContagem(c: { atendidos: number; comDefeito: number; parados: number; naoAtendidos?: number }, participio: Participio = PARTICIPIO_PADRAO): string {
+  const nao = c.naoAtendidos ?? 0;
+  if (c.atendidos <= 0 && nao <= 0) return "";
   return [
-    plural(c.atendidos, participio[0], participio[1]),
+    c.atendidos > 0 && plural(c.atendidos, participio[0], participio[1]),
     c.comDefeito > 0 && `${c.comDefeito} com defeito`,
     c.parados > 0 && plural(c.parados, "parado", "parados"),
+    nao > 0 && plural(nao, "não atendido", "não atendidos"),
   ].filter(Boolean).join(" · ");
 }
 

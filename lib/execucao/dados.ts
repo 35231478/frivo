@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { contarFotosGerais } from "@/lib/execucao/fotos-gerais-server";
 import { itensDoPerfil, perfilDoTipoOs, type PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
 import { tipoDoItem } from "@/lib/checklist/tipo";
+import { situacaoValida, type SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import { temModulo } from "@/lib/modulos/servidor";
 import { textoPortaoConsumo } from "@/lib/estoque/separacao";
 import { paraSeparavel } from "@/lib/estoque/separacao-server";
@@ -114,10 +115,19 @@ export interface EquipamentoExecucao {
   formulario: (FormularioExecucao & { campos: CampoFormularioTela[] }) | null;
   faltas: FaltasEquipamento;
   completo: boolean;
+  /**
+   * A situação informada (Normal / Atenção / Parado) e o que o equipamento precisa, como o relatório lê
+   * (atividade_equipamentos): o resumo do Concluir no app monta com eles, no aparelho. null = não informada
+   */
+  situacao?: SituacaoEquipamento | null;
+  necessidade?: string | null;
 }
 export interface Execucao {
-  /** T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral) */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string } & PerfilTipoOs) | null };
+  /**
+   * T2 (13): o tipo de OS leva o perfil do app (abas do equipamento, aba Materiais, checklist geral). `modeloRelatorio`:
+   * o modelo do relatório (a palavra da linha de totais do resumo do Concluir: "vistoriados"), como o relatório lê
+   */
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null } & PerfilTipoOs) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   /** Atividade concluída/cancelada: só leitura (reabra para editar) */
   bloqueada: boolean;
@@ -168,7 +178,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     where: { id: atividadeId, ordemServicoId: osId, empresaId },
     select: {
       id: true, titulo: true, status: true, tipoOsId: true,
-      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true } },
+      tipoOs: { select: { id: true, nome: true, cor: true, exigeEquipamento: true, etapasEquipamento: true, abaMateriais: true, checklistGeral: true, modeloRelatorio: true } },
       empresaId: true, iniciadaEm: true, criadoEm: true,
       ordemServico: { select: { id: true, numero: true, status: true, clienteId: true, unidadeId: true, origem: true, semEquipamentoMotivo: true } },
     },
@@ -181,7 +191,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const vinculos = await prisma.atividadeEquipamento.findMany({
     where: { atividadeId },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }], // vínculos criados juntos: ordem estável (não muda depois de gravar)
-    select: { id: true, feito: true, observacao: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
+    select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
   });
   const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
   // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
@@ -285,10 +295,18 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     const entrada = paraPendencia({ feito: v.feito, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario });
     paraConclusao.push(entrada);
     const faltas = faltasEquipamento(entrada);
-    return { vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas) };
+    // A situação e o que precisa (o relatório lê daqui): só quando informados (o retrato não cresce à toa)
+    const situacao = situacaoValida(v.situacao), necessidade = (v.necessidade ?? "").trim() || null;
+    return {
+      vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
+      ...(situacao && { situacao }), ...(necessidade && { necessidade }),
+    };
   });
   const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento);
-  const tipoOs = atividade.tipoOs ? { id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil } : null;
+  const tipoOs = atividade.tipoOs ? {
+    id: atividade.tipoOs.id, nome: atividade.tipoOs.nome, cor: atividade.tipoOs.cor, ...perfil,
+    ...(atividade.tipoOs.modeloRelatorio && { modeloRelatorio: atividade.tipoOs.modeloRelatorio }),
+  } : null;
 
   return {
     atividade: { id: atividade.id, titulo: atividade.titulo, status: atividade.status, tipoOs },

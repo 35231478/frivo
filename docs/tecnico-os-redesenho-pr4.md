@@ -21,6 +21,10 @@ digitar: o app escreve o resumo, mostra os horários e, depois de concluir, apon
 
    O técnico confere e conclui. Se quiser, corrige ou completa por voz ou teclado. O campo cresce para mostrar o texto
    inteiro.
+
+   Hoje o resumo dos equipamentos sai no formato do resumo do relatório ao cliente, por bloco e sala, com a mesma
+   função (`lib/relatorio-os/resumo-equipamentos.ts › resumoDosEquipamentos` e `textoDoResumo`). Os serviços extras
+   e os materiais continuam no fim.
 3. **Próxima parada** (`components/tecnico/proxima-parada.tsx`). Concluída, a OS mostra logo abaixo do aceite e do
    relatório a próxima OS do Meu dia (hora, cliente, número, endereço), com **"Ir para a próxima"**. Sem outra OS no
    dia: "Nenhuma outra OS hoje." Funciona sem sinal: lê a lista que o Meu dia já guardou no aparelho.

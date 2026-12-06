@@ -2,9 +2,10 @@
 /**
  * Leva campo 05/12 — "Detalhe do T4": o "Resumo para o escritório" na tela Concluir atividade, com o banco do
  * aparelho e o motor reais, SEM SINAL (fetch falha, navigator.onLine = false):
- *  - já preenchido no formato novo (totais; uma linha por equipamento: sala + setor, tipo, capacidade e marca, a
- *    situação e o texto do técnico; atenção primeiro, agrupado por setor; não atendidos com o motivo), montado no
- *    aparelho com o que está gravado nele (lib/relatorio-os/resumo-servicos, a mesma função do R4);
+ *  - já preenchido no formato do resumo do relatório (totais; por bloco e sala, uma linha por equipamento: a
+ *    identificação do relatório, a situação e o texto do técnico; com defeito primeiro; não atendidos com o motivo),
+ *    montado no aparelho com o que está gravado nele (lib/relatorio-os/resumo-equipamentos, a mesma montagem do
+ *    relatório da atividade);
  *  - editável e obrigatório; o que o técnico editou não é sobrescrito (nem ao reabrir, nem quando a OS muda);
  *  - muitos equipamentos: recolhido, com "Ver tudo";
  *  - sem o parágrafo "O app escreveu o resumo…";
@@ -68,12 +69,20 @@ const OS: Eq[] = [
   { id: "e3", titulo: "Split 3", ambiente: "Sala 103", setor: "Bloco A" },
   { id: "e4", titulo: "Split 4", ambiente: "Sala 104", setor: "Bloco B", feito: false, observacao: "sala trancada" },
 ];
+// O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos): totais; por BLOCO e SALA, a identificação do
+// relatório (descrição · marca), a situação e o que foi encontrado; não atendidos com o motivo no fim
 const NOVO_FORMATO = [
-  "3 equipamentos atendidos · 1 com atenção · 1 não atendido",
-  "Sala 102, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Atenção: bandeja com lodo, limpar.",
-  "Sala 103, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Normal.",
-  "Sala 101, Bloco B: Split Hi-Wall 12.000 BTU/h LG. Normal.",
-  "Sala 104, Bloco B: Split Hi-Wall 12.000 BTU/h LG. Não atendido: sala trancada.",
+  "3 equipamentos atendidos · 1 com defeito · 1 não atendido",
+  "",
+  "Bloco A",
+  "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar.",
+  "Sala 103: Split · LG. Normal.",
+  "",
+  "Bloco B",
+  "Sala 101: Split · LG. Normal.",
+  "",
+  "Não atendido",
+  "Sala 104, Bloco B: Split · LG. Motivo: sala trancada.",
 ].join("\n");
 
 const fetchApp = vi.fn(async () => { throw new TypeError("Failed to fetch"); });
@@ -158,8 +167,8 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
     desmontar();
     const mudou = OS.map((e) => (e.id === "e1" ? { ...e, respostas: { i1: r({ status: "ATENCAO", observacao: "filtro rasgado" }), i2: r({ status: "OK" }) } } : e));
     await abrir(mudou);
-    expect(area().value.split("\n").slice(0, 2)).toEqual(["3 equipamentos atendidos · 2 com atenção · 1 não atendido", "Sala 102, Bloco A: Split Hi-Wall 12.000 BTU/h LG. Atenção: bandeja com lodo, limpar."]);
-    expect(area().value).toContain("Sala 101, Bloco B: Split Hi-Wall 12.000 BTU/h LG. Atenção: filtro rasgado.");
+    expect(area().value.split("\n").slice(0, 4)).toEqual(["3 equipamentos atendidos · 2 com defeito · 1 não atendido", "", "Bloco A", "Sala 102: Split · LG. Atenção: bandeja com lodo, limpar."]);
+    expect(area().value).toContain("Bloco B\nSala 101: Split · LG. Atenção: filtro rasgado.\n");
   });
 
   it("obrigatório: apagado, não conclui e mostra a falta", async () => {
@@ -174,8 +183,10 @@ describe("Concluir atividade — o resumo para o escritório no formato novo (se
   it("muitos equipamentos: recolhido, com 'Ver tudo' (e 'Recolher')", async () => {
     const muitos: Eq[] = Array.from({ length: 15 }, (_, i) => ({ id: `m${i + 1}`, titulo: `Split ${i + 1}`, ambiente: `Sala ${i + 1}`, setor: i % 2 ? "Bloco B" : "Bloco A" }));
     await abrir(muitos);
-    expect(area().value.split("\n")).toHaveLength(16);
+    // totais, linha em branco, e por bloco: título, 8 (A) ou 7 (B) salas e a linha em branco entre os dois
+    expect(area().value.split("\n")).toHaveLength(1 + 1 + (1 + 8) + 1 + (1 + 7));
     expect(area().value.split("\n")[0]).toBe("15 equipamentos atendidos");
+    expect(area().value.split("\n").filter((l) => /^Bloco [AB]$/.test(l))).toEqual(["Bloco A", "Bloco B"]);
     expect(Number(area().rows)).toBe(LINHAS_RESUMO_RECOLHIDO);
     const ver = $<HTMLButtonElement>("[data-ver-tudo-resumo]")!;
     expect(ver).toBeTruthy();

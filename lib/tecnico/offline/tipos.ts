@@ -18,6 +18,7 @@ import type { LocalOs } from "@/lib/tecnico/simultaneas";
 import type { OrcamentoTela } from "@/lib/tecnico/precisa-orcamento";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import type { PerfilTipoOs } from "@/lib/os/perfil-tipo-os";
+import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 
@@ -121,6 +122,12 @@ export interface EquipamentoTela {
   cadastradoPorMim?: boolean;
   /** T5: vinculado em campo (e por quem está com o aparelho) e os colegas com fotos/respostas nele; ausente = previsto/antigo */
   desvinculo?: DesvinculoRetrato;
+  /**
+   * A situação informada (Normal / Atenção / Parado) e o que o equipamento precisa, como o relatório lê: o resumo do
+   * Concluir usa (lib/relatorio-os/resumo-equipamentos). Ausentes = não informados (ou retrato antigo): pelo checklist
+   */
+  situacao?: SituacaoEquipamento | null;
+  necessidade?: string | null;
 }
 export interface AdicionalTela {
   id: string | null; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -148,8 +155,11 @@ export interface FotoServicoTela {
   criadoPor?: string | null;
 }
 export interface ExecucaoTela {
-  /** T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os) */
-  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string } & Partial<PerfilTipoOs>) | null };
+  /**
+   * T2 (13): o perfil do tipo de OS (abas); ausente em retratos antigos = o de sempre (lib/os/perfil-tipo-os).
+   * `modeloRelatorio`: o modelo do relatório do tipo (a palavra da linha de totais do resumo do Concluir); ausente = o padrão
+   */
+  atividade: { id: string; titulo: string; status: string; tipoOs: ({ id: string; nome: string; cor: string; modeloRelatorio?: string | null } & Partial<PerfilTipoOs>) | null };
   os: { id: string; numero: string; status: string; clienteId: string; unidadeId: string | null };
   bloqueada: boolean;
   equipamentos: EquipamentoTela[];

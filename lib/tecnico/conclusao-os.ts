@@ -5,70 +5,111 @@
  *  - o RESUMO em números (atendidos, não atendidos, extras, materiais, fotos);
  *  - a PRÓXIMA PARADA do dia, depois de concluir.
  */
-import { avaliarFaixa, avisoFaixa, faixaNaUnidade } from "@/lib/checklist/faixas";
+import { faixaNaUnidade, foraDaFaixa } from "@/lib/checklist/faixas";
 import { horaBR } from "@/lib/fuso";
-import type { CartaoTela, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
-import { LIMITE_RESUMO, resumoDosServicos, type EquipamentoNoResumo } from "@/lib/relatorio-os/resumo-servicos";
+import { ambienteEquipamento, fabricanteModelo, marcaPadronizada } from "@/lib/equipamento-descricao";
+import { modeloDoTipo } from "@/lib/relatorio-os/modelos";
+import type { BlocoEquipamento } from "@/lib/relatorio-os/dados";
+import type { CartaoTela, EquipamentoInfo, EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
+import {
+  LIMITE_RESUMO, ordemDosEquipamentos, resumoDosEquipamentos, textoDoResumo,
+  type EquipamentoDoResumo, type IdentificacaoDoResumo, type ResumoDosEquipamentos,
+} from "@/lib/relatorio-os/resumo-equipamentos";
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const qtd = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 
-/** Medições fora da faixa de um equipamento: "Pressão de sucção 95 psi — abaixo do esperado (115–140 psi)" */
-export function foraDaFaixaDoEquipamento(e: EquipamentoTela): string[] {
-  const linhas: string[] = [];
-  for (const it of e.itens) {
-    if (it.tipoResposta !== "MEDICAO") continue;
-    const r = e.respostas[it.id];
-    if (!r || r.valor === null || r.valor === undefined) continue;
-    const unidade = r.unidade ?? it.unidade;
-    const faixa = faixaNaUnidade({ valorMin: it.valorMin ?? null, valorMax: it.valorMax ?? null, unidade: it.unidade, grandeza: it.grandeza }, unidade);
-    const aviso = avisoFaixa(avaliarFaixa(r.valor, faixa), faixa, unidade);
-    if (aviso) linhas.push(`${it.texto} ${qtd(r.valor)}${unidade ? ` ${unidade}` : ""} — ${aviso.charAt(0).toLowerCase()}${aviso.slice(1)}`);
+/**
+ * A sala e o setor como o relatório lê (lib/relatorio-os/dados › blocoEquipamento: ambienteEquipamento; sem sala, o
+ * setor sobe para o lugar dela). No retrato antigo (sem `ambiente`/`setor`), o `local` já montado ("sala · setor").
+ */
+function localNoAparelho(q: EquipamentoInfo): BlocoEquipamento["local"] {
+  if (q.ambiente !== undefined || q.setor !== undefined) {
+    const a = ambienteEquipamento({ localizacao: q.ambiente ?? null, setor: q.setor ?? null }, null);
+    return { principal: a.principal, complemento: a.complemento, unidade: null };
   }
-  return linhas;
+  const [principal = null, complemento = null] = (q.local ?? "").split(" · ").map((s) => s.trim() || null);
+  return { principal, complemento, unidade: null };
 }
 
-/** Um equipamento da OS como o resumo dos serviços lê (lib/relatorio-os/resumo-servicos): com o que está no aparelho */
-export function equipamentoNoResumo(e: EquipamentoTela): EquipamentoNoResumo {
+/** O equipamento identificado como no relatório: descrição, marca padronizada e modelo, TAG ou número de série */
+function identificacaoNoAparelho(e: EquipamentoTela): IdentificacaoDoResumo {
   const q = e.equipamento;
   return {
-    // A sala é o `ambiente` do retrato; `local` (sala · setor, ou o setor no lugar da sala) só no retrato antigo, sem ele
-    id: q.id, nome: q.titulo, ambiente: q.ambiente !== undefined ? q.ambiente : q.local, setor: q.setor ?? null,
-    tipo: q.tipo?.nome ?? null, capacidade: q.capacidade ?? null, marca: q.marca ?? (q.fabricante || null),
-    atendido: e.feito,
-    atencoes: e.itens.filter((it) => e.respostas[it.id]?.status === "ATENCAO").map((it) => ({ item: it.texto, observacao: e.respostas[it.id]?.observacao ?? null })),
-    foraDaFaixa: e.feito ? foraDaFaixaDoEquipamento(e) : [],
-    observacao: e.observacao,
+    id: q.id, local: localNoAparelho(q), titulo: q.titulo, descricao: q.descricao ?? "",
+    // R4: a marca escrita de um jeito só ("AGRATTO" e "Agratto" saem iguais); retrato antigo: o fabricante já montado
+    fabricante: q.marca !== undefined || q.modelo !== undefined ? fabricanteModelo({ marca: marcaPadronizada(q.marca), modelo: q.modelo }) : q.fabricante ?? "",
+    tag: q.tag ?? null, numeroSerie: q.numeroSerie ?? null,
   };
 }
 
 /**
- * O resumo que o app escreve para o escritório, montado NO APARELHO (sem sinal também): o resumo dos serviços por
- * equipamento (a MESMA função do relatório da OS: totais, uma linha por equipamento com a situação, atenção primeiro,
- * agrupado por setor, não atendidos com o motivo) e, depois, os extras e os materiais. O técnico pode corrigir ou
- * completar antes de concluir; o que ele editou não é sobrescrito (a tela cuida disso).
+ * Um equipamento atendido como o resumo do relatório lê (lib/relatorio-os/resumo-equipamentos), com o que está no
+ * aparelho: as respostas do checklist (a medição fora da faixa avaliada aqui, como o servidor grava), a observação do
+ * técnico e a situação e o que precisa, quando informados.
  */
-export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "materiais" | "conclusao">): string {
+export function equipamentoDoResumo(e: EquipamentoTela): EquipamentoDoResumo {
+  const itens = e.itens.flatMap((it) => {
+    const r = e.respostas[it.id];
+    if (!r) return [];
+    const unidade = r.unidade ?? it.unidade ?? null;
+    const temValor = r.valor !== null && r.valor !== undefined;
+    const faixa = temValor ? faixaNaUnidade({ valorMin: it.valorMin ?? null, valorMax: it.valorMax ?? null, unidade: it.unidade, grandeza: it.grandeza }, unidade) : null;
+    return [{
+      texto: it.texto, status: r.status ?? null, observacao: (r.observacao ?? "").trim() || null,
+      medicao: temValor ? { valor: r.valor!, unidade, fora: foraDaFaixa(r.valor, faixa) } : null,
+    }];
+  });
+  const obs = (e.observacao ?? "").trim();
+  return {
+    ...identificacaoNoAparelho(e),
+    situacao: e.situacao ?? null, necessidade: e.necessidade ?? null,
+    observacoes: obs ? [obs] : [],
+    checklistTipo: [{ itens }],
+  };
+}
+
+/**
+ * O resumo da OS montado NO APARELHO (sem sinal também) pela MESMA função do relatório da atividade: os atendidos na
+ * ordem do relatório (setor, sala e nome), a situação sempre à vista, a palavra dos totais pelo modelo do relatório
+ * do tipo de OS e os não atendidos com o motivo (a observação do técnico).
+ */
+export function resumoDoAparelho(x: Pick<ExecucaoTela, "equipamentos"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): ResumoDosEquipamentos {
+  const modelo = modeloDoTipo(x.atividade?.tipoOs?.modeloRelatorio);
+  return resumoDosEquipamentos(x.equipamentos.filter((e) => e.feito).map(equipamentoDoResumo).sort(ordemDosEquipamentos), {
+    verSituacao: true,
+    ...(modelo && { participio: modelo.participio }),
+    naoAtendidos: x.equipamentos.filter((e) => !e.feito).map((e) => ({ ...identificacaoNoAparelho(e), motivo: e.observacao })).sort(ordemDosEquipamentos),
+  });
+}
+
+/**
+ * O resumo que o app escreve para o escritório: o resumo do relatório escrito em linhas, por bloco e sala
+ * (lib/relatorio-os/resumo-equipamentos › textoDoResumo) e, depois, os extras e os materiais. O técnico pode corrigir
+ * ou completar antes de concluir; o que ele editou não é sobrescrito (a tela cuida disso).
+ */
+export function resumoAutomatico(x: Pick<ExecucaoTela, "equipamentos" | "adicionais" | "materiais" | "conclusao"> & { atividade?: Pick<ExecucaoTela["atividade"], "tipoOs"> }): string {
   const fim: string[] = [];
   if (x.adicionais.length) fim.push(`${x.adicionais.length === 1 ? "Serviço extra" : "Serviços extras"}: ${x.adicionais.map((a) => a.descricao.trim()).filter(Boolean).join("; ")}.`);
   const materiais = x.materiais ?? [];
   if (materiais.length) fim.push(`Materiais: ${materiais.map((m) => `${qtd(m.quantidade)} ${m.unidade} ${m.descricao}`.trim()).join("; ")}.`);
   const resto = fim.join("\n");
   const inicio = x.equipamentos.length
-    ? resumoDosServicos(x.equipamentos.map(equipamentoNoResumo), { limite: Math.max(500, LIMITE_RESUMO - resto.length - 1) }).texto
+    ? textoDoResumo(resumoDoAparelho(x), { limite: Math.max(500, LIMITE_RESUMO - resto.length - 2) })
     : x.conclusao.dispensa ? "Serviço sem equipamento." : "";
-  return [inicio, resto].filter(Boolean).join("\n");
+  return [inicio, resto].filter(Boolean).join("\n\n");
 }
 
 /** Quantas linhas o texto ocupa no celular (~34 letras por linha) */
 const linhasDoTexto = (texto: string) => texto.split("\n").reduce((s, l) => s + Math.max(1, Math.ceil(l.length / 34)), 0);
 /**
- * Recolhido, o campo do resumo mostra até tantas linhas ("Ver tudo" abre o resto): cada equipamento ocupa 2 a 3
- * linhas no celular, então uma OS de até uns 4 equipamentos aparece inteira; com mais, recolhido.
+ * Recolhido, o campo do resumo mostra até tantas linhas ("Ver tudo" abre o resto): cada equipamento ocupa 1 a 3
+ * linhas no celular e cada bloco tem o título e uma linha em branco antes, então uma OS de até uns 4 equipamentos em
+ * 2 blocos (com um não atendido) aparece inteira; com mais, recolhido.
  */
-export const LINHAS_RESUMO_RECOLHIDO = 14;
+export const LINHAS_RESUMO_RECOLHIDO = 16;
 
-/** Quantas linhas o campo precisa para mostrar o resumo e mais uma para completar, de 3 a 14 (recolhido) */
+/** Quantas linhas o campo precisa para mostrar o resumo e mais uma para completar, de 3 a 16 (recolhido) */
 export function linhasDoResumo(texto: string): number {
   return Math.min(LINHAS_RESUMO_RECOLHIDO, Math.max(3, linhasDoTexto(texto) + 1));
 }
