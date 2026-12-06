@@ -24,7 +24,7 @@ import { AvatarConversa } from "@/components/tecnico/imagem-conversa";
 import { IDENTIDADE_PADRAO, placeholderDaConversa, rotuloEscritorio } from "@/lib/chat/identidade";
 import { membroDaChave, MSG_SETOR_INATIVO, NOME_ENCARREGADO, setorDaChave, textoDoAviso, type ChaveConversa, type ConversaDoApp } from "@/lib/chat/canais";
 import {
-  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
+  aplicarCorrecoesDaFila, atividadeDaOs, atividadeDoEnvio, estadoComFila, osDaOrigem, numeroDaOs, CHAVE_LISTA_CONVERSAS, chaveNoAparelho, confirmadasForaDaConversa, conversaValida, destinoDoEnvio, dicaNaoLidas,
   filaDaConversa, iniciais, listaValida, mapaDeAtividades, mensagemPendenteNaFila, mensagensDaFila, mensagensSumidas, MSG_CONVERSA_SEM_SINAL, MSG_MENSAGEM_JA_FOI, opcoesDoSeletor, osDoSeletor, placeholderEncarregado,
   precisaRecarregar, rotuloNaoLidas, semCliente, temLista, URL_LISTA_CONVERSAS, urlDaConversa, urlFotoApp,
   type OsEtiqueta, type RespostaConversa,
@@ -106,7 +106,7 @@ async function listaGuardada(motor: NonNullable<ReturnType<typeof useTecnico>["m
  * balão). CHAT-2: com encarregado (ou, para o líder, com equipe), a tela abre na lista curta das conversas; sem eles, a
  * tela de sempre — direto na conversa com o escritório.
  */
-export function VistaChat({ c }: { c?: ChaveConversa }) {
+export function VistaChat({ c, a }: { c?: ChaveConversa; /** A29: a atividade de onde o chat foi aberto */ a?: string }) {
   const { motor } = useTecnico();
   // undefined = ainda lendo; null = sem lista (só a principal)
   const [lista, setLista] = useState<ConversaDoApp[] | null | undefined>(undefined);
@@ -131,11 +131,11 @@ export function VistaChat({ c }: { c?: ChaveConversa }) {
     if (precisaRecarregar(antes, r.marca)) void carregarLista();
   }, !!motor && !c && temLista(lista));
 
-  if (c) return <ConversaAberta chave={c} comVoltar />;
+  if (c) return <ConversaAberta chave={c} comVoltar origem={a} />;
   if (lista === undefined) return <div className="fixed inset-x-0 mx-auto max-w-2xl" data-vista="chat" data-chat-carregando aria-busy />;
   // Sem lista guardada: a de sempre; se a conversa trouxer outras, o "voltar" mostra a lista (já baixada com ela)
-  if (!temLista(lista)) return <ConversaAberta chave="principal" aoVoltar={setLista} />;
-  return <ListaConversas conversas={lista!} />;
+  if (!temLista(lista)) return <ConversaAberta chave="principal" aoVoltar={setLista} origem={a} />;
+  return <ListaConversas conversas={lista!} origem={a} />;
 }
 
 /** O avatar de uma conversa da lista: a imagem da empresa (a principal), a coroa do líder ou a foto / iniciais do membro */
@@ -156,7 +156,7 @@ function AvatarDaConversa({ c, className }: { c: Pick<ConversaDoApp, "chave" | "
 }
 
 /** CHAT-2: a lista curta — a principal, "Meu encarregado" e (o líder) as conversas da equipe, com as não lidas */
-function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
+function ListaConversas({ conversas, origem }: { conversas: ConversaDoApp[]; origem?: string }) {
   // D8: na lista, a próxima conversa aberta de outro jeito (push, link) põe a lista atrás de novo
   useEffect(() => { veioDaLista = false; }, []);
   return (
@@ -168,7 +168,7 @@ function ListaConversas({ conversas }: { conversas: ConversaDoApp[] }) {
       <ul className="rounded-card border border-surface-border bg-white divide-y divide-surface-border overflow-hidden">
         {conversas.map((c) => (
           <li key={c.chave}>
-            <button type="button" data-conversa={c.chave} onClick={() => { veioDaLista = true; irPara({ ver: "chat", c: c.chave }); }}
+            <button type="button" data-conversa={c.chave} onClick={() => { veioDaLista = true; irPara({ ver: "chat", c: c.chave, ...(origem && { a: origem }) }); }}
               className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-alt touch-target">
               <AvatarDaConversa c={c} />
               <span className="flex-1 min-w-0">
@@ -199,7 +199,7 @@ function DicaDaConversa({ chave, rotulo }: { chave: ChaveConversa; rotulo: strin
  * pela fila do aparelho (com ou sem sinal); sem sinal, a conversa guardada no aparelho. CHAT-2: a mesma tela serve a
  * conversa do encarregado (a fila separa as mensagens de cada conversa; nenhuma aparece na outra).
  */
-function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveConversa; comVoltar?: boolean; aoVoltar?: (lista: ConversaDoApp[]) => void }) {
+function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave: ChaveConversa; comVoltar?: boolean; aoVoltar?: (lista: ConversaDoApp[]) => void; origem?: string }) {
   const { motor, estado, usuario, config } = useTecnico();
   const [carga, setCarga] = useState<Carga | null>(null);
   const [atualizando, setAtualizando] = useState(false);
@@ -290,8 +290,12 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar }: { chave: ChaveCo
     return aplicarCorrecoesDaFila(juntarComFila(servidor, [...daFila, ...sumidas.map((s) => s.m).filter((m) => !ids.has(m.clientId))]), fila, equipamentos);
   }, [servidor, daFila, sumidas, fila, equipamentos]);
 
-  const opcoes = useMemo(() => opcoesDoSeletor(osDoDia, herdada, atividades), [osDoDia, herdada, atividades]);
-  const osEscolhida = osDoSeletor(escolha, dados?.osPadrao, opcoes);
+  // D2: o estado real de cada OS (o do servidor com o que a fila ainda não subiu: pausou sem sinal = "Pausada")
+  const osDoDiaReal = useMemo(() => estadoComFila(osDoDia, fila), [osDoDia, fila]);
+  // A29: aberto de dentro de uma OS, ela já vem escolhida (até o técnico trocar)
+  const daOrigem = useMemo(() => osDaOrigem(origem, osDoDia, atividades), [origem, osDoDia, atividades]);
+  const opcoes = useMemo(() => opcoesDoSeletor(osDoDiaReal, herdada, atividades, daOrigem), [osDoDiaReal, herdada, atividades, daOrigem]);
+  const osEscolhida = osDoSeletor(escolha === undefined && daOrigem ? daOrigem.id : escolha, dados?.osPadrao, opcoes);
   const origemFotos = useOrigemFotosChat(numeroDaOs(osEscolhida, opcoes));
 
   /** Responder: a OS vem da citada (sem atividade dele nela, sem OS); cancelar volta à escolha de antes */

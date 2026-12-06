@@ -55,9 +55,9 @@ export async function GET(req: Request) {
   const conversas = await conversasDoApp(g.empresaId, g.usuarioId, g.tecnicoId, principal, canais);
   // "Exibir dados do cliente" desligado (Equipes › App do colaborador): o nome do cliente nem sai do servidor
   if (!config.exibirDadosCliente) {
-    r.mensagens = r.mensagens.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "" } } : m));
-    r.osDoDia = r.osDoDia.map((o) => ({ ...o, cliente: "" }));
-    r.atividadesDasOs = r.atividadesDasOs.map((o) => ({ ...o, cliente: "" }));
+    r.mensagens = r.mensagens.map((m) => (m.os ? { ...m, os: { ...m.os, cliente: "", local: "" } } : m));
+    r.osDoDia = r.osDoDia.map((o) => ({ ...o, cliente: "", local: "" }));
+    r.atividadesDasOs = r.atividadesDasOs.map((o) => ({ ...o, cliente: "", local: "" }));
   }
   // CHAT-1.3: o nome e a imagem da conversa (o app guarda junto com a conversa: valem sem sinal)
   return NextResponse.json({ ...r, ...extra, conversa, conversas }, { headers: SEM_CACHE });

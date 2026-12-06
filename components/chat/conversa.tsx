@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Send, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { horaBR } from "@/lib/fuso";
@@ -12,9 +12,10 @@ import { FilaFotosChat } from "@/components/chat/fila-fotos";
 import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
-  acharCitada, citacaoDe, DESTAQUE_MS, intercalarAvisos, type AvisoNaConversa, mostraAutor, mostraEtiquetaOs, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada, rotuloDoDia, ROTULO_SEM_OS,
-  enterEnvia, temTecladoFisico, TEXTO_MAX,
+  acharCitada, citacaoDe, DESTAQUE_MS, filtrarPorOs, intercalarAvisos, type AvisoNaConversa, mostraAutor, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada,
+  enterEnvia, temTecladoFisico, TEXTO_MAX, trechosDaConversa,
 } from "@/lib/chat/regras";
+import { TituloDoTrecho } from "@/components/chat/titulo-trecho";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
 import { enviosDoLote, escolhaDaFoto, msgFotosDeFora, vagasNaFila, type EnvioMensagem, type FotoNaFila } from "@/lib/chat/lote-fotos";
 import { dataUrlParaArquivo } from "@/lib/imagem-cliente";
@@ -103,6 +104,8 @@ export function ConversaChat({
   const [destaque, setDestaque] = useState<string | null>(null);
   // Indo até uma citada que não estava carregada: `buscou` = a tela já carregou desde ela
   const [indo, setIndo] = useState<{ c: NonNullable<ComentarioTela["respostaA"]>; buscou: boolean } | null>(null);
+  // A28: segurar o título de um trecho mostra só as mensagens daquela OS (undefined = todas; null = as sem OS)
+  const [filtroOs, setFiltroOs] = useState<{ id: string | null; rotulo: string } | undefined>(undefined);
   const lista = useRef<HTMLDivElement>(null);
   // Está no fim da conversa? Se a área encolher (o teclado abriu), continua no fim — a última mensagem à vista
   const noFim = useRef(true);
@@ -117,6 +120,7 @@ export function ConversaChat({
   const campo = useRef<HTMLTextAreaElement>(null);
   // A fila do aparelho guarda só a referência da citada: a citação vem da própria conversa
   mensagens = useMemo(() => preencherCitacoes(mensagens), [mensagens]);
+  const visiveis = useMemo(() => (filtroOs ? filtrarPorOs(mensagens, filtroOs.id) : mensagens), [mensagens, filtroOs]);
 
   // Rola para o fim quando chega mensagem (e na 1ª vez)
   const ultima = mensagens.at(-1)?.clientId ?? mensagens.at(-1)?.id ?? null;
@@ -257,6 +261,15 @@ export function ConversaChat({
 
   return (
     <div className={cn("flex flex-col min-h-0", className)} data-conversa>
+      {filtroOs && (
+        <div className="flex items-center gap-2 border-b border-surface-border bg-white px-4 py-1.5" data-filtro-os={filtroOs.id ?? "sem-os"}>
+          <span className="flex-1 min-w-0 truncate text-xs font-semibold text-ink" data-filtro-os-rotulo>{filtroOs.rotulo}</span>
+          <button type="button" onClick={() => setFiltroOs(undefined)} aria-label="Ver a conversa inteira" title="Ver a conversa inteira" data-limpar-filtro-os
+            className="shrink-0 rounded-full w-9 h-9 inline-flex items-center justify-center text-ink-muted hover:bg-surface-alt touch-target">
+            <X className="w-4 h-4" aria-hidden />
+          </button>
+        </div>
+      )}
       <div ref={lista} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-4 bg-surface-page" data-mensagens
         onScroll={(e) => { const el = e.currentTarget; noFim.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {carregando && !mensagens.length ? (
@@ -266,51 +279,40 @@ export function ConversaChat({
         ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
           <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
         ) : (
+          // A28: um trecho por dia e OS; o título dele fica preso no topo ao rolar e o do trecho seguinte empurra o anterior
+          // (cada título é `sticky` dentro do próprio trecho — nada fixo na tela: o iPhone não prende nada no rodapé)
           <ul className="space-y-1.5">
-            {intercalarAvisos(mensagens, avisos).map((item) => {
-              if (item.tipo === "aviso") {
-                const a = item.a;
-                return (
-                  <li key={`aviso-${a.id}`} className="flex justify-center py-1" data-aviso-transferencia={a.id}>
-                    <span className="max-w-[90%] text-center text-xs text-ink-muted bg-surface-alt border border-surface-border rounded-full px-3 py-1">
-                      {a.texto} · {horaBR(a.criadoEm)}
-                      {a.onAbrir && <> · <button type="button" onClick={a.onAbrir} className="font-semibold text-primary-700 hover:underline" data-abrir-destino>{a.rotuloAbrir ?? "Abrir"}</button></>}
-                    </span>
-                  </li>
-                );
-              }
-              const { m, i } = item;
-              const ant = mensagens[i - 1];
-              const dia = rotuloDoDia(m.criadoEm);
-              const novoDia = !ant || rotuloDoDia(ant.criadoEm) !== dia;
-              const mostrarAutor = mostraAutor(m, ant, { comEtiquetaOs: mostrarOs });
-              return (
-                <Fragment key={m.clientId ?? m.id ?? i}>
-                  {novoDia && (
-                    <li className="flex justify-center py-1" data-dia>
-                      <span className="text-[11px] font-semibold text-ink-muted bg-white border border-surface-border rounded-full px-2.5 py-0.5">{dia}</span>
-                    </li>
-                  )}
-                  {mostrarOs && mostraEtiquetaOs(m, ant) && (
-                    <li className="flex items-center gap-2 pt-2 pb-0.5" data-etiqueta-os={m.os?.id ?? "sem-os"}>
-                      <span className="h-px flex-1 bg-surface-border" aria-hidden />
-                      {m.os ? (
-                        <button type="button" onClick={() => abrirOs?.(m.os!.id)} disabled={!abrirOs || (podeAbrirOs ? !podeAbrirOs(m.os.id) : false)} title="Abrir a OS"
-                          className="text-[11px] font-semibold text-primary-700 hover:underline disabled:no-underline disabled:cursor-default truncate max-w-[80%]">
-                          {m.os.numero}{m.os.cliente && <>{" "}<span className="font-normal text-ink-muted">{m.os.cliente}</span></>}
-                        </button>
-                      ) : <span className="text-[11px] font-semibold text-ink-subtle">{ROTULO_SEM_OS}</span>}
-                      <span className="h-px flex-1 bg-surface-border" aria-hidden />
-                    </li>
-                  )}
-                  <Balao m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
-                    destacada={!!destaque && destaque === chave(m)}
-                    equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
-                    onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
-                    onAmpliar={(x) => { const k = fotos.findIndex((f) => f.foto?.id === x.foto?.id); if (k >= 0) setAmpliar(k); }} />
-                </Fragment>
-              );
-            })}
+            {trechosDaConversa(intercalarAvisos(visiveis, filtroOs ? [] : avisos), visiveis, mostrarOs).map((t) => (
+              <li key={t.chave} className="space-y-1.5" data-trecho>
+                <TituloDoTrecho t={t} abrirOs={abrirOs} podeAbrirOs={podeAbrirOs}
+                  onFiltrar={mostrarOs ? (id, rotulo) => setFiltroOs({ id, rotulo }) : undefined} />
+                <ul className="space-y-1.5">
+                  {t.itens.map((item) => {
+                    if (item.tipo === "aviso") {
+                      const a = item.a;
+                      return (
+                        <li key={`aviso-${a.id}`} className="flex justify-center py-1" data-aviso-transferencia={a.id}>
+                          <span className="max-w-[90%] text-center text-xs text-ink-muted bg-surface-alt border border-surface-border rounded-full px-3 py-1">
+                            {a.texto} · {horaBR(a.criadoEm)}
+                            {a.onAbrir && <> · <button type="button" onClick={a.onAbrir} className="font-semibold text-primary-700 hover:underline" data-abrir-destino>{a.rotuloAbrir ?? "Abrir"}</button></>}
+                          </span>
+                        </li>
+                      );
+                    }
+                    const { m, i } = item;
+                    const ant = visiveis[i - 1];
+                    const mostrarAutor = mostraAutor(m, ant, { comEtiquetaOs: mostrarOs });
+                    return (
+                      <Balao key={m.clientId ?? m.id ?? i} m={m} mostrarAutor={mostrarAutor} onTentarDeNovo={onTentarDeNovo} recusa={recusa} onCancelar={onCancelar} rotuloEscritorio={rotuloEscritorio} onResponder={aoResponder} onIrParaCitada={irPara}
+                        destacada={!!destaque && destaque === chave(m)}
+                        equipamentos={m.os ? equipamentosDaOs?.(m.os.id)?.equipamentos : undefined}
+                        onCorrigirEquipamento={bloqueio ? undefined : onCorrigirEquipamento} onRelatorio={bloqueio ? undefined : onRelatorio}
+                        onAmpliar={(x) => { const k = fotos.findIndex((f) => f.foto?.id === x.foto?.id); if (k >= 0) setAmpliar(k); }} />
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
       </div>
