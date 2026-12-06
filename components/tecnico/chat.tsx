@@ -11,8 +11,9 @@ import { SeletorOs } from "@/components/chat/seletor-os";
 import { useNovidades } from "@/components/chat/use-novidades";
 import { useAreaVisivel } from "@/components/tecnico/use-area-visivel";
 import { useOrigemFotosChat } from "@/components/tecnico/fotos-chat";
+import { posicaoDaTelaChat } from "@/lib/tecnico/area-visivel";
 import { URL_NOVIDADES_APP } from "@/lib/chat/novidades-cliente";
-import { juntarComFila, osDaResposta, refDaCitada } from "@/lib/chat/regras";
+import { juntarComFila, osDaResposta, refDaCitada, rotuloDaOpcao } from "@/lib/chat/regras";
 import { lerQrDaFoto } from "@/lib/qr/leitor";
 import { equipamentoDoQr } from "@/lib/tecnico/offline/estado";
 import { irPara, urlDaVista, useTecnico } from "@/components/tecnico/contexto";
@@ -427,7 +428,7 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
 
   return (
     <div className="fixed inset-x-0 z-20 mx-auto flex max-w-2xl flex-col bg-surface-page" data-vista="chat" data-chat-conversa data-teclado={area.teclado || undefined}
-      style={{ top: `calc(var(--tec-topo, 0px) + ${area.deslocamento}px)`, height: `calc(${area.altura}px - var(--tec-topo, 0px) - var(--tec-barra, 0px))` }}>
+      style={posicaoDaTelaChat(area)}>
       <header className={cn("flex items-center gap-2.5 border-b border-surface-border bg-white py-2 pr-4", voltar ? "pl-2" : "pl-4")}>
         {voltar && (
           <button type="button" onClick={() => (aoVoltar && dados?.conversas ? aoVoltar(dados.conversas) : voltarParaLista())} aria-label="Voltar para as conversas" title="Conversas" data-voltar-conversas
@@ -457,7 +458,9 @@ function ConversaAberta({ chave, comVoltar = false, aoVoltar, origem }: { chave:
         podeEscrever={usuario.podeGravar} semPermissao={MSG_CHAT_SEM_PERMISSAO}
         onEnviar={enviar} urlFoto={urlFotoApp} onTentarDeNovo={() => { void motor?.tentarDeNovo(); }} placeholder={placeholder} rotuloEscritorio={rotuloEscritorio(conversa)}
         onCitar={aoCitar} carregarAte={carregarAte}
-        origem="APP" osDaMensagem={osEscolhida} equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
+        origem="APP" osDaMensagem={osEscolhida} rotuloDaOs={(id) => rotuloDaOpcao(id, opcoes)}
+        onFiltrarOs={(id) => { if (id === null || opcoes.some((o) => o.osId === id)) setEscolha(id); }}
+        equipamentosDaOs={(id) => equipamentos[id]} lerQr={(f) => lerQrDaFoto(f)} resolverQr={resolverQr}
         onCorrigirEquipamento={corrigirEquipamento} origemFotos={origemFotos}
         recusa={{ opcoesOs: osDoDia, reenviar: (m, osId) => { void reenviar(m, osId); }, descartar: (m) => { void descartar(m); } }}
         onCancelar={usuario.podeGravar ? (m) => { void cancelar(m); } : undefined}

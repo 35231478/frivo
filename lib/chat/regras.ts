@@ -407,6 +407,35 @@ export function tituloDoTrecho(t: Pick<TrechoDaConversa<unknown>, "dia" | "os" |
   return [t.dia, t.os.numero, onde].filter(Boolean).join(" · ");
 }
 
+/** A28: o rótulo da OS na faixa do filtro — "OS-4475 · Henrique Santillo" (o local; sem ele, o cliente); null = "Sem OS" */
+export function rotuloDoFiltroOs(os: { numero: string; cliente?: string | null; local?: string | null } | null): string {
+  if (!os) return ROTULO_SEM_OS;
+  const onde = (os.local ?? "").trim() || (os.cliente ?? "").trim();
+  return [os.numero, onde].filter(Boolean).join(" · ");
+}
+
+/** Hotfix do chat (06/12): o rótulo de uma OS dos chips (null = não está entre eles) */
+export function rotuloDaOpcao(osId: string, opcoes: readonly OsDoDia[]): string | null {
+  const o = opcoes.find((x) => x.osId === osId);
+  return o ? rotuloDoFiltroOs(o) : null;
+}
+
+/** A28: o filtro de OS ligado (undefined = desligado; id null = as sem OS) */
+export interface FiltroOs { id: string | null; rotulo: string }
+
+/**
+ * Hotfix do chat (06/12): escolher a OS nos chips de baixo é trocar de conversa. Com o filtro ligado, a escolha de
+ * outra OS troca o filtro para ela (a faixa do topo acompanha); sem filtro, nada muda. `osId` undefined = a tela não
+ * escolhe OS (nada muda).
+ */
+export function filtroAposEscolhaDaOs(filtro: FiltroOs | undefined, osId: string | null | undefined, rotulo: string): FiltroOs | undefined {
+  if (!filtro || osId === undefined || filtro.id === osId) return filtro;
+  return { id: osId, rotulo };
+}
+
+/** Hotfix do chat (06/12): o filtro ligado numa OS sem mensagem */
+export const MSG_SEM_MENSAGENS_NA_OS = "Sem mensagens nesta OS";
+
 /** A28: só as mensagens de uma OS (null = as sem OS); os avisos de transferência saem do filtro */
 export const filtrarPorOs = <M extends Pick<ComentarioTela, "os">>(mensagens: readonly M[], osId: string | null): M[] =>
   mensagens.filter((m) => (m.os?.id ?? null) === osId);

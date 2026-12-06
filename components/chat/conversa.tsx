@@ -13,7 +13,7 @@ import { MOTIVO_EQUIPAMENTO, vinculoDaFoto, type EquipamentoFotoTela } from "@/l
 import { Lightbox, type ItemLightbox } from "@/components/ui/lightbox";
 import {
   acharCitada, citacaoDe, DESTAQUE_MS, filtrarPorOs, intercalarAvisos, type AvisoNaConversa, mostraAutor, MSG_CITADA_NAO_ENCONTRADA, preencherCitacoes, refDaCitada,
-  enterEnvia, temTecladoFisico, TEXTO_MAX, trechosDaConversa,
+  enterEnvia, temTecladoFisico, TEXTO_MAX, trechosDaConversa, filtroAposEscolhaDaOs, rotuloDoFiltroOs, MSG_SEM_MENSAGENS_NA_OS, type FiltroOs,
 } from "@/lib/chat/regras";
 import { TituloDoTrecho } from "@/components/chat/titulo-trecho";
 import { prepararFoto } from "@/lib/chat/foto-cliente";
@@ -38,7 +38,7 @@ const chave = (m: Pick<ComentarioTela, "clientId" | "id">) => m.clientId ?? m.id
 export function ConversaChat({
   mensagens, carregando, erro, semTextoVazio = false, somenteLeitura, podeEscrever = true, semPermissao, onEnviar, urlFoto, onTentarDeNovo, className, placeholder = "Mensagem",
   mostrarOs = false, abrirOs, podeAbrirOs, acimaDoTexto, onCitar, carregarAte,
-  origem = "ESCRITORIO", osDaMensagem, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
+  origem = "ESCRITORIO", osDaMensagem, rotuloDaOs, onFiltrarOs, equipamentosDaOs, lerQr, resolverQr, onCorrigirEquipamento, onRelatorio, recusa, rotuloEscritorio, avisos, onCancelar,
   origemFotos,
 }: {
   /** A21 (app): de onde as fotos vêm (a galeria, se a empresa deixa, e a câmera em sequência); sem isso, a galeria */
@@ -55,6 +55,10 @@ export function ConversaChat({
   origem?: "APP" | "ESCRITORIO";
   /** A OS da próxima mensagem (a foto se vincula a um equipamento dela) */
   osDaMensagem?: string | null;
+  /** Hotfix do chat: o rótulo da OS escolhida nos chips, para a faixa do filtro ("OS-4476 · Colégio …") */
+  rotuloDaOs?: (osId: string) => string | null | undefined;
+  /** Hotfix do chat: o filtro ligou numa OS (segurar o título): a tela escolhe a mesma OS nos chips */
+  onFiltrarOs?: (osId: string | null) => void;
   equipamentosDaOs?: (osId: string) => InfoEquipamentos | undefined;
   /** App: lê o QR code Frivo na foto escolhida (o leitor que o app já usa) */
   lerQr?: (arquivo: Blob) => Promise<string | null>;
@@ -105,7 +109,7 @@ export function ConversaChat({
   // Indo até uma citada que não estava carregada: `buscou` = a tela já carregou desde ela
   const [indo, setIndo] = useState<{ c: NonNullable<ComentarioTela["respostaA"]>; buscou: boolean } | null>(null);
   // A28: segurar o título de um trecho mostra só as mensagens daquela OS (undefined = todas; null = as sem OS)
-  const [filtroOs, setFiltroOs] = useState<{ id: string | null; rotulo: string } | undefined>(undefined);
+  const [filtroOs, setFiltroOs] = useState<FiltroOs | undefined>(undefined);
   const lista = useRef<HTMLDivElement>(null);
   // Está no fim da conversa? Se a área encolher (o teclado abriu), continua no fim — a última mensagem à vista
   const noFim = useRef(true);
@@ -121,6 +125,19 @@ export function ConversaChat({
   // A fila do aparelho guarda só a referência da citada: a citação vem da própria conversa
   mensagens = useMemo(() => preencherCitacoes(mensagens), [mensagens]);
   const visiveis = useMemo(() => (filtroOs ? filtrarPorOs(mensagens, filtroOs.id) : mensagens), [mensagens, filtroOs]);
+  // Hotfix do chat (06/12): escolher a OS nos chips é trocar de conversa — com o filtro ligado, ele passa para a OS
+  // escolhida (a faixa acompanha); sem filtro, nada muda. Só a TROCA da escolha conta (ligar o filtro não a desfaz).
+  const osAnterior = useRef(osDaMensagem);
+  useEffect(() => {
+    if (osAnterior.current === osDaMensagem) return;
+    osAnterior.current = osDaMensagem;
+    if (osDaMensagem === undefined) return;
+    const daMensagem = osDaMensagem ? mensagens.find((m) => m.os?.id === osDaMensagem)?.os : null;
+    const rotulo = osDaMensagem === null ? rotuloDoFiltroOs(null) : rotuloDaOs?.(osDaMensagem) ?? (daMensagem ? rotuloDoFiltroOs(daMensagem) : "OS");
+    setFiltroOs((f) => filtroAposEscolhaDaOs(f, osDaMensagem, rotulo));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só a troca da OS escolhida
+  }, [osDaMensagem]);
+  const filtrar = (id: string | null, rotulo: string) => { setFiltroOs({ id, rotulo }); onFiltrarOs?.(id); };
 
   // Rola para o fim quando chega mensagem (e na 1ª vez)
   const ultima = mensagens.at(-1)?.clientId ?? mensagens.at(-1)?.id ?? null;
@@ -276,6 +293,8 @@ export function ConversaChat({
           <p className="flex justify-center py-8 text-ink-muted"><Loader2 className="w-5 h-5 animate-spin" aria-label="Carregando" /></p>
         ) : erro ? (
           <p className="text-sm text-atrasado text-center py-8" role="alert">{erro}</p>
+        ) : filtroOs && !visiveis.length ? (
+          <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens-os>{MSG_SEM_MENSAGENS_NA_OS}</p>
         ) : !mensagens.length && !avisos?.length ? (semTextoVazio ? null :
           <p className="text-sm text-ink-muted text-center py-8" data-sem-mensagens>Nenhuma mensagem ainda. A conversa é interna: o cliente não vê.</p>
         ) : (
@@ -284,8 +303,9 @@ export function ConversaChat({
           <ul className="space-y-1.5">
             {trechosDaConversa(intercalarAvisos(visiveis, filtroOs ? [] : avisos), visiveis, mostrarOs).map((t) => (
               <li key={t.chave} className="space-y-1.5" data-trecho>
-                <TituloDoTrecho t={t} abrirOs={abrirOs} podeAbrirOs={podeAbrirOs}
-                  onFiltrar={mostrarOs ? (id, rotulo) => setFiltroOs({ id, rotulo }) : undefined} />
+                {/* Com o filtro ligado, a OS já está na faixa de cima: o título mostra só a data */}
+                <TituloDoTrecho t={t} soData={!!filtroOs} abrirOs={abrirOs} podeAbrirOs={podeAbrirOs}
+                  onFiltrar={mostrarOs ? filtrar : undefined} />
                 <ul className="space-y-1.5">
                   {t.itens.map((item) => {
                     if (item.tipo === "aviso") {
