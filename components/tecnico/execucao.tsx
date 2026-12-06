@@ -498,7 +498,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
         obra={r.cartao.obra ?? null} modulos={r.modulos}
         // A17: o passo Materiais — a lista do previsto vira o lançamento de material de sempre (um por produto e
         // equipamento; baixa no servidor conforme a empresa) ou "Não usei material", pela fila
-        materialPadrao={r.materialPadrao} registrar={registrar}
+        materialPadrao={r.materialPadrao} registrar={registrar} qrDe={qrDe}
         onFechar={() => setConcluir(false)} onConcluir={async (resumo, terminoEm, quantidadeObra, semEquipamentoMotivo, orcamento) => {
         // Item 23: a marcação do orçamento sobe ANTES da conclusão (depois dela, o servidor recusa)
         await registrar([
@@ -845,7 +845,7 @@ export function lerQuantidadeObra(texto: string): number | null {
 /** N13: o que o motivo da conclusão sem equipamento vira (dito ao técnico ao lado do campo) */
 export const MSG_MOTIVO_NA_FILA = `Mínimo de ${MOTIVO_MINIMO} caracteres. O motivo fica na OS e no histórico; sem sinal, vai na fila.`;
 
-export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar }: {
+export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, materialPadrao, registrar, qrDe }: {
   x: ExecucaoTela; /** Início, última gravação e limite: para o término sugerido quando o tempo é suspeito */ tempo?: TempoConclusao;
   /** Projetos (O-2): OS de obra com quantidade prevista na etapa pede (opcional) a quantidade executada */
   obra?: CartaoTela["obra"];
@@ -857,6 +857,8 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   onConcluir: (resumo: string, terminoEm?: string, quantidadeObra?: number | null, semEquipamentoMotivo?: string, orcamento?: PrecisaOrcamento | null) => void;
   /** A17: o material padrão dos serviços da OS (retrato) e a fila do aparelho (o passo Materiais grava por ela) */
   materialPadrao?: MaterialPadraoRetrato | null; registrar?: (ops: NovaOperacao[]) => Promise<void>;
+  /** Item 17: o QR de cada equipamento (o aparelho tem o da unidade), o mesmo cartão da lista da OS */
+  qrDe?: (id: string) => string | null;
 }) {
   // O resumo AUTOMÁTICO: o resumo do relatório da atividade (a mesma montagem, lib/relatorio-os/resumo-equipamentos)
   // escrito em linhas por bloco e sala, montado no aparelho com o que está gravado nele (sem sinal também). Acompanha o que muda na OS (ex.: "Lançar material") ENQUANTO o técnico não mexe;
@@ -937,7 +939,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               // Item 17: os mesmos cartões por bloco da lista da OS; o que falta em cada um, embaixo da linha curta
               <ListaPorBloco itens={pendenciasNaTela(x, c.pendencias)} noModal>
                 {({ equipamento, p, e }) => (
-                  <CartaoEquipamento equipamento={equipamento} estado={e ? estadoDoEquipamento(e) : null} data-pendencia-concluir={p.equipamentoId}
+                  <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(p.equipamentoId)} estado={e ? estadoDoEquipamento(e) : null} data-pendencia-concluir={p.equipamentoId}
                     onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: p.equipamentoId }); }}
                     extra={<span className="block text-sm font-semibold text-atrasado-texto" data-falta-concluir>{textoFaltas(p)}</span>} />
                 )}

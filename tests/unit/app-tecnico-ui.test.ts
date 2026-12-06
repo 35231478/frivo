@@ -894,6 +894,8 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
   });
 
   it("trava de conclusão mantida: atendido com checklist incompleto barra a atividade; completo, conclui (o não atendido não trava)", async () => {
+    // eqA tem etiqueta: o cartão da pendência mostra o QR, como a lista da OS (item 17)
+    ajustarRetrato = (r) => ({ ...r, equipamentosUnidade: [...r.equipamentosUnidade, { ...r.execucao.equipamentos[0].equipamento, tipoEquipamentoId: "te1", qr: { codigo: "QR-0007" } }] }) as RetratoAtividade;
     await offline("eqA");
     await clicar($("[data-tudo-ok]")); // atendido, mas faltam a medição e a foto pedida
     await clicar($("[data-vista=equipamento] button"));
@@ -903,6 +905,8 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     const pendencia = $("[data-pendencias] [data-pendencia-concluir=eqA]")!;
     expect(pendencia.querySelector("[data-sala-equip]")!.textContent).toBe("Sala 1");
     expect(pendencia.querySelector("[data-falta-concluir]")!.textContent).toContain("item sem resposta");
+    expect(pendencia.querySelector("[data-qr-equip]")!.textContent).toContain("0007");
+    expect(pendencia.querySelector("[data-tag-equip]")).toBeNull();
     expect($("[data-confirmar-conclusao]")).toBeNull();
     expect((await fila()).some((o) => o.tipo === "concluir")).toBe(false);
     await clicar(pendencia);
