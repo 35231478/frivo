@@ -234,8 +234,10 @@ Substitui o que acima diz o contrário.
   componente da tela Conversas do escritório (`components/chat/`), então a mudança vale nas duas telas:
   - balão: o nome em destaque e, ao lado, em cinza, de onde escreveu ("Ana Souza escritório", "Bruna Líder
     encarregado", "Carlos Visita técnica"), sem "·";
-  - etiqueta da OS: o número em destaque e o cliente em cinza ("OS-4402 Hospital Santa Luzia"), sem "·";
-  - seletor de OS: o número e o cliente, cada um no seu espaço, sem "·". O nome lido pelo leitor de tela não muda.
+  - etiqueta da OS: substituída pelo título do trecho (A28, pedido do dono no campo, por cima da regra 6): o dia, o
+    número e o local numa linha só, preso no topo ao rolar ("Hoje · OS-4475 · Henrique Santillo");
+  - seletor de OS: chips em duas linhas (A29, pedido do dono): "OS-4477 · Colégio Militar" e, menor, "Higienização ·
+    Conselho…"; o selo embaixo diz o estado real da OS escolhida (D2). Detalhes em `docs/chat-os-estado-trecho.md`.
   - A lista de comentários da OS (`components/tecnico/comentarios.tsx`) não mudou: o papel vem de `NOME_PAPEL`
     e ali continua com `ROTULO_PAPEL`.
 

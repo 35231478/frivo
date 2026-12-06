@@ -19,18 +19,26 @@ const ModulosContext = createContext<ModulosCtx>({ desligados: [], tem: () => tr
  * empresa tem, o outro o que o usuário pode. Alimentado pelo layout do painel, que lê o estado
  * no banco a cada navegação: desligar um módulo vale na hora, sem ninguém precisar sair e entrar.
  */
-export function ModulosProvider({ desligados, children }: { desligados: string[]; children: React.ReactNode }) {
+export function ModulosProvider({ desligados, rotasDesligadas = [], children }: {
+  desligados: string[];
+  /** A17: rotas que uma configuração da empresa desligou (lib/navegacao/rotas-por-configuracao) */
+  rotasDesligadas?: string[];
+  children: React.ReactNode;
+}) {
+  const chaveRotas = rotasDesligadas.join("|");
   const value = useMemo<ModulosCtx>(() => {
     const conjunto = new Set(desligados);
+    const rotas = new Set(chaveRotas ? chaveRotas.split("|") : []);
     return {
       desligados,
       tem: (modulo: string) => empresaTemModulo(conjunto, modulo),
       rotaDesligada: (href: string) => {
+        if (rotas.has(href)) return true;
         const id = moduloDaRotaModular(href);
         return !!id && !empresaTemModulo(conjunto, id);
       },
     };
-  }, [desligados]);
+  }, [desligados, chaveRotas]);
   return <ModulosContext.Provider value={value}>{children}</ModulosContext.Provider>;
 }
 

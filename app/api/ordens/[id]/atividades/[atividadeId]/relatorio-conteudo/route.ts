@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
 import { ambienteEquipamento, nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { SITUACOES_EQUIPAMENTO, situacaoValida } from "@/lib/relatorio-os/situacao";
-import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, higienizacaoSalva, modeloDoTipo } from "@/lib/relatorio-os/modelos";
+import { MAX_METODO_HIGIENIZACAO, MAX_TEXTO_HIGIENIZACAO, higienizacaoSalva, modeloDoTipo, produtoUsadoDosMateriais } from "@/lib/relatorio-os/modelos";
 import { MAX_TEXTO_RELATORIO, correcaoDoTexto } from "@/lib/relatorio-os/texto-atividade";
 
 type Params = { params: Promise<{ id: string; atividadeId: string }> };
@@ -53,12 +53,20 @@ const daEmpresa = (empresaId: string, ordemServicoId: string, atividadeId: strin
   prisma.atividadeOs.findFirst({ where: { id: atividadeId, ordemServicoId, empresaId }, select: SELECT_CONTEUDO });
 
 async function resposta(empresaId: string, a: NonNullable<Awaited<ReturnType<typeof daEmpresa>>>) {
-  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } });
+  const [cfg, lancados] = await Promise.all([
+    prisma.configuracao.findUnique({ where: { empresaId }, select: { relatorioHigienizacao: true } }),
+    // A17: os produtos lançados nesta atividade (o "Produto usado" sai dos que têm registro)
+    prisma.atividadeMaterial.findMany({
+      where: { empresaId, atividadeId: a.id, removidoEm: null, produtoId: { not: null } }, orderBy: { criadoEm: "asc" },
+      select: { produto: { select: { nome: true, fabricante: true, registro: true } } },
+    }),
+  ]);
   const { equipamentos, tipoOs, ...campos } = a;
   return {
     ...campos,
     modelo: modeloDoTipo(tipoOs?.modeloRelatorio)?.id ?? null,
     higienizacaoPadrao: higienizacaoSalva(cfg?.relatorioHigienizacao),
+    higienizacaoDosMateriais: produtoUsadoDosMateriais(lancados.flatMap((l) => (l.produto ? [l.produto] : []))),
     equipamentos: equipamentos.map((e) => {
       const local = ambienteEquipamento(e.equipamento);
       return {
