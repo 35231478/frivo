@@ -71,7 +71,10 @@ describe("a recusa: o porquê e o que fazer", () => {
     // correção T3: "Gravar a série no cadastro" recusada (o escritório já preencheu) também não segura o serviço
     // T5: "Desvincular desta OS" recusado (outro já mexeu, OS concluída) também não segura o serviço
     // Situação do equipamento (opcional) recusada (ex.: a atividade foi concluída) também não segura o serviço
-    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "fotoChatEquipamento", "gravarSerie", "scan", "situacaoEquipamento"]);
+    // A1: mudar a foto de grupo (Antes/Depois) recusada e "Iniciar limpeza" recusado também não seguram o serviço
+    expect([...NAO_TRAVAM].sort()).toEqual(["comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "fotoChatEquipamento", "fotoMomento", "gravarSerie", "iniciarLimpeza", "scan", "situacaoEquipamento"]);
+    expect(travaAtividade({ estado: "erro", tipo: "fotoMomento" })).toBe(false);
+    expect(travaAtividade({ estado: "erro", tipo: "iniciarLimpeza" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "gravarSerie" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "situacaoEquipamento" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "despesaEditar" })).toBe(false);

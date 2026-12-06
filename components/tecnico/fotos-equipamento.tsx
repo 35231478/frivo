@@ -25,17 +25,20 @@ export function MiniaturaFotoEquip({ f, i, onRemover }: { f: FotoTela; i: number
 }
 
 /** As fotos de uma parte do equipamento; com `onLegenda`, a legenda opcional (fotos antes/depois — D4) */
-export function FotosDoEquipamento({ fotos, onRemover, onLegenda }: { fotos: FotoTela[]; onRemover?: (f: FotoTela) => void;
+export function FotosDoEquipamento({ fotos, onRemover, onLegenda, sobreFoto }: { fotos: FotoTela[]; onRemover?: (f: FotoTela) => void;
   /** D4: legenda opcional (fotos antes/depois); ausente = sem legenda (fotos de item) */
-  onLegenda?: (f: FotoTela, legenda: string) => void }) {
+  onLegenda?: (f: FotoTela, legenda: string) => void;
+  /** A1: o toque na própria foto (menu "Mover para…" e o arrasto entre Antes e Depois), sobre a miniatura */
+  sobreFoto?: (f: FotoTela, i: number) => React.ReactNode }) {
   const [editando, setEditando] = useState<FotoTela | null>(null);
   const [texto, setTexto] = useState("");
   if (!fotos.length) return null;
   return (
     <div className="flex flex-wrap gap-3 py-1">
       {fotos.map((f, i) => (
-        <div key={f.clientId ?? f.id ?? i} className="w-20 space-y-1" data-foto-equip>
+        <div key={f.clientId ?? f.id ?? i} className="relative w-20 space-y-1" data-foto-equip>
           <MiniaturaFotoEquip f={f} i={i} onRemover={onRemover ? () => onRemover(f) : undefined} />
+          {sobreFoto?.(f, i)}
           {/* T1: a legenda alinhada à foto (centrada na largura dela); sem legenda, a ação discreta com o lápis (sem o "+" solto) */}
           {onLegenda && (
             <button type="button" onClick={() => { setTexto(f.legenda ?? ""); setEditando(f); }} data-legenda-foto-equip

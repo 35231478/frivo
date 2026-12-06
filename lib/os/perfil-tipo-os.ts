@@ -2,8 +2,13 @@
  * Leva de campo 05/12 (T2, itens 8, 12 e 13): o PERFIL do tipo de OS no app do técnico — regras puras, as mesmas no
  * escritório (cadastro do tipo), no servidor (o checklist da atividade) e no app (as abas, sem sinal também).
  *
- *  - As abas do EQUIPAMENTO: "Antes / Checklist / Depois" (ANTES_DEPOIS, o de sempre: higienização, preventiva e os
- *    demais) ou "Fotos / Checklist" (FOTOS: vistoria).
+ *  - As abas do EQUIPAMENTO, com o antes/depois:
+ *    - ANTES_DEPOIS (o padrão de fábrica; A1): "Fotos / Checklist" com UMA câmera — a primeira sequência é ANTES e,
+ *      depois de "Iniciar limpeza" (ou ao voltar ao equipamento já com fotos), DEPOIS; o técnico não escolhe aba e
+ *      corrige arrastando entre os grupos (lib/tecnico/camera-antes-depois);
+ *    - ANTES_DEPOIS_ABAS: "Antes / Checklist / Depois", cada aba com a sua câmera (o jeito de antes do A1, para quem
+ *      não quer o automático);
+ *    - FOTOS: "Fotos / Checklist" sem antes e depois (vistoria).
  *  - A aba MATERIAIS da OS (a vistoria não usa).
  *  - O CHECKLIST GERAL: sem modelo de checklist próprio para o tipo de OS, usa o geral do tipo de equipamento (o de
  *    sempre) ou abre SEM checklist.
@@ -15,16 +20,20 @@
  */
 import { z } from "zod";
 
-export const ETAPAS_TIPO_OS = ["ANTES_DEPOIS", "FOTOS"] as const;
+export const ETAPAS_TIPO_OS = ["ANTES_DEPOIS", "ANTES_DEPOIS_ABAS", "FOTOS"] as const;
 export type EtapasTipoOs = (typeof ETAPAS_TIPO_OS)[number];
 export const ROTULO_ETAPAS: Record<EtapasTipoOs, string> = {
-  ANTES_DEPOIS: "Antes, Checklist e Depois",
+  ANTES_DEPOIS: "Antes e depois automático (uma câmera)",
+  ANTES_DEPOIS_ABAS: "Antes, Checklist e Depois (em abas)",
   FOTOS: "Fotos e Checklist (vistoria)",
 };
 
 export interface PerfilTipoOs { etapasEquipamento: EtapasTipoOs; abaMateriais: boolean; checklistGeral: boolean }
 
-/** O de sempre: Antes/Checklist/Depois, com Materiais e com o checklist geral (tipo que já existia, OS sem tipo) */
+/**
+ * O padrão de fábrica: antes e depois automático (A1), com Materiais e com o checklist geral (tipo que já existia, OS
+ * sem tipo, empresa nova). Quem prefere as abas Antes/Depois escolhe "em abas" no cadastro do tipo.
+ */
 export const PERFIL_PADRAO: PerfilTipoOs = { etapasEquipamento: "ANTES_DEPOIS", abaMateriais: true, checklistGeral: true };
 
 export const ehEtapasTipoOs = (v: unknown): v is EtapasTipoOs => (ETAPAS_TIPO_OS as readonly unknown[]).includes(v);
@@ -47,8 +56,8 @@ const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 /**
  * A SUGESTÃO pelo nome, só para o formulário de um tipo NOVO (nada é gravado sozinho):
  *  - vistoria: Fotos / Checklist, sem Materiais, sem o checklist geral (usa o modelo próprio, se houver);
- *  - higienização, preventiva, PMOC, limpeza: Antes / Checklist / Depois, com o checklist geral;
- *  - os demais: as abas de sempre, sem o checklist geral (o tipo sem modelo próprio abre sem checklist).
+ *  - higienização, preventiva, PMOC, limpeza: antes e depois automático (o padrão), com o checklist geral;
+ *  - os demais: o antes e depois do padrão, sem o checklist geral (o tipo sem modelo próprio abre sem checklist).
  */
 export function sugestaoPorNome(nome: string): PerfilTipoOs {
   const n = normalizar(nome);
@@ -57,8 +66,14 @@ export function sugestaoPorNome(nome: string): PerfilTipoOs {
   return { etapasEquipamento: "ANTES_DEPOIS", abaMateriais: true, checklistGeral: false };
 }
 
-/** O tipo tem as abas Antes/Depois (o checklist não pede "Foto antes"/"Foto depois"; o app avisa sem foto) */
-export const temAntesDepois = (p: PerfilTipoOs) => p.etapasEquipamento === "ANTES_DEPOIS";
+/**
+ * O tipo tem antes e depois (automático ou em abas): o checklist não pede "Foto antes"/"Foto depois"; o app avisa sem
+ * foto. Só a vistoria (FOTOS) não tem.
+ */
+export const temAntesDepois = (p: PerfilTipoOs) => p.etapasEquipamento !== "FOTOS";
+
+/** A1: uma câmera por equipamento, o antes/depois decidido pelo passo (não pela aba) — o padrão de fábrica */
+export const antesDepoisAutomatico = (p: PerfilTipoOs) => p.etapasEquipamento === "ANTES_DEPOIS";
 
 /**
  * O item do checklist é a foto de antes ou de depois do serviço? ("Foto antes", "Fotos depois do serviço", "Foto do
