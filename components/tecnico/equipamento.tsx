@@ -527,11 +527,12 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         </div>
       )}
 
-      {/* A1: o passo "Iniciar limpeza" fecha as fotos de antes (as próximas vão para Depois) e segue para o checklist */}
+      {/* A1: o passo "Iniciar limpeza" fecha as fotos de antes (as próximas vão para Depois) e segue para o checklist.
+          A18 (varredura): sem a seta (o botão já é a ação) */}
       {etapa === "antesDepois" && !so && mostrarIniciarLimpeza(passoCamera) ? (
         <button type="button" onClick={() => void iniciarLimpeza()} data-iniciar-limpeza
           className="w-full rounded-card border border-primary-200 bg-primary-50 text-primary-700 min-h-[52px] py-3 text-base font-semibold inline-flex items-center justify-center gap-2 touch-target">
-          {ROTULO_INICIAR_LIMPEZA} <ArrowRight className="w-5 h-5" />
+          {ROTULO_INICIAR_LIMPEZA}
         </button>
       ) : seguinteEtapa && (
         <button type="button" onClick={() => irParaEtapa(seguinteEtapa)} data-avancar-etapa={seguinteEtapa}
