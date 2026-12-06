@@ -216,6 +216,34 @@ describe("OS › Relatórios: o editor do conteúdo", () => {
     expect(put.corpo).toMatchObject({ acompanhanteNome: "Marta Nunes", relatorioConclusao: "Precisa de reparo.", equipamentos: [{ equipamentoId: "eq1", situacao: "PARADO", necessidade: null }] });
     expect(document.querySelector("[data-conteudo-salvo]")).not.toBeNull();
   });
+
+  it("salva só a situação que o escritório mexeu: a que o técnico marcou pelo app com o editor aberto não volta para trás", async () => {
+    const { ConteudoRelatorioAtividade } = await import("@/components/os/conteudo-relatorio-atividade");
+    const gravado = {
+      acompanhanteNome: null, acompanhanteFuncao: null, relatorioConclusao: null, relatorioProximoPasso: null,
+      higienizacaoProduto: null, higienizacaoFabricante: null, higienizacaoRegistro: null, higienizacaoMetodo: null, modelo: null,
+      higienizacaoPadrao: { produto: null, fabricante: null, registro: null, metodo: null },
+      equipamentos: [
+        { equipamentoId: "eq1", titulo: "Split sala 1", ambiente: "Sala 1", situacao: "COM_RESTRICAO", necessidade: "limpar dreno" },
+        { equipamentoId: "eq2", titulo: "Split sala 2", ambiente: "Sala 2", situacao: null, necessidade: null },
+      ],
+    };
+    const puts: any[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") puts.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify(gravado), { status: 200 });
+    }));
+    await montar(createElement(ConteudoRelatorioAtividade, { osId: "os1", atividadeId: "a1" }));
+    await act(async () => { $("[data-editar-conteudo-relatorio]")!.click(); });
+    const modal = () => document.querySelector<HTMLElement>("[data-modal-conteudo-relatorio]")!;
+    const salvar = async () => { await act(async () => { modal().querySelector<HTMLButtonElement>("[data-salvar-conteudo-relatorio]")!.click(); }); };
+    await salvar();
+    expect(puts[0].equipamentos).toEqual([]);
+    const select = modal().querySelector<HTMLSelectElement>("[data-situacao-equipamento='eq2'] select")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "PARADO"); select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await salvar();
+    expect(puts[1].equipamentos).toEqual([{ equipamentoId: "eq2", situacao: "PARADO", necessidade: null }]);
+  });
 });
 
 describe("Conferir e enviar: o texto do técnico corrigível, com o original guardado", () => {

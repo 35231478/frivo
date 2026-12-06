@@ -44,6 +44,8 @@ import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
 import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
 import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
+import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
+import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -76,6 +78,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("foto"), equipamentoId: id, dados: fotoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("fotoRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("equipamento"), equipamentoId: id, dados: equipamentoSchema }).strict(),
+  // A situação (Normal / Atenção / Parado) e o que o equipamento precisa, com o valor que o técnico via
+  // (`antes`): o que o escritório corrigiu depois prevalece (lib/tecnico/situacao-equipamento)
+  z.object({ ...base, tipo: z.literal("situacaoEquipamento"), equipamentoId: id, dados: situacaoEquipamentoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("formulario"), equipamentoId: id, dados: formularioSchema }).strict(),
   // `origem: "qr"`: incluído pelo QR lido no Meu dia (o técnico confirmou) — fica no histórico da OS
   z.object({ ...base, tipo: z.literal("vincular"), equipamentoIds: z.array(id).min(1).max(200), origem: z.literal("qr").optional() }).strict(),
@@ -157,7 +162,7 @@ export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem eq
  */
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
-  fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", formulario: "o formulário",
+  fotoRemover: "a exclusão da foto", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
@@ -227,6 +232,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "foto": return adicionarFoto(ctx, op.dados);
     case "fotoRemover": return removerFoto(ctx, { fotoId: op.dados.id, clientId: op.dados.clientId });
     case "equipamento": return marcarEquipamento(ctx, op.dados);
+    case "situacaoEquipamento": return gravarSituacaoEquipamento(ctx, op.dados);
     case "formulario": return responderFormulario(ctx, op.dados);
     case "vincular": return vincularEquipamentos(ctx, op.equipamentoIds, { origem: op.origem });
     case "scan": return vincularPorQr(ctx, op.valor);
@@ -302,6 +308,9 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
   const travadas = new Set<string>();
   // N9: travadas pela recusa "atividade já concluída" — a foto e a resposta seguintes ainda entram (esperaRecusada)
   const concluidas = new Set<string>();
+  // A situação do equipamento recusada não trava a atividade (NAO_TRAVAM), mas a seguinte DO MESMO equipamento espera
+  // por ela: as escolhas do técnico valem na ordem em que ele tocou
+  const situacaoFalhou = new Set<string>();
   const ids = operacoes.map((o) => (o && typeof o === "object" && typeof (o as { id?: unknown }).id === "string" ? (o as { id: string }).id : "")).filter(Boolean);
   const jaFeitas = new Map((await prisma.syncOperacao.findMany({
     where: { id: { in: ids } }, select: { id: true, empresaId: true, usuarioId: true, resultado: true },
@@ -329,7 +338,9 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
       }
       continue;
     }
-    if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))) {
+    const chaveSituacao = op.tipo === "situacaoEquipamento" ? `${op.atividadeId}:${op.equipamentoId}` : null;
+    if ((travadas.has(op.atividadeId) && esperaRecusada(op.tipo)) || (concluidas.has(op.atividadeId) && esperaRecusada(op.tipo, STATUS_JA_CONCLUIDA))
+      || (chaveSituacao && situacaoFalhou.has(chaveSituacao))) {
       resultados.push({ id: op.id, ok: false, status: 0, erro: MSG_ADIADA, adiada: true });
       continue;
     }
@@ -351,6 +362,7 @@ export async function processarLote(ator: Ator, operacoes: unknown[], lote: Opco
     } else {
       // A mensagem do chat e o QR recusados não seguram o resto da atividade (o mesmo do aparelho: NAO_TRAVAM)
       if (!NAO_TRAVAM.has(op.tipo)) (r.status === STATUS_JA_CONCLUIDA ? concluidas : travadas).add(op.atividadeId);
+      if (chaveSituacao) situacaoFalhou.add(chaveSituacao);
       resultados.push({ id: op.id, ok: false, status: r.status, erro: r.erro, ...(r.extra && { extra: json(r.extra) }) });
     }
   }

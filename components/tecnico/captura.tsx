@@ -198,7 +198,7 @@ export function BotaoDitar({ valor, onChange, desabilitado, rotulo }: { valor: s
   );
 }
 
-export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2 }: {
+export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotulo = "Observação", obrigatoria, desabilitado, placeholder, autoFocus, linhas = 2, maxLength }: {
   valor: string; onSalvar: (texto: string) => void;
   /** A cada letra (para habilitar um botão sem esperar sair do campo) */
   aoDigitar?: (texto: string) => void;
@@ -206,6 +206,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
   audio?: string | null; onAudio?: (dataUrl: string | null) => void;
   rotulo?: string; obrigatoria?: boolean; desabilitado?: boolean; placeholder?: string; autoFocus?: boolean;
   /** Altura do campo, em linhas (o resumo automático da conclusão aparece inteiro para conferir) */ linhas?: number;
+  /** Campo curto ("O que precisa"): o limite de letras ao digitar */ maxLength?: number;
 }) {
   const [texto, setTexto] = useState(valor);
   const [gravando, setGravando] = useState(0); // segundos (0 = parado)
@@ -255,7 +256,7 @@ export function ObservacaoVoz({ valor, onSalvar, aoDigitar, audio, onAudio, rotu
       <label className="block text-sm font-semibold text-ink">
         {rotulo}{obrigatoria && <span className="text-atrasado ml-0.5">*</span>}
       </label>
-      <textarea value={texto} rows={linhas} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? "Escreva, dite ou grave um áudio"}
+      <textarea value={texto} rows={linhas} maxLength={maxLength} disabled={desabilitado} autoFocus={autoFocus} placeholder={placeholder ?? "Escreva, dite ou grave um áudio"}
         onChange={(e) => { setTexto(e.target.value); aoDigitar?.(e.target.value); }} onBlur={(e) => salvar(e.target.value)} aria-label={rotulo}
         className="w-full rounded-card border border-surface-border px-3 py-2.5 text-base focus:outline-none focus:ring-4 focus:ring-primary-500/20 disabled:bg-surface-alt" />
       <div className="flex flex-wrap items-center gap-2">

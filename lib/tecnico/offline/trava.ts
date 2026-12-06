@@ -16,7 +16,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // a foto enquanto o técnico estava sem sinal), ele segurava o "Concluir" da OS e, fora de OS, as despesas seguintes
 // N6: o "desfazer cadastro" recusado (ex.: o escritório já mexeu no equipamento) também: o equipamento só fica na OS
 // T5: o "desvincular" recusado (ex.: o colega lançou foto nele, a permissão foi desligada) idem
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento"]);
+// A situação do equipamento (Normal / Atenção / Parado, e o que precisa) também: é opcional, nunca segura o
+// checklist nem o Concluir (a seguinte do MESMO equipamento ainda espera por ela no servidor: lib/tecnico/sync)
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
