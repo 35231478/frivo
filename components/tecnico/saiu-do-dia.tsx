@@ -37,9 +37,9 @@ export function FaixasSaiuDoDia({ hoje, novas }: { hoje: string; novas: SaidaDoD
   return (
     <div className="space-y-2" data-saiu-do-dia>
       {g.itens.map((s) => (
-        <div key={s.atividadeId} role="status" className="rounded-card bg-atencao-claro border border-atencao/30 px-3 py-2 flex items-center gap-3" data-saida={s.atividadeId} data-motivo-saida={s.motivo}>
-          <CalendarX2 className="w-5 h-5 text-atencao-texto shrink-0" aria-hidden />
-          <p className="flex-1 min-w-0 text-sm font-semibold text-atencao-texto">{textoSaida(s)}</p>
+        <div key={s.atividadeId} role="status" className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 flex items-center gap-3" data-saida={s.atividadeId} data-motivo-saida={s.motivo}>
+          <CalendarX2 className="w-5 h-5 text-ink-muted shrink-0" aria-hidden />
+          <p className="flex-1 min-w-0 text-sm font-semibold text-ink">{textoSaida(s)}</p>
           <button type="button" onClick={() => void entendi(s.atividadeId)} data-entendi-saida
             className="min-h-[44px] px-3 text-sm font-semibold text-ink inline-flex items-center gap-1 shrink-0"><X className="w-4 h-4" aria-hidden /> Entendi</button>
         </div>

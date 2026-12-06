@@ -253,8 +253,8 @@ describe("T5: a pergunta com o que existe", () => {
     await esperarAte(async () => (await naFila()).length === 1, "na fila");
     expect(await naFila()).toEqual([{ equipamentoId: "q1", modo: "mover", destinoId: "q2" }]);
     expect(avisos.toast).toHaveBeenCalledWith("Movido para Split hall");
-    // Na tela, já no destino (sem sinal também)
-    expect(linhas()).toEqual(["q2", "q3"]);
+    // Na tela, já no destino (sem sinal também) — A18: na ordem do relatório (mesma sala: o nome desempata)
+    expect(linhas()).toEqual(["q3", "q2"]);
   });
 
   it("colega no equipamento: quem não é o responsável só vê o aviso; o responsável vê a pergunta com o nome", async () => {

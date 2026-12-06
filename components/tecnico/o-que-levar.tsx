@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Package } from "lucide-react";
 import { BotaoVoltar } from "@/components/tecnico/grade";
+import { Dica } from "@/components/ui/dica";
 import { cn, formatarData } from "@/lib/utils";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { chaveDiaBR, diaCivilDeChave } from "@/lib/fuso";
@@ -119,7 +120,8 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
     <div className="space-y-4" data-vista="levar" data-dia-levar={lido.dia}>
       {topo}
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2"><Package className="w-6 h-6 text-primary-700" aria-hidden /> O que levar</h1>
+        <h1 className="text-2xl font-bold text-ink inline-flex items-center gap-2"><Package className="w-6 h-6 text-primary-700" aria-hidden /> O que levar
+          <span className="inline-flex" data-nota-previsao><Dica rotulo="O que levar" texto="Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS." /></span></h1>
         <p className="text-sm text-ink-muted first-letter:uppercase" data-resumo-levar>
           {lido.hoje ? "Hoje" : formatarData(diaCivilDeChave(lido.dia), "EEEE, d 'de' MMM")}{itens.length ? ` · ${resumoDoQueLevar(itens.length, os)}` : ""}
         </p>
@@ -160,7 +162,6 @@ export function VistaOQueLevar({ dia }: { dia?: string }) {
               );
             })}
           </ul>
-          <p className="text-xs text-ink-muted" data-nota-previsao>Previsão pelo que foi lançado nas OS. O “separei” fica só neste aparelho; o que for usado é registrado na OS.</p>
         </>
       )}
     </div>
@@ -173,7 +174,7 @@ export function MarcaDeMateriais({ c }: { c: CartaoTela }) {
   const n = config.oQueLevar ? c.materiais?.length ?? 0 : 0;
   if (!n) return null;
   return (
-    <span className="text-xs font-medium rounded-full px-2 py-0.5 bg-surface-linha text-ink inline-flex items-center gap-1" data-materiais-cartao={n}>
+    <span className="text-xs font-medium text-ink-muted inline-flex items-center gap-1" data-materiais-cartao={n}>
       <Package className="w-3 h-3" aria-hidden /> {quantos(n)}
     </span>
   );

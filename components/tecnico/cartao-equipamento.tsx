@@ -1,0 +1,150 @@
+"use client";
+/**
+ * Item 17 (pedido do Edione) — o EQUIPAMENTO em lista, um jeito só em todo o app:
+ *  - CartaoEquipamento: um cartão por equipamento (8 px entre eles), a SALA como título e, embaixo, em letra menor e
+ *    sem repetir, "Split 9.000 · Consul · QR-1522"; o chip do estado à direita (ChipEstado);
+ *  - ListaPorBloco: os cartões agrupados por bloco, cada grupo com o cabeçalho preso no topo ao rolar e, quando a lista
+ *    tem andamento, o progresso do bloco ("BLOCO ADM · 2 de 6"); sem bloco cadastrado, "Sem bloco";
+ *  - SeletorEquipamento: a pesquisa (sala, TAG, QR, bloco) e a lista por bloco para ESCOLHER um equipamento.
+ * Não depende da tela de execução: recebe o equipamento como o aparelho guarda (EquipamentoInfo), então serve à OS, ao
+ * Concluir, à conferência das fotos e a qualquer tela que precise escolher um equipamento.
+ */
+import { useMemo, useState, type ReactNode } from "react";
+import { Check, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { CARTAO } from "@/components/tecnico/grade";
+import type { EquipamentoInfo } from "@/lib/tecnico/offline/tipos";
+import { cabecalhoDoBloco, gruposPorBloco, linhaDoEquipamento, partesCurtas, ROTULO_SEM_BLOCO } from "@/lib/tecnico/equipamento-na-lista";
+import { ROTULO_ESTADO_EQUIPAMENTO, type EstadoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
+
+/**
+ * O chip do estado, cor = significado (tokens do tema, letra escura sobre o fundo claro, AA): A fazer neutro, Em
+ * andamento azul (o acento), Feito verde com ✓, Atenção âmbar, Parado vermelho, Não atendido cinza.
+ */
+export const CHIP_ESTADO: Record<EstadoEquipamento, string> = {
+  "a-fazer": "bg-white border border-surface-border text-ink-muted",
+  andamento: "bg-acento-claro text-acento-hover",
+  feito: "bg-ok-claro text-ok-texto",
+  atencao: "bg-atencao-claro text-atencao-texto",
+  parado: "bg-atrasado-claro text-atrasado-texto",
+  "nao-atendido": "bg-previsto-claro text-previsto-texto",
+};
+
+export function ChipEstado({ estado }: { estado: EstadoEquipamento }) {
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold", CHIP_ESTADO[estado])}
+      data-chip-estado={estado}>
+      {estado === "feito" && <Check className="w-3.5 h-3.5" aria-hidden />}
+      {ROTULO_ESTADO_EQUIPAMENTO[estado]}
+    </span>
+  );
+}
+
+type InfoDoCartao = Pick<EquipamentoInfo, "id" | "titulo" | "descricao" | "tag" | "local" | "marca" | "setor" | "ambiente"> & Partial<Pick<EquipamentoInfo, "tipo" | "capacidade">>;
+
+/** O miolo do cartão: a sala grande, a linha curta embaixo e o chip à direita (o que envolve decide se é botão ou não) */
+export function MioloEquipamento({ equipamento, qr, estado, extra }: {
+  equipamento: InfoDoCartao; qr?: string | null; estado?: EstadoEquipamento | null; /** Linhas a mais (garantia, comissão) */ extra?: ReactNode;
+}) {
+  const l = linhaDoEquipamento(equipamento);
+  const partes = partesCurtas(l, qr);
+  return (
+    <>
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block text-base font-bold text-ink break-words" data-nome-equip data-sala-equip title={equipamento.titulo}>{l.sala}</span>
+        {partes.length > 0 && (
+          <span className="block text-sm text-ink-muted break-words" data-ident-equip>
+            {/* o QR e a TAG nunca quebram no meio ("QR-" numa linha e "1513" na outra) */}
+            {partes.map(([k, v], i) => <span key={k}>{i > 0 ? " · " : ""}<span className={k === "qr" || k === "tag" ? "whitespace-nowrap tabular-nums" : undefined} {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>)}
+          </span>
+        )}
+        {extra}
+      </span>
+      {estado && <span className="shrink-0 self-center ml-3" data-situacao-texto><ChipEstado estado={estado} /></span>}
+    </>
+  );
+}
+
+/** A caixa do cartão: o cartão do app (components/tecnico/grade › CARTAO), mais compacto que a linha antiga */
+export const CAIXA_CARTAO = cn(CARTAO, "w-full text-left flex items-start px-3 py-2.5");
+
+/** O cartão do equipamento; com `onClick`, é um botão (toque abre ou escolhe) */
+export function CartaoEquipamento({ equipamento, qr, estado, extra, onClick, className, ...dados }: {
+  equipamento: InfoDoCartao; qr?: string | null; estado?: EstadoEquipamento | null; extra?: ReactNode; onClick?: () => void; className?: string;
+} & Record<`data-${string}`, string | boolean | undefined>) {
+  const miolo = <MioloEquipamento equipamento={equipamento} qr={qr} estado={estado} extra={extra} />;
+  if (!onClick) return <div className={cn(CAIXA_CARTAO, className)} {...dados}>{miolo}</div>;
+  return (
+    <button type="button" onClick={onClick} className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target", className)} {...dados}>
+      {miolo}
+    </button>
+  );
+}
+
+/**
+ * Os cartões agrupados por bloco (ordem natural de bloco e sala). O cabeçalho de cada grupo fica preso no topo ao rolar:
+ * na página, logo abaixo do topo do app (--tec-topo); dentro de um modal, no topo dele (`noModal`). `feitos`: com
+ * andamento, o progresso do bloco ("BLOCO ADM · 2 de 6"); sem, só o nome do bloco.
+ */
+export function ListaPorBloco<T extends { equipamento: InfoDoCartao }>({ itens, feitos, noModal, children }: {
+  itens: readonly T[]; feitos?: (itens: readonly T[]) => number; noModal?: boolean;
+  /** Um item da lista (o `li` em volta já existe) */ children: (item: T) => ReactNode;
+}) {
+  const grupos = gruposPorBloco(itens);
+  return (
+    <div className="space-y-3" data-lista-por-bloco>
+      {grupos.map((g) => (
+        <section key={g.bloco ?? ""} data-grupo-bloco={g.bloco ?? ""}>
+          <h3 className={cn("sticky z-10 -mx-1 px-1 py-1.5 text-xs font-bold tracking-wide text-ink-muted bg-surface-page", noModal ? "top-0 bg-white" : "top-[var(--tec-topo,0px)]")}
+            data-rotulo-bloco>
+            {feitos ? cabecalhoDoBloco(g.bloco, feitos(g.itens), g.itens.length) : (g.bloco ?? ROTULO_SEM_BLOCO).toLocaleUpperCase("pt-BR")}
+          </h3>
+          <ul className="space-y-2" data-lista-equipamentos>
+            {g.itens.map((e) => <li key={e.equipamento.id} className="relative" data-item-bloco={e.equipamento.id}>{children(e)}</li>)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Uma seção do seletor ("Nesta OS", "Outros da unidade"); sem rótulo, a lista vai direto */
+export interface SecaoDoSeletor { rotulo?: string; equipamentos: readonly InfoDoCartao[] }
+
+/**
+ * Escolher um equipamento: UMA pesquisa (sala, TAG, QR, bloco, tipo, marca) sobre todas as seções e, em cada seção, os
+ * cartões por bloco. `qrDe`: o código do QR de cada equipamento (o aparelho tem o da unidade); `estadoDe`: o chip,
+ * quando a tela tem andamento.
+ */
+export function SeletorEquipamento({ secoes, onEscolher, qrDe, estadoDe, noModal = true, vazio = "Nenhum equipamento encontrado" }: {
+  secoes: readonly SecaoDoSeletor[]; onEscolher: (id: string) => void; qrDe?: (id: string) => string | null | undefined;
+  estadoDe?: (id: string) => EstadoEquipamento | null | undefined; noModal?: boolean; vazio?: string;
+}) {
+  const [busca, setBusca] = useState("");
+  const filtradas = useMemo(() => secoes.map((s) => ({
+    rotulo: s.rotulo, itens: s.equipamentos.filter((q) => equipamentoBateBusca(q, busca, qrDe?.(q.id))).map((q) => ({ equipamento: q })),
+  })).filter((s) => s.itens.length), [secoes, busca, qrDe]);
+  const total = secoes.reduce((n, s) => n + s.equipamentos.length, 0);
+  return (
+    <div className="space-y-3" data-seletor-equipamento>
+      {total > 1 && (
+        <div className="relative">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden />
+          <input value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Pesquisar por sala, TAG, QR ou bloco" aria-label="Pesquisar equipamento"
+            className="w-full rounded-card border border-surface-campo bg-white pl-9 pr-3 py-3 text-base" data-busca-seletor />
+        </div>
+      )}
+      {!filtradas.length && <p className="text-sm text-ink-muted" data-seletor-vazio>{vazio}</p>}
+      {filtradas.map((s) => (
+        <div key={s.rotulo ?? ""} className="space-y-2" data-secao-seletor={s.rotulo ?? ""}>
+          {s.rotulo && <p className="text-sm font-semibold text-ink">{s.rotulo}</p>}
+          <ListaPorBloco itens={s.itens} noModal={noModal}>
+            {(e) => <CartaoEquipamento equipamento={e.equipamento} qr={qrDe?.(e.equipamento.id)} estado={estadoDe?.(e.equipamento.id)}
+              onClick={() => onEscolher(e.equipamento.id)} data-opcao-equipamento={e.equipamento.id} />}
+          </ListaPorBloco>
+        </div>
+      ))}
+    </div>
+  );
+}

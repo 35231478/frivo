@@ -39,6 +39,8 @@ afterEach(() => { if (root) act(() => root.unmount()); caixa?.remove(); root = u
 const $ = <T extends Element = HTMLElement>(s: string) => (document.body.querySelector(s) as T | null);
 const $$ = (s: string) => [...document.body.querySelectorAll(s)] as HTMLElement[];
 const texto = (el: Element | null = document.body) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+/** O texto do (i) dentro de `el` (o balão vai para o body, ligado ao botão por aria-describedby) */
+const textoDaDica = (el: Element | null) => texto(document.getElementById(el?.querySelector("[data-dica]")?.getAttribute("aria-describedby") ?? "") ?? null);
 const esperar = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 2)); }); };
 const clicar = async (el: Element | string | null | undefined) => { const alvo = typeof el === "string" ? $(el) : el; expect(alvo, String(el)).toBeTruthy(); await act(async () => { (alvo as HTMLElement).click(); }); await esperar(); };
 async function digitar(alvo: string | Element, valor: string) {
@@ -338,7 +340,8 @@ describe("App do técnico: a vista Desempenho", () => {
     expect($("[data-meu-bonus-situacao]")?.getAttribute("data-meu-bonus-situacao")).toBe("projetado");
     expect(texto($("[data-meu-bonus-situacao]"))).toContain("Bônus projetado");
     expect(reais($("[data-meu-bonus]"))).toBe("R$ 100,00");
-    expect(texto($("[data-explica-bonus]"))).toBe("Projeção: muda até o escritório fechar o mês.");
+    // A18: o porquê no (i) ao lado do rótulo, fora do meio da tela
+    expect(textoDaDica($("[data-explica-bonus]"))).toBe("Projeção: muda até o escritório fechar o mês.");
     expect(texto($("[data-resumo]"))).toContain("Meta mínima: 70% · Bronze 70% · Ouro 90%");
     expect($("[data-premios-ganhos]")).toBeNull();
   });
@@ -366,7 +369,7 @@ describe("App do técnico: a vista Desempenho", () => {
     expect(texto($("[data-meu-bonus-situacao]"))).toContain("Bônus fechado");
     expect($("[data-meu-bonus-situacao]")?.getAttribute("data-meu-bonus-situacao")).toBe("fechado");
     expect(reais($("[data-meu-bonus]"))).toBe("R$ 350,00");
-    expect(texto($("[data-explica-bonus]"))).toBe("Mês fechado em 02/12/2026: o valor é definitivo.");
+    expect(textoDaDica($("[data-explica-bonus]"))).toBe("Mês fechado em 02/12/2026: o valor é definitivo.");
     expect(texto($("[data-premios-ganhos]"))).toBe("Premiação do mês conquistada: Caixa de som.");
     expect(texto($("[data-titulo-premio]"))).toBe("Prêmio do mês"); // mês fechado: a disputa acabou
     expect(texto($('[data-metrica="avaliacao"] [data-metrica-valor]'))).toBe("—");

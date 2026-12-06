@@ -248,7 +248,10 @@ describe("botão de rota das OS: igual a antes", () => {
     await montarRota();
     expect(texto($("[data-rota]"))).toBe("Como chegar");
     await clicar($("[data-rota]"));
-    expect(texto($("[data-escolher-rota]"))).toContain("O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.");
+    // A18: o aviso no (i), embaixo dos apps (fora do meio da tela)
+    const dica = $("[data-escolher-rota] [data-dica]")!;
+    expect(texto(document.getElementById(dica.getAttribute("aria-describedby")!))).toBe("O app escolhido fica lembrado neste aparelho. Troque em Perfil › App de rota.");
+    expect(texto($("[data-escolher-rota]"))).toBe("Google Maps Waze");
     await clicar($('[data-abrir-rota="waze"]'));
     expect(window.localStorage.getItem("frivo:app-rota")).toBe("waze");
   });

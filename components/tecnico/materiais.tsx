@@ -46,7 +46,7 @@ export function MateriaisUsados({ x, registrar, equipamentoId, nomeEquipamento }
     <section className="space-y-2" data-materiais={equipamentoId ?? "atividade"}>
       <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5">
         <Package className="w-4 h-4 text-ink-muted" /> Materiais usados
-        {lista.length > 0 && <span className="text-xs font-semibold rounded-full bg-surface-linha text-ink px-2 py-0.5" data-contagem-materiais>{lista.length}</span>}
+        {lista.length > 0 && <span className="text-sm font-semibold text-ink-muted tabular-nums" data-contagem-materiais>{lista.length}</span>}
         <Dica rotulo="Materiais usados" texto="Busque no catálogo e informe a quantidade. Aparece o saldo disponível; passou dele, lança assim mesmo e o escritório é avisado. O separado para esta OS é abatido da separação. Funciona sem sinal." />
       </h2>
       {lista.length > 0 && (
@@ -233,7 +233,7 @@ export function ModalMaterial({ x, registrar, linha, equipamentoId, onFechar }: 
               <BotaoDoCliente ativo={doCliente} onTrocar={() => setDoCliente((v) => !v)} chave="material" />
               {!qtdOk && <p className="text-xs text-atrasado-texto" data-qtd-invalida>Informe uma quantidade maior que zero.</p>}
               {saldo && !aviso && <p className="text-sm text-ink-muted" data-saldo-material>{textoSaldo(saldo.disponivel, saldo.separado, unid)}</p>}
-              {aviso && <p className="rounded-card bg-atencao-claro border border-atencao text-atencao-texto px-3 py-2 text-sm font-semibold" role="status" data-aviso-sem-saldo>{aviso}</p>}
+              {aviso && <p className="rounded-card bg-surface-alt border border-surface-border text-ink px-3 py-2 text-sm font-semibold" role="status" data-aviso-sem-saldo>{aviso}</p>}
             </div>
             {x.equipamentos.length > 0 && (
               <label className="block space-y-1">

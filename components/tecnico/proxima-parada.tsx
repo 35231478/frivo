@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarCheck2, MapPin } from "lucide-react";
+import { CalendarCheck2, MapPin } from "lucide-react";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { situacaoDoCartao } from "@/lib/tecnico/chegada";
 import { proximaParada } from "@/lib/tecnico/conclusao-os";
@@ -54,8 +54,8 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
         </span>
       </div>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-ir-proxima-parada
-        className="w-full rounded-card border-2 border-primary-600 bg-white text-primary-700 py-3 text-base font-bold inline-flex items-center justify-center gap-2 touch-target">
-        Ir para a próxima <ArrowRight className="w-5 h-5" aria-hidden />
+        className="w-full rounded-card border-2 border-primary-600 bg-white text-primary-700 py-3 text-base font-bold inline-flex items-center justify-center touch-target">
+        Ir para a próxima
       </button>
     </section>
   );

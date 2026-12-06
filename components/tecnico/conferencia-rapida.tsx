@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCheck, CheckCircle2, ChevronRight, HelpCircle, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
+import { Camera, CheckCheck, CheckCircle2, HelpCircle, Loader2, Plus, Scissors, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
+import { Dica } from "@/components/ui/dica";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { irPara, useTecnico } from "@/components/tecnico/contexto";
 import { useRapida } from "@/components/tecnico/camera-rapida";
 import { ModalCadastroEquipamento } from "@/components/tecnico/cadastro-equipamento";
 import { srcFoto } from "@/components/tecnico/fotos-equipamento";
+import { SeletorEquipamento } from "@/components/tecnico/cartao-equipamento";
 import {
   MOTIVO_A_IDENTIFICAR, agrupar, contarMomentos, identificar, legendaAutomatica, operacoesDoGrupo, resumoMomentos,
   type Destino, type GrupoRapido, type GrupoSalvo, type Identidade,
@@ -122,15 +124,15 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
         {pendentes.length > 0 && (
           <section className="space-y-2" data-conferencia-pendentes>
-            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><HelpCircle className="w-4 h-4 text-atencao" /> A identificar ({pendentes.length})</h3>
-            <p className="text-xs text-ink-muted">Sem etiqueta QR nas fotos, o app não escolhe o equipamento: diga de quem é cada grupo.</p>
+            <h3 className="text-sm font-bold text-ink inline-flex items-center gap-1.5"><HelpCircle className="w-4 h-4 text-ink-muted" /> A identificar ({pendentes.length})
+              <Dica rotulo="A identificar" texto="Sem etiqueta QR nas fotos, o app não escolhe o equipamento: diga de quem é cada grupo." /></h3>
             {pendentes.map(({ g, identidade }) => (
-              <article key={g.id} className="rounded-card border border-atencao/30 bg-atencao-claro p-3 space-y-2" data-grupo={g.id} data-grupo-estado="a-identificar" data-motivo={identidade.motivo}>
+              <article key={g.id} className="rounded-card border border-surface-border bg-surface-alt p-3 space-y-2" data-grupo={g.id} data-grupo-estado="a-identificar" data-motivo={identidade.motivo}>
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-ink">{plural(g.fotos.length)} · {resumoMomentos(contarMomentos(g.fotos))}</p>
                   {gravando === g.id && <Loader2 className="w-4 h-4 animate-spin text-ink-muted" />}
                 </div>
-                <p className="text-xs text-atencao-texto" data-grupo-motivo>{MOTIVO_A_IDENTIFICAR[identidade.motivo]}</p>
+                <p className="text-xs text-ink-muted" data-grupo-motivo>{MOTIVO_A_IDENTIFICAR[identidade.motivo]}</p>
                 <ul className="flex gap-2 overflow-x-auto py-1" aria-label="Fotos do grupo">
                   {g.fotos.map((f, i) => (
                     <li key={f.id} className="shrink-0">
@@ -151,7 +153,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setEscolher(g)} disabled={!!gravando} data-escolher-equipamento
                       className="col-span-2 rounded-card bg-primary-600 text-white py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target disabled:opacity-50">
-                      Escolher o equipamento <ChevronRight className="w-4 h-4" />
+                      Escolher o equipamento
                     </button>
                     {podeCadastrar && (
                       <button type="button" onClick={() => setEtiquetar({ grupo: g, etiqueta: identidade.etiqueta ?? null })} disabled={!!gravando} data-etiquetar
@@ -209,7 +211,7 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
                       )}
                       <button type="button" onClick={() => { onFechar(); irPara({ ver: "os", a: atividadeId, e: eq.equipamento.id }); }} data-abrir-equipamento
                         className={cn("rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-1 touch-target", !temChecklist && "col-span-2")}>
-                        Abrir <ChevronRight className="w-4 h-4" />
+                        Abrir
                       </button>
                     </div>
                   )}
@@ -233,24 +235,14 @@ export function ConferenciaRapida({ r, x, registrar, onFechar, onMaisFotos }: {
 
       {escolher && (
         <Modal aberto titulo="De qual equipamento são as fotos?" onFechar={() => setEscolher(null)}>
+          {/* Item 17: o seletor de equipamento do app (a pesquisa e os cartões por bloco, um jeito só) */}
           <div className="space-y-3" data-escolha-equipamento>
-            {[{ rotulo: "Nesta OS", lista: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros da unidade", lista: outrosDaUnidade }].filter((b) => b.lista.length).map((bloco) => (
-              <div key={bloco.rotulo} className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">{bloco.rotulo}</p>
-                <ul className="space-y-2">
-                  {bloco.lista.map((e) => (
-                    <li key={e.id}>
-                      <button type="button" data-opcao-equipamento={e.id} onClick={() => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: e.id, por: "tecnico" }); }}
-                        className="w-full text-left rounded-card border border-surface-border bg-white p-3 touch-target active:bg-surface-alt">
-                        <span className="block font-semibold text-ink">{e.titulo}</span>
-                        <span className="block text-xs text-ink-muted">{[e.tipo?.nome, e.tag && `TAG ${e.tag}`, e.local].filter(Boolean).join(" · ")}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {!x.equipamentos.length && !outrosDaUnidade.length && <p className="text-sm text-ink-muted">Nenhum equipamento nesta unidade ainda. Use “Etiquetar novo”.</p>}
+            {x.equipamentos.length || outrosDaUnidade.length ? (
+              <SeletorEquipamento
+                secoes={[{ rotulo: "Nesta OS", equipamentos: x.equipamentos.map((e) => e.equipamento) }, { rotulo: "Outros da unidade", equipamentos: outrosDaUnidade }]}
+                qrDe={(id) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo}
+                onEscolher={(id) => { const g = escolher; setEscolher(null); void resolver(g, { tipo: "equipamento", equipamentoId: id, por: "tecnico" }); }} />
+            ) : <p className="text-sm text-ink-muted">Nenhum equipamento nesta unidade ainda. Use “Etiquetar novo”.</p>}
           </div>
         </Modal>
       )}
