@@ -18,7 +18,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // T5: o "desvincular" recusado (ex.: o colega lançou foto nele, a permissão foi desligada) idem
 // A situação do equipamento (Normal / Atenção / Parado, e o que precisa) também: é opcional, nunca segura o
 // checklist nem o Concluir (a seguinte do MESMO equipamento ainda espera por ela no servidor: lib/tecnico/sync)
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento"]);
+// A1: a foto movida entre Antes e Depois e o "Iniciar limpeza" também: recusados (ex.: a foto foi apagada pelo colega),
+// não seguram o checklist, as fotos nem o Concluir
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como
@@ -34,7 +36,8 @@ export const iniciaAtividade = (ops: readonly { tipo: string }[]) => ops.some((o
  * se perde; a atividade continua concluída); o resto volta recusado com este código, e a mensagem diz quem concluiu.
  */
 export const STATUS_JA_CONCLUIDA = 410;
-export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", "resposta"]);
+// A1: a foto movida entre Antes e Depois entra como a foto (a correção do grupo acompanha a foto tirada sem sinal)
+export const ENTRAM_DEPOIS_DE_CONCLUIDA: ReadonlySet<string> = new Set(["foto", "resposta", "fotoMomento"]);
 
 /**
  * A gravação `tipo` espera uma recusada da mesma atividade, gravada antes dela? A mensagem do chat nunca espera

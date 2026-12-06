@@ -121,6 +121,8 @@ export interface EquipamentoExecucao {
    */
   situacao?: SituacaoEquipamento | null;
   necessidade?: string | null;
+  /** A1: o toque "Iniciar limpeza" no app; ausente = não tocado (a câmera do app decide pelas fotos) */
+  limpezaIniciadaEm?: Date | null;
 }
 export interface Execucao {
   /**
@@ -191,7 +193,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
   const vinculos = await prisma.atividadeEquipamento.findMany({
     where: { atividadeId },
     orderBy: [{ criadoEm: "asc" }, { id: "asc" }], // vínculos criados juntos: ordem estável (não muda depois de gravar)
-    select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
+    select: { id: true, feito: true, observacao: true, situacao: true, necessidade: true, limpezaIniciadaEm: true, equipamento: { select: SELECT_EQUIP_EXECUCAO } },
   });
   const tipoIds = [...new Set(vinculos.map((v) => v.equipamento.tipoEquipamentoId).filter((x): x is string => !!x))];
   // D10: o modelo de checklist de cada tipo nesta atividade (o do tipo da OS, senão o geral; congelado se já começou)
@@ -300,6 +302,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     return {
       vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
       ...(situacao && { situacao }), ...(necessidade && { necessidade }),
+      ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
     };
   });
   const conclusao = verificarConclusao(paraConclusao, dispensaEquipamento);

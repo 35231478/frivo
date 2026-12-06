@@ -2954,6 +2954,9 @@ model AtividadeEquipamento {
   /// T5 (leva de campo 05/12): o USUÁRIO que vinculou pelo app (lista da unidade, QR, cadastro em campo). Vazio = previsto
   /// na OS (escritório, contrato, PMOC) ou vínculo de antes desta coluna: o app não desvincula, só "não atendido"
   vinculadoEmCampoPorId String? @map("vinculado_em_campo_por_id")
+  /// A1: o toque "Iniciar limpeza" no app (o horário do aparelho; o primeiro vale). Dali em diante a câmera do
+  /// equipamento manda as fotos para DEPOIS (lib/tecnico/camera-antes-depois). Vazio = não tocado
+  limpezaIniciadaEm DateTime? @map("limpeza_iniciada_em")
 
   atividade   AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
   equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
