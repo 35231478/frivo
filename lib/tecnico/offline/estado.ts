@@ -12,6 +12,7 @@ import { aplicarMaterial, removerMaterialDaLista } from "@/lib/tecnico/materiais
 import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
+import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
 import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
@@ -93,8 +94,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "iniciar":
       return x.atividade.status === "AGENDADA" ? { ...x, atividade: { ...x.atividade, status: "EM_ANDAMENTO" } } : x;
 
-    case "concluir":
-      return { ...x, atividade: { ...x.atividade, status: "CONCLUIDA" }, bloqueada: true, pausa: null };
+    case "concluir": {
+      // Item 4 (2ª rodada): o "Acompanhado por" que foi junto vale já (a assinatura do cliente abre com o mesmo nome)
+      const acompanhante = acompanhanteNaTela(x.acompanhante, op.dados.acompanhante);
+      return { ...x, atividade: { ...x.atividade, status: "CONCLUIDA" }, bloqueada: true, pausa: null, ...(acompanhante && { acompanhante }) };
+    }
 
     // D1: a pausa vale já na tela (sem sinal também); o servidor confere o motivo ao sincronizar
     case "pausar":

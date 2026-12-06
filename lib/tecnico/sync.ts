@@ -42,6 +42,8 @@ import { motivoSemEquipamentoSchema } from "@/lib/os/sem-equipamento";
 import { lerAoResponderTecnico } from "@/lib/chat/pessoas-servidor";
 import { conferirSimultanea } from "@/lib/execucao/simultaneas-server";
 import { precisaOrcamentoSchema } from "@/lib/tecnico/precisa-orcamento";
+import { acompanhanteSchema } from "@/lib/tecnico/acompanhante";
+import { gravarAcompanhante } from "@/lib/execucao/acompanhante";
 import { marcarPrecisaOrcamento } from "@/lib/execucao/precisa-orcamento";
 import { registrarMaterialSugerido } from "@/lib/execucao/material-padrao";
 import { modoMateriais, semMaterialSchema, travaMateriais } from "@/lib/tecnico/materiais-concluir";
@@ -130,7 +132,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   // Leva campo (item 23): "Precisa de orçamento" (marca ou desmarca, com observação curta) — conferido no servidor
   z.object({ ...base, tipo: z.literal("precisaOrcamento"), dados: precisaOrcamentoSchema }).strict(),
   // N13: OS sem equipamento quando o tipo exige — o motivo vai JUNTO da conclusão (sem sinal também; quem conclui OS)
-  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional() }).strict() }).strict(),
+  // Item 4 (2ª rodada): "Acompanhado por" confirmado ou digitado no Concluir vai JUNTO da conclusão (só do app)
+  z.object({ ...base, tipo: z.literal("concluir"), dados: concluirSchema.extend({ semEquipamentoMotivo: motivoSemEquipamentoSchema.optional(), acompanhante: acompanhanteSchema.optional() }).strict() }).strict(),
   // Aceite do cliente no local: nome + assinatura desenhada no aparelho, depois de concluir
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
   // T5: tirar da OS o equipamento vinculado em campo (desvincular, apagar os registros ou movê-los para outro)
@@ -285,7 +288,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
         const trava = travaMateriais({ modo: modoMateriais(s.tipoOs), materiais: s.materiais, semMaterial: s.semMaterial });
         if (trava) return { ok: false, status: 422, erro: trava };
       }
-      const { semEquipamentoMotivo, ...dados } = op.dados;
+      const { semEquipamentoMotivo, acompanhante, ...dados } = op.dados;
+      // Item 4 (2ª rodada): o "Acompanhado por" grava ANTES da conclusão (o que nasce ao concluir já o tem); a atividade
+      // já concluída (reenvio) não regrava — depois da conclusão, quem corrige é o escritório (aba Relatórios)
+      if (acompanhante && ctx.atividade.status !== "CONCLUIDA") await gravarAcompanhante(ctx, acompanhante);
       const relogio = { em: op.em, agoraAparelho: lote.agoraAparelho };
       let r: ResultadoAcao<unknown>;
       if (semEquipamentoMotivo === undefined) r = await concluirAtividade(ctx, dados, relogio);
