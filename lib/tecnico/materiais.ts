@@ -37,6 +37,8 @@ export const materialSchema = z.object({
   unidade: z.string().trim().max(12).optional(),
   quantidade: quantidadeSchema,
   equipamentoId: id.nullable().optional(),
+  /** A17: o material era do cliente — não baixa estoque nem é cobrado à parte (ausente = fica como está; novo = não) */
+  doCliente: z.boolean().optional(),
 }).strict();
 export type DadosMaterial = z.infer<typeof materialSchema>;
 
@@ -56,11 +58,15 @@ export interface MaterialTela {
   criadoPor: string | null;
   /** Gravado no aparelho, ainda não confirmado */
   pendente?: boolean;
+  /** A17: material do cliente (não baixa estoque). Ausente = não (retrato antigo) */
+  doCliente?: boolean;
 }
 
 /** Produto do catálogo como vai para o aparelho: SEM preço e SEM custo. */
 export interface ProdutoCatalogo {
   id: string; codigo: number | null; nome: string; unidade: string;
+  /** A17: o código de barras (GTIN) do cadastro, para o leitor; ausente = catálogo antigo no aparelho */
+  gtin?: string | null;
   /** D5 — o saldo do estoque (sem custo nem preço). null = o produto não controla estoque ou o módulo está desligado;
    *  ausente = catálogo antigo no aparelho. */
   saldo?: number | null;
@@ -159,13 +165,23 @@ export function buscarNoCatalogo(catalogo: ProdutoCatalogo[], termo: string, lim
   return achados.sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, "pt-BR")).slice(0, limite);
 }
 
+/** A17: o produto do código lido (leitor de código de barras ou QR, ou digitado): pelo GTIN, ou pelo código do produto */
+export function produtoDoCodigo(catalogo: readonly ProdutoCatalogo[], lido: string): ProdutoCatalogo | null {
+  const t = lido.trim();
+  if (!t) return null;
+  return catalogo.find((p) => p.gtin && p.gtin.trim() === t) ?? catalogo.find((p) => p.codigo != null && String(p.codigo) === t) ?? null;
+}
+
 /* ───────── aparelho: a gravação vale na hora ───────── */
 
 export function aplicarMaterial(lista: MaterialTela[], d: DadosMaterial, extra: { produto?: ProdutoCatalogo | null } = {}): MaterialTela[] {
   const existe = lista.find((m) => m.clientId === d.clientId);
   if (existe) {
     return lista.map((m) => (m.clientId === d.clientId
-      ? { ...m, quantidade: arred(d.quantidade), ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId ?? null }), pendente: true }
+      ? {
+        ...m, quantidade: arred(d.quantidade), ...(d.equipamentoId !== undefined && { equipamentoId: d.equipamentoId ?? null }),
+        ...(d.doCliente !== undefined && { doCliente: d.doCliente }), pendente: true,
+      }
       : m));
   }
   const p = extra.produto ?? null;
@@ -173,6 +189,7 @@ export function aplicarMaterial(lista: MaterialTela[], d: DadosMaterial, extra: 
     id: null, clientId: d.clientId, produtoId: d.produtoId ?? null,
     descricao: (p?.nome ?? d.descricao ?? "").trim(), unidade: (p?.unidade ?? d.unidade ?? "un").trim() || "un",
     quantidade: arred(d.quantidade), equipamentoId: d.equipamentoId ?? null, meu: true, criadoPor: null, pendente: true,
+    ...(d.doCliente && { doCliente: true }),
   }];
 }
 

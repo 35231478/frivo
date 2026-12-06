@@ -23,6 +23,9 @@ vi.setConfig({ testTimeout: 60_000 });
 const sessao = vi.hoisted(() => ({ atual: null as any }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => sessao.atual) }));
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
+// A17: o material lançado baixa o estoque só com o controle de estoque do veículo LIGADO na empresa (padrão: desligado,
+// coberto em app-a17-materiais-concluir-pg). Aqui a baixa é o que se prova: ligado.
+vi.mock("@/lib/estoque/estoque-veiculo", () => ({ ESTOQUE_VEICULO_PADRAO: false, controlaEstoqueDoVeiculo: async () => true }));
 const comoTecnico = () => { sessao.atual = { user: { id: "uT", name: "João", email: "joao@clima.com", empresaId: "e1", role: "TECNICO", permissoes: PRESETS.TECNICO, tecnicoId: "t1" } }; };
 const comoGestor = (empresaId = "e1") => { sessao.atual = { user: { id: empresaId === "e1" ? "uG" : "uX", name: "Ana", email: "ana@x.com", empresaId, role: "OPERADOR", permissoes: permissoesTotais(), tecnicoId: null } }; };
 async function chamar(carregar: () => Promise<any>, metodo: string, params: Record<string, string>, corpo?: unknown, url = "http://localhost/api/x") {
