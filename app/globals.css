@@ -264,8 +264,29 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .barra-app-capsula { background-color: #fff; }
 }
-/* Câmera aberta (components/tecnico/tela-cheia.tsx): a barra de navegação sai da frente do disparo */
+/* Câmera aberta (components/tecnico/tela-cheia.tsx): a barra de navegação sai da frente do disparo e o fundo não rola */
 html[data-tela-cheia] .barra-app { display: none; }
+html[data-tela-cheia] .app-tecnico-rolagem { overflow: hidden; }
+/* App do técnico (hotfix iPhone 06/12): a página fica parada e só esta área rola, na altura real da tela (100dvh), sem o
+   "elástico" do fim da lista. No iPhone instalado, com a página rolando, as barras fixas de baixo subiam junto e a lista
+   passava atrás do relógio. Ver components/tecnico/rolagem.ts. */
+.app-tecnico-rolagem {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+html:has(.app-tecnico-rolagem),
+html:has(.app-tecnico-rolagem) body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 /* A bolha atrás do item ativo: uma só, desliza com uma mola curta (leve passada e volta) */
 .barra-app-bolha {
   background-color: rgb(15 23 42 / 0.07);

@@ -149,7 +149,9 @@ function Casca({ perfilInicial, resumoPorteiro }: { perfilInicial: PerfilInicial
 
   return (
     // campo-sol: contraste de leitura no sol (texto de apoio, alertas e botões principais ≥ 7:1), só no app do técnico
-    <div className="min-h-screen bg-surface-page campo-sol">
+    // Hotfix iPhone: quem rola é esta área (fixa na tela, sem elástico), não a página — as barras de baixo ficam coladas
+    // embaixo e a lista não passa atrás do relógio (components/tecnico/rolagem.ts, .app-tecnico-rolagem em globals.css)
+    <div className="app-tecnico-rolagem bg-surface-page campo-sol" data-rolagem-app>
       <Avisos />
       {/* OS simultâneas: a pausa da outra OS, pedida pelo "Pausar e iniciar esta?" */}
       <HostSimultaneas />
