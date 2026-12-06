@@ -174,6 +174,8 @@ describe("a pergunta dentro do raio", () => {
     expect(pergunta()!.querySelectorAll("p")).toHaveLength(1);
     expect([...pergunta()!.querySelectorAll("button")].map((b) => texto(b))).toEqual(["Registrar chegada", "Agora não"]);
     expect(texto(pergunta())).toBe("Chegou a Loja Centro?Registrar chegadaAgora não");
+    // presa logo acima da barra, que no app instalado do iPhone desce --tec-fundo (hotfix 2): a folha desce junto
+    expect(pergunta()!.style.bottom).toBe("calc(var(--tec-barra, 6rem) - var(--tec-fundo, 0px) + 0.5rem)");
     // a comparação fica no aparelho: nada foi enviado
     expect(enviadas).toEqual([]);
     // saiu do raio sem responder: a pergunta some

@@ -153,13 +153,16 @@ export function HostChegada(op: OpcoesChegada) {
   return <FolhaChegada key={perto.c.atividadeId} c={perto.c} nome={perto.nome} onAgoraNao={() => { setDispensada(perto.c.atividadeId); void agoraNao(perto.c.atividadeId); }} />;
 }
 
-/** A pergunta no app: uma linha com o local e os dois botões, presa acima da barra de baixo */
+/**
+ * A pergunta no app: uma linha com o local e os dois botões, presa acima da barra de baixo. A barra desce `--tec-fundo`
+ * no app instalado do iPhone (hotfix 2, #441), então a folha desce o mesmo, como tudo o que fica acima da barra.
+ */
 function FolhaChegada({ c, nome, onAgoraNao }: { c: CartaoTela; nome: string; onAgoraNao: () => void }) {
   const { chegar, tocando } = useAcoesDeChegada(c);
   const titulo = tituloChegada(nome);
   return (
     <div role="dialog" aria-label={titulo} data-chegada-gps={c.atividadeId}
-      className="fixed inset-x-0 z-40 px-4 pointer-events-none" style={{ bottom: "calc(var(--tec-barra, 6rem) + 0.5rem)" }}>
+      className="fixed inset-x-0 z-40 px-4 pointer-events-none" style={{ bottom: "calc(var(--tec-barra, 6rem) - var(--tec-fundo, 0px) + 0.5rem)" }}>
       <div className="pointer-events-auto max-w-md mx-auto bg-white rounded-card border border-surface-border shadow-lg p-3 space-y-2">
         <p className="text-base font-bold text-ink leading-snug line-clamp-2 break-words" data-chegada-titulo>{titulo}</p>
         <div className="flex items-center gap-2">
