@@ -46,7 +46,10 @@ describe.skipIf(!URL)("SQL de produção: materiais usados em campo (PostgreSQL 
   afterAll(() => { execFileSync("psql", [URL!, "-q", "-c", `DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE;`, "-c", `DROP SCHEMA IF EXISTS ${PRISMA} CASCADE;`]); });
 
   it("a tabela é IDÊNTICA à que o Prisma espera: colunas, tipos, precisão, padrões, índices e chaves", () => {
-    expect(colunas(SCHEMA)).toBe(colunas(PRISMA));
+    // Colunas de SQLs posteriores (A17: 2027-04-18_app_materiais_ao_concluir.sql) não são deste arquivo
+    const DEPOIS = /^do_cliente /;
+    const semDepois = (x: string) => x.split("\n").filter((l) => !DEPOIS.test(l)).join("\n");
+    expect(colunas(SCHEMA)).toBe(semDepois(colunas(PRISMA)));
     expect(colunas(SCHEMA).split("\n")).toHaveLength(20);
     expect(indices(SCHEMA)).toBe(indices(PRISMA));
     expect(chaves(SCHEMA)).toBe(chaves(PRISMA));

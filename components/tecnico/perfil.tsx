@@ -96,7 +96,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   vincular: "Equipamento vinculado", scan: "QR Code lido", adicional: "Serviço extra", adicionalRemover: "Serviço extra retirado",
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
   fotoOs: "Foto do serviço", fotoOsRemover: "Foto do serviço retirada", fotoOsClassificar: "Classificação das fotos do serviço",fotoOsLegenda: "Legenda da foto do serviço", concluir: "Conclusão da atividade",
-  material: "Material usado", materialRemover: "Material excluído", comentario: "Mensagem do chat", despesa: "Despesa de campo",
+  material: "Material usado", materialRemover: "Material excluído", semMaterial: "Não usei material", comentario: "Mensagem do chat", despesa: "Despesa de campo",
   despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
   pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
   gravarSerie: "Nº de série gravado no cadastro",

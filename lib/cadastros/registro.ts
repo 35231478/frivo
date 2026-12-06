@@ -15,6 +15,7 @@ import { CATEGORIAS } from "@/lib/colaborador/documentos";
 import { TIPOS, TIPOS_DOCUMENTO } from "@/lib/documentos/modelos";
 import { prazoDiasSchema } from "@/lib/os/prazo-execucao";
 import { ETAPAS_TIPO_OS, ROTULO_ETAPAS, etapasTipoOsSchema } from "@/lib/os/perfil-tipo-os";
+import { MODOS_MATERIAIS, ROTULO_MODO_MATERIAIS } from "@/lib/tecnico/materiais-concluir";
 import { URGENCIA_INFO, URGENCIAS } from "@/lib/portal/chamado-urgencia";
 import { iconeValido } from "@/lib/equipamento/icones";
 
@@ -829,6 +830,13 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
         key: "checklistGeral", label: "Usar o checklist geral", tipo: "booleano", grupo: GRUPO_APP_TIPO_OS,
         ajuda: "Sim: sem um modelo de checklist próprio para este tipo, vale o checklist geral do tipo de equipamento. Não: sem modelo próprio, o equipamento abre sem checklist.",
       },
+      {
+        // A17: o passo "Materiais" do Concluir no app (lib/tecnico/materiais-concluir). Vazio = o padrão pela aba Materiais
+        // (com a aba, Obrigatório; sem ela, Não usa), gravado ao salvar (lib/cadastros/especificos › tiposOs)
+        key: "materiaisAoConcluir", label: "Materiais ao concluir", tipo: "select", grupo: GRUPO_APP_TIPO_OS,
+        opcoes: [{ value: "", label: "Padrão pela aba Materiais" }, ...MODOS_MATERIAIS.map((v) => ({ value: v, label: ROTULO_MODO_MATERIAIS[v] }))],
+        ajuda: "Obrigatório: para concluir no app, o técnico confirma o material usado (a lista vem pronta com o previsto) ou toca em Não usei material. Opcional: o passo aparece, sem travar. Não usa: o passo não aparece. Padrão: Obrigatório com a aba Materiais, Não usa sem ela.",
+      },
     ],
     colunas: [
       { key: "nome", label: "Tipo", formato: "cor-nome", ordenar: "nome" }, { key: "descricao", label: "Descrição", ordenar: "descricao", larga: true },
@@ -844,7 +852,9 @@ export const CADASTROS: Record<EntidadeCadastro, DefCadastro> = {
       // R5: Sim/Não; vazio = Não (só "Sim" pede orçamento ao concluir)
       pedirOrcamento: booleano,
       etapasEquipamento: etapasTipoOsSchema, abaMateriais: booleanoPadraoVerdadeiro, checklistGeral: booleanoPadraoVerdadeiro,
-    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false }),
+      // A17: vazio = null (o padrão pela aba Materiais é gravado ao salvar, em especificos.ts)
+      materiaisAoConcluir: z.preprocess((v) => (vazio(v) ? null : v), z.enum(MODOS_MATERIAIS, { errorMap: () => ({ message: "Materiais ao concluir inválido." }) }).nullable()),
+    }, { descricao: null, cor: corDado.azulForte, exigeEquipamento: true, prazoExecucaoDias: null, pedirOrcamento: false, materiaisAoConcluir: null }),
   },
   /**
    * MODELOS DE DOCUMENTO: o texto da empresa que vira ficha de EPI, termo de responsabilidade,
