@@ -29,6 +29,7 @@ import { donosVisiveis } from "@/lib/chat/encarregado-servidor";
 import { visivelNaOs } from "@/lib/chat/canais";
 import { orcamentoParaRetrato } from "@/lib/execucao/precisa-orcamento";
 import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
+import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 
 type Params = { params: Promise<{ atividadeId: string }> };
@@ -150,6 +151,8 @@ export async function GET(_: NextRequest, { params }: Params) {
       pausa: await pausaParaRetrato(atividadeId),
       // Leva campo (item 23): "Precisa de orçamento" (a marca e se o tipo da OS já pede ao concluir)
       orcamento: await orcamentoParaRetrato(empresaId, atividadeId),
+      // A17: "Não usei material" (quem e quando), para o passo Materiais do Concluir
+      ...await semMaterialParaRetrato(empresaId, atividadeId).then((semMaterial) => (semMaterial ? { semMaterial } : {})),
     },
     // D1: os motivos de pausa da empresa (o técnico pausa sem sinal também)
     motivosPausa: await motivosDaEmpresa(empresaId).then((ms) => ms.map(({ id, nome, tipo, pedeTexto }) => ({ id, nome, tipo, pedeTexto }))),

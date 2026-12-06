@@ -25,8 +25,9 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  * B7 (auditoria 05/12): o que, RECUSADO pelo servidor, não vale na tela (encerraria a atividade só no aparelho). N6: o
  * "desfazer cadastro" recusado também — o equipamento continua na OS, e a tela o mostra. T5: o desvincular recusado idem.
  * A situação do equipamento recusada (ex.: a atividade foi concluída) também: a tela mostra a que está no servidor.
+ * A17: o "Não usei material" recusado também — sem ele, o passo Materiais volta a pedir a confirmação.
  */
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento"]);
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -290,8 +291,17 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       };
     }
 
-    case "material":
-      return { ...x, materiais: aplicarMaterial(x.materiais ?? [], op.dados) };
+    case "material": {
+      // A17: lançar material (linha nova) desfaz o "Não usei material" — a mesma regra do servidor
+      const nova = !(x.materiais ?? []).some((m) => m.clientId === op.dados.clientId);
+      return { ...x, materiais: aplicarMaterial(x.materiais ?? [], op.dados), ...(nova && x.semMaterial && { semMaterial: null }) };
+    }
+
+    // A17: "Não usei material" vale já na tela (sem sinal também); com material lançado, o material prevalece (servidor)
+    case "semMaterial":
+      if (!op.dados.marcar) return x.semMaterial ? { ...x, semMaterial: null } : x;
+      if (x.semMaterial || (x.materiais ?? []).length) return x;
+      return { ...x, semMaterial: { por: null, em: op.em ?? op.criadoEm, pendente: true } };
 
     case "materialRemover":
       return { ...x, materiais: removerMaterialDaLista(x.materiais ?? [], op.dados) };
