@@ -73,7 +73,7 @@ export function SeloNaoLidas({ n, className, texto }: { n: number; className?: s
 function AvisoGuardado({ texto }: { texto: string }) {
   return (
     // Aviso de bloqueio (sem sinal): a frase fica; o ícone de enfeite sai (docs/padrao-visual-app-tecnico.md)
-    <p className="rounded-card bg-surface-alt px-3 py-2 text-xs text-ink" data-aviso-aparelho>{texto}</p>
+    <p className="rounded-card bg-atencao-claro px-3 py-2 text-xs text-atencao-texto" data-aviso-aparelho>{texto}</p>
   );
 }
 
