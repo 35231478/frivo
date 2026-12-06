@@ -24,7 +24,7 @@ export function IndicadorLocalizacao() {
   const rotulo = bloqueada ? ROTULO_ICONE_LOCALIZACAO_BLOQUEADA : ROTULO_ICONE_LOCALIZACAO;
   return (
     <button type="button" onClick={abrirDetalhes} data-indicador-localizacao data-leitura={rastreio.leitura} aria-label={rotulo} title={rotulo}
-      className={cn("inline-flex items-center justify-center rounded-full touch-target", bloqueada ? "text-atencao-texto" : "text-acento")}>
+      className={cn("inline-flex items-center justify-center rounded-full touch-target", bloqueada ? "text-atrasado-texto" : "text-acento")}>
       <Icone className="w-5 h-5" aria-hidden />
     </button>
   );
@@ -39,7 +39,8 @@ export function FaixaLocalizacao() {
   const { faixa } = localizacaoNoTopo(rastreio);
   if (!faixa) return null;
   return (
-    <div className="bg-atencao-claro border-b border-atencao/20 text-atencao-texto" data-faixa-localizacao={faixa}>
+    // A18: bloqueada é o mesmo vermelho da linha "Localização" do Perfil; sem posição, cinza (o app tenta sozinho)
+    <div className={cn("border-b", faixa === "bloqueada" ? "bg-atrasado-claro border-atrasado/20 text-atrasado-texto" : "bg-surface-alt border-surface-border text-ink")} data-faixa-localizacao={faixa}>
       <div className="flex items-center gap-2 pl-4 pr-1 max-w-2xl mx-auto text-sm font-semibold">
         <span className="min-w-0 flex-1 truncate">{ROTULO_FAIXA_LOCALIZACAO[faixa]}</span>{" "}
         <button type="button" onClick={abrirDetalhes} data-faixa-localizacao-ver className="shrink-0 px-3 font-semibold underline underline-offset-2 touch-target">Ver</button>
@@ -74,7 +75,7 @@ export function DetalhesLocalizacao() {
         <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">Último envio</dt><dd className="font-semibold" data-ultimo-envio>{hora(rastreio.ultimoEnvioEm) ?? "—"}</dd></div>
         {rastreio.aEnviar > 0 && <div className="flex justify-between gap-3 px-3 py-2"><dt className="text-ink-muted">No aparelho, a enviar</dt><dd className="font-semibold" data-posicoes-a-enviar>{rastreio.aEnviar}</dd></div>}
       </dl>
-      {bloqueada && <p className="rounded-card bg-atencao-claro border border-atencao/20 px-3 py-2 text-atencao-texto" data-localizacao-bloqueada>A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.</p>}
+      {bloqueada && <p className="rounded-card bg-atrasado-claro border border-atrasado/20 px-3 py-2 text-atrasado-texto" data-localizacao-bloqueada>A localização está bloqueada neste navegador. Nada é enviado até a permissão ser liberada.</p>}
       {semGps && <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-ink-muted" data-localizacao-sem-gps>O aparelho não informou a posição na última tentativa. O app tenta de novo sozinho.</p>}
       <p className="text-xs text-ink-muted">Quem liga e desliga é a empresa, em Equipes › App do colaborador.</p>
     </div>

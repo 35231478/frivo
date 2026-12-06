@@ -284,7 +284,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
         <p className="text-sm text-ink" data-leitor-motivo>{fase.motivo ?? MSG_NAO_ENCONTRADO}</p>
         {resumo && <p className="text-sm text-ink-muted" data-leitor-lido>{resumo}</p>}
         {a && (
-          <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-leitor-aviso={a.tipo}>
+          <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-leitor-aviso={a.tipo}>
             <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {a.tipo === "outroLocal" ? MSG_OUTRO_LOCAL : MSG_OUTRO_CLIENTE}</p>
             {a.tipo === "outroLocal" && <ul className="space-y-1">{a.itens.map((i, n) => <li key={n}>{[i.titulo, i.local].filter(Boolean).join(" — ")}</li>)}</ul>}
           </div>

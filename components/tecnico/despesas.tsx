@@ -36,7 +36,8 @@ export const DICA_DESPESAS_SO_LEITURA = "A empresa desligou o lançamento de des
 
 /** O estado da despesa no tom da linha (o mesmo ponto e texto do Meu dia): esperando = andamento, decidida = concluída */
 const TOM_SITUACAO: Record<SituacaoDespesa | "NAO_ENVIADA", TomLinha> = {
-  PENDENTE: "andamento", APROVADA: "concluida", REEMBOLSADA: "concluida", RECUSADA: "atrasada", NAO_ENVIADA: "atrasada",
+  // A18: esperando a decisão do escritório é cinza (o âmbar é do prazo; o verde, do aprovado)
+  PENDENTE: "neutra", APROVADA: "concluida", REEMBOLSADA: "concluida", RECUSADA: "atrasada", NAO_ENVIADA: "atrasada",
 };
 const ACAO_DESPESA = "flex-1 min-w-0 min-h-[44px] px-2 text-sm font-semibold text-ink inline-flex items-center justify-center gap-1.5 active:bg-surface-alt touch-target";
 const dataBR = (dia: string) => dia.split("-").reverse().join("/");
@@ -163,7 +164,7 @@ export function VistaDespesas() {
     <div className="space-y-4" data-vista="despesas">
       <TopoSubtela voltar="Perfil" onVoltar={() => voltarPara({ ver: "perfil" })} titulo="Minhas despesas"
         extra={<Dica rotulo="Minhas despesas" texto={soLeitura ? DICA_DESPESAS_SO_LEITURA : DICA_DESPESAS} />} />
-      {aviso && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" data-aviso-despesas>{aviso}</p>}
+      {aviso && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" data-aviso-despesas>{aviso}</p>}
       {soLeitura && <p className="px-1 text-sm text-ink-muted" data-despesas-so-leitura>{ROTULO_DESPESAS_SO_LEITURA}</p>}
       {!soLeitura && usuario.podeGravar && !aviso && (
         <button type="button" onClick={() => setLancando(true)} data-lancar-despesa
@@ -316,7 +317,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
     return (
       <Modal aberto titulo="Lançar despesa" onFechar={onFechar}>
         <div className="space-y-4" data-modal-despesa data-so-exige-os>
-          <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>
+          <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="alert" data-exige-os>{MSG_EXIGE_OS}</p>
           <p className="text-sm text-ink" data-caminho-despesa-os>{CAMINHO_DESPESA_DA_OS}</p>
           <button type="button" onClick={onFechar} data-entendi-exige-os
             className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold touch-target">Entendi</button>
@@ -368,7 +369,7 @@ export function ModalDespesa({ atividadeId, osNumero, corrigir, onFechar }: { at
               </div>
             ) : <BotaoFoto grande rotulo={politica.exigeFoto ? "Foto do cupom" : "Foto do cupom (opcional)"} onFoto={setFoto} />}
         </div>
-        {avisoLimite && <p className="rounded-card bg-atencao-claro p-3 text-sm text-atencao-texto" role="status" data-aviso-limite>{avisoLimite}</p>}
+        {avisoLimite && <p className="rounded-card bg-surface-alt p-3 text-sm text-ink" role="status" data-aviso-limite>{avisoLimite}</p>}
         <button type="button" disabled={!pronta || gravando} onClick={lancar} data-salvar-despesa
           className="w-full rounded-card bg-primary-600 text-white py-4 text-base font-bold disabled:opacity-40 touch-target">{corrigir ? "Salvar correção" : "Lançar"}</button>
         {!pronta && falta.length > 0 && <p className="text-sm text-ink-muted text-center" data-falta-despesa>{textoFaltaDespesa(falta)}</p>}

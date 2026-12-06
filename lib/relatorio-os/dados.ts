@@ -32,6 +32,7 @@ import { valorSimNao } from "@/lib/formularios/perguntas";
 import { enderecoStr, type ClienteInfo, type ContratoInfo, type EmpresaInfo } from "@/components/relatorio/cabecalho-relatorio";
 import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
+import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
 
 /* ───────── Tipos do documento ───────── */
@@ -179,7 +180,7 @@ type Atividade = {
   comentarios?: { texto: string; foto: { id?: string; conteudo?: string; tipo?: string | null; equipamentoId: string | null; equipamento?: Equip | null } | null }[];
 };
 /** `conteudo` ausente: carga só por referência (o tipo, já filtrado como imagem na consulta, basta) */
-type FotoServicoEntrada = { id?: string; conteudo?: string; tipo?: string | null; legenda: string | null; equipamentoId: string | null; equipamento?: Equip | null };
+type FotoServicoEntrada = { id?: string; conteudo?: string; tipo?: string | null; legenda: string | null; equipamentoId: string | null; equipamento?: Equip | null; noRelatorio?: boolean | null };
 type AdicionalEntrada = {
   id: string; descricao: string; statusCobranca: "A_AVALIAR" | "COBRAR" | "NAO_COBRAR"; criadoPor?: { nome: string } | null;
   equipamento: Equip | null; fotos: { id?: string; url?: string; legenda?: string | null }[];
@@ -238,13 +239,20 @@ function checklistDe(respostas: Resposta[], atividade: string): GrupoChecklist[]
 const fotosDe = (respostas: Resposta[], origem: "re" | "ra"): FotoRelatorio[] =>
   respostas.filter(ehFoto).map((r) => ({ url: r.arquivoUrl!, legenda: r.campo.label, ...(r.id && { ref: refFoto(origem, r.id) }) }));
 
+/**
+ * O tipo no documento do cliente sem o complemento entre parênteses do cadastro ("Split Hi-Wall (parede) — 12.000
+ * BTU/h" → "Split Hi-Wall — 12.000 BTU/h"; revisão do REL-4453). O cadastro continua como a empresa escreveu.
+ */
+export const semComplementoDoTipo = (descricao: string) => descricao.replace(/\s*\([^)]*\)/g, "").replace(/\s{2,}/g, " ").trim() || descricao;
+
 function blocoEquipamento(e: Equip, unidade: string | null): Omit<BlocoEquipamento, "checklist" | "fotos" | "checklistTipo" | "resumoChecklist" | "observacoes" | "situacao" | "necessidade"> {
   const amb = ambienteEquipamento(e, null);
+  const descricao = semComplementoDoTipo(descricaoEquipamento(e));
   return {
     id: e.id,
     local: { principal: amb.principal, complemento: amb.complemento, unidade },
-    titulo: (e.nome ?? "").trim() || descricaoEquipamento(e),
-    descricao: descricaoEquipamento(e),
+    titulo: (e.nome ?? "").trim() || descricao,
+    descricao,
     // R4: a marca escrita de um jeito só ("AGRATTO" e "Agratto" saem iguais)
     fabricante: fabricanteModelo({ marca: marcaPadronizada(e.marca), modelo: e.modelo }),
     tag: (e.patrimonio ?? "").trim() || null,
@@ -314,7 +322,8 @@ export function fotosServicoDe(ativs: Atividade[], atendidos: Set<string>) {
     if (a.status === "CANCELADA") continue;
     const doChat = (a.comentarios ?? []).flatMap((c) => (c.foto
       ? [{ ...c.foto, legenda: c.texto || null, ref: c.foto.id ? refFoto("cf", c.foto.id) : undefined }] : []));
-    const anexos = (a.anexosOs ?? []).map((f) => ({ ...f, ref: f.id ? refFoto("ax", f.id) : undefined }));
+    // Relatório ao cliente: a foto do serviço que o escritório tirou não entra; a geral da OS só entra marcada
+    const anexos = (a.anexosOs ?? []).filter(fotoNoRelatorio).map((f) => ({ ...f, ref: f.id ? refFoto("ax", f.id) : undefined }));
     for (const f of [...anexos, ...doChat]) {
       // Carga completa: a imagem embutida; carga por referência (sem conteúdo): o tipo, já filtrado na consulta
       if (f.conteudo !== undefined ? !ehImagem(f.conteudo) : !(f.ref && (f.tipo ?? "").startsWith("image/"))) continue;
@@ -515,12 +524,14 @@ const SELECT_EQUIP = {
 const CAMPO ={ select: { label: true, tipo: true, ordem: true } } as const;
 export const SELECT_CHECKLIST = { select: { id: true, equipamentoId: true, status: true, observacao: true, textoItem: true, valor: true, unidade: true, faixaMin: true, faixaMax: true, foraDaFaixa: true, item: { select: { ordem: true } } } } as const;
 // R1: com chave, `url` vem vazia — `resolverFotosServico` lê do armazenamento (lib/arquivos/foto-atendimento)
-export const SELECT_FOTOS = { orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
+/** Relatório ao cliente: a foto que o escritório tirou do relatório (no_relatorio = false) não vem; vazia ou true, vem */
+const NAO_TIRADA = { OR: [{ noRelatorio: null }, { noRelatorio: true }] };
+export const SELECT_FOTOS = { where: NAO_TIRADA, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, ...SELECT_LEITURA_FOTO_ATENDIMENTO, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
 export const SELECT_ADICIONAIS = {
   orderBy: { criadoEm: "asc" },
   select: {
     id: true, descricao: true, statusCobranca: true, criadoPor: { select: { nome: true } },
-    equipamento: { select: SELECT_EQUIP }, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, url: true, legenda: true } },
+    equipamento: { select: SELECT_EQUIP }, fotos: { where: NAO_TIRADA, orderBy: { criadoEm: "asc" }, select: { id: true, url: true, legenda: true } },
   },
 } as const;
 
@@ -532,7 +543,8 @@ export const SELECT_FOTOS_SERVICO = {
   where: { tipo: { startsWith: "image/" } },
   orderBy: { criadoEm: "asc" },
   // ARQUIVOS FORA DO BANCO: com chave, `conteudo` vem vazio — `resolverFotosServico` lê do armazenamento
-  select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
+  // Relatório ao cliente: a marca do escritório (vazia = a regra de fábrica: a geral da OS só entra marcada)
+  select: { id: true, conteudo: true, chaveArquivo: true, tipo: true, legenda: true, equipamentoId: true, noRelatorio: true, equipamento: { select: SELECT_EQUIP } },
 } as const;
 
 /**
@@ -553,14 +565,14 @@ export const SELECT_FOTOS_CHAT = {
  * do armazenamento aqui. O PDF e a versão do escritório continuam na carga completa ("conteudo").
  */
 export type CargaFotos = "conteudo" | "referencia";
-const SELECT_FOTOS_REF = { orderBy: SELECT_FOTOS.orderBy, select: { id: true, equipamentoId: true, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
+const SELECT_FOTOS_REF = { where: SELECT_FOTOS.where, orderBy: SELECT_FOTOS.orderBy, select: { id: true, equipamentoId: true, momento: true, legenda: true, item: { select: { texto: true } } } } as const;
 const SELECT_ADICIONAIS_REF = {
   orderBy: SELECT_ADICIONAIS.orderBy,
-  select: { ...SELECT_ADICIONAIS.select, fotos: { orderBy: { criadoEm: "asc" }, select: { id: true, legenda: true } } },
+  select: { ...SELECT_ADICIONAIS.select, fotos: { where: NAO_TIRADA, orderBy: { criadoEm: "asc" }, select: { id: true, legenda: true } } },
 } as const;
 const SELECT_FOTOS_SERVICO_REF = {
   where: SELECT_FOTOS_SERVICO.where, orderBy: SELECT_FOTOS_SERVICO.orderBy,
-  select: { id: true, tipo: true, legenda: true, equipamentoId: true, equipamento: { select: SELECT_EQUIP } },
+  select: { id: true, tipo: true, legenda: true, equipamentoId: true, noRelatorio: true, equipamento: { select: SELECT_EQUIP } },
 } as const;
 const SELECT_FOTOS_CHAT_REF = {
   where: SELECT_FOTOS_CHAT.where, orderBy: SELECT_FOTOS_CHAT.orderBy,

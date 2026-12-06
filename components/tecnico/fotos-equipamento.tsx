@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { Miniatura } from "@/components/tecnico/captura";
 import { LEGENDA_MAX } from "@/lib/os/galeria";
@@ -56,7 +57,7 @@ export function FotosDoEquipamento({ fotos, onRemover, onLegenda, sobreFoto }: {
           <div className="space-y-3" data-modal-legenda-foto>
             <input value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={LEGENDA_MAX} aria-label="Legenda da foto" autoFocus data-legenda-foto-input
               placeholder="Ex.: serpentina antes da limpeza" className="w-full rounded-lg border border-surface-border px-3 py-3 text-base" />
-            <p className="text-xs text-ink-muted">Opcional. Vazia, vale a do sistema (“Antes do serviço” / “Depois do serviço”).</p>
+            <p className="flex justify-end -mt-1"><Dica rotulo="Legenda da foto" texto="Opcional. Vazia, vale a do sistema (“Antes do serviço” / “Depois do serviço”)." lado="esquerda" /></p>
             <div className="flex gap-2">
               <button type="button" className="btn-primary flex-1 touch-target" data-legenda-foto-salvar
                 onClick={() => { const f = editando; setEditando(null); if ((texto.trim() || null) !== (f.legenda ?? null)) onLegenda(f, texto.trim()); }}>Salvar</button>

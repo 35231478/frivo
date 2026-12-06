@@ -18,7 +18,8 @@ import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos
 
 const TOM: Record<TomAviso, string> = {
   ok: "bg-success-50 border-success-200 text-success-800",
-  espera: "bg-atencao-claro border-atencao/20 text-atencao-texto",
+  // A18: esperando o envio é cinza (o âmbar é só do prazo)
+  espera: "bg-surface-alt border-surface-border text-ink",
   neutro: "bg-surface-alt border-surface-border text-ink-muted",
 };
 const NO_WHATSAPP: Record<EventoAviso, string> = { A_CAMINHO: "a caminho", CHEGOU: "chegada" };

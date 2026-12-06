@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, QrCode, ScanLine, WifiOff, X } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
@@ -117,7 +118,7 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
   return (
     <div className="space-y-2" data-aviso-serie-campo>
       {achou && (
-        <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-serie-repetida>
+        <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-serie-repetida>
           <p className="flex items-start gap-2 font-semibold"><AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> Este nº de série já existe. Confira se não é o mesmo equipamento.</p>
           <ul className="space-y-1.5">
             {locais.map((l) => (
@@ -125,7 +126,7 @@ function AvisoSerieCampo({ numero, atividadeId, ignorarId, daUnidade, tipos, naO
                 <span className="block">{[l.titulo, l.local].filter(Boolean).join(" — ")}{l.origem === "fila" ? " (cadastrado neste aparelho)" : naOs.has(l.id) ? " (já está nesta OS)" : ""}</span>
                 {l.origem === "unidade" && !naOs.has(l.id) && (
                   <button type="button" onClick={() => onVincular(l.id)} data-vincular-existente={l.id}
-                    className="mt-1 inline-flex items-center rounded-card border border-atencao/40 bg-white px-3 text-sm font-semibold text-ink touch-target">Vincular este à OS</button>
+                    className="mt-1 inline-flex items-center rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Vincular este à OS</button>
                 )}
               </li>
             ))}
@@ -144,7 +145,7 @@ function StatusLeitura({ lendo, leitura }: { lendo: boolean; leitura: { tipo: "o
   return (
     <>
       {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
-      {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-atencao-texto"}>{leitura.texto}</p>}
+      {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-ink-muted"}>{leitura.texto}</p>}
     </>
   );
 }
@@ -312,7 +313,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   return (
     <Moldura aberto titulo="Novo equipamento" onFechar={onFechar}>
       <div className="space-y-4" data-modal-cadastro-equipamento>
-        <p className="text-sm text-ink-muted">Fica nesta unidade, já vinculado a esta OS.</p>
+        <p className="flex justify-end -mb-2"><Dica rotulo="Novo equipamento" texto="Fica nesta unidade, já vinculado a esta OS." lado="esquerda" /></p>
 
         <label className="block space-y-1">
           <span className={rotulo}>Tipo de equipamento <span className="text-atrasado">*</span></span>
@@ -405,10 +406,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
                       <StatusLeitura lendo={lendo === "externa"} leitura={leitura?.onde === "externa" ? leitura : null} />
                     </div>
                     {externaJaCadastrada && (
-                      <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-externa-ja-cadastrada>
+                      <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-externa-ja-cadastrada>
                         <p className="font-semibold">Esta série já é de {externaJaCadastrada.titulo}.</p>
                         <button type="button" onClick={() => setLigadaAId(externaJaCadastrada.id)} data-ligar-existente={externaJaCadastrada.id}
-                          className="inline-flex items-center rounded-card border border-atencao/40 bg-white px-3 text-sm font-semibold text-ink touch-target">Ligar a esta condensadora</button>
+                          className="inline-flex items-center rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Ligar a esta condensadora</button>
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
@@ -451,10 +452,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
             </>
           )}
           {qrDeOutro && (
-            <div role="status" className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-2 text-sm text-atencao-texto space-y-1.5" data-qr-de-outro>
+            <div role="status" className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink space-y-1.5" data-qr-de-outro>
               <p className="font-semibold">Este QR já é de {qrDeOutro.titulo}.</p>
               {!naOs.has(qrDeOutro.id) && (
-                <button type="button" onClick={() => vincularExistente(qrDeOutro.id)} className="inline-flex items-center rounded-card border border-atencao/40 bg-white px-3 text-sm font-semibold text-ink touch-target">Vincular este à OS</button>
+                <button type="button" onClick={() => vincularExistente(qrDeOutro.id)} className="inline-flex items-center rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Vincular este à OS</button>
               )}
             </div>
           )}

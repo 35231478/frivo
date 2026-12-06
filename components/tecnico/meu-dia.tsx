@@ -7,13 +7,13 @@ import { pausaDoCartao } from "@/lib/pausas/regras";
 import { ComissoesDoDia } from "@/components/tecnico/comissoes-do-dia";
 import { useCallback, useEffect, useState } from "react";
 import { Camera, ChevronDown, Phone, RefreshCw } from "lucide-react";
-import { LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
+import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
 import { linkTelefone } from "@/lib/tecnico/topo-os";
 import { cn } from "@/lib/utils";
 import { irPara, useRestaurarRolagem, useTecnico } from "@/components/tecnico/contexto";
 import { ACAO_ICONE, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
 import { BARRA_ATALHOS } from "@/components/tecnico/atalho-dia";
-import { BarraEstado, TEXTO_TOM } from "@/components/tecnico/estado-linha";
+import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { contadorDoDia, dataCurtaBR, dataCurtaDaChave, estadoDaLinha, identidadeDaOs, progressoDoDia, semTravessao, textoEquipamentos, textoPrazoApp } from "@/lib/tecnico/linha-os";
 import { OQueLevarDoDia } from "@/components/tecnico/o-que-levar";
 import { RegistroAviso, useAcoesDeChegada, useAgora, useWhatsappAviso } from "@/components/tecnico/aviso-cliente";
@@ -167,12 +167,13 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
   const materiais = !encerrada && config.oQueLevar ? c.materiais?.length ?? 0 : 0;
   const apagada = encerrada;
   // Os detalhes que antes eram pílulas: texto simples, separados por espaço (sem "·")
-  const extras: { chave: string; texto: string; forte?: boolean; dados: Record<string, string | number> }[] = [];
+  const extras: { chave: string; texto: string; forte?: boolean; classe?: string; dados: Record<string, string | number> }[] = [];
   // Prazo e urgência vêm logo depois do estado, na mesma linha dele (se faltar espaço, quem desce é o nº da OS)
-  // Um formato só para o prazo (textoPrazoApp): "Prazo 07/12", "Vence hoje", "Atrasada 2 dias"
-  if (prazo) extras.push({ chave: "prazo", texto: textoPrazoApp(prazo), forte: prazo.situacao !== "NO_PRAZO", dados: { "data-prazo": prazo.situacao } });
+  // Um formato só para o prazo (textoPrazoApp): "Prazo 07/12", "Vence hoje", "Atrasada 2 dias" — A18: o âmbar é SÓ
+  // do prazo (vence hoje) e o vermelho do atrasado, no texto dele (o mesmo tom do SeloPrazo do topo da OS)
+  if (prazo) extras.push({ chave: "prazo", texto: textoPrazoApp(prazo), forte: prazo.situacao !== "NO_PRAZO", classe: TEXTO_PRAZO[prazo.situacao], dados: { "data-prazo": prazo.situacao } });
   if (PRIORIDADE[c.prioridade]) extras.push({ chave: "prioridade", texto: PRIORIDADE[c.prioridade], forte: true, dados: { "data-prioridade": c.prioridade } });
-  if (pausa) extras.push({ chave: "pausa", texto: pausa.motivo, dados: { "data-pausa-linha": pausa.motivo } });
+  // A18: o motivo da pausa vai junto do "Pausada", em cinza (PontoEstado › detalhe)
   if (c.visita) extras.push({ chave: "visita", texto: `Visita ${c.visita.numero} de ${c.visita.total}`, dados: { "data-visita": c.visita.numero } });
   if (c.obra) extras.push({ chave: "obra", texto: c.obra.etapa ? `${c.obra.numero} ${c.obra.etapa}` : c.obra.numero, dados: { "data-obra-cartao": c.obra.numero } });
   if (materiais) extras.push({ chave: "materiais", texto: materiais === 1 ? "1 material" : `${materiais} materiais`, dados: { "data-materiais-cartao": materiais } });
@@ -186,8 +187,9 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
 
   return (
     <li className="relative" data-cartao={c.atividadeId} data-estado={estado} data-tom={est.tom} data-proxima={proxima || undefined}>
-      {/* A barra de estado: exceção registrada em docs/design-system.md (components/tecnico/estado-linha) */}
-      <BarraEstado tom={est.tom} />
+      {/* A18: a barra fina à esquerda é a cor do TIPO de OS (exceção registrada em docs/design-system.md); o estado é o
+          ponto com o rótulo, na linha de baixo */}
+      <BarraTipo cor={id.cor} />
       <div className="relative">
         <button type="button" data-corpo-cartao onClick={() => irPara({ ver: "os", a: c.atividadeId })}
           className="w-full min-w-0 flex gap-3 pl-4 pr-3 py-2.5 text-left active:bg-surface-alt touch-target">
@@ -201,11 +203,12 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
                 O mesmo desenho do topo da OS (components/tecnico/identidade-os) */}
             <LinhasIdentidadeOs id={id} destaque={proxima} apagada={apagada} recuo={recuoIcones} titulo={c.titulo} />
             {semEndereco && <span className="block text-sm text-ink-subtle" data-aviso-sem-endereco>Sem endereço no cadastro</span>}
-            {/* O estado em texto (a cor é a da barra), o prazo e a urgência na MESMA linha; o nº da OS à direita,
-                discreto, e é ele que desce quando não cabe (é o último da linha que quebra) */}
+            {/* O estado com o ponto (A18: verde pulsando só com o cronômetro correndo; pausada em cinza, com o motivo),
+                o prazo e a urgência na MESMA linha; o nº da OS à direita, discreto, e é ele que desce quando não cabe */}
             <span className="flex flex-wrap items-baseline gap-x-3 text-xs" data-estado-linha>
-              <span className={cn("whitespace-nowrap font-semibold", TEXTO_TOM[est.tom])} data-status={status}>{est.rotulo}</span>
-              {extras.map((x) => <span key={x.chave} className={cn("whitespace-nowrap", x.forte ? "font-semibold text-ink" : "text-ink-muted")} {...x.dados}>{x.texto}</span>)}
+              <PontoEstado tom={est.tom} rotulo={est.rotulo} pulsa={est.pulsa} detalhe={pausa?.motivo} className="whitespace-nowrap self-center" data-status={status}
+                data-pausa-linha={pausa?.motivo} />
+              {extras.map((x) => <span key={x.chave} className={cn("whitespace-nowrap", x.forte ? "font-semibold" : "", x.classe ?? (x.forte ? "text-ink" : "text-ink-muted"))} {...x.dados}>{x.texto}</span>)}
               <span className="ml-auto shrink-0 text-ink-subtle tabular-nums" data-os-linha>{c.osNumero}</span>
             </span>
           </span>
@@ -245,7 +248,7 @@ export function LinhaOs({ c, fila, mostrarDia, proxima, guardado, listaEm, depoi
       {proxima && !entra && !futuro && (
         <div className="pl-[76px] pr-4 pb-3 space-y-1" data-acoes-cartao>
           {c.aguardandoPedido && (
-            <p className="text-xs font-semibold text-atencao-texto" data-cartao-aguardando-pedido>
+            <p className="text-xs font-semibold text-ink" data-cartao-aguardando-pedido>
               Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.
             </p>
           )}
@@ -458,7 +461,7 @@ export function MeuDia() {
 
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {r && !d && <SemNadaGuardado oQue="o seu dia" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <p className="rounded-card bg-atencao-claro border border-atencao/20 p-4 text-sm text-atencao-texto" data-aviso>{d.aviso}</p>}
+      {d?.aviso && <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink" data-aviso>{d.aviso}</p>}
 
       {/* D11: o outro aparelho ainda tem gravação sem enviar · D9: o que o escritório tirou do dia (até "Entendi") */}
       {d && d.tecnico && <AvisoOutroAparelho outro={r?.doAparelho ? null : d.outroAparelho} />}
@@ -552,7 +555,7 @@ export function Agenda() {
       {!r && <div className={cn(CARTAO, "h-72 animate-pulse")} data-carregando aria-busy="true" />}
       {/* A9: sem sinal (ou erro do servidor) e nada guardado — antes, a tela ficava em branco */}
       {r && !d && <SemNadaGuardado oQue="a sua agenda" erro={r.erro} semSinal={motor?.atual.situacao === "offline"} onTentar={carregar} atualizando={atualizando} />}
-      {d?.aviso && <p className="rounded-card bg-atencao-claro border border-atencao/20 p-4 text-sm text-atencao-texto">{d.aviso}</p>}
+      {d?.aviso && <p className="rounded-card bg-surface-alt border border-surface-border p-4 text-sm text-ink">{d.aviso}</p>}
       {d && d.tecnico && !d.dias.length && (
         <p className={cn(CARTAO, "px-4 py-3 min-h-[56px] flex items-center text-sm font-semibold text-ink")} data-agenda-vazia>Nenhuma OS nos próximos 14 dias</p>
       )}

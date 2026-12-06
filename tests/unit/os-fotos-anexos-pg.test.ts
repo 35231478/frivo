@@ -378,7 +378,8 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     const anexo = (id: string, conteudo: string, extra: object) => ({ id, ordemServicoId: "osA", nome: `${id}.png`, tipo: "image/png", tamanho: 10, conteudo, ...extra });
     await prisma.osAnexo.createMany({ data: [
       anexo("appEq", doEquip, { atividadeId: "a1", equipamentoId: "eqA", legenda: "Dreno desobstruído", criadoPorId: "uT" }),
-      anexo("appGeral", geral, { atividadeId: "a1", equipamentoId: null, legenda: "Quadro elétrico", criadoPorId: "uT" }),
+      // REL-4453 (R11): a geral da OS só entra marcada "No relatório"
+      anexo("appGeral", geral, { atividadeId: "a1", equipamentoId: null, legenda: "Quadro elétrico", criadoPorId: "uT", noRelatorio: true }),
       anexo("appNaoAtendido", deNaoAtendido, { atividadeId: "a1", equipamentoId: "eqB", legenda: "Condensadora sem acesso", criadoPorId: "uT" }),
       anexo("escritorio2", doEscritorio, { atividadeId: null, equipamentoId: "eqA", legenda: "Projeto", criadoPorId: "uA" }),
     ] });
@@ -413,7 +414,7 @@ describe.skipIf(!URL_PG)("Fotos & Anexos do serviço (PostgreSQL real)", () => {
     comoEscritorio();
     const { relatorioInterno } = await import("@/lib/relatorio-os/dados");
     const cancelada = dataUrl("image/png", new Uint8Array([...PNG, ...new TextEncoder().encode("app-de-atividade-cancelada")]));
-    await prisma.osAnexo.create({ data: { id: "appCancelada", ordemServicoId: "osA", atividadeId: "a1", nome: "c.png", tipo: "image/png", tamanho: 10, conteudo: cancelada, legenda: "Antes de cancelar", criadoPorId: "uT" } });
+    await prisma.osAnexo.create({ data: { id: "appCancelada", ordemServicoId: "osA", atividadeId: "a1", nome: "c.png", tipo: "image/png", tamanho: 10, conteudo: cancelada, legenda: "Antes de cancelar", criadoPorId: "uT", noRelatorio: true } });
     expect(JSON.stringify((await relatorioInterno("osA", "e1"))!.dados)).toContain(cancelada);
     await prisma.atividadeOs.update({ where: { id: "a1" }, data: { status: "CANCELADA" } });
     expect(JSON.stringify((await relatorioInterno("osA", "e1"))!.dados)).not.toContain(cancelada);

@@ -103,3 +103,32 @@ export function divisaoJusta(grupos: FotoRelatorio[][], maximo: number): { grupo
   const saida = grupos.map((g, gi) => g.filter((_, i) => escolhidas[gi].has(i)));
   return { grupos: saida, foraDoPdf: total - saida.reduce((s, g) => s + g.length, 0) };
 }
+
+/* ───────── Relatório ao cliente (revisão do REL-4453): o que entra e o limite por equipamento ───────── */
+
+/**
+ * A foto entra no relatório? A escolha do escritório (aba Relatórios & Anexos) vale; sem escolha, a regra de fábrica:
+ * a foto de um EQUIPAMENTO entra; a foto GERAL da OS (sem equipamento: estacionamento, veículo, fachada) só entra
+ * marcada. As fotos do atendimento e dos serviços adicionais são sempre de um equipamento: só saem quando tiradas.
+ */
+export function fotoNoRelatorio(f: { noRelatorio?: boolean | null; equipamentoId?: string | null }): boolean {
+  return f.noRelatorio ?? !!f.equipamentoId;
+}
+
+/** O limite de fotos por equipamento que o tipo de OS pode ter (Configurações › Impressão da OS). Vazio = todas */
+export const OPCOES_FOTOS_POR_EQUIPAMENTO = [2, 4, 6, 8, 10, 12, 16, 20] as const;
+export const limiteFotosValido = (v: unknown): v is number | null =>
+  v === null || (typeof v === "number" && (OPCOES_FOTOS_POR_EQUIPAMENTO as readonly number[]).includes(v));
+
+/**
+ * As fotos de UM equipamento dentro do limite do tipo de OS (vazio ou zero = todas, o padrão). Passou do limite: a
+ * divisão justa (a primeira de antes e a primeira de depois primeiro, depois em rodízio), na ordem original.
+ */
+export function limitarFotosPorEquipamento(fotos: FotoRelatorio[], limite: number | null | undefined): FotoRelatorio[] {
+  if (!limite || limite <= 0 || fotos.length <= limite) return fotos;
+  const antes = fotos.filter((f) => f.momento === "ANTES"), depois = fotos.filter((f) => f.momento === "DEPOIS");
+  const outras = fotos.filter((f) => f.momento !== "ANTES" && f.momento !== "DEPOIS");
+  // Os três montes em rodízio: o limite reparte entre antes, depois e as demais (um de cada vez)
+  const ficam = new Set(divisaoJusta([antes, depois, outras].filter((g) => g.length), limite).grupos.flat());
+  return fotos.filter((f) => ficam.has(f));
+}

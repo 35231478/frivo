@@ -93,7 +93,7 @@ describe.skipIf(!URL_PG)("Resumo para o escritório na conclusão (PostgreSQL re
     const resumo = resumoAutomatico(r.execucao);
     // O formato do resumo do relatório (lib/relatorio-os/resumo-equipamentos), por bloco e sala
     expect(resumo.split("\n")).toEqual([
-      "3 equipamentos atendidos · 1 com defeito · 1 não atendido",
+      "3 equipamentos atendidos · 1 em atenção · 1 não atendido",
       "",
       "Bloco A",
       "Sala 102: Split Hi-Wall 12.000 BTU/h · LG S4. Atenção: bandeja com lodo, limpar.",
@@ -136,7 +136,7 @@ describe.skipIf(!URL_PG)("Resumo para o escritório na conclusão (PostgreSQL re
     expect(r.execucao.equipamentos.find((e: any) => e.equipamento.id === "eq3")).not.toHaveProperty("situacao");
     expect(r.execucao.atividade.tipoOs.modeloRelatorio).toBe("VISTORIA");
     const resumo = resumoAutomatico(r.execucao).split("\n");
-    expect(resumo[0]).toBe("3 equipamentos vistoriados · 2 com defeito · 1 parado · 1 não atendido");
+    expect(resumo[0]).toBe("3 equipamentos vistoriados · 1 em atenção · 1 parado · 1 não atendido");
     // o bloco com o parado vem primeiro, como no relatório
     expect(resumo.slice(2, 4)).toEqual(["Bloco B", "Sala 101: Split Hi-Wall 12.000 BTU/h · LG S4. Parado. Precisa: Troca do compressor."]);
   });
