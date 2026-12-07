@@ -194,11 +194,12 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
     expect(m.motivoDaSaida({ ...base, mudouPorMim: true })).toBeNull();
     expect(m.motivoDaSaida({ ...base, noMeuDia: true })).toBeNull();
     const s = (motivo: any, novaData: string | null = null) => m.textoSaida({ atividadeId: "a", osNumero: "OS-2603", motivo, novaData });
-    expect(s("cancelada")).toBe("Saiu do seu dia: OS-2603 (cancelada pelo escritório)");
-    expect(s("reagendada", "2027-01-12")).toBe("Saiu do seu dia: OS-2603 (reagendada pelo escritório para 12/01)");
-    expect(s("reagendada")).toBe("Saiu do seu dia: OS-2603 (reagendada pelo escritório, ainda sem data)");
-    expect(s("outro-tecnico")).toBe("Saiu do seu dia: OS-2603 (passou para outro técnico)");
-    expect(s("retirada")).toBe("Saiu do seu dia: OS-2603 (retirada do seu dia pelo escritório)");
+    // Varredura g1-57: sem o parêntese
+    expect(s("cancelada")).toBe("OS-2603 cancelada");
+    expect(s("reagendada", "2027-01-12")).toBe("OS-2603 reagendada para 12/01");
+    expect(s("reagendada")).toBe("OS-2603 reagendada, sem data");
+    expect(s("outro-tecnico")).toBe("OS-2603 passou para outro técnico");
+    expect(s("retirada")).toBe("OS-2603 retirada do seu dia");
   });
   it("D9: as faixas guardadas: junta sem repetir; outro dia zera; Entendi tira só aquela", () => {
     const s1 = { atividadeId: "a1", osNumero: "OS-1", motivo: "cancelada" as const, novaData: null };
@@ -225,7 +226,10 @@ describe("D9 e D11: os avisos do Meu dia (regras)", async () => {
   });
   it("D11: o texto, com e sem 'um aparelho só'", () => {
     const h = () => "hoje às 10:42";
-    expect(m.textoOutroAparelho({ pendentes: 1, em: "x", umAparelho: true }, h)).toBe("O outro aparelho tem 1 gravação que ainda não subiu (última notícia dele: hoje às 10:42). Para não perder: abra o app nele com sinal e entre de novo; ele envia sozinho (ao entrar lá, este aparelho sai).");
-    expect(m.textoOutroAparelho({ pendentes: 3, em: "x", umAparelho: false }, h)).toBe("O outro aparelho tem 3 gravações que ainda não subiram (última notícia dele: hoje às 10:42). Para não perder: abra o app nele com sinal; ele envia sozinho.");
+    // Varredura g1-57: duas frases curtas no aviso; quando e o resto no (i)
+    expect(m.textoOutroAparelho({ pendentes: 1, umAparelho: true })).toBe("1 gravação ficou no outro aparelho. Entre no app nele com sinal.");
+    expect(m.textoOutroAparelho({ pendentes: 3, umAparelho: false })).toBe("3 gravações ficaram no outro aparelho. Abra o app nele com sinal.");
+    expect(m.dicaOutroAparelho({ em: "x", umAparelho: true }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho. Ao entrar lá, este aparelho sai.");
+    expect(m.dicaOutroAparelho({ em: "x", umAparelho: false }, h)).toBe("Última notícia dele: hoje às 10:42. Com sinal, ele envia sozinho.");
   });
 });

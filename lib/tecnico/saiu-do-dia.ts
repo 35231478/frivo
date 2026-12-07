@@ -42,11 +42,12 @@ export function motivoDaSaida(a: {
 }
 
 const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+/** Varredura g1-57: "OS-2603 reagendada para 12/01", "OS-2603 cancelada" (sem o parêntese e sem repetir "pelo escritório") */
 export function textoSaida(s: SaidaDoDia): string {
-  const porque = s.motivo === "cancelada" ? "cancelada pelo escritório"
-    : s.motivo === "reagendada" ? (s.novaData ? `reagendada pelo escritório para ${diaCurto(s.novaData)}` : "reagendada pelo escritório, ainda sem data")
-      : s.motivo === "outro-tecnico" ? "passou para outro técnico" : "retirada do seu dia pelo escritório";
-  return `Saiu do seu dia: ${s.osNumero} (${porque})`;
+  const porque = s.motivo === "cancelada" ? "cancelada"
+    : s.motivo === "reagendada" ? (s.novaData ? `reagendada para ${diaCurto(s.novaData)}` : "reagendada, sem data")
+      : s.motivo === "outro-tecnico" ? "passou para outro técnico" : "retirada do seu dia";
+  return `${s.osNumero} ${porque}`;
 }
 
 /** As faixas guardadas no aparelho: as novas entram (sem repetir a mesma OS); as de outro dia saem */
@@ -100,10 +101,16 @@ export function pendenciaNoOutro(mapa: FilaPorAparelho | null | undefined, apare
   return outros.length ? { pendentes: outros[0][1].n, em: outros[0][1].em } : null;
 }
 
-export function textoOutroAparelho(o: { pendentes: number; em: string; umAparelho: boolean }, horaBR: (iso: string) => string): string {
-  const qtd = o.pendentes === 1 ? "1 gravação" : `${o.pendentes} gravações`;
-  const como = o.umAparelho
-    ? "Para não perder: abra o app nele com sinal e entre de novo; ele envia sozinho (ao entrar lá, este aparelho sai)."
-    : "Para não perder: abra o app nele com sinal; ele envia sozinho.";
-  return `O outro aparelho tem ${qtd} que ainda não ${o.pendentes === 1 ? "subiu" : "subiram"} (última notícia dele: ${horaBR(o.em)}). ${como}`;
+/**
+ * Varredura g1-57: o aviso em duas frases curtas — "1 gravação ficou no outro aparelho. Abra o app nele com sinal." (com
+ * um aparelho por conta: "Entre no app nele com sinal."); o resto vai para o (i) (dicaOutroAparelho).
+ */
+export function textoOutroAparelho(o: { pendentes: number; umAparelho: boolean }): string {
+  const qtd = o.pendentes === 1 ? "1 gravação ficou" : `${o.pendentes} gravações ficaram`;
+  return `${qtd} no outro aparelho. ${o.umAparelho ? "Entre no app nele com sinal." : "Abra o app nele com sinal."}`;
+}
+
+/** O (i) do aviso: quando o outro aparelho deu notícia, que ele envia sozinho e, com um aparelho por conta, que este sai */
+export function dicaOutroAparelho(o: { em: string; umAparelho: boolean }, horaBR: (iso: string) => string): string {
+  return `Última notícia dele: ${horaBR(o.em)}. Com sinal, ele envia sozinho.${o.umAparelho ? " Ao entrar lá, este aparelho sai." : ""}`;
 }
