@@ -569,7 +569,7 @@ function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
   const noIphone = iphone();
   return (
     <div className={PILHA} data-passo-instalar>
-      <LinhaSituacao rotulo={noIphone ? "Tela de Início" : "Tela inicial"} situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"}
+      <LinhaSituacao rotulo="Tela inicial" situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"}
         dica={situacao !== "feito" ? { rotulo: "Como instalar", texto: noIphone ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial." } : null} />
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
     </div>
