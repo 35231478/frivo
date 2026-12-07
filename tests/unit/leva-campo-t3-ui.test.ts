@@ -325,7 +325,7 @@ describe("(11) 'Ler etiqueta ou QR': QR da Frivo, código de barras/nº de séri
     online = false;
     await ler("SEM-SINAL-1");
     expect($('[data-leitor-resultado="naoAchou"]')).toBeTruthy();
-    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta localização combina com a etiqueta.");
+    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta unidade combina com a etiqueta.");
     expect($("[data-modal-cadastro-equipamento]")).toBeNull();
     await clicar($("[data-leitor-cadastrar]"));
     expect($("[data-modal-cadastro-equipamento]")).toBeTruthy();
@@ -422,9 +422,9 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     expect(texto($("[data-candidatos-os] h3"))).toBe("8 equipamentos deste modelo nesta OS");
     expect($$("[data-candidatos-os] [data-titulo-unidade]").map((t) => texto(t))).toEqual(["Sala 1", "Sala 3", "Sala 4", "Sala 6", "Sala 7", "Sala 8", "Sala 2", "Sala 5"]);
     expect(texto($('[data-leitor-candidato="el2"]'))).toContain("Atendido");
-    expect(texto($("[data-candidatos-localizacao] h3"))).toBe("1 equipamento deste modelo nesta localização, fora da OS");
+    expect(texto($("[data-candidatos-localizacao] h3"))).toBe("1 equipamento deste modelo nesta unidade, fora da OS");
     expect($$("[data-candidatos-localizacao] [data-leitor-candidato]").map((b) => b.getAttribute("data-leitor-candidato"))).toEqual(["lf1"]);
-    expect(texto(document.body)).not.toContain("Nenhum equipamento desta localização");
+    expect(texto(document.body)).not.toContain("Nenhum equipamento desta unidade");
     // escolher um da OS abre o equipamento — sem série na etiqueta, nada é gravado
     await clicar($('[data-leitor-candidato="el4"]'));
     await esperarAte(() => naUrl().get("e") === "el4", "abriu o equipamento escolhido");
@@ -530,7 +530,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "sem leitura");
     // A23: antes "Sem sinal: a etiqueta não foi lida no aparelho." — agora a leitura espera o sinal ("Ler de novo" e sozinha)
     expect(texto($("[data-leitor-motivo]"))).toBe("Sem sinal: a etiqueta será lida quando o sinal voltar.");
-    expect(texto(document.body)).not.toContain("Nenhum equipamento desta localização");
+    expect(texto(document.body)).not.toContain("Nenhum equipamento desta unidade");
     expect(texto($("[data-leitor-cadastrar]"))).toBe("Cadastrar este equipamento");
   });
 
@@ -552,7 +552,7 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     respostaEtiqueta = ETIQUETA({ modelo: "HEFI09B2FB", capacidade_valor: "9000" });
     await fotografarEtiqueta();
     await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "não encontrado");
-    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta localização combina com a etiqueta.");
+    expect(texto($("[data-leitor-motivo]"))).toBe("Nenhum equipamento desta unidade combina com a etiqueta.");
   });
 });
 

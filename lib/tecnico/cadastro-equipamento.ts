@@ -20,7 +20,7 @@ export const SERIE_MIN = 3;
 export const UNIDADES_CAPACIDADE = ["BTU/h", "TR"] as const;
 
 export const MSG_CADASTRO_DESLIGADO = "O cadastro de equipamento pelo app está desligado nesta empresa.";
-export const MSG_SEM_UNIDADE = "Esta OS não tem endereço definido: peça ao escritório para definir antes de cadastrar equipamento.";
+export const MSG_SEM_UNIDADE = "Esta OS não tem unidade: peça ao escritório.";
 export const MSG_TIPO_OBRIGATORIO = "Escolha o tipo do equipamento.";
 export const MSG_SEM_SINAL_SERIE = "Sem sinal: a conferência completa da série acontece ao sincronizar.";
 

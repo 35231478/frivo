@@ -101,7 +101,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
   }
 
   function cadastrar(inicial: InicialCadastro | null, qr?: string | null) {
-    if (!podeCadastrar) { toast("Equipamento não encontrado nesta localização: vincule pela lista.", "erro"); onFechar(); return; }
+    if (!podeCadastrar) { toast("Não está nesta unidade: vincule pela lista.", "erro"); onFechar(); return; }
     onFechar();
     onCadastrar({ inicial, qr });
   }
@@ -245,7 +245,7 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     const e = fase.equipamento;
     const serie = config.cadastrarEquipamento && fase.serie && podeGravarSerie(e, fase.serie) ? fase.serie : null;
     return (
-      <Modal aberto titulo={fase.naOs ? "Equipamento desta OS" : "Equipamento desta localização"} onFechar={onFechar}>
+      <Modal aberto titulo={fase.naOs ? "Equipamento desta OS" : "Equipamento desta unidade"} onFechar={onFechar}>
         <div className="space-y-4" data-leitor-resultado={fase.naOs ? "naOs" : "daUnidade"}>
           <div className="rounded-card border border-surface-border px-3 py-3"><Linha e={e} /></div>
           {!fase.naOs && <p className="text-sm text-ink-muted">Ainda não está nesta OS.</p>}
