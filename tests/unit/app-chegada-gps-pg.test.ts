@@ -67,6 +67,11 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
     await prisma.atividadeOs.create({ data: { id, empresaId: "e1", ordemServicoId: osId, titulo: "Retorno", tecnicoId: "t1", status: "AGENDADA", dataAgendada: new Date() } });
     return id;
   }
+  /**
+   * O toque no passado (fila offline): a atividade agendada na hora do toque. Agendada "agora", o toque de horas antes
+   * cai no dia anterior entre 0h e 2h de Brasília, e a trava N4 (OS de dia futuro) recusa o "Cheguei".
+   */
+  const agendarNoToque = (atividadeId: string, em: number) => prisma.atividadeOs.update({ where: { id: atividadeId }, data: { dataAgendada: new Date(em) } });
 
   beforeAll(async () => {
     const url = `${URL_PG}${URL_PG!.includes("?") ? "&" : "?"}schema=${SCHEMA}&connection_limit=10`;
@@ -124,6 +129,7 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   it("a primeira chegada a uma unidade SEM posição grava a do aparelho, com origem, quando, quem e precisão; o histórico conta", async () => {
     const c = await cenario();
     const em = Date.now() - 60_000;
+    await agendarNoToque(c.at, em);
     const [r] = await sync([cheguei(c.at, POS, em)]);
     expect(r.ok).toBe(true);
     const u = await unidade(c.un);
@@ -163,6 +169,7 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   it("offline: a fila subiu depois de o escritório pôr a posição — a do escritório fica", async () => {
     const c = await cenario();
     const em = Date.now() - 2 * 3600_000;
+    await agendarNoToque(c.at, em);
     await prisma.unidade.update({ where: { id: c.un }, data: { latitude: -23.6, longitude: -46.7 } });
     const [r] = await sync([cheguei(c.at, POS, em)]);
     expect(r.ok).toBe(true);
@@ -172,6 +179,7 @@ describe.skipIf(!URL_PG)("Chegada pelo GPS: a posição da unidade (PostgreSQL r
   it("offline: a fila que subiu tarde com a unidade ainda sem posição grava, com a hora do TOQUE", async () => {
     const c = await cenario();
     const em = Date.now() - 2 * 3600_000;
+    await agendarNoToque(c.at, em);
     await sync([cheguei(c.at, POS, em)]);
     const u = await unidade(c.un);
     expect(u.posicaoOrigem).toBe("CHEGADA_APP");
