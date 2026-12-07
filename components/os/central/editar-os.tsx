@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Drawer } from "@/components/ui/drawer";
 import { Dica } from "@/components/ui/dica";
 import { Select } from "@/components/ui/select";
@@ -21,7 +22,7 @@ import { somarDiasIso } from "@/lib/os/sugestao-prazo";
 import { LABELS_PRIORIDADE } from "@/lib/utils";
 
 /** Os campos PRÓPRIOS da OS que vão pelo PUT (o dia e a hora vão pelo PATCH do reagendar). */
-const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes"] as const;
+const CAMPOS = ["responsavelId", "prazoExecucao", "prioridade", "descricao", "observacoes", "quantidadePrevista"] as const;
 type Campo = (typeof CAMPOS)[number];
 
 /**
@@ -55,6 +56,7 @@ const DICA_PRAZO = "Até que dia a OS precisa estar concluída. Depois dele, a O
 const DICA_AGENDA_PELAS_VISITAS = "Esta OS tem visitas agendadas: o dia dela acompanha a última visita. Mude pela visita (no calendário ou no painel de Atividades da OS).";
 const DICA_AGENDA_ENCERRADA = "OS concluída ou cancelada não é reagendada.";
 const DICA_TIPO = "O tipo de serviço da visita (ou das atividades da OS). Muda no painel de Atividades da OS.";
+const DICA_PREVISTO = "Quantos equipamentos a OS deve atender. A OS gerada do orçamento já vem com o número dele (Configurações › Ordens de serviço). Diferente dos vinculados, a OS e o relatório avisam, como em \"Previstos 16, vinculados 15\". Vazio: não compara.";
 
 const diaMes = (iso: string) => isoParaBr(iso).slice(0, 5);
 const nomeEquipamento = (e: { nome?: string | null; marca?: string | null; modelo?: string | null; patrimonio?: string | null }) =>
@@ -124,6 +126,7 @@ export function EditarOs({
     prioridade: os.prioridade ?? "NORMAL",
     descricao: os.descricao ?? "",
     observacoes: os.observacoes ?? "",
+    quantidadePrevista: os.quantidadePrevista == null ? "" : String(os.quantidadePrevista),
   });
   const agendaInicial = () => (visita ? { dia: visita.data, hora: visita.hora } : { dia: soData(os.previsaoConclusao), hora: soHora(os.previsaoConclusao) });
   const [form, setForm] = useState<Record<Campo, string>>(inicial);
@@ -284,6 +287,12 @@ export function EditarOs({
             </ul>
           ) : <p className="text-ink-muted">Nenhum equipamento vinculado.</p>}
         </div>
+
+        {/* A25: quantos equipamentos a OS deve atender (o aviso de previsto x vinculado fica no Resumo da OS) */}
+        <FormField label="Equipamentos previstos" name="quantidadePrevista" valor={form.quantidadePrevista} dica={DICA_PREVISTO} className="max-w-[12rem]">
+          <Input type="text" inputMode="numeric" maxLength={4} placeholder="não informado" value={form.quantidadePrevista}
+            onChange={(e) => upd("quantidadePrevista", e.target.value.replace(/\D/g, ""))} disabled={travado} data-previsto-os />
+        </FormField>
 
         {/* 3. Responsável (edita) e quem executa a visita (só mostra: muda no painel de Atividades) */}
         <div className="space-y-1.5">

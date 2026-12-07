@@ -28,7 +28,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // A23: a etiqueta lida depois do cadastro (só preenche o vazio) recusada (ex.: o escritório desligou o cadastro em campo)
 // também: é do cadastro, e o serviço não espera por ela
 // A24/A30: a correção do cadastro recusada (ex.: a empresa desligou a correção) também
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento"]);
+// Item 15 (A26 no app): o "Recado para a próxima equipe" também — recusado (ex.: a atividade foi cancelada), ele não
+// segura o encerramento da visita nem a conclusão que vêm depois: o recado é para a outra equipe, não é o serviço
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

@@ -43,6 +43,9 @@ type BoolKey = {
 
 type ConfigTela = Omit<Configuracao, "issAliquota"> & { issAliquota: number };
 
+/* A25: a explicação do previsto vai para o ⓘ (o texto longo não fica solto na tela) */
+const DICA_PREVISTO_ORCAMENTO = "Ligado: a OS gerada do orçamento já nasce com os equipamentos previstos (os equipamentos cobertos da proposta; sem eles, a soma das quantidades inteiras dos serviços). A OS e o relatório avisam quando o previsto é diferente dos vinculados, como em \"Previstos 16, vinculados 15\". Desligado: a OS nasce sem previsto e o escritório digita na OS, se quiser.";
+
 interface Props {
   empresa: Empresa;
   config: ConfigTela;
@@ -413,6 +416,10 @@ export function ConfiguracoesClient({ empresa: initialEmpresa, config: initialCo
           <ToggleSwitch label="Pedir avaliação do cliente" dica="No aceite da OS, o cliente dá de 1 a 5 estrelas e um comentário, se quiser. Nunca trava a confirmação."
             checked={cfg.aceitePedirAvaliacao} onChange={() => toggleCfg("aceitePedirAvaliacao")} />
           <ToggleSwitch label="Exigir prestação de contas de material para finalizar a OS" dica="Ligado: a OS só conclui depois que o consumo de todo material separado foi informado (aba Materiais &amp; Compras). Desligado: a OS mostra o que falta, mas não trava." checked={cfg.osExigirPrestacaoMaterial} onChange={() => toggleCfg("osExigirPrestacaoMaterial")} />
+          <div data-cfg-previsto-orcamento>
+            <ToggleSwitch label="Preencher os equipamentos previstos pelo orçamento" dica={DICA_PREVISTO_ORCAMENTO}
+              checked={cfg.osPrevistoDoOrcamento} onChange={() => toggleCfg("osPrevistoDoOrcamento")} />
+          </div>
         </ToggleGroup>
 
         {/* A17: a conferência do material do campo e o estoque do veículo */}

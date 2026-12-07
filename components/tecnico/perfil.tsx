@@ -30,6 +30,7 @@ import { horaBR } from "@/lib/fuso";
 import { NAO_TRAVAM } from "@/lib/tecnico/offline/trava";
 import { motivoDaRecusa, rotuloMensagemDaFila } from "@/lib/tecnico/chat";
 import { SEM_OS } from "@/lib/tecnico/despesas";
+import { conflitosDaFila } from "@/lib/tecnico/continuidade";
 import { comChecklistDoVeiculo } from "@/lib/checklist-diario/aparelho";
 import { useSair } from "@/components/tecnico/sair";
 import { TelaPrimeiroAcesso, TopoPrimeiroAcesso, usePrimeiroAcessoNoPerfil } from "@/components/tecnico/primeiro-acesso";
@@ -105,6 +106,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   etiquetaLida: "Etiqueta lida no cadastro",
   desvincularEquipamento: "Equipamento desvinculado",
   primeiroAcesso: "Primeiro acesso",
+  recado: "Recado para a próxima equipe",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
@@ -412,6 +414,13 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
                     ? <p className={LEGENDA}>O resto do serviço desta OS sobe normalmente.</p>
                     : <p className={LEGENDA}>As próximas gravações desta OS esperam esta. Reaberta pelo escritório? Toque em “Sincronizar agora”.</p>}
                   <div className="flex flex-wrap gap-x-3">
+                    {/* Item 15 (A26): o equipamento já conta em outra atividade da OS — entra de novo de propósito */}
+                    {conflitosDaFila(o) && (
+                      <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-primary-700 touch-target" data-refazer-vinculo
+                        onClick={() => void motor?.resolverConflito(o.seq!, "refazer")}>
+                        Atender de novo (refazer)
+                      </button>
+                    )}
                     <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-atrasado-texto touch-target"
                       onClick={async () => { if (await confirmar({ mensagem: "Descartar esta gravação? Ela não vai para o escritório.", perigo: true, confirmarTexto: "Descartar" })) await motor?.descartar(o.seq!); }}>
                       <Trash2 className="w-3.5 h-3.5" aria-hidden /> Descartar esta

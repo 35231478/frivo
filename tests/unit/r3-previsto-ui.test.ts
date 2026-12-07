@@ -33,7 +33,10 @@ describe("Previsto x executado", () => {
     });
     const card = document.querySelector("[data-cartao='previsto-executado']")!;
     expect(texto(card.querySelector("h2, h3"))).toBe("Previsto x executado");
-    expect(texto(card.querySelector("[data-pe='previstos'] dd"))).toBe("3");
+    // A25: a conta dos vinculados (o "Previstos" só aparece com a quantidade informada na OS)
+    expect(texto(card.querySelector("[data-pe='vinculados'] dd"))).toBe("3");
+    expect(card.querySelector("[data-pe='previsto']")).toBeNull();
+    expect(card.querySelector("[data-pe-aviso]")).toBeNull();
     expect(texto(card.querySelector("[data-pe='atendidos'] dd"))).toBe("1");
     expect(texto(card.querySelector("[data-pe='nao-atendidos'] dd"))).toBe("2");
     expect([...card.querySelectorAll("[data-pe-lista-nao-atendidos] li")].map(texto)).toEqual(["Chiller (CH-02)", "Fancoil"]);
