@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
 import { carregarConfigApp } from "@/lib/tecnico/config-app-server";
+import { versaoConfigApp } from "@/lib/tecnico/config-app-versao";
 import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
@@ -69,6 +70,8 @@ export default async function TecnicoPage() {
             id: u.id, nome: u.name ?? "", email: u.email ?? "", empresaNome: u.empresaNome ?? "",
             podeGravar: pode(u.permissoes, "ordens", "editar", u.role) || pode(u.permissoes, "ordens", "concluir", u.role),
             avatar, desempenho: noDesempenho, qrcodes, conversa, estoque,
+            // g4-02: o app compara com a do Meu dia; configuração mudada no escritório = a página vem de novo
+            configVersao: versaoConfigApp(configApp),
           }}
           perfilInicial={{
             nome: u.name ?? "", email: u.email ?? "", avatar: null /* vem do contexto do app (uma cópia só da foto na página) */, empresaNome: u.empresaNome ?? "",

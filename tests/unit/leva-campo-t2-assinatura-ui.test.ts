@@ -84,4 +84,42 @@ describe("T2 (22): Minha assinatura", () => {
     expect($("[data-erro-minha-assinatura]")!.textContent).toBe("Assine no quadro.");
     expect($("[data-assinatura-atual]")).toBeNull();
   });
+
+  it("g4-35: sem sinal ao salvar, o texto verdadeiro (nada foi para a fila) e o desenho fica, também ao sair e voltar", async () => {
+    (await import("@/components/tecnico/minha-assinatura")).esquecerRascunhoAssinatura();
+    await montar();
+    await assinarNoQuadro();
+    const comSinal = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
+      if (String(init.method ?? "GET") === "PUT") throw new TypeError("Failed to fetch");
+      return (comSinal as typeof fetch)(url, init);
+    }));
+    await clicar($("[data-salvar-minha-assinatura]"));
+    expect($("[data-erro-minha-assinatura]")!.textContent).toBe("Sem sinal. Tente de novo quando o sinal voltar.");
+    expect(quadro.dados.length).toBe(1);
+    expect($<HTMLButtonElement>("[data-salvar-minha-assinatura]")!.disabled).toBe(false);
+    // Saiu da tela e voltou: o quadro novo começa vazio e recebe o desenho guardado
+    act(() => root.unmount()); caixa.remove();
+    quadro.dados = [];
+    vi.stubGlobal("fetch", comSinal);
+    await montar();
+    expect(quadro.dados).toEqual([[{ x: 10, y: 10 }, { x: 40, y: 30 }]]);
+    expect($<HTMLButtonElement>("[data-salvar-minha-assinatura]")!.disabled).toBe(false);
+    await clicar($("[data-salvar-minha-assinatura]"));
+    expect(chamadas.at(-1)).toEqual({ metodo: "PUT", corpo: { assinatura: NOVA } });
+    // Salva: o rascunho some (abrir de novo mostra a gravada, sem desenho guardado)
+    act(() => root.unmount()); caixa.remove();
+    quadro.dados = [];
+    atual = null;
+    await montar();
+    expect(quadro.dados).toEqual([]);
+    expect($<HTMLButtonElement>("[data-salvar-minha-assinatura]")!.disabled).toBe(true);
+  });
+
+  it("g4-36: sem sinal para mostrar a assinatura: \"Sem sinal.\" (o mesmo nome do resto do app) e Tentar de novo", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await montar();
+    expect($("[data-minha-assinatura-erro] p")!.textContent).toBe("Sem sinal.");
+    expect($("[data-minha-assinatura-erro] button")!.textContent).toContain("Tentar de novo");
+  });
 });

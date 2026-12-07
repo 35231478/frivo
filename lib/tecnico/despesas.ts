@@ -216,13 +216,14 @@ export const SEM_OS = "sem-os";
  * (antes, o botão só ficava apagado, sem dizer por quê — ex.: faltava escolher a forma de pagamento).
  */
 export function faltaNaDespesa(d: { categoria: boolean; valorOk: boolean; dataOk: boolean; pagamento: boolean; descricaoOk: boolean; foto: boolean; exigeFoto?: boolean }): string[] {
+  // g4-19: os nomes dos campos, sem artigo ("Falta: tipo, valor, pagamento e foto do cupom.")
   const falta: string[] = [];
-  if (!d.categoria) falta.push("o tipo");
-  if (!d.valorOk) falta.push("o valor");
-  if (!d.dataOk) falta.push("um dia válido");
-  if (!d.pagamento) falta.push("quem pagou");
-  if (!d.descricaoOk) falta.push("a descrição");
-  if (!d.foto && d.exigeFoto !== false) falta.push("a foto do cupom");
+  if (!d.categoria) falta.push("tipo");
+  if (!d.valorOk) falta.push("valor");
+  if (!d.dataOk) falta.push("dia válido");
+  if (!d.pagamento) falta.push("pagamento");
+  if (!d.descricaoOk) falta.push("descrição");
+  if (!d.foto && d.exigeFoto !== false) falta.push("foto do cupom");
   return falta;
 }
 

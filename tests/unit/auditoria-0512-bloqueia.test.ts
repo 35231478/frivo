@@ -83,7 +83,7 @@ describe("B3: o servidor recusou o envio inteiro — não é 'Offline'", () => {
     expect(motor.atual.recusaEnvio).toContain("Sem permissão para esta ação");
     expect(motor.atual.recusaEnvio).toContain("fale com o escritório");
     const r = rotuloSync(motor.atual);
-    expect(r.texto).toBe("Não enviado · 1");
+    expect(r.texto).toBe("Não enviado (1)"); // g4-34: sem a corrente com "·"
     expect(r.detalhe).not.toMatch(/sinal/i);
     expect(await naoSubiu()).toHaveLength(1);
     // o escritório liberou: "Sincronizar agora" sobe e o aviso some
