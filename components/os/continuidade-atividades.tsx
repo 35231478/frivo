@@ -33,8 +33,9 @@ export function CartaoContinuacao({ osId, onEscolha }: { osId: string; onEscolha
     let vivo = true;
     fetch(`/api/ordens/${osId}/continuidade`).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!vivo || !d) return;
-      setDados(d);
-      setMarcados(new Set((d.pendentes as Pendente[]).map((p) => p.equipamentoId)));
+      const pendentes: Pendente[] = Array.isArray(d.pendentes) ? d.pendentes : [];
+      setDados({ anterior: d.anterior ?? null, pendentes });
+      setMarcados(new Set(pendentes.map((p) => p.equipamentoId)));
     }).catch(() => {});
     return () => { vivo = false; };
   }, [osId]);

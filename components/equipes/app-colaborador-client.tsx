@@ -34,6 +34,9 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
   const router = useRouter();
   const [cfg, setCfg] = useState<ConfigApp>(inicial);
   const [conversaOs, setConversaOs] = useState(conversaOsInicial ?? { ativa: true, diasLeitura: DIAS_LEITURA_PADRAO });
+  // a conversa da OS vai no salvar só quando mudou (o salvar sem mexer manda o mesmo de antes)
+  const [conversaOsSalva, setConversaOsSalva] = useState(conversaOs);
+  const mudouConversaOs = conversaOs.ativa !== conversaOsSalva.ativa || conversaOs.diasLeitura !== conversaOsSalva.diasLeitura;
   const diasValidos = Number.isInteger(conversaOs.diasLeitura) && conversaOs.diasLeitura >= 0 && conversaOs.diasLeitura <= DIAS_LEITURA_MAX;
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
@@ -53,10 +56,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
       const res = await fetch("/api/configuracoes", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...configAppParaPayload(cfg), conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }),
+        body: JSON.stringify({ ...configAppParaPayload(cfg), ...(mudouConversaOs && { conversaOsAtiva: conversaOs.ativa, conversaOsDiasLeitura: conversaOs.diasLeitura }) }),
       });
       // Recusado: as chaves ficam como a pessoa deixou e a tela diz por quê
       if (!res.ok) { const e = await res.json().catch(() => ({})); setErro(e.erro ?? "Não foi possível salvar as preferências."); return; }
+      setConversaOsSalva(conversaOs);
       if (conversa.nome !== conversaSalva.nome || conversa.imagem !== conversaSalva.imagem) {
         const rc = await fetch("/api/configuracoes/conversa", {
           method: "PUT", headers: { "Content-Type": "application/json" },
