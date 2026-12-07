@@ -2004,6 +2004,10 @@ model Contrato {
 
   // D3: adicionais na fatura do contrato (CONSOLIDADO) ou em faturas separadas (SEPARADO, padrão)
   faturamentoAdicionais FaturamentoAdicionais   @default(SEPARADO) @map("faturamento_adicionais")
+  /// "Agrupa adicionais na fatura" (os orçamentos aprovados do cliente entram na fatura única do mês), saindo do
+  /// cliente para o contrato (07/12). Nulo = o contrato ainda não tem o campo: vale o do cliente
+  /// (lib/faturamento/agrupa-adicionais.ts). SQL: prisma/sql/2027-05-01_contrato_agrupa_adicionais.sql
+  agrupaAdicionais      Boolean?                @map("agrupa_adicionais")
   /// PJ4.2 (item 17) — o material de campo das OS deste contrato: junto na fatura do mês, cobrança à parte ou
   /// incluso. Nulo = o comportamento de antes (a regra da OS/empresa): os contratos que já existiam ficam assim.
   materiaisCampo        MateriaisCampoContrato? @map("materiais_campo")

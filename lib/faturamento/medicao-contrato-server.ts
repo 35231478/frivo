@@ -16,6 +16,7 @@ import { retencoesHerdadas } from "@/lib/financeiro/retencoes-server";
 import { proximoNumero } from "@/lib/numeracao-server";
 import { materiaisConferidosDoContrato, travarMateriais } from "@/lib/contratos/materiais-campo-server";
 import { linhaDoMaterial, materialTemCaminhoProprio } from "@/lib/contratos/materiais-campo";
+import { agrupaAdicionaisNaFatura } from "@/lib/faturamento/agrupa-adicionais";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 export type ContratoComCliente = Contrato & { cliente: Cliente };
@@ -129,8 +130,9 @@ export async function gerarMedicaoDeContratos(o: {
     }
   }
 
-  // Fatura única: agrega orçamentos aprovados do cliente ainda não faturados
-  if (faturaUnica && cliente.agrupaAdicionais) {
+  // Fatura única: agrega orçamentos aprovados do cliente ainda não faturados. A opção é lida do contrato, com
+  // queda para o cliente enquanto o contrato não tiver o campo (lib/faturamento/agrupa-adicionais.ts)
+  if (faturaUnica && agrupaAdicionaisNaFatura(o.contratos, cliente)) {
     const orcamentos = await prisma.orcamento.findMany({
       where: {
         empresaId, clienteId: cliente.id, status: "APROVADO",
