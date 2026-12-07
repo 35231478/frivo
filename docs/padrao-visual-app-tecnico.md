@@ -221,6 +221,21 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/fotos-minimas.ts`; servidor: `lib/execucao/fotos-minimas.ts`; tela:
   `components/tecnico/fotos-minimas.tsx`.
 
+## Concluir no menu e "Faltam N" (item 14, D3, 2ª rodada)
+
+- **"Concluir atividade" é o último item do "Mais ações" (⋯)** da OS, depois de Pausar, Precisa de orçamento e
+  Despesa. Aparece quando o botão principal é outro (Próximo, ou nenhum nas abas Materiais, Fotos e Extras); não
+  aparece pausada, encerrada como não concluída nem só para leitura.
+- **Com equipamento a fazer** (a regra do Próximo: nem atendido e completo, nem marcado como não atendido), o toque abre
+  antes a folha "Faltam N" ("Falta 1"): a linha "Ficam como não atendidos" com o (i), os cartões por bloco da lista da
+  OS com o chip, cada um um atalho para o equipamento, e embaixo "Seguir para concluir" e "Voltar" (neutros). Seguir
+  abre o Concluir de sempre.
+- **Sem a folha**: sem pendência, OS dispensada de equipamento, e quando o Concluir já trava (a trava lista o que falta).
+- **Ordem com as fotos mínimas**: primeiro "Faltam N" (os que ficariam sem atender), depois, dentro do Concluir,
+  "Faltam fotos" (os atendidos abaixo do mínimo). As duas listas nunca têm o mesmo equipamento.
+- Chip: "Feito" só no atendido e completo; o intocado é "A fazer" mesmo sem checklist.
+- Regras: `lib/tecnico/faltam-ao-concluir.ts`; tela: `components/tecnico/faltam-ao-concluir.tsx`.
+
 ## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
 
 - **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:

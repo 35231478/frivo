@@ -73,6 +73,8 @@ import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQ
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
+import { pendentesAoConcluir } from "@/lib/tecnico/faltam-ao-concluir";
+import { FaltamAoConcluir } from "@/components/tecnico/faltam-ao-concluir";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
 const BARRA_INCLUIR = BARRA_DIVIDIDA;
@@ -273,9 +275,16 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const origem = origemDaConclusao(fila, atividadeId);
   const concluidaPorOutro = x.bloqueada && x.atividade.status === "CONCLUIDA" && !origem.concluiuAqui;
   const faixa = faixaDaOs({ previa, aguardandoPedido: !!c.aguardandoPedido, naoConcluida: !!x.naoConcluida, pausada: !!x.pausa, esquecida: !!andamento.alerta, encerrada: x.bloqueada, aEnviar, recusadas: concluidaPorOutro ? 0 : recusadasOs.length, diaFuturo: chegada.futuro });
+  // Item 14 (D3): com equipamento a fazer (a regra do "Próximo"), o Concluir abre antes a folha "Faltam N" com a lista
+  // e os atalhos; "Seguir para concluir" abre o Concluir de sempre. O botão principal só é "Concluir" sem nada a fazer,
+  // então na prática a folha vem do menu (⋯) — e das abas Materiais, Fotos e Extras, onde o principal some
+  const faltamAoConcluir = pendentesAoConcluir(x);
+  const [faltamAberto, setFaltamAberto] = useState(false);
+  useEffect(() => { if (faltamAberto && !faltamAoConcluir.length) setFaltamAberto(false); }, [faltamAberto, faltamAoConcluir.length]);
   function abrirConcluir() {
     // Foto sem equipamento não fica para trás: concluir espera a conferência
     if (aConferir > 0) { toast("Antes de concluir, diga de qual equipamento são as fotos.", "info"); setConferindo(true); return; }
+    if (faltamAoConcluir.length) { setFaltamAberto(true); return; }
     setConcluir(true);
   }
   function aoAcao(tipo: AcaoOs["tipo"] | "a-caminho") {
@@ -510,6 +519,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {/* B8 (auditoria 05/12): o modal mostra o extra como está AGORA (a foto apagada sai na hora; o extra tirado fecha) */}
       {adicional && (adicional === "novo" || adicionalAberto) && (
         <ModalAdicional x={x} r={r} a={adicional === "novo" ? null : adicionalAberto} onFechar={() => setAdicional(null)} registrar={registrar} />
+      )}
+      {/* Item 14 (D3): "Faltam N" antes do Concluir — o atalho abre o equipamento; seguir abre o Concluir de sempre (que
+          ainda pode ter o "Faltam fotos" dos atendidos, item 16: outra lista, nunca a mesma) */}
+      {faltamAberto && faltamAoConcluir.length > 0 && (
+        <FaltamAoConcluir pendentes={faltamAoConcluir} qrDe={qrDe}
+          onIr={(id) => { setFaltamAberto(false); irPara({ ver: "os", a: atividadeId, e: id }); }}
+          onSeguir={() => { setFaltamAberto(false); setConcluir(true); }}
+          onVoltar={() => setFaltamAberto(false)} />
       )}
       {concluir && <ModalConcluir x={x} tempo={{ inicio, ultima: ultimaGravacaoLocal(r, fila), limite: r.andamento?.limiteHoras ?? config.alertaAndamentoHoras }}
         obra={r.cartao.obra ?? null} modulos={r.modulos}
