@@ -379,18 +379,38 @@ describe("quem executa: um campo só para buscar equipe ou colaborador", () => {
     await clicar($('[data-opcao-colaborador="t2"]'));
     expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t2"]);
     expect($("[data-tecnico-chip=t2]")!.hasAttribute("data-responsavel")).toBe(true);
-    expect(txt($("[data-busca-executor] > button"))).toBe("Adicionar colaborador ou trocar a equipe…");
+    expect(txt($("[data-busca-executor] > button"))).toBe("Adicionar equipe ou colaborador…");
 
-    // a Maria já está: sai das ofertas; escolhida a equipe Beta, aparece "Sem equipe" para tirar só a equipe
+    // a Maria já está: sai das ofertas; a equipe Beta SOMA (A9) e aparece "Sem equipe" para tirar só a equipe
     await clicar($("[data-busca-executor] > button"));
     expect(ofertas()).toEqual(["eq1", "eq2", "colab:t1"]);
     await clicar($('[data-opcao-equipe="eq2"]'));
     expect(txt($("[data-equipe-escolhida]"))).toBe("Beta · 1 integrante");
+    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t2", "t1"]);
+    expect($("[data-tecnico-chip=t2]")!.hasAttribute("data-responsavel")).toBe(true); // a Maria continua responsável
     await clicar($("[data-busca-executor] > button"));
     expect(ofertas()[0]).toBe("sem-equipe");
     await clicar($('[data-opcao-equipe="sem-equipe"]'));
     expect($("[data-equipe-escolhida]")).toBeNull();
-    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t1"]); // os colaboradores ficam
+    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t2", "t1"]); // os colaboradores ficam
+  });
+
+  it("A9: duas equipes somam os integrantes; escolher de novo uma equipe já escolhida tira só ela", async () => {
+    await montar("/ordens/nova?clienteId=c1&descricao=Preventiva");
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($('[data-opcao-equipe="eq1"]'));
+    await clicar($("[data-busca-executor] > button"));
+    await clicar($('[data-opcao-equipe="eq2"]'));
+    expect(txt($("[data-equipe-escolhida]"))).toBe("Alfa + Beta · 2 integrantes"); // o João é das duas: conta uma vez
+    await clicar($("[data-busca-executor] > button"));
+    expect($('[data-opcao-equipe="eq1"]')!.getAttribute("aria-selected")).toBe("true");
+    expect($('[data-opcao-equipe="eq2"]')!.getAttribute("aria-selected")).toBe("true");
+    await clicar($('[data-opcao-equipe="eq1"]')); // tira a Alfa: sai a Maria, o João fica pela Beta
+    expect(txt($("[data-equipe-escolhida]"))).toBe("Beta · 1 integrante");
+    expect($$("[data-tecnico-chip]").map((c) => c.getAttribute("data-tecnico-chip"))).toEqual(["t1"]);
+    await abrirOs();
+    expect(post()!.corpo.execucao).toMatchObject({ equipeId: "eq2", tecnicoIds: ["t1"] });
+    expect(post()!.corpo.execucao.equipeIds).toBeUndefined(); // uma equipe só: o formato de sempre
   });
 
   it("por teclado: seta abre com a busca focada, setas andam, Enter escolhe, Esc fecha e devolve o foco", async () => {

@@ -87,7 +87,7 @@ describe("Configurações › Comissões (COM-2)", () => {
     await clicar($("[data-nova-regra]"));
     expect($("[data-campo-divisao]")).toBeNull();
     await escolher($("[data-campo-papel]"), "EXECUTOR");
-    expect($$<HTMLOptionElement>("[data-campo-divisao] option").map((o) => o.textContent)).toEqual(["Igual entre os técnicos", "Para quem executou", "% por cargo"]);
+    expect($$<HTMLOptionElement>("[data-campo-divisao] option").map((o) => o.textContent)).toEqual(["Igual entre os técnicos", "Para quem executou", "% por cargo", "Pelas horas de cada um"]);
     await escolher($("[data-campo-base]"), "FIXO_ITEM");
     expect(texto($("[data-form-regra]"))).toContain("Valor por equipamento atendido (R$)");
     expect($("[data-divisao-cargos]")).toBeNull();

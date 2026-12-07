@@ -465,8 +465,13 @@ export function resumoDaPenalidade(p: { tipo: string; descricao: string | null }
 /** Uma atividade concluída no mês, já medida: quem executou, se foi no prazo e o relatório por equipamento atendido. */
 export interface AtividadeMedida {
   id: string; ordemServicoId: string; equipeId: string | null;
-  /** O responsável e a equipe da atividade, sem repetir — todos levam o resultado, uma vez cada */
+  /**
+   * O responsável e a equipe da atividade, sem repetir — todos levam o resultado, uma vez cada. A9: com os presentes
+   * informados pelo app, só eles
+   */
   executores: string[];
+  /** A9: as horas de cada executor nesta atividade (sem contar em dobro com as outras dele); fora do escore */
+  horas?: Record<string, number>;
   noPrazo: boolean | null;
   /** Só quando atrasou (`noPrazo` falso): os números do atraso e, se a gestão justificou, o motivo */
   atraso?: AtrasoDaAtividade | null;
@@ -503,6 +508,11 @@ function medirAtividades(atividades: AtividadeMedida[], exigirFotoAntesDepois: b
   }
   atrasos.sort((x, y) => x.concluidaEm.localeCompare(y.concluidaEm) || x.numeroOs.localeCompare(y.numeroOs, "pt-BR", { numeric: true }) || x.atividadeId.localeCompare(y.atividadeId));
   return { prazo, relatorio, atrasosJustificados, atrasos };
+}
+
+/** A9: as horas em atividade do colaborador no mês (as atividades concluídas em que ele estava); fora do escore */
+export function horasDoColaborador(tecnicoId: string, atividades: readonly Pick<AtividadeMedida, "horas">[]): number {
+  return Math.round(atividades.reduce((s, a) => s + (a.horas?.[tecnicoId] ?? 0), 0) * 100) / 100;
 }
 
 const mediaDasNotas = (notas: number[]) => (notas.length ? Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 100) / 100 : null);
