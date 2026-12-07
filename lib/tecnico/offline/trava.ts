@@ -27,10 +27,13 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // outro), ele volta a pedir a descrição na tela (NAO_VALEM_RECUSADAS), mas não segura o checklist, as fotos e o Concluir
 // A23: a etiqueta lida depois do cadastro (só preenche o vazio) recusada (ex.: o escritório desligou o cadastro em campo)
 // também: é do cadastro, e o serviço não espera por ela
-// A24/A30: a correção do cadastro recusada (ex.: a empresa desligou a correção) também
+// A24/A30: a correção do cadastro recusada (ex.: a empresa desligou a correção) também — inclusive os dados da unidade
+// externa (item 12), que vão pela correção
 // Item 15 (A26 no app): o "Recado para a próxima equipe" também — recusado (ex.: a atividade foi cancelada), ele não
 // segura o encerramento da visita nem a conclusão que vêm depois: o recado é para a outra equipe, não é o serviço
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado"]);
+// Item 12 (A30+A31): ligar/desligar a unidade externa e as fotos dela recusadas também (ex.: sem Equipamentos › Editar,
+// a condensadora saiu do cliente, 5 fotos já no cadastro) — é do cadastro, não segura o serviço
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida", "corrigirEquipamento", "recado", "ligarExterna", "fotoExterna"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

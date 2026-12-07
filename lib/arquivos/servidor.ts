@@ -58,7 +58,8 @@ async function chaveReferenciada(chave: string): Promise<boolean> {
     // Projetos O-1: o documento da obra (o substituído continua guardado na própria linha)
     prisma.projetoDocumento.count({ where: { chaveArquivo: chave } }),
     // A foto do equipamento: a referência "arquivo:<chave>" dentro da lista de fotos
-    prisma.equipamento.count({ where: { fotos: { has: fotoDaChave(chave) } } }),
+    // (item 12, A30+A31: ou dentro da lista de fotos da unidade externa)
+    prisma.equipamento.count({ where: { OR: [{ fotos: { has: fotoDaChave(chave) } }, { externaFotos: { has: fotoDaChave(chave) } }] } }),
     // Anotações 02/12: a imagem anexada à anotação interna
     prisma.anotacaoImagem.count({ where: { chaveArquivo: chave } }),
     // Atendimento WhatsApp: a mídia da conversa

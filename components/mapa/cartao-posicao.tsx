@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BatteryMedium, Clock, ExternalLink, MapPin, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AndamentoAoVivo } from "@/components/os/andamento-ao-vivo";
 import {
   frescor, linkNoMapa, textoBateria, textoCoordenadas, textoPrecisao, textoVisto, type OsNoMapa, type PosicaoNoMapa,
 } from "@/lib/tecnico/posicao";
@@ -16,6 +17,11 @@ export function LinhaOs({ os, className, semLink }: { os: OsNoMapa | null; class
   );
 }
 
+/** A19: a atividade correndo (sem pausa): o estado do app, com o ponto vivo e o tempo ("Em andamento há 1h12") */
+export function AndamentoDoTecnico({ os, className }: { os: OsNoMapa | null; className?: string }) {
+  return os?.aoVivoDesde ? <AndamentoAoVivo desde={os.aoVivoDesde} className={cn("text-xs", className)} /> : null;
+}
+
 /**
  * O que aparece ao clicar no marcador: quem é, a OS em que está, quando foi visto, as coordenadas e a
  * bateria. A bateria só existe quando o aparelho informa (Android); no iPhone a web não dá acesso —
@@ -29,7 +35,7 @@ export function CartaoPosicao({ nome, os, posicao, agora }: { nome: string; os: 
   return (
     <div className="space-y-1.5 text-sm text-ink min-w-[14rem]" data-cartao-posicao data-frescor={idade}>
       <p className="font-display font-bold text-base leading-tight" data-nome>{nome}</p>
-      <p className={linha}><Wrench className={icone} aria-hidden /><LinhaOs os={os} /></p>
+      <p className={linha}><Wrench className={icone} aria-hidden /><span><LinhaOs os={os} /><AndamentoDoTecnico os={os} className="flex mt-0.5" /></span></p>
       <p className={linha}>
         <Clock className={icone} aria-hidden />
         <span>

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Maximize2, MapPinOff, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { LinhaOs } from "@/components/mapa/cartao-posicao";
+import { AndamentoDoTecnico, LinhaOs } from "@/components/mapa/cartao-posicao";
 import type { TecnicoComPosicao } from "@/components/mapa/mapa-leaflet";
 import { horaBR } from "@/lib/fuso";
 import { frescor, iniciais, ordenarParaLista, textoBateria, textoVisto, type Frescor, type RespostaMapa } from "@/lib/tecnico/posicao";
@@ -131,6 +131,7 @@ export function MapaClient({ inicial, podeConfigurar }: { inicial: RespostaMapa;
                         <span className="block font-semibold text-ink truncate">{t.nome}</span>
                         <span className="block text-xs text-ink-muted" data-visto>{textoVisto(t.posicao.registradoEm, agora)}</span>
                         <span className="block text-xs truncate"><LinhaOs os={t.os} semLink /></span>
+                        <AndamentoDoTecnico os={t.os} className="flex" />
                       </span>
                       <span className="text-xs text-ink-muted shrink-0" title="Bateria" data-bateria>{textoBateria(t.posicao.bateria)}</span>
                     </button>
@@ -155,6 +156,7 @@ export function MapaClient({ inicial, podeConfigurar }: { inicial: RespostaMapa;
                   <li key={t.id} className="px-4 py-2.5 text-sm" data-tecnico-sem-posicao={t.id}>
                     <span className="block font-medium text-ink truncate">{t.nome}</span>
                     {t.os && <span className="block text-xs truncate"><LinhaOs os={t.os} /></span>}
+                    <AndamentoDoTecnico os={t.os} className="flex" />
                   </li>
                 ))}
               </ul>

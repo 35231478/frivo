@@ -15,6 +15,7 @@ import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-a
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
 import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
+import { LOCAIS_EXTERNA_PADRAO, lerLocaisExterna, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { MODO_CORRECAO_PADRAO, modoCorrecao, type ModoCorrecao } from "@/lib/equipamento/alteracoes-campo";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, type RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 
@@ -108,6 +109,11 @@ export interface ConfigApp {
   medirUso: boolean;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
   politicaDespesas: PoliticaDespesasApp;
+  /**
+   * A31 (segunda rodada, item 12): as opções rápidas do Local da unidade externa (Telhado, Fachada...). Por empresa; nulo
+   * no banco = o padrão de fábrica, lista vazia = sem opções rápidas (o campo continua livre) — lib/tecnico/unidade-externa
+   */
+  locaisExterna: string[];
 }
 
 export const CONFIG_APP_PADRAO: ConfigApp = {
@@ -139,6 +145,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   situacaoEquipamento: lerRegrasSituacao(null),
   medirUso: true,
   politicaDespesas: politicaDoApp(null),
+  locaisExterna: [...LOCAIS_EXTERNA_PADRAO],
 };
 
 /** Os campos de Configuracao (snake→camel do Prisma) que alimentam o ConfigApp. */
@@ -169,6 +176,8 @@ export interface ConfiguracaoApp {
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
   appPrimeiroAcesso: unknown;
+  /** A31: as opções rápidas do Local da unidade externa (JSON; nulo = o padrão de fábrica) */
+  appLocaisExterna: unknown;
   /** Item 9: a Situação do equipamento no app (JSON; nulo = o padrão de fábrica) */
   appSituacaoEquipamento: unknown;
   /** Item 9: "Medir o uso do app" (métricas do app) */
@@ -204,6 +213,7 @@ export const SELECT_CONFIG_APP = {
   appOsSimultaneas: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
+  appLocaisExterna: true,
   appSituacaoEquipamento: true,
   appMedirUso: true,
 } as const;
@@ -237,6 +247,8 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
+    // A31: idem — igual ao de fábrica fica nulo
+    appLocaisExterna: locaisNoPadrao(lerLocaisExterna(c.locaisExterna)) ? null : lerLocaisExterna(c.locaisExterna),
     // Item 9: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appSituacaoEquipamento: regrasSituacaoNoPadrao(lerRegrasSituacao(c.situacaoEquipamento)) ? null : lerRegrasSituacao(c.situacaoEquipamento),
     appMedirUso: c.medirUso,
@@ -248,7 +260,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), situacaoEquipamento: lerRegrasSituacao(null), politicaDespesas: politicaDoApp(null) };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), situacaoEquipamento: lerRegrasSituacao(null), politicaDespesas: politicaDoApp(null), locaisExterna: lerLocaisExterna(null) };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -279,5 +291,6 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     situacaoEquipamento: lerRegrasSituacao(row.appSituacaoEquipamento),
     medirUso: ou(row.appMedirUso, CONFIG_APP_PADRAO.medirUso),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
+    locaisExterna: lerLocaisExterna(row.appLocaisExterna),
   };
 }

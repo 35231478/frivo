@@ -91,7 +91,20 @@ export interface EquipamentoInfo {
   ligadaAId?: string | null;
   /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
   fotoCadastroLocal?: string | null;
+  /**
+   * Item 12 (2ª rodada, A30+A31): as fotos da unidade externa guardadas NESTE equipamento (a interna do split 1 para 1,
+   * ou a própria condensadora): as do servidor (o endereço da rota do app) e as tiradas no aparelho, ainda na fila.
+   * Ausente = nenhuma (ou retrato antigo)
+   */
+  fotosExterna?: FotoExterna[];
+  /**
+   * Item 12 + A24/A30: os dados da unidade externa SUGERIDOS em campo (a empresa no "só sugere") e ainda a conferir no
+   * escritório — o cadastro não mudou. Vazio (null) = sugeriu apagar. Ausente = nenhuma sugestão (ou retrato antigo)
+   */
+  externaSugerida?: Partial<Record<keyof UnidadeExterna, string | null>> | null;
 }
+/** Uma foto da unidade externa: `src` = a rota do app (servidor) ou a imagem guardada no aparelho (`pendente`) */
+export interface FotoExterna { src: string; clientId?: string | null; pendente?: boolean }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;
   qr: { tokenPublico: string; codigo: string } | null;
@@ -286,12 +299,17 @@ export type OperacaoFila = Operacao & {
   enviadaEm?: number | null;
   /** Só no aparelho (não sobe): a OS como a pessoa escolheu ("OS-4440"), para dizer qual é mesmo se ela sair do dia */
   osNumero?: string | null;
+  /**
+   * Só no aparelho (não sobe): item 12 + A24/A30 — a correção dos dados da unidade externa vale na tela na hora (a
+   * empresa estava "com conferência" quando o técnico salvou). Ausente = não muda a tela (só sugere, ou outra correção)
+   */
+  correcaoNaTela?: boolean;
   /** Só no aparelho (não sobe). Item 15 (A26): o vínculo recusado com 409 diz onde cada equipamento já conta */
   conflitos?: ConflitoNaFila[] | null;
 };
 
 /** Distribui o Omit pelos membros da união (o Omit comum junta tudo e perde o "tipo"). */
 export type SemControle<T> = T extends unknown ? Omit<T, "id" | "em"> : never;
-export type NovaOperacao = SemControle<Operacao> & Pick<OperacaoFila, "osNumero">;
+export type NovaOperacao = SemControle<Operacao> & Pick<OperacaoFila, "osNumero" | "correcaoNaTela">;
 
 export interface RelatorioRetrato { link: string; empresa: string; osNumero: string }

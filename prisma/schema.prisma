@@ -738,6 +738,9 @@ model Configuracao {
   osPermitirSemContrato     Boolean @default(true) @map("os_permitir_sem_contrato")
   osExigirQuestionario      Boolean @default(false) @map("os_exigir_questionario")
   osPermitirEdicaoConcluida Boolean @default(false) @map("os_permitir_edicao_concluida")
+  /// A19: "Em andamento" com o ponto vivo e o tempo decorrido ("há 1h12") na lista de OS, no detalhe, no
+  /// painel e no mapa (o mesmo PontoEstado do app). Desligado: o selo de estágio de sempre, sem o tempo.
+  osAndamentoAoVivo         Boolean @default(true) @map("os_andamento_ao_vivo")
   /// Estoque E4.2 (Portão 1): a OS só conclui depois que o consumo de todo material separado foi informado.
   /// Desligado (padrão): a OS avisa o que falta, mas não trava.
   osExigirPrestacaoMaterial Boolean @default(false) @map("os_exigir_prestacao_material")
@@ -819,6 +822,9 @@ model Configuracao {
   /// A13 (segunda rodada, item 6): o primeiro acesso guiado do app — { ativo, itens: { dados: "OBRIGATORIO", … }, textoLgpd }.
   /// Por item, OBRIGATORIO | RECOMENDADO | DESLIGADO. Nulo = o padrão de fábrica (lib/tecnico/primeiro-acesso)
   appPrimeiroAcesso        Json?   @map("app_primeiro_acesso")
+  /// Item 12 da 2ª rodada (A30+A31): as opções rápidas do Local da unidade externa no app (["Telhado", "Fachada", …]).
+  /// Nulo = o padrão de fábrica (lib/tecnico/unidade-externa › LOCAIS_EXTERNA_PADRAO); lista vazia = sem opções rápidas
+  appLocaisExterna         Json?   @map("app_locais_externa")
   /// Item 9 da 2ª rodada (A22+A33): a Situação do equipamento no app — { situacao: OBRIGATORIA | OPCIONAL | DESLIGADA,
   /// fotoProblema: OPCIONAL | OBRIGATORIA }. Nulo = o padrão de fábrica (lib/tecnico/situacao-equipamento)
   appSituacaoEquipamento   Json?   @map("app_situacao_equipamento")
@@ -1786,6 +1792,13 @@ model Equipamento {
   externaModelo       String?         @map("externa_modelo")
   externaNumeroSerie  String?         @map("externa_numero_serie")
   externaLocal        String?         @map("externa_local")
+  /// Item 12 da 2ª rodada (A30+A31, prisma/sql/2027-04-26_app_unidade_externa.sql): a capacidade, o fluido e a tensão da
+  /// externa (split 1 para 1, lidos da etiqueta ou digitados) e as fotos da unidade externa (o aparelho e onde ele fica,
+  /// até 5). Na condensadora cadastrada (multi-split/VRF), as fotos dela ficam nela mesma, nesta mesma coluna
+  externaCapacidade   String?         @map("externa_capacidade")
+  externaFluido       String?         @map("externa_fluido")
+  externaTensao       String?         @map("externa_tensao")
+  externaFotos        String[]        @default([]) @map("externa_fotos")
   /// Multi-split / VRF: a condensadora é um equipamento próprio e a evaporadora aponta para ela ("Ligada a")
   ligadaAId           String?         @map("ligada_a_id")
   criadoEm            DateTime        @default(now()) @map("criado_em")

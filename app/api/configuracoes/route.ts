@@ -15,6 +15,7 @@ import { COBRANCAS_MATERIAIS } from "@/lib/orcamentos/materiais";
 import { MSG_REGUA, lerRegua } from "@/lib/pedido-cliente/lembretes";
 import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
+import { lerLocaisExterna, locaisExternaSchema, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
 import { lerRegrasSituacao, regrasSituacaoNoPadrao, regrasSituacaoSchema } from "@/lib/tecnico/regras-situacao";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
@@ -35,6 +36,8 @@ const configuracaoSchema = z.object({
   clienteExigirDocumento: z.boolean().optional(),
   osExigirFoto: z.boolean().optional(),
   osPermitirSemContrato: z.boolean().optional(),
+  // A19: o "Em andamento" ao vivo nas telas do escritório
+  osAndamentoAoVivo: z.boolean().optional(),
   osExigirQuestionario: z.boolean().optional(),
   osPermitirEdicaoConcluida: z.boolean().optional(),
   osExigirPrestacaoMaterial: z.boolean().optional(),
@@ -78,6 +81,10 @@ const configuracaoSchema = z.object({
   // empresa (nulo = o padrão de fábrica; a tela geral manda a configuração inteira de volta, com a coluna ainda nula)
   appPrimeiroAcesso: regrasPrimeiroAcessoSchema.nullable().optional()
     .transform((v) => (v === undefined ? undefined : v === null ? Prisma.DbNull : (lerRegrasPrimeiroAcesso(v) as unknown as Prisma.InputJsonObject))),
+  // A31 (segunda rodada, item 12): as opções rápidas do Local da unidade externa no app (nulo ou igual ao de fábrica =
+  // o padrão; lista vazia = sem opções rápidas). Até 12 opções, cada uma até 40 caracteres; repetidas saem
+  appLocaisExterna: locaisExternaSchema.nullable().optional()
+    .transform((v) => (v === undefined ? undefined : v === null || locaisNoPadrao(lerLocaisExterna(v)) ? Prisma.DbNull : lerLocaisExterna(v))),
   // Item 9 (2ª rodada, A22+A33): a Situação do equipamento no app (obrigatória/opcional/desligada) e a foto do problema
   // (opcional com lembrete/obrigatória). Nulo ou igual ao de fábrica = coluna vazia (a empresa segue o padrão)
   appSituacaoEquipamento: regrasSituacaoSchema.nullable().optional()

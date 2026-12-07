@@ -29,6 +29,8 @@ import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { correcaoEquipamentoSchema } from "@/lib/equipamento/alteracoes-campo";
 import { corrigirEquipamentoEmCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
+import { fotoExternaSchema, ligarExternaSchema } from "@/lib/tecnico/unidade-externa";
+import { gravarFotoExternaEmCampo, ligarExternaEmCampo, recusaDaCorrecaoNaExterna } from "@/lib/execucao/unidade-externa-campo";
 import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
 import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
@@ -119,6 +121,11 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("gravarSerie"), equipamentoId: id, dados: z.object({ numeroSerie: z.string().trim().min(1).max(80) }).strict() }).strict(),
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
+  // Item 12 (A30+A31): a unidade externa depois do cadastro — ligar/desligar evaporadoras de uma condensadora da unidade
+  // (os equipamentos vão em `dados`: são da unidade, nem sempre desta OS) e as fotos da unidade externa (no equipamento
+  // que as guarda). O servidor confere de novo. Os DADOS da externa vão pela correção do cadastro (`corrigirEquipamento`)
+  z.object({ ...base, tipo: z.literal("ligarExterna"), dados: ligarExternaSchema }).strict(),
+  z.object({ ...base, tipo: z.literal("fotoExterna"), dados: fotoExternaSchema }).strict(),
   // A24/A30: o técnico corrige dados do equipamento (com conferência grava na hora; só sugere guarda; desligado recusa)
   z.object({ ...base, tipo: z.literal("corrigirEquipamento"), equipamentoId: id, dados: correcaoEquipamentoSchema }).strict(),
   // A23: a etiqueta lida DEPOIS do cadastro (sem sinal na hora, ou salvo sem esperar) — só preenche o vazio (servidor confere)
@@ -191,6 +198,8 @@ export interface OpcoesLote {
   podeColherAceite?: boolean;
   /** N13: tem "OS › Concluir" — concluir sem equipamento, justificando (ausente = sim) */
   podeConcluirOs?: boolean;
+  /** Item 12 (A30+A31): tem "Equipamentos › Editar" — ligar/desligar a unidade externa e pôr foto dela pelo app (ausente = sim) */
+  podeEditarEquipamento?: boolean;
   /** Item 16 (2ª rodada): tem "OS › Concluir sem as fotos mínimas" (ausente = sim: chamadas internas e testes antigos) */
   podeConcluirSemFotos?: boolean;
 }
@@ -209,6 +218,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   fotoCadastroEquipamento: "a foto do cadastro", corrigirEquipamento: "a correção do cadastro do equipamento",
+  ligarExterna: "a ligação da unidade externa", fotoExterna: "a foto da unidade externa",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   fotoOsClassificar: "a classificação das fotos do serviço",
@@ -298,7 +308,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "fotoCadastroEquipamento": return gravarFotoCadastroEmCampo(ctx, op.equipamentoId, op.dados);
-    case "corrigirEquipamento": return corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados);
+    case "ligarExterna": return ligarExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
+    case "fotoExterna": return gravarFotoExternaEmCampo(ctx, op.dados, { podeEditarEquipamento: lote.podeEditarEquipamento ?? true });
+    // Item 12: os dados da unidade externa não entram no equipamento que já É a externa (antes da regra da correção)
+    case "corrigirEquipamento": return (await recusaDaCorrecaoNaExterna(ctx, op.equipamentoId, op.dados)) ?? corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados);
     case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);

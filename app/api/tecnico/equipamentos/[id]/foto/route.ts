@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { exigirPermissao, exigirModuloNaApi } from "@/lib/permissoes-server";
 import { escolherFoto, respostaFotoEquipamento } from "@/lib/arquivos/foto-equipamento";
 import { escopoDaSessao, filtroEscopo } from "@/lib/tecnico/escopo";
+import { MAX_FOTOS_EXTERNA } from "@/lib/tecnico/unidade-externa";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,9 @@ type Params = { params: Promise<{ id: string }> };
  * técnico sem "Equipamentos › Visualizar" vê a foto do equipamento que está atendendo, nunca a de outro cadastro.
  * Mesmos formatos e cabeçalhos da rota do escritório (app/api/equipamentos/[id]/foto): `?f=<id>` = a foto "arquivo:"
  * com esse id; senão `?i=` = a posição (0 = a capa). O aparelho guarda a imagem no cache do app (abre sem sinal).
+ *
+ * Item 12 (A30+A31): `?x=1` = as fotos da UNIDADE EXTERNA (mesmos `f`/`i`). A condensadora cadastrada guarda as fotos
+ * dela: abre também para quem atende uma evaporadora LIGADA a ela (a condensadora quase nunca está na OS).
  */
 export async function GET(req: NextRequest, { params }: Params) {
   const guard = await exigirPermissao("ordens", "visualizar");
@@ -20,16 +24,25 @@ export async function GET(req: NextRequest, { params }: Params) {
   const semApp = await exigirModuloNaApi(empresaId, "app-tecnico");
   if (semApp) return semApp;
   const { id } = await params;
+  const externa = req.nextUrl.searchParams.get("x") === "1";
 
+  const atividade = { empresaId, ...filtroEscopo(escopoDaSessao(guard.session)) };
   const vinculo = await prisma.atividadeEquipamento.findFirst({
-    where: { equipamentoId: id, equipamento: { empresaId }, atividade: { empresaId, ...filtroEscopo(escopoDaSessao(guard.session)) } },
+    where: externa
+      ? { atividade, OR: [{ equipamentoId: id, equipamento: { empresaId } }, { equipamento: { empresaId, ligadaAId: id } }] }
+      : { equipamentoId: id, equipamento: { empresaId }, atividade },
     select: { atividadeId: true },
   });
   if (!vinculo) return NextResponse.json({ erro: "Sem foto" }, { status: 404 });
 
   const f = req.nextUrl.searchParams.get("f");
   let foto: string | null;
-  if (f) {
+  if (externa) {
+    const linhas = await prisma.$queryRaw<{ fotos: string[] | null }[]>`SELECT externa_fotos AS fotos FROM equipamentos WHERE id = ${id} AND empresa_id = ${empresaId} LIMIT 1`;
+    const lista = linhas[0]?.fotos ?? [];
+    const indice = Math.max(0, Math.min(MAX_FOTOS_EXTERNA - 1, Number(req.nextUrl.searchParams.get("i") ?? 0) || 0));
+    foto = f ? escolherFoto(lista, { f }) : lista[indice] ?? null;
+  } else if (f) {
     const linhas = await prisma.$queryRaw<{ fotos: string[] | null }[]>`
       SELECT ARRAY(SELECT x FROM unnest(fotos) x WHERE x LIKE 'arquivo:%') AS fotos FROM equipamentos WHERE id = ${id} AND empresa_id = ${empresaId} LIMIT 1
     `;
