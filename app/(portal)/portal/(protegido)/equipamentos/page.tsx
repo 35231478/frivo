@@ -7,6 +7,8 @@ import { EquipamentosPortal } from "@/components/portal/equipamentos-portal";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
 import { hojeISO } from "@/lib/pmoc";
+import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
+import { AtencaoPortal } from "@/components/portal/atencao-portal";
 
 export const metadata: Metadata = { title: "Portal — Equipamentos" };
 export const dynamic = "force-dynamic";
@@ -21,11 +23,15 @@ export default async function PortalEquipamentos() {
   if (!exigePermissao(sessao, "verEquipamentos")) return <SemAcesso />;
   // Loja de Módulos: Equipamentos desligado na empresa = a seção não está disponível
   if (!(await temModulo(sessao.user.empresaId, "equipamentos"))) return <PortalDesligado secao />;
-  const [equipamentos, branding] = await Promise.all([equipamentosDoPortal(sessao.user), getPortalBranding(sessao.user.empresaId)]);
+  const [equipamentos, branding, precisamAtencao] = await Promise.all([
+    equipamentosDoPortal(sessao.user), getPortalBranding(sessao.user.empresaId), equipamentosQuePrecisamDeAtencao(sessao.user),
+  ]);
   return (
     <div className="space-y-6">
       {/* só o título: a frase de subtítulo saiu (padrão visual: rótulos, sem frase) */}
       <PortalTitulo titulo="Equipamentos" />
+      {/* A34: os parados e em atenção ainda abertos, todos (no início, só os primeiros) */}
+      <AtencaoPortal itens={precisamAtencao} />
       <EquipamentosPortal equipamentos={equipamentos} empresaNome={branding.empresaNome} hoje={hojeISO()} />
     </div>
   );

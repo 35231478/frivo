@@ -12,7 +12,7 @@ import { secoesVisiveis as secoesVisiveisConfig } from "@/lib/navegacao/configur
 import { useModulos } from "@/components/providers/modulos-provider";
 import { veAreaDeEmpresas } from "@/lib/empresa/area-frivo";
 import type { Session } from "next-auth";
-import { Stamp,
+import { Stamp, AlertTriangle,
   LayoutDashboard, Users, Thermometer, ClipboardList, FileText, HardHat, Settings, ChevronDown, ChevronRight,
   Wrench, Calculator, Wallet, Receipt, TrendingUp, FileBarChart, ShoppingCart, CalendarDays, QrCode, MapPinned,
   Truck, UsersRound, BadgeDollarSign, ClipboardCheck, Smartphone, Building2, FolderOutput, UserCog, Upload, Landmark, Globe, Coins,
@@ -84,6 +84,8 @@ const OPERACIONAL: Secao[] = [
           { href: "/ordens/cumprimento", icone: Timer, label: "Cumprimento de prazos", modulo: "relatorios", acao: "visualizar", somenteAcao: true },
           // A17: a conferência do material do campo das OS concluídas; some com a configuração desligada (rotaDesligada)
           { href: "/ordens/conferir-materiais", icone: PackageCheck, label: "Conferir materiais", modulo: "ordens", acao: "conferirMateriais" },
+          // A34: equipamentos parados e em atenção, reclamações e impedimentos (quem trata algum tipo); some desligado
+          { href: "/ocorrencias", icone: AlertTriangle, label: "Ocorrências", qualquer: [["ocorrencias", "tratarParado"], ["ocorrencias", "tratarAtencao"], ["ocorrencias", "tratarReclamacao"], ["ocorrencias", "tratarImpedimento"]] },
           // Última posição dos técnicos: só a gestão (Equipes › Gerenciar)
           { href: "/mapa", icone: MapPinned, label: "Mapa", modulo: "equipes", acao: "gerenciar" },
         ],
@@ -296,7 +298,7 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
   const role = usuario.role;
   // Os MÓDULOS que a empresa desligou: um gate acima do RBAC — o item some do menu mesmo para
   // quem tem todas as permissões, porque a empresa não tem o módulo (lib/modulos/catalogo).
-  const { rotaDesligada } = useModulos();
+  const { rotaDesligada, contador } = useModulos();
   const podeVer = (i: Item) => {
     const href = i.href.split("#")[0];
     if (rotaDesligada(href)) return false;
@@ -545,7 +547,8 @@ export function Sidebar({ session, variant = "desktop", avatarUrl }: SidebarProp
                                 aria-current={itemAtivo(i) ? "page" : undefined}
                               >
                                 <i.icone className="w-4 h-4 shrink-0" />
-                                {i.label}
+                                <span className="truncate">{i.label}</span>
+                                <ContadorMenu valor={contador(i.href)} />
                               </Link>
                             </div>
                           ))}
@@ -658,6 +661,16 @@ function Avatar({ image, name }: { image?: string | null; name?: string | null }
   return (
     <span className="w-9 h-9 rounded-full bg-acento-claro text-acento flex items-center justify-center font-display text-xs font-semibold shrink-0">
       {iniciais}
+    </span>
+  );
+}
+
+/** A34: o número ao lado do item (ex.: as ocorrências abertas); 0 não aparece */
+function ContadorMenu({ valor }: { valor: number }) {
+  if (!valor) return null;
+  return (
+    <span className="ml-auto min-w-[1.25rem] px-1.5 py-0.5 rounded-full bg-atencao/15 text-atencao text-[11px] font-semibold text-center tabular-nums" data-contador-menu={valor}>
+      {valor > 99 ? "99+" : valor}
     </span>
   );
 }

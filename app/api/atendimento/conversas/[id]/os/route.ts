@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirAtendimento } from "@/lib/whatsapp/rota-atendimento";
-import { abrirOs, anexarNaOs, desvincular, opcoesOs, painelOs, vincularOs } from "@/lib/whatsapp/os-server";
+import { abrirOs, anexarNaOs, desvincular, opcoesOs, painelOs, registrarReclamacao, vincularOs } from "@/lib/whatsapp/os-server";
 import { MAX_MIDIAS_NA_OS } from "@/lib/whatsapp/os";
 
 /**
@@ -32,9 +32,16 @@ const schema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("vincular"), ordemServicoId: id, midias }),
   z.object({ acao: z.literal("anexar"), vinculoId: id, midias }),
   z.object({ acao: z.literal("desvincular"), vinculoId: id }),
+  // A34: a conversa vira uma reclamação em Ocorrências
+  z.object({
+    acao: z.literal("reclamacao"),
+    descricao: z.string().trim().min(5, "Conte a reclamação (mín. 5 caracteres).").max(2000, "Descrição muito longa."),
+    unidadeId: id.nullable().optional(),
+    equipamentoId: id.nullable().optional(),
+  }),
 ]);
 
-/** Abrir a Solicitação, vincular a uma OS, anexar a mídia numa OS vinculada, desvincular */
+/** Abrir a Solicitação, vincular a uma OS, anexar a mídia numa OS vinculada, desvincular, registrar como reclamação */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const g = await exigirAtendimento();
   if (g.erro) return g.resposta;
@@ -46,7 +53,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     d.acao === "abrir" ? await abrirOs(g, conversaId, d)
     : d.acao === "vincular" ? await vincularOs(g, conversaId, d)
     : d.acao === "anexar" ? await anexarNaOs(g, conversaId, d)
+    : d.acao === "reclamacao" ? await registrarReclamacao(g, conversaId, d)
     : await desvincular(g, conversaId, d.vinculoId);
   if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
-  return NextResponse.json({ painel: r.painel, os: r.os ?? null }, { status: d.acao === "abrir" ? 201 : 200 });
+  return NextResponse.json({ painel: r.painel, os: r.os ?? null }, { status: d.acao === "abrir" || d.acao === "reclamacao" ? 201 : 200 });
 }

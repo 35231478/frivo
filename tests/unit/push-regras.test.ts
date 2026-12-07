@@ -25,8 +25,8 @@ describe("quem pode receber cada tipo", () => {
     expect(ids(TECNICO)).toEqual(["OS_NOVA", "OS_REAGENDADA", "OS_CANCELADA", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA"]);
   });
   it("administrador (sem técnico ligado): os do escritório, sem os 'para você'", () => {
-    // WhatsApp PR 5: o alarme da conversa (o administrador atende o WhatsApp)
-    expect(ids(ADMIN)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "WHATSAPP_ALARME", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "ESTOQUE_NEGATIVO"]);
+    // WhatsApp PR 5: o alarme da conversa (o administrador atende o WhatsApp). A34: as ocorrências (trata todos os tipos)
+    expect(ids(ADMIN)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "WHATSAPP_ALARME", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
   });
   it("financeiro: pela permissão de cada um (vê OS, orçamentos, estoque e fluxo de caixa)", () => {
     expect(ids(FINANCEIRO)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "ESTOQUE_NEGATIVO"]);
@@ -43,6 +43,12 @@ describe("quem pode receber cada tipo", () => {
     expect(t).toContain("OS_NOVA");
     expect(t).toContain("SOLICITACAO_PORTAL");
     expect(t).not.toContain("ORCAMENTO_RESPOSTA"); // o supervisor não vê orçamentos
+    expect(t).toContain("OCORRENCIA"); // A34: o perfil de fábrica do supervisor trata os quatro tipos
+  });
+  it("A34: ocorrências só para quem trata algum tipo (Ocorrências › Tratar …)", () => {
+    const soReclamacao: QuemRecebe = { permissoes: montarPermissoes({ ocorrencias: ["tratarReclamacao"] }), role: "OPERADOR", restrito: false };
+    expect(ids(soReclamacao)).toEqual(["OCORRENCIA"]);
+    expect(ids(FINANCEIRO)).not.toContain("OCORRENCIA");
   });
   it("nenhum tipo previsto: comentário e despesa já estão ligados", () => {
     expect(TIPOS_PUSH.filter((t) => ehPrevisto(t.id)).map((t) => t.id)).toEqual([]);

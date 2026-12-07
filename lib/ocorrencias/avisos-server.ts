@@ -1,0 +1,152 @@
+/**
+ * A34 — OCORRÊNCIAS: os avisos a quem trata.
+ *  - na abertura: push (se a regra do tipo manda), depois da gravação;
+ *  - a rotina diária (/api/cron/ocorrencias): regrava as etapas (o orçamento mudou por fora), ESCALONA a que passou dos N
+ *    dias do tipo (soma o papel do escalonamento e avisa), manda o LEMBRETE da etapa parada (A orçar, Enviado sem
+ *    resposta, Aprovado sem corretiva, Recusado) e o RESUMO DIÁRIO por e-mail de quem pediu (regra com "Resumo diário").
+ * Só empresas com Ocorrências ligadas. Idempotente: o escalonamento e o lembrete de cada etapa saem uma vez.
+ */
+import { prisma } from "@/lib/prisma";
+import { enviarPush } from "@/lib/push/servidor";
+import { agendarPush } from "@/lib/push/eventos";
+import { msgOcorrencia } from "@/lib/push/tipos";
+import { baseUrl, enviarEmailInterno } from "@/lib/email";
+import { montarEmailHtml } from "@/lib/email-templates";
+import { rotuloDoEquipamento } from "@/lib/pmoc-ocorrencias";
+import {
+  ROTULO_LEMBRETE, ROTULO_PAPEL, ROTULO_TIPO, diasEntre, escalonamentoDevido, lembreteDevido, linhaDoResumo,
+  type EtapaComLembrete, type EtapaOcorrencia, type TipoOcorrencia,
+} from "@/lib/ocorrencias/regras";
+import { configOcorrencias, pessoasDaEmpresa, quemTrata, regrasDaEmpresa } from "@/lib/ocorrencias/quem-trata-server";
+import { ABERTA, atualizarEtapas, registrarEvento, semDerrubarOcorrencias } from "@/lib/ocorrencias/servidor";
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const curto = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+const SELECT_AVISO = {
+  id: true, empresaId: true, tipo: true, descricao: true, responsaveis: true,
+  cliente: { select: { nome: true, nomeFantasia: true } },
+  equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } },
+} as const;
+
+/** O título curto: o equipamento ou o começo da descrição */
+function tituloDe(o: { descricao: string; equipamento: Parameters<typeof rotuloDoEquipamento>[0] | null }): string {
+  return o.equipamento ? rotuloDoEquipamento(o.equipamento) : curto(o.descricao.trim(), 80);
+}
+
+/** Um push às pessoas da ocorrência (a chave não repete para a mesma pessoa) */
+async function pushDa(id: string, motivo: string, chave: string, usuarios?: string[]) {
+  const o = await prisma.pmocOcorrencia.findUnique({ where: { id }, select: SELECT_AVISO });
+  if (!o?.tipo) return;
+  const para = usuarios ?? o.responsaveis;
+  if (!para.length) return;
+  await enviarPush({
+    empresaId: o.empresaId, tipo: "OCORRENCIA", alcance: "pessoal", usuarios: para, chave,
+    mensagem: msgOcorrencia({ id: o.id, motivo, tipo: ROTULO_TIPO[o.tipo as TipoOcorrencia], titulo: tituloDe(o), cliente: o.cliente ? o.cliente.nomeFantasia || o.cliente.nome : null }),
+  });
+}
+
+/** O push da abertura (depois da resposta; nunca lança) */
+export function avisarAbertura(id: string): void {
+  agendarPush(() => pushDa(id, "Nova ocorrência", `ocorrencia-aberta:${id}`));
+}
+
+/* ───────── a rotina diária ───────── */
+
+export interface ResumoRotina { empresas: number; etapas: number; escalonadas: number; lembretes: number; resumos: number }
+
+/** A rotina de UMA empresa (o cron chama para cada uma com Ocorrências ligadas) */
+export async function processarEmpresa(empresaId: string, agora = new Date()): Promise<Omit<ResumoRotina, "empresas">> {
+  const r = { etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
+  const [config, regras, pessoas] = await Promise.all([configOcorrencias(empresaId), regrasDaEmpresa(empresaId), pessoasDaEmpresa(empresaId)]);
+  if (!config.ligadas) return r;
+  const ctx = { config, regras, pessoas };
+  r.etapas = await atualizarEtapas(empresaId, { ctx, agora });
+
+  const abertas = await prisma.pmocOcorrencia.findMany({
+    where: { empresaId, ...ABERTA },
+    select: { id: true, tipo: true, etapa: true, etapaEm: true, lembreteEm: true, criadoEm: true, escalonadaEm: true, clienteId: true, atividade: { select: { tecnicoId: true } } },
+  });
+  for (const o of abertas) {
+    const tipo = o.tipo as TipoOcorrencia;
+    const regra = regras[tipo];
+
+    // escalonamento: soma o papel do escalonamento a quem já trata
+    if (escalonamentoDevido(o, regra, agora)) {
+      const q = await quemTrata({ empresaId, tipo, tecnicoId: o.atividade?.tecnicoId ?? null, clienteId: o.clienteId }, regra, { etapa: o.etapa, escalonada: true }, pessoas);
+      const { count } = await prisma.pmocOcorrencia.updateMany({ where: { id: o.id, escalonadaEm: null }, data: { escalonadaEm: agora, responsaveis: q.usuarios } });
+      if (count) {
+        r.escalonadas++;
+        const dias = diasEntre(o.criadoEm, agora);
+        await registrarEvento(prisma, { empresaId, ocorrenciaId: o.id, tipo: "ESCALONADA", texto: `Aberta há ${dias} dias: escalonada para ${ROTULO_PAPEL[regra.escalonaPapel!]}.` });
+        if (regra.avisoPush) await semDerrubarOcorrencias("push do escalonamento", () => pushDa(o.id, `Escalonada (${dias} dias)`, `ocorrencia-escalonada:${o.id}`));
+      }
+    }
+
+    // lembrete da etapa parada (um por etapa)
+    const parada = lembreteDevido(o, config, agora);
+    if (parada !== null) {
+      const { count } = await prisma.pmocOcorrencia.updateMany({ where: { id: o.id, etapa: o.etapa, lembreteEm: o.lembreteEm }, data: { lembreteEm: agora } });
+      if (count) {
+        r.lembretes++;
+        const rotulo = ROTULO_LEMBRETE[o.etapa as EtapaComLembrete];
+        await registrarEvento(prisma, { empresaId, ocorrenciaId: o.id, tipo: "LEMBRETE", texto: `Lembrete: ${rotulo} há ${parada} dias.` });
+        if (regra.avisoPush) await semDerrubarOcorrencias("push do lembrete", () => pushDa(o.id, `${rotulo} há ${parada} dias`, `ocorrencia-lembrete:${o.id}:${o.etapa}:${o.etapaEm?.toISOString() ?? ""}`));
+      }
+    }
+  }
+
+  r.resumos = await enviarResumos(empresaId, regras, agora);
+  return r;
+}
+
+/** O resumo diário por e-mail: a cada responsável, as abertas dos tipos cuja regra pede o resumo */
+async function enviarResumos(empresaId: string, regras: Awaited<ReturnType<typeof regrasDaEmpresa>>, agora: Date): Promise<number> {
+  const tipos = (Object.keys(regras) as TipoOcorrencia[]).filter((t) => regras[t].avisoResumo);
+  if (!tipos.length) return 0;
+  const linhas = await prisma.pmocOcorrencia.findMany({
+    where: { empresaId, ...ABERTA, tipo: { in: tipos } },
+    orderBy: { criadoEm: "asc" },
+    select: { ...SELECT_AVISO, etapa: true, etapaEm: true, criadoEm: true },
+  });
+  if (!linhas.length) return 0;
+  const porPessoa = new Map<string, typeof linhas>();
+  for (const l of linhas) for (const u of l.responsaveis) porPessoa.set(u, [...(porPessoa.get(u) ?? []), l]);
+  const [usuarios, empresa] = await Promise.all([
+    prisma.usuario.findMany({ where: { id: { in: [...porPessoa.keys()] }, empresaId, ativo: true }, select: { id: true, nome: true, email: true } }),
+    prisma.empresa.findUnique({ where: { id: empresaId }, select: { nome: true, nomeFantasia: true, telefone: true, email: true, site: true, logo: true, endereco: true, cidade: true, estado: true } }),
+  ]);
+  if (!empresa) return 0;
+  let enviados = 0;
+  for (const u of usuarios) {
+    const delas = porPessoa.get(u.id) ?? [];
+    if (!delas.length || !u.email.trim()) continue;
+    const itens = delas.map((l) => {
+      const cliente = l.cliente ? l.cliente.nomeFantasia || l.cliente.nome : "";
+      const linha = linhaDoResumo({ tipo: l.tipo as TipoOcorrencia, titulo: tituloDe(l), etapa: (l.etapa as EtapaOcorrencia) ?? "A_ORCAR", diasNaEtapa: diasEntre(l.etapaEm ?? l.criadoEm, agora) });
+      return `<li style="margin:0 0 6px;">${esc(linha)}${cliente ? ` <span style="color:#6b7280;">(${esc(cliente)})</span>` : ""}</li>`;
+    }).join("");
+    const n = delas.length;
+    const corpo = `<p>${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"} para tratar:</p><ul style="padding-left:18px;">${itens}</ul>`;
+    const html = montarEmailHtml({ empresa: { ...empresa, nome: empresa.nomeFantasia ?? empresa.nome }, corpoHtml: corpo, botaoLabel: "Abrir Ocorrências", botaoUrl: `${baseUrl()}/ocorrencias` });
+    const res = await enviarEmailInterno(empresaId, u.email.trim(), `Ocorrências abertas: ${n}`, html).catch(() => ({ ok: false }));
+    if (res.ok) enviados++;
+  }
+  return enviados;
+}
+
+/** A rotina diária de todas as empresas com Ocorrências ligadas (uma empresa que falha não derruba as outras) */
+export async function processarOcorrencias(agora = new Date()): Promise<ResumoRotina> {
+  const empresas = await prisma.pmocOcorrencia.findMany({ where: ABERTA, distinct: ["empresaId"], select: { empresaId: true } });
+  const ligadas = await prisma.configuracao.findMany({ where: { empresaId: { in: empresas.map((e) => e.empresaId) }, ocorrenciasLigadas: false }, select: { empresaId: true } });
+  const fora = new Set(ligadas.map((l) => l.empresaId));
+  const total: ResumoRotina = { empresas: 0, etapas: 0, escalonadas: 0, lembretes: 0, resumos: 0 };
+  for (const { empresaId } of empresas) {
+    if (fora.has(empresaId)) continue;
+    const r = await semDerrubarOcorrencias(`rotina ${empresaId}`, () => processarEmpresa(empresaId, agora));
+    if (!r) continue;
+    total.empresas++;
+    total.etapas += r.etapas; total.escalonadas += r.escalonadas; total.lembretes += r.lembretes; total.resumos += r.resumos;
+  }
+  return total;
+}

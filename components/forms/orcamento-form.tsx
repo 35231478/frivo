@@ -164,6 +164,8 @@ interface OrcamentoFormProps {
   nomeInicial?: string;
   /** R5: os itens do catálogo que o que foi visto na OS pede (entram como linhas editáveis, com o motivo) */
   itensDaOs?: ItemSugeridoDaOs[];
+  /** A34: as ocorrências escolhidas no painel (mesmo local); ao criar, ficam ligadas ao orçamento */
+  ocorrencias?: { ids: string[]; resumo: string };
 }
 
 export interface PadroesOrcamentoForm {
@@ -245,6 +247,7 @@ export function OrcamentoForm({
   descricaoInicial,
   nomeInicial,
   itensDaOs,
+  ocorrencias,
 }: OrcamentoFormProps) {
   const router = useRouter();
 
@@ -601,6 +604,8 @@ export function OrcamentoForm({
       ...(mode === "novo" && osOrigem ? { osOrigemId: osOrigem.id } : {}),
       // Atendimento WhatsApp (PR 4): o servidor liga à conversa (só com o mesmo cliente)
       ...(mode === "novo" && conversaWhatsapp ? { conversaWhatsappId: conversaWhatsapp.id } : {}),
+      // A34: as ocorrências escolhidas no painel ficam ligadas ao orçamento
+      ...(mode === "novo" && ocorrencias?.ids.length ? { ocorrenciaIds: ocorrencias.ids } : {}),
     };
 
     if (tipo === "PROPOSTA_CONTRATO") {
@@ -693,6 +698,13 @@ export function OrcamentoForm({
         <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-da-os={osOrigem.id}>
           <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
           Orçamento da OS {osOrigem.numero}. Ao criar, o orçamento a fazer da OS é fechado.
+        </p>
+      )}
+
+      {mode === "novo" && ocorrencias && (
+        <p className="flex items-center gap-1.5 text-sm text-ink-muted" data-orcamento-das-ocorrencias={ocorrencias.ids.length}>
+          <ClipboardList className="w-4 h-4 text-acento shrink-0" aria-hidden />
+          Orçamento de {ocorrencias.resumo}. Ao criar, as ocorrências ficam ligadas a ele.
         </p>
       )}
 

@@ -94,7 +94,7 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
   if (!ids.length) return [];
   // Loja de Módulos: sem PMOC, nem cronograma nem ocorrência do plano; sem QR Codes, nem o código da etiqueta
   const mods = await mapaDeModulos(c.empresaId, ["pmoc", "qrcodes"]);
-  const [ultimos, pendentes, preventivas, tolerancia, ocorrencias, comFoto] = await Promise.all([
+  const [ultimos, pendentes, preventivas, tolerancia, ocorrencias, fotos] = await Promise.all([
     ultimosAtendimentos(c.empresaId, ids, c.clienteId),
     pendentesForaDoPmoc(c, ids),
     // Loja de Módulos: PMOC desligado = o cronograma do plano não conta (as OS avulsas, sim)
@@ -105,12 +105,9 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
       where: { empresaId: c.empresaId, ativo: true, equipamentoId: { in: ids }, situacao: { in: OCORRENCIA_ABERTA }, pmoc: planoDoCliente(c) },
       _count: { _all: true },
     }) : Promise.resolve([] as { equipamentoId: string; _count: { _all: number } }[]),
-    // A 1ª foto de cada um, só o começo do texto: basta para o leitor do #365 saber o formato (a referência "arquivo:"
-    // cabe inteira; da data URL só o cabeçalho) sem trazer as imagens do banco
-    prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}::int) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`,
+    inicioDaPrimeiraFoto(ids),
   ]);
   const abertas = new Map(ocorrencias.map((o) => [o.equipamentoId, o._count._all]));
-  const fotos = new Map(comFoto.map((r) => [r.id, r.inicio]));
   const hoje = hojeISO(agora);
   return linhas.map((e) => {
     const ultima = ultimos.get(e.id) ? chaveDiaBR(ultimos.get(e.id)!) : null;
@@ -146,6 +143,16 @@ async function montar(c: ContatoPortal, linhas: Linha[], agora: Date): Promise<E
 /** O endereço da miniatura no portal (?v= troca quando o equipamento muda, para o navegador não mostrar a antiga) */
 /** Quanto do texto da 1ª foto a lista lê: a referência "arquivo:<chave>" inteira (< 120) e o cabeçalho da data URL */
 const INICIO_FOTO = 200;
+
+/**
+ * A 1ª foto de cada equipamento, só o começo do texto: basta para o leitor do #365 saber o formato (a referência
+ * "arquivo:" cabe inteira; da data URL só o cabeçalho) sem trazer as imagens do banco. Sem foto: fora do mapa.
+ */
+export async function inicioDaPrimeiraFoto(ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const linhas = await prisma.$queryRaw<{ id: string; inicio: string }[]>`SELECT id, left(fotos[1], ${INICIO_FOTO}::int) AS inicio FROM equipamentos WHERE id = ANY(${ids}) AND cardinality(fotos) > 0`;
+  return new Map(linhas.map((r) => [r.id, r.inicio]));
+}
 
 /**
  * O endereço da miniatura no portal, pelo LEITOR DA FOTO do #365 (lib/arquivos/foto-equipamento-ref) e pela rota do

@@ -15,6 +15,7 @@ import { BotaoDitar } from "@/components/tecnico/captura";
 import {
   AVISO_ORCAMENTO_AO_CONCLUIR, OBS_ORCAMENTO_MAX, ROTULO_PRECISA_ORCAMENTO, obsOrcamento, type PrecisaOrcamento,
 } from "@/lib/tecnico/precisa-orcamento";
+import { defeitosDaAtividade, desmarcouOrcamento, guardarDesmarcouOrcamento, sugereOrcamento, textoDefeitos } from "@/lib/tecnico/orcamento-situacao";
 import type { ExecucaoTela, NovaOperacao } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -94,9 +95,17 @@ function ModalPrecisaOrcamento({ x, registrar, onFechar }: { x: ExecucaoTela; re
   );
 }
 
-/** A escolha no "Concluir atividade" (estado no modal; a gravação vai junto com a conclusão, antes dela) */
-export interface EscolhaOrcamento { marcado: boolean; observacao: string }
-export const escolhaInicial = (x: ExecucaoTela): EscolhaOrcamento => ({ marcado: !!x.orcamento?.precisa, observacao: x.orcamento?.observacao ?? "" });
+/**
+ * A escolha no "Concluir atividade" (estado no modal; a gravação vai junto com a conclusão, antes dela). Item 4 (2ª
+ * rodada): `sugerido` = a caixa veio marcada pela situação dos equipamentos (Atenção ou Parado), sem toque do técnico
+ */
+export interface EscolhaOrcamento { marcado: boolean; observacao: string; sugerido?: boolean }
+export function escolhaInicial(x: ExecucaoTela): EscolhaOrcamento {
+  const precisa = !!x.orcamento?.precisa;
+  // Item 4: já marcada quando algum equipamento ficou em Atenção ou Parado; desmarcada pelo técnico, não remarca
+  const sugerido = !precisa && sugereOrcamento(x) && !desmarcouOrcamento(x.atividade.id);
+  return { marcado: precisa || sugerido, observacao: x.orcamento?.observacao ?? "", ...(sugerido && { sugerido: true }) };
+}
 
 /** A gravação que a conclusão leva antes do "concluir": só quando a escolha mudou o que a OS já tinha */
 export function orcamentoDaConclusao(x: ExecucaoTela, e: EscolhaOrcamento): PrecisaOrcamento | null {
@@ -109,12 +118,27 @@ export function orcamentoDaConclusao(x: ExecucaoTela, e: EscolhaOrcamento): Prec
 
 export function OrcamentoNaConclusao({ x, valor, onChange }: { x: ExecucaoTela; valor: EscolhaOrcamento; onChange: (e: EscolhaOrcamento) => void }) {
   if (x.orcamento?.aoConcluir) return <AvisoOrcamentoAoConcluir />;
+  // Item 4: o porquê da marcação automática, em rótulo e número ("Sugestão 1 em Atenção"), só enquanto ela vale
+  const porque = valor.sugerido && valor.marcado ? textoDefeitos(defeitosDaAtividade(x)) : null;
+  function mudar(marcado: boolean) {
+    // Desmarcou com a sugestão valendo: fica desmarcado (reabrir o Concluir não remarca); marcou de novo: esquece
+    if (!marcado && sugereOrcamento(x)) guardarDesmarcouOrcamento(x.atividade.id, true);
+    if (marcado) guardarDesmarcouOrcamento(x.atividade.id, false);
+    onChange({ ...valor, marcado, sugerido: false });
+  }
   return (
-    <div className="space-y-2" data-orcamento-conclusao>
+    <div className="space-y-2" data-orcamento-conclusao data-orcamento-sugerido={porque ? "sim" : undefined}>
       <label className="flex items-center gap-3 rounded-card border border-surface-border bg-white px-4 py-3 min-h-[56px] touch-target">
-        <input type="checkbox" checked={valor.marcado} onChange={(e) => onChange({ ...valor, marcado: e.target.checked })} data-marcar-orcamento
+        <input type="checkbox" checked={valor.marcado} onChange={(e) => mudar(e.target.checked)} data-marcar-orcamento
           className="w-5 h-5 accent-primary-600" />
-        <span className="text-base font-semibold text-ink">{ROTULO_PRECISA_ORCAMENTO}</span>
+        <span className="min-w-0 leading-snug">
+          <span className="block text-base font-semibold text-ink">{ROTULO_PRECISA_ORCAMENTO}</span>
+          {porque && (
+            <span className="flex flex-wrap gap-x-2 text-sm text-ink-muted" data-orcamento-porque>
+              <span>Sugestão</span>{" "}<span>{porque}</span>
+            </span>
+          )}
+        </span>
       </label>
       {valor.marcado && <CampoObservacao valor={valor.observacao} onChange={(observacao) => onChange({ ...valor, observacao })} />}
     </div>

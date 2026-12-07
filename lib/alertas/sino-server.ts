@@ -7,6 +7,7 @@
  * em `foraDoNumero`, e só o painel os mostra.
  */
 import { contarMateriaisAConferir } from "@/lib/contratos/materiais-campo-server";
+import { contarOcorrenciasDoSino, SEM_OCORRENCIAS_SINO } from "@/lib/ocorrencias/servidor";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { comEscopo, filtroOrcamentos, filtroOrdens, type QuemVe } from "@/lib/escopo/proprios";
@@ -112,6 +113,10 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
   const aFazer = e.orcamentosAFazer && temOrcamentos
     ? contarOrcamentosAFazer(empresaId, agora, eo).catch((err) => { console.error("[sino] orçamento a fazer", err); return SEM_ORCAMENTOS_A_FAZER; })
     : Promise.resolve(SEM_ORCAMENTOS_A_FAZER);
+  // A34: as ocorrências abertas que estão com a pessoa (nunca derruba o sino)
+  const ocorrenciasComigo = e.ocorrencias
+    ? contarOcorrenciasDoSino(empresaId, usuarioId).catch((err) => { console.error("[sino] ocorrências", err); return SEM_OCORRENCIAS_SINO; })
+    : Promise.resolve(SEM_OCORRENCIAS_SINO);
 
   const [prazosBrutos, veiculosBrutos, boletosPagos, respondidos, leads, nfsDoPedido, nfse, faturamentoContratos, reajustesContrato, separacoesPendentes, devolucoesPendentes, pmoc, aceites, admissoes, estoqueNegativoCampo, esquecidas, comentarios, despesasCampo, semTecnico, vencendo, contasPagarHoje, contasReceberHoje, pedidos, pausasSino, materiaisCampo, semNotificacao, laudos, semLaudo, ocorrenciasNovas] = await Promise.all([
     e.prazos || e.comprasPendentes ? contarAlertasPrazos(empresaId, eo) : Promise.resolve(null),
@@ -255,6 +260,7 @@ export async function contarSino({ empresaId, usuarioId, escopo: e, filtroTecnic
     ...materiaisCampo,
     ...whatsapp,
     ...(await aFazer),
+    ...(await ocorrenciasComigo),
   };
   // PMOC B-2 (B5): as OS do PMOC atrasadas (a regra do documento e da lista) — só no painel, fora do número do sino
   const pmocAtrasadas = painel && e.pmoc && temPmoc ? await contarOsPmocAtrasadas(empresaId, agora) : { os: 0, planos: [] as string[] };

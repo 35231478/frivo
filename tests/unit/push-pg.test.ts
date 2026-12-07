@@ -188,7 +188,12 @@ describe.skipIf(!URL_PG)("push (PostgreSQL real)", () => {
     await rota("api/push/preferencias", "PUT", { OS_NOVA: true });
     await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appPushRegras: null } });
     como("uAdmin");
-    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "ESTOQUE_NEGATIVO"]);
+    // A34: o administrador trata as ocorrências (ligadas de fábrica)
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).toEqual(["IMPEDIMENTO", "ATIVIDADE_ESQUECIDA", "OS_COMENTARIO", "ACEITE", "DESPESA", "SOLICITACAO_PORTAL", "ORCAMENTO_RESPOSTA", "PEDIDO_CLIENTE", "OCORRENCIA", "ESTOQUE_NEGATIVO"]);
+    // Ocorrências desligadas: o tipo some das preferências
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasLigadas: false } });
+    expect((await rota("api/push/preferencias", "GET")).json.map((t: any) => t.id)).not.toContain("OCORRENCIA");
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { ocorrenciasLigadas: true } });
   });
 
   /* ───────── Atribuição ───────── */

@@ -5,6 +5,7 @@ import { escopoDaSessao } from "@/lib/tecnico/escopo";
 import { CHAVE_PREFERENCIA_PUSH, ehPrevisto, lerPreferenciaPush, tipoLigado, tiposDoUsuario, type QuemRecebe } from "@/lib/push/tipos";
 import { ligadoComRegra, lerRegrasApp, regraPara, type RegrasApp } from "@/lib/push/regras-app";
 import { temModulo } from "@/lib/modulos/servidor";
+import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
 
 async function quem() {
   const session = await auth();
@@ -20,11 +21,17 @@ async function regrasDa(empresaId: string): Promise<RegrasApp> {
   return lerRegrasApp(c?.appPushRegras);
 }
 
-/** Os tipos desta pessoa NESTA empresa: o alarme do WhatsApp só com o módulo ligado (ele nasce desligado) */
+/**
+ * Os tipos desta pessoa NESTA empresa: o alarme do WhatsApp só com o módulo ligado (ele nasce desligado); A34: as
+ * ocorrências só com Ocorrências ligadas (Configurações › Ocorrências)
+ */
 async function tiposDa(s: NonNullable<Awaited<ReturnType<typeof quem>>>) {
   const tipos = tiposDoUsuario(s.q);
-  if (!tipos.some((t) => t.id === "WHATSAPP_ALARME") || (await temModulo(s.empresaId, "whatsapp"))) return tipos;
-  return tipos.filter((t) => t.id !== "WHATSAPP_ALARME");
+  const [semWhatsapp, semOcorrencias] = await Promise.all([
+    tipos.some((t) => t.id === "WHATSAPP_ALARME") ? temModulo(s.empresaId, "whatsapp").then((l) => !l) : false,
+    tipos.some((t) => t.id === "OCORRENCIA") ? ocorrenciasLigadas(s.empresaId).then((l) => !l) : false,
+  ]);
+  return tipos.filter((t) => !(semWhatsapp && t.id === "WHATSAPP_ALARME") && !(semOcorrencias && t.id === "OCORRENCIA"));
 }
 
 async function lerPref(usuarioId: string) {
