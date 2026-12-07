@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { requirePortalSession, exigePermissao } from "@/lib/portal-server";
 import { SemAcesso } from "@/components/portal/sem-acesso";
-import { formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
-import { FileText, ScrollText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
+import { cn, formatarData, nomeMes, LABELS_TIPO_RELATORIO } from "@/lib/utils";
+
+/** "dezembro/2026": no meio da frase, o mês em caixa baixa */
+const mesMinusculo = (m: number | null | undefined) => nomeMes(m).toLocaleLowerCase("pt-BR");
+import { FileText, FileSignature, ExternalLink, AlertTriangle } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { laudosSemPlanoDoPortal, planosDoPortal } from "@/lib/pmoc-portal-server";
 import { PmocDoPortal } from "@/components/portal/pmoc-portal";
@@ -44,7 +47,7 @@ export default async function PortalDocumentos() {
 
   return (
     <div className="space-y-6">
-      <PortalTitulo titulo="Documentos" descricao="PMOC, relatórios, ARTs e contratos." />
+      <PortalTitulo titulo="Documentos" />
 
       {/* Alertas de vencimento */}
       {contratos.filter((c) => c.dataFim && c.dataFim >= agora && c.dataFim <= em30).map((c) => {
@@ -52,15 +55,15 @@ export default async function PortalDocumentos() {
         return <div key={c.id} className="bg-atencao-claro text-atencao-texto text-sm rounded-lg px-4 py-2.5 flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" aria-hidden /> Contrato {c.numero} vence em {dias} dia(s).</div>;
       })}
 
-      {modulos.pmoc && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
+      {modulos.pmoc && (planos.length > 0 || locaisSemPlano.length > 0) && <PmocDoPortal planos={planos} locaisSemPlano={locaisSemPlano} />}
 
       <PortalSecao titulo="Relatórios" apoio={relatorios.length || undefined} corpo="lista" data-documentos-relatorios>
         {relatorios.length === 0 ? <PortalVazio compacto icone={FileText} titulo="Nenhum relatório disponível" /> : relatorios.map((r) => (
           <PortalLinha
             key={r.id} href={`/relatorio/os/${r.tokenPublico}`} externo
             // C1: rótulo leigo — "Medição" é jargão interno; para o cliente é a fatura do mês
-            principal={r.tipo === "MEDICAO" ? `Fatura de ${nomeMes(r.mesReferencia)}/${r.anoReferencia}` : `${r.numero} · ${LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo}`}
-            apoio={r.tipo === "MEDICAO" ? `${r.numero} · ${formatarData(r.criadoEm)}` : `${nomeMes(r.mesReferencia)}/${r.anoReferencia} · ${formatarData(r.criadoEm)}`}
+            principal={r.tipo === "MEDICAO" ? `Fatura de ${mesMinusculo(r.mesReferencia)}/${r.anoReferencia}` : `${r.numero} · ${LABELS_TIPO_RELATORIO[r.tipo] ?? r.tipo}`}
+            apoio={r.tipo === "MEDICAO" ? `${r.numero} · ${formatarData(r.criadoEm)}` : `${mesMinusculo(r.mesReferencia)}/${r.anoReferencia} · ${formatarData(r.criadoEm)}`}
             direita={<ExternalLink className="w-4 h-4 text-ink-subtle" aria-hidden />}
           />
         ))}
@@ -69,12 +72,15 @@ export default async function PortalDocumentos() {
       {/* Rodada 3 (PR 3): o relatório mensal do contrato para o fiscal (o contrato encerrado mantém os meses da vigência) */}
       {modulos.contratos && <RelatorioMensalContratos contratos={contratos.map((c) => ({ id: c.id, numero: c.numero, meses: mesesDoRelatorioDoContrato(c, agora) }))} />}
 
-      {modulos.contratos && <div className="grid gap-6 lg:grid-cols-2">
-        <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
-          {arts.length === 0 ? <PortalVazio compacto icone={ScrollText} titulo="Nenhuma ART disponível" /> : arts.map((c) => (
-            <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
-          ))}
-        </PortalSecao>
+      {/* Sem ART, a seção não aparece (seção vazia só polui; o Início faz assim) */}
+      {modulos.contratos && <div className={cn("grid gap-6", arts.length > 0 && "lg:grid-cols-2")}>
+        {arts.length > 0 && (
+          <PortalSecao titulo="ARTs" corpo="lista" data-documentos-arts>
+            {arts.map((c) => (
+              <PortalLinha key={c.id} principal={`ART ${c.artNumero}`} apoio={`Contrato ${c.numero}${c.responsavelTecnico ? ` · ${c.responsavelTecnico.nome}${c.responsavelTecnico.crea ? ` (CREA ${c.responsavelTecnico.crea})` : ""}` : ""}`} />
+            ))}
+          </PortalSecao>
+        )}
 
         <PortalSecao titulo="Contratos" corpo="lista" data-documentos-contratos>
           {contratos.length === 0 ? <PortalVazio compacto icone={FileSignature} titulo="Nenhum contrato disponível" /> : contratos.map((c) => (

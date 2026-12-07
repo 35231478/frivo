@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BuscaSelect } from "@/components/ui/busca-select";
 import { reduzirImagem, FOTO_GALERIA } from "@/lib/imagem-cliente";
 import { Siren, Upload, X, Send, Clock } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { cn } from "@/lib/utils";
 import { URGENCIAS, URGENCIA_INFO, pedeMotivo, type UrgenciaCliente } from "@/lib/portal/chamado-urgencia";
 import type { MotivoUrgenciaPortal, PrazoDoLocal, TipoProblemaPortal } from "@/lib/portal/chamado-urgencia-server";
@@ -31,7 +32,8 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
   const router = useRouter();
   // Saída de emergência: existe sempre — climatização parada não espera a confirmação de um serviço antigo
   const [emergencia, setEmergencia] = useState(false);
-  const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? "");
+  // Com um local só, ele já vem escolhido (o cliente não precisa escolher o único que existe)
+  const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? (unidades.length === 1 ? unidades[0].id : ""));
   const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
   const [tipoProblemaId, setTipoProblemaId] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -105,11 +107,10 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
     return (
       <div className="bg-white rounded-card border border-surface-border p-5 space-y-3" data-chamado-bloqueado>
         <p className="text-sm text-ink">
-          <span>Para abrir um novo chamado, confirme primeiro {confirmacoesPendentes === 1 ? "o serviço acima" : "os serviços acima"}. </span>
-          <span>Depois de confirmar, é só voltar a esta página.</span>
+          Confirme {confirmacoesPendentes === 1 ? "o serviço acima" : "os serviços acima"} para abrir um chamado.
         </p>
         <div className="border-t border-surface-border pt-3 space-y-2">
-          <p className="text-sm text-ink-muted">Equipamento parado ou risco no local? O chamado de emergência abre agora, sem esperar a confirmação.</p>
+          <p className="text-sm text-ink-muted">Equipamento parado ou risco no local?</p>
           <button type="button" onClick={() => setEmergencia(true)} data-emergencia
             className="inline-flex items-center gap-2 border border-atrasado/30 bg-atrasado-claro text-atrasado-texto font-semibold px-4 py-2.5 rounded-lg hover:brightness-95">
             <Siren className="w-4 h-4" aria-hidden /> É uma emergência: abrir chamado agora
@@ -164,16 +165,17 @@ export function ChamadoForm({ unidades, equipamentos, tiposProblema, motivos = [
               className={cn("flex items-start gap-2.5 rounded-lg border p-3 cursor-pointer transition-colors min-h-[44px]",
                 urgencia === u ? (u === "NORMAL" ? "border-acento bg-acento-claro" : u === "URGENTE" ? "border-atencao bg-atencao-claro" : "border-atrasado bg-atrasado-claro") : "border-surface-border hover:bg-surface-page")}>
               <input type="radio" name="urgencia" value={u} checked={urgencia === u} onChange={() => escolherUrgencia(u)} className="mt-0.5 accent-acento" />
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-ink">{URGENCIA_INFO[u].rotulo}</span>
-                <span className="block text-xs text-ink-muted" data-urgencia-definicao>{URGENCIA_INFO[u].definicao}</span>
+              {/* O rótulo no cartão; a definição na (i), para o formulário caber na dobra do celular */}
+              <span className="min-w-0 text-sm font-semibold text-ink">
+                {URGENCIA_INFO[u].rotulo}
+                <Dica texto={URGENCIA_INFO[u].definicao} rotulo={URGENCIA_INFO[u].rotulo} className="ml-1 align-middle" />
               </span>
             </label>
           ))}
         </div>
         {pedeMotivo(urgencia) && motivosDaUrgencia.length > 0 && (
           <div data-motivos-urgencia>
-            <p className="text-xs text-ink-muted mb-1.5">Motivo (opcional, ajuda a equipe a priorizar)</p>
+            <p className="text-xs text-ink-muted mb-1.5">Motivo</p>
             <div className="flex flex-wrap gap-2">
               {motivosDaUrgencia.map((m) => (
                 <button key={m.id} type="button" onClick={() => setMotivoId(motivoId === m.id ? "" : m.id)} aria-pressed={motivoId === m.id} data-motivo-urgencia={m.id}

@@ -6,12 +6,13 @@ import { SemAcesso } from "@/components/portal/sem-acesso";
 import { AprovacaoMedicao } from "@/components/medicao/aprovacao-medicao";
 import { BoletoAcoes } from "@/components/portal/boleto-acoes";
 import { cn, formatarData, formatarMoeda, nomeMes } from "@/lib/utils";
-import { Wallet, CheckCircle2, Receipt } from "lucide-react";
+import { Wallet, Receipt } from "lucide-react";
 import { PortalLinha, PortalSecao, PortalTitulo, PortalVazio } from "@/components/portal/portal-ui";
 import { StatusPill } from "@/components/ui/status-pill";
 import { diaCivilPassou } from "@/lib/fuso";
 import { PortalDesligado } from "@/components/portal/portal-desligado";
 import { temModulo } from "@/lib/modulos/servidor";
+import { semNomeDoCliente } from "@/lib/portal/descricao";
 
 export const metadata: Metadata = { title: "Portal — Financeiro" };
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export default async function PortalFinanceiro() {
   const verBoletos = exigePermissao(sessao, "verBoletos");
   const podeAprovar = exigePermissao(sessao, "aprovarMedicoes");
 
-  const [medicoes, boletosBrutos, pagos] = await Promise.all([
+  const [medicoes, boletosBrutos, pagos, empresa, cliente] = await Promise.all([
     prisma.medicao.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: "AGUARDANDO_APROVACAO" },
       select: { id: true, numero: true, mes: true, ano: true, valorLiquido: true, tokenPublico: true },
@@ -34,7 +35,11 @@ export default async function PortalFinanceiro() {
     }),
     verBoletos ? prisma.contaReceber.findMany({
       where: { empresaId: user.empresaId, clienteId: user.clienteId, status: { in: [...STATUS_CONTA_PORTAL] } },
-      select: { id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true, medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } } },
+      select: {
+        id: true, numero: true, descricao: true, valor: true, valorRecebido: true, dataVencimento: true, status: true,
+        boletoPdfUrl: true, boletoUrl: true, boletoLinhaDigitavel: true, boletoCodigoBarras: true,
+        medicao: { select: { boletoUrl: true, boletoCodigoBarras: true } },
+      },
       orderBy: { dataVencimento: "asc" },
     }) : Promise.resolve([]),
     prisma.contaReceber.findMany({
@@ -42,7 +47,11 @@ export default async function PortalFinanceiro() {
       select: { id: true, numero: true, descricao: true, valor: true, dataRecebimento: true },
       orderBy: { dataRecebimento: "desc" }, take: 20,
     }),
+    // Sem boleto, o caminho para pagar: a chave PIX ou o contato da empresa
+    prisma.empresa.findUnique({ where: { id: user.empresaId }, select: { pixChave: true, telefone: true, email: true } }),
+    prisma.cliente.findFirst({ where: { id: user.clienteId, empresaId: user.empresaId }, select: { nome: true, nomeFantasia: true } }),
   ]);
+  const descricao = (d: string) => semNomeDoCliente(d, [cliente?.nome, cliente?.nomeFantasia]);
 
   // O cliente vê o que falta pagar (a parte já paga de uma conta não aparece de novo)
   const boletos = boletosBrutos.map((b) => ({ ...b, valor: saldoDaConta(b) }));
@@ -56,20 +65,18 @@ export default async function PortalFinanceiro() {
         titulo="Faturas"
         descricao={verBoletos && verValores && boletos.length
           ? <>Em aberto: <span className="font-semibold text-ink tabular-nums" data-total-aberto>{formatarMoeda(totalAberto)}</span>{vencidos > 0 && <> · <span className="text-atrasado-texto font-medium">{vencidos} {vencidos === 1 ? "vencido" : "vencidos"}</span></>}</>
-          : "Aprovação de faturas, boletos e pagamentos."}
+          : undefined}
       />
 
-      {/* Faturas pendentes de aprovação (rótulo leigo — C1: "medição" é jargão interno) */}
-      <PortalSecao titulo="Aguardando aprovação" apoio={medicoes.length || undefined} corpo="lista" data-faturas-aprovacao>
-        {medicoes.length === 0 ? (
-          <PortalVazio compacto icone={CheckCircle2} titulo="Nenhuma fatura aguardando aprovação" />
-        ) : (
+      {/* Faturas pendentes de aprovação (rótulo leigo — C1: "medição" é jargão interno). Vazia, a seção não aparece (como no Início) */}
+      {medicoes.length > 0 && (
+      <PortalSecao titulo="Aguardando aprovação" apoio={medicoes.length} corpo="lista" data-faturas-aprovacao>
           <div className="divide-y divide-surface-linha">
             {medicoes.map((m) => (
               <div key={m.id} className="px-5 py-4 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink" data-fatura-rotulo>{m.mes ? `Fatura de ${nomeMes(m.mes)}/${m.ano}` : "Fatura"}</p>
+                    <p className="text-sm font-semibold text-ink" data-fatura-rotulo>{m.mes ? `Fatura de ${nomeMes(m.mes).toLocaleLowerCase("pt-BR")}/${m.ano}` : "Fatura"}</p>
                     <p className="font-mono text-xs text-ink-muted">{m.numero}</p>
                   </div>
                   {verValores && <p className="text-base font-semibold text-ink tabular-nums">{formatarMoeda(Number(m.valorLiquido))}</p>}
@@ -82,8 +89,8 @@ export default async function PortalFinanceiro() {
               </div>
             ))}
           </div>
-        )}
       </PortalSecao>
+      )}
 
       {/* Boletos */}
       {verBoletos && (
@@ -97,12 +104,15 @@ export default async function PortalFinanceiro() {
                 return (
                   <div key={b.id} className="px-5 py-3.5 flex items-start justify-between gap-3" data-boleto-portal={b.id}>
                     <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium text-ink truncate">{b.descricao}</p>
+                      <p className="text-sm font-medium text-ink truncate">{descricao(b.descricao)}</p>
                       <p className="text-xs text-ink-muted flex items-center gap-2 flex-wrap">
                         <span>Vencimento <span className="tabular-nums">{formatarData(b.dataVencimento)}</span></span>
                         {vencido && <StatusPill tom="atrasado" tamanho="sm">Vencido</StatusPill>}
                       </p>
-                      <BoletoAcoes boletoUrl={b.medicao?.boletoUrl} codigoBarras={b.medicao?.boletoCodigoBarras} />
+                      {/* O boleto da própria conta (o mesmo do e-mail "Boleto emitido"); o da medição só quando faltar */}
+                      <BoletoAcoes boletoUrl={b.boletoPdfUrl ?? b.boletoUrl ?? b.medicao?.boletoUrl}
+                        codigoBarras={b.boletoLinhaDigitavel ?? b.boletoCodigoBarras ?? b.medicao?.boletoCodigoBarras}
+                        semBoleto={{ pix: empresa?.pixChave ?? null, telefone: empresa?.telefone ?? null, email: empresa?.email ?? null }} />
                     </div>
                     {verValores && <p className={cn("text-sm font-semibold tabular-nums shrink-0", vencido ? "text-atrasado-texto" : "text-ink")}>{formatarMoeda(Number(b.valor))}</p>}
                   </div>
@@ -114,13 +124,13 @@ export default async function PortalFinanceiro() {
       )}
 
       {/* Histórico de pagamentos */}
-      <PortalSecao titulo="Pagamentos" apoio={pagos.length ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
+      <PortalSecao titulo="Pagamentos" apoio={pagos.length >= 20 ? "últimos 20" : undefined} corpo="lista" data-pagamentos-portal>
         {pagos.length === 0 ? (
           <PortalVazio compacto icone={Receipt} titulo="Nenhum pagamento registrado" />
         ) : (
           <div>
             {pagos.map((p) => (
-              <PortalLinha key={p.id} principal={p.descricao} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
+              <PortalLinha key={p.id} principal={descricao(p.descricao)} apoio={`Pago em ${formatarData(p.dataRecebimento)}`}
                 direita={<>{verValores && <span className="font-semibold text-ink tabular-nums">{formatarMoeda(Number(p.valor))}</span>}<StatusPill tom="ok" tamanho="sm">Pago</StatusPill></>} />
             ))}
           </div>
