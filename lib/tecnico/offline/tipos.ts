@@ -5,7 +5,7 @@
  */
 import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
-import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
+import type { CadastroCampo, TipoCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import type { AceiteRetrato } from "@/lib/os/aceite";
@@ -26,6 +26,8 @@ import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 import type { FaltaFotos, FotosMinimas } from "@/lib/tecnico/fotos-minimas";
 import type { RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
+import type { CorrecaoLocal, ModoNaFolha } from "@/lib/tecnico/corrigir-equipamento";
+import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 import type { ConflitoNaFila, ContinuidadeRetrato } from "@/lib/tecnico/continuidade";
 
 export type { Operacao };
@@ -91,6 +93,8 @@ export interface EquipamentoInfo {
   ligadaAId?: string | null;
   /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
   fotoCadastroLocal?: string | null;
+  /** A24: a correção do cadastro feita NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = nenhuma */
+  correcaoLocal?: CorrecaoLocal | null;
   /**
    * Item 12 (2ª rodada, A30+A31): as fotos da unidade externa guardadas NESTE equipamento (a interna do split 1 para 1,
    * ou a própria condensadora): as do servidor (o endereço da rota do app) e as tiradas no aparelho, ainda na fila.
@@ -279,11 +283,26 @@ export interface RetratoAtividade {
    */
   fichas?: Record<string, FichaRetrato> | null;
   /**
+   * A24 (item 11): o "Corrigir" da ficha — o modo da empresa (ConfigApp.corrigirEquipamento: CONFERENCIA ou SUGERE) e,
+   * quando o cadastro em campo está desligado (`cadastro` nulo), os tipos e o que a empresa sabe deles (o aviso "mesmo
+   * modelo como outro tipo"). null = desligado (modo NAO ou sem o módulo Equipamentos): o "Corrigir" não aparece.
+   * Ausente = retrato antigo: "Corrigir" é a mensagem ao escritório
+   */
+  correcao?: CorrecaoRetrato | null;
+  /**
    * A26 (PR #455; item 15 no app): a atividade anterior da OS, o recado desta, a conversa da OS e onde cada equipamento
    * da OS já conta fora desta atividade. Ausente = retrato antigo (nada aparece)
    */
   continuidade?: ContinuidadeRetrato | null;
   geradoEm: string;
+}
+
+/** A24 (item 11): o que o retrato leva para o técnico corrigir o cadastro do equipamento sem sinal */
+export interface CorrecaoRetrato {
+  modo: ModoNaFolha;
+  /** Só sem o cadastro em campo no retrato (senão valem `cadastro.tipos` e `cadastro.sugestaoTipo`) */
+  tipos?: TipoCadastro[];
+  sugestaoTipo?: ConhecimentoTipos | null;
 }
 
 export type EstadoOperacao = "pendente" | "erro" | "enviada";

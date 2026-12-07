@@ -72,7 +72,7 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
   const historico = modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
   const lista = Prisma.join(ids);
 
-  const [cadastros, capas] = await Promise.all([
+  const [cadastros, capas, sugestoes] = await Promise.all([
     prisma.equipamento.findMany({
       where: { id: { in: ids }, empresaId },
       select: { id: true, fluido: true, tensao: true, potencia: true, fase: true, correnteNominal: true, anoFabricacao: true, dataFabricacao: true, dataInstalacao: true },
@@ -85,13 +85,18 @@ export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: re
         CASE WHEN fotos[1] LIKE 'data:image/%' THEN md5(fotos[1]) END AS versao
       FROM equipamentos WHERE empresa_id = ${empresaId} AND id IN (${lista})
     `,
+    // A24 (item 11): as sugestões do técnico ainda à espera do escritório (Equipamentos › Conferir cadastro): as linhas
+    // de equipamento_alteracoes_campo (#461) que NÃO foram gravadas no cadastro (aplicada = false) e estão a conferir
+    prisma.equipamentoAlteracaoCampo.groupBy({ by: ["equipamentoId"], where: { empresaId, equipamentoId: { in: ids }, aplicada: false, situacao: "PENDENTE" }, _count: { _all: true } }),
   ]);
   const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, opcoes.rotaFoto)]));
+  const pendentes = new Map(sugestoes.map((s) => [s.equipamentoId, s._count._all]));
 
   const fichas: Record<string, FichaRetrato> = {};
   for (const e of cadastros) {
     fichas[e.id] = {
       foto: capaDe.get(e.id) ?? null,
+      sugestoesPendentes: pendentes.get(e.id) ?? 0,
       tecnicos: {
         fluido: e.fluido, tensao: e.tensao, potencia: e.potencia, fase: e.fase, corrente: e.correnteNominal,
         anoFabricacao: e.anoFabricacao, dataFabricacao: iso(e.dataFabricacao), dataInstalacao: iso(e.dataInstalacao),

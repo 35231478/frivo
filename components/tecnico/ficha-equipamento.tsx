@@ -12,6 +12,7 @@ import { SeloGarantia } from "@/components/tecnico/garantia";
 import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { donoDaExterna, fotosDaExterna } from "@/lib/tecnico/unidade-externa";
 import { ComentariosDaOs } from "@/components/tecnico/comentarios";
+import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipamento";
 import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
 import { LinhaAtendimento } from "@/components/tecnico/qr-equipamento";
 import { useTecnico } from "@/components/tecnico/contexto";
@@ -71,14 +72,23 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const naOs = !!x?.equipamentos.some((q) => q.equipamento.id === atual.id);
   const podeGravar = !!x && !!registrar && naOs && !x.bloqueada;
   // "Corrigir" é uma mensagem na conversa da OS: vale também com a atividade concluída (como o chat)
-  const podeCorrigir = !!x && !!registrar;
+  // A24 (item 11): a empresa com a correção desligada (`correcao: null`, modo NAO) não tem o Corrigir; ligada, com a OS
+  // aberta para gravar, ele abre a folha da correção (tipo, sala, setor, marca, modelo, capacidade, série). Retrato
+  // antigo: a conversa
+  const podeCorrigir = !!x && !!registrar && r?.correcao !== null;
+  const folhaCorrigir = podeGravar && !!r?.correcao && atual.marca !== undefined;
   const cadastroEmCampo = config.cadastrarEquipamento && r?.modulos?.equipamentos !== false;
   const podeFoto = podeGravar && cadastroEmCampo && !!ficha;
   const podeLerEtiqueta = podeGravar && !!r && cadastroEmCampo && faltando(tecnicos).includes("serie");
 
-  const [corrigir, setCorrigir] = useState(false);
+  const [corrigir, setCorrigir] = useState<false | "folha" | "conversa">(false);
   const [qrGrande, setQrGrande] = useState(false);
   const [leitor, setLeitor] = useState(false);
+  // A24 (item 11): a correção feita neste aparelho (com conferência, os dados novos já estão na tela) e a sugestão ainda
+  // à espera do escritório (deste aparelho, ou a que o retrato trouxe de equipamento_alteracoes_campo)
+  const corr = atual.correcaoLocal ?? null;
+  const situacaoCorrecao = corr?.modo === "CONFERENCIA" && corr.campos.length ? { tipo: "corrigida", texto: `Corrigido neste aparelho: ${corr.campos.join(", ")}` }
+    : corr?.modo === "SUGERE" || (ficha?.sugestoesPendentes ?? 0) > 0 ? { tipo: "sugerida", texto: "Correção sugerida, aguardando o escritório" } : null;
   const alvoQr = alvoDoQrGrande(qrAtual, atual.tag, typeof window === "undefined" ? "" : window.location.origin);
 
   const fechar = () => (pilha.length > 1 ? setPilha((p) => p.slice(0, -1)) : onFechar());
@@ -91,7 +101,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const rodape = (
     <div className={BARRA_DIVIDIDA} data-rodape-ficha>
       {podeCorrigir && (
-        <button type="button" onClick={() => setCorrigir(true)} className={BOTAO_RODAPE} data-ficha-corrigir>
+        <button type="button" onClick={() => setCorrigir(folhaCorrigir ? "folha" : "conversa")} className={BOTAO_RODAPE} data-ficha-corrigir>
           <Pencil className="w-5 h-5" aria-hidden /> Corrigir
         </button>
       )}
@@ -127,6 +137,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
                   {idade && <span className="text-ink" data-selo="idade" title={idade.base}><span className="text-ink-muted">Idade</span> {idade.texto}</span>}
                 </p>
               )}
+              {situacaoCorrecao && <p className={cn("pt-1", LEGENDA)} data-ficha-correcao={situacaoCorrecao.tipo}>{situacaoCorrecao.texto}</p>}
             </header>
 
             {ficha?.historico && (
@@ -202,7 +213,11 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
         </div>
       </TelaInterna>
 
-      {corrigir && x && registrar && (
+      {corrigir === "folha" && x && r && registrar && (
+        <FolhaCorrigirEquipamento key={atual.id} e={atual} x={x} r={r} registrar={registrar}
+          onFechar={() => setCorrigir(false)} onOutroDado={() => setCorrigir("conversa")} />
+      )}
+      {corrigir === "conversa" && x && registrar && (
         <Modal aberto folha titulo="Corrigir o cadastro" onFechar={() => setCorrigir(false)}>
           <ComentariosDaOs x={x} registrar={registrar} semTitulo textoInicial={textoCorrigir(linha.sala, qrAtual?.codigo, atual.tag)}
             aoEnviar={() => { setCorrigir(false); toast("Enviado ao escritório."); }} />

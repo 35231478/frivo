@@ -15,6 +15,10 @@ import { resolverTipoEquipamento } from "@/lib/tipo-equipamento";
 import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { tiposParaCadastro } from "@/lib/execucao/cadastro-campo";
+import { conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
+import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
+import type { CorrecaoRetrato } from "@/lib/tecnico/offline/tipos";
 import {
   acoesDaAlteracao, conferirDecisao, gruposMesmoModelo, MSG_CORRECAO_DESLIGADA, MSG_JA_DECIDIDA, mudancasDaCorrecao, rotuloCampo,
   situacaoDaAcao, valorDaDecisao, valorLimpo, LISTA_CAMPOS_CORRIGIVEIS,
@@ -86,6 +90,21 @@ export async function corrigirEquipamentoEmCampo(ctx: ContextoExecucao, equipame
     });
   });
   return { ok: true, status: 200, dados: { equipamentoId, modo, aplicada, mudancas } };
+}
+
+/**
+ * Item 11 (a folha "Corrigir o cadastro" na ficha do app): o que o retrato da atividade leva para o técnico corrigir
+ * sem sinal — o modo da empresa e, sem o cadastro em campo no retrato, os tipos e o que a empresa sabe deles (o aviso
+ * do mesmo modelo, A16). Desligado (NAO) ou sem o módulo Equipamentos: null (o "Corrigir" não aparece).
+ */
+export async function correcaoParaRetrato(empresaId: string, modo: ModoCorrecao, cadastro: CadastroCampo | null): Promise<CorrecaoRetrato | null> {
+  if (modo === "NAO" || !(await temModulo(empresaId, "equipamentos"))) return null;
+  if (cadastro) return { modo };
+  const [tipos, sugestaoTipo] = await Promise.all([
+    tiposParaCadastro(empresaId),
+    conhecimentoParaRetrato(empresaId).catch((e) => { console.error("[A24] conhecimento dos tipos", e); return null; }),
+  ]);
+  return { modo, tipos, sugestaoTipo };
 }
 
 /**

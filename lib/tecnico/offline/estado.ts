@@ -17,6 +17,7 @@ import { OPS_EXTERNA, aplicarNoEquipamento } from "@/lib/tecnico/unidade-externa
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
 import { decidirSituacao, faltasDaSituacao } from "@/lib/tecnico/situacao-equipamento";
+import { aplicarCorrecaoNaTela, dadosDaCorrecao, temCampoDaFolha } from "@/lib/tecnico/corrigir-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { comFaltaDeFotos } from "@/lib/tecnico/fotos-minimas";
@@ -35,6 +36,7 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  */
 // A1: a foto movida de grupo e o "Iniciar limpeza" recusados também (a tela mostra o grupo e o passo do servidor)
 // Item 9 (A33): o áudio do "O que está acontecendo" recusado também (a tela volta a pedir a descrição)
+// A24: a correção do cadastro recusada também (a ficha volta a mostrar o cadastro do servidor)
 // Item 12 (A30+A31): a unidade externa recusada também (a tela mostra a ligação, os dados e as fotos do servidor) — os
 // dados vão pela correção do cadastro (A24/A30, `corrigirEquipamento`), que entra aqui junto
 export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", ...OPS_EXTERNA]);
@@ -310,12 +312,17 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     // Item 12 (A30+A31): a unidade externa (a ligação e as fotos) vale já na tela, sem sinal também; a mesma aplicação
     // vale para os equipamentos da unidade fora da OS (lib/tecnico/unidade-externa › unidadeNaTela).
     // A24/A30: a correção do cadastro não muda a execução da visita (o retrato seguinte já vem com o cadastro corrigido);
-    // só os dados da unidade externa aparecem na hora (com conferência) ou como sugestão (só sugere)
+    // a ficha e a unidade externa, sim. Um jeito só para as duas telas: vale o modo de quando o técnico salvou (a
+    // gravação leva `correcaoNaTela`): com conferência, os dados novos valem na tela na hora (sem sinal também; a regra
+    // do servidor, mudancasDaCorrecao); só sugere, o cadastro fica como está — a ficha mostra a marca de que foi
+    // enviada (item 11) e a unidade externa, a sugestão a conferir (item 12)
     case "ligarExterna":
     case "fotoExterna":
     case "corrigirEquipamento":
       return { ...x, equipamentos: x.equipamentos.map((e) => {
-        const equipamento = aplicarNoEquipamento(e.equipamento, op);
+        let equipamento = aplicarNoEquipamento(e.equipamento, op);
+        if (op.tipo === "corrigirEquipamento" && equipamento.id === op.equipamentoId && temCampoDaFolha(op.dados))
+          equipamento = aplicarCorrecaoNaTela(equipamento, op.dados, op.correcaoNaTela ? "CONFERENCIA" : "SUGERE", dadosDaCorrecao(r).tipos, op.em ?? op.criadoEm);
         return equipamento === e.equipamento ? e : { ...e, equipamento };
       }) };
     // A23: a etiqueta lida depois do cadastro preenche SÓ o vazio (a mesma regra do servidor: lib/tecnico/etiqueta-sem-sinal)
