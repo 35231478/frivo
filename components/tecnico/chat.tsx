@@ -198,9 +198,9 @@ export const DICA_CONVERSAS = "Escritório, setores e encarregado (o líder da e
 /** g4-13: o (i) de cada conversa, curto. "O cliente não vê" fica aqui, e não no meio da conversa */
 export function dicaDaConversa(chave: ChaveConversa): string {
   const semSinal = "Sem sinal, a mensagem sobe quando o sinal voltar.";
-  if (chave === "principal") return `Conversa interna com o escritório: o cliente não vê. Cada mensagem leva a OS escolhida (ou Sem OS). ${semSinal}`;
+  if (chave === "principal") return `Interna: o cliente não vê. Cada mensagem leva a OS escolhida ou Sem OS. ${semSinal}`;
   if (setorDaChave(chave)) return `Só quem atende o setor e o administrador leem. Setor inativo: só leitura. ${semSinal}`;
-  if (chave === "encarregado") return `Só você, o líder e o administrador leem. Se o líder mudar, o novo lê a conversa toda. ${semSinal}`;
+  if (chave === "encarregado") return `Só quem escreve, o líder e o administrador leem. Líder novo lê a conversa toda. ${semSinal}`;
   return `Só esta pessoa, os líderes dela e o administrador leem. ${semSinal}`;
 }
 
