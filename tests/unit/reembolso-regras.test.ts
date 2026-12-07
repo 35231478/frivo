@@ -100,8 +100,9 @@ describe("os limites (avisam, não bloqueiam)", () => {
     expect(excessoDoLimite(c, { categoria: "PEDAGIO", valor: 9999, doDia: 9999 })).toEqual({ porDespesa: null, porDia: null });
   });
   it("o aviso do app", () => {
-    expect(avisoDoLimite("COMBUSTIVEL", { porDespesa: 200, porDia: null })).toMatch(/Acima do limite de R\$ 200,00 por despesa de Combustível. Pode lançar/);
-    expect(avisoDoLimite("COMBUSTIVEL", { porDespesa: null, porDia: 300 })).toMatch(/o dia passa do limite de R\$ 300,00/);
+    // g4-25: curto, sem explicação no meio da tela
+    expect(avisoDoLimite("COMBUSTIVEL", { porDespesa: 200, porDia: null })).toBe("Acima do limite de R$ 200,00.");
+    expect(avisoDoLimite("COMBUSTIVEL", { porDespesa: null, porDia: 300 })).toBe("Acima do limite do dia, de R$ 300,00.");
     expect(avisoDoLimite("COMBUSTIVEL", { porDespesa: null, porDia: null })).toBeNull();
   });
 });

@@ -62,10 +62,9 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   const [dataPagamento, setDataPagamento] = useState(chaveHojeBR());
   const [formaPagamento, setFormaPagamento] = useState("BOLETO");
 
-  const publicUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/medicao/${tokenPublico}`
-      : `/medicao/${tokenPublico}`;
+  // O caminho no link (igual no servidor e no navegador, sem erro de hidratação); o endereço completo só ao copiar
+  const caminhoPublico = `/medicao/${tokenPublico}`;
+  const publicUrl = () => `${window.location.origin}${caminhoPublico}`;
 
   async function executar(acao: string, extra: Record<string, unknown> = {}, viaAposta?: "mailto" | "whatsapp" | "copiar") {
     setCarregando(viaAposta ?? acao);
@@ -93,7 +92,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
         toast(FEITO(acao, doc));
         window.open(data.whatsappUrl, "_blank", "noopener");
       } else if (viaAposta === "copiar") {
-        await navigator.clipboard.writeText(publicUrl);
+        await navigator.clipboard.writeText(publicUrl());
         toast("Link copiado.");
       } else {
         toast(FEITO(acao, doc));
@@ -113,7 +112,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
   async function copiarLinkRascunho() {
     setFeedback(null);
     try {
-      await navigator.clipboard.writeText(publicUrl);
+      await navigator.clipboard.writeText(publicUrl());
       toast(`Link copiado. A ${doc.toLowerCase()} segue em rascunho.`);
     } catch {
       setFeedback({ tipo: "erro", msg: "Não foi possível copiar o link." });
@@ -236,7 +235,7 @@ export function MedicaoAcoes({ medicaoId, numero, tokenPublico, status, avulsa, 
 
         {/* Link público sempre disponível */}
         {status !== "RASCUNHO" && (
-          <a href={publicUrl} target="_blank" rel="noopener" data-pagina-cliente className="btn-secondary">
+          <a href={caminhoPublico} target="_blank" rel="noopener" data-pagina-cliente className="btn-secondary">
             <Send className="w-4 h-4" /> Ver página do cliente
           </a>
         )}
