@@ -25,6 +25,7 @@ import { textoSemNotificacoes } from "@/lib/push/regras-app";
 import { toast } from "@/components/ui/avisos";
 import type { FiltrosColaboradores, OrdemColaboradores } from "@/lib/colaborador-listagem";
 import { ImportarPlanilha } from "@/components/importacao/importar-planilha";
+import { Button } from "@/components/ui/button";
 import { MSG_RT_SEM_CREA, ROTULO_CAMPO, ROTULO_RT, gravarFuncao } from "@/lib/colaborador/funcao";
 
 export type ColaboradorLinha = {
@@ -186,8 +187,13 @@ export function ColaboradoresListaClient({ itens, total, filtros: f, opcoes, res
           <div className="bg-white border border-surface-border rounded-card text-center py-16">
             <HardHat className="w-10 h-10 text-ink-subtle mx-auto mb-3" />
             <p className="text-ink font-medium">{f.q ? `Nenhum colaborador encontrado para “${f.q}”` : "Nenhum colaborador encontrado"}</p>
-            <p className="text-sm text-ink-muted mt-1">{filtrosAtivos > 0 ? "Ajuste a busca ou os filtros." : "Cadastre o primeiro colaborador."}</p>
+            {filtrosAtivos > 0 && <p className="text-sm text-ink-muted mt-1">Ajuste a busca ou os filtros.</p>}
             {filtrosAtivos > 0 && <button onClick={limpar} className="mt-4 text-sm font-medium text-primary-600 hover:text-primary-700">Limpar filtros</button>}
+            {filtrosAtivos === 0 && podeGerenciar && (
+              <Button type="button" className="mt-4" onClick={() => setNovoAberto(true)} data-vazio-novo>
+                <Plus className="w-4 h-4" /> Novo colaborador
+              </Button>
+            )}
           </div>
         ) : (
           <>
