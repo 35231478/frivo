@@ -88,6 +88,10 @@ export interface PecaFicha { chave: string; descricao: string; quantidade: numbe
 export interface FichaRetrato {
   /** A foto do cadastro (a capa): o endereço da rota do app; null = sem foto */
   foto: string | null;
+  /** A24: as fotos do cadastro (a capa primeiro, até 5): a identificação (para o "Corrigir" tirar) e o endereço */
+  fotos?: { ref: string; url: string }[];
+  /** A24: as sugestões de correção do cadastro à espera do escritório */
+  sugestoesPendentes?: number;
   tecnicos: DadosTecnicosFicha;
   /** false = sem "Equipamentos › Visualizar" (ou o módulo desligado): a ficha mostra só o cadastro, sem o histórico */
   historico: boolean;

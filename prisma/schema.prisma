@@ -644,6 +644,8 @@ model Empresa {
   ocorrenciaRegras  OcorrenciaRegra[]
   /// A16: o tipo que os técnicos ensinaram por modelo (correção no cadastro em campo)
   tiposPorModelo    TipoEquipamentoModelo[]
+  /// A24: as correções do cadastro do equipamento feitas pelo app (o histórico antes/depois e as sugestões)
+  correcoesEquipamento EquipamentoCorrecao[]
   @@map("empresas")
 }
 
@@ -801,6 +803,10 @@ model Configuracao {
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
   appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
+  /// A24 (segunda rodada, item 11): o técnico corrige os dados do equipamento pela ficha. CONFERENCIA (vale na hora e o
+  /// escritório confere) | SUGERIR (padrão: não muda o cadastro, o escritório aceita ou recusa) | NAO (o "Corrigir" some).
+  /// Texto + validação no código (lib/tecnico/corrigir-equipamento)
+  appCorrigirEquipamento   String  @default("SUGERIR") @map("app_corrigir_equipamento")
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
   appPushRegras            Json?   @map("app_push_regras")
@@ -1801,6 +1807,8 @@ model Equipamento {
   desempenhoPenalidades DesempenhoPenalidade[]
   /// T5 (leva de campo 05/12): o que foi apagado ao desvincular este equipamento de uma OS (recuperável)
   removidosDeOs         OsEquipamentoRemovido[]
+  /// A24: as correções do cadastro feitas pelo app (antes/depois, a conferir ou a aceitar)
+  correcoes             EquipamentoCorrecao[]
 
   @@index([empresaId, ativo])
   @@index([unidadeId])
@@ -6978,7 +6986,7 @@ model TipoEquipamentoModelo {
   tipo          String
   /// O tipo que o app tinha dado
   tipoAnterior  String?  @map("tipo_anterior")
-  /// "APP_CADASTRO" (cadastro em campo)
+  /// "APP_CADASTRO" (cadastro em campo) | "APP_CORRECAO" (A24: correção pela ficha do equipamento)
   origem        String   @default("APP_CADASTRO")
   usuarioId     String?  @map("usuario_id")
   equipamentoId String?  @map("equipamento_id")
@@ -6989,6 +6997,49 @@ model TipoEquipamentoModelo {
 
   @@unique([empresaId, marcaChave, modeloChave], map: "tipos_equipamento_modelo_empresa_marca_modelo_key")
   @@map("tipos_equipamento_modelo")
+}
+
+/// A24 (segunda rodada, item 11): a CORREÇÃO do cadastro do equipamento feita pelo técnico na ficha do app — tipo, sala,
+/// setor, marca, modelo, capacidade, série e fotos (unidade, PMOC, contrato e QR, nunca). Uma linha por correção, com o
+/// antes e o depois de cada campo, quem, quando e em qual OS/atividade. É o histórico do equipamento E a fila do
+/// escritório (lib/execucao/corrigir-equipamento):
+///  - modo CONFERENCIA: valeu na hora no cadastro; situacao A_CONFERIR → CONFERIDA (o escritório conferiu);
+///  - modo SUGESTAO: o cadastro NÃO mudou; situacao PENDENTE → ACEITA (aí vale) ou RECUSADA.
+model EquipamentoCorrecao {
+  id             String    @id @default(cuid())
+  empresaId      String    @map("empresa_id")
+  equipamentoId  String    @map("equipamento_id")
+  /// A operação da fila do aparelho que trouxe a correção (reenviar não duplica)
+  clientId       String    @unique @map("client_id")
+  /// CONFERENCIA | SUGESTAO
+  modo           String
+  /// A_CONFERIR | CONFERIDA (CONFERENCIA); PENDENTE | ACEITA | RECUSADA (SUGESTAO)
+  situacao       String
+  /// [{ campo, rotulo, antes, depois, antesTexto, depoisTexto }]: o que estava no cadastro e o que o técnico deixou
+  campos         Json
+  /// Os campos que o escritório mudou depois do que o técnico via: não foram trocados (mesmo formato)
+  ignorados      Json?
+  /// As fotos que a correção pôs ou tirou ("arquivo:" ou data URL): o arquivo nunca é apagado enquanto a linha existir
+  fotos          String[]
+  /// "Mesmo modelo cadastrado como outro tipo" na hora da correção (só aviso)
+  aviso          String?
+  usuarioId      String?   @map("usuario_id")
+  ordemServicoId String?   @map("ordem_servico_id")
+  atividadeId    String?   @map("atividade_id")
+  /// Quando o técnico tocou (relógio do aparelho, conferido)
+  feitoEm        DateTime  @map("feito_em")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  /// O escritório conferiu, aceitou ou recusou: quem, quando e o motivo (recusa)
+  decididoPorId  String?   @map("decidido_por_id")
+  decididoEm     DateTime? @map("decidido_em")
+  decisaoMotivo  String?   @map("decisao_motivo")
+
+  empresa     Empresa     @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+
+  @@index([empresaId, situacao])
+  @@index([equipamentoId])
+  @@map("equipamento_correcoes")
 }
 
 model PmocEquipamento {

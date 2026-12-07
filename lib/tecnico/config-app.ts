@@ -14,6 +14,7 @@ import { RAIO_CHEGADA_PADRAO, limiteRaioChegada } from "@/lib/tecnico/chegada-gp
 import { lerRegrasApp, REGRAS_PADRAO, type RegrasApp } from "@/lib/push/regras-app";
 import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config";
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
+import { CORRECAO_PADRAO, modoCorrecao, type ModoCorrecao } from "@/lib/tecnico/corrigir-equipamento";
 import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
 
 /**
@@ -82,6 +83,11 @@ export interface ConfigApp {
   perguntarPresentes: boolean;
   /** OS simultâneas (lib/tecnico/simultaneas): uma por vez, mais de uma só no mesmo local (padrão) ou sem restrição */
   osSimultaneas: ModoSimultaneas;
+  /**
+   * A24: o "Corrigir" da ficha do equipamento (lib/tecnico/corrigir-equipamento): CONFERENCIA (vale na hora e o
+   * escritório confere), SUGERIR (padrão de fábrica: o escritório aceita ou recusa) ou NAO (o "Corrigir" não aparece)
+   */
+  corrigirEquipamento: ModoCorrecao;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
   pushRegras: RegrasApp;
   /**
@@ -116,6 +122,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   lancarDespesas: true,
   perguntarPresentes: true,
   osSimultaneas: SIMULTANEAS_PADRAO,
+  corrigirEquipamento: CORRECAO_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
   politicaDespesas: politicaDoApp(null),
@@ -145,6 +152,8 @@ export interface ConfiguracaoApp {
   appLancarDespesas: boolean;
   appPerguntarPresentes: boolean;
   appOsSimultaneas: string;
+  /** A24: CONFERENCIA | SUGERIR | NAO (texto validado no código) */
+  appCorrigirEquipamento: string;
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
   appPrimeiroAcesso: unknown;
@@ -176,6 +185,7 @@ export const SELECT_CONFIG_APP = {
   appLancarDespesas: true,
   appPerguntarPresentes: true,
   appOsSimultaneas: true,
+  appCorrigirEquipamento: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
 } as const;
@@ -205,6 +215,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appLancarDespesas: c.lancarDespesas,
     appPerguntarPresentes: c.perguntarPresentes,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
+    appCorrigirEquipamento: modoCorrecao(c.corrigirEquipamento),
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
@@ -241,6 +252,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
     perguntarPresentes: ou(row.appPerguntarPresentes, CONFIG_APP_PADRAO.perguntarPresentes),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
+    corrigirEquipamento: modoCorrecao(row.appCorrigirEquipamento),
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),

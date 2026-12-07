@@ -5,7 +5,7 @@
  */
 import type { DispensaEquipamento, ItemExecucao, RespostaItem, ResultadoConclusao, FaltasEquipamento, FormularioExecucao } from "@/lib/execucao/pendencias";
 import type { Operacao } from "@/lib/tecnico/sync";
-import type { CadastroCampo } from "@/lib/tecnico/cadastro-equipamento";
+import type { CadastroCampo, TipoCadastro } from "@/lib/tecnico/cadastro-equipamento";
 import type { UnidadeExterna } from "@/lib/equipamento-externa";
 import type { AvisoClienteRetrato, AvisosTela } from "@/lib/tecnico/aviso-cliente";
 import type { AceiteRetrato } from "@/lib/os/aceite";
@@ -24,6 +24,8 @@ import type { SituacaoEquipamento } from "@/lib/relatorio-os/situacao";
 import type { ColegaNoEquipamento } from "@/lib/tecnico/autoria";
 import type { DesvinculoRetrato } from "@/lib/tecnico/desvincular";
 import type { FichaRetrato } from "@/lib/tecnico/ficha-equipamento";
+import type { CorrecaoLocal, ModoCorrecao } from "@/lib/tecnico/corrigir-equipamento";
+import type { ConhecimentoTipos } from "@/lib/tecnico/tipo-sugestao";
 
 export type { Operacao };
 export type TipoOperacao = Operacao["tipo"];
@@ -88,6 +90,8 @@ export interface EquipamentoInfo {
   ligadaAId?: string | null;
   /** Item 7 (2ª rodada): a foto do cadastro tirada NESTE aparelho ("Adicionar foto"), ainda na fila; ausente = nenhuma */
   fotoCadastroLocal?: string | null;
+  /** A24: a correção do cadastro feita NESTE aparelho (na fila ou enviada, até o próximo retrato); ausente = nenhuma */
+  correcaoLocal?: CorrecaoLocal | null;
 }
 export interface EquipamentoUnidade extends EquipamentoInfo {
   tipoEquipamentoId: string | null;
@@ -241,7 +245,21 @@ export interface RetratoAtividade {
    * atendimentos, medições e peças), guardada no aparelho: abre sem sinal. Ausente = retrato antigo (só o cadastro)
    */
   fichas?: Record<string, FichaRetrato> | null;
+  /**
+   * A24: o "Corrigir" da ficha — o modo da empresa e, quando o cadastro em campo está desligado (`cadastro` nulo), os
+   * tipos e o que a empresa sabe deles (o aviso "mesmo modelo como outro tipo"). null = desligado (modo "Não" ou sem o
+   * módulo Equipamentos): o "Corrigir" não aparece. Ausente = retrato antigo: "Corrigir" é a mensagem ao escritório
+   */
+  correcao?: CorrecaoRetrato | null;
   geradoEm: string;
+}
+
+/** A24: o que o retrato leva para o técnico corrigir o cadastro do equipamento sem sinal */
+export interface CorrecaoRetrato {
+  modo: Exclude<ModoCorrecao, "NAO">;
+  /** Só sem o cadastro em campo no retrato (senão valem `cadastro.tipos` e `cadastro.sugestaoTipo`) */
+  tipos?: TipoCadastro[];
+  sugestaoTipo?: ConhecimentoTipos | null;
 }
 
 export type EstadoOperacao = "pendente" | "erro" | "enviada";

@@ -14,6 +14,7 @@ import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
 import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
+import { aplicarCorrecaoNaTela, dadosDaCorrecao } from "@/lib/tecnico/corrigir-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
@@ -30,7 +31,8 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  * A17: o "Não usei material" recusado também — sem ele, o passo Materiais volta a pedir a confirmação.
  */
 // A1: a foto movida de grupo e o "Iniciar limpeza" recusados também (a tela mostra o grupo e o passo do servidor)
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza"]);
+// A24: a correção do cadastro recusada também (a ficha volta a mostrar o cadastro do servidor)
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "corrigirEquipamento"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -274,6 +276,11 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     // grava no cadastro sem foto)
     case "fotoCadastroEquipamento":
       return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
+
+    // A24: a correção pela ficha vale na tela na hora (sem sinal também): com conferência, os dados novos; só sugere, a
+    // marca de que foi enviada (o cadastro fica como está até o escritório aceitar)
+    case "corrigirEquipamento":
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, equipamento: aplicarCorrecaoNaTela(e.equipamento, op.dados, dadosDaCorrecao(r).tipos, op.em ?? op.criadoEm) }));
 
     // T5: desvinculado da OS (sem sinal também): sai na hora; no "mover", o que tinha vai para o outro equipamento
     case "desvincularEquipamento":

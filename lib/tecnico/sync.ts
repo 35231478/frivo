@@ -54,6 +54,8 @@ import { gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
 import { gravarPresentes } from "@/lib/equipes/presentes-server";
+import { correcaoEquipamentoSchema } from "@/lib/tecnico/corrigir-equipamento";
+import { corrigirEquipamentoEmCampo } from "@/lib/execucao/corrigir-equipamento";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -110,6 +112,9 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("gravarSerie"), equipamentoId: id, dados: z.object({ numeroSerie: z.string().trim().min(1).max(80) }).strict() }).strict(),
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
+  // A24: "Corrigir" da ficha — tipo, sala, setor, marca, modelo, capacidade, série e fotos (o modo da empresa é conferido
+  // de novo no servidor: com conferência vale na hora; só sugere vira sugestão; desligado é recusado)
+  z.object({ ...base, tipo: z.literal("corrigirEquipamento"), equipamentoId: id, dados: correcaoEquipamentoSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -190,7 +195,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
-  fotoCadastroEquipamento: "a foto do cadastro",
+  fotoCadastroEquipamento: "a foto do cadastro", corrigirEquipamento: "a correção do cadastro",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
   adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
   fotoOsClassificar: "a classificação das fotos do serviço",
@@ -275,6 +280,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "fotoCadastroEquipamento": return gravarFotoCadastroEmCampo(ctx, op.equipamentoId, op.dados);
+    case "corrigirEquipamento": return corrigirEquipamentoEmCampo(ctx, op.equipamentoId, op.dados, { id: op.id, em: op.em, agoraAparelho: lote.agoraAparelho });
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);

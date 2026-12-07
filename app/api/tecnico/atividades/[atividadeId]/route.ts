@@ -34,6 +34,7 @@ import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
 import { fichasParaRetrato } from "@/lib/execucao/ficha-equipamento";
+import { correcaoParaRetrato } from "@/lib/execucao/corrigir-equipamento";
 import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
 type Params = { params: Promise<{ atividadeId: string }> };
@@ -166,6 +167,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     equipamentosUnidade: daUnidade.map(({ qrcode, ...e }) => ({ ...semUnidade(apresentarEquipamento(e)), tipoEquipamentoId: e.tipoEquipamentoId, qr: qrcode })),
     checklistsPorTipo,
     cadastro,
+    // A24: o "Corrigir" da ficha (o modo da empresa; null = desligado). Os tipos só vão aqui sem o cadastro em campo
+    correcao: await correcaoParaRetrato(empresaId, config.corrigirEquipamento, cadastro).catch(() => null),
     // T5: desligado na empresa = null (o app não oferece o desvincular)
     desvincular: desvincular && { lider: desvincular.lider },
     avisoCliente,
