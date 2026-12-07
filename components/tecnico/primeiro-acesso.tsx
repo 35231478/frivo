@@ -15,7 +15,7 @@
  * sem OS). A senha provisória já é trocada antes de o app abrir (lib/acesso/troca-obrigatoria).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Camera, Check, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, RefreshCw, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, Camera, ChevronRight, Download, KeyRound, Landmark, Loader2, MapPin, PenLine, RefreshCw, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { registrarVoltar } from "@/components/ui/camadas";
@@ -332,12 +332,31 @@ function LinhaRotulo({ rotulo, valor, ...dados }: { rotulo: string; valor: React
   );
 }
 
+/** O ponto verde do "feito" (cor só para estado: o mesmo ponto da lista do Perfil) */
+const PONTO_FEITO = <span className="w-2 h-2 shrink-0 rounded-full bg-success-600" aria-hidden />;
+
 /** A situação feita, em uma linha (o ponto verde e o rótulo) */
 function Feito({ texto, ...dados }: { texto: string } & Record<`data-${string}`, string | undefined>) {
   return (
     <p className="flex items-center gap-2 text-sm font-semibold text-ink" {...dados}>
-      <Check className="w-4 h-4 text-success-600" aria-hidden /> {texto}
+      {PONTO_FEITO} {texto}
     </p>
+  );
+}
+
+/** Uma linha de situação (rótulo à esquerda, situação à direita, o (i) quando há o que explicar), sem ícone de enfeite */
+function LinhaSituacao({ rotulo, situacao, texto, dica, ...dados }: {
+  rotulo: string; situacao: SituacaoItem; texto: string; dica?: { rotulo: string; texto: string } | null;
+} & Record<`data-${string}`, string | undefined>) {
+  return (
+    <section className={cn(CARTAO, "px-4 min-h-[56px] flex items-center gap-3")} {...dados}>
+      <span className="min-w-0 flex-1 font-semibold text-ink">{rotulo}</span>
+      <span className={cn("text-sm font-semibold inline-flex items-center gap-1.5", situacao === "bloqueado" ? "text-atrasado-texto" : situacao === "feito" ? "text-ink" : "text-ink-muted")}>
+        {situacao === "feito" && PONTO_FEITO}
+        {texto}
+        {dica && <Dica rotulo={dica.rotulo} lado="esquerda" texto={dica.texto} />}
+      </span>
+    </section>
   );
 }
 
@@ -447,7 +466,6 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
   const pa = usePrimeiroAcesso();
   const [pedindo, setPedindo] = useState(false);
   const [motivo, setMotivo] = useState<string | null>(null);
-  const Icone = tipo === "localizacao" ? MapPin : Camera;
   const nome = tipo === "localizacao" ? "localização" : "câmera";
 
   async function permitir() {
@@ -466,20 +484,11 @@ function PassoPermissao({ tipo, situacao }: { tipo: "localizacao" | "camera"; si
     pa.reler();
   }
 
-  const rotulo = situacao === "feito" ? "Permitida" : situacao === "bloqueado" ? "Bloqueada neste aparelho" : situacao === "indisponivel" ? "Este aparelho não tem" : "Não permitida";
+  const rotulo = situacao === "feito" ? "Permitida" : situacao === "bloqueado" ? "Bloqueada" : situacao === "indisponivel" ? "Indisponível" : "Não permitida";
   return (
     <div className={PILHA} data-passo-permissao={tipo}>
-      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
-        <Icone className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
-        <span className="min-w-0 flex-1 font-semibold text-ink">{tipo === "localizacao" ? "Localização" : "Câmera"}</span>
-        <span className={cn("text-sm font-semibold inline-flex items-center gap-1", situacao === "feito" ? "text-ink" : situacao === "bloqueado" ? "text-atrasado-texto" : "text-ink-muted")} data-situacao-permissao={situacao}>
-          {rotulo}
-          {situacao === "bloqueado" && (
-            <Dica rotulo={`Como liberar a ${nome}`} lado="esquerda"
-              texto={`Nas configurações do navegador (ou do celular, em Apps › Frivo), libere a ${nome} para este site e toque em Tentar de novo.`} />
-          )}
-        </span>
-      </section>
+      <LinhaSituacao rotulo={tipo === "localizacao" ? "Localização" : "Câmera"} situacao={situacao} texto={rotulo} data-situacao-permissao={situacao}
+        dica={situacao === "bloqueado" ? { rotulo: `Como liberar a ${nome}`, texto: `Nas configurações do navegador (ou do celular, em Apps, Frivo), libere a ${nome} para este site e toque em Tentar de novo.` } : null} />
       {situacao !== "feito" && situacao !== "indisponivel" && (
         <button type="button" onClick={() => void permitir()} disabled={pedindo} className={BOTAO_PRINCIPAL} data-permitir={tipo}>
           {pedindo && <Loader2 className="w-5 h-5 animate-spin" aria-hidden />}
@@ -544,14 +553,9 @@ function PassoNotificacoes({ aoFalhar }: { aoFalhar?: () => void }) {
   const passoPush = push.situacao === "instalar-iphone" ? "instalar-iphone" : push.situacao === "bloqueado" ? "bloqueado" : null;
   return (
     <div className={PILHA} data-passo-notificacoes={push.situacao}>
-      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
-        <Bell className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
-        <span className="min-w-0 flex-1 font-semibold text-ink">Notificações</span>
-        <span className={cn("text-sm font-semibold inline-flex items-center gap-1", s === "bloqueado" ? "text-atrasado-texto" : s === "feito" ? "text-ink" : "text-ink-muted")}>
-          {push.situacao === "instalar-iphone" ? "Instale o app antes" : s === "feito" ? "Ligadas" : s === "bloqueado" ? "Bloqueadas" : s === "indisponivel" ? "Indisponíveis" : "Desligadas"}
-          {passoPush && <Dica rotulo="Como fazer" lado="esquerda" texto={TEXTO_PASSO[passoPush]} />}
-        </span>
-      </section>
+      <LinhaSituacao rotulo="Notificações" situacao={s}
+        texto={push.situacao === "instalar-iphone" ? "Instale o app antes" : s === "feito" ? "Ligadas" : s === "bloqueado" ? "Bloqueadas" : s === "indisponivel" ? "Indisponíveis" : "Desligadas"}
+        dica={passoPush ? { rotulo: "Como fazer", texto: TEXTO_PASSO[passoPush] } : null} />
       {push.situacao === "inativo" && <button type="button" onClick={() => void ativar()} disabled={ocupado} className={BOTAO_PRINCIPAL} data-ativar-notificacoes>Ativar</button>}
       {push.situacao === "bloqueado" && <button type="button" onClick={pa.reler} className={BOTAO_SECUNDARIO} data-tentar-notificacoes>Tentar de novo</button>}
     </div>
@@ -565,14 +569,8 @@ function PassoInstalar({ situacao }: { situacao: SituacaoItem }) {
   const noIphone = iphone();
   return (
     <div className={PILHA} data-passo-instalar>
-      <section className={cn(CARTAO, "p-4 flex items-center gap-3")}>
-        <Download className="w-5 h-5 shrink-0 text-ink-muted" aria-hidden />
-        <span className="min-w-0 flex-1 font-semibold text-ink">{noIphone ? "Safari › Compartilhar › Tela de Início" : "Tela inicial"}</span>
-        <span className="text-sm font-semibold text-ink-muted inline-flex items-center gap-1">
-          {situacao === "feito" ? "Instalado" : "Não instalado"}
-          {situacao !== "feito" && <Dica rotulo="Como instalar" lado="esquerda" texto={noIphone ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial."} />}
-        </span>
-      </section>
+      <LinhaSituacao rotulo={noIphone ? "Tela de Início" : "Tela inicial"} situacao={situacao} texto={situacao === "feito" ? "Instalado" : "Não instalado"}
+        dica={situacao !== "feito" ? { rotulo: "Como instalar", texto: noIphone ? TEXTO_PASSO["instalar-iphone"] : "No menu do navegador (os três pontos), toque em Instalar app ou Adicionar à tela inicial." } : null} />
       {situacao !== "feito" && pa.instalar && <button type="button" onClick={() => void pa.instalar?.()} className={BOTAO_PRINCIPAL} data-instalar-app>Instalar</button>}
     </div>
   );
@@ -622,9 +620,9 @@ function PassoFoto({ aoFalhar }: { aoFalhar?: () => void }) {
 
 /* ───────── Perfil › Primeiro acesso ───────── */
 
-/** A situação de cada item, como o Perfil mostra (sem cor, a não ser o que falta e é obrigatório) */
+/** A situação de cada item, como o Perfil mostra (sem cor, a não ser a falha: bloqueado no aparelho) */
 function situacaoNaLinha(i: ItemNaLista): { texto: string; alerta: boolean } {
-  return { texto: ROTULO_SITUACAO[i.situacao], alerta: i.modo === "OBRIGATORIO" && (i.situacao === "falta" || i.situacao === "bloqueado") };
+  return { texto: ROTULO_SITUACAO[i.situacao], alerta: i.situacao === "bloqueado" };
 }
 
 /** O valor da linha "Primeiro acesso" do Perfil ("Faltam 2", "Completo"); null = a linha não aparece */

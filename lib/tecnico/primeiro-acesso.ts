@@ -94,7 +94,7 @@ export const TITULO_PASSO: Record<ItemPrimeiroAcesso, string> = {
 export const PORQUE_PASSO: Record<ItemPrimeiroAcesso, string> = {
   dados: "São os dados do seu cadastro na empresa. Você não muda por aqui: se algo estiver errado, avise o escritório, que corrige.",
   senha: "A senha recebida do escritório é trocada pela sua no primeiro login.",
-  assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Dá para refazer em Perfil › Minha assinatura.",
+  assinatura: "Desenhada uma vez, vai no relatório ao cliente, em “Executado por”. Dá para refazer em Minha assinatura, no Perfil.",
   localizacao: "Usada para registrar a chegada no local e, se a empresa usar, no mapa da equipe e nas fotos. O que é guardado está em Privacidade.",
   camera: "As fotos dos equipamentos, o leitor de QR Code e a leitura da etiqueta usam a câmera dentro do app.",
   lgpd: "A empresa informa quais dados seus o app usa e para quê. A ciência fica registrada com a data e o texto lido.",
@@ -151,14 +151,17 @@ export function guiaAbre(p: { ativo: boolean; passos: readonly ItemNaLista[]; em
   return p.ativo && p.passos.length > 0 && p.emAndamento === false && p.noMeuDia && !p.travado;
 }
 
-/** O valor da linha do Perfil: "Falta 2" (obrigatórios contam primeiro), "Completo" ou nada (lista vazia) */
+/**
+ * O valor da linha do Perfil: "Falta 2" (obrigatórios contam primeiro), "Completo" ou nada (lista vazia). Vermelho
+ * (`alerta`) só para falha: um obrigatório BLOQUEADO no aparelho; o que só falta fica neutro (padrão visual, A18).
+ */
 export function resumoDoPerfil(lista: readonly ItemNaLista[]): { texto: string; alerta: boolean } | null {
   if (!lista.length) return null;
   const obrigatorios = lista.filter((i) => i.modo === "OBRIGATORIO" && pendente(i)).length;
-  const todos = lista.filter((i) => i.situacao === "falta" || i.situacao === "bloqueado").length;
+  const todos = lista.filter(pendente).length;
   if (!todos) return { texto: "Completo", alerta: false };
   const n = obrigatorios || todos;
-  return { texto: n === 1 ? "Falta 1" : `Faltam ${n}`, alerta: obrigatorios > 0 };
+  return { texto: n === 1 ? "Falta 1" : `Faltam ${n}`, alerta: lista.some((i) => i.modo === "OBRIGATORIO" && i.situacao === "bloqueado") };
 }
 
 /* ───────── permissões do aparelho (localização e câmera) ───────── */

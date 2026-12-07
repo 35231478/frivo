@@ -137,11 +137,12 @@ describe("guiaAbre: não interrompe", () => {
 
 describe("resumoDoPerfil", () => {
   const i = (item: ItemPrimeiroAcesso, modo: "OBRIGATORIO" | "RECOMENDADO", situacao: SituacaoItem): ItemNaLista => ({ item, modo, situacao });
-  it("Completo, Falta 1, Faltam N (os obrigatórios contam primeiro, com alerta); vazio = sem linha", () => {
+  it("Completo, Falta 1, Faltam N (os obrigatórios contam primeiro); vermelho só com obrigatório bloqueado; vazio = sem linha", () => {
     expect(resumoDoPerfil([])).toBeNull();
     expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "feito"), i("camera", "OBRIGATORIO", "indisponivel")])).toEqual({ texto: "Completo", alerta: false });
-    expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "falta"), i("foto", "RECOMENDADO", "falta")])).toEqual({ texto: "Falta 1", alerta: true });
+    expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "falta"), i("foto", "RECOMENDADO", "falta")])).toEqual({ texto: "Falta 1", alerta: false });
     expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "falta"), i("camera", "OBRIGATORIO", "bloqueado")])).toEqual({ texto: "Faltam 2", alerta: true });
+    expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "feito"), i("notificacoes", "RECOMENDADO", "bloqueado")])).toEqual({ texto: "Falta 1", alerta: false });
     expect(resumoDoPerfil([i("dados", "OBRIGATORIO", "feito"), i("foto", "RECOMENDADO", "falta"), i("instalar", "RECOMENDADO", "falta")])).toEqual({ texto: "Faltam 2", alerta: false });
   });
 });
