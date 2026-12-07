@@ -65,15 +65,18 @@ export function nomesDosRetratos(retratos: { retrato: Pick<RetratoAtividade, "ex
  * Como a gravação recusada aparece: o que é (a mensagem do chat diz qual) e o porquê. C8 (auditoria 05/12): com o
  * equipamento e o item do checklist (o técnico sabe o que refazer depois de descartar) e "sem OS" quando não é de OS.
  */
-export function gravacaoRecusada(o: OperacaoFila, osDe: Record<string, string>, nomes: NomesDaFila = { equipamentos: {}, itens: {} }): { titulo: string; motivo: string } {
+export function gravacaoRecusada(o: OperacaoFila, osDe: Record<string, string>, nomes: NomesDaFila = { equipamentos: {}, itens: {} }): { titulo: string; motivo: string; trecho?: string } {
   if (o.tipo === "comentario") {
-    return { titulo: rotuloMensagemDaFila(o, osDe[o.atividadeId]), motivo: motivoDaRecusa(o.status ?? null, o.erro ?? null, o.atividadeId !== SEM_OS) };
+    // g4-12: o começo da mensagem numa linha própria (embaixo do título)
+    const { titulo, trecho } = rotuloMensagemDaFila(o, osDe[o.atividadeId]);
+    return { titulo, trecho, motivo: motivoDaRecusa(o.status ?? null, o.erro ?? null, o.atividadeId !== SEM_OS) };
   }
   const equipamento = "equipamentoId" in o && typeof o.equipamentoId === "string" ? nomes.equipamentos[o.equipamentoId] : undefined;
   const item = "itemId" in o && typeof o.itemId === "string" ? nomes.itens[o.itemId] : undefined;
   const oQue = [equipamento, item && `“${item}”`].filter(Boolean).join(" · ");
   const onde = o.atividadeId === SEM_OS ? "sem OS" : osDe[o.atividadeId];
-  return { titulo: [ROTULO_OPERACAO[o.tipo] ?? o.tipo, oQue, onde].filter(Boolean).join(" — "), motivo: o.erro ?? "" };
+  // g4-30: nunca o nome interno da operação (gravação de um tipo novo ainda sem rótulo: "Gravação")
+  return { titulo: [ROTULO_OPERACAO[o.tipo] ?? ROTULO_SEM_NOME, oQue, onde].filter(Boolean).join(" — "), motivo: o.erro ?? "" };
 }
 
 /**
@@ -92,20 +95,22 @@ export function pendentesAgrupados(aEnviar: readonly OperacaoFila[], osDe: Recor
   return [...grupos.values()];
 }
 
-const ROTULO_OPERACAO: Record<string, string> = {
-  iniciar: "Início do atendimento", avisoCliente: "A caminho / Cheguei", cadastrarEquipamento: "Equipamento cadastrado", resposta: "Resposta do checklist", audio: "Observação em áudio", tudoOk: "Tudo normal",
-  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento atendido/observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário",
-  vincular: "Equipamento vinculado", scan: "QR Code lido", adicional: "Serviço extra", adicionalRemover: "Serviço extra retirado",
+export const ROTULO_SEM_NOME = "Gravação";
+export const ROTULO_OPERACAO: Record<string, string> = {
+  iniciar: "Atividade iniciada", avisoCliente: "A caminho / Cheguei", cadastrarEquipamento: "Equipamento cadastrado", resposta: "Resposta do checklist", audio: "Observação em áudio", tudoOk: "Tudo normal",
+  foto: "Foto", fotoRemover: "Foto retirada", fotoMomento: "Foto movida entre Antes e Depois", iniciarLimpeza: "Início da limpeza", equipamento: "Equipamento feito ou observação", situacaoEquipamento: "Situação do equipamento", audioSituacao: "Áudio da situação", formulario: "Formulário",
+  vincular: "Equipamento vinculado", scan: "Etiqueta lida", adicional: "Serviço extra", adicionalRemover: "Serviço extra retirado",
   adicionalFoto: "Foto do serviço extra", adicionalFotoRemover: "Foto do serviço extra retirada",
-  fotoOs: "Foto do serviço", fotoOsRemover: "Foto do serviço retirada", fotoOsClassificar: "Classificação das fotos do serviço",fotoOsLegenda: "Legenda da foto do serviço", concluir: "Conclusão da atividade",
+  fotoOs: "Foto da atividade", fotoOsRemover: "Foto da atividade retirada", fotoOsClassificar: "Classificação das fotos da atividade", fotoOsLegenda: "Legenda da foto da atividade", concluir: "Conclusão da atividade",
   material: "Material usado", materialRemover: "Material excluído", semMaterial: "Não usei material", comentario: "Mensagem do chat", despesa: "Despesa de campo",
   despesaEditar: "Despesa corrigida", despesaExcluir: "Despesa excluída", fotoLegenda: "Legenda da foto", aceite: "Confirmação do cliente", fotoChatEquipamento: "Equipamento da foto do chat",
-  pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Visita não concluída",
+  pausar: "Pausa da atividade", retomar: "Atividade retomada", naoConcluida: "Atividade não concluída",
   gravarSerie: "Nº de série gravado no cadastro",
   fotoCadastroEquipamento: "Foto do cadastro do equipamento",
   ligarExterna: "Ligação da unidade externa", fotoExterna: "Foto da unidade externa", corrigirEquipamento: "Correção do cadastro do equipamento",
   etiquetaLida: "Etiqueta lida no cadastro",
   desvincularEquipamento: "Equipamento desvinculado",
+  desfazerCadastroEquipamento: "Cadastro desfeito", precisaOrcamento: "Precisa de orçamento", presentes: "Presentes",
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
 };
@@ -257,7 +262,8 @@ function ListaPerfil({ perfilInicial, checklist }: { perfilInicial: PerfilInicia
           onClick={() => irPara({ ver: "despesas" })} data-linha-perfil="despesas" data-minhas-despesas />
 
         {/* REEMBOLSO: para onde vai o reembolso das despesas (só leitura). O dado sensível só vai à tela ao abrir a dele */}
-        {config.lancarDespesas && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
+        {/* g4-38: a mesma condição do primeiro acesso (o Pix vale para o reembolso OU para a comissão) */}
+        {(config.lancarDespesas || comissao?.ativo) && <LinhaApp Icone={Landmark} rotulo="Dados de pagamento" onClick={() => abrir("pagamento")} data-linha-perfil="pagamento" data-abrir-dados-pagamento />}
       </GrupoApp>
 
       {/* ESTOQUE-CONTAGEM: quem conta estoque abre as contagens dele daqui. Sem quem conte, o grupo some */}
@@ -309,6 +315,11 @@ function TelaAvisos() {
 }
 
 /** Perfil › Sincronização: o que está no aparelho, o "Sincronizar agora" e as gravações recusadas (com o porquê). */
+const semSinalNoAparelho = () => typeof navigator !== "undefined" && navigator.onLine === false;
+/** g4-32: o estado no alto da Sincronização; sincronizado leva a hora ("Sincronizado às 17:52") */
+export const textoDoPainel = (situacao: EstadoSync["situacao"], texto: string, ultimoSync: number | null) =>
+  situacao === "sincronizado" && ultimoSync ? `${texto} às ${horaBR(ultimoSync)}` : texto;
+
 function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
   const erroChecklist = checklist.erro;
   const { motor, estado, config, armazenamento } = useTecnico();
@@ -347,11 +358,12 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
           <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
           {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
           <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={estado.situacao}>
-            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden />{r.texto}
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden />{textoDoPainel(estado.situacao, r.texto, estado.ultimoSync)}
           </span>
         </div>
-        <p className="text-sm text-ink-muted">{r.detalhe}.{estado.ultimoSync ? ` Última sincronização às ${horaBR(estado.ultimoSync)}.` : ""}</p>
-        <p className="text-sm text-ink">{totalAEnviar ? `${totalAEnviar} gravação(ões) a enviar.` : "Nada esperando para enviar."}</p>
+        {/* g4-32: sincronizado = uma linha só ("Sincronizado às 17:52"); nos outros estados, o porquê. O plural certo */}
+        {estado.situacao !== "sincronizado" && <p className="text-sm text-ink-muted" data-detalhe-sync>{r.detalhe}.</p>}
+        {totalAEnviar > 0 && <p className="text-sm text-ink" data-total-a-enviar>{totalAEnviar === 1 ? "1 gravação a enviar." : `${totalAEnviar} gravações a enviar.`}</p>}
         {/* A19 (auditoria 05/12): o que está esperando, com o último erro (5xx, prazo…), em vez de só a contagem */}
         {(esperando.length > 0 || checklist.pendentes > 0) && (
           <ul className="divide-y divide-surface-border border-y border-surface-border" data-a-enviar>
@@ -382,7 +394,8 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
             </button>
           </>
         ) : (
-          <button type="button" disabled={!motor || sincronizando} data-sincronizar
+          // g4-33: sem sinal no aparelho, apagado (o motor publica o estado quando o sinal cai e volta: a tela acompanha)
+          <button type="button" disabled={!motor || sincronizando || semSinalNoAparelho()} data-sincronizar
             onClick={async () => { setSincronizando(true); await motor!.tentarDeNovo(); setSincronizando(false); }}
             className="w-full rounded-card bg-primary-600 text-white py-3 font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 touch-target">
             <RefreshCw className={cn("w-4 h-4", sincronizando && "animate-spin")} aria-hidden /> Sincronizar agora
@@ -393,7 +406,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
         <section className="space-y-2" data-recusadas>
           <div className="px-1">
             <h2 className="text-base font-semibold text-atrasado-texto inline-flex items-center gap-1.5" data-titulo-recusadas><AlertTriangle className="w-4 h-4" aria-hidden /> Não enviadas</h2>
-            <p className={LEGENDA}>O sistema não aceitou estas gravações. Continuam guardadas no aparelho.</p>
+            <p className={LEGENDA}>Não aceitas pelo sistema.</p>
           </div>
           <ul className={PILHA}>
             {recusadas.map((o) => {
@@ -404,6 +417,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
               return (
                 <li key={o.seq} className="rounded-card border border-atrasado/20 bg-atrasado-claro p-4 text-sm space-y-1" data-recusada={o.tipo}>
                   <p className="font-semibold text-ink" data-rotulo-recusada>{g.titulo}</p>
+                  {g.trecho && <p className="text-ink-muted" data-trecho-recusada>{g.trecho}</p>}
                   <p className="text-atrasado-texto" data-motivo-recusada>{g.motivo}</p>
                   {o.tipo === "comentario" ? (
                     <p className={LEGENDA}>O serviço desta OS sobe normalmente. No Chat: Enviar sem OS, Trocar a OS ou Descartar.{" "}

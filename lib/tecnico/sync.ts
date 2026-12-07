@@ -213,17 +213,18 @@ export const MSG_SEM_PERMISSAO_JUSTIFICAR = "Sem permissão para concluir sem eq
  * regra própria (concluir, aceite, chat, despesa, legendas) não chega aqui.
  */
 const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
-  iniciar: "o início do serviço", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo OK”",
+  // g4-31: o mesmo vocabulário da Sincronização (Perfil): "Tudo normal", "atividade"
+  iniciar: "o início da atividade", avisoCliente: "o aviso ao cliente", audio: "o áudio", tudoOk: "o “Tudo normal”",
   fotoRemover: "a exclusão da foto", iniciarLimpeza: "o início da limpeza", equipamento: "a marcação do equipamento", situacaoEquipamento: "a situação do equipamento", audioSituacao: "o áudio da situação", formulario: "o formulário",
   vincular: "o equipamento incluído", scan: "o QR lido", cadastrarEquipamento: "o equipamento cadastrado",
   desfazerCadastroEquipamento: "o cadastro desfeito", gravarSerie: "o nº de série gravado no cadastro",
   fotoCadastroEquipamento: "a foto do cadastro", corrigirEquipamento: "a correção do cadastro do equipamento",
   ligarExterna: "a ligação da unidade externa", fotoExterna: "a foto da unidade externa",
   adicional: "o serviço extra", adicionalRemover: "a exclusão do serviço extra", adicionalFoto: "a foto do serviço extra",
-  adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto do serviço", fotoOsRemover: "a exclusão da foto do serviço",
-  fotoOsClassificar: "a classificação das fotos do serviço",
+  adicionalFotoRemover: "a exclusão da foto do serviço extra", fotoOs: "a foto da atividade", fotoOsRemover: "a exclusão da foto da atividade",
+  fotoOsClassificar: "a classificação das fotos da atividade",
   material: "o material", materialRemover: "a exclusão do material", semMaterial: "o “Não usei material”", pausar: "a pausa", retomar: "a retomada",
-  naoConcluida: "o encerramento da visita", desvincularEquipamento: "o equipamento desvinculado",
+  naoConcluida: "o encerramento da atividade", desvincularEquipamento: "o equipamento desvinculado",
   // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto",
