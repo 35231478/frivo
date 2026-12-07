@@ -19,6 +19,8 @@ import {
 } from "./executor";
 import { baseRecebida, recebimentoDaOrigem, regrasAtivas } from "./servidor";
 import type { ComissaoRetrato } from "@/lib/tecnico/comissao";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
+import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
 
 const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const DIA_MS = 86_400_000;
@@ -130,7 +132,8 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
       atividades: {
         where: { status: { not: "CANCELADA" } },
         select: {
-          id: true, tipoOsId: true, status: true, concluidaEm: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } },
+          id: true, tipoOsId: true, status: true, concluidaEm: true, iniciadaEm: true, ...SELECT_QUEM_CONTA,
+          pausas: { select: { inicio: true, fim: true } },
           equipamentos: { select: { equipamentoId: true, feito: true, feitoEm: true, feitoPorId: true, refazer: true } },
         },
       },
@@ -179,12 +182,27 @@ async function sincronizarOs(tx: Prisma.TransactionClient, c: CtxOs): Promise<Re
     // OS sem equipamento: a linha vale com a OS concluída, para os técnicos de todas as atividades
     const semEquipamento = vinculados.size === 0;
     const unidades = semEquipamento ? (os.status === "CONCLUIDA" ? unidadesDaOs(linhas, 0, []) : []) : unidadesDaOs(linhas, vinculados.size, atendidos);
-    const tecnicosDe = (a: (typeof os.atividades)[number]) => [a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x);
+    // A9: quem conta é quem estava (os presentes informados pelo app; sem a informação, todos os escolhidos)
+    const tecnicosDe = (a: (typeof os.atividades)[number]) => quemConta(a);
     const pessoas = await participantesDosTecnicos(tx, c.empresaId, [...new Set(os.atividades.flatMap(tecnicosDe))]);
+    // A9: as horas de cada um (só quando alguma regra divide "Pelas horas de cada um"), sem contar em dobro com as
+    // outras atividades da pessoa no mesmo período
+    const horas = c.regras.some((rg) => rg.divisao === "POR_HORAS") ? await horasSemDobra(tx, c.empresaId, os.atividades) : new Map<string, number>();
+    const horasDe = (tecnicoId: string, atividadeId: string | null) => (atividadeId
+      ? horas.get(`${atividadeId}|${tecnicoId}`) ?? 0
+      : os.atividades.reduce((s, a) => s + (horas.get(`${a.id}|${tecnicoId}`) ?? 0), 0));
     const participantesDe = (atividadeId: string | null): Participante[] => {
       const ids = atividadeId ? tecnicosDe(os.atividades.find((a) => a.id === atividadeId)!) : os.atividades.flatMap(tecnicosDe);
-      const vistos = new Set<string>();
-      return ids.map((id) => pessoas.get(id)).filter((p): p is Participante => !!p && !vistos.has(p.usuarioId) && !!vistos.add(p.usuarioId));
+      const porUsuario = new Map<string, Participante>();
+      for (const id of ids) {
+        const p = pessoas.get(id);
+        if (!p) continue;
+        const ja = porUsuario.get(p.usuarioId);
+        // O mesmo login em dois cadastros de colaborador: uma pessoa só na divisão, com as horas somadas
+        if (ja) { if (ja.tecnicoId !== id) ja.horas = (ja.horas ?? 0) + horasDe(id, atividadeId); continue; }
+        porUsuario.set(p.usuarioId, { ...p, horas: horasDe(id, atividadeId) });
+      }
+      return [...porUsuario.values()];
     };
     const todos = await participantesDosTecnicos(tx, c.empresaId, [...new Set(os.atividades.flatMap(tecnicosDe))], true);
     for (const u of unidades) {
@@ -448,7 +466,7 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   const a = await prisma.atividadeOs.findFirst({
     where: { id: atividadeId, empresaId, status: { not: "CANCELADA" }, ordemServico: { status: { not: "CANCELADA" } } },
     select: {
-      id: true, ordemServicoId: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, equipamentos: { select: { equipamentoId: true, feito: true, feitoPorId: true } },
+      id: true, ordemServicoId: true, ...SELECT_QUEM_CONTA, equipamentos: { select: { equipamentoId: true, feito: true, feitoPorId: true } },
       ordemServico: {
         select: {
           equipamentoId: true,
@@ -460,7 +478,9 @@ export async function comissaoParaRetrato(empresaId: string, atividadeId: string
   });
   if (!a || !a.equipamentos.length) return null;
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { comissaoLiquidaImpostos: true } });
-  const tecnicoIds = [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+  // A9: os presentes (sem a informação, todos). "Pelas horas de cada um" ainda sem horas (a atividade não terminou)
+  // mostra a parte igual, como prévia
+  const tecnicoIds = quemConta(a);
   const pessoas = await prisma.$transaction((tx) => participantesDosTecnicos(tx, empresaId, tecnicoIds));
   const participantes = tecnicoIds.map((id) => pessoas.get(id)).filter((p): p is Participante => !!p);
   const eu = participantes.find((p) => p.usuarioId === usuarioId);

@@ -33,6 +33,7 @@ import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
 import { continuidadeParaRetrato } from "@/lib/os/continuidade-server";
+import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -187,6 +188,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     // A26: a continuidade (a atividade anterior da OS: quem fez, o resumo e o "Recado para a próxima equipe") e a
     // conversa da OS (ligada na empresa e se ainda aceita mensagem; a chave abre em /api/tecnico/conversas?c=)
     continuidade: await continuidadeParaRetrato(empresaId, cartao.osId, atividadeId),
+    // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+    presentes: await presentesDaAtividade(empresaId, atividadeId),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

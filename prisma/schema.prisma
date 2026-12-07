@@ -793,6 +793,9 @@ model Configuracao {
   conversaOsAtiva          Boolean @default(true) @map("conversa_os_ativa")
   /// A26: a conversa da OS fica só para leitura depois de quantos dias da OS concluída (0 = nunca fecha; até 365)
   conversaOsDiasLeitura    Int     @default(30) @map("conversa_os_dias_leitura")
+  /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
+  /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
+  appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
   /// OS simultâneas do técnico (leva campo 05/12, item 18): UMA | MESMO_LOCAL | LIVRE (texto + validação no código,
   /// lib/tecnico/simultaneas). MESMO_LOCAL (padrão) = mais de uma em andamento só no mesmo local de atendimento
   appOsSimultaneas         String  @default("MESMO_LOCAL") @map("app_os_simultaneas")
@@ -1370,6 +1373,8 @@ model Tecnico {
   contratosResponsavel  Contrato[]
   atividadesOs          AtividadeOs[]
   atividadesEquipe      AtividadeTecnico[]
+  /// A9: as atividades em que o técnico foi informado como presente ("Quem está com você hoje?")
+  atividadesPresente    AtividadePresente[]
   contratosRecorrencia  Contrato[]                      @relation("ContratoTecnicoRecorrencia")
   orcamentosResponsavel Orcamento[]                     @relation("OrcamentoResponsavelTecnico")
   empresasResponsavel   Empresa[]                       @relation("EmpresaResponsavelTecnico")
@@ -2772,6 +2777,10 @@ model AtividadeOs {
   recadoProximaEm     DateTime? @map("recado_proxima_em")
   /// A26: a atividade de que esta é a continuação (a nova atividade já traz o resumo e o recado dela). Vazio = sem ligação
   atividadeAnteriorId String?   @map("atividade_anterior_id")
+  /// A9 (dupla e equipes): quando e por quem (usuário) o app informou quem estava na atividade ("Quem está com você
+  /// hoje?"). Vazio = não informado: todos os técnicos da atividade contam. Os presentes ficam em `presentes`
+  presentesEm         DateTime? @map("presentes_em")
+  presentesPorId      String?   @map("presentes_por_id")
   /// Segredo do link público do relatório desta atividade (/relatorio/atividade/<id>?t=<token>):
   /// 32 bytes aleatórios em base64url (43 caracteres). O banco gera ao criar a atividade (SQL
   /// 2026-10-20_relatorio_atividade_token); "Gerar novo link" troca e o link antigo para de abrir.
@@ -2789,6 +2798,10 @@ model AtividadeOs {
   atividadeAnterior    AtividadeOs?                    @relation("AtividadeContinuacao", fields: [atividadeAnteriorId], references: [id], onDelete: SetNull)
   continuacoes         AtividadeOs[]                   @relation("AtividadeContinuacao")
   tecnicosEquipe       AtividadeTecnico[]
+  /// A9: todas as equipes escolhidas (a 1ª fica também em `equipeId`)
+  equipes              AtividadeEquipe[]
+  /// A9: quem estava na atividade, informado pelo app (vale só com `presentesEm`)
+  presentes            AtividadePresente[]
   respostas            AtividadeResposta[]
   relatorios           RelatorioOs[]
   equipamentos         AtividadeEquipamento[]
@@ -2987,6 +3000,36 @@ model AtividadeTecnico {
   @@id([atividadeId, tecnicoId])
   @@index([tecnicoId])
   @@map("atividade_tecnicos")
+}
+
+/// A9 (dupla e equipes): as equipes escolhidas para a atividade. A atividade vai para todos os membros de todas elas
+/// (a lista real fica em `atividade_tecnicos` + o responsável); a 1ª equipe continua em `atividades_os.equipe_id`.
+model AtividadeEquipe {
+  atividadeId String   @map("atividade_id")
+  equipeId    String   @map("equipe_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  atividade AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  equipe    Equipe      @relation(fields: [equipeId], references: [id], onDelete: Cascade)
+
+  @@id([atividadeId, equipeId])
+  @@index([equipeId])
+  @@map("atividade_equipes")
+}
+
+/// A9 (dupla e equipes): quem estava na atividade, informado pelo app ("Quem está com você hoje?"). Só vale com
+/// `atividades_os.presentes_em` preenchido; as horas, o "Executado por", o desempenho e a comissão contam estes.
+model AtividadePresente {
+  atividadeId String   @map("atividade_id")
+  tecnicoId   String   @map("tecnico_id")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  atividade AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
+  tecnico   Tecnico     @relation(fields: [tecnicoId], references: [id], onDelete: Cascade)
+
+  @@id([atividadeId, tecnicoId])
+  @@index([tecnicoId])
+  @@map("atividade_presentes")
 }
 
 model AtividadeResposta {
@@ -5642,6 +5685,8 @@ model Equipe {
   membros      Tecnico[]     @relation("EquipeMembros")
   veiculos     Veiculo[]
   atividadesOs AtividadeOs[]
+  /// A9: as atividades em que a equipe foi escolhida (junto de outras)
+  atividadesEquipes AtividadeEquipe[]
   pmocsPadrao  Pmoc[]           @relation("PmocEquipePadrao")
   pmocItens    PmocCronograma[] @relation("PmocItemEquipe")
   projetoEtapas ProjetoEtapa[]   @relation("ProjetoEtapaEquipe")

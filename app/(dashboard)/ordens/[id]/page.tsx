@@ -62,6 +62,9 @@ export default async function OsDetalhePage({ params, searchParams }: { params: 
           tecnico: { select: { id: true, nome: true, especialidades: true } },
           equipe: { select: { id: true, nome: true, cor: true } },
           tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
+          // A9: todas as equipes escolhidas e quem estava (informado pelo app)
+          equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+          presentes: { select: { tecnicoId: true } },
           veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
           respostas: { include: { campo: true } },
           // equipamentoId: o cabeçalho conta equipamento DISTINTO (igual ao card e ao relatório); o nome vai para a gaveta "Editar OS"

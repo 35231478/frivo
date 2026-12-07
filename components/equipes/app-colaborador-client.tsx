@@ -207,6 +207,11 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             dica="Ligado: o colaborador lança a despesa de campo com a foto do cupom, e o escritório aprova em Financeiro › Despesas de campo. Desligado: o botão some e nada é aceito."
             checked={cfg.lancarDespesas} onChange={set("lancarDespesas")}
           />
+          <ToggleSwitch
+            label="Perguntar quem está junto na atividade"
+            dica="Ligado: na atividade com duas pessoas ou mais, o app pergunta uma vez quem está junto, com a equipe já marcada. As horas, o Executado por, o desempenho e a comissão contam só os presentes. Desligado: a pergunta some e contam todos os da atividade."
+            checked={cfg.perguntarPresentes} onChange={set("perguntarPresentes")}
+          />
         </ToggleGroup>
       </section>
 

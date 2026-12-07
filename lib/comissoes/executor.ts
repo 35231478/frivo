@@ -82,13 +82,18 @@ export const chaveDoExecutor = (osId: string, u: Pick<Unidade, "atividadeId" | "
 /* ───────── a divisão ───────── */
 
 /** Quem estava na atividade: o usuário (o login, ligado pelo e-mail), o colaborador e o cargo dele */
-export interface Participante { usuarioId: string; tecnicoId: string; cargoId: string | null; nome: string }
+export interface Participante {
+  usuarioId: string; tecnicoId: string; cargoId: string | null; nome: string;
+  /** A9: as horas dele na unidade (a atividade, ou a soma das atividades da OS), para a divisão "Pelas horas de cada um" */
+  horas?: number;
+}
 
 const r4Fixo = (v: number) => Math.round(v * 10_000) / 10_000;
 
 /**
  * A parte (0 a 1) de cada pessoa pela divisão. "Para quem executou" sem saber quem marcou (ou quem marcou não está
- * entre os técnicos) e "% por cargo" sem nenhum cargo com % viram Igual — o dinheiro nunca some.
+ * entre os técnicos), "% por cargo" sem nenhum cargo com % e "Pelas horas de cada um" sem horas (atividade sem início
+ * ou sem conclusão) viram Igual — o dinheiro nunca some.
  */
 export function partesDaDivisao(divisao: Divisao | null | undefined, participantes: readonly Participante[], o: { feitoPorTecnicoId?: string | null; divisaoCargos?: Record<string, number> | null; exata?: boolean } = {}): Map<string, number> {
   const partes = new Map<string, number>();
@@ -105,6 +110,13 @@ export function partesDaDivisao(divisao: Divisao | null | undefined, participant
   }
   if (divisao === "POR_CARGO") {
     const peso = (p: Participante) => Math.max(0, num(p.cargoId ? o.divisaoCargos?.[p.cargoId] : 0));
+    const total = participantes.reduce((s, p) => s + peso(p), 0);
+    if (total <= 0) return igual();
+    participantes.forEach((p) => partes.set(p.usuarioId, r4(peso(p) / total)));
+    return partes;
+  }
+  if (divisao === "POR_HORAS") {
+    const peso = (p: Participante) => Math.max(0, num(p.horas));
     const total = participantes.reduce((s, p) => s + peso(p), 0);
     if (total <= 0) return igual();
     participantes.forEach((p) => partes.set(p.usuarioId, r4(peso(p) / total)));
