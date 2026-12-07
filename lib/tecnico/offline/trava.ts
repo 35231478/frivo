@@ -21,7 +21,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // A1: a foto movida entre Antes e Depois e o "Iniciar limpeza" também: recusados (ex.: a foto foi apagada pelo colega),
 // não seguram o checklist, as fotos nem o Concluir
 // A13: o registro do primeiro acesso (sempre sem OS) também: recusado, não segura a despesa sem OS que vier depois
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso"]);
+// Item 7 (ficha do equipamento): a foto do cadastro recusada (ex.: o escritório já pôs uma) também — é do cadastro,
+// não da visita
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

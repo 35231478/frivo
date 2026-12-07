@@ -189,6 +189,30 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Ficha do equipamento (item 7, 2ª rodada)
+
+- Abre pelo nome (a sala) no topo do equipamento, em **tela cheia** (`TelaInterna`), com o voltar "o equipamento".
+  Tudo vem do aparelho (o retrato da OS do dia): abre sem sinal.
+- De cima para baixo, sem frase explicativa no meio:
+  - **Foto do cadastro** (4:3, cantos do card). Sem foto: o ícone e "Sem foto no cadastro", em cinza, num card de
+    borda contínua; com "Permitir cadastrar equipamento em campo", o botão "Adicionar foto" (só pela câmera). A foto
+    tirada aparece na hora, com "No aparelho, sem envio" embaixo até subir.
+  - **Sala** em letra grande e, embaixo, a mesma linha da lista (bloco, tipo, marca e o QR; sem QR, a TAG).
+  - **Selos** em texto, sem pílula: a garantia (as cores de sempre), "PMOC até 31/12/2027" e "Idade 8 anos" em
+    texto escuro (a cor é só do estado).
+  - **Pendências abertas** (a contagem ao lado do título): "Parado" em vermelho, "Atenção" em âmbar, o resto em texto
+    normal; a data à direita.
+  - **Últimos atendimentos**: os 3 últimos, com o mesmo cartão da ficha pelo QR (`LinhaAtendimento`).
+  - **Últimas medições** e **Peças trocadas** (o valor só com "Esconder valores" desligado).
+  - **Unidade externa**: o resumo e, embaixo, cada campo; o que falta, "falta" em cinza claro.
+  - **Dados técnicos**: rótulo à esquerda, valor à direita; o campo vazio como "falta" em cinza claro. Série que
+    falta: "Ler etiqueta" (o leitor único) embaixo.
+- **Rodapé fixo** (`BARRA_DIVIDIDA`): Corrigir (a conversa da OS com a mensagem já começada), Unidade externa (só
+  quando o aparelho conhece a condensadora) e QR (o QR grande, desenhado no aparelho; sem QR, "TAG" e a TAG grande).
+  O código do QR e a TAG nunca quebram a linha.
+- Regras: `lib/tecnico/ficha-equipamento.ts`; servidor: `lib/execucao/ficha-equipamento.ts` e
+  `lib/execucao/foto-cadastro-campo.ts`; tela: `components/tecnico/ficha-equipamento.tsx`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›
