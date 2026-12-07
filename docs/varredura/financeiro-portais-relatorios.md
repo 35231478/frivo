@@ -29,7 +29,7 @@ Fora daqui: app do técnico, Operacional do escritório, Configurações e os co
 
 ## 1. Resumo
 
-Cerca de 250 achados nos três levantamentos (87 no Financeiro, 68 nos documentos e páginas públicas, 89 no portal e nas mensagens). Aqui estão reunidos em 161 itens, juntando os parecidos, e 37 propostas.
+Cerca de 250 achados nos três levantamentos (87 no Financeiro, 68 nos documentos e páginas públicas, 89 no portal e nas mensagens). Aqui estão reunidos em 161 itens, juntando os parecidos, e 38 propostas.
 
 **Os mais graves:**
 1. **Dinheiro e datas errados para o cliente:**
@@ -37,7 +37,7 @@ Cerca de 250 achados nos três levantamentos (87 no Financeiro, 68 nos documento
    - Faturas do portal diz "Boleto indisponível" para a conta que tem boleto próprio (POR-03).
    - "Saldo previsto" tem dois valores no sistema: R$ 26.280,00 no painel financeiro e R$ 20.650,00 no fluxo de caixa (FIN-10).
 2. **Medição enviada sem ser enviada (FIN-40):** os botões de envio passam a medição para "Aguardando aprovação" antes de conferir se o cliente tem e-mail ou WhatsApp. Sem contato, nada sai, o status já mudou e o rascunho some.
-3. **Relatório em rascunho aprovável pelo cliente (DOC-30):** o link público oferece "Aprovar relatório" com o relatório ainda em Rascunho.
+3. **"Rascunho" no documento do cliente (DOC-30, DOC-31):** o relatório nunca sai da situação Rascunho até o cliente aprovar, e o documento que ele recebe traz a etiqueta "Rascunho".
 4. **Fotos que somem na impressão (DOC-03):** a impressão do relatório PMOC sai com as fotos das páginas 11 a 15 em branco, porque as imagens carregam só quando aparecem na tela. O diálogo de impressão ainda espera até 20 s.
 5. **Links quebrados nas mensagens (DOC-01):** nas páginas públicas com "Enviar por E-mail" e "WhatsApp", o link vai sem o domínio por causa de um erro de hidratação. O cliente recebe um endereço que não abre.
 6. **E-mails que contradizem a si mesmos (EML-01, EML-02):**
@@ -446,9 +446,9 @@ Os critérios são estes:
   - **Correção:** chegada e saída registradas, ou rótulo "Agendado / Duração prevista".
 
 **Relatório (layout antigo, também o do PMOC)**
-- **DOC-30** · 8 · Alta · CORRIGIR
-  - **Problema:** o relatório em Rascunho pode ser aprovado pelo cliente: `podeAprovar` só exclui aprovado e reprovado (`relatorio/[token]/page.tsx:28,64`).
-  - **Correção:** aprovação só com o relatório enviado, e "ainda não enviado" como o orçamento já faz.
+- **DOC-30** · 8 · Média · PROPOSTA
+  - **Problema:** o link público oferece "Aprovar relatório" com o relatório em Rascunho (`relatorio/[token]/page.tsx:28,64`). Conferido no código: nada passa o relatório para "Enviado" (só a aprovação muda a situação), então Rascunho quer dizer "aguardando o cliente". Bloquear a aprovação em Rascunho impediria qualquer aprovação.
+  - **Proposta:** PROP-D10. A parte visível ao cliente (a etiqueta "Rascunho") é a DOC-31.
 - **DOC-31** · 1 · Média · CORRIGIR
   - **Problema:** a etiqueta de status interno ("Rascunho", "Enviado") sai impressa no documento do cliente (`relatorio-documento.tsx:96`).
   - **Correção:** tirar; "Aprovado" já tem banner próprio.
@@ -748,13 +748,13 @@ Um PR por grupo, só com itens CORRIGIR. Cada PR traz prints antes e depois, tes
 | PR | Grupo | Itens |
 |---|---|---|
 | #472 | Relatório de atendimento: foto de quem atendeu | anotação de 07/12 (aberto) |
-| 1 | Páginas públicas e impressão | DOC-01, 03, 04, 06, 07, 08, 10, 13, 14, 22, 23, 30, 31, 90, 91; FIN-48; FOR-01, 02 |
+| 1 | Páginas públicas e impressão | DOC-01, 03, 04, 07, 08, 10, 13, 14, 31, 91; FIN-48; FOR-01, 02 |
 | 2 | Portal do cliente | POR-01 a 08, 10, 11, 13, 15, 20 a 28, 30 a 35 |
 | 3 | E-mails e mensagens ao cliente | EML-01 a 12, a lista de variáveis de EML-13; POR-12, 14 |
 | 4 | Medições, faturamento e notas | FIN-40 a 49, 60, 61, 70 a 72 |
 | 5 | Contas a receber e a pagar | FIN-01 a 09b, 20 a 24, 30 a 39b |
 | 6 | Painel financeiro, fluxo, fiscal, despesas e custo de pessoal | FIN-10 a 17, 80 a 83, 90 a 93, 100 a 107 |
-| 7 | Documentos: conteúdo e família visual | DOC-05, 09, 11, 20, 21, 24, 32 a 35, 40 a 44, 50 a 55, 60 a 62, 70 a 72, 80 a 84 |
+| 7 | Documentos: conteúdo e família visual | DOC-05, 06, 22, 23, 90, 09, 11, 20, 21, 24, 32 a 35, 40 a 44, 50 a 55, 60 a 62, 70 a 72, 80 a 84 |
 
 Grupos grandes podem virar dois PRs, um de erros e velocidade e outro de texto e consistência.
 
@@ -790,6 +790,7 @@ Cada proposta diz o que muda para quem usa. Nenhuma tem código; esperam a decis
 - **PROP-D7, um layout de relatório:** o link antigo `/relatorio/<token>` de relatório geral abre o layout novo (`/relatorio/os/<token>`), que é o que o escritório e o portal enviam. Hoje o mesmo relatório tem duas aparências.
 - **PROP-D8, medição para o cliente:** "Referência: mês/ano" e a descrição, no lugar de "Tipo: Mensal fixo".
 - **PROP-D9, cronograma do PMOC:** sem as colunas internas "Dia" e "Fim de semana: Postergar para segunda-feira". As datas já trazem o ajuste.
+- **PROP-D10, situação do relatório:** o relatório passa para "Enviado" quando o link vai ao cliente (pelo envio do escritório ou do app), e só então aceita a aprovação. Hoje fica em "Rascunho" até ser aprovado.
 
 ### 5.3 Portal do cliente
 - **PROP-P1, marca da empresa antes do login:** o link do convite e dos e-mails leva a empresa (`/portal/login?e=<empresa>`), e a entrada mostra o logo e o nome dela. Sem empresa no link, uma tela neutra "Portal do cliente", sem logo.
