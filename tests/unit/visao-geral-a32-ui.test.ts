@@ -81,6 +81,9 @@ describe("A32: a aba Visão geral", () => {
     expect($("[data-selo='idade']")?.getAttribute("title")).toBe("Fabricado em 2017");
     expect(txt($("[data-visao-pendencias]"))).toContain("Parado");
     expect(txt($("[data-visao-pendencias] [data-contagem]"))).toBe("1");
+    // Com o que mostrar, a frase de vazio não aparece
+    expect($("[data-visao-pendencias] [data-vazio]")).toBeNull();
+    expect($("[data-visao-atendimentos] [data-vazio]")).toBeNull();
     expect(txt($("[data-atendimento='at-v1']"))).toContain("Preventiva: Preventiva mensal");
     expect(txt($("[data-atendimento='at-v1']"))).toContain("Atenção");
     expect(txt($("[data-medicao='it1']"))).toContain("132,5 psi");

@@ -85,9 +85,9 @@ export function VisaoGeralEquipamento({ dados, onVerAtendimentos }: { dados: Vis
 
       {/* Coluna do cadastro */}
       <div className="contents lg:flex lg:flex-col lg:gap-4">
-        <section className={cn(CARTAO, "order-1 overflow-hidden")} data-visao-resumo>
+        <section className={cn(CARTAO, "order-1 p-4 flex gap-3 items-start")} data-visao-resumo>
           <Foto src={ficha.foto} alt={info.titulo} />
-          <div className="p-4 space-y-2">
+          <div className="min-w-0 space-y-2">
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm" data-visao-selos>
               <GarantiaSelo fim={info.garantiaAte} />
               {pmoc && <span className="text-ink" data-selo="pmoc" title={ficha.pmoc?.nome}>{pmoc}</span>}
@@ -153,8 +153,7 @@ function Secao({ titulo, icone: Icone, contagem, dado, ordem, vazio, acao, child
         </h3>
         {acao}
       </div>
-      {children}
-      {vazio && <p className="text-sm text-ink-subtle">{vazio}</p>}
+      {children || (vazio && <p className="text-sm text-ink-subtle" data-vazio>{vazio}</p>)}
     </section>
   );
 }
@@ -163,12 +162,12 @@ function Foto({ src, alt }: { src: string | null; alt: string }) {
   const [falhou, setFalhou] = useState(false);
   if (src && !falhou) {
     // eslint-disable-next-line @next/next/no-img-element -- a foto vem da rota do escritório (confere a permissão)
-    return <img src={src} alt={`Foto do cadastro: ${alt}`} onError={() => setFalhou(true)} className="w-full aspect-[4/3] object-cover bg-surface-alt" data-visao-foto />;
+    return <img src={src} alt={`Foto do cadastro: ${alt}`} onError={() => setFalhou(true)} className="shrink-0 w-24 h-[72px] rounded-lg object-cover bg-surface-alt border border-surface-border" data-visao-foto />;
   }
   return (
-    <div className="w-full aspect-[4/3] bg-surface-alt flex flex-col items-center justify-center gap-2" data-visao-sem-foto>
-      <ImageOff className="w-8 h-8 text-ink-subtle" aria-hidden />
-      <p className="text-sm text-ink-muted">Sem foto no cadastro</p>
+    <div className="shrink-0 w-24 h-[72px] rounded-lg bg-surface-alt flex flex-col items-center justify-center gap-0.5 text-center" data-visao-sem-foto>
+      <ImageOff className="w-5 h-5 text-ink-subtle" aria-hidden />
+      <p className="text-[10px] leading-tight text-ink-muted">Sem foto no cadastro</p>
     </div>
   );
 }
