@@ -9,11 +9,12 @@ export function rotuloSync(e: EstadoSync): { texto: string; detalhe: string; cla
   const n = e.pendentes;
   const fila = n === 1 ? "1 gravação" : `${n} gravações`;
   switch (e.situacao) {
-    case "offline": return { texto: n ? `Offline · ${n}` : "Offline", detalhe: n ? `${fila} no aparelho — sobe quando o sinal voltar` : "O que for gravado fica no aparelho", classe: "bg-previsto-claro text-previsto-texto" };
+    // Varredura g1-22: "Sem sinal", como o resto do app (não "Offline"), e sem travessão
+    case "offline": return { texto: n ? `Sem sinal · ${n}` : "Sem sinal", detalhe: n ? `${fila} a enviar` : "O que for gravado fica no aparelho", classe: "bg-previsto-claro text-previsto-texto" };
     case "sincronizando": return { texto: "Sincronizando…", detalhe: n ? `Enviando ${fila}` : "Conferindo com o escritório", classe: "bg-acento-claro text-acento" };
     case "pendente": return { texto: `${n} a enviar`, detalhe: "Envia sozinho em instantes", classe: "bg-surface-linha text-ink" };
     case "erro": return { texto: e.erros === 1 ? "1 não enviada" : `${e.erros} não enviadas`, detalhe: "Toque para ver o motivo", classe: "bg-atrasado text-white" };
-    case "sessao": return { texto: "Entre de novo", detalhe: "Sua sessão expirou — nada foi perdido", classe: "bg-atrasado text-white" };
+    case "sessao": return { texto: "Entre de novo", detalhe: "Sessão expirada. Nada foi perdido.", classe: "bg-atrasado text-white" };
     // B3 (auditoria 05/12): com sinal, o servidor recusou o envio — o motivo, não "Offline"
     case "recusado": return { texto: n ? `Não enviado · ${n}` : "Não enviado", detalhe: (e.recusaEnvio ?? "O servidor recusou o envio").replace(/\.$/, ""), classe: "bg-atrasado text-white" };
     default: return { texto: "Sincronizado", detalhe: "Tudo enviado ao escritório", classe: "bg-ok-claro text-ok-texto" };

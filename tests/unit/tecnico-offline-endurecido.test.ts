@@ -114,13 +114,14 @@ describe("indicador de estado: o técnico sempre sabe onde está o que ele gravo
   const e = (situacao: Situacao, pendentes = 0, erros = 0): EstadoSync => ({ situacao, pendentes, erros, ultimoSync: null, versao: 0 });
 
   it("cada estado tem rótulo e explicação próprios — offline · sincronizando · sincronizado, e os que pedem ação", () => {
-    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Offline", detalhe: "O que for gravado fica no aparelho" });
-    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Offline · 3", detalhe: "3 gravações no aparelho — sobe quando o sinal voltar" });
+    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Sem sinal", detalhe: "O que for gravado fica no aparelho" });
+    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Sem sinal · 3", detalhe: "3 gravações a enviar" });
+    expect(rotuloSync(e("offline", 1))).toMatchObject({ texto: "Sem sinal · 1", detalhe: "1 gravação a enviar" });
     expect(rotuloSync(e("sincronizando", 2))).toMatchObject({ texto: "Sincronizando…", detalhe: "Enviando 2 gravações" });
     expect(rotuloSync(e("pendente", 1))).toMatchObject({ texto: "1 a enviar", detalhe: "Envia sozinho em instantes" });
     expect(rotuloSync(e("sincronizado"))).toMatchObject({ texto: "Sincronizado", detalhe: "Tudo enviado ao escritório" });
     expect(rotuloSync(e("erro", 2, 1))).toMatchObject({ texto: "1 não enviada", detalhe: "Toque para ver o motivo" });
-    expect(rotuloSync(e("sessao", 4))).toMatchObject({ texto: "Entre de novo", detalhe: "Sua sessão expirou — nada foi perdido" });
+    expect(rotuloSync(e("sessao", 4))).toMatchObject({ texto: "Entre de novo", detalhe: "Sessão expirada. Nada foi perdido." });
     // nenhum estado divide o visual com outro (a cor também informa)
     const classes = (["offline", "sincronizando", "pendente", "sincronizado", "erro"] as Situacao[]).map((x) => rotuloSync(e(x, 1, 1)).classe);
     expect(new Set(classes).size).toBe(5);
@@ -132,13 +133,13 @@ describe("indicador de estado: o técnico sempre sabe onde está o que ele gravo
     s.online = false;
     await motor.registrar([resposta("i1", { status: "OK" }), resposta("i2", { status: "OK" })]);
     await motor.aguardar();
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2"]); // sem sinal fica em Offline: não pisca "Sincronizando…" a cada toque
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal · 2"]); // sem sinal fica em "Sem sinal": não pisca "Sincronizando…" a cada toque
     await motor.registrar([resposta("i1", { status: "NAO_SE_APLICA" })]);
     await motor.aguardar();
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2", "Offline · 3"]);
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal · 2", "Sem sinal · 3"]);
     s.online = true;
     await motor.sincronizar(true);
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2", "Offline · 3", "Sincronizando…", "Sincronizado"]);
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal · 2", "Sem sinal · 3", "Sincronizando…", "Sincronizado"]);
   });
 });
 
