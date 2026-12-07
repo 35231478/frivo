@@ -144,20 +144,22 @@ export function ProvedorPrimeiroAcesso({ servidor, children }: { servidor?: Prim
   }, [ativo, reler]);
 
   // Atividade em andamento no aparelho (a mesma leitura das OS simultâneas). Sem a lista do dia ainda e com sinal, ela
-  // é baixada antes de decidir: o guia nunca abre por cima de quem tem serviço começado no servidor.
-  const baixou = useRef(false);
+  // é baixada antes de decidir: o guia nunca abre por cima de quem tem serviço começado no servidor. Uma descida só (as
+  // leituras seguintes esperam a mesma); com sinal e ainda sem a lista (o servidor não respondeu), não se sabe: espera.
+  const baixando = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     if (!motor || !ativo) return;
     let vivo = true;
     void (async () => {
-      let r = await leituraDoAparelho(motor).catch(() => null);
-      const semLista = !(await motor.banco.ler("meuDia").catch(() => null));
-      if (semLista && !baixou.current && typeof navigator !== "undefined" && navigator.onLine !== false) {
-        baixou.current = true;
-        await motor.baixarLista("meuDia", "/api/tecnico/meu-dia").catch(() => null);
-        r = await leituraDoAparelho(motor).catch(() => null);
+      const temLista = async () => !!(await motor.banco.ler("meuDia").catch(() => null));
+      const comSinal = typeof navigator === "undefined" || navigator.onLine !== false;
+      if (!(await temLista()) && comSinal) {
+        baixando.current ??= motor.baixarLista("meuDia", "/api/tecnico/meu-dia").catch(() => null);
+        await baixando.current;
       }
-      if (vivo) setEmAndamento(r ? r.ocupadas.length > 0 : null);
+      const r = await leituraDoAparelho(motor).catch(() => null);
+      const semSaber = !r || (comSinal && !(await temLista()));
+      if (vivo) setEmAndamento(semSaber ? null : r.ocupadas.length > 0);
     })();
     return () => { vivo = false; };
   }, [motor, ativo, estado.versao, leitura]);
