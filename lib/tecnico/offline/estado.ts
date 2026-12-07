@@ -275,6 +275,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "fotoCadastroEquipamento":
       return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
 
+    // A24/A30: a correção do cadastro não muda a execução da visita (o retrato seguinte já vem com o cadastro corrigido)
+    case "corrigirEquipamento":
+      return x;
+
     // T5: desvinculado da OS (sem sinal também): sai na hora; no "mover", o que tinha vai para o outro equipamento
     case "desvincularEquipamento":
       return aplicarDesvincular(x, op.dados);

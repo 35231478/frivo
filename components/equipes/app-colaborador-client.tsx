@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers } from "lucide-react";
+import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers, PencilLine } from "lucide-react";
+import { DICA_MODO_CORRECAO, MODOS_CORRECAO, ROTULO_MODO_CORRECAO } from "@/lib/equipamento/alteracoes-campo";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
@@ -241,6 +242,26 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
               className={cn("min-h-[44px] rounded-md px-2 text-sm font-semibold transition-colors",
                 cfg.osSimultaneas === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
               {ROTULO_SIMULTANEAS[m]}
+            </button>
+          ))}
+        </span>
+      </section>
+
+      {/* ========== Correção dos dados do equipamento (A24/A30) ========== */}
+      <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-corrigir-equipamento>
+        <div className="flex items-center gap-2 mb-4">
+          <PencilLine className="w-5 h-5 text-frivo-600" aria-hidden />
+          <h2 className="text-lg font-semibold text-ink flex items-center gap-1.5">O técnico corrige dados do equipamento
+            <Dica texto={DICA_MODO_CORRECAO} rotulo="O técnico corrige dados do equipamento" lado="direita" />
+          </h2>
+        </div>
+        <span className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-lg bg-surface-alt p-1" role="radiogroup" aria-label="O técnico corrige dados do equipamento">
+          {MODOS_CORRECAO.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={cfg.corrigirEquipamento === m} data-modo-corrigir={m}
+              onClick={() => setCfg((c) => ({ ...c, corrigirEquipamento: m }))}
+              className={cn("min-h-[44px] rounded-md px-2 py-1.5 text-sm font-semibold transition-colors",
+                cfg.corrigirEquipamento === m ? "bg-white text-ink shadow-sm" : "text-ink-muted hover:text-ink")}>
+              {ROTULO_MODO_CORRECAO[m]}
             </button>
           ))}
         </span>

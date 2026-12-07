@@ -21,7 +21,7 @@ export default async function EquipamentoPerfilPage({
   const equipamento = await prisma.equipamento.findFirst({
     where: { id, empresaId },
     include: {
-      tipoEquipamento: { select: { id: true, nome: true } },
+      tipoEquipamento: { select: { id: true, nome: true, chaveEnum: true } },
       unidade: { include: { cliente: { select: { id: true, nome: true, nomeFantasia: true } } } },
       qrcode: { select: { id: true, codigo: true, ativo: true } },
     },
@@ -102,10 +102,13 @@ export default async function EquipamentoPerfilPage({
 
   // T3 (17): a condensadora a que ele está ligado e, se ele é a condensadora, as internas ligadas a ele
   const ligacoes = await ligacoesDoEquipamento(empresaId, id, equipamento.ligadaAId);
+  // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
+  const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
 
   return (
     <EquipamentoPerfil
       ligacoes={ligacoes}
+      alteracoesPendentes={alteracoesPendentes}
       indicadores={indicadores}
       equipamento={equipamento as any}
       tipoNome={tipoNome}

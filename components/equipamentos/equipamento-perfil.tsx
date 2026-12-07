@@ -15,11 +15,14 @@ import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garan
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
   ChevronLeft, ChevronRight, ClipboardPlus, Printer, CalendarCheck, CalendarClock, Hash, ShieldCheck,
-  Cpu, MapPin, IdCard, StickyNote, ListChecks,
+  Cpu, MapPin, IdCard, StickyNote, ListChecks, PencilLine,
 } from "lucide-react";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { ROTA_FOTO, srcsDasFotos } from "@/lib/arquivos/foto-equipamento-ref";
 import { status } from "@/lib/ui/tokens";
+import { UnidadeExternaLigacao } from "@/components/equipamentos/unidade-externa-ligacao";
+import { ehUnidadeExterna } from "@/lib/equipamento-externa";
+import { ehUnidadeInterna } from "@/lib/equipamento/alteracoes-campo";
 
 interface Indicadores {
   ultimoAtendimento: string | null;
@@ -36,6 +39,8 @@ interface Props {
   abaInicial?: string;
   /** T3 (17): a condensadora a que ele está ligado e as internas ligadas a ele */
   ligacoes?: { ligadaA: EquipamentoLigacao | null; internas: EquipamentoLigacao[] };
+  /** A24/A30: quantos dados deste cadastro foram alterados em campo e ainda estão a conferir */
+  alteracoesPendentes?: number;
 }
 
 type EquipamentoLigacao = { id: string; nome: string | null; tipo: string; capacidade: string | null; marca: string; modelo: string; localizacao: string | null; patrimonio: string | null; tipoEquipamento: { nome: string } | null };
@@ -81,7 +86,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, alteracoesPendentes = 0 }: Props) {
   const { pode } = usePermissoes();
   const podeEditar = pode("equipamentos", "editar");
   // Campo-ponte: sem o módulo QR Codes, a ficha não oferece gerar, gerenciar nem imprimir etiqueta
@@ -250,6 +255,15 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
         </div>
       </section>
 
+      {/* A24/A30: dados deste cadastro alterados em campo, a conferir */}
+      {alteracoesPendentes > 0 && (
+        <Link href={`/equipamentos/conferir?equipamentoId=${e.id}`} data-alteracoes-pendentes={alteracoesPendentes}
+          className="flex items-center gap-2 rounded-card border border-atencao/30 bg-atencao-claro text-atencao-texto px-4 py-3 text-sm font-medium hover:underline">
+          <PencilLine className="w-4 h-4 shrink-0" />
+          {alteracoesPendentes === 1 ? "1 dado deste cadastro alterado em campo, a conferir" : `${alteracoesPendentes} dados deste cadastro alterados em campo, a conferir`}
+        </Link>
+      )}
+
       {/* ── Abas ── */}
       <div ref={abasRef} className="flex gap-1 border-b border-surface-border overflow-x-auto sticky top-0 z-10 bg-surface-page/95 backdrop-blur -mx-1 px-1 scroll-mt-2">
         {abas.map((a) => (
@@ -293,26 +307,18 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
               { label: "Instalação", valor: e.dataInstalacao ? formatarData(e.dataInstalacao) : null },
             ]}
           />
-          {/* T3 (17): a unidade externa (split 1 para 1: os dados aqui; multi-split/VRF: a condensadora ligada) */}
-          {(ligacoes?.ligadaA || e.externaMarca || e.externaModelo || e.externaNumeroSerie || e.externaLocal) && (
-            <CardFicha titulo="Unidade externa" icone={Cpu} itens={[
-              { label: "Ligada a", valor: ligacoes?.ligadaA ? <Link href={`/equipamentos/${ligacoes.ligadaA.id}`} className="text-primary-600 hover:text-primary-700" data-ligada-a-ficha>{rotuloLigacao(ligacoes.ligadaA)}</Link> : null },
-              { label: "Marca", valor: e.externaMarca },
-              { label: "Modelo", valor: e.externaModelo },
-              { label: "Nº de série", valor: e.externaNumeroSerie, mono: true },
-              { label: "Local", valor: e.externaLocal },
-            ]} />
-          )}
-          {!!ligacoes?.internas.length && (
-            <section className="bg-white rounded-card border border-surface-border p-4" data-internas-ligadas>
-              <h3 className="text-sm font-semibold text-ink flex items-center gap-2 mb-3"><Cpu className="w-4 h-4 text-primary-500" /> Unidades internas ligadas ({ligacoes.internas.length})</h3>
-              <ul className="divide-y divide-surface-border">
-                {ligacoes.internas.map((i) => (
-                  <li key={i.id} className="py-2"><Link href={`/equipamentos/${i.id}`} className="text-sm text-primary-600 hover:text-primary-700">{rotuloLigacao(i)}</Link></li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* T3 (17): a unidade externa (split 1 para 1: os dados aqui; multi-split/VRF: a condensadora ligada).
+              A24/A30: Ligar unidade externa, Trocar e Desligar; na condensadora, as Evaporadoras ligadas */}
+          <UnidadeExternaLigacao
+            equipamentoId={e.id}
+            externo={ehUnidadeExterna({ chave: e.tipoEquipamento?.chaveEnum ?? e.tipo, nome: tipoNome })}
+            interno={ehUnidadeInterna(e.tipoEquipamento?.chaveEnum ?? e.tipo)}
+            ligadaA={ligacoes?.ligadaA ? { id: ligacoes.ligadaA.id, rotulo: rotuloLigacao(ligacoes.ligadaA) } : null}
+            internas={(ligacoes?.internas ?? []).map((i) => ({ id: i.id, rotulo: rotuloLigacao(i) }))}
+            externa={{ marca: e.externaMarca, modelo: e.externaModelo, numeroSerie: e.externaNumeroSerie, local: e.externaLocal }}
+            unidadeId={e.unidadeId}
+            podeEditar={podeEditar}
+          />
           <CardFicha titulo="Garantia" icone={ShieldCheck} itens={[
             { label: "Situação", valor: e.garantiaAte ? <GarantiaSelo fim={e.garantiaAte} /> : null },
             { label: "Início", valor: e.garantiaInicio ? formatarData(e.garantiaInicio) : null },

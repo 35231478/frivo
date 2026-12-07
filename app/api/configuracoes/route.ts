@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { erroDeValidacao } from "@/lib/forms/erros-server";
 import { limiteHorasSchema } from "@/lib/tecnico/andamento";
 import { modoSimultaneasSchema } from "@/lib/tecnico/simultaneas";
+import { MODOS_CORRECAO } from "@/lib/equipamento/alteracoes-campo";
 import { limiteFotosGeraisSchema } from "@/lib/tecnico/fotos-gerais";
 import { raioChegadaSchema } from "@/lib/tecnico/chegada-gps";
 import { auth } from "@/lib/auth";
@@ -50,6 +51,8 @@ const configuracaoSchema = z.object({
   appUmDispositivo: z.boolean().optional(),
   appCadastrarEquipamento: z.boolean().optional(),
   appDesvincularEquipamento: z.boolean().optional(),
+  // A24/A30: "O técnico corrige dados do equipamento"
+  appCorrigirEquipamento: z.enum(MODOS_CORRECAO).optional(),
   appAvisarCliente: z.boolean().optional(),
   appOQueLevar: z.boolean().optional(),
   appAlertaAndamentoHoras: limiteHorasSchema.optional(),

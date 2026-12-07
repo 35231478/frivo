@@ -1,0 +1,247 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, ClipboardCheck, Layers, Loader2, PencilLine, ScanLine, Undo2, X } from "lucide-react";
+import { confirmar, toast } from "@/components/ui/avisos";
+import { cn, formatarDataHora } from "@/lib/utils";
+import {
+  ROTULO_ACAO, ROTULO_SITUACAO, type AcaoAlteracao, type GrupoMesmoModelo, type ModoCorrecao, type SituacaoAlteracao,
+} from "@/lib/equipamento/alteracoes-campo";
+import type { AlteracaoNaLista } from "@/lib/equipamento/alteracoes-campo-server";
+
+/**
+ * A24/A30: Equipamentos › Conferir cadastro (o servidor carrega; aqui as duas abas e os cliques).
+ * "Alterados em campo": antes e depois de cada dado que o técnico mudou, Manter ou Voltar ao anterior (já gravado) e
+ * Aplicar ou Descartar (sugestão). "Mesmo modelo com tipos diferentes": "Usar este tipo em todos" por grupo.
+ */
+interface Props {
+  aba: "alterados" | "modelos";
+  todas: boolean;
+  equipamentoId: string | null;
+  alteracoes: AlteracaoNaLista[];
+  grupos: GrupoMesmoModelo[];
+  modo: ModoCorrecao;
+  podeEditar: boolean;
+  podeConfigurar: boolean;
+}
+
+const TEXTO_MODO: Record<ModoCorrecao, string> = {
+  CONFERENCIA: "O técnico corrige o cadastro pelo app e a correção vale na hora. Confira aqui: Manter ou Voltar ao anterior.",
+  SUGERE: "O técnico só sugere a correção pelo app. Aplique ou descarte aqui.",
+  NAO: "O técnico não corrige dados do equipamento pelo app. Aqui fica o que já foi alterado em campo.",
+};
+
+const ICONE_ACAO: Record<AcaoAlteracao, typeof Check> = { manter: Check, voltar: Undo2, aplicar: Check, descartar: X };
+
+export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, alteracoes, grupos, modo, podeEditar, podeConfigurar }: Props) {
+  const router = useRouter();
+  const [aba, setAba] = useState(abaInicial);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const pendentes = alteracoes.filter((a) => a.situacao === "PENDENTE").length;
+
+  const url = (p: { ver?: string | null; equipamentoId?: string | null; aba?: string | null }) => {
+    const q = new URLSearchParams();
+    const ver = p.ver === undefined ? (todas ? "todas" : null) : p.ver;
+    const eq = p.equipamentoId === undefined ? equipamentoId : p.equipamentoId;
+    const ab = p.aba === undefined ? (aba === "modelos" ? "modelos" : null) : p.aba;
+    if (ab) q.set("aba", ab);
+    if (ver) q.set("ver", ver);
+    if (eq) q.set("equipamentoId", eq);
+    const s = q.toString();
+    return s ? `/equipamentos/conferir?${s}` : "/equipamentos/conferir";
+  };
+
+  async function decidir(a: AlteracaoNaLista, acao: AcaoAlteracao) {
+    if (acao === "voltar") {
+      const ok = await confirmar({ titulo: "Voltar ao anterior", mensagem: `${a.rotulo} de ${a.equipamento.titulo} volta para "${a.antes ?? "vazio"}".`, confirmarTexto: "Voltar ao anterior" });
+      if (!ok) return;
+    }
+    setOcupado(a.id);
+    try {
+      const r = await fetch(`/api/equipamentos/alteracoes-campo/${a.id}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      toast(`${ROTULO_SITUACAO[d.situacao as SituacaoAlteracao] ?? "Feito"}: ${a.rotulo} de ${a.equipamento.titulo}.`);
+      router.refresh();
+    } catch {
+      toast("Sem conexão. Tente de novo.", "erro");
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function padronizar(g: GrupoMesmoModelo, t: GrupoMesmoModelo["tipos"][number]) {
+    if (!t.tipoId) return;
+    const outros = g.total - t.quantidade;
+    const ok = await confirmar({
+      titulo: "Usar este tipo em todos",
+      mensagem: `${outros === 1 ? "O outro equipamento" : `Os outros ${outros} equipamentos`} de ${[g.marca, g.modelo].filter(Boolean).join(" ")} ${outros === 1 ? "passa" : "passam"} a ${t.tipoNome}.`,
+      confirmarTexto: "Usar este tipo",
+    });
+    if (!ok) return;
+    setOcupado(g.chave);
+    try {
+      const r = await fetch("/api/equipamentos/mesmo-modelo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: g.chave, tipoEquipamentoId: t.tipoId }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast(d.erro ?? "Não foi possível gravar.", "erro"); return; }
+      toast(`${d.alterados} ${d.alterados === 1 ? "equipamento passou" : "equipamentos passaram"} a ${t.tipoNome}.`);
+      router.refresh();
+    } catch {
+      toast("Sem conexão. Tente de novo.", "erro");
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  const abas = [
+    { id: "alterados" as const, label: "Alterados em campo", icone: PencilLine, badge: todas ? pendentes : alteracoes.length },
+    { id: "modelos" as const, label: "Mesmo modelo com tipos diferentes", icone: Layers, badge: grupos.length },
+  ];
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-4" data-conferir-cadastro>
+      <div className="flex items-center gap-2 sm:gap-3">
+        <div className="p-2 bg-surface-alt rounded-lg hidden sm:block"><ClipboardCheck className="w-5 h-5 text-ink-muted" /></div>
+        <h1 className="page-title">Conferir cadastro</h1>
+      </div>
+
+      <div className="flex gap-1 border-b border-surface-border overflow-x-auto">
+        {abas.map((a) => (
+          <button key={a.id} type="button" onClick={() => { setAba(a.id); router.replace(url({ aba: a.id === "modelos" ? "modelos" : null }), { scroll: false }); }}
+            data-aba-conferir={a.id}
+            className={cn("inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors",
+              aba === a.id ? "border-primary-500 text-primary-600" : "border-transparent text-ink-muted hover:text-ink")}>
+            <a.icone className="w-4 h-4" /> {a.label}
+            {a.badge > 0 && <span className="text-[10px] bg-surface-alt text-ink-muted px-1.5 py-0.5 rounded-full">{a.badge}</span>}
+          </button>
+        ))}
+      </div>
+
+      {aba === "alterados" && (
+        <div className="space-y-3">
+          <div className="bg-white rounded-card border border-surface-border p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" data-modo-correcao={modo}>
+            <p className="text-sm text-ink-muted">
+              {TEXTO_MODO[modo]}{" "}
+              {podeConfigurar && <Link href="/equipes/app-colaborador" className="text-primary-600 hover:text-primary-700 font-medium whitespace-nowrap">Equipes › App do colaborador</Link>}
+            </p>
+            <div className="flex items-center gap-1 shrink-0 rounded-lg border border-surface-border p-0.5 text-sm">
+              <Link href={url({ ver: null })} className={cn("px-3 py-1.5 rounded-md", !todas ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink-muted hover:text-ink")}>A conferir</Link>
+              <Link href={url({ ver: "todas" })} className={cn("px-3 py-1.5 rounded-md", todas ? "bg-primary-50 text-primary-700 font-semibold" : "text-ink-muted hover:text-ink")} data-ver-todas>Todas</Link>
+            </div>
+          </div>
+
+          {equipamentoId && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-ink-muted">Só um equipamento:</span>
+              <Link href={url({ equipamentoId: null })} className="inline-flex items-center gap-1 rounded-full bg-surface-alt border border-surface-border px-2.5 py-1 font-medium text-ink hover:text-atrasado">
+                {alteracoes[0]?.equipamento.titulo ?? "Equipamento"} <X className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
+
+          {alteracoes.length === 0 ? (
+            <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-alteracoes>
+              {todas ? "Nenhum dado de equipamento foi alterado em campo." : "Nada a conferir: nenhum dado de equipamento alterado em campo está pendente."}
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {alteracoes.map((a) => (
+                <li key={a.id} className="bg-white rounded-card border border-surface-border p-3 sm:p-4" data-alteracao={a.id} data-situacao={a.situacao}>
+                  <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Link href={`/equipamentos/${a.equipamento.id}`} className="text-sm font-semibold text-ink hover:text-primary-600">{a.equipamento.titulo}</Link>
+                        <span className="text-xs text-ink-muted">{[a.equipamento.cliente, a.equipamento.unidade, a.equipamento.local].filter(Boolean).join(" · ")}</span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap text-sm">
+                        <span className="text-ink-muted">{a.rotulo}:</span>
+                        <span className={cn("break-words", a.antes ? "text-ink-muted line-through" : "text-ink-subtle italic")} data-antes>{a.antes ?? "vazio"}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
+                        <span className="font-semibold text-ink break-words" data-depois>{a.depois ?? "vazio"}</span>
+                      </div>
+                      {a.situacao === "PENDENTE" && a.atual !== (a.aplicada ? a.depois : a.antes) && (
+                        <p className="text-xs text-atencao-texto">No cadastro agora: {a.atual ?? "vazio"}</p>
+                      )}
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-ink-muted">
+                        <SeloOrigem a={a} />
+                        <span>{[a.por && `por ${a.por}`, formatarDataHora(a.criadoEm)].filter(Boolean).join(" · ")}</span>
+                        {a.os && <Link href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">OS {a.os.numero}</Link>}
+                        {a.situacao !== "PENDENTE" && (
+                          <span className="font-medium text-ink">
+                            {ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
+                            {a.decididoPor && ` por ${a.decididoPor}`}{a.decididoEm && ` em ${formatarDataHora(a.decididoEm)}`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {podeEditar && a.acoes.length > 0 && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {a.acoes.map((acao) => {
+                          const Icone = ICONE_ACAO[acao];
+                          const principal = acao === "manter" || acao === "aplicar";
+                          return (
+                            <button key={acao} type="button" disabled={ocupado === a.id} onClick={() => decidir(a, acao)} data-acao-alteracao={acao}
+                              className={cn("inline-flex items-center gap-1.5 text-sm font-semibold rounded-lg px-3 py-2 disabled:opacity-50",
+                                principal ? "bg-primary-500 hover:bg-primary-600 text-white" : "border border-surface-border text-ink hover:border-primary-300 hover:text-primary-600")}>
+                              {ocupado === a.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Icone className="w-4 h-4" />} {ROTULO_ACAO[acao]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {aba === "modelos" && (
+        <div className="space-y-3">
+          <p className="text-sm text-ink-muted bg-white rounded-card border border-surface-border p-3 sm:p-4">
+            Marca e modelo iguais cadastrados com tipos diferentes (só equipamentos ativos). Um tipo errado muda o checklist, o ícone e o relatório.
+          </p>
+          {grupos.length === 0 ? (
+            <div className="bg-white rounded-card border border-surface-border p-8 text-center text-sm text-ink-muted" data-sem-grupos>
+              Nenhum modelo cadastrado com tipos diferentes.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {grupos.map((g) => (
+                <li key={g.chave} className="bg-white rounded-card border border-surface-border p-3 sm:p-4" data-grupo-modelo={g.chave}>
+                  <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                    <p className="text-sm font-semibold text-ink">{[g.marca, g.modelo].filter(Boolean).join(" ")}</p>
+                    <Link href={`/equipamentos?q=${encodeURIComponent(g.modelo)}`} className="text-xs text-primary-600 hover:text-primary-700">{g.total} equipamentos</Link>
+                  </div>
+                  <ul className="divide-y divide-surface-border">
+                    {g.tipos.map((t) => (
+                      <li key={t.tipoId ?? "sem"} className="py-2 flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-sm text-ink">{t.tipoNome} <span className="text-ink-muted">· {t.quantidade}</span></span>
+                        {podeEditar && t.tipoId && (
+                          <button type="button" disabled={ocupado === g.chave} onClick={() => padronizar(g, t)} data-usar-tipo={t.tipoId}
+                            className="text-xs font-medium text-primary-600 hover:text-primary-700 disabled:opacity-50 inline-flex items-center gap-1">
+                            {ocupado === g.chave ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Usar este tipo em todos
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SeloOrigem({ a }: { a: AlteracaoNaLista }) {
+  if (a.origem === "SERIE") return <span className="inline-flex items-center gap-1 rounded-full bg-surface-alt px-2 py-0.5 font-medium text-ink"><ScanLine className="w-3 h-3" /> Lido da etiqueta</span>;
+  return a.aplicada
+    ? <span className="rounded-full bg-primary-50 text-primary-700 px-2 py-0.5 font-medium">Corrigido em campo</span>
+    : <span className="rounded-full bg-atencao-claro text-atencao-texto px-2 py-0.5 font-medium">Sugestão</span>;
+}
