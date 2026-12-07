@@ -426,6 +426,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // A13: o primeiro acesso é da pessoa (sempre sem OS): nenhuma execução muda
       return x;
 
+    case "fotosVeiculo":
+      // Fotos do veículo pelo app: do cadastro do veículo (sempre sem OS): nenhuma execução muda
+      return x;
+
     case "fotoOsRemover":
       return { ...x, fotosServico: (x.fotosServico ?? []).filter((f) => !((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id))) };
 

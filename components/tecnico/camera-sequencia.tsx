@@ -10,6 +10,7 @@ import { useTecnico } from "@/components/tecnico/contexto";
 import { BotaoFoto, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { abrirCamera, causaSemCamera, pararCamera } from "@/lib/qr/leitor";
 import { TelaCheia } from "@/components/tecnico/tela-cheia";
+import { anguloDaTela, giroEfetivo, pedirMovimento, quadroEmPe, useGiroDoAparelho } from "@/lib/tecnico/orientacao-foto";
 
 /**
  * Uma foto da sequência: o que fotografar e para onde ela vai. `varias` (Antes, Depois, Fotos): a câmera fica no
@@ -70,6 +71,7 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
   // T2 (5): quantas fotos neste passo e na câmera toda (o "Concluir" fecha como sequência feita)
   const [noPasso, setNoPasso] = useState(0);
   const [total, setTotal] = useState(0);
+  const giro = useGiroDoAparelho();
   const passo = passos[Math.min(i, passos.length - 1)];
   const ultimo = i + 1 >= passos.length;
   const contagem = limite ? limite.usadas + total : 0;
@@ -113,9 +115,8 @@ export function CameraSequencia({ passos, titulo, marca, onFechar, limite }: {
     const video = videoRef.current;
     if (salvando || cheia || !video || !video.videoWidth) return;
     toqueLeve();
-    const quadro = document.createElement("canvas");
-    quadro.width = video.videoWidth; quadro.height = video.videoHeight;
-    quadro.getContext("2d")?.drawImage(video, 0, 0, quadro.width, quadro.height);
+    // Foto em pé: com o celular deitado (app travado em retrato), o quadro sai girado como a foto foi tirada
+    const quadro = quadroEmPe(video, video.videoWidth, video.videoHeight, giroEfetivo(giro.current, anguloDaTela()));
     setSalvando(true);
     try { await guardar(await processarFoto(await paraBlob(quadro), config, marca)); } catch {
       toast("A foto não pôde ser guardada. Tire de novo.", "erro");
@@ -198,7 +199,7 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   if (!aoVivo) return <BotaoFoto soCamera rotulo={rotulo} marca={marca} onFoto={async (d) => { await passos()[0]?.onFoto(d); aoCompletar?.(); }} className={className} />;
   return (
     <>
-      <button type="button" onClick={() => setAberta(passos())} data-botao-camera aria-label={rotuloAcessivel}
+      <button type="button" onClick={() => { void pedirMovimento(); setAberta(passos()); }} data-botao-camera aria-label={rotuloAcessivel}
         className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-surface-border bg-white text-ink font-semibold touch-target px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>

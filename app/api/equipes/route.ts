@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { equipeSchema } from "@/lib/validations";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import { aplicarVeiculosEquipe, planejarVeiculosEquipe, validarPessoasEquipe } from "@/lib/equipe-veiculos";
+import { idsComFoto, urlFotoColaborador } from "@/lib/colaborador/foto-server";
 
 export async function GET(req: NextRequest) {
   // Equipes são lidas pela tela de equipes/veículos e pelo seletor de técnicos da OS. PMOC B-1: o resumo (nome e
@@ -27,14 +28,19 @@ export async function GET(req: NextRequest) {
   const equipes = await prisma.equipe.findMany({
     where: { empresaId },
     include: {
-      lider: { select: { id: true, nome: true, avatar: true } },
-      membros: { select: { id: true, nome: true, avatar: true } },
+      lider: { select: { id: true, nome: true, atualizadoEm: true } },
+      membros: { select: { id: true, nome: true, atualizadoEm: true } },
       veiculos: { select: { id: true, placa: true, modelo: true } },
     },
     orderBy: { nome: "asc" },
   });
 
-  return NextResponse.json(equipes);
+  // A foto de cada pessoa vai como endereço, não o base64 (lib/colaborador/foto-server)
+  const pessoas = equipes.flatMap((e) => [...(e.lider ? [e.lider] : []), ...e.membros]);
+  const comFoto = await idsComFoto([...new Set(pessoas.map((p) => p.id))]);
+  const comEndereco = ({ atualizadoEm, ...p }: { id: string; nome: string; atualizadoEm: Date }) =>
+    ({ ...p, avatar: comFoto.has(p.id) ? urlFotoColaborador(p.id, atualizadoEm) : null });
+  return NextResponse.json(equipes.map((e) => ({ ...e, lider: e.lider ? comEndereco(e.lider) : null, membros: e.membros.map(comEndereco) })));
 }
 
 export async function POST(req: NextRequest) {

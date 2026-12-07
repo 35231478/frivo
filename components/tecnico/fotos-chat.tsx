@@ -11,6 +11,7 @@ import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/ca
 import { useTecnico } from "@/components/tecnico/contexto";
 import { MAX_FOTOS_POR_ENVIO, MSG_LIMITE_FOTOS } from "@/lib/chat/lote-fotos";
 import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 
 export function useOrigemFotosChat(osNumero: string | null): OrigemFotosChat {
   const { config } = useTecnico();
@@ -19,7 +20,8 @@ export function useOrigemFotosChat(osNumero: string | null): OrigemFotosChat {
   const soCamera = config.fotoSomenteCamera;
   return useMemo<OrigemFotosChat>(() => ({
     galeria: !soCamera,
-    camera: aoVivo ? ({ vagas, onFoto, onFechar }) => (
+    // Foto em pé: o sensor é pedido no mesmo toque que abre a câmera (o React desenha a câmera ainda dentro dele)
+    camera: aoVivo ? ({ vagas, onFoto, onFechar }) => (void pedirMovimento(),
       <CameraSequencia titulo={osNumero ?? "Chat"} marca={{ osNumero }} onFechar={() => onFechar()}
         limite={{ usadas: MAX_FOTOS_POR_ENVIO - vagas, max: MAX_FOTOS_POR_ENVIO, aviso: MSG_LIMITE_FOTOS }}
         passos={[{ chave: "chat", rotulo: "Fotos do chat", varias: true, onFoto }]} />

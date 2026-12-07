@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { Eraser, PenLine, Trash2 } from "lucide-react";
+import { Dica } from "@/components/ui/dica";
 import { Button } from "@/components/ui/button";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { formatarDataHora } from "@/lib/utils";
@@ -59,8 +60,10 @@ export function AssinaturaColaborador({ colaboradorId, inicial, inicialEm = null
 
   return (
     <section className="card-padded mt-6" data-assinatura-colaborador>
-      <h2 className="card-title mb-1 flex items-center gap-2"><PenLine className="w-4 h-4 text-primary-600" aria-hidden /> Assinatura</h2>
-      <p className="text-xs text-ink-muted mb-4">Sai no fim dos relatórios deste colaborador, em “Executado por”. Trocar não muda relatório já concluído.</p>
+      <h2 className="card-title mb-4 flex items-center gap-2">
+        <PenLine className="w-4 h-4 text-primary-600" aria-hidden /> Assinatura
+        <Dica rotulo="Assinatura" texto="Sai no fim dos relatórios deste colaborador, em “Executado por”. Trocar não muda relatório já concluído." />
+      </h2>
       {erro && <p role="alert" className="text-sm font-medium text-atrasado mb-3" data-erro-assinatura-colaborador>{erro}</p>}
 
       {desenhando ? (

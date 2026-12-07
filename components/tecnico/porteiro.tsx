@@ -23,6 +23,7 @@ import { hojeBR, MAX_MOTIVO, NOMES_DIAS, diaDaSemana, porteiroAberto, type Resum
 import { FilaDiario, armazemDoBanco, armazemNaMemoria, feitoParaCorrigir, situacaoLocal, type FeitoLocal, type Guardado } from "@/lib/checklist-diario/aparelho";
 import type { EnvioDiario } from "@/lib/checklist-diario/envio";
 import { BotaoDitar } from "@/components/tecnico/captura";
+import { PassoFotosVeiculo, registrarFotosVeiculo, type FotosPorAngulo } from "@/components/tecnico/fotos-veiculo-app";
 
 export interface EstadoPorteiro {
   /** O porteiro aparece agora (o resto do app fica atrás dele) */
@@ -122,6 +123,9 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
   const [salvando, setSalvando] = useState(false);
   const [naoVou, setNaoVou] = useState(false);
   const [motivo, setMotivo] = useState("");
+  // Fotos do veículo pelo app: o último passo, quando o escritório pediu fotos deste veículo (não trava o envio)
+  const [fotosVeiculo, setFotosVeiculo] = useState<FotosPorAngulo>({});
+  const { motor } = useTecnico();
   const { modelo, veiculo } = resumo;
 
   const base = () => ({ clientId: novoId(), dia: porteiro.hoje, feitoEm: new Date().toISOString(), veiculoId: veiculo.id });
@@ -138,6 +142,8 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
         .map((it) => ({ itemTemplateId: it.id, valor: respostas[it.id]?.valor ?? null, foto: respostas[it.id]?.foto ?? null }));
       const comAlerta = modelo.itens.some((it) => itemGeraAlerta(it, respostas[it.id]?.valor ?? null));
       await porteiro.registrar({ ...base(), situacao: "FEITO", templateId: modelo.id, itens, observacaoGeral: observacao.trim() || null, ...(corrigir && { correcao: true as const }) });
+      // As fotos pedidas pelo escritório vão pela fila do app (sobem sozinhas); falhar aqui não desfaz o checklist
+      if (resumo.fotosPedidas && motor) await registrarFotosVeiculo(motor, resumo.fotosPedidas.pedidoId, fotosVeiculo).catch(() => false);
       const semSinal = typeof navigator !== "undefined" && navigator.onLine === false;
       if (corrigir) toast(comAlerta ? "Checklist corrigido, com alertas. O gestor vê o que mudou." : "Checklist corrigido. O gestor vê o que mudou.");
       else toast(comAlerta ? "Checklist registrado com alertas. O gestor vai ver os itens com problema." : "Checklist registrado.");
@@ -149,6 +155,8 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
     setSalvando(true);
     try {
       await porteiro.registrar({ ...base(), situacao: "NAO_VAI_USAR", motivo: motivo.trim() || null });
+      // Fotos do veículo já tiradas no passo delas não se perdem com o "não vou usar"
+      if (resumo.fotosPedidas && motor) await registrarFotosVeiculo(motor, resumo.fotosPedidas.pedidoId, fotosVeiculo).catch(() => false);
       toast("Registrado: hoje sem o veículo. O gestor vai ver.");
     } finally { setSalvando(false); }
   }
@@ -181,6 +189,8 @@ export function PorteiroChecklist({ resumo, porteiro, trocando = false }: { resu
 
       <ItensChecklist grupoApp itens={modelo.itens} respostas={respostas} onErro={setErro} reduzirFoto={reduzir}
         onResposta={(itemId, r) => { setErro(""); setRespostas((p) => ({ ...p, [itemId]: r })); }} />
+
+      {resumo.fotosPedidas && <PassoFotosVeiculo pedido={resumo.fotosPedidas} placa={veiculo.placa} fotos={fotosVeiculo} onFotos={setFotosVeiculo} />}
 
       <div className="bg-white rounded-card border border-surface-border p-4 space-y-3">
         <label className="block space-y-1">
