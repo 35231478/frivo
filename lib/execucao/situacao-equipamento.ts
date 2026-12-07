@@ -11,6 +11,7 @@
 import { prisma } from "@/lib/prisma";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
+import { validarAudio } from "@/lib/execucao/audio";
 import { MSG_ESCRITORIO_CORRIGIU, decidirSituacao, valorSituacao, type DadosSituacao, type ValorSituacao } from "@/lib/tecnico/situacao-equipamento";
 
 export async function gravarSituacaoEquipamento(ctx: ContextoExecucao, d: DadosSituacao): Promise<ResultadoAcao<ValorSituacao & { aviso?: string }>> {
@@ -25,4 +26,21 @@ export async function gravarSituacaoEquipamento(ctx: ContextoExecucao, d: DadosS
   }
   const agora = await prisma.atividadeEquipamento.findUnique({ where: { id }, select: { situacao: true, necessidade: true } });
   return { ok: true, status: 200, dados: { ...valorSituacao(agora ?? lido), ...(corrigido && { aviso: MSG_ESCRITORIO_CORRIGIU }) } };
+}
+
+/**
+ * Item 9 (A33): o áudio do "O que está acontecendo" (Atenção/Parado), gravado quando o técnico não pode digitar nem
+ * ditar (sem sinal). O tipo é conferido pelos bytes (lib/execucao/audio, o mesmo do checklist); null tira. Vai na
+ * coluna nova atividade_equipamentos.situacao_audio_url, do vínculo do contexto (empresa e escopo já conferidos). Não
+ * marca o equipamento como atendido (a situação também não marca).
+ */
+export async function gravarAudioSituacao(ctx: ContextoExecucao, dataUrl: string | null): Promise<ResultadoAcao<{ audio: boolean }>> {
+  let situacaoAudioUrl: string | null = null;
+  if (dataUrl !== null) {
+    const v = validarAudio(dataUrl);
+    if (!v.ok) return { ok: false, status: 400, erro: v.erro };
+    situacaoAudioUrl = v.dataUrl;
+  }
+  await prisma.atividadeEquipamento.update({ where: { id: ctx.vinculo!.id }, data: { situacaoAudioUrl }, select: { id: true } });
+  return { ok: true, status: 200, dados: { audio: !!situacaoAudioUrl } };
 }
