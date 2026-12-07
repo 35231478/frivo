@@ -76,25 +76,34 @@ type MovimentoIos = { requestPermission?: () => Promise<"granted" | "denied" | "
 const movimento = (): MovimentoIos | undefined =>
   typeof window === "undefined" ? undefined : (window as unknown as { DeviceMotionEvent?: MovimentoIos }).DeviceMotionEvent;
 
-/** iOS 13+: o sensor de movimento pede licença (`DeviceMotionEvent.requestPermission` só existe lá) */
+/**
+ * iPhone/iPad (o WebKit do iOS, também no Chrome do iPhone): lá os sinais da gravidade vêm invertidos. NÃO dá para
+ * saber pela existência de `DeviceMotionEvent.requestPermission`: o Chromium novo também tem a função (resolve
+ * "granted"), e um Android tratado como iOS giraria a foto de ponta-cabeça. Vale o aparelho: iPhone/iPod/iPad no
+ * userAgent, ou o iPad no modo "site para computador" (Macintosh com tela de toque).
+ */
 export function ehIos(): boolean {
-  return typeof movimento()?.requestPermission === "function";
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  return /Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
 }
 
 // A resposta desta abertura do app (concedido ou negado: não pergunta de novo até recarregar)
 let pedido: Promise<boolean> | null = null;
 
 /**
- * Pede o sensor de movimento (só o iOS pergunta). TEM de ser chamado DENTRO do toque que abre a câmera (o iOS só
- * aceita o pedido num gesto do usuário): `requestPermission` é chamado na hora, sem espera antes. Concedido ou negado,
- * a resposta vale para esta abertura do app. Um pedido recusado por falta de gesto (erro) não conta como resposta: o
- * próximo toque pede de novo. Sem sensor ou negado: a câmera segue como sempre (giro 0), sem aviso.
+ * Pede o sensor de movimento onde o navegador tem o pedido (`DeviceMotionEvent.requestPermission`: o iOS 13+ pergunta
+ * ao usuário; o Chromium novo também tem a função e responde sozinho). TEM de ser chamado DENTRO do toque que abre a
+ * câmera (o iOS só aceita o pedido num gesto do usuário): `requestPermission` é chamado na hora, sem espera antes.
+ * Concedido ou negado, a resposta vale para esta abertura do app. Um pedido recusado por falta de gesto (erro) não conta
+ * como resposta: o próximo toque pede de novo. Sem sensor ou negado: a câmera segue como sempre (giro 0), sem aviso.
  */
 export function pedirMovimento(): Promise<boolean> {
   if (pedido) return pedido;
   const DM = movimento();
   if (!DM) return (pedido = Promise.resolve(false));
-  if (typeof DM.requestPermission !== "function") return (pedido = Promise.resolve(true)); // Android e outros: sem licença
+  if (typeof DM.requestPermission !== "function") return (pedido = Promise.resolve(true)); // Android antigo e outros: sem licença
   let resposta: Promise<string>;
   try { resposta = Promise.resolve(DM.requestPermission.call(DM)); } catch { return Promise.resolve(false); }
   const este: Promise<boolean> = resposta.then((r) => r === "granted", () => {

@@ -4,7 +4,7 @@
  * retrato) e um `devicemotion` de celular deitado: a foto guardada sai deitada (largura > altura), girada no sentido
  * certo; com o celular em pé nada muda. O toque que abre a câmera pede o sensor (iOS) dentro do próprio toque.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import fs from "node:fs";
@@ -125,9 +125,24 @@ describe("câmera do equipamento (sequência)", () => {
     } finally { delete (window.screen as any).orientation; }
   });
 
+  it("Android com o Chrome novo (tem requestPermission também): pede no toque e NÃO inverte os sinais (não sai de ponta-cabeça)", async () => {
+    const requestPermission = vi.fn(async () => "granted");
+    (window as any).DeviceMotionEvent = { requestPermission };
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36" });
+    onTestFinished(() => { delete (navigator as any).userAgent; });
+    await abrirCameraDoEquipamento();
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    await mover(...DEITADO);
+    await fotografarNaSequencia();
+    expect(fotos).toEqual([{ largura: 1920, altura: 1080 }]);
+    expect(giros).toEqual([270]);
+  });
+
   it("iOS: o toque que abre a câmera pede o sensor na hora (uma vez); com a leitura do iPhone, deitado gira", async () => {
     const requestPermission = vi.fn(async () => "granted");
     (window as any).DeviceMotionEvent = { requestPermission };
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" });
+    onTestFinished(() => { delete (navigator as any).userAgent; });
     await abrirCameraDoEquipamento();
     expect(requestPermission).toHaveBeenCalledTimes(1);
     await mover(-9.8, 0); // iPhone: sinais invertidos — o mesmo "topo à esquerda"

@@ -140,7 +140,6 @@ describe("pedirMovimento (licença do sensor)", () => {
 
   it("iOS concedido: pergunta na hora (dentro do toque) e não pergunta de novo nesta abertura do app", async () => {
     const pedir = ios(async () => "granted");
-    expect(ehIos()).toBe(true);
     const p = pedirMovimento();
     expect(pedir).toHaveBeenCalledTimes(1); // chamado já, sem espera antes (o gesto ainda vale)
     expect(await p).toBe(true);
@@ -170,15 +169,55 @@ describe("pedirMovimento (licença do sensor)", () => {
     expect(pedir).toHaveBeenCalledTimes(2);
   });
 
-  it("sem a função (Android, Chrome): não pergunta nada, o sensor já vale", async () => {
+  it("sem a função (Android antigo): não pergunta nada, o sensor já vale", async () => {
     (window as any).DeviceMotionEvent = function DeviceMotionEvent() {};
-    expect(ehIos()).toBe(false);
     expect(await pedirMovimento()).toBe(true);
+  });
+
+  it("Chromium novo (também tem a função, responde sozinho): pede uma vez, vale o que responder", async () => {
+    const pedir = ios(async () => "granted");
+    expect(await pedirMovimento()).toBe(true);
+    expect(await pedirMovimento()).toBe(true);
+    expect(pedir).toHaveBeenCalledTimes(1);
   });
 
   it("sem sensor nenhum: false, sem erro", async () => {
     delete (window as any).DeviceMotionEvent;
-    expect(ehIos()).toBe(false);
     expect(await pedirMovimento()).toBe(false);
+  });
+});
+
+describe("ehIos (sinais da gravidade invertidos): pelo aparelho, não pela função requestPermission", () => {
+  const ua = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator), "userAgent");
+  const toques = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator), "maxTouchPoints");
+  const original = (window as any).DeviceMotionEvent;
+  const aparelho = (agente: string, pontos = 5) => {
+    Object.defineProperty(navigator, "userAgent", { configurable: true, get: () => agente });
+    Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, get: () => pontos });
+  };
+  afterEach(() => {
+    delete (navigator as any).userAgent; delete (navigator as any).maxTouchPoints;
+    if (ua) Object.defineProperty(Object.getPrototypeOf(navigator), "userAgent", ua);
+    if (toques) Object.defineProperty(Object.getPrototypeOf(navigator), "maxTouchPoints", toques);
+    (window as any).DeviceMotionEvent = original;
+  });
+
+  it("iPhone (Safari e Chrome do iPhone) e iPad: sim", () => {
+    aparelho("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1");
+    expect(ehIos()).toBe(true);
+    aparelho("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1");
+    expect(ehIos()).toBe(true);
+    aparelho("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1");
+    expect(ehIos()).toBe(true);
+    aparelho("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", 5); // iPad "computador"
+    expect(ehIos()).toBe(true);
+  });
+
+  it("Android com o Chrome novo (que também tem DeviceMotionEvent.requestPermission): não — senão a foto sairia de ponta-cabeça", () => {
+    aparelho("Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36");
+    (window as any).DeviceMotionEvent = { requestPermission: async () => "granted" };
+    expect(ehIos()).toBe(false);
+    aparelho("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15", 0); // Mac de verdade
+    expect(ehIos()).toBe(false);
   });
 });
