@@ -828,6 +828,10 @@ model Configuracao {
   /// Item 9 da 2ª rodada (A22+A33): a Situação do equipamento no app — { situacao: OBRIGATORIA | OPCIONAL | DESLIGADA,
   /// fotoProblema: OPCIONAL | OBRIGATORIA }. Nulo = o padrão de fábrica (lib/tecnico/situacao-equipamento)
   appSituacaoEquipamento   Json?   @map("app_situacao_equipamento")
+  /// Item 9 (métricas do app): o app mede o próprio uso (toques por equipamento, minutos de tela por OS, fotos da
+  /// câmera rápida corrigidas, tempo do fim do serviço à conclusão) e envia para o painel Equipes › App do colaborador ›
+  /// Métricas do app. Desligado: o app não mede, o servidor descarta o que chegar e o painel some (lib/metricas-app)
+  appMedirUso              Boolean @default(true) @map("app_medir_uso")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
   /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
@@ -6028,6 +6032,37 @@ model IaUso {
   @@index([empresaId, criadoEm])
   @@index([usuarioId, criadoEm])
   @@map("ia_uso")
+}
+
+/// Item 9 (métricas do app): o que o app do técnico mediu do próprio uso, uma linha por envio (lib/metricas-app/uso.ts).
+/// `tipo`: TOQUES (toques na tela de um equipamento, `toques`), TELA (segundos com a OS aberta e o app na frente,
+/// `segundos`), FOTOS (fotos da câmera rápida com o equipamento sugerido pelo QR, `fotos`, e quantas o técnico trocou,
+/// `fotosCorrigidas`) e CONCLUSAO (o último registro do serviço no aparelho, `fimServicoEm`, e o toque em Concluir,
+/// `concluidoEm`). `registradoEm` é a hora do aparelho. Reenviar o mesmo `clientId` não duplica. Sem FK de propósito,
+/// como o ia_uso: a medição não pode travar exclusões nem o trabalho do técnico.
+model AppMetrica {
+  id              String    @id @default(cuid())
+  empresaId       String    @map("empresa_id")
+  usuarioId       String    @map("usuario_id")
+  atividadeId     String    @map("atividade_id")
+  ordemServicoId  String    @map("ordem_servico_id")
+  /// Id gerado no aparelho: a mesma medição reenviada não entra duas vezes
+  clientId        String    @map("client_id")
+  tipo            String
+  equipamentoId   String?   @map("equipamento_id")
+  toques          Int?
+  segundos        Int?
+  fotos           Int?
+  fotosCorrigidas Int?      @map("fotos_corrigidas")
+  fimServicoEm    DateTime? @map("fim_servico_em")
+  concluidoEm     DateTime? @map("concluido_em")
+  registradoEm    DateTime  @map("registrado_em")
+  recebidoEm      DateTime  @default(now()) @map("recebido_em")
+
+  @@unique([empresaId, clientId])
+  @@index([empresaId, registradoEm])
+  @@index([atividadeId])
+  @@map("app_metricas")
 }
 
 // ─────────────────────────────────────────────

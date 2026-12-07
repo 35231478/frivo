@@ -54,14 +54,16 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
       situacaoEquipamento: { situacao: "OBRIGATORIA", fotoProblema: "OPCIONAL" },
       // A31 (item 12): as opções rápidas do Local da unidade externa — o padrão de fábrica
       locaisExterna: ["Telhado", "Fachada", "Sacada", "Casa de máquinas", "Área técnica"],
+      // Item 9 da 2ª rodada (métricas do app): o app mede o próprio uso, nasce LIGADO
+      medirUso: true,
     });
   });
 
-  it("SELECT_CONFIG_APP cobre exatamente as 23 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
+  it("SELECT_CONFIG_APP cobre exatamente as 24 colunas app* (+ a regra das notificações, a do primeiro acesso e os locais da externa)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appCorrigirEquipamento", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appLocaisExterna", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appMedirUso", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });

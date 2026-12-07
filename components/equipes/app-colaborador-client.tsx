@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers, PencilLine } from "lucide-react";
+import { Smartphone, Check, ShieldCheck, Camera, MapPinned, MonitorSmartphone, Timer, BellRing, Layers, PencilLine, BarChart3, ChevronRight } from "lucide-react";
+import { DICA_MEDIR_USO } from "@/lib/metricas-app/painel";
 import { DICA_MODO_CORRECAO, MODOS_CORRECAO, ROTULO_MODO_CORRECAO } from "@/lib/equipamento/alteracoes-campo";
 import { toast } from "@/components/ui/avisos";
 import { Dica } from "@/components/ui/dica";
@@ -372,6 +374,26 @@ export function AppColaboradorClient({ inicial, conversaInicial, setoresIniciais
             checked={cfg.umDispositivo} onChange={set("umDispositivo")}
           />
         </ToggleGroup>
+      </section>}
+
+      {/* ========== Métricas do app (item 9) ========== */}
+      {appLigado && <section className="bg-white rounded-card border border-surface-border p-4 sm:p-6" data-secao-metricas-app>
+        <div className="flex items-center gap-2 mb-4">
+          <BarChart3 className="w-5 h-5 text-frivo-600" />
+          <h2 className="text-lg font-semibold text-ink">Métricas do app</h2>
+        </div>
+        <ToggleGroup title="Uso do app">
+          <ToggleSwitch
+            label="Medir o uso do app"
+            dica={DICA_MEDIR_USO}
+            checked={cfg.medirUso} onChange={set("medirUso")}
+          />
+        </ToggleGroup>
+        {cfg.medirUso && (
+          <Link href="/equipes/app-colaborador/metricas" className="inline-flex items-center gap-1 mt-3 text-sm font-medium text-acento hover:underline" data-link-metricas-app>
+            Ver métricas do app <ChevronRight className="w-4 h-4" aria-hidden />
+          </Link>
+        )}
       </section>}
 
       <div className="flex justify-end">
