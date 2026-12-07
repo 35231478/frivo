@@ -16,6 +16,7 @@ import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico
 import { SEM_OS } from "@/lib/tecnico/despesas";
 import { CABECALHO_APARELHO, CABECALHO_FILA } from "@/lib/tecnico/saiu-do-dia";
 import { NAO_TRAVAM, STATUS_JA_CONCLUIDA, esperaRecusada } from "@/lib/tecnico/offline/trava";
+import type { ConflitoNaFila } from "@/lib/tecnico/continuidade";
 
 export type Situacao = "offline" | "sincronizando" | "pendente" | "sincronizado" | "erro" | "sessao" | "recusado";
 export interface EstadoSync {
@@ -75,7 +76,7 @@ export function emLotes<T>(ops: T[], tamanho: (o: T) => number = (o) => JSON.str
   return lotes;
 }
 
-interface ResultadoServidor { id: string; ok: boolean; status: number; erro?: string; adiada?: boolean; repetida?: boolean; dados?: unknown }
+interface ResultadoServidor { id: string; ok: boolean; status: number; erro?: string; adiada?: boolean; repetida?: boolean; dados?: unknown; extra?: Record<string, unknown> }
 
 /**
  * Uma recusa trava as próximas gravações da mesma atividade (não se conclui por cima de uma resposta que não entrou)
@@ -366,6 +367,42 @@ export class MotorSync {
   }
 
   /**
+   * Item 15 (A26): o vínculo (ou o QR lido) que o servidor recusou porque o equipamento já conta em outra atividade da
+   * OS — a decisão do técnico, NO LUGAR da recusada (a mesma posição na fila: o que gravou depois nele continua atrás):
+   *  - "refazer": entra de novo de propósito ("Atender de novo (refazer)"); o QR vira o vínculo pela lista, com refazer;
+   *  - "deixar": os equipamentos em conflito saem (o resto do vínculo segue) e o que estava no aparelho para eles também.
+   * Volta false se a recusada não está mais lá (outro toque, outra aba).
+   */
+  async resolverConflito(seq: number, decisao: "refazer" | "deixar"): Promise<boolean> {
+    const fila = await this.banco.fila();
+    const op = fila.find((o) => o.seq === seq);
+    if (!op || op.estado !== "erro" || (op.tipo !== "vincular" && op.tipo !== "scan") || !op.conflitos?.length) return false;
+    const ids = [...new Set(op.conflitos.map((c) => c.equipamentoId))];
+    // A posição e o controle da recusada ficam; o resultado dela sai (o id nunca foi aplicado no servidor: recusado)
+    const controle = {
+      id: op.id, em: op.em, atividadeId: op.atividadeId, seq: op.seq, criadoEm: op.criadoEm, tentativas: op.tentativas, osNumero: op.osNumero,
+      estado: "pendente" as const, erro: null, status: null, conflitos: null,
+    };
+    if (decisao === "refazer") {
+      const nova: OperacaoFila = op.tipo === "vincular"
+        ? { ...controle, tipo: "vincular", equipamentoIds: op.equipamentoIds, ...(op.origem && { origem: op.origem }), refazer: [...new Set([...(op.refazer ?? []), ...ids])] }
+        : { ...controle, tipo: "vincular", equipamentoIds: ids, origem: "qr", refazer: ids };
+      await this.banco.atualizar([nova]);
+    } else {
+      const fica = op.tipo === "vincular" ? op.equipamentoIds.filter((id) => !ids.includes(id)) : [];
+      const refazer = op.tipo === "vincular" ? (op.refazer ?? []).filter((id) => fica.includes(id)) : [];
+      if (op.tipo === "vincular" && fica.length) {
+        await this.banco.atualizar([{ ...controle, tipo: "vincular", equipamentoIds: fica, ...(op.origem && { origem: op.origem }), ...(refazer.length ? { refazer } : {}) }]);
+      } else await this.banco.remover([seq]);
+      const deles = fila.filter((o) => o.seq !== seq && o.atividadeId === op.atividadeId && o.estado !== "enviada" && "equipamentoId" in o && ids.includes(o.equipamentoId as string));
+      await this.banco.remover(deles.map((o) => o.seq!));
+    }
+    await this.recontar(true);
+    void this.sincronizar(true);
+    return true;
+  }
+
+  /**
    * A20 (auditoria 05/12): o que já não serve no aparelho. A foto enviada só saía da fila quando chegava uma cópia nova
    * da OS; se a cópia falhava e a OS saía do dia, ficava para sempre (até "sem espaço"). Aqui, com mais de
    * `DIAS_FAXINA` dias, saem: as gravações JÁ CONFIRMADAS pelo servidor de OS que não estão em `manter` (o dia e a
@@ -495,7 +532,7 @@ export class MotorSync {
     const semOs = new Set<string>();
     let falhouRede = false;
     let recusa: string | null = null;
-    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, ...op }) => op);
+    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, ...op }) => op);
     // N5/N6/N11: o que saiu num envio sem resposta certa e já não está na fila não precisa mais ser lembrado
     const naFila = new Set(toda.map((o) => o.id));
     const antes = incertos.size;
@@ -551,7 +588,11 @@ export class MotorSync {
             const aviso = !r.repetida && r.dados && typeof r.dados === "object" ? (r.dados as { aviso?: unknown }).aviso : null;
             if (typeof aviso === "string" && aviso) this.aoAvisar?.(aviso);
           }
-          else if (definitiva(r.status)) mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1 });
+          else if (definitiva(r.status)) {
+            // Item 15 (A26): o vínculo recusado guarda onde cada equipamento já conta (a tela oferece o "Atender de novo")
+            const conflitos = Array.isArray(r.extra?.conflitos) ? r.extra.conflitos as ConflitoNaFila[] : null;
+            mudadas.push({ ...op, estado: "erro", erro: r.erro ?? "Recusada pelo servidor.", status: r.status, tentativas: op.tentativas + 1, ...(conflitos?.length ? { conflitos } : {}) });
+          }
           else mudadas.push({ ...op, erro: r.erro ?? null, status: r.status, tentativas: op.tentativas + 1 });
         }
         // Primeiro o estado de cada uma (a confirmada vira "enviada"), depois a dúvida sai: nunca uma janela em que a

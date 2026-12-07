@@ -741,6 +741,9 @@ model Configuracao {
   /// Estoque E4.2 (Portão 1): a OS só conclui depois que o consumo de todo material separado foi informado.
   /// Desligado (padrão): a OS avisa o que falta, mas não trava.
   osExigirPrestacaoMaterial Boolean @default(false) @map("os_exigir_prestacao_material")
+  /// A25: ao gerar a OS do orçamento, a quantidade prevista vem dele (lib/os/previsto-executado › previstoDoOrcamento).
+  /// Desligado: a OS nasce sem previsto e o escritório digita, se quiser.
+  osPrevistoDoOrcamento     Boolean @default(true) @map("os_previsto_do_orcamento")
 
   // ─────────────────────────────────────────────
   // App do colaborador (modo técnico) — o que o colaborador VÊ e PODE FAZER no app.
@@ -2643,6 +2646,9 @@ model OrdemServico {
   /// Orçamento aprovado que GEROU esta OS ("Gerar OS" no orçamento). Único: um orçamento gera no
   /// máximo uma OS (dois cliques não duplicam). O vínculo de leitura continua em OrcamentoOs.
   orcamentoOrigemId        String?            @unique @map("orcamento_origem_id")
+  /// A25: quantos equipamentos a OS deve atender (o "previsto"). Vem do orçamento ao gerar a OS (Configurações › Ordens
+  /// de serviço) ou é digitado na OS. Nulo = não informado: a OS não compara o previsto com os vinculados.
+  quantidadePrevista       Int?               @map("quantidade_prevista")
   /// Pedido do cliente que cobre esta OS (lib/pedido-cliente); a liberação sem pedido fica nos 3 campos abaixo e no histórico
   pedidoClienteId          String?            @map("pedido_cliente_id")
   pedidoLiberadoEm         DateTime?          @map("pedido_liberado_em")

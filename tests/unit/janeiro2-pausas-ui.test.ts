@@ -150,12 +150,16 @@ describe("app: pausada", () => {
     const { FaixaPausa } = await import("@/components/tecnico/pausa");
     const registrar = vi.fn(async () => {});
     await montar(createElement(FaixaPausa, { x: tela({ pausa: pausa(true) }), registrar }));
-    avisos.confirmar.mockImplementation(async () => false);
+    // Item 15 (A26): a pergunta virou o modal com o "Recado para a próxima equipe" (opcional) — antes, o confirmar
     await clicar($("[data-encerrar-nao-concluida]"));
-    expect(avisos.confirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: "Encerrar a visita como não concluída?", perigo: true }));
+    expect($("[data-modal-encerrar-visita]")).not.toBeNull();
+    expect(document.body.textContent).toContain("Encerrar a visita como não concluída?");
+    expect($("[data-recado-proxima]")).not.toBeNull();
+    await clicar($("[data-cancelar-encerrar]"));
+    expect($("[data-modal-encerrar-visita]")).toBeNull();
     expect(registrar).not.toHaveBeenCalled();
-    avisos.confirmar.mockImplementation(async () => true);
     await clicar($("[data-encerrar-nao-concluida]"));
+    await clicar($("[data-confirmar-encerrar]"));
     expect(registrar).toHaveBeenCalledWith([{ tipo: "naoConcluida", atividadeId: "a1", dados: { pausaClientId: "c9" } }]);
     await act(async () => root?.unmount()); caixa?.remove();
     await montar(createElement(FaixaPausa, { x: tela({ pausa: pausa(false) }), registrar: vi.fn() }));

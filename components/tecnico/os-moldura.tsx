@@ -398,7 +398,11 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
 /** Uma linha do menu "Mais ações": alvo grande, ícone à esquerda. */
 export const ITEM_MENU_OS = "w-full min-h-[56px] rounded-card border border-surface-border bg-white px-4 py-3 text-base font-semibold text-ink inline-flex items-center justify-start gap-3 active:bg-surface-alt touch-target";
 
-/** O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e concluir (quando o botão principal é outro). */
+/**
+ * O conteúdo do "Mais ações": pausar, "Precisa de orçamento", despesa da OS e, por ÚLTIMO, concluir (quando o botão
+ * principal é outro). Item 14 (D3): o Concluir fica no fim — o que encerra a visita não é o primeiro toque do menu; com
+ * equipamento a fazer, ele abre antes o "Faltam N" (components/tecnico/faltam-ao-concluir).
+ */
 export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }: {
   r: RetratoAtividade; x: ExecucaoTela; registrar: Registrar; fechar: () => void;
   /** "Concluir atividade" (null = o botão principal já é ele, ou não cabe) */ concluir: (() => void) | null;
@@ -406,14 +410,14 @@ export function MenuOs({ r, x, registrar, fechar, concluir, orcamento = false }:
 }) {
   return (
     <>
-      {concluir && (
-        <button type="button" onClick={() => { fechar(); concluir(); }} data-concluir-atividade className={ITEM_MENU_OS}>
-          <ClipboardCheck className="w-5 h-5 text-success-700" aria-hidden /> Concluir atividade
-        </button>
-      )}
       {podePausar(x) && <BotaoPausar r={r} x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       {orcamento && <BotaoPrecisaOrcamento x={x} registrar={registrar} className={ITEM_MENU_OS} aoFechar={fechar} />}
       <BotaoLancarDespesa atividadeId={x.atividade.id} osNumero={x.os.numero} className={ITEM_MENU_OS} aoFechar={fechar} />
+      {concluir && (
+        <button type="button" onClick={() => { fechar(); concluir(); }} data-concluir-atividade data-ultimo-do-menu className={ITEM_MENU_OS}>
+          <ClipboardCheck className="w-5 h-5 text-success-700" aria-hidden /> Concluir atividade
+        </button>
+      )}
     </>
   );
 }

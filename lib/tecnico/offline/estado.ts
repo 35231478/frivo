@@ -345,7 +345,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       return aplicarDesvincular(x, op.dados);
 
     // A9: os presentes não mudam a execução na tela (a tela "Quem está com você hoje?" é da sessão App)
+    // Item 15: o recado para a próxima equipe também não (a tela o lê da fila: lib/tecnico/continuidade)
     case "presentes":
+    case "recado":
       return x;
 
     case "scan": {
@@ -486,6 +488,20 @@ export function mexido(e: Pick<EquipamentoTela, "fotos" | "respostas">): boolean
 }
 
 /**
+ * O equipamento A FAZER: nem atendido e completo, nem marcado como não atendido (o técnico já decidiu). A regra única
+ * do "Próximo equipamento", do "sobra a fazer" e do "Faltam N" do Concluir pelo menu (item 14, D3). As fotos mínimas
+ * (item 16) ficam à parte: o equipamento atendido sem elas tem o aviso dele (`fotosFaltam`), não volta a ser "a fazer".
+ */
+export function aFazer(e: EquipamentoTela): boolean {
+  return !(e.feito && e.completo) && !naoAtendido(e);
+}
+
+/** Item 14 (D3): os equipamentos a fazer, na ordem da lista (bloco e sala) */
+export function equipamentosAFazer(x: Pick<ExecucaoTela, "equipamentos">): EquipamentoTela[] {
+  return ordemNoApp(x.equipamentos).filter(aFazer);
+}
+
+/**
  * O próximo equipamento a fazer depois de `atual`: o seguinte na lista que ainda não está atendido e
  * completo; não havendo, um anterior que foi atendido mas ficou incompleto; senão nenhum (volta à OS).
  * A15: o marcado como não atendido não é "a fazer" (o técnico já decidiu): fica fora do "próximo".
@@ -494,7 +510,7 @@ export function mexido(e: Pick<EquipamentoTela, "fotos" | "respostas">): boolean
 export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): string | null {
   const lista = ordemNoApp(x.equipamentos);
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
-  const depois = lista.slice(i + 1).find((e) => !(e.feito && e.completo) && !naoAtendido(e));
+  const depois = lista.slice(i + 1).find(aFazer);
   if (depois) return depois.equipamento.id;
   return lista.slice(0, Math.max(i, 0)).find((e) => e.feito && !e.completo)?.equipamento.id ?? null;
 }
@@ -505,7 +521,7 @@ export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): str
  * "Concluir equipamento" e volta à lista da OS — concluir a atividade com ele por fazer é decisão do técnico, lá.
  */
 export function sobraAFazer(x: ExecucaoTela, atualId: string | null): boolean {
-  return x.equipamentos.some((e) => e.equipamento.id !== atualId && !(e.feito && e.completo) && !naoAtendido(e));
+  return x.equipamentos.some((e) => e.equipamento.id !== atualId && aFazer(e));
 }
 
 /**

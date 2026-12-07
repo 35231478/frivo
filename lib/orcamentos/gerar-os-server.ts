@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { criarPrimeiraAtividade, proximoNumeroOs, type ExecucaoPreparada } from "@/lib/os/abertura";
 import { registrarEvento } from "@/lib/orcamentos/ciclo-server";
 import { descricaoDaOs, itensParaOs, motivoNaoGerarOs } from "@/lib/orcamentos/gerar-os";
+import { previstoDoOrcamento } from "@/lib/os/previsto-executado";
 
 export interface OsResumo { id: string; numero: string }
 
@@ -39,6 +40,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
     where: { id: orcamentoId, empresaId },
     select: {
       id: true, codigo: true, nome: true, descricao: true, status: true, tipo: true, clienteId: true, unidadeId: true, cobrancaMateriais: true, vendedorId: true,
+      equipamentosCobertos: true,
       pedidoClienteId: true, pedidoLiberadoEm: true, pedidoLiberadoPorId: true, pedidoLiberadoMotivo: true,
       // E3.3b: o snapshot dos materiais e a peça derivada (materialId) vão para a OS, com os mesmos valores
       servicos: { select: { id: true, descricao: true, quantidade: true, valorUnitario: true, valorTotal: true, ordem: true, servicoId: true, valorBase: true, ajusteMateriais: true, valorManual: true, metrosLinha: true, metrosPadrao: true, valorMetroAdicional: true, materiais: { orderBy: { ordem: "asc" } } } },
@@ -55,6 +57,9 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
   if (motivo) return { tipo: "bloqueado", erro: motivo };
 
   const itens = itensParaOs(orc.servicos, orc.produtos);
+  // A25: o previsto da OS vem do orçamento (Configurações › Ordens de serviço; sem a linha, o padrão: ligado)
+  const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { osPrevistoDoOrcamento: true } });
+  const quantidadePrevista = (cfg?.osPrevistoDoOrcamento ?? true) ? previstoDoOrcamento(orc) : null;
   try {
       const os = await prisma.$transaction(async (tx) => {
         // Número pelo contador da empresa, sob trava, na mesma transação (nunca duplica)
@@ -69,6 +74,7 @@ export async function gerarOsDoOrcamento(p: { empresaId: string; usuarioId: stri
             cobrancaMateriais: orc.cobrancaMateriais,
             // COM-1: o vendedor do orçamento segue para a OS
             vendedorId: orc.vendedorId,
+            quantidadePrevista,
           },
           select: { id: true, numero: true },
         });
