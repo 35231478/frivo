@@ -288,13 +288,25 @@ export function blocoUnidadeExterna(e: EquipamentoInfo, conhecidos: readonly Equ
     }
   };
   const externa = resumo.find((l) => l.chave === "externa");
-  if (externa) { linhas.push(externa); campos("externa", { local: null, ...e.externa }, false); }
+  // Item 12 (A31): capacidade, fluido e tensão só quando preenchidos (não entram como "falta": nem todo cadastro os tem)
+  const extras = (prefixo: string, x: { capacidade?: string | null; fluido?: string | null; tensao?: string | null }) => {
+    // A capacidade no mesmo formato da dos dados técnicos ("12.000 BTU/h")
+    const cap = formatarCapacidade(x.capacidade) || x.capacidade;
+    const lista: [string, string, string | null | undefined][] = [["capacidade", "Capacidade", cap], ["fluido", "Fluido", x.fluido], ["tensao", "Tensão", x.tensao]];
+    for (const [c, r, v] of lista) if (txt(v)) linhas.push({ chave: `${prefixo}-${c}`, rotulo: r, valor: txt(v) });
+  };
+  const soExtras = !externa && !!e.externa && [e.externa.capacidade, e.externa.fluido, e.externa.tensao].some((v) => !!txt(v));
+  if (externa || soExtras) {
+    if (externa) linhas.push(externa);
+    campos("externa", { local: null, ...e.externa }, false);
+    if (e.externa) extras("externa", e.externa);
+  }
   const ligada = resumo.find((l) => l.chave === "ligadaA");
   const cond = e.ligadaAId ? conhecidos.find((c) => c.id === e.ligadaAId) ?? null : null;
   if (ligada) {
     linhas.push(ligada);
     // A condensadora é um equipamento: a marca e o modelo, a série e o local dela (o local já está no "Ligada a")
-    if (cond) campos("ligada", { marca: cond.marca, modelo: cond.modelo, numeroSerie: cond.numeroSerie }, true);
+    if (cond) { campos("ligada", { marca: cond.marca, modelo: cond.modelo, numeroSerie: cond.numeroSerie }, true); extras("ligada", { capacidade: cond.capacidade }); }
   }
   const internas = resumo.find((l) => l.chave === "internas");
   if (internas) linhas.push(internas);

@@ -101,6 +101,9 @@ export interface CorrecaoLocal {
   campos: string[];
 }
 
+/** A correção leva algum campo da folha? (a da unidade externa, item 12, leva só os dela: a ficha não ganha a marca) */
+export const temCampoDaFolha = (d: CorrecaoEquipamento) => CAMPOS_DA_FOLHA.some((c) => c.campo in d.campos);
+
 /**
  * Como o equipamento fica NA TELA do aparelho depois da correção (sem sinal também). Com conferência: os campos que
  * mudam (a regra do servidor), com o título, a descrição e o local refeitos pelas regras do servidor. Só sugere: o

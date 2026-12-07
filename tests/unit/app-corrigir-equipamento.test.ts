@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  CAMPOS_DA_FOLHA, aplicarCorrecaoNaTela, avisoMesmoModelo, dadosDaCorrecao, montarCorrecao, separarCapacidade, tiposDaFolha, valorDoTipo,
-  valoresDoEquipamento,
+  CAMPOS_DA_FOLHA, aplicarCorrecaoNaTela, avisoMesmoModelo, dadosDaCorrecao, montarCorrecao, separarCapacidade, temCampoDaFolha, tiposDaFolha,
+  valorDoTipo, valoresDoEquipamento,
 } from "@/lib/tecnico/corrigir-equipamento";
 import { CAMPOS_CORRIGIVEIS, MODOS_CORRECAO, correcaoEquipamentoSchema, type CorrecaoEquipamento } from "@/lib/equipamento/alteracoes-campo";
 import { CONFIG_APP_PADRAO, normalizarConfigApp } from "@/lib/tecnico/config-app";
@@ -88,11 +88,13 @@ describe("na tela do aparelho (sem sinal também)", () => {
     execucao: { atividade: { id: "a1", status: "EM_ANDAMENTO" }, os: { id: "o1", numero: "OS-1", status: "EM_EXECUCAO" }, equipamentos: [{ vinculoId: "v1", feito: false, observacao: null, equipamento: eq(), itens: [], respostas: {}, fotos: [], formulario: null, faltas: { semResposta: [], semFoto: [], semObservacao: [], formulario: null }, completo: false }], adicionais: [] },
     equipamentosUnidade: [], checklistsPorTipo: {}, cadastro: null, correcao,
   }) as unknown as RetratoAtividade;
-  const op = (seq: number, dados: CorrecaoEquipamento, estado = "pendente") => ({ seq, id: `op${seq}`, estado, atividadeId: "a1", tipo: "corrigirEquipamento", equipamentoId: "e1", em: "2026-12-07T13:00:00.000Z", dados }) as unknown as OperacaoFila;
+  // O modo de quando o técnico salvou vai na gravação (`correcaoNaTela`, o mesmo da unidade externa): a folha marca na
+  // conferência
+  const op = (seq: number, dados: CorrecaoEquipamento, estado = "pendente", naTela = false) => ({ seq, id: `op${seq}`, estado, atividadeId: "a1", tipo: "corrigirEquipamento", equipamentoId: "e1", em: "2026-12-07T13:00:00.000Z", dados, ...(naTela && { correcaoNaTela: true }) }) as unknown as OperacaoFila;
 
   it("com conferência: o tipo, a sala e a capacidade novos já valem (título, descrição e local refeitos)", () => {
     const r = retrato({ modo: "CONFERENCIA", tipos: TIPOS });
-    const x = estadoDaAtividade(r, [op(1, { campos: { tipoEquipamentoId: "te2", localizacao: "Sala 2", capacidade: "18000 BTU/h" } })]);
+    const x = estadoDaAtividade(r, [op(1, { campos: { tipoEquipamentoId: "te2", localizacao: "Sala 2", capacidade: "18000 BTU/h" } }, "pendente", true)]);
     const e = x.equipamentos[0].equipamento;
     expect(e).toMatchObject({ tipo: { id: "te2", nome: "Cassete" }, tipoChave: "CASSETE", ambiente: "Sala 2", local: "Sala 2", capacidade: "18000 BTU/h" });
     expect(e.descricao).toContain("Cassete");
@@ -101,7 +103,7 @@ describe("na tela do aparelho (sem sinal também)", () => {
   });
 
   it("com conferência, o que não muda de fato (mesma grafia) não entra", () => {
-    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "SALA 1", setor: "Térreo" } })]);
+    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "SALA 1", setor: "Térreo" } }, "pendente", true)]);
     expect(x.equipamentos[0].equipamento).toMatchObject({ ambiente: "Sala 1", setor: "Térreo", correcaoLocal: { campos: ["Setor"] } });
   });
 
@@ -110,12 +112,24 @@ describe("na tela do aparelho (sem sinal também)", () => {
     expect(x.equipamentos[0].equipamento).toMatchObject({ ambiente: "Sala 1", local: "Sala 1", correcaoLocal: { modo: "SUGERE", campos: ["Sala"] } });
   });
 
-  it("desligado (correcao null) ou retrato antigo: a tela não muda, quem decide é o servidor", () => {
-    for (const c of [null, undefined]) {
-      const x = estadoDaAtividade(retrato(c), [op(1, { campos: { localizacao: "Sala 2" } })]);
-      expect(x.equipamentos[0].equipamento.ambiente).toBe("Sala 1");
-      expect(x.equipamentos[0].equipamento.correcaoLocal).toBeUndefined();
+  it("vale o modo de quando o técnico salvou, não o do retrato de agora (um jeito só com a unidade externa)", () => {
+    for (const c of [null, undefined, { modo: "SUGERE" as const, tipos: TIPOS }]) {
+      const com = estadoDaAtividade(retrato(c), [op(1, { campos: { localizacao: "Sala 2" } }, "pendente", true)]).equipamentos[0].equipamento;
+      expect(com).toMatchObject({ ambiente: "Sala 2", correcaoLocal: { modo: "CONFERENCIA", campos: ["Sala"] } });
     }
+    const sem = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "Sala 2" } })]).equipamentos[0].equipamento;
+    expect(sem).toMatchObject({ ambiente: "Sala 1", correcaoLocal: { modo: "SUGERE", campos: ["Sala"] } });
+  });
+
+  it("a correção da unidade externa (item 12) não marca a ficha; a que leva os dois mostra os dois", () => {
+    expect(temCampoDaFolha({ campos: { externaFluido: "R-410A" } })).toBe(false);
+    expect(temCampoDaFolha({ campos: { setor: null } })).toBe(true);
+    const r = retrato({ modo: "CONFERENCIA", tipos: TIPOS });
+    const so = estadoDaAtividade(r, [op(1, { campos: { externaFluido: "R-410A" } }, "pendente", true)]).equipamentos[0].equipamento;
+    expect(so.correcaoLocal).toBeUndefined();
+    expect(so.externa).toMatchObject({ fluido: "R-410A" });
+    const os2 = estadoDaAtividade(r, [op(1, { campos: { localizacao: "Sala 2", externaFluido: "R-410A" } }, "pendente", true)]).equipamentos[0].equipamento;
+    expect(os2).toMatchObject({ ambiente: "Sala 2", externa: { fluido: "R-410A" }, correcaoLocal: { campos: ["Sala"] } });
   });
 
   it("aplicarCorrecaoNaTela direto: a segunda correção soma os rótulos", () => {
@@ -132,7 +146,7 @@ describe("na tela do aparelho (sem sinal também)", () => {
     expect(NAO_TRAVAM.has("corrigirEquipamento")).toBe(true);
     expect(travaAtividade({ estado: "erro", tipo: "corrigirEquipamento" })).toBe(false);
     expect(NAO_VALEM_RECUSADAS.has("corrigirEquipamento")).toBe(true);
-    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "Sala 2" } }, "erro")]);
+    const x = estadoDaAtividade(retrato({ modo: "CONFERENCIA", tipos: TIPOS }), [op(1, { campos: { localizacao: "Sala 2" } }, "erro", true)]);
     expect(x.equipamentos[0].equipamento.ambiente).toBe("Sala 1");
   });
 

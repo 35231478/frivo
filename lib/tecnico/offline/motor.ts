@@ -149,9 +149,13 @@ export interface OpcoesMotor {
  * (service worker, "frivo-imagens") assim que o retrato chega — a ficha abre com a foto mesmo sem sinal. Só no
  * navegador com o service worker no controle (sem ele não há onde guardar; nos testes, não faz nada).
  */
-export function preCarregarFotosDaFicha(r: Pick<RetratoAtividade, "fichas">): number {
+export function preCarregarFotosDaFicha(r: Pick<RetratoAtividade, "fichas"> & Partial<Pick<RetratoAtividade, "execucao" | "equipamentosUnidade">>): number {
   if (typeof window === "undefined" || typeof Image === "undefined" || typeof navigator === "undefined" || !navigator.serviceWorker?.controller) return 0;
-  const urls = [...new Set(Object.values(r.fichas ?? {}).map((f) => f.foto).filter((u): u is string => !!u))];
+  // Item 12 (A30+A31): e as fotos da unidade externa dos equipamentos da OS e das condensadoras a que eles estão ligados
+  const daOs = r.execucao?.equipamentos.map((q) => q.equipamento) ?? [];
+  const ligadas = new Set(daOs.map((e) => e.ligadaAId).filter(Boolean));
+  const externas = [...daOs, ...(r.equipamentosUnidade ?? []).filter((u) => ligadas.has(u.id))].flatMap((e) => (e.fotosExterna ?? []).map((f) => f.src));
+  const urls = [...new Set([...Object.values(r.fichas ?? {}).map((f) => f.foto), ...externas].filter((u): u is string => !!u && !u.startsWith("data:")))];
   for (const u of urls) { const img = new Image(); img.decoding = "async"; img.src = u; }
   return urls.length;
 }
@@ -528,7 +532,7 @@ export class MotorSync {
     const semOs = new Set<string>();
     let falhouRede = false;
     let recusa: string | null = null;
-    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, conflitos: _cf, ...op }) => op);
+    const paraEnviar = fila.map(({ seq: _s, criadoEm: _c, estado: _e, tentativas: _t, erro: _er, status: _st, enviadaEm: _en, osNumero: _os, correcaoNaTela: _ct, conflitos: _cf, ...op }) => op);
     // N5/N6/N11: o que saiu num envio sem resposta certa e já não está na fila não precisa mais ser lembrado
     const naFila = new Set(toda.map((o) => o.id));
     const antes = incertos.size;

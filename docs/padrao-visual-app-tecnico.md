@@ -313,6 +313,40 @@ Substitui o que acima diz o contrário.
 - O modelo é o do escritório (#461): operação `corrigirEquipamento` e `lib/equipamento/alteracoes-campo*`; o escritório
   confere em Equipamentos › Conferir cadastro. Regras do aparelho: `lib/tecnico/corrigir-equipamento.ts`; tela:
   `components/tecnico/corrigir-equipamento.tsx`. Prints: `docs/prints/app-corrigir-equipamento/`.
+- Na tela, vale o modo de quando o técnico salvou (a gravação leva `correcaoNaTela`, o mesmo da unidade externa):
+  a mesma correção mostra os campos da folha e os da unidade externa, numa aplicação só (`lib/tecnico/offline/estado`).
+
+## Unidade externa depois do cadastro (item 12, 2ª rodada, A30+A31)
+
+- Entra pelo "⋯" do equipamento: **Unidade externa** na evaporadora, **Ligar evaporadoras** na condensadora. Abre em
+  **tela cheia** (`TelaInterna`, voltar "o equipamento"), com a OS aberta para gravar.
+- Duas permissões, cada parte com a sua:
+  - **Ligar, desligar e fotos**: "Equipamentos › Editar" (a mesma da ligação no escritório) e "Permitir cadastrar
+    equipamento em campo". Sem elas, a tela não mostra Ligada a, Sugestão, Escolher nem as fotos.
+  - **Dados da unidade externa**: seguem "O técnico corrige dados do equipamento" (#461), como os outros campos do
+    cadastro. "Sim, com conferência do escritório": grava na hora e o escritório confere. "Só sugere": o botão vira
+    **Sugerir**, o cadastro não muda e aparece o cartão com a pílula **Sugestão** (a mesma do escritório), "A conferir"
+    e o que foi sugerido. "Não": a seção some.
+- Evaporadora, de cima para baixo:
+  - **Ligada a**: o card da condensadora (a sala em negrito, a linha da lista embaixo) com Trocar e Desligar. O
+    Desligar mostra a faixa "Unidade externa desligada · Desfazer" (a mesma do desvincular).
+  - **Sugestão**: um card-botão com a sala, o motivo em letra pequena ("Mesma série da etiqueta", "Mesma sala"...)
+    e "Ligar" à direita. Nunca liga sozinha.
+  - "Ler etiqueta da condensadora" (o leitor do cadastro, com "Ler de novo") e "Escolher condensadora cadastrada" (a
+    lista, com busca a partir de 6). Sem sinal, a mesma frase do cadastro: "Sem sinal: a etiqueta será lida quando o
+    sinal voltar."; a leitura sai sozinha quando o sinal volta e, se a tela fechar antes, a etiqueta fica guardada.
+  - Sem ligação: **Dados da unidade externa** (marca, modelo, série, capacidade + unidade, fluido, tensão e o Local
+    com as opções rápidas em pílulas; a escolhida em cinza escuro) e Salvar, apagado enquanto nada mudou.
+  - **Fotos da unidade externa** "N de 5": miniaturas e "Foto da unidade externa" (só pela câmera). A foto ainda no
+    aparelho tem "no aparelho" e o X; a que já subiu não sai pelo app.
+- Condensadora: o card dela; **Ligadas** (cada uma com Desligar); **Sugeridas** com "Ligar as N sugeridas";
+  **Evaporadoras desta unidade** com caixa de marcar e "Ligar (N)"; as fotos.
+- As opções do Local são da empresa (`configuracoes.app_locais_externa`; nulo = Telhado, Fachada, Sacada, Casa de
+  máquinas, Área técnica; lista vazia = só o campo). O cadastro em campo usa o mesmo bloco de campos
+  (`CamposDaExterna`); na condensadora, o cadastro ganha Fluido e Tensão.
+- A ficha mostra capacidade, fluido e tensão da externa só quando preenchidos, e as fotos da unidade externa.
+- Regras: `lib/tecnico/unidade-externa.ts`; servidor: `lib/execucao/unidade-externa-campo.ts`; telas:
+  `components/tecnico/unidade-externa.tsx` e `components/tecnico/campos-externa.tsx`.
 
 ## Continuidade entre equipes (A26 no app, item 15, 2ª rodada)
 

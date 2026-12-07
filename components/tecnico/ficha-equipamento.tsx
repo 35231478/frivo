@@ -9,7 +9,8 @@ import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { BARRA_DIVIDIDA, CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { PartesDoEquipamento } from "@/components/tecnico/os-moldura";
 import { SeloGarantia } from "@/components/tecnico/garantia";
-import { BotaoFoto } from "@/components/tecnico/captura";
+import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { donoDaExterna, fotosDaExterna } from "@/lib/tecnico/unidade-externa";
 import { ComentariosDaOs } from "@/components/tecnico/comentarios";
 import { FolhaCorrigirEquipamento } from "@/components/tecnico/corrigir-equipamento";
 import { LeitorEtiqueta } from "@/components/tecnico/leitor-etiqueta";
@@ -63,6 +64,7 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const linha = linhaDoEquipamento(atual);
   const tecnicos = linhasDadosTecnicos(atual, ficha, qrAtual?.codigo ?? null);
   const externa = blocoUnidadeExterna(atual, conhecidos);
+  const fotosExterna = fotosDaExterna(donoDaExterna(atual, conhecidos).dono);
   const idade = ficha ? idadeDoEquipamento(ficha.tecnicos) : null;
   const pmoc = seloPmoc(ficha?.pmoc);
 
@@ -186,9 +188,15 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
 
             <section className="space-y-2" data-ficha-externa>
               <h3 className={TITULO_GRUPO}>Unidade externa</h3>
-              {externa.vazio
+              {externa.vazio && !fotosExterna.length
                 ? <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")} data-ficha-sem-externa>Sem unidade externa no cadastro.</p>
-                : <Linhas linhas={externa.linhas} />}
+                : !externa.vazio && <Linhas linhas={externa.linhas} />}
+              {/* Item 12 (A30): as fotos da unidade externa (o aparelho e onde fica) — as da condensadora ligada, ou as dele */}
+              {fotosExterna.length > 0 && (
+                <div className={cn(CARTAO, "p-3 flex flex-wrap gap-3")} data-ficha-externa-fotos={fotosExterna.length}>
+                  {fotosExterna.map((f, i) => <Miniatura key={f.clientId ?? f.src} src={f.src} alt={`foto ${i + 1} da unidade externa`} pendente={f.pendente} />)}
+                </div>
+              )}
             </section>
 
             <section className="space-y-2" data-ficha-tecnicos>
