@@ -528,7 +528,8 @@ describe("correção T3: a OS do defeito (15 equipamentos, 11 sem série, 8 ELGI
     await clicar($("[data-ler-etiqueta]"));
     await fotografar($("[data-leitor-foto-input]"), "etiqueta.jpg");
     await esperarAte(() => !!$('[data-leitor-resultado="naoAchou"]'), "sem leitura");
-    expect(texto($("[data-leitor-motivo]"))).toBe("Sem sinal: a etiqueta não foi lida no aparelho.");
+    // A23: antes "Sem sinal: a etiqueta não foi lida no aparelho." — agora a leitura espera o sinal ("Ler de novo" e sozinha)
+    expect(texto($("[data-leitor-motivo]"))).toBe("Sem sinal: a etiqueta será lida quando o sinal voltar.");
     expect(texto(document.body)).not.toContain("Nenhum equipamento desta localização");
     expect(texto($("[data-leitor-cadastrar]"))).toBe("Cadastrar este equipamento");
   });
