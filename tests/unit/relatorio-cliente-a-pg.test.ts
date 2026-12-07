@@ -87,8 +87,9 @@ describe.skipIf(!URL_PG)("relatório ao cliente, erros e excesso (PostgreSQL rea
       { id: "tB", empresaId: "e2", nome: "Da outra" },
     ] });
     const tipoEq = await prisma.tipoEquipamentoCustom.create({ data: { empresaId: "e1", nome: "Split Hi-Wall (parede)", chaveEnum: "AR_CONDICIONADO_SPLIT" } });
-    const itens = await Promise.all(["Produto aplicado na evaporadora e bandeja", "Dreno livre"].map((texto) =>
-      prisma.checklistTipoItem.create({ data: { empresaId: "e1", tipoEquipamentoId: tipoEq.id, texto } })));
+    // A ordem do checklist é a do cadastro (`ordem`): com as duas em 0 o banco devolve em qualquer ordem e o teste oscilava
+    const itens = await Promise.all(["Produto aplicado na evaporadora e bandeja", "Dreno livre"].map((texto, ordem) =>
+      prisma.checklistTipoItem.create({ data: { empresaId: "e1", tipoEquipamentoId: tipoEq.id, texto, ordem } })));
     await prisma.cliente.create({ data: { id: "c1", empresaId: "e1", nome: "Escola Exemplo", cpfCnpj: "33.333.333/0001-33" } });
     await prisma.cliente.create({ data: { id: "c2", empresaId: "e2", nome: "Outro cliente", cpfCnpj: "44.444.444/0001-44" } });
     await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Prédio principal" } });
