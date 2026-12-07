@@ -179,7 +179,8 @@ const geraOcorrencia = (os: Os) => osGeraOcorrencia({ origem: os.origem, periodo
 
 /** A OS nasceu de uma ocorrência: é a corretiva gerada dela, ou veio do orçamento gerado dela */
 async function osDeOcorrencia(os: { id: string; orcamentoOrigemId: string | null }): Promise<boolean> {
-  return (await prisma.pmocOcorrencia.count({ where: { OR: [{ osCorretivaId: os.id }, ...(os.orcamentoOrigemId ? [{ orcamentoId: os.orcamentoOrigemId }] : [])] } })) > 0;
+  // A34: a Ocorrência fora do PMOC (tipo gravado) não conta; a corretiva dela entra no livro do plano como toda OS
+  return (await prisma.pmocOcorrencia.count({ where: { tipo: null, OR: [{ osCorretivaId: os.id }, ...(os.orcamentoOrigemId ? [{ orcamentoId: os.orcamentoOrigemId }] : [])] } })) > 0;
 }
 
 /** Cria a ocorrência da OS para UM equipamento no plano (usada pelo gancho e pelo "Trazer do período") */
@@ -234,7 +235,7 @@ export async function sincronizarOcorrenciasDaOs(osId: string, empresaId: string
       const fim = fimDaOs(os, equipamentoId);
       if (!o) {
         // Nada de duplicar a ocorrência que o escritório já ligou à mesma OS e equipamento
-        const manual = await tx.pmocOcorrencia.count({ where: { empresaId, ordemServicoId: os.id, equipamentoId, origem: { notIn: [...ORIGENS_AUTOMATICAS] }, ativo: true } });
+        const manual = await tx.pmocOcorrencia.count({ where: { empresaId, ordemServicoId: os.id, equipamentoId, origem: { notIn: [...ORIGENS_AUTOMATICAS] }, ativo: true, tipo: null } });
         if (manual) continue;
         const plano = await planoVigenteDoEquipamento(tx, empresaId, equipamentoId, diaDaAbertura(os));
         if (!plano || plano.clienteId !== os.clienteId) continue;
@@ -322,7 +323,7 @@ async function candidatosDoPeriodo(pmocId: string, empresaId: string, agora: Dat
     }),
   ]);
   const jaLigadas = new Set((await prisma.pmocOcorrencia.findMany({
-    where: { empresaId, ordemServicoId: { in: ordens.map((o) => o.id) }, OR: [{ origem: ORIGEM_OS }, { origem: { notIn: [...ORIGENS_AUTOMATICAS] } }] },
+    where: { empresaId, tipo: null, ordemServicoId: { in: ordens.map((o) => o.id) }, OR: [{ origem: ORIGEM_OS }, { origem: { notIn: [...ORIGENS_AUTOMATICAS] } }] },
     select: { ordemServicoId: true, equipamentoId: true },
   })).map((o) => `${o.ordemServicoId}:${o.equipamentoId}`));
   return {

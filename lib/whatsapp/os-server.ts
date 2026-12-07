@@ -20,6 +20,9 @@ import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { podeVer, papelNoAtendimento, tituloDaConversa, type PapelAtendimento } from "./atendimento";
 import { evento, urlMidia } from "./atendimento-server";
 import { formatarTelefone } from "./telefone";
+import { ocorrenciasLigadas } from "@/lib/ocorrencias/quem-trata-server";
+import { registrarOcorrencia } from "@/lib/ocorrencias/registrar-server";
+import { ErroOcorrencias } from "@/lib/ocorrencias/servidor";
 import { MAX_MIDIAS_NA_OS, MSG_SEM_CLIENTE, acoesDeOs, descricaoSugerida, midiaParaOs, nomeDoAnexo, textoEvento, type AcoesDeOs, type PermissoesOs } from "./os";
 
 /** Quem pede (o que exigirAtendimento devolve) */
@@ -50,6 +53,8 @@ export interface VinculoTela {
 
 export interface PainelOs {
   acoes: AcoesDeOs;
+  /** A34: pode "Registrar como reclamação" (Ocorrências) */
+  reclamacao: boolean;
   /** Por que não dá para abrir (sem cliente), para a tela */
   motivo: string | null;
   vinculos: VinculoTela[];
@@ -98,11 +103,42 @@ async function vinculosDa(ctx: ContextoOs, conversaId: string, acoes: AcoesDeOs)
   ].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }
 
+/** A34: "Registrar como reclamação": quem atende, com o cliente vinculado e as Ocorrências ligadas na empresa */
+async function podeReclamar(ctx: ContextoOs, c: Conversa): Promise<boolean> {
+  return ctx.papel.atender && !!c.clienteId && (await ocorrenciasLigadas(ctx.empresaId));
+}
+
 export async function painelOs(ctx: ContextoOs, id: string): Promise<PainelOs | null> {
   const c = await conversaDe(ctx.empresaId, id);
   if (!c || !podeVer(ctx.papel, c)) return null;
   const acoes = await acoesPara(ctx, c);
-  return { acoes, motivo: c.clienteId ? null : MSG_SEM_CLIENTE, vinculos: await vinculosDa(ctx, c.id, acoes) };
+  return { acoes, reclamacao: await podeReclamar(ctx, c), motivo: c.clienteId ? null : MSG_SEM_CLIENTE, vinculos: await vinculosDa(ctx, c.id, acoes) };
+}
+
+/**
+ * A34 — "Registrar como reclamação": a conversa vira uma ocorrência do tipo Reclamação (origem WhatsApp), com o cliente
+ * da conversa, para quem trata reclamações (Configurações › Ocorrências). A conversa ganha a linha do evento.
+ */
+export async function registrarReclamacao(
+  ctx: ContextoOs, id: string, pedido: { descricao: string; unidadeId?: string | null; equipamentoId?: string | null }, agora: Date = new Date(),
+): Promise<ResultadoOs> {
+  const c = await conversaDe(ctx.empresaId, id);
+  if (!c || !podeVer(ctx.papel, c)) return falha(404, "Conversa não encontrada.");
+  if (!c.clienteId) return falha(409, MSG_SEM_CLIENTE);
+  if (!(await podeReclamar(ctx, c))) return falha(403, "Sem permissão para registrar reclamação (precisa atender, e as Ocorrências ligadas).");
+  const equipamentoId = pedido.equipamentoId && (await temModulo(ctx.empresaId, "equipamentos")) ? pedido.equipamentoId : null;
+  try {
+    await registrarOcorrencia({
+      empresaId: ctx.empresaId, origem: "WHATSAPP", tipo: "RECLAMACAO", clienteId: c.clienteId, unidadeId: pedido.unidadeId ?? null, equipamentoId,
+      descricao: pedido.descricao, usuarioId: ctx.papel.usuarioId, textoEvento: `Atendimento WhatsApp (${titulo(c)}): ${pedido.descricao.trim()}`,
+    });
+  } catch (e) {
+    if (e instanceof ErroOcorrencias) return falha(e.status, e.message);
+    throw e;
+  }
+  await evento(ctx.empresaId, c.id, ctx.papel.usuarioId, textoEvento.registrouReclamacao(ctx.nome), agora);
+  const painel = await painelOs(ctx, id);
+  return painel ? { ok: true, painel } : falha(404, "Conversa não encontrada.");
 }
 
 /* ───────── o que os formulários precisam ───────── */

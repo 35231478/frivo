@@ -1,4 +1,4 @@
-import { PauseCircle, Receipt } from "lucide-react";
+import { AlertTriangle, PauseCircle, Receipt } from "lucide-react";
 import { ANCORA_ISS_MUNICIPIOS } from "@/lib/fiscal/iss-municipio";
 import {
   Boxes, Building2, CalendarClock, Clock, Cog, FileBadge, FileSignature, FileSpreadsheet, Headset, IdCard, Landmark, ListChecks, Mail, Package, Printer, QrCode, ScrollText, ShieldCheck, Tags,
@@ -63,6 +63,8 @@ export const SECOES_CONFIGURACOES: SecaoConfig[] = [
           { id: "impressao-os", href: "/configuracoes/impressao-os", icone: Printer, label: "Impressão da OS", dica: "Seções do relatório da OS e o que o cliente vê" },
           // Leva 05/12 (R2): quando o relatório vai ao cliente (conferir antes ou automático) e o modelo da mensagem
           { id: "envio-relatorio", href: "/configuracoes", modulo: "configuracoes", icone: Send, label: "Envio do relatório", dica: "Quando o relatório vai ao cliente e o modelo da mensagem" },
+          // A34: quem trata cada tipo de ocorrência, escalonamento, avisos, lembretes e reincidência
+          { id: "ocorrencias", href: "/configuracoes", modulo: "configuracoes", icone: AlertTriangle, label: "Ocorrências", dica: "Quem trata equipamento parado, em atenção, reclamação e impedimento, e os lembretes" },
           { id: "horario-comercial", href: "/configuracoes/horario-comercial", icone: CalendarClock, label: "Horário comercial", dica: "Dias e horas de expediente, usados no prazo de atendimento dos contratos" },
         ],
       },

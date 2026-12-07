@@ -4,6 +4,7 @@ import { aoConcluirOs } from "@/lib/os/ao-concluir-server";
 import { estagioAutomatico, statusCorresponde, statusDoEstagio, type StatusOsGravado } from "@/lib/os/status";
 import { semDerrubar, sincronizarOcorrenciasDaOs } from "@/lib/pmoc-ocorrencias-auto-server";
 import { pendenciaPedidaPeloTecnico, semDerrubarPendencia } from "@/lib/orcamentos/pendencia-server";
+import { semDerrubarOcorrencias, sincronizarOcorrenciasDaOs as sincronizarOcorrenciasA34 } from "@/lib/ocorrencias/servidor";
 
 /**
  * Recalcula e GRAVA o status automático da OS depois de qualquer mudança que o afete
@@ -27,6 +28,8 @@ export async function sincronizarStatusOs(osId: string, empresaId: string, usuar
   if (status !== null) await semDerrubar("OS", () => sincronizarOcorrenciasDaOs(osId, empresaId, usuarioId ?? null));
   // R5: o "Precisa de orçamento" que o técnico marcou no app abre a pendência (em qualquer OS, concluída ou não)
   if (status !== null) await semDerrubarPendencia(() => pendenciaPedidaPeloTecnico(osId, empresaId));
+  // A34: a situação de cada equipamento nas visitas concluídas e o impedimento abrem, acrescentam ou fecham a Ocorrência
+  if (status !== null) await semDerrubarOcorrencias("OS", () => sincronizarOcorrenciasA34(osId, empresaId, usuarioId ?? null));
   return status;
 }
 

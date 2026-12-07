@@ -60,6 +60,8 @@ export interface EscopoDoSino {
   pedidosCliente: boolean;
   /** PJ4.2 (item 17): material de campo esperando a conferência — quem confere (OS › Editar), nunca o técnico; entra no número */
   materiaisConferir: boolean;
+  /** A34: as ocorrências abertas que estão com a pessoa (quem trata algum tipo), se a regra do tipo avisa no sino */
+  ocorrencias: boolean;
   /** NF chegou num pedido que a própria pessoa fez: sempre (é dela) */
   nfDosMeusPedidos: true;
   /** Colaborador com aviso obrigatório e sem notificações no celular (lib/push/regras-app): quem vê Equipes; só no painel */
@@ -112,6 +114,7 @@ export function escopoDoSino({ permissoes, role, restrito }: QuemPergunta): Esco
     contasReceberHoje: daEmpresa && p("financeiro", "contasReceber"),
     pedidosCliente: daEmpresa && verOrdens,
     materiaisConferir: daEmpresa && p("ordens", "editar"),
+    ocorrencias: daEmpresa && (["tratarParado", "tratarAtencao", "tratarReclamacao", "tratarImpedimento"] as const).some((a) => p("ocorrencias", a)),
     nfDosMeusPedidos: true,
     semNotificacoes: daEmpresa && p("equipes", "visualizar"),
     projetos: daEmpresa && p("projetos", "visualizar"),

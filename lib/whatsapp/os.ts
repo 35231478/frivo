@@ -90,6 +90,8 @@ export const textoEvento = {
   desvinculouOs: (quem: string, os: string) => `${quem} desvinculou a OS ${os}`,
   criouOrcamento: (quem: string, codigo: string) => `${quem} criou o orçamento ${codigo}`,
   desvinculouOrcamento: (quem: string, codigo: string) => `${quem} desvinculou o orçamento ${codigo}`,
+  /** A34: a reclamação registrada daqui vai para Ocorrências */
+  registrouReclamacao: (quem: string) => `${quem} registrou a conversa como reclamação (Ocorrências)`,
 };
 function sufixoAnexos(n: number) {
   return n === 0 ? "" : n === 1 ? " com 1 arquivo da conversa" : ` com ${n} arquivos da conversa`;

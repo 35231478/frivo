@@ -201,6 +201,11 @@ export async function PUT(req: NextRequest) {
     telaInicialEscritorio: _inicioEscritorio, telaInicialCampo: _inicioCampo,
     // Leva 05/12 (R2) — envio do relatório ao cliente: rota própria (/api/configuracoes/envio-relatorio); a tela geral não sobrescreve
     relatorioEnvioModo: _relEnvModo, relatorioEnvioMensagem: _relEnvMsg,
+    // A34 — Ocorrências: rota própria (/api/configuracoes/ocorrencias); a tela geral não sobrescreve
+    ocorrenciasLigadas: _ocLig, ocorrenciasLigadasEm: _ocLigEm, ocorrenciasReincidenciaDias: _ocReinc,
+    ocorrenciasLembreteOrcarDias: _ocLemOrcar, ocorrenciasLembreteEnviadoDias: _ocLemEnv, ocorrenciasLembreteAprovadoDias: _ocLemAprov,
+    ocorrenciasLembreteRecusadoDias: _ocLemRecus, ocorrenciasComissaoIndicacao: _ocComissao,
+    ocorrenciasPortalAtencao: _ocPortalAtencao, ocorrenciasPortalReclamacao: _ocPortalReclamacao,
     ...entrada
   } = semCampoMorto(body);
   const parsed = configuracaoSchema.safeParse(entrada);

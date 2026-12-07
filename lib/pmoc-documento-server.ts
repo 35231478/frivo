@@ -30,7 +30,9 @@ export async function configPmoc(empresaId: string, db: Db = prisma): Promise<Co
 
 /* ───────── histórico ───────── */
 
-export function registrarHistorico(db: Db, h: { pmocId: string; usuarioId?: string | null; acao: string; detalhes?: string | null }) {
+/** A trilha do plano (A34: a ocorrência fora do PMOC não tem plano, e não grava aqui) */
+export async function registrarHistorico(db: Db, h: { pmocId: string | null; usuarioId?: string | null; acao: string; detalhes?: string | null }) {
+  if (!h.pmocId) return null;
   return db.pmocHistorico.create({ data: { pmocId: h.pmocId, usuarioId: h.usuarioId ?? null, acao: h.acao, detalhes: h.detalhes ?? null } });
 }
 

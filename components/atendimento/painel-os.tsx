@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ClipboardPlus, FileSignature, FileText, Link2, Loader2, Paperclip, Unlink } from "lucide-react";
+import { ClipboardPlus, FileSignature, FileText, Link2, Loader2, MessageSquareWarning, Paperclip, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FormField } from "@/components/ui/form-field";
@@ -21,7 +21,7 @@ const Titulo = ({ children }: { children: React.ReactNode }) => (
 const COMO: Record<string, string> = { ABRIU: "Aberta daqui", VINCULOU: "Vinculada", CRIOU: "Criado daqui" };
 const PRIORIDADES = ["BAIXA", "NORMAL", "ALTA", "URGENTE", "CRITICO"] as const;
 
-type Formulario = { tipo: "abrir" } | { tipo: "vincular" } | { tipo: "anexar"; vinculo: VinculoTela };
+type Formulario = { tipo: "abrir" } | { tipo: "vincular" } | { tipo: "anexar"; vinculo: VinculoTela } | { tipo: "reclamacao" };
 
 /**
  * ATENDIMENTO WHATSAPP — da conversa para a OS, no painel direito (abaixo do cliente):
@@ -79,7 +79,7 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
   }
 
   const { acoes, vinculos, motivo } = painel;
-  const algumaAcao = acoes.abrir || acoes.vincular || acoes.criarOrcamento;
+  const algumaAcao = acoes.abrir || acoes.vincular || acoes.criarOrcamento || painel.reclamacao;
   // Quem não vê OS nem orçamentos não tem o que fazer aqui
   if (!acoes.verOs && !acoes.verOrcamentos && !algumaAcao) return null;
 
@@ -146,6 +146,11 @@ export function PainelOsDaConversa({ conversaId, clienteId, aoMudar }: {
               <FileSignature className="w-4 h-4" aria-hidden />Criar orçamento
             </Link>
           )}
+          {painel.reclamacao && (
+            <Button size="sm" variant="secondary" onClick={() => setForm({ tipo: "reclamacao" })} data-registrar-reclamacao>
+              <MessageSquareWarning className="w-4 h-4" aria-hidden />Registrar como reclamação
+            </Button>
+          )}
         </div>
       )}
 
@@ -183,7 +188,9 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
   }, [tipo, conversaId]);
 
   const equipamentos = useMemo(() => (opcoes?.equipamentos ?? []).filter((e) => !unidadeId || e.unidadeId === unidadeId), [opcoes, unidadeId]);
-  const titulo = tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular a uma OS" : "Anexar arquivos da conversa";
+  const titulo = tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular a uma OS" : tipo === "reclamacao" ? "Registrar como reclamação" : "Anexar arquivos da conversa";
+  // Abrir OS e reclamação: endereço, equipamento e descrição
+  const comLocal = tipo === "abrir" || tipo === "reclamacao";
   const alvo = form?.tipo === "anexar" ? (form.vinculo.chamado ?? `OS ${form.vinculo.numero}`) : null;
   const curta = descricao.trim().length < 5;
 
@@ -192,6 +199,9 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
     if (form.tipo === "abrir") {
       await aoEnviar({ acao: "abrir", descricao: descricao.trim(), unidadeId: unidadeId || null, equipamentoId: equipamentoId || null, prioridade, midias },
         (j) => `Solicitação ${j.os?.chamado ?? j.os?.numero ?? ""} aberta. Aceite na caixa de Solicitações para agendar.`);
+    } else if (form.tipo === "reclamacao") {
+      await aoEnviar({ acao: "reclamacao", descricao: descricao.trim(), unidadeId: unidadeId || null, equipamentoId: equipamentoId || null },
+        () => "Reclamação registrada em Ocorrências.");
     } else if (form.tipo === "vincular") {
       await aoEnviar({ acao: "vincular", ordemServicoId: osId, midias }, () => "Conversa vinculada à OS.");
     } else {
@@ -199,16 +209,18 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
     }
   }
 
-  const pode = tipo === "abrir" ? !curta : tipo === "vincular" ? !!osId : midias.length > 0;
+  const pode = comLocal ? !curta : tipo === "vincular" ? !!osId : midias.length > 0;
   return (
     <Modal aberto={!!form} onFechar={aoFechar} titulo={titulo} tamanho="lg">
       <div className="space-y-4" data-modal-os={tipo ?? undefined}>
         {falhou && <p className="text-sm text-atrasado-texto">Não foi possível carregar os dados da conversa.</p>}
         {!opcoes && !falhou && <p className="text-sm text-ink-muted inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" aria-hidden />Carregando</p>}
         {opcoes && (<>
-          {tipo === "abrir" && (<>
+          {comLocal && (<>
             <p className="text-sm text-ink-muted">
-              Entra na caixa de Solicitações de {opcoes.cliente?.nome ?? "cliente"}, como os chamados do portal. O Aceitar agenda.
+              {tipo === "abrir"
+                ? <>Entra na caixa de Solicitações de {opcoes.cliente?.nome ?? "cliente"}, como os chamados do portal. O Aceitar agenda.</>
+                : <>Entra em Ocorrências como reclamação de {opcoes.cliente?.nome ?? "cliente"}, para quem trata reclamações.</>}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <FormField label="Endereço">
@@ -223,13 +235,15 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
                   {equipamentos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                 </Select>
               </FormField>
-              <FormField label="Prioridade">
-                <Select value={prioridade} onChange={(e) => setPrioridade(e.target.value)} data-campo="prioridade">
-                  {PRIORIDADES.map((p) => <option key={p} value={p}>{LABELS_PRIORIDADE[p]}</option>)}
-                </Select>
-              </FormField>
+              {tipo === "abrir" && (
+                <FormField label="Prioridade">
+                  <Select value={prioridade} onChange={(e) => setPrioridade(e.target.value)} data-campo="prioridade">
+                    {PRIORIDADES.map((p) => <option key={p} value={p}>{LABELS_PRIORIDADE[p]}</option>)}
+                  </Select>
+                </FormField>
+              )}
             </div>
-            <FormField label="Descrição" hint="Veio do que o cliente escreveu neste atendimento. Ajuste se precisar." error={descricao && curta ? "Descreva o pedido (mín. 5 caracteres)." : undefined}>
+            <FormField label="Descrição" hint="Veio do que o cliente escreveu neste atendimento. Ajuste se precisar." error={descricao && curta ? (tipo === "abrir" ? "Descreva o pedido (mín. 5 caracteres)." : "Conte a reclamação (mín. 5 caracteres).") : undefined}>
               <Textarea value={descricao} onChange={(e) => setDescricao(e.target.value.slice(0, 2000))} rows={5} data-campo="descricao" />
             </FormField>
           </>)}
@@ -249,13 +263,13 @@ function FormularioOs({ conversaId, form, enviando, aoFechar, aoEnviar }: {
 
           {tipo === "anexar" && <p className="text-sm text-ink-muted">Os arquivos escolhidos entram nos anexos de {alvo}.</p>}
 
-          <EscolherMidias midias={opcoes.midias} escolhidas={midias} aoMudar={setMidias} />
+          {tipo !== "reclamacao" && <EscolherMidias midias={opcoes.midias} escolhidas={midias} aoMudar={setMidias} />}
         </>)}
 
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={aoFechar}>Cancelar</Button>
           <Button disabled={!opcoes || !pode} loading={enviando} onClick={() => void confirmar()} data-confirmar-os>
-            {tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular" : "Anexar"}
+            {tipo === "abrir" ? "Abrir OS" : tipo === "vincular" ? "Vincular" : tipo === "reclamacao" ? "Registrar" : "Anexar"}
           </Button>
         </div>
       </div>

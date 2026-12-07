@@ -29,14 +29,16 @@ async function ocorrenciaParaGerar(pmocId: string, ocorrenciaId: string, empresa
       pmoc: { select: { id: true, nome: true, ativo: true, clienteId: true, unidadeId: true } },
     },
   });
-  if (!o) throw new ErroOcorrencia("Ocorrência não encontrada", 404);
-  if (!o.pmoc.ativo) throw new ErroOcorrencia("PMOC inativo: reative antes de editar.", 409);
+  // Filtrada pelo plano: sempre tem o plano (A34: a ocorrência fora do PMOC não passa por aqui)
+  const pmoc = o?.pmoc;
+  if (!o || !pmoc) throw new ErroOcorrencia("Ocorrência não encontrada", 404);
+  if (!pmoc.ativo) throw new ErroOcorrencia("PMOC inativo: reative antes de editar.", 409);
   if (!o.ativo) throw new ErroOcorrencia("Ocorrência excluída: restaure antes de gerar.", 409);
   const equipamento = o.equipamento ? rotuloDoEquipamento(o.equipamento) : ROTULO_GERAL;
   // O local: o do equipamento (se ele ainda é do cliente do plano), senão o do plano
-  const doCliente = o.equipamento?.unidade?.clienteId === o.pmoc.clienteId;
-  const unidadeId = (doCliente ? o.equipamento?.unidadeId : null) ?? o.pmoc.unidadeId ?? null;
-  return { o, equipamento, unidadeId, equipamentoDaOs: doCliente && o.equipamento?.ativo ? o.equipamento.id : null };
+  const doCliente = o.equipamento?.unidade?.clienteId === pmoc.clienteId;
+  const unidadeId = (doCliente ? o.equipamento?.unidadeId : null) ?? pmoc.unidadeId ?? null;
+  return { o: { ...o, pmoc }, equipamento, unidadeId, equipamentoDaOs: doCliente && o.equipamento?.ativo ? o.equipamento.id : null };
 }
 
 /** Trava a ocorrência até o fim da transação (dois cliques ao mesmo tempo não geram dois) */

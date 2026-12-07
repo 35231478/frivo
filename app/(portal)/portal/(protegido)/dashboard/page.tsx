@@ -23,6 +23,8 @@ import { ResumoPmoc, Situacao } from "@/components/portal/equipamentos-portal";
 import { resumoDoPmoc } from "@/lib/portal/conformidade";
 import { hojeISO } from "@/lib/pmoc";
 import { modulosDoPortal, permissoesComModulos } from "@/lib/portal/modulos-server";
+import { equipamentosQuePrecisamDeAtencao } from "@/lib/ocorrencias/portal-server";
+import { AtencaoPortal } from "@/components/portal/atencao-portal";
 
 export const metadata: Metadata = { title: "Portal — Início" };
 export const dynamic = "force-dynamic";
@@ -51,7 +53,7 @@ export default async function PortalDashboard() {
   // OS só para quem tem verOS (ou abrirChamados, que acompanha o que abre); as visitas programadas, só com verOS
   const verChamados = !!(permissoes.verOS || permissoes.abrirChamados);
 
-  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, relatorios, planos, equipamentos] = await Promise.all([
+  const [abertas, tiposDeVisita, medicoesPend, boletos, contratosVencendo, orcamentos, relatorios, planos, equipamentos, precisamAtencao] = await Promise.all([
     verChamados ? prisma.ordemServico.findMany({
       where: { empresaId, clienteId, status: { in: [...ABERTOS] } }, select: SELECT_OS_PORTAL, orderBy: { criadoEm: "desc" }, take: 500,
     }) : Promise.resolve([]),
@@ -74,6 +76,8 @@ export default async function PortalDashboard() {
     }) : Promise.resolve([]),
     permissoes.verDocumentos && modulos.pmoc ? planosDoPortal(empresaId, clienteId, { verOS: false }) : Promise.resolve([]),
     permissoes.verEquipamentos ? equipamentosDoPortal({ empresaId, clienteId }) : Promise.resolve(null),
+    // A34: os parados e em atenção ainda abertos (Configurações › Ocorrências › Portal do cliente)
+    permissoes.verEquipamentos ? equipamentosQuePrecisamDeAtencao({ empresaId, clienteId }) : Promise.resolve([]),
   ]);
 
   // Serviços concluídos à espera da confirmação do cliente (quem vê as OS ou abre chamados)
@@ -112,7 +116,7 @@ export default async function PortalDashboard() {
   const hojeBR = hojeISO();
   const verTodos = (href: string, rotulo: string) => <Link href={href} className="text-acento hover:underline font-medium">{rotulo}</Link>;
   const temDocumentos = planos.length > 0 || relatorios.length > 0;
-  const nada = !aguardando.length && !chamados.length && !visitas.length && !temDocumentos && !blocoEquipamentos;
+  const nada = !aguardando.length && !chamados.length && !visitas.length && !temDocumentos && !blocoEquipamentos && !precisamAtencao.length;
 
   return (
     <div className="space-y-6">
@@ -123,6 +127,8 @@ export default async function PortalDashboard() {
       />
 
       <AguardandoVoce itens={aguardando} />
+
+      <AtencaoPortal itens={precisamAtencao} limite={LIMITE_LISTA} />
 
       {nada && (
         <div className="bg-white rounded-card border border-surface-border shadow-card">

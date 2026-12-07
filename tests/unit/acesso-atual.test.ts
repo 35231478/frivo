@@ -83,7 +83,8 @@ describe("podeEntrarNoModulo: o portão e o menu nunca exigem uma ação que o m
 
   it("módulo SEM \"visualizar\": qualquer ação dele abre; nenhuma ação, não abre", () => {
     const semVisualizar = MODULOS.filter((m) => !m.acoes.includes("visualizar"));
-    expect(semVisualizar.map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos"]);
+    // A34: Ocorrências (Tratar parado, atenção, reclamação, impedimento): qualquer tipo abre o painel
+    expect(semVisualizar.map((m) => m.id).sort()).toEqual(["admissao", "atendimento", "documentos", "ocorrencias"]);
     for (const m of semVisualizar) {
       for (const a of m.acoes) expect(podeEntrarNoModulo(montarPermissoes({ [m.id]: [a] }), m.id, "OPERADOR"), `${m.id}.${a}`).toBe(true);
       expect(podeEntrarNoModulo(permissoesVazias(), m.id, "OPERADOR"), m.id).toBe(false);
