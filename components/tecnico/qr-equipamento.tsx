@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/avisos";
 import { ScannerQR } from "@/components/os/scanner-qr";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
-import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
+import { destinoDoQr, MSG_FICHA_SEM_SINAL, type AtendimentoFicha, type AtividadeDoDia, type DestinoQr, type FichaEquipamento } from "@/lib/tecnico/qr-campo";
 import { toqueLeve } from "@/lib/haptico";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { ATALHO_DIA, ICONE_ATALHO } from "@/components/tecnico/atalho-dia";
@@ -131,27 +131,35 @@ function Ficha({ f }: { f: FichaEquipamento }) {
         <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><ClipboardList className="w-4 h-4 text-ink-muted" /> Histórico</h2>
         {!f.historico.length && <p className="rounded-card bg-white border border-surface-border p-4 text-sm text-ink-muted">Nenhum atendimento registrado.</p>}
         <ul className="space-y-2">
-          {f.historico.map((h) => (
-            <li key={h.chave} className="rounded-card bg-white border border-surface-border p-3 space-y-1" data-atendimento>
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-sm font-bold text-ink">{formatarData(h.data)} · {h.tipoServico ?? h.titulo}</span>
-                <span className={cn("text-xs font-semibold shrink-0", h.status === "CONCLUIDA" ? "text-success-700" : "text-ink-muted")} data-status-atendimento={h.status}>{ROTULO_STATUS[h.status] ?? h.status}</span>
-              </div>
-              <p className="text-xs text-ink-muted">{[h.osNumero, h.tecnico].filter(Boolean).join(" · ")}</p>
-              {h.checklist && (
-                <p className="text-sm text-ink inline-flex items-center gap-1.5">
-                  {h.checklist.atencao ? <AlertTriangle className="w-4 h-4 text-atencao" /> : <CheckCircle2 className="w-4 h-4 text-success-600" />}
-                  {h.checklist.ok} OK{h.checklist.atencao ? ` · ${h.checklist.atencao} atenção` : ""}
-                </p>
-              )}
-              {h.checklist?.itensAtencao.length ? <p className="text-xs text-atencao-texto">{h.checklist.itensAtencao.join(" · ")}</p> : null}
-              {h.medicoes.length > 0 && <p className="text-xs text-ink">{h.medicoes.map((m) => `${m.texto}: ${String(m.valor).replace(".", ",")}${m.unidade ? ` ${m.unidade}` : ""}`).join(" · ")}</p>}
-              {h.observacao && <p className="text-sm text-ink whitespace-pre-line">{h.observacao}</p>}
-              {h.adicionais.length > 0 && <p className="text-xs text-ink-muted">Serviço extra: {h.adicionais.join("; ")}</p>}
-            </li>
-          ))}
+          {f.historico.map((h) => <LinhaAtendimento key={h.chave} h={h} />)}
         </ul>
       </section>
     </>
+  );
+}
+
+/**
+ * Um atendimento do histórico do equipamento (sem valores): a data e o serviço, a OS e o técnico, o checklist, as
+ * medições, a observação e o serviço extra. Item 7: um desenho só — a ficha pelo QR e a ficha dentro da OS usam este.
+ */
+export function LinhaAtendimento({ h }: { h: AtendimentoFicha }) {
+  return (
+    <li className="rounded-card bg-white border border-surface-border p-3 space-y-1" data-atendimento>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-bold text-ink">{formatarData(h.data)} · {h.tipoServico ?? h.titulo}</span>
+        <span className={cn("text-xs font-semibold shrink-0", h.status === "CONCLUIDA" ? "text-success-700" : "text-ink-muted")} data-status-atendimento={h.status}>{ROTULO_STATUS[h.status] ?? h.status}</span>
+      </div>
+      <p className="text-xs text-ink-muted">{[h.osNumero, h.tecnico].filter(Boolean).join(" · ")}</p>
+      {h.checklist && (
+        <p className="text-sm text-ink inline-flex items-center gap-1.5">
+          {h.checklist.atencao ? <AlertTriangle className="w-4 h-4 text-atencao" /> : <CheckCircle2 className="w-4 h-4 text-success-600" />}
+          {h.checklist.ok} OK{h.checklist.atencao ? ` · ${h.checklist.atencao} atenção` : ""}
+        </p>
+      )}
+      {h.checklist?.itensAtencao.length ? <p className="text-xs text-atencao-texto">{h.checklist.itensAtencao.join(" · ")}</p> : null}
+      {h.medicoes.length > 0 && <p className="text-xs text-ink">{h.medicoes.map((m) => `${m.texto}: ${String(m.valor).replace(".", ",")}${m.unidade ? ` ${m.unidade}` : ""}`).join(" · ")}</p>}
+      {h.observacao && <p className="text-sm text-ink whitespace-pre-line">{h.observacao}</p>}
+      {h.adicionais.length > 0 && <p className="text-xs text-ink-muted">Serviço extra: {h.adicionais.join("; ")}</p>}
+    </li>
   );
 }

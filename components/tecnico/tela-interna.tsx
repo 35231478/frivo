@@ -18,8 +18,12 @@ import { BarraInterna, ProvedorBarraInterna, useLugarDaBarra } from "@/component
 /** Para onde o voltar da tela leva (o rótulo do botão: "Voltar para a OS") */
 export const VOLTAR_TELA_INTERNA = "a OS";
 
-export function TelaInterna({ aberto, titulo, onFechar, children }: {
+export function TelaInterna({ aberto, titulo, onFechar, children, voltar = VOLTAR_TELA_INTERNA, rodape }: {
   aberto: boolean; titulo: string; onFechar: () => void; children: React.ReactNode;
+  /** Item 7: para onde o voltar leva, quando não é a OS (a ficha volta para "o equipamento") */
+  voltar?: string;
+  /** Item 7: ações fixas embaixo (fora da rolagem), acima da área segura do aparelho */
+  rodape?: React.ReactNode;
 }) {
   const painel = useRef<HTMLDivElement>(null);
   useCamadaModal(aberto, onFechar, painel);
@@ -33,11 +37,16 @@ export function TelaInterna({ aberto, titulo, onFechar, children }: {
       {/* A barra fica no alto desta tela (não no cabeçalho do app, que está por baixo), com os ícones da casca */}
       <ProvedorBarraInterna value={lugar ? { ...lugar, slot: null } : null}>
         <div className="flex-1 overflow-y-auto bg-surface-page">
-          <div className="max-w-2xl mx-auto px-4 pt-4 pb-[calc(var(--area-segura-baixo)+1.5rem)]">
-            <BarraInterna voltar={{ rotulo: VOLTAR_TELA_INTERNA, onClick: onFechar }} titulo={titulo} tituloFixo data-voltar-tela-interna />
+          <div className={cn("max-w-2xl mx-auto px-4 pt-4", rodape ? "pb-6" : "pb-[calc(var(--area-segura-baixo)+1.5rem)]")}>
+            <BarraInterna voltar={{ rotulo: voltar, onClick: onFechar }} titulo={titulo} tituloFixo data-voltar-tela-interna />
             <div className="pt-4">{children}</div>
           </div>
         </div>
+        {rodape && (
+          <div className="shrink-0 bg-white border-t border-surface-border" data-rodape-tela-interna>
+            <div className="max-w-2xl mx-auto px-4 pt-2 pb-[calc(var(--area-segura-baixo)+0.5rem)]">{rodape}</div>
+          </div>
+        )}
       </ProvedorBarraInterna>
     </div>
   );
