@@ -22,6 +22,7 @@ import { AceiteNaOs } from "@/components/tecnico/aceite-cliente";
 import { EnviarRelatorio } from "@/components/tecnico/relatorio-cliente";
 import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
@@ -399,7 +400,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       <TopoOs r={r} x={x} agora={agora} registrar={registrar} previa={previa}
         acoes={<AcoesDaBarraOs
           menu={temMenu ? (fechar) => <MenuOs r={r} x={x} registrar={registrar} fechar={fechar} concluir={concluirNoMenu} orcamento={orcamentoNoMenu} /> : null}
-          camera={so ? undefined : naAbaFotos ? gerais.tirar : () => setCameraAberta(true)}
+          camera={so ? undefined : naAbaFotos ? gerais.tirar : () => { void pedirMovimento(); setCameraAberta(true); }}
           cameraGerais={naAbaFotos && !so ? { desligada: gerais.lendo || !gerais.vagas, aviso: gerais.vagas ? null : gerais.aviso } : undefined} />} />
       <FaixaDaOs faixa={faixa} x={x} registrar={registrar} andamento={andamento} aEnviar={aEnviar} origem={origem} recusada={recusada} />
       {/* Item 15 (A26): o vínculo recusado (o equipamento já conta em outra atividade da OS), com a saída */}
@@ -530,7 +531,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
           resolverQr={(qr) => equipamentoDoQr(r, qr)?.id ?? null}
           nomeDoEquipamento={(id) => x.equipamentos.find((e) => e.equipamento.id === id)?.equipamento.titulo ?? r.equipamentosUnidade.find((u) => u.id === id)?.titulo ?? "Equipamento"} />
       )}
-      {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { setConferindo(false); setCameraAberta(true); }} />}
+      {conferindo && <ConferenciaRapida r={r} x={x} registrar={registrar} onFechar={() => setConferindo(false)} onMaisFotos={() => { void pedirMovimento(); setConferindo(false); setCameraAberta(true); }} />}
       {scan && <LeitorEtiqueta r={r} x={x} endereco={c.endereco} registrar={registrar} podeCadastrar={podeCadastrar && !!r.cadastro?.unidadeId}
         onFechar={() => setScan(false)} onCadastrar={(o) => setCadastro(o)} />}
       {lista && <ListaUnidade r={r} x={x} feitos={feitos} onFechar={() => setLista(false)}

@@ -3,7 +3,8 @@ import { carregarAtividade } from "@/lib/relatorio-server";
 import { AtividadeDocumento } from "@/components/relatorio/atividade-documento";
 import { AcoesRelatorioAtividade } from "@/components/relatorio/acoes-relatorio-atividade";
 import { metadataDoLinkComprido } from "@/lib/relatorio-envio/metadata-server";
-import { linkarDocumento, linkarRespostas } from "@/lib/relatorio-os/foto-link";
+import { linkarDocumento, linkarRespostas, refFoto, urlFoto } from "@/lib/relatorio-os/foto-link";
+import { quemAtendeu } from "@/lib/relatorio-os/quem-atendeu";
 import { executadoPorConforme, executadoPorDaAtividade } from "@/lib/relatorio-os/executado-por-server";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,14 @@ export default async function RelatorioAtividadePage({
   const { empresa, os, numero } = dados;
   const { equipamentos, adicionais, fotosServico } = linkarDocumento({ equipamentos: dados.equipamentos, adicionais: dados.adicionais, fotosServico: dados.fotosServico }, link);
   const atividade = { ...dados.atividade, respostas: linkarRespostas(dados.atividade.respostas, link) };
-  // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou em Impressão da OS)
-  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", () => executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId));
+  // R1 "Executado por" (versão do cliente; vazio quando a empresa desligou em Impressão da OS). Anotação 07/12: os
+  // mesmos executores dão o "Quem atendeu", que sai mesmo com o "Executado por" desligado
+  const executores = await executadoPorDaAtividade(dados.atividade.id, dados.atividade.empresaId);
+  const executadoPor = await executadoPorConforme(dados.atividade.empresaId, "cliente", async () => executores);
+  const quem = {
+    pessoas: quemAtendeu(executores, dados.atividade.tecnicoId),
+    fotos: Object.fromEntries(executores.filter((e) => e.foto).map((e) => [e.tecnicoId, urlFoto(link, refFoto("tc", e.tecnicoId), "mini")])),
+  };
 
   return (
     <>
@@ -39,7 +46,7 @@ export default async function RelatorioAtividadePage({
       <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <AtividadeDocumento empresa={empresa} os={os} atividade={atividade} equipamentos={equipamentos} adicionais={adicionais} fotosServico={fotosServico} numero={numero}
-            materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} conteudo={dados.conteudo} verificacao={dados.verificacao} />
+            materiais={dados.materiais} aceite={dados.aceite} executadoPor={executadoPor} conteudo={dados.conteudo} verificacao={dados.verificacao} quemAtendeu={quem} />
         </div>
         {/* R4: a entrada para o portal do cliente que já existe (só com o módulo ligado e o portal liberado ao cliente) */}
         <AcoesRelatorioAtividade pdf={pdf} portal={dados.portal ? "/portal" : null} />

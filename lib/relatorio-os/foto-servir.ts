@@ -20,6 +20,7 @@ import { reduzirFoto, reduzirMiniatura } from "@/lib/arquivos/foto-reduzir";
 import { tokenRelatorioNoFormato } from "@/lib/relatorio-atividade-link";
 import { lerRefFoto, tamanhoFoto, type TamanhoFoto } from "@/lib/relatorio-os/foto-link";
 import { SELECT_FOTOS_CHAT } from "@/lib/relatorio-os/dados";
+import { COM_FOTO_DE_PERFIL } from "@/lib/relatorio-os/executado-por-server";
 
 /** De onde o link pode ler fotos: a empresa, a OS e, no relatório de uma atividade, só ela */
 export interface EscopoFotoLink { empresaId: string; ordemServicoId: string; atividadeId: string | null }
@@ -120,6 +121,14 @@ export async function fonteDaFoto(ref: string, e: EscopoFotoLink, tam: TamanhoFo
       const l = await prisma.equipamento.findFirst({ where: { id: r.id, empresaId: e.empresaId, atividades: { some: { atividade } } }, select: { fotos: true } });
       const lida = await lerFotoEquipamento(e.empresaId, l?.fotos[0]);
       return lida.ok ? { ok: true, bytes: lida.bytes } : lida;
+    }
+    case "tc": {
+      // Anotação 07/12: a foto de perfil só de técnico de uma atividade do escopo (o responsável ou da equipe dela)
+      const l = await prisma.tecnico.findFirst({
+        where: { id: r.id, empresaId: e.empresaId, ...COM_FOTO_DE_PERFIL, OR: [{ atividadesOs: { some: atividade } }, { atividadesEquipe: { some: { atividade } } }] },
+        select: { avatar: true },
+      });
+      return doDataUrl(l?.avatar);
     }
   }
 }

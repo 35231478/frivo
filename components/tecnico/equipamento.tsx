@@ -37,6 +37,7 @@ import { ROTULO_SEGUIR_SEM_FOTO, TITULO_AVISO_FOTOS, faltaFotos, regraDeFotos, s
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { TEXTO_TOM } from "@/components/tecnico/estado-linha";
 import { BotaoCamera, CameraSequencia, cameraAoVivoDisponivel, type PassoFoto } from "@/components/tecnico/camera-sequencia";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import {
   MSG_DESFAZER_GRAVACOES_SUBINDO, MSG_DESFAZER_SUBINDO, MSG_DESFEITO_APARELHO, MSG_DESFEITO_SERVIDOR, planoDesfazer, podeDesfazerCadastro, textoConfirmarDesfazer,
@@ -294,6 +295,9 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   async function tudoOk() {
     // Item 9 (A22+A33): os itens que este toque marca (o "Desfazer" os volta) e, com o checklist sem Atenção, a situação
     // já vai como Normal (se ainda não foi escolhida e a empresa usa a seção)
+    const primeira = e.itens.find((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
+    // Foto em pé: o sensor de movimento é pedido ainda dentro do toque (o iOS só pergunta num gesto)
+    if (primeira && cameraAoVivoDisponivel()) void pedirMovimento();
     const { e: depois, marcados } = tudoNormalNoEquipamento(e);
     const normal = situacaoDoTudoNormal(depois, regras);
     await registrar([op({ tipo: "tudoOk" })]);
@@ -304,7 +308,6 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
         if (normal) await mudarSituacao({ situacao: null });
       });
     }
-    const primeira = e.itens.find((q) => q.ativo && q.pedirFoto && !fotosDe(q.id, null).length && e.respostas[q.id]?.status !== "NAO_SE_APLICA");
     if (!primeira) return;
     if (cameraAoVivoDisponivel()) setSequencia(passosDesde(primeira));
     else document.querySelector(`[data-item="${primeira.id}"]`)?.scrollIntoView?.({ block: "center", behavior: "smooth" });
@@ -395,7 +398,7 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
     const tirar = await confirmar({ mensagem: MSG_LEMBRETE_FOTO_PROBLEMA, confirmarTexto: "Tirar foto", cancelarTexto: "Seguir sem foto" });
     if (!tirar) return false;
     setEtapa("checklist");
-    if (cameraAoVivoDisponivel()) setSequencia([{ chave: "problema", rotulo: "Foto do problema", varias: true, onFoto: fotoProblema }]);
+    if (cameraAoVivoDisponivel()) { void pedirMovimento(); setSequencia([{ chave: "problema", rotulo: "Foto do problema", varias: true, onFoto: fotoProblema }]); }
     // Sem a câmera ao vivo: a tela vai até o botão "Foto do problema" (a câmera do celular abre nele)
     else window.setTimeout(() => document.querySelector("[data-situacao-equip=checklist] [data-fotos-problema]")?.scrollIntoView?.({ block: "center", behavior: "smooth" }), 0);
     return true;

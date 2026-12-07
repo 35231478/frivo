@@ -103,6 +103,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
   const validade = resumoValidade(documentos.map((d) => ({ dataVencimento: d.dataVencimento })));
 
   const [tiposOs, setTiposOs] = useState<TipoOsOpt[]>([]);
+  // Até a lista chegar, a aba Competências diz "Carregando…" (não "nenhum tipo cadastrado")
+  const [tiposCarregados, setTiposCarregados] = useState(false);
   // Perfis (ativos e inativos): o SeletorCadastro só oferece os ativos e mantém o atual se inativo
   const { itens: perfis } = useCadastro("perfis-acesso");
   const [perfilAcessoId, setPerfilAcessoId] = useState<string>(initialData?.perfilAcessoId ?? "");
@@ -118,7 +120,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
 
   useEffect(() => {
     // Competências = os tipos de OS da empresa (Configurações › Tipos de OS); o inativo some da lista, menos o já marcado
-    fetch("/api/tipos-os").then((r) => r.json()).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {});
+    fetch("/api/tipos-os").then((r) => r.json()).then((d) => setTiposOs(Array.isArray(d) ? d : [])).catch(() => {}).finally(() => setTiposCarregados(true));
     fetch("/api/veiculos?resumo=1").then((r) => (r.ok ? r.json() : [])).then((d) => setVeiculos(Array.isArray(d) ? d : [])).catch(() => {});
   }, []);
 
@@ -395,7 +397,7 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
                 </FormField>
               </FormGrid>
               {temFrota && (
-                <FormField label="Veículo padrão" name="veiculoId" hint="Opcional — puxado automaticamente na OS quando este colaborador executa (dá para trocar na OS)">
+                <FormField label="Veículo padrão" name="veiculoId" dica="Vem preenchido na OS que este colaborador executa. Dá para trocar na OS.">
                   <Select aria-label="Veículo padrão" value={veiculoId} onChange={(e) => setVeiculoId(e.target.value)}>
                     <option value="">Sem veículo padrão</option>
                     {veiculos.filter((v) => v.status === "ATIVO" || v.id === veiculoId).map((v) => (
@@ -446,12 +448,11 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
 
           {/* ABA 3 — Competências */}
           <div className={cn("space-y-8", aba !== "competencias" && "hidden")} data-aba-painel="competencias">
-            <FormSection title="Competências para execução">
-              <p className="text-sm text-ink-muted -mt-1">
-                Tipos de OS que este colaborador pode executar; só eles são sugeridos ao criar a OS.
-              </p>
-              {tiposOsVisiveis.length === 0 ? (
-                <p className="text-sm text-ink-subtle" data-competencias-vazio>Nenhum tipo de OS cadastrado. Cadastre em Configurações → Tipos de OS.</p>
+            <FormSection title="Competências para execução" dica="Tipos de OS que este colaborador executa. Só eles são sugeridos ao criar a OS.">
+              {!tiposCarregados ? (
+                <p className="text-sm text-ink-subtle" data-competencias-carregando>Carregando…</p>
+              ) : tiposOsVisiveis.length === 0 ? (
+                <p className="text-sm text-ink-subtle" data-competencias-vazio>Nenhum tipo de OS. Cadastre em Configurações › Tipos de OS.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" data-competencias>
                   {tiposOsVisiveis.map((t) => {
@@ -548,7 +549,8 @@ export function ColaboradorForm({ initialData, somenteLeitura = false, podeFolha
         {/* ABA — Acesso ao app (login de técnico; salva por API própria, fora do cadastro) */}
         {podeAcesso && aba === "acesso" && (
           <div className="p-5 sm:p-6 lg:p-8">
-            <FormSection title="Acesso ao app">
+            <FormSection title="Acesso ao app" dica="Login no App do colaborador: entra em “Meu dia”, vê só as OS dele e não acessa o painel.">
+
               {isEditing && acessoInicial ? (
                 <AcessoAppColaborador tecnicoId={initialData.id} nome={initialData.nome} emailSalvo={acessoInicial.email}
                   telefone={initialData.telefone ?? null} empresaNome={acessoInicial.empresaNome ?? null} inicial={acessoInicial} />

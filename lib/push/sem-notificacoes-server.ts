@@ -15,11 +15,12 @@ import { diasSemNotificacao, inscricaoValida, lerRegrasApp, temObrigatorio } fro
 
 export interface SemNotificacao { usuarioId: string; tecnicoId: string; nome: string; dias: number }
 
-export async function colaboradoresSemNotificacao(empresaId: string, agora: Date = new Date()): Promise<SemNotificacao[]> {
+/** `tecnicoId`: só aquele colaborador (a ficha dele), sem varrer a empresa inteira. */
+export async function colaboradoresSemNotificacao(empresaId: string, agora: Date = new Date(), tecnicoId?: string): Promise<SemNotificacao[]> {
   if (!pushLigado()) return [];
   const cfg = await prisma.configuracao.findUnique({ where: { empresaId }, select: { appPushRegras: true } });
   if (!temObrigatorio(lerRegrasApp(cfg?.appPushRegras))) return [];
-  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ativo: true, email: { not: null } }, select: { id: true, nome: true, email: true } });
+  const tecnicos = await prisma.tecnico.findMany({ where: { empresaId, ativo: true, email: { not: null }, ...(tecnicoId && { id: tecnicoId }) }, select: { id: true, nome: true, email: true } });
   if (!tecnicos.length) return [];
   const usuarios = await prisma.usuario.findMany({
     where: { empresaId, ativo: true, OR: tecnicos.map((t) => ({ email: { equals: t.email!.trim(), mode: "insensitive" as const } })) },

@@ -244,7 +244,7 @@ describe("ficha do colaborador: CEP e competências", () => {
   it("sem nenhum tipo de OS cadastrado, diz onde cadastrar", async () => {
     await ficha({ ...COLAB, competencias: [] });
     await clicar($("[data-aba='competencias']"));
-    expect(txt($("[data-competencias-vazio]"))).toContain("Configurações → Tipos de OS");
+    expect(txt($("[data-competencias-vazio]"))).toContain("Configurações › Tipos de OS");
   });
 });
 
