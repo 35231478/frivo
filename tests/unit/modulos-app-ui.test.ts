@@ -88,7 +88,7 @@ describe("o aviso do App desligado", () => {
     await act(async () => { sair.click(); });
     await esperar();
     expect(conf).toHaveBeenCalledTimes(1);
-    expect(conf.mock.calls[0][0]).toMatchObject({ titulo: "Sair com gravações a enviar?", mensagem: "3 gravações ainda não subiram. Elas sobem na próxima entrada neste celular." });
+    expect(conf.mock.calls[0][0]).toMatchObject({ titulo: "Sair com gravações no aparelho?", mensagem: "Há 3 gravações no aparelho. Ficam guardadas e sobem na próxima entrada neste celular." });
     expect(signOut).not.toHaveBeenCalled();
     conf.mockRestore();
   });

@@ -114,8 +114,7 @@ describe("A8: o Perfil conta o checklist do veículo", () => {
     expect(texto($("[data-estado-aparelho]"))).toBe("1 a enviar");
     await clicar($("[data-sair]"));
     expect(conf).toHaveBeenCalledTimes(1);
-    // Varredura g1-38: plural certo
-    expect((conf.mock.calls[0][0] as any).mensagem).toBe("1 gravação ainda não subiu. Ela sobe na próxima entrada neste celular.");
+    expect((conf.mock.calls[0][0] as any).mensagem).toContain("Há 1 gravação no aparelho");
     expect(signOut).not.toHaveBeenCalled();
   });
 
@@ -124,7 +123,7 @@ describe("A8: o Perfil conta o checklist do veículo", () => {
     await abrirPerfil({ url: "/tecnico?ver=perfil&sec=sincronizacao", erroChecklist: "Veículo inativo.", pendentesChecklist: 1, dispensar });
     expect(texto($("[data-erro-envio-checklist]"))).toBe("Checklist do veículo: Veículo inativo.");
     expect(texto($("[data-a-enviar-item=checklistVeiculo]"))).toBe("Checklist do veículo");
-    expect(texto($("[data-painel-sync]"))).toContain("1 gravação(ões) a enviar.");
+    expect(texto($("[data-total-a-enviar]"))).toBe("1 gravação a enviar."); // g4-32: o plural certo
     await clicar($("[data-dispensar-erro-checklist]"));
     expect(dispensar).toHaveBeenCalledTimes(1);
   });
@@ -159,7 +158,9 @@ describe("A19: a Sincronização lista o que espera para subir, com o último er
   it("nada esperando: sem lista", async () => {
     await abrirPerfil({ url: "/tecnico?ver=perfil&sec=sincronizacao" });
     expect($("[data-a-enviar]")).toBeNull();
-    expect(texto($("[data-painel-sync]"))).toContain("Nada esperando para enviar.");
+    // g4-32: nada esperando = nenhuma linha a mais (o estado no alto já diz "Sincronizado")
+    expect($("[data-total-a-enviar]")).toBeNull();
+    expect(texto($("[data-painel-sync]"))).not.toContain("Nada esperando");
   });
 });
 

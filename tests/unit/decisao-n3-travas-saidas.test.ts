@@ -136,9 +136,8 @@ describe("N3 — trava da localização obrigatória: Sincronização e Sair", (
     await abrirApp({ config: { exigirLocalizacao: true } });
     await clicar($("[data-trava-sair]"));
     await ate(() => !!$("[data-confirmacao]"), "a pergunta");
-    // Varredura g1-38
-    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações a enviar?");
-    expect(texto($("[data-confirmacao]"))).toContain("1 gravação ainda não subiu. Ela sobe na próxima entrada neste celular.");
+    expect(texto($("[data-confirmacao]"))).toContain("Sair com gravações no aparelho?");
+    expect(texto($("[data-confirmacao]"))).toContain("Há 1 gravação no aparelho");
     await clicar($("[data-confirmar-nao]"));
     expect(signOut).not.toHaveBeenCalled();
     await clicar($("[data-trava-sair]"));

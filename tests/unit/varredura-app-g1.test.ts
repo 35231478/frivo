@@ -87,10 +87,10 @@ describe("g1-33/38/39/40/49/58: textos curtos", () => {
   it("o recado pronto do Pix sem dados", () => {
     expect(MSG_SEM_PIX).toBe("Meus dados de pagamento (Pix) não estão cadastrados.");
   });
-  it("Sair com gravações a enviar, com o plural certo", () => {
-    expect(TITULO_SAIR_COM_GRAVACOES).toBe("Sair com gravações a enviar?");
-    expect(textoSairComGravacoes(1)).toBe("1 gravação ainda não subiu. Ela sobe na próxima entrada neste celular.");
-    expect(textoSairComGravacoes(4)).toBe("4 gravações ainda não subiram. Elas sobem na próxima entrada neste celular.");
+  it("Sair com gravações no aparelho, com o plural certo (os textos do g4-32)", () => {
+    expect(TITULO_SAIR_COM_GRAVACOES).toBe("Sair com gravações no aparelho?");
+    expect(textoSairComGravacoes(1)).toBe("Há 1 gravação no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.");
+    expect(textoSairComGravacoes(4)).toBe("Há 4 gravações no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.");
   });
   it("o checklist do veículo: um toast só", () => {
     expect(textoChecklistEnviado(false)).toBe("Checklist registrado.");

@@ -196,8 +196,8 @@ describe("A13 — o guia no Meu dia", () => {
     await abrirApp({ servidor: { ...SERVIDOR, dados: true, pixAplica: true, lgpdVersao: versaoLgpd(textoLgpd(entrada)) }, esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
     expect(passo()).toBe("pix");
     await ate(() => !!$("[data-sem-dados-pagamento]"), "sem dados");
-    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados.");
-    expect($("[data-pedir-dados-pagamento]")).toBeNull();
+    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Nenhum dado de pagamento");
+    expect($("[data-falar-escritorio-pagamento]")).toBeNull();
     expect($("[data-esta-certo]")).toBeNull();
     await clicar($("[data-avisar-escritorio]"));
     expect($("[data-texto-aviso]")).toBeNull();
