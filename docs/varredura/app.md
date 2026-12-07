@@ -263,7 +263,7 @@ Cada proposta traz o que muda, o padrão de fábrica sugerido e como fica a Term
 - **Hoje:** o padrão visual de 05/12 diz "sem o verde chapado", e o hotfix de 06/12 voltou com a cor sólida. O
   documento e o código se contradizem.
 - **Decisão do Edione:**
-  - (a) escolhido em cinza escuro e só Atenção e Parado com cor;
+  - (a) "OK" em cinza escuro, e só Atenção e Parado com cor;
   - (b) manter o verde e corrigir o documento.
 
 ### Tipos de equipamento de fábrica: "Split" e "Split Hi-Wall (parede)" juntos (g3-05, seção 2.1 do app-g3)
