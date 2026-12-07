@@ -24,7 +24,8 @@ describe("quem vê a conversa de setor (lib/chat/canais.ts)", () => {
   });
 
   it("na OS: o admin tudo; o técnico as dele em qualquer setor; quem atende, as dos setores dele; o resto, só a principal", () => {
-    expect(visivelNaOs({ role: "ADMIN" }, [], { atende: ["s1"] })).toEqual({});
+    // A26: tudo menos a conversa da OS (tela própria)
+    expect(visivelNaOs({ role: "ADMIN" }, [], { atende: ["s1"] })).toEqual({ canal: { not: "OS" } });
     expect(visivelNaOs({ role: "OPERADOR" }, [], { atende: [] })).toEqual(SO_PRINCIPAL);
     expect(visivelNaOs({ role: "OPERADOR" }, [], { atende: ["s1"] })).toEqual({ OR: [SO_PRINCIPAL, setorDe(["s1"])] });
     expect(visivelNaOs({ role: "TECNICO" }, [], { dono: "uD" })).toEqual({ OR: [SO_PRINCIPAL, setorDe(null, ["uD"])] });

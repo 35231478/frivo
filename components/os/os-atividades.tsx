@@ -26,6 +26,7 @@ import { observacaoCurta, ordenarParaPainel } from "@/lib/os/painel-atividades";
 import { StatusPill, type TomStatus } from "@/components/ui/status-pill";
 import { ROTULO_ESTADO_ATIVIDADE, TOM_ESTADO_ATIVIDADE, estadoVisivelDaAtividade } from "@/lib/os/estado-atividade";
 import { pausaAberta, resumoTempo, textoPausada } from "@/lib/pausas/regras";
+import { CartaoContinuacao, LinhaDoTempoAtividades, RecadoAtividade, type EscolhaContinuacao } from "@/components/os/continuidade-atividades";
 
 /**
  * O estado da atividade: o mesmo rótulo e o mesmo tom em toda a OS (lista, plano de visitas, calendário).
@@ -64,6 +65,9 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
   const [tecnicosEdicao, setTecnicosEdicao] = useState<ValorExecucao>(VALOR_EXECUCAO_VAZIO);
   const [faltaExecutor, setFaltaExecutor] = useState(false);
   const [erroForm, setErroForm] = useState("");
+  // A26: a continuação (a anterior e os pendentes marcados) e os equipamentos já atendidos que a nova levaria de novo
+  const [continuacao, setContinuacao] = useState<EscolhaContinuacao>({ atividadeAnteriorId: null, equipamentoIds: [] });
+  const [conflitosNova, setConflitosNova] = useState<string[]>([]);
   const { pode } = usePermissoes();
   // OS em campanha: as atividades que são visitas mostram "Visita N de M"
   const visitas = numerarVisitas(atividades.filter((a: any) => a.planoVisitasId));
@@ -142,8 +146,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     setExpandido((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   }
 
-  async function criarAtividade() {
-    setErroForm("");
+  async function criarAtividade(refazer: string[] = []) {
+    setErroForm(""); setConflitosNova([]);
     if (!form.titulo.trim()) { setErroForm("O título é obrigatório."); return; }
     if (!temExecutor(tecnicosNova)) { setFaltaExecutor(true); setErroForm(MSG_SEM_EXECUTOR_TELA); return; }
     if (horaRuimNova) { setErroForm(horaRuimNova); return; }
@@ -151,10 +155,19 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
     try {
       const res = await fetch(`/api/ordens/${osId}/atividades`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, ...corpoExecucao(tecnicosNova), duracaoMin: form.duracaoMin ? Number(form.duracaoMin) : undefined }),
+        body: JSON.stringify({
+          ...form, ...corpoExecucao(tecnicosNova), duracaoMin: form.duracaoMin ? Number(form.duracaoMin) : undefined,
+          ...(continuacao.atividadeAnteriorId && { atividadeAnteriorId: continuacao.atividadeAnteriorId }),
+          ...(continuacao.equipamentoIds.length && { equipamentoIds: continuacao.equipamentoIds }),
+          ...(refazer.length && { refazer }),
+        }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErroForm(d.erro ?? "Não foi possível adicionar a atividade."); return; }
+      if (!res.ok) {
+        setErroForm(d.erro ?? "Não foi possível adicionar a atividade.");
+        if (res.status === 409 && Array.isArray(d.conflitos)) setConflitosNova(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
+        return;
+      }
       setAtividades((p) => [...p, d]);
       setForm({ titulo: "", tipoOsId: "", dataAgendada: "", prazo: "", duracaoMin: "", observacao: "" });
       setTecnicosNova(VALOR_EXECUCAO_VAZIO);
@@ -187,6 +200,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <h4 className="text-sm font-semibold text-frivo-800">Nova atividade</h4>
         <button type="button" onClick={() => setMostraForm(false)} aria-label="Fechar" className="text-ink-muted hover:text-ink"><X className="w-4 h-4" /></button>
       </div>
+      {/* A26: a anterior (o resumo e o recado) e os equipamentos pendentes, já marcados */}
+      {atividades.length > 0 && <CartaoContinuacao osId={osId} onEscolha={setContinuacao} />}
       <FormField label="Título" required>
         <Input value={form.titulo} onChange={(e) => setForm((f) => ({ ...f, titulo: e.target.value }))} placeholder="Descrição breve da atividade" />
       </FormField>
@@ -224,9 +239,12 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
         <Textarea value={form.observacao} onChange={(e) => setForm((f) => ({ ...f, observacao: e.target.value }))} rows={2} />
       </FormField>
       {erroForm && <ErroModal texto={erroForm} />}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="secondary" onClick={() => setMostraForm(false)}>Cancelar</Button>
-        <Button type="button" loading={salvando} onClick={criarAtividade}><Check className="w-4 h-4" /> Adicionar</Button>
+        {conflitosNova.length > 0 && (
+          <Button type="button" variant="secondary" loading={salvando} onClick={() => criarAtividade(conflitosNova)} data-atender-de-novo-nova>Atender de novo (refazer)</Button>
+        )}
+        <Button type="button" loading={salvando} onClick={() => criarAtividade()}><Check className="w-4 h-4" /> Adicionar</Button>
       </div>
     </div>
   );
@@ -242,6 +260,8 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
       <div className={cn("space-y-3", cabecalho && "p-4")}>
       {novaNoTopo && formularioNova}
       {antesDaLista}
+      {/* A26: as atividades na ordem em que aconteceram (2 ou mais) */}
+      <LinhaDoTempoAtividades atividades={atividades} />
       {erroStatus && (
         <div role="alert" className="bg-atrasado-claro border border-atrasado/20 text-atrasado-texto text-sm rounded-lg px-3 py-2 space-y-2" data-erro-status-atividade>
           <p className="flex items-start gap-2"><X className="w-4 h-4 shrink-0 mt-0.5" /> {erroStatus}</p>
@@ -323,6 +343,9 @@ export function OsAtividades({ osId, atividades: iniciais, clienteId, unidadeId,
                     <pre className="text-sm text-ink whitespace-pre-wrap bg-white rounded-lg p-3 border border-surface-linha font-sans">{a.resumo}</pre>
                   </div>
                 )}
+                {/* A26: o recado que esta atividade deixa para a próxima equipe (interno) */}
+                <RecadoAtividade osId={osId} atividade={a} podeEditar={podeEditar}
+                  onSalvo={(r) => setAtividades((p) => p.map((x) => (x.id === a.id ? { ...x, ...r } : x)))} />
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1">
                     {podeStatus && (

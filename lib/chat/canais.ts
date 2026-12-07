@@ -8,13 +8,15 @@
  *  - SETOR (PR B): o técnico × um setor (Financeiro, RH…), uma fila com quem atende. A conversa também é do técnico:
  *    quem escreve é ele ou quem atende o setor (para ele). Quem vê: o próprio técnico, quem atende AQUELE setor e o admin
  *    — nem o líder, nem o resto do escritório.
+ *  - OS (A26): a conversa DA OS entre as equipes. Quem vê: todos que tiveram atividade na OS e o escritório que vê a OS.
+ *    Tela própria; liga/desliga e os dias até ficar só para leitura em Equipes › App do colaborador.
  *
  * Na OS: a mensagem do encarregado ou de um setor com etiqueta de OS só aparece para quem vê aquela conversa (e o admin)
  * — nem o contador conta para os demais. O escritório (fora o admin e quem atende) só vê a principal.
  */
 import type { Prisma } from "@prisma/client";
 
-export const CANAIS = ["PRINCIPAL", "ENCARREGADO", "SETOR"] as const;
+export const CANAIS = ["PRINCIPAL", "ENCARREGADO", "SETOR", "OS"] as const;
 export type Canal = (typeof CANAIS)[number];
 
 /**
@@ -25,6 +27,14 @@ export const adminVeTodosOsCanais = (u: { role?: string | null } | null | undefi
 
 /** Só a conversa principal (as conversas com o escritório, a lista por pessoa, o sino, o ✓✓ pela OS) */
 export const SO_PRINCIPAL: Prisma.OsComentarioWhereInput = { canal: "PRINCIPAL" };
+
+/**
+ * A26: a CONVERSA DA OS (canal "OS"): todos que tiveram atividade na OS e o escritório, numa conversa só, com tela
+ * própria (no app, a chave "os:<OS>"; no escritório, OS › Resumo). Nunca aparece misturada nas outras.
+ */
+export const daConversaOs = (osId: string): Prisma.OsComentarioWhereInput => ({ canal: "OS", ordemServicoId: osId });
+export const FORA_A_CONVERSA_OS: Prisma.OsComentarioWhereInput = { canal: { not: "OS" } };
+export const nomeConversaOs = (osNumero: string) => `Conversa da ${osNumero}`;
 
 /**
  * As mensagens do encarregado nas conversas destes técnicos (pelo usuário de cada um): as que ele escreveu (sem
@@ -67,7 +77,8 @@ export const donoDaMensagem = (m: { usuarioId: string; paraUsuarioId: string | n
  * conversas que ela pode ver (`donos`: a dela mesma e, se é líder, as da equipe). Admin: tudo.
  */
 export function visivelNaOs(quem: { role?: string | null }, donos: readonly string[], setores: VeSetores = {}): Prisma.OsComentarioWhereInput {
-  if (adminVeTodosOsCanais(quem)) return {};
+  // A26: a conversa da OS (entre as equipes) tem a tela dela: nem o admin a vê misturada na principal
+  if (adminVeTodosOsCanais(quem)) return FORA_A_CONVERSA_OS;
   const outros = [
     ...(donos.length ? [encarregadoDe(donos)] : []),
     ...(setores.dono ? [setorDe(null, [setores.dono])] : []),
@@ -80,14 +91,16 @@ export function visivelNaOs(quem: { role?: string | null }, donos: readonly stri
  * A chave de uma conversa no app: a principal, a do encarregado (do próprio técnico), a de um membro (para o líder) ou
  * a de um setor.
  */
-export type ChaveConversa = "principal" | "encarregado" | `equipe:${string}` | `setor:${string}`;
+export type ChaveConversa = "principal" | "encarregado" | `equipe:${string}` | `setor:${string}` | `os:${string}`;
 export function lerChaveConversa(v: string | null | undefined): ChaveConversa {
   if (v === "encarregado") return "encarregado";
-  if ((v?.startsWith("equipe:") && v.length > 7) || (v?.startsWith("setor:") && v.length > 6)) return v as ChaveConversa;
+  if ((v?.startsWith("equipe:") && v.length > 7) || (v?.startsWith("setor:") && v.length > 6) || (v?.startsWith("os:") && v.length > 3)) return v as ChaveConversa;
   return "principal";
 }
 export const membroDaChave = (c: ChaveConversa) => (c.startsWith("equipe:") ? c.slice(7) : null);
 export const setorDaChave = (c: ChaveConversa) => (c.startsWith("setor:") ? c.slice(6) : null);
+/** A26: a OS da conversa da OS ("os:<OS>") */
+export const osDaChave = (c: ChaveConversa) => (c.startsWith("os:") ? c.slice(3) : null);
 
 /** Uma conversa da lista curta do app */
 export interface ConversaDoApp {
@@ -100,6 +113,8 @@ export interface ConversaDoApp {
   naoLidas: number;
   /** CHAT-2 (PR B): setor inativo — a conversa fica só para leitura */
   somenteLeitura?: boolean;
+  /** A26: na conversa da OS, a atividade desta pessoa na OS por onde o app envia (a fila do app é por atividade) */
+  atividadeId?: string;
 }
 
 /**

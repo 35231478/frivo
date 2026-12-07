@@ -65,16 +65,22 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
     setNovoEquip(true);
   }
 
-  async function adicionar() {
+  // A26: o equipamento já atendido (ou numa atividade em aberto) só entra de novo de propósito: "Atender de novo (refazer)"
+  const [conflitos, setConflitos] = useState<string[]>([]);
+  async function adicionar(refazer: string[] = []) {
     if (selecionados.size === 0) return;
-    setSalvando(true); setErro("");
+    setSalvando(true); setErro(""); setConflitos([]);
     try {
       const res = await fetch(`${base}/equipamentos`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ equipamentoIds: [...selecionados] }),
+        body: JSON.stringify({ equipamentoIds: [...selecionados], ...(refazer.length && { refazer }) }),
       });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) { setErro(d.erro ?? "Não foi possível vincular."); return; }
+      if (!res.ok) {
+        setErro(d.erro ?? "Não foi possível vincular.");
+        if (res.status === 409 && Array.isArray(d.conflitos)) setConflitos(d.conflitos.map((c: { equipamentoId: string }) => c.equipamentoId));
+        return;
+      }
       setSelecionados(new Set());
       setMostraAdd(false);
       carregar();
@@ -158,6 +164,12 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" /> {erro}
         </p>
       )}
+      {conflitos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-refazer-equipamentos>
+          <Button type="button" size="sm" variant="secondary" loading={salvando} onClick={() => adicionar(conflitos)} data-atender-de-novo>Atender de novo (refazer)</Button>
+          <span className="text-xs text-ink-muted">Conta de novo no relatório e na comissão.</span>
+        </div>
+      )}
 
       {execucao && equipamentos.length === 0 && !mostraAdd && temEquipamentos && (
         <p className="text-xs text-atencao-texto bg-atencao-claro border border-atencao/20 rounded-lg px-2.5 py-2 flex items-start gap-1.5" data-sem-equipamento>
@@ -240,7 +252,7 @@ export function AtividadeEquipamentos({ osId, atividadeId, clienteId, unidadeId 
                 <Plus className="w-3 h-3" /> Novo equipamento
               </button>
             ) : <span />}
-            <Button type="button" loading={salvando} onClick={adicionar} disabled={selecionados.size === 0} className="h-7 text-xs px-3" data-vincular>
+            <Button type="button" loading={salvando} onClick={() => adicionar()} disabled={selecionados.size === 0} className="h-7 text-xs px-3" data-vincular>
               <Check className="w-3.5 h-3.5" /> Adicionar {selecionados.size > 0 ? `(${selecionados.size})` : ""}
             </Button>
           </div>
