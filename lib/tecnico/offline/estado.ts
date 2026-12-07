@@ -304,6 +304,9 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
     case "fotoCadastroEquipamento":
       return mudarEquip(op.equipamentoId, (e) => (e.equipamento.fotoCadastroLocal ? e : { ...e, equipamento: { ...e.equipamento, fotoCadastroLocal: op.dados.dataUrl } }));
 
+    // A24/A30: a correção do cadastro não muda a execução da visita (o retrato seguinte já vem com o cadastro corrigido)
+    case "corrigirEquipamento":
+      return x;
     // A23: a etiqueta lida depois do cadastro preenche SÓ o vazio (a mesma regra do servidor: lib/tecnico/etiqueta-sem-sinal)
     case "etiquetaLida":
       return mudarEquip(op.equipamentoId, (e) => {

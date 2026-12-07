@@ -85,7 +85,7 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
     navegar({ ordem: k === "nome" ? null : k, dir: dir === "asc" ? null : "desc" });
   }
 
-  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido].filter(Boolean).length;
+  const filtrosAtivos = [f.q, f.cliente, f.unidade, f.setor, f.tipos.length, f.status !== "ativo", f.garantia, f.qr, f.fluido, f.semExterna || f.etiquetaAConfirmar].filter(Boolean).length;
   const clienteSel = opcoes.clientes.find((c) => c.value === f.cliente);
   const unidadeSel = opcoes.unidades.find((u) => u.value === f.unidade);
 
@@ -197,6 +197,13 @@ export function EquipamentosListaClient({ itens, total, filtros: f, opcoes, resu
               { value: "vigente", label: "Em garantia" }, { value: "vencendo", label: "Vencendo (≤30d)" },
               { value: "vencida", label: "Vencida" }, { value: "sem", label: "Sem garantia" },
             ]}
+          />
+          {/* A24/A30: o que falta conferir no cadastro (a interna sem a externa; série, marca ou modelo a confirmar) */}
+          <SelectFiltro
+            valor={f.semExterna ? "semExterna" : f.etiquetaAConfirmar ? "etiqueta" : ""}
+            onChange={(v) => navegar({ semExterna: v === "semExterna" ? "1" : null, etiqueta: v === "etiqueta" ? "1" : null })}
+            vazio="Cadastro: todos"
+            opcoes={[{ value: "semExterna", label: "Sem unidade externa" }, { value: "etiqueta", label: "Dados da etiqueta a confirmar" }]}
           />
           <button onClick={() => setMaisAberto((v) => !v)} className="inline-flex items-center gap-1.5 text-sm font-medium text-primary-600 hover:text-primary-700 px-2 py-1.5">
             <SlidersHorizontal className="w-4 h-4" /> Mais
