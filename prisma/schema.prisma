@@ -790,6 +790,11 @@ model Configuracao {
   appAlertaAndamentoHoras  Int     @default(4) @map("app_alerta_andamento_horas")
   /// O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Ligada por padrão
   appLancarDespesas        Boolean @default(true) @map("app_lancar_despesas")
+  /// A26 (continuidade entre equipes): a "Conversa da OS" no chat, com todos que tiveram atividade na OS e o escritório.
+  /// Ligada por padrão. Desligada: a conversa some do app e do escritório (as mensagens ficam guardadas)
+  conversaOsAtiva          Boolean @default(true) @map("conversa_os_ativa")
+  /// A26: a conversa da OS fica só para leitura depois de quantos dias da OS concluída (0 = nunca fecha; até 365)
+  conversaOsDiasLeitura    Int     @default(30) @map("conversa_os_dias_leitura")
   /// A9 (dupla e equipes): numa atividade com mais de um técnico, o app pergunta uma vez "Quem está com você hoje?"
   /// (a equipe já marcada). Desligado: o app não pergunta e todos os técnicos da atividade contam como presentes
   appPerguntarPresentes    Boolean @default(true) @map("app_perguntar_presentes")
@@ -2778,6 +2783,13 @@ model AtividadeOs {
   /// marcou. Lançar material na atividade desmarca. Regra: lib/tecnico/materiais-concluir.ts
   semMaterialPorId    String?   @map("sem_material_por_id")
   semMaterialEm       DateTime? @map("sem_material_em")
+  /// A26 (continuidade entre equipes): o "Recado para a próxima equipe" (texto interno, não sai no relatório), quem
+  /// escreveu (usuário) e quando. O app grava ao concluir; o escritório corrige na OS
+  recadoProxima       String?   @map("recado_proxima") @db.Text
+  recadoProximaPorId  String?   @map("recado_proxima_por_id")
+  recadoProximaEm     DateTime? @map("recado_proxima_em")
+  /// A26: a atividade de que esta é a continuação (a nova atividade já traz o resumo e o recado dela). Vazio = sem ligação
+  atividadeAnteriorId String?   @map("atividade_anterior_id")
   /// A9 (dupla e equipes): quando e por quem (usuário) o app informou quem estava na atividade ("Quem está com você
   /// hoje?"). Vazio = não informado: todos os técnicos da atividade contam. Os presentes ficam em `presentes`
   presentesEm         DateTime? @map("presentes_em")
@@ -2795,6 +2807,9 @@ model AtividadeOs {
   equipe               Equipe?                         @relation(fields: [equipeId], references: [id], onDelete: SetNull)
   veiculo              Veiculo?                        @relation(fields: [veiculoId], references: [id], onDelete: SetNull)
   planoVisitas         OsPlanoVisitas?                 @relation(fields: [planoVisitasId], references: [id], onDelete: SetNull)
+  /// A26: a anterior (de que esta é a continuação) e as que continuaram esta
+  atividadeAnterior    AtividadeOs?                    @relation("AtividadeContinuacao", fields: [atividadeAnteriorId], references: [id], onDelete: SetNull)
+  continuacoes         AtividadeOs[]                   @relation("AtividadeContinuacao")
   tecnicosEquipe       AtividadeTecnico[]
   /// A9: todas as equipes escolhidas (a 1ª fica também em `equipeId`)
   equipes              AtividadeEquipe[]
@@ -2841,6 +2856,7 @@ model AtividadeOs {
   @@index([veiculoId])
   @@index([empresaId, dataAgendada])
   @@index([planoVisitasId])
+  @@index([atividadeAnteriorId])
   @@map("atividades_os")
 }
 
@@ -3097,6 +3113,9 @@ model AtividadeEquipamento {
   /// A1: o toque "Iniciar limpeza" no app (o horário do aparelho; o primeiro vale). Dali em diante a câmera do
   /// equipamento manda as fotos para DEPOIS (lib/tecnico/camera-antes-depois). Vazio = não tocado
   limpezaIniciadaEm DateTime? @map("limpeza_iniciada_em")
+  /// A26: "Atender de novo (refazer)": o equipamento já atendido em outra atividade da mesma OS entra de novo nesta, de
+  /// propósito, e conta de novo (relatório e comissão). Sem isto, cada equipamento conta para uma atividade só
+  refazer       Boolean   @default(false)
 
   atividade   AtividadeOs @relation(fields: [atividadeId], references: [id], onDelete: Cascade)
   equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)

@@ -312,6 +312,23 @@ describe("detalhe da OS: equipamentos atendidos", () => {
     expect($('[data-equipamento-vinculado="eqA"]')).not.toBeNull();
   });
 
+  it("A26: o já atendido em outra atividade é recusado com o motivo; \"Atender de novo (refazer)\" envia de novo com refazer", async () => {
+    await montarDetalhe([]);
+    respostas["/api/equipamentos"] = { status: 200, corpo: [{ id: "eqB", nome: "Split Sala 2", marca: "Daikin", modelo: "FTXS", ativo: true }] };
+    respostas[`POST ${BASE}/equipamentos`] = (_u, init) => (JSON.parse(String(init.body)).refazer
+      ? { status: 201, corpo: [] }
+      : { status: 409, corpo: { erro: "Split Sala 2 já foi atendido na atividade \"Preventiva\". Para atender de novo, use Refazer.", conflitos: [{ equipamentoId: "eqB", atividadeId: "a0", tipo: "ATENDIDO" }] } });
+    await clicar($("[data-adicionar-equipamento]"));
+    await clicar($('[data-opcao-equipamento="eqB"] input'));
+    await clicar($("[data-vincular]"));
+    expect(txt("[data-erro-equipamentos]")).toContain("Para atender de novo, use Refazer.");
+    expect(txt("[data-refazer-equipamentos]")).toContain("Conta de novo no relatório e na comissão.");
+    await clicar($("[data-atender-de-novo]"));
+    expect(escritas().map((c) => c.corpo)).toEqual([{ equipamentoIds: ["eqB"] }, { equipamentoIds: ["eqB"], refazer: ["eqB"] }]);
+    expect($("[data-refazer-equipamentos]")).toBeNull();
+    expect($("[data-erro-equipamentos]")).toBeNull();
+  });
+
   it("sem permissão de editar a OS: não adiciona nem remove", async () => {
     respostas[`${BASE}/execucao`] = { status: 200, corpo: execucao([eqTela("eqA", "Split Sala 1")]) };
     const { AtividadeEquipamentos } = await import("@/components/os/atividade-equipamentos");

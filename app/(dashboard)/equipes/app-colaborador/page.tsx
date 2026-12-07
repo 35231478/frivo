@@ -8,6 +8,7 @@ import { configuracaoDaConversa } from "@/lib/chat/identidade-servidor";
 import { configuracaoDosSetores } from "@/lib/chat/setores-servidor";
 import { paraEdicao } from "@/lib/chat/setores";
 import { temModulo } from "@/lib/modulos/servidor";
+import { configConversaOs } from "@/lib/chat/conversa-os-servidor";
 
 export const metadata: Metadata = { title: "App do colaborador" };
 
@@ -20,10 +21,12 @@ export default async function AppColaboradorPage() {
   const session = await auth();
   const u = session!.user!;
   if (!pode(u.permissoes, "configuracoes", "gerenciar", u.role)) redirect("/sem-permissao");
-  const [config, conversa, setores, appLigado, mapaLigado] = await Promise.all([
+  const [config, conversa, setores, appLigado, mapaLigado, conversaOs] = await Promise.all([
     carregarConfigApp(u.empresaId), configuracaoDaConversa(u.empresaId), configuracaoDosSetores(u.empresaId),
     // Loja de Módulos: a tela fica (as Conversas são do núcleo e do WhatsApp); as opções do app dão lugar ao aviso
     temModulo(u.empresaId, "app-tecnico"), temModulo(u.empresaId, "mapa"),
+    // A26: a conversa da OS entre as equipes (ligada e os dias até ficar só para leitura)
+    configConversaOs(u.empresaId),
   ]);
-  return <AppColaboradorClient inicial={config} conversaInicial={conversa} setoresIniciais={paraEdicao(setores)} appLigado={appLigado} mapaLigado={mapaLigado} />;
+  return <AppColaboradorClient inicial={config} conversaInicial={conversa} setoresIniciais={paraEdicao(setores)} appLigado={appLigado} mapaLigado={mapaLigado} conversaOsInicial={conversaOs} />;
 }

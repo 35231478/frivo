@@ -16,6 +16,7 @@ import { TIPOS_DO_APP } from "@/lib/push/regras-app";
 import { lerRegrasPrimeiroAcesso, regrasPrimeiroAcessoSchema } from "@/lib/tecnico/primeiro-acesso";
 import { TOLERANCIA_MAXIMA_DIAS } from "@/lib/portal/conformidade";
 import { DIAS_PENDENCIA_MAX } from "@/lib/orcamentos/pendencia";
+import { DIAS_LEITURA_MAX } from "@/lib/os/continuidade";
 
 /** Texto curto opcional: vazio = sem padrão (null) */
 const textoPadrao = (max: number) =>
@@ -140,6 +141,14 @@ const configuracaoSchema = z.object({
       .min(1, "A tolerância vai de 1 a 1000%").max(1000, "A tolerância vai de 1 a 1000%").optional()
   ),
   controlarEstoqueVeiculo: z.boolean().optional(),
+  // A26: a conversa da OS entre as equipes (padrão ligada) e os dias, depois de concluída a OS, até ficar só para
+  // leitura (padrão 30; 0 = nunca fecha)
+  conversaOsAtiva: z.boolean().optional(),
+  conversaOsDiasLeitura: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : Number(v)),
+    z.number({ invalid_type_error: "Dias inválidos" }).int("Os dias são inteiros")
+      .min(0, `Os dias vão de 0 a ${DIAS_LEITURA_MAX}`).max(DIAS_LEITURA_MAX, `Os dias vão de 0 a ${DIAS_LEITURA_MAX}`).optional()
+  ),
 }).strict();
 
 /**

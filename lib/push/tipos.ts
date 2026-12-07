@@ -225,6 +225,15 @@ export function msgComentario(
 /** Quanto do nome do cliente cabe no título do aviso do chat */
 export const CLIENTE_CURTO = 24;
 
+/**
+ * A26: a mensagem da conversa da OS. Título: "Pergunta da Equipe 3 sobre a OS-4475" (lib/os/continuidade ›
+ * tituloAvisoConversaOs); corpo: "Fulano: texto". A mesma conversa substitui o aviso anterior (tag).
+ */
+export function msgConversaOs(a: { titulo: string; autor: string | null; texto?: string | null; osId: string }, url: string): MensagemPush {
+  const texto = curto(a.texto, 110) || "Foto";
+  return { titulo: a.titulo, corpo: a.autor ? `${a.autor}: ${texto}` : texto, url, tag: `conversa-os-${a.osId}`, acao: "Abrir conversa" };
+}
+
 export type SituacaoDespesa = "ENVIADA" | "APROVADA" | "RECUSADA";
 export function msgDespesa(a: { situacao: SituacaoDespesa; descricao?: string | null; valor?: number | null; autor?: string | null; motivo?: string | null }, url: string): MensagemPush {
   const valor = a.valor != null ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(a.valor) : null;
