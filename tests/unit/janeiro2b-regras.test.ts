@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { avisoSemSaldo, disponivelParaUso, separadoParaUso, textoSaldo, type SeparacaoCandidata } from "@/lib/tecnico/materiais";
-import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { contarAndamento, resumoEquipamentos, textoComPendencia } from "@/lib/tecnico/topo-os";
 import { operacaoSchema } from "@/lib/tecnico/sync";
 import { aplicar } from "@/lib/tecnico/offline/estado";
 
@@ -55,8 +55,14 @@ describe("D14: começados × completos", () => {
     ({ feito: !!o.feito, respostas: Object.fromEntries(Array.from({ length: o.respostas ?? 0 }, (_, i) => [`i${i}`, { status: "OK" }])), fotos: Array.from({ length: o.fotos ?? 0 }, () => ({})), completo: !!o.completo }) as any;
   it("começado = mexeu (feito, resposta ou foto); completo = mexeu e está completo", () => {
     expect(contarAndamento([eq({ respostas: 1 }), eq({}), eq({ fotos: 1 }), eq({ feito: true, completo: true }), eq({ completo: true })]))
-      .toEqual({ comecados: 3, completos: 1 });
-    expect(contarAndamento([])).toEqual({ comecados: 0, completos: 0 });
+      .toEqual({ comecados: 3, completos: 1, comPendencia: 0 });
+    expect(contarAndamento([])).toEqual({ comecados: 0, completos: 0, comPendencia: 0 });
+    // Varredura g2-02: o atendido que ainda não é completo conta à parte (o "N de M" continua só com o completo)
+    expect(contarAndamento([eq({ feito: true }), eq({ feito: true, completo: true }), eq({ respostas: 1 })]))
+      .toEqual({ comecados: 3, completos: 1, comPendencia: 1 });
+    expect(textoComPendencia(0)).toBe("");
+    expect(textoComPendencia(1)).toBe("1 atendido com pendência");
+    expect(textoComPendencia(3)).toBe("3 atendidos com pendência");
   });
   it("o texto", () => {
     expect(resumoEquipamentos(2, 1, 0)).toBe("2 equipamentos · 1 começado · 0 completos");

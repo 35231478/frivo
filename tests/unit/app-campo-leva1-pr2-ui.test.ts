@@ -274,9 +274,10 @@ describe("topo da OS: o que fazer", () => {
     expect([...t.querySelectorAll("[data-acoes-topo] > *")].map((e) => texto(e))).toEqual(["Ligar", "WhatsApp"]);
     expect(t.querySelector("[data-abrir-detalhes]")!.getAttribute("aria-label")).toBe("Detalhes da OS");
     expect(texto(t.querySelector("[data-prioridade-topo]"))).toBe("Urgente");
-    // D14 (janeiro 2): começados × completos — "1 de 1" com a barra; o resumo inteiro no rótulo acessível
-    const prog = $("[data-resumo-equipamentos]")!;
-    expect(prog.getAttribute("aria-label")).toBe("1 equipamento · 1 começado · 1 completo");
+    // D14 (janeiro 2): começados × completos — "1 de 1". Varredura g2-05: um contador só, o da aba (a barra saiu); sem
+    // atendido com pendência, nenhuma linha a mais
+    expect($("[role=progressbar]")).toBeNull();
+    expect($("[data-com-pendencia]")).toBeNull();
     expect(texto($("[data-atendidos]"))).toBe("1 de 1");
     // O dado de escritório e o endereço NÃO estão no topo; estão em "Detalhes"
     expect(texto(t)).not.toContain("Ana Escritório");
@@ -285,7 +286,8 @@ describe("topo da OS: o que fazer", () => {
     await abrirDetalhes();
     // sem travessão (docs/padrao-visual-app-tecnico.md): a vírgula separa a rua da cidade
     expect(texto($("[data-detalhes-os] [data-endereco-topo]"))).toBe("Av. Paulista, 1000, São Paulo/SP");
-    expect(texto($("[data-detalhes-os] [data-problema-completo]"))).toBe("Ar da recepção pingando no balcão.");
+    // g2-07: o (i) não repete o "Problema relatado", que já está inteiro no topo
+    expect($("[data-detalhes-os] [data-problema-completo]")).toBeNull();
   });
   // T1 (defeito "O que fazer" cortado): antes, 2 linhas com reticências e o toque abria "Detalhes"; agora o texto
   // inteiro já está no topo (e "Detalhes" continua no ícone)

@@ -10,7 +10,6 @@ import { createPortal } from "react-dom";
 import { Camera, Car, ClipboardCheck, Hourglass, Images, Info, MapPin, MessageCircle, MoreHorizontal, Phone, PlayCircle } from "lucide-react";
 import { cn, LABELS_PRIORIDADE } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
-import { Dica } from "@/components/ui/dica";
 import { irPara, useTecnico, voltarPara } from "@/components/tecnico/contexto";
 import { BARRA_DIVIDIDA } from "@/components/tecnico/grade";
 import { ACAO_VERTICAL, BotaoRota, RotaSemEndereco } from "@/components/tecnico/rota";
@@ -25,13 +24,13 @@ import { SeloPrazo } from "@/components/tecnico/meu-dia";
 import { PontoEstado } from "@/components/tecnico/estado-linha";
 import { estadoDaLinha, identidadeDaOs, semTravessao, textoQr } from "@/lib/tecnico/linha-os";
 import { BarraTipo, LinhasIdentidadeOs } from "@/components/tecnico/identidade-os";
-import { textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
+import { partesCurtas, textoDaLinha, textoPosicao, type DestinoProximo, type LinhaEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import type { EstadoCartao } from "@/lib/tecnico/chegada";
 import { descricaoParaApp } from "@/lib/tecnico/cartao";
 import { detalhesDaOs, linkTelefone, linkWhatsapp, PRIORIDADE_DESTAQUE } from "@/lib/tecnico/topo-os";
 import { faixaSomenteLeitura, type OrigemConclusao } from "@/lib/tecnico/somente-leitura";
-import { rotuloConferir, textoAEnviar, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
+import { rotuloConferir, textoRecusada, type AcaoOs, type FaixaOs } from "@/lib/tecnico/acao-os";
 import type { SituacaoAndamento } from "@/lib/tecnico/andamento";
 import { textoAgendadaPara } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
@@ -87,6 +86,12 @@ export function useMedirRodape() {
  */
 export const rotaNoTopo = (status: string) => status === "AGENDADA";
 
+/** g2-06/g2-07: dois textos que dizem o mesmo (sem caixa, acento, pontuação e espaços) */
+export function mesmoTexto(a: string | null | undefined, b: string | null | undefined): boolean {
+  const n = (t: string | null | undefined) => (t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR").replace(/[^\p{L}\p{N}]+/gu, "");
+  return !!n(a) && n(a) === n(b);
+}
+
 /**
  * Topo da OS (T1, itens 1, 14 e 19): a barra fina fixa (voltar, título ao rolar, sincronização e o chat da OS); a
  * identidade da OS — o tipo com a cor dele, a localização inteira, o cliente e os equipamentos —; o estado, o prazo e
@@ -111,7 +116,12 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
   const tel = config.exibirContatosCliente ? linkTelefone(c.telefone) : null;
   const whats = config.exibirContatosCliente ? linkWhatsapp(r.whatsapp) : null;
   // T1 (14): a mesma identidade da linha do Meu dia (o tipo e os equipamentos como a tela os tem agora)
-  const id = identidadeDaOs({ ...c, tipoOs: x.atividade.tipoOs ?? c.tipoOs, titulo: x.atividade.titulo || c.titulo, equipamentos: x.equipamentos.length }, { verDados: config.exibirDadosCliente });
+  // g2-05: o número de equipamentos fica só no contador da aba (no topo, o "5 equip." repetia)
+  const id = { ...identidadeDaOs({ ...c, tipoOs: x.atividade.tipoOs ?? c.tipoOs, titulo: x.atividade.titulo || c.titulo, equipamentos: x.equipamentos.length }, { verDados: config.exibirDadosCliente }), equip: null };
+  // g2-06: o "O que fazer" igual ao título que está logo acima não se repete
+  const oQueFazer = problema && !mesmoTexto(problema, id.tipo) ? problema : null;
+  // g2-08: as ações com a largura de uma coluna (Ligar sozinho não ocupa a barra toda)
+  const nAcoes = [rotaVisivel, !!tel, !!whats].filter(Boolean).length;
   return (
     <header className="-mx-4 -mt-4 px-4 pt-3 pb-3 bg-white border-b border-surface-border space-y-2" data-topo-os>
       <BarraInterna voltar={{ rotulo: "Meu dia", onClick: () => voltarPara({ ver: "dia" }) }} titulo={tituloDaBarra(id.tipo, c.osNumero)} data-voltar-os
@@ -127,7 +137,8 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
             <SeloPrazo prazo={c.prazo} status={status} agora={agora} />
             {/* A18: a urgência em texto escuro com peso (o vermelho é do atrasado) */}
             {PRIORIDADE_DESTAQUE.has(c.prioridade) && <span className="font-semibold text-ink" data-prioridade-topo={c.prioridade}>{LABELS_PRIORIDADE[c.prioridade]}</span>}
-            <span className="ml-auto text-ink-muted tabular-nums" data-os-topo>{c.osNumero}</span>
+            {/* g2-09: o nº da OS é código, não número — sem tabular-nums (os hífens ficavam espaçados) */}
+            <span className="ml-auto text-ink-muted" data-os-topo>{c.osNumero}</span>
           </p>
           </div>
         </div>
@@ -138,15 +149,16 @@ export function TopoOs({ r, x, agora, registrar, previa, acoes }: {
         </button>
       </div>
       {/* O que fazer: o problema relatado (ou a descrição do serviço) INTEIRO — antes, cortado em 2 linhas com reticências */}
-      {problema && (
+      {oQueFazer && (
         <section data-problema>
           <h2 className={ROTULO_SECAO}>{c.chamado ? "Problema relatado" : "O que fazer"}</h2>
-          <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{problema}</p>
+          <p className="text-base text-ink whitespace-pre-line break-words" data-descricao>{oQueFazer}</p>
         </section>
       )}
-      {/* Rota (só antes de iniciar), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia) */}
-      {(rotaVisivel || tel || whats) && (
-        <nav className={BARRA_ACOES_OS} aria-label="Contato e rota" data-acoes-topo>
+      {/* Rota (só antes de iniciar), Ligar e WhatsApp: uma barra só, dividida (como os atalhos do Meu dia). g2-08: cada
+          ação com a largura de um terço, alinhadas à esquerda */}
+      {nAcoes > 0 && (
+        <nav className={cn(BARRA_ACOES_OS, nAcoes === 1 ? "w-1/3" : nAcoes === 2 ? "w-2/3" : "w-full")} aria-label="Contato e rota" data-acoes-topo>
           {rotaVisivel && (c.rota ? <BotaoRota rota={c.rota} vertical /> : <RotaSemEndereco vertical />)}
           {tel && <a href={tel} data-ligar className={ACAO_VERTICAL}><Phone className="w-6 h-6" aria-hidden /> Ligar</a>}
           {whats && <a href={whats} target="_blank" rel="noopener noreferrer" data-whatsapp-topo className={ACAO_VERTICAL}><MessageCircle className="w-6 h-6" aria-hidden /> WhatsApp</a>}
@@ -162,16 +174,15 @@ function DetalhesOs({ r, x, previa, onFechar }: { r: RetratoAtividade; x: Execuc
   const { config } = useTecnico();
   const c = r.cartao;
   const problema = descricaoParaApp(c.descricao, config);
-  const detalhes = detalhesDaOs(c, { titulo: x.atividade.titulo !== x.atividade.tipoOs?.nome ? x.atividade.titulo : null, verDados: config.exibirDadosCliente });
+  // g2-07: o (i) não repete o topo — "O que fazer" já está lá, inteiro; a "Atividade" (o título) só quando diz algo que
+  // o topo não diz (nem o tipo, nem o que fazer)
+  const titulo = x.atividade.titulo || c.titulo;
+  const tipoNoTopo = (x.atividade.tipoOs?.nome ?? c.tipoOs?.nome ?? "").trim() || titulo;
+  const tituloNovo = titulo && !mesmoTexto(titulo, tipoNoTopo) && !mesmoTexto(titulo, problema) ? titulo : null;
+  const detalhes = detalhesDaOs(c, { titulo: tituloNovo, verDados: config.exibirDadosCliente });
   return (
     <Modal aberto folha titulo="Detalhes da OS" onFechar={onFechar}>
       <div className="space-y-4" data-detalhes-os>
-        {problema && (
-          <section>
-            <h3 className={ROTULO_SECAO}>{c.chamado ? "Problema relatado" : "O que fazer"}</h3>
-            <p className="text-base text-ink whitespace-pre-line break-words" data-problema-completo>{problema}</p>
-          </section>
-        )}
         {/* Nada escrito pelo cliente nem pelo escritório: diz isso (o técnico não fica procurando) */}
         {!problema && !detalhes.some((d) => d.rotulo === "Orientação do escritório") && <p className="text-base text-ink-muted" data-sem-detalhes>Sem descrição nem orientação do escritório.</p>}
         {config.exibirDadosCliente && c.endereco && (
@@ -223,9 +234,8 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
   if (faixa === "esquecida") return <FaixaAndamento s={andamento} />;
   // Sem ícone de enfeite (docs/padrao-visual-app-tecnico.md, regra 5): o texto é o bloqueio ou o aviso
   const base = "rounded-card border px-4 py-3 text-base font-semibold flex items-start gap-2";
-  if (faixa === "antes-de-chegar") {
-    return <p className={cn(base, "bg-white border-surface-border text-ink")} data-trava-chegada>Toque em “Cheguei” para começar o atendimento.</p>;
-  }
+  // g2-15: antes de chegar, sem frase de instrução — o botão "Cheguei" do rodapé já diz o que fazer
+  if (faixa === "antes-de-chegar") return null;
   // A18 (varredura): o âmbar é só do prazo — esperar o pedido, esperar o envio e a OS encerrada são faixas neutras
   if (faixa === "aguardando-pedido") {
     return <p className={cn(base, "bg-white border-surface-border text-ink")} data-cartao-aguardando-pedido>Aguardando pedido do cliente: o escritório precisa informar o pedido antes do início.</p>;
@@ -238,12 +248,8 @@ export function FaixaDaOs({ faixa, x, registrar, andamento, aEnviar, origem, rec
       </p>
     );
   }
-  return (
-    <p className={cn(base, "bg-surface-alt border-surface-border text-ink")} data-a-enviar>
-      <span className="flex-1">{textoAEnviar(aEnviar)}</span>
-      <Dica rotulo="Gravações a enviar" texto="O que é gravado fica no aparelho e é enviado automaticamente quando houver sinal." lado="esquerda" />
-    </p>
-  );
+  // g2-17/g2-18: "a enviar" é o ícone de sincronização da barra fina (com o número); a faixa repetia o mesmo
+  return null;
 }
 
 /* ═════════════════════════ rodapé ═════════════════════════ */
@@ -258,18 +264,29 @@ export const ICONE_BARRA = "shrink-0 w-11 h-11 inline-flex items-center justify-
  * linha; a sala em letra grande; embaixo, o bloco, o tipo com a capacidade e a marca (e a TAG). Sem seta, sem
  * travessão e sem reticências: o texto quebra a linha.
  */
-export function ConteudoProximo({ rotulo, destino }: { rotulo: string; destino: DestinoProximo }) {
+export function ConteudoProximo({ rotulo, destino, posicao = true, curta = false }: {
+  rotulo: string; destino: DestinoProximo;
+  /** g2-04: na OS, sem o "1 de 5" (é a posição na lista e se confundia com o progresso da aba logo acima) */ posicao?: boolean;
+  /** g2-13: na OS, a mesma linha curta do cartão da lista ("Split 12.000 · LG · QR-VR1") */ curta?: boolean;
+}) {
   const l = destino.linha;
+  // o QR e a TAG nunca quebram no meio, como no cartão
+  const partes = curta ? partesCurtas(l, destino.qr) : [];
+  const linhaCurta = partes.length > 0 && partes.map(([k, v], i) => (
+    <span key={k}>{i > 0 ? " · " : ""}<span className={k === "qr" || k === "tag" ? "whitespace-nowrap" : undefined} {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>
+  ));
   return (
     <span className="w-full min-w-0 flex flex-col items-stretch gap-0.5 text-left leading-tight" data-conteudo-proximo>
       <span className="flex items-baseline justify-between gap-3 text-sm font-semibold opacity-90">
         <span>{rotulo}</span>
-        <span className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>{textoPosicao(destino.posicao, destino.total)}</span>
+        {posicao && <span className="shrink-0 whitespace-nowrap tabular-nums" data-contador-proximo>{textoPosicao(destino.posicao, destino.total)}</span>}
       </span>
       <span className="text-xl font-bold break-words" data-sala-proximo>{l.sala}</span>
-      {(textoDaLinha(l) || l.tag || destino.qr) && (
-        <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo><PartesDoEquipamento l={l} qr={destino.qr} /></span>
-      )}
+      {curta
+        ? linhaCurta && <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo>{linhaCurta}</span>
+        : (textoDaLinha(l) || l.tag || destino.qr) && (
+          <span className="text-sm font-medium opacity-90 break-words" data-linha-proximo><PartesDoEquipamento l={l} qr={destino.qr} /></span>
+        )}
     </span>
   );
 }
@@ -292,7 +309,7 @@ export function PartesDoEquipamento({ l, semBloco, classeTag, qr }: { l: LinhaEq
         <span key={k}>{i > 0 ? " · " : ""}<span {...{ [`data-${k}-equip`]: "" }}>{v}</span></span>
       ))}
       {qr
-        ? <>{partes.length ? " · " : ""}<span className="whitespace-nowrap tabular-nums" data-qr-equip>{textoQr(qr)}</span></>
+        ? <>{partes.length ? " · " : ""}<span className="whitespace-nowrap" data-qr-equip>{textoQr(qr)}</span></>
         : l.tag && <>{partes.length ? " · " : ""}<span className={cn("font-bold whitespace-nowrap", classeTag)} data-tag-equip>TAG {l.tag}</span></>}
     </>
   );
@@ -383,9 +400,9 @@ function BotaoPrincipal({ acao, tocando, proximo, onAcao }: { acao: AcaoOs; toca
       // A18: largura toda, plano, sem seta; a sala do próximo em letra grande e o "2 de 7" numa linha com o rótulo
       return (
         <button type="button" onClick={() => onAcao("proximo")} data-proximo-equipamento={acao.equipamentoId} data-acao-principal="proximo"
-          aria-label={proximo ? `Próximo equipamento: ${proximo.linha.sala}, ${textoPosicao(proximo.posicao, proximo.total)}` : "Próximo equipamento"}
+          aria-label={proximo ? `Próximo equipamento: ${proximo.linha.sala}` : "Próximo equipamento"}
           className={cn(BOTAO, "bg-primary-600 text-white active:bg-primary-700 py-2.5")}>
-          {proximo ? <ConteudoProximo rotulo="Próximo equipamento" destino={proximo} /> : "Próximo equipamento"}
+          {proximo ? <ConteudoProximo rotulo="Próximo equipamento" destino={proximo} posicao={false} curta /> : "Próximo equipamento"}
         </button>
       );
     case "concluir":

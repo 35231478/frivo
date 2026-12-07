@@ -1419,14 +1419,15 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(d.querySelector("[data-detalhe-equipamentos]")).not.toBeNull();
   });
 
-  it("(14) o topo da OS mostra a mesma identidade: o tipo com a cor, o local, o cliente e os equipamentos", async () => {
+  it("(14) o topo da OS mostra a mesma identidade: o tipo com a cor, o local e o cliente (g2-05: o nº de equipamentos fica só na aba)", async () => {
     await abrirOs("aA");
     const t = $("[data-topo-os]")!;
     expect(texto(t.querySelector("[data-tipo-os-texto]"))).toBe("Preventiva");
     expect(t.querySelector("[data-cor-tipo]")!.getAttribute("data-cor-tipo")).toBe("#0EA5E9");
     expect(texto(t.querySelector("[data-local-os]"))).toBe("Matriz");
     expect(texto(t.querySelector("[data-cliente-os]"))).toBe("Hospital Santa Luzia");
-    expect(texto(t.querySelector("[data-equipamentos-os]"))).toBe("2 equip.");
+    expect(t.querySelector("[data-equipamentos-os]")).toBeNull();
+    expect(texto($("[data-aba=equipamentos] [data-atendidos]"))).toBe("0 de 2");
   });
 
   it("(1) a Rota só antes de iniciar; em andamento ela sai da barra; 'Detalhes' é um ícone pequeno", async () => {
@@ -1481,7 +1482,7 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect(texto($("[data-aba=equipamentos]"))).toContain("1 de 2");
   });
 
-  it("(A18) a lista agrupada por bloco (com mais de um), na ordem da sala; o bloco não se repete na linha; o Próximo da OS mostra a sala e '1 de 2'", async () => {
+  it("(A18) a lista agrupada por bloco (com mais de um), na ordem da sala; o bloco não se repete na linha; o Próximo da OS mostra a sala e a linha do cartão (g2-04/g2-13)", async () => {
     ajustarRetrato = (r) => {
       const [a, b] = r.execucao.equipamentos;
       const com = (e: typeof a, setor: string, ambiente: string) => ({ ...e, equipamento: { ...e.equipamento, setor, ambiente, marca: "daikin" } });
@@ -1489,18 +1490,20 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     };
     await abrirOs("aA");
     // Item 17: o cabeçalho do bloco com o progresso dele (feitos de quantos)
-    expect($$("[data-grupo-bloco] [data-rotulo-bloco]").map((h) => texto(h))).toEqual(["BLOCO A · 0 de 1", "BLOCO B · 0 de 1"]);
+    expect($$("[data-grupo-bloco] [data-rotulo-bloco]").map((h) => texto(h))).toEqual(["Bloco A · 0 de 1", "Bloco B · 0 de 1"]); // g2-12
     expect($$("[data-lista-equipamentos] [data-equip-linha]").map((e) => e.getAttribute("data-equip-linha"))).toEqual(["eqB", "eqA"]);
     const linha = $("[data-equip-linha=eqB]")!;
     expect(texto(linha.querySelector("[data-sala-equip]"))).toBe("Sala 10");
     // Item 17: embaixo da sala, só o tipo curto e a marca (o nome repetiria a sala; sem QR nem TAG no exemplo)
     expect(texto(linha.querySelector("[data-ident-equip]"))).toBe("Split · Daikin");
     expect(linha.querySelector("[data-bloco-equip]")).toBeNull();
-    // o botão da OS: largura toda, a sala do próximo em letra grande e a posição numa linha só
+    // o botão da OS: largura toda, a sala do próximo em letra grande. g2-04: sem a posição "1 de 2" (confundia com o
+    // progresso da aba); g2-13: embaixo, a MESMA linha do cartão da lista
     const prox = $("[data-acao-principal=proximo]")!;
     expect(texto(prox.querySelector("[data-sala-proximo]"))).toBe("Sala 10");
-    expect(texto(prox.querySelector("[data-contador-proximo]"))).toBe("1 de 2");
-    expect(texto(prox.querySelector("[data-linha-proximo]"))).toBe("Bloco A · Split Sala 2 · Daikin");
+    expect(prox.querySelector("[data-contador-proximo]")).toBeNull();
+    expect(texto(prox.querySelector("[data-linha-proximo]"))).toBe(texto(linha.querySelector("[data-ident-equip]")));
+    expect(texto(prox.querySelector("[data-linha-proximo]"))).toBe("Split · Daikin");
     expect(prox.querySelector("svg")).toBeNull();
     expect(prox.className).not.toContain("shadow");
   });
@@ -1514,10 +1517,13 @@ describe("T1 (leva de campo 05/12): telas e navegação", () => {
     expect($("[data-equip-linha=eqA] [data-tag-equip]")).toBeNull();
     const prox = $("[data-acao-principal=proximo]")!;
     expect(texto(prox.querySelector("[data-sala-proximo]"))).toBe("Sala 1");
+    // g2-13: o Próximo da OS usa a linha do cartão (o mesmo texto, com o QR no fim)
+    expect(texto(prox.querySelector("[data-linha-proximo]"))).toBe(texto($("[data-equip-linha=eqA] [data-ident-equip]")));
+    expect(texto(prox.querySelector("[data-linha-proximo]"))).toMatch(/QR-1513$/);
+    expect(texto(prox.querySelector("[data-linha-proximo]"))).not.toContain("TAG");
     const qrProx = prox.querySelector("[data-linha-proximo] [data-qr-equip]")!;
     expect(texto(qrProx)).toBe("QR-1513");
     expect(qrProx.className).toContain("whitespace-nowrap");
-    expect(prox.querySelector("[data-tag-equip]")).toBeNull();
   });
 
   it("(defeitos) 'Próximo equipamento' só na aba Equipamentos; a câmera na barra fina (A18: nada flutua nem divide o rodapé); o fim da tela acima do rodapé", async () => {

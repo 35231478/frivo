@@ -304,8 +304,8 @@ describe("SEM SINAL", () => {
     expect(window.location.search).toBe(`?ver=os&a=aA&e=${op.dados.id}`);
     // A18: a ordem do relatório, agrupada por bloco — o novo (no "2º andar") antes do que não tem bloco
     expect($("[data-equip-linha]") && $$("[data-equip-linha]").map((l) => l.getAttribute("data-equip-linha"))).toEqual([op.dados.id, "eqA"]);
-    // Item 17: o cabeçalho do bloco com o progresso dele; sem bloco cadastrado, "Sem bloco"
-    expect($$("[data-rotulo-bloco]").map((h) => texto(h))).toEqual(["2º ANDAR · 0 de 1", "SEM BLOCO · 0 de 1"]);
+    // Item 17: o cabeçalho do bloco com o progresso dele; sem bloco cadastrado, "Sem setor" (g2-12, sem maiúsculas)
+    expect($$("[data-rotulo-bloco]").map((h) => texto(h))).toEqual(["2º andar · 0 de 1", "Sem setor · 0 de 1"]);
     // na lista da OS: a sala em letra grande; embaixo o tipo curto (sem "Hi-Wall" nem "BTU/h") com a capacidade e a marca
     expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-nome-equip]`))).toBe("Sala 201");
     expect(texto($(`[data-equip-linha="${op.dados.id}"] [data-ident-equip]`))).toBe("Split 12.000 · LG");

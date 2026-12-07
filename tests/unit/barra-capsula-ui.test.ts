@@ -183,7 +183,9 @@ describe("as barras de ação da OS e a câmera, com a cápsula", () => {
     expect(botoes[0].className).toContain("w-full");
     expect(botoes[0].className).not.toContain("shadow");
     expect(botoes[0].querySelector("svg")).toBeNull();
-    expect(rodape.querySelector("[data-contador-proximo]")!.textContent).toBe("2 de 7");
+    // Varredura g2-04/g2-13: na OS, sem a posição "2 de 7" e com a linha curta do cartão da lista
+    expect(rodape.querySelector("[data-contador-proximo]")).toBeNull();
+    expect(rodape.querySelector("[data-linha-proximo]")!.textContent).toBe("Split 12.000 · LG");
   });
 
   it("B1 (auditoria 05/12): a folha \"Mais ações\" abre FORA das barras — A18: o ⋯ fica na barra fina do topo e a folha vai para o body", async () => {

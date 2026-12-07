@@ -141,7 +141,7 @@ describe("com equipamento a fazer: “Faltam N”", () => {
     expect(titulo()).toBe("Faltam 2");
     expect($("[data-faltam-ao-concluir]")!.getAttribute("data-faltam-ao-concluir")).toBe("2");
     expect(pendentes()).toEqual(["Sala 103: a-fazer", "Sala 001: a-fazer"]);
-    expect($$("[data-faltam-ao-concluir] [data-rotulo-bloco]").map(texto)).toEqual(["BLOCO A", "BLOCO B"]);
+    expect($$("[data-faltam-ao-concluir] [data-rotulo-bloco]").map(texto)).toEqual(["Bloco A", "Bloco B"]); // g2-12: sem maiúsculas
     expect(texto($("[data-ficam-nao-atendidos]"))).toBe("Ficam como não atendidos");
     // O porquê no (i), sem parágrafo de instrução
     expect($("[data-faltam-ao-concluir] button[aria-label*='Equipamentos a fazer']")).toBeTruthy();

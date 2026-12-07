@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
-import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
@@ -46,7 +46,7 @@ import { Dica } from "@/components/ui/dica";
 import { InputHora } from "@/components/ui/input-hora";
 import { inicioLocal } from "@/components/tecnico/andamento";
 import { podePausar, useRetomar } from "@/components/tecnico/pausa";
-import { contarAndamento, resumoEquipamentos } from "@/lib/tecnico/topo-os";
+import { contarAndamento, resumoEquipamentos, textoComPendencia } from "@/lib/tecnico/topo-os";
 import {
   RASCUNHO_RESUMO, guardarRascunhoResumo, horariosDaConclusao, lerRascunhoResumo, linhasDoResumo, linhasDoResumoAberto, numerosDaConclusao, resumoAutomatico, resumoLongo,
 } from "@/lib/tecnico/conclusao-os";
@@ -78,6 +78,9 @@ import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, listaSalas, regr
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { pendentesAoConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FaltamAoConcluir } from "@/components/tecnico/faltam-ao-concluir";
+
+/** g2-16: o toque num equipamento antes do "Cheguei" (a lista só se lê) */
+export const MSG_TOQUE_ANTES_DE_CHEGAR = "Toque em Cheguei para começar.";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
 const BARRA_INCLUIR = BARRA_DIVIDIDA;
@@ -314,19 +317,14 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   // A busca (OS grandes) filtra a lista; a prévia não tem busca
   // T1 (10): os pendentes em cima, os concluídos descem para o fim
   const visiveis = ordemDaLista(previa || !busca.trim() ? x.equipamentos : x.equipamentos.filter((e) => equipamentoBateBusca(e.equipamento, busca, qrDe(e.equipamento.id))));
-  const progresso = (
-    <>
-          {x.equipamentos.length > 0 && (
-            <div className="flex items-center gap-2">
-              <div className="h-2 flex-1 rounded-full bg-surface-linha overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={x.equipamentos.length} aria-valuenow={andamentoEq.completos}
-                aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)} data-resumo-equipamentos={`${andamentoEq.completos}/${x.equipamentos.length}`}>
-                <div className="h-full rounded-full bg-success-600 transition-all" style={{ width: `${(andamentoEq.completos / x.equipamentos.length) * 100}%` }} />
-              </div>
-              {/* A18 (varredura, texto repetido): o número "1 de 3" fica uma vez só — no rótulo da aba Equipamentos (e,
-                  antes de chegar, no título da lista); a barra não o repete */}
-            </div>
-          )}
-    </>
+  // g2-05: um contador só (o da aba; antes de chegar, o do título da lista) — a barra de progresso vazia saiu. g2-02: o
+  // "0 de 5" conta só o completo (a regra não muda); o atendido com pendência ganha a linha que explica o número (e o
+  // chip dele diz o que falta)
+  const progresso = andamentoEq.comPendencia > 0 && (
+    <p className="text-sm font-semibold text-ink" aria-label={resumoEquipamentos(x.equipamentos.length, andamentoEq.comecados, andamentoEq.completos)}
+      data-com-pendencia={andamentoEq.comPendencia}>
+      {textoComPendencia(andamentoEq.comPendencia)}
+    </p>
   );
   const listaEquipamentos = (
     <>
@@ -345,7 +343,7 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
               // Item 15 (A26): já feito (ou em aberto) em outra atividade da OS — o selo discreto
               const feito = feitos.get(e.equipamento.id);
               const corpo = (
-                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} extra={(garantia || com || feito) && (
+                <MioloEquipamento equipamento={e.equipamento} qr={qrDe(e.equipamento.id)} estado={estadoDoEquipamento(e)} falta={faltaNoAtendido(e)} extra={(garantia || com || feito) && (
                       <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
                         {feito && <SeloFeito f={feito} />}
                         <SeloGarantia fim={e.equipamento.garantiaAte} texto />
@@ -358,9 +356,10 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                       </span>
                     )} />
               );
-              // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei")
+              // Antes de chegar: a lista só se lê (o equipamento abre depois do "Cheguei"). g2-16: o toque responde
               const conteudo = previa ? (
-                <div className={CAIXA_CARTAO} data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</div>
+                <button type="button" onClick={() => { if (acao.tipo === "cheguei") toast(MSG_TOQUE_ANTES_DE_CHEGAR, "info"); }} className={cn(CAIXA_CARTAO, "min-h-[56px] touch-target")}
+                  data-equip-previa={e.equipamento.id} data-tom={s.tom}>{corpo}</button>
               ) : (
                 <button type="button" onClick={() => irPara({ ver: "os", a: atividadeId, e: e.equipamento.id })} data-equip-linha={e.equipamento.id} data-situacao={s.chave} data-tom={s.tom}
                   className={cn(CAIXA_CARTAO, "min-h-[56px] active:bg-surface-alt touch-target")}>

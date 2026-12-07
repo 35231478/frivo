@@ -106,20 +106,27 @@ async function abrir(r: RetratoAtividade, o: { e?: string; permissoes?: Permisso
 const salasDoAviso = () => $$("[data-aviso-fotos-minimas] [data-sala-sem-foto]").map((c) => `${texto(c.querySelector("[data-sala-equip]"))}: ${texto(c.querySelector("[data-falta-foto]"))}`);
 
 describe("o contador da OS: sem foto não conta como concluído", () => {
-  it("1 de 3 com o padrão (1 e 1): a barra, o bloco e o chip da sala sem foto", async () => {
+  it("1 de 3 com o padrão (1 e 1): a aba, o bloco e o chip da sala sem foto, que diz o que falta (g2-01/g2-02)", async () => {
     await abrir(retrato());
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("1/3");
+    expect(texto($("[data-atendidos]"))).toBe("1 de 3");
     expect(texto($("[data-rotulo-bloco]"))).toMatch(/1 de 3/);
+    // g2-02: a regra do contador não muda; a linha explica o número
+    expect(texto($("[data-com-pendencia]"))).toBe("2 atendidos com pendência");
     expect($("[data-equip-linha='e1'] [data-chip-estado]")!.getAttribute("data-chip-estado")).toBe("feito");
-    expect($("[data-equip-linha='e2'] [data-chip-estado]")!.getAttribute("data-chip-estado")).toBe("andamento");
+    // g2-01: o atendido sem foto mostra no chip o que falta (antes, "Em andamento")
+    const chip2 = $("[data-equip-linha='e2'] [data-chip-estado]")!;
+    expect(chip2.getAttribute("data-chip-estado")).toBe("pendente");
+    expect(texto(chip2)).toBe("Sem foto de antes");
+    expect(texto($("[data-equip-linha='e3'] [data-chip-estado]"))).toBe("Sem foto de antes e de depois");
     expect($("[data-equip-linha='e3']")!.getAttribute("data-situacao")).toBe("pendente");
   });
   it("mínimo 0 (a empresa desligou) e OS sem tipo: 3 de 3, como antes", async () => {
     await abrir(retrato({ fotosMinimas: { antes: 0, depois: 0 } }));
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
+    expect($("[data-com-pendencia]")).toBeNull();
     act(() => root!.unmount()); root = null; caixa.remove();
     await abrir(retrato({ tipoOs: null }));
-    expect($("[data-resumo-equipamentos]")!.getAttribute("data-resumo-equipamentos")).toBe("3/3");
+    expect(texto($("[data-atendidos]"))).toBe("3 de 3");
   });
 });
 

@@ -222,7 +222,7 @@ describe("'Equipamentos da unidade': a sala no título, agrupada por setor, com 
     // com QR na etiqueta, o QR (é o que separa duas salas de mesmo nome)
     expect(texto($('[data-item-unidade="eqN"] [data-ident-equip]'))).toBe("Split 18.000 · LG · QR-77");
     // no modal, o cabeçalho do grupo fica preso no topo do próprio modal; sem andamento, só o nome do bloco
-    expect(texto($('[data-lista-unidade] [data-grupo-bloco=""] [data-rotulo-bloco]'))).toBe("SEM BLOCO");
+    expect(texto($('[data-lista-unidade] [data-grupo-bloco=""] [data-rotulo-bloco]'))).toBe("Sem setor"); // g2-12
     expect($('[data-lista-unidade] [data-grupo-bloco=""] [data-rotulo-bloco]')!.className).toContain("top-0");
   });
 

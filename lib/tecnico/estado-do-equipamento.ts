@@ -7,6 +7,8 @@
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 import { mexido, naoAtendido } from "@/lib/tecnico/offline/estado";
 import { situacaoNaTela } from "@/lib/tecnico/situacao-equipamento";
+import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
+import { textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
 
 export type EstadoEquipamento = "a-fazer" | "andamento" | "feito" | "atencao" | "parado" | "nao-atendido";
 
@@ -32,4 +34,18 @@ export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
   // Item 16 (2ª rodada): abaixo das fotos mínimas do tipo de OS, ainda não é "Feito"
   if (e.feito && e.completo && !e.fotosFaltam) return "feito";
   return "andamento";
+}
+
+/**
+ * Varredura g2-01: o que falta no equipamento ATENDIDO que ainda não é "Feito" — a mesma conta da tela do equipamento
+ * ("Falta 1", contagemDoEquipamento) e, completo, a das fotos mínimas ("Sem foto de antes e de depois"). A regra do
+ * que conta como feito não muda (estadoDoEquipamento); só o que já era calculado passa a aparecer na lista. Vazio = nada
+ * a mostrar (a fazer, não atendido, ou feito e completo). Com as duas faltas, as duas linhas (o checklist primeiro).
+ */
+export function faltaNoAtendido(e: EquipamentoTela): string[] {
+  if (!e.feito || naoAtendido(e)) return [];
+  const faltas: string[] = [];
+  if (!e.completo) faltas.push(textoFaltam(contagemDoEquipamento(e).faltam));
+  if (e.fotosFaltam) faltas.push(textoFaltaFotos(e.fotosFaltam));
+  return faltas;
 }

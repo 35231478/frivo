@@ -145,12 +145,15 @@ export function gruposPorBloco<T extends { equipamento: Info }>(lista: readonly 
   return [...mapa.entries()].sort(([a], [b]) => (a === "" ? 1 : 0) - (b === "" ? 1 : 0)).map(([, g]) => g);
 }
 
-/** O rótulo do grupo sem bloco (o bloco é o setor do cadastro; a empresa que não usa bloco tem só este grupo) */
-export const ROTULO_SEM_BLOCO = "Sem bloco";
+/**
+ * O rótulo do grupo sem bloco (o bloco é o setor do cadastro; a empresa que não usa bloco tem só este grupo). g2-12:
+ * "Sem setor", o nome combinado no padrão visual e o da lista da unidade
+ */
+export const ROTULO_SEM_BLOCO = "Sem setor";
 
-/** O cabeçalho do grupo: "BLOCO ADM · 2 de 6" (o nome em maiúsculas; o progresso é o do contador da aba) */
+/** O cabeçalho do grupo: "Bloco ADM · 2 de 6" (g2-12: sem maiúsculas gritadas; o progresso é o do contador da aba) */
 export function cabecalhoDoBloco(bloco: string | null, feitos: number, total: number): string {
-  return `${(bloco ?? ROTULO_SEM_BLOCO).toLocaleUpperCase("pt-BR")} · ${textoPosicao(feitos, total)}`;
+  return `${bloco ?? ROTULO_SEM_BLOCO} · ${textoPosicao(feitos, total)}`;
 }
 
 /** A posição do equipamento na ordem do app ("2 de 7"); 0 = fora da lista */

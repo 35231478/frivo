@@ -13,7 +13,7 @@ import {
   regraDeFotos, salasSemFotos, textoFaltaFotos, textoRegra,
 } from "@/lib/tecnico/fotos-minimas";
 import { contarAndamento } from "@/lib/tecnico/topo-os";
-import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
 import { estadoDaAtividade, recalcular } from "@/lib/tecnico/offline/estado";
 import { MODULOS, PRESETS, pode, permissoesDoUsuario } from "@/lib/permissoes";
 import { CADASTROS } from "@/lib/cadastros/registro";
@@ -96,14 +96,17 @@ describe("o contador: só conta como concluído com o mínimo (no aparelho, com 
     expect(x.equipamentos.map((e) => !!e.fotosFaltam)).toEqual([false, true, true]);
     // A trava do checklist não muda (o completo é o mesmo): só o contador
     expect(x.equipamentos.every((e) => e.completo)).toBe(true);
-    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 1 });
+    // g2-02: os atendidos abaixo do mínimo contam à parte (a regra do "completo" não muda)
+    expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 3, completos: 1, comPendencia: 2 });
     expect(x.equipamentos.map(estadoDoEquipamento)).toEqual(["feito", "andamento", "andamento"]);
+    // g2-01: o que falta, já calculado, para o chip da lista
+    expect(x.equipamentos.map(faltaNoAtendido)).toEqual([[], ["Sem foto de antes"], ["Sem foto de antes e de depois"]]);
   });
   it("mínimo 0 (empresa desligou), vistoria, sem tipo e retrato antigo: conta como antes", () => {
     const eqs = [equip("e1", "Sala 101"), equip("e2", "Sala 102")];
     for (const tipoOs of [{ ...HIG, fotosMinimas: { antes: 0, depois: 0 } }, { ...HIG, etapasEquipamento: "FOTOS" as const }, null, { id: "t", nome: "Antigo", cor: "#000" }]) {
       const x = recalcular(tela(eqs, tipoOs));
-      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2 });
+      expect(contarAndamento(x.equipamentos)).toEqual({ comecados: 2, completos: 2, comPendencia: 0 });
       expect(x.equipamentos.every((e) => !e.fotosFaltam)).toBe(true);
     }
   });
