@@ -9,12 +9,15 @@
  */
 import { ehCalculada, grandezaDoItem } from "@/lib/checklist/faixas";
 import { listaCurta, type FaltasEquipamento, type ItemExecucao } from "@/lib/execucao/pendencias";
+import { rotuloFaltaSituacao } from "@/lib/tecnico/situacao-equipamento";
 
 export interface PendenciaDoItem {
   chave: string;
   rotulo: string;
-  /** O texto do item (o banner pula até ele); null = o formulário */
+  /** O texto do item (o banner pula até ele); null = o formulário (ou a situação, com `alvo`) */
   item: string | null;
+  /** Item 9: a pendência é da Situação (o banner pula até a seção) */
+  alvo?: "situacao";
 }
 
 export interface ContagemEquipamento {
@@ -62,8 +65,10 @@ export function contagemDoEquipamento(e: EquipamentoParaContar): ContagemEquipam
   if (e.faltas.formulario) {
     pendencias.push({ chave: "form", item: null, rotulo: `Formulário “${e.faltas.formulario.nome}”: ${listaCurta(e.faltas.formulario.campos)}` });
   }
+  // Item 9 (A22+A33): a Situação conta como um item a mais (escolher; em Atenção/Parado, o que está acontecendo)
+  if (e.faltas.situacao?.length) pendencias.push({ chave: "situacao", item: null, alvo: "situacao", rotulo: rotuloFaltaSituacao(e.faltas.situacao) });
 
-  const total = conta.length + (e.formulario?.obrigatorioConcluir || e.faltas.formulario ? 1 : 0);
+  const total = conta.length + (e.formulario?.obrigatorioConcluir || e.faltas.formulario ? 1 : 0) + (e.faltas.situacao ? 1 : 0);
   const faltam = pendencias.length;
   return { total: Math.max(total, faltam), prontos: Math.max(0, total - faltam), faltam, pendencias };
 }

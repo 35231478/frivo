@@ -13,7 +13,7 @@ import { aplicarComentario } from "@/lib/tecnico/comentarios";
 import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { acompanhanteNaTela } from "@/lib/tecnico/acompanhante";
-import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
+import { decidirSituacao, faltasDaSituacao } from "@/lib/tecnico/situacao-equipamento";
 import { aplicarCorrecaoNaTela, dadosDaCorrecao } from "@/lib/tecnico/corrigir-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
 import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
@@ -31,8 +31,9 @@ const VAZIA: RespostaTela = { status: null, observacao: null, valor: null, unida
  * A17: o "Não usei material" recusado também — sem ele, o passo Materiais volta a pedir a confirmação.
  */
 // A1: a foto movida de grupo e o "Iniciar limpeza" recusados também (a tela mostra o grupo e o passo do servidor)
+// Item 9 (A33): o áudio do "O que está acontecendo" recusado também (a tela volta a pedir a descrição)
 // A24: a correção do cadastro recusada também (a ficha volta a mostrar o cadastro do servidor)
-export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "corrigirEquipamento"]);
+export const NAO_VALEM_RECUSADAS: ReadonlySet<string> = new Set(["concluir", "naoConcluida", "desfazerCadastroEquipamento", "desvincularEquipamento", "situacaoEquipamento", "semMaterial", "fotoMomento", "iniciarLimpeza", "audioSituacao", "corrigirEquipamento"]);
 
 /** ΔT e afins: refaz no aparelho, a partir das leituras do equipamento (a mesma regra do servidor). */
 export function comCalculadas(itens: ItemTela[], respostas: Record<string, RespostaTela>): Record<string, RespostaTela> {
@@ -56,13 +57,37 @@ export function comCalculadas(itens: ItemTela[], respostas: Record<string, Respo
   return saida;
 }
 
-/** Recalcula o que falta (por equipamento e para concluir). */
+/**
+ * Recalcula o que falta (por equipamento e para concluir). Item 9 (A22+A33): no app, a Situação também entra (as regras
+ * da empresa vêm no retrato; o servidor não a exige — vale para o que o técnico grava daqui em diante). Retrato guardado
+ * antes desta versão (sem as regras): a situação não conta, exatamente como antes, até o próximo retrato.
+ */
 export function recalcular(x: ExecucaoTela): ExecucaoTela {
-  const equipamentos = x.equipamentos.map((e) => {
-    const faltas = faltasEquipamento(paraPendencia(e));
+  const regras = x.regrasSituacao;
+  const entradas = x.equipamentos.map((e) => {
+    const situacao = regras ? faltasDaSituacao(e, regras, x.bloqueada) : undefined;
+    return { ...paraPendencia(e), ...(situacao && { situacao }) };
+  });
+  const equipamentos = x.equipamentos.map((e, i) => {
+    const faltas = faltasEquipamento(entradas[i]);
     return { ...e, faltas, completo: completo(faltas) };
   });
-  return { ...x, equipamentos, conclusao: verificarConclusao(equipamentos.map((e) => paraPendencia(e)), x.dispensaEquipamento ?? null) };
+  return { ...x, equipamentos, conclusao: verificarConclusao(entradas, x.dispensaEquipamento ?? null) };
+}
+
+/**
+ * "Tudo normal" num equipamento: marca OK os itens ATIVOS de OK/Atenção/N.A. ainda sem resposta (a mesma regra do
+ * servidor, lib/execucao/acoes › tudoOk). Devolve o equipamento como fica e os itens marcados (o "Desfazer" os volta).
+ */
+export function tudoNormalNoEquipamento(e: EquipamentoTela): { e: EquipamentoTela; marcados: string[] } {
+  const respostas = { ...e.respostas };
+  const marcados: string[] = [];
+  for (const i of e.itens) {
+    if (!i.ativo || i.tipoResposta !== "OK_ATENCAO_NA" || respostas[i.id]?.status) continue;
+    respostas[i.id] = { ...(respostas[i.id] ?? VAZIA), status: "OK" as StatusItem };
+    marcados.push(i.id);
+  }
+  return { e: { ...e, feito: e.feito || marcados.length > 0, respostas }, marcados };
 }
 
 const limpar = (v: string | null | undefined) => (v ?? "").trim() || null;
@@ -164,22 +189,21 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       });
 
     case "tudoOk":
-      return mudarEquip(op.equipamentoId, (e) => {
-        const respostas = { ...e.respostas };
-        let marcou = false;
-        for (const i of e.itens) {
-          if (!i.ativo || i.tipoResposta !== "OK_ATENCAO_NA" || respostas[i.id]?.status) continue;
-          respostas[i.id] = { ...(respostas[i.id] ?? VAZIA), status: "OK" as StatusItem };
-          marcou = true;
-        }
-        return { ...e, feito: e.feito || marcou, respostas };
-      });
+      return mudarEquip(op.equipamentoId, (e) => tudoNormalNoEquipamento(e).e);
+
+    // Item 9 (A33): o áudio do "O que está acontecendo" (null tira); vale já na tela, sem sinal também
+    case "audioSituacao":
+      return mudarEquip(op.equipamentoId, (e) => ({ ...e, situacaoAudioLocal: op.dataUrl }));
 
     case "foto":
       return mudarEquip(op.equipamentoId, (e) => {
         if (op.dados.clientId && e.fotos.some((f) => f.clientId === op.dados.clientId)) return e;
-        const foto: FotoTela = { id: null, clientId: op.dados.clientId ?? null, itemId: op.dados.itemId ?? null, momento: op.dados.momento ?? null, local: op.dados.dataUrl, pendente: true };
-        return { ...e, feito: true, fotos: [...e.fotos, foto] };
+        const foto: FotoTela = {
+          id: null, clientId: op.dados.clientId ?? null, itemId: op.dados.itemId ?? null, momento: op.dados.momento ?? null, local: op.dados.dataUrl, pendente: true,
+          ...(op.dados.problema && { problema: true }),
+        };
+        // Item 9: a foto do problema não marca o equipamento como atendido (a situação também não marca)
+        return { ...e, feito: e.feito || !op.dados.problema, fotos: [...e.fotos, foto] };
       });
 
     // D4: a legenda da foto antes/depois vale já na tela (vazia = a do sistema)

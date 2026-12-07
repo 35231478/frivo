@@ -23,8 +23,10 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // A13: o registro do primeiro acesso (sempre sem OS) também: recusado, não segura a despesa sem OS que vier depois
 // Item 7 (ficha do equipamento): a foto do cadastro recusada (ex.: o escritório já pôs uma) também — é do cadastro,
 // não da visita
+// Item 9 (A33): o áudio do "O que está acontecendo" também — recusado (ex.: áudio inválido, atividade já concluída por
+// outro), ele volta a pedir a descrição na tela (NAO_VALEM_RECUSADAS), mas não segura o checklist, as fotos e o Concluir
 // A24: a correção do cadastro pela ficha recusada (ex.: o escritório desligou a correção, ou já mudou os dados) também
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "corrigirEquipamento"]);
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "corrigirEquipamento"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

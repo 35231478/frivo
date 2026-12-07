@@ -171,13 +171,19 @@ describe("o seletor no fim do Checklist", () => {
     ]);
   });
 
-  it("'O que precisa': campo curto que grava ao sair, com o Ditar (com sinal)", async () => {
+  // Item 9 (A33): o antigo "O que precisa" (sempre à vista, 1 linha) virou "O que está acontecendo", que só abre em
+  // Atenção/Parado e cresce com o texto; o resto (grava ao sair, Ditar, 300) continua igual
+  it("'O que está acontecendo': abre em Atenção, grava ao sair, com o Ditar (com sinal)", async () => {
     sinal = true;
     (window as any).SpeechRecognition = ReconhecedorFalso;
     await abrir();
     await clicar($("[data-etapa=checklist]"));
-    const campo = bloco().querySelector<HTMLTextAreaElement>("textarea[aria-label='O que precisa']")!;
-    expect(campo.getAttribute("rows")).toBe("1");
+    expect(bloco().querySelector("textarea")).toBeNull(); // sem escolha (sugestão Normal): a caixa não aparece
+    await clicar(opcao("COM_RESTRICAO"));
+    await esperarAte(() => !!bloco().querySelector("[data-o-que-acontece]"), "caixa aberta");
+    const campo = bloco().querySelector<HTMLTextAreaElement>("textarea[aria-label='O que está acontecendo']")!;
+    expect(campo.getAttribute("rows")).toBe("2");
+    expect(campo.hasAttribute("data-cresce")).toBe(true);
     expect(campo.getAttribute("maxlength")).toBe("300");
     await escrever(campo, " troca do capacitor ");
     await esperarAte(() => campo.value === "troca do capacitor", "gravado");
@@ -189,8 +195,9 @@ describe("o seletor no fim do Checklist", () => {
     await act(async () => { ReconhecedorFalso.ultimo!.stop(); });
     await esperar();
     expect(await situacoes()).toEqual([
-      { equipamentoId: "eqA", necessidade: "troca do capacitor", antes: { situacao: null, necessidade: null } },
-      { equipamentoId: "eqA", necessidade: "troca do capacitor e limpeza do dreno", antes: { situacao: null, necessidade: "troca do capacitor" } },
+      { equipamentoId: "eqA", situacao: "COM_RESTRICAO", antes: { situacao: null, necessidade: null } },
+      { equipamentoId: "eqA", necessidade: "troca do capacitor", antes: { situacao: "COM_RESTRICAO", necessidade: null } },
+      { equipamentoId: "eqA", necessidade: "troca do capacitor e limpeza do dreno", antes: { situacao: "COM_RESTRICAO", necessidade: "troca do capacitor" } },
     ]);
   });
 
