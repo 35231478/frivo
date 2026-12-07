@@ -22,6 +22,8 @@ export type VersaoRelatorio = "cliente" | "interna";
 
 export const SECOES_RELATORIO = [
   { id: "resultado", label: "Resultado do atendimento", dica: "Linha de resumo no topo: situação, equipamentos atendidos e o que foi feito." },
+  // A25: seção nova; quem salva sem ela (a tela aberta antes da atualização) fica com o padrão
+  { id: "previstoVinculado", label: "Previstos e vinculados", dica: "Aviso no topo quando os equipamentos previstos na OS são diferentes dos vinculados, como em \"Previstos 16, vinculados 15\". OS sem previsto não mostra.", opcional: true },
   { id: "clienteLocal", label: "Cliente e local", dica: "Cliente, documento, endereço e o local (unidade) atendido." },
   { id: "equipe", label: "Equipe, técnicos e veículo", dica: "Quem executou e o veículo usado em cada atividade." },
   { id: "equipamentos", label: "Equipamentos atendidos", dica: "Um bloco por equipamento: local, equipamento + TAG e o checklist daquele equipamento." },
@@ -59,6 +61,8 @@ const TODAS: readonly { id: SecaoRelatorioId }[] = [...SECOES_RELATORIO, ...SECO
 /** Padrão: tudo ligado e visível ao cliente, menos o que é operação interna. */
 export const CONFIG_RELATORIO_PADRAO: ConfigRelatorioOs = {
   resultado: { ativo: true, cliente: true },
+  // A25: conferência do escritório; a empresa marca "cliente vê" se quiser
+  previstoVinculado: { ativo: true, cliente: false },
   clienteLocal: { ativo: true, cliente: true },
   equipe: { ativo: true, cliente: true },
   equipamentos: { ativo: true, cliente: true },
@@ -102,10 +106,10 @@ export function mostraSecao(config: ConfigRelatorioOs, secao: SecaoRelatorioId, 
 const secaoSchema = z.object({ ativo: z.boolean(), cliente: z.boolean() }).strict();
 /**
  * Corpo do PUT: todas as seções do relatório da OS, cada uma { ativo, cliente } booleanos; nada além disso. As do
- * relatório da atividade (R4) são opcionais: quem não manda fica com o padrão.
+ * relatório da atividade (R4) e as seções novas marcadas `opcional` (A25) são opcionais: quem não manda fica com o padrão.
  */
 export const configRelatorioSchema = z.object({
-  ...(Object.fromEntries(SECOES_RELATORIO.map((s) => [s.id, secaoSchema])) as Record<SecaoOsId, typeof secaoSchema>),
+  ...(Object.fromEntries(SECOES_RELATORIO.map((s) => [s.id, "opcional" in s && s.opcional ? secaoSchema.optional() : secaoSchema])) as Record<SecaoOsId, typeof secaoSchema>),
   ...(Object.fromEntries(SECOES_ATIVIDADE.map((s) => [s.id, secaoSchema.optional()])) as Record<SecaoAtividadeId, z.ZodOptional<typeof secaoSchema>>),
 }).strict();
 

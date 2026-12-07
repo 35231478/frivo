@@ -152,9 +152,10 @@ const attrs = (h: string, a: string) => [...h.matchAll(new RegExp(`${a}="([^"]+)
 // ═════════════════════════ Configuração (pura) ═════════════════════════
 describe("configuração de impressão", () => {
   it("padrão: tudo ligado; cliente vê tudo menos 'não atendidos' e 'horários'", () => {
-    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]); // R1: "Executado por"
+    // R1: "Executado por"; A25: "Previstos e vinculados" (conferência do escritório: só na versão interna por padrão)
+    expect(SECOES_RELATORIO.map((s) => s.id)).toEqual(["resultado", "previstoVinculado", "clienteLocal", "equipe", "equipamentos", "fotos", "adicionais", "checklistGeral", "naoAtendidos", "tempos", "observacoes", "assinaturas", "executadoPor"]);
     expect(SECOES_RELATORIO.every((s) => CONFIG_RELATORIO_PADRAO[s.id].ativo)).toBe(true);
-    expect(SECOES_RELATORIO.filter((s) => !CONFIG_RELATORIO_PADRAO[s.id].cliente).map((s) => s.id)).toEqual(["naoAtendidos", "tempos"]);
+    expect(SECOES_RELATORIO.filter((s) => !CONFIG_RELATORIO_PADRAO[s.id].cliente).map((s) => s.id)).toEqual(["previstoVinculado", "naoAtendidos", "tempos"]);
     expect(mesclarConfigRelatorio(null)).toEqual(CONFIG_RELATORIO_PADRAO);
   });
 
@@ -479,7 +480,7 @@ describe("tela Configurações › Impressão da OS", () => {
     expect(attrs(h, "data-secao")).toEqual(SECOES_RELATORIO.map((s) => s.id));
     expect(h).toMatch(/aria-checked="false" aria-label="Incluir Fotos da execução"/);
     expect(h).toContain('data-conta="cliente">10<'); // R1: + "Executado por"
-    expect(h).toContain('data-conta="interna">11<');
+    expect(h).toContain('data-conta="interna">12<'); // A25: + "Previstos e vinculados" (só interna)
     expect(h).not.toContain("data-somente-leitura");
     logar(so({ configuracoes: { visualizar: true } }));
     const r = await tela();

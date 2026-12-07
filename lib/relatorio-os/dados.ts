@@ -34,6 +34,7 @@ import type { StatusItem } from "@/lib/execucao/pendencias";
 import { refFoto } from "@/lib/relatorio-os/foto-link";
 import { fotoNoRelatorio } from "@/lib/relatorio-os/fotos";
 import { iconeDoTipo, type IconeEquipamento } from "@/lib/equipamento/icones";
+import { avisoPrevistoVinculado, equipamentosVinculados } from "@/lib/os/previsto-executado";
 
 /* ───────── Tipos do documento ───────── */
 export interface ItemChecklist { label: string; tipo: string; valor: string }
@@ -122,6 +123,8 @@ export interface RelatorioOsDados {
   local: { nome: string; endereco: string } | null;
   equipe: { atividade: string; tecnicos: string | null; veiculo: string | null }[];
   resultado: { texto: string; atendidos: number; totalEquipamentos: number; atividades: number; concluidas: number };
+  /** A25: "Previstos 16, vinculados 15" (null = sem previsto na OS, ou o previsto bate com os vinculados) */
+  previstoVinculado: { previsto: number; vinculados: number; aviso: string } | null;
   equipamentos: BlocoEquipamento[];
   naoAtendidos: { id: string; titulo: string; local: string | null }[];
   adicionais: AdicionalRelatorio[];
@@ -188,6 +191,8 @@ type AdicionalEntrada = {
 export interface OsParaRelatorio {
   numero: string; status: string; descricao: string; observacoes: string | null;
   criadoEm: Date; dataInicio: Date | null; dataConclusao: Date | null; previsaoConclusao: Date | null;
+  /** A25: quantos equipamentos a OS deve atender (ausente em quem monta o relatório sem carregá-lo) */
+  quantidadePrevista?: number | null;
   empresa: EmpresaInfo;
   cliente: ClienteInfo & { email?: string | null; emailsFaturamento?: string[] | null; celular?: string | null; whatsappFaturamento?: string | null };
   unidade: { nome: string; logradouro: string | null; numero: string | null; bairro: string | null; cidade: string | null; estado: string | null; cep: string | null } | null;
@@ -446,6 +451,9 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     ativs.length ? `${concluidas} de ${ativs.length} atividade${ativs.length === 1 ? "" : "s"} concluída${concluidas === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
   const texto = [partes.join(" · "), relatos.join(" ").slice(0, 280)].filter(Boolean).join(". ");
+  // A25: o previsto da OS contra os vinculados, pela mesma conta da central da OS (lib/os/previsto-executado)
+  const vinculados = equipamentosVinculados(os).size;
+  const avisoPrevisto = avisoPrevistoVinculado(os.quantidadePrevista, vinculados);
 
   // Equipe: uma linha por atividade (sem repetir linhas iguais)
   const equipe: RelatorioOsDados["equipe"] = [];
@@ -485,6 +493,7 @@ export function montarRelatorioOs(os: OsParaRelatorio, relatorio: RelatorioRef |
     } : null,
     equipe,
     resultado: { texto, atendidos: blocos.length, totalEquipamentos: total, atividades: ativs.length, concluidas },
+    previstoVinculado: avisoPrevisto && os.quantidadePrevista != null ? { previsto: os.quantidadePrevista, vinculados, aviso: avisoPrevisto } : null,
     equipamentos: blocos,
     naoAtendidos,
     adicionais: adicionaisDe(ativs),
