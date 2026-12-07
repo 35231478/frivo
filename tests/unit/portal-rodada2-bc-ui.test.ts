@@ -2,7 +2,7 @@
 /**
  * PORTAL – RODADA 2 (B+C) — o formulário de abrir chamado num DOM de verdade (dados fictícios):
  *  - o tipo do problema da lista da empresa; a urgência sugerida pelo tipo entra marcada, mas a escolha do cliente vence;
- *  - as três urgências com a definição; Urgente e Crítico mostram os motivos do nível (um toque) e o prazo do contrato;
+ *  - as três urgências (a definição na (i)); Urgente e Crítico mostram os motivos do nível (um toque) e o prazo do contrato;
  *  - nada trava o envio: sem motivo, o chamado vai do mesmo jeito; com motivo, vai o id.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -62,11 +62,14 @@ const marcada = () => $$("[data-urgencia-opcao] input").find((i) => (i as HTMLIn
 describe("abrir chamado: tipo do problema e urgência com critério", () => {
   it("as três urgências com a definição; Normal sem motivo nem prazo", async () => {
     await montar();
-    expect($$("[data-urgencia-opcao]").map(txt)).toEqual([
-      "NormalDesconforto, o ambiente segue funcionando.",
-      "UrgenteAmbiente sem condição de uso ou equipamento parado.",
-      "CríticoRisco a pessoas, a equipamentos sensíveis ou a produtos (CPD, laboratório, saúde, câmara fria).",
-    ]);
+    // Varredura POR-24: o rótulo no cartão e a definição na (i) ao lado (o balão fica no body, presente mesmo fechado)
+    expect($$("[data-urgencia-opcao]").map(txt)).toEqual(["Normal", "Urgente", "Crítico"]);
+    const baloes = [...document.querySelectorAll('[role="tooltip"]')].map(txt);
+    expect(baloes).toEqual(expect.arrayContaining([
+      "Desconforto, o ambiente segue funcionando.",
+      "Ambiente sem condição de uso ou equipamento parado.",
+      "Risco a pessoas, a equipamentos sensíveis ou a produtos (CPD, laboratório, saúde, câmara fria).",
+    ]));
     expect(marcada()).toBe("NORMAL");
     expect($("[data-motivos-urgencia]")).toBeNull();
     expect($("[data-prazo-contrato]")).toBeNull();

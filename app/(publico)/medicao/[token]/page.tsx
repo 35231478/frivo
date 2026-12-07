@@ -129,14 +129,7 @@ export default async function MedicaoPublicaPage({ params }: { params: Promise<{
           )}
         </div>
       </main>
-
-      <footer className="bg-white border-t border-surface-border py-6 text-center text-xs text-ink-subtle">
-        <p>
-          {medicao.empresa.nomeFantasia ?? medicao.empresa.nome}
-          {medicao.empresa.email && ` · ${medicao.empresa.email}`}
-        </p>
-        <p className="mt-1">Documento eletrônico — Frivo</p>
-      </footer>
+      {/* Sem rodapé da página: o documento já termina com o rodapé da empresa */}
     </div>
   );
 }

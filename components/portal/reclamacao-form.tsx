@@ -15,7 +15,8 @@ interface Equip { id: string; nome: string; unidadeId: string }
  * tipo Reclamação para quem trata reclamações na empresa.
  */
 export function ReclamacaoForm({ unidades, equipamentos, inicial }: { unidades: Unidade[]; equipamentos: Equip[]; inicial?: { unidadeId: string; equipamentoId: string } }) {
-  const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? "");
+  // Com um local só, ele já vem escolhido
+  const [unidadeId, setUnidadeId] = useState(inicial?.unidadeId ?? (unidades.length === 1 ? unidades[0].id : ""));
   const [equipamentoId, setEquipamentoId] = useState(inicial?.equipamentoId ?? "");
   const [descricao, setDescricao] = useState("");
   const [enviando, setEnviando] = useState(false);
