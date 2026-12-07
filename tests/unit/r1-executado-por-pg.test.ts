@@ -255,23 +255,23 @@ describe.skipIf(!URL_PG)("Executado por: ficha, congelamento, relatório e PDF (
     expect((await executadoPorDaAtividade("a1", "e1"))[0].assinatura).toBe(primeira);
   });
 
-  it("o PDF público da atividade traz 'Executado por'; com a seção desligada em Impressão da OS, some (e a linha antiga volta)", async () => {
+  it("o PDF público da atividade: o 'Responsável técnico' (R18) com a função e o registro de quem executou; com a seção desligada, só o nome do técnico", async () => {
     const { tokenRelatorio } = await prisma.atividadeOs.findUnique({ where: { id: "a1" }, select: { tokenRelatorio: true } });
     const pdf = () => rota("(publico)/relatorio/atividade/[id]/pdf", "GET", undefined, { id: "a1" }, `https://app.exemplo.com/relatorio/atividade/a1/pdf?t=${tokenRelatorio}`);
     const ligado = await pdf();
     expect(ligado.status, ligado.texto.slice(0, 200)).toBe(200);
     const t1 = await textoDoPdf(ligado.bytes);
-    expect(t1).toContain("EXECUTADO POR");
+    expect(t1).toContain("RESPONSÁVEL TÉCNICO");
+    expect(t1).not.toContain("EXECUTADO POR");
     expect(t1).toContain("Técnico de refrigeração · CREA SP-506");
-    expect(t1).not.toContain("Técnico responsável");
     // token errado: a mesma 404
     expect((await rota("(publico)/relatorio/atividade/[id]/pdf", "GET", undefined, { id: "a1" }, "https://app.exemplo.com/x?t=errado")).status).toBe(404);
 
     const cfg = { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: false, cliente: true } };
     expect((await rota("api/configuracoes/impressao-os", "PUT", cfg)).status).toBe(200);
     const t2 = await textoDoPdf((await pdf()).bytes);
-    expect(t2).not.toContain("EXECUTADO POR");
-    expect(t2).toContain("Técnico responsável");
+    expect(t2).toContain("RESPONSÁVEL TÉCNICO");
+    expect(t2).not.toContain("Técnico de refrigeração · CREA SP-506");
     // "Só interno": a versão do cliente (o link e o PDF) também não mostra
     expect((await rota("api/configuracoes/impressao-os", "PUT", { ...CONFIG_RELATORIO_PADRAO, executadoPor: { ativo: true, cliente: false } })).status).toBe(200);
     const { executadoPorConforme, executadoPorDaAtividade } = await exec();

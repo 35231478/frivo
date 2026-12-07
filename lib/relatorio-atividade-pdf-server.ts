@@ -28,8 +28,10 @@ import type { carregarAtividade } from "@/lib/relatorio-server";
  * Muda quando o desenho do PDF muda: os PDFs guardados com a versão anterior são gerados de novo.
  * r1-2: fotos de 600 px e qualidade ~60 (o PDF de 215 fotos tinha 7,2 MB).
  * r4-2: o conteúdo do R4 (resumo organizado, cabeçalho do equipamento com miniatura) sobre as fotos leves do r1-2.
+ * rel-cliente-1: a revisão do relatório ao cliente (REL-4453), erros e excesso. rel-cliente-2: o que faltava (produto
+ * aplicado, conclusão automática, contrato, QR na tabela e o "Responsável técnico" no lugar da rubrica).
  */
-export const VERSAO_GERADOR = "rel-cliente-1";
+export const VERSAO_GERADOR = "rel-cliente-2";
 
 type DadosAtividade = NonNullable<Awaited<ReturnType<typeof carregarAtividade>>>;
 
@@ -41,11 +43,15 @@ export function entradaDoPdf(d: DadosAtividade, geradoEm: Date = new Date(), /**
   const { empresa: e, os, atividade: a } = d;
   return {
     empresa: { nome: e.nome, nomeFantasia: e.nomeFantasia, cnpj: e.cnpj, telefone: e.telefone, email: e.email },
-    os: { numero: os.numero, criadoEm: os.criadoEm, dataConclusao: os.dataConclusao, cliente: { nome: os.cliente.nome, nomeFantasia: os.cliente.nomeFantasia }, unidade: os.unidade ? { nome: os.unidade.nome } : null },
+    os: {
+      numero: os.numero, criadoEm: os.criadoEm, dataConclusao: os.dataConclusao, cliente: { nome: os.cliente.nome, nomeFantasia: os.cliente.nomeFantasia }, unidade: os.unidade ? { nome: os.unidade.nome } : null,
+      // R15: o contrato e o plano PMOC (com a ART e o RT), como na página
+      contrato: os.contrato, pmoc: os.pmoc,
+    },
     atividade: {
       titulo: a.titulo, tipoOs: a.tipoOs ? { nome: a.tipoOs.nome } : null, tecnico: a.tecnico ? { nome: a.tecnico.nome } : null,
       tecnicosEquipe: a.tecnicosEquipe.map((t) => ({ tecnico: { nome: t.tecnico.nome } })),
-      dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
+      dataAgendada: a.dataAgendada, duracaoMin: a.duracaoMin, concluidaEm: a.concluidaEm, observacao: a.observacao, relatorioTexto: a.relatorioTexto, resumo: a.resumo,
     },
     equipamentos: d.equipamentos, adicionais: d.adicionais, fotosServico: d.fotosServico, materiais: d.materiais, aceite: d.aceite, numero: d.numero, geradoEm,
     // R4: o mesmo conteúdo da página (título, localização, horas reais, resumo, seções do modelo, conclusão) e a verificação

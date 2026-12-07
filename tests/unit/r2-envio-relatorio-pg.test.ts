@@ -139,7 +139,8 @@ describe.skipIf(!URL_PG)("Envio do relatório ao cliente (PostgreSQL real)", () 
     ] });
     await prisma.unidade.create({ data: { id: "un1", empresaId: "e1", clienteId: "c1", nome: "Bloco B" } });
     await prisma.equipamento.create({ data: { id: "q1", empresaId: "e1", unidadeId: "un1", tipo: "AR_CONDICIONADO_SPLIT", marca: "LG", modelo: "S4" } });
-    await prisma.tipoOs.create({ data: { id: "toPrev", empresaId: "e1", nome: "Manutenção Preventiva" } });
+    // Item 16 (fotos mínimas): o assunto aqui é o envio do relatório, não as fotos — o tipo com mínimo 0 e 0 (desligado)
+    await prisma.tipoOs.create({ data: { id: "toPrev", empresaId: "e1", nome: "Manutenção Preventiva", fotosAntesMinimo: 0, fotosDepoisMinimo: 0 } });
     await prisma.contatoCliente.createMany({ data: [
       { id: "kManut", empresaId: "e1", clienteId: "c1", nome: "Jorge Lima", email: "manutencao@hospital.exemplo", whatsapp: "(11) 96666-5555" },
       { id: "kZap", empresaId: "e1", clienteId: "c1", nome: "Rita Alves", whatsapp: "(11) 94444-3333" },

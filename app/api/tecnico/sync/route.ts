@@ -30,6 +30,8 @@ export async function POST(req: NextRequest) {
     podeColherAceite: podeColherAceite(permissoes as Permissoes, role),
     // N13: concluir sem equipamento, justificando (o motivo vai junto do "concluir"), é de quem conclui OS
     podeConcluirOs: pode(permissoes as Permissoes, "ordens", "concluir", role),
+    // Item 16 (2ª rodada): concluir com sala abaixo das fotos mínimas do tipo de OS (o aparelho também esconde o botão)
+    podeConcluirSemFotos: pode(permissoes as Permissoes, "ordens", "concluirSemFotos", role),
   });
   await limparOperacoesAntigas(ator).catch(() => undefined);
   // D11: o que este aparelho ainda tem na fila depois deste envio (o que subiu agora sai da conta)

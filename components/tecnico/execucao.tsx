@@ -73,6 +73,8 @@ import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQ
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { BlocoAtendimentoAnterior, CampoRecado, RecusasDeVinculo, SeloFeito } from "@/components/tecnico/continuidade";
 import { conflitosDaFila, feitosPorEquipamento, opsDoRecado, pedeRecadoNoConcluir, precisamRefazer, textoSelo, type FeitoRetrato } from "@/lib/tecnico/continuidade";
+import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, listaSalas, regraDeFotos, salasSemFotos, textoFaltaFotos } from "@/lib/tecnico/fotos-minimas";
+import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 
 /** Ler QR Code, Da lista (ou Cadastrar): a barra dividida, a mesma das ações do topo da OS. */
 const BARRA_INCLUIR = BARRA_DIVIDIDA;
@@ -88,6 +90,8 @@ export function situacao(e: EquipamentoTela): { chave: string; rotulo: string; t
   if (naoAtendido(e)) return { chave: "nao-atendido", rotulo: "Não atendido", tom: "cancelada" };
   if (!e.feito && !mexido(e)) return { chave: "nao-iniciado", rotulo: "A fazer", tom: "a-fazer" };
   // T1 (10): "Concluído" (a palavra do resto do app); o "Faltam N" é a MESMA conta da tela do equipamento
+  // Item 16 (2ª rodada): só é "Concluído" com as fotos mínimas do tipo de OS
+  if (e.completo && e.fotosFaltam) return { chave: "pendente", rotulo: textoFaltaFotos(e.fotosFaltam), tom: "pendente" };
   if (e.completo) return { chave: "completo", rotulo: "Concluído", tom: "concluida" };
   return { chave: "pendente", rotulo: textoFaltam(contagemDoEquipamento(e).faltam), tom: "pendente" };
 }
@@ -961,6 +965,13 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
   const [motivo, setMotivo] = useState("");
   const [justificado, setJustificado] = useState<string | null>(null);
   const liberada = c.ok || (c.semEquipamento && podeJustificar && !!justificado);
+  // Item 16 (2ª rodada): as salas atendidas abaixo das fotos mínimas do tipo de OS (no aparelho: retrato + fila). Avisa
+  // antes do resumo; "Concluir mesmo assim" só com a permissão (o servidor confere de novo e grava quem pulou)
+  const regraFotos = regraDeFotos(x.atividade.tipoOs);
+  const semFotos = useMemo(() => salasSemFotos(x.equipamentos ?? [], regraFotos), [x.equipamentos, regraFotos?.antes, regraFotos?.depois]); // eslint-disable-line react-hooks/exhaustive-deps
+  const podePularFotos = pode("ordens", "concluirSemFotos");
+  const [pulouFotos, setPulouFotos] = useState(false);
+  const avisarFotos = liberada && !!regraFotos && semFotos.length > 0 && !pulouFotos;
   // A17: o passo Materiais (Obrigatório: material confirmado ou "Não usei material"); sem a fila (registrar), não há passo
   const travaMat = registrar ? travaMateriais({ modo: modoMateriais(x.atividade.tipoOs), materiais: (x.materiais ?? []).length, semMaterial: !!x.semMaterial }) : null;
   // Item 15 (A26): equipamento não atendido fica para outra equipe — o recado (opcional) vai pela fila, antes do concluir
@@ -1007,8 +1018,25 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
             )}
           <button type="button" onClick={onFechar} className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target">Voltar</button>
         </div>
+      ) : avisarFotos ? (
+        // Item 16 (2ª rodada): as salas sem as fotos mínimas, cada uma um atalho; seguir sem elas é da permissão
+        <AvisoFotosMinimas regra={regraFotos!} salas={semFotos} qrDe={qrDe} onIr={(id) => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: id }); }}>
+          {podePularFotos
+            ? <button type="button" onClick={() => setPulouFotos(true)} data-concluir-mesmo-assim
+              className="w-full rounded-card border border-surface-border bg-white text-ink py-3 font-semibold touch-target">{ROTULO_CONCLUIR_MESMO_ASSIM}</button>
+            : <p className="text-sm text-ink-muted inline-flex items-center gap-1" data-sem-permissao-fotos>Sem permissão para concluir sem as fotos
+              <Dica rotulo="Concluir sem as fotos" texto={DICA_SEM_PERMISSAO_FOTOS} lado="esquerda" /></p>}
+          <button type="button" onClick={onFechar} data-voltar-fotos className="w-full rounded-card border border-surface-border py-3 font-semibold touch-target">Voltar</button>
+        </AvisoFotosMinimas>
       ) : (
         <div className="space-y-4">
+          {/* Item 16: seguiu sem as fotos mínimas (fica no histórico da OS com o nome de quem concluiu); "Ver" reabre a lista */}
+          {pulouFotos && semFotos.length > 0 && (
+            <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-fotos-puladas={semFotos.length}>
+              <span className="font-semibold">Sem as fotos mínimas:</span> {listaSalas(semFotos)}
+              <button type="button" onClick={() => setPulouFotos(false)} className="ml-2 underline font-semibold" data-ver-fotos-puladas>Ver</button>
+            </div>
+          )}
           {justificado && (
             <div className="rounded-card border border-surface-border bg-surface-alt px-3 py-2 text-sm text-ink" data-sem-equipamento-justificado>
               <span className="font-semibold">Sem equipamento:</span> {justificado}

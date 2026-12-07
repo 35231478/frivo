@@ -11,6 +11,7 @@ import type { NovaOperacao, OperacaoFila, RetratoAtividade } from "@/lib/tecnico
 import { CONFIG_APP_PADRAO, type ConfigApp } from "@/lib/tecnico/config-app";
 import { MSG_SEM_ESPACO, protegerArmazenamento, type Armazenamento } from "@/lib/tecnico/offline/armazenamento";
 import { Rastreio, motivoDaOperacao, type EstadoRastreio } from "@/lib/tecnico/offline/rastreio";
+import { lerGuardadas } from "@/lib/tecnico/offline/etiqueta-guardada";
 import type { MotivoPosicao } from "@/lib/tecnico/posicao";
 import { confirmar, toast } from "@/components/ui/avisos";
 import { urlConversaApp } from "@/lib/chat/regras";
@@ -108,6 +109,18 @@ export function ProvedorTecnico({ usuario, config = CONFIG_APP_PADRAO, children,
     return () => { sair(); r.parar(); motor.aoRegistrar = null; motor.aoSincronizar = null; rastreador.current = null; setRastreio(null); };
   }, [motor, config.rastrearLocalizacao, criarRastreio]);
   const capturarPosicao = useCallback((motivo: MotivoPosicao) => { void rastreador.current?.capturar(motivo); }, []);
+  // A23: as fotos de etiqueta guardadas sem leitura (cadastro salvo sem sinal) são lidas quando há sinal: ao abrir, quando
+  // o sinal volta, quando o app volta para a frente e a cada minuto. Com o cadastro em campo desligado, nada é lido
+  useEffect(() => {
+    if (!motor || !config.cadastrarEquipamento || typeof window === "undefined") return;
+    const ler = () => { void lerGuardadas({ banco: motor.banco, registrar: (ops) => motor.registrar(ops) }).catch(() => undefined); };
+    const aoMostrar = () => { if (document.visibilityState === "visible") ler(); };
+    ler();
+    window.addEventListener("online", ler);
+    document.addEventListener("visibilitychange", aoMostrar);
+    const relogio = setInterval(ler, 60_000);
+    return () => { window.removeEventListener("online", ler); document.removeEventListener("visibilitychange", aoMostrar); clearInterval(relogio); };
+  }, [motor, config.cadastrarEquipamento]);
   // Pede ao navegador para não limpar o que o técnico gravou sem sinal (uma vez, ao abrir o app)
   useEffect(() => {
     let vivo = true;
