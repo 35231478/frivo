@@ -84,7 +84,7 @@ describe("A13 — buscas com prazo", () => {
     const { DesempenhoTecnico } = await import("@/components/tecnico/desempenho");
     await montar(createElement(DesempenhoTecnico));
     await esperarAte(() => !!$("[data-erro-desempenho]"), "erro");
-    expect($("[data-erro-desempenho]")!.textContent).toContain("Sem conexão");
+    expect($("[data-erro-desempenho]")!.textContent).toBe("Sem sinal. O desempenho aparece quando o sinal voltar.");
     falhar = false;
     await clicar($("[data-tentar-desempenho]"));
     await esperarAte(() => !!$("[data-nao-participa]"), "desempenho depois de tentar de novo");
