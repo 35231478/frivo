@@ -69,7 +69,7 @@ async function montar(el: ReturnType<typeof createElement>) {
 const alt = (id: string, extra: Partial<AlteracaoNaLista> = {}): AlteracaoNaLista => ({
   id, campo: "modelo", rotulo: "Modelo", antes: "S4", depois: "S4-NQ", atual: "S4-NQ", origem: "CORRECAO", aplicada: true, situacao: "PENDENTE",
   acoes: ["manter", "voltar"], criadoEm: "2026-12-06T13:00:00.000Z", por: "Carlos Fictício", decididoPor: null, decididoEm: null,
-  os: { id: "osA", numero: "0042" }, equipamento: { id: "eq1", titulo: "Split Recepção", cliente: "Cliente Fictício", unidade: "Matriz", local: "Térreo" },
+  os: { id: "osA", numero: "OS-0042" }, equipamento: { id: "eq1", titulo: "Split Recepção", cliente: "Cliente Fictício", unidade: "Matriz", local: "Térreo" },
   ...extra,
 });
 const GRUPO: GrupoMesmoModelo = {
@@ -93,7 +93,8 @@ describe("Equipamentos › Conferir cadastro › Alterados em campo", () => {
     expect(txt(linha)).toContain("Split Recepção");
     expect(txt(linha)).toContain("Cliente Fictício · Matriz · Térreo");
     expect(txt(linha)).toContain("por Carlos Fictício");
-    expect(txt(linha)).toContain("OS 0042");
+    expect(txt(linha)).toContain("OS-0042");
+    expect(txt(linha)).not.toContain("OS OS-0042");
     expect(txt(linha)).toContain("Corrigido em campo");
     expect(txt(linha)).not.toContain("No cadastro agora");
     expect($("[data-modo-correcao]")!.getAttribute("data-modo-correcao")).toBe("CONFERENCIA");

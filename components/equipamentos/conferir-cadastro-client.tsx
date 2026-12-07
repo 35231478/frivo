@@ -167,7 +167,7 @@ export function ConferirCadastroClient({ aba: abaInicial, todas, equipamentoId, 
                       <div className="flex items-center gap-2 flex-wrap text-xs text-ink-muted">
                         <SeloOrigem a={a} />
                         <span>{[a.por && `por ${a.por}`, formatarDataHora(a.criadoEm)].filter(Boolean).join(" · ")}</span>
-                        {a.os && <Link href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">OS {a.os.numero}</Link>}
+                        {a.os && <Link href={`/ordens/${a.os.id}`} className="text-primary-600 hover:text-primary-700">{a.os.numero}</Link>}
                         {a.situacao !== "PENDENTE" && (
                           <span className="font-medium text-ink">
                             {ROTULO_SITUACAO[a.situacao as SituacaoAlteracao] ?? a.situacao}
