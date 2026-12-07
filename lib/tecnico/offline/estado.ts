@@ -344,6 +344,10 @@ export function aplicar(r: RetratoAtividade, x: ExecucaoTela, op: OperacaoFila):
       // O equipamento de uma foto do chat: a tela Chat mostra a correção pela fila; a execução da OS não muda
       return x;
 
+    case "primeiroAcesso":
+      // A13: o primeiro acesso é da pessoa (sempre sem OS): nenhuma execução muda
+      return x;
+
     case "fotoOsRemover":
       return { ...x, fotosServico: (x.fotosServico ?? []).filter((f) => !((op.dados.clientId && f.clientId === op.dados.clientId) || (op.dados.id && f.id === op.dados.id))) };
 

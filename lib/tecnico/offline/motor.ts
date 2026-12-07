@@ -579,6 +579,8 @@ export class MotorSync {
       if (atividadeId !== SEM_OS) { await this.baixarRetrato(atividadeId); continue; }
       const pedidoEm = this.agora();
       if (semOs.has("comentario")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "comentario");
+      // A13: o registro do primeiro acesso confirmado sai da fila (o aparelho guarda o "feito" à parte)
+      if (semOs.has("primeiroAcesso")) await this.banco.limparEnviadas(SEM_OS, pedidoEm, "primeiroAcesso");
       if (!semOs.has("despesa") && !semOs.has("despesaEditar") && !semOs.has("despesaExcluir")) continue;
       const r = await this.baixarLista("despesas", "/api/tecnico/despesas");
       if (!r.doAparelho) await this.banco.limparEnviadas(SEM_OS, pedidoEm);
