@@ -70,7 +70,8 @@ export function TelaFichaEquipamento({ e, qr, conhecidos = [], fichas, x, r, reg
   const ehExterna = ehUnidadeExterna({ chave: atual.tipoChave ?? null, nome: atual.tipo?.nome });
   const evaporadoras = ehExterna
     ? [...new Map(conhecidos.filter((c) => c.ligadaAId === atual.id && c.id !== atual.id).map((c) => [c.id, c])).values()] : [];
-  const verEvaporadoras = ehExterna && externa.vazio && !fotosExterna.length;
+  // Sem dado de externa dela mesma (só a linha "Unidades internas", ou nada): a lista das evaporadoras no lugar
+  const verEvaporadoras = ehExterna && !fotosExterna.length && externa.linhas.every((l) => l.chave === "internas") && (evaporadoras.length > 0 || externa.vazio);
   const idade = ficha ? idadeDoEquipamento(ficha.tecnicos) : null;
   const pmoc = seloPmoc(ficha?.pmoc);
 
