@@ -1,7 +1,6 @@
 import {
   formatarCpfCnpj, formatarData, formatarDataHora, formatarMoeda, formatarTelefone,
-  nomeMes, TITULO_RELATORIO, LABELS_STATUS_RELATORIO, CLASSE_STATUS_RELATORIO,
-  cn,
+  nomeMes, TITULO_RELATORIO,
 } from "@/lib/utils";
 import { AssinaturaRt, EquipamentosTabela, LinhasContratoRt, type EquipamentoInfo } from "@/components/relatorio/cabecalho-relatorio";
 import { rtDoRelatorio, type PmocDaOs } from "@/lib/pmoc-rt-relatorio";
@@ -93,7 +92,7 @@ export function RelatorioDocumento({ relatorio, empresa, os, equipamentos, bloco
         <div className="text-right shrink-0">
           <p className="font-mono text-xl font-bold text-primary-600">{relatorio.numero}</p>
           <p className="text-xs text-ink-muted">Ref.: {nomeMes(relatorio.mesReferencia)}/{relatorio.anoReferencia}</p>
-          <span className={cn("mt-1 inline-flex", CLASSE_STATUS_RELATORIO[relatorio.status])}>{LABELS_STATUS_RELATORIO[relatorio.status]}</span>
+          {/* Sem a etiqueta de situação ("Rascunho"): é interna; o aprovado tem a faixa própria na página */}
         </div>
       </div>
 
