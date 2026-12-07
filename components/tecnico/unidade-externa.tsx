@@ -1,0 +1,367 @@
+"use client";
+
+/**
+ * Item 12 (2ª rodada, A30+A31) — a UNIDADE EXTERNA depois do cadastro, pelo "⋯" do equipamento:
+ *  - na evaporadora: ler a etiqueta da condensadora, escolher uma condensadora cadastrada na unidade (a sala em
+ *    destaque), a sugestão num toque (nunca liga sozinha), desligar (com o Desfazer) e, no split 1 para 1, os dados da
+ *    externa no mesmo cadastro (capacidade, fluido, tensão e o Local com as opções rápidas da empresa);
+ *  - na condensadora: "Ligar evaporadoras" (as sugeridas primeiro, num toque) e desligar;
+ *  - nos dois: até 5 fotos da unidade externa (o aparelho e onde ele fica), com a câmera do app.
+ * Tudo vai pela fila do aparelho (vale sem sinal) e aparece na hora; o servidor confere a permissão
+ * (Equipamentos › Editar), a empresa e o cliente da OS (lib/execucao/unidade-externa-campo).
+ */
+import { useMemo, useState } from "react";
+import { Check, Link2, Loader2, Search, Unlink } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { toast } from "@/components/ui/avisos";
+import { TelaInterna } from "@/components/tecnico/tela-interna";
+import { CARTAO, LEGENDA, TITULO_GRUPO } from "@/components/tecnico/grade";
+import { BotaoFoto, Miniatura } from "@/components/tecnico/captura";
+import { useTecnico } from "@/components/tecnico/contexto";
+import { FaixaDesfazer, mostrarDesfazer } from "@/components/tecnico/desvincular";
+import { lerEtiquetaNoServidor } from "@/components/tecnico/cadastro-equipamento";
+import { CamposDaExterna } from "@/components/tecnico/campos-externa";
+import { novoClientId } from "@/lib/tecnico/offline/motor";
+import { equipamentoBateBusca } from "@/lib/tecnico/abas-os";
+import { detalheNaLista, subtituloCandidato, tituloNaLista } from "@/lib/tecnico/lista-unidade";
+import { condensadorasParaLigar, ehUnidadeExterna, internasLigadas } from "@/lib/equipamento-externa";
+import {
+  MAX_FOTOS_EXTERNA, evaporadorasParaLigar, externaDaEtiqueta, formDaEtiqueta, formDaExterna, fotosDaExterna,
+  mudancasDaExterna, sugerirCondensadora, sugerirEvaporadoras, textoLigacao, type CamposExterna, type FormExterna,
+} from "@/lib/tecnico/unidade-externa";
+import type { EquipamentoInfo, ExecucaoTela, FotoExterna, NovaOperacao } from "@/lib/tecnico/offline/tipos";
+
+const campo = "w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base text-ink";
+const BOTAO = "w-full min-h-[52px] rounded-card border border-surface-border bg-white px-4 text-base font-semibold text-ink inline-flex items-center justify-center gap-2 active:bg-surface-alt touch-target disabled:opacity-40";
+const BOTAO_PRIMARIO = "w-full min-h-[52px] rounded-card bg-primary-600 px-4 text-base font-bold text-white inline-flex items-center justify-center gap-2 touch-target disabled:opacity-40";
+const semSinal = () => typeof navigator !== "undefined" && !navigator.onLine;
+
+type Registrar = (ops: NovaOperacao[]) => Promise<void>;
+
+/** O equipamento é a unidade externa (condensadora/VRF)? */
+export const equipamentoEhExterno = (e: Pick<EquipamentoInfo, "tipo" | "tipoChave">) => ehUnidadeExterna({ chave: e.tipoChave ?? null, nome: e.tipo?.nome ?? null });
+
+/* ═════════════════════ As gravações (com o Desfazer) ═════════════════════ */
+
+function useGravarExterna(x: ExecucaoTela, registrar: Registrar) {
+  const { motor } = useTecnico();
+  const atividadeId = x.atividade.id;
+
+  /** Liga (ou desliga, com null) e mostra o Desfazer: ainda no aparelho, sai da fila; já subiu, volta ao de antes */
+  async function ligar(equipamentoIds: string[], condensadoraId: string | null, antes: Map<string, string | null>, texto: string) {
+    await registrar([{ tipo: "ligarExterna", atividadeId, dados: { condensadoraId, equipamentoIds } }]);
+    mostrarDesfazer(texto, async () => {
+      const op = motor && (await motor.banco.filaDaAtividade(atividadeId))
+        .filter((o) => o.tipo === "ligarExterna" && o.dados.condensadoraId === condensadoraId && o.dados.equipamentoIds.join() === equipamentoIds.join()).pop();
+      if (motor && op?.seq !== undefined && op.estado !== "enviada" && (await motor.retirarPendentes([op.seq]))) return;
+      // Já subiu: cada uma volta para a condensadora de antes (as que estavam soltas, soltas)
+      const grupos = new Map<string | null, string[]>();
+      for (const id of equipamentoIds) { const a = antes.get(id) ?? null; grupos.set(a, [...(grupos.get(a) ?? []), id]); }
+      await registrar([...grupos].map(([c, ids]) => ({ tipo: "ligarExterna" as const, atividadeId, dados: { condensadoraId: c, equipamentoIds: ids } })));
+    });
+  }
+
+  async function foto(equipamentoId: string, dataUrl: string) {
+    await registrar([{ tipo: "fotoExterna", atividadeId, dados: { equipamentoId, clientId: novoClientId(), dataUrl } }]);
+    toast("Foto da unidade externa guardada.");
+  }
+
+  /** Só a foto ainda no aparelho sai (a que já subiu fica: o escritório apaga) */
+  async function tirarFoto(f: FotoExterna) {
+    const op = motor && f.clientId ? (await motor.banco.filaDaAtividade(atividadeId)).find((o) => o.tipo === "fotoExterna" && o.dados.clientId === f.clientId) : null;
+    if (motor && op?.seq !== undefined && op.estado !== "enviada" && (await motor.retirarPendentes([op.seq]))) { toast("Foto excluída."); return; }
+    toast("A foto já subiu: só o escritório exclui.", "info");
+  }
+  return { ligar, foto, tirarFoto };
+}
+
+/* ═════════════════════ A tela ═════════════════════ */
+
+/**
+ * A tela cheia da unidade externa (o "⋯" do equipamento). Evaporadora: "Unidade externa"; condensadora: "Ligar
+ * evaporadoras". `conhecidos`: os equipamentos da OS e da unidade como a tela mostra agora (com a fila aplicada).
+ */
+export function TelaUnidadeExterna({ e, x, registrar, conhecidos, endereco, onFechar }: {
+  e: EquipamentoInfo; x: ExecucaoTela; registrar: Registrar; conhecidos: readonly EquipamentoInfo[]; endereco?: string | null; onFechar: () => void;
+}) {
+  // A versão da OS vale (tem a fila desta atividade aplicada); depois, a da unidade
+  const lista = useMemo(() => {
+    const vistos = new Set<string>();
+    return [...x.equipamentos.map((q) => q.equipamento), ...conhecidos].filter((c) => !vistos.has(c.id) && !!vistos.add(c.id));
+  }, [x.equipamentos, conhecidos]);
+  const atual = lista.find((c) => c.id === e.id) ?? e;
+  const externo = equipamentoEhExterno(atual);
+  return (
+    <TelaInterna aberto titulo={externo ? "Ligar evaporadoras" : "Unidade externa"} voltar="o equipamento" onFechar={onFechar}>
+      {externo
+        ? <LigarEvaporadoras cond={atual} lista={lista} x={x} registrar={registrar} endereco={endereco} />
+        : <DaEvaporadora e={atual} lista={lista} x={x} registrar={registrar} endereco={endereco} />}
+      <FaixaDesfazer />
+    </TelaInterna>
+  );
+}
+
+/** A linha de uma condensadora/evaporadora: a sala em destaque, o tipo/capacidade/marca e o setor */
+function LinhaEquip({ c, extra }: { c: EquipamentoInfo; extra?: React.ReactNode }) {
+  const detalhe = detalheNaLista(c);
+  const sub = subtituloCandidato(c);
+  return (
+    <span className="min-w-0 flex-1 leading-snug text-left">
+      <span className="block text-base font-bold text-ink break-words">{tituloNaLista(c)}</span>
+      {detalhe && <span className="block text-sm text-ink break-words">{detalhe}</span>}
+      {sub && <span className="block text-sm text-ink-muted break-words">{sub}</span>}
+      {extra}
+    </span>
+  );
+}
+
+function DaEvaporadora({ e, lista, x, registrar, endereco }: { e: EquipamentoInfo; lista: EquipamentoInfo[]; x: ExecucaoTela; registrar: Registrar; endereco?: string | null }) {
+  const { config } = useTecnico();
+  const gravar = useGravarExterna(x, registrar);
+  const candidatas = useMemo(() => condensadorasParaLigar(lista, e.id), [lista, e.id]);
+  const ligada = e.ligadaAId ? lista.find((c) => c.id === e.ligadaAId) ?? null : null;
+  const [lida, setLida] = useState<CamposExterna | null>(null);
+  const [lendo, setLendo] = useState(false);
+  const [leitura, setLeitura] = useState<{ tipo: "ok" | "aviso"; texto: string } | null>(null);
+  const [escolher, setEscolher] = useState(false);
+  const [busca, setBusca] = useState("");
+  const [form, setForm] = useState<FormExterna>(() => formDaExterna(e.externa));
+  const [salvando, setSalvando] = useState(false);
+  const sugestao = !e.ligadaAId || lida ? sugerirCondensadora(e, candidatas, lida) : null;
+  const mudancas = mudancasDaExterna(e.externa, form);
+  const filtradas = candidatas.filter((c) => c.id !== e.ligadaAId && equipamentoBateBusca(c, busca));
+  const marca = { osNumero: x.os.numero, endereco: endereco ?? null };
+
+  async function ligarA(c: EquipamentoInfo) {
+    setEscolher(false); setBusca("");
+    await gravar.ligar([e.id], c.id, new Map([[e.id, e.ligadaAId ?? null]]), textoLigacao(tituloNaLista(c)));
+  }
+  async function desligar() {
+    await gravar.ligar([e.id], null, new Map([[e.id, e.ligadaAId ?? null]]), textoLigacao(null));
+  }
+  async function lerEtiqueta(arquivo: File) {
+    const aviso = (texto: string) => setLeitura({ tipo: "aviso", texto });
+    setLeitura(null);
+    if (semSinal()) { aviso("Sem sinal: digite os dados da etiqueta."); return; }
+    setLendo(true);
+    try {
+      const d = await lerEtiquetaNoServidor(x.atividade.id, arquivo);
+      if (!d) { aviso("Não deu para ler a etiqueta: digite os dados."); return; }
+      const lido = externaDaEtiqueta(d.campos);
+      setLida(lido);
+      const s = sugerirCondensadora(e, candidatas, lido);
+      if (s && lido.numeroSerie && s.equipamento.numeroSerie && s.motivo.startsWith("Mesma série")) { setLeitura({ tipo: "ok", texto: `Etiqueta de ${tituloNaLista(s.equipamento)}.` }); return; }
+      if (e.ligadaAId) { setLeitura(Object.keys(lido).length ? { tipo: "ok", texto: "Lido da etiqueta." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." }); return; }
+      const r = formDaEtiqueta(form, lido);
+      setForm(r.form);
+      setLeitura(r.n ? { tipo: "ok", texto: "Lido da etiqueta: confira os campos." } : { tipo: "aviso", texto: "Nada foi lido da etiqueta: digite os dados." });
+    } catch {
+      aviso("Sem sinal: digite os dados da etiqueta.");
+    } finally { setLendo(false); }
+  }
+  async function salvar() {
+    setSalvando(true);
+    try {
+      await registrar([{ tipo: "unidadeExterna", atividadeId: x.atividade.id, equipamentoId: e.id, dados: mudancas }]);
+      toast("Unidade externa salva.");
+    } finally { setSalvando(false); }
+  }
+
+  return (
+    <div className="space-y-4" data-tela-unidade-externa={e.id}>
+      {e.ligadaAId && (
+        <section className="space-y-2" data-externa-ligada={e.ligadaAId}>
+          <h3 className={TITULO_GRUPO}>Ligada a</h3>
+          <div className={cn(CARTAO, "p-3 space-y-3")}>
+            {ligada ? <LinhaEquip c={ligada} /> : <p className="text-base font-semibold text-ink">Unidade externa cadastrada</p>}
+            <div className="grid grid-cols-2 gap-2">
+              {candidatas.some((c) => c.id !== e.ligadaAId) && (
+                <button type="button" onClick={() => setEscolher(true)} data-trocar-externa className={BOTAO}>Trocar</button>
+              )}
+              <button type="button" onClick={() => void desligar()} data-desligar-externa className={cn(BOTAO, "col-start-2")}>
+                <Unlink className="w-5 h-5 text-ink-muted" aria-hidden /> Desligar
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {sugestao && (
+        <section className="space-y-2" data-sugestao-externa={sugestao.equipamento.id}>
+          <h3 className={TITULO_GRUPO}>Sugestão</h3>
+          <button type="button" onClick={() => void ligarA(sugestao.equipamento)} data-ligar-sugestao
+            className={cn(CARTAO, "w-full min-h-[56px] p-3 flex items-center gap-3 active:bg-surface-alt touch-target")}>
+            <LinhaEquip c={sugestao.equipamento} extra={<span className={cn("block pt-0.5", LEGENDA)} data-motivo-sugestao>{sugestao.motivo}</span>} />
+            <span className="shrink-0 inline-flex items-center gap-1 text-base font-semibold text-primary-700"><Link2 className="w-5 h-5" aria-hidden /> Ligar</span>
+          </button>
+        </section>
+      )}
+
+      <section className="space-y-2" data-externa-acoes>
+        <BotaoFoto rotulo="Ler etiqueta da condensadora" marca={marca} onFoto={() => undefined} aoEscolher={(f) => void lerEtiqueta(f)} className="w-full min-h-[52px] text-base" />
+        {lendo && <p className="flex items-center gap-2 text-sm text-ink-muted" data-lendo-etiqueta><Loader2 className="w-4 h-4 animate-spin" /> Lendo a etiqueta…</p>}
+        {leitura && <p role="status" data-leitura={leitura.tipo} className={leitura.tipo === "ok" ? "text-sm text-success-800" : "text-sm text-ink-muted"}>{leitura.texto}</p>}
+        {!e.ligadaAId && candidatas.length > 0 && !escolher && (
+          <button type="button" onClick={() => setEscolher(true)} data-escolher-condensadora className={BOTAO}>Escolher condensadora cadastrada</button>
+        )}
+      </section>
+
+      {escolher && (
+        <section className="space-y-2" data-lista-condensadoras>
+          <h3 className={TITULO_GRUPO}>Condensadoras desta unidade</h3>
+          {candidatas.length > 5 && (
+            <label className="relative block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-subtle" aria-hidden />
+              <input value={busca} onChange={(ev) => setBusca(ev.target.value)} type="search" aria-label="Pesquisar condensadora" data-busca-condensadora className={cn(campo, "pl-10")} placeholder="Sala, marca, série" />
+            </label>
+          )}
+          <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")}>
+            {filtradas.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => void ligarA(c)} data-escolher={c.id} className="w-full min-h-[56px] px-3 py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
+                  <LinhaEquip c={c} />
+                </button>
+              </li>
+            ))}
+            {!filtradas.length && <li className="px-3 py-3 text-sm text-ink-muted">Nenhuma condensadora encontrada.</li>}
+          </ul>
+          <button type="button" onClick={() => { setEscolher(false); setBusca(""); }} className={BOTAO}>Fechar a lista</button>
+        </section>
+      )}
+
+      {!e.ligadaAId && (
+        <section className="space-y-2" data-externa-dados>
+          <h3 className={TITULO_GRUPO}>Dados da unidade externa</h3>
+          <div className={cn(CARTAO, "p-3 space-y-3")}>
+            <CamposDaExterna form={form} onChange={setForm} locais={config.locaisExterna ?? []} />
+            <button type="button" disabled={salvando || !Object.keys(mudancas).length} onClick={() => void salvar()} data-salvar-externa className={BOTAO_PRIMARIO}>Salvar</button>
+          </div>
+        </section>
+      )}
+
+      <FotosDaExterna dono={ligada ?? e} donoId={e.ligadaAId ?? e.id} marca={marca} gravar={gravar} />
+    </div>
+  );
+}
+
+function LigarEvaporadoras({ cond, lista, x, registrar, endereco }: { cond: EquipamentoInfo; lista: EquipamentoInfo[]; x: ExecucaoTela; registrar: Registrar; endereco?: string | null }) {
+  const gravar = useGravarExterna(x, registrar);
+  const ligadas = internasLigadas(cond.id, lista);
+  const sugeridas = sugerirEvaporadoras(cond, lista);
+  const idsSugeridos = new Set(sugeridas.map((s) => s.equipamento.id));
+  const outras = evaporadorasParaLigar(lista, cond.id).filter((e) => e.ligadaAId !== cond.id && !idsSugeridos.has(e.id));
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [busca, setBusca] = useState("");
+  const filtradas = outras.filter((e) => equipamentoBateBusca(e, busca));
+  const sala = tituloNaLista(cond);
+  const nomeDe = (id: string | null | undefined) => { const c = id ? lista.find((q) => q.id === id) : null; return c ? tituloNaLista(c) : "outra condensadora"; };
+  const marca = { osNumero: x.os.numero, endereco: endereco ?? null };
+
+  async function ligar(ids: string[]) {
+    if (!ids.length) return;
+    const antes = new Map(ids.map((id) => [id, lista.find((q) => q.id === id)?.ligadaAId ?? null] as const));
+    setMarcadas(new Set());
+    await gravar.ligar(ids, cond.id, antes, ids.length === 1 ? `Ligada a ${sala}` : `${ids.length} ligadas a ${sala}`);
+  }
+  const alternar = (id: string) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  return (
+    <div className="space-y-4" data-tela-ligar-evaporadoras={cond.id}>
+      <div className={cn(CARTAO, "p-3")} data-condensadora><LinhaEquip c={cond} /></div>
+
+      <section className="space-y-2" data-evaporadoras-ligadas>
+        <h3 className={cn(TITULO_GRUPO, "flex items-baseline justify-between gap-2")}>
+          <span>Ligadas</span>{ligadas.length > 0 && <span className="tabular-nums text-ink" data-contagem>{ligadas.length}</span>}
+        </h3>
+        {ligadas.length ? (
+          <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")}>
+            {ligadas.map((e) => (
+              <li key={e.id} className="px-3 py-3 flex items-center gap-3" data-ligada={e.id}>
+                <LinhaEquip c={e} />
+                <button type="button" onClick={() => void gravar.ligar([e.id], null, new Map([[e.id, cond.id]]), textoLigacao(null))} data-desligar={e.id}
+                  className="shrink-0 min-h-[44px] rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Desligar</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className={cn(CARTAO, "p-3 text-sm text-ink-muted")}>Nenhuma evaporadora ligada.</p>}
+      </section>
+
+      {sugeridas.length > 0 && (
+        <section className="space-y-2" data-evaporadoras-sugeridas>
+          <h3 className={TITULO_GRUPO}>Sugeridas</h3>
+          <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")}>
+            {sugeridas.map((s) => (
+              <li key={s.equipamento.id} className="px-3 py-3 flex items-center gap-3" data-sugerida={s.equipamento.id}>
+                <LinhaEquip c={s.equipamento} extra={<span className={cn("block pt-0.5", LEGENDA)}>{s.motivo}</span>} />
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => void ligar(sugeridas.map((s) => s.equipamento.id))} data-ligar-sugeridas className={BOTAO_PRIMARIO}>
+            <Link2 className="w-5 h-5" aria-hidden /> {sugeridas.length === 1 ? "Ligar a sugerida" : `Ligar as ${sugeridas.length} sugeridas`}
+          </button>
+        </section>
+      )}
+
+      {outras.length > 0 && (
+        <section className="space-y-2" data-evaporadoras-outras>
+          <h3 className={TITULO_GRUPO}>{sugeridas.length ? "Outras evaporadoras" : "Evaporadoras desta unidade"}</h3>
+          {outras.length > 5 && (
+            <label className="relative block">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-subtle" aria-hidden />
+              <input value={busca} onChange={(ev) => setBusca(ev.target.value)} type="search" aria-label="Pesquisar evaporadora" data-busca-evaporadora className={cn(campo, "pl-10")} placeholder="Sala, marca, série" />
+            </label>
+          )}
+          <ul className={cn(CARTAO, "divide-y divide-surface-border overflow-hidden")}>
+            {filtradas.map((e) => {
+              const marcada = marcadas.has(e.id);
+              return (
+                <li key={e.id}>
+                  <button type="button" role="checkbox" aria-checked={marcada} onClick={() => alternar(e.id)} data-marcar-evaporadora={e.id}
+                    className="w-full min-h-[56px] px-3 py-3 flex items-center gap-3 active:bg-surface-alt touch-target">
+                    <span className={cn("shrink-0 w-6 h-6 rounded border-2 inline-flex items-center justify-center", marcada ? "bg-primary-600 border-primary-600 text-white" : "border-surface-border bg-white")} aria-hidden>
+                      {marcada && <Check className="w-4 h-4" />}
+                    </span>
+                    <LinhaEquip c={e} extra={e.ligadaAId ? <span className={cn("block pt-0.5", LEGENDA)} data-ja-ligada>Ligada a {nomeDe(e.ligadaAId)}</span> : null} />
+                  </button>
+                </li>
+              );
+            })}
+            {!filtradas.length && <li className="px-3 py-3 text-sm text-ink-muted">Nenhuma evaporadora encontrada.</li>}
+          </ul>
+          <button type="button" disabled={!marcadas.size} onClick={() => void ligar([...marcadas])} data-ligar-marcadas className={BOTAO_PRIMARIO}>
+            <Link2 className="w-5 h-5" aria-hidden /> {marcadas.size ? `Ligar (${marcadas.size})` : "Ligar"}
+          </button>
+        </section>
+      )}
+
+      <FotosDaExterna dono={cond} donoId={cond.id} marca={marca} gravar={gravar} />
+    </div>
+  );
+}
+
+/** As fotos da unidade externa (até 5), guardadas em quem a tem: a condensadora ligada, ou o próprio equipamento */
+function FotosDaExterna({ dono, donoId, marca, gravar }: {
+  dono: EquipamentoInfo; donoId: string; marca: { osNumero: string; endereco: string | null }; gravar: ReturnType<typeof useGravarExterna>;
+}) {
+  const fotos = dono.id === donoId ? fotosDaExterna(dono) : [];
+  return (
+    <section className="space-y-2" data-fotos-externa={donoId}>
+      <h3 className={cn(TITULO_GRUPO, "flex items-baseline justify-between gap-2")}>
+        <span>Fotos da unidade externa</span><span className="tabular-nums text-ink" data-contagem-fotos>{fotos.length} de {MAX_FOTOS_EXTERNA}</span>
+      </h3>
+      <div className={cn(CARTAO, "p-3 space-y-3")}>
+        {fotos.length > 0 && (
+          <div className="flex flex-wrap gap-3" data-lista-fotos-externa>
+            {fotos.map((f, i) => (
+              <Miniatura key={f.clientId ?? f.src} src={f.src} alt={`foto ${i + 1} da unidade externa`} pendente={f.pendente}
+                onRemover={f.pendente ? () => void gravar.tirarFoto(f) : undefined} />
+            ))}
+          </div>
+        )}
+        {fotos.length < MAX_FOTOS_EXTERNA
+          ? <BotaoFoto soCamera rotulo="Foto da unidade externa" marca={marca} onFoto={(d) => gravar.foto(donoId, d)} className="w-full min-h-[52px] text-base" />
+          : <p className="text-sm text-ink-muted" data-limite-fotos-externa>Limite de {MAX_FOTOS_EXTERNA} fotos.</p>}
+      </div>
+    </section>
+  );
+}

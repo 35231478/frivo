@@ -213,6 +213,31 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/ficha-equipamento.ts`; servidor: `lib/execucao/ficha-equipamento.ts` e
   `lib/execucao/foto-cadastro-campo.ts`; tela: `components/tecnico/ficha-equipamento.tsx`.
 
+## Unidade externa depois do cadastro (item 12, 2ª rodada, A30+A31)
+
+- Entra pelo "⋯" do equipamento: **Unidade externa** na evaporadora, **Ligar evaporadoras** na condensadora. Só
+  aparece com "Equipamentos › Editar", "Permitir cadastrar equipamento em campo" e a OS aberta para gravar. Abre em
+  **tela cheia** (`TelaInterna`, voltar "o equipamento").
+- Evaporadora, de cima para baixo:
+  - **Ligada a**: o card da condensadora (a sala em negrito, a linha da lista embaixo) com Trocar e Desligar. O
+    Desligar mostra a faixa "Unidade externa desligada · Desfazer" (a mesma do desvincular).
+  - **Sugestão**: um card-botão com a sala, o motivo em letra pequena ("Mesma série da etiqueta", "Mesma sala"...)
+    e "Ligar" à direita. Nunca liga sozinha.
+  - "Ler etiqueta da condensadora" (o leitor do cadastro) e "Escolher condensadora cadastrada" (a lista, com busca a
+    partir de 6).
+  - Sem ligação: **Dados da unidade externa** (marca, modelo, série, capacidade + unidade, fluido, tensão e o Local
+    com as opções rápidas em pílulas; a escolhida em cinza escuro) e Salvar, apagado enquanto nada mudou.
+  - **Fotos da unidade externa** "N de 5": miniaturas e "Foto da unidade externa" (só pela câmera). A foto ainda no
+    aparelho tem "no aparelho" e o X; a que já subiu não sai pelo app.
+- Condensadora: o card dela; **Ligadas** (cada uma com Desligar); **Sugeridas** com "Ligar as N sugeridas";
+  **Evaporadoras desta unidade** com caixa de marcar e "Ligar (N)"; as fotos.
+- As opções do Local são da empresa (`configuracoes.app_locais_externa`; nulo = Telhado, Fachada, Sacada, Casa de
+  máquinas, Área técnica; lista vazia = só o campo). O cadastro em campo usa o mesmo bloco de campos
+  (`CamposDaExterna`); na condensadora, o cadastro ganha Fluido e Tensão.
+- A ficha mostra capacidade, fluido e tensão da externa só quando preenchidos, e as fotos da unidade externa.
+- Regras: `lib/tecnico/unidade-externa.ts`; servidor: `lib/execucao/unidade-externa-campo.ts`; telas:
+  `components/tecnico/unidade-externa.tsx` e `components/tecnico/campos-externa.tsx`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›

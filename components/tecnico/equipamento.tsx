@@ -4,7 +4,7 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela, type ComissaoRetrato } from "@/li
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BarraInterna, tituloDaBarra } from "@/components/tecnico/barra-interna";
 import { BotaoComentarios } from "@/components/tecnico/comentarios";
-import { AlertTriangle, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
+import { AlertTriangle, Check, CheckCheck, ChevronLeft, ChevronRight, CircleSlash, Fan, MoreHorizontal, Package, Undo2, Unlink, UserX } from "lucide-react";
 import { ESCOLHIDO, NAO_ESCOLHIDO, SIGNIFICADO_ITEM } from "@/components/tecnico/escolha";
 import { toqueLeve } from "@/lib/haptico";
 import { useDesvincular } from "@/components/tecnico/desvincular";
@@ -39,6 +39,8 @@ import {
 import { MateriaisUsados } from "@/components/tecnico/materiais";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { TelaFichaEquipamento } from "@/components/tecnico/ficha-equipamento";
+import { TelaUnidadeExterna, equipamentoEhExterno } from "@/components/tecnico/unidade-externa";
+import { usePermissoes } from "@/components/providers/permissoes-provider";
 import { medicaoAnteriorDoItem, textoMedicaoAnterior } from "@/lib/tecnico/ficha-equipamento";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { naoAtendido as ehNaoAtendido, proximoEquipamento, sobraAFazer } from "@/lib/tecnico/offline/estado";
@@ -112,7 +114,7 @@ interface Props {
 export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeLegenda: podeLegendaDaOs, daUnidade, ultimoToque = null, r, fila }: Props) {
   const atividadeId = x.atividade.id;
   const equipamentoId = e.equipamento.id;
-  const { motor } = useTecnico();
+  const { motor, config } = useTecnico();
   // N6: o equipamento que ELE cadastrou em campo nesta OS se desfaz pelo ⋯, antes de concluir
   const desfazivel = !!r && !!fila && podeDesfazerCadastro(x, fila, equipamentoId);
   async function desfazerCadastro() {
@@ -141,6 +143,11 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
   const [menu, setMenu] = useState(false);
   const [materiais, setMateriais] = useState(false);
   const [ficha, setFicha] = useState(false);
+  // Item 12 (A30+A31): a unidade externa pelo "⋯" — com o cadastro em campo ligado (o mesmo interruptor da série e da
+  // foto do cadastro), o módulo Equipamentos e "Equipamentos › Editar" (o servidor confere de novo)
+  const podeEditarEquip = usePermissoes().pode("equipamentos", "editar");
+  const podeExterna = !so && !!config?.cadastrarEquipamento && r?.modulos?.equipamentos !== false && podeEditarEquip;
+  const [telaExterna, setTelaExterna] = useState(false);
   // Item 7: a última medição de cada item (outra visita), ao lado do campo — o técnico compara ao medir de novo
   const medicoesAnteriores = r?.fichas?.[equipamentoId]?.medicoes;
   const anteriorDe = (it: ItemTela) => { const m = medicaoAnteriorDoItem(medicoesAnteriores, it); return m ? textoMedicaoAnterior(m) : null; };
@@ -618,8 +625,17 @@ export function TelaEquipamento({ x, e, registrar, endereco, qr, comissao, podeL
                 <Undo2 className="w-5 h-5 text-ink-muted" aria-hidden /> Desfazer cadastro
               </button>
             )}
+            {/* Item 12 (A30+A31): a unidade externa depois do cadastro (a condensadora: ligar as evaporadoras) */}
+            {podeExterna && (
+              <button type="button" onClick={() => { setMenu(false); setTelaExterna(true); }} data-abrir-unidade-externa className={ITEM_MENU_OS}>
+                <Fan className="w-5 h-5 text-ink-muted" aria-hidden /> {equipamentoEhExterno(e.equipamento) ? "Ligar evaporadoras" : "Unidade externa"}
+              </button>
+            )}
           </div>
         </Modal>
+      )}
+      {telaExterna && (
+        <TelaUnidadeExterna e={e.equipamento} x={x} registrar={registrar} conhecidos={daUnidade ?? []} endereco={endereco} onFechar={() => setTelaExterna(false)} />
       )}
       {materiais && (
         <Modal aberto folha titulo={`Materiais: ${linha.sala}`} onFechar={() => setMateriais(false)}>

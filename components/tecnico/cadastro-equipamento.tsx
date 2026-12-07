@@ -16,6 +16,8 @@ import {
 } from "@/lib/tecnico/cadastro-equipamento";
 import { grafiaExistente } from "@/lib/texto/comparar";
 import { condensadorasParaLigar, destinoDaEtiqueta, ehUnidadeExterna, type LadoEtiqueta } from "@/lib/equipamento-externa";
+import { CamposDaExterna } from "@/components/tecnico/campos-externa";
+import { FLUIDOS_SUGERIDOS, FORM_EXTERNA_VAZIO, externaDaEtiqueta, externaDoForm, formDaEtiqueta, type FormExterna } from "@/lib/tecnico/unidade-externa";
 import type { EquipamentoUnidade, ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const campo = "w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base text-ink";
@@ -188,7 +190,12 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   const [leitura, setLeitura] = useState<{ tipo: "ok" | "aviso"; texto: string; onde: "equipamento" | "externa" } | null>(null);
   // T3 (17): a unidade externa, sempre opcional — recolhida até o técnico abrir (ou a leitura achar uma etiqueta externa)
   const [abertaExterna, setAbertaExterna] = useState(false);
-  const [externa, setExterna] = useState({ marca: "", modelo: "", numeroSerie: "", local: "" });
+  // Item 12 (A31): também capacidade, fluido, tensão e o Local com as opções rápidas da empresa (CamposDaExterna)
+  const [externa, setExterna] = useState<FormExterna>(FORM_EXTERNA_VAZIO);
+  // Item 12 (A31): o equipamento que É a externa (condensadora) guarda o fluido e a tensão que a etiqueta traz
+  const [fluido, setFluido] = useState("");
+  const [tensao, setTensao] = useState("");
+  const { config } = useTecnico();
   const [ligadaAId, setLigadaAId] = useState("");
   const [fotoExterna, setFotoExterna] = useState<string | null>(null);
   const [scan, setScan] = useState(false);
@@ -207,8 +214,8 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   }
 
   // O que está nos campos AGORA: a leitura volta depois de alguns segundos e não pode trocar o que o técnico digitou
-  const atual = useRef({ tipo, marca, modelo, serie, capacidade, externa });
-  atual.current = { tipo, marca, modelo, serie, capacidade, externa };
+  const atual = useRef({ tipo, marca, modelo, serie, capacidade, externa, fluido, tensao });
+  atual.current = { tipo, marca, modelo, serie, capacidade, externa, fluido, tensao };
   // O equipamento É a externa (condensadora/VRF): a seção some e a etiqueta externa vai para os campos dele
   const tipoEscolhido = tipos.find((t) => t.valor === tipo);
   const ehExterno = ehUnidadeExterna({ chave: tipo.startsWith("custom:") ? null : tipo, nome: tipoEscolhido?.nome });
@@ -228,16 +235,21 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
   function aplicarCampos(c: Record<string, unknown>, lado: LadoEtiqueta | null, onde: "equipamento" | "externa"): { n: number; destino: "equipamento" | "externa" } {
     const lido = (k: string) => (typeof c[k] === "string" ? (c[k] as string).trim() : "");
     const a = atual.current;
-    const destino = destinoDaEtiqueta(lado, onde, ehUnidadeExterna({ chave: a.tipo.startsWith("custom:") ? null : a.tipo, nome: tipos.find((t) => t.valor === a.tipo)?.nome }));
+    const eqExterno = ehUnidadeExterna({ chave: a.tipo.startsWith("custom:") ? null : a.tipo, nome: tipos.find((t) => t.valor === a.tipo)?.nome });
+    const destino = destinoDaEtiqueta(lado, onde, eqExterno);
     let n = 0;
     const por = (agora: string, novo: string, set: (v: string) => void) => { if (!agora.trim() && novo) { set(novo); n++; } };
     if (destino === "externa") {
-      const ext = (k: keyof typeof a.externa) => (v: string) => setExterna((x0) => ({ ...x0, [k]: v }));
-      por(a.externa.numeroSerie, lido("numero_serie"), ext("numeroSerie"));
-      por(a.externa.marca, lido("marca"), ext("marca"));
-      por(a.externa.modelo, lido("modelo"), ext("modelo"));
+      // Item 12 (A31): série, marca, modelo e também capacidade, fluido e tensão — só o que está vazio
+      const r = formDaEtiqueta(a.externa, externaDaEtiqueta(c));
+      setExterna(r.form);
       setAbertaExterna(true);
-      return { n, destino };
+      return { n: r.n, destino };
+    }
+    // Item 12 (A31): a etiqueta da condensadora traz o fluido e a tensão (só no equipamento que É a externa)
+    if (eqExterno) {
+      por(a.fluido, lido("fluido"), setFluido);
+      por(a.tensao, lido("tensao"), setTensao);
     }
     por(a.serie, lido("numero_serie"), setSerie);
     por(a.marca, lido("marca"), setMarca);
@@ -291,9 +303,10 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
     const fotos = [fotoEquip, fotoEtiqueta, ehExterno ? null : fotoExterna].filter((f): f is string => !!f);
     // A unidade externa só vai se tiver algo (e nunca no equipamento que já É a externa); ligada a uma condensadora, vale a ligação
     const dadosExterna = ehExterno || ligadaAId ? undefined
-      : Object.fromEntries(Object.entries(externa).map(([k, v]) => [k, ou(v)]).filter(([, v]) => v)) as CadastroEquipamento["externa"];
+      : Object.fromEntries(Object.entries(externaDoForm(externa)).filter(([, v]) => v)) as CadastroEquipamento["externa"];
     const dados: CadastroEquipamento = {
       id, tipo, marca: ou(marca), modelo: ou(modelo), numeroSerie: ou(serie), capacidade: montarCapacidade(capacidade, unidadeCap),
+      ...(ehExterno && ou(fluido) && { fluido: ou(fluido) }), ...(ehExterno && ou(tensao) && { tensao: ou(tensao) }),
       // Correção T3: setor/ambiente igual a um que a localização já tem (maiúscula, acento, espaço) → a grafia que já existe
       setor: grafiaExistente(setor, [...(cadastro?.setores ?? []), ...r.equipamentosUnidade.map((e) => e.setor)]) ?? undefined,
       ambiente: grafiaExistente(ambiente, [...(cadastro?.ambientes ?? []), ...r.equipamentosUnidade.map((e) => e.ambiente)]) ?? undefined,
@@ -358,6 +371,21 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
           </div>
         </div>
 
+        {/* Item 12 (A31): na condensadora, o fluido e a tensão da etiqueta */}
+        {ehExterno && (
+          <div className="grid grid-cols-2 gap-2" data-fluido-tensao-cadastro>
+            <label className="block space-y-1">
+              <span className={rotulo}>Fluido</span>
+              <input value={fluido} onChange={(e) => setFluido(e.target.value)} maxLength={40} list="externa-fluidos" autoCapitalize="characters" aria-label="Fluido" data-fluido placeholder="Ex.: R410A" className={campo} />
+              <datalist id="externa-fluidos">{FLUIDOS_SUGERIDOS.map((f) => <option key={f} value={f} />)}</datalist>
+            </label>
+            <label className="block space-y-1">
+              <span className={rotulo}>Tensão</span>
+              <input value={tensao} onChange={(e) => setTensao(e.target.value)} maxLength={40} aria-label="Tensão" data-tensao placeholder="Ex.: 220 V" className={campo} />
+            </label>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
             <span className={rotulo}>Setor</span>
@@ -412,24 +440,7 @@ export function ModalCadastroEquipamento({ r, x, endereco, onFechar, registrar, 
                           className="inline-flex items-center rounded-card border border-surface-border bg-white px-3 text-sm font-semibold text-ink touch-target">Ligar a esta condensadora</button>
                       </div>
                     )}
-                    <div className="grid grid-cols-2 gap-2">
-                      <label className="block space-y-1">
-                        <span className={rotulo}>Marca</span>
-                        <input value={externa.marca} onChange={(e) => setExterna((v) => ({ ...v, marca: e.target.value }))} maxLength={80} aria-label="Marca da unidade externa" data-externa-marca className={campo} />
-                      </label>
-                      <label className="block space-y-1">
-                        <span className={rotulo}>Modelo</span>
-                        <input value={externa.modelo} onChange={(e) => setExterna((v) => ({ ...v, modelo: e.target.value }))} maxLength={120} aria-label="Modelo da unidade externa" data-externa-modelo className={campo} />
-                      </label>
-                    </div>
-                    <label className="block space-y-1">
-                      <span className={rotulo}>Nº de série</span>
-                      <input value={externa.numeroSerie} onChange={(e) => setExterna((v) => ({ ...v, numeroSerie: e.target.value }))} maxLength={80} autoCapitalize="characters" aria-label="Número de série da unidade externa" data-externa-serie className={campo} />
-                    </label>
-                    <label className="block space-y-1">
-                      <span className={rotulo}>Local</span>
-                      <input value={externa.local} onChange={(e) => setExterna((v) => ({ ...v, local: e.target.value }))} maxLength={120} aria-label="Local da unidade externa" data-externa-local placeholder="Ex.: Telhado" className={campo} />
-                    </label>
+                    <CamposDaExterna form={externa} onChange={setExterna} locais={config.locaisExterna ?? []} />
                   </>
                 )}
               </div>
