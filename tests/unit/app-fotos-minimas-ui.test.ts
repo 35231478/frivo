@@ -141,6 +141,8 @@ describe("o Próximo do equipamento abaixo do mínimo", () => {
     expect(texto($("[role=dialog] h3"))).toBe("Faltam fotos");
     expect(salasDoAviso()).toEqual(["Sala 102: Sem foto de antes", "Sala 103: Sem foto de antes e de depois"]);
     expect(texto($("[data-contagem-salas-sem-foto]"))).toBe("2 salas");
+    // g2-01: o que falta fica na linha; sem o chip "Em andamento" ao lado
+    expect($("[data-aviso-fotos-minimas] [data-chip-estado]")).toBeNull();
     // Curto: sem parágrafo explicando (o porquê fica no (i))
     expect($("[data-aviso-fotos-minimas] [data-dica], [data-aviso-fotos-minimas] button[aria-label*='Fotos mínimas']")).toBeTruthy();
     expect((await fila()).some((o) => o.tipo === "equipamento")).toBe(false);

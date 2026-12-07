@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BARRA_DIVIDIDA, CARTAO } from "@/components/tecnico/grade";
 import { CAIXA_CARTAO, CartaoEquipamento, ListaPorBloco, MioloEquipamento } from "@/components/tecnico/cartao-equipamento";
-import { estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoAoLadoDaFalta, estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
 import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
@@ -1065,7 +1065,7 @@ export function ModalConcluir({ x, tempo, obra, modulos, onFechar, onConcluir, m
               // Item 17: os mesmos cartões por bloco da lista da OS; o que falta em cada um, embaixo da linha curta
               <ListaPorBloco itens={pendenciasNaTela(x, c.pendencias)} noModal>
                 {({ equipamento, p, e }) => (
-                  <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(p.equipamentoId)} estado={e ? estadoDoEquipamento(e) : null} data-pendencia-concluir={p.equipamentoId}
+                  <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(p.equipamentoId)} estado={e ? estadoAoLadoDaFalta(e) : null} data-pendencia-concluir={p.equipamentoId}
                     onClick={() => { onFechar(); irPara({ ver: "os", a: x.atividade.id, e: p.equipamentoId }); }}
                     extra={(
                       // g2-40: um item por linha, embaixo do equipamento (antes, uma frase só em vermelho, separada por ";")

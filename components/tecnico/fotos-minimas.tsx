@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { CartaoEquipamento, ListaPorBloco } from "@/components/tecnico/cartao-equipamento";
 import { Dica } from "@/components/ui/dica";
-import { estadoDoEquipamento } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoAoLadoDaFalta } from "@/lib/tecnico/estado-do-equipamento";
 import { DICA_FOTOS_MINIMAS, TITULO_AVISO_FOTOS, textoFaltaFotos, type FotosMinimas, type SalaSemFoto } from "@/lib/tecnico/fotos-minimas";
 import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
 
@@ -36,7 +36,7 @@ export function AvisoFotosMinimas({ regra, salas, qrDe, onIr, titulo = true, dic
       </p>
       <ListaPorBloco itens={itens} noModal>
         {({ equipamento, s }) => (
-          <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(s.equipamentoId)} estado={estadoDoEquipamento(s.e)} onClick={() => onIr(s.equipamentoId)}
+          <CartaoEquipamento equipamento={equipamento} qr={qrDe?.(s.equipamentoId)} estado={estadoAoLadoDaFalta(s.e)} onClick={() => onIr(s.equipamentoId)}
             data-sala-sem-foto={s.equipamentoId}
             extra={<span className="block text-sm font-semibold text-ink" data-falta-foto>{textoFaltaFotos(s.falta)}</span>} />
         )}

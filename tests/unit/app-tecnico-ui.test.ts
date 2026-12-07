@@ -912,6 +912,7 @@ describe("execução guiada — lapidada (Etapa 2b)", () => {
     expect($("[data-titulo-pendencias]")!.textContent).toBe("Falta para concluir");
     expect([...pendencia.querySelectorAll("[data-falta-item]")].map((s) => s.textContent)).toEqual(["1 item sem resposta (“Pressão de sucção”)", "Foto em “Limpeza dos filtros”"]);
     expect(pendencia.querySelector("[data-falta-item]")!.className).not.toMatch(/atrasado/);
+    expect(pendencia.querySelector("[data-chip-estado]")).toBeNull(); // sem o "Em andamento" ao lado do que falta
     expect(pendencia.querySelector("[data-qr-equip]")!.textContent).toContain("0007");
     expect(pendencia.querySelector("[data-tag-equip]")).toBeNull();
     expect($("[data-confirmar-conclusao]")).toBeNull();

@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { proximoEquipamento, sobraAFazer, equipamentosAFazer } from "@/lib/tecnico/offline/estado";
-import { estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoAoLadoDaFalta, estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
 import { contarAndamento } from "@/lib/tecnico/topo-os";
 import type { EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 
@@ -41,6 +41,19 @@ describe("g2-01: o chip diz o que falta no atendido", () => {
     expect(faltaNoAtendido(sala103)).toEqual([]);
     // só as fotos mínimas
     expect(faltaNoAtendido(equip("f", "Sala 8", { feito: true, completo: true, fotosFaltam: { antes: { tem: 0, minimo: 1 }, depois: { tem: 1, minimo: 1 } } }))).toEqual(["Sem foto de antes"]);
+  });
+
+  it("nas listas do Concluir o que falta vem em linhas: sem o chip 'Em andamento'; os outros estados ficam", () => {
+    expect(estadoAoLadoDaFalta(sala101)).toBeNull();
+    expect(estadoAoLadoDaFalta(sala102)).toBe("a-fazer");
+    expect(estadoAoLadoDaFalta(sala103)).toBe("feito");
+    expect(estadoAoLadoDaFalta(equip("n", "Sala 9", { observacao: "trancada" }))).toBe("nao-atendido");
+  });
+
+  it("g2-54: o endereço da próxima parada sem travessão", async () => {
+    const { enderecoSemTravessao } = await import("@/components/tecnico/proxima-parada");
+    expect(enderecoSemTravessao("Av. Paulista, 1000 — Bela Vista, São Paulo/SP")).toBe("Av. Paulista, 1000, Bela Vista, São Paulo/SP");
+    expect(enderecoSemTravessao("Rua Exemplo, 1")).toBe("Rua Exemplo, 1");
   });
 
   let root: Root | undefined; let caixa: HTMLDivElement | undefined;

@@ -15,6 +15,9 @@ interface MeuDiaGuardado { dados: { atividades: CartaoTela[]; anteriores: Cartao
  * o Meu dia já guardou no aparelho — sem sinal também. Botão de contorno: o principal da tela continua sendo o
  * aceite do cliente ou o relatório.
  */
+/** g2-54: o endereço do cartão vem com travessão ("Av. Paulista, 1000 — Bela Vista"); aqui, vírgula */
+export const enderecoSemTravessao = (endereco: string) => endereco.replace(/\s*—\s*/g, ", ");
+
 export function ProximaParada({ atividadeId }: { atividadeId: string }) {
   const { motor, config, estado } = useTecnico();
   const [dia, setDia] = useState<{ cartoes: CartaoTela[] | null; fila: OperacaoFila[] } | null>(null);
@@ -51,7 +54,7 @@ export function ProximaParada({ atividadeId }: { atividadeId: string }) {
         <span className="min-w-0">
           <span className="block font-semibold text-ink truncate">{verDados && c.cliente ? c.cliente : c.titulo}</span>
           <span className="block text-sm text-ink-muted truncate">{c.osNumero}{verDados && c.cliente ? ` · ${c.titulo}` : ""}</span>
-          {verDados && c.endereco && <span className="block text-sm text-ink-muted truncate" data-endereco-proxima-parada>{c.endereco}</span>}
+          {verDados && c.endereco && <span className="block text-sm text-ink-muted truncate" data-endereco-proxima-parada>{enderecoSemTravessao(c.endereco)}</span>}
         </span>
       </div>
       <button type="button" onClick={() => irPara({ ver: "os", a: c.atividadeId })} data-ir-proxima-parada

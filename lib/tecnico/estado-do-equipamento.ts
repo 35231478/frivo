@@ -38,12 +38,6 @@ export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
 }
 
 /**
- * Varredura g2-01: o que falta no equipamento ATENDIDO que ainda não é "Feito" — a mesma conta da tela do equipamento
- * ("Falta 1", contagemDoEquipamento) e, completo, a das fotos mínimas ("Sem foto de antes e de depois"). A regra do
- * que conta como feito não muda (estadoDoEquipamento); só o que já era calculado passa a aparecer na lista. Vazio = nada
- * a mostrar (a fazer, não atendido, ou feito e completo). Com as duas faltas, as duas linhas (o checklist primeiro).
- */
-/**
  * g2-40: o que falta num equipamento na trava do Concluir, UM item por linha e com a primeira letra maiúscula ("Foto em
  * “Dreno desobstruído”", "Observação em …", "O que está acontecendo"). O texto de cada parte é o mesmo do escritório
  * (lib/execucao/pendencias › textoFaltas, chamado parte a parte): só a quebra muda.
@@ -57,6 +51,21 @@ export function faltasEmLinhas(f: FaltasEquipamento): string[] {
   return partes.map(textoFaltas).filter(Boolean).map((t) => t.charAt(0).toUpperCase() + t.slice(1));
 }
 
+/**
+ * g2-01/g2-40: nas listas do Concluir (trava e fotos mínimas) o que falta já vem em linhas embaixo do equipamento; o chip
+ * "Em andamento" ao lado contradiz a linha e sai. Atenção, Parado e os outros estados continuam no chip.
+ */
+export function estadoAoLadoDaFalta(e: EquipamentoTela): EstadoEquipamento | null {
+  const s = estadoDoEquipamento(e);
+  return s === "andamento" ? null : s;
+}
+
+/**
+ * Varredura g2-01: o que falta no equipamento ATENDIDO que ainda não é "Feito" — a mesma conta da tela do equipamento
+ * ("Falta 1", contagemDoEquipamento) e, completo, a das fotos mínimas ("Sem foto de antes e de depois"). A regra do
+ * que conta como feito não muda (estadoDoEquipamento); só o que já era calculado passa a aparecer na lista. Vazio = nada
+ * a mostrar (a fazer, não atendido, ou feito e completo). Com as duas faltas, as duas linhas (o checklist primeiro).
+ */
 export function faltaNoAtendido(e: EquipamentoTela): string[] {
   if (!e.feito || naoAtendido(e)) return [];
   const faltas: string[] = [];
