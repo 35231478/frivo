@@ -30,6 +30,8 @@ import { CARTAO, TITULO_GRUPO } from "@/components/tecnico/grade";
 import { chaveDiaBR, diaCivilDeChave, diasAteDiaCivil, horaBR } from "@/lib/fuso";
 import { prazoParaOTecnico } from "@/lib/os/prazo-execucao";
 import { EVENTO_DIA_GUARDADO } from "@/lib/tecnico/chegada-gps";
+import { FotosVeiculoDoDia } from "@/components/tecnico/fotos-veiculo-app";
+import type { PedidoFotosApp } from "@/lib/veiculos/pedido-fotos";
 /** Prioridades que merecem destaque na linha */
 const PRIORIDADE: Record<string, string> = { ALTA: "Prioridade alta", URGENTE: "Urgente", CRITICO: "Crítica" };
 /** O espaço dos ícones de ação (44 px cada) à direita do nome e do endereço */
@@ -299,6 +301,8 @@ interface RespostaMeuDia {
   saidas?: SaidaDoDia[];
   /** D11 — o outro aparelho deu notícia de gravação sem enviar */
   outroAparelho?: { pendentes: number; em: string; umAparelho: boolean } | null;
+  /** Fotos do veículo pelo app: os pedidos abertos do escritório ("Pedir fotos ao responsável"); ausente em listas antigas */
+  pedidosFotos?: PedidoFotosApp[];
 }
 interface RespostaAgenda { tecnico: { id: string; nome: string } | null; aviso?: string; dias: { dia: string; atividades: CartaoTela[] }[] }
 
@@ -483,6 +487,9 @@ export function MeuDia() {
           <ComissoesDoDia />
         </div>
       )}
+
+      {/* Fotos do veículo pelo app: o pedido do escritório ("Fotos do veículo <placa>" e "Fotografar"), sem travar nada */}
+      {d && d.tecnico && <FotosVeiculoDoDia pedidos={d.pedidosFotos} />}
 
       {/* O que carregar no veículo antes de sair: a soma dos materiais previstos das OS ainda por fazer */}
       {d && <OQueLevarDoDia cartoes={[...d.anteriores, ...d.atividades]} fila={fila} dia={d.dia} />}

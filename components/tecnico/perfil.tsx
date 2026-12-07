@@ -108,6 +108,7 @@ const ROTULO_OPERACAO: Record<string, string> = {
   desvincularEquipamento: "Equipamento desvinculado",
   primeiroAcesso: "Primeiro acesso",
   recado: "Recado para a próxima equipe",
+  fotosVeiculo: "Fotos do veículo",
 };
 
 const TITULO_SECAO: Record<SecaoPerfil, string> = {
