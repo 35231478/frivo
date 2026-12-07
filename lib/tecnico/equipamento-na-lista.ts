@@ -109,6 +109,17 @@ export function partesCurtas(l: LinhaEquipamento, qr?: string | null): ["nome" |
 }
 
 /**
+ * Varredura g2-14: o equipamento numa linha só, nos seletores e listas das abas (serviço extra, material, fotos da
+ * OS): o nome, a sala quando o nome ainda não a tem e a TAG — "Split Sala 101 · VR-01". Sem "TAG", sem travessão.
+ */
+export function rotuloCurtoEquipamento(q: Pick<Info, "titulo" | "tag" | "local" | "setor" | "ambiente">): string {
+  const nome = limpo(semTravessao(q.titulo ?? "")) ?? "Equipamento";
+  const { sala } = salaEBloco(q as Info);
+  const comSala = sala && !chave(nome).includes(chave(sala)) ? sala : null;
+  return [nome, comSala, limpo(q.tag)].filter(Boolean).join(" · ");
+}
+
+/**
  * A linha de baixo em texto: "Bloco A · Split Hi-Wall 12.000 BTU/h · LG" (a TAG vai à parte, em negrito); com nome
  * próprio, ele vem depois do bloco ("Bloco A · Evaporadora 2 · Split Hi-Wall 12.000 BTU/h · LG")
  */

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PackageCheck, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { confirmar, toast } from "@/components/ui/avisos";
+import { Dica } from "@/components/ui/dica";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { textoQuantidade } from "@/lib/tecnico/materiais";
 import { ABAS_OS, ehAbaOs, previstosALancar, produtoDoPrevisto, type AbaOs } from "@/lib/tecnico/abas-os";
@@ -49,6 +50,22 @@ export function AbasOs({ ativa, contadores, onTrocar, abas = ABAS_OS }: { ativa:
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Varredura g2-24: o cabeçalho de seção das abas da OS (Materiais, Fotos, Extras e a lista antes de chegar), um jeito
+ * só — o título no mesmo tamanho, sem ícone de enfeite, a contagem ao lado e o (i) à direita.
+ */
+export function CabecalhoSecao({ titulo, contagem, dica, ...dados }: {
+  titulo: string; /** Ao lado do título, em cinza ("2") */ contagem?: React.ReactNode; /** O porquê, no (i) */ dica?: string;
+} & Record<`data-${string}`, string | undefined>) {
+  return (
+    <div className="flex items-center gap-2 min-h-[28px]" data-cabecalho-secao {...dados}>
+      <h2 className="text-base font-bold text-ink">{titulo}</h2>
+      {contagem != null && contagem !== "" && <span className="text-sm font-semibold text-ink-muted tabular-nums">{contagem}</span>}
+      {dica && <span className="ml-auto inline-flex"><Dica rotulo={titulo} texto={dica} lado="esquerda" /></span>}
     </div>
   );
 }

@@ -131,6 +131,9 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
   return { limite, usadas, vagas, aviso, lendo, erro, galeria, tirar, escolherDaGaleria, telas };
 }
 
+/** g2-23: quantas fotos gerais ainda cabem, só quando faltam 2 ou menos para o limite ("" = longe do limite) */
+export const textoRestamFotos = (vagas: number) => (vagas <= 0 || vagas > 2 ? "" : vagas === 1 ? "Resta 1 foto" : `Restam ${vagas} fotos`);
+
 /**
  * Na aba Fotos: "Da galeria" e o contador das fotos gerais (a câmera é a do rodapé). No limite, o aviso no lugar do
  * contador e a galeria desligada.
@@ -149,7 +152,8 @@ export function FotosGeraisOs({ g }: { g: FotosGerais }) {
       {!g.vagas ? (
         <p className="text-sm font-semibold text-ink" role="status" data-limite-gerais>{g.aviso}</p>
       ) : (
-        <p className="text-sm text-ink-muted tabular-nums" data-contador-gerais>{g.usadas} de {g.limite} fotos gerais</p>
+        // g2-23: o contador só perto do limite ("Restam 2 fotos"); longe dele, nada
+        textoRestamFotos(g.vagas) && <p className="text-sm text-ink-muted tabular-nums" data-contador-gerais>{textoRestamFotos(g.vagas)}</p>
       )}
       {g.erro && <p className="text-sm text-atrasado" role="alert" data-erro-foto>{g.erro}</p>}
     </div>

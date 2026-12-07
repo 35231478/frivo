@@ -8,7 +8,7 @@ import { BarraInterna } from "@/components/tecnico/barra-interna";
 import { TelaInterna } from "@/components/tecnico/tela-interna";
 import { semTravessao, type TomLinha } from "@/lib/tecnico/linha-os";
 import { contagemDoEquipamento, textoFaltam } from "@/lib/tecnico/contagem-equipamento";
-import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff, Camera } from "lucide-react";
+import { ListPlus, Loader2, Pencil, Plus, ScanLine, Search, Trash2, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { confirmar, toast } from "@/components/ui/avisos";
@@ -24,6 +24,7 @@ import { ProximaParada } from "@/components/tecnico/proxima-parada";
 import { CameraRapida, useRapida } from "@/components/tecnico/camera-rapida";
 import { ConferenciaRapida } from "@/components/tecnico/conferencia-rapida";
 import { MateriaisUsados } from "@/components/tecnico/materiais";
+import { BotaoLancarDespesa } from "@/components/tecnico/despesas";
 import { SeloGarantia } from "@/components/tecnico/garantia";
 import { MSG_SEM_UNIDADE } from "@/lib/tecnico/cadastro-equipamento";
 import { alternarTodos } from "@/lib/tecnico/lista-unidade";
@@ -57,7 +58,7 @@ import { ROTULO_SITUACAO_APP, comissoesDaTela } from "@/lib/tecnico/comissao";
 import { acaoPrincipalDaOs, faixaDaOs, rotuloConferir, type AcaoOs } from "@/lib/tecnico/acao-os";
 import { origemDaConclusao } from "@/lib/tecnico/somente-leitura";
 import { AcoesDaBarraOs, FaixaDaOs, FIM_SOBRE_O_RODAPE, MenuOs, RodapeOs, TopoOs } from "@/components/tecnico/os-moldura";
-import { destinoDoProximo, ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
+import { destinoDoProximo, ordemNoApp, rotuloCurtoEquipamento } from "@/lib/tecnico/equipamento-na-lista";
 import { OrcamentoNaConclusao, escolhaInicial, orcamentoDaConclusao } from "@/components/tecnico/precisa-orcamento";
 import type { PrecisaOrcamento } from "@/lib/tecnico/precisa-orcamento";
 import { guardarDesmarcouOrcamento } from "@/lib/tecnico/orcamento-situacao";
@@ -68,7 +69,7 @@ import {
 import { PassoMateriais } from "@/components/tecnico/materiais-concluir";
 import type { MaterialPadraoRetrato } from "@/lib/tecnico/material-padrao";
 import { modoMateriais, travaMateriais } from "@/lib/tecnico/materiais-concluir";
-import { AbasOs, BuscaEquipamentos, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
+import { AbasOs, BuscaEquipamentos, CabecalhoSecao, PainelOs, UseiOPrevisto, useAbaOs } from "@/components/tecnico/abas-os";
 import { abasDaOs, abaValida, contadoresDaOs, equipamentoBateBusca, MIN_BUSCA_EQUIPAMENTOS } from "@/lib/tecnico/abas-os";
 import { perfilDoTipoOs } from "@/lib/os/perfil-tipo-os";
 import { unidadeNaTela } from "@/lib/tecnico/unidade-externa";
@@ -78,6 +79,14 @@ import { DICA_SEM_PERMISSAO_FOTOS, ROTULO_CONCLUIR_MESMO_ASSIM, listaSalas, regr
 import { AvisoFotosMinimas } from "@/components/tecnico/fotos-minimas";
 import { pendentesAoConcluir } from "@/lib/tecnico/faltam-ao-concluir";
 import { FaltamAoConcluir } from "@/components/tecnico/faltam-ao-concluir";
+
+/** g2-26: o extra avaliado pelo escritório, só leitura */
+export const MSG_ADICIONAL_AVALIADO = "Avaliado pelo escritório. Só leitura.";
+
+/** g2-26: o estado do serviço extra na linha da aba Extras */
+export function textoEstadoAdicional(a: Pick<AdicionalTela, "pendente"> & Parameters<typeof adicionalAvaliado>[0]): string {
+  return a.pendente ? "No celular" : adicionalAvaliado(a) ? "Avaliado" : "Em avaliação";
+}
 
 /** g2-16: o toque num equipamento antes do "Cheguei" (a lista só se lê) */
 export const MSG_TOQUE_ANTES_DE_CHEGAR = "Toque em Cheguei para começar.";
@@ -307,7 +316,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
   const concluirNoMenu = !so && !x.pausa && !x.naoConcluida && acao.tipo !== "concluir" ? abrirConcluir : null;
   // Item 23: "Precisa de orçamento" (ou o aviso do tipo de OS) com a OS aberta, depois de chegar
   const orcamentoNoMenu = !so;
-  const temMenu = !!concluirNoMenu || podePausar(x) || config.lancarDespesas || orcamentoNoMenu;
+  // g2-28: com a despesa como único item (agendada, concluída, cancelada), sem o "⋯": ela vira um link no fim da tela
+  const soDespesa = !concluirNoMenu && !podePausar(x) && !orcamentoNoMenu;
+  const temMenu = !soDespesa;
   // Item 17: o QR da etiqueta (o aparelho tem o da unidade) — na linha do cartão, no Próximo, no Concluir e na pesquisa
   const qrDe = (id: string) => r.equipamentosUnidade.find((u) => u.id === id)?.qr?.codigo ?? null;
   const destinoProximo = destinoDoProximo(x, proximo, qrDe);
@@ -420,10 +431,9 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
       {previa ? (
         // Antes de chegar: só a lista, para ler (as abas e o que se grava abrem com o "Cheguei")
         <section className="space-y-2">
-          <div className="flex items-end justify-between gap-2">
-            <h2 className="text-lg font-bold text-ink">Equipamentos</h2>
-            {x.equipamentos.length > 0 && <span className="text-base font-semibold text-ink tabular-nums" data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>}
-          </div>
+          {/* g2-24: o mesmo cabeçalho das abas; antes de chegar não há aba, então o número fica aqui (um só) */}
+          <CabecalhoSecao titulo="Equipamentos"
+            contagem={x.equipamentos.length > 0 && <span data-atendidos>{andamentoEq.completos} de {x.equipamentos.length}</span>} />
           {progresso}
           {listaEquipamentos}
         </section>
@@ -465,7 +475,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
 
           <PainelOs id="extras" ativa={aba}>
             <section className="space-y-2" data-adicionais>
-              <h2 className="text-sm font-semibold text-ink-muted">Serviço extra</h2>
+              {/* g2-24: o mesmo cabeçalho das outras abas */}
+              <CabecalhoSecao titulo="Serviço extra" />
               {/* Uma linha por serviço extra (sem a caixa colorida, sem rótulo em maiúsculas nem pílula) */}
               {x.adicionais.length > 0 && (
                 <ul className={cn(CARTAO, "overflow-hidden divide-y divide-surface-border")}>
@@ -478,7 +489,8 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
                           <span className="block text-base font-semibold text-ink">{a.descricao}</span>
                           <span className="flex flex-wrap gap-x-3 text-sm text-ink-muted">
                             {/* C5 (auditoria 05/12): um nome só no app — "Serviço extra" (o título da seção); sem o rótulo "Adicional" */}
-                            <span>{a.pendente ? "no aparelho" : adicionalAvaliado(a) ? "escritório já avaliou" : "escritório avalia a cobrança"}</span>
+                            {/* g2-26: o estado curto; g2-19: "celular" (o "aparelho" se confundia com o de ar) */}
+                            <span data-estado-adicional>{textoEstadoAdicional(a)}</span>
                             <span>{eq?.titulo ?? "Sem equipamento"}</span>
                             {a.fotos.length > 0 && <span>{`${a.fotos.length} foto${a.fotos.length > 1 ? "s" : ""}`}</span>}
                             {/* N10: o de outro (e eu não sou o líder) só se consulta: diz quem lançou */}
@@ -498,6 +510,12 @@ function ResumoOs({ r, x, fila, aEnviar, registrar, camera, incluir, fim, previa
             </section>
           </PainelOs>
         </>
+      )}
+
+      {soDespesa && (
+        <div className="flex justify-center" data-despesa-rodape>
+          <BotaoLancarDespesa atividadeId={atividadeId} osNumero={x.os.numero} className="w-auto border-0 bg-transparent px-3 text-primary-700" />
+        </div>
       )}
 
       {/* O botão principal, na largura toda. A câmera rápida (à mão em qualquer ponto da OS: fotos com a etiqueta QR vão
@@ -639,7 +657,8 @@ function OpcaoTermino({ ativo, onClick, chave, children }: { ativo: boolean; onC
   );
 }
 
-const DICA_FOTOS_SERVICO = "Entram como “Geral da OS”; depois, se quiser, diga o equipamento e a legenda. As de antes/depois ficam no equipamento.";
+/** g2-22: o (i) das fotos gerais, curto */
+export const DICA_FOTOS_SERVICO = "Fotos sem equipamento. Antes e depois ficam no equipamento.";
 const srcFotoServico = (osId: string, f: FotoServicoTela) => f.local ?? `/api/ordens/${osId}/anexos/${f.id}?inline=1`;
 
 /**
@@ -653,7 +672,7 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   const nomeRef = (id: string | null) => {
     if (!id) return "Geral da OS";
     const e = x.equipamentos.find((q) => q.equipamento.id === id)?.equipamento;
-    return e ? [e.titulo, e.fabricante, e.tag && `TAG ${e.tag}`].filter(Boolean).join(" · ") : "Equipamento da OS";
+    return e ? rotuloCurtoEquipamento(e) : "Equipamento da OS"; // g2-14: o mesmo rótulo do extra e do material
   };
   async function remover(f: FotoServicoTela) {
     const ok = await confirmar({ titulo: "Excluir foto?", mensagem: `A foto “${f.legenda ?? "sem legenda"}” sai desta OS.`, perigo: true, confirmarTexto: "Excluir" });
@@ -677,9 +696,8 @@ function FotosServico({ r, x, so, gerais, registrar }: { r: RetratoAtividade; x:
   }
   return (
     <section className="space-y-2" data-fotos-servico>
-      <h2 className="text-base font-bold text-ink inline-flex items-center gap-1.5"><Camera className="w-4 h-4 text-ink-muted" /> Fotos do serviço
-        <Dica rotulo="Fotos do serviço" texto={DICA_FOTOS_SERVICO} />
-      </h2>
+      {/* g2-20/g2-22/g2-24: "Fotos gerais" (o nome das sem equipamento), sem o ícone de enfeite, o (i) curto à direita */}
+      <CabecalhoSecao titulo="Fotos gerais" dica={DICA_FOTOS_SERVICO} />
 
       {fotos.length > 0 && (
         <ul className="space-y-2">
@@ -817,9 +835,9 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   const [equipamentoId, setEquipamentoId] = useState(a?.equipamentoId ?? "");
   const [fotosNovas, setFotosNovas] = useState<string[]>([]);
   const ref = a?.clientId ? { clientId: a.clientId } : a?.id ? { id: a.id } : null;
-  // G13: "Split Hi-Wall" 2× não diz qual é qual — a TAG e o local diferenciam no select
-  const rotuloEquip = (q: { titulo: string; tag?: string | null; local?: string | null }) =>
-    [q.titulo, [q.tag && `TAG ${q.tag}`, q.local].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+  // G13: "Split Hi-Wall" 2× não diz qual é qual — a sala e a TAG diferenciam no select. g2-14: um rótulo só no app
+  // ("Split Sala 101 · VR-01"), sem "TAG", sem travessão e sem repetir a sala
+  const rotuloEquip = rotuloCurtoEquipamento;
   const opcoes = [
     ...x.equipamentos.map((e) => ({ id: e.equipamento.id, titulo: rotuloEquip(e.equipamento) })),
     ...r.equipamentosUnidade.filter((u) => !x.equipamentos.some((e) => e.equipamento.id === u.id)).map((u) => ({ id: u.id, titulo: rotuloEquip(u) })),
@@ -840,13 +858,13 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
         <div className="space-y-4" data-modal-adicional data-somente-leitura>
           {adicionalAvaliado(a) ? (
             <p className="rounded-card bg-surface-alt border border-surface-border px-3 py-2 text-sm text-ink" data-adicional-avaliado>
-              O escritório já avaliou a cobrança deste serviço. Para alterar ou tirar, fale com o escritório.
+              {MSG_ADICIONAL_AVALIADO}
             </p>
           ) : (
             <p className="text-sm text-ink-muted" data-lancado-por>{textoLancadoPor(a.criadoPor) ?? "Lançado por outro técnico"}</p>
           )}
           <div className="space-y-1">
-            <p className="text-xs font-semibold text-ink-muted">O que foi feito / pedido</p>
+            <p className="text-xs font-semibold text-ink-muted">Descrição</p>
             <p className="text-base text-ink whitespace-pre-line">{a.descricao}</p>
           </div>
           {eq && <p className="text-sm text-ink-muted">Equipamento: <span className="text-ink font-semibold">{eq.titulo}</span></p>}
@@ -863,8 +881,11 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
   return (
     <Modal aberto titulo={a ? "Serviço extra" : "Adicionar serviço extra"} onFechar={onFechar}>
       <div className="space-y-4" data-modal-adicional>
-        <p className="flex justify-end -mb-2"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></p>
-        <ObservacaoVoz rotulo="O que foi feito / pedido" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
+        {/* g2-27: o (i) na linha do campo, não sozinho numa linha; o rótulo sem barra */}
+        <div className="relative">
+          <span className="absolute right-0 top-0 z-[1]"><Dica rotulo="Serviço extra" texto="Entra nesta OS e no relatório, sem criar outra OS. O escritório decide a cobrança." lado="esquerda" /></span>
+          <ObservacaoVoz rotulo="Descrição" obrigatoria valor={descricao} onSalvar={setDescricao} aoDigitar={setDescricao} placeholder="Ex.: troca do controle remoto da sala 2" />
+        </div>
         <label className="block space-y-1">
           <span className="text-sm font-semibold text-ink">Equipamento (opcional)</span>
           <select value={equipamentoId} onChange={(e) => setEquipamentoId(e.target.value)} className="w-full rounded-card border border-surface-border bg-white px-3 py-3 text-base" aria-label="Equipamento do serviço extra">
@@ -882,7 +903,7 @@ function ModalAdicional({ x, r, a, onFechar, registrar }: { x: ExecucaoTela; r: 
           <BotaoFoto rotulo="Foto do serviço extra" marca={{ osNumero: x.os.numero, endereco: r.cartao.endereco }} onFoto={(d) => setFotosNovas((l) => [...l, d])} />
         </div>
         <button type="button" disabled={descricao.trim().length < 3} onClick={salvar} data-salvar-adicional className="w-full rounded-card bg-acento text-white py-4 text-base font-bold disabled:opacity-40 touch-target">
-          {a ? "Salvar" : "Adicionar à OS"}
+          {a ? "Salvar" : "Adicionar"}
         </button>
         {a && ref && (
           // A25: tirar apaga o serviço e as fotos dele — confirma antes, como o material e a foto

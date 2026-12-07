@@ -587,7 +587,8 @@ describe("execução guiada", () => {
     expect($$("[data-equip-linha]").map((l) => l.getAttribute("data-situacao"))).toEqual(["nao-iniciado", "nao-iniciado"]);
     await clicar($("[data-novo-adicional]"));
     // UX-7 (G13): a option diz QUAL equipamento (TAG e local), não só o nome repetido
-    expect($$("[data-modal-adicional] select option").some((o) => o.textContent!.includes("TAG AC-01 · Sala 1"))).toBe(true);
+    // g2-14: curta — nome, a sala só se o nome não a traz, e a TAG (sem o rótulo "TAG")
+    expect($$("[data-modal-adicional] select option").map((o) => o.textContent)).toContain("Split Sala 1 · AC-01");
     const salvar = () => $("[data-salvar-adicional]")!;
     expect(salvar().hasAttribute("disabled")).toBe(true);
     await digitar($("[data-modal-adicional] textarea"), "Troca do controle remoto");
@@ -616,8 +617,10 @@ describe("execução guiada", () => {
     online = false;
     await abrirOs("aA");
     // A explicação saiu da tela e foi para a dica (ⓘ) do título — o balão fica no DOM, mesmo fechado
-    expect(document.body.textContent).toContain("Entram como “Geral da OS”; depois, se quiser, diga o equipamento e a legenda");
-    expect($("[data-fotos-servico]")!.textContent).not.toContain("Entram como");
+    // g2-20/g2-22: o título é "Fotos gerais" e o (i) curto; sem ícone de enfeite
+    expect(document.body.textContent).toContain("Fotos sem equipamento. Antes e depois ficam no equipamento.");
+    expect($("[data-fotos-servico] h2")!.textContent).toBe("Fotos gerais");
+    expect($("[data-fotos-servico] h2 svg")).toBeNull();
     const escolher = async (el: Element | null, v: string) => {
       await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(el, v); el!.dispatchEvent(new Event("change", { bubbles: true })); });
       await esperar();
@@ -642,7 +645,8 @@ describe("execução guiada", () => {
     await clicar(salvar());
     await esperarAte(() => !$("[data-modal-foto-servico]"), "classificação fechada");
     expect($("[data-foto-servico]")!.textContent).toContain("Placa da condensadora");
-    expect($("[data-foto-servico] [data-referencia-foto]")!.textContent).toBe("Split Sala 1 · Daikin FTXS · TAG AC-01");
+    // g2-14: o rótulo único do equipamento (sem "TAG", sem repetir a sala)
+    expect($("[data-foto-servico] [data-referencia-foto]")!.textContent).toBe("Split Sala 1 · AC-01");
     expect($("[data-foto-servico]")!.textContent).toContain("no aparelho");
 
     await tirar();
@@ -650,7 +654,7 @@ describe("execução guiada", () => {
     await digitar($("[data-modal-foto-servico] [data-legenda]"), "Quadro elétrico");
     await clicar(salvar());
     await esperarAte(() => !$("[data-modal-foto-servico]"), "2ª classificada");
-    expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => e.textContent)).toEqual(["Split Sala 1 · Daikin FTXS · TAG AC-01", "Geral da OS"]);
+    expect($$("[data-foto-servico] [data-referencia-foto]").map((e) => e.textContent)).toEqual(["Split Sala 1 · AC-01", "Geral da OS"]);
 
     let ops = await fila();
     expect(ops.map((o) => o.tipo)).toEqual(["iniciar", "fotoOs", "fotoOsClassificar", "fotoOs", "fotoOsClassificar"]);
@@ -1023,12 +1027,12 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     act(() => root.unmount()); caixa.remove();
     await abrirNaUrl();
     expect($$("[data-adicional]").length).toBe(1);
-    expect($("[data-adicional]")!.textContent).toContain("no aparelho");
+    expect($("[data-adicional] [data-estado-adicional]")!.textContent).toBe("No celular"); // g2-26
     await clicar($("[data-adicional]"));
     expect($$("[data-modal-adicional] [data-miniatura]").length).toBe(1);
   });
 
-  it("B · adicional JÁ AVALIADO pelo escritório: cartão diz 'escritório já avaliou' e abre só para consulta — sem editar, tirar, nem mostrar a decisão ou o preço", async () => {
+  it("B · adicional JÁ AVALIADO pelo escritório: cartão diz 'Avaliado' (g2-26) e abre só para consulta — sem editar, tirar, nem mostrar a decisão ou o preço", async () => {
     ajustarRetrato = (r) => ({
       ...r,
       execucao: { ...r.execucao, adicionais: [{ id: "s9", clientId: null, descricao: "Troca do capacitor", equipamentoId: "eqA", cobrancaDecidida: true, fotos: [{ id: "f9", clientId: null }], criadoPor: "João" }] },
@@ -1037,12 +1041,12 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     await abrirNaUrl();
     const c = $("[data-adicional]")!;
     expect(c.getAttribute("data-avaliado")).toBe("true");
-    expect(c.textContent).toContain("escritório já avaliou");
+    expect(c.querySelector("[data-estado-adicional]")!.textContent).toBe("Avaliado");
     expect(caixa.textContent).not.toMatch(/R\$|COBRAR|Cobrar|cortesia/);
     await clicar(c);
     const modal = $("[data-modal-adicional]")!;
     expect(modal.hasAttribute("data-somente-leitura")).toBe(true);
-    expect($("[data-adicional-avaliado]")!.textContent).toContain("fale com o escritório");
+    expect($("[data-adicional-avaliado]")!.textContent!.trim()).toBe("Avaliado pelo escritório. Só leitura.");
     expect(modal.textContent).toContain("Troca do capacitor");
     expect(modal.textContent).toContain("Split Sala 1");
     expect(modal.querySelectorAll("textarea, select, input, [data-salvar-adicional]").length).toBe(0);
@@ -1061,7 +1065,7 @@ describe("Etapa 2c — medição é só captura; serviço adicional dentro da OS
     });
     await motor.baixarRetrato("aA");
     await abrirNaUrl();
-    expect($("[data-adicional]")!.textContent).toContain("escritório avalia a cobrança");
+    expect($("[data-adicional] [data-estado-adicional]")!.textContent).toBe("Em avaliação"); // g2-26
     expect($("[data-adicional]")!.hasAttribute("data-avaliado")).toBe(false);
     await clicar($("[data-adicional]"));
     const modal = $("[data-modal-adicional]")!;
