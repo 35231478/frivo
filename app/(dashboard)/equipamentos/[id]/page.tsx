@@ -7,6 +7,7 @@ import { LABELS_TIPO_EQUIPAMENTO } from "@/lib/utils";
 import { EquipamentoPerfil } from "@/components/equipamentos/equipamento-perfil";
 import { carregarHistoricoEquipamento } from "@/lib/equipamento-historico";
 import { ligacoesDoEquipamento } from "@/lib/equipamento-externa-server";
+import { visaoGeralDoEquipamento } from "@/lib/equipamento/visao-geral-server";
 
 export const metadata: Metadata = { title: "Equipamento" };
 
@@ -102,11 +103,14 @@ export default async function EquipamentoPerfilPage({
 
   // T3 (17): a condensadora a que ele está ligado e, se ele é a condensadora, as internas ligadas a ele
   const ligacoes = await ligacoesDoEquipamento(empresaId, id, equipamento.ligadaAId);
+  // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
+  const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session!.user!.permissoes, role: session!.user!.role });
   // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
   const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
 
   return (
     <EquipamentoPerfil
+      visaoGeral={visaoGeral}
       ligacoes={ligacoes}
       alteracoesPendentes={alteracoesPendentes}
       indicadores={indicadores}
