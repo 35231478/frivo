@@ -242,6 +242,26 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/ficha-equipamento.ts`; servidor: `lib/execucao/ficha-equipamento.ts` e
   `lib/execucao/foto-cadastro-campo.ts`; tela: `components/tecnico/ficha-equipamento.tsx`.
 
+## Continuidade entre equipes (A26 no app, item 15, 2ª rodada)
+
+- **Atendimento anterior**: um card na OS, logo abaixo da faixa da OS. Primeira linha: "Atendimento anterior" e a
+  data ("05/12") à direita; embaixo, quem fez em cinza e o recado (senão o resumo) em até 2 linhas. Sem frase: o
+  resto fica no detalhe, que abre no toque (folha com Atividade, Quem fez, Resumo e o Recado com quem e quando).
+  Só aparece com atividade anterior na OS ou com o recado da visita anterior desta mesma atividade.
+- **Falar com quem atendeu**: botão secundário no detalhe; abre a conversa da OS (o chat de sempre). Conversa só para
+  leitura: "Ver conversa da OS". Conversa da OS desligada na empresa: sem botão.
+- **Selo** do equipamento já feito em outra atividade da OS: texto cinza embaixo da linha do equipamento, sem
+  pílula: "Feito em 05/12 por Equipe B" (em aberto: "Em aberto com Ana"). Aparece na lista da OS, no "Da lista" e
+  no QR.
+- **Atender de novo (refazer)**: incluir o já feito pede confirmação com o selo de cada um; no QR, o botão principal
+  troca "Incluir e abrir" por "Atender de novo (refazer)". O vínculo recusado pelo servidor vira um card vermelho
+  (o das gravações recusadas) com o porquê e a barra dividida "Atender de novo (refazer)" / "Deixar de fora". Nada trava sem
+  dizer por quê.
+- **Recado para a próxima equipe**: campo opcional (até 1000 caracteres, com Ditar e a contagem só perto do fim) no
+  "Encerrar a visita" do impedimento e no Concluir quando fica equipamento não atendido. Vai pela fila, sem sinal.
+- Regras: `lib/tecnico/continuidade.ts`; servidor: `lib/os/continuidade-server.ts` (PR #455); tela:
+  `components/tecnico/continuidade.tsx`.
+
 ## Câmera do equipamento: antes e depois automático (A1)
 
 - Vale para o tipo de OS com "Antes e depois automático" (o padrão de fábrica). "Em abas" (Antes › Checklist ›
