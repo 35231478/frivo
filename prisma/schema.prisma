@@ -501,6 +501,7 @@ model Empresa {
   responsavelTecnico      Tecnico?                      @relation("EmpresaResponsavelTecnico", fields: [responsavelTecnicoId], references: [id], onDelete: SetNull)
   usuarios                Usuario[]
   checklistsDiarios       ChecklistDiario[]
+  veiculoPedidosFotos     VeiculoPedidoFotos[]          @relation("VeiculoPedidoFotosEmpresa")
   clientes                Cliente[]
   pedidosCliente          PedidoCliente[]
   pedidosClienteLembretes PedidoClienteLembrete[]
@@ -1223,6 +1224,8 @@ model Usuario {
   /// A24/A30: dados de equipamento alterados em campo por este usuário e os que ele conferiu no escritório
   alteracoesCampoFeitas    EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoPor")
   alteracoesCampoDecididas EquipamentoAlteracaoCampo[] @relation("AlteracaoCampoDecididaPor")
+  /// Fotos do veículo pelo app: os pedidos "Pedir fotos ao responsável" que este usuário fez
+  pedidosFotosVeiculo      VeiculoPedidoFotos[]        @relation("VeiculoPedidoFotosPor")
   @@unique([email, empresaId])
   @@index([empresaId, ativo])
   @@map("usuarios")
@@ -1413,6 +1416,8 @@ model Tecnico {
   equipesLideradas      Equipe[]                        @relation("EquipeLider")
   equipesMembro         Equipe[]                        @relation("EquipeMembros")
   veiculosResponsavel   Veiculo[]                       @relation("VeiculoResponsavel")
+  /// Fotos do veículo pelo app: os pedidos de fotos feitos a este colaborador (o responsável na hora do pedido)
+  pedidosFotosVeiculo   VeiculoPedidoFotos[]            @relation("VeiculoPedidoFotosTecnico")
   checklistsPreenchidos ChecklistPreenchido[]
   equipamentosMarcados  AtividadeEquipamento[]
   respostasEquipamento  RespostaFormularioEquipamento[]
@@ -5822,10 +5827,40 @@ model Veiculo {
   checklistsDiarios   ChecklistDiario[]
   colaboradoresPadrao Tecnico[]             @relation("VeiculoPadraoColaborador")
   atividadesOs        AtividadeOs[]
+  pedidosFotos        VeiculoPedidoFotos[]  @relation("VeiculoPedidoFotosVeiculo")
 
   @@unique([placa, empresaId])
   @@index([empresaId, status])
   @@map("veiculos")
+}
+
+/// Fotos do veículo pelo app: "Pedir fotos ao responsável" (tela do veículo). O pedido vai para o app do responsável
+/// do veículo NA HORA DO PEDIDO (`tecnicoId`), com os ângulos a fotografar (padrão: os 4). As fotos que voltam
+/// substituem no cadastro só os ângulos enviados; o pedido fica atendido (`atendidoEm`, `atendidoClientId` = o envio
+/// do aparelho: reenviar não grava de novo) ou cancelado pelo escritório (`canceladoEm`). Um aberto por veículo
+/// (garantido no código, com trava por veículo).
+model VeiculoPedidoFotos {
+  id               String    @id @default(cuid())
+  empresaId        String    @map("empresa_id")
+  veiculoId        String    @map("veiculo_id")
+  tecnicoId        String    @map("tecnico_id")
+  pedidoPorId      String?   @map("pedido_por_id")
+  pedidoEm         DateTime  @default(now()) @map("pedido_em")
+  angulos          String[]  @default(["FRENTE", "TRASEIRA", "LATERAL_ESQUERDA", "LATERAL_DIREITA"])
+  atendidoEm       DateTime? @map("atendido_em")
+  atendidoClientId String?   @map("atendido_client_id")
+  canceladoEm      DateTime? @map("cancelado_em")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa   Empresa  @relation("VeiculoPedidoFotosEmpresa", fields: [empresaId], references: [id], onDelete: Cascade)
+  veiculo   Veiculo  @relation("VeiculoPedidoFotosVeiculo", fields: [veiculoId], references: [id], onDelete: Cascade)
+  tecnico   Tecnico  @relation("VeiculoPedidoFotosTecnico", fields: [tecnicoId], references: [id], onDelete: Cascade)
+  pedidoPor Usuario? @relation("VeiculoPedidoFotosPor", fields: [pedidoPorId], references: [id], onDelete: SetNull)
+
+  @@index([empresaId, tecnicoId])
+  @@index([veiculoId])
+  @@map("veiculo_pedidos_fotos")
 }
 
 model VeiculoManutencao {

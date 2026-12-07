@@ -19,6 +19,7 @@ import {
   type ConfigChecklistDiario, type LinhaHistorico, type ResumoPorteiro, type SituacaoDiario,
 } from "@/lib/checklist-diario/regras";
 import type { EnvioDiario, RespostaEnvioDiario } from "@/lib/checklist-diario/envio";
+import { fotosPedidasNoChecklist, pedidosFotosDoTecnico } from "@/lib/veiculos/pedido-fotos-server";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -63,7 +64,11 @@ export async function resumoPorteiro(empresaId: string, tecnicoId: string | null
     select: { situacao: true, checklist: { select: { inativadoEm: true, observacaoGeral: true, itens: { select: { itemTemplateId: true, valor: true, foto: true } } } } },
   });
   const feito = registro?.situacao === "FEITO" && registro.checklist && !registro.checklist.inativadoEm ? registro.checklist : null;
+  // Fotos do veículo pelo app: o pedido aberto do escritório para ESTE veículo vira o último passo do checklist
+  // (ausente = nenhum; erro na leitura: o checklist segue sem o passo, e o cartão do Meu dia cuida do pedido)
+  const fotosPedidas = fotosPedidasNoChecklist(await pedidosFotosDoTecnico(empresaId, tecnicoId).catch(() => []), v.id);
   return {
+    ...(fotosPedidas && { fotosPedidas }),
     dias: config.dias,
     diaServidor: hoje,
     veiculo: { id: v.id, placa: v.placa, modelo: v.modelo },

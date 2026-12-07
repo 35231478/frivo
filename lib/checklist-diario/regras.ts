@@ -12,6 +12,7 @@
  */
 import { chaveDiaBR } from "@/lib/fuso";
 import type { ItemDoModelo } from "@/lib/veiculos/checklist";
+import type { FotosPedidasPorteiro } from "@/lib/veiculos/pedido-fotos";
 
 export type SituacaoDiario = "FEITO" | "NAO_VAI_USAR";
 
@@ -95,6 +96,11 @@ export interface ResumoPorteiro {
   registro: { dia: string; situacao: SituacaoDiario } | null;
   /** D13 — o checklist feito hoje, para corrigir até o fim do dia (as respostas; a foto só "tem"). Ausente = nenhum. */
   feitoHoje?: { itens: { itemTemplateId: string; valor: string | null; temFoto: boolean }[]; observacaoGeral: string | null } | null;
+  /**
+   * Fotos do veículo pelo app: o escritório pediu fotos DESTE veículo ao colaborador ("Pedir fotos ao responsável") —
+   * o último passo do checklist. Ausente = nenhum pedido aberto.
+   */
+  fotosPedidas?: FotosPedidasPorteiro | null;
 }
 
 /**
