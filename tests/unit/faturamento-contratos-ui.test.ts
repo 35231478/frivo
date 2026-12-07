@@ -69,9 +69,9 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); caixa.remove(); });
 
-async function montar(soAtencao = false, linhas = LINHAS) {
+async function montar(soAtencao = false, linhas = LINHAS, resumo = RESUMO) {
   const { FaturamentoContratosView } = await import("@/components/financeiro/faturamento-contratos-view");
-  await act(async () => root.render(createElement(FaturamentoContratosView, { periodo: PERIODO, linhas, resumo: RESUMO, soAtencao })));
+  await act(async () => root.render(createElement(FaturamentoContratosView, { periodo: PERIODO, linhas, resumo, soAtencao })));
 }
 const tr = (id: string) => $(`table [data-linha-contrato="${id}"]`)!;
 const card = (id: string) => $(`li[data-linha-contrato="${id}"]`)!;
@@ -160,6 +160,21 @@ describe("Faturamento de contratos", () => {
     act(() => root.unmount());
     root = createRoot(caixa);
     await montar(false, []);
-    expect($("[data-lista-vazia]")!.textContent).toContain("Ligue “Faturamento automático” no contrato");
+    // FIN-60: o caminho é um botão para os contratos; a instrução fica na (i)
+    expect($("[data-lista-vazia]")!.textContent).toContain("Nenhum contrato com faturamento automático");
+    expect($("[data-lista-vazia] [data-abrir-contratos]")!.getAttribute("href")).toBe("/contratos");
+    expect([...document.querySelectorAll('[role="tooltip"]')].map((t) => t.textContent).join(" ")).toContain("Ligue “Faturamento automático” no contrato");
+  });
+
+  it("FIN-61: sem contrato automático, nada de cards zerados; 'Ver medições' é botão", async () => {
+    const ZERO: ResumoFaturamentoContratos = { contratos: { q: 0, v: 0 }, concluidas: { q: 0, v: 0 }, andamento: { q: 0, v: 0 }, atencao: { q: 0, v: 0 } };
+    await montar(false, [], ZERO);
+    expect($("[data-cards]")).toBeNull();
+    expect($("[data-lista-vazia]")).not.toBeNull();
+    expect($("[data-ver-medicoes]")!.className).toContain("btn-secondary");
+    act(() => root.unmount());
+    root = createRoot(caixa);
+    await montar();
+    expect($("[data-cards]")).not.toBeNull();
   });
 });

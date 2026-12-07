@@ -112,12 +112,12 @@ describe.skipIf(!URL_PG)("Notas fiscais — tela central (PostgreSQL real)", () 
       emitidas: { q: 2, v: 1630 },         // nA + nB
       falha: { q: 2, v: 320 },             // nD + nE
       canceladas: { q: 1, v: 40 },         // nF
-      total: { q: 7, v: 1630 },
+      total: { q: 2, v: 1630 },           // o emitido: valor e quantidade na mesma base
     });
     // os cards não mudam com a busca nem com a situação
     expect((await carregar({ q: "Supermercado", situacao: "falha" })).resumo).toEqual(resumo);
     // mas seguem o ambiente
-    expect((await carregar({ ambiente: "PRODUCAO" })).resumo).toMatchObject({ transmissao: { q: 1, v: 5 }, emitidas: { q: 0, v: 0 }, total: { q: 1, v: 0 } });
+    expect((await carregar({ ambiente: "PRODUCAO" })).resumo).toMatchObject({ transmissao: { q: 1, v: 5 }, emitidas: { q: 0, v: 0 }, total: { q: 0, v: 0 } });
   });
 
   it("o link do card Em aberto lista exatamente as medições que ele conta (auditoria 05/12, F10)", async () => {
