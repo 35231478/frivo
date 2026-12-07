@@ -273,7 +273,10 @@ export const fotoSchema = z.object({
   itemId: z.string().min(1).nullable().optional(),
   momento: z.enum(["ANTES", "DEPOIS"]).nullable().optional(),
   clientId: clientIdSchema.optional(),
-}).strict().refine((d) => !(d.itemId && d.momento), "Foto de item não tem antes/depois.");
+  /** Item 9 (A33): a foto do problema da situação (Atenção/Parado) — do equipamento, sem item e sem antes/depois */
+  problema: z.boolean().optional(),
+}).strict().refine((d) => !(d.itemId && d.momento), "Foto de item não tem antes/depois.")
+  .refine((d) => !(d.problema && (d.itemId || d.momento)), "A foto do problema não é de item nem de antes/depois.");
 export type FotoEntrada = z.infer<typeof fotoSchema>;
 
 /** Uma foto DESTE equipamento (antes/depois, de um item ou geral). Reenviar o mesmo `clientId` não duplica. */
@@ -301,14 +304,15 @@ export async function adicionarFoto(ctx: ContextoExecucao, d: FotoEntrada) {
     const foto = await prisma.fotoAtendimento.create({
       data: {
         empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, momento: d.momento ?? null, clientId: d.clientId ?? null,
-        url: v.arquivo.conteudo, criadoPorId: ctx.usuarioId,
+        url: v.arquivo.conteudo, criadoPorId: ctx.usuarioId, ...(d.problema && { problema: true }),
       },
       select,
     });
-    await marcarAtendido(vinculo);
+    // Item 9: a foto do problema é da situação, que não marca o equipamento como atendido (o mesmo no aparelho)
+    if (!d.problema) await marcarAtendido(vinculo);
     // PMOC: a foto do item vai junto para a ocorrência automática (enquanto o escritório não mexeu nela)
     if (itemId) await semDerrubar("foto", () => sincronizarOcorrenciaDaResposta({ empresaId: ctx.empresaId, atividadeId, equipamentoId, itemId, usuarioId: ctx.usuarioId, canal: ctx.canal }));
-    return ok({ ...foto, feito: true }, 201);
+    return ok({ ...foto, feito: vinculo.feito }, 201);
   } catch (e) {
     if (ehDuplicado(e) && d.clientId) return adicionarFoto(ctx, d); // enviada em paralelo: devolve a que ficou
     throw e;
