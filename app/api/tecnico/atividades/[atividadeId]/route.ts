@@ -32,6 +32,7 @@ import { materialPadraoParaRetrato } from "@/lib/execucao/material-padrao";
 import { semMaterialParaRetrato } from "@/lib/execucao/sem-material";
 import { acompanhanteParaRetrato } from "@/lib/execucao/acompanhante";
 import { autoriaParaRetrato } from "@/lib/execucao/autoria";
+import { presentesDaAtividade } from "@/lib/equipes/presentes-server";
 
 type Params = { params: Promise<{ atividadeId: string }> };
 
@@ -185,6 +186,8 @@ export async function GET(_: NextRequest, { params }: Params) {
     // Leva campo (item 16): o material padrão por equipamento dos serviços da OS (sem preço nem custo) e a capacidade
     // de cada equipamento da OS e da unidade: o app monta a lista pronta ao concluir, sem sinal também
     materialPadrao: await materialPadraoParaRetrato(empresaId, cartao.osId, [...execucao.equipamentos.map((q) => q.equipamento.id), ...daUnidade.map((e) => e.id)]),
+    // A9: "Quem está com você hoje?" (se pergunta, se já informou e as pessoas da atividade), sem sinal também
+    presentes: await presentesDaAtividade(empresaId, atividadeId),
     geradoEm: new Date().toISOString(),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }

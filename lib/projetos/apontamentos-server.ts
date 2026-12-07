@@ -11,6 +11,7 @@ import { tempoDeExecucaoMs } from "@/lib/pausas/regras";
 import { horasDaAtividade } from "@/lib/projetos/custo-real";
 import { custosPorHora } from "@/lib/projetos/custo-real-server";
 import { horasSemDobra } from "@/lib/projetos/horas-simultaneas-server";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 import { ErroProjeto, MSG_PROJETO_NAO_ENCONTRADO, registrar, type QuemFez } from "@/lib/projetos/servidor";
 import { reais, textoNumero } from "@/lib/projetos/planilha";
 
@@ -21,13 +22,13 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const r4 = (n: number) => Math.round(n * 10000) / 10000;
 
 const SELECT_ATIVIDADE = {
-  id: true, ordemServicoId: true, status: true, iniciadaEm: true, concluidaEm: true, tecnicoId: true,
-  tecnicosEquipe: { select: { tecnicoId: true } }, pausas: { select: { inicio: true, fim: true } },
+  id: true, ordemServicoId: true, status: true, iniciadaEm: true, concluidaEm: true,
+  ...SELECT_QUEM_CONTA, pausas: { select: { inicio: true, fim: true } },
 } satisfies Prisma.AtividadeOsSelect;
 type AtividadeLida = Prisma.AtividadeOsGetPayload<{ select: typeof SELECT_ATIVIDADE }>;
 
-const pessoasDa = (a: Pick<AtividadeLida, "tecnicoId" | "tecnicosEquipe">) =>
-  [...new Set([a.tecnicoId, ...a.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x))];
+/** A9: as horas são de quem estava (os presentes informados pelo app; sem a informação, todos os escolhidos) */
+const pessoasDa = (a: AtividadeLida) => quemConta(a);
 
 /** Grava (ou sobrescreve) os apontamentos das atividades concluídas, com o custo por hora de agora. Devolve horas e valor */
 async function gravar(db: Db, empresaId: string, projetoId: string, atividades: readonly AtividadeLida[], origem: OrigemApontamento, usuarioId: string | null) {

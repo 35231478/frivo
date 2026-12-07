@@ -76,6 +76,11 @@ export interface ConfigApp {
   alertaAndamentoHoras: number;
   /** O colaborador lança despesas de campo pelo app (foto do cupom; o escritório aprova). Desligado: o botão some e o servidor recusa */
   lancarDespesas: boolean;
+  /**
+   * A9: com duas pessoas ou mais na atividade, o app pergunta uma vez "Quem está com você hoje?" (a equipe já marcada) e
+   * as horas valem para os presentes. Desligado: a pergunta some e contam todos os da atividade, como antes
+   */
+  perguntarPresentes: boolean;
   /** OS simultâneas (lib/tecnico/simultaneas): uma por vez, mais de uma só no mesmo local (padrão) ou sem restrição */
   osSimultaneas: ModoSimultaneas;
   /** Notificações do colaborador definidas pela gestão: por aviso, Obrigatório / Opcional / Desligado (lib/push/regras-app) */
@@ -115,6 +120,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   raioChegadaM: RAIO_CHEGADA_PADRAO,
   alertaAndamentoHoras: ALERTA_HORAS_PADRAO,
   lancarDespesas: true,
+  perguntarPresentes: true,
   osSimultaneas: SIMULTANEAS_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
@@ -144,6 +150,7 @@ export interface ConfiguracaoApp {
   appRaioChegadaM: number;
   appAlertaAndamentoHoras: number;
   appLancarDespesas: boolean;
+  appPerguntarPresentes: boolean;
   appOsSimultaneas: string;
   appPushRegras: unknown;
   /** A13: o primeiro acesso guiado (JSON; nulo = o padrão de fábrica) */
@@ -176,6 +183,7 @@ export const SELECT_CONFIG_APP = {
   appRaioChegadaM: true,
   appAlertaAndamentoHoras: true,
   appLancarDespesas: true,
+  appPerguntarPresentes: true,
   appOsSimultaneas: true,
   appPushRegras: true,
   appPrimeiroAcesso: true,
@@ -205,6 +213,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appRaioChegadaM: limiteRaioChegada(c.raioChegadaM),
     appAlertaAndamentoHoras: limiteHoras(c.alertaAndamentoHoras),
     appLancarDespesas: c.lancarDespesas,
+    appPerguntarPresentes: c.perguntarPresentes,
     appOsSimultaneas: modoSimultaneas(c.osSimultaneas),
     appPushRegras: lerRegrasApp(c.pushRegras),
     // A13: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
@@ -242,6 +251,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     raioChegadaM: limiteRaioChegada(row.appRaioChegadaM),
     alertaAndamentoHoras: limiteHoras(row.appAlertaAndamentoHoras),
     lancarDespesas: ou(row.appLancarDespesas, CONFIG_APP_PADRAO.lancarDespesas),
+    perguntarPresentes: ou(row.appPerguntarPresentes, CONFIG_APP_PADRAO.perguntarPresentes),
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),

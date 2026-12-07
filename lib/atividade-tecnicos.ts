@@ -30,6 +30,9 @@ export const MSG_SEM_EXECUTOR = "Escolha quem executa: uma equipe ou um ou mais 
 export const INCLUDE_TECNICOS_ATIVIDADE = {
   tecnico: { select: { id: true, nome: true, especialidades: true } },
   equipe: { select: { id: true, nome: true, cor: true } },
+  // A9: todas as equipes escolhidas e quem estava (informado pelo app; `presentesEm` vem com os campos da atividade)
+  equipes: { select: { equipe: { select: { id: true, nome: true, cor: true } } }, orderBy: { criadoEm: "asc" } },
+  presentes: { select: { tecnicoId: true } },
   tecnicosEquipe: { select: { tecnico: { select: { id: true, nome: true, especialidades: true } } }, orderBy: { criadoEm: "asc" } },
   veiculo: { select: { id: true, placa: true, modelo: true, marca: true } },
 } satisfies Prisma.AtividadeOsInclude;
@@ -47,15 +50,24 @@ export async function especialidadesConformeEmpresa<T extends ComEspecialidades>
 export interface DefinicaoTecnicos {
   /** Todos os técnicos da atividade (com ou sem o responsável). */
   tecnicoIds: string[];
-  /** Responsável; se omitido, o líder da equipe (se estiver na lista) ou o 1º. */
+  /** Responsável; se omitido, o líder da 1ª equipe (se estiver na lista) ou o 1º. */
   responsavelId?: string | null;
   equipeId?: string | null;
+  /** A9: todas as equipes escolhidas (a 1ª é a `equipeId`). Ausente = só a `equipeId` */
+  equipeIds?: string[];
 }
 
 /** Quem já está na atividade (edição): continua aceito mesmo se foi inativado depois. */
 export interface VinculosAtuais {
   tecnicoIds: string[];
   equipeId: string | null;
+  /** A9: as equipes já escolhidas (continuam aceitas mesmo inativadas depois) */
+  equipeIds?: string[];
+}
+
+/** A9: as equipes do pedido, sem repetir, a `equipeId` primeiro (no máximo 10) */
+export function equipesDoPedido(def: Pick<DefinicaoTecnicos, "equipeId" | "equipeIds">): string[] {
+  return [...new Set([def.equipeId, ...(def.equipeIds ?? [])].filter((x): x is string => !!x))].slice(0, 10);
 }
 
 /**
@@ -69,21 +81,19 @@ export async function resolverTecnicos(
   opts: { exigir?: boolean; vinculosAtuais?: VinculosAtuais } = {},
 ) {
   const ids = [...new Set(def.tecnicoIds.filter(Boolean))].slice(0, 30);
+  const pedidas = equipesDoPedido(def);
   if (opts.exigir && !ids.length) {
-    throw new ErroTecnicos(def.equipeId
-      ? "A equipe escolhida não tem colaboradores aptos (ativos e com competência neste tipo de OS). Adicione colaboradores."
+    throw new ErroTecnicos(pedidas.length
+      ? `${pedidas.length > 1 ? "As equipes escolhidas não têm" : "A equipe escolhida não tem"} colaboradores aptos (ativos e com competência neste tipo de OS). Adicione colaboradores.`
       : MSG_SEM_EXECUTOR);
   }
-  let equipe: { id: string; liderId: string | null } | null = null;
   const atuais = opts.vinculosAtuais;
-  if (def.equipeId) {
-    const equipeJaVinculada = !!atuais?.equipeId && atuais.equipeId === def.equipeId;
-    equipe = await prisma.equipe.findFirst({
-      where: { id: def.equipeId, empresaId, ...(equipeJaVinculada ? {} : { status: "ATIVA" as const }) },
-      select: { id: true, liderId: true },
-    });
-    if (!equipe) throw new ErroTecnicos("Equipe inválida ou inativa.");
-  }
+  // A9: todas as equipes escolhidas, cada uma da empresa e ativa (a que já estava na atividade continua aceita)
+  const jaVinculadas = new Set([atuais?.equipeId, ...(atuais?.equipeIds ?? [])].filter(Boolean));
+  const achadas = pedidas.length ? await prisma.equipe.findMany({ where: { id: { in: pedidas }, empresaId }, select: { id: true, liderId: true, status: true } }) : [];
+  const equipes = pedidas.map((id) => achadas.find((e) => e.id === id && (e.status === "ATIVA" || jaVinculadas.has(e.id))));
+  if (equipes.some((e) => !e)) throw new ErroTecnicos(pedidas.length > 1 ? "Uma das equipes é inválida ou está inativa." : "Equipe inválida ou inativa.");
+  const equipe = equipes[0] ?? null;
   if (ids.length) {
     const jaVinculados = new Set(atuais?.tecnicoIds ?? []);
     const encontrados = await prisma.tecnico.findMany({
@@ -98,9 +108,10 @@ export async function resolverTecnicos(
     }
   }
   const pedido = def.responsavelId && ids.includes(def.responsavelId) ? def.responsavelId : null;
-  const lider = equipe?.liderId && ids.includes(equipe.liderId) ? equipe.liderId : null;
+  // O líder da 1ª equipe escolhida que estiver na lista (A9: com várias equipes, na ordem em que foram escolhidas)
+  const lider = equipes.map((e) => e!.liderId).find((l): l is string => !!l && ids.includes(l)) ?? null;
   const responsavel = pedido ?? lider ?? ids[0] ?? null;
-  return { responsavel, outros: ids.filter((i) => i !== responsavel), equipeId: equipe?.id ?? null };
+  return { responsavel, outros: ids.filter((i) => i !== responsavel), equipeId: equipe?.id ?? null, equipeIds: equipes.map((e) => e!.id) };
 }
 
 /**
@@ -109,13 +120,20 @@ export async function resolverTecnicos(
  * transação desfeita ou técnico que saiu de novo não recebe nada). Devolve os técnicos novos.
  */
 export async function gravarTecnicos(
-  tx: Prisma.TransactionClient, atividadeId: string, r: { responsavel: string | null; outros: string[]; equipeId: string | null },
+  tx: Prisma.TransactionClient, atividadeId: string, r: { responsavel: string | null; outros: string[]; equipeId: string | null; equipeIds?: string[] },
 ): Promise<string[]> {
   const antes = await tx.atividadeOs.findUnique({ where: { id: atividadeId }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } });
   const jaEstavam = new Set([antes?.tecnicoId, ...(antes?.tecnicosEquipe ?? []).map((t) => t.tecnicoId)].filter(Boolean));
   await tx.atividadeOs.update({ where: { id: atividadeId }, data: { tecnicoId: r.responsavel, equipeId: r.equipeId } });
   await tx.atividadeTecnico.deleteMany({ where: { atividadeId } });
   if (r.outros.length) await tx.atividadeTecnico.createMany({ data: r.outros.map((tecnicoId) => ({ atividadeId, tecnicoId })) });
+  // A9: as equipes escolhidas (a lista inteira; com uma equipe só, a mesma da `equipe_id`)
+  const equipeIds = equipesDoPedido(r);
+  await tx.atividadeEquipe.deleteMany({ where: { atividadeId, equipeId: { notIn: equipeIds } } });
+  if (equipeIds.length) await tx.atividadeEquipe.createMany({ data: equipeIds.map((equipeId) => ({ atividadeId, equipeId })), skipDuplicates: true });
+  // Quem saiu da atividade deixa de constar como presente
+  const ficam = [r.responsavel, ...r.outros].filter((t): t is string => !!t);
+  await tx.atividadePresente.deleteMany({ where: { atividadeId, tecnicoId: { notIn: ficam } } });
   const novos = [r.responsavel, ...r.outros].filter((t): t is string => !!t && !jaEstavam.has(t));
   if (novos.length) agendarPush(() => notificarAtribuicao(atividadeId, novos));
   return novos;
@@ -130,10 +148,14 @@ export function lerDefinicao(body: any): DefinicaoTecnicos | undefined {
     return { tecnicoIds: body.tecnicoId ? [body.tecnicoId] : [], responsavelId: body.tecnicoId || null, equipeId: null };
   }
   if (!body || !Array.isArray(body.tecnicoIds)) return undefined;
+  const equipeId = typeof body.equipeId === "string" && body.equipeId ? body.equipeId : null;
+  // A9: `equipeIds` (várias equipes); sem ele, só a `equipeId` (o formato de antes)
+  const equipeIds = Array.isArray(body.equipeIds) ? body.equipeIds.filter((x: unknown): x is string => typeof x === "string" && !!x) : undefined;
   return {
     tecnicoIds: body.tecnicoIds.filter((x: unknown): x is string => typeof x === "string"),
     responsavelId: typeof body.responsavelId === "string" ? body.responsavelId : null,
-    equipeId: typeof body.equipeId === "string" && body.equipeId ? body.equipeId : null,
+    equipeId: equipeId ?? equipeIds?.[0] ?? null,
+    ...(equipeIds && { equipeIds }),
   };
 }
 

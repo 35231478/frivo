@@ -52,6 +52,7 @@ import { situacaoEquipamentoSchema } from "@/lib/tecnico/situacao-equipamento";
 import { gravarAudioSituacao, gravarSituacaoEquipamento } from "@/lib/execucao/situacao-equipamento";
 import { fotoMomentoSchema } from "@/lib/tecnico/camera-antes-depois";
 import { iniciarLimpeza, moverFotoDeGrupo } from "@/lib/execucao/antes-depois";
+import { gravarPresentes } from "@/lib/equipes/presentes-server";
 
 /** O técnico escreveu: leu a conversa dele até aqui (o ✓✓ das mensagens do escritório) — responder é ler. */
 async function comentarELer<T extends { ok: boolean }>(ator: { empresaId: string; usuarioId: string; escopo: { tecnicoId: string | null } }, r: Promise<T>): Promise<T> {
@@ -148,6 +149,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("aceite"), dados: aceiteLocalSchema }).strict(),
   // T5: tirar da OS o equipamento vinculado em campo (desvincular, apagar os registros ou movê-los para outro)
   z.object({ ...base, tipo: z.literal("desvincularEquipamento"), dados: desvincularSchema }).strict(),
+  // A9: "Quem está com você hoje?", os presentes da atividade (lib/equipes/presentes-server)
+  z.object({ ...base, tipo: z.literal("presentes"), dados: z.object({ tecnicoIds: z.array(id).min(1).max(50) }).strict() }).strict(),
   // A13: o primeiro acesso guiado (dados conferidos ou aviso ao escritório, Pix, ciência da LGPD) — sempre sem OS
   z.object({ ...base, tipo: z.literal("primeiroAcesso"), dados: registroPrimeiroAcessoSchema }).strict(),
 ]);
@@ -191,6 +194,7 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   naoConcluida: "o encerramento da visita", desvincularEquipamento: "o equipamento desvinculado",
   // Leva campo (item 23): marcar/desmarcar depois de concluída — a mesma recusa (quem concluiu e quando)
   precisaOrcamento: "o pedido de orçamento",
+  presentes: "quem estava junto",
 };
 /** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
 const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
@@ -333,6 +337,10 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
       if (lote.podeColherAceite === false) return { ok: false, status: 403, erro: MSG_SEM_PERMISSAO_ACEITE };
       return aceiteNoLocal(ctx, op.dados, { ip: lote.ip, userAgent: lote.userAgent });
     case "desvincularEquipamento": return desvincularEquipamento(ctx, op.dados);
+    case "presentes": return gravarPresentes({
+      empresaId: ctx.empresaId, usuarioId: ctx.usuarioId, atividadeId: ctx.atividade.id, tecnicoIds: op.dados.tecnicoIds,
+      canal: "app", quemInforma: ctx.escopo.tecnicoId,
+    });
   }
 }
 
