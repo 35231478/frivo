@@ -34,6 +34,8 @@ export type AvisoCliente = z.infer<typeof avisoClienteSchema>;
 
 /** Quanto o toque pode demorar para chegar ao servidor e o aviso ainda fazer sentido para o cliente */
 export const JANELA_AVISO_MS = 5 * 60_000;
+/** O toast do toque sem sinal (varredura g1-20): o prazo dito em minutos, a janela acima */
+export const MSG_AVISO_SEM_SINAL = `Sem sinal. O aviso ao cliente sai se o sinal voltar em ${JANELA_AVISO_MS / 60_000} min.`;
 
 /** O texto do botão */
 export const ROTULO_EVENTO: Record<EventoAviso, string> = { A_CAMINHO: "A caminho", CHEGOU: "Cheguei" };
@@ -162,11 +164,12 @@ export function rotuloAviso(evento: EventoAviso, a: AvisoTela, agora: number = D
   // Aviso desligado na empresa: o toque só registra o horário — não há aviso de que falar
   if (!avisa) return montar(`registrado às ${hora}`, "neutro");
   if (a.status === "ENVIADO") return montar(`avisado às ${hora}`, "ok");
-  // Ainda no aparelho (ou o servidor acabou de receber): dentro da janela o aviso ainda sai
-  if ((a.status === null || a.status === "PENDENTE") && agora - Date.parse(a.em) <= JANELA_AVISO_MS) return montar(`${hora} · aviso a enviar`, "espera");
+  // Ainda no aparelho (ou o servidor acabou de receber): dentro da janela o aviso ainda sai. Varredura g1-19: só o horário
+  // (o indicador do topo já conta o que está a enviar; antes o mesmo pendente aparecia 3 vezes)
+  if ((a.status === null || a.status === "PENDENTE") && agora - Date.parse(a.em) <= JANELA_AVISO_MS) return montar(hora, "espera");
   if (a.status === "SEM_DESTINO") return montar(`${hora} · sem e-mail para avisar`, "neutro");
   if (a.status === "INDISPONIVEL") return montar(`${hora} · e-mail não enviado`, "neutro");
-  return montar(`${hora} · sem aviso (sem sinal)`, "neutro");
+  return montar(`${hora} · aviso não enviado`, "neutro");
 }
 
 /** O recado ao técnico quando a gravação sobe (só o que ele precisa saber; nada do cliente). */

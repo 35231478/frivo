@@ -13,7 +13,7 @@ import { permissaoLocalizacao, posicaoAtual } from "@/lib/tecnico/geo";
 import { leituraServeParaLocal, type PosicaoLocal } from "@/lib/tecnico/chegada-gps";
 import { MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
 import { chaveDiaBR } from "@/lib/fuso";
-import { EVENTOS_AVISO, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
+import { EVENTOS_AVISO, MSG_AVISO_SEM_SINAL, avisoDoDia, ehDiaFuturo, linkWhatsappAviso, rotuloAviso, type AvisoTela, type EventoAviso, type TomAviso } from "@/lib/tecnico/aviso-cliente";
 import type { ExecucaoTela, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const TOM: Record<TomAviso, string> = {
@@ -48,7 +48,8 @@ export function useToqueAviso(atividadeId: string) {
     setTocando(evento);
     try {
       await motor.registrar([{ tipo: "avisoCliente", atividadeId, dados: { evento, ...(longe && { longe }), ...(posicaoLocal && { posicaoLocal }) } }]);
-      if (semSinal && config.avisarCliente) toast("Horário registrado no aparelho. Sem sinal, o aviso só sai se ele voltar logo.", "info");
+      // Varredura g1-20: o "ele" sem referente e o "logo" vago (a janela é de JANELA_AVISO_MS)
+      if (semSinal && config.avisarCliente) toast(MSG_AVISO_SEM_SINAL, "info");
       return true;
     } catch {
       // O aparelho não guardou (sem espaço, armazenamento bloqueado): o botão volta a valer
