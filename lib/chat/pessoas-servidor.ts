@@ -24,7 +24,7 @@ import { setoresQueAtendeDeFato } from "@/lib/chat/setores-dados";
 import { identidadeDaConversa } from "@/lib/chat/identidade-servidor";
 import { estadosDosTecnicos, type TecnicoDaConversa } from "@/lib/chat/presenca-servidor";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
-import { doOutroLado, marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
+import { conversasOsDoTecnico, doOutroLado, marcarConversaLida, marcarLeituraDaPessoa, marcarRespondidas, mensagensDaConversa, ondeConversaDoTecnico, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import { estadoOsChat, ordenarOsDoSeletor, ordenarPessoas, osPadraoDaMensagem, type OsDoDia, type PessoaResumo } from "@/lib/chat/regras";
 import type { QuemEscritorio } from "@/lib/chat/servidor";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
@@ -330,14 +330,17 @@ export async function ondeEscritorioVeComCanais(u: QuemEscritorio): Promise<Pris
 }
 
 export async function escritorioVeMensagem(u: QuemEscritorio, comentarioId: string): Promise<boolean> {
-  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), visivelNaOs(u, [], { atende: await setoresQueAtende(u) })] }, select: { ordemServicoId: true } });
+  // A26: a conversa da OS é de quem vê a OS (a permissão e o escopo de OS, em visivelAoEscritorio)
+  const canais = { OR: [visivelNaOs(u, [], { atende: await setoresQueAtende(u) }), { canal: "OS", ordemServicoId: { not: null } }] };
+  const m = await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId: u.empresaId }, visivelAoEscritorio(u), canais] }, select: { ordemServicoId: true } });
   if (!m) return false;
   return m.ordemServicoId ? true : podeConversas(u, "visualizar");
 }
 
 /** O técnico vê esta mensagem? (a conversa dele, ou uma OS em que tem atividade) */
 export async function tecnicoVeMensagem(empresaId: string, usuarioId: string, tecnicoId: string, comentarioId: string, donos: readonly string[] = [usuarioId]): Promise<boolean> {
-  return !!(await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId }, ondeTecnicoVe(usuarioId, tecnicoId, donos)] }, select: { id: true } }));
+  // A26: e a conversa das OS em que ele tem atividade
+  return !!(await prisma.osComentario.findFirst({ where: { AND: [{ id: comentarioId, empresaId }, { OR: [ondeTecnicoVe(usuarioId, tecnicoId, donos), conversasOsDoTecnico(tecnicoId)] }] }, select: { id: true } }));
 }
 
 // ── CHAT-1.1: os equipamentos das OS da conversa (a foto se vincula a um deles) ───────────────────

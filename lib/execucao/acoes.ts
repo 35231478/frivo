@@ -43,6 +43,8 @@ import { FOTOS_GERAIS_MAX, msgLimiteFotosGerais } from "@/lib/tecnico/fotos-gera
 import { MAX_FOTOS_EQUIPAMENTO_ATIVIDADE, MSG_MEDICAO_GRANDE, VALOR_MAX_MEDICAO } from "@/lib/checklist/tipo";
 import { podeApagarFotoEquipamentoNoApp, podeMexerNoApp } from "@/lib/execucao/autoria";
 import { MSG_SO_QUEM_LANCOU, MSG_SO_QUEM_TIROU } from "@/lib/tecnico/autoria";
+import { conferirVinculos } from "@/lib/os/continuidade-server";
+import { normalizarRecado, RECADO_MAX } from "@/lib/os/continuidade";
 
 export type ResultadoAcao<T = Record<string, unknown>> =
   | { ok: true; status: number; dados: T }
@@ -495,7 +497,10 @@ export async function marcarEquipamento(ctx: ContextoExecucao, d: z.infer<typeof
 }
 
 /** Vincula equipamentos (da lista da unidade) à atividade. Só do cliente da OS e ativos; repetir não duplica. */
-export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds: string[], op: { /** Incluído pelo QR lido no Meu dia: registra no histórico da OS */ origem?: "qr" } = {}) {
+export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds: string[], op: {
+  /** Incluído pelo QR lido no Meu dia: registra no histórico da OS */ origem?: "qr";
+  /** A26: "Atender de novo (refazer)": estes entram mesmo já atendidos (ou em aberto) em outra atividade da OS */ refazer?: string[];
+} = {}) {
   // Equipamentos desligado: recusa GRACIOSA de um vínculo NOVO (403 com o motivo). O que já está
   // vinculado continua na OS, e concluir a OS não passa por aqui — o vínculo é N:N e opcional.
   if (!(await temModulo(ctx.empresaId, "equipamentos"))) return erro(403, MSG_MODULO_DESLIGADO("equipamentos"));
@@ -504,7 +509,11 @@ export async function vincularEquipamentos(ctx: ContextoExecucao, equipamentoIds
   const ja = op.origem ? new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId: ctx.atividade.id, equipamentoId: { in: validos } }, select: { equipamentoId: true } })).map((v) => v.equipamentoId)) : null;
   // T5: pelo app (a fila do técnico), o vínculo é "em campo" e guarda quem vinculou; pelo escritório, é previsto
   const emCampo = ctx.canal === "app" ? { vinculadoEmCampoPorId: ctx.usuarioId } : {};
-  await prisma.atividadeEquipamento.createMany({ data: validos.map((equipamentoId) => ({ atividadeId: ctx.atividade.id, equipamentoId, ...emCampo })), skipDuplicates: true });
+  // A26: cada equipamento conta para uma atividade só; o "refazer" entra de propósito e fica marcado no vínculo
+  const refazer = new Set((op.refazer ?? []).filter((id) => validos.includes(id)));
+  const conf = await conferirVinculos(ctx.empresaId, ctx.atividade.ordemServico.id, ctx.atividade.id, validos, [...refazer]);
+  if (!conf.ok) return erro(conf.status, conf.erro, { conflitos: conf.conflitos });
+  await prisma.atividadeEquipamento.createMany({ data: validos.map((equipamentoId) => ({ atividadeId: ctx.atividade.id, equipamentoId, ...emCampo, ...(refazer.has(equipamentoId) && { refazer: true }) })), skipDuplicates: true });
   // Pelo QR do Meu dia: o escritório vê no histórico quem incluiu, o quê e em qual atividade (só o que entrou agora)
   const novos = ja ? validos.filter((id) => !ja.has(id)) : [];
   if (novos.length) {
@@ -547,6 +556,9 @@ export async function vincularPorQr(ctx: ContextoExecucao, valorLido: string) {
   }
   if (eq.unidade?.clienteId !== ctx.atividade.ordemServico.clienteId) return erro(409, `O ${nome} é de outro cliente: não entra nesta OS.`);
   if (!eq.ativo) return erro(409, `O ${nome} está inativo: reative o cadastro dele para usar na OS.`);
+  // A26: cada equipamento conta para uma atividade só (atender de novo é pela lista, com "Refazer")
+  const conf = await conferirVinculos(empresaId, ctx.atividade.ordemServico.id, atividadeId, [equipamentoId]);
+  if (!conf.ok) return erro(conf.status, conf.erro, { conflitos: conf.conflitos });
   const novo = await prisma.atividadeEquipamento.upsert({
     where: { atividadeId_equipamentoId: { atividadeId, equipamentoId } },
     create: { atividadeId, equipamentoId, feito: true, feitoEm: new Date(), ...(ctx.canal === "app" && { vinculadoEmCampoPorId: ctx.usuarioId }) },
@@ -727,6 +739,8 @@ export const concluirSchema = z.object({
   terminoEm: z.string().datetime({ offset: true, message: "Horário de término inválido." }).optional(),
   /** Projetos (O-2): na OS de obra, quanto da quantidade prevista da etapa foi executado nesta OS (opcional) */
   quantidadeObra: z.number().min(0, "Quantidade inválida.").max(9_999_999, "Quantidade inválida.").nullable().optional(),
+  /** A26: o "Recado para a próxima equipe" (opcional; vazio = sem recado). Interno, não sai no relatório */
+  recadoProxima: z.string().trim().max(RECADO_MAX, `Recado com no máximo ${RECADO_MAX} caracteres.`).nullable().optional(),
 }).strict();
 
 /**
@@ -749,7 +763,15 @@ export async function concluirAtividade(ctx: ContextoExecucao, d: z.infer<typeof
     if (!terminoValido(d.terminoEm, inicioDaAtividade(a ?? {}), toque)) return erro(422, MSG_TERMINO_FORA);
     concluidaEm = new Date(Math.min(new Date(d.terminoEm).getTime(), toque.getTime()));
   }
-  await prisma.atividadeOs.update({ where: { id: atividade.id }, data: { status: "CONCLUIDA", concluidaEm, ...(resumo !== undefined && { resumo }) } });
+  // A26: o recado para a próxima equipe vai junto (quem conclui escreve)
+  const recado = d.recadoProxima === undefined ? undefined : normalizarRecado(d.recadoProxima);
+  await prisma.atividadeOs.update({
+    where: { id: atividade.id },
+    data: {
+      status: "CONCLUIDA", concluidaEm, ...(resumo !== undefined && { resumo }),
+      ...(recado !== undefined && { recadoProxima: recado, recadoProximaPorId: recado ? ctx.usuarioId : null, recadoProximaEm: recado ? toque : null }),
+    },
+  });
   // D1: concluiu pausada (esqueceu de retomar): a pausa fecha na hora da conclusão
   await fecharPausaAoConcluir(atividade.id, concluidaEm, ctx.usuarioId);
   // Projetos (O-3): na OS de obra, o custo por hora de cada pessoa fica congelado (mudar o salário depois não muda o

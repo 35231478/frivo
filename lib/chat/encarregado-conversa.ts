@@ -11,6 +11,7 @@ import {
 import { donosVisiveis, type PessoaDaEquipe } from "@/lib/chat/encarregado-servidor";
 import { avisosDaConversa, lerConversaSetor, naoLidasDoTecnicoNosSetores, setorDaEmpresa, setoresComConversa, setoresDaEmpresa, type SetorResumo } from "@/lib/chat/setores-servidor";
 import { LIMITE_MENSAGENS_PESSOA, naoLidasDoTecnico, osDoDiaDoTecnico } from "@/lib/chat/pessoas-servidor";
+import { conversasOsDoApp } from "@/lib/chat/conversa-os-servidor";
 import { osPadraoDaMensagem, type OsDoDia } from "@/lib/chat/regras";
 import { gravarNoEncarregado, marcarLeituraCanal, marcarRespondidas, mensagensDaConversa, ondeTecnicoVe } from "@/lib/execucao/comentarios";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
@@ -50,11 +51,13 @@ export async function naoLidasEncarregado(empresaId: string, quemLe: string, don
  */
 export async function naoLidasTotais(empresaId: string, usuarioId: string, tecnicoId: string, donos: readonly string[]): Promise<number> {
   const setores = (await setoresDaEmpresa(empresaId)).map((s) => s.id);
-  const [principal, enc, set] = await Promise.all([
+  const [principal, enc, set, daOs] = await Promise.all([
     naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, donos), naoLidasDoTecnicoNosSetores(empresaId, usuarioId, setores),
+    conversasOsDoApp(empresaId, usuarioId, tecnicoId),
   ]);
   const conversas = (m: Map<string, number>) => [...m.values()].filter((n) => n > 0).length;
-  return (principal > 0 ? 1 : 0) + conversas(enc) + conversas(set);
+  // A26: e cada conversa da OS com mensagem por ler
+  return (principal > 0 ? 1 : 0) + conversas(enc) + conversas(set) + daOs.filter((c) => c.naoLidas > 0).length;
 }
 
 /** O maior avatar que vai na lista (o data URL já reduzido a ~256 px cabe); maior que isso, as iniciais */
@@ -70,9 +73,11 @@ async function avataresDaEquipe(empresaId: string, equipe: PessoaDaEquipe[]): Pr
 /** A lista curta: a principal, "Meu encarregado" (se tem) e, para o líder, os membros. Sem nada além da principal: só ela. */
 export async function conversasDoApp(empresaId: string, usuarioId: string, tecnicoId: string, principal: IdentidadeConversa,
   c: { encarregados: PessoaDaEquipe[]; equipe: PessoaDaEquipe[]; donos: string[] }): Promise<ConversaDoApp[]> {
-  const [naoPrincipal, naoEnc, avatares, setores, comConversa] = await Promise.all([
+  const [naoPrincipal, naoEnc, avatares, setores, comConversa, daOs] = await Promise.all([
     naoLidasDoTecnico(empresaId, usuarioId, tecnicoId), naoLidasEncarregado(empresaId, usuarioId, c.donos), avataresDaEquipe(empresaId, c.equipe),
     setoresDaEmpresa(empresaId), setoresComConversa(empresaId, usuarioId),
+    // A26: as conversas das OS dele que já têm mensagem e ainda aceitam mensagem
+    conversasOsDoApp(empresaId, usuarioId, tecnicoId),
   ]);
   // CHAT-2 (PR B): os setores ativos; o inativo só se ele tem conversa nele (fica só para leitura)
   const visiveis = setores.filter((s) => s.ativo || comConversa.has(s.id));
@@ -82,6 +87,7 @@ export async function conversasDoApp(empresaId: string, usuarioId: string, tecni
     ...visiveis.map((s) => ({ chave: `setor:${s.id}` as const, nome: s.nome, detalhe: s.ativo ? null : "Inativo", imagem: s.imagem, naoLidas: naoSetores.get(s.id) ?? 0, ...(!s.ativo && { somenteLeitura: true }) })),
     ...(c.encarregados.length ? [{ chave: "encarregado" as const, nome: NOME_ENCARREGADO, detalhe: c.encarregados.map((l) => l.nome).join(", "), imagem: null, naoLidas: naoEnc.get(usuarioId) ?? 0 }] : []),
     ...c.equipe.map((m) => ({ chave: `equipe:${m.usuarioId}` as const, nome: m.nome, detalhe: "Equipe", imagem: avatares.get(m.usuarioId) ?? null, naoLidas: naoEnc.get(m.usuarioId) ?? 0 })),
+    ...daOs,
   ];
 }
 

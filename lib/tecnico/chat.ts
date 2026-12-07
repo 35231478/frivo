@@ -17,7 +17,7 @@ import type { EquipamentoFotoTela } from "@/lib/chat/equipamento-foto";
 import type { OperacaoFila } from "@/lib/tecnico/offline/tipos";
 import type { IdentidadeConversa } from "@/lib/chat/identidade";
 import {
-  membroDaChave, MSG_FORA_DA_EQUIPE, MSG_NAO_ATENDE, MSG_SEM_ENCARREGADO, MSG_SETOR_INATIVO, MSG_SETOR_NAO_ENCONTRADO, setorDaChave,
+  membroDaChave, MSG_FORA_DA_EQUIPE, MSG_NAO_ATENDE, MSG_SEM_ENCARREGADO, MSG_SETOR_INATIVO, MSG_SETOR_NAO_ENCONTRADO, osDaChave, setorDaChave,
   type AvisoTransferencia, type ChaveConversa, type ConversaDoApp,
 } from "@/lib/chat/canais";
 
@@ -35,6 +35,8 @@ export interface RespostaConversa {
   /** CHAT-2 (PR B): os avisos de transferência desta conversa e o setor inativo (só leitura) */
   avisos?: AvisoTransferencia[];
   somenteLeitura?: boolean;
+  /** A26: na conversa da OS, a atividade dele na OS por onde a mensagem vai na fila */
+  atividadeId?: string;
 }
 export type EquipamentosDasOsTela = Record<string, { equipamentos: EquipamentoFotoTela[]; emAndamento: string | null }>;
 /** A OS como a etiqueta mostra */
@@ -84,13 +86,17 @@ export function filaDaConversa(fila: OperacaoFila[], chave: ChaveConversa): Oper
     const d = o.dados;
     if (chave === "principal") return !d.canal;
     if (setor) return d.canal === "SETOR" && d.setorId === setor;
+    // A26: a conversa da OS (a fila vai pela atividade dele na OS: `atividadeId` da resposta)
+    if (osDaChave(chave)) return d.canal === "OS";
     return d.canal === "ENCARREGADO" && (d.paraUsuarioId ?? null) === membro;
   });
 }
 
 /** O que a mensagem leva a mais para a conversa certa (a principal: nada — exatamente como sempre) */
-export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO" | "SETOR"; paraUsuarioId?: string; setorId?: string } {
+export function destinoDoEnvio(chave: ChaveConversa): { canal?: "ENCARREGADO" | "SETOR" | "OS"; paraUsuarioId?: string; setorId?: string } {
   if (chave === "principal") return {};
+  // A26: a conversa da OS é de todos (sem destinatário); a op vai com a atividade dele na OS
+  if (osDaChave(chave)) return { canal: "OS" };
   const setor = setorDaChave(chave);
   if (setor) return { canal: "SETOR", setorId: setor };
   const membro = membroDaChave(chave);

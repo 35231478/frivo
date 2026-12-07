@@ -189,6 +189,19 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
 
+## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
+
+- **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:
+  "Modelo já cadastrado na empresa", "Corrigido antes neste modelo", "Lido da etiqueta" ou "Pela foto do aparelho".
+- **Na dúvida**: o campo fica vazio ("Escolha…") e, embaixo, 2 a 3 botões de sugestão numa barra dividida (a mesma da
+  Situação), com o nome do tipo; um toque escolhe e a barra sai. Sem borda tracejada e sem frase.
+- **Lista**: os tipos pelo uso da empresa (mais equipamentos primeiro); os sem uso no fim, na ordem de sempre.
+- A explicação (quando vem preenchido, a dúvida, a correção que ensina) fica no (i) ao lado do rótulo.
+- "Lendo a foto" em cinza, com o ícone girando, enquanto a foto do aparelho é lida.
+- Empresa que desliga (ou retrato antigo): o campo como era, sem sugestão e sem o (i).
+- Regras: `lib/tecnico/tipo-sugestao.ts`; servidor: `lib/execucao/tipo-sugestao-server.ts`; tela:
+  `components/tecnico/cadastro-equipamento.tsx`.
+
 ## Ficha do equipamento (item 7, 2ª rodada)
 
 - Abre pelo nome (a sala) no topo do equipamento, em **tela cheia** (`TelaInterna`), com o voltar "o equipamento".
