@@ -83,7 +83,8 @@ export async function POST(req: NextRequest) {
     select: { id: true },
     orderBy: { criadoEm: "asc" },
   }) ?? await prisma.usuario.findFirst({ where: { empresaId, ativo: true }, select: { id: true } });
-  if (!gestor) return NextResponse.json({ erro: "Empresa sem usuário responsável" }, { status: 400 });
+  // O cliente não vê o motivo interno (empresa sem usuário ativo): só que não deu e o que fazer
+  if (!gestor) return NextResponse.json({ erro: "Não foi possível abrir o chamado agora. Fale com a empresa por telefone." }, { status: 400 });
 
   // Rodada 2 (B+C): o tipo do problema é o do cadastro da empresa (ativo); o motivo da urgência, da lista da empresa e da
   // urgência escolhida. Nada disso trava: o que não confere é ignorado (o chamado abre do mesmo jeito)

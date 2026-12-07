@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { COOKIE_RENOVOU, renovarDoApp } from "@/lib/acesso/renovar";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { pode } from "@/lib/permissoes";
@@ -9,6 +11,7 @@ import { tecnicoDaSessao } from "@/lib/tecnico/sessao";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { PermissoesProvider } from "@/components/providers/permissoes-provider";
 import { AppTecnico } from "@/components/tecnico/app-tecnico";
+import { SincronizarAcesso } from "@/components/acesso/sincronizar-acesso";
 import { AppDesligado } from "@/components/tecnico/app-desligado";
 import { resumoPorteiro } from "@/lib/checklist-diario/servidor";
 import { temModulo } from "@/lib/modulos/servidor";
@@ -23,10 +26,16 @@ const ROLE_LABELS: Record<string, string> = { ADMIN: "Administrador", GESTOR: "G
  * App do técnico (PWA). Uma página só: Meu dia, Agenda, Perfil e a execução da OS são vistas dela
  * (escolhidas pela query), então a cópia guardada pelo service worker abre qualquer uma sem sinal.
  */
-export default async function TecnicoPage() {
+export default async function TecnicoPage({ searchParams }: { searchParams: Promise<{ de?: string | string[] }> }) {
   const session = await auth();
   if (!session) redirect("/sessao-encerrada");
   const u = session.user;
+  // O portão (só o cookie, o acesso do login) trouxe para cá quem pediu o escritório. Se o acesso de AGORA já não é o do
+  // modo técnico, renova o cookie e volta ao endereço pedido, sem sair e entrar (lib/acesso/renovar)
+  const { de } = (await searchParams) ?? {};
+  // (a marca de "já renovou" só é lida quando a volta seria feita: sem laço se o navegador recusar o cookie novo)
+  const renovar = renovarDoApp(typeof de === "string" ? de : null, u, false);
+  if (renovar && !(await cookies()).has(COOKIE_RENOVOU)) redirect(renovar);
   if (!pode(u.permissoes, "ordens", "visualizar", u.role)) redirect("/sem-permissao");
   // Loja de Módulos: App desligado = o aviso claro no lugar do app (nunca o "sem permissão", que trazia de volta para
   // cá). O aviso ainda sobe o que ficou guardado no aparelho: a sincronização nunca é barrada.
@@ -62,6 +71,9 @@ export default async function TecnicoPage() {
     <AuthSessionProvider session={session}>
       {/* Fora do layout do painel: as permissões da tela (ex.: "concluir sem equipamento") vêm daqui */}
       <PermissoesProvider role={u.role} permissoes={u.permissoes}>
+        {/* Como no painel: o cookie (que o portão do middleware lê) acompanha o acesso do cadastro, e o app recarrega os
+            dados da página quando o acesso muda — conceder ou retirar permissão vale sem sair e entrar */}
+        <SincronizarAcesso mudou={u.acessoMudou === true} />
         <AppTecnico
           config={comMapa ? configApp : { ...configApp, rastrearLocalizacao: false }}
           porteiro={porteiro}
