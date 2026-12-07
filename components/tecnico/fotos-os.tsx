@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/avisos";
 import { Miniatura, processarFoto, type MarcaFoto } from "@/components/tecnico/captura";
 import { CameraSequencia, cameraAoVivoDisponivel } from "@/components/tecnico/camera-sequencia";
+import { pedirMovimento } from "@/lib/tecnico/orientacao-foto";
 import { useTecnico } from "@/components/tecnico/contexto";
 import { fotoTiradaAgora, MSG_SO_CAMERA } from "@/lib/tecnico/camera";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
@@ -104,7 +105,7 @@ export function useFotosGerais({ x, marca, registrar }: { x: ExecucaoTela; marca
   };
   const tirar = () => {
     if (lendo || !vagas) return;
-    if (aoVivo) setCamera({ usadas });
+    if (aoVivo) { void pedirMovimento(); setCamera({ usadas }); } // foto em pé: o sensor é pedido dentro do toque
     else inputCamera.current?.click();
   };
   const escolherDaGaleria = () => inputGaleria.current?.click();
