@@ -151,6 +151,10 @@ Substitui o que acima diz o contrário.
   - Leva de campo 05/12 (T2): sem o verde chapado. "Tudo normal" é um botão neutro (borda, fundo branco); OK,
     Atenção e N/A são uma barra dividida e o escolhido fica em neutro (borda escura, fundo cinza claro). O estado
     vai numa etiqueta discreta em texto, à direita do item, no tom do estado (`etiquetaDaResposta`).
+  - Item 9 da 2ª rodada (A22): o "OK" não se repete na etiqueta (já está no botão escolhido); Atenção e N/A
+    continuam com a etiqueta. Tocar de novo no botão escolhido desmarca (OK, Atenção e N/A); apagar o número da
+    medição limpa o valor. "Tudo normal" mostra a faixa escura do Desfazer ("2 itens OK, situação Normal"),
+    a mesma do desvincular (`FaixaDesfazer`).
 - **Fora da faixa**: "Atenção" e a faixa esperada em texto, sem ícone de enfeite e sem "·"; a foto e a
   observação continuam a um toque.
 - **Rodapé**:
@@ -167,13 +171,25 @@ Substitui o que acima diz o contrário.
 ## Situação do equipamento (ponta solta do R4)
 
 - No fim da aba Checklist e, na vistoria, também na aba Fotos: o rótulo "Situação", a barra dividida
-  "Normal / Atenção / Parado" (a mesma dos botões OK / Atenção / N/A: o escolhido em neutro) e o campo
-  curto "O que precisa" (uma linha, com o Ditar).
+  "Normal / Atenção / Parado" (a mesma dos botões OK / Atenção / N/A).
 - Um vocabulário só: as mesmas palavras do relatório e do escritório (`ROTULO_SITUACAO`), que combinam com o
   OK / Atenção do checklist. O valor gravado continua FUNCIONANDO / COM_RESTRICAO / PARADO.
 - Sem escolha, a sugestão pelo checklist fica no botão dela com "Sugestão" embaixo, em cinza (sem borda tracejada,
   sem frase). Tocar na escolhida desmarca e a sugestão volta. "Parado" nunca é sugerido.
-- Opcional: não entra no "Faltam N" nem no Concluir. Não aparece no equipamento marcado como não atendido.
+- Não aparece no equipamento marcado como não atendido.
+- Item 9 da 2ª rodada (A22+A33), por empresa (`Configuracao.app_situacao_equipamento`, `lib/tecnico/regras-situacao.ts`):
+  - obrigatória (padrão de fábrica): asterisco vermelho no rótulo "Situação" e conta como um item no "Faltam N"
+    ("Situação" no ver o que falta); "Tudo normal" com o checklist sem Atenção já escolhe Normal;
+  - opcional: como antes (não entra no "Faltam N"); desligada: a seção some.
+- Em Atenção ou Parado abre, embaixo da barra, "O que está acontecendo" (obrigatório, asterisco; texto, Ditar ou
+  áudio; o campo começa com 2 linhas e cresce com o texto, sem alça) e, embaixo, as miniaturas e o botão
+  "Foto do problema" (a mesma câmera do equipamento). Em Normal a caixa some (o texto gravado fica guardado). O que
+  já estava gravado sem situação continua à vista.
+- Foto do problema opcional: no Concluir/Próximo, um lembrete só por equipamento, "Sem foto do problema. Tirar
+  agora?" (Tirar foto / Seguir sem foto). Obrigatória pela empresa: o botão diz "Foto do problema (pedida)" e entra no
+  "Faltam N", sem lembrete.
+- Normal escolhido com item em Atenção (ou medição fora) no checklist: uma linha curta embaixo da barra, "Checklist com
+  Atenção", em texto no tom de atenção (sem caixa, sem ícone). Não trava nada.
 - Regras: `lib/tecnico/situacao-equipamento.ts`; tela: `components/tecnico/situacao-equipamento.tsx`.
 
 ## Acompanhado por e orçamento no Concluir (item 4, 2ª rodada)
@@ -188,6 +204,19 @@ Substitui o que acima diz o contrário.
 - As duas sugestões são do tipo de OS (Cadastros › Tipos de OS › App do técnico); desligadas, o Concluir fica como era.
 - Regras: `lib/tecnico/acompanhante.ts`, `lib/tecnico/orcamento-situacao.ts`; tela:
   `components/tecnico/acompanhante-concluir.tsx` e `components/tecnico/precisa-orcamento.tsx`.
+
+## Tipo do equipamento no cadastro em campo (A16, item 8, 2ª rodada)
+
+- **Sem dúvida, sem pergunta**: o campo "Tipo de equipamento" já vem preenchido e, embaixo, em cinza, de onde veio:
+  "Modelo já cadastrado na empresa", "Corrigido antes neste modelo", "Lido da etiqueta" ou "Pela foto do aparelho".
+- **Na dúvida**: o campo fica vazio ("Escolha…") e, embaixo, 2 a 3 botões de sugestão numa barra dividida (a mesma da
+  Situação), com o nome do tipo; um toque escolhe e a barra sai. Sem borda tracejada e sem frase.
+- **Lista**: os tipos pelo uso da empresa (mais equipamentos primeiro); os sem uso no fim, na ordem de sempre.
+- A explicação (quando vem preenchido, a dúvida, a correção que ensina) fica no (i) ao lado do rótulo.
+- "Lendo a foto" em cinza, com o ícone girando, enquanto a foto do aparelho é lida.
+- Empresa que desliga (ou retrato antigo): o campo como era, sem sugestão e sem o (i).
+- Regras: `lib/tecnico/tipo-sugestao.ts`; servidor: `lib/execucao/tipo-sugestao-server.ts`; tela:
+  `components/tecnico/cadastro-equipamento.tsx`.
 
 ## Ficha do equipamento (item 7, 2ª rodada)
 

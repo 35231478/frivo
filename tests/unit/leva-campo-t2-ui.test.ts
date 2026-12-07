@@ -143,8 +143,9 @@ describe("T2 (9): checklist sem cara de IA", () => {
     expect(tudo.className).not.toMatch(/bg-success/);
     expect($$("[data-item] [data-etiqueta-item]")).toEqual([]); // sem resposta: sem etiqueta
     await clicar(tudo);
-    await esperarAte(() => $$("[data-item] [data-etiqueta-item]").length === 2, "etiquetas");
-    expect($$("[data-item] [data-etiqueta-item]").map((e) => texto(e))).toEqual(["OK", "OK"]);
+    // Item 9 (A22): o "OK" verde não se repete ao lado do item (o estado está no botão escolhido); Atenção e N/A seguem
+    await esperarAte(() => $$("[data-item] [data-chip=OK][aria-pressed=true]").length === 2, "os dois OK");
+    expect($$("[data-item] [data-etiqueta-item]")).toEqual([]);
     const escolhido = $("[data-item=i1] [data-chip=OK]")!;
     expect(escolhido.getAttribute("aria-pressed")).toBe("true");
     expect(escolhido.className).toMatch(/\bbg-ok\b/);
@@ -173,7 +174,7 @@ describe("T2 (12): item de texto longo no app", () => {
     expect(linha.querySelector("[data-chip=ATENCAO]")).toBeNull();
     expect(linha.querySelector("[data-texto-longo] textarea")).toBeTruthy();
     await clicar($("[data-tudo-ok]"));
-    await esperarAte(() => !!$("[data-item=i1] [data-etiqueta-item]"), "i1 OK");
+    await esperarAte(() => $("[data-item=i1] [data-chip=OK]")?.getAttribute("aria-pressed") === "true", "i1 OK");
     expect((await fila()).filter((o) => o.tipo === "resposta")).toEqual([]);
     expect($("[data-concluir-equipamento]")!.textContent).toMatch(/Falta 1/);
     const campo = linha.querySelector<HTMLTextAreaElement>("[data-texto-longo] textarea")!;

@@ -157,7 +157,8 @@ export function LeitorEtiqueta({ r, x, endereco, registrar, podeCadastrar, onFec
     const lida = semSinal() ? null : await lerEtiquetaNoServidor(atividadeId, arquivo).catch(() => null);
     const fotoEtiqueta = await foto;
     const res = porEtiqueta(r, x.equipamentos, lida?.campos ?? {}, barras);
-    const inicial: InicialCadastro = { campos: lida?.campos ?? null, unidade: lida?.unidade ?? null, serie: res.serie, fotoEtiqueta };
+    // A16: os campos duvidosos vão junto (o tipo duvidoso não decide sozinho no cadastro)
+    const inicial: InicialCadastro = { campos: lida?.campos ?? null, unidade: lida?.unidade ?? null, serie: res.serie, fotoEtiqueta, ...(lida?.duvidosos && { duvidosos: lida.duvidosos }) };
     // Sem a leitura do texto (sem sinal, ou a foto não deu): a série do código de barras ainda acha; o resto não diz
     // "não encontrado" — não dá para saber
     if (!lida && res.tipo === "naoAchou") {

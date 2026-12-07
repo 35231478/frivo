@@ -10,6 +10,7 @@ import { atualizarSino } from "@/lib/ui/sino";
 import type { ComentarioTela } from "@/lib/tecnico/comentarios";
 import type { EstadoTecnico } from "@/lib/chat/presenca";
 import { MSG_SETOR_INATIVO, textoDoAviso, type AvisoTransferencia } from "@/lib/chat/canais";
+import { MSG_CONVERSA_OS_FECHADA } from "@/lib/os/continuidade";
 
 const novoClientId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^a-z0-9]/gi, "").slice(0, 32);
 export const urlFotoEscritorio = (id: string) => `/api/conversas/fotos/${encodeURIComponent(id)}`;
@@ -19,6 +20,8 @@ export const urlFotoEscritorio = (id: string) => `/api/conversas/fotos/${encodeU
  * principal ou, CHAT-2 (PR B), na de um setor (`setorId`).
  */
 export type AlvoConversa = { tipo: "os"; osId: string } | { tipo: "pessoa"; usuarioId: string; setorId?: string | null };
+/** A26: e a conversa da OS entre as equipes (OS › Resumo), que só este componente abre */
+type AlvoDoComponente = AlvoConversa | { tipo: "conversaOs"; osId: string };
 
 /** O que a leitura devolve (para o cabeçalho e a lista) */
 export type ResumoConversa = { tipo: "os"; conversa: ConversaResumo } | { tipo: "pessoa"; pessoa: { usuarioId: string; nome: string; avatar: string | null; estado?: EstadoTecnico | null } };
@@ -54,7 +57,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   abrirConversa?: (chave: string) => void;
   /** CHAT-1.1: corrigir o equipamento da foto e pô-la no relatório (quem edita a OS) */
   podeCorrigirFoto?: boolean;
-  alvo: AlvoConversa;
+  alvo: AlvoDoComponente;
   /** A etiqueta da OS (conversa da pessoa) abre a OS — quem monta decide como navegar */
   abrirOs?: (osId: string) => void;
   podeEscrever: boolean;
@@ -64,8 +67,12 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   semPermissao?: string;
 }) {
   const setorId = alvo.tipo === "pessoa" ? alvo.setorId ?? null : null;
-  const chave = alvo.tipo === "os" ? alvo.osId : `${alvo.usuarioId}|${setorId ?? ""}`;
-  const url = alvo.tipo === "os" ? `/api/conversas/${encodeURIComponent(alvo.osId)}` : `/api/conversas/pessoas/${encodeURIComponent(alvo.usuarioId)}`;
+  const chave = alvo.tipo === "os" ? alvo.osId : alvo.tipo === "conversaOs" ? `os:${alvo.osId}` : `${alvo.usuarioId}|${setorId ?? ""}`;
+  const url = alvo.tipo === "os" ? `/api/conversas/${encodeURIComponent(alvo.osId)}`
+    : alvo.tipo === "conversaOs" ? `/api/ordens/${encodeURIComponent(alvo.osId)}/conversa-os`
+    : `/api/conversas/pessoas/${encodeURIComponent(alvo.usuarioId)}`;
+  // A26: a conversa da OS fechada (OS concluída há mais dos dias configurados, ou cancelada)
+  const [conversaOsFechada, setConversaOsFechada] = useState(false);
   const comSetor = (u: string) => (setorId ? `${u}${u.includes("?") ? "&" : "?"}setor=${encodeURIComponent(setorId)}` : u);
   const [servidor, setServidor] = useState<ComentarioTela[]>([]);
   const [locais, setLocais] = useState<(ComentarioTela & { envio: EnvioMensagem & { osId?: string | null } })[]>([]);
@@ -98,6 +105,7 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
       setServidor(j.mensagens);
       setEquipamentos(j.equipamentosDasOs ?? {});
       if (alvo.tipo === "os") { setStatus(j.conversa?.status ?? null); aoCarregarRef.current?.({ tipo: "os", conversa: j.conversa }); }
+      else if (alvo.tipo === "conversaOs") setConversaOsFechada(!!j.somenteLeitura);
       else {
         setOsDoDia(j.osDoDia ?? []);
         setAvisos(Array.isArray(j.avisos) ? j.avisos : []);
@@ -194,12 +202,12 @@ export function ConversaEscritorio({ alvo, podeEscrever, className, aoCarregar, 
   const opcoes = osEscolhida?.os && !osDoDia.some((o) => o.osId === osEscolhida.os!.osId) ? [...osDoDia, osEscolhida.os] : osDoDia;
   return (
     <ConversaChat className={className} mensagens={juntarComFila(servidor, locais)} carregando={carregando} erro={erro && !servidor.length ? erro : null}
-      somenteLeitura={!daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
+      somenteLeitura={conversaOsFechada ? MSG_CONVERSA_OS_FECHADA : !daPessoa && somenteLeitura(status) ? MSG_OS_CANCELADA : setorInativo ? MSG_SETOR_INATIVO : null} podeEscrever={podeEscrever}
       avisos={avisos.map((a) => ({ id: a.id, criadoEm: a.criadoEm, ...comAbrir(textoDoAviso(a, setorId ? `setor:${setorId}` : "principal", true), abrirConversa, podeAbrirConversa) }))}
       semPermissao={semPermissao ?? "Para escrever nesta conversa é preciso poder editar a OS."}
       onEnviar={enviar} onTentarDeNovo={tentarDeNovo} urlFoto={urlFotoEscritorio} urlFotoEquipamento={(id) => `/api/equipamentos/${encodeURIComponent(id)}/foto?i=0`}
       mostrarOs={daPessoa} abrirOs={abrirOs} onCitar={aoCitar} carregarAte={carregarAte}
-      origem="ESCRITORIO" osDaMensagem={alvo.tipo === "os" ? alvo.osId : osEscolhida?.id ?? null} equipamentosDaOs={(id) => equipamentos[id]}
+      origem="ESCRITORIO" osDaMensagem={alvo.tipo !== "pessoa" ? alvo.osId : osEscolhida?.id ?? null} equipamentosDaOs={(id) => equipamentos[id]}
       onCorrigirEquipamento={podeCorrigirFoto ? (m, equipamentoId) => mudarFoto(m, { equipamentoId }) : undefined}
       onRelatorio={podeCorrigirFoto ? (m, noRelatorio) => mudarFoto(m, { noRelatorio }) : undefined}
       acimaDoTexto={daPessoa && osEscolhida !== undefined

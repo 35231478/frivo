@@ -62,13 +62,24 @@ export interface EquipamentoParaPendencia {
   /** Fotos por item do checklist (id do item → quantidade) */
   fotosPorItem: Record<string, number>;
   formulario: FormularioExecucao | null;
+  /**
+   * Item 9 (A22+A33): o que falta na Situação, calculado SÓ no app (lib/tecnico/situacao-equipamento ›
+   * faltasDaSituacao) para o que o técnico grava daqui em diante. O servidor nunca preenche: a trava da conclusão no
+   * servidor e o escritório continuam como antes.
+   */
+  situacao?: FaltaSituacao[];
 }
+
+/** Item 9 (A22+A33): escolher a situação, "O que está acontecendo" e a foto do problema (quando a empresa obriga) */
+export type FaltaSituacao = "situacao" | "descricao" | "foto";
 
 export interface FaltasEquipamento {
   semResposta: string[];
   semFoto: string[];
   semObservacao: string[];
   formulario: { nome: string; campos: string[] } | null;
+  /** Item 9: só no app — ausente = a situação não conta neste equipamento; [] = conta e está pronta */
+  situacao?: FaltaSituacao[];
 }
 export interface PendenciaEquipamento extends FaltasEquipamento { equipamentoId: string; titulo: string }
 
@@ -110,10 +121,13 @@ export function faltasEquipamento(e: EquipamentoParaPendencia): FaltasEquipament
     const campos = form.campos.filter((c) => c.ativo && !preenchido(form.respostas[c.id]?.resposta) && !preenchido(form.respostas[c.id]?.arquivoUrl)).map((c) => c.label);
     if (campos.length) f.formulario = { nome: form.nome, campos };
   }
+  if (e.situacao) f.situacao = [...e.situacao];
   return f;
 }
 
-export const completo = (f: FaltasEquipamento) => !f.semResposta.length && !f.semFoto.length && !f.semObservacao.length && !f.formulario;
+export const completo = (f: FaltasEquipamento) => !f.semResposta.length && !f.semFoto.length && !f.semObservacao.length && !f.formulario && !f.situacao?.length;
+
+const TEXTO_FALTA_SITUACAO: Record<FaltaSituacao, string> = { situacao: "a situação", descricao: "o que está acontecendo", foto: "a foto do problema" };
 
 export type MotivoDispensa = "TIPO" | "SEM_TIPO" | "RECORRENTE" | "JUSTIFICADA" | "MODULO";
 /** Por que esta atividade pode concluir sem equipamento atendido (null = a trava vale). */
@@ -147,6 +161,7 @@ export function textoFaltas(f: FaltasEquipamento): string {
   if (f.semFoto.length) partes.push(`foto em ${listaCurta(f.semFoto)}`);
   if (f.semObservacao.length) partes.push(`observação em ${listaCurta(f.semObservacao)}`);
   if (f.formulario) partes.push(`formulário “${f.formulario.nome}”: ${listaCurta(f.formulario.campos)}`);
+  if (f.situacao?.length) partes.push(f.situacao.map((s) => TEXTO_FALTA_SITUACAO[s]).join(", "));
   return partes.join("; ");
 }
 

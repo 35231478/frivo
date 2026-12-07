@@ -49,6 +49,8 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
         },
         textoLgpd: null,
       },
+      // Item 9 (A22+A33): a situação do equipamento nasce obrigatória; a foto do problema opcional (um lembrete só)
+      situacaoEquipamento: { situacao: "OBRIGATORIA", fotoProblema: "OPCIONAL" },
       // A31 (item 12): as opções rápidas do Local da unidade externa — o padrão de fábrica
       locaisExterna: ["Telhado", "Fachada", "Sacada", "Casa de máquinas", "Área técnica"],
     });
@@ -58,7 +60,7 @@ describe("ConfigApp — padrões (espelham os @default do schema)", () => {
     expect(Object.keys(SELECT_CONFIG_APP).sort()).toEqual([
       "appAlertaAndamentoHoras", "appAvisarCliente", "appCadastrarEquipamento", "appConclusaoObrigatoria", "appDesvincularEquipamento", "appEsconderValores", "appExibirContatosCliente", "appExibirDadosCliente",
       "appExigirLocalizacao", "appFotoSomenteCamera", "appFotosGeraisLimite", "appLancarDespesas", "appLocaisExterna", "appMarcaDagua", "appMarcaDaguaCoordenadas",
-      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appUmDispositivo",
+      "appMarcaDaguaEndereco", "appMarcaDaguaOs", "appOQueLevar", "appOsSimultaneas", "appPerguntarPresentes", "appPrimeiroAcesso", "appPushRegras", "appRaioChegadaM", "appRastrearLocalizacao", "appSituacaoEquipamento", "appUmDispositivo",
     ]);
     expect(Object.values(SELECT_CONFIG_APP).every((v) => v === true)).toBe(true);
   });

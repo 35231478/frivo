@@ -24,6 +24,7 @@ import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 import { ACAO_CADASTRO_CAMPO } from "@/lib/tecnico/desfazer-cadastro";
 import { grafiaExistente } from "@/lib/texto/comparar";
+import { aprenderTipoDoModelo, conhecimentoParaRetrato } from "@/lib/execucao/tipo-sugestao-server";
 
 /** A observação técnica com que o equipamento cadastrado em campo nasce (N6: marca o que nasceu aqui) */
 export const MARCA_CADASTRO_CAMPO = "Cadastrado em campo, pelo app do colaborador.";
@@ -62,6 +63,8 @@ export async function cadastroParaRetrato(
     tipos: await tiposParaCadastro(empresaId),
     setores: distintos(daUnidade.map((e) => e.setor)),
     ambientes: distintos(daUnidade.map((e) => e.localizacao)),
+    // A16: regras, uso de cada tipo e modelos conhecidos da empresa (desligado = null). Falhou: o cadastro segue como sempre
+    sugestaoTipo: await conhecimentoParaRetrato(empresaId).catch((e) => { console.error("[A16] conhecimento dos tipos", e); return null; }),
   };
 }
 
@@ -199,11 +202,20 @@ export async function cadastrarEquipamentoEmCampo(ctx: ContextoExecucao, d: Cada
     avisoLigacao,
   ].filter(Boolean);
 
-  const titulo = apresentarCadastro(d, await tiposParaCadastro(empresaId)).titulo;
+  const tiposDaEmpresa = await tiposParaCadastro(empresaId);
+  const titulo = apresentarCadastro(d, tiposDaEmpresa).titulo;
+  // A16: o app tinha dado um tipo sem dúvida e o técnico trocou: o tipo escolhido fica para o modelo nesta empresa.
+  // Falhou: o cadastro já está gravado e segue (só não ensina)
+  const ensinou = d.tipoCorrigidoDe
+    ? await aprenderTipoDoModelo(empresaId, { marca: d.marca, modelo: d.modelo, tipo: d.tipo, tipoAnterior: d.tipoCorrigidoDe, usuarioId: ctx.usuarioId, equipamentoId: d.id })
+      .catch((e) => { console.error("[A16] aprender o tipo do modelo", e); return false; })
+    : false;
+  const nomeTipo = (v: string) => tiposDaEmpresa.find((t) => t.valor === v)?.nome ?? v;
+  const correcao = ensinou ? `Tipo corrigido no app: ${nomeTipo(d.tipoCorrigidoDe!)} para ${nomeTipo(d.tipo)}, vale para o modelo ${limpo(d.modelo)}.` : null;
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: os.id, usuarioId: ctx.usuarioId, acao: ACAO_CADASTRO_CAMPO,
-      detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} (app do técnico)`, ...avisos].join(" "),
+      detalhes: [`${titulo}${qr ? ` · ${qr}` : ""} (app do técnico)`, ...avisos, correcao].filter(Boolean).join(" "),
     },
   });
 

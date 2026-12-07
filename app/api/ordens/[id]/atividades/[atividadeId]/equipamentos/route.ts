@@ -50,7 +50,8 @@ export async function GET(_: NextRequest, { params }: Params) {
   return NextResponse.json(itens);
 }
 
-const postSchema = z.object({ equipamentoIds: z.array(z.string().min(1)).min(1).max(200) });
+/** A26: `refazer`, os que entram de novo de propósito (já atendidos, ou em aberto, em outra atividade da OS) */
+const postSchema = z.object({ equipamentoIds: z.array(z.string().min(1)).min(1).max(200), refazer: z.array(z.string().min(1)).max(200).optional() });
 
 /**
  * Vincula equipamentos (escolhidos na lista da unidade) à atividade — na montagem da OS ou durante a
@@ -66,8 +67,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   const parsed = postSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
 
-  const r = await vincularEquipamentos(ctx, parsed.data.equipamentoIds);
-  if (!r.ok) return NextResponse.json({ erro: r.erro }, { status: r.status });
+  const r = await vincularEquipamentos(ctx, parsed.data.equipamentoIds, { refazer: parsed.data.refazer });
+  // A26: a recusa por equipamento já atendido traz os conflitos (a tela oferece "Atender de novo")
+  if (!r.ok) return NextResponse.json({ erro: r.erro, ...r.extra }, { status: r.status });
 
   const itens = await prisma.atividadeEquipamento.findMany({
     where: { atividadeId },

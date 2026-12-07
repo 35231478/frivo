@@ -6,6 +6,10 @@ import { z } from "zod";
 import { ErroTecnicos, INCLUDE_TECNICOS_ATIVIDADE, MSG_SEM_EXECUTOR, especialidadesConformeEmpresa, gravarTecnicos, lerDefinicao, lerVeiculo, resolverTecnicos, resolverVeiculo } from "@/lib/atividade-tecnicos";
 import { sincronizarStatusOs } from "@/lib/os/sincronizar-status";
 import { escopoBarra } from "@/lib/escopo/proprios-server";
+import { conferirVinculos } from "@/lib/os/continuidade-server";
+import { equipamentosDoCliente } from "@/lib/execucao/vinculos";
+import { temModulo } from "@/lib/modulos/servidor";
+import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -19,6 +23,11 @@ const atividadeSchema = z.object({
   duracaoMin: z.number().optional(),
   observacao: z.string().optional(),
   status: z.string().optional(),
+  /** A26: a atividade de que esta é a continuação (da mesma OS) */
+  atividadeAnteriorId: z.string().min(1).optional(),
+  /** A26: os equipamentos que a nova já leva (os pendentes marcados); `refazer`, os que entram de novo de propósito */
+  equipamentoIds: z.array(z.string().min(1)).max(200).optional(),
+  refazer: z.array(z.string().min(1)).max(200).optional(),
 });
 
 export async function POST(req: NextRequest, { params }: Params) {
@@ -30,12 +39,27 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (foraDoEscopo) return foraDoEscopo;
   const empresaId = session.user!.empresaId;
 
-  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true } });
+  const os = await prisma.ordemServico.findFirst({ where: { id, empresaId }, select: { id: true, clienteId: true } });
   if (!os) return NextResponse.json({ erro: "Ordem de serviço não encontrada" }, { status: 404 });
 
   const body = await req.json();
   const parsed = atividadeSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ erro: "Dados inválidos" }, { status: 400 });
+  // A26: a anterior é da mesma OS; os equipamentos, do cliente da OS e ativos, cada um contando para uma atividade só
+  const { atividadeAnteriorId } = parsed.data;
+  if (atividadeAnteriorId && !(await prisma.atividadeOs.findFirst({ where: { id: atividadeAnteriorId, ordemServicoId: id, empresaId }, select: { id: true } }))) {
+    return NextResponse.json({ erro: "A atividade anterior não é desta OS." }, { status: 400 });
+  }
+  const equipamentoIds = [...new Set(parsed.data.equipamentoIds ?? [])];
+  const refazer = new Set((parsed.data.refazer ?? []).filter((x) => equipamentoIds.includes(x)));
+  if (equipamentoIds.length) {
+    if (!(await temModulo(empresaId, "equipamentos"))) return NextResponse.json({ erro: MSG_MODULO_DESLIGADO("equipamentos") }, { status: 403 });
+    const { erro } = await equipamentosDoCliente(empresaId, os.clienteId, equipamentoIds);
+    if (erro) return NextResponse.json({ erro }, { status: 400 });
+    // a nova ainda não existe: nenhum equipamento está nela (o id "nova" não é de nenhuma atividade)
+    const conf = await conferirVinculos(empresaId, id, "nova", equipamentoIds, [...refazer]);
+    if (!conf.ok) return NextResponse.json({ erro: conf.erro, conflitos: conf.conflitos }, { status: conf.status });
+  }
   // Tipo de OS precisa ser da mesma empresa
   try { await validarRefEmpresa("tipoOs", parsed.data.tipoOsId, empresaId, "Tipo de OS"); }
   catch (e) { const r = respostaRefEmpresa(e); if (r) return r; throw e; }
@@ -64,10 +88,14 @@ export async function POST(req: NextRequest, { params }: Params) {
       prazo: parsed.data.prazo ? new Date(parsed.data.prazo) : null,
       duracaoMin: parsed.data.duracaoMin ?? null,
       observacao: parsed.data.observacao || null,
+      atividadeAnteriorId: atividadeAnteriorId ?? null,
     },
     select: { id: true },
    });
    await gravarTecnicos(tx, a.id, tecnicos);
+   if (equipamentoIds.length) {
+     await tx.atividadeEquipamento.createMany({ data: equipamentoIds.map((equipamentoId) => ({ atividadeId: a.id, equipamentoId, ...(refazer.has(equipamentoId) && { refazer: true }) })), skipDuplicates: true });
+   }
    return a;
   });
   const atividade = await prisma.atividadeOs.findUniqueOrThrow({
@@ -78,7 +106,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   await prisma.osHistorico.create({
     data: {
       ordemServicoId: id, usuarioId: session.user!.id,
-      acao: "Atividade adicionada", detalhes: parsed.data.titulo,
+      acao: "Atividade adicionada",
+      detalhes: `${parsed.data.titulo}${equipamentoIds.length ? ` (${equipamentoIds.length} ${equipamentoIds.length === 1 ? "equipamento" : "equipamentos"})` : ""}`,
     },
   });
 

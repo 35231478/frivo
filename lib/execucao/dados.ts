@@ -87,6 +87,8 @@ export interface FotoExecucao {
   id: string; itemId: string | null; momento: "ANTES" | "DEPOIS" | null; clientId: string | null; criadoEm: Date; /** D4: a legenda escrita (null = a do sistema) */ legenda?: string | null;
   /** Quem tirou (N8: no app, só ele apaga — o retrato do app troca por `podeMexer`) */
   criadoPorId?: string | null;
+  /** Item 9 (A33): a foto do problema da situação; ausente = não é */
+  problema?: boolean;
 }
 export interface ServicoAdicionalTela {
   id: string; clientId: string | null; descricao: string; equipamentoId: string | null;
@@ -124,6 +126,8 @@ export interface EquipamentoExecucao {
    */
   situacao?: SituacaoEquipamento | null;
   necessidade?: string | null;
+  /** Item 9 (A33): há áudio do "O que está acontecendo"; ausente = não */
+  situacaoAudio?: boolean;
   /** A1: o toque "Iniciar limpeza" no app; ausente = não tocado (a câmera do app decide pelas fotos) */
   limpezaIniciadaEm?: Date | null;
 }
@@ -219,7 +223,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     }),
     // Só QUAIS têm áudio (o áudio em si é servido à parte)
     prisma.checklistResposta.findMany({ where: { atividadeId, audioUrl: { not: null } }, select: { id: true } }),
-    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true } }),
+    prisma.fotoAtendimento.findMany({ where: { atividadeId }, orderBy: { criadoEm: "asc" }, select: { id: true, equipamentoId: true, itemId: true, momento: true, clientId: true, criadoEm: true, legenda: true, criadoPorId: true, problema: true } }),
     atividade.tipoOsId && tipoIds.length ? prisma.formTypeMapping.findMany({
       where: { empresaId, tipoOsId: atividade.tipoOsId, tipoEquipamentoId: { in: tipoIds } },
       select: {
@@ -257,6 +261,7 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     contarFotosGerais(osId, atividadeId),
   ]);
   const audios = new Set(comAudio.map((r) => r.id));
+  const audiosSituacao = new Set((await prisma.atividadeEquipamento.findMany({ where: { atividadeId, situacaoAudioUrl: { not: null } }, select: { id: true } })).map((v) => v.id));
   // T2 (8): com as abas Antes/Depois, o checklist não pede "Foto antes"/"Foto depois" (as abas já pedem). Sem resposta,
   // esses itens também não vão para o relatório (ele lê as respostas). O que já foi respondido fica, como histórico.
   const itensAtivos = itensDoPerfil(itensDosModelos, perfil);
@@ -284,7 +289,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
       status: (r.status as StatusItem | null) ?? null, observacao: r.observacao, valor: numero(r.valor), unidade: r.unidade,
       audio: audios.has(r.id), audioId: audios.has(r.id) ? r.id : null,
     }]));
-    const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, ...f }) => f);
+    // Item 9 (A33): a foto do problema da situação vai marcada (só quando é: o retrato não cresce à toa)
+    const minhasFotos = fotos.filter((f) => f.equipamentoId === e.id).map(({ equipamentoId: _e, problema, ...f }) => ({ ...f, ...(problema && { problema: true }) }));
 
     const m = e.tipoEquipamentoId ? formPorTipo.get(e.tipoEquipamentoId) : undefined;
     const formulario = m ? {
@@ -305,6 +311,8 @@ export async function carregarExecucao(empresaId: string, osId: string, atividad
     return {
       vinculoId: v.id, feito: v.feito, observacao: v.observacao, equipamento, itens, respostas: resp, fotos: minhasFotos, formulario, faltas, completo: completo(faltas),
       ...(situacao && { situacao }), ...(necessidade && { necessidade }),
+      // Item 9 (A33): só QUAIS têm o áudio do "O que está acontecendo" (o áudio em si é servido à parte)
+      ...(audiosSituacao.has(v.id) && { situacaoAudio: true }),
       ...(v.limpezaIniciadaEm && { limpezaIniciadaEm: v.limpezaIniciadaEm }),
     };
   });

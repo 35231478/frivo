@@ -16,6 +16,7 @@ import { lerReembolsoConfig, type ReembolsoConfig } from "@/lib/reembolso/config
 import { modoSimultaneas, SIMULTANEAS_PADRAO, type ModoSimultaneas } from "@/lib/tecnico/simultaneas";
 import { lerRegrasPrimeiroAcesso, regrasNoPadrao, type RegrasPrimeiroAcesso } from "@/lib/tecnico/primeiro-acesso";
 import { LOCAIS_EXTERNA_PADRAO, lerLocaisExterna, locaisNoPadrao } from "@/lib/tecnico/unidade-externa";
+import { lerRegrasSituacao, regrasSituacaoNoPadrao, type RegrasSituacao } from "@/lib/tecnico/regras-situacao";
 
 /**
  * REEMBOLSO — a parte da política das despesas de campo que o app usa ao lançar: o limite por categoria (só avisa),
@@ -90,6 +91,11 @@ export interface ConfigApp {
    * Desligado, e o texto próprio da empresa na ciência da LGPD (lib/tecnico/primeiro-acesso)
    */
   primeiroAcesso: RegrasPrimeiroAcesso;
+  /**
+   * Item 9 (2ª rodada, A22+A33): a Situação do equipamento no app — obrigatória (padrão), opcional ou desligada, e se a
+   * foto do problema (Atenção/Parado) é opcional com um lembrete (padrão) ou obrigatória (lib/tecnico/situacao-equipamento)
+   */
+  situacaoEquipamento: RegrasSituacao;
   /** REEMBOLSO: a política das despesas no lançamento (limite por categoria, exige OS, exige foto) */
   politicaDespesas: PoliticaDespesasApp;
   /**
@@ -124,6 +130,7 @@ export const CONFIG_APP_PADRAO: ConfigApp = {
   osSimultaneas: SIMULTANEAS_PADRAO,
   pushRegras: { ...REGRAS_PADRAO },
   primeiroAcesso: lerRegrasPrimeiroAcesso(null),
+  situacaoEquipamento: lerRegrasSituacao(null),
   politicaDespesas: politicaDoApp(null),
   locaisExterna: [...LOCAIS_EXTERNA_PADRAO],
 };
@@ -157,6 +164,8 @@ export interface ConfiguracaoApp {
   appPrimeiroAcesso: unknown;
   /** A31: as opções rápidas do Local da unidade externa (JSON; nulo = o padrão de fábrica) */
   appLocaisExterna: unknown;
+  /** Item 9: a Situação do equipamento no app (JSON; nulo = o padrão de fábrica) */
+  appSituacaoEquipamento: unknown;
   /** REEMBOLSO: lida (não gravada) pelo app — a política vem de Financeiro › Despesas de campo */
   reembolsoConfig?: unknown;
 }
@@ -188,6 +197,7 @@ export const SELECT_CONFIG_APP = {
   appPushRegras: true,
   appPrimeiroAcesso: true,
   appLocaisExterna: true,
+  appSituacaoEquipamento: true,
 } as const;
 
 /** ConfigApp (chaves amigáveis) → payload de Configuracao (chaves app*) para o PUT /api/configuracoes. */
@@ -220,6 +230,8 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
     appPrimeiroAcesso: regrasNoPadrao(lerRegrasPrimeiroAcesso(c.primeiroAcesso)) ? null : lerRegrasPrimeiroAcesso(c.primeiroAcesso),
     // A31: idem — igual ao de fábrica fica nulo
     appLocaisExterna: locaisNoPadrao(lerLocaisExterna(c.locaisExterna)) ? null : lerLocaisExterna(c.locaisExterna),
+    // Item 9: igual ao de fábrica fica nulo (a empresa segue o padrão, inclusive se ele mudar)
+    appSituacaoEquipamento: regrasSituacaoNoPadrao(lerRegrasSituacao(c.situacaoEquipamento)) ? null : lerRegrasSituacao(c.situacaoEquipamento),
   };
 }
 
@@ -228,7 +240,7 @@ export function configAppParaPayload(c: ConfigApp): ConfiguracaoApp {
  * Row ausente = todos os padrões (a linha é criada preguiçosamente em outro lugar).
  */
 export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undefined): ConfigApp {
-  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), politicaDespesas: politicaDoApp(null), locaisExterna: lerLocaisExterna(null) };
+  if (!row) return { ...CONFIG_APP_PADRAO, pushRegras: { ...REGRAS_PADRAO }, primeiroAcesso: lerRegrasPrimeiroAcesso(null), situacaoEquipamento: lerRegrasSituacao(null), politicaDespesas: politicaDoApp(null), locaisExterna: lerLocaisExterna(null) };
   const ou = (v: boolean | null | undefined, padrao: boolean) => (typeof v === "boolean" ? v : padrao);
   return {
     exibirDadosCliente: ou(row.appExibirDadosCliente, CONFIG_APP_PADRAO.exibirDadosCliente),
@@ -255,6 +267,7 @@ export function normalizarConfigApp(row: Partial<ConfiguracaoApp> | null | undef
     osSimultaneas: modoSimultaneas(row.appOsSimultaneas),
     pushRegras: lerRegrasApp(row.appPushRegras),
     primeiroAcesso: lerRegrasPrimeiroAcesso(row.appPrimeiroAcesso),
+    situacaoEquipamento: lerRegrasSituacao(row.appSituacaoEquipamento),
     politicaDespesas: politicaDoApp(row.reembolsoConfig),
     locaisExterna: lerLocaisExterna(row.appLocaisExterna),
   };
