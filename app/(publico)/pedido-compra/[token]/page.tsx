@@ -19,10 +19,14 @@ export default async function PedidoCompraPublicoPage({ params, searchParams }: 
   const p = await prisma.pedidoCompraInterno.findUnique({
     where: { tokenPublico: token },
     include: {
-      empresa: true,
+      // Só o timbre: a linha inteira traria logo e imagens em base64 e os dados bancários da empresa
+      empresa: { select: {
+        nome: true, nomeFantasia: true, cnpj: true, inscricaoEstadual: true, inscricaoMunicipal: true, telefone: true, celular: true,
+        email: true, site: true, logo: true, endereco: true, numero: true, complemento: true, bairro: true, cidade: true, estado: true, cep: true,
+      } },
       itens: { orderBy: { id: "asc" }, include: { produto: { select: { nome: true } } } },
       fornecedor: { select: { nome: true, documento: true, email: true, telefone: true } },
-      comprador: { select: { nome: true } },
+      comprador: { select: { nome: true, email: true, telefone: true } },
       ordemServico: { select: { id: true, numero: true } },
       orcamento: { select: { id: true, codigo: true, ordensServico: { select: { ordemServico: { select: { id: true, numero: true } } }, take: 1 } } },
     },

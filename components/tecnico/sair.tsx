@@ -22,7 +22,8 @@ export function useSair(estado: Pick<EstadoSync, "situacao" | "pendentes">): () 
     if (semSinalParaSair(estado.situacao)) { toast(MSG_SAIR_SEM_SINAL, "info"); return; }
     if (estado.pendentes && !(await confirmar({
       titulo: "Sair com gravações no aparelho?",
-      mensagem: `Há ${estado.pendentes} gravação(ões) no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
+      // g4-32: o plural certo (sem "gravação(ões)")
+      mensagem: `Há ${estado.pendentes === 1 ? "1 gravação" : `${estado.pendentes} gravações`} no aparelho. Ficam guardadas e sobem na próxima entrada neste celular.`,
       confirmarTexto: "Sair mesmo assim", cancelarTexto: "Ficar",
     }))) return;
     try { await signOut({ callbackUrl: "/login" }); }

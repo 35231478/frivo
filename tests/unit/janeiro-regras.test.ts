@@ -106,15 +106,16 @@ describe("despesa: o 'Lançar' diz o que falta", () => {
   const tudo = { categoria: true, valorOk: true, dataOk: true, pagamento: true, descricaoOk: true, foto: true };
   it("na ordem da tela; pronta = nada", () => {
     expect(faltaNaDespesa(tudo)).toEqual([]);
-    expect(faltaNaDespesa({ ...tudo, pagamento: false })).toEqual(["quem pagou"]);
+    expect(faltaNaDespesa({ ...tudo, pagamento: false })).toEqual(["pagamento"]);
     expect(faltaNaDespesa({ categoria: false, valorOk: false, dataOk: false, pagamento: false, descricaoOk: false, foto: false }))
-      .toEqual(["o tipo", "o valor", "um dia válido", "quem pagou", "a descrição", "a foto do cupom"]);
+      .toEqual(["tipo", "valor", "dia válido", "pagamento", "descrição", "foto do cupom"]);
   });
   it("o texto: 'Falta: X.' / 'Falta: X e Y.' / 'Falta: X, Y e Z.'", () => {
     expect(textoFaltaDespesa([])).toBeNull();
-    expect(textoFaltaDespesa(["quem pagou"])).toBe("Falta: quem pagou.");
-    expect(textoFaltaDespesa(["o valor", "a foto do cupom"])).toBe("Falta: o valor e a foto do cupom.");
-    expect(textoFaltaDespesa(["o tipo", "o valor", "quem pagou", "a foto do cupom"])).toBe("Falta: o tipo, o valor, quem pagou e a foto do cupom.");
+    expect(textoFaltaDespesa(["pagamento"])).toBe("Falta: pagamento.");
+    expect(textoFaltaDespesa(["valor", "foto do cupom"])).toBe("Falta: valor e foto do cupom.");
+    // g4-19: o texto do achado, igual
+    expect(textoFaltaDespesa(["tipo", "valor", "pagamento", "foto do cupom"])).toBe("Falta: tipo, valor, pagamento e foto do cupom.");
   });
 });
 

@@ -5,9 +5,13 @@ import { getConfigRelatorio } from "@/lib/relatorio-os/config-server";
 import { executadoPorDoToken } from "@/lib/relatorio-os/executado-por-server";
 import { RelatorioOsDocumento } from "@/components/relatorio/relatorio-os-documento";
 import { AutoPrint } from "@/components/orcamento/auto-print";
+import { metadataImpressaoRelatorio } from "@/lib/impressao/titulo-arquivo-server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Imprimir Relatório da OS", robots: { index: false, follow: false } };
+/** O título é o nome do arquivo ao salvar em PDF */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  return metadataImpressaoRelatorio((await params).token);
+}
 
 /** PDF/impressão do link público = VERSÃO DO CLIENTE. */
 export default async function ImprimirRelatorioOsPage({ params }: { params: Promise<{ token: string }> }) {
@@ -22,9 +26,9 @@ export default async function ImprimirRelatorioOsPage({ params }: { params: Prom
     <>
       <style>{`
         @page { size: A4; margin: 1.5cm; }
-        @media print { body { background: white !important; } .print-hide { display: none !important; } }
+        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
       `}</style>
-      <div className="min-h-screen bg-surface-page py-6 print:bg-white print:py-0">
+      <div className="min-h-screen bg-surface-page py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0">
           <RelatorioOsDocumento dados={dados} config={config} versao="cliente" executadoPor={executadoPor} />
         </div>

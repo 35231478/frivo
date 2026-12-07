@@ -22,7 +22,7 @@ import { BancoTecnico } from "@/lib/tecnico/offline/banco";
 import { MotorSync, PRAZO_ENVIO_MS, PRAZO_LEITURA_MS, emLotes, type EstadoSync, type Situacao } from "@/lib/tecnico/offline/motor";
 import { estadoDaAtividade } from "@/lib/tecnico/offline/estado";
 import { protegerArmazenamento, MSG_SEM_ESPACO } from "@/lib/tecnico/offline/armazenamento";
-import { rotuloSync } from "@/components/tecnico/indicador-sync";
+import { rotuloSync, tomSync } from "@/components/tecnico/indicador-sync";
 import type { NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 const FOTO = `data:image/jpeg;base64,${"A".repeat(4000)}`;
@@ -114,16 +114,18 @@ describe("indicador de estado: o técnico sempre sabe onde está o que ele gravo
   const e = (situacao: Situacao, pendentes = 0, erros = 0): EstadoSync => ({ situacao, pendentes, erros, ultimoSync: null, versao: 0 });
 
   it("cada estado tem rótulo e explicação próprios — offline · sincronizando · sincronizado, e os que pedem ação", () => {
-    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Offline", detalhe: "O que for gravado fica no aparelho" });
-    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Offline · 3", detalhe: "3 gravações no aparelho — sobe quando o sinal voltar" });
+    // g4-34: "Sem sinal" (não "Offline"), a contagem entre parênteses e frases sem travessão
+    expect(rotuloSync(e("offline"))).toMatchObject({ texto: "Sem sinal", detalhe: "O que for gravado fica no aparelho" });
+    expect(rotuloSync(e("offline", 3))).toMatchObject({ texto: "Sem sinal (3)", detalhe: "3 gravações no aparelho. Sobe quando o sinal voltar" });
     expect(rotuloSync(e("sincronizando", 2))).toMatchObject({ texto: "Sincronizando…", detalhe: "Enviando 2 gravações" });
     expect(rotuloSync(e("pendente", 1))).toMatchObject({ texto: "1 a enviar", detalhe: "Envia sozinho em instantes" });
     expect(rotuloSync(e("sincronizado"))).toMatchObject({ texto: "Sincronizado", detalhe: "Tudo enviado ao escritório" });
     expect(rotuloSync(e("erro", 2, 1))).toMatchObject({ texto: "1 não enviada", detalhe: "Toque para ver o motivo" });
-    expect(rotuloSync(e("sessao", 4))).toMatchObject({ texto: "Entre de novo", detalhe: "Sua sessão expirou — nada foi perdido" });
-    // nenhum estado divide o visual com outro (a cor também informa)
-    const classes = (["offline", "sincronizando", "pendente", "sincronizado", "erro"] as Situacao[]).map((x) => rotuloSync(e(x, 1, 1)).classe);
-    expect(new Set(classes).size).toBe(5);
+    expect(rotuloSync(e("sessao", 4))).toMatchObject({ texto: "Entre de novo", detalhe: "Sessão expirada. Nada foi perdido" });
+    expect(Object.values(rotuloSync(e("offline", 3))).join(" ")).not.toMatch(/[—·]/);
+    // nenhum estado divide o visual com outro (a cor do ícone também informa)
+    const tons = (["offline", "sincronizando", "pendente", "sincronizado", "erro"] as Situacao[]).map((x) => tomSync(x));
+    expect(new Set(tons).size).toBe(5);
   });
 
   it("o indicador acompanha a vida real: offline com a contagem → sincronizando → sincronizado", async () => {
@@ -132,13 +134,13 @@ describe("indicador de estado: o técnico sempre sabe onde está o que ele gravo
     s.online = false;
     await motor.registrar([resposta("i1", { status: "OK" }), resposta("i2", { status: "OK" })]);
     await motor.aguardar();
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2"]); // sem sinal fica em Offline: não pisca "Sincronizando…" a cada toque
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal (2)"]); // sem sinal fica em "Sem sinal": não pisca "Sincronizando…" a cada toque
     await motor.registrar([resposta("i1", { status: "NAO_SE_APLICA" })]);
     await motor.aguardar();
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2", "Offline · 3"]);
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal (2)", "Sem sinal (3)"]);
     s.online = true;
     await motor.sincronizar(true);
-    expect(vistos).toEqual(["Sincronizado", "Offline · 2", "Offline · 3", "Sincronizando…", "Sincronizado"]);
+    expect(vistos).toEqual(["Sincronizado", "Sem sinal (2)", "Sem sinal (3)", "Sincronizando…", "Sincronizado"]);
   });
 });
 
@@ -342,7 +344,7 @@ describe("[novo] armazenamento protegido e aviso quando o aparelho não guarda",
       // o navegador NEGOU proteger e há gravação no aparelho: a dica aparece
       armazenamento(false);
       await montar(perfil, motor);
-      expect(caixa.querySelector("[data-painel-sync]")!.textContent).toContain("1 gravação(ões) a enviar.");
+      expect(caixa.querySelector("[data-total-a-enviar]")!.textContent).toBe("1 gravação a enviar.");
       expect(dica()!.textContent).toContain("Instale o app na tela inicial");
       act(() => root.unmount()); caixa.remove();
       // o navegador ACEITOU proteger: sem dica
@@ -355,7 +357,8 @@ describe("[novo] armazenamento protegido e aviso quando o aparelho não guarda",
       s.online = true;
       await motor.sincronizar(true);
       await montar(perfil, motor);
-      expect(caixa.querySelector("[data-painel-sync]")!.textContent).toContain("Nada esperando para enviar.");
+      expect(caixa.querySelector("[data-total-a-enviar]")).toBeNull();
+      expect(caixa.querySelector("[data-estado-sync-painel]")!.textContent).toMatch(/^Sincronizado às \d\d:\d\d$/); // g4-32: uma linha só
       expect(dica()).toBeNull();
       delete (navigator as any).storage;
       window.history.replaceState(null, "", "/");

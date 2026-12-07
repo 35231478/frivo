@@ -8,6 +8,7 @@ import { ProvedorBarraInterna } from "@/components/tecnico/barra-interna";
 const abrirSincronizacao = () => irPara({ ver: "perfil", sec: "sincronizacao" });
 import { signOut } from "next-auth/react";
 import { SincronizarPush } from "@/components/push/sincronizar-push";
+import { AcessoNaSincronizacao } from "@/components/tecnico/acesso-na-sincronizacao";
 import { CalendarDays, Loader2, MessageCircle, Sun, Trophy, UserRound } from "lucide-react";
 import { Avisos, toast } from "@/components/ui/avisos";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,8 @@ export function AppTecnico({ usuario, config, perfilInicial, porteiro = null, pr
     <ProvedorTecnico usuario={usuario} config={config}>
       {/* Hotfix push: refaz a inscrição feita com outra chave e devolve ao servidor a que ele apagou (sem pedir nada) */}
       <SincronizarPush />
+      {/* g4-01: permissão nova vale na próxima sincronização, sem sair e entrar */}
+      <AcessoNaSincronizacao />
       <ProvedorPrimeiroAcesso servidor={primeiroAcesso}>
         <Casca perfilInicial={perfilInicial} resumoPorteiro={porteiro} />
       </ProvedorPrimeiroAcesso>

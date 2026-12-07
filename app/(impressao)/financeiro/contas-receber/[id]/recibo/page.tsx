@@ -9,9 +9,15 @@ import { BotaoImprimir } from "@/components/compras/botao-imprimir";
 import { formatarCpfCnpj, formatarData, formatarMoeda, LABELS_FORMA_PAGAMENTO } from "@/lib/utils";
 import { hrefContaReceber, origemComLink, valorPorExtenso } from "@/lib/financeiro/conta-receber-gestao";
 import { exigirModuloNaPagina } from "@/lib/modulos/pagina";
+import { auth } from "@/lib/auth";
+import { metadataImpressaoRecibo } from "@/lib/impressao/titulo-arquivo-server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Recibo", robots: { index: false, follow: false } };
+/** O título é o nome do arquivo ao salvar em PDF */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, session] = await Promise.all([params, auth()]);
+  return metadataImpressaoRecibo(id, session?.user?.empresaId);
+}
 
 /**
  * Recibo de uma conta a receber RECEBIDA (Financeiro › Contas a receber), da empresa da sessão.
@@ -62,9 +68,9 @@ export default async function ReciboPage({ params }: { params: Promise<{ id: str
     <>
       <style>{`
         @page { size: A4; margin: 1.5cm; }
-        @media print { body { background: white !important; } .print-hide { display: none !important; } }
+        @media print { html, body { background: white !important; } .print-hide { display: none !important; } }
       `}</style>
-      <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:bg-white print:py-0">
+      <div className="min-h-screen bg-surface-page py-4 sm:py-6 print:min-h-0 print:bg-white print:py-0">
         <div className="print-hide max-w-3xl mx-auto mb-3 px-3 sm:px-0">{voltar}</div>
         <div className="max-w-3xl mx-auto bg-white p-4 sm:p-6 md:p-10 sm:rounded-2xl shadow-card print:shadow-none print:rounded-none print:p-0" data-recibo={conta.numero}>
           <CabecalhoEmpresa empresa={empresa} titulo="Recibo" numero={conta.numero} />

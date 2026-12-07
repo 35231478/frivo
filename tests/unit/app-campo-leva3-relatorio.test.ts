@@ -18,7 +18,7 @@ const REL = { link: "/relatorio/atividade/a1?t=TOKEN", empresa: "Polar Clima", o
 describe("mensagem e link do WhatsApp", () => {
   it("a mensagem leva a empresa, a OS e o link (sem o nome do cliente)", () => {
     expect(mensagemRelatorio(REL, "https://app.frivo.com.br/relatorio/atividade/a1?t=TOKEN"))
-      .toBe("Olá! Segue o relatório da visita técnica da Polar Clima (OS-1301): https://app.frivo.com.br/relatorio/atividade/a1?t=TOKEN");
+      .toBe("Olá! Segue o relatório OS-1301 (Polar Clima): https://app.frivo.com.br/relatorio/atividade/a1?t=TOKEN");
   });
 
   it("número brasileiro sem DDI ganha o 55; com DDI fica como está; a máscara sai", () => {

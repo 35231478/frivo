@@ -57,7 +57,7 @@ export function AprovacaoMedicao({ token }: { token: string }) {
     return (
       <div className="bg-white border border-surface-border rounded-card p-6 text-center shadow-card">
         <h3 className="font-display text-ink text-xl font-bold mb-2">Aprovar esta medição</h3>
-        <p className="text-ink-muted text-sm mb-4">Confirme sua aprovação digitalmente com sua assinatura.</p>
+        <p className="text-ink-muted text-sm mb-4">A aprovação leva o seu nome, CPF e assinatura.</p>
         <button
           type="button"
           onClick={() => setAberto(true)}
@@ -75,7 +75,7 @@ export function AprovacaoMedicao({ token }: { token: string }) {
         <h3 className="text-lg font-bold text-ink flex items-center gap-2">
           <CheckCircle2 className="w-5 h-5 text-success-600" /> Confirmar aprovação
         </h3>
-        <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink">cancelar</button>
+        <button type="button" onClick={() => setAberto(false)} className="text-xs text-ink-muted hover:text-ink">Cancelar</button>
       </div>
 
       {erro && (
