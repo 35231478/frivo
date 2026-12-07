@@ -486,8 +486,9 @@ Substitui o que acima diz o contrário.
 
   | Estado | Ponto | Rótulo |
   |---|---|---|
-  | Em andamento (cronômetro correndo) | verde, pulsando (`.ponto-pulsando`; parado com "reduzir movimento") | Em andamento |
-  | Pausada | cinza | Pausada, o motivo e há quanto tempo |
+  | Em andamento (cronômetro correndo) | azul (`acento`), pulsando (`.ponto-pulsando`; parado com "reduzir movimento") — g2-10: o mesmo azul do chip da lista; verde só para feito e Normal | Em andamento |
+  | Pausada | cinza | Pausada (o motivo e há quanto tempo ficam na faixa: "Pausada há 26 min · motivo") |
+  | Não concluída (visita encerrada sem concluir) | cinza | Não concluída (a faixa: "Não concluída: motivo. Aguardando reagendamento.") |
   | No local | cinza | No local |
   | Prazo (vence hoje, atrasada) | — | o prazo em âmbar ou vermelho, em texto (`textoPrazoApp`) |
 
@@ -526,6 +527,32 @@ Substitui o que acima diz o contrário.
   `data-bolha-barra`) e o vidro, a mola e o "reduzir movimento" em `app/globals.css` (`.barra-app*`); testes em
   `tests/unit/barra-capsula-ui.test.ts`
 - Rodapé fixo sobre a barra: `ACIMA_DA_BARRA` e `RODAPE_SOBRE_A_BARRA` em `components/tecnico/os-moldura.tsx`
+
+## Tela da OS e Concluir (varredura g2)
+
+Substitui o que acima diz o contrário.
+
+- **Atendido com pendência** (feito, mas falta item ou foto mínima): o chip diz o que falta, em neutro
+  (`CHIP_PENDENTE`: fundo cinza claro, texto escuro), não "Em andamento". Ex.: "Falta 1", "Sem foto de antes e
+  de depois". A regra do que conta como concluído não muda: o "N de M" continua contando só o completo, e embaixo
+  aparece "1 atendido com pendência". O "Próximo equipamento" da OS aponta para o primeiro não atendido; o
+  atendido com pendência fica para a trava do Concluir.
+- **Próximo da OS**: sem a posição ("1 de 5"), com as mesmas partes do cartão da lista (nome, sala, TAG).
+- **Topo**: o número de equipamentos fica só na aba; "O que fazer" igual ao título não se repete; o (i) não repete
+  "O que fazer" nem "Atividade"; código (nº da OS, QR, TAG) sem `tabular-nums`.
+- **Abas**: um cabeçalho de seção só (`CabecalhoSecao`, `components/tecnico/abas-os.tsx`): título, contagem e o
+  (i) à direita, sem ícone. Foto e material sem equipamento: "Geral da OS"; a seção das fotos: "Fotos gerais".
+  O rótulo do equipamento é um só (`rotuloCurtoEquipamento`): "Split Sala 101 · VR-01".
+- **Menu ⋯**: lista simples (`LISTA_MENU_OS`), sem cartão por item. Com um item só (a despesa), não há ⋯: o link
+  fica no rodapé.
+- **Pausar**: folha de baixo; o sino marca o motivo que avisa o escritório; "Pausar" é o botão principal padrão,
+  fixo no rodapé da folha.
+- **Concluir**: a trava se chama "Falta para concluir", um item por linha, em texto escuro (o vermelho é de erro).
+  Sem a permissão de pular as fotos mínimas, o botão principal é "Tirar as fotos" (abre a primeira sala que falta).
+  A trava de materiais fica colada ao passo Materiais. Os horários numa linha: "17:15–17:56 · 41 min".
+- **"celular", não "aparelho"**, em todo texto do técnico (o aparelho é o de ar).
+- **Conferir fotos**: folha de baixo; "Resolver depois" secundário; "Fechar" (não "Concluído"); as organizadas em
+  cartão neutro (verde é Normal e feito).
 
 Nova tela no app: segue as regras acima e entra com prints antes/depois em 390 px. Se usar a barra lateral,
 registra a exceção em `docs/design-system.md` e no teste de design.

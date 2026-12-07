@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { proximoEquipamento, sobraAFazer, equipamentosAFazer } from "@/lib/tecnico/offline/estado";
-import { estadoDoEquipamento, faltaNoAtendido } from "@/lib/tecnico/estado-do-equipamento";
+import { estadoDoEquipamento, faltaNoAtendido, faltasEmLinhas } from "@/lib/tecnico/estado-do-equipamento";
 import { contarAndamento } from "@/lib/tecnico/topo-os";
 import type { EquipamentoTela, ExecucaoTela } from "@/lib/tecnico/offline/tipos";
 
@@ -104,5 +104,55 @@ describe("g2-03: o Próximo da OS aponta para o que ainda não foi atendido", ()
     expect(proximoEquipamento(comDepois, "s100")).toBe("s102");
     const soAtendido = { equipamentos: [equip("s100", "Sala 100", { feito: true, completo: true }), sala101] } as unknown as ExecucaoTela;
     expect(proximoEquipamento(soAtendido, "s100")).toBe("s101");
+  });
+});
+
+describe("Concluir (g2-40, g2-45, g2-68, g2-70, g2-48)", () => {
+  it("g2-40: o que falta, um item por linha, com o texto do escritório parte a parte", () => {
+    expect(faltasEmLinhas({
+      semResposta: ["Pressão"], semFoto: ["Dreno desobstruído"], semObservacao: ["Ruído"], formulario: { nome: "Vistoria", campos: ["Nota"] }, situacao: ["descricao"],
+    })).toEqual(["1 item sem resposta (“Pressão”)", "Foto em “Dreno desobstruído”", "Observação em “Ruído”", "Formulário “Vistoria”: “Nota”", "O que está acontecendo"]);
+    expect(faltasEmLinhas({ semResposta: [], semFoto: [], semObservacao: [], formulario: null, situacao: [] })).toEqual([]);
+  });
+  it("g2-45: os horários numa linha; g2-68 e g2-70: os textos curtos", async () => {
+    const { textoHorariosConclusao, MSG_IDENTIFICAR_FOTOS, textoFotosSemEquipamento, MSG_FALTA_RESUMO, MSG_TRAVA_MATERIAIS_NO_PASSO, MSG_MOTIVO_NA_FILA, TITULO_FALTA_PARA_CONCLUIR } = await import("@/components/tecnico/execucao");
+    expect(textoHorariosConclusao({ inicio: "17:15", termino: "17:56", duracao: "41 min" })).toBe("17:15–17:56 · 41 min");
+    expect(textoHorariosConclusao({ inicio: null, termino: "17:56", duracao: null })).toBe("17:56");
+    expect(MSG_IDENTIFICAR_FOTOS).toBe("Fotos sem equipamento: identifique antes de concluir.");
+    expect(textoFotosSemEquipamento(1)).toBe("1 foto sem equipamento.");
+    expect(textoFotosSemEquipamento(3)).toBe("3 fotos sem equipamento.");
+    expect(MSG_FALTA_RESUMO).toBe("Escreva o resumo.");
+    expect(MSG_TRAVA_MATERIAIS_NO_PASSO).toBe("Confirme os materiais ou toque em Não usei material.");
+    expect(MSG_MOTIVO_NA_FILA).toMatch(/^Mínimo de \d+ caracteres\.$/);
+    expect(TITULO_FALTA_PARA_CONCLUIR).toBe("Falta para concluir");
+  });
+  it("g2-55 e g2-58: a hora curta do comentário e o (i) curto", async () => {
+    const { quandoCurto, DICA_COMENTARIOS, ROTULO_ABRIR_CHAT } = await import("@/components/tecnico/comentarios");
+    const agora = new Date("2026-12-07T19:30:00Z").getTime(); // 16:30 em Brasília
+    expect(quandoCurto("2026-12-07T19:27:00Z", agora)).toBe("16:27");
+    expect(quandoCurto("2026-12-05T19:27:00Z", agora)).toBe("05/12 16:27");
+    expect(DICA_COMENTARIOS).toBe("Só o escritório vê. O cliente não vê.");
+    expect(ROTULO_ABRIR_CHAT).toBe("Abrir o Chat");
+  });
+  it("g2-66: as fotos do grupo em frase curta", async () => {
+    const { textoFotosDoGrupo } = await import("@/components/tecnico/conferencia-rapida");
+    expect(textoFotosDoGrupo({ antes: 2, depois: 0 })).toBe("2 fotos de antes");
+    expect(textoFotosDoGrupo({ antes: 0, depois: 1 })).toBe("1 foto de depois");
+    expect(textoFotosDoGrupo({ antes: 3, depois: 1 })).toBe("4 fotos: 3 de antes e 1 de depois");
+  });
+  it("g2-49 a g2-53 e g2-61: os textos curtos", async () => {
+    const a = await import("@/components/tecnico/aceite-cliente");
+    expect([a.MSG_ACEITE_SEM_SINAL, a.MSG_ACEITE_SEM_CANAL, a.ROTULO_ENVIANDO_GRAVACOES]).toEqual(["Sem sinal: envie o link depois.", "Cliente sem WhatsApp ou e-mail. Fica pendente no portal.", "Enviando gravações…"]);
+    const { ROTULO_RELATORIO_AGUARDANDO } = await import("@/components/tecnico/relatorio-cliente");
+    expect(ROTULO_RELATORIO_AGUARDANDO).toBe("Relatório: aguardando sinal");
+    const s = await import("@/lib/tecnico/somente-leitura");
+    expect(s.MSG_CANCELADA).toBe("Cancelada pelo escritório.");
+    const v = await import("@/components/tecnico/aviso-cliente");
+    expect(v.MSG_AVISO_PENDENTE).toBe("Sem sinal: aviso pendente.");
+    expect(v.ROTULO_AVISAR_WHATSAPP).toEqual({ A_CAMINHO: "Avisar que estou a caminho", CHEGOU: "Avisar que cheguei" });
+  });
+  it("g2-48: um toast só no orçamento", async () => {
+    const o = await import("@/components/tecnico/precisa-orcamento");
+    expect([o.MSG_ORCAMENTO_MARCADO, o.MSG_ORCAMENTO_DESMARCADO, o.MSG_ORCAMENTO_SEM_SINAL]).toEqual(["Precisa de orçamento: marcado.", "Pedido de orçamento desmarcado.", "Sobe quando houver sinal."]);
   });
 });
