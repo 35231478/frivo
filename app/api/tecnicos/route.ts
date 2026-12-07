@@ -10,6 +10,7 @@ import { jornadaDoCorpo } from "@/lib/colaborador/jornada";
 import { MSG_RT_SEM_CREA, erroDoCadastro, funcaoDoCorpo } from "@/lib/colaborador/funcao";
 import { exigirAlgumaPermissao, exigirPermissao } from "@/lib/permissoes-server";
 import type { Acao } from "@/lib/permissoes";
+import { comFotoPorEndereco } from "@/lib/colaborador/foto-server";
 
 /**
  * Quem pode LISTAR os colaboradores (nome, telefone, CREA): as telas que têm um seletor de colaborador.
@@ -40,13 +41,14 @@ export async function GET(req: NextRequest) {
     },
     orderBy: { nome: "asc" },
     select: {
-      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, avatar: true,
+      id: true, nome: true, telefone: true, especialidades: true, tipo: true, crea: true, atualizadoEm: true,
       competencias: { select: { id: true } },
       veiculoId: true,
     },
   });
 
-  return NextResponse.json(tecnicos);
+  // A foto vai como endereço, não o base64 de cada um (lib/colaborador/foto-server)
+  return NextResponse.json(await comFotoPorEndereco(tecnicos));
 }
 
 export async function POST(req: NextRequest) {
