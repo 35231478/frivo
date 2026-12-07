@@ -637,6 +637,8 @@ model Empresa {
   relatorioEnvios RelatorioEnvio[]
   /// T5 (leva de campo 05/12): equipamentos desvinculados de OS com o que foi apagado (recuperável)
   osEquipamentosRemovidos OsEquipamentoRemovido[]
+  /// A13 (segunda rodada, item 6): os registros do primeiro acesso guiado do app (dados conferidos, ciência da LGPD, Pix)
+  primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
   @@map("empresas")
 }
 
@@ -786,6 +788,9 @@ model Configuracao {
   /// Notificações do colaborador definidas pela gestão: por aviso do app, OBRIGATORIO | OPCIONAL | DESLIGADO
   /// ({ "OS_NOVA": "OBRIGATORIO", … }). Nulo = o padrão do código (lib/push/regras-app › REGRAS_PADRAO).
   appPushRegras            Json?   @map("app_push_regras")
+  /// A13 (segunda rodada, item 6): o primeiro acesso guiado do app — { ativo, itens: { dados: "OBRIGATORIO", … }, textoLgpd }.
+  /// Por item, OBRIGATORIO | RECOMENDADO | DESLIGADO. Nulo = o padrão de fábrica (lib/tecnico/primeiro-acesso)
+  appPrimeiroAcesso        Json?   @map("app_primeiro_acesso")
   /// Despesas de campo: a categoria financeira de cada categoria fixa ({"COMBUSTIVEL": "<id>", …}). Vazio = a de mesmo nome
   despesasCampoCategorias  Json?   @map("despesas_campo_categorias")
   /// REEMBOLSO — a política das despesas de campo e QUANDO reembolsar (lib/reembolso/config.ts; nula = o padrão: sem
@@ -1090,6 +1095,8 @@ model Usuario {
   servicosAdicionais     ServicoAdicional[]
   fotosAdicionais        ServicoAdicionalFoto[]
   syncOperacoes          SyncOperacao[]
+  /// A13: o que esta pessoa registrou no primeiro acesso guiado do app
+  primeiroAcessoRegistros AppPrimeiroAcessoRegistro[]
   anexosOs               OsAnexo[]
   perfilAcessoId         String?                     @map("perfil_acesso_id")
   perfilAcesso           PerfilAcesso?               @relation(fields: [perfilAcessoId], references: [id])
@@ -3028,6 +3035,36 @@ model OsEquipamentoRemovido {
   @@index([atividadeId])
   @@index([equipamentoId])
   @@map("os_equipamentos_removidos")
+}
+
+/// A13 (segunda rodada, item 6) — o PRIMEIRO ACESSO GUIADO do app do técnico: o que fica registrado no servidor (o resto
+/// é do aparelho: permissões, notificações, instalação). Uma linha por toque, vinda da fila do aparelho (idempotente pelo
+/// client_id); a mais recente de cada item vale:
+///  - DADOS: CONFERIDO ("Está tudo certo") ou AVISOU (o texto do técnico, que também vai ao chat do escritório);
+///  - PIX: idem, para os dados de pagamento;
+///  - LGPD: CIENTE, com a versão e o TEXTO exato que ele leu (a prova do que foi informado).
+model AppPrimeiroAcessoRegistro {
+  id        String   @id @default(cuid())
+  empresaId String   @map("empresa_id")
+  usuarioId String   @map("usuario_id")
+  /// DADOS | LGPD | PIX
+  item      String
+  /// CONFERIDO | AVISOU | CIENTE
+  resultado String
+  /// LGPD: a versão (hash) do texto lido
+  versao    String?
+  /// LGPD: o texto lido; AVISOU: o que o técnico escreveu
+  texto     String?
+  /// Gerado no aparelho: reenviar o mesmo toque não duplica
+  clientId  String   @map("client_id")
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, clientId])
+  @@index([empresaId, usuarioId, item])
+  @@map("app_primeiro_acesso_registros")
 }
 
 /// Tipo de resposta de um item do checklist (por ora só OK / Atenção / Não se aplica).
