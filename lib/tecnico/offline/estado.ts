@@ -14,6 +14,7 @@ import { aplicarDesvincular } from "@/lib/tecnico/desvincular";
 import { orcamentoNaTela } from "@/lib/tecnico/precisa-orcamento";
 import { decidirSituacao } from "@/lib/tecnico/situacao-equipamento";
 import { osEncerrada } from "@/lib/os/prazo-execucao";
+import { ordemNoApp } from "@/lib/tecnico/equipamento-na-lista";
 import { calcularGrandeza, ehCalculada, grandezaDoItem, type Grandeza, type LeituraGrandeza } from "@/lib/checklist/faixas";
 import type { ItemTela,
   AdicionalTela, EquipamentoTela, ExecucaoTela, FotoTela, OperacaoFila, RespostaTela, RetratoAtividade,
@@ -410,13 +411,23 @@ export function mexido(e: Pick<EquipamentoTela, "fotos" | "respostas">): boolean
  * O próximo equipamento a fazer depois de `atual`: o seguinte na lista que ainda não está atendido e
  * completo; não havendo, um anterior que foi atendido mas ficou incompleto; senão nenhum (volta à OS).
  * A15: o marcado como não atendido não é "a fazer" (o técnico já decidiu): fica fora do "próximo".
+ * A18: a lista é a da tela — por bloco e sala (lib/tecnico/equipamento-na-lista › ordemNoApp).
  */
 export function proximoEquipamento(x: ExecucaoTela, atualId: string | null): string | null {
-  const lista = x.equipamentos;
+  const lista = ordemNoApp(x.equipamentos);
   const i = atualId ? lista.findIndex((e) => e.equipamento.id === atualId) : -1;
   const depois = lista.slice(i + 1).find((e) => !(e.feito && e.completo) && !naoAtendido(e));
   if (depois) return depois.equipamento.id;
   return lista.slice(0, Math.max(i, 0)).find((e) => e.feito && !e.completo)?.equipamento.id ?? null;
+}
+
+/**
+ * A18: sobra outro equipamento a fazer além de `atualId` (nem atendido e completo, nem marcado como não atendido)?
+ * No último da lista, o botão só diz "Concluir atividade" quando não sobra; sobrando (um pulado, sem tocar), diz
+ * "Concluir equipamento" e volta à lista da OS — concluir a atividade com ele por fazer é decisão do técnico, lá.
+ */
+export function sobraAFazer(x: ExecucaoTela, atualId: string | null): boolean {
+  return x.equipamentos.some((e) => e.equipamento.id !== atualId && !(e.feito && e.completo) && !naoAtendido(e));
 }
 
 /**

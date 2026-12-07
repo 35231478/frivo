@@ -15,7 +15,7 @@ import { confirmar, toast } from "@/components/ui/avisos";
 import { BotaoDitar, BotaoFoto, Miniatura } from "@/components/tecnico/captura";
 import { novoClientId } from "@/lib/tecnico/offline/motor";
 import { useLiberarParaIniciar } from "@/components/tecnico/simultaneas";
-import { MOTIVOS_PADRAO, OBSERVACAO_MAX, problemaDaPausa, textoPausada, type MotivoPausaTela } from "@/lib/pausas/regras";
+import { MOTIVOS_PADRAO, OBSERVACAO_MAX, duracaoCurta, problemaDaPausa, type MotivoPausaTela } from "@/lib/pausas/regras";
 import type { ExecucaoTela, NovaOperacao, RetratoAtividade } from "@/lib/tecnico/offline/tipos";
 
 type Registrar = (ops: NovaOperacao[]) => Promise<void>;
@@ -59,7 +59,7 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
   const gravando = retomando || encerrando;
   if (x.naoConcluida) {
     return (
-      <p className="rounded-card border border-atencao/20 bg-atencao-claro px-3 py-3 text-sm text-atencao-texto" data-visita-nao-concluida>
+      <p className="rounded-card border border-surface-border bg-surface-alt px-3 py-3 text-sm text-ink" data-visita-nao-concluida>
         Visita encerrada como não concluída ({x.naoConcluida.motivo}). O escritório vai reagendar.
       </p>
     );
@@ -76,10 +76,14 @@ export function FaixaPausa({ x, registrar, semRetomar }: { x: ExecucaoTela; regi
     } finally { setEncerrando(false); }
   }
   return (
-    <section className="rounded-card border-2 border-atencao bg-atencao-claro p-4 space-y-3" data-pausada={p.impedimento ? "impedimento" : "intervalo"} aria-live="polite">
-      <p className="flex items-start gap-2 text-base font-bold text-atencao-texto">
-        <PauseCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
-        <span data-texto-pausada>{textoPausada(p, new Date(agora))}</span>
+    // A18: pausada é cinza (parada, sem ser erro nem prazo), com o motivo; sem o ícone de enfeite
+    <section className="rounded-card border border-surface-border bg-surface-alt p-4 space-y-3" data-pausada={p.impedimento ? "impedimento" : "intervalo"} aria-live="polite">
+      {/* Sem travessão: "Pausada", o motivo e há quanto tempo, cada um no seu espaço. Na OS, o topo já diz "Pausada" e o
+          motivo (A18: sem repetir): a faixa fica com o tempo */}
+      <p className="flex flex-wrap items-baseline gap-x-2 text-base text-ink" data-texto-pausada>
+        {!semRetomar && <span className="font-bold">Pausada</span>}
+        {!semRetomar && <span className="font-semibold">{p.motivo}</span>}
+        <span className={semRetomar ? "font-semibold" : "text-ink-muted"}>{semRetomar ? "Há" : "há"} {duracaoCurta(agora - new Date(p.inicio).getTime())}</span>
       </p>
       {p.observacao && <p className="text-sm text-ink break-words" data-observacao-pausa>{p.observacao}</p>}
       {p.impedimento && <p className="text-xs text-ink-muted">O escritório foi avisado.{p.pendente ? " (sobe quando houver sinal)" : ""}</p>}
@@ -113,7 +117,7 @@ export function BotaoPausar({ r, x, registrar, className, aoFechar }: { r: Retra
     <>
       <button type="button" onClick={() => setAberto(true)} data-pausar
         className={cn("w-full rounded-card border border-surface-border bg-white text-ink py-3 text-sm font-semibold inline-flex items-center justify-center gap-2 touch-target", className)}>
-        <PauseCircle className="w-5 h-5 text-atencao-texto" aria-hidden /> Pausar atividade
+        <PauseCircle className="w-5 h-5 text-ink-muted" aria-hidden /> Pausar atividade
       </button>
       {aberto && <ModalPausar r={r} x={x} registrar={registrar} onFechar={() => { setAberto(false); aoFechar?.(); }} />}
     </>
@@ -166,7 +170,8 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
                   className={cn("w-full text-left rounded-card border px-4 py-3 min-h-[48px] text-base font-medium inline-flex items-center justify-between gap-2",
                     sel ? "border-primary-500 bg-primary-50 text-ink ring-2 ring-primary-500/30" : "border-surface-border bg-white text-ink")}>
                   <span>{m.nome}</span>
-                  <span className={cn("text-xs font-semibold rounded-full px-2 py-0.5 shrink-0", m.tipo === "INTERVALO" ? "bg-surface-linha text-ink-muted" : "bg-atencao-claro text-atencao-texto")}>
+                  {/* A18 (varredura): o tipo do motivo em texto, sem pílula */}
+                  <span className="text-xs font-semibold text-ink-muted shrink-0">
                     {m.tipo === "INTERVALO" ? "Intervalo" : "Avisa o escritório"}
                   </span>
                 </button>
@@ -184,7 +189,7 @@ export function ModalPausar({ r, x, registrar, onFechar, aoPausar }: {
           {foto ? <Miniatura src={foto} alt="foto da pausa" pendente onRemover={() => setFoto(null)} /> : <BotaoFoto rotulo="Foto (opcional)" onFoto={setFoto} />}
         </div>
         <button type="button" disabled={!!problema || gravando} onClick={pausar} data-confirmar-pausa
-          className="w-full rounded-card bg-atencao text-white py-4 text-base font-bold disabled:opacity-40 touch-target">Pausar</button>
+          className="w-full rounded-card bg-ink text-white py-4 text-base font-bold disabled:opacity-40 touch-target">Pausar</button>
         {problema && <p className="text-sm text-ink-muted text-center" data-falta-pausa>{problema}</p>}
       </div>
     </Modal>

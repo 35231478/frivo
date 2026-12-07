@@ -350,7 +350,9 @@ describe("'A caminho': opcional — avisa e some, deixando o 'Cheguei'", () => {
     // o estado fala a língua do gestor ("Em deslocamento", tom próprio, na barra e no rótulo); o registro continua "A caminho" (o nome do toque)
     expect(texto(card()!.querySelector("[data-status]"))).toBe("Em deslocamento");
     expect(card()!.querySelector("[data-status]")!.className).toContain("text-deslocamento-texto");
-    expect(card()!.querySelector("[data-barra-status]")!.className).toContain("bg-deslocamento");
+    // A18: o tom no ponto ao lado do rótulo (a barra da linha passou a ser a cor do tipo de OS)
+    expect(card()!.querySelector("[data-status] [data-ponto-estado]")!.className).toContain("bg-deslocamento");
+    expect(card()!.querySelector("[data-barra-status]")).toBeNull();
     expect(recados).toEqual(["Cliente avisado: técnico a caminho."]);
     // ainda não chegou: o card não tem Câmera; só o card tocado mudou
     expect(window.location.search).toBe("");

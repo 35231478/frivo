@@ -301,10 +301,11 @@ describe("pontas soltas: textos e linhas", () => {
 
   // T1 (defeito "cliente cortado numa OS e inteiro noutra"): o cliente na OS usa a identidade da OS (inteiro, o mesmo
   // tratamento da linha do Meu dia); o título do equipamento segue em até 2 linhas
-  it("nome do cliente na OS inteiro (a identidade da OS); título do equipamento: no máximo 2 linhas, com reticências (o completo no title)", () => {
+  it("nome do cliente na OS inteiro (a identidade da OS); título do equipamento: A18, a sala inteira (sem reticências; o nome completo no title)", () => {
     expect(ler("components/tecnico/os-moldura.tsx")).toContain("<LinhasIdentidadeOs id={id} grande");
     expect(ler("components/tecnico/os-moldura.tsx")).not.toContain("data-cliente-topo");
-    expect(ler("components/tecnico/equipamento.tsx")).toContain('line-clamp-2 break-words" title={e.equipamento.titulo} data-titulo-equipamento');
+    expect(ler("components/tecnico/equipamento.tsx")).toContain('break-words" title={e.equipamento.titulo} data-titulo-equipamento>{linha.sala}</button>');
+    expect(ler("components/tecnico/equipamento.tsx")).not.toContain('line-clamp-2 break-words" title={e.equipamento.titulo}');
   });
 
   it("o aviso de 'onde trocar o app de rota' aponta para a linha nova", () => {

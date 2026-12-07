@@ -1,0 +1,31 @@
+/**
+ * Item 17 (pedido do Edione) — o ESTADO do equipamento no chip do cartão, um jeito só em toda lista do app:
+ *   A fazer (neutro) · Em andamento (azul) · Feito (verde, com ✓) · Atenção (âmbar) · Parado (vermelho) · Não atendido (cinza).
+ * Atenção e Parado são a SITUAÇÃO que o técnico marcou (ou, no feito, a que o checklist sugere: a mesma do relatório);
+ * o resto vem do andamento. Puro (sem React): vale no aparelho, sem sinal.
+ */
+import type { EquipamentoTela } from "@/lib/tecnico/offline/tipos";
+import { mexido, naoAtendido } from "@/lib/tecnico/offline/estado";
+import { situacaoNaTela } from "@/lib/tecnico/situacao-equipamento";
+
+export type EstadoEquipamento = "a-fazer" | "andamento" | "feito" | "atencao" | "parado" | "nao-atendido";
+
+export const ROTULO_ESTADO_EQUIPAMENTO: Record<EstadoEquipamento, string> = {
+  "a-fazer": "A fazer", andamento: "Em andamento", feito: "Feito", atencao: "Atenção", parado: "Parado", "nao-atendido": "Não atendido",
+};
+
+/**
+ * O estado do chip. A situação escolhida pelo técnico vale assim que ele marca (Parado no meio do serviço já aparece
+ * na lista); no equipamento feito e completo sem escolha, vale a sugerida pelo checklist (Atenção quando algum item
+ * pediu atenção), como o relatório lê.
+ */
+export function estadoDoEquipamento(e: EquipamentoTela): EstadoEquipamento {
+  if (naoAtendido(e)) return "nao-atendido";
+  const s = situacaoNaTela(e);
+  const marcada = e.completo ? s.marcada : s.escolhida;
+  if (marcada === "PARADO") return "parado";
+  if (marcada === "COM_RESTRICAO") return "atencao";
+  if (e.completo) return "feito";
+  if (!e.feito && !mexido(e)) return "a-fazer";
+  return "andamento";
+}

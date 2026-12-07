@@ -112,7 +112,7 @@ const TITULO_SECAO: Record<SecaoPerfil, string> = {
 const abrir = (sec: SecaoPerfil) => irPara({ ver: "perfil", sec });
 /** O ponto de cor do estado do aparelho na faixa do Perfil (a cor é só do estado) */
 const PONTO_SYNC: Record<EstadoSync["situacao"], string> = {
-  offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-atencao", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600", recusado: "bg-atrasado",
+  offline: "bg-previsto", sincronizando: "bg-acento", pendente: "bg-ink-subtle", erro: "bg-atrasado", sessao: "bg-atrasado", sincronizado: "bg-success-600", recusado: "bg-atrasado",
 };
 
 /**
@@ -326,18 +326,21 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
     <div className={PILHA}>
       {/* O checklist do veículo que o servidor recusou: o motivo fica aqui, com as outras gravações que não subiram */}
       {erroChecklist && (
-        <div className="rounded-card bg-atencao-claro px-4 py-3 space-y-1" data-aviso-checklist-recusado>
-          <p role="alert" className="text-sm text-atencao-texto" data-erro-envio-checklist>Checklist do veículo: {erroChecklist}</p>
+        <div className="rounded-card bg-atrasado-claro px-4 py-3 space-y-1" data-aviso-checklist-recusado>
+          <p role="alert" className="text-sm text-atrasado-texto" data-erro-envio-checklist>Checklist do veículo: {erroChecklist}</p>
           {/* A8 (auditoria 05/12): o aviso sai quando o técnico leu (ou sozinho, no próximo envio que subir) */}
           {checklist.dispensar && (
-            <button type="button" onClick={checklist.dispensar} className="text-sm font-semibold text-atencao-texto underline underline-offset-2 touch-target" data-dispensar-erro-checklist>Entendi</button>
+            <button type="button" onClick={checklist.dispensar} className="text-sm font-semibold text-atrasado-texto underline underline-offset-2 touch-target" data-dispensar-erro-checklist>Entendi</button>
           )}
         </div>
       )}
       <section className={cn(CARTAO, "p-4 space-y-3")} data-painel-sync>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-semibold text-ink">Este aparelho</h2>
-          <span className={cn("text-xs font-semibold rounded-full px-2.5 py-1", r.classe)}>{r.texto}</span>
+          {/* A18: o mesmo ponto e rótulo da faixa do Perfil, sem pílula */}
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink" data-estado-sync-painel={estado.situacao}>
+            <span className={cn("w-2 h-2 shrink-0 rounded-full", PONTO_SYNC[estado.situacao])} aria-hidden />{r.texto}
+          </span>
         </div>
         <p className="text-sm text-ink-muted">{r.detalhe}.{estado.ultimoSync ? ` Última sincronização às ${horaBR(estado.ultimoSync)}.` : ""}</p>
         <p className="text-sm text-ink">{totalAEnviar ? `${totalAEnviar} gravação(ões) a enviar.` : "Nada esperando para enviar."}</p>
@@ -352,7 +355,7 @@ function TelaSincronizacao({ checklist }: { checklist: ChecklistNoPerfil }) {
             {esperando.map((g) => (
               <li key={g.chave} className="py-2 text-sm space-y-0.5" data-a-enviar-item={g.tipo}>
                 <p className="font-semibold text-ink">{g.titulo}{g.n > 1 ? ` (${g.n})` : ""}</p>
-                {g.erro && <p className="text-atencao-texto" data-ultimo-erro>Última tentativa: {g.erro}</p>}
+                {g.erro && <p className="text-ink-muted" data-ultimo-erro>Última tentativa: {g.erro}</p>}
               </li>
             ))}
           </ul>
