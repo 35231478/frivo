@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { DIAS_AVISO_GARANTIA } from "@/lib/equipamento-garantia";
 import { lerPaginacao, um, type ParamsUrl } from "@/lib/listagem";
+import { CAMPOS_ETIQUETA, TIPOS_INTERNOS } from "@/lib/equipamento/alteracoes-campo";
 export { TAMANHOS_PAGINA } from "@/lib/listagem";
 
 /**
@@ -22,6 +23,10 @@ export interface FiltrosListagem {
   garantia: "" | "vigente" | "vencendo" | "vencida" | "sem";
   qr: "" | "com" | "sem";
   fluido: string;
+  /** A24/A30: unidade interna (split, evaporadora, cassete, piso-teto) sem condensadora ligada e sem dados da externa */
+  semExterna: boolean;
+  /** A24/A30: sem nº de série, sem marca ou modelo, ou com dado da etiqueta alterado em campo ainda a conferir */
+  etiquetaAConfirmar: boolean;
   ordem: OrdemListagem;
   dir: "asc" | "desc";
   pagina: number;
@@ -44,11 +49,28 @@ export function lerFiltros(sp: ParamsUrl): FiltrosListagem {
     garantia: (["vigente", "vencendo", "vencida", "sem"] as const).find((g) => g === garantia) ?? "",
     qr: qr === "com" || qr === "sem" ? qr : "",
     fluido: um(sp.fluido),
+    semExterna: um(sp.semExterna) === "1",
+    etiquetaAConfirmar: um(sp.etiqueta) === "1",
     ordem: ORDENS_VALIDAS.includes(ordem) ? ordem : "nome",
     dir: um(sp.dir) === "desc" ? "desc" : "asc",
     ...lerPaginacao(sp),
   };
 }
+
+const vazio = (campo: "externaMarca" | "externaModelo" | "externaNumeroSerie"): Prisma.EquipamentoWhereInput => ({ OR: [{ [campo]: null }, { [campo]: "" }] });
+
+/** A24/A30 "Sem unidade externa" (a mesma regra de `semUnidadeExterna`, lib/equipamento/alteracoes-campo) */
+export const WHERE_SEM_EXTERNA: Prisma.EquipamentoWhereInput = {
+  AND: [{ tipo: { in: [...TIPOS_INTERNOS] } }, { ligadaAId: null }, vazio("externaMarca"), vazio("externaModelo"), vazio("externaNumeroSerie")],
+};
+
+/** A24/A30 "Dados da etiqueta a confirmar": falta série, marca ou modelo, ou um dado da etiqueta alterado em campo a conferir */
+export const WHERE_ETIQUETA_A_CONFIRMAR: Prisma.EquipamentoWhereInput = {
+  OR: [
+    { numeroSerie: null }, { numeroSerie: "" }, { marca: "" }, { modelo: "" },
+    { alteracoesCampo: { some: { situacao: "PENDENTE", campo: { in: [...CAMPOS_ETIQUETA] } } } },
+  ],
+};
 
 /** Filtro de garantia por data de fim (mesma regra de `situacaoGarantia`). */
 function whereGarantia(g: FiltrosListagem["garantia"]): Prisma.EquipamentoWhereInput | null {
@@ -80,6 +102,8 @@ export function montarWhere(
   if (f.fluido) and.push({ fluido: f.fluido });
   if (f.qr === "com") and.push({ qrcode: { isNot: null } });
   if (f.qr === "sem") and.push({ qrcode: { is: null } });
+  if (f.semExterna) and.push(WHERE_SEM_EXTERNA);
+  if (f.etiquetaAConfirmar) and.push(WHERE_ETIQUETA_A_CONFIRMAR);
   if (!ignorar.garantia) {
     const g = whereGarantia(f.garantia);
     if (g) and.push(g);

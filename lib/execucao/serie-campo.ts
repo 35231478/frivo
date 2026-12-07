@@ -15,6 +15,7 @@ import { MSG_MODULO_DESLIGADO } from "@/lib/modulos/catalogo";
 import { MSG_CADASTRO_DESLIGADO } from "@/lib/tecnico/cadastro-equipamento";
 import { podeGravarSerie } from "@/lib/tecnico/leitor-etiqueta";
 import { mesmaChave } from "@/lib/texto/comparar";
+import { registrarSerieDeCampo } from "@/lib/equipamento/alteracoes-campo-server";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 
@@ -47,6 +48,8 @@ export async function gravarSerieEmCampo(ctx: ContextoExecucao, equipamentoId: s
     data: { numeroSerie: serie },
   });
   if (!r.count) return { ok: false, status: 409, erro: MSG_SERIE_JA_PREENCHIDA };
+  // A24/A30: entra em Equipamentos › Conferir cadastro › Alterados em campo (o escritório mantém ou volta ao vazio)
+  await registrarSerieDeCampo({ empresaId, equipamentoId: eq.id, numeroSerie: serie, porId: usuarioId, ordemServicoId: ctx.atividade.ordemServico.id });
 
   const titulo = (eq.nome ?? "").trim() || [eq.marca, eq.modelo].filter((v) => v.trim()).join(" ") || "Equipamento";
   await prisma.osHistorico.create({

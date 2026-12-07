@@ -22,7 +22,7 @@ export default async function EquipamentoPerfilPage({
   const equipamento = await prisma.equipamento.findFirst({
     where: { id, empresaId },
     include: {
-      tipoEquipamento: { select: { id: true, nome: true } },
+      tipoEquipamento: { select: { id: true, nome: true, chaveEnum: true } },
       unidade: { include: { cliente: { select: { id: true, nome: true, nomeFantasia: true } } } },
       qrcode: { select: { id: true, codigo: true, ativo: true } },
     },
@@ -105,11 +105,14 @@ export default async function EquipamentoPerfilPage({
   const ligacoes = await ligacoesDoEquipamento(empresaId, id, equipamento.ligadaAId);
   // A32: a Visão geral, com os mesmos dados da ficha do app (os valores só com Financeiro › Visualizar)
   const visaoGeral = await visaoGeralDoEquipamento(empresaId, id, { permissoes: session!.user!.permissoes, role: session!.user!.role });
+  // A24/A30: os dados deste cadastro alterados em campo, ainda a conferir (o aviso leva a Conferir cadastro)
+  const alteracoesPendentes = await prisma.equipamentoAlteracaoCampo.count({ where: { empresaId, equipamentoId: id, situacao: "PENDENTE" } });
 
   return (
     <EquipamentoPerfil
       visaoGeral={visaoGeral}
       ligacoes={ligacoes}
+      alteracoesPendentes={alteracoesPendentes}
       indicadores={indicadores}
       equipamento={equipamento as any}
       tipoNome={tipoNome}
