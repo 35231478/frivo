@@ -199,7 +199,8 @@ export function BotaoCamera({ rotulo, titulo, passos, marca, className, aoComple
   return (
     <>
       <button type="button" onClick={() => setAberta(passos())} data-botao-camera aria-label={rotuloAcessivel}
-        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-surface-border bg-white text-ink font-semibold touch-target px-3 py-2 text-sm", className)}>
+        // g3-50: o mesmo desenho do BotaoFoto (components/tecnico/captura): borda e letra azuis
+        className={cn("inline-flex items-center justify-center gap-2 rounded-card border border-primary-300 bg-white text-primary-700 font-semibold touch-target active:bg-primary-50 px-3 py-2 text-sm", className)}>
         <Camera className="w-5 h-5" /> {rotulo}
       </button>
       {aberta && aberta.length > 0 && <CameraSequencia passos={aberta} titulo={titulo} marca={marca} onFechar={(completou) => { setAberta(null); if (completou) aoCompletar?.(); }} />}
