@@ -50,7 +50,14 @@ export function DadosPagamentoApp({ aoCarregar }: {
               <p className="text-base font-semibold text-ink break-words" data-dados-pagamento-resumo>{estado.resumo}</p>
               <p className={LEGENDA}>É para onde vai o reembolso das despesas. Para mudar, fale com o escritório.</p>
             </>
-          ) : <p className="text-sm text-ink-muted" data-sem-dados-pagamento>Sem dados de pagamento cadastrados: fale com o escritório.</p>}
+          ) : (
+            // Varredura g1-33: a situação, sem a ordem no meio. No primeiro acesso, o "Avisar o escritório" logo abaixo já
+            // manda o recado; no Perfil, a mesma legenda dos dados cadastrados diz a quem pedir
+            <>
+              <p className="text-sm text-ink-muted" data-sem-dados-pagamento>Sem dados de pagamento cadastrados.</p>
+              {!aoCarregar && <p className={LEGENDA} data-pedir-dados-pagamento>Para cadastrar, fale com o escritório.</p>}
+            </>
+          )}
       </div>
     </section>
   );

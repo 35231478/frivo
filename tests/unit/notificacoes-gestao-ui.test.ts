@@ -91,7 +91,10 @@ describe("Meu dia: 'Ative as notificações: exigido pela empresa'", () => {
     const { PorqueDosAvisos } = await import("@/components/tecnico/primeiros-dias");
     await montar(createElement(PorqueDosAvisos));
     expect($("[data-avisos-exigido]")!.textContent).toBe("Exigido pela empresa");
-    expect($("[data-avisos-passo]")!.textContent).toContain("Falta ativar as notificações");
+    // Varredura g1-32: o passo curto; o porquê no (i)
+    expect($("[data-avisos-passo]")!.textContent!.trim()).toBe("Ative as notificações.");
+    const dica = $("[data-avisos-passo] [data-dica]")!;
+    expect(document.getElementById(dica.getAttribute("aria-describedby")!)!.textContent).toBe("Você fica sabendo na hora de OS nova, reagendada ou de recado do escritório.");
   });
 
   it("feito (ativas neste aparelho): some; sem obrigatório: o cartão de sempre (dispensável, 7 dias)", async () => {

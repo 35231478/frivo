@@ -229,6 +229,12 @@ export interface PrimeiroAcessoServidor {
 
 export const PRIMEIRO_ACESSO_VAZIO: PrimeiroAcessoServidor = { dados: false, lgpdVersao: null, pix: false, assinatura: false, trocarSenha: false, pixAplica: false, temColaborador: false };
 
+/**
+ * Varredura g1-33: sem dados de pagamento cadastrados, o app já sabe o recado — "Avisar o escritório" manda este, na
+ * hora (sem o campo para digitar), no chat e no registro do primeiro acesso.
+ */
+export const MSG_SEM_PIX = "Meus dados de pagamento (Pix) não estão cadastrados.";
+
 /** A mensagem que "Avisar o escritório" manda no chat (conversa do técnico com o escritório, sem OS) */
 export function mensagemAoEscritorio(item: "DADOS" | "PIX", texto: string): string {
   const oQue = item === "DADOS" ? "Conferi meus dados no app e preciso de correção" : "Conferi meus dados de pagamento no app e preciso de correção";

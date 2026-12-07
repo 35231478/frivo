@@ -271,11 +271,13 @@ describe("app › Perfil: dados de pagamento só leitura", () => {
     expect($("[data-dados-pagamento-app] input")).toBeNull();
     expect($$("[data-dados-pagamento-app] button")).toHaveLength(0);
   });
-  it("sem dados: \"Sem dados de pagamento cadastrados: fale com o escritório.\"", async () => {
+  it("sem dados: \"Sem dados de pagamento cadastrados.\" e, na legenda, a quem pedir", async () => {
     await abrirPerfil();
     await clicar($("[data-abrir-dados-pagamento]"));
     await esperarAte(() => !!$("[data-sem-dados-pagamento]"), "sem dados");
-    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados: fale com o escritório.");
+    // Varredura g1-33
+    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados.");
+    expect(texto($("[data-pedir-dados-pagamento]"))).toBe("Para cadastrar, fale com o escritório.");
   });
   it("a linha Despesas mostra o total pendente (só as PENDENTES; aprovadas e reembolsadas não contam) e abre Minhas despesas", async () => {
     servidor = [

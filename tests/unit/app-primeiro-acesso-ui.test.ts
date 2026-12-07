@@ -39,11 +39,13 @@ const DADOS = [{ rotulo: "Nome", valor: "Carlos Exemplo" }, { rotulo: "CPF", val
 
 let atividades: unknown[] = [];
 let enviadas: any[] = [];
+const COM_PIX = { destino: { tipo: "PIX" }, resumo: "Pix · e-mail c***@exemplo.test" };
+let pagamento: unknown = COM_PIX;
 const fetchFalso = vi.fn(async (url: string, init?: RequestInit) => {
   const json = (c: unknown, status = 200) => new Response(JSON.stringify(c), { status, headers: { "content-type": "application/json" } });
   if (url === "/api/tecnico/meu-dia") return json({ tecnico: { id: "t1", nome: "Carlos" }, dia: HOJE, atividades, anteriores: [] });
   if (url === "/api/tecnico/primeiro-acesso") return json({ dados: DADOS });
-  if (url === "/api/tecnico/pagamento") return json({ destino: { tipo: "PIX" }, resumo: "Pix · e-mail c***@exemplo.test" });
+  if (url === "/api/tecnico/pagamento") return json(pagamento);
   if (url === "/api/tecnico/sync") {
     const { operacoes } = JSON.parse(String(init!.body));
     enviadas.push(...operacoes);
@@ -58,7 +60,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(MEIO_DIA);
   (globalThis as any).indexedDB = new IDBFactory();
-  atividades = []; enviadas = []; fetchFalso.mockClear();
+  atividades = []; enviadas = []; pagamento = COM_PIX; fetchFalso.mockClear();
   vi.stubGlobal("fetch", fetchFalso);
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => true });
   // Sem GPS e sem câmera neste "aparelho": os dois itens ficam indisponíveis (não entram no guia)
@@ -183,6 +185,25 @@ describe("A13 — o guia no Meu dia", () => {
     const comentario = enviadas.find((o) => o.tipo === "comentario");
     expect(comentario).toMatchObject({ atividadeId: "sem-os", dados: { texto: mensagemAoEscritorio("DADOS", "O celular mudou") } });
     expect(primeiroAcessoEnviado()[0].dados).toMatchObject({ item: "DADOS", resultado: "AVISOU", texto: "O celular mudou" });
+  });
+
+  it("Varredura g1-33: Pix sem dados cadastrados: 'Avisar o escritório' envia na hora o recado pronto, sem o campo", async () => {
+    pagamento = { destino: null, resumo: null };
+    const entrada = { empresa: "Clima Exemplo", rastrearLocalizacao: false, exigirLocalizacao: false, marcaDaguaCoordenadas: false, lancarDespesas: true, pix: true, textoEmpresa: null };
+    const banco = await BancoTecnico.abrir("uT");
+    await banco.gravar(CHAVE_PRIMEIRO_ACESSO, { dispensados: ["instalar", "foto"] });
+    banco.fechar();
+    await abrirApp({ servidor: { ...SERVIDOR, dados: true, pixAplica: true, lgpdVersao: versaoLgpd(textoLgpd(entrada)) }, esperarPor: () => !!$("[data-guia-primeiro-acesso]") });
+    expect(passo()).toBe("pix");
+    await ate(() => !!$("[data-sem-dados-pagamento]"), "sem dados");
+    expect(texto($("[data-sem-dados-pagamento]"))).toBe("Sem dados de pagamento cadastrados.");
+    expect($("[data-pedir-dados-pagamento]")).toBeNull();
+    expect($("[data-esta-certo]")).toBeNull();
+    await clicar($("[data-avisar-escritorio]"));
+    expect($("[data-texto-aviso]")).toBeNull();
+    await ate(() => primeiroAcessoEnviado().length === 1, "o envio");
+    expect(enviadas.find((o) => o.tipo === "comentario")).toMatchObject({ atividadeId: "sem-os", dados: { texto: "Meus dados de pagamento (Pix) não estão cadastrados." } });
+    expect(primeiroAcessoEnviado()[0].dados).toMatchObject({ item: "PIX", resultado: "AVISOU", texto: "Meus dados de pagamento (Pix) não estão cadastrados." });
   });
 
   it("NÃO INTERROMPE: com atividade em andamento o guia não abre (o Meu dia fica como está)", async () => {
