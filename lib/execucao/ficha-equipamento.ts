@@ -34,10 +34,10 @@ export const rotaFotoApp = (equipamentoId: string) => `/api/tecnico/equipamentos
  * O endereço da capa: a foto "arquivo:" pelo id dela (o cache do aparelho acerta mesmo se reordenarem); a data URL
  * antiga pela posição, com uma versão (o hash) para o cache trocar quando a foto muda. Sem foto (ou inválida): null.
  */
-export function enderecoDaCapa(equipamentoId: string, capa: { arquivo: string | null; dataUrl: boolean; versao: string | null }): string | null {
+export function enderecoDaCapa(equipamentoId: string, capa: { arquivo: string | null; dataUrl: boolean; versao: string | null }, rota: (id: string) => string = rotaFotoApp): string | null {
   const id = capa.arquivo ? idDaFotoArquivo(capa.arquivo) : null;
-  if (id) return `${rotaFotoApp(equipamentoId)}?f=${id}`;
-  if (capa.dataUrl && capa.versao) return `${rotaFotoApp(equipamentoId)}?i=0&v=${capa.versao.slice(0, 12)}`;
+  if (id) return `${rota(equipamentoId)}?f=${id}`;
+  if (capa.dataUrl && capa.versao) return `${rota(equipamentoId)}?i=0&v=${capa.versao.slice(0, 12)}`;
   return null;
 }
 
@@ -50,9 +50,24 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
  * A ficha de cada equipamento da OS (id → FichaRetrato). `atividadeId`: a visita de agora — o que ela mesma registrou
  * não é "anterior" (fica fora dos atendimentos, das medições e das peças).
  */
-export async function fichasParaRetrato(empresaId: string, atividadeId: string, equipamentoIds: readonly string[], config: Pick<ConfigApp, "esconderValores">, quem: QuemVeFicha): Promise<Record<string, FichaRetrato>> {
+export function fichasParaRetrato(empresaId: string, atividadeId: string, equipamentoIds: readonly string[], config: Pick<ConfigApp, "esconderValores">, quem: QuemVeFicha): Promise<Record<string, FichaRetrato>> {
+  return fichasDeEquipamentos(empresaId, equipamentoIds, { foraDaAtividade: atividadeId, esconderValores: config.esconderValores, quem });
+}
+
+/**
+ * A32 — os dados da ficha, um jeito só para o app e o escritório (Equipamentos › Visão geral). O app passa a visita de
+ * agora em `foraDaAtividade` e a rota da foto do app; o escritório não tira nenhuma visita e usa a rota da foto do
+ * escritório (lib/arquivos/foto-equipamento-ref › ROTA_FOTO.escritorio).
+ */
+export async function fichasDeEquipamentos(empresaId: string, equipamentoIds: readonly string[], opcoes: {
+  foraDaAtividade: string | null; esconderValores: boolean; quem: QuemVeFicha; rotaFoto?: (equipamentoId: string) => string;
+}): Promise<Record<string, FichaRetrato>> {
   const ids = [...new Set(equipamentoIds)];
   if (!ids.length) return {};
+  const { quem } = opcoes;
+  const config = { esconderValores: opcoes.esconderValores };
+  // Sem visita a tirar: um id que nenhuma atividade tem (as consultas ficam iguais nos dois usos)
+  const atividadeId = opcoes.foraDaAtividade ?? "";
   const modulos = await mapaDeModulos(empresaId, ["equipamentos", "pmoc"]);
   const historico = modulos.equipamentos && pode(quem.permissoes as Permissoes, "equipamentos", "visualizar", quem.role ?? undefined);
   const lista = Prisma.join(ids);
@@ -71,7 +86,7 @@ export async function fichasParaRetrato(empresaId: string, atividadeId: string, 
       FROM equipamentos WHERE empresa_id = ${empresaId} AND id IN (${lista})
     `,
   ]);
-  const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao })]));
+  const capaDe = new Map(capas.map((c) => [c.id, enderecoDaCapa(c.id, { arquivo: c.arquivo, dataUrl: c.data_url, versao: c.versao }, opcoes.rotaFoto)]));
 
   const fichas: Record<string, FichaRetrato> = {};
   for (const e of cadastros) {

@@ -9,13 +9,15 @@ import { EquipamentoAtivoBotao } from "@/components/equipamentos/equipamento-ati
 import { GerarQrBotao } from "@/components/equipamentos/gerar-qr-botao";
 import { TipoBadge, TipoIcone } from "@/components/equipamentos/tipo-equipamento";
 import { GarantiaSelo, StatusSelo } from "@/components/equipamentos/selos";
+import { VisaoGeralEquipamento } from "@/components/equipamentos/visao-geral-equipamento";
+import type { VisaoGeralEquipamento as DadosVisaoGeral } from "@/lib/equipamento/visao-geral";
 import type { EventoHistorico } from "@/lib/equipamento-historico";
 import { nomeDoEquipamento } from "@/lib/equipamento-descricao";
 import { situacaoGarantia, diasRestantesGarantia } from "@/lib/equipamento-garantia";
 import {
   Pencil, QrCode, ClipboardList, User, ExternalLink, CircleCheck, History, Wrench, FileText, Camera,
   ChevronLeft, ChevronRight, ClipboardPlus, Printer, CalendarCheck, CalendarClock, Hash, ShieldCheck,
-  Cpu, MapPin, IdCard, StickyNote, ListChecks,
+  Cpu, MapPin, IdCard, StickyNote, ListChecks, LayoutDashboard,
 } from "lucide-react";
 import { diasAteDiaCivil } from "@/lib/fuso";
 import { ROTA_FOTO, srcsDasFotos } from "@/lib/arquivos/foto-equipamento-ref";
@@ -36,6 +38,8 @@ interface Props {
   abaInicial?: string;
   /** T3 (17): a condensadora a que ele está ligado e as internas ligadas a ele */
   ligacoes?: { ligadaA: EquipamentoLigacao | null; internas: EquipamentoLigacao[] };
+  /** A32: a Visão geral (as seções da ficha do app mais os valores); ausente = a aba não aparece */
+  visaoGeral?: DadosVisaoGeral | null;
 }
 
 type EquipamentoLigacao = { id: string; nome: string | null; tipo: string; capacidade: string | null; marca: string; modelo: string; localizacao: string | null; patrimonio: string | null; tipoEquipamento: { nome: string } | null };
@@ -43,13 +47,18 @@ type EquipamentoLigacao = { id: string; nome: string | null; tipo: string; capac
 const rotuloLigacao = (l: EquipamentoLigacao) =>
   [nomeDoEquipamento(l), l.localizacao, l.patrimonio && `TAG ${l.patrimonio}`].filter(Boolean).join(", ");
 
-type Aba = "dados" | "atendimentos" | "formularios";
-const ABAS_VALIDAS: Aba[] = ["dados", "atendimentos", "formularios"];
+type Aba = "visao" | "dados" | "atendimentos" | "formularios";
+const ABAS_VALIDAS: Aba[] = ["visao", "dados", "atendimentos", "formularios"];
 
-/** Aceita o nome antigo da aba (?aba=historico) para links já distribuídos. */
-function resolverAba(aba?: string): Aba {
+/**
+ * Aceita o nome antigo da aba (?aba=historico) para links já distribuídos. A32: sem aba pedida, abre na Visão geral
+ * (quando ela vem); ?aba=dados continua abrindo a Ficha técnica.
+ */
+export function resolverAba(aba?: string, temVisao = true): Aba {
   if (aba === "historico") return "atendimentos";
-  return ABAS_VALIDAS.includes(aba as Aba) ? (aba as Aba) : "dados";
+  const padrao: Aba = temVisao ? "visao" : "dados";
+  if (aba === "visao" && !temVisao) return padrao;
+  return ABAS_VALIDAS.includes(aba as Aba) ? (aba as Aba) : padrao;
 }
 
 const COR_STATUS: Record<string, string> = {
@@ -81,7 +90,7 @@ function emQuanto(iso: string) {
   return `em ${dias} dias`;
 }
 
-export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes }: Props) {
+export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDoTempo, indicadores, abaInicial, ligacoes, visaoGeral }: Props) {
   const { pode } = usePermissoes();
   const podeEditar = pode("equipamentos", "editar");
   // Campo-ponte: sem o módulo QR Codes, a ficha não oferece gerar, gerenciar nem imprimir etiqueta
@@ -92,12 +101,13 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   const podeAbrirOs = pode("ordens", "criar");
   const podeEtiqueta = temQr && pode("qrcodes", "visualizar");
   // ?aba=atendimentos abre direto na linha do tempo (ex.: atalho do QR Code para a equipe)
-  const [aba, setAba] = useState<Aba>(resolverAba(abaInicial));
+  const temVisao = !!visaoGeral;
+  const [aba, setAba] = useState<Aba>(resolverAba(abaInicial, temVisao));
   const [fotoAtual, setFotoAtual] = useState(0);
   const abasRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (abaInicial && resolverAba(abaInicial) !== "dados") abasRef.current?.scrollIntoView({ block: "start" });
-  }, [abaInicial]);
+    if (abaInicial && resolverAba(abaInicial, temVisao) !== resolverAba(undefined, temVisao)) abasRef.current?.scrollIntoView({ block: "start" });
+  }, [abaInicial, temVisao]);
 
   const cliente = e.unidade?.cliente;
   const clienteNome = cliente ? (cliente.nomeFantasia ?? cliente.nome) : null;
@@ -130,6 +140,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
   })();
 
   const abas: { id: Aba; label: string; icone: typeof History; badge?: number }[] = [
+    ...(temVisao ? [{ id: "visao" as const, label: "Visão geral", icone: LayoutDashboard }] : []),
     { id: "dados", label: "Ficha técnica", icone: ListChecks },
     { id: "atendimentos", label: "Atendimentos", icone: History, badge: linhaDoTempo.length },
     { id: "formularios", label: "Formulários", icone: ClipboardList, badge: historico.length },
@@ -253,7 +264,7 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
       {/* ── Abas ── */}
       <div ref={abasRef} className="flex gap-1 border-b border-surface-border overflow-x-auto sticky top-0 z-10 bg-surface-page/95 backdrop-blur -mx-1 px-1 scroll-mt-2">
         {abas.map((a) => (
-          <button key={a.id} onClick={() => setAba(a.id)}
+          <button key={a.id} onClick={() => setAba(a.id)} data-aba={a.id} aria-pressed={aba === a.id}
             className={cn("inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors",
               aba === a.id ? "border-primary-500 text-primary-600" : "border-transparent text-ink-muted hover:text-ink")}>
             <a.icone className="w-4 h-4" />
@@ -262,6 +273,9 @@ export function EquipamentoPerfil({ equipamento: e, tipoNome, historico, linhaDo
           </button>
         ))}
       </div>
+
+      {/* ── Visão geral (A32) ── */}
+      {aba === "visao" && visaoGeral && <VisaoGeralEquipamento dados={visaoGeral} onVerAtendimentos={() => setAba("atendimentos")} />}
 
       {/* ── Ficha técnica ── */}
       {aba === "dados" && (
