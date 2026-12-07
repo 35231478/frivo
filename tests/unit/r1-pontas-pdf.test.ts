@@ -74,20 +74,21 @@ describe("(b) o fecho nunca cai sozinho na última folha", () => {
     return { naFolha: t, comConteudo: t.some((s) => /^Relato linha \d+$/.test(s) || s.includes("Execução técnica")) };
   }
 
-  it("em qualquer tamanho de relato, o 'Executado por' sai na mesma folha que o fim do relato", async () => {
+  // R18 (REL-4453): o fecho do relatório da atividade é o "Responsável técnico"
+  it("em qualquer tamanho de relato, o 'Responsável técnico' sai na mesma folha que o fim do relato", async () => {
     for (let n = 1; n <= 90; n += 1) {
       const observacao = Array.from({ length: n }, (_, i) => `Relato linha ${i + 1}`).join("\n");
-      const r = await folhaDoFecho({ atividade: { ...dados().atividade, observacao }, executadoPor: [executor] }, "EXECUTADO POR");
+      const r = await folhaDoFecho({ atividade: { ...dados().atividade, observacao }, executadoPor: [executor] }, "RESPONSÁVEL TÉCNICO");
       expect(r.comConteudo, `relato de ${n} linhas`).toBe(true);
       // a última linha do relato fica na folha do fecho
       expect(r.naFolha, `relato de ${n} linhas`).toContain(`Relato linha ${n}`);
     }
   });
 
-  it("o mesmo para a linha do técnico (sem 'Executado por') e com a do cliente", async () => {
+  it("o mesmo sem o 'Executado por' (o técnico da atividade) e com o cliente ao lado", async () => {
     for (let n = 1; n <= 90; n += 3) {
       const observacao = Array.from({ length: n }, (_, i) => `Relato linha ${i + 1}`).join("\n");
-      const semExecutado = await folhaDoFecho({ atividade: { ...dados().atividade, observacao } }, "Técnico responsável");
+      const semExecutado = await folhaDoFecho({ atividade: { ...dados().atividade, observacao } }, "RESPONSÁVEL TÉCNICO");
       expect(semExecutado.naFolha, `relato de ${n} linhas`).toContain(`Relato linha ${n}`);
       const aceite = { nome: "Marina Alves", assinatura: null, confirmadoEm: new Date("2026-12-05T18:00:00Z"), noLocal: true };
       const comCliente = await folhaDoFecho({ atividade: { ...dados().atividade, observacao }, executadoPor: [executor], aceite }, "Marina Alves");
@@ -99,7 +100,7 @@ describe("(b) o fecho nunca cai sozinho na última folha", () => {
     // fotos que enchem a folha até perto do fim, para a seção cair na virada
     for (const qtd of [3, 6, 9, 12]) {
       const fotos: FotoRelatorio[] = Array.from({ length: qtd }, () => ({ url: PAISAGEM, legenda: "", momento: null }));
-      const r = await folhaDoFecho({ equipamentos: [bloco(fotos)], executadoPor: [executor] }, "EXECUTADO POR");
+      const r = await folhaDoFecho({ equipamentos: [bloco(fotos)], executadoPor: [executor] }, "RESPONSÁVEL TÉCNICO");
       expect(r.naFolha.some((s) => s.includes("Execução técnica")), `${qtd} fotos`).toBe(true);
     }
   });

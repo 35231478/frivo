@@ -25,7 +25,9 @@ export const NAO_ESPERAM: ReadonlySet<string> = new Set(["comentario"]);
 // não da visita
 // Item 9 (A33): o áudio do "O que está acontecendo" também — recusado (ex.: áudio inválido, atividade já concluída por
 // outro), ele volta a pedir a descrição na tela (NAO_VALEM_RECUSADAS), mas não segura o checklist, as fotos e o Concluir
-export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao"]);
+// A23: a etiqueta lida depois do cadastro (só preenche o vazio) recusada (ex.: o escritório desligou o cadastro em campo)
+// também: é do cadastro, e o serviço não espera por ela
+export const NAO_TRAVAM: ReadonlySet<string> = new Set(["scan", "comentario", "fotoChatEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desfazerCadastroEquipamento", "gravarSerie", "desvincularEquipamento", "situacaoEquipamento", "fotoMomento", "iniciarLimpeza", "primeiroAcesso", "fotoCadastroEquipamento", "audioSituacao", "etiquetaLida"]);
 
 /**
  * Decisão D3 (varredura do chat) — o que NÃO marca o início de uma atividade agendada: "A caminho" e "Cheguei" (como

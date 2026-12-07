@@ -18,11 +18,42 @@ interface ConteudoRelatorio {
   modelo: string | null; higienizacaoPadrao: DadosHigienizacao; equipamentos: EquipamentoConteudo[];
   /** A17: produto, fabricante e registro dos materiais lançados com registro (null = nenhum) */
   higienizacaoDosMateriais?: Pick<DadosHigienizacao, "produto" | "fabricante" | "registro"> | null;
+  /** R13: a conclusão e o próximo passo automáticos (das situações); em branco, saem estes */
+  conclusaoAutomatica?: { texto: string; proximoPasso: string | null } | null;
 }
 
 /** O escritório mudou a situação ou o que precisa deste equipamento no editor? */
 const mexido = (e: EquipamentoConteudo, lido: EquipamentoConteudo | undefined) =>
   !lido || (e.situacao ?? null) !== (lido.situacao ?? null) || (e.necessidade ?? "").trim() !== (lido.necessidade ?? "").trim();
+
+/**
+ * R13: a conclusão ou o próximo passo. Em branco, o relatório leva o automático (montado das situações), que aparece
+ * no campo como sugestão; "Editar o automático" copia o texto para o campo, e o escritório ajusta
+ */
+function CampoComAutomatico({ rotulo, valor, automatico, onChange, campo, longo = false }: {
+  rotulo: string; valor: string; automatico: string | null; onChange: (t: string) => void; campo: Campo; longo?: boolean;
+}) {
+  const sugestao = automatico ?? (campo === "relatorioProximoPasso" ? "Ex.: orçamento da troca do compressor" : "");
+  return (
+    <div className="space-y-1" data-campo-com-automatico={campo}>
+      <FormField label={rotulo} dica={automatico ? "Em branco, o relatório leva este texto, montado das situações dos equipamentos." : undefined}>
+        {longo
+          ? <Textarea value={valor} maxLength={2000} placeholder={sugestao} onChange={(e) => onChange(e.target.value)} data-campo={campo} />
+          : <Input value={valor} maxLength={2000} placeholder={sugestao} onChange={(e) => onChange(e.target.value)} data-campo={campo} />}
+      </FormField>
+      {automatico && !valor.trim() && (
+        <Button variant="ghost" size="sm" onClick={() => onChange(automatico)} data-editar-automatico={campo}>Editar o automático</Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * R12: o "Produto aplicado" aparece no editor na higienização, quando a atividade tem material lançado com registro
+ * ou quando o escritório já escreveu um produto
+ */
+const comProduto = (d: ConteudoRelatorio) => d.modelo === "HIGIENIZACAO" || !!d.higienizacaoDosMateriais
+  || [d.higienizacaoProduto, d.higienizacaoFabricante, d.higienizacaoRegistro, d.higienizacaoMetodo].some((v) => (v ?? "").trim());
 
 type Campo ="acompanhanteNome" | "acompanhanteFuncao" | "relatorioConclusao" | "relatorioProximoPasso" | "higienizacaoProduto" | "higienizacaoFabricante" | "higienizacaoRegistro" | "higienizacaoMetodo";
 
@@ -62,7 +93,7 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
   async function salvar() {
     if (!dados) return;
     setSalvando(true); setErro("");
-    const higienizacao = dados.modelo === "HIGIENIZACAO" ? {
+    const higienizacao = comProduto(dados) ? {
       higienizacaoProduto: dados.higienizacaoProduto, higienizacaoFabricante: dados.higienizacaoFabricante,
       higienizacaoRegistro: dados.higienizacaoRegistro, higienizacaoMetodo: dados.higienizacaoMetodo,
     } : {};
@@ -84,7 +115,10 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
   const v = (c: Campo) => dados?.[c] ?? "";
   // Em branco: os materiais lançados com registro; sem eles, o padrão da empresa (plano B)
   const materiais = dados?.higienizacaoDosMateriais ?? null;
-  const padrao = materiais ? { ...materiais, metodo: dados?.higienizacaoPadrao?.metodo ?? null } : dados?.higienizacaoPadrao;
+  // O padrão da empresa só vale na higienização (R12: nos outros tipos, só o material lançado)
+  const higienizacao = dados?.modelo === "HIGIENIZACAO";
+  const padrao = materiais ? { ...materiais, metodo: higienizacao ? dados?.higienizacaoPadrao?.metodo ?? null : null } : higienizacao ? dados?.higienizacaoPadrao : null;
+  const automatica = dados?.conclusaoAutomatica ?? null;
 
   return (
     <>
@@ -131,18 +165,18 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
                 </fieldset>
               )}
 
-              {dados.modelo === "HIGIENIZACAO" && (
+              {comProduto(dados) && (
                 <fieldset className="space-y-3" data-higienizacao-atividade>
-                  <legend className="text-sm font-semibold text-ink mb-1">Higienização</legend>
-                  <p className="text-xs text-ink-muted" data-origem-higienizacao={materiais ? "materiais" : "padrao"}>
-                    {materiais
+                  <legend className="text-sm font-semibold text-ink mb-1">Produto aplicado</legend>
+                  <p className="text-xs text-ink-muted" data-origem-higienizacao={materiais || !higienizacao ? "materiais" : "padrao"}>
+                    {materiais || !higienizacao
                       ? "Em branco, sai o produto com registro lançado nesta atividade."
                       : "Em branco: o produto com registro lançado nesta atividade; sem nenhum, o padrão da empresa."}
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <FormField label="Produto usado"><Input value={v("higienizacaoProduto")} maxLength={300} placeholder={padrao?.produto ?? ""} onChange={(e) => mudar("higienizacaoProduto", e.target.value)} /></FormField>
+                    <FormField label="Produto"><Input value={v("higienizacaoProduto")} maxLength={300} placeholder={padrao?.produto ?? ""} onChange={(e) => mudar("higienizacaoProduto", e.target.value)} /></FormField>
                     <FormField label="Fabricante"><Input value={v("higienizacaoFabricante")} maxLength={300} placeholder={padrao?.fabricante ?? ""} onChange={(e) => mudar("higienizacaoFabricante", e.target.value)} /></FormField>
-                    <FormField label="Registro"><Input value={v("higienizacaoRegistro")} maxLength={300} placeholder={padrao?.registro ?? ""} onChange={(e) => mudar("higienizacaoRegistro", e.target.value)} /></FormField>
+                    <FormField label="Registro"><Input value={v("higienizacaoRegistro")} maxLength={300} placeholder={padrao?.registro ?? "Ex.: registro na Anvisa"} onChange={(e) => mudar("higienizacaoRegistro", e.target.value)} /></FormField>
                   </div>
                   <FormField label="Método"><Textarea value={v("higienizacaoMetodo")} maxLength={2000} placeholder={padrao?.metodo ?? ""} onChange={(e) => mudar("higienizacaoMetodo", e.target.value)} /></FormField>
                 </fieldset>
@@ -150,8 +184,9 @@ export function ConteudoRelatorioAtividade({ osId, atividadeId }: { osId: string
 
               <fieldset className="space-y-3">
                 <legend className="text-sm font-semibold text-ink mb-1">Conclusão</legend>
-                <FormField label="Conclusão"><Textarea value={v("relatorioConclusao")} maxLength={2000} onChange={(e) => mudar("relatorioConclusao", e.target.value)} data-campo="relatorioConclusao" /></FormField>
-                <FormField label="Próximo passo"><Input value={v("relatorioProximoPasso")} maxLength={2000} placeholder="Ex.: orçamento da troca do compressor" onChange={(e) => mudar("relatorioProximoPasso", e.target.value)} data-campo="relatorioProximoPasso" /></FormField>
+                {/* R13: em branco, sai o texto automático das situações (no campo, como sugestão); "Editar" o traz para o campo */}
+                <CampoComAutomatico rotulo="Conclusão" valor={v("relatorioConclusao")} automatico={automatica?.texto ?? null} onChange={(t) => mudar("relatorioConclusao", t)} campo="relatorioConclusao" longo />
+                <CampoComAutomatico rotulo="Próximo passo" valor={v("relatorioProximoPasso")} automatico={automatica?.proximoPasso ?? null} onChange={(t) => mudar("relatorioProximoPasso", t)} campo="relatorioProximoPasso" />
               </fieldset>
 
               <div className="flex flex-wrap items-center justify-end gap-3">

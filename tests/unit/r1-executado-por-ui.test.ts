@@ -3,7 +3,7 @@
  * R1 "Executado por" nas telas (DOM de verdade; o servidor é um substituto):
  *  - o bloco: assinatura desenhada × nome em letra de rubrica, um bloco por técnico, nada quando não há executor;
  *  - o relatório da OS: com a seção desligada na configuração, o bloco some;
- *  - o relatório da atividade: com executor, o "Técnico responsável" antigo sai; sem, volta;
+ *  - o relatório da atividade (R18, REL-4453): o fecho é o "Responsável técnico" com o código de verificação;
  *  - a ficha do colaborador: desenhar e salvar (PUT), quadro vazio, excluir com confirmação (DELETE), sem permissão só vê.
  * Regras e servidor: r1-executado-por(.pg).test.ts. Dados fictícios.
  */
@@ -123,19 +123,29 @@ describe("nos documentos", () => {
     expect(renderToStaticMarkup(createElement(RelatorioOsDocumento, { dados, config, versao: "interna", executadoPor: [exec({})] }))).toContain('data-secao="executadoPor"');
   });
 
-  it("relatório da atividade: com executor o 'Técnico responsável' antigo sai; sem executor, volta como era", async () => {
+  it("relatório da atividade (R18, REL-4453): o fecho é o 'Responsável técnico' com o código; assinatura só a capturada, nunca a rubrica", async () => {
     const { AtividadeDocumento } = await import("@/components/relatorio/atividade-documento");
     const base = {
       empresa: os().empresa, os: { numero: "OS-901", criadoEm: new Date("2026-11-01T12:00:00Z"), cliente: os().cliente }, numero: "REL-1",
       atividade: { id: "a1", titulo: "Preventiva", status: "CONCLUIDA", criadoEm: new Date("2026-11-01T12:00:00Z"), dataAgendada: null, duracaoMin: null, observacao: null, resumo: null, respostas: [], equipamentos: [], respostasEquipamento: [], tecnico: { nome: "Rafael Moreira Teste" }, tipoOs: null } as any,
-      equipamentos: [],
+      equipamentos: [], verificacao: { codigo: "AB12-CD34" },
     };
     const com = renderToStaticMarkup(createElement(AtividadeDocumento, { ...base, executadoPor: [exec({ assinatura: ASS })] }));
-    expect(com).toContain('data-secao="executadoPor"');
-    expect(com).not.toContain("Técnico responsável");
+    expect(com).not.toContain('data-secao="executadoPor"');
+    expect(com).toContain("Responsável técnico");
+    expect(com).toContain("data-assinatura-responsavel");
+    expect(com).not.toContain("data-rubrica-executor");
+    expect(com).toContain('data-codigo-verificacao');
+    expect(com).toContain("AB12-CD34");
+    // sem assinatura capturada: nada no lugar
+    const semAss = renderToStaticMarkup(createElement(AtividadeDocumento, { ...base, executadoPor: [exec({ assinatura: null })] }));
+    expect(semAss).not.toContain("data-assinatura-responsavel");
+    expect(semAss).not.toContain("data-rubrica-executor");
+    // sem o "Executado por" (seção desligada): o técnico da atividade, sem assinatura
     const sem = renderToStaticMarkup(createElement(AtividadeDocumento, base));
-    expect(sem).not.toContain('data-secao="executadoPor"');
-    expect(sem).toContain("Técnico responsável");
+    expect(sem).toContain("Rafael Moreira Teste");
+    expect(sem).toContain("data-responsavel-tecnico");
+    expect(sem).not.toContain("Técnico executor");
   });
 });
 

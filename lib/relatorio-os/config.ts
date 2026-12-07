@@ -32,7 +32,7 @@ export const SECOES_RELATORIO = [
   { id: "tempos", label: "Horários e duração", dica: "Início e duração de cada atividade." },
   { id: "observacoes", label: "Observações", dica: "Observações da OS e do relatório." },
   { id: "assinaturas", label: "Assinaturas", dica: "Assinaturas coletadas e campos para assinatura do responsável e do cliente." },
-  { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. Vale também para o relatório da atividade e o PDF." },
+  { id: "executadoPor", label: "Executado por", dica: "No fim do relatório: assinatura, nome, função e registro de cada técnico que executou, com a data da conclusão. No relatório da atividade e no PDF, o fecho é o Responsável técnico: a assinatura só quando foi capturada." },
 ] as const;
 
 /**
@@ -42,8 +42,9 @@ export const SECOES_RELATORIO = [
 export const SECOES_ATIVIDADE = [
   { id: "situacaoEquipamento", modelo: null, label: "Situação por equipamento", dica: "Normal, atenção ou parado, com o que foi encontrado e o que cada equipamento precisa. Vai no resumo do topo e no bloco do equipamento." },
   { id: "acompanhante", modelo: null, label: "Quem acompanhou no local", dica: "Nome e função de quem acompanhou o serviço pelo cliente." },
-  { id: "conclusao", modelo: null, label: "Conclusão e próximo passo", dica: "Texto do escritório, escrito na OS (aba Relatórios). Ex.: orçamento será enviado até 20/12." },
-  { id: "higienizacaoProduto", modelo: "HIGIENIZACAO", label: "Produto usado", dica: "Produto, fabricante e registro. O padrão da empresa vale quando a OS não informa outro." },
+  { id: "conclusao", modelo: null, label: "Conclusão e próximo passo", dica: "Sai das situações dos equipamentos (ex.: 31 funcionando, 1 parado e o que ele tem; próximo passo: orçamento de reparo). O escritório pode escrever outro na OS, aba Relatórios." },
+  // R12 (REL-4453): o "Produto aplicado" sai em qualquer tipo de OS que tenha produto com registro lançado ou informado
+  { id: "higienizacaoProduto", modelo: null, label: "Produto aplicado", dica: "Produto, fabricante e registro Anvisa: o informado na OS ou o material lançado com registro. Na higienização, o padrão da empresa vale quando a OS não tem nenhum." },
   { id: "higienizacaoMetodo", modelo: "HIGIENIZACAO", label: "Método", dica: "Como a higienização foi feita." },
 ] as const satisfies readonly { id: string; modelo: ModeloRelatorioId | null; label: string; dica: string }[];
 

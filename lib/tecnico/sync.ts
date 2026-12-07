@@ -27,6 +27,8 @@ import { desfazerCadastroEquipamento } from "@/lib/execucao/desfazer-cadastro";
 import { desfazerCadastroSchema } from "@/lib/tecnico/desfazer-cadastro";
 import { gravarSerieEmCampo } from "@/lib/execucao/serie-campo";
 import { gravarFotoCadastroEmCampo } from "@/lib/execucao/foto-cadastro-campo";
+import { preencherPelaEtiqueta } from "@/lib/execucao/etiqueta-campo";
+import { etiquetaLidaSchema } from "@/lib/tecnico/etiqueta-sem-sinal";
 import { desvincularEquipamento } from "@/lib/execucao/desvincular-equipamento";
 import { desvincularSchema } from "@/lib/tecnico/desvincular";
 import { avisoClienteSchema } from "@/lib/tecnico/aviso-cliente";
@@ -113,6 +115,8 @@ export const operacaoSchema = z.discriminatedUnion("tipo", [
   z.object({ ...base, tipo: z.literal("gravarSerie"), equipamentoId: id, dados: z.object({ numeroSerie: z.string().trim().min(1).max(80) }).strict() }).strict(),
   // Item 7 (ficha do equipamento): "Adicionar foto" no cadastro SEM foto (só preenche o vazio — servidor confere)
   z.object({ ...base, tipo: z.literal("fotoCadastroEquipamento"), equipamentoId: id, dados: z.object({ dataUrl: z.string().min(30) }).strict() }).strict(),
+  // A23: a etiqueta lida DEPOIS do cadastro (sem sinal na hora, ou salvo sem esperar) — só preenche o vazio (servidor confere)
+  z.object({ ...base, tipo: z.literal("etiquetaLida"), equipamentoId: id, dados: etiquetaLidaSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicional"), dados: adicionalSchema }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalRemover"), dados: ref }).strict(),
   z.object({ ...base, tipo: z.literal("adicionalFoto"), dados: fotoAdicionalSchema }).strict(),
@@ -205,8 +209,11 @@ const OQUE_ATRASADA: Partial<Record<Operacao["tipo"], string>> = {
   precisaOrcamento: "o pedido de orçamento",
   presentes: "quem estava junto",
 };
-/** O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação */
-const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda"]);
+/**
+ * O que passa a atividade concluída (ou cancelada) por regra própria — quem decide é a ação. A23: a etiqueta lida
+ * depois do cadastro também (o técnico pode ter concluído sem sinal antes de a leitura sair; só a cancelada recusa)
+ */
+const PASSAM_BLOQUEADA: ReadonlySet<string> = new Set(["concluir", "aceite", "comentario", "fotoChatEquipamento", "despesa", "fotoOsLegenda", "fotoLegenda", "etiquetaLida"]);
 
 export interface ResultadoOperacao {
   id: string;
@@ -281,6 +288,7 @@ async function executar(ator: Ator, op: Operacao, lote: OpcoesLote): Promise<Res
     case "desfazerCadastroEquipamento": return desfazerCadastroEquipamento(ctx, op.dados);
     case "gravarSerie": return gravarSerieEmCampo(ctx, op.equipamentoId, op.dados);
     case "fotoCadastroEquipamento": return gravarFotoCadastroEmCampo(ctx, op.equipamentoId, op.dados);
+    case "etiquetaLida": return preencherPelaEtiqueta(ctx, op.equipamentoId, op.dados);
     case "adicional": return salvarAdicional(ctx, op.dados);
     case "adicionalRemover": return removerAdicional(ctx, op.dados);
     case "adicionalFoto": return fotoAdicional(ctx, op.dados);

@@ -249,6 +249,26 @@ Substitui o que acima diz o contrário.
 - Regras: `lib/tecnico/tipo-sugestao.ts`; servidor: `lib/execucao/tipo-sugestao-server.ts`; tela:
   `components/tecnico/cadastro-equipamento.tsx`.
 
+## Etiqueta sem sinal (A23, item 10, 2ª rodada)
+
+- **Sem sinal não é erro**: embaixo da foto da etiqueta, em cinza (`text-ink-muted`), com o ícone de sem sinal,
+  "Sem sinal: a etiqueta será lida quando o sinal voltar." Uma linha, sem vermelho e sem parágrafo.
+- **Ler de novo**: botão de texto (`text-primary-700`, ícone de girar) ao lado do aviso; lê a MESMA foto, que fica no
+  aparelho. Aparece quando não leu (sem sinal ou "Não deu para ler a etiqueta: digite os dados.").
+- **O sinal voltou**: a foto é lida sozinha; o que veio entra só nos campos vazios e fica "Lido da etiqueta: confira
+  os campos." em verde, como na leitura com sinal.
+- **Salvar não espera**: o botão Salvar não trava na leitura. Lida depois, ela preenche só o que ficou vazio (nunca
+  troca o digitado nem o tipo) e o técnico vê "Etiqueta lida: marca e modelo de Sala 201." (toast).
+- **Tipo sem leitura**: com a etiqueta fotografada e não lida, a barra de sugestões do A16 mostra 4 botões (os tipos
+  mais usados da empresa), em vez de 3, em 2 × 2 (em 4 colunas, "Condensadora" não cabe a 390 px). Com A16
+  desligado, o campo como era.
+- No leitor ("Ler etiqueta ou QR"): sem sinal, o título continua o do leitor (não "Etiqueta não lida"), o aviso em
+  cinza, "Cadastrar este equipamento" (leva a foto para o cadastro, onde é lida quando o sinal voltar), "Ler de novo"
+  e Cancelar. Com o leitor aberto, a foto também é lida sozinha quando o sinal volta.
+- Regras: `lib/tecnico/etiqueta-sem-sinal.ts`; no aparelho: `lib/tecnico/offline/etiqueta-guardada.ts`; servidor:
+  `lib/execucao/etiqueta-campo.ts`; tela: `components/tecnico/cadastro-equipamento.tsx` e
+  `components/tecnico/leitor-etiqueta.tsx`.
+
 ## Ficha do equipamento (item 7, 2ª rodada)
 
 - Abre pelo nome (a sala) no topo do equipamento, em **tela cheia** (`TelaInterna`), com o voltar "o equipamento".
