@@ -118,6 +118,27 @@ describe.skipIf(!URL_PG)("A23 — etiqueta lida depois do cadastro (PostgreSQL r
     expect(await historico()).toEqual(["Sala 201: nº de série, marca, modelo e capacidade (FIC-0001, Marca Fictícia, MF-12, 12000 BTU/h), lidos da etiqueta depois do cadastro (app do técnico)."]);
   });
 
+  it("A24: o que a etiqueta preencheu entra em Alterados em campo (a conferir); com a correção desligada, já mantido", async () => {
+    const alteracoes = async () => (await prisma.equipamentoAlteracaoCampo.findMany({ orderBy: { campo: "asc" } }))
+      .map((a: any) => [a.equipamentoId, a.campo, a.valorAntes, a.valorDepois, a.origem, a.situacao, a.ordemServicoId, a.porId]);
+    await prisma.equipamentoAlteracaoCampo.deleteMany({});
+    await sync([op("a1", "eqVazio", LIDA)]);
+    expect(await alteracoes()).toEqual([
+      ["eqVazio", "capacidade", null, "12000 BTU/h", "ETIQUETA", "PENDENTE", "osA", "uT"],
+      ["eqVazio", "marca", null, "Marca Fictícia", "ETIQUETA", "PENDENTE", "osA", "uT"],
+      ["eqVazio", "modelo", null, "MF-12", "ETIQUETA", "PENDENTE", "osA", "uT"],
+      ["eqVazio", "numeroSerie", null, "FIC-0001", "ETIQUETA", "PENDENTE", "osA", "uT"],
+    ]);
+    await prisma.equipamentoAlteracaoCampo.deleteMany({});
+    await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCorrigirEquipamento: "NAO" } });
+    try {
+      await sync([op("a1", "eqDigitado", LIDA)]);
+      expect(await alteracoes()).toEqual([["eqDigitado", "modelo", null, "MF-12", "ETIQUETA", "MANTIDA", "osA", "uT"]]);
+    } finally {
+      await prisma.configuracao.update({ where: { empresaId: "e1" }, data: { appCorrigirEquipamento: "CONFERENCIA" } });
+    }
+  });
+
   it("o que o técnico digitou nunca é trocado: só o vazio entra", async () => {
     const [r] = await sync([op("a1", "eqDigitado", LIDA)]);
     expect(r.dados.preenchidos).toEqual(["modelo"]);

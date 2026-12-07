@@ -18,6 +18,8 @@ import { ehUnidadeExterna } from "@/lib/equipamento-externa";
 import {
   avisoEtiquetaLida, camposDoPreenchimento, capacidadeGravada, preenchimentoDaEtiqueta, textoCampos, type EtiquetaLida, type Preenchimento,
 } from "@/lib/tecnico/etiqueta-sem-sinal";
+import { registrarEtiquetaDeCampo } from "@/lib/equipamento/alteracoes-campo-server";
+import type { CampoCorrigivel } from "@/lib/equipamento/alteracoes-campo";
 import type { ContextoExecucao } from "@/lib/execucao/contexto";
 import type { ResultadoAcao } from "@/lib/execucao/acoes";
 
@@ -82,6 +84,15 @@ export async function preencherPelaEtiqueta(ctx: ContextoExecucao, equipamentoId
   const efetivo: Preenchimento = { destino: p.destino, ...Object.fromEntries(Object.entries(p).filter(([k]) => entraram.has(k))) };
   const campos = camposDoPreenchimento(efetivo);
   if (!campos.length) return { ok: true, status: 200, dados: { equipamentoId: eq.id, destino: p.destino, preenchidos: [], aviso: null } };
+
+  // A24/A30: o que entrou vai para Equipamentos › Conferir cadastro › Alterados em campo (o escritório mantém ou volta)
+  const CAMPO_NA_FICHA: Record<string, CampoCorrigivel> = p.destino === "externa"
+    ? { numeroSerie: "externaNumeroSerie", marca: "externaMarca", modelo: "externaModelo" }
+    : { numeroSerie: "numeroSerie", marca: "marca", modelo: "modelo", capacidade: "capacidade" };
+  await registrarEtiquetaDeCampo({
+    empresaId, equipamentoId: eq.id, porId: usuarioId, ordemServicoId: ctx.atividade.ordemServico.id,
+    campos: campos.filter((c) => CAMPO_NA_FICHA[c]).map((c) => ({ campo: CAMPO_NA_FICHA[c], valor: c === "capacidade" ? capacidadeGravada(efetivo.capacidade!) : String(efetivo[c]) })),
+  });
 
   const titulo = (eq.nome ?? "").trim() || (eq.localizacao ?? "").trim() || [eq.marca || efetivo.marca, eq.modelo || efetivo.modelo].filter((v) => (v ?? "").trim()).join(" ") || "Equipamento";
   const valores = campos.map((c) => (c === "capacidade" ? capacidadeGravada(efetivo.capacidade!) : efetivo[c] as string));

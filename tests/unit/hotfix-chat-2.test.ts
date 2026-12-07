@@ -74,7 +74,8 @@ describe("a recusa: o porquê e o que fazer", () => {
     // A1: mudar a foto de grupo (Antes/Depois) recusada e "Iniciar limpeza" recusado também não seguram o serviço
     // A13: o registro do primeiro acesso (conferência, ciência LGPD) recusado não tem a ver com serviço nenhum
     // Item 9 (A33): o áudio do "O que está acontecendo" recusado (atividade concluída) também não segura o serviço
-    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoMomento", "gravarSerie", "iniciarLimpeza", "primeiroAcesso", "scan", "situacaoEquipamento"]);
+    // A24/A30: a correção do cadastro do equipamento recusada também não
+    expect([...NAO_TRAVAM].sort()).toEqual(["audioSituacao", "comentario", "corrigirEquipamento", "desfazerCadastroEquipamento", "despesa", "despesaEditar", "despesaExcluir", "desvincularEquipamento", "etiquetaLida", "fotoCadastroEquipamento", "fotoChatEquipamento", "fotoMomento", "gravarSerie", "iniciarLimpeza", "primeiroAcesso", "scan", "situacaoEquipamento"]);
     expect(travaAtividade({ estado: "erro", tipo: "primeiroAcesso" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "fotoMomento" })).toBe(false);
     expect(travaAtividade({ estado: "erro", tipo: "iniciarLimpeza" })).toBe(false);
