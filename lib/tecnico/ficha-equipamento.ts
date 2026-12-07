@@ -285,7 +285,9 @@ export function blocoUnidadeExterna(e: EquipamentoInfo, conhecidos: readonly Equ
   const externa = resumo.find((l) => l.chave === "externa");
   // Item 12 (A31): capacidade, fluido e tensão só quando preenchidos (não entram como "falta": nem todo cadastro os tem)
   const extras = (prefixo: string, x: { capacidade?: string | null; fluido?: string | null; tensao?: string | null }) => {
-    const lista: [string, string, string | null | undefined][] = [["capacidade", "Capacidade", x.capacidade], ["fluido", "Fluido", x.fluido], ["tensao", "Tensão", x.tensao]];
+    // A capacidade no mesmo formato da dos dados técnicos ("12.000 BTU/h")
+    const cap = formatarCapacidade(x.capacidade) || x.capacidade;
+    const lista: [string, string, string | null | undefined][] = [["capacidade", "Capacidade", cap], ["fluido", "Fluido", x.fluido], ["tensao", "Tensão", x.tensao]];
     for (const [c, r, v] of lista) if (txt(v)) linhas.push({ chave: `${prefixo}-${c}`, rotulo: r, valor: txt(v) });
   };
   const soExtras = !externa && !!e.externa && [e.externa.capacidade, e.externa.fluido, e.externa.tensao].some((v) => !!txt(v));

@@ -207,7 +207,7 @@ describe("a ficha completa, sem sinal (o retrato da OS do dia)", () => {
     ajustar = comEquip({ externa: null, ligadaAId: "cond1" });
     await abrirFicha();
     // Item 12 (A31): a capacidade da condensadora ligada também aparece (quando o cadastro tem)
-    expect(linhas("[data-ficha-externa]")).toEqual([["ligadaA", "Condensadora VRF, Telhado"], ["ligada-marca", "Marca Fria"], ["ligada-modelo", "falta"], ["ligada-serie", "CS-9"], ["ligada-capacidade", "12000 BTU/h"]]);
+    expect(linhas("[data-ficha-externa]")).toEqual([["ligadaA", "Condensadora VRF, Telhado"], ["ligada-marca", "Marca Fria"], ["ligada-modelo", "falta"], ["ligada-serie", "CS-9"], ["ligada-capacidade", "12.000 BTU/h"]]);
     await clicar($("[data-ficha-abrir-externa]"));
     expect($('[data-ficha-leitura="cond1"]')).toBeTruthy();
     expect(texto($("[data-ficha-sala]"))).toBe("Telhado");

@@ -101,10 +101,11 @@ export function TelaUnidadeExterna({ e, x, registrar, conhecidos, endereco, onFe
   );
 }
 
-/** A linha de uma condensadora/evaporadora: a sala em destaque, o tipo/capacidade/marca e o setor */
+/** A linha de uma condensadora/evaporadora: a sala em destaque, o tipo/capacidade/marca/TAG e o setor */
 function LinhaEquip({ c, extra }: { c: EquipamentoInfo; extra?: React.ReactNode }) {
   const detalhe = detalheNaLista(c);
-  const sub = subtituloCandidato(c);
+  // A TAG já está no detalhe: aqui só o setor (ou o local que não repete a sala)
+  const sub = subtituloCandidato({ ...c, tag: null });
   return (
     <span className="min-w-0 flex-1 leading-snug text-left">
       <span className="block text-base font-bold text-ink break-words">{tituloNaLista(c)}</span>
