@@ -13,6 +13,7 @@
 import { formatarData } from "@/lib/utils";
 import { LABELS_FUNCAO } from "@/lib/colaborador-listagem";
 import { registroRt } from "@/lib/pmoc-rt-relatorio";
+import { quemConta } from "@/lib/equipes/presentes";
 
 export interface ExecutorRelatorio {
   tecnicoId: string;
@@ -34,6 +35,9 @@ export type AtividadeExecutada = {
   concluidaEm?: Date | null;
   tecnico?: TecnicoExecutor | null;
   tecnicosEquipe?: { tecnico: TecnicoExecutor }[];
+  /** A9: os presentes informados pelo app (sem `presentesEm`: todos os escolhidos executaram) */
+  presentesEm?: Date | null;
+  presentes?: { tecnicoId: string }[];
 };
 export type LinhaHistoricoAssinatura = { tecnicoId: string; criadoEm: Date; url: string | null; chave: string | null };
 
@@ -51,14 +55,19 @@ export const registroDoTecnico = (crea: string | null | undefined) => registroRt
  * Quem executou: atividades CONCLUÍDAS ou EM ANDAMENTO (a cancelada não executou nada; a só agendada ainda não
  * começou). O responsável primeiro, depois a equipe, na ordem das atividades, sem repetir. O momento de cada um é a
  * conclusão mais recente das atividades dele (atividade concluída antes de existir `concluida_em`: a conclusão da OS).
+ * A9: com os presentes informados pelo app, só eles (lib/equipes/presentes › quemConta).
  */
 export function executoresDe(ativs: AtividadeExecutada[], conclusaoOs: Date | null = null): { tecnico: TecnicoExecutor; momento: Date | null }[] {
   const porId = new Map<string, { tecnico: TecnicoExecutor; momento: Date | null }>();
   for (const a of ativs) {
     if (a.status !== "CONCLUIDA" && a.status !== "EM_ANDAMENTO") continue;
     const momento = a.status === "CONCLUIDA" ? a.concluidaEm ?? conclusaoOs ?? null : null;
+    const contam = new Set(quemConta({
+      tecnicoId: a.tecnico?.id ?? null, tecnicosEquipe: (a.tecnicosEquipe ?? []).map((x) => ({ tecnicoId: x.tecnico.id })),
+      presentesEm: a.presentesEm, presentes: a.presentes,
+    }));
     for (const t of [a.tecnico, ...(a.tecnicosEquipe ?? []).map((x) => x.tecnico)]) {
-      if (!t) continue;
+      if (!t || !contam.has(t.id)) continue;
       const atual = porId.get(t.id);
       if (!atual) porId.set(t.id, { tecnico: t, momento });
       else if (momento && (!atual.momento || momento > atual.momento)) atual.momento = momento;

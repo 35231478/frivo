@@ -23,6 +23,7 @@ import { competenciaDe, descricaoDaRessalva, origemDoRetorno, type ServicoNoEqui
 import { ErroDesempenho, type Ator } from "./erros";
 import { competenciasFechadas, exigirMesAberto } from "./fechamento-estado";
 import { ITENS_QUE_VALEM } from "./itens-validos";
+import { quemConta, SELECT_QUEM_CONTA } from "@/lib/equipes/presentes";
 
 /** Até quanto tempo para trás a detecção olha (além do início do módulo na empresa) */
 export const JANELA_DETECCAO_DIAS = 92;
@@ -73,7 +74,7 @@ async function ressalvas(empresaId: string, desde: Date, participantes: Set<stri
     },
     select: {
       id: true, ordemServicoId: true, ressalva: true, avaliacao: true, confirmadoEm: true,
-      ordemServico: { select: { numero: true, atividades: { where: { status: "CONCLUIDA" }, select: { tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } } } } } },
+      ordemServico: { select: { numero: true, atividades: { where: { status: "CONCLUIDA" }, select: SELECT_QUEM_CONTA } } },
     },
   });
   const novos: Novo[] = [];
@@ -81,7 +82,8 @@ async function ressalvas(empresaId: string, desde: Date, participantes: Set<stri
     const ressalva = (a.ressalva ?? "").trim();
     if (!ressalva) continue;
     const descricao = curto(descricaoDaRessalva(a.ordemServico.numero, ressalva, a.avaliacao));
-    const executores = new Set(a.ordemServico.atividades.flatMap((x) => [x.tecnicoId, ...x.tecnicosEquipe.map((t) => t.tecnicoId)]).filter((x): x is string => !!x));
+    // A9: só quem estava (os presentes informados pelo app; sem a informação, todos os escolhidos)
+    const executores = new Set(a.ordemServico.atividades.flatMap(quemConta));
     for (const tecnicoId of executores) {
       if (!participantes.has(tecnicoId)) continue;
       novos.push({
@@ -123,7 +125,7 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
     select: {
       equipamentoId: true, feitoEm: true, atividadeId: true,
       equipamento: { select: { nome: true, marca: true, modelo: true, patrimonio: true } },
-      atividade: { select: { ordemServicoId: true, tecnicoId: true, tecnicosEquipe: { select: { tecnicoId: true } }, ordemServico: { select: { numero: true } } } },
+      atividade: { select: { ordemServicoId: true, ...SELECT_QUEM_CONTA, ordemServico: { select: { numero: true } } } },
     },
   });
   const porEquipamento = new Map<string, typeof servicos>();
@@ -165,7 +167,7 @@ async function retornos(empresaId: string, desde: Date, dias: number, participan
     const { alvo, origem } = c;
     const diasDepois = Math.max(0, Math.round((alvo.os.criadoEm.getTime() - origem.feitoEm!.getTime()) / DIA_MS));
     const descricao = curto(`${alvo.os.numero} (corretiva) aberta ${diasDepois === 1 ? "1 dia" : `${diasDepois} dias`} depois do serviço da ${origem.atividade.ordemServico.numero} em ${rotuloDoEquipamento(origem.equipamento)}`);
-    const executores = new Set([origem.atividade.tecnicoId, ...origem.atividade.tecnicosEquipe.map((t) => t.tecnicoId)].filter((x): x is string => !!x));
+    const executores = new Set(quemConta(origem.atividade));
     for (const tecnicoId of executores) {
       if (!participantes.has(tecnicoId)) continue;
       novos.push({

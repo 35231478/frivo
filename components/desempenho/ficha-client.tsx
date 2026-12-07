@@ -17,6 +17,7 @@ import type { FichaDoColaborador } from "@/lib/desempenho/servidor";
 import { BarraEscore, Erro, SeletorDeMes, SeloFaixa, posicaoTexto } from "./comum";
 import { PremioEmDisputa } from "./painel-client";
 import { ListaDeAtrasos, SemAtrasosJustificados, separarAtrasos } from "./atrasos";
+import { textoHoras } from "@/lib/colaborador/jornada";
 
 const TOM_SITUACAO: Record<SituacaoPenalidade, TomStatus> = { A_REVISAR: "atencao", CONTA: "atrasado", NAO_CONTA: "previsto" };
 const AJUDA_COMPOSICAO = "Cada métrica vale um peso dentro do escore. Métrica sem medição no mês não vira zero: o peso dela é repartido entre as outras. Penalidades marcadas \"Conta\" na revisão descontam pontos do total.";
@@ -88,6 +89,13 @@ function Conteudo({ ficha }: { ficha: FichaDoColaborador }) {
         <Cartao rotulo="Posição no perfil">
           <p className="text-3xl font-bold text-ink tabular-nums" data-ficha-posicao>{posicaoTexto(linha.posicao)}</p>
           <p className="text-xs text-ink-muted mt-1">{ficha.participantes === 1 ? "1 colaborador no perfil" : `Entre ${ficha.participantes} colaboradores`}</p>
+          {/* A9: as horas em atividade (as atividades em que estava presente); não entram no escore */}
+          {linha.horas !== undefined && (
+            <p className="text-xs text-ink-muted mt-1 inline-flex items-center gap-1" data-ficha-horas>
+              {textoHoras(linha.horas * 60)} em atividade no mês
+              <Dica texto="Soma das atividades concluídas no mês em que estava presente, sem contar em dobro as que correram juntas. Não entra no escore." rotulo="Horas em atividade" />
+            </p>
+          )}
         </Cartao>
         <Cartao rotulo="Faixa">
           <div className="mt-1"><SeloFaixa faixa={linha.faixa} escore={linha.escore} atingiuMeta={linha.atingiuMeta} /></div>

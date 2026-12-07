@@ -7,7 +7,7 @@
  * a resposta campo a campo — o valor de ninguém passa por ele.
  */
 import {
-  calcularEscore, entradaDaGestao, entradaDoColaborador, mediaDaEquipe, ranquear,
+  calcularEscore, entradaDaGestao, entradaDoColaborador, horasDoColaborador, mediaDaEquipe, ranquear,
   type AtividadeMedida, type AtrasoMedido, type Escore, type Faixa, type LinhaComposicao, type OsAvaliadaMedida, type PenalidadesQueContam, type Regra, type TipoPerfil,
 } from "./regras";
 
@@ -38,6 +38,8 @@ export interface LinhaRanking {
    * prazo"). Ausente nos meses fechados antes de a justificativa existir.
    */
   atrasos?: AtrasoMedido[];
+  /** A9: as horas em atividade no mês (fora do escore). Ausente nos meses fechados antes de existir */
+  horas?: number;
 }
 export interface Desempate { mediaAvaliacao: number | null; penalidades: number; noPrazo: number }
 const SEM_DESEMPATE: Desempate = { mediaAvaliacao: null, penalidades: 0, noPrazo: 0 };
@@ -80,6 +82,7 @@ export function montarPainel(
         faixa: e.faixa?.nome ?? null, composicao: e.composicao, penalidades: e.penalidades, bonus: comValores ? e.bonus : null,
         desempate: { mediaAvaliacao: entrada.avaliacao.media, penalidades: entrada.retornos + entrada.reclamacoes, noPrazo: entrada.prazo.certos },
         atrasos: entrada.atrasos,
+        horas: horasDoColaborador(p.tecnicoId, medicao.atividades),
       };
     });
     for (const l of linhas) escores.set(l.tecnicoId, l.escore);
