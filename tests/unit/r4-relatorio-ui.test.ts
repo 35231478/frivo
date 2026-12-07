@@ -326,7 +326,7 @@ describe("Configurações › Impressão da OS: relatório da atividade por tipo
     }));
     // R4 (revisão do Edione): o "Resumo de defeitos" da vistoria saiu; o resumo organizado vale para todo tipo de OS
     expect($$("[data-grupo-secoes]").map((g) => g.dataset.grupoSecoes)).toEqual(["todos", "HIGIENIZACAO"]);
-    expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "acompanhante", "conclusao", "higienizacaoProduto", "higienizacaoMetodo"]);
+    expect($$("[data-secao-atividade]").map((s) => s.dataset.secaoAtividade)).toEqual(["situacaoEquipamento", "fotoQuemAtendeu", "acompanhante", "conclusao", "higienizacaoProduto", "higienizacaoMetodo"]);
     // o contador das seções da OS não muda com as seções novas
     expect($("[data-conta='cliente']")!.textContent).toBe("10");
     const sel = $("[data-tipo-os='t1'] select") as HTMLSelectElement;
